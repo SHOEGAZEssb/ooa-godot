@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
             F1Set(actor,"_state",state);F1Set(actor,"_counter1",c1);F1Set(actor,"_counter2",count2);F1Set(actor,"_angle",angle);F1Set(actor,"_zFixed",z);
             actor.Animation.SetAnimation(form is 0 or 7?0:form==8?4:angle>>3);
             var adapter=new ShadowHagBossRoomEntity(actor);
-            _entities.RegisterEnemySlot(adapter,1);_entities.AddEntity(adapter);
+            _entities.EnemySlots.Bind(adapter,1);_entities.AddEntity(adapter);
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,facing,(int)link.X,(int)link.Y)
                 {HostileEnemiesEnabled=true,HostilePartsEnabled=true,PostObjectCollisionsEnabled=false};
             native.InitializeLinkGameplay();native[0xcd00]=0;native[0xcc8a]=1;native[AgesWramAddress.wWarpsDisabled]=1;
@@ -56,9 +56,9 @@ public sealed partial class ValidationRoot
                 for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));
                 if(form==6&&updates==0){_player.SetScriptedCoordinateHigh(horizontal:true,200);_player.SetScriptedCoordinateHigh(horizontal:false,88);}
             });
-            _entities.RegisterEnemySlot(before,0);_entities.AddEntity(before);
+            _entities.EnemySlots.Bind(before,0);_entities.AddEntity(before);
             var after=new PartMovementScratchProbe(observedCapture.Capture);
-            _entities.RegisterEnemySlot(after,15);_entities.AddEntity(after);
+            _entities.EnemySlots.Bind(after,15);_entities.AddEntity(after);
             var sounds=_sound.AttachPlayRequestAudit();
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
             {

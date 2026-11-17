@@ -18,8 +18,8 @@ public sealed partial class ValidationRoot
             FailIf(bushes.Select(bush => (bush.PackedPosition, bush.DropSubId)).ToArray() is not
                 [(0x91, 0x04), (0x9d, 0x06)],
                 "objects/ages/mainData.s: room$5:$78 orders3/4 require PART$0f:$04 at$91 and PART$0f:$06 at$9d.");
-            var slots = SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_partSlots");
-            FailIf(bushes.Where((bush, index) => !slots.TryGetValue(bush, out int slot) || slot != index).Any(),
+            var slots = _entities.PartSlots;
+            FailIf(bushes.Where((bush, index) => !(slots.IndexOf(bush) is var slot && slot >= 0) || slot != index).Any(),
                 "Room$5:$78 bushes must occupy PART slots$00/$01 before boss-created parts.");
             // Keep both original bush placements; isolate their collision/drop
             // lifecycle from shutters and the already defeated boss's reward.
@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
                             $"{context}: Link runtime={_player.PrecisePosition}, ROM={rom.Word(0xd00c)/256f},{rom.Word(0xd00a)/256f}.");
                         foreach (var candidate in bushes)
                         {
-                            int address = 0xd0c0 + slots[candidate] * 256;
+                            int address = 0xd0c0 + slots.RequireIndex(candidate) * 256;
                             FailIf((int)candidate.State + 1 != rom[address + 4] || candidate.Counter != rom[address + 6] ||
                                 candidate.CollisionEnabled != ((rom[address + 0x24] & 0x80) != 0) ||
                                 _currentRoom.GetPackedStorageMetatile((byte)candidate.PackedPosition) != rom[0xcf00 + candidate.PackedPosition] ||
@@ -83,7 +83,7 @@ public sealed partial class ValidationRoot
             for (int cut = 0; cut < 2; cut++)
             {
                 Step(1, held: 2);
-                int bushAddress = 0xd0c0 + slots[bush] * 256;
+                int bushAddress = 0xd0c0 + slots.RequireIndex(bush) * 256;
                 for (int wait = 0; (rom[bushAddress + 0x2a] & 0x80) == 0 && wait < 24; wait++) Step();
                 FailIf((rom[bushAddress + 0x2a] & 0x80) == 0 || bush.State != RespawnableBushState.Ready,
                     "PART$0f must retain its tile until the eligible dispatch after sword collision publication.");

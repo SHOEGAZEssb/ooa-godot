@@ -6,6 +6,7 @@ internal sealed partial class EnemyClearChestRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly DungeonMechanicDatabaseRecord _record;
     private readonly RoomEntityManager _owner;
     private readonly RoomSession _rooms;

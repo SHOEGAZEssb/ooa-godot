@@ -33,10 +33,10 @@ public sealed partial class ValidationRoot
                 rom.UpdateGameplay(0, 0, 0xff, ++update);
                 rom.AdvanceCameraPosition();
                 var actors = _entities.EntityAdapters<BlackTowerSeedRoomEntity>().ToArray();
-                var slots = SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_interactionSlots");
+                var slots = _entities.InteractionSlots;
                 foreach (var actor in actors)
                 {
-                    int address = 0xd040 + slots[actor] * 256;
+                    int address = 0xd040 + slots.RequireIndex(actor) * 256;
                     FailIf(rom[address] == 0 || rom[address + 1] != actor.Id || rom[address + 2] != actor.SubId ||
                         actor.State != rom[address + 4] || actor.Substate != rom[address + 5] ||
                         actor.Counter != rom[address + 6] || actor.Counter2 != rom[address + 7] ||

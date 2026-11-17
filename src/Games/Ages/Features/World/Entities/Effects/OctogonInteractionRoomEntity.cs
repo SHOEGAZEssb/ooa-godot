@@ -6,6 +6,7 @@ internal sealed partial class OctogonInteractionRoomEntity : TransitionOffsetNod
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly OracleRandom _random;
     private readonly OracleRuntimeState _memory;
     private readonly Func<int,OctogonCharacter?> _parent;

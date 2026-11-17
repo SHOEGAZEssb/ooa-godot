@@ -8,6 +8,7 @@ internal sealed class EnemySwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRoo
     ILinkContactEntity, IItemCollisionHittableRoomEntity, IScreenTransitionPreloadRoomEntity,
     INativePartHealthRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly SwordEnemyCharacter _parent;
     private readonly Action<int> _soundRequested;
     private readonly Func<bool> _parentCollisionAllowed;

@@ -6,6 +6,7 @@ internal sealed partial class SwitchTileTogglerRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly DungeonObjectRecord _record;
     private readonly DungeonSwitchDatabase _data;
     private readonly OracleRuntimeState _runtime;

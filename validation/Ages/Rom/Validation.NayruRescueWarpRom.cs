@@ -36,13 +36,13 @@ public sealed partial class ValidationRoot
                 FailIf(owner.State!=rom[0xcc03] || _rooms.ActiveGroup!=rom[0xcc2d] || _rooms.CurrentRoom.Id!=rom[0xcc30] ||
                     _entities.RuntimeState.ReadWramByte(0xcfd0)!=rom[0xcfd0],
                     $"Nayru rescue warp update={update},linked={linked}: state {owner.State}/{rom[0xcc03]}, room {_rooms.ActiveGroup:x}:{_rooms.CurrentRoom.Id:x2}/{rom[0xcc2d]:x}:{rom[0xcc30]:x2}, signal {_entities.RuntimeState.ReadWramByte(0xcfd0)}/{rom[0xcfd0]}.");
-                var slots=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_interactionSlots");
+                var slots=_entities.InteractionSlots;
                 foreach(var actor in _entities.EntityAdapters<NayruRescueActorRoomEntity>())
                 {
-                    int address=0xd040+slots[actor]*256;
+                    int address=0xd040+slots.RequireIndex(actor)*256;
                     FailIf(rom[address+1]!=actor.Id || rom[address+2]!=actor.SubId || rom[address+4]!=actor.State || rom[address+5]!=actor.Substate ||
                         actor.PrecisePosition!=new Vector2(rom.Word(address+12)/256f,rom.Word(address+10)/256f) || actor.ZFixed!=unchecked((short)rom.Word(address+14)),
-                        $"Nayru rescue actor ${actor.Id:x2}:${actor.SubId:x2} update={update} slot${slots[actor]:x2}: port {actor.State}/{actor.Substate}/{actor.PrecisePosition}/{actor.ZFixed}; ROM ${rom[address+1]:x2}:${rom[address+2]:x2} {rom[address+4]}/{rom[address+5]}/{rom.Word(address+12)/256f},{rom.Word(address+10)/256f}/{unchecked((short)rom.Word(address+14))}.");
+                        $"Nayru rescue actor ${actor.Id:x2}:${actor.SubId:x2} update={update} slot${slots.RequireIndex(actor):x2}: port {actor.State}/{actor.Substate}/{actor.PrecisePosition}/{actor.ZFixed}; ROM ${rom[address+1]:x2}:${rom[address+2]:x2} {rom[address+4]}/{rom[address+5]}/{rom.Word(address+12)/256f},{rom.Word(address+10)/256f}/{unchecked((short)rom.Word(address+14))}.");
                 }
                 FailIf(_player.PrecisePosition!=new Vector2(rom.Word(0xd00c)/256f,rom.Word(0xd00a)/256f),$"Nayru rescue Link differs update={update}: {_player.PrecisePosition}/{rom.Word(0xd00c)/256f},{rom.Word(0xd00a)/256f}, terrain={_terrain.GetTerrainInfo(_player.Position).Type}, native tile/type/collisions=${rom[0xcc9a]:x2}/${rom[0xcc9c]:x2}/{rom[0xcc33]}, state={rom[0xd004]}/{rom[0xd005]}.");
                 if(generation!=rom.TextGeneration)

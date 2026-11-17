@@ -25,13 +25,13 @@ public sealed partial class ValidationRoot
                     actor.Position!=new Vector2(rom.Word(0xd08c)/256f,rom.Word(0xd08a)/256f),"Bee allocation failure must retain native counter/movement order.");
                 foreach(var shot in _entities.EntityAdapters<VeranBeeProjectileRoomEntity>())
                 {
-                    int slot=Enumerable.Range(0,16).Single(index=>ReferenceEquals(_entities.ResolvePartSlot(index),shot)),at=0xd0c0+slot*256;
+                    int slot=Enumerable.Range(0,16).Single(index=>ReferenceEquals(_entities.PartSlots.Resolve(index),shot)),at=0xd0c0+slot*256;
                     FailIf(rom[at+1]!=0x58||shot.State!=rom[at+4]||shot.Counter!=rom[at+6],$"Bee projectile update{update} slot{slot}: port{shot.State}/{shot.Counter}, ROM id${rom[at+1]:x2}/{rom[at+4]}/{rom[at+6]}, live {string.Join(',',Enumerable.Range(0,16).Where(index=>rom[0xd0c0+index*256]!=0).Select(index=>$"{index}:{rom[0xd0c1+index*256]:x2}"))}.");
                 }
-                var slots=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_enemySlots");
+                var slots=_entities.EnemySlots;
                 foreach(var child in _entities.EntityAdapters<VeranChildBeeRoomEntity>())
                 {
-                    int at=0xd080+slots[child]*256;
+                    int at=0xd080+slots.IndexOf(child)*256;
                     FailIf(rom[at+1]!=0x1f||child.Actor.State!=rom[at+4]||child.Actor.Counter!=rom[at+6]||child.Actor.SubId!=rom[at+2],"Bee child must initialize in the same ordered enemy pass as its allocation.");
                 }
                 var random=_random.CaptureState();
@@ -46,19 +46,19 @@ public sealed partial class ValidationRoot
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,0);rom[AgesWramAddress.wDisabledObjects]=0;
             _runtimeState.SetWramByte(AgesWramAddress.wMenuDisabled,0);rom[AgesWramAddress.wMenuDisabled]=0;
             var reservations=new List<(EnemyAiSlotReservation Owner,int Slot)>();
-            var parts=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_partSlots");
-            var enemies=SomariaPrivate<HashSet<int>>(_entities,"_reservedEnemySlots");
+            var parts=_entities.PartSlots;
+            var enemies=_entities.EnemySlots;
             for(int slot=0;slot<16;slot++)
             {
                 if(partsFull)
                 {
-                    if(_entities.ResolvePartSlot(slot) is not null)continue;
-                    var owner=new EnemyAiSlotReservation(boss.Node);parts.Add(owner,slot);reservations.Add((owner,slot));
+                    if(_entities.PartSlots.Resolve(slot) is not null)continue;
+                    var owner=new EnemyAiSlotReservation(boss.Node);parts.Bind(owner,slot);reservations.Add((owner,slot));
                     int at=0xd0c0+slot*256;rom[at]=1;rom[at+1]=0x0a;rom[at+4]=1; // Native nil PART.
                 }
                 else if(slot!=0)
                 {
-                    enemies.Add(slot);reservations.Add((new(boss.Node),slot));
+                    enemies.Reserve(slot);reservations.Add((new(boss.Node),slot));
                     int at=0xd080+slot*256;rom[at]=1;rom[at+1]=0x1f;rom[at+4]=1;rom[at+0x29]=1; // Child-bee stub, no RNG or count ownership.
                 }
             }
@@ -66,7 +66,7 @@ public sealed partial class ValidationRoot
             FailIf(actor.Counter!=(partsFull?15:24)||_entities.EntityAdapters<VeranBeeProjectileRoomEntity>().Any()||_entities.EntityAdapters<VeranChildBeeRoomEntity>().Any(),"A full pool must consume its fire boundary without allocating.");
             foreach(var reservation in reservations)
             {
-                if(partsFull)parts.Remove(reservation.Owner);else enemies.Remove(reservation.Slot);
+                if(partsFull)parts.Release(reservation.Owner);else enemies.Release(reservation.Slot);
                 // Native deletion clears the whole object, not just enabled.
                 int at=(partsFull?0xd0c0:0xd080)+reservation.Slot*256;
                 for(int offset=0;offset<(partsFull?64:128);offset++)rom[at+offset]=0;

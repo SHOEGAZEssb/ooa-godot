@@ -7,6 +7,7 @@ internal sealed partial class MovingPlatformRoomEntity : DungeonInteractionVisua
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly MovingPlatformScript _program;
     private readonly MovingPlatformRidingState _riding;
     private readonly Func<int> _playingInstrument;

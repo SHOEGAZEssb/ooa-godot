@@ -12,6 +12,7 @@ internal sealed partial class EnemyClearStairsRoomEntity(
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public Node2D Node => this;
     public bool Finished { get; private set; }
     public void SetTransitionDrawOffset(Vector2 offset) { }

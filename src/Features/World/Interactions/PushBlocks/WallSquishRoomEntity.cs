@@ -5,6 +5,7 @@ internal sealed partial class WallSquishRoomEntity(OracleRoomData room, Func<int
     Func<int> raisedFloorOffset, string source) : Node2D, IRoomEntity, IFixedRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     internal int State { get; private set; }
     public Node2D Node => this;
     public bool UpdatesDuringDialogue => State == 0;

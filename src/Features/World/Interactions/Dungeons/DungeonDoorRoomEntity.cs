@@ -75,7 +75,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
         Func<bool>? paletteFadeActive = null,
         Func<int>? torchesLit = null,
         Action? flipEntryScratch = null)
-        : base(record, $"DungeonDoor_{record.SubId:x2}_{record.Order}")
+        : base(record, $"DungeonDoor_{record.SubId:x2}_{record.Order}", NativeObjectPool.Interaction)
     {
         if (record.Id != InteractionId.DoorController || record.SubId is not (>= 0x04 and <= 0x0b or >= 0x10 and <= 0x17))
             throw new ArgumentOutOfRangeException(nameof(record));

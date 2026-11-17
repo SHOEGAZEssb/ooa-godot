@@ -7,6 +7,7 @@ internal sealed class RoomOfRitesZeldaActor : RoomCutsceneCommandHost, IRoomEnti
     IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, ITalkTarget
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public override RoomEventContext Context { get; }
     private readonly NpcCharacter _actor;
     private readonly ScriptActorBinding<NpcCharacter> _binding = new("Zelda");

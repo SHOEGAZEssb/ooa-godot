@@ -9,6 +9,7 @@ internal sealed partial class SmallFairyRoomEntity : DungeonInteractionVisualEnt
     IObjectCollisionHeightRoomEntity, INativePartHealthRoomEntity, ITerrainShadowSource,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly RoomEntityManager _owner;
     private readonly PlacedPartDatabase _data;
     private Vector2 _precisePosition;

@@ -5,13 +5,15 @@ internal abstract class RoomEntityAdapter<T> : IRoomEntity where T : Node2D
 {
     private readonly Action<Vector2> _setTransitionDrawOffset;
 
-    protected RoomEntityAdapter(T node, Action<Vector2> setTransitionDrawOffset)
+    protected RoomEntityAdapter(T node, Action<Vector2> setTransitionDrawOffset, NativeObjectPool nativePool)
     {
         Entity = node;
         _setTransitionDrawOffset = setTransitionDrawOffset;
+        NativePool = nativePool;
     }
 
     protected T Entity { get; }
+    public NativeObjectPool NativePool { get; }
     protected string AssetRoot => Entity is TransitionOffsetNode2D source
         ? source.AssetRoot : throw new InvalidOperationException($"{Entity.GetType().Name} has no source pack binding.");
     public Node2D Node => Entity;
@@ -30,7 +32,7 @@ internal abstract class NpcCharacterRoomEntityAdapter
         IScreenTransitionPreloadRoomEntity
 {
     protected NpcCharacterRoomEntityAdapter(NpcCharacter npc, Action<Vector2> setTransitionDrawOffset)
-        : base(npc, setTransitionDrawOffset)
+        : base(npc, setTransitionDrawOffset, NativeObjectPool.Interaction)
     {
         InitializePresentation(npc);
     }

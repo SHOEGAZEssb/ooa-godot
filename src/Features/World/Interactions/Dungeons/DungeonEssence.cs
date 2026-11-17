@@ -9,6 +9,7 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
     IRoomEntity, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
 
     private readonly DungeonObjectRecord _record;
     private readonly DungeonEssenceDefinition _definition;

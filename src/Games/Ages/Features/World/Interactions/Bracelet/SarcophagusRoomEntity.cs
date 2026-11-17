@@ -9,6 +9,7 @@ internal sealed partial class SarcophagusRoomEntity : TransitionOffsetNode2D,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly DungeonObjectRecord _record;
     private readonly OracleRoomData _room;
     private readonly OracleSaveData _save;

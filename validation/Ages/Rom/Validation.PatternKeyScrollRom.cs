@@ -53,10 +53,10 @@ public sealed partial class ValidationRoot
             rom[0xcc30] = (byte)selected.Target; rom[0xcd00] = 8;
             // Incoming producers are excluded. Declare their actual physical
             // occupancy, then their completed floor publication in both views.
-            foreach (var pair in SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_interactionSlots"))
+            foreach (var pair in _entities.InteractionSlots.OccupiedSlots())
             {
-                if (ReferenceEquals(pair.Key,owner)) continue;
-                int address = (0xd0+pair.Value)*256+0x40;
+                if (ReferenceEquals(pair.Entity,owner)) continue;
+                int address = (0xd0+pair.Index)*256+0x40;
                 rom[address] = 1; rom[address+1] = 5; rom[address+4] = 1;
             }
             for (int color = 0; color < 3; color++) foreach (byte packed in pattern[color])

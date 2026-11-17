@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed class SynchronizedPushBlockRoomEntity(PushBlockController actor,byte sourcePosition,
     int angle,Func<int> braceletLevel)
-    : RoomEntityAdapter<PushBlockController>(actor,offset => actor.Position = offset),
+    : RoomEntityAdapter<PushBlockController>(actor,offset => actor.Position = offset, NativeObjectPool.Interaction),
         IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity,
         IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity,
         IAlwaysUpdateDuringScreenTransitionRoomEntity

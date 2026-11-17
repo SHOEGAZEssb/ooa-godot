@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
             int at=0xd040+_entities.InteractionSlot(actor)*256;
             native[at]=1;native[at+1]=0x48;native[at+2]=0x1d;
             native[at+11]=(byte)actor.Position.Y;native[at+13]=(byte)actor.Position.X;
-            while(14-InteractionAdmissionPool.Count>initFree)
+            while(14-InteractionAdmissionPool.OccupiedSlots().Count()>initFree)
             {
                 var puff=new StationaryDebrisEffect();puff.Initialize(AgesGameContent.AssetRoot, new(24,24),SoundId.MusNone);
                 _entities.AddEntity(new InteractionSlotValidationEntity(puff,static _=>{}));
@@ -61,10 +61,10 @@ public sealed partial class ValidationRoot
             FailIf((actor.Accessory is not null)!=(initFree!=0),source+": state0 must use checked accessory allocation.");
             if(free!=0)
             {
-                var filler=InteractionAdmissionPool.First(pair=>pair.Key is InteractionSlotValidationEntity);
-                int released=0xd040+filler.Value*256;
+                var filler=InteractionAdmissionPool.OccupiedSlots().First(pair=>pair.Entity is InteractionSlotValidationEntity);
+                int released=0xd040+filler.Index*256;
                 for(int i=0;i<64;i++)native[released+i]=0;
-                _entities.RetireEntity(filler.Key);
+                _entities.RetireEntity(filler.Entity);
             }
             FailIf(!slot.Script!.TryInteract(new(actor,null),_player),source+": cannot queue A.");native[at+0x31]=1;Step(1);
             FailIf(!_dialogue.IsOpen,source+": initial conversation must open TX_0a68.");

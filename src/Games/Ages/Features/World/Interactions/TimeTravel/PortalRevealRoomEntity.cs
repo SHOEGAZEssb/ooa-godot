@@ -22,7 +22,7 @@ internal sealed class PortalRevealRoomEntity
         {
             Name = $"PortalReveal_dc_{record.SubId:x2}",
             Position = new Vector2(record.X, record.Y)
-        }, static _ => { })
+        }, static _ => { }, NativeObjectPool.None)
     {
         _record = record;
         _room = room;

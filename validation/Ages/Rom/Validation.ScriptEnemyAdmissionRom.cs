@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
             }
             _inventory.SetScriptedEquippedItems(0, 0); _player.BeginCutsceneControl();
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, (int)_player.Position.X, (int)_player.Position.Y);
-            foreach (int slot in F8Enemies.Values) { native[0xd080 + slot * 256] = 1; native[0xd084 + slot * 256] = 8; }
+            foreach (int slot in F8Enemies.OccupiedSlots().Select(occupied => occupied.Index)) { native[0xd080 + slot * 256] = 1; native[0xd084 + slot * 256] = 8; }
             int roomCount = _entities.RoomEnemyCount; native[0xcdd1] = (byte)roomCount; F8Fill(native, free);
             for (int i = 0; i < actors.Length; i++)
             {
@@ -68,17 +68,17 @@ public sealed partial class ValidationRoot
             var children = _entities.EntityAdapters<IRoomEntity>().Where(actor => maku ? actor.Node is ArrowMoblinCharacter { Record.Id: EnemyId.MaskedMoblin } : actor.Node is GhiniCharacter).ToArray();
             int[] sourceSlots = Enumerable.Range(0, 16).Where(slot => native[0xd080 + slot * 256] != 0 && native[0xd081 + slot * 256] == enemyId).ToArray();
             FailIf(children.Length != free || sourceSlots.Length != free || actors.Any(actor => actor.Active) ||
-                children.Any(child => !F8Enemies.ContainsKey(child)) || _entities.RoomEnemyCount != native[0xcdd1],
+                children.Any(child => (F8Enemies.IndexOf(child) < 0)) || _entities.RoomEnemyCount != native[0xcdd1],
                 $"Scripted ENEMY${enemyId:x2} must skip full capacity while retiring its interaction actor: free={free}, runtime={children.Length}, native={sourceSlots.Length}.");
             for (int i = 0; i < children.Length; i++)
-                FailIf(F8Enemies[children[i]] != sourceSlots[i] || children[i].Node.Position != new Vector2(native[0xd08d + sourceSlots[i] * 256], native[0xd08b + sourceSlots[i] * 256]),
+                FailIf(F8Enemies.IndexOf(children[i]) != sourceSlots[i] || children[i].Node.Position != new Vector2(native[0xd08d + sourceSlots[i] * 256], native[0xd08b + sourceSlots[i] * 256]),
                     "Script enemy admission must retain the source physical allocation order and copied high coordinates.");
-            if (free == 0) _entities.RetireEntity(F8Enemies.First(pair => pair.Key is EnemyAiSlotReservation).Key);
+            if (free == 0) _entities.RetireEntity(F8Enemies.OccupiedSlots().First(pair => pair.Entity is EnemyAiSlotReservation).Entity);
             StepGameplayUpdates(3, Vector2.Zero, batched: batched);
             FailIf(_entities.EntityAdapters<IRoomEntity>().Count(actor => maku ? actor.Node is ArrowMoblinCharacter { Record.Id: EnemyId.MaskedMoblin } : actor.Node is GhiniCharacter) != free,
                 "Completing the source wait/scriptend must not retry a rejected scripted enemy spawn.");
             _roomEvents.Get<MakuSproutRescueEvent>().Cancel(); _roomEvents.Get<MooshRescueEvent>().Cancel();
-            _entities.Clear(); FailIf(F8Enemies.Count != 0, "Rescue cancellation must release every admitted enemy and reservation.");
+            _entities.Clear(); FailIf(F8Enemies.OccupiedSlots().Count() != 0, "Rescue cancellation must release every admitted enemy and reservation.");
         }
         ReinitializeGameplayForValidation();
         GD.Print("Compared Maku's two and Moosh's three checked script enemy spawns with original producers, partial capacity and no-retry completion.");

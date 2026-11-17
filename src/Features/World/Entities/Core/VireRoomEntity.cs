@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class VireRoomEntity(VireCharacter actor,VireRoomEnvironment world)
-    : RoomEntityAdapter<VireCharacter>(actor,actor.SetTransitionDrawOffset), IFixedRoomEntity,
+    : RoomEntityAdapter<VireCharacter>(actor,actor.SetTransitionDrawOffset, NativeObjectPool.Enemy), IFixedRoomEntity,
         IRoomEntityLifetime, IRoomEnemyCounterEntity, IRoomEnemyOutcomeSource, INativeEnemySlotRoomEntity,
         ISwordHittableRoomEntity, IPostObjectMeleeCollisionRoomEntity, ILinkSwordStateAwareRoomEntity,
         IPostObjectItemCollisionRoomEntity, IObjectCollisionHeightRoomEntity, IPostObjectLinkContactRoomEntity,

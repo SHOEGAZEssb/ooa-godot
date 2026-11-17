@@ -42,10 +42,10 @@ public sealed partial class ValidationRoot
             rom.SetOutgoingInteractions(); rom.ClearRoomVariables(true); rom[0xcc30] = (byte)exit.Target; rom[0xcd00] = 8;
             // Incoming parsing/occupancy and Link scroll coordinates are
             // declared inputs; execute the retained native physical handlers.
-            foreach (var pair in SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_interactionSlots"))
+            foreach (var pair in _entities.InteractionSlots.OccupiedSlots())
             {
-                if (ReferenceEquals(pair.Key,actor)) continue;
-                int slot = (0xd0+pair.Value)*256+0x40;
+                if (ReferenceEquals(pair.Entity,actor)) continue;
+                int slot = (0xd0+pair.Index)*256+0x40;
                 rom[slot] = 1; rom[slot+1] = 5; rom[slot+4] = 1;
             }
             rom.Word(0xd00a,(int)_player.Position.Y*256); rom.Word(0xd00c,(int)_player.Position.X*256);

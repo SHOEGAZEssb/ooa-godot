@@ -7,6 +7,7 @@ internal sealed partial class DungeonTilePatternFallingKeyRoomEntity : Node2D,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly IReadOnlyList<DungeonTilePatternRecord> _pattern;
     private readonly Func<OracleRoomData> _activeRoom;
     private readonly GroundTreasureGrantRequest _request;

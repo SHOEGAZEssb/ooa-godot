@@ -249,7 +249,7 @@ internal sealed partial class ShootingGalleryBall : TransitionOffsetNode2D
 internal sealed class ShootingGalleryBallRoomEntity(
     ShootingGalleryBall ball)
     : RoomEntityAdapter<ShootingGalleryBall>(
-        ball, ball.SetTransitionDrawOffset),
+        ball, ball.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, ISwordHittableRoomEntity, IRoomEntityLifetime,
         IPostObjectMeleeCollisionRoomEntity,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze

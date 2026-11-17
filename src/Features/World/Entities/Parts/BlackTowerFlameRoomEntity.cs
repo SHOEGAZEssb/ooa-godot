@@ -8,6 +8,7 @@ internal sealed partial class BlackTowerFlameRoomEntity : DungeonInteractionVisu
     IObjectCollisionHeightRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, INativePartHealthRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly RoomEntityManager _owner;
     private readonly BlackTowerFlameDatabase _data;
     private bool _collision = true;

@@ -7,6 +7,7 @@ internal sealed partial class TokayHeldAccessoryRoomEntity(TokayHoldingItemChara
     : TransitionOffsetNode2D, IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
       IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private bool _initialized;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;

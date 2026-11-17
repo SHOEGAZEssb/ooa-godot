@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
             _entities.AddEntity(new ProjectileMotionContactSuppression());
             var parent=new BoomerangMoblinCharacter();parent.Initialize(data.ImportedEnemy(0x0a),_currentRoom,initial,_random);
             var source=data.EnemyHandlers.ResolveHandler(0x0a,0,"boomerangMoblin.s:birth").CombatSource(0,0,"boomerangMoblin.s:birth");
-            var adapter=new BoomerangMoblinRoomEntity(parent,source,_sound.PlaySound);_entities.RegisterEnemySlot(adapter,1);_entities.AddEntity(adapter);
+            var adapter=new BoomerangMoblinRoomEntity(parent,source,_sound.PlaySound);_entities.EnemySlots.Bind(adapter,1);_entities.AddEntity(adapter);
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,0,(int)link.X,(int)link.Y)
                 {HostileEnemiesEnabled=true,HostilePartsEnabled=true,PostObjectCollisionsEnabled=false};
             native.InitializeLinkGameplay();native[0xcd00]=0;native[0xcc8a]=1;native[AgesWramAddress.wWarpsDisabled]=1;
@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
                 if(birthVisit&&lateTarget)
                 {_player.SetScriptedCoordinateHigh(horizontal:true,(int)lateLink.X);_player.SetScriptedCoordinateHigh(horizontal:false,(int)lateLink.Y);}
             });
-            _entities.RegisterEnemySlot(stage,0);_entities.AddEntity(stage);
+            _entities.EnemySlots.Bind(stage,0);_entities.AddEntity(stage);
             var enemyProbe=new PartMovementScratchProbe(()=>
             {
                 beforePart=_entities.Entities<MoblinBoomerangProjectile>().SingleOrDefault() is { } child
@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
                 if(!birthVisit)return;
                 if(gate==2)_dialogue.ShowMessage("Late boomerang birth hold.",104);
                 if(gate==3)_runtimeState.SetWramByte(0xcd00,8);
-            });_entities.RegisterEnemySlot(enemyProbe,15);_entities.AddEntity(enemyProbe);
+            });_entities.EnemySlots.Bind(enemyProbe,15);_entities.AddEntity(enemyProbe);
             _entities.AddEntity(new PartMovementScratchProbe(()=>{probes++;for(int i=0;i<4;i++)observed[i]=_runtimeState.ReadWramByte(0xcec0+i);}));
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
             {
@@ -67,7 +67,7 @@ public sealed partial class ValidationRoot
                     rng.Rng1!=native[0xff94]||rng.Rng2!=native[0xff95]||rng.Calls-seed.Calls!=native.RandomCalls,
                     $"Boomerang Moblin/fraction{fractional}/late{lateTarget}/gate{gate}/update{updates}: source initialization/route/target/RNG differs: state{parent.State}/{native[owner+4]}, C{SomariaPrivate<int>(parent,"_counter")}/{native[owner+6]}, angle{SomariaPrivate<int>(parent,"_angle")}/{native[owner+9]}, calls{rng.Calls-seed.Calls}/{native.RandomCalls}.");
                 var actor=_entities.Entities<MoblinBoomerangProjectile>().SingleOrDefault();
-                FailIf(actor is not null&&!F1Parts.Any(pair=>ReferenceEquals(pair.Key.Node,actor)&&pair.Value==0),
+                FailIf(actor is not null&&!F1Parts.OccupiedSlots().Any(pair=>ReferenceEquals(pair.Entity.Node,actor)&&pair.Index==0),
                     "Source-born Moblin boomerang must own the first free physical PART slot, $d0c0.");
                 FailIf(beforePart!=expectedBefore||(actor is null)!=(native[at]==0)||actor is not null&&(
                     actor.InitializationPending!=(native[at+4]==0)||actor.Returning!=(native[at+4]==2)||actor.Counter!=native[at+6]||actor.SpeedRaw!=native[at+16]||

@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
                 for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));
                 if(late&&updates==0){_player.SetScriptedCoordinateHigh(true,(int)lateLink.X);_player.SetScriptedCoordinateHigh(false,(int)lateLink.Y);}
             });
-            _entities.RegisterEnemySlot(before,0);_entities.AddEntity(before);
+            _entities.EnemySlots.Bind(before,0);_entities.AddEntity(before);
             _entities.AddEntity(new PartMovementScratchProbe(observedCapture.Capture));
             var sounds=_sound.AttachPlayRequestAudit();
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
@@ -114,7 +114,7 @@ public sealed partial class ValidationRoot
             const int at=0xd0c0;native[at]=1;native[at+1]=0x1c;native[at+11]=88;native[at+13]=120;
             var observedCapture = new MovementScratchCapture(_runtimeState);int updates=0;
             var before=new PartMovementScratchProbe(()=>{for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));});
-            _entities.RegisterEnemySlot(before,0);_entities.AddEntity(before);
+            _entities.EnemySlots.Bind(before,0);_entities.AddEntity(before);
             _entities.AddEntity(new PartMovementScratchProbe(observedCapture.Capture));
             var sounds=_sound.AttachPlayRequestAudit();
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>

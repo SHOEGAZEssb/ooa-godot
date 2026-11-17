@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed class MoblinBoomerangRoomEntity(MoblinBoomerangProjectile boomerang)
     : RoomEntityAdapter<MoblinBoomerangProjectile>(
-        boomerang, boomerang.SetTransitionDrawOffset),
+        boomerang, boomerang.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, ISwordHittableRoomEntity, IRoomEntityLifetime,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {

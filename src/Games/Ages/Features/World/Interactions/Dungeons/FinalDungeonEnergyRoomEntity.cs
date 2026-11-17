@@ -8,6 +8,7 @@ internal sealed class FinalDungeonEnergyRoomEntity(RoomEventContext context,
     : IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     internal int State { get; private set; }
     internal int Substate { get; private set; }
     internal int Counter { get; private set; }

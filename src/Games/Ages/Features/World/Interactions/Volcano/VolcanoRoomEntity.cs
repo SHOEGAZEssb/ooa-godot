@@ -29,7 +29,7 @@ internal sealed class VolcanoRoomEntity : RoomEntityAdapter<Node2D>, IFixedRoomE
         OracleSaveData? save, OracleRandom random, Action<int> sound,
         Action<int, int, int> shake, Func<bool> shaking, Action<int> magnitude, Func<bool> freePartSlot,
         Func<RoomEntitySpawn, Node2D?>? createInteraction = null)
-        : base(new Node2D { Name = $"Volcano_{record.SubId:x2}_{record.Order}", Visible = false }, static _ => { })
+        : base(new Node2D { Name = $"Volcano_{record.SubId:x2}_{record.Order}", Visible = false }, static _ => { }, NativeObjectPool.Interaction)
     {
         _record = record; _data = data; _room = room; _save = save;
         _random = random; _sound = sound; _shake = shake; _shaking = shaking;

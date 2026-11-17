@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
             finally { entities.RoomInitializing-=ObserveInitialization; }
             native.Call(0x30fe,bank:1); // compiled clean-US initializeRoom, including its checked tail allocation
             var actor=entities.EntityAdapters<ScreenDistortionRoomEntity>().Single();
-            FailIf(entities.EntityAdapters<IRoomEntity>().Count()!=1 || entities.NativeInteractionSlot(actor)!=2 ||
+            FailIf(entities.EntityAdapters<IRoomEntity>().Count()!=1 || entities.InteractionSlots.RequireIndex(actor)!=2 ||
                 initializing!=0 || memory.ReadField("wRoomStateModifier")!=0x5a ||
                 entities.Random.CaptureState().Calls!=seed.Calls || native.RandomUpdates!=0,
                 "Strange Force: ordinary room code, placed/static content and placement RNG must be bypassed at initializeRoom itself.");

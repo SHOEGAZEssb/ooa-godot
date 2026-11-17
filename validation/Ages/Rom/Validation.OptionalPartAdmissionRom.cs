@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
                     "Moonlit checked orb failure must preserve event initialization and the independent room-item gate.");
                 if (free == 0)
                 {
-                    _entities.RetireEntity(_entities.ResolvePartSlot(0)!);
+                    _entities.RetireEntity(_entities.PartSlots.Resolve(0)!);
                     for (int i = 0; i < 64; i++) native[0xd0c0 + i] = 0;
                     StepGameplayUpdates(2, Vector2.Zero, batched: batched, afterUpdate: Compare);
                     FailIf(_entities.Entities<DungeonOrbRoomEntity>().Count != 0, "Released capacity must not replay opcode8 after initialization.");
@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(24, 24)); _player.BeginCutsceneControl();
             Vector2 point = new(88, 72); byte initial = _currentRoom.GetMetatile(point);
             var producer = new ItemDropProducer(); producer.Initialize(ItemDropDatabase.OneRupee, point, _currentRoom, _inventory, _saveData, _random);
-            var owner = new ItemDropProducerRoomEntity(producer, 0); _entities.RegisterEnemySlot(owner, 0); _entities.AddEntity(owner);
+            var owner = new ItemDropProducerRoomEntity(producer, 0); _entities.EnemySlots.Bind(owner, 0); _entities.AddEntity(owner);
             var dropNative = F1Native(0x59, ItemDropDatabase.OneRupee, 0, point); F1Fill(free, dropNative);
             void CompareDrop()
             {
@@ -68,7 +68,7 @@ public sealed partial class ValidationRoot
             if (free == 0)
             {
                 FailIf(producer.Finished || producer.SpawnedDrop, "Failed producer admission must not publish a consumed-placement outcome.");
-                _entities.RetireEntity(_entities.ResolvePartSlot(0)!);
+                _entities.RetireEntity(_entities.PartSlots.Resolve(0)!);
                 for (int i = 0; i < 64; i++) dropNative[0xd0c0 + i] = 0;
                 StepGameplayUpdates(2, Vector2.Zero, batched: batched, afterUpdate: CompareDrop);
             }
@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation(); LoadValidationRoom(5, 0xed);
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(24, 152)); _player.BeginCutsceneControl();
             var parent = _entities.Entities<DarkRoomHandlerRoomEntity>().Single(); F1Retain(parent);
-            int slot = F1Parts[parent];
+            int slot = F1Parts.RequireIndex(parent);
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 24, 152);
             int at = 0xd0c0 + slot * 256; native[at] = 1; native[at + 1] = 8; native[0xcd00] = 1;
             F1Fill(free, native);
@@ -111,11 +111,11 @@ public sealed partial class ValidationRoot
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 24, 24); F1Fill(free, native);
             // shootingGallery_createBallHere calls the original checked allocator
             // before constructing PART$38. The controller advances independently.
-            int before = F1Parts.Count; StepGameplayUpdates(1, Vector2.Zero, batched: free == 0);
+            int before = F1Parts.OccupiedSlots().Count(); StepGameplayUpdates(1, Vector2.Zero, batched: free == 0);
             int sourceBefore = Enumerable.Range(0, 16).Count(slot => native[0xd0c0 + slot * 256] != 0);
             SomariaPrivate<FrontendRom>(native, "_rom").Call(0x3e8e, 0);
             int admitted = Enumerable.Range(0, 16).Count(slot => native[0xd0c0 + slot * 256] != 0) - sourceBefore;
-            FailIf(F1Parts.Count != before + admitted || _entities.Entities<ShootingGalleryBall>().Count != admitted ||
+            FailIf(F1Parts.OccupiedSlots().Count() != before + admitted || _entities.Entities<ShootingGalleryBall>().Count != admitted ||
                 controller.State != 5 || session.Round != 1,
                 "Gallery ball admission must fail without an unpooled child while preserving the source round/state continuation.");
             _entities.Clear();

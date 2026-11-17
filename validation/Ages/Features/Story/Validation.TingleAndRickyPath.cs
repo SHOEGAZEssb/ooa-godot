@@ -197,7 +197,7 @@ public sealed partial class ValidationRoot
         tingleEntity.StartKooloo();
         // Native $d0:$01 precedes Tingle and deletes after Ricky crosses its
         // threshold. Reusing $d2 is below Tingle's $d3 cursor; $d4/$d5 run now.
-        FailIf(!tutorial079.Finished || _entities.NativeInteractionSlot(tingleEntity) != 3,
+        FailIf(!tutorial079.Finished || _entities.InteractionSlots.RequireIndex(tingleEntity) != 3,
             "Room $0:$79 must release tutorial slot $d2 before Tingle's $d3 sparkle allocation.");
         for (int update = 0; update < 59; update++)
         {

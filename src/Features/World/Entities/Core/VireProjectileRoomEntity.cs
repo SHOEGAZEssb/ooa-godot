@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class VireProjectileRoomEntity(VireProjectile projectile, Action<int> sound)
-    : RoomEntityAdapter<VireProjectile>(projectile, projectile.SetTransitionDrawOffset), IFixedRoomEntity,
+    : RoomEntityAdapter<VireProjectile>(projectile, projectile.SetTransitionDrawOffset, NativeObjectPool.Part), IFixedRoomEntity,
         IRoomEntityLifetime, INativePartHealthRoomEntity, IObjectCollisionHeightRoomEntity,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
         ISwordHittableRoomEntity, IPostObjectMeleeCollisionRoomEntity, ILinkSwordStateAwareRoomEntity,

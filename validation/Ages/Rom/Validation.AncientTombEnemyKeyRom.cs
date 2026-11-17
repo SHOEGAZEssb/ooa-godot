@@ -12,8 +12,8 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation(); LoadValidationRoom(5, 0x98);
             _inventory.SetScriptedEquippedItems(0, 0);
             var key = _entities.Entities<EnemyAttachedKeyRoomEntity>().Single();
-            var enemies = SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities, "_enemySlots");
-            FailIf(enemies.Count != 5 || enemies.Any(pair => pair.Key.Node is not StalfosCharacter),
+            var enemies = _entities.EnemySlots;
+            FailIf(enemies.OccupiedSlots().Count() != 5 || enemies.OccupiedSlots().Any(pair => pair.Entity.Node is not StalfosCharacter),
                 "Source room$5:$98 has five ordered ENEMY_STALFOS $31:$00 placements.");
             // Freeze initialized enemy movement through its actual mask. The
             // fixture declares slot-coordinate writes and deletion, while the
@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
             var rom = new SomariaRom(_saveData, seed, _currentRoom, 0, 136, 136) { HostileEnemiesEnabled = true };
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation(); rom[0xcc39] = 8; rom[0xcc8a] = 4;
             rom[0xcc08] = ValidationRom.LoadCleanUs().Span[0xfdd4b + 0x31 * 4];
-            foreach (var (entity, slot) in enemies)
+            foreach (var (entity, slot) in enemies.OccupiedSlots())
             {
                 int address = 0xd080 + slot * 256;
                 rom[address] = (byte)(1 | ((slot == 0 ? 0 : slot) << 4)); rom[address + 1] = 0x31;
@@ -61,23 +61,22 @@ public sealed partial class ValidationRoot
                     }
                 });
             Step(3);
-            var first = (StalfosCharacter)_entities.ResolveEnemySlot(0)!.Node;
+            var first = (StalfosCharacter)_entities.EnemySlots.Resolve(0)!.Node;
             first.Position = new(136.5f, 104.25f);
             typeof(StalfosCharacter).GetField("_zFixed", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(first, -8 * 256 + 0x55);
             rom.Word(0xd08a, 104 * 256 + 0x40); rom.Word(0xd08c, 136 * 256 + 0x80); rom.Word(0xd08e, -8 * 256 + 0x55);
             Step(4);
             FailIf(key.Position != new Vector2(136,104) || key.ZFixed != -8 * 256,
                 "INTERAC$77 objectTakePosition must follow only the enemy's high XYZ bytes and flicker on odd updates.");
-            var parent = _entities.ResolveEnemySlot(0)!;
+            var parent = _entities.EnemySlots.Resolve(0)!;
             SomariaPrivate<List<IRoomEntity>>(_entities, "_activeEntities").Remove(parent);
             typeof(RoomEntityManager).GetMethod("FreeEntity", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_entities, [parent]);
             for (int offset = 0; offset < 64; offset++) rom[0xd080 + offset] = 0;
             // Reuse the related slot before its next interaction pass. The key
             // must follow its current occupant, rather than the deleted node.
-            var replacement = _entities.ResolveEnemySlot(1)!;
-            enemies.Remove(replacement);
-            SomariaPrivate<HashSet<int>>(_entities, "_reservedEnemySlots").Remove(1);
-            _entities.RegisterEnemySlot(replacement, 0);
+            var replacement = _entities.EnemySlots.Resolve(1)!;
+            enemies.Release(replacement);
+            _entities.EnemySlots.Bind(replacement, 0);
             for (int offset = 0; offset < 64; offset++) { rom[0xd080 + offset] = rom[0xd180 + offset]; rom[0xd180 + offset] = 0; }
             Step(2);
             FailIf(key.State != 1 || key.Position != replacement.Node.Position.Floor(),

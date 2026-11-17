@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class KingMoblinBombRoomEntity(KingMoblinBomb actor)
-    : RoomEntityAdapter<KingMoblinBomb>(actor,actor.SetTransitionDrawOffset), IFixedRoomEntity, IRoomEntityLifetime, IBraceletInteractableRoomEntity, IBraceletChildRoomEntity, IPostObjectLinkContactRoomEntity
+    : RoomEntityAdapter<KingMoblinBomb>(actor,actor.SetTransitionDrawOffset, NativeObjectPool.Part), IFixedRoomEntity, IRoomEntityLifetime, IBraceletInteractableRoomEntity, IBraceletChildRoomEntity, IPostObjectLinkContactRoomEntity
 {
     public bool ReservedBraceletChildActive => Entity.ReservedBraceletChildActive;
     public void WriteReservedBraceletAngle(int angle) => Entity.WriteReservedBraceletAngle(angle);

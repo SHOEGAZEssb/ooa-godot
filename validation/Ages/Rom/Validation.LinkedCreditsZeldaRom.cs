@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
                 sawStopped|=rom[0xd279]!=0;
                 foreach(var flyer in _entities.EntityAdapters<CreditsFlyingSpriteRoomEntity>())
                 {
-                    int at=0xd040+_entities.NativeInteractionSlot(flyer)*256;Actor(flyer.Actor,flyer.PrecisePosition);
+                    int at=0xd040+_entities.InteractionSlots.RequireIndex(flyer)*256;Actor(flyer.Actor,flyer.PrecisePosition);
                     FailIf(flyer.State!=rom[at+4]||flyer.Substate!=rom[at+5]||flyer.Counter!=(flyer.Substate==0?rom.Word(at+6):rom[at+6])||
                         flyer.SparkleCounter!=rom[at+0x36],$"Linked flying sprite update{update}: source counters/substate differ.");
                     sawFlight|=flyer.Substate==1;
@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
                 FailIf(_entities.EntityAdapters<CreditsFlyingSpriteRoomEntity>().Count()!=nativeFlyers,"Linked flying sprite must delete on animation parameter $ff after movement.");
                 foreach(var child in _entities.EntityAdapters<InteractionSparkleRoomEntity>())
                 {
-                    int at=0xd040+_entities.NativeInteractionSlot(child)*256;var sparkle=(InteractionSparkleEffect)child.Node;
+                    int at=0xd040+_entities.InteractionSlots.RequireIndex(child)*256;var sparkle=(InteractionSparkleEffect)child.Node;
                     FailIf(rom[at+1]!=0x84||rom[at+2]!=9||sparkle.Position!=new Vector2(rom[at+13],rom[at+11])||
                         sparkle.AnimationParameter!=rom[at+0x21]||sparkle.Visible!=((rom[at+0x1a]&128)!=0),$"Linked sparkle update{update}: $84:$09 allocation/position/animation differs.");
                 }

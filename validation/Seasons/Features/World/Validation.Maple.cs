@@ -106,7 +106,7 @@ public sealed partial class ValidationRoot
                 native.Word(0xd00e, session.Link.ItemCreationZFixed);
                 var egg = (MapleLonLonEggRoomEntity)session.Entities.TryCreateInteractionEntity(
                     new MapleLonLonEggSpawn(maple, new MapleEventDatabase(SeasonsGameContent.AssetRoot).EggVisual))!;
-                int slot = session.Entities.NativeInteractionSlot(egg), at = 0xd040 + slot * 256;
+                int slot = session.Entities.InteractionSlots.RequireIndex(egg), at = 0xd040 + slot * 256;
                 native[at] = 1; native[at + 1] = 0x94;
                 int update = 0;
                 void Step(int count) => app.Step(count, Vector2.Zero, batched: batched, afterUpdate: () =>

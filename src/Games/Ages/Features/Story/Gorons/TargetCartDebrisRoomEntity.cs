@@ -1,6 +1,6 @@
 namespace Oracles;
 internal sealed class TargetCartDebrisRoomEntity(NpcCharacter actor,Vector2 position,int direction,OracleRuntimeState memory)
-    :RoomEntityAdapter<NpcCharacter>(actor,actor.SetTransitionDrawOffset),IFixedRoomEntity,IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity
+    :RoomEntityAdapter<NpcCharacter>(actor,actor.SetTransitionDrawOffset, NativeObjectPool.Interaction),IFixedRoomEntity,IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity
 {
     private bool _initialized;
     public bool Finished=>!Entity.Active;

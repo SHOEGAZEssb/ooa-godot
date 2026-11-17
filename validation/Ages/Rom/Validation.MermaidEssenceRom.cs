@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
             bool nativeApproaching = false;
             int approachPublications = 0;
             var sounds=_sound.AttachPlayRequestAudit(); int update=0;
-            var partSlots=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_partSlots");
+            var partSlots=_entities.PartSlots;
             void Step(int count=1,bool approach=false) => StepGameplayUpdates(count,approach ? Vector2.Up : Vector2.Zero,
                 batched:batch,afterUpdate:() => {
                 rom.AdvancePaletteThread(); // darkenRoom must finish before Link consumes state04.
@@ -77,7 +77,7 @@ public sealed partial class ValidationRoot
                     context+": native energy allocation/deletion count differs.");
                 foreach(var bead in beads)
                 {
-                    int part=0xd0c0+partSlots[bead]*256;
+                    int part=0xd0c0+partSlots.RequireIndex(bead)*256;
                     FailIf(rom[part+1] != 0x53 || bead.Index != rom[part+3] || bead.Delay != rom[part+7] ||
                         bead.Duration != rom[part+6] || bead.Initialized != (rom[part+4] != 0) ||
                         bead.Visible != ((rom[part+26]&0x80) != 0) ||

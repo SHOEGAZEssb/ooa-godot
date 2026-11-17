@@ -15,10 +15,10 @@ public sealed partial class ValidationRoot
             var placed = _entities.EntityAdapters<TwinrovaRoomEntity>().Single(); var world = placed.Actor.World;
             _entities.RetireEntity(placed);
             var boss = new TwinrovaRoomEntity(new(world,Vector2.Zero,0,0x80));
-            _entities.RegisterEnemySlot(boss,parentSlot); _entities.AddEntity(boss);
+            _entities.EnemySlots.Bind(boss,parentSlot); _entities.AddEntity(boss);
             var blockers = reserveLower ? new EnemyAiSlotReservation[5] : [];
             for(int slot=0;slot<blockers.Length;slot++)
-            { blockers[slot]=new(); _entities.RegisterEnemySlot(blockers[slot],slot); _entities.AddEntity(blockers[slot]); }
+            { blockers[slot]=new(); _entities.EnemySlots.Bind(blockers[slot],slot); _entities.AddEntity(blockers[slot]); }
             _player.WarpTo(new(0x78,0x78)); _player.Face(Vector2I.Up); _transitions.ResetCamera();
             _inventory.EquipA(0); _inventory.EquipB(0);
             var seed = _random.CaptureState();
@@ -69,8 +69,8 @@ public sealed partial class ValidationRoot
                 for(int slot=0;slot<16;slot++)
                 {
                     int at=0xd080+slot*256;
-                    if(_entities.ResolveEnemySlot(slot) is EnemyAiSlotReservation) continue;
-                    var twin=_entities.ResolveEnemySlot(slot) as TwinrovaRoomEntity;
+                    if(_entities.EnemySlots.Resolve(slot) is EnemyAiSlotReservation) continue;
+                    var twin=_entities.EnemySlots.Resolve(slot) as TwinrovaRoomEntity;
                     FailIf((twin is not null)!=(rom[at]!=0&&rom[at+1]==3),$"Merge update{update}: split ENEMY slot${slot:x2} occupancy differs.");
                     if(twin is not null)
                     {
@@ -81,7 +81,7 @@ public sealed partial class ValidationRoot
                             a.Visible!=((rom[at+0x1a]&128)!=0) || (int)animationCounter.GetValue(a.Animation)! !=rom[at+0x20],
                             $"Merge update{update},slot${slot:x2}: state={a.State:x2}:{a.Substate:x2}/{rom[at+4]:x2}:{rom[at+5]:x2}, count={a.Counter}/{rom[at+6]},flags={a.Flags:x2}/{rom[at+0x32]:x2},pos={a.Position}/{rom.Word(at+12)/256f},{rom.Word(at+10)/256f},Z={a.ZFixed}/{unchecked((short)rom.Word(at+14))},anim={animationCounter.GetValue(a.Animation)}/{rom[at+0x20]},cameraY={world.CameraY(a.Position)}/{rom[0xffaa]}.");
                     }
-                    var next=_entities.ResolveEnemySlot(slot) as MergedTwinrovaRoomEntity;
+                    var next=_entities.EnemySlots.Resolve(slot) as MergedTwinrovaRoomEntity;
                     FailIf((next is not null)!=(rom[at]!=0&&rom[at+1]==1),$"Merge update{update}: merged ENEMY slot${slot:x2} occupancy differs.");
                     if(next is not null)
                     {

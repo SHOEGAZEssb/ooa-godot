@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class Room149BallRoomEntity(
     Room149Ball ball,
     Room149FamilyInteraction family)
-    : RoomEntityAdapter<Room149Ball>(ball, ball.SetTransitionDrawOffset),
+    : RoomEntityAdapter<Room149Ball>(ball, ball.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, IScreenTransitionPreloadRoomEntity
 {
     public ScreenTransitionPresentation PrepareForScreenTransition(

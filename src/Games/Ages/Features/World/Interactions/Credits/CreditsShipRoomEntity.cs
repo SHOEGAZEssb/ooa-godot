@@ -7,6 +7,7 @@ internal sealed class CreditsShipRoomEntity(RoomEventContext context,BlackTowerE
     EndingScreen screen,int subid,Vector2 position) : IRoomEntity,IFixedRoomEntity,
     IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     internal int State {get;private set;}
     internal int Subid {get;private set;}=subid;
     internal int Counter {get;private set;}
@@ -27,6 +28,6 @@ internal sealed class CreditsShipRoomEntity(RoomEventContext context,BlackTowerE
             if((clock&(Subid==0?31:7))==0)Z=(sbyte)data.Table("ship-z")[(clock>>(Subid==0?5:3))&7];
         }
         screen.SetObjectOam(this,data.NativeFrames(0xd4,Subid)[0],((int)position.Y+Z)&255,(int)position.X,
-            context.Entities.NativeInteractionSlot(this),project:context.Transitions.WorldToScreen);
+            context.Entities.InteractionSlots.RequireIndex(this),project:context.Transitions.WorldToScreen);
     }
 }

@@ -22,11 +22,11 @@ public sealed partial class ValidationRoot
         native[0xff94]=seed.Rng1; native[0xff95]=seed.Rng2;
         native[0xd080]=1; native[0xd081]=0x0c; native[0xd08b]=72; native[0xd08d]=80;
         rooms.RuntimeState.SetField("wDisabledObjects",8); native[0xcc8a]=8;
-        var slots=SomariaPrivate<Dictionary<IRoomEntity,int>>(entities,"_partSlots");
+        var slots=entities.PartSlots;
         for (int index=0; index<16; index++)
         {
             var arrow=entities.Spawn<EnemyArrowProjectile>(new EnemyArrowSpawn(new(32,96),8));
-            int at=0xd0c0+slots.Single(pair=>ReferenceEquals(pair.Key.PresentationNode,arrow)).Value*256;
+            int at=0xd0c0+slots.OccupiedSlots().Single(pair=>ReferenceEquals(pair.Entity.PresentationNode,arrow)).Index*256;
             native[at]=1; native[at+1]=0x1a; native[at+9]=8; native[at+11]=96; native[at+13]=32;
         }
         void Step(int count)=>app.Step(count,Vector2.Zero,batched:batched,afterUpdate:()=>
@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
             for (int slot=0; slot<16; slot++)
             {
                 int at=0xd0c0+slot*256;
-                var entry=slots.FirstOrDefault(pair=>pair.Value==slot).Key;
+                var entry=slots.OccupiedSlots().FirstOrDefault(pair=>pair.Index==slot).Entity;
                 FailIf((entry is null)!=(native[at]==0),$"{game}: archer PART slot${0xd0+slot:x2} occupancy differs.");
                 if (entry?.PresentationNode is not EnemyArrowProjectile arrow) continue;
                 FailIf(arrow.NativeState!=native[at+4] || arrow.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f),
@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
         Step(1); Turn(0); Step(1);
         FailIf(actor.MoveCycles!=1 || entities.Entities<EnemyArrowProjectile>().Count!=16,
             "A full PART pool must drop the eligible arrow without retrying its route.");
-        entities.RetireEntity(slots.Single(pair=>pair.Value==5).Key);
+        entities.RetireEntity(slots.OccupiedSlots().Single(pair=>pair.Index==5).Entity);
         for (int offset=0; offset<64; offset++) native[0xd5c0+offset]=0;
         Step(1);
         FailIf(entities.Entities<EnemyArrowProjectile>().Count!=15,"Capacity release must not replay an old archer shot.");

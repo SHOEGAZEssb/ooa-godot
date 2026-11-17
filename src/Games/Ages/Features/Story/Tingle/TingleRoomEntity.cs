@@ -19,6 +19,7 @@ internal sealed partial class TingleRoomEntity : Node2D,
     IItemCollisionHittableRoomEntity,
     IObjectCollisionHeightRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly TingleDatabase _database;
     private readonly TingleRecord _record;
     private readonly NpcCharacter _tingle;

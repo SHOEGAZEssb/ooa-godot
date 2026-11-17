@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
             actor.Visible=scenario!=4;actor.Animation.SetAnimation(scenario==4?0:1);
             var source=data.EnemyHandlers.ResolveHandler(0x0b,subid,"leever.s:bounded chase")
                 .CombatSource(0,0,"leever.s:bounded chase");
-            var adapter=new LeeverRoomEntity(actor,source,_sound.PlaySound);_entities.RegisterEnemySlot(adapter,1);_entities.AddEntity(adapter);
+            var adapter=new LeeverRoomEntity(actor,source,_sound.PlaySound);_entities.EnemySlots.Bind(adapter,1);_entities.AddEntity(adapter);
             // Keep red's first blocked chase update from retargeting away
             // from its declared wall before the native gate is exercised.
             if(subid==1&&scenario==1)
@@ -66,9 +66,9 @@ public sealed partial class ValidationRoot
             {
                 for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));
                 if(scenario==3&&!lateWritten){lateWritten=true;_player.SetScriptedCoordinateHigh(horizontal:true,136);}
-            });_entities.RegisterEnemySlot(stage,0);_entities.AddEntity(stage);
+            });_entities.EnemySlots.Bind(stage,0);_entities.AddEntity(stage);
             var after=new PartMovementScratchProbe(observedCapture.Capture);
-            _entities.RegisterEnemySlot(after,15);_entities.AddEntity(after);
+            _entities.EnemySlots.Bind(after,15);_entities.AddEntity(after);
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
             {
                 for(int i=0;i<4;i++)native[0xcec0+i]=(byte)(0xa5+i);

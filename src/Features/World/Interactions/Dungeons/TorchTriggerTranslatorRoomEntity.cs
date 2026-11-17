@@ -29,7 +29,7 @@ internal sealed partial class TorchTriggerTranslatorRoomEntity :
         LightableTorchState state,
         Action<int, bool> setTrigger,
         Func<IRoomEntity,bool> isOutgoing)
-        : base(record, $"TorchTriggerTranslator_{record.Order}")
+        : base(record, $"TorchTriggerTranslator_{record.Order}", NativeObjectPool.Interaction)
     {
         if (record.Id != AgesInteractionId.TriggerTranslator || record.SubId != 0x02 ||
             record.Predicate != TriggerPredicate.Exact)

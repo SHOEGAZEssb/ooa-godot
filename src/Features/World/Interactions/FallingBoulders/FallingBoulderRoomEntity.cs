@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class FallingBoulderRoomEntity(FallingBoulder boulder)
-    : RoomEntityAdapter<FallingBoulder>(boulder, boulder.SetTransitionDrawOffset),
+    : RoomEntityAdapter<FallingBoulder>(boulder, boulder.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, ILinkContactEntity, IUpdatesDuringDialogueRoomEntity,
         IScreenTransitionPreloadRoomEntity, IUpdatesDuringRoomEntityFreeze
 {

@@ -10,9 +10,9 @@ public sealed partial class ValidationRoot
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var manager = typeof(RoomEntityManager);
         var live = (List<IRoomEntity>)manager.GetField("_activeEntities", flags)!.GetValue(_entities)!;
-        var enemies = (Dictionary<IRoomEntity, int>)manager.GetField("_enemySlots", flags)!.GetValue(_entities)!;
-        var parts = (Dictionary<IRoomEntity, int>)manager.GetField("_partSlots", flags)!.GetValue(_entities)!;
-        var interactions = (Dictionary<IRoomEntity, int>)manager.GetField("_interactionSlots", flags)!.GetValue(_entities)!;
+        var enemies = _entities.EnemySlots;
+        var parts = _entities.PartSlots;
+        var interactions = _entities.InteractionSlots;
         Action<bool> BooleanPass(string name) => manager.GetMethod(name, flags)!.CreateDelegate<Action<bool>>(_entities);
         Action Pass(string name) => manager.GetMethod(name, flags)!.CreateDelegate<Action>(_entities);
         var seeds = BooleanPass("ResolveSeedCollisions");
@@ -65,11 +65,11 @@ public sealed partial class ValidationRoot
 
             TransitionPerformanceProbe Add(string name, int phase, int slot, Action? action = null)
             {
-                var node = phase == 1 ? (Node2D)new OctorokRockProjectile() : new Node2D();
+                var node = new Node2D();
                 var probe = Own(new TransitionPerformanceProbe(node, () => { trace.Add(name); action?.Invoke(); }));
-                if (phase == 0) enemies.Add(probe, slot);
-                else if (phase == 1) parts.Add(probe, slot);
-                else if (slot >= 0) interactions.Add(probe, slot);
+                if (phase == 0) enemies.Bind(probe, slot);
+                else if (phase == 1) parts.Bind(probe, slot);
+                else if (slot >= 0) interactions.Bind(probe, slot);
                 return probe;
             }
             trace.Clear();
@@ -98,11 +98,11 @@ public sealed partial class ValidationRoot
             for (int index = 63; index >= 0; index--)
             {
                 int phase = index < 16 ? 0 : index < 32 ? 1 : 2;
-                var node = phase == 1 ? (Node2D)new OctorokRockProjectile() : new Node2D();
+                var node = new Node2D();
                 var probe = Own(new TransitionPerformanceProbe(node));
-                if (phase == 0) enemies.Add(probe, index);
-                else if (phase == 1) parts.Add(probe, index - 16);
-                else if (index < 46) interactions.Add(probe, index - 30);
+                if (phase == 0) enemies.Bind(probe, index);
+                else if (phase == 1) parts.Bind(probe, index - 16);
+                else if (index < 46) interactions.Bind(probe, index - 30);
             }
             for (int warm = 0; warm < 16; warm++) transition(null);
             before = GC.GetAllocatedBytesForCurrentThread();

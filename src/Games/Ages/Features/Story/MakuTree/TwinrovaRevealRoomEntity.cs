@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed class TwinrovaRevealRoomEntity : CutsceneCommandHost, IRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly RoomEventContext _context;
     private readonly MakuSeedDatabase _data;
     private readonly NpcCharacter _actor;

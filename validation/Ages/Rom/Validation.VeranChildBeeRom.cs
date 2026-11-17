@@ -90,11 +90,11 @@ public sealed partial class ValidationRoot
             var reservations=new List<EnemyAiSlotReservation>();
             if(spec.Full)
             {
-                var parts=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_partSlots");
+                var parts=_entities.PartSlots;
                 for(int slot=0;slot<16;slot++)
                 {
                     var reservation=new EnemyAiSlotReservation();
-                    parts.Add(reservation,slot);
+                    parts.Bind(reservation,slot);
                     _entities.AddEntity(reservation);
                     reservations.Add(reservation);
                     int at=0xd0c0+slot*256;rom[at]=1;rom[at+1]=0x0a;rom[at+4]=1; // Native nil PART, no updates or RNG.

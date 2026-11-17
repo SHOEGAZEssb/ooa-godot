@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class CuccoAttackerRoomEntity(
     CuccoAttackerCharacter attacker)
     : RoomEntityAdapter<CuccoAttackerCharacter>(
-        attacker, attacker.SetTransitionDrawOffset),
+        attacker, attacker.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, ILinkContactEntity, IRoomEntityLifetime
 {
     public bool Finished => Entity.IsDead;

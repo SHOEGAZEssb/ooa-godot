@@ -9,6 +9,7 @@ internal sealed partial class VeranProjectileRoomEntity : EnemyCharacter, IRoomE
     IBombCollisionRoomEntity, IBoomerangCollisionRoomEntity, ISeedCollisionTarget,
     IObjectCollisionHeightRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly RoomEntityManager _owner;
     private readonly EnemyCharacter _parent;
     private readonly PalacePossessionDatabase _data;

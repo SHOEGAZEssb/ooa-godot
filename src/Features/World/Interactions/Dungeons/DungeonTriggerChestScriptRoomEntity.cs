@@ -7,6 +7,7 @@ internal sealed partial class DungeonTriggerChestScriptRoomEntity : Node2D,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly OracleRuntimeState _runtime;
     private readonly Func<int> _triggers;
     private readonly Func<bool> _itemFlag, _scriptSuspended;

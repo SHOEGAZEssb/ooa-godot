@@ -6,6 +6,7 @@ namespace Oracles;
 internal sealed class LinkedLeadInActorRoomEntity : RoomCutsceneCommandHost,IRoomEntity,IFixedRoomEntity,
     IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public override RoomEventContext Context {get;}
     private readonly BlackTowerEndingDatabase _data;
     private readonly NpcCharacter _actor;

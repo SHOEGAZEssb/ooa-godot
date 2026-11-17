@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             if (gate is 1 or 3) _inventory.GiveTreasure(TreasureId.TuniNut, gate == 1 ? 2 : 0); else _inventory.LoseTreasure(TreasureId.TuniNut);
             LoadValidationRoom(5, 0xf6);
             var nut = _entities.EntityAdapters<TuniNutRoomEntity>().Single();
-            FailIf(_entities.NativeInteractionSlot(nut) != 2 || nut.State != 0,
+            FailIf(_entities.InteractionSlots.RequireIndex(nut) != 2 || nut.State != 0,
                 "Placed $b1 reserves $d2 before its live inventory/flag gate and before both sisters.");
             F1Retain(nut); _player.WarpTo(new(120, 80));
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 120, 80);
@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
                     if (!pressure)
                     {
                         var child = _entities.EntityAdapters<TuniNutSparkleRoomEntity>().Single();
-                        FailIf(_entities.NativeInteractionSlot(child) != 3 || child.State != native[0xd344] || !child.Visible,
+                        FailIf(_entities.InteractionSlots.RequireIndex(child) != 3 || child.State != native[0xd344] || !child.Visible,
                             "Later-slot $84:$07 must receive state0 in the birth update.");
                     }
                 }

@@ -26,8 +26,8 @@ public sealed partial class ValidationRoot
             var free = typeof(RoomEntityManager).GetMethod("FreeEntity",flags)!;
             foreach (var entity in active.Where(entity => entity.Node != body && entity != reward).ToArray())
             { active.Remove(entity); free.Invoke(_entities,[entity]); }
-            var slots = SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_enemySlots");
-            int slot = slots.Single().Value, p = 0xd080+slot*256;
+            var slots = _entities.EnemySlots;
+            int slot = slots.OccupiedSlots().Single().Index, p = 0xd080+slot*256;
             var rom = new EnemyStatusRom(_currentRoom,_saveData,_random.Calls);
             // Heart-container graphic subid$3b uses object header$79.
             byte[] headers = [0xc8,0xc9,0xca,0x8e,0xa7,0x78,0x79];
@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
             Step(2);
             FailIf(rom.Word(watcher+0x18) is < 0x4000 or >= 0x8000,
                 "The clean-US boss reward must execute its native ROM script, whose jump continues into enableLinkAndMenu.");
-            var bodyEntity = slots.Single(pair => pair.Key.Node == body).Key;
+            var bodyEntity = slots.OccupiedSlots().Single(pair => pair.Entity.Node == body).Entity;
             rom.HitWithSword(ItemCollisionType.L1Sword,40,slot);
             ((ILinkSwordStateAwareRoomEntity)bodyEntity).SetLinkSwordState(SwordActionState.Swing,1);
             FailIf(!((ISwordHittableRoomEntity)bodyEntity).ApplySwordHit(body.CollisionBounds,body.Position-Vector2.Right,40,

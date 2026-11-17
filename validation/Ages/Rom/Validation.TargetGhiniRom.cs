@@ -16,32 +16,32 @@ public sealed partial class ValidationRoot
                 .First(p => !_collision.Collides(p) && _currentRoom.GetTerrainInfo(p).Hazard == HazardType.None);
             _player.WarpTo(floor);
             typeof(Player).GetField("_enemyInvincibilityFrames", flags)!.SetValue(_player, 100000f);
-            var slots = SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_enemySlots");
-            FailIf(slots.Count != 3 || slots.Keys.Any(e => e.Node is not TargetGhiniCharacter) || _entities.RoomEnemyCount != 3,
+            var slots = _entities.EnemySlots;
+            FailIf(slots.OccupiedSlots().Count() != 3 || slots.OccupiedSlots().Select(occupied => occupied.Entity).Any(e => e.Node is not TargetGhiniCharacter) || _entities.RoomEnemyCount != 3,
                 "5:9b requires three counted ENEMY$17:$02 from obj_RandomEnemy $64/$17/$02.");
             var rom = new EnemyStatusRom(_currentRoom, _saveData, _random.Calls);
             rom[0xcc08] = 0x90; rom[0xcdd1] = 3; rom[0xcd00] = 1;
             // Retain $13:$01's synthetic enemy count; reserve only $20:$05,
             // whose unmodified stair commands are exercised separately.
-            foreach (var pair in SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_interactionSlots"))
+            foreach (var pair in _entities.InteractionSlots.OccupiedSlots())
             {
-                int address = 0xd040 + pair.Value * 256;
+                int address = 0xd040 + pair.Index * 256;
                 rom[address] = 1;
-                if (pair.Key is PushBlockTriggerRoomEntity)
+                if (pair.Entity is PushBlockTriggerRoomEntity)
                 {
                     rom[address + 1] = 0x13; rom[address + 2] = 1;
                     rom[address + 11] = 0x48; rom[address + 13] = 0x68;
                 }
                 else { rom[address + 1] = 0x1d; rom[address + 4] = 1; }
             }
-            var enemies = slots.OrderBy(pair => pair.Value).ToArray();
+            var enemies = slots.OccupiedSlots().ToArray();
             foreach (var pair in enemies)
             {
-                int address = 0xd080 + pair.Value * 256;
-                rom[address] = (byte)(((pair.Value + 1) << 4) | 1);
+                int address = 0xd080 + pair.Index * 256;
+                rom[address] = (byte)(((pair.Index + 1) << 4) | 1);
                 rom[address + 1] = 0x17; rom[address + 2] = 2;
-                rom.Word(address + 10, (int)(pair.Key.Node.Position.Y * 256));
-                rom.Word(address + 12, (int)(pair.Key.Node.Position.X * 256));
+                rom.Word(address + 10, (int)(pair.Entity.Node.Position.Y * 256));
+                rom.Word(address + 12, (int)(pair.Entity.Node.Position.X * 256));
             }
             var seed = _random.CaptureState(); rom[0xff94] = seed.Rng1; rom[0xff95] = seed.Rng2;
             bool text = true; _entities.TextActiveSource = () => text;
@@ -51,8 +51,8 @@ public sealed partial class ValidationRoot
                 rom[0xcba0] = (byte)(text ? 1 : 0); rom.Update(_entities.FrameCounter, _player.Position);
                 foreach (var pair in enemies)
                 {
-                    var enemy = (TargetGhiniCharacter)pair.Key.Node;
-                    int address = 0xd080 + pair.Value * 256;
+                    var enemy = (TargetGhiniCharacter)pair.Entity.Node;
+                    int address = 0xd080 + pair.Index * 256;
                     int timer = SomariaPrivate<int>(enemy.Animation, "_frameCounter");
                     FailIf(enemy.State != rom[address + 4] || enemy.Counter != rom[address + 6] ||
                         enemy.Speed != rom[address + 16] || enemy.Angle != rom[address + 9] ||
@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
                         enemy.Visible != ((rom[address + 0x1a] & 0x80) != 0) ||
                         enemy.CollisionEnabled != ((rom[address + 0x24] & 0x80) != 0) ||
                         timer != rom[address + 0x20] || enemy.AnimationParameter != rom[address + 0x21],
-                        $"ENEMY$17:$02 slot${pair.Value:x2} update{update}, batch={batched}: " +
+                        $"ENEMY$17:$02 slot${pair.Index:x2} update{update}, batch={batched}: " +
                         $"runtime state/counter/speed/angle={enemy.State}/{enemy.Counter}/{enemy.Speed}/{enemy.Angle}, XY={enemy.Position}, target={enemy.TargetPosition}, Z={enemy.ZFixed}/{enemy.SpeedZ}, stun={enemy.StunCounter}, anim={timer}/{enemy.AnimationParameter}; " +
                         $"ROM={rom[address + 4]}/{rom[address + 6]}/{rom[address + 16]}/{rom[address + 9]}, XY=${rom.Word(address + 12):x4}/${rom.Word(address + 10):x4}, target={rom[address + 0x31]}/{rom[address + 0x30]}, Z=${rom.Word(address + 14):x4}/${rom.Word(address + 0x14):x4}, stun={rom[address + 0x2e]}, anim={rom[address + 0x20]}/{rom[address + 0x21]}.");
                     if (enemy.State == 11) decelerating++;
@@ -78,10 +78,10 @@ public sealed partial class ValidationRoot
             void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: Compare);
             Step(3); text = false; Step(450); text = true; Step(3); text = false; Step(100);
             FailIf(decelerating == 0 || targets < 9, "ENEMY$17:$02 must execute several target/acceleration/arrival/deceleration cycles.");
-            var first = (TargetGhiniCharacter)enemies[0].Key.Node;
-            int firstAddress = 0xd080 + enemies[0].Value * 256;
+            var first = (TargetGhiniCharacter)enemies[0].Entity.Node;
+            int firstAddress = 0xd080 + enemies[0].Index * 256;
             rom.HitWithSword(ItemCollisionType.L1Sword, 1);
-            FailIf(!((IItemCollisionHittableRoomEntity)enemies[0].Key).ApplyItemCollision(
+            FailIf(!((IItemCollisionHittableRoomEntity)enemies[0].Entity).ApplyItemCollision(
                 (RoomEntityItemCollision)ItemCollisionType.L1Sword, first.CollisionBounds, first.Position.Floor() - Vector2.Right,
                 1, new List<RoomEntitySpawn>()), "ENEMY$17:$02 must accept native sword recoil.");
             first.DeferNativeHitStatus();
@@ -94,7 +94,7 @@ public sealed partial class ValidationRoot
             FailIf(first.StunCounter != 0 || first.ZFixed != unchecked((short)rom.Word(firstAddress + 14)),
                 "ENEMY$17:$02 stun completion must restore its hovering Z high byte $fe.");
 
-            var adapter = (TargetGhiniRoomEntity)enemies[0].Key;
+            var adapter = (TargetGhiniRoomEntity)enemies[0].Entity;
             var spawns = new List<RoomEntitySpawn>();
             Vector2 origin = first.Position.Floor() - Vector2.Right;
             bool rejectedMystery = false;

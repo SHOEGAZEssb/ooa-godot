@@ -6,6 +6,7 @@ internal sealed partial class PushBlockSynchronizerRoomEntity(OracleRoomData roo
     Func<byte,int,bool> tryCreateBlock) : Node2D, IRoomEntity, IFixedRoomEntity,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private int _state;
     public Node2D Node => this;
     public bool UpdatesDuringDialogue => _state == 0;

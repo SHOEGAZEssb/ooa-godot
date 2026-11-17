@@ -1,12 +1,9 @@
-using System.Reflection;
-
 namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
     private void ValidateSkullMoldormObjects()
     {
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var random = CaptureOracleRandomForValidation();
         var checkpoints = new List<(Vector2, Vector2, Vector2, int, int)>();
         foreach (bool batch in new[] { false, true })
@@ -28,19 +25,19 @@ public sealed partial class ValidationRoot
             FailIf(approach is null, "Moldorm observation requires a collision-safe route in the actual4:6f geometry.");
             _player.WarpTo(approach!.Value);
             _player.SetBraceletLiftCollisionsDisabled(true);
-            var reserved = (HashSet<int>)typeof(RoomEntityManager).GetField("_reservedEnemySlots", flags)!.GetValue(_entities)!;
+            var reserved = _entities.EnemySlots;
             var extra = new List<int>();
             try
             {
-                for (int slot = 0; slot < 16 && reserved.Count < 14; slot++)
-                    if (reserved.Add(slot)) extra.Add(slot);
+                for (int slot = 0; slot < 16 && reserved.ReservedCount < 14; slot++)
+                    if (reserved.Reserve(slot)) extra.Add(slot);
                 int calls = _random.Calls;
                 Step(8, Vector2.Right);
                 FailIf(_player.Position.X <= approach.Value.X || spawners.Any(s => s.State != 1 || !s.Visible || s.IsDead) ||
                     _random.Calls != calls + 2 || _entities.Entities<MoldormCharacter>().Count != 0 || _entities.RoomEnemyCount != 2,
                     "Moldorm spawners must wait visibly with only two free ENEMY slots, consuming common RNG once while Link walks.");
             }
-            finally { foreach (int slot in extra) reserved.Remove(slot); }
+            finally { foreach (int slot in extra) reserved.Release(slot); }
             Step();
             var heads = _entities.Entities<MoldormCharacter>();
             var tails = _entities.Entities<MoldormTailCharacter>();

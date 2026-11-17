@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
                 if(collected)s.Save.SetRoomFlag(6,9,0x20);
                 s.DebugTravel(6,9);s.Link.WarpTo(new(40,136));s.Inventory.EquipA(0);s.Inventory.EquipB(0);
                 var producer=entities.EntityAdapters<SeasonsStaticTreasureRoomEntity>().Single();
-                int parentSlot=entities.NativeInteractionSlot(producer),parentAt=0xd040+parentSlot*256;
+                int parentSlot=entities.InteractionSlots.RequireIndex(producer),parentAt=0xd040+parentSlot*256;
                 var seed=entities.Random.CaptureState();var native=new BraceletRom(s.Room,s.Link.Position,2,0xff,game:OracleGame.Seasons);
                 native.LoadSave(s.Save);native.SetResidentObjectGraphics(1,0x5f);
                 foreach(var field in new[]{("wActiveGroup",6),("wActiveRoom",9),("wDungeonIndex",1),("wScrollMode",1),("wDisabledObjects",2)})
@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
                     {
                         var effect=new StationaryDebrisEffect();effect.Initialize(SeasonsGameContent.AssetRoot,new(24,24),0);
                         var filler=new InteractionSlotValidationEntity(effect,static _=>{});entities.AddEntity(filler);fillers.Add(filler);
-                        int at=0xd040+entities.NativeInteractionSlot(filler)*256;
+                        int at=0xd040+entities.InteractionSlots.RequireIndex(filler)*256;
                         native[at]=1;native[at+1]=0x48;native[at+4]=1;
                     }
                 s.Memory.SetField("wDisabledObjects",2);
@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                 app.Step(1,Vector2.Zero,batched:batched,afterUpdate:Compare);
                 if(full)
                 {
-                    var filler=fillers[0];int at=0xd040+entities.NativeInteractionSlot(filler)*256;
+                    var filler=fillers[0];int at=0xd040+entities.InteractionSlots.RequireIndex(filler)*256;
                     entities.RetireEntity(filler);for(int index=0;index<64;index++)native[at+index]=0;
                 }
                 app.Step(2,Vector2.Zero,batched:batched,afterUpdate:Compare);

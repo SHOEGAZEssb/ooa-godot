@@ -7,6 +7,7 @@ internal sealed partial class DecorationRoomEntity : DungeonInteractionVisualEnt
     IRoomEntity, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IRoomEntityLifetime
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private bool _initialized;
     private readonly Func<bool>? _deleteOnInit;
     public bool Finished { get; private set; }

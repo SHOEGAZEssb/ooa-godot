@@ -23,13 +23,13 @@ public partial class ValidationRoot
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
             rom[0xd240] = 1; rom[0xd241] = 0x6b; rom[0xd242] = 0x0f;
             rom[0xd24b] = 104; rom[0xd24d] = 136;
-            const BindingFlags flags = BindingFlags.Instance|BindingFlags.NonPublic;
-            var slots = (Dictionary<IRoomEntity,int>)typeof(RoomEntityManager).GetField("_partSlots",flags)!.GetValue(_entities)!;
+
+            var slots = _entities.PartSlots;
             var reservations = new List<EnemyAiSlotReservation>();
             for (int index = 0; index < 16; index++)
             {
                 var reservation = new EnemyAiSlotReservation();
-                reservations.Add(reservation); slots.Add(reservation,index);
+                reservations.Add(reservation); slots.Bind(reservation,index);
                 int address = 0xd0c0+index*0x100;
                 rom[address] = 1; rom[address+1] = 0x0a; rom[address+4] = 1; // native partCodeNil: RET
             }
@@ -59,7 +59,7 @@ public partial class ValidationRoot
             {
                 for (int index = 0; index < reservations.Count; index++)
                 {
-                    slots.Remove(reservations[index]); reservations[index].Node.Free();
+                    slots.Release(reservations[index]); reservations[index].Node.Free();
                     rom[0xd0c0+index*0x100] = 0;
                 }
             }

@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class BurningEnemyRoomEntity(BurningEnemyPart part)
-    : RoomEntityAdapter<BurningEnemyPart>(part, part.SetTransitionDrawOffset), IFixedRoomEntity, IRoomEntityLifetime,
+    : RoomEntityAdapter<BurningEnemyPart>(part, part.SetTransitionDrawOffset, NativeObjectPool.Part), IFixedRoomEntity, IRoomEntityLifetime,
         INativePartHealthRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
         IAlwaysUpdateDuringScreenTransitionRoomEntity
 {

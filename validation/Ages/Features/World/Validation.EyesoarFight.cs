@@ -35,13 +35,13 @@ public sealed partial class ValidationRoot
         FailIf(_entities.RoomEnemyCount != 1 || body.State != 8 || body.Counter != 60 ||
             eyes.Any(eye => eye.State != 8 || eye.Counter != 90 || eye.Parent != body || eye.Visible),
             "Eyesoar preload lost its counted body, 60/90 counters, hidden children, or references.");
-        var enemySlots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_enemySlots", flags)!.GetValue(_entities)!;
+        var enemySlots = _entities.EnemySlots;
         var outgoingNodes = _entities.OutgoingEntities<Node2D>().ToHashSet();
-        var outgoingSlots = enemySlots.Where(pair=>outgoingNodes.Contains(pair.Key.Node)).Select(pair=>pair.Value).ToArray();
+        var outgoingSlots = enemySlots.OccupiedSlots().Where(pair=>outgoingNodes.Contains(pair.Entity.Node)).Select(pair=>pair.Index).ToArray();
         // getFreeEnemySlot allocates the spawner around retained room4:6c
         // enemies. Its handler allocates children before deleting itself.
         int spawnerSlot = Enumerable.Range(0,16).Except(outgoingSlots).First();
-        FailIf(enemySlots.Values.Contains(spawnerSlot),
+        FailIf(enemySlots.OccupiedSlots().Select(occupied => occupied.Index).Contains(spawnerSlot),
             "Eyesoar's deleted spawner must release its first-free ENEMY slot during preload, preserving outgoing allocations.");
         for (int i = 0; IsTransitioning && i < 160; i++) Step();
         FailIf(IsTransitioning || _currentRoom.Id != 0x6b || body.Counter != 60 || eyes.Any(eye => eye.Counter != 90),
@@ -179,15 +179,15 @@ public sealed partial class ValidationRoot
             var waiting = _entities.Entities<EyesoarActor>().Where(actor => actor.IsChild).ToArray();
             FailIf(waiting.Length != 4, "Direct-load Eyesoar fixture lost its four enemy children.");
             while (waiting[0].Counter > 1) Step();
-            var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_interactionSlots", flags)!.GetValue(_entities)!;
+            var slots = _entities.InteractionSlots;
             var reservations = new List<IRoomEntity>();
             try
             {
                 for (int slot = 2; slot < 16; slot++) // getFreeInteractionSlot: $d2-$df.
-                    if (!slots.Values.Contains(slot))
+                    if (!slots.OccupiedSlots().Select(slot => slot.Index).Contains(slot))
                     {
                         var reservation = new ArmosSlotReservation();
-                        reservations.Add(reservation); slots.Add(reservation, slot);
+                        reservations.Add(reservation); slots.Bind(reservation, slot);
                     }
                 Step();
                 FailIf(waiting.Any(eye => eye.State != 8 || eye.Counter != 0) || _entities.Entities<EyesoarSpawnEffect>().Count != 0,
@@ -195,7 +195,7 @@ public sealed partial class ValidationRoot
             }
             finally
             {
-                foreach (var reservation in reservations) { slots.Remove(reservation); reservation.Node.Free(); }
+                foreach (var reservation in reservations) { slots.Release(reservation); reservation.Node.Free(); }
             }
             Step(255);
             FailIf(waiting.Any(eye => eye.State != 8 || eye.Counter != 1) || _entities.Entities<EyesoarSpawnEffect>().Count != 0,

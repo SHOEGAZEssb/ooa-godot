@@ -8,6 +8,7 @@ internal sealed partial class ColoredCubeFloorSensorRoomEntity : Node2D,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly byte _position;
     private readonly Func<OracleRoomData> _activeRoom;
     private readonly ColoredCubePuzzleState _puzzle;

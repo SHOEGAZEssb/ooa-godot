@@ -10,6 +10,7 @@ internal sealed partial class DungeonSignalScriptRoomEntity(DungeonSignalScriptP
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private bool _initialized,_flagChecked,_scriptStopped,_loopStarted;
     internal int Counter { get; private set; }
     internal bool Initialized => _initialized;

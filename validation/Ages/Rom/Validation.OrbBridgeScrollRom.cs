@@ -32,16 +32,16 @@ public partial class ValidationRoot
             _transitions.BeginValidationScroll(_player,Vector2I.Right,target);
             rom.SetOutgoingInteractions(); rom[0xcd00] = 8; rom[0xcc30] = 0xa6;
             rom[0xc9a6] = (byte)_saveData.GetRoomFlags(4,0xa6); // Destination load's visited bit.
-            const BindingFlags flags = BindingFlags.Instance|BindingFlags.NonPublic;
-            var slots = (Dictionary<IRoomEntity,int>)typeof(RoomEntityManager).GetField("_partSlots",flags)!.GetValue(_entities)!;
+
+            var slots = _entities.PartSlots;
             // Incoming parsing has separate coverage. Represent its physical
             // PART allocations with initialized inert native reservations.
-            foreach (int index in slots.Values)
+            foreach (int index in slots.OccupiedSlots().Select(slot => slot.Index))
             {
                 int address = 0xd0c0+index*0x100;
                 rom[address] = 1; rom[address+1] = 0x0a; rom[address+4] = 1;
             }
-            int bridgeSlot = Enumerable.Range(0,16).First(index => !slots.Values.Contains(index));
+            int bridgeSlot = Enumerable.Range(0,16).First(index => !slots.OccupiedSlots().Select(slot => slot.Index).Contains(index));
             int bridgeAddress = 0xd0c0+bridgeSlot*0x100;
             _runtimeState.SetWramByte(AgesGameContent.ToggleBlocksStateAddress,0x80); rom[0xcdd2] = 0x80;
             var sounds = _sound.AttachPlayRequestAudit(); int update = 0;

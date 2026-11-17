@@ -40,13 +40,13 @@ public sealed partial class ValidationRoot
                 born=root is null?0:1;
                 if(root is not null){before=root.Position;beforeAngle=root.Angle;beforeCounter=root.Delay;beforeInitialized=SomariaPrivate<bool>(root,"_initialized");}
             });
-            F1Parts.Add(probe,0);_entities.AddEntity(probe);
+            F1Parts.Bind(probe,0);_entities.AddEntity(probe);
             native[0xd0c0]=1;native[0xd0c1]=0x7f;native[0xd0c4]=1;
             // Initialized inert reservations are held by mask09. Fresh PART
             // state0 still runs; its ordered children occupy later free slots.
             for(int slot=free+1;slot<16;slot++)
             {
-                var filler=new ItemPhaseValidationEntity(()=>{});F1Parts.Add(filler,slot);_entities.AddEntity(filler);
+                var filler=new ItemPhaseValidationEntity(()=>{});F1Parts.Bind(filler,slot);_entities.AddEntity(filler);
                 int p=0xd0c0+slot*256;native[p]=1;native[p+1]=0x7f;native[p+4]=1;
             }
             int expectedBorn=0,expectedAngle=0,expectedCounter=0;Vector2 expectedBefore=Vector2.Zero;
@@ -63,7 +63,7 @@ public sealed partial class ValidationRoot
                 FailIf(_entities.Entities<PumpkinHeadProjectile>().Count!=free,"The checked primary must keep its slot and admit only the available ordered siblings.");
                 foreach(var shot in _entities.Entities<PumpkinHeadProjectile>())
                 {
-                    int slot=F1Parts.Single(p=>p.Key.Node==shot).Value,p=0xd0c0+slot*256;
+                    int slot=F1Parts.OccupiedSlots().Single(p=>p.Entity.Node==shot).Index,p=0xd0c0+slot*256;
                     FailIf(shot.Position!=new Vector2(native.Word(p+12)/256f,native.Word(p+10)/256f)||shot.Angle!=native[p+9]||shot.Delay!=native[p+6],
                         "Pumpkin state0 must fold high Y/Z, apply the root mouth/child angle offsets, and initialize later slots in this same PART pass.");
                 }

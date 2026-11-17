@@ -34,10 +34,10 @@ public sealed partial class ValidationRoot
             rom[0xcc39]=7; rom[0xcc3b]=2; rom[0xcc35]=(byte)_sound.NativeActiveMusic;
             int slot=0xd040+_entities.InteractionSlot(controller)*256;
             rom[slot]=1; rom[slot+1]=0x90; rom[slot+2]=0x0a;
-            var partSlots=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_partSlots");
+            var partSlots=_entities.PartSlots;
             foreach(var button in buttons)
             {
-                int part=0xd0c0+partSlots[button]*256;
+                int part=0xd0c0+partSlots.RequireIndex(button)*256;
                 rom[part]=1; rom[part+1]=9; rom[part+2]=(byte)button.SubId;
                 rom[part+11]=(byte)button.Position.Y; rom[part+13]=(byte)button.Position.X;
             }

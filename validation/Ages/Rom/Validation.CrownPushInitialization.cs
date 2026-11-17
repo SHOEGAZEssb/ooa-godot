@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
                 else _dialogue.ShowGameplayMessage("Pending push initialization",100);
             });
             _entities.AddEntity(observer);
-            _entities.RegisterEnemySlot(observer,0);
+            _entities.EnemySlots.Bind(observer,0);
             int update = 0;
             void Step(int count = 1,int angle = 0xff)
             {

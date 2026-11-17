@@ -7,6 +7,7 @@ internal sealed partial class FallingFireRoomEntity : DungeonInteractionVisualEn
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity,
     INativePartHealthRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly RoomEntityManager _owner;
     private readonly PlacedPartDatabase _data;
     private ushort _yFixed;

@@ -696,7 +696,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
             {
                 int childSubid=subid;
                 owner.TryAllocateEnemy(_=>CreatePincer(room,Vector2.Zero,source with {SubId=childSubid,ObjectFlags=2,KillableEnemyIndex=0},
-                    ()=>owner.ResolveEnemySlot(headSlot)?.Node as PincerCharacter));
+                    ()=>owner.EnemySlots.Resolve(headSlot)?.Node as PincerCharacter));
             }
             return true;
         },(point,spawns)=>

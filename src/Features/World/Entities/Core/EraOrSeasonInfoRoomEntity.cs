@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class EraOrSeasonInfoRoomEntity(EraOrSeasonInfoDisplay display)
     : RoomEntityAdapter<EraOrSeasonInfoDisplay>(
         display,
-        display.SetTransitionDrawOffset),
+        display.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         INativeInteractionRoomEntity,
         IFixedRoomEntity,
         IRoomEntityLifetime,

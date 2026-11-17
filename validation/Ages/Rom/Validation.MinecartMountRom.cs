@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
                 {
                     for (int i = 0; i < 4; i++) linkScratch[i] = _runtimeState.ReadWramByte(0xcec0 + i);
                 });
-                _entities.RegisterEnemySlot(probe, 15); _entities.AddEntity(probe);
+                _entities.EnemySlots.Bind(probe, 15); _entities.AddEntity(probe);
             }
             int update = 0, previousDirections = 0;
             int Field(string name) => (int)typeof(Player).GetField(name,
@@ -80,7 +80,7 @@ public sealed partial class ValidationRoot
                     int[] nativeInteractions = Enumerable.Range(2, 14).Where(page =>
                         rom[0xd040 + page * 256] != 0 && rom[0xd041 + page * 256] == 0x16).ToArray();
                     int[] portInteractions = _entities.EntityAdapters<MinecartInteractionRoomEntity>()
-                        .Where(actor => !actor.Finished).Select(_entities.NativeInteractionSlot).Order().ToArray();
+                        .Where(actor => !actor.Finished).Select(_entities.InteractionSlots.RequireIndex).Order().ToArray();
                     FailIf(!portInteractions.SequenceEqual(nativeInteractions), context + ": independent INTERAC $16 occupancy/lifetime differs.");
                     foreach (int page in nativeInteractions)
                     foreach (int offset in new[] { 0, 1, 2, 4, 6, 8, 9, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,

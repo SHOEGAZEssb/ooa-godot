@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
                 for (int slot = 0; slot < 16; slot++)
                 {
                     int at = 0xd0c0 + slot * 256;
-                    if (_entities.ResolvePartSlot(slot)?.Node is StalfosBoneProjectile bone)
+                    if (_entities.PartSlots.Resolve(slot)?.Node is StalfosBoneProjectile bone)
                         FailIf(native[at + 1] != 0x1c || bone.Angle != native[at + 9] ||
                             bone.Position != new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f),
                             "Admitted bone must initialize its native target angle and then move in the shared PART phase.");
@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
             Step(2);
             if (free == 0)
             {
-                _entities.RetireEntity(_entities.ResolvePartSlot(5)!);
+                _entities.RetireEntity(_entities.PartSlots.Resolve(5)!);
                 for (int offset = 0; offset < 64; offset++) native[0xd5c0 + offset] = 0;
                 Step(1);
                 FailIf(_entities.Entities<StalfosBoneProjectile>().Count != 0, "Capacity release must not replay a failed bone request.");

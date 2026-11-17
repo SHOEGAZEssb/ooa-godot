@@ -7,6 +7,7 @@ internal sealed partial class SharedDungeonScriptRoomEntity : Node2D,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly CutsceneCommandRunner _script;
     private readonly OracleRuntimeState _runtime;
     private readonly Func<bool> _textActive;

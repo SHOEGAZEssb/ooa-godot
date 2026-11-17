@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class OctogonRoomEntity(OctogonCharacter actor,OctogonRoomEnvironment world)
-    : RoomEntityAdapter<OctogonCharacter>(actor,actor.SetTransitionDrawOffset), IFixedRoomEntity,
+    : RoomEntityAdapter<OctogonCharacter>(actor,actor.SetTransitionDrawOffset, NativeObjectPool.Enemy), IFixedRoomEntity,
         IRoomEntityLifetime, IRoomEnemyCounterEntity, IRoomEnemyOutcomeSource, INativeEnemySlotRoomEntity,
         ISwordHittableRoomEntity, IPostObjectMeleeCollisionRoomEntity, ILinkSwordStateAwareRoomEntity,
         IPostObjectItemCollisionRoomEntity, IObjectCollisionHeightRoomEntity, IPostObjectLinkContactRoomEntity,

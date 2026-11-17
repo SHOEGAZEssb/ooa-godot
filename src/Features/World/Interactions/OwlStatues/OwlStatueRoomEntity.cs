@@ -9,6 +9,7 @@ namespace Oracles;
 internal sealed partial class OwlStatueRoomEntity : TransitionOffsetNode2D,
     IRoomEntity, IFixedRoomEntity, ISeedHittableRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly OwlStatueRecord _record;
     private readonly Action<int, string, Vector2> _messageRequested;
     private readonly EnemyAnimationPlayer _animation;

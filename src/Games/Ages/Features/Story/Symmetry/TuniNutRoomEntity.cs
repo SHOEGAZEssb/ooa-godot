@@ -150,7 +150,7 @@ internal sealed partial class TuniNutRoomEntity : TransitionOffsetNode2D, INativ
         {
             // Unchecked creation retains HL=$e040; relatedObj1 aliases sound RAM.
             context.Entities.WriteSoundAllocationAlias(0xc056, 0x46);
-            context.Entities.WriteSoundAllocationAlias(0xc057, (byte)(0xd0 + context.Entities.NativeInteractionSlot(this)));
+            context.Entities.WriteSoundAllocationAlias(0xc057, (byte)(0xd0 + context.Entities.InteractionSlots.RequireIndex(this)));
         }
         context.Transitions.BeginNativeLightRoomDarkening(); _ownsPalette = true;
         context.Sound.PlaySound(_data.Constant("stop-music"));

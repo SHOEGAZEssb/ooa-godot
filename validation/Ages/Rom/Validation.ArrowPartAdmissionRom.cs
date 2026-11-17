@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
                 var prediction = new OracleRandom(); prediction.RestoreState(_random.CaptureState());
                 // Uninitialized filler PART$53 draws once each before the
                 // terminal turn update; later staged turns have no such draws.
-                if (!((BlueEnergyBeadRoomEntity)_entities.ResolvePartSlot(0)!).Initialized)
+                if (!((BlueEnergyBeadRoomEntity)_entities.PartSlots.Resolve(0)!).Initialized)
                     for (int index = 0; index < 16 - free; index++) prediction.Next();
                 int angle;
                 if (id == 0x21)
@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
                     $"ENEMY${id:x2} PART$1a capacity differs: free={free}, runtime={_entities.Entities<EnemyArrowProjectile>().Count}, ROM={nativeCount}.");
                 for (int slot = 0; slot < 16; slot++)
                 {
-                    int at = 0xd0c0 + slot * 256; var actor = _entities.ResolvePartSlot(slot);
+                    int at = 0xd0c0 + slot * 256; var actor = _entities.PartSlots.Resolve(slot);
                     FailIf((actor is null) != (native[at] == 0), "Arrow must occupy the native first-free physical PART slot.");
                     if (actor?.Node is EnemyArrowProjectile arrow)
                         FailIf(native[at + 1] != 0x1a || arrow.NativeState != native[at + 4] || arrow.Angle != native[at + 9] ||
@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
             Step(2);
             if (free == 0)
             {
-                _entities.RetireEntity(_entities.ResolvePartSlot(5)!);
+                _entities.RetireEntity(_entities.PartSlots.Resolve(5)!);
                 for (int offset = 0; offset < 64; offset++) native[0xd5c0 + offset] = 0;
                 Step(1);
                 FailIf(_entities.Entities<EnemyArrowProjectile>().Count != 0, "Releasing capacity must not replay a failed arrow.");

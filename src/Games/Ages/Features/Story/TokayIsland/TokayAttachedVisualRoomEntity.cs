@@ -6,6 +6,7 @@ internal sealed partial class TokayAttachedVisualRoomEntity : TransitionOffsetNo
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeAllocationEnabled ? NativeObjectPool.Interaction : NativeObjectPool.None;
     private readonly NpcCharacter _parent;
     private readonly Texture2D _texture;
     private readonly Vector2 _frameOffset;

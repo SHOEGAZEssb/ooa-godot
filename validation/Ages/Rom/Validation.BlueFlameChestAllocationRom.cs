@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
             var rom = new SomariaRom(_saveData,seed,_currentRoom,0,200,136);
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
             // Declare frozen outgoing ENEMY capacity; exclude enemy producers.
-            SomariaPrivate<HashSet<int>>(_entities,"_reservedEnemySlots").UnionWith(Enumerable.Range(0,16));
+            foreach (int slot in Enumerable.Range(0,16)) _entities.EnemySlots.Reserve(slot);
             for (int slot = 0; slot < 16; slot++)
             {
                 int address = (0xd0+slot)*256+0x80;

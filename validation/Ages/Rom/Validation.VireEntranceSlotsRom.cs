@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             _saveData.SetRoomFlag(4, 0xe6, 0x40, complete);
             LoadValidationRoom(4, 0xe6);
             var vire = _entities.EntityAdapters<VireEntranceRoomEntity>().Single();
-            FailIf(_entities.NativeInteractionSlot(vire) != 2 || vire.State != 0 || vire.PresentationNode.Visible,
+            FailIf(_entities.InteractionSlots.RequireIndex(vire) != 2 || vire.State != 0 || vire.PresentationNode.Visible,
                 "mainData.s:$4:$e6 must place uninitialized $b8:$00 before $71:$0c at $d2/$d3.");
             F1Retain(vire); _player.WarpTo(new(120, 152));
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 120, 152);

@@ -10,6 +10,7 @@ internal sealed partial class LightableTorchRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, ISeedCollisionTarget, IObjectCollisionHeightRoomEntity, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly LightableTorchState _state;
     private readonly LightableTorchDatabase _data;
     private readonly Action<int> _playSound;

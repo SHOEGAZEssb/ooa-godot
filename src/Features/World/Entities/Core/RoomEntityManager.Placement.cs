@@ -28,7 +28,7 @@ public sealed partial class RoomEntityManager
                     throw new NotSupportedException($"{source.Source}: expected ENEMY_ITEM_DROP_PRODUCER $59 with a native drop subid $00-$0f.");
                 int index=NextKillableEnemyIndex(source.Flags);
                 if (WasKilledDuringPlacement(index)) yield break;
-                int slot=FindFreeEnemySlot();
+                int slot=EnemySlots.FindFree();
                 if (slot<0) { onAllocationFailure?.Invoke(); yield break; }
                 // enemyCode59 uses enemyDelete without decNumEnemies; counted
                 // declarations retain their allocation even after deletion.
@@ -40,7 +40,7 @@ public sealed partial class RoomEntityManager
                 producer.Initialize(source.SubId,position,
                     room,_inventory,_saveData,_random);
                 var wrapper=new ItemDropProducerRoomEntity(producer,index);
-                RegisterEnemySlot(wrapper,slot);
+                EnemySlots.Bind(wrapper,slot);
                 yield return wrapper;
                 break;
             default:
@@ -72,7 +72,7 @@ public sealed partial class RoomEntityManager
         {
             int index = source.Kind == RoomObjectKind.ParameterEnemy ? 0 : NextKillableEnemyIndex(source.Flags);
             if (WasKilledDuringPlacement(index)) continue;
-            int slot = FindFreeEnemySlot();
+            int slot = EnemySlots.FindFree();
             if (slot < 0) { onAllocationFailure?.Invoke(); yield break; }
             Vector2 position = new(source.X,source.Y);
             if (source.Kind == RoomObjectKind.RandomEnemy)
@@ -93,7 +93,7 @@ public sealed partial class RoomEntityManager
             // object flags; its later death can still decrement a live count.
             if (source.Kind == RoomObjectKind.ParameterEnemy && entity is IRoomEnemyCounterEntity { CountsAsEnemy:true })
                 _enemyCountOffset--;
-            RegisterEnemySlot(entity,slot);
+            EnemySlots.Bind(entity,slot);
             if (entity is not null) yield return entity;
         }
     }

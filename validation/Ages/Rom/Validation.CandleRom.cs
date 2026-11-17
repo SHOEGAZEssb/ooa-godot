@@ -10,9 +10,9 @@ public sealed partial class ValidationRoot
         foreach (bool batched in new[] { false, true })
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(5, 0x27);
-            var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_enemySlots", flags)!.GetValue(_entities)!;
-            var parts = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_partSlots", flags)!.GetValue(_entities)!;
-            FailIf(slots.Count != 3 || slots.Keys.Any(entity => entity.Node is not CandleCharacter),
+            var slots = _entities.EnemySlots;
+            var parts = _entities.PartSlots;
+            FailIf(slots.OccupiedSlots().Count() != 3 || slots.OccupiedSlots().Select(occupied => occupied.Entity).Any(entity => entity.Node is not CandleCharacter),
                 "$5:$27 must admit its source three random ENEMY$55:$00 in one ordered stream.");
             Vector2 floor = (from y in Enumerable.Range(1, 6) from x in Enumerable.Range(1, 8)
                 let p = new Vector2(x * 16 + 8, y * 16 + 8)
@@ -20,33 +20,33 @@ public sealed partial class ValidationRoot
             _player.WarpTo(floor);
             typeof(Player).GetField("_enemyInvincibilityFrames", flags)!.SetValue(_player, 100000f);
             var rom = new EnemyStatusRom(_currentRoom, _saveData, _random.Calls);
-            var interactions = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_interactionSlots", flags)!.GetValue(_entities)!;
+            var interactions = _entities.InteractionSlots;
             if (!batched)
             {
                 // Declare page$d2 free in this bounded union fixture so the
                 // explosion's radius writes address the live third Candle.
                 // The separate Shooter fixture retains every room controller.
-                var reservation = interactions.Single(pair => pair.Value == 2).Key;
+                var reservation = interactions.OccupiedSlots().Single(pair => pair.Index == 2).Entity;
                 var active = (List<IRoomEntity>)typeof(RoomEntityManager).GetField("_activeEntities", flags)!.GetValue(_entities)!;
                 active.Remove(reservation);
                 typeof(RoomEntityManager).GetMethod("FreeEntity", flags)!.Invoke(_entities, [reservation]);
             }
-            var reservedInteractions = interactions.Values.ToArray();
+            var reservedInteractions = interactions.OccupiedSlots().Select(slot => slot.Index).ToArray();
             var interactionReservations = new List<(EnemyAiSlotReservation Owner, int Slot)>();
             // The bounded Candle walk declares unrelated room controllers
             // as occupied pages; their own handlers have separate regressions.
-            foreach (int slot in interactions.Values)
+            foreach (int slot in interactions.OccupiedSlots().Select(slot => slot.Index))
             {
                 int address = 0xd040 + slot * 256;
                 rom[address] = 1; rom[address + 1] = 0x1d; rom[address + 4] = 1; // INTERAC_STUB_1d
             }
             rom[0xcc08] = 0x9c; rom[0xcdd1] = 3;
-            foreach (var pair in slots)
+            foreach (var pair in slots.OccupiedSlots())
             {
-                int address = 0xd080 + pair.Value * 256;
-                rom[address] = (byte)(((pair.Value + 1) << 4) | 1); rom[address + 1] = 0x55;
-                rom.Word(address + 10, (int)(pair.Key.Node.Position.Y * 256));
-                rom.Word(address + 12, (int)(pair.Key.Node.Position.X * 256));
+                int address = 0xd080 + pair.Index * 256;
+                rom[address] = (byte)(((pair.Index + 1) << 4) | 1); rom[address + 1] = 0x55;
+                rom.Word(address + 10, (int)(pair.Entity.Node.Position.Y * 256));
+                rom.Word(address + 12, (int)(pair.Entity.Node.Position.X * 256));
             }
             var seed = _random.CaptureState(); rom[0xff94] = seed.Rng1; rom[0xff95] = seed.Rng2;
             bool frozen = true; _entities.TextActiveSource = () => frozen;
@@ -64,9 +64,9 @@ public sealed partial class ValidationRoot
                 FailIf(random.Rng1 != rom[0xff94] || random.Rng2 != rom[0xff95] || random.Calls - seed.Calls != rom.RandomCalls ||
                     _entities.RoomEnemyCount != rom[0xcdd1] || _entities.ActiveRoomDefeatBitset != rom[0xcdc1],
                     $"Candle update{update}: source RNG/count/defeat differs.");
-                foreach (var pair in slots.Where(pair => pair.Key.Node is CandleCharacter))
+                foreach (var pair in slots.OccupiedSlots().Where(pair => pair.Entity.Node is CandleCharacter))
                 {
-                    var candle = (CandleCharacter)pair.Key.Node; int address = 0xd080 + pair.Value * 256;
+                    var candle = (CandleCharacter)pair.Entity.Node; int address = 0xd080 + pair.Index * 256;
                     int timer = (int)typeof(EnemyAnimationPlayer).GetField("_frameCounter", flags)!.GetValue(candle.Animation)!;
                     FailIf(candle.State != rom[address + 4] || candle.Counter != rom[address + 6] ||
                         candle.Speed != rom[address + 16] || candle.Angle != rom[address + 9] ||
@@ -77,28 +77,28 @@ public sealed partial class ValidationRoot
                         candle.Visible != ((rom[address + 0x1a] & 128) != 0) || timer != rom[address + 0x20] ||
                         candle.AnimationParameter != rom[address + 0x21] ||
                         candle.CollisionBounds.Size != new Vector2(rom[address + 0x27] * 2, rom[address + 0x26] * 2),
-                        $"Candle slot${pair.Value:x2} update{update}, batch={batched}: runtime state/counter/angle/speed={candle.State}/{candle.Counter}/{candle.Angle}/{candle.Speed}, XY={candle.Position}, mode={candle.CollisionMode}, timer={timer}, bounds={candle.CollisionBounds.Size}, explosionSlot={candle.ExplosionSlot}; ROM={rom[address + 4]}/{rom[address + 6]}/{rom[address + 9]}/{rom[address + 16]}, XY=${rom.Word(address + 12):x4}/${rom.Word(address + 10):x4}, mode={rom[address + 0x25]}, timer={rom[address + 0x20]}, bounds={rom[address + 0x26]}/{rom[address + 0x27]}.");
+                        $"Candle slot${pair.Index:x2} update{update}, batch={batched}: runtime state/counter/angle/speed={candle.State}/{candle.Counter}/{candle.Angle}/{candle.Speed}, XY={candle.Position}, mode={candle.CollisionMode}, timer={timer}, bounds={candle.CollisionBounds.Size}, explosionSlot={candle.ExplosionSlot}; ROM={rom[address + 4]}/{rom[address + 6]}/{rom[address + 9]}/{rom[address + 16]}, XY=${rom.Word(address + 12):x4}/${rom.Word(address + 10):x4}, mode={rom[address + 0x25]}, timer={rom[address + 0x20]}, bounds={rom[address + 0x26]}/{rom[address + 0x27]}.");
                 }
-                FailIf(parts.Count(pair => pair.Key.Node is CandleFlame) != Enumerable.Range(0, 16)
+                FailIf(parts.OccupiedSlots().Count(pair => pair.Entity.Node is CandleFlame) != Enumerable.Range(0, 16)
                     .Count(slot => rom[0xd0c0 + slot * 256] != 0 && rom[0xd0c1 + slot * 256] == 0x36),
                     $"Candle PART$36 allocation/lifetime differs at update{update}.");
-                foreach (var pair in parts.Where(pair => pair.Key.Node is CandleFlame))
+                foreach (var pair in parts.OccupiedSlots().Where(pair => pair.Entity.Node is CandleFlame))
                 {
-                    var flame = (CandleFlame)pair.Key.Node; int address = 0xd0c0 + pair.Value * 256;
+                    var flame = (CandleFlame)pair.Entity.Node; int address = 0xd0c0 + pair.Index * 256;
                     var animation = (EnemyAnimationPlayer)typeof(CandleFlame).GetField("_animation", flags)!.GetValue(flame)!;
                     int timer = (int)typeof(EnemyAnimationPlayer).GetField("_frameCounter", flags)!.GetValue(animation)!;
                     FailIf(rom[address + 1] != 0x36 || flame.State != rom[address + 4] ||
                         flame.Position != new Vector2(rom[address + 13], rom[address + 11]) ||
                         flame.ZHigh != unchecked((sbyte)rom[address + 15]) || timer != rom[address + 0x20] ||
                         flame.AnimationParameter != rom[address + 0x21] || flame.Visible != ((rom[address + 0x1a] & 128) != 0),
-                        $"Candle PART$36 slot${pair.Value:x2} update{update}: state/XY/timer={flame.State}/{flame.Position}/{timer}, native={rom[address + 4]}/{rom[address + 13]},{rom[address + 11]}/{rom[address + 0x20]}.");
+                        $"Candle PART$36 slot${pair.Index:x2} update{update}: state/XY/timer={flame.State}/{flame.Position}/{timer}, native={rom[address + 4]}/{rom[address + 13]},{rom[address + 11]}/{rom[address + 0x20]}.");
                 }
                 update++;
             }
             void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: Compare);
             Step(3); frozen = false; Step(130);
-            var target = (CandleCharacter)slots.Single(pair => pair.Value == 0).Key.Node;
-            var adapter = (CandleRoomEntity)slots.Single(pair => pair.Value == 0).Key;
+            var target = (CandleCharacter)slots.OccupiedSlots().Single(pair => pair.Index == 0).Entity.Node;
+            var adapter = (CandleRoomEntity)slots.OccupiedSlots().Single(pair => pair.Index == 0).Entity;
             rom.HitWithSword(ItemCollisionType.L1Sword, 1);
             FailIf(!adapter.ApplySwordHit(target.CollisionBounds, target.Position.Floor() - Vector2.Right,
                 1, EnemyKnockbackStrength.Low, new List<RoomEntitySpawn>()), "Candle sword collision must bump without damage.");
@@ -107,7 +107,7 @@ public sealed partial class ValidationRoot
             if (batched)
                 for (int slot = 0; slot < 16; slot++)
                 {
-                    var reservation = new EnemyAiSlotReservation(); parts.Add(reservation, slot);
+                    var reservation = new EnemyAiSlotReservation(); parts.Bind(reservation, slot);
                     partReservations.Add((reservation, slot));
                     int address = 0xd0c0 + slot * 256;
                     rom[address] = 1; rom[address + 1] = 0x0a; rom[address + 4] = 1; // partCodeNil: RET
@@ -126,7 +126,7 @@ public sealed partial class ValidationRoot
                 Step(3);
                 foreach (var pair in partReservations)
                 {
-                    parts.Remove(pair.Owner); pair.Owner.Node.Free();
+                    parts.Release(pair.Owner); pair.Owner.Node.Free();
                     int address = 0xd0c0 + pair.Slot * 256;
                     for (int offset = 0; offset < 64; offset++) rom[address + offset] = 0;
                 }
@@ -142,9 +142,9 @@ public sealed partial class ValidationRoot
             if (batched)
             {
                 for (int slot = 2; slot < 16; slot++)
-                    if (!interactions.ContainsValue(slot))
+                    if (!(interactions.At(slot) is not null))
                     {
-                        var reservation = new EnemyAiSlotReservation(); interactions.Add(reservation, slot);
+                        var reservation = new EnemyAiSlotReservation(); interactions.Bind(reservation, slot);
                         interactionReservations.Add((reservation, slot));
                     }
                 Vector2 stopped = target.Position;
@@ -155,7 +155,7 @@ public sealed partial class ValidationRoot
                     "Full INTERACTION pool must retain Candle's retry counter without movement or animation advancement.");
                 foreach (var pair in interactionReservations)
                 {
-                    interactions.Remove(pair.Owner); pair.Owner.Node.Free();
+                    interactions.Release(pair.Owner); pair.Owner.Node.Free();
                     rom[0xd040 + pair.Slot * 256] = 0;
                 }
                 interactionReservations.Clear();
@@ -163,14 +163,14 @@ public sealed partial class ValidationRoot
             Step(1); FailIf(target.State != 14 || target.Visible || !target.CollisionEnabled,
                 "Candle must retain collision while its allocated INTERAC$56 supplies the visible explosion.");
             FailIf(rom.Word(0xd096) != 0xd040 + target.ExplosionSlot * 256,
-                $"Candle explosion relatedObj1 must retain the original live interaction page: runtime={target.ExplosionSlot}, native=${rom.Word(0xd096):x4}, reservations={string.Join(',', interactions.Values)}.");
+                $"Candle explosion relatedObj1 must retain the original live interaction page: runtime={target.ExplosionSlot}, native=${rom.Word(0xd096):x4}, reservations={string.Join(',', interactions.OccupiedSlots().Select(slot => slot.Index))}.");
             Step(40);
             if (!batched)
                 FailIf(_entities.Entities<CandleCharacter>().Single(candle => candle.CollisionBounds.Size == new Vector2(24, 24)).State == 14 ||
                     target.CollisionBounds.Size != new Vector2(12, 12),
                     "candle_stateE's retained H must enlarge the live third enemy on page$d2, leaving the invisible owner at its original radius6.");
             FailIf(!target.IsDead || !target.ExplosionCompleted || _entities.RoomEnemyCount != 2 ||
-                _entities.ActiveRoomDefeatBitset != 2 || parts.Count != 0 ||
+                _entities.ActiveRoomDefeatBitset != 2 || parts.OccupiedSlots().Count() != 0 ||
                 _saveData.ReadWramByte(AgesWramAddress.wTotalEnemiesKilled) != kills,
                 "Candle explosion must mark its original defeat index, decrement only room count, release flame, and avoid enemyDie/kill counters.");
             _entities.LoadRoom(5, _currentRoom);

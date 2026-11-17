@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
                     var filler = new InteractionSlotValidationEntity(puff, _ => { });
                     _entities.AddEntity(filler); fillers.Add(filler);
                 }
-                var last = fillers.OrderBy(filler => _entities.NativeInteractionSlot(filler)).Last();
+                var last = fillers.OrderBy(filler => _entities.InteractionSlots.RequireIndex(filler)).Last();
                 last.Finished = true;
                 var actor = new RaftInteractionRoomEntity(new RaftInteractionSpawn(new(120, 88), 1, 0xa7, Direction: 0),
                     _currentRoom, new RaftDatabase().Behavior, _saveData, _runtimeState, _entities);
@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
             _entities.Clear();
             var waiting = CreateInLastFreeSlot();
             Step(); Step(16);
-            int waitingSlot = _entities.NativeInteractionSlot(waiting);
+            int waitingSlot = _entities.InteractionSlots.RequireIndex(waiting);
             FailIf(waitingSlot != 15, "Waiting debug snapshot must exercise saved slot$df, not default first-free$d2.");
             var animation = SomariaPrivate<EnemyAnimationPlayer>(waiting, "_animation");
             FailIf(animation.FrameIndex != 1 || animation.RemainingUpdates != 16 || !waiting.Visible,
@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
                 RestoreDebugSavestate(waitingState);
                 waiting = _entities.Entities<RaftInteractionRoomEntity>().Single();
                 animation = SomariaPrivate<EnemyAnimationPlayer>(waiting, "_animation");
-                FailIf(_entities.NativeInteractionSlot(waiting) != waitingSlot || animation.FrameIndex != 1 ||
+                FailIf(_entities.InteractionSlots.RequireIndex(waiting) != waitingSlot || animation.FrameIndex != 1 ||
                     animation.RemainingUpdates != 16 || !waiting.Visible || _entities.RaftSpecialObjectPresent ||
                     !waitingBytes.SequenceEqual(Enumerable.Range(0xd040 + waitingSlot * 0x100, 0x40).Select(_runtimeState.ReadWramByte)),
                     "Waiting raft restore must bind its saved physical slot/cursor without allocating a placed duplicate.");
@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
             Step(2); // state0, then mount the already-bound D1 without resetting it.
             FailIf(parent.State != 2 || _entities.Entities<RaftRoomEntity>().Single() != body,
                 "A second source interaction must preserve the existing D1 body and retain its own state2 slot.");
-            int parentSlot = _entities.NativeInteractionSlot(parent);
+            int parentSlot = _entities.InteractionSlots.RequireIndex(parent);
             int parentAt = 0xd040 + parentSlot * 0x100;
             byte[] parentBytes = Enumerable.Range(parentAt, 0x40).Select(_runtimeState.ReadWramByte).ToArray();
             _runtimeState.SetField("wDisabledObjects", 2);
@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
                 body = _entities.Entities<RaftRoomEntity>().Single();
                 parent = _entities.Entities<RaftInteractionRoomEntity>().Single();
                 FailIf(!_player.RaftRideActive || !body.LinkRiding || !body.Visible ||
-                    parent.State != 2 || _entities.NativeInteractionSlot(parent) != parentSlot ||
+                    parent.State != 2 || _entities.InteractionSlots.RequireIndex(parent) != parentSlot ||
                     !parentBytes.SequenceEqual(Enumerable.Range(parentAt, 0x40).Select(_runtimeState.ReadWramByte)) ||
                     !_entities.CanCaptureDebugState ||
                     !bodyBytes.SequenceEqual(Enumerable.Range(0xd100, 0x40).Select(_runtimeState.ReadWramByte)),

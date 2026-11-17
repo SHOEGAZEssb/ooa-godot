@@ -7,6 +7,7 @@ internal sealed class EyePuzzleExitRoomEntity(OracleRuntimeState memory, Vector2
     : IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public Node2D? PresentationNode => null;
     public bool Finished { get; private set; }
     public bool UpdatesDuringDialogue => true;

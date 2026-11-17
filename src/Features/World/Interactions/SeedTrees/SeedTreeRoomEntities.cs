@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class SeedTreeControllerRoomEntity(
     SeedTreeController controller)
     : RoomEntityAdapter<SeedTreeController>(
-        controller, controller.SetTransitionDrawOffset),
+        controller, controller.SetTransitionDrawOffset, NativeObjectPool.None),
         IFixedRoomEntity, IRoomEntityLifetime,
         IScreenTransitionPreloadRoomEntity
 {
@@ -22,7 +22,7 @@ internal sealed class SeedTreeControllerRoomEntity(
 
 internal sealed class SeedOnTreeRoomEntity(SeedOnTree seed)
     : RoomEntityAdapter<SeedOnTree>(
-        seed, seed.SetTransitionDrawOffset),
+        seed, seed.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, IRoomEntityLifetime,
         ILinkSwordCollectibleRoomEntity
 {

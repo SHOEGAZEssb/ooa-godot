@@ -20,12 +20,12 @@ public partial class ValidationRoot
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
             rom[0xd240] = 1; rom[0xd241] = 0xdc; rom[0xd242] = 0x12; rom[0xd24b] = 0x13;
             rom[0xd0c0] = 1; rom[0xd0c1] = 3; rom[0xd0cb] = 104; rom[0xd0cd] = 24;
-            const BindingFlags flags = BindingFlags.Instance|BindingFlags.NonPublic;
-            var slots = (Dictionary<IRoomEntity,int>)typeof(RoomEntityManager).GetField("_partSlots",flags)!.GetValue(_entities)!;
+
+            var slots = _entities.PartSlots;
             var reservations = new List<EnemyAiSlotReservation>();
             for (int index = 1; index < 16; index++)
             {
-                var reservation = new EnemyAiSlotReservation(); reservations.Add(reservation); slots.Add(reservation,index);
+                var reservation = new EnemyAiSlotReservation(); reservations.Add(reservation); slots.Bind(reservation,index);
                 int address = 0xd0c0+index*0x100;
                 rom[address] = 1; rom[address+1] = 0x0a; rom[address+4] = 1; // partCodeNil: RET.
             }
@@ -53,7 +53,7 @@ public partial class ValidationRoot
                 _dialogue.ShowGameplayMessage("Full bridge PART pool",120); rom[0xcba0] = 1;
                 Step(3);
                 FailIf(controller.Finished || sounds.Requests.Any(),"Failed bridge allocation must retry silently even under text.");
-                slots.Remove(reservations[0]); reservations[0].Node.Free(); reservations.RemoveAt(0);
+                slots.Release(reservations[0]); reservations[0].Node.Free(); reservations.RemoveAt(0);
                 for (int offset = 0; offset < 0x40; offset++) rom[0xd1c0+offset] = 0;
                 Step();
                 FailIf(!controller.Finished || rom[0xd1c4] != 0,"Successful controller retry must allocate a pending bridge after the PART pass.");
@@ -62,7 +62,7 @@ public partial class ValidationRoot
             }
             finally
             {
-                foreach (var reservation in reservations) { slots.Remove(reservation); reservation.Node.Free(); }
+                foreach (var reservation in reservations) { slots.Release(reservation); reservation.Node.Free(); }
                 for (int index = 2; index < 16; index++) rom[0xd0c0+index*0x100] = 0;
             }
             _dialogue.Close(); rom[0xcba0] = 0;

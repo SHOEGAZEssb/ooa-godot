@@ -56,19 +56,19 @@ public sealed partial class ValidationRoot
                 foreach(var actor in _entities.EntityAdapters<ImpaCreditsRoomEntity>())CheckActor(actor.Actor);
                 foreach(var actor in _entities.EntityAdapters<ZeldaEndingRoomEntity>())
                 {
-                    CheckActor(actor.Actor);int at=0xd040+_entities.NativeInteractionSlot(actor)*256;
+                    CheckActor(actor.Actor);int at=0xd040+_entities.InteractionSlots.RequireIndex(actor)*256;
                     FailIf(actor.PrecisePosition!=new Vector2(rom.Word(at+12)/256f,rom.Word(at+10)/256f),"Reunion Zelda must retain native movement fractions.");
                 }
                 foreach(var actor in _entities.EntityAdapters<DinRoomEntity>())
                 {
-                    CheckActor(actor.Actor);int at=0xd040+_entities.NativeInteractionSlot(actor)*256;
+                    CheckActor(actor.Actor);int at=0xd040+_entities.InteractionSlots.RequireIndex(actor)*256;
                     FailIf(actor.Substate!=rom[at+5]||actor.Counter!=rom[at+6]||actor.ZFixed!=unchecked((short)rom.Word(at+14))||actor.SpeedZ!=unchecked((short)rom.Word(at+20)),
                         $"Reunion Din update{update}: substate/counter/Z/speedZ differs.");
                 }
                 foreach(var heart in _entities.EntityAdapters<KissHeartRoomEntity>())
                 {
                     sawKiss=true;CheckActor(heart.Actor);
-                    int at=0xd040+_entities.NativeInteractionSlot(heart)*256,pointer=rom.Word(at+0x1e);
+                    int at=0xd040+_entities.InteractionSlots.RequireIndex(heart)*256,pointer=rom.Word(at+0x1e);
                     int count=ValidationRom.LoadCleanUs().Span[0x14*0x4000+(pointer&0x3fff)];
                     if(count!=0&&heartFrames.Add(heart.Subid*65536+pointer))
                         CompareInteractionSpritePixelsRom(rom,heart.Actor,at,count,$"Reunion kiss-heart${heart.Subid:x2},update{update}");

@@ -63,7 +63,7 @@ public partial class ValidationRoot
 
     private void ValidateCrownDungeonBallChainRoom()
     {
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+
         var random = CaptureOracleRandomForValidation();
         foreach (bool batch in new[] { false, true })
         {
@@ -82,8 +82,8 @@ public partial class ValidationRoot
             var parts = _entities.Entities<SpikedBallPart>();
             FailIf(parts.Count != 4 || !parts.Select(p => p.SubId).SequenceEqual(new[] { 0,1,2,3 }),
                 "$4b must allocate the head and three links in original native part order.");
-            var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_partSlots", flags)!.GetValue(_entities)!;
-            FailIf(!_entities.EntityAdapters<SpikedBallRoomEntity>().Select(p => slots[p]).SequenceEqual(new[] { 0,1,2,3 }),
+            var slots = _entities.PartSlots;
+            FailIf(!_entities.EntityAdapters<SpikedBallRoomEntity>().Select(p => slots.RequireIndex(p)).SequenceEqual(new[] { 0,1,2,3 }),
                 "$4:$a0 head and links must occupy four separate native slots $d0-$d3.");
             var head = parts[0];
             Step(89);

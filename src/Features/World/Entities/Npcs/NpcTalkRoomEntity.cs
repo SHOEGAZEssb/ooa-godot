@@ -2,8 +2,8 @@
 namespace Oracles;
 
 // Event owners advance the actor; this adapter only supplies blocking and talk selection.
-internal class NpcTalkRoomEntity(NpcCharacter npc, bool scriptSensitive = false)
-    : RoomEntityAdapter<NpcCharacter>(npc, npc.SetTransitionDrawOffset),
+internal class NpcTalkRoomEntity(NpcCharacter npc, NativeObjectPool nativePool, bool scriptSensitive = false)
+    : RoomEntityAdapter<NpcCharacter>(npc, npc.SetTransitionDrawOffset, nativePool),
         IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity
 {
     public NpcCharacter Npc => Entity;

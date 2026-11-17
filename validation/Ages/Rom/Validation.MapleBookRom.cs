@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
             _player.WarpTo(maple.Position);
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, (int)_player.Position.X, (int)_player.Position.Y);
             FillInteractionAdmissionPool(native, free);
-            int occupied = InteractionAdmissionPool.Count;
+            int occupied = InteractionAdmissionPool.OccupiedSlots().Count();
             native[0xd100] = 1; native[0xd101] = 0x0e;
             native[0xd10b] = (byte)maple.Position.Y; native[0xd10d] = (byte)maple.Position.X;
             native[0xffae] = 0; native[0xffaf] = 0xd1;
@@ -35,10 +35,10 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(1, Vector2.Zero, batched: batched);
             FailIf(maple.Stage != MapleEncounterStage.Recoiling ||
                 ((_saveData.MapleState & 0x10) != 0) != (NativeAdmissionChildren(native, 0xa5, 0).Length != 0) ||
-                InteractionAdmissionPool.Count != occupied + free,
-                $"Maple INTERAC $a5 checked admission/flag differs: free={free}, slots={InteractionAdmissionPool.Count}/{occupied + free}, MapleState=${_saveData.MapleState:x2}, native=${native[0xc644]:x2}.");
+                InteractionAdmissionPool.OccupiedSlots().Count() != occupied + free,
+                $"Maple INTERAC $a5 checked admission/flag differs: free={free}, slots={InteractionAdmissionPool.OccupiedSlots().Count()}/{occupied + free}, MapleState=${_saveData.MapleState:x2}, native=${native[0xc644]:x2}.");
             _entities.Clear();
-            FailIf(InteractionAdmissionPool.Count != 0, "Maple cancellation must release the book and every declared interaction reservation.");
+            FailIf(InteractionAdmissionPool.OccupiedSlots().Count() != 0, "Maple cancellation must release the book and every declared interaction reservation.");
         }
     }
 

@@ -81,7 +81,7 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
                     case "scriptHelp.subrosianFunc_58ac":
                     case "scriptHelp.subrosianFunc_58b1":
                         int address = args[0].EndsWith("58ac", StringComparison.Ordinal) ? 0xcfde : 0xcfdc;
-                        _session.Memory.SetWramByte(address, (byte)(0xd0 + _session.Entities.NativeInteractionSlot(_owner)));
+                        _session.Memory.SetWramByte(address, (byte)(0xd0 + _session.Entities.InteractionSlots.RequireIndex(_owner)));
                         _session.Memory.SetWramByte(address + 1, 0x58); return;
                     case "scriptHelp.faceOppositeDirectionAsLink":
                         _owner.SetAnimation((ScriptPlayer.FacingVector == Vector2I.Up ? 0 : ScriptPlayer.FacingVector == Vector2I.Right ? 1 : ScriptPlayer.FacingVector == Vector2I.Down ? 2 : 3) ^ 2); return;

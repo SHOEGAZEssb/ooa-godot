@@ -5,6 +5,7 @@ internal sealed class PalaceButtonRoomEntity(RoomEntityManager owner, RoomSessio
     : IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
       IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public Node2D Node { get; } = new() { Position = record.Position, Visible = false };
     internal int State { get; private set; }
     internal int Counter { get; private set; }

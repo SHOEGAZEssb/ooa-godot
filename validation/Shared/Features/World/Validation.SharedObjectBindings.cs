@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
             native[0xff94]=seed.Rng1; native[0xff95]=seed.Rng2; native[0xcc05]=2; native[0xcc85]=0; native[0xcc8a]=4;
             for (int slot=0; slot<12; slot++)
             {
-                entities.RegisterEnemySlot(null,slot);
+                entities.EnemySlots.Bind(null,slot);
                 native[0xd080+slot*256]=1; native[0xd084+slot*256]=8;
             }
             var data=NativeObjectStreamDatabase.For(rooms.AssetRoot);

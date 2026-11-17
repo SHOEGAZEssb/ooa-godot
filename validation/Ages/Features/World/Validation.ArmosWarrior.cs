@@ -12,27 +12,27 @@ public sealed partial class ValidationRoot
 
     private void RunArmosWarriorFight(bool batch, bool reserveSlots)
     {
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+
         void Step(int count = 1, Vector2 movement = default, bool fire = false) =>
             StepGameplayUpdates(count, movement, fire ? ["attack"] : [], fire ? ["attack"] : [], batched: batch);
-        var reservedEnemies = (HashSet<int>)typeof(RoomEntityManager).GetField("_reservedEnemySlots", flags)!.GetValue(_entities)!;
-        var partSlots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_partSlots", flags)!.GetValue(_entities)!;
+        var reservedEnemies = _entities.EnemySlots;
+        var partSlots = _entities.PartSlots;
         List<IRoomEntity> ReserveParts()
         {
             var reservations = new List<IRoomEntity>();
             for (int slot = 0; slot < 16; slot++)
             {
-                if (partSlots.Values.Contains(slot)) continue;
+                if (partSlots.OccupiedSlots().Select(slot => slot.Index).Contains(slot)) continue;
                 var reservation = new ArmosSlotReservation();
                 reservations.Add(reservation);
-                partSlots.Add(reservation, slot);
+                partSlots.Bind(reservation, slot);
             }
             return reservations;
         }
         void ReleaseParts(List<IRoomEntity> reservations)
         {
             foreach (var reservation in reservations)
-            { partSlots.Remove(reservation); reservation.Node.Free(); }
+            { partSlots.Release(reservation); reservation.Node.Free(); }
         }
         for (int i = 0; i < 11; i++) _inventory.GiveTreasure(TreasureId.HeartContainer, 4);
         _saveData.SetRoomFlag(4, 0x80, 0xff, false);
@@ -48,15 +48,14 @@ public sealed partial class ValidationRoot
         {
             var spawner = _entities.Entities<ArmosWarriorActor>().Single();
             var reservations = new List<int>();
-            for (int slot = 0; slot < 16 && reservedEnemies.Count < 14; slot++)
-                if (reservedEnemies.Add(slot)) reservations.Add(slot);
+            for (int slot = 0; slot < 16 && reservedEnemies.ReservedCount < 14; slot++)
+                if (reservedEnemies.Reserve(slot)) reservations.Add(slot);
             Step(3);
             FailIf(spawner.State != 1 || spawner.IsDead || _entities.Entities<ArmosWarriorActor>().Count != 1,
                 "Armos spawner must wait with fewer than three free enemy slots, preserving its counted slot.");
-            foreach (int slot in reservations) reservedEnemies.Remove(slot);
-            var enemySlots = (Dictionary<IRoomEntity,int>)typeof(RoomEntityManager).GetField("_enemySlots",flags)!.GetValue(_entities)!;
-            int spawnerSlot = enemySlots.Single(pair=>pair.Key.Node==spawner).Value;
-            int[] childSlots = Enumerable.Range(0,16).Except(reservedEnemies).Take(3).ToArray();
+            foreach (int slot in reservations) reservedEnemies.Release(slot);
+            int spawnerSlot = reservedEnemies.OccupiedSlots().Single(pair=>pair.Entity.Node==spawner).Index;
+            int[] childSlots = Enumerable.Range(0,16).Except(reservedEnemies.ReservedSlots()).Take(3).ToArray();
             int randomBefore = _entities.RandomCalls;
             Step();
             // Source spawns all three children before deleting the spawner.

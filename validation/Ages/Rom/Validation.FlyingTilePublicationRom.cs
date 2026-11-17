@@ -19,12 +19,12 @@ public sealed partial class ValidationRoot
             _runtimeState.SetWramByte(AgesWramAddress.wScrollMode,0);
             var before=new PartMovementScratchProbe(()=>
             {for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));});
-            _entities.RegisterEnemySlot(before,0);_entities.AddEntity(before);
+            _entities.EnemySlots.Bind(before,0);_entities.AddEntity(before);
             var data=EnemyDatabase.For(AgesGameContent.AssetRoot);var actor=_entities.Spawn<FlyingTileCharacter>(
                 new FlyingTileSpawn(data.ImportedEnemy(0x52,0),start,true));
             var observedCapture = new MovementScratchCapture(_runtimeState);int updates=0,moves=0;
             var after=new PartMovementScratchProbe(observedCapture.Capture);
-            _entities.RegisterEnemySlot(after,15);_entities.AddEntity(after);
+            _entities.EnemySlots.Bind(after,15);_entities.AddEntity(after);
             var seed=_random.CaptureState();var native=new EnemyStatusRom(_currentRoom,_saveData,seed.Calls);
             native[0xff94]=seed.Rng1;native[0xff95]=seed.Rng2;
             native[0xcc08]=ValidationRom.LoadCleanUs().Span[0xfdd4b+0x52*4];

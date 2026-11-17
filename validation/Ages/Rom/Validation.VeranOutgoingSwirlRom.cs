@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
             rom[0xd080]=1;rom[0xd081]=2;rom[0xd08b]=64;rom[0xd08d]=120;rom[0xcdd1]=1;
             rom[0xcd16]=0;rom[0xcd17]=0xd0;Vector2 camera=-_entities.ToScreen(Vector2.Zero);rom[0xffaa]=(byte)camera.Y;rom[0xffac]=(byte)camera.X;
             int update=0,generation=0,hold=0;var sounds=_sound.AttachPlayRequestAudit();bool sawText=false;
-            var parts=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_partSlots");
+            var parts=_entities.PartSlots;
             var seen=new HashSet<int>();
             void Compare()
             {
@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
                     "Outgoing swirl allocation/deletion must retain native PART slot count.");
                 foreach(var bead in beads)
                 {
-                    int at=0xd0c0+parts[bead]*256;
+                    int at=0xd0c0+parts.RequireIndex(bead)*256;
                     FailIf(bead.Index!=rom[at+3]||bead.Initialized!=(rom[at+4]!=0)||bead.Delay!=rom[at+7]||
                         bead.Duration!=rom[at+6]||bead.Visible!=((rom[at+26]&128)!=0)||
                         bead.PrecisePosition!=new Vector2(rom.Word(at+12)/256f,rom.Word(at+10)/256f),

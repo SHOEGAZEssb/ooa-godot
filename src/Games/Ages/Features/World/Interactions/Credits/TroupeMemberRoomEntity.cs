@@ -6,6 +6,7 @@ namespace Oracles;
 internal sealed class TroupeMemberRoomEntity(BlackTowerEndingDatabase data,int subid,Vector2 position) :
     IRoomEntity,IFixedRoomEntity,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     internal NpcCharacter Actor {get;}=data.Actor(0x6b,subid,position);
     private bool _initialized;
     public Node2D Node=>Actor;

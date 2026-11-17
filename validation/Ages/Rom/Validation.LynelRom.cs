@@ -90,22 +90,22 @@ public sealed partial class ValidationRoot
                 where !_collision.Collides(p) && _currentRoom.GetTerrainInfo(p).Hazard == HazardType.None select p).First();
             _player.WarpTo(floor);
             typeof(Player).GetField("_enemyInvincibilityFrames", flags)!.SetValue(_player, 100000f);
-            var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_enemySlots", flags)!.GetValue(_entities)!;
-            var parts = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_partSlots", flags)!.GetValue(_entities)!;
+            var slots = _entities.EnemySlots;
+            var parts = _entities.PartSlots;
             FailIf(_entities.Entities<LynelCharacter>().Count != 1 || _entities.Entities<LynelCharacter>()[0].Record.SubId != spec.Subid ||
                 _entities.Entities<ArrowDarknutCharacter>().Count != 1, $"Room1:${spec.Room:x2} must allocate its source Lynel and Darknut together.");
             var rom = new EnemyStatusRom(_currentRoom, _saveData, _random.Calls);
             rom[0xcc08] = 0x95; rom[0xcc0a] = 0x98; rom[0xcc0c] = 0x8e;
             rom[0xcdd1] = 2;
-            foreach (var pair in slots)
+            foreach (var pair in slots.OccupiedSlots())
             {
-                int address = 0xd080 + pair.Value * 256;
-                bool lynel = pair.Key.Node is LynelCharacter;
-                rom[address] = (byte)(((pair.Value + 1) << 4) | 1);
+                int address = 0xd080 + pair.Index * 256;
+                bool lynel = pair.Entity.Node is LynelCharacter;
+                rom[address] = (byte)(((pair.Index + 1) << 4) | 1);
                 rom[address + 1] = (byte)(lynel ? 0x0d : 0x21);
                 rom[address + 2] = (byte)spec.Subid;
-                rom.Word(address + 10, (int)(pair.Key.Node.Position.Y * 256));
-                rom.Word(address + 12, (int)(pair.Key.Node.Position.X * 256));
+                rom.Word(address + 10, (int)(pair.Entity.Node.Position.Y * 256));
+                rom.Word(address + 12, (int)(pair.Entity.Node.Position.X * 256));
             }
             var seed = _random.CaptureState(); rom[0xff94] = seed.Rng1; rom[0xff95] = seed.Rng2;
             int gate = 1, update = 0, shots = 0;
@@ -118,9 +118,9 @@ public sealed partial class ValidationRoot
                 rom[0xcc8a] = (byte)(gate == 2 ? 4 : 0);
                 rom[0xc4ab] = (byte)(gate == 3 ? 1 : 0);
                 rom.Update(_entities.FrameCounter, _player.Position);
-                foreach (var pair in slots.Where(pair => pair.Key.Node is LynelCharacter))
+                foreach (var pair in slots.OccupiedSlots().Where(pair => pair.Entity.Node is LynelCharacter))
                 {
-                    var enemy = (LynelCharacter)pair.Key.Node; int address = 0xd080 + pair.Value * 256;
+                    var enemy = (LynelCharacter)pair.Entity.Node; int address = 0xd080 + pair.Index * 256;
                     int timer = (int)typeof(EnemyAnimationPlayer).GetField("_frameCounter", flags)!.GetValue(enemy.Animation)!;
                     FailIf(enemy.State != rom[address + 4] || enemy.Counter != rom[address + 6] || enemy.Angle != rom[address + 9] ||
                         enemy.Speed != rom[address + 16] || timer != rom[address + 0x20] ||
@@ -129,19 +129,19 @@ public sealed partial class ValidationRoot
                 }
                 FailIf(RandomDiffers(seed, rom[0xff94], rom[0xff95], rom.RandomCalls),
                     $"Lynel/Darknut shared RNG differs at gameplay update{update} in room1:${spec.Room:x2}.");
-                foreach (var pair in parts.Where(pair => pair.Key is LynelBeamRoomEntity))
+                foreach (var pair in parts.OccupiedSlots().Where(pair => pair.Entity is LynelBeamRoomEntity))
                 {
-                    var beam = (LynelBeamRoomEntity)pair.Key; int address = 0xd0c0 + pair.Value * 256;
+                    var beam = (LynelBeamRoomEntity)pair.Entity; int address = 0xd0c0 + pair.Index * 256;
                     FailIf(rom[address] == 0 || rom[address + 1] != 0x1b || beam.State != rom[address + 4] ||
                         beam.Angle != rom[address + 9] || beam.Palette != (rom[address + 0x1c] & 7) ||
                         beam.Position != new Vector2(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f) ||
                         beam.CollisionBounds.Size != new Vector2(rom[address + 0x27] * 2, rom[address + 0x26] * 2),
-                        $"PART$1b slot${pair.Value:x2}, update{update}: runtime={beam.State}/{beam.Angle}/{beam.Palette}/{beam.Position}/{beam.CollisionBounds.Size}; ROM={rom[address + 4]}/{rom[address + 9]}/{rom[address + 0x1c]}/${rom.Word(address + 12):x4},${rom.Word(address + 10):x4}.");
+                        $"PART$1b slot${pair.Index:x2}, update{update}: runtime={beam.State}/{beam.Angle}/{beam.Palette}/{beam.Position}/{beam.CollisionBounds.Size}; ROM={rom[address + 4]}/{rom[address + 9]}/{rom[address + 0x1c]}/${rom.Word(address + 12):x4},${rom.Word(address + 10):x4}.");
                     shots++;
                 }
-                FailIf(parts.Count(pair => pair.Key is LynelBeamRoomEntity) != Enumerable.Range(0, 16)
+                FailIf(parts.OccupiedSlots().Count(pair => pair.Entity is LynelBeamRoomEntity) != Enumerable.Range(0, 16)
                     .Count(slot => rom[0xd0c0 + slot * 256] != 0 && rom[0xd0c1 + slot * 256] == 0x1b),
-                    $"Lynel beam allocation/lifetime differs in room1:${spec.Room:x2} at update{update}: runtime={parts.Count(pair => pair.Key is LynelBeamRoomEntity)}, native={Enumerable.Range(0, 16).Count(slot => rom[0xd0c0 + slot * 256] != 0 && rom[0xd0c1 + slot * 256] == 0x1b)}.");
+                    $"Lynel beam allocation/lifetime differs in room1:${spec.Room:x2} at update{update}: runtime={parts.OccupiedSlots().Count(pair => pair.Entity is LynelBeamRoomEntity)}, native={Enumerable.Range(0, 16).Count(slot => rom[0xd0c0 + slot * 256] != 0 && rom[0xd0c1 + slot * 256] == 0x1b)}.");
                 update++;
             }
             void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: spec.Batched, afterUpdate: Compare);

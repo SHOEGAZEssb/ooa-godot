@@ -9,7 +9,7 @@ internal sealed class DeathPuffRoomEntity(
     OracleSaveData? saveData,
     bool decrementsRoomCount,
     bool dropsItem = true)
-    : RoomEntityAdapter<EnemyDeathPuffEffect>(puff, puff.SetTransitionDrawOffset),
+    : RoomEntityAdapter<EnemyDeathPuffEffect>(puff, puff.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity,
         IRoomEnemyOutcomeSource, IRoomPartReplacementSource,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,

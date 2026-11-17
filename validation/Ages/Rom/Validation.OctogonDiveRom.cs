@@ -50,19 +50,19 @@ public sealed partial class ValidationRoot
             for (int i = 0; i < shared.Length; i++) rom[0xcfd0+i] = shared[i];
             byte[] headers = [0xc8,0xc9,0xca,0x8e,0xa5,0x8f,0xa7];
             for (int i = 0; i < headers.Length; i++) rom[0xcc08+i*2] = headers[i];
-            var enemySlots = SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_enemySlots");
-            var main = enemySlots.Single(); int p = 0xd080+main.Value*256;
+            var enemySlots = _entities.EnemySlots;
+            var main = enemySlots.OccupiedSlots().Single(); int p = 0xd080+main.Index*256;
             rom[p] = 1; rom[p+1] = 0x7d;
-            rom[p+11] = (byte)main.Key.Node.Position.Y; rom[p+13] = (byte)main.Key.Node.Position.X;
+            rom[p+11] = (byte)main.Entity.Node.Position.Y; rom[p+13] = (byte)main.Entity.Node.Position.X;
             rom[0xcdd1] = 1;
             int heldBefore = 0, update = 0, loads = 0;
             var checkedTextures = new HashSet<(ulong, int)>();
             var checkedOamTextures = new HashSet<(ulong, string, int)>();
             void CompareBoss()
             {
-                foreach (var pair in enemySlots.Where(pair => pair.Key.Node is OctogonCharacter))
+                foreach (var pair in enemySlots.OccupiedSlots().Where(pair => pair.Entity.Node is OctogonCharacter))
                 {
-                    var actor = (OctogonCharacter)pair.Key.Node; int a = 0xd080+pair.Value*256;
+                    var actor = (OctogonCharacter)pair.Entity.Node; int a = 0xd080+pair.Index*256;
                     ValidateOctogonDrawTexture(actor,rom[a+0x1c]&7,checkedTextures);
                     if (!actor.ShellForm && actor.Visible)
                         ValidateOctogonOamTexture(actor,actor.CurrentDrawTexture,OctogonNativeOam(rom.Word(a+0x1e)),

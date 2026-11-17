@@ -6,6 +6,7 @@ internal sealed partial class PuzzleTrapResetRoomEntity(PuzzleTrapResetRecord da
         IFixedRoomEntity, IPlayerRestriction, IUpdatesDuringDialogueRoomEntity,
         IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     internal int State { get; private set; }
     internal int Counter { get; private set; }
     private bool _locked;

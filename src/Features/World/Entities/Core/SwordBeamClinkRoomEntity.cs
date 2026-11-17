@@ -6,7 +6,7 @@ namespace Oracles;
 /// enemy collision effects.
 /// </summary>
 internal sealed class SwordBeamClinkRoomEntity(ClinkEffect clink, Action? initializeOnUpdate = null)
-    : RoomEntityAdapter<ClinkEffect>(clink, static _ => { }),
+    : RoomEntityAdapter<ClinkEffect>(clink, static _ => { }, NativeObjectPool.Interaction),
         IFixedRoomEntity, IRoomEntityLifetime,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
         IAlwaysUpdateDuringScreenTransitionRoomEntity, IScreenTransitionPreloadRoomEntity

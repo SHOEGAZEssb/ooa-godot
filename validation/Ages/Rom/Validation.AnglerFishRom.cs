@@ -12,15 +12,15 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();LoadValidationRoom(7,0x4a);
             _inventory.EquipA(0);_inventory.EquipB(0);_player.WarpTo(new(24,152));
             FailIf(_collision.Collides(_player.Position),"Angler Fish fixture requires source floor in room$5:$4a.");
-            var slots=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_enemySlots");
+            var slots=_entities.EnemySlots;
             var body=_entities.Entities<AnglerFishCharacter>().Single();
             FailIf(body.Position!=new Vector2(104,56) || body.Health!=30 || _entities.RoomEnemyCount!=1,
                 "Room$5:$4a requires counted Angler Fish$76:$00 at Y$38/X$68, HP30.");
             var seed=_random.CaptureState();var rom=new EnemyStatusRom(_currentRoom,_saveData,seed.Calls);
             rom[0xcc08]=0xb8;rom[0xcc0a]=0xa5;rom[0xcc0c]=0x78;rom[0xcc0e]=0xa7;
             rom[0xd080]=1;rom[0xd081]=0x76;rom[0xd08b]=56;rom[0xd08d]=104;
-            var interactions=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_interactionSlots");
-            int ladder=0xd040+interactions.Single(pair=>pair.Key is JabuLadderRoomEntity).Value*256;
+            var interactions=_entities.InteractionSlots;
+            int ladder=0xd040+interactions.OccupiedSlots().Single(pair=>pair.Entity is JabuLadderRoomEntity).Index*256;
             rom[ladder]=1;rom[ladder+1]=0x90;rom[ladder+2]=0x0b;rom[ladder+11]=8;rom[ladder+13]=0xd8;
             rom[0xd000]=1;rom[0xd004]=1;rom[0xd024]=0x80;rom[0xd029]=0x38;
             rom[0xd026]=rom[0xd027]=6;rom[0xff94]=seed.Rng1;rom[0xff95]=seed.Rng2;
@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             {
                 var probe=new PartMovementScratchProbe(()=>
                 {probes++;for(int i=0;i<4;i++)observed[i]=_runtimeState.ReadWramByte(0xcec0+i);});
-                _entities.RegisterEnemySlot(probe,15);_entities.AddEntity(probe);
+                _entities.EnemySlots.Bind(probe,15);_entities.AddEntity(probe);
             }
             void Compare()
             {
@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
                     }
                     probes=0;
                 }
-                foreach(var (entity,slot) in slots.Where(pair=>pair.Key.Node is AnglerFishCharacter))
+                foreach(var (entity,slot) in slots.OccupiedSlots().Where(pair=>pair.Entity.Node is AnglerFishCharacter))
                 {
                     var actor=(AnglerFishCharacter)entity.Node;int s=0xd080+slot*256;
                     FailIf(rom[s]==0 || actor.SubId!=rom[s+2] || actor.State!=rom[s+4] || actor.Counter1!=rom[s+6] ||
@@ -76,21 +76,21 @@ public sealed partial class ValidationRoot
             FailIf(!new[]{8,9,10,11,12}.All(states.Contains),"Angler ROM trace must cover entry, descent, bouncing and bubble attack.");
             // Resolve one declared Scent Seed through the native collision
             // table; subsequent deflation and reinflation run in gameplay.
-            var main=slots.Single(pair=>pair.Key.Node==body);
-            rom.HitWithSword(ItemCollisionType.ScentSeed,0,main.Value);
-            FailIf(!((IItemCollisionHittableRoomEntity)main.Key).ApplyItemCollision((RoomEntityItemCollision)ItemCollisionType.ScentSeed,
+            var main=slots.OccupiedSlots().Single(pair=>pair.Entity.Node==body);
+            rom.HitWithSword(ItemCollisionType.ScentSeed,0,main.Index);
+            FailIf(!((IItemCollisionHittableRoomEntity)main.Entity).ApplyItemCollision((RoomEntityItemCollision)ItemCollisionType.ScentSeed,
                 body.CollisionBounds,body.Position,0,new List<RoomEntitySpawn>()),"Angler body must accept Scent Seed deflation.");
             StepGameplayUpdates(240,Vector2.Zero,batched:batch,afterUpdate:Compare);
             FailIf(!new[]{13,14,15}.All(states.Contains) || body.State is 13 or 14 or 15,
                 $"Scent Seed must complete the native deflation/wait/reinflation states and restore the fight: states={string.Join(',',states)}, state={body.State}, c={body.Counter1}, XY={body.Position}.");
             // The three-pixel antenna has its own HP. Killing it must kill the
             // body, wait for the counted explosion and release the real ladder.
-            var weak=slots.Single(pair=>pair.Key.Node is AnglerFishCharacter {IsAntenna:true});
-            var antenna=(AnglerFishCharacter)weak.Key.Node;
+            var weak=slots.OccupiedSlots().Single(pair=>pair.Entity.Node is AnglerFishCharacter {IsAntenna:true});
+            var antenna=(AnglerFishCharacter)weak.Entity.Node;
             FailIf(antenna.Health!=30,"Angler weak spot retains independent source HP30.");
-            ((ILinkSwordStateAwareRoomEntity)weak.Key).SetLinkSwordState(SwordActionState.Swing,1);
-            rom.HitWithSword(ItemCollisionType.L1Sword,1,weak.Value);
-            FailIf(!((ISwordHittableRoomEntity)weak.Key).ApplySwordHit(antenna.CollisionBounds,antenna.Position-Vector2.Right,1,
+            ((ILinkSwordStateAwareRoomEntity)weak.Entity).SetLinkSwordState(SwordActionState.Swing,1);
+            rom.HitWithSword(ItemCollisionType.L1Sword,1,weak.Index);
+            FailIf(!((ISwordHittableRoomEntity)weak.Entity).ApplySwordHit(antenna.CollisionBounds,antenna.Position-Vector2.Right,1,
                 EnemyKnockbackStrength.Normal,new List<RoomEntitySpawn>()),"Angler antenna must accept a nonlethal native sword hit.");
             StepGameplayUpdates(1,Vector2.Zero,batched:batch,afterUpdate:Compare);
             FailIf(body.Health!=30 || antenna.Health!=29 || body.InvincibilityCounter!=32 || antenna.Visible,
@@ -98,8 +98,8 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(40,Vector2.Zero,batched:batch,afterUpdate:Compare);
             FailIf(body.InvincibilityCounter!=0 || antenna.InvincibilityCounter!=0,
                 "ENEMY$76 antenna/body must clear the native hit cooldown before a repeated sword hit.");
-            rom.HitWithSword(ItemCollisionType.L1Sword,30,weak.Value);
-            FailIf(!((ISwordHittableRoomEntity)weak.Key).ApplySwordHit(antenna.CollisionBounds,antenna.Position-Vector2.Right,30,
+            rom.HitWithSword(ItemCollisionType.L1Sword,30,weak.Index);
+            FailIf(!((ISwordHittableRoomEntity)weak.Entity).ApplySwordHit(antenna.CollisionBounds,antenna.Position-Vector2.Right,30,
                 EnemyKnockbackStrength.Normal,new List<RoomEntitySpawn>()),"Angler antenna must accept native sword damage.");
             StepGameplayUpdates(300,Vector2.Zero,batched:batch,afterUpdate:Compare);
             FailIf(!body.IsDead || _entities.RoomEnemyCount!=0 || !_saveData.HasRoomFlag(5,0x4a,0x80) || !_saveData.HasRoomFlag(5,0x4d,0x80),

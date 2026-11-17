@@ -129,13 +129,13 @@ internal sealed partial class PossessedNayruCharacter : EnemyCharacter, ISwitchH
             case 17: if (--Counter==0) { SetAnimation(SubId*3); BeginMoving(); } break;
             case 18:
                 if (_owner.IsScriptTextActive()) break;
-                State=19; _owner.BeginPalacePossessionFade(true,2); break;
+                State=19; _owner.PalacePossession.Fade(true,2); break;
             case 19:
-                if (_owner.PalacePossessionPaletteActive()) break;
+                if (_owner.PalacePossession.PaletteActive) break;
                 State=20; frame.Player.ClearNativeItemParents(); frame.Player.PutOnGroundForScript(); break;
             case 20:
-                if (SubId==0) _owner.CompletePalacePossessionFight(frame.Player);
-                else if (!_owner.PalacePossessionPaletteActive()) _owner.CompleteBlackTowerPossessionFight(frame.Player);
+                if (SubId==0) _owner.PalacePossession.CompleteFight(_data);
+                else if (!_owner.PalacePossession.PaletteActive) _owner.BlackTowerPossession.CompleteFight();
                 break;
             default: throw new NotSupportedException($"veranPossessionBoss.s: Nayru state${State:x2}.");
         }
@@ -200,12 +200,12 @@ internal sealed partial class PossessedNayruCharacter : EnemyCharacter, ISwitchH
     }
     private void UpdateCollapsedAmbi()
     {
-        if (_owner.PalacePossessionPaletteActive()) return;
-        if (State==8) { State=9; Counter2=60; SetAnimation(5); _owner.BeginPalacePossessionFade(false,1); }
+        if (_owner.PalacePossession.PaletteActive) return;
+        if (State==8) { State=9; Counter2=60; SetAnimation(5); _owner.PalacePossession.Fade(false,1); }
         else if (State==9)
         {
             Counter2=(Counter2-1)&255;
-            if (Counter2==0 && _owner.TryResumeBlackTowerAmbi(Position)) Finish();
+            if (Counter2==0 && _owner.BlackTowerPossession.TryResumeAmbi(Position)) Finish();
         }
         else throw new NotSupportedException($"veranPossessionBoss.s: collapsed Ambi state ${State:x2}.");
     }

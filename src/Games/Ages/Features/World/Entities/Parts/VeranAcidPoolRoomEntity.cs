@@ -6,6 +6,7 @@ internal sealed class VeranAcidPoolRoomEntity(RoomEntityManager owner,VeranFinal
     : IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,INativePartHealthRoomEntity,
       IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     public Node2D Node {get;}=new();
     public bool Finished {get;private set;}
     public bool UpdatesDuringDialogue=>State==0;

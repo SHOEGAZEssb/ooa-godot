@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class GoronCaveRoomEntity(NpcCharacter actor, bool interactive = true)
-    : RoomEntityAdapter<NpcCharacter>(actor, actor.SetTransitionDrawOffset),
+    : RoomEntityAdapter<NpcCharacter>(actor, actor.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity, IRoomEntityLifetime,
         IScreenTransitionPreloadRoomEntity
 {

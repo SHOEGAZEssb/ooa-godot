@@ -75,7 +75,7 @@ public sealed partial class ValidationRoot
             }
             // Isolate the controller's terminal deletion from CUTSCENE_09,
             // whose own gameplay handoff is covered separately.
-            _entities.RetireEntity(_entities.ResolvePartSlot(0)!);rom[0xd0c0]=0;
+            _entities.RetireEntity(_entities.PartSlots.Resolve(0)!);rom[0xd0c0]=0;
             _entities.RetireEntity(boss);rom[0xd080]=0;bossPresent=false;
             StepGameplayUpdates(48,Vector2.Zero,batched:batched,afterUpdate:Compare);
             FailIf(_transitions.NativePaletteFadeActive||_entities.EntityAdapters<VeranDeathFadeRoomEntity>().Any()||

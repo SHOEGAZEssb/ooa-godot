@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
                         $"ITEM$03 blocked={blocked} scratch ${0xcec0 + i:x4} differs in the item pass.");
                 observations++;
             });
-            _entities.RegisterEnemySlot(observer, 0);
+            _entities.EnemySlots.Bind(observer, 0);
             _entities.AddEntity(observer);
             StepGameplayUpdates(1, Vector2.Zero, batched: batch);
             bomb.Throw(_player, new(8, -8), Vector2I.Right, -240, ObjectSpeed.Speed180);

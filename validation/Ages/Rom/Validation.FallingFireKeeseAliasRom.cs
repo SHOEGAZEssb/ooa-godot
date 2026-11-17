@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     private void CompareFallingFireKeeseAliasRom()
     {
         ReinitializeGameplayForValidation(); LoadValidationRoom(7, 0x01);
-        var keeseOwner = _entities.ResolveEnemySlot(0) as KeeseRoomEntity;
+        var keeseOwner = _entities.EnemySlots.Resolve(0) as KeeseRoomEntity;
         FailIf(keeseOwner is null, "Room$7:$01 must retain the native Keese owner in ENEMY$d0.");
         var counter = (INativeEnemyCounter2RoomEntity)keeseOwner!;
         var original = new FrontendRom();

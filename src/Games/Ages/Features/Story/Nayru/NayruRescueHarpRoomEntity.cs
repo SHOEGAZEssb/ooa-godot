@@ -5,6 +5,7 @@ namespace Oracles;
 // actor's dispatch, independently of the script's wait for cfc0 bit 7.
 internal sealed class NayruRescueHarpRoomEntity(RoomEventContext context) : IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public Node2D Node {get;}=new();
     public bool Finished {get;private set;}
     private int _state,_counter;

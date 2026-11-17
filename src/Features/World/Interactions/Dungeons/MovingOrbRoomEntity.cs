@@ -8,6 +8,7 @@ internal sealed partial class MovingOrbRoomEntity : TransitionOffsetNode2D, IRoo
     IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     INativePartHealthRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private PartOrbDatabase? _dataSourceCache;
     private PartOrbDatabase _data => _dataSourceCache ??= PartOrbDatabase.For(AssetRoot);
     private readonly OracleRuntimeState _runtime;

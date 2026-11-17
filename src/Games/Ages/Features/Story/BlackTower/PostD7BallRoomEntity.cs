@@ -4,6 +4,7 @@ namespace Oracles;
 /// <summary>Temporary INTERAC_BALL $95 uses the shared room $1:$49 flight.</summary>
 internal sealed class PostD7BallRoomEntity : IRoomEntity, IFixedRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly RoomEventContext _context;
     private readonly Room149Ball _ball = new();
     private bool _initialized;

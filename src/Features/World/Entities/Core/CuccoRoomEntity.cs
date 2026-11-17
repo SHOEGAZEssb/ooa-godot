@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed class CuccoRoomEntity(CuccoCharacter cucco, RoomObjectRecord source)
     : RoomEntityAdapter<CuccoCharacter>(
-        cucco, cucco.SetTransitionDrawOffset),
+        cucco, cucco.SetTransitionDrawOffset, NativeObjectPool.Enemy),
         IFixedRoomEntity, IBraceletInteractableRoomEntity,
         ISwordHittableRoomEntity, ISeedHittableRoomEntity,
         ILinkContactEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity,

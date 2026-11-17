@@ -8,6 +8,7 @@ internal sealed partial class KnockbackDustRoomEntity : TransitionOffsetNode2D,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly EnemyAnimationPlayer _animation;
     private readonly int _z;
     private bool _initialized;

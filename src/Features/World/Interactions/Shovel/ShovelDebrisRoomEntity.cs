@@ -2,7 +2,7 @@ namespace Oracles;
 
 // breakTileDebris.s: subid $00 retains enabled bit 7 through text, masks and scrolls.
 internal sealed class ShovelDebrisRoomEntity(ShovelDebrisEffect effect)
-    : FixedEffectRoomEntityAdapter<ShovelDebrisEffect>(effect),
+    : FixedEffectRoomEntityAdapter<ShovelDebrisEffect>(effect, NativeObjectPool.Interaction),
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
         IAlwaysUpdateDuringScreenTransitionRoomEntity, IScreenTransitionPreloadRoomEntity
 {

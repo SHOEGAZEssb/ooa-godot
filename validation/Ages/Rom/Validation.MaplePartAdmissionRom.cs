@@ -37,10 +37,10 @@ public sealed partial class ValidationRoot
             native[0xcd19] = 15; native.AdvanceScreenShake();
             var drops = _entities.Entities<MapleDroppedItem>();
             int count = F1Count(native, 0x14) + F1Count(native, 0x15);
-            FailIf(drops.Count != count || count > free || F1Parts.Count != 16 - free + count,
+            FailIf(drops.Count != count || count > free || F1Parts.OccupiedSlots().Count() != 16 - free + count,
                 "Maple must skip checked PART$14/$15 allocations without constructing encounter-private drops.");
             foreach (var item in drops)
-                FailIf(item.Slot != F1Parts.Single(pair => ReferenceEquals(pair.Key.Node, item)).Value ||
+                FailIf(item.Slot != F1Parts.OccupiedSlots().Single(pair => ReferenceEquals(pair.Entity.Node, item)).Index ||
                     item.ItemIndex != native[0xd0c3 + item.Slot * 256],
                     "Maple item identity and target order must use the actual shared PART slots.");
             FailIf(SomariaPrivate<int>(maple, "_uniqueItemMask") != native[0xd12c] ||
@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
             FailIf(_random.Calls - seed.Calls != native.RandomCalls,
                 $"Maple RNG quantities: free={free}, runtime={_random.Calls - seed.Calls}, native={native.RandomCalls}, selection={selectionCalls}, birth={birthCalls}, items={string.Join(',', drops.Select(drop => drop.ItemIndex))}.");
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            _entities.Clear(); FailIf(F1Parts.Count != 0, "Maple cancellation must release every shared allocation.");
+            _entities.Clear(); FailIf(F1Parts.OccupiedSlots().Count() != 0, "Maple cancellation must release every shared allocation.");
         }
     }
 }

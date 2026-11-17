@@ -9,6 +9,7 @@ internal sealed partial class PanelStairsRoomEntity(DungeonObjectRecord record,
     : Node2D, IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     internal int State { get; private set; }
     internal int Counter { get; private set; }
     public bool Finished { get; private set; }

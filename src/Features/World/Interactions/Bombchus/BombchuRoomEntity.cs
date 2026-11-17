@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-internal sealed class BombchuRoomEntity(BombchuItem item) : RoomEntityAdapter<BombchuItem>(item, item.SetTransitionDrawOffset),
+internal sealed class BombchuRoomEntity(BombchuItem item) : RoomEntityAdapter<BombchuItem>(item, item.SetTransitionDrawOffset, NativeObjectPool.None),
     IFixedRoomEntity, IRoomEntityLifetime, IBombExplosionRoomEntity
 {
     public bool Finished => Entity.Finished;

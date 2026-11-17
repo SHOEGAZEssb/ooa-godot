@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Oracles;
 
 public sealed partial class ValidationRoot
@@ -11,21 +9,20 @@ public sealed partial class ValidationRoot
     }
     private void ValidateKingMoblinCancellation()
     {
-        const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
         void Step(Vector2 movement=default,bool fire=false) =>
             StepGameplayUpdates(1, movement, fire?["attack"]:[], fire?["attack"]:[], batched: true);
         _saveData.SetGlobalFlag(AgesGlobalFlag.MoblinsKeepDestroyed,false);
         LoadValidationRoom(2,0xaf); _player.WarpTo(new Vector2(24,88));
         _inventory.GiveTreasure(TreasureId.Bracelet,1);
         _inventory.EquipA(TreasureId.Bracelet);
-        var slots=(System.Collections.Generic.HashSet<int>)typeof(RoomEntityManager).GetField("_reservedEnemySlots",flags)!.GetValue(_entities)!;
-        for(int i=1;i<15;i++) slots.Add(i);
+        var slots=_entities.EnemySlots;
+        for(int i=1;i<15;i++) slots.Reserve(i);
         int rng=_entities.RandomCalls;
         Step(); Step();
         var boss=_entities.Entities<KingMoblinBoss>().Single();
         FailIf(boss.State!=0 || _entities.Entities<KingMoblinMinion>().Count!=0 || _entities.RandomCalls!=rng+2,
             "King Moblin state0 must retry two-slot allocation and consume enemyStandardUpdate RNG each time.");
-        for(int i=1;i<15;i++) slots.Remove(i);
+        for(int i=1;i<15;i++) slots.Release(i);
         Step();
         FailIf(boss.State!=8 || boss.Minions.Any(m=>m is not {State:1}),"King Moblin later minion slots must initialize in their creation update.");
         for(int i=0;boss.State==8 && i<100;i++) Step(Vector2.Right);

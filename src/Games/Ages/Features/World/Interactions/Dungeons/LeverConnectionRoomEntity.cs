@@ -6,6 +6,7 @@ internal sealed partial class LeverConnectionRoomEntity : NpcCharacter,
     IRoomEntity, IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity,
     IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private static readonly int[] DownwardYOffsets = [0, 8, 16, 24, 32];
 
     private readonly IReadOnlyList<string> _animations;

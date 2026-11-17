@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(0, 0x82);
             var parent = _entities.EntityAdapters<FairyHidingMinigameRoomEntity>().Single();
             F1Retain(parent);
-            FailIf(_entities.NativeInteractionSlot(parent) != 2 || parent.State != 0,
+            FailIf(_entities.InteractionSlots.RequireIndex(parent) != 2 || parent.State != 0,
                 "mainData.s: room $0:$82 must allocate its leading $6c:$00 in INTERACTION$d2 before initialization.");
             _player.WarpTo(new(80, 112));
             FailIf(_collision.Collides(_player.Position), "Fairy controller fixture must place Link on actual forest floor.");
@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
                     "Two free slots must preserve the parent through another partial three-child attempt.");
                 ReleaseFairySlotFiller(native, fillers[1]); Step();
                 var survivor = _entities.EntityAdapters<DiscoveredForestFairyRoomEntity>().Single();
-                FailIf(!parent.Finished || _entities.NativeInteractionSlot(survivor) != 15 || !survivor.Actor.Visible,
+                FailIf(!parent.Finished || _entities.InteractionSlots.RequireIndex(survivor) != 15 || !survivor.Actor.Visible,
                     "With three free slots, the found var03=0 child must initialize at $df before the next update.");
             }
             else
@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
                     "$6c state1 installs its script before any ASM15 spawn.");
                 Step();
                 var flight = _entities.EntityAdapters<ForestFairyFlight>().Single();
-                FailIf(_entities.NativeInteractionSlot(flight) != 3 || flight.UpdatesDuringDialogue,
+                FailIf(_entities.InteractionSlots.RequireIndex(flight) != 3 || flight.UpdatesDuringDialogue,
                     "The first ASM15 child must occupy $d3 and receive state0 in its parent's actual interaction pass.");
                 Step(3);
                 _dialogue.ShowMessage("Native fairy slot hold.", 112); native[0xcba0] = 1;
@@ -155,7 +155,7 @@ public sealed partial class ValidationRoot
                 new(AgesGameContent.AssetRoot, visual.SparkleSprite, visual.SparkleTileBase, visual.SparklePalette, visual.SparkleAnimation), Subid: 2))!;
             var filler = _entities.EntityAdapters<IRoomEntity>().Single(entity => ReferenceEquals(entity.PresentationNode, node));
             fillers.Add(filler);
-            int at = 0xd040 + _entities.NativeInteractionSlot(filler) * 256;
+            int at = 0xd040 + _entities.InteractionSlots.RequireIndex(filler) * 256;
             native[at] = 1; native[at + 1] = 0x84; native[at + 2] = 2;
             native[at + 11] = 112; native[at + 13] = (byte)(24 + index * 8);
         }
@@ -201,18 +201,18 @@ public sealed partial class ValidationRoot
     }
     private void ReleaseFairySlotFiller(SomariaRom native, IRoomEntity entity)
     {
-        int at = 0xd040 + _entities.NativeInteractionSlot(entity) * 256;
+        int at = 0xd040 + _entities.InteractionSlots.RequireIndex(entity) * 256;
         _entities.RetireEntity(entity);
         for (int offset = 0; offset < 0x40; offset++) native[at + offset] = 0;
     }
 
     private void CompareFairyInteractionSlotsRom(SomariaRom native, string context)
     {
-        var slots = SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_interactionSlots");
+        var slots = _entities.InteractionSlots;
         for (int slot = 2; slot < 16; slot++)
         {
             int at = 0xd040 + slot * 256;
-            var entity = slots.FirstOrDefault(pair => pair.Value == slot && pair.Key is not IRoomEntityLifetime { Finished: true }).Key;
+            var entity = slots.OccupiedSlots().FirstOrDefault(pair => pair.Index == slot && pair.Entity is not IRoomEntityLifetime { Finished: true }).Entity;
             FailIf((entity is null) != (native[at] == 0), $"{context}: INTERACTION${0xd0 + slot:x2} occupancy differs, runtime={entity?.GetType().Name}/{entity?.PresentationNode?.Name}, native ID=${native[at + 1]:x2}, state=${native[at + 4]:x2}.");
             if (entity is null) continue;
             int id, subid;

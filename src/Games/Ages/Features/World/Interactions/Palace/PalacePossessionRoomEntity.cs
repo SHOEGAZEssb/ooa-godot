@@ -7,6 +7,7 @@ internal sealed class PalacePossessionRoomEntity : CutsceneCommandHost, IRoomEnt
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly RoomEntityManager _owner;
     private readonly PalacePossessionDatabase _data;
     private readonly NpcCharacter _actor;
@@ -76,7 +77,7 @@ internal sealed class PalacePossessionRoomEntity : CutsceneCommandHost, IRoomEnt
                 SetPosition(new(0x78,0x58)); _speed=0x0a; _actor.SetBasePalette(1);
                 _player.SetScriptedPosition(new(0x78+_player.Position.X%1,0x64+_player.Position.Y%1)); _player.Face(Vector2I.Up);
                 for (int address=0xcfd0; address<0xcfe0; address++) _owner.RuntimeState.SetWramByte(address,0);
-                _owner.BeginPalacePossessionFade(false,1); SetAnimation(0x0a); Start("interaction6e_subid00Script"); break;
+                _owner.PalacePossession.Fade(false,1); SetAnimation(0x0a); Start("interaction6e_subid00Script"); break;
             case 1:
                 _speed=0x28; _actor.SetBasePalette(1); Start("interaction6e_subid01Script_part1"); break;
             case 2:
@@ -117,11 +118,11 @@ internal sealed class PalacePossessionRoomEntity : CutsceneCommandHost, IRoomEnt
                 if (State==1)
                 {
                     _runner.AdvanceFrame();
-                    if (_scriptEnded) { State=2; _owner.BeginPalacePossessionFade(true,4); }
+                    if (_scriptEnded) { State=2; _owner.PalacePossession.Fade(true,4); }
                     else _actor.AdvanceAnimationUpdates(1);
                 }
-                else if (!_owner.PalacePossessionPaletteActive())
-                { _owner.SaveData!.SetGlobalFlag(0x19); _owner.RequestNayruRescueWarp(); Finish(); }
+                else if (!_owner.PalacePossession.PaletteActive)
+                { _owner.SaveData!.SetGlobalFlag(0x19); _owner.PalacePossession.RequestWarp(); Finish(); }
                 break;
             case 1: UpdateAmbi(frame.Counter); break;
             case 2: UpdateGhost(frame); break;
@@ -154,12 +155,12 @@ internal sealed class PalacePossessionRoomEntity : CutsceneCommandHost, IRoomEnt
                     State=4; SetPosition(new(0x78+Node.Position.X%1,Node.Position.Y));
                     _actor.SetBasePalette(6); _actor.SetScriptPaletteOverride(_data.Palettes[6]);
                     Start("interaction6e_subid01Script_part2"); _owner.OnSoundRequested(SoundId.SndLightning);
-                    _owner.OnSoundRequested(SoundId.MusDisaster); _owner.BeginPalacePossessionFade(false,4);
+                    _owner.OnSoundRequested(SoundId.MusDisaster); _owner.PalacePossession.Fade(false,4);
                 }
                 else if ((frame&1)==0) SetPosition(new((((int)Node.Position.X+1)&1)+0x78+Node.Position.X%1,Node.Position.Y));
                 break;
             case 4:
-                if (!_owner.PalacePossessionPaletteActive()) { if (!Gravity()) return; _runner.AdvanceFrame(); }
+                if (!_owner.PalacePossession.PaletteActive) { if (!Gravity()) return; _runner.AdvanceFrame(); }
                 _actor.AdvanceAnimationUpdates(1); break;
         }
     }

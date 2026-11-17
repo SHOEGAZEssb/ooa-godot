@@ -31,12 +31,12 @@ public sealed partial class ValidationRoot
                 "INTERAC$dc:$06 must attempt checked $b2:$01 before deleting its own slot, without retrying failure.");
             if (free == 0)
             {
-                _entities.RetireEntity(InteractionAdmissionPool.First(pair => pair.Key.Node is StationaryDebrisEffect).Key);
+                _entities.RetireEntity(InteractionAdmissionPool.OccupiedSlots().First(pair => pair.Entity.Node is StationaryDebrisEffect).Entity);
                 StepGameplayUpdates(2, Vector2.Zero, batched: batched);
                 FailIf(_entities.EntityAdapters<VolcanoRoomEntity>().Any(entity => entity.Node.Name.ToString().Contains("b2_")),
                     "Releasing capacity must not resurrect a deleted Volcano producer.");
             }
-            _entities.Clear(); FailIf(InteractionAdmissionPool.Count != 0, "Volcano cancellation must release native slots.");
+            _entities.Clear(); FailIf(InteractionAdmissionPool.OccupiedSlots().Count() != 0, "Volcano cancellation must release native slots.");
         }
         foreach (bool batched in new[] { false, true })
         {
@@ -102,9 +102,9 @@ public sealed partial class ValidationRoot
                 "Rejected eye allocation must not prevent socket completion, treasure consumption or control release.");
             LoadValidationRoom(1, 0xba); StepGameplayUpdates(1, Vector2.Zero, batched: batched);
             FailIf(_entities.Entities<TokayEyeballSlotRoomEntity>().Count != 0 || _entities.Entities<TokayEntranceEyeRoomEntity>().Count != 2 ||
-                _entities.Entities<TokayEntranceEyeRoomEntity>().Any(actor => !InteractionAdmissionPool.Keys.Any(owner => ReferenceEquals(owner.Node, actor))),
+                _entities.Entities<TokayEntranceEyeRoomEntity>().Any(actor => !InteractionAdmissionPool.OccupiedSlots().Select(slot => slot.Entity).Any(owner => ReferenceEquals(owner.Node, actor))),
                 "Persistent Tokay reload must replace the used socket with two enrolled static eye decorations.");
-            _entities.Clear(); FailIf(InteractionAdmissionPool.Count != 0, "Tokay cancellation must release all physical owners.");
+            _entities.Clear(); FailIf(InteractionAdmissionPool.OccupiedSlots().Count() != 0, "Tokay cancellation must release all physical owners.");
         }
         ReinitializeGameplayForValidation();
         GD.Print("Compared Volcano and Tokay checked interaction admission, earlier-slot birth, reachable actions, script continuation, reload and cancellation.");

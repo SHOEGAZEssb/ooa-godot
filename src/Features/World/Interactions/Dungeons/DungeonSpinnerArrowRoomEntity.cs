@@ -7,6 +7,7 @@ internal sealed partial class DungeonSpinnerArrowRoomEntity : TransitionOffsetNo
     IRoomEntity, IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity,
     IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly DungeonSpinnerRoomEntity _parent;
     private readonly EnemyAnimationPlayer _animation;
     private bool _initialized;

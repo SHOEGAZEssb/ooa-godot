@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class BeamosBeamRoomEntity(BeamosBeamPart beam)
-    : RoomEntityAdapter<BeamosBeamPart>(beam, beam.SetTransitionDrawOffset), IFixedRoomEntity,
+    : RoomEntityAdapter<BeamosBeamPart>(beam, beam.SetTransitionDrawOffset, NativeObjectPool.Part), IFixedRoomEntity,
         IRoomEntityLifetime, ILinkContactEntity, IPostObjectLinkContactRoomEntity, INativePartHealthRoomEntity,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {

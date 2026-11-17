@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
                         $"ITEM$0a level {level}: scratch ${0xcec0 + i:x4} differs after item movement.");
                 observations++;
             });
-            _entities.RegisterEnemySlot(observer, 0);
+            _entities.EnemySlots.Bind(observer, 0);
             _entities.AddEntity(observer);
             StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"], batch);
             var hook = _entities.SwitchHook!.Item!;

@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
                     native[0xcba0]=_dialogue.IsOpen?(byte)1:(byte)0;
                 });
             }
-            while (14-InteractionAdmissionPool.Count>initFree)
+            while (14-InteractionAdmissionPool.OccupiedSlots().Count()>initFree)
             {
                 var puff=new StationaryDebrisEffect(); puff.Initialize(AgesGameContent.AssetRoot, new(24,24),SoundId.MusNone);
                 _entities.AddEntity(new InteractionSlotValidationEntity(puff,static _=>{}));
@@ -79,10 +79,10 @@ public sealed partial class ValidationRoot
                     .Select(a=>$"{a:x4}:{native[a+1]:x2}/{native[a+2]:x2} state{native[a+4]} signal{native[a+0x3b]}"))+").");
             if (free!=0)
             {
-                var filler=InteractionAdmissionPool.First(pair=>pair.Key is InteractionSlotValidationEntity);
-                int released=0xd040+filler.Value*256;
+                var filler=InteractionAdmissionPool.OccupiedSlots().First(pair=>pair.Entity is InteractionSlotValidationEntity);
+                int released=0xd040+filler.Index*256;
                 for (int offset=0;offset<0x40;offset++) native[released+offset]=0;
-                _entities.RetireEntity(filler.Key);
+                _entities.RetireEntity(filler.Entity);
             }
             // The A-probe geometry is independently exercised by
             // ValidateTokayItemRecoveryGameplay. Here stage both queued bytes

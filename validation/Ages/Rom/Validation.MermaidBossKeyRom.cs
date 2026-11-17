@@ -39,10 +39,12 @@ public sealed partial class ValidationRoot
                 }
                 // Declare a full pool with an earlier occupant. Releasing it
                 // tests the ROM's parent/connection role swap independently.
-                var slots = SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_interactionSlots");
-                slots[controller] = 3; slots[levers[0]] = 4; slots[levers[1]] = 5;
-                slots[blockers[0]] = 2;
-                for (int index = 1; index < blockers.Count; index++) slots[blockers[index]] = index+5;
+                var slots = _entities.InteractionSlots;
+                foreach (var actor in new IRoomEntity[] { controller, levers[0], levers[1] }.Concat(blockers))
+                    slots.Release(actor);
+                slots.Bind(controller, 3); slots.Bind(levers[0], 4); slots.Bind(levers[1], 5);
+                slots.Bind(blockers[0], 2);
+                for (int index = 1; index < blockers.Count; index++) slots.Bind(blockers[index], index+5);
             }
             var streams=NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot);
             var failure = streams.At(streams.Entry("objectData78db"),"Mermaid boss-key failure");
@@ -119,11 +121,11 @@ public sealed partial class ValidationRoot
                             visible && (child.CurrentAnimationOpaquePixels == 0 || child.ZIndex != 8 || (rom[a+0x1a]&3) != 3),
                             $"{context}: connection${a:x4} native draw visibility, fixed priority $83 or pixels differ.");
                     }
-                    var enemySlots = SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_enemySlots");
+                    var enemySlots = _entities.EnemySlots;
                     foreach (var rope in _entities.Entities<RopeCharacter>())
                     {
-                        var actor = enemySlots.Keys.Single(entity => entity.Node == rope);
-                        int a = 0xd080+enemySlots[actor]*256;
+                        var actor = enemySlots.OccupiedSlots().Select(occupied => occupied.Entity).Single(entity => entity.Node == rope);
+                        int a = 0xd080+enemySlots.IndexOf(actor)*256;
                         FailIf(rom[a] == 0 || (rom[a+1]&0x7f) != 0x10 || rom[a+2] != 1 ||
                             rope.Position != new Vector2(rom[a+13],rom[a+11]),context+": falling Rope ordered allocation/position differs.");
                     }
@@ -193,8 +195,8 @@ public sealed partial class ValidationRoot
             var survivor = active.First(actor => actor.Node is RopeCharacter);
             foreach (var actor in active.Where(actor => actor.Node is RopeCharacter && actor != survivor).ToArray())
             {
-                var slots = SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_enemySlots");
-                int a = 0xd080+slots[actor]*256;
+                var slots = _entities.EnemySlots;
+                int a = 0xd080+slots.IndexOf(actor)*256;
                 for (int offset = 0; offset < 0x40; offset++) rom[a+offset] = 0;
                 active.Remove(actor); free.Invoke(_entities,[actor]);
             }

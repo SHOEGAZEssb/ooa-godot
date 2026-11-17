@@ -7,6 +7,7 @@ internal sealed partial class SuctionPitRoomEntity : TransitionOffsetNode2D,
     IRoomEntity, IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly RoomEntityManager _owner;
     private SuctionPitDatabase? _dataSourceCache;
     private SuctionPitDatabase _data => _dataSourceCache ??= SuctionPitDatabase.For(AssetRoot);

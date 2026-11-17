@@ -6,6 +6,7 @@ namespace Oracles;
 internal sealed partial class VeranSpiderwebRoomEntity : EnemyCharacter,IRoomEntity,IFixedRoomEntity,
     IRoomEntityLifetime,IPostObjectLinkContactRoomEntity,INativePartHealthRoomEntity,IObjectCollisionHeightRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly RoomEntityManager _owner;
     private readonly VeranFinalDatabase _data;
     private readonly int _parentSlot;
@@ -34,8 +35,8 @@ internal sealed partial class VeranSpiderwebRoomEntity : EnemyCharacter,IRoomEnt
     }
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset)=>SetTransitionDrawOffset(offset);
     public void ClearHealthAndCollision(){Health=0;_collision=false;}
-    private VeranFinalCharacter? Parent=>_owner.ResolveEnemySlot(_parentSlot)?.Node as VeranFinalCharacter;
-    private VeranSpiderwebRoomEntity? ParentPart=>_owner.ResolvePartSlot(_parentSlot) as VeranSpiderwebRoomEntity;
+    private VeranFinalCharacter? Parent=>_owner.EnemySlots.Resolve(_parentSlot)?.Node as VeranFinalCharacter;
+    private VeranSpiderwebRoomEntity? ParentPart=>_owner.PartSlots.Resolve(_parentSlot) as VeranSpiderwebRoomEntity;
     public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {
         if(_hit)

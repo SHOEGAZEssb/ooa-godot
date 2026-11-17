@@ -1642,6 +1642,9 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateMoblinSharedHandlerRom, requiresRom: true);
         RunIsolatedValidation(ValidateCuccoPartAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateRemainingPartAdmissionRom, requiresRom: true);
+        RunIsolatedValidation(ValidateEnemySlotLifetime);
+        RunIsolatedValidation(ValidateObjectSlotLifetime);
+        RunIsolatedValidation(ValidateNativeCategories);
         RunIsolatedValidation(ValidateEnemyAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateMoonlitEnemyAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateScriptEnemyAdmissionRom, requiresRom: true);

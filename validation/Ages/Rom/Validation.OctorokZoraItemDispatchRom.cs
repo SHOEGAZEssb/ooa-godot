@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
                 var adapter = new AgesRoomEnemyFactory(_entities, database, new AgesRoomEntityResources(_rooms), _rooms)
                     .CreateOrderedEnemy(database.EnemyHandlers.ResolveHandler(source), source, _currentRoom,
                         new(112, 72), 0, 0, EnemyPlacementContext.Unrestricted)!;
-                _entities.RegisterEnemySlot(adapter, 0); _entities.AddEntity(adapter);
+                _entities.EnemySlots.Bind(adapter, 0); _entities.AddEntity(adapter);
                 target = (OctorokCharacter)adapter.Node;
                 ((OctorokCharacter)target).SetStateForValidation(OctorokState.Standing, 200, angle: ObjectAngle.Left);
             }

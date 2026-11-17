@@ -6,6 +6,7 @@ internal sealed partial class DungeonEssencePedestal : DungeonInteractionVisualE
     IRoomEntity, IFixedRoomEntity, IRoomBlocker, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly OracleRoomData _room;
     private readonly Func<long> _animationTick;
     internal bool Initialized { get; private set; }

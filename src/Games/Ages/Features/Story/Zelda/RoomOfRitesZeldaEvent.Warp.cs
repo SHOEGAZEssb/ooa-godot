@@ -24,7 +24,7 @@ internal sealed partial class RoomOfRitesZeldaEvent
                 _resources.CaptureFullScreenFade();
                 _warpZelda = _actors.SingleOrDefault(actor => !actor.Finished) ??
                     throw new System.InvalidOperationException("bank1.s:cutscene17 state$00 found no live Zelda $ad; native scan would write outside the interaction pool at $e01a.");
-                Write(0xcbb5, 0xd0 + context.Entities.NativeInteractionSlot(_warpZelda));
+                Write(0xcbb5, 0xd0 + context.Entities.InteractionSlots.RequireIndex(_warpZelda));
                 Write(0xcc04, 0); Write(0xcbb7, 0); _waveAmplitude = 0;
                 WarpState = 1; context.Sound.PlayNativeSound(0xb9); return;
             case 1:

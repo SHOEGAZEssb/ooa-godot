@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class KnowItAllBirdRoomEntity(AgesKnowItAllBirdCharacter bird)
-    : RoomEntityAdapter<AgesKnowItAllBirdCharacter>(bird, bird.SetTransitionDrawOffset),
+    : RoomEntityAdapter<AgesKnowItAllBirdCharacter>(bird, bird.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, ITalkTarget, IRoomBlocker, IOrdinaryNpcEntity,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
         IRoomEntityUpdateFreeze, IPlayerRestriction, IScreenTransitionPreloadRoomEntity,

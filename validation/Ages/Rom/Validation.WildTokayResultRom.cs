@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             var game=_roomEvents.Get<WildTokayGameEvent>();var host=SomariaPrivate<WildTokayManagerScriptHost>(game,"_manager");
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,80,72);native[0xcfde]=lost?(byte)0xff:(byte)1;native[0xcfdd]=(byte)prize;
             int at=0xd040+_entities.InteractionSlot(slot.Npc)*256;native[at]=1;native[at+1]=0x48;native[at+2]=(byte)slot.Npc.Record.SubId;native[at+11]=(byte)slot.Npc.Position.Y;native[at+13]=(byte)slot.Npc.Position.X;
-            while(14-InteractionAdmissionPool.Count>free)
+            while(14-InteractionAdmissionPool.OccupiedSlots().Count()>free)
             {
                 var puff=new StationaryDebrisEffect();puff.Initialize(AgesGameContent.AssetRoot, new(24,24),SoundId.MusNone);_entities.AddEntity(new InteractionSlotValidationEntity(puff,static _=>{}));
                 int p=0xd040+_entities.InteractionSlot(puff)*256;native[p]=1;native[p+1]=0x48;native[p+2]=0x1b;native[p+4]=1;

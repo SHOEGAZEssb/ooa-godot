@@ -9,6 +9,7 @@ internal sealed partial class DungeonOrbRoomEntity : TransitionOffsetNode2D,
     ISwitchHookHittableRoomEntity, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativePartHealthRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly int _switchSound;
     private PartOrbDatabase? _orbDataSourceCache;
     private PartOrbDatabase _orbData => _orbDataSourceCache ??= PartOrbDatabase.For(AssetRoot);

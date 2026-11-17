@@ -7,6 +7,7 @@ internal sealed partial class MermaidChangingFloorWorkerRoomEntity : Node2D,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly MermaidFloorWorkerProfile _profile;
     private readonly OracleRuntimeState _runtime;
     private readonly Action<byte,byte> _setTile;

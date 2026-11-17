@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
                 var s=root._seasonsOpening!;s.DebugTravel(4,0x13);s.Link.WarpTo(new(120,136));s.Link.Face(Vector2I.Up);
                 s.Inventory.EquipA(0);s.Inventory.EquipB(0);var entities=s.Entities;
                 FailIf(s.Collision.Collides(s.Link.Position),"The native Essence comparison must approach from $4:13's actual south floor.");
-                var essence=entities.Entities<DungeonEssence>().Single();int at=((0xd0+entities.NativeInteractionSlot(essence))<<8)|0x40;
+                var essence=entities.Entities<DungeonEssence>().Single();int at=((0xd0+entities.InteractionSlots.RequireIndex(essence))<<8)|0x40;
                 var native=new BraceletRom(s.Room,s.Link.Position,0,s.Inventory.ActiveRing,game:OracleGame.Seasons);native.LoadSave(s.Save);
                 native.LoadPaletteHeader(0x41); // PALH_TILESET_GNARLED_ROOT_DUNGEON.
                 foreach(string field in new[]{"wActiveGroup","wActiveRoom","wScrollMode"})native.SetNativeByte(s.Memory.FieldAddress(field),s.Memory.ReadField(field));
@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
                         FailIf(s.Sound.PlayRequestsFor(sound)!=native.Sounds.Count(value=>value==sound),$"Fertile Soil update{updates}: sound${sound:x2} differs.");
                     foreach(var bead in entities.EntityAdapters<BlueEnergyBeadRoomEntity>())
                     {
-                        int slot=Enumerable.Range(0,16).Single(slot=>ReferenceEquals(entities.ResolvePartSlot(slot),bead));int part=0xd0c0+slot*256;
+                        int slot=Enumerable.Range(0,16).Single(slot=>ReferenceEquals(entities.PartSlots.Resolve(slot),bead));int part=0xd0c0+slot*256;
                         FailIf(native.ReadNativeByte(part+1)!=0x53||bead.Delay!=native.ReadNativeByte(part+7)||
                             bead.Position!=new Vector2(native.Word(part+12)>>8,native.Word(part+10)>>8)||bead.Visible!=((native.ReadNativeByte(part+26)&0x80)!=0),
                             $"Fertile Soil update{updates}/PART${slot:x2}: native energy delay, movement or visibility differs.");

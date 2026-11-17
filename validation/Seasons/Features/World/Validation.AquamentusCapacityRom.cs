@@ -15,9 +15,8 @@ public sealed partial class ValidationRoot
                 var parent=entities.EntityAdapters<AquamentusRoomEntity>().Single();
                 if(parentSlot!=0)
                 {
-                    SomariaPrivate<Dictionary<IRoomEntity,int>>(entities,"_enemySlots").Remove(parent);
-                    SomariaPrivate<HashSet<int>>(entities,"_reservedEnemySlots").Remove(0);
-                    entities.RegisterEnemySlot(parent,parentSlot);
+                    entities.EnemySlots.Release(parent);
+                    entities.EnemySlots.Bind(parent,parentSlot);
                 }
                 var seed=entities.Random.CaptureState();var native=SharedNativeEnemyReference(s.Rooms,s.Link,0x78);native.LoadDungeon(1);
                 native[0xff94]=seed.Rng1;native[0xff95]=seed.Rng2;native[0xcc0e]=0x8f;
@@ -27,7 +26,7 @@ public sealed partial class ValidationRoot
                 var blockers=new Dictionary<int,IRoomEntity>();
                 foreach(int slot in Enumerable.Range(0,16).Where(slot=>slot!=parentSlot))
                 {
-                    var held=new EnemyAiSlotReservation();entities.RegisterEnemySlot(held,slot);entities.AddEntity(held);blockers.Add(slot,held);
+                    var held=new EnemyAiSlotReservation();entities.EnemySlots.Bind(held,slot);entities.AddEntity(held);blockers.Add(slot,held);
                     int address=0xd080+slot*256;native[address]=1;native[address+1]=0x70;native[address+4]=1;native[address+0x29]=1;
                 }
                 int update=0;byte camera=unchecked((byte)-(int)entities.ToScreen(Vector2.Zero).Y);

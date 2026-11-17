@@ -8,6 +8,7 @@ internal sealed class BusinessScrubBushRoomEntity(BusinessScrubRoomEntity parent
     : IRoomEntity, IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity,
         IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public Node2D Node { get; } = new() { Name = "BusinessScrubBushSlot", Visible = false };
     public bool UpdatesDuringDialogue => true;
     public bool UpdatesDuringRoomEntityFreeze => true;

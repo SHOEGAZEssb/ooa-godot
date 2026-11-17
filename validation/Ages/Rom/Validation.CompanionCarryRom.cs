@@ -106,7 +106,7 @@ public sealed partial class ValidationRoot
                 for (int index = 0; index < 4; index++)
                     observed[index] = _runtimeState.ReadWramByte(0xcec0 + index);
             });
-            _entities.RegisterEnemySlot(probe, 15); _entities.AddEntity(probe);
+            _entities.EnemySlots.Bind(probe, 15); _entities.AddEntity(probe);
             bool lateralVisit = false;
             int update = 0;
             StepCompanionRom(actor, rom, 90, Vector2.Zero, batched, compare: () =>

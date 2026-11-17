@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
                 native.SetNativeByte(0xcc49, 3); native.SetNativeByte(0xcc4c, 0x95);
                 native.SetNativeByte(0xd240, 1); native.SetNativeByte(0xd241, 0x6a);
                 native.AdvanceInteractions(s.FrameCounter); native.AdvanceInteractions(s.FrameCounter);
-                int page = (0xd0 + s.Entities.NativeInteractionSlot(leader)) << 8;
+                int page = (0xd0 + s.Entities.InteractionSlots.RequireIndex(leader)) << 8;
                 FailIf(native.ReadNativeByte(page + 0x41) != 0x6a || native.ReadNativeByte(page + 0x42) != 1,
                     "Native $6a:$00 must reserve its slot while objectData7e6c allocates the dance leader.");
                 // Declared handoff after the tutorial's white fade: both native Link and leader start state0.
@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
                                 context + $": WRAM${address:x4} port${s.Memory.ReadWramByte(address):x2}/ROM${native.ReadNativeByte(address):x2}.");
                         foreach (var actor in s.Entities.EntityAdapters<SeasonsDanceRoomEntity>())
                         {
-                            int at = (0xd0 + s.Entities.NativeInteractionSlot(actor)) << 8;
+                            int at = (0xd0 + s.Entities.InteractionSlots.RequireIndex(actor)) << 8;
                             foreach (int offset in new[] { 0x40, 0x42, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49,
                                 0x4a, 0x4b, 0x4c, 0x4d, 0x4e, 0x4f, 0x50, 0x54, 0x55, 0x78, 0x79, 0x7a, 0x7b })
                                 FailIf(actor.ReadByte(offset) != native.ReadNativeByte(at + offset),

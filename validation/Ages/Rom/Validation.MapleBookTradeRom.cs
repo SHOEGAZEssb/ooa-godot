@@ -131,7 +131,7 @@ public sealed partial class ValidationRoot
                 var treasures = _entities.Entities<GroundTreasurePickup>();
                 int[] source = Enumerable.Range(2, 14).Select(slot => 0xd040 + slot * 256)
                     .Where(slot => native[slot] != 0 && native[slot + 1] == 0x60).ToArray();
-                FailIf(treasures.Count != source.Length || InteractionAdmissionPool.Count > 14,
+                FailIf(treasures.Count != source.Length || InteractionAdmissionPool.OccupiedSlots().Count() > 14,
                     "Magic Oar creation must reserve exactly one authoritative dynamic interaction slot.");
                 if (treasures.Count != 0)
                 {
@@ -148,7 +148,7 @@ public sealed partial class ValidationRoot
             if (!cancel)
             {
                 int releasedSlot = lowerHole ? 2 : _entities.InteractionSlot(book) + 1;
-                var released = InteractionAdmissionPool.Single(pair => pair.Value == releasedSlot).Key;
+                var released = InteractionAdmissionPool.OccupiedSlots().Single(pair => pair.Index == releasedSlot).Entity;
                 _entities.RetireEntity(released);
                 // interactionDelete clears all $40 bytes at this declared hole.
                 for (int offset = 0; offset < 0x40; offset++) native[0xd040 + releasedSlot * 256 + offset] = 0;
@@ -160,7 +160,7 @@ public sealed partial class ValidationRoot
                     "Only the newly admitted shared $60 owner must grant/present the Magic Oar.");
             }
             _entities.Clear();
-            FailIf(InteractionAdmissionPool.Count != 0 || cancel && _inventory.TradeItem != 8,
+            FailIf(InteractionAdmissionPool.OccupiedSlots().Count() != 0 || cancel && _inventory.TradeItem != 8,
                 "Declared room cancellation must release book/filler/treasure slots without granting a rejected oar.");
         }
         ReinitializeGameplayForValidation();

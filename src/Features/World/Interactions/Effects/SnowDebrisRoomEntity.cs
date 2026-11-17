@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed partial class SnowDebrisRoomEntity : DungeonInteractionVisualEntity,
     IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private bool _initialized;
     public bool Finished {get;private set;}
     public bool UpdatesDuringDialogue=>true;

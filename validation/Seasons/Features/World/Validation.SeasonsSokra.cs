@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
                 s.Memory.SetField("wRoomStateModifier",2);s.DebugTravel(0,room);
                 s.Link.WarpTo(portal?new(24,44):summer?new(32,120):new(120,80));
                 var sokra=s.Entities.EntityAdapters<SeasonsSokraRoomEntity>().Single();
-                int page=(0xd0+s.Entities.NativeInteractionSlot(sokra))<<8;
+                int page=(0xd0+s.Entities.InteractionSlots.RequireIndex(sokra))<<8;
                 var native=new BraceletRom(s.Room,s.Link.PrecisePosition,2,0xff,game:OracleGame.Seasons);
                 native.LoadSave(s.Save);native.InitializeWalkingAnimation();native[0xcc2d]=0;
                 native.SetNativeByte(page+0x40,1);native.SetNativeByte(page+0x41,0x27);native.SetNativeByte(page+0x42,(byte)(portal?1:summer?2:0));

@@ -7,6 +7,7 @@ internal sealed class CreditsVerticalRoomEntity(RoomEventContext context,Credits
     bool child=false,int line=0,Vector2 position=default) : IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private Vector2 _precise=position;
     internal bool Child=>child;
     internal int Line {get;private set;}=line;

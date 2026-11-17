@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             var rom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 0x78, 0x88);
             rom.InitializeLinkGameplay();
             rom.EnableVramDma();var menu=rom.CreateMenuView();menu.LoadHudGraphics();menu.LoadRoomGraphics();
-            int parent = 0xd040 + 0x100 * _entities.NativeInteractionSlot(spawner);
+            int parent = 0xd040 + 0x100 * _entities.InteractionSlots.RequireIndex(spawner);
             rom[parent] = 1; rom[parent + 1] = 0xe2; rom[parent + 2] = 3;
             rom[0xcc00] = (byte)_entities.FrameCounter;
             int calls = _random.Calls, updates = 0;
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
                     $"Eye maze $5:$f3 update{updates}: allocation, global frame counter, selected direction or RNG differs from native.");
                 foreach (var eye in eyes)
                 {
-                    int slot = 0xd040 + 0x100 * _entities.NativeInteractionSlot(eye);
+                    int slot = 0xd040 + 0x100 * _entities.InteractionSlots.RequireIndex(eye);
                     FailIf(eye.Node.Position != new Vector2(rom[slot + 13], rom[slot + 11]) ||
                         eye.Node.Visible != ((rom[slot + 0x1a] & 0x80) != 0),
                         $"Eye maze $e2:$04 slot${slot:x4} update{updates}: native position or visibility differs.");

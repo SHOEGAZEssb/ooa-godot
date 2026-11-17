@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed class MakuSeedFallingRoomEntity(RoomEventContext context, MakuSeedDatabase data, Action<IRoomEntity> spawn)
     : IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly NpcCharacter _actor = data.CreateActor(0xa6, 0, Vector2.Zero);
     private bool _initialized;
     private int _birthFrame;

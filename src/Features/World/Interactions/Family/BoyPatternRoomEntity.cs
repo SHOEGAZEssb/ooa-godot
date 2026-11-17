@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed class BoyPatternRoomEntity(RoomEventContext context,BlackTowerEndingDatabase data,int id,int subid,Vector2 position) :
     IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     internal NpcCharacter Actor {get;}=data.Actor(id,subid,position);
     private Vector2 _position=position;
     internal int State {get;private set;}

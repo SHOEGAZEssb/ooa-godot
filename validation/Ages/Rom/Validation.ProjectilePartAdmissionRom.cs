@@ -84,7 +84,7 @@ public sealed partial class ValidationRoot
                     $"PART${shotId:x2} admission differs: free={free}, runtime={runtimeShots}, ROM={nativeShots}, update={observations}.");
                 for (int slot = 0; slot < 16; slot++)
                 {
-                    var actor = _entities.ResolvePartSlot(slot);
+                    var actor = _entities.PartSlots.Resolve(slot);
                     int at = 0xd0c0 + slot * 256;
                     FailIf((actor is null) != (native[at] == 0), "Projectile admission must retain native first-free PART ownership.");
                     if (actor?.Node is OctorokRockProjectile rock)
@@ -107,7 +107,7 @@ public sealed partial class ValidationRoot
             Step(2);
             if (free == 0)
             {
-                _entities.RetireEntity(_entities.ResolvePartSlot(5)!);
+                _entities.RetireEntity(_entities.PartSlots.Resolve(5)!);
                 for (int offset = 0; offset < 64; offset++) native[0xd5c0 + offset] = 0;
                 // Capacity release alone must not retry either failed request.
                 Step(1);

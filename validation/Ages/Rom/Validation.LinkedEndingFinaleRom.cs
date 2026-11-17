@@ -66,7 +66,7 @@ public sealed partial class ValidationRoot
                 }
                 foreach(var actor in _entities.EntityAdapters<CreditsShipRoomEntity>())
                 {
-                    int at=0xd040+_entities.NativeInteractionSlot(actor)*256;
+                    int at=0xd040+_entities.InteractionSlots.RequireIndex(actor)*256;
                     FailIf(actor.State!=rom[at+4]||actor.Subid!=rom[at+2]||actor.Counter!=rom[at+6]||actor.Z!=unchecked((sbyte)rom[at+15])||actor.Position!=new Vector2(rom[at+13],rom[at+11]),$"Ship slot${at:x4} update{update}: native phase/bob differs.");
                 }
                 if(owner.State<4)

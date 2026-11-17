@@ -69,8 +69,7 @@ public sealed partial class ValidationRoot
             FailIf(fixture.Manager.Entities<KeeseCharacter>().Count != 0 ||
                 fixture.Manager.RoomEnemyCount != 3,
                 $"Failed random placement must retain three counts, restarting on reload; Keese={fixture.Manager.Entities<KeeseCharacter>().Count}, count={fixture.Manager.RoomEnemyCount}.");
-            int freeSlot = (int)typeof(RoomEntityManager).GetMethod("FindFreeEnemySlot", flags)!
-                .Invoke(fixture.Manager, null)!;
+            int freeSlot = fixture.Manager.EnemySlots.FindFree();
             FailIf(freeSlot != 2,
                 "Failed random placement must release its slot for the following item producers.");
             fixture.Manager.RetainFailedPlacementCount(2);

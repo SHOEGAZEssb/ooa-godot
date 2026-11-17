@@ -6,6 +6,7 @@ internal sealed partial class ButtonBridgeRoomEntity(ButtonBridgeData data, Orac
     : Node2D, IRoomEntity, IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity,
       IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     internal int State { get; private set; }
     internal int Counter { get; private set; }
     public Node2D Node => this;

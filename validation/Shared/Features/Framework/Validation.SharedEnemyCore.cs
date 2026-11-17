@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             var character = new SharedEnemyCoreCharacter();
             character.Initialize(rooms.AssetRoot,room,position,hazards);
             var entity = new SharedEnemyCoreRoomEntity(character);
-            entities.RegisterEnemySlot(entity,0); entities.AddEntity(entity);
+            entities.EnemySlots.Bind(entity,0); entities.AddEntity(entity);
             return character;
         }
         var enemy = Spawn(new(64,64));

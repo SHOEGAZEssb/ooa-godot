@@ -7,6 +7,7 @@ internal sealed partial class RamrockPart : TransitionOffsetNode2D,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     INativeBraceletRoomEntity, IBraceletPullInteractableRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly RamrockPartDatabase _data = RamrockPartDatabase.Shared;
     private readonly RamrockEnvironment _world;
     private readonly Func<int, RamrockPart?> _resolvePart;

@@ -7,6 +7,7 @@ internal sealed partial class TwinrovaProjectileRoomEntity : EnemyCharacter, IRo
     IRoomEntityLifetime, IPostObjectLinkContactRoomEntity, IPostObjectMeleeCollisionRoomEntity,
     ILinkSwordStateAwareRoomEntity, ISwordHittableRoomEntity, IObjectCollisionHeightRoomEntity, INativePartHealthRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly TwinrovaEnvironment _world;
     private readonly int _parentSlot;
     private int _targetSlot = -1, _pendingHit = -1, _sword = 4;
@@ -24,7 +25,7 @@ internal sealed partial class TwinrovaProjectileRoomEntity : EnemyCharacter, IRo
     public bool MeleeReportsContact { get; private set; }
     public int CollisionZ => ZFixed >> 8;
     private TwinrovaCharacter Parent => Resolve(_parentSlot);
-    private TwinrovaCharacter Resolve(int slot) => _world.Entities.ResolveEnemySlot(slot) is TwinrovaRoomEntity twin ? twin.Actor :
+    private TwinrovaCharacter Resolve(int slot) => _world.Entities.EnemySlots.Resolve(slot) is TwinrovaRoomEntity twin ? twin.Actor :
         throw new NotSupportedException($"twinrovaProjectile.s: PART ${Id:x2} related enemy slot${slot:x2} is not ENEMY $03.");
     internal TwinrovaProjectileRoomEntity(TwinrovaCharacter parent, int id)
     {

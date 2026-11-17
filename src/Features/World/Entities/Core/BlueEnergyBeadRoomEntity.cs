@@ -7,6 +7,7 @@ internal sealed partial class BlueEnergyBeadRoomEntity : DungeonInteractionVisua
     IUpdatesDuringRoomEntityFreeze, INativePartHealthRoomEntity,
     IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly OracleRandom _random;
     private readonly OracleRuntimeState _runtime;
     private readonly Vector2I _center;

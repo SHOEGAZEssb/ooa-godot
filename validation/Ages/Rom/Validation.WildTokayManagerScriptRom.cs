@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
                 native[0xcba0]=_dialogue.IsOpen?(byte)1:(byte)0;
             });
             Step(4);
-            while(14-InteractionAdmissionPool.Count>free)
+            while(14-InteractionAdmissionPool.OccupiedSlots().Count()>free)
             {
                 var puff=new StationaryDebrisEffect();puff.Initialize(AgesGameContent.AssetRoot, new(24,24),SoundId.MusNone);_entities.AddEntity(new InteractionSlotValidationEntity(puff,static _=>{}));
                 int p=0xd040+_entities.InteractionSlot(puff)*256;native[p]=1;native[p+1]=0x48;native[p+2]=0x1b;native[p+4]=1;
@@ -67,8 +67,8 @@ public sealed partial class ValidationRoot
             if(ending&&free==0)
             {
                 FailIf(_transitions.NativePaletteFadeActive||_entities.EntityAdapters<WildTokayControllerRoomEntity>().Any(),source+": failed $70 allocation must not begin a fade.");
-                var filler=InteractionAdmissionPool.First(p=>p.Key.Node is StationaryDebrisEffect);int page=filler.Value;
-                _entities.RetireEntity(filler.Key);for(int i=0;i<0x40;i++)native[0xd040+page*256+i]=0;Step(1);
+                var filler=InteractionAdmissionPool.OccupiedSlots().First(p=>p.Entity.Node is StationaryDebrisEffect);int page=filler.Index;
+                _entities.RetireEntity(filler.Entity);for(int i=0;i<0x40;i++)native[0xd040+page*256+i]=0;Step(1);
             }
             if(ending)FailIf(!_transitions.NativePaletteFadeActive||!_entities.EntityAdapters<WildTokayControllerRoomEntity>().Any(),source+": successful $70 allocation must start the fade while the manager still occupies its slot.");
             _roomEvents.Get<WildTokayGameEvent>().Cancel();_dialogue.Close();_entities.Clear();

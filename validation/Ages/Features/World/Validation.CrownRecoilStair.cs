@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
                 if (_player.Position.Y <= 25)
                     observedRecoil |= _player.KnockbackFrames > 0;
             });
-            _entities.RegisterEnemySlot(observer, 0);
+            _entities.EnemySlots.Bind(observer, 0);
             _entities.AddEntity(observer);
             int sounds = _sound.PlayRequestsFor(SoundId.SndEnterCave);
             StepGameplayUpdates(3, Vector2.Zero, batched: batched);
@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
         // One native ENEMY and one ordinary interaction must both be skipped.
         var enemy = new ItemPhaseValidationEntity(() => ordinaryUpdates++);
         var interaction = new ItemPhaseValidationEntity(() => ordinaryUpdates++);
-        _entities.RegisterEnemySlot(enemy, 0);
+        _entities.EnemySlots.Bind(enemy, 0);
         _entities.AddEntity(enemy);
         _entities.AddEntity(interaction);
         var puff = _entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new(200, 104), SoundId.MusNone));

@@ -7,17 +7,17 @@ public sealed partial class ValidationRoot
     private const BindingFlags F1Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
     private static void F1Set(object owner, string field, object value) =>
         owner.GetType().GetField(field, F1Hidden)!.SetValue(owner, value);
-    private Dictionary<IRoomEntity, int> F1Parts => SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_partSlots");
+    private PartSlotPool F1Parts => _entities.PartSlots;
     private void F1StageBeforeEnemyProbe(IRoomEntity owner,IRoomEntity probe)
     {
         // Keep the observer after target sampling and before the composite's
         // handler. The native fixture uses its beforeEnemies hook for this
         // no-op observer; it does not claim the full composite slot footprint.
-        FailIf(!F8Enemies.TryGetValue(owner,out int slot) || slot!=0,"Scratch fixture requires its declared controller slot0.");
-        F8Enemies.Remove(owner);
-        SomariaPrivate<System.Collections.Generic.HashSet<int>>(_entities,"_reservedEnemySlots").Remove(slot);
-        _entities.RegisterEnemySlot(owner,1);
-        _entities.RegisterEnemySlot(probe,0);
+        int slot = F8Enemies.IndexOf(owner);
+        FailIf(slot!=0,"Scratch fixture requires its declared controller slot0.");
+        F8Enemies.Release(owner);
+        _entities.EnemySlots.Bind(owner,1);
+        _entities.EnemySlots.Bind(probe,0);
         _entities.AddEntity(probe);
     }
     private void F1Retain(IRoomEntity parent)
@@ -29,10 +29,10 @@ public sealed partial class ValidationRoot
     {
         // Declared no-op occupied slots are high, avoiding the separate source
         // checkBPartSlotsAvailable out-of-pool scan when its last slot is free.
-        foreach (int slot in Enumerable.Range(0, 16).Where(slot => !F1Parts.Values.Contains(slot)).Skip(free).ToArray())
+        foreach (int slot in Enumerable.Range(0, 16).Where(slot => !F1Parts.OccupiedSlots().Select(slot => slot.Index).Contains(slot)).Skip(free).ToArray())
         {
             var actor = new ItemPhaseValidationEntity(observePart ?? (() => { }));
-            F1Parts.Add(actor, slot); _entities.AddEntity(actor);
+            F1Parts.Bind(actor, slot); _entities.AddEntity(actor);
             int at = 0xd0c0 + slot * 256;
             native[at] = 1; native[at + 1] = 0x7f; native[at + 4] = 1;
         }
@@ -114,7 +114,7 @@ public sealed partial class ValidationRoot
             int admitted = free >= (mode == "bomb" ? 2 : 1) ? 1 : 0;
             int runtime = mode == "bomb" ? _entities.EntityAdapters<HeadThwompBombDropRoomEntity>().Count() :
                 mode == "boulder" ? _entities.Entities<HeadThwompBoulder>().Count : _entities.Entities<HeadThwompProjectile>().Count;
-            FailIf(runtime != admitted || F1Count(native, id) != admitted || F1Parts.Count != 16 - free + admitted * (mode == "bomb" ? 2 : 1),
+            FailIf(runtime != admitted || F1Count(native, id) != admitted || F1Parts.OccupiedSlots().Count() != 16 - free + admitted * (mode == "bomb" ? 2 : 1),
                 $"Head Thwomp {mode} must preserve native checked admission and physical footprint, free={free}.");
             FailIf(_random.Calls - before.Calls != native.RandomCalls, $"Rejected {mode} must not consume child initialization RNG.");
             int cue = mode == "circular" ? SoundId.SndBeam : SoundId.SndFallInHole;
@@ -126,7 +126,7 @@ public sealed partial class ValidationRoot
             void ComparePair()
             {
                 if (mode != "bomb" || admitted == 0) return;
-                var fillers = F1Parts.Where(pair => pair.Key is ItemPhaseValidationEntity).Select(pair => pair.Value).ToArray();
+                var fillers = F1Parts.OccupiedSlots().Where(pair => pair.Entity is ItemPhaseValidationEntity).Select(pair => pair.Index).ToArray();
                 foreach (int slot in fillers) native[0xd0c0 + slot * 256] = 0;
                 native.AdvanceParts(_entities.FrameCounter);
                 foreach (int slot in fillers) native[0xd0c0 + slot * 256] = 1;
@@ -148,7 +148,7 @@ public sealed partial class ValidationRoot
                     "The Bomb physics helper must retire on landing without retiring or retaining an extra slot for its ordinary pickup.");
                 StepGameplayUpdates(2, Vector2.Zero, batched: batched, afterUpdate: ComparePair);
             }
-            _entities.Clear(); FailIf(F1Parts.Count != 0, "Cancellation must free both Bomb pair allocations.");
+            _entities.Clear(); FailIf(F1Parts.OccupiedSlots().Count() != 0, "Cancellation must free both Bomb pair allocations.");
         }
     }
 
@@ -183,7 +183,7 @@ public sealed partial class ValidationRoot
                 "Pumpkin PART$42 must stop its ordered $02/$01 sibling attempts at the first allocation failure.");
             for (int slot = 0; slot < free; slot++)
             {
-                var shot = (PumpkinHeadProjectile)_entities.ResolvePartSlot(slot)!.Node;
+                var shot = (PumpkinHeadProjectile)_entities.PartSlots.Resolve(slot)!.Node;
                 FailIf(shot.Angle != native[0xd0c9 + slot * 256] || native[0xd0c4 + slot * 256] != 1 || native[0xd0c6 + slot * 256] != 8,
                     $"Pumpkin siblings must initialize on birth in source slot/angle order: free={free}, slot={slot}, runtime=${shot.Angle:x2}, native=${native[0xd0c9 + slot * 256]:x2}, nativeState={native[0xd0c4 + slot * 256]}.");
             }
@@ -200,13 +200,13 @@ public sealed partial class ValidationRoot
                 foreach (var row in held) native[row.At] = row.Enabled;
                 foreach (var shot in shots)
                 {
-                    int slot = F1Parts.Single(pair => pair.Key.Node == shot).Value;
+                    int slot = F1Parts.OccupiedSlots().Single(pair => pair.Entity.Node == shot).Index;
                     FailIf(shot.Delay != native[0xd0c6 + slot * 256], "Pumpkin's post-birth counter must advance on the same native updates.");
                 }
             });
             FailIf(shots.Any(shot => shot.Delay != 6), "Every admitted Pumpkin projectile must continue advancing without unpooled siblings.");
             foreach (var shot in shots)
-                _entities.RetireEntity(F1Parts.Single(pair => pair.Key.Node == shot).Key);
+                _entities.RetireEntity(F1Parts.OccupiedSlots().Single(pair => pair.Entity.Node == shot).Entity);
             // partDelete clears all $40 bytes; merely clearing enabled would
             // leave a stale state1 and suppress the next primary's setup.
             for (int slot = 0; slot < free; slot++)
@@ -219,7 +219,7 @@ public sealed partial class ValidationRoot
                 _entities.Entities<PumpkinHeadProjectile>().Any(shot => shot.Delay != 8),
                 $"Repeated firing free={free}: PART observers={observed}, runtime children={_entities.Entities<PumpkinHeadProjectile>().Count}, source={F1Count(native, 0x42)}, delays={string.Join(',', _entities.Entities<PumpkinHeadProjectile>().Select(shot => shot.Delay))}; ENEMY must precede PART.");
             _entities.Clear();
-            FailIf(F1Parts.Count != 0, "Pumpkin cancellation must release all real PART slots.");
+            FailIf(F1Parts.OccupiedSlots().Count() != 0, "Pumpkin cancellation must release all real PART slots.");
         }
     }
 }

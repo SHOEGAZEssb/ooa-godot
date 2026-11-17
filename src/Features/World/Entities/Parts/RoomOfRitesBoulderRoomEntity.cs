@@ -7,6 +7,7 @@ internal sealed partial class RoomOfRitesBoulderRoomEntity : TransitionOffsetNod
     IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity,
     IUpdatesDuringRoomEntityFreeze,INativePartHealthRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly RoomEntityManager _owner;
     private readonly FallingBoulderDatabase _data;
     private readonly EnemyAnimationPlayer _animation;

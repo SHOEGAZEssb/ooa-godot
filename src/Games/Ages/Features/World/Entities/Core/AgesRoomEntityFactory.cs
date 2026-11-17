@@ -1092,8 +1092,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                         }
                         if (record is {Id:0x4d,SubId:6})
                         {
-                            yield return owner.BlackTowerAmbiFactory?.Invoke(record) ??
-                                throw new InvalidOperationException("INTERAC_AMBI $4d:$06 requires its Black Tower event owner.");
+                            yield return owner.BlackTowerPossession.CreateAmbi(record);
                             break;
                         }
                         if (record is { Id: 0x37, SubId: 0x0c })
@@ -1892,7 +1891,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                         subid == 1 ? -1 : parent.Slot, parent.ZFixed);
                     return new BlueStalfosRoomEntity(child, world!, counted, killableIndex);
                 })?.Node as BlueStalfosCharacter,
-            slot => owner.ResolveEnemySlot(slot)?.Node as BlueStalfosCharacter,
+            slot => owner.EnemySlots.Resolve(slot)?.Node as BlueStalfosCharacter,
             parent => owner.TryCreatePart(new BossShadowSpawn(() => parent.Position, () => parent.ZFixed >> 8,
                 () => !parent.IsDead, 1, 11)),
             (position, z) => owner.TryCreateVirePuff(position, z, 2), owner.InteractionAnimationParameter,
@@ -1921,7 +1920,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
             hand.Initialize(Resources.DungeonBosses.Enemy(AgesEnemyId.RamrockArms, subid), Vector2.Zero, world!, parent.Slot);
             return new RamrockRoomEntity(hand, world!, 0);
         })?.Node as RamrockCharacter,
-        slot => owner.ResolveEnemySlot(slot)?.Node as RamrockCharacter,
+        slot => owner.EnemySlots.Resolve(slot)?.Node as RamrockCharacter,
         id => owner.SetNativeObjectPalette(RamrockProfile.Shared.Palette(id)),
         parent => owner.TryCreatePart(new BossShadowSpawn(() => parent.Position, () => parent.ZFixed >> 8, () => !parent.IsDead, 0, 12)),
         (position, z) => owner.TryCreateVirePuff(position, z, 0), owner.TryCreatePart,
@@ -1944,10 +1943,10 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
     private IRoomEntity CreateRamrockPart(RamrockPartSpawn spawn)
     {
         RamrockEnvironment world = spawn.ParentIsPart
-            ? (owner.ResolvePartSlot(spawn.ParentSlot)?.Node as RamrockPart)?.World ?? throw new NotSupportedException("Ramrock part references a deleted/reused part parent.")
-            : (owner.ResolveEnemySlot(spawn.ParentSlot)?.Node as RamrockCharacter)?.World ?? throw new NotSupportedException("Ramrock part references a deleted/reused enemy parent.");
+            ? (owner.PartSlots.Resolve(spawn.ParentSlot)?.Node as RamrockPart)?.World ?? throw new NotSupportedException("Ramrock part references a deleted/reused part parent.")
+            : (owner.EnemySlots.Resolve(spawn.ParentSlot)?.Node as RamrockCharacter)?.World ?? throw new NotSupportedException("Ramrock part references a deleted/reused enemy parent.");
         return new RamrockPart(spawn, world, slot => {
-            var entity = owner.ResolvePartSlot(slot);
+            var entity = owner.PartSlots.Resolve(slot);
             if (entity is not null && entity.Node is not RamrockPart)
                 throw new NotSupportedException($"Ramrock references reused PART slot${slot:x2} ({entity.GetType().Name}).");
             return entity?.Node as RamrockPart;
@@ -1956,11 +1955,11 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
 
     private IRoomEntity CreateBlueStalfosProjectile(BlueStalfosProjectileSpawn spawn, OracleRoomData room) =>
         new BlueStalfosProjectileRoomEntity(new(spawn, room, _runtimeState, slot => {
-            var entity = owner.ResolveEnemySlot(slot);
+            var entity = owner.EnemySlots.Resolve(slot);
             if (entity is not null && entity.Node is not BlueStalfosCharacter)
                 throw new NotSupportedException($"PART$3d references reused ENEMY slot${slot:x2} ({entity.GetType().Name}); its native field writes are not represented.");
             return entity?.Node as BlueStalfosCharacter;
-        }, () => owner.CanAllocateParts(6), (parent, angle) => {
+        }, () => owner.PartSlots.CanAllocate(6), (parent, angle) => {
             if (!owner.TryCreatePart(new BlueStalfosProjectileSpawn(parent.Position, parent.ZFixed, parent.ParentSlot, angle, 1)))
                 throw new InvalidOperationException("PART$3d checked six-child allocation failed.");
         }, owner.OnNativeSoundRequested));
@@ -2000,7 +1999,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 child.Initialize(enemies.ImportedEnemy(EnemyId.Vire,1),room,parent.Position,_random,_runtimeState,world!,parent.Slot,index,parent.ZFixed >> 8);
                 return new VireRoomEntity(child,world!);
             }) is not null,
-            slot => owner.ResolveEnemySlot(slot)?.Node as VireCharacter,owner.TryCreatePart);
+            slot => owner.EnemySlots.Resolve(slot)?.Node as VireCharacter,owner.TryCreatePart);
         var actor = new VireCharacter { Name = "Vire_75_Main" };
         actor.Initialize(enemies.ImportedEnemy(EnemyId.Vire,0),room,record.Position,_random,_runtimeState,world);
         return new VireRoomEntity(actor,world);
@@ -2062,7 +2061,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         {
             if (!owner.InteractionSlotAvailable) return false;
             owner.AddEntity(new OctogonInteractionRoomEntity(point,id,parameter,parameter == 1 ? related : -1,
-                _random,_runtimeState,slot => owner.ResolveEnemySlot(slot)?.Node as OctogonCharacter,SpawnInteraction,
+                _random,_runtimeState,slot => owner.EnemySlots.Resolve(slot)?.Node as OctogonCharacter,SpawnInteraction,
                 parameter == 0 ? related : 0));
             return true;
         }
@@ -2078,7 +2077,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 return new OctogonRoomEntity(shell,world!);
             });
             return childSlot;
-        },slot => owner.ResolveEnemySlot(slot)?.Node as OctogonCharacter,owner.TryCreatePart,SpawnInteraction);
+        },slot => owner.EnemySlots.Resolve(slot)?.Node as OctogonCharacter,owner.TryCreatePart,SpawnInteraction);
         var actor = new OctogonCharacter { Name = $"Octogon_7d_{record.SubId:x2}" };
         actor.Initialize(enemies.ImportedEnemy(AgesEnemyId.Octogon,record.SubId),position,_random,_runtimeState,world);
         return new OctogonRoomEntity(actor,world);
@@ -2213,7 +2212,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         Resources.DungeonVisuals.Visual("enemy-attached-key"),
         () => owner.ActiveRoomHasFlag(_saveData!, OracleSaveData.RoomFlagItem),
         () => {
-            var enemy = owner.ResolveEnemySlot(0);
+            var enemy = owner.EnemySlots.Resolve(0);
             if (enemy is null) return null;
             if (enemy is not IBombchuTargetRoomEntity target || enemy is not IObjectCollisionHeightRoomEntity height)
                 throw new NotSupportedException($"{record.Source}: INTERAC$77 reads reused ENEMY slot$00 ({enemy.GetType().Name}) without a native ID/position/height owner.");
@@ -2653,118 +2652,23 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         return CreateSmogEnemy(new(record.Position,record.SubId),room);
     }
 
-    internal SmogEncounterRoomEntity CreateSmogEncounter(Vector2I position, OracleRoomData room)
-    {
-        if (rooms is null || _saveData is null || !ReferenceEquals(rooms.CurrentRoom,room))
-            throw new NotSupportedException("INTERAC$33 requires the active room session and save-byte owner.");
-        int group = rooms.ActiveGroup;
-        return new(Resources.SmogController,position,new SmogEncounterServices(
-            () => _saveData.GetRoomFlags(group,room.Id),
-            () => owner.BossEntrySignal != 0,() => owner.RoomEnemyCount,
-            owner.LockSmogLinkAndMenu,owner.EnableLinkCollisionsAndMenu,
-            enabled => _saveData.SetRoomFlag(group,room.Id,OracleSaveData.RoomFlag40,enabled),
-            spawn =>
-            {
-                if (owner.TryAllocateEnemy(_ => CreateSmogEnemy(spawn,room)) is null)
-                    ApplyFailedSmogControllerAllocation(spawn, merged: false);
-            },
-            puffPosition => { owner.TryCreatePuzzlePuff(puffPosition); },
-            packed => room.GetTerrainInfo(new Vector2((packed & 15)*16+8,(packed >> 4)*16+8)).Collision,
-            tilePosition => room.GetTerrainInfo(tilePosition).Tile,
-            (packed,tile) =>
-            {
-                if (!ReferenceEquals(rooms.CurrentRoom,room))
-                    throw new InvalidOperationException("INTERAC$33 attempted a tile write after its room was replaced.");
-                bool accepted = rooms.TrySetTile((byte)packed,(byte)tile);
-                if (accepted) owner.OnRoomTileChanged();
-                return accepted;
-            },
-            owner.MergeSmogClouds,() => owner.OnSoundRequested(SoundId.SndSplash),owner.ReleaseSmogSentinelCount));
-    }
+    internal SmogEncounterRoomEntity CreateSmogEncounter(Vector2I position, OracleRoomData room) =>
+        new(Resources.SmogController,position,SmogEncounterServices.Bind(owner,
+            rooms ?? throw new NotSupportedException("INTERAC$33 requires the active room session and save-byte owner."),
+            room,spawn => CreateSmogEnemy(spawn,room)));
 
     private IRoomEntity CreateSmogEnemy(SmogEnemySpawn spawn, OracleRoomData room)
     {
         if (!owner.CanAllocateEnemies(1)) throw new NotSupportedException("smog.s unchecked ENEMY$7c allocation into a full native pool is not represented.");
+        var environment = new SmogRoomEnvironment(owner,room,rooms,enemies.SmogIntroText,child => CreateSmogEnemy(child,room));
         var actor = new SmogCharacter();
         var record = enemies.ImportedEnemy(AgesEnemyId.Smog,0);
-        byte Collision(int packed)
-        {
-            int x = packed & 15, y = packed >> 4;
-            if (x < room.WidthInTiles && y < room.HeightInTiles)
-                return room.GetTerrainInfo(new Vector2(x * 16 + 8,y * 16 + 8)).Collision;
-            // bank0 loadRoomCollisions blanks only these native perimeter rows
-            // and columns. Other bytes outside the room are not modeled RAM.
-            if (y == 15 || y == room.HeightInTiles ||
-                y < 11 && (x == 15 || room.WidthInTiles == 10 && x == 10)) return 0xff;
-            throw new NotSupportedException($"smog.s collision read at packed${packed:x2} requires unrepresented off-room WRAM.");
-        }
         if (spawn.SubId is 0 or 1) actor.InitializeIntro(record,spawn.SubId,spawn.Position);
-        else if (spawn.SubId is 2 or 0x82) actor.InitializeSmallCloud(record,spawn.SubId,spawn.Phase,spawn.Position,spawn.Direction,Collision);
-        else if (spawn.SubId is 3 or 0x83) actor.InitializeMergedCloud(record,spawn.SubId,spawn.Phase,spawn.Position,spawn.Direction,Collision);
+        else if (spawn.SubId is 2 or 0x82) actor.InitializeSmallCloud(record,spawn.SubId,spawn.Phase,spawn.Position,spawn.Direction,environment.Collision);
+        else if (spawn.SubId is 3 or 0x83) actor.InitializeMergedCloud(record,spawn.SubId,spawn.Phase,spawn.Position,spawn.Direction,environment.Collision);
         else if (spawn.SubId is 5 or 6) actor.InitializeRoomSentinel(record,spawn.SubId,spawn.Position);
         else { actor.Free(); throw new NotSupportedException($"Smog spawn subid${spawn.SubId:x2} is not represented."); }
-        int group = rooms?.ActiveGroup ?? 0;
-        var environment = new SmogRoomEnvironment(
-            () => owner.IsTextActive() || owner.RoomEntityFreezeActive(),owner.IsTextActive,
-            () => _saveData?.HasRoomFlag(group,room.Id,OracleSaveData.RoomFlag40) == true ? 0x40 : 0,() => owner.RoomEnemyCount,
-            () => _random.Next().Value,
-            () =>
-            {
-                // enemyBoss_beginBoss clears the controller's Link/menu lock,
-                // not wDisableLinkCollisionsAndMenu. A separate broad freeze
-                // still requires its own native ownership to be represented.
-                if (owner.RoomEntityFreezeActive()) throw new NotSupportedException("Smog enemyBoss_beginBoss cannot clear an unrelated broad wDisabledObjects owner.");
-                owner.ReleaseSmogLinkAndMenu();
-                owner.OnSoundRequested(SoundId.MusBoss);
-            },
-            (id,position) => owner.OnRoomEntityDialogueRequested(id,enemies.SmogIntroText,position),
-            child =>
-            {
-                if (owner.TryAllocateEnemy(_ => CreateSmogEnemy(child,room)) is not null) return;
-                // Intro splitting ignores getFreeEnemySlot failure (HL=$e080).
-                // Its ID/subid stores hit sound channel volumes3/4 via echo RAM;
-                // route those bytes to the authoritative sound driver.
-                owner.WriteNativeChannelVolume(3, 0x7c);
-                owner.WriteNativeChannelVolume(4, (byte)child.SubId);
-                _runtimeState.SetWramByte(0xc08b, (byte)(int)child.Position.Y);
-                _runtimeState.SetWramByte(0xc08d, (byte)(int)child.Position.X);
-                _runtimeState.SetWramByte(0xc08f, 0);
-            },
-            owner.TryCreatePuzzlePuff,() => owner.PartSlotAvailable,owner.WriteSmogInteractionCounter,
-            (packed,tile) =>
-            {
-                if (rooms is null || !ReferenceEquals(rooms.CurrentRoom,room))
-                    throw new NotSupportedException("smog.s setTile requires the active room's native changed-tile queue.");
-                // Large-cloud initialization ignores setTile's failure result.
-                if (rooms.TrySetTile((byte)packed,(byte)tile)) owner.OnRoomTileChanged();
-            },
-            owner.DisableLinkCollisionsAndMenu,() => owner.OnRoomMusicRequested(group,room.Id),
-            _ => owner.InitializeBossRoomWithResult(),() => owner.FrameCounter,
-            (position, subid) =>
-            {
-                // Failed getFreePartSlot leaves HL=$e0c0, an echo of the main
-                // stack. Smog runs on the separate gameplay-thread stack and
-                // still returns; no new PART or related-object link is created.
-                if (subid != 0)
-                    _runtimeState.SetWramByte(0xc0c2, (byte)(_runtimeState.ReadWramByte(0xc0c2) + 1));
-                _runtimeState.SetWramByte(0xc0cb, (byte)(int)position.Y);
-                _runtimeState.SetWramByte(0xc0cd, (byte)(int)position.X);
-                _runtimeState.SetWramByte(0xc0cf, 0); // Smog's native Z high byte.
-            });
         return new SmogRoomEntity(actor,Resources.SmogCollisions,owner.OnSoundRequested,environment);
-    }
-
-    internal void ApplyFailedSmogControllerAllocation(SmogEnemySpawn spawn, bool merged)
-    {
-        // INTERAC$33 keeps writing through HL=$e080 after allocation fails.
-        // ID/subid/var03 alias channel volumes3/5/6; other fields are unused WRAM.
-        owner.WriteNativeChannelVolume(3, 0x7c);
-        owner.WriteNativeChannelVolume(5, (byte)spawn.SubId);
-        owner.WriteNativeChannelVolume(6, (byte)spawn.Phase);
-        if (merged) _runtimeState.SetWramByte(0xc087, 5);
-        _runtimeState.SetWramByte(0xc088, (byte)spawn.Direction);
-        _runtimeState.SetWramByte(0xc08b, (byte)(int)spawn.Position.Y);
-        _runtimeState.SetWramByte(0xc08d, (byte)(int)spawn.Position.X);
     }
 
     public IRoomEntity Create(RoomEntitySpawn spawn, OracleRoomData room) => spawn is CompanionInitializationSpawn initialization
@@ -2817,13 +2721,13 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         SpikedBallSpawn ball => new SpikedBallRoomEntity(ball.Part, ball.Sound),
         FountainFairyHeartSpawn heart => heart.Owner.CreateHeart(_runtimeState),
         LibraryPodiumSpawn podium => podium.Owner.CreatePodium(podium.SubId),
-        FountainFairyPuffSpawn puff => new FixedEffectRoomEntityAdapter<StationaryDebrisEffect>(puff.Effect),
+        FountainFairyPuffSpawn puff => new FixedEffectRoomEntityAdapter<StationaryDebrisEffect>(puff.Effect, NativeObjectPool.Interaction),
         BariChildSpawn bari => EnemyFactory.CreateBariChild(bari, room),
         CuccoAttackerSpawn attacker => CreateCuccoAttacker(attacker),
         BlueEnergyBeadSpawn bead => new BlueEnergyBeadRoomEntity(bead.Index, bead.Center, bead.Duration,
             Resources.DungeonVisuals.Visual("energy-bead"), _random, _runtimeState,bead.Outgoing),
         PlasmarineProjectileSpawn projectile => new PlasmarineProjectileRoomEntity(new PlasmarineProjectile(projectile,room,_runtimeState,
-            slot => owner.ResolveEnemySlot(slot)?.Node as PlasmarineCharacter)),
+            slot => owner.EnemySlots.Resolve(slot)?.Node as PlasmarineCharacter)),
         ArmosWarriorChildSpawn child => CreateArmosChild(child),
         DefeatedMoblinActorSpawn actor => new DefeatedMoblinActorRoomEntity(NpcCharacter.CreateFromRecord(actor.Record, AgesGameContent.AssetRoot)),
         KingMoblinMinionSpawn child => CreateKingMoblinMinion(child),
@@ -2831,14 +2735,14 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         KingMoblinExplosionSpawn explosion => CreateInteractionExplosion(new InteractionExplosionSpawn(explosion.Position,0,Resources.Patch.ExplosionVisual,Var03:0)),
         EyesoarChildSpawn child => new EyesoarRoomEntity(child.Spawner.CreateChild(child.Index)),
         MoldormChildSpawn child => child.Spawner.CreateChild(child.SubId),
-        EyesoarSpawnEffectSpawn effect => new FixedEffectRoomEntityAdapter<EyesoarSpawnEffect>(effect.Effect),
+        EyesoarSpawnEffectSpawn effect => new FixedEffectRoomEntityAdapter<EyesoarSpawnEffect>(effect.Effect, NativeObjectPool.Interaction),
         BlueStalfosProjectileSpawn shot => CreateBlueStalfosProjectile(shot, room),
         RamrockPartSpawn part => CreateRamrockPart(part),
         SubterrorDirtSpawn dirt => CreateSubterrorDirt(dirt),
         ShadowHagShadowSpawn shadow => CreateShadowHagShadow(shadow),
         HeadThwompBombDropSpawn => throw new InvalidOperationException("headThwomp.s: bomb pair requires the manager's checked two-PART allocation."),
         HeadThwompBombDropperSpawn dropper => new HeadThwompBombDropRoomEntity(room, _random,
-            () => owner.ResolvePartSlot(dropper.DropSlot)?.Node as ItemDropEffect, dropper.Position, _runtimeState),
+            () => owner.PartSlots.Resolve(dropper.DropSlot)?.Node as ItemDropEffect, dropper.Position, _runtimeState),
         InteractionSparkleSpawn sparkle => CreateInteractionSparkle(sparkle.Position, sparkle.SourceAngle, sparkle.Visual,sparkle.Subid),
         OwlStatueSparkleSpawn sparkle => CreateInteractionSparkle(sparkle.Position, 0, sparkle.Visual),
         GreenPoofSpawn poof => new GreenPoofRoomEntity(Resources.DungeonVisuals.Visual("green-poof"), poof.Position, poof.Z),
@@ -2876,9 +2780,9 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         FireballShooterChildSpawn shooter => shooter.Parent.CreateChild(shooter.Position, shooter.TimingIndex),
         SmogProjectileSpawn smog => CreateSmogProjectile(smog, room),
         OctogonPartSpawn shot => new OctogonPartRoomEntity(new OctogonPart(shot,room,_runtimeState,_random,
-            slot => owner.ResolveEnemySlot(slot)?.Node.Visible == true,owner.TryCreatePart,owner.OnSoundRequested),owner.OnSoundRequested),
+            slot => owner.EnemySlots.Resolve(slot)?.Node.Visible == true,owner.TryCreatePart,owner.OnSoundRequested),owner.OnSoundRequested),
         VireProjectileSpawn shot => new VireProjectileRoomEntity(new VireProjectile(enemies.VireProjectile,
-            room, _runtimeState, shot, owner.ReadNativeEnemyHealth, owner.TryCreateVireProjectile, owner.CanAllocateParts,
+            room, _runtimeState, shot, owner.ReadNativeEnemyHealth, owner.TryCreateVireProjectile, owner.PartSlots.CanAllocate,
             owner.TryCreateTransformationPuff, owner.InteractionAnimationParameter, owner.TryCreatePuzzlePuff), owner.OnSoundRequested),
         WizzrobeProjectileSpawn shot => new WizzrobeProjectileRoomEntity(
             new WizzrobeProjectile(enemies.WizzrobeProjectile, room, _runtimeState,
@@ -3284,7 +3188,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 ZIndex = ObjectDrawPriority.BehindLinkZIndex
             };
             comedian.InitializeComedian(record, Resources.Comedian.Record);
-            return new NpcTalkRoomEntity(comedian, scriptSensitive: true);
+            return new NpcTalkRoomEntity(comedian, NativeObjectPool.None, scriptSensitive: true);
         }
         if (record.Id == AgesInteractionId.Tokkey && record.SubId == 0)
             return new TokkeyRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot));
@@ -3299,7 +3203,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 ZIndex = ObjectDrawPriority.BehindLinkZIndex
             };
             man.InitializeTradeNpc(record, Resources.DumbbellMan.Record);
-            return new NpcTalkRoomEntity(man);
+            return new NpcTalkRoomEntity(man, NativeObjectPool.None);
         }
         if (record.Id == AgesInteractionId.OldZora && record.SubId == 0)
         {
@@ -3322,7 +3226,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 ZIndex = ObjectDrawPriority.BehindLinkZIndex
             };
             salesman.InitializeTradeNpc(record, Resources.MaskSalesman.Record);
-            return new NpcTalkRoomEntity(salesman);
+            return new NpcTalkRoomEntity(salesman, NativeObjectPool.None);
         }
         if (Resources.Cheval.Matches(record))
         {
@@ -3375,7 +3279,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 ZIndex = ObjectDrawPriority.BehindLinkZIndex
             };
             boy.InitializeDepressedBoy(record);
-            return new NpcTalkRoomEntity(boy, scriptSensitive: true);
+            return new NpcTalkRoomEntity(boy, NativeObjectPool.None, scriptSensitive: true);
         }
 
         bool isOverworldPoe =
@@ -4195,7 +4099,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         };
         debris.Initialize(Resources.Room148.Record, spawn);
         return new AlwaysUpdateFixedEffectRoomEntityAdapter<Room148PickaxeDebris>(
-            debris);
+            debris, NativeObjectPool.Interaction);
     }
 
     private IRoomEntity CreateInteractionExplosion(
@@ -4214,7 +4118,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
             spawn.Visual,
             owner.OnSoundRequested);
         return new FixedEffectRoomEntityAdapter<
-            InteractionExplosionEffect>(explosion);
+            InteractionExplosionEffect>(explosion, NativeObjectPool.Interaction);
     }
 
     private static IRoomEntity CreateInteractionSparkle(
@@ -4254,7 +4158,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
             Resources.DungeonBosses.SubterrorPalettes,
             owner.OnSoundRequested);
         return new DialogueFixedEffectRoomEntityAdapter<SubterrorDirtEffect>(
-            dirt);
+            dirt, NativeObjectPool.Part);
     }
 
     private static IRoomEntity CreateCutsceneNpc(CutsceneNpcSpawn spawn)

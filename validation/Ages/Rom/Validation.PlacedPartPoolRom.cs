@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             native[0xcd00] = 1;
             frontend.Call(0x55b7, 0x12);
             int NativeCount() => Enumerable.Range(0, 16).Count(slot => native[0xd0c0 + slot * 0x100] != 0);
-            int RuntimeCount() => Enumerable.Range(0, 16).Count(slot => _entities.ResolvePartSlot(slot) is not null);
+            int RuntimeCount() => Enumerable.Range(0, 16).Count(slot => _entities.PartSlots.Resolve(slot) is not null);
             FailIf(NativeCount() != 2 || Enumerable.Range(0, 2).Any(slot => native[0xd0c1 + slot * 0x100] != test.Id),
                 $"Clean-US room ${test.Group:x1}:${test.Room:x2} must parse two PART${test.Id:x2} placements.");
             FailIf(RuntimeCount() != NativeCount(),

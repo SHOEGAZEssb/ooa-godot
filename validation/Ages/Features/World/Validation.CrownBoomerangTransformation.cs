@@ -1,13 +1,9 @@
-using System.Reflection;
-
 namespace Oracles;
 
 public partial class ValidationRoot
 {
     private void ValidateCrownBoomerangTransformation()
     {
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        int FreeSlot(string method) => (int)typeof(RoomEntityManager).GetMethod(method, flags)!.Invoke(_entities, null)!;
         foreach (bool batched in new[] { false, true })
         foreach (bool spark in new[] { true, false })
         foreach (string mode in new[] { "normal", "text", "scroll", "full-interactions", "last-interaction",
@@ -51,7 +47,7 @@ public partial class ValidationRoot
                 if (mode is "full-interactions" or "last-interaction")
                 {
                     while (_entities.InteractionSlotAvailable &&
-                        (mode == "full-interactions" || FreeSlot("FindFreeInteractionSlot") != 15))
+                        (mode == "full-interactions" || _entities.InteractionSlots.FindFree() != 15))
                         _entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new(200, 104), SoundId.MusNone));
                 }
                 if (mode == "text")
@@ -103,7 +99,7 @@ public partial class ValidationRoot
                 {
                     _currentRoom.SetPositionTileAndCollision(new(200, 104), 0xa0, 0, 0);
                     while (_entities.PartSlotAvailable &&
-                        (mode == "full-parts" || FreeSlot("FindFreePartSlot") != 15))
+                        (mode == "full-parts" || _entities.PartSlots.FindFree() != 15))
                         partFillers.Add(_entities.Spawn<ItemDropEffect>(new ItemDropSpawn(ItemDropDatabase.OneRupee, new(200, 104))));
                 }
                 if (mode is "lost-puff" or "lost-puff-hole" or "lost-puff-owl" or

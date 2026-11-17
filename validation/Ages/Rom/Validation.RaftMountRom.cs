@@ -128,7 +128,7 @@ public sealed partial class ValidationRoot
             {
                 var probe=new PartMovementScratchProbe(()=>
                 {probes++;observedLink=_player.PrecisePosition;for(int i=0;i<4;i++)observed[i]=_runtimeState.ReadWramByte(0xcec0+i);});
-                _entities.RegisterEnemySlot(probe,15);_entities.AddEntity(probe);
+                _entities.EnemySlots.Bind(probe,15);_entities.AddEntity(probe);
             }
             void SeedScratch()
             {
@@ -171,7 +171,7 @@ public sealed partial class ValidationRoot
                     {
                         foreach (var interaction in _entities.Entities<RaftInteractionRoomEntity>())
                         {
-                            int at = 0xd040 + _entities.NativeInteractionSlot(interaction) * 0x100;
+                            int at = 0xd040 + _entities.InteractionSlots.RequireIndex(interaction) * 0x100;
                             foreach (int offset in new[] { 0, 1, 2, 4, 8, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
                                 0x1a, 0x1e, 0x1f, 0x22, 0x23, 0x26, 0x27 })
                                 FailIf(_runtimeState.ReadWramByte(at + offset) != rom[at + offset],
@@ -298,7 +298,7 @@ public sealed partial class ValidationRoot
                 for (int repeat = 0; repeat < 2; repeat++)
                 {
                     var parent = _entities.Entities<RaftInteractionRoomEntity>().Single();
-                    int parentAt = 0xd040 + _entities.NativeInteractionSlot(parent) * 0x100;
+                    int parentAt = 0xd040 + _entities.InteractionSlots.RequireIndex(parent) * 0x100;
                     _runtimeState.SetField("wDisabledObjects", 2); rom[0xcc8a] = 2;
                     Step();
                     FailIf(!_player.RaftRideActive || parent.Finished || parent.State != 2 || rom[parentAt] == 0,
@@ -310,7 +310,7 @@ public sealed partial class ValidationRoot
                         puff.Initialize(_currentRoom.AssetRoot, new(24, 24), SoundId.MusNone);
                         var filler = new InteractionSlotValidationEntity(puff, _ => { });
                         _entities.AddEntity(filler); fillers.Add(filler);
-                        int at = 0xd040 + _entities.NativeInteractionSlot(filler) * 0x100;
+                        int at = 0xd040 + _entities.InteractionSlots.RequireIndex(filler) * 0x100;
                         rom[at] = 1; rom[at + 1] = 0x80; rom[at + 4] = 1;
                     }
                     FailIf(fillers.Count != 13 || _entities.InteractionSlotAvailable,
@@ -334,21 +334,21 @@ public sealed partial class ValidationRoot
                         raft.Finished || raft.DisablesMenus || _runtimeState.ReadField("wMenuDisabled") != 0,
                         "Full interaction capacity must leave state3 alive, enabled01 and retrying with menus released.");
                     int releasedSlot = repeat == 0 ? 15 : 2;
-                    var released = fillers.Single(filler => _entities.NativeInteractionSlot(filler) == releasedSlot);
+                    var released = fillers.Single(filler => _entities.InteractionSlots.RequireIndex(filler) == releasedSlot);
                     released.Finished = true;
                     int childAt = 0xd040 + releasedSlot * 0x100;
                     for (int offset = 0; offset < 0x40; offset++) rom[childAt + offset] = 0;
                     Step();
                     var child = _entities.Entities<RaftInteractionRoomEntity>().Single(actor => actor.State == 1);
                     FailIf(_entities.RaftSpecialObjectPresent || rom[0xd100] != 0 ||
-                        _entities.NativeInteractionSlot(child) != releasedSlot || rom[childAt + 4] != 1 ||
+                        _entities.InteractionSlots.RequireIndex(child) != releasedSlot || rom[childAt + 4] != 1 ||
                         child.NativeInitializationPending || !child.Visible || parent.Finished || parent.State != 2 ||
                         child.PrecisePosition != child.PrecisePosition.Floor(),
                         "A state3 retry must allocate the first free slot and initialize e6:02 later in that update, retaining its masked parent.");
                     foreach (var filler in fillers)
                     {
                         if (ReferenceEquals(filler, released)) continue;
-                        int at = 0xd040 + _entities.NativeInteractionSlot(filler) * 0x100;
+                        int at = 0xd040 + _entities.InteractionSlots.RequireIndex(filler) * 0x100;
                         filler.Finished = true;
                         for (int offset = 0; offset < 0x40; offset++) rom[at + offset] = 0;
                     }

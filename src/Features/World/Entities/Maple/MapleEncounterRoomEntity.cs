@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed class MapleEncounterRoomEntity(MapleEncounter maple, RoomEntityManager owner)
     : RoomEntityAdapter<MapleEncounter>(
-        maple, maple.SetTransitionDrawOffset),
+        maple, maple.SetTransitionDrawOffset, NativeObjectPool.None),
         IFixedRoomEntity, IRoomEntityLifetime, IPlayerRestriction,
         IScreenTransitionPreloadRoomEntity, INativeSpecialObjectRoomEntity
 {

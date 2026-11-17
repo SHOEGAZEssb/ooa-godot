@@ -11,10 +11,10 @@ public sealed partial class ValidationRoot
         foreach (bool linked in new[] { false, true })
         {
             ReinitializeGameplayForValidation(); _saveData.SetLinkedGame(linked); LoadValidationRoom(5,0x12);
-            var slots = (Dictionary<IRoomEntity,int>)typeof(RoomEntityManager).GetField("_enemySlots",flags)!.GetValue(_entities)!;
+            var slots = _entities.EnemySlots;
             var active = (List<IRoomEntity>)typeof(RoomEntityManager).GetField("_activeEntities",flags)!.GetValue(_entities)!;
             var parent = _entities.Entities<VireCharacter>().Single();
-            FailIf(parent.Position != new Vector2(0x78,0x58) || parent.Health != 0x12 || slots.Single().Value != 0 || _entities.RoomEnemyCount != 1,
+            FailIf(parent.Position != new Vector2(0x78,0x58) || parent.Health != 0x12 || slots.OccupiedSlots().Single().Index != 0 || _entities.RoomEnemyCount != 1,
                 "Room $5:$12 must admit counted ENEMY$75:$00 with source HP$12 in slot$00 at Y$58/X$78.");
             // Bound the native enemy walk to the actual admitted miniboss and
             // its children/effects, keeping the room's collision geometry.
@@ -100,10 +100,10 @@ public sealed partial class ValidationRoot
                         _player.InvincibilityFrames != 0 || _player.KnockbackFrames != 0,
                         "Vire's hidden main form after one bat death must publish no Link damage, contact, invincibility or recoil in the actual gameplay loop or clean US ROM.");
                 }
-                foreach (var pair in slots.Where(pair => pair.Key.Node is VireCharacter))
+                foreach (var pair in slots.OccupiedSlots().Where(pair => pair.Entity.Node is VireCharacter))
                 {
-                    var actor = (VireCharacter)pair.Key.Node;
-                    int p = 0xd080 + pair.Value * 256;
+                    var actor = (VireCharacter)pair.Entity.Node;
+                    int p = 0xd080 + pair.Index * 256;
                     int timer = (int)typeof(EnemyAnimationPlayer).GetField("_frameCounter",flags)!.GetValue(actor.Animation)!;
                     var xy = new Vector2(rom.Word(p + 12)/256f,rom.Word(p + 10)/256f);
                     FailIf(rom[p] == 0 || actor.State != rom[p + 4] || actor.Substate != rom[p + 5] ||
@@ -116,17 +116,17 @@ public sealed partial class ValidationRoot
                         actor.OrbitOffset != rom[p + 48] || actor.FireAnimationCounter != rom[p + 50] ||
                         actor.PreviousHealth != rom[p + 51] || actor.ChildrenAlive != rom[p + 52] || actor.HealthText != rom[p + 55] || actor.FairySpawned != rom[p+56] ||
                         actor.Visible != ((rom[p + 26] & 0x80) != 0) || actor.AnimationParameter != rom[p + 33] || timer != rom[p + 32],
-                        $"Vire slot${pair.Value:x2} update{update} batch={batched}: runtime state/sub=${actor.State:x2}/${actor.Substate:x2}, c={actor.Counter1}/{actor.Counter2}, XY={actor.Position}, Z={actor.ZFixed}, speed/angle={actor.Speed}/{actor.Angle}, HP={actor.Health}, anim={timer}/{actor.AnimationParameter}, visible={actor.Visible}, collision={actor.CollisionEnabled}; " +
+                        $"Vire slot${pair.Index:x2} update{update} batch={batched}: runtime state/sub=${actor.State:x2}/${actor.Substate:x2}, c={actor.Counter1}/{actor.Counter2}, XY={actor.Position}, Z={actor.ZFixed}, speed/angle={actor.Speed}/{actor.Angle}, HP={actor.Health}, anim={timer}/{actor.AnimationParameter}, visible={actor.Visible}, collision={actor.CollisionEnabled}; " +
                         $"ROM=${rom[p+4]:x2}/${rom[p+5]:x2}, c={rom[p+6]}/{rom[p+7]}, XY={xy}, Z={rom.Word(p+14)}, speed/angle={rom[p+16]}/{rom[p+9]}, HP={rom[p+41]}, anim={rom[p+32]}/{rom[p+33]}, visible=${rom[p+26]:x2}, collision=${rom[p+36]:x2}, fairy={actor.FairySpawned}/{rom[p+56]}.");
                     if (actor.MainForm) states.Add(actor.State);
                 }
                 var rng = _random.CaptureState();
                 int nativeRandomCalls = rom.RandomCalls + (swordRom?.RandomCalls ?? 0);
-                var parts = (Dictionary<IRoomEntity,int>)typeof(RoomEntityManager).GetField("_partSlots",flags)!.GetValue(_entities)!;
-                foreach (var pair in parts.Where(pair => pair.Key.Node is ItemDropEffect))
+                var parts = _entities.PartSlots;
+                foreach (var pair in parts.OccupiedSlots().Where(pair => pair.Entity.Node is ItemDropEffect))
                 {
-                    var drop = (ItemDropEffect)pair.Key.Node;
-                    int p = 0xd0c0+pair.Value*256;
+                    var drop = (ItemDropEffect)pair.Entity.Node;
+                    int p = 0xd0c0+pair.Index*256;
                     FailIf((int)drop.State != rom[p+4] || drop.ZFixed != unchecked((short)rom.Word(p+14)) ||
                         drop.PrecisePosition != new Vector2(rom.Word(p+12)/256f,rom.Word(p+10)/256f) || drop.FairyMovementCounter != rom[p+7],
                         $"Vire fairy update{update}: runtime={drop.State}/{drop.PrecisePosition}/{drop.ZFixed}/c{drop.FairyMovementCounter}, native={rom[p+4]}/{rom.Word(p+12)/256f},{rom.Word(p+10)/256f}/{unchecked((short)rom.Word(p+14))}/c{rom[p+7]}.");
@@ -160,10 +160,10 @@ public sealed partial class ValidationRoot
             }
             void Sword(VireCharacter actor,int damage)
             {
-                var pair = slots.Single(pair => pair.Key.Node == actor);
-                rom.HitWithSword(ItemCollisionType.L1Sword,damage,pair.Value);
-                ((ILinkSwordStateAwareRoomEntity)pair.Key).SetLinkSwordState(SwordActionState.Swing,1);
-                FailIf(!((ISwordHittableRoomEntity)pair.Key).ApplySwordHit(actor.CollisionBounds,
+                var pair = slots.OccupiedSlots().Single(pair => pair.Entity.Node == actor);
+                rom.HitWithSword(ItemCollisionType.L1Sword,damage,pair.Index);
+                ((ILinkSwordStateAwareRoomEntity)pair.Entity).SetLinkSwordState(SwordActionState.Swing,1);
+                FailIf(!((ISwordHittableRoomEntity)pair.Entity).ApplySwordHit(actor.CollisionBounds,
                     actor.Position.Floor()-Vector2.Right,damage,EnemyKnockbackStrength.Low,new List<RoomEntitySpawn>()),
                     "Vire must accept the declared native sword contact.");
             }
@@ -257,7 +257,7 @@ public sealed partial class ValidationRoot
                 swordHeld = false;
                 Await(() => liveBats.Any(actor => actor.Health == 0),16,killed == 0 ? "bat killed by the actual L1 sword swing" : "bat killed by the actual charged spin");
                 var bat = liveBats.Single(actor => actor.Health == 0);
-                int batSlot = slots.Single(pair => pair.Key.Node == bat).Value;
+                int batSlot = slots.OccupiedSlots().Single(pair => pair.Entity.Node == bat).Index;
                 FailIf(bat.CollisionEnabled || !bat.NativeHitPending || bat.IsDead ||
                     (rom[0xd0a4 + batSlot * 256] & 0x80) != 0,
                     "Bat lethal damage must clear collision immediately while preserving JUST_HIT before deletion.");
@@ -274,7 +274,7 @@ public sealed partial class ValidationRoot
                     "Bat JUST_HIT must yield one update without collision or an early parent decrement.");
                 Step();
                 FailIf(parent.ChildrenAlive != 1-killed,"Each uncounted bat death must publish exactly one decrement to the live parent.");
-                FailIf(!bat.IsDead || bat.CollisionEnabled || slots.Keys.Any(entity => entity.Node == bat) ||
+                FailIf(!bat.IsDead || bat.CollisionEnabled || slots.OccupiedSlots().Select(occupied => occupied.Entity).Any(entity => entity.Node == bat) ||
                     rom[0xd080 + batSlot * 256] != 0 || parent.CollisionEnabled,
                     "Bat NO_HEALTH must delete its native slot, and Vire's HP$01 main form must retain the lethal collision clear.");
                 if (killed == 0)

@@ -3,7 +3,7 @@ namespace Oracles;
 
 // statueEyeball.s:$e2:$04: one counter/RNG consumer per physical slot.
 internal sealed class EyePuzzleStatueRoomEntity(StatueEyeball eye, RoomEntityManager owner)
-    : RoomEntityAdapter<StatueEyeball>(eye, eye.SetTransitionDrawOffset),
+    : RoomEntityAdapter<StatueEyeball>(eye, eye.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, IScreenTransitionPreloadRoomEntity,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {

@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
                     $"PART$22 capacity differs: free={free}, runtime={_entities.Entities<CuccoAttackerCharacter>().Count}, ROM={nativeCount}.");
                 for (int slot = 0; slot < 16; slot++)
                 {
-                    int at = 0xd0c0 + slot * 256; var actor = _entities.ResolvePartSlot(slot);
+                    int at = 0xd0c0 + slot * 256; var actor = _entities.PartSlots.Resolve(slot);
                     FailIf((actor is null) != (native[at] == 0), "Cucco attacker must occupy its native physical PART slot.");
                     if (actor?.Node is CuccoAttackerCharacter attacker)
                         FailIf(native[at + 1] != 0x22 || (int)attacker.State != native[at + 4] || attacker.Counter != native[at + 6],
@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
             Step(2);
             if (free == 0)
             {
-                _entities.RetireEntity(_entities.ResolvePartSlot(5)!);
+                _entities.RetireEntity(_entities.PartSlots.Resolve(5)!);
                 for (int offset = 0; offset < 64; offset++) native[0xd5c0 + offset] = 0;
                 Step(27);
                 FailIf(_entities.Entities<CuccoAttackerCharacter>().Count != 0 || cucco.RevengeCounter != 1,

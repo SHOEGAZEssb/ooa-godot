@@ -7,6 +7,7 @@ internal sealed partial class MapleTouchingBookRoomEntity : TransitionOffsetNode
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly MapleEncounter _maple;
     private readonly OracleRuntimeState _memory;
     private readonly Action<int> _sound;

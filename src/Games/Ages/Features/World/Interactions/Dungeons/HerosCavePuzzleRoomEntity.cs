@@ -7,6 +7,7 @@ internal sealed partial class HerosCavePuzzleRoomEntity : Node2D, IRoomEntity,
     IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity,
     IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly DungeonObjectRecord _record;
     private readonly HerosCaveDatabase _data;
     private readonly RoomEntityManager _owner;

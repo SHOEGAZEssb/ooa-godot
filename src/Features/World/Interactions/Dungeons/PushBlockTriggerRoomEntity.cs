@@ -34,7 +34,7 @@ internal sealed partial class PushBlockTriggerRoomEntity : DungeonMechanicRoomEn
         Func<long> animationTick,
         Action clearRoomEnemyCount,
         Func<IRoomEntity,bool> isOutgoing)
-        : base(record, $"PushBlockTrigger_{record.Order}")
+        : base(record, $"PushBlockTrigger_{record.Order}", NativeObjectPool.Interaction)
     {
         if (record is not { Id: InteractionId.PushBlockTrigger, SubId: 0x01 })
             throw new ArgumentOutOfRangeException(nameof(record));

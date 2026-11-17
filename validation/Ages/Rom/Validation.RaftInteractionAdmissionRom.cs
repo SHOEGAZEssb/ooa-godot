@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
                 _currentRoom, new RaftDatabase().Behavior, _saveData, _runtimeState, _entities);
             _entities.AddEntity(actor);
             const int slot = 0xd240;
-            FailIf(_entities.NativeInteractionSlot(actor) != 2 || !actor.NativeInitializationPending || actor.Visible,
+            FailIf(_entities.InteractionSlots.RequireIndex(actor) != 2 || !actor.NativeInitializationPending || actor.Visible,
                 "Placed/remembered raft construction must allocate first-free $d2 and leave source state0 pending.");
             rom[slot] = 1; rom[slot + 1] = 0xe6; rom[slot + 2] = (byte)subid;
             rom[slot + 0x0b] = 88; rom[slot + 0x0d] = 80;

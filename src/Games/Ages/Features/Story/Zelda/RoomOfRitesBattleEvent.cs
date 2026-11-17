@@ -77,8 +77,8 @@ internal sealed partial class RoomOfRitesBattleEvent(RoomEventContext context) :
                 // clear also reaches the corresponding enemy's enabled byte.
                 foreach (var flame in context.Entities.EntityAdapters<TwinrovaFlameRoomEntity>().ToArray())
                 {
-                    int slot = context.Entities.NativeInteractionSlot(flame);
-                    if (context.Entities.ResolveEnemySlot(slot) is not null)
+                    int slot = context.Entities.InteractionSlots.RequireIndex(flame);
+                    if (context.Entities.EnemySlots.Resolve(slot) is not null)
                         throw new NotSupportedException($"twinrovaCutscene_deleteAllInteractionsExceptFlames: clear at $d{slot:x1}41 aliases a live enemy enabled byte.");
                     _clearedFlames.Add(context.Entities.ReplaceInteraction(flame, new GrassDebrisSpawn(Vector2.Zero)));
                 }

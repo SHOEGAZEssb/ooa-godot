@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             byte[] observed=new byte[4],expected=new byte[4];int visits=0,motions=0,updates=0;
             var probe=new PartMovementScratchProbe(()=>
             {visits++;for(int i=0;i<4;i++)observed[i]=_runtimeState.ReadWramByte(0xcec0+i);});
-            _entities.RegisterEnemySlot(probe,15);_entities.AddEntity(probe);
+            _entities.EnemySlots.Bind(probe,15);_entities.AddEntity(probe);
             void Seed(){for(int i=0;i<4;i++){native[0xcec0+i]=(byte)(0xa5+i);_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));}}
             void Step(int count,int angle)=>StepGameplayUpdates(count,angle==0xff?Vector2.Zero:OracleObjectMovement.Shared.Direction(angle),batched:batched,afterUpdate:()=>
             {

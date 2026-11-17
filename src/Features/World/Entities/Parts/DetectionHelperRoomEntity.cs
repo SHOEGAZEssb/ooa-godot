@@ -7,6 +7,7 @@ internal sealed class DetectionHelperRoomEntity : IRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IUpdatesDuringRoomEntityFreeze, IUpdatesDuringDialogueRoomEntity,
     IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly RoomEntityManager _owner;
     private readonly IRoomEntity _parent;
     private readonly int _subid, _variation;
@@ -47,7 +48,7 @@ internal sealed class DetectionHelperRoomEntity : IRoomEntity, IFixedRoomEntity,
             return;
         }
         if (Health == 0) { Finished = true; return; }
-        var guard = _parent is AmbiGuardRoomEntity original ? _owner.ResolveEnemySlot(original.Slot) as AmbiGuardRoomEntity : null;
+        var guard = _parent is AmbiGuardRoomEntity original ? _owner.EnemySlots.Resolve(original.Slot) as AmbiGuardRoomEntity : null;
         var interaction = _parent as NativeNpcRoomEntity;
         if (_subid == 0)
         {

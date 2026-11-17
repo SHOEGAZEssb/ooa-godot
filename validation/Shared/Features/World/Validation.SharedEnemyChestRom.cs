@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
                 player.WarpTo(chest.Position+new Vector2(0,24));player.BeginCutsceneControl();
                 FailIf((seasons?session!.Collision:_collision).Collides(player.Position),"Enemy-chest fixture must start on actual floor.");
                 entities.SetNativeRoomEnemyCount(1);
-                int address=((0xd0+entities.NativeInteractionSlot(chest))<<8)|0x40;
+                int address=((0xd0+entities.InteractionSlots.RequireIndex(chest))<<8)|0x40;
                 var native=new BraceletRom(room,player.PrecisePosition,0,seasons?session!.Inventory.ActiveRing:_inventory.ActiveRing,game:game);
                 native.LoadSave(save);
                 // Room identity belongs to RoomSession; these raw WRAM bytes

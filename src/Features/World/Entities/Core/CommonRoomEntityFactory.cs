@@ -339,7 +339,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex // overworldKeySprite.s: visible80.
         };
         effect.Initialize(spawn.Position, spawn.Visual, spawn.Constants);
-        return new DialogueFixedEffectRoomEntityAdapter<OverworldKeyUseEffect>(effect);
+        return new DialogueFixedEffectRoomEntityAdapter<OverworldKeyUseEffect>(effect, NativeObjectPool.Interaction);
     }
 
     private IRoomEntity CreateDimitri(DimitriCompanionSpawn spawn,OracleRoomData room)
@@ -659,7 +659,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex
         };
         effect.Initialize(AssetRoot,spawn.Position,spawn.InteractionId,owner.OnSoundRequested);
-        return new DialogueFixedEffectRoomEntityAdapter<RockDebrisEffect>(effect);
+        return new DialogueFixedEffectRoomEntityAdapter<RockDebrisEffect>(effect, NativeObjectPool.Interaction);
     }
 
     private IRoomEntity CreateSplash(EnemySplashSpawn spawn)

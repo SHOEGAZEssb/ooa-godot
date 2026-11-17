@@ -1,12 +1,9 @@
-using System.Reflection;
-
 namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
     private void ValidateGiantBladeTrapRom()
     {
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         foreach (bool batched in new[] { false, true })
         {
             ReinitializeGameplayForValidation();
@@ -18,9 +15,8 @@ public sealed partial class ValidationRoot
             // Retire unrelated Keese before either dispatcher initializes
             // them. The trace uses the room's unchanged collision geometry.
             foreach (var keese in _entities.Entities<KeeseCharacter>()) keese.FinishGale();
-            var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager)
-                .GetField("_enemySlots", flags)!.GetValue(_entities)!;
-            var enemies = slots.Where(pair => pair.Key.Node is GiantBladeTrapCharacter).ToArray();
+            var slots = _entities.EnemySlots;
+            var enemies = slots.OccupiedSlots().Where(pair => pair.Entity.Node is GiantBladeTrapCharacter).ToArray();
             var rom = new EnemyStatusRom(_currentRoom, _saveData, _random.Calls);
             rom[0xcc08] = ValidationRom.LoadCleanUs().Span[0xfdd4b + 0x2a * 4];
             rom[0xcdd1] = 0;
@@ -46,15 +42,15 @@ public sealed partial class ValidationRoot
                 rom.Update(_entities.FrameCounter, _player.Position);
                 for (int index = 0; index < enemies.Length; index++)
                 {
-                    var enemy = (GiantBladeTrapCharacter)enemies[index].Key.Node;
-                    int address = 0xd080 + enemies[index].Value * 0x100;
+                    var enemy = (GiantBladeTrapCharacter)enemies[index].Entity.Node;
+                    int address = 0xd080 + enemies[index].Index * 0x100;
                     FailIf(enemy.State != rom[address + 4] || enemy.Counter != rom[address + 6] ||
                         enemy.Angle != rom[address + 9] || enemy.Speed != rom[address + 16] ||
                         enemy.Position != new Vector2(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f) ||
                         enemy.Health != rom[address + 0x29] ||
                         (enemy.InvincibilityCounter & 0xff) != rom[address + 0x2b] ||
                         enemy.Visible != ((rom[address + 0x1a] & 0x80) != 0),
-                        $"Giant Blade Trap $5:$28 slot${enemies[index].Value:x2}, update={update}, batch={batched}: " +
+                        $"Giant Blade Trap $5:$28 slot${enemies[index].Index:x2}, update={update}, batch={batched}: " +
                         $"runtime state/counter/angle/speed=${enemy.State:x2}/{enemy.Counter}/${enemy.Angle:x2}/${enemy.Speed:x2}, XY={enemy.Position}, inv={enemy.InvincibilityCounter}; " +
                         $"ROM=${rom[address + 4]:x2}/{rom[address + 6]}/${rom[address + 9]:x2}/${rom[address + 16]:x2}, XY=${rom.Word(address + 12):x4}/${rom.Word(address + 10):x4}, inv=${rom[address + 0x2b]:x2}.");
                     if (enemy.State == 9 && angles[index] != enemy.Angle) turns++;

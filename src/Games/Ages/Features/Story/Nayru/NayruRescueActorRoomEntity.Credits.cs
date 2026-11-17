@@ -2,6 +2,7 @@ namespace Oracles;
 
 internal sealed partial class NayruRescueActorRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private bool CreditsSwordActor=>Id==0x37&&SubId==8;
     private void InitializeCreditsSword()
     {

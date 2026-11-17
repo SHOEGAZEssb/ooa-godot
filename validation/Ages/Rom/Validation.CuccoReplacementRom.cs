@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
                 new(80.75f, 72.5f), _random, resources.Bracelet.Data, resources.Bomb.Data,
                 _sound.PlaySound, _ => { }, (_, _, _, _) => { });
             var parent = new CuccoRoomEntity(cucco, source);
-            _entities.RegisterEnemySlot(parent, parentSlot); _entities.AddEntity(parent);
+            _entities.EnemySlots.Bind(parent, parentSlot); _entities.AddEntity(parent);
             F1Set(cucco, "_state", CuccoState.Transforming); F1Set(cucco, "_transformationCounter", 2);
             var carried = SomariaPrivate<CarriedObjectMotion>(cucco, "_carried");
             carried.ZFixed = elevated ? -0x580 : 0; carried.SpeedZ = -0x123;
@@ -42,15 +42,15 @@ public sealed partial class ValidationRoot
                 afterUpdate: () => F8Parent(native, parentSlot));
 
             Step(1);
-            FailIf(!ReferenceEquals(_entities.ResolveEnemySlot(parentSlot), parent) ||
+            FailIf(!ReferenceEquals(_entities.EnemySlots.Resolve(parentSlot), parent) ||
                 _entities.Entities<BabyCuccoCharacter>().Count != 0 || native[at + 1] != 0x36 || native[at + 4] != 0x0b,
                 "Cucco $36 state $0b must retain its slot while the related puff's terminal bit is clear.");
             native[0xd261] = 0x80; // Original puff animParameter terminal bit.
             Step(1);
             var baby = _entities.Entities<BabyCuccoCharacter>().Single();
             int z = elevated ? -0x600 : 0;
-            FailIf(_entities.ResolveEnemySlot(parentSlot) is not BabyCuccoRoomEntity replacement ||
-                !ReferenceEquals(replacement.Node, baby) || F8Enemies.Count != 16 - free ||
+            FailIf(_entities.EnemySlots.Resolve(parentSlot) is not BabyCuccoRoomEntity replacement ||
+                !ReferenceEquals(replacement.Node, baby) || F8Enemies.OccupiedSlots().Count() != 16 - free ||
                 baby.State != BabyCuccoState.Uninitialized || baby.Visible ||
                 baby.Position != new Vector2(80, 72) || baby.ZFixed != z || baby.SpeedZ != 0 ||
                 baby.InvincibilityCounter != 0 || _entities.RoomEnemyCount != 1 || native[0xcdd1] != 1 ||
@@ -66,18 +66,18 @@ public sealed partial class ValidationRoot
             // same-slot replacement, before babyCucco_state_uninitialized.
             var initializedRandom = _random.CaptureState();
             FailIf(baby.State != BabyCuccoState.Following || !baby.Visible || native[at + 4] != 8 ||
-                !ReferenceEquals(_entities.ResolveEnemySlot(parentSlot)?.Node, baby) || baby.ZFixed != z ||
+                !ReferenceEquals(_entities.EnemySlots.Resolve(parentSlot)?.Node, baby) || baby.ZFixed != z ||
                 _entities.RoomEnemyCount != 1 || native.RandomCalls != originalNativeCalls + 1 ||
                 initializedRandom.Calls != originalCalls + 1 ||
                 initializedRandom.Rng1 != native[0xff94] || initializedRandom.Rng2 != native[0xff95],
                 $"Baby slot=${parentSlot:x2}, free={free}, elevated={elevated}: state={baby.State}/{native[at + 4]}, visible={baby.Visible}, Z={baby.ZFixed}/{z}, RNG draws={initializedRandom.Calls - originalCalls}/{native.RandomCalls - originalNativeCalls}; next dispatch must initialize once with the source var3d draw.");
             Step(2);
             FailIf(_entities.Entities<BabyCuccoCharacter>().Count != 1 ||
-                !ReferenceEquals(_entities.ResolveEnemySlot(parentSlot)?.Node, baby) || native[at + 1] != 0x33 ||
+                !ReferenceEquals(_entities.EnemySlots.Resolve(parentSlot)?.Node, baby) || native[at + 1] != 0x33 ||
                 _entities.RoomEnemyCount != native[0xcdd1] || _entities.EntityAdapters<KillPuffRoomEntity>().Any(),
                 "Subsequent enemy updates must retain the replacement and avoid a deletion/drop outcome.");
             _entities.Clear();
-            FailIf(F8Enemies.Count != 0 || _entities.RoomEnemyCount != 0,
+            FailIf(F8Enemies.OccupiedSlots().Count() != 0 || _entities.RoomEnemyCount != 0,
                 "Replacement cancellation must release every native ENEMY reservation.");
         }
         F8Setup();
@@ -89,7 +89,7 @@ public sealed partial class ValidationRoot
         _entities.AddEntity(new CuccoRoomEntity(adult, enemies.GetRoomObjects(2, 0xcf).Single()));
         F1Set(adult, "_state", CuccoState.Transforming); F1Set(adult, "_transformationCounter", 2);
         StepGameplayUpdates(1, Vector2.Zero); _entities.Clear(); StepGameplayUpdates(2, Vector2.Zero);
-        FailIf(_entities.Entities<BabyCuccoCharacter>().Count != 0 || F8Enemies.Count != 0,
+        FailIf(_entities.Entities<BabyCuccoCharacter>().Count != 0 || F8Enemies.OccupiedSlots().Count() != 0,
             "Cancelling before the terminal handoff must not create a delayed replacement.");
         LoadValidationRoom(2, 0xcf);
         FailIf(_entities.Entities<CuccoCharacter>().Count != 2 || _entities.Entities<BabyCuccoCharacter>().Count != 0,

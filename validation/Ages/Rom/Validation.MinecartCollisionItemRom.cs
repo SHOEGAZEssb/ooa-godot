@@ -128,7 +128,7 @@ public sealed partial class ValidationRoot
             var native = new SomariaRom(_saveData,seed,_currentRoom,0,24,24);
             var adapter = CreateOctorokInitializationActor(0);
             var actor = (OctorokCharacter)adapter.Node;
-            _entities.RegisterEnemySlot(adapter,0); _entities.AddEntity(adapter);
+            _entities.EnemySlots.Bind(adapter,0); _entities.AddEntity(adapter);
             native[0xd080]=1; native[0xd081]=9;
             native.Word(0xd08a,0x4880); native.Word(0xd08c,0x5040);
             StepGameplayUpdates(1,Vector2.Zero,batched:batched,
@@ -198,7 +198,7 @@ public sealed partial class ValidationRoot
                 _runtimeState.ReadField("wLinkObjectIndex")!=0xd0 || native[0xcc2c]!=0xd0,
                 "A failed dismount allocation must delete D1 and its collision item without creating a stationary cart or retaining a retry state.");
             var released=_entities.EntityAdapters<RaftInteractionRoomEntity>().First();
-            int releasedAt=0xd040+_entities.NativeInteractionSlot(released)*256;
+            int releasedAt=0xd040+_entities.InteractionSlots.RequireIndex(released)*256;
             _entities.RetireEntity(released);
             for (int offset=0;offset<0x40;offset++) native[releasedAt+offset]=0;
             Step(3);

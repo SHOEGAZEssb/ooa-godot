@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class WildTokayMeatRoomEntity(WildTokayMeat meat)
-    : RoomEntityAdapter<WildTokayMeat>(meat, meat.SetTransitionDrawOffset),
+    : RoomEntityAdapter<WildTokayMeat>(meat, meat.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, INativeBraceletRoomEntity, IBraceletChildRoomEntity, IRoomEntityLifetime,
         IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {

@@ -22,27 +22,27 @@ public sealed partial class ValidationRoot
             // This movement fixture disables the separate late Link scan;
             // native object dispatch and its complete PART walk remain real.
             typeof(Player).GetField("_enemyInvincibilityFrames", flags)!.SetValue(_player, 100000f);
-            var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_enemySlots", flags)!.GetValue(_entities)!;
-            var parts = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_partSlots", flags)!.GetValue(_entities)!;
-            FailIf(slots.Count != (room == 0x20 ? 2 : 3) || slots.Keys.Any(entity => entity.Node is not WizzrobeCharacter),
+            var slots = _entities.EnemySlots;
+            var parts = _entities.PartSlots;
+            FailIf(slots.OccupiedSlots().Count() != (room == 0x20 ? 2 : 3) || slots.OccupiedSlots().Select(occupied => occupied.Entity).Any(entity => entity.Node is not WizzrobeCharacter),
                 $"Room $5:${room:x2} must admit its complete source Wizzrobe stream.");
             var rom = new EnemyStatusRom(_currentRoom, _saveData, _random.Calls);
             rom[0xcc08] = rom[0xcc0a] = 0x9f;
             rom[0xcdd1] = (byte)_entities.RoomEnemyCount;
-            foreach (var pair in slots)
+            foreach (var pair in slots.OccupiedSlots())
             {
-                var actor = (WizzrobeCharacter)pair.Key.Node;
-                int address = 0xd080 + pair.Value * 256;
+                var actor = (WizzrobeCharacter)pair.Entity.Node;
+                int address = 0xd080 + pair.Index * 256;
                 // All three source streams use consecutive counted placements;
                 // their independently traced one-based kill indices are $01..$03.
-                rom[address] = (byte)(((pair.Value + 1) << 4) | 1);
+                rom[address] = (byte)(((pair.Index + 1) << 4) | 1);
                 rom[address + 1] = 0x40; rom[address + 2] = (byte)actor.Record.SubId;
                 rom.Word(address + 10, (int)(actor.Position.Y * 256)); rom.Word(address + 12, (int)(actor.Position.X * 256));
             }
             var seed = _random.CaptureState(); rom[0xff94] = seed.Rng1; rom[0xff95] = seed.Rng2;
             bool text = true; _entities.TextActiveSource = () => text;
             int update = 0, shots = 0, cycles = 0;
-            var previous = slots.Keys.ToDictionary(entity => entity, _ => 0);
+            var previous = slots.OccupiedSlots().Select(occupied => occupied.Entity).ToDictionary(entity => entity, _ => 0);
             void Compare()
             {
                 var camera = -_entities.ToScreen(Vector2.Zero);
@@ -52,10 +52,10 @@ public sealed partial class ValidationRoot
                 rom.Update(_entities.FrameCounter, _player.Position);
                 FailIf(RandomDiffers(seed, rom[0xff94], rom[0xff95], rom.RandomCalls),
                     $"Wizzrobe $5:${room:x2} update={update}, batch={batched}: RNG runtime=${_random.CaptureState().Rng2:x2}{_random.CaptureState().Rng1:x2}/{_random.CaptureState().Calls - seed.Calls}, ROM=${rom[0xff95]:x2}{rom[0xff94]:x2}/{rom.RandomCalls}.");
-                foreach (var pair in slots)
+                foreach (var pair in slots.OccupiedSlots())
                 {
-                    var enemy = (WizzrobeCharacter)pair.Key.Node;
-                    int address = 0xd080 + pair.Value * 256;
+                    var enemy = (WizzrobeCharacter)pair.Entity.Node;
+                    int address = 0xd080 + pair.Index * 256;
                     int timer = (int)typeof(EnemyAnimationPlayer).GetField("_frameCounter", flags)!.GetValue(enemy.Animation)!;
                     FailIf(enemy.State != rom[address + 4] || enemy.SwitchHookSubstate != rom[address + 5] ||
                         enemy.Counter1 != rom[address + 6] || enemy.Counter2 != rom[address + 7] ||
@@ -68,25 +68,25 @@ public sealed partial class ValidationRoot
                         (enemy.InvincibilityCounter & 0xff) != rom[address + 0x2b] || enemy.KnockbackCounter != rom[address + 0x2d] ||
                         enemy.Visible != ((rom[address + 0x1a] & 0x80) != 0) ||
                         enemy.CollisionEnabled != ((rom[address + 0x24] & 0x80) != 0) || timer != rom[address + 0x20],
-                        $"Wizzrobe $5:${room:x2} slot${pair.Value:x2} update={update}, batch={batched}: runtime state/counters={enemy.State}/{enemy.Counter1}/{enemy.Counter2}, angle={enemy.Angle}, XY={enemy.Position}, Z={enemy.ZFixed}, visible/collision={enemy.Visible}/{enemy.CollisionEnabled}, reservation=${enemy.Reservation:x2}, animation={enemy.AnimationIndex}/{timer}; " +
+                        $"Wizzrobe $5:${room:x2} slot${pair.Index:x2} update={update}, batch={batched}: runtime state/counters={enemy.State}/{enemy.Counter1}/{enemy.Counter2}, angle={enemy.Angle}, XY={enemy.Position}, Z={enemy.ZFixed}, visible/collision={enemy.Visible}/{enemy.CollisionEnabled}, reservation=${enemy.Reservation:x2}, animation={enemy.AnimationIndex}/{timer}; " +
                         $"ROM={rom[address + 4]}/{rom[address + 6]}/{rom[address + 7]}, angle={rom[address + 9]}, XY=${rom.Word(address + 12):x4}/${rom.Word(address + 10):x4}, Z=${rom.Word(address + 14):x4}, visible/collision=${rom[address + 0x1a]:x2}/${rom[address + 0x24]:x2}, reservation=${rom[address + 0x30]:x2}, animation={rom[address + 0x20]}.");
-                    if (previous[pair.Key] == 11 && enemy.State == 8) cycles++;
-                    previous[pair.Key] = enemy.State;
+                    if (previous[pair.Entity] == 11 && enemy.State == 8) cycles++;
+                    previous[pair.Entity] = enemy.State;
                 }
                 for (int i = 0; i < 16; i++)
                     FailIf(_runtimeState.ReadWramByte(0xcee0 + i) != rom[0xcee0 + i],
                         $"Wizzrobe shared reservation byte${0xcee0 + i:x4} differs at update{update}.");
-                var projectiles = parts.Where(pair => pair.Key.Node is WizzrobeProjectile).ToArray();
+                var projectiles = parts.OccupiedSlots().Where(pair => pair.Entity.Node is WizzrobeProjectile).ToArray();
                 int nativeParts = Enumerable.Range(0, 16).Count(slot => rom[0xd0c0 + slot * 256] != 0);
                 FailIf(projectiles.Length != nativeParts, $"PART$1f allocation/lifetime differs at update{update}: runtime={projectiles.Length}, ROM={nativeParts}.");
                 foreach (var pair in projectiles)
                 {
-                    var projectile = (WizzrobeProjectile)pair.Key.Node;
-                    int address = 0xd0c0 + pair.Value * 256;
+                    var projectile = (WizzrobeProjectile)pair.Entity.Node;
+                    int address = 0xd0c0 + pair.Index * 256;
                     FailIf(rom[address + 1] != 0x1f || projectile.State != rom[address + 4] || projectile.Angle != rom[address + 9] ||
                         projectile.Position != new Vector2(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f) ||
                         projectile.Visible != ((rom[address + 0x1a] & 0x80) != 0) || projectile.ZHigh != unchecked((sbyte)rom[address + 15]),
-                        $"PART$1f slot${pair.Value:x2}, update{update}: runtime state/angle/XY={projectile.State}/{projectile.Angle}/{projectile.Position}, native={rom[address + 4]}/{rom[address + 9]}/${rom.Word(address + 12):x4}/${rom.Word(address + 10):x4}, speed=${rom[address + 0x10]:x2}, velocity=${rom.Word(0xcec0):x4}/${rom.Word(0xcec2):x4}.");
+                        $"PART$1f slot${pair.Index:x2}, update{update}: runtime state/angle/XY={projectile.State}/{projectile.Angle}/{projectile.Position}, native={rom[address + 4]}/{rom[address + 9]}/${rom.Word(address + 12):x4}/${rom.Word(address + 10):x4}, speed=${rom[address + 0x10]:x2}, velocity=${rom.Word(0xcec0):x4}/${rom.Word(0xcec2):x4}.");
                     if (projectile.State == 1 && rom[address + 0x20] == 127) shots++;
                 }
                 FailIf(_entities.RoomEnemyCount != rom[0xcdd1], "Wizzrobe phase changes must retain their counted enemy ownership.");
@@ -99,14 +99,14 @@ public sealed partial class ValidationRoot
             FailIf(shots == 0 || cycles == 0, $"Wizzrobe $5:${room:x2} must execute firing and a complete phase cycle.");
             if (room == 0x86)
             {
-                var redPair = slots.OrderBy(pair => pair.Value).First();
-                var red = (WizzrobeCharacter)redPair.Key.Node;
+                var redPair = slots.OccupiedSlots().First();
+                var red = (WizzrobeCharacter)redPair.Entity.Node;
                 int guard = 0;
                 while (!red.CollisionEnabled && guard++ < 400) Step(1);
                 FailIf(!red.CollisionEnabled || red.Reservation == 0, "Red Wizzrobe must claim a shared destination before an attack.");
                 int reservationAddress = 0xce00 | red.Reservation;
-                rom.HitWithSword(ItemCollisionType.L1Sword, 1, redPair.Value);
-                FailIf(!((ISwordHittableRoomEntity)redPair.Key).ApplySwordHit(red.CollisionBounds,
+                rom.HitWithSword(ItemCollisionType.L1Sword, 1, redPair.Index);
+                FailIf(!((ISwordHittableRoomEntity)redPair.Entity).ApplySwordHit(red.CollisionBounds,
                     red.Position.Floor() - Vector2.Right, 1, EnemyKnockbackStrength.Low, new List<RoomEntitySpawn>()),
                     "A phased-in red Wizzrobe must accept its native nonlethal sword hit.");
                 text = true; Step(3); text = false;
@@ -119,14 +119,14 @@ public sealed partial class ValidationRoot
             // Here its published enemy inputs exercise $40's distinct return
             // states through the complete object walk, including release fall.
             if (room != 0x86)
-            foreach (var targetPair in slots.OrderBy(pair => pair.Value)
-                .GroupBy(pair => ((WizzrobeCharacter)pair.Key.Node).Record.SubId).Select(group => group.First()).ToArray())
+            foreach (var targetPair in slots.OccupiedSlots()
+                .GroupBy(pair => ((WizzrobeCharacter)pair.Entity.Node).Record.SubId).Select(group => group.First()).ToArray())
             {
-                var target = (WizzrobeCharacter)targetPair.Key.Node;
-                int guard = 0, address = 0xd080 + targetPair.Value * 256;
+                var target = (WizzrobeCharacter)targetPair.Entity.Node;
+                int guard = 0, address = 0xd080 + targetPair.Index * 256;
                 while (!target.CollisionEnabled && guard++ < 450) Step(1);
                 FailIf(!target.CollisionEnabled, "Wizzrobe must become reachable for its declared hook collision.");
-                rom.HitWithSword(ItemCollisionType.SwitchHook, 0, targetPair.Value);
+                rom.HitWithSword(ItemCollisionType.SwitchHook, 0, targetPair.Index);
                 target.BeginSwitchHook(target.Position.Floor() - Vector2.Right);
                 text = true; Step(3); text = false;
                 Step(4);

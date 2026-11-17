@@ -52,7 +52,7 @@ public partial class ValidationRoot
             (int Sub,int X,int Y)[] expected = room == 0x6c
                 ? [(3,160,88),(8,104,40)] : [(0x1a,168,40),(0x23,104,72),(0x29,104,144)];
             FailIf(platforms.Length != native.Length || platforms.Length != System.Math.Min(available,expected.Length),
-                $"Original platform parser room$4:${room:x2}, free={free}: count={platforms.Length}/{native.Length}, slots=[{string.Join(',',native.Select(address=>$"{address:x4}:{rom[address+2]:x2}"))}], owners=[{string.Join(',',SomariaPrivate<System.Collections.Generic.Dictionary<IRoomEntity,int>>(_entities,"_interactionSlots").Select(pair=>$"{pair.Value:x2}:{pair.Key.GetType().Name}"))}].");
+                $"Original platform parser room$4:${room:x2}, free={free}: count={platforms.Length}/{native.Length}, slots=[{string.Join(',',native.Select(address=>$"{address:x4}:{rom[address+2]:x2}"))}], owners=[{string.Join(',',_entities.InteractionSlots.OccupiedSlots().Select(pair=>$"{pair.Index:x2}:{pair.Entity.GetType().Name}"))}].");
             for (int index = 0; index < platforms.Length; index++)
             {
                 int address = native[index]; var row = expected[index];

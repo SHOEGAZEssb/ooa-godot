@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
                     FailIf(s.Collision.Collides(initial)||s.Collision.Collides(s.Link.Position),"Native enemy fixture must use original room$0e floor.");
                     var seed=entities.Random.CaptureState();
                     FailIf(!entities.TrySpawnDebugEnemy(spec.Id,spec.Sub,initial,out var error),error);
-                    var actor=(EnemyCharacter)entities.ResolveEnemySlot(0)!.Node;
+                    var actor=(EnemyCharacter)entities.EnemySlots.Resolve(0)!.Node;
                     var native=SharedNativeEnemyReference(s.Rooms,s.Link,spec.Id);
                     native[0xff94]=seed.Rng1;native[0xff95]=seed.Rng2;
                     native[0xd080]=1;native[0xd081]=(byte)spec.Id;native[0xd082]=(byte)spec.Sub;
@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                         foreach(var part in parts)
                         {
                             var adapter=entities.EntityAdapters<MoblinBoomerangRoomEntity>().Single(candidate=>ReferenceEquals(candidate.Node,part));
-                            int slot=Enumerable.Range(0,8).Single(index=>ReferenceEquals(entities.ResolvePartSlot(index),adapter));
+                            int slot=Enumerable.Range(0,8).Single(index=>ReferenceEquals(entities.PartSlots.Resolve(index),adapter));
                             int at=0xd0c0+slot*0x100;sawPart=true;sawReturn|=part.Returning;
                             FailIf(native[at]==0 || native[at+1]!=0x21 || part.Counter!=native[at+6] || part.SpeedRaw!=native[at+0x10] ||
                                 part.Returning!=(native[at+4]==2) || part.Position!=new Vector2(native.Word(at+0x0c)/256f,native.Word(at+0x0a)/256f),

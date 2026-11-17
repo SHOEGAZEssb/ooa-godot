@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
                         $"Aquamentus update{update}: ordered PART$40 spread allocation differs.");
                     foreach(var shot in projectiles)
                     {
-                        shots=true;int slot=Enumerable.Range(0,16).Single(slot=>ReferenceEquals(entities.ResolvePartSlot(slot),shot));int at=0xd0c0+slot*256;
+                        shots=true;int slot=Enumerable.Range(0,16).Single(slot=>ReferenceEquals(entities.PartSlots.Resolve(slot),shot));int at=0xd0c0+slot*256;
                         FailIf(shot.State!=native[at+4]||shot.Counter!=native[at+6]||shot.Angle!=native[at+9]||
                             shot.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
                             shot.ZHigh!=unchecked((sbyte)native[at+15])||shot.Palette!=(native[at+0x1c]&7)||shot.Visible!=((native[at+0x1a]&128)!=0),
@@ -81,7 +81,7 @@ public sealed partial class ValidationRoot
                     foreach(var adapter in entities.EntityAdapters<BossShadowRoomEntity>())
                     {
                         var shadow=(BossShadowEffect)adapter.Node;
-                        int slot=Enumerable.Range(0,16).Single(slot=>ReferenceEquals(entities.ResolvePartSlot(slot),adapter));int at=0xd0c0+slot*256;
+                        int slot=Enumerable.Range(0,16).Single(slot=>ReferenceEquals(entities.PartSlots.Resolve(slot),adapter));int at=0xd0c0+slot*256;
                         FailIf(native[at+1]!=7||shadow.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
                             shadow.Visible!=((native[at+0x1a]&128)!=0),$"Aquamentus shadow update{update}: native high-position copy or visibility differs.");
                     }

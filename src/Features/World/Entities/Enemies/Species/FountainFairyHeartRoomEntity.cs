@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed partial class FountainFairyHeartRoomEntity : TransitionOffsetNode2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly FountainFairyRoomEntity _owner;
     private readonly Func<int> _displayedHealth;
     private readonly EnemyAnimationPlayer _animation;

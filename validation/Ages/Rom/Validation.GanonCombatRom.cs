@@ -74,7 +74,7 @@ public sealed partial class ValidationRoot
                     $"Ganon attack${attack:x2},update{update}: state={a.State:x2}:{a.Substate}/{rom[0xd084]:x2}:{rom[0xd085]},counter={a.Counter}/{rom[0xd086]},pos={a.Position}/{rom.Word(0xd08c)/256f},{rom.Word(0xd08a)/256f},angle={a.Angle}/{rom[0xd089]},anim={animationCounter.GetValue(a.Animation)}/{rom[0xd0a0]}.");
                 for(int slot=0;slot<16;slot++)
                 {
-                    int at=0xd0c0+slot*256;var part=_entities.ResolvePartSlot(slot) as GanonAttackPart;
+                    int at=0xd0c0+slot*256;var part=_entities.PartSlots.Resolve(slot) as GanonAttackPart;
                     FailIf((part is not null)!=(rom[at]!=0&&rom[at+1] is 0x50 or 0x51 or 0x52),$"Ganon attack${attack:x2},update{update}: PART slot${slot:x2} admission/lifetime differs.");
                     if(part is null)continue;
                     sawSplit|=part.Var03==1;sawTrident|=part.Id==0x50;

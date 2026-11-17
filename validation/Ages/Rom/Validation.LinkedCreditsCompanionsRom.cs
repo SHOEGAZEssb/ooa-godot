@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
                 }
                 foreach(var banana in _entities.EntityAdapters<CreditsBananaRoomEntity>())
                 {
-                    int at=0xd040+_entities.NativeInteractionSlot(banana)*256;CompareInteractionOamRom(rom,banana.Actor,at,"Credits banana");
+                    int at=0xd040+_entities.InteractionSlots.RequireIndex(banana)*256;CompareInteractionOamRom(rom,banana.Actor,at,"Credits banana");
                     FailIf(banana.Node.GetIndex()>=companion.Node.GetIndex(),"Native companion OAM precedes interaction OAM, so equal-priority banana cells must paint behind it.");
                     FailIf(rom[at+1]!=0xc0||banana.State!=rom[at+4]||banana.Direction!=rom[at+8]||banana.Actor.Position!=new Vector2(rom[at+13],rom[at+11])||
                         banana.Actor.CurrentAnimationCounter!=rom[at+0x20]||banana.Actor.ZIndex!=ObjectDrawPriority.FromVisible(rom[at+0x1a])||

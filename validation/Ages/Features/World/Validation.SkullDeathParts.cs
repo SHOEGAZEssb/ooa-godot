@@ -8,8 +8,8 @@ public sealed partial class ValidationRoot
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var pending = (List<RoomEntitySpawn>)typeof(RoomEntityManager).GetField("_pendingSpawns", flags)!.GetValue(_entities)!;
-        var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_partSlots", flags)!.GetValue(_entities)!;
-        var interactions = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_interactionSlots", flags)!.GetValue(_entities)!;
+        var slots = _entities.PartSlots;
+        var interactions = _entities.InteractionSlots;
         foreach (bool batch in new[] { false, true })
         {
             void Step(int count = 1, Vector2 movement = default) =>
@@ -50,14 +50,14 @@ public sealed partial class ValidationRoot
                     FailIf(_entities.Entities<EnemyDeathPuffEffect>().Count != 0 || _sound.PlayRequestsFor(SoundId.SndKillEnemy) != 0,
                         "A full native PART pool must reject the death puff before its kill sound, without retrying.");
                     Step(180);
-                    FailIf(slots.Count != 0 || _entities.RoomEnemyCount != 4 || _entities.Entities<EnemyDeathPuffEffect>().Count != 0,
+                    FailIf(slots.OccupiedSlots().Count() != 0 || _entities.RoomEnemyCount != 4 || _entities.Entities<EnemyDeathPuffEffect>().Count != 0,
                         "Freeing PART capacity must not retry a failed puff or release the count left by enemyCreateDeathPuff.");
                 }
                 else
                 {
                     var puff = _entities.Entities<EnemyDeathPuffEffect>().Single();
                     var puffOwner = _entities.EntityAdapters<DeathPuffRoomEntity>().Single();
-                    FailIf(puff.ElapsedFrames != 1 || slots[puffOwner] != 0 || interactions.ContainsKey(puffOwner) ||
+                    FailIf(puff.ElapsedFrames != 1 || slots.RequireIndex(puffOwner) != 0 || (interactions.IndexOf(puffOwner) >= 0) ||
                         _sound.PlayRequestsFor(SoundId.SndKillEnemy) != 1,
                         "enemyDie must allocate PART $d0 and animate it once in the same update's later PART pass.");
                     puffOwner.ClearHealthAndCollision(); // partCode02 ignores its own DEAD status.
@@ -85,7 +85,7 @@ public sealed partial class ValidationRoot
             var effect = _entities.Spawn<EnemyDeathPuffEffect>(new EnemyDeathPuffSpawn(new Vector2(120.75f, 80.5f),
                 EnemyId: AgesEnemyId.LinkMimic, DecrementsRoomCount: true));
             var effectOwner = _entities.EntityAdapters<DeathPuffRoomEntity>().Single();
-            FailIf(slots[effectOwner] != 3, "Replacement fixture must occupy PART page $d3.");
+            FailIf(slots.RequireIndex(effectOwner) != 3, "Replacement fixture must occupy PART page $d3.");
             // End the earlier fire at its ordinary timer boundary, leaving a
             // lower free page that objectReplaceWithID must not allocate.
             typeof(KeeseFirePart).GetProperty(nameof(KeeseFirePart.Counter), flags)!.SetValue(first, 1);
@@ -100,12 +100,12 @@ public sealed partial class ValidationRoot
             finally { _entities.TextActiveSource = textSource; }
             Step(18);
             int calls = _random.Calls;
-            FailIf(effect.ElapsedFrames != 19 || _entities.RoomEnemyCount != 1 || slots.Values.Contains(0),
+            FailIf(effect.ElapsedFrames != 19 || _entities.RoomEnemyCount != 1 || slots.OccupiedSlots().Select(slot => slot.Index).Contains(0),
                 "Replacement fixture lost the lower free PART page or preterminal count.");
             Step();
             var drop = _entities.Entities<ItemDropEffect>().Single();
             var dropOwner = _entities.EntityAdapters<ItemDropRoomEntity>().Single();
-            FailIf(slots[dropOwner] != 3 || slots.Values.Contains(0) || drop.SubId != 1 ||
+            FailIf(slots.RequireIndex(dropOwner) != 3 || slots.OccupiedSlots().Select(slot => slot.Index).Contains(0) || drop.SubId != 1 ||
                 drop.State != DropState.Initializing || drop.ElapsedFrames != 0 || drop.PrecisePosition != new Vector2(120, 80) ||
                 _random.Calls != calls + 2 || _entities.RoomEnemyCount != 0,
                 "The terminal puff must replace its own PART page with a state-zero heart, clear coordinate fractions, and consume exactly two drop RNG calls.");

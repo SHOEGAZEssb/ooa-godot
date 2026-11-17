@@ -38,7 +38,7 @@ internal sealed partial class AquamentusCharacter : EnemyCharacter
     internal override bool InitializationPending=>State==0;
     internal override bool CollisionEnabled=>_collision&&!IsDead&&Health>0;
     protected override Vector2 AnimationDrawOffset=>base.AnimationDrawOffset+Vector2.Down*(ZFixed>>8);
-    private AquamentusCharacter At(int slot)=>_world.ResolveEnemySlot(slot)?.Node as AquamentusCharacter??
+    private AquamentusCharacter At(int slot)=>_world.EnemySlots.Resolve(slot)?.Node as AquamentusCharacter??
         throw new NotSupportedException($"aquamentus.s: ENEMY slot${Slot:x2} references unavailable related slot${slot:x2}.");
     internal AquamentusCharacter(AquamentusCharacter? birthParent=null)=>_birthParent=birthParent;
     internal void Initialize(ImportedEnemyDefinition record,Vector2 position,RoomEntityManager world,bool counted)

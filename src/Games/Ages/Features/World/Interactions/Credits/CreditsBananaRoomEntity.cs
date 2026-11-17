@@ -6,6 +6,7 @@ namespace Oracles;
 internal sealed class CreditsBananaRoomEntity(BlackTowerEndingDatabase data,CompanionCreditsRoomEntity parent) :
     IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     internal NpcCharacter Actor {get;}=data.Actor(0xc0,0,Vector2.Zero);
     internal int State {get;private set;}
     internal int Direction {get;private set;}

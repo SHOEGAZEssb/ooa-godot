@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var pending = (List<RoomEntitySpawn>)typeof(RoomEntityManager).GetField("_pendingSpawns", flags)!.GetValue(_entities)!;
         var process = typeof(RoomEntityManager).GetMethod("ProcessSpawns", flags)!;
-        var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_partSlots", flags)!.GetValue(_entities)!;
+        var slots = _entities.PartSlots;
         foreach (bool batch in new[] { false, true })
         {
             void Step(int count = 1, Vector2 movement = default) =>
@@ -32,8 +32,8 @@ public sealed partial class ValidationRoot
             FailIf(!_entities.TrySpawnEnemy(EnemyId.SwordShroudedStalfos, 0, new Vector2(88, 56), "Native Sword Stalfos blade allocation", out error), error);
             Step();
             var fighter = _entities.Entities<SwordEnemyCharacter>().Single();
-            var blade = slots.Keys.OfType<EnemySwordRoomEntity>().Single();
-            FailIf(slots[blade] != 2 || head.Tail1Slot != 2 || head.IsDead || head.KnockbackCounter != 0 || !blade.CollisionEnabled,
+            var blade = slots.OccupiedSlots().Select(slot => slot.Entity).OfType<EnemySwordRoomEntity>().Single();
+            FailIf(slots.RequireIndex(blade) != 2 || head.Tail1Slot != 2 || head.IsDead || head.KnockbackCounter != 0 || !blade.CollisionEnabled,
                 "The sword enemy's native initialization must allocate its blade into the Moldorm tail's PART page before death.");
             blade.SetLinkSwordState(SwordActionState.Swing, 1);
             FailIf(!blade.ApplySwordHit(blade.CollisionBounds, blade.Node.Position + Vector2.Down * 16,
@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
             FailIf(blade.Finished || blade.InvincibilityCounter != 0 || fighter.KnockbackCounter != 9 || blade.KnockbackCounter != 9,
                 "The zero-health blade's status branch must persist beyond invincibility expiry, including a zero invincibility copy.");
             LoadValidationRoom(4, 0x91);
-            FailIf(slots.Keys.OfType<EnemySwordRoomEntity>().Any(), "Room replacement must release the affected native blade slot.");
+            FailIf(slots.OccupiedSlots().Select(slot => slot.Entity).OfType<EnemySwordRoomEntity>().Any(), "Room replacement must release the affected native blade slot.");
         }
     }
 }

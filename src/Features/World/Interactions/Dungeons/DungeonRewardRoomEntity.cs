@@ -6,6 +6,7 @@ internal sealed partial class DungeonRewardRoomEntity : Node2D,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly DungeonObjectRecord _record;
     private readonly DungeonRewardDatabase _data;
     private readonly OracleRuntimeState _runtime;

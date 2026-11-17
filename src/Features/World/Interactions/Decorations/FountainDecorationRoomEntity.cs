@@ -6,6 +6,7 @@ namespace Oracles;
 internal sealed partial class FountainDecorationRoomEntity : TransitionOffsetNode2D,
     IRoomEntity, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly EnemyAnimationPlayer _animation;
     private bool _initialized;
     private readonly System.Action? _loadPalette;

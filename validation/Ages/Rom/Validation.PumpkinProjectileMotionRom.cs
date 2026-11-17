@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             if(entry==1)initial=angle switch{0=>new(120,18),8=>new(_currentRoom.Width-18,88),16=>new(120,_currentRoom.Height-18),_=>new(18,88)};
             if(entry==2)_currentRoom.SetPositionTileAndCollision(initial,_currentRoom.GetMetatile(initial),0xff,0);
             var root=_entities.Spawn<PumpkinHeadProjectile>(new PumpkinHeadProjectileSpawn(initial,angle,sub,z));
-            var rootAdapter=_entities.EntityAdapters<PumpkinHeadProjectileRoomEntity>().Single();F1Parts[rootAdapter]=slot;
+            var rootAdapter=_entities.EntityAdapters<PumpkinHeadProjectileRoomEntity>().Single();F1Parts.Release(rootAdapter); F1Parts.Bind(rootAdapter, slot);
             if(fractional)root.Position+=new Vector2(.25f,.5f); // Declared retained state0 words after fresh allocation.
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,0,120,144)
                 {HostilePartsEnabled=true,PostObjectCollisionsEnabled=false};
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             var available=(slot==0?new[]{1,2}:new[]{0,1}).Take(capacity).ToHashSet();
             foreach(int occupied in Enumerable.Range(0,16).Where(p=>p!=slot&&!available.Contains(p)))
             {
-                var filler=new ItemPhaseValidationEntity(()=>{});F1Parts.Add(filler,occupied);_entities.AddEntity(filler);
+                var filler=new ItemPhaseValidationEntity(()=>{});F1Parts.Bind(filler,occupied);_entities.AddEntity(filler);
                 int p=0xd0c0+occupied*256;native[p]=1;native[p+1]=0x0a;native[p+4]=1;native[p+0x29]=1;
                 // Ages partCodeTable[$0a] is the actual partCodeNil RET.
             }
@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
             {
                 probes++;for(int i=0;i<4;i++)observed[i]=_runtimeState.ReadWramByte(0xcec0+i);
                 foreach(var shot in _entities.Entities<PumpkinHeadProjectile>())
-                    if(seen.All(row=>!ReferenceEquals(row.Actor,shot)))seen.Add((shot,F1Parts.Single(p=>p.Key.Node==shot).Value));
+                    if(seen.All(row=>!ReferenceEquals(row.Actor,shot)))seen.Add((shot,F1Parts.OccupiedSlots().Single(p=>p.Entity.Node==shot).Index));
             }));
             var sounds=_sound.AttachPlayRequestAudit();
             void Seed(){for(int i=0;i<4;i++){_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));native[0xcec0+i]=(byte)(0xa5+i);}}

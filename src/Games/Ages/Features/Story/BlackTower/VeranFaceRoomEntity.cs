@@ -6,6 +6,7 @@ namespace Oracles;
 internal sealed class VeranFaceRoomEntity : RoomCutsceneCommandHost,IRoomEntity,IFixedRoomEntity,
     IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly VeranFaceDatabase _data;
     private readonly CutsceneCommandRunner _runner;
     private readonly NpcCharacter _actor;

@@ -201,8 +201,9 @@ public sealed partial class ValidationRoot
         SetDiggingRoll(_random, 0);
         ItemDropEffect replacementDrop = _entities.Spawn<ItemDropEffect>(new ItemDropSpawn(0x0f, point, DugUp: true));
         _entities.AdvanceEntityFrames(1.0 / 60, _player);
-        FailIf(_entities.RoomEnemyCount != 16 || _entities.Entities<RopeCharacter>().Count != 1,
-            "getFreeEnemySlot did not reuse the deleted first enemy slot.");
+        FailIf(_entities.RoomEnemyCount != 16 || _entities.Entities<RopeCharacter>().Count != 1 ||
+            _entities.EnemySlots.Resolve(0)?.PresentationNode is not RopeCharacter,
+            "PART_ITEM_DROP $0f must dispatch after reusing a finished PART slot and allocate its Rope into the released ENEMY$d0 slot.");
 
         RopeCharacter frozen = _entities.Entities<RopeCharacter>().Single();
         _entities.BeginScreenTransition(0, _world.LoadRoom(0, 0x99), Vector2.Left * 160);

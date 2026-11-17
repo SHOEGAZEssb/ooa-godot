@@ -30,7 +30,7 @@ internal sealed partial class NuunBridgeRoomEntity : DungeonMechanicRoomEntity,
 
     internal NuunBridgeRoomEntity(DungeonMechanicDatabaseRecord record, OracleRoomData room,
         OracleSaveData save, OracleRuntimeState runtime, Func<long> tick,
-        Action tileChanged, Action<int> sound, Func<byte,byte,bool> setTile) : base(record, "NuunBridgeController")
+        Action tileChanged, Action<int> sound, Func<byte,byte,bool> setTile) : base(record, "NuunBridgeController", NativeObjectPool.Interaction)
     {
         _record = record;
         _room = room;

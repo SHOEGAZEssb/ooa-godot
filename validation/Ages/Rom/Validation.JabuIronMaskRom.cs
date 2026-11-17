@@ -10,16 +10,15 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation(); LoadValidationRoom(5,0x6e);
             _inventory.EquipA(0); _inventory.EquipB(0); _player.WarpTo(new(208,136));
             FailIf(_collision.Collides(_player.Position),"Iron Mask fixture requires unchanged floor in room$5:$6e.");
-            var slots=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_enemySlots");
-            foreach(var pair in slots.Where(pair=>pair.Key.Node is not IronMaskCharacter).ToArray())
+            var slots=_entities.EnemySlots;
+            foreach(var pair in slots.OccupiedSlots().Where(pair=>pair.Entity.Node is not IronMaskCharacter).ToArray())
             {
                 // Isolate the two original placements without invoking an unrelated death/drop path.
-                SomariaPrivate<List<IRoomEntity>>(_entities,"_activeEntities").Remove(pair.Key);
-                SomariaPrivate<HashSet<int>>(_entities,"_reservedEnemySlots").Remove(pair.Value);
-                slots.Remove(pair.Key);pair.Key.Node.Free();
+                SomariaPrivate<List<IRoomEntity>>(_entities,"_activeEntities").Remove(pair.Entity);
+                slots.Release(pair.Entity);pair.Entity.Node.Free();
             }
-            var masks=slots.Where(pair=>pair.Key.Node is IronMaskCharacter).ToArray();
-            FailIf(masks.Length!=2 || !masks.Select(pair=>pair.Key.Node.Position).SequenceEqual(new Vector2[]{new(72,136),new(72,152)}),
+            var masks=slots.OccupiedSlots().Where(pair=>pair.Entity.Node is IronMaskCharacter).ToArray();
+            FailIf(masks.Length!=2 || !masks.Select(pair=>pair.Entity.Node.Position).SequenceEqual(new Vector2[]{new(72,136),new(72,152)}),
                 "Room$5:$6e source requires two counted Iron Masks at YX$88/$48 and $98/$48.");
             var rom=new EnemyStatusRom(_currentRoom,_saveData,_random.Calls);
             rom[0xcc08]=ValidationRom.LoadCleanUs().Span[0xfdd4b+0x1c*4]; rom[0xcdd1]=2;

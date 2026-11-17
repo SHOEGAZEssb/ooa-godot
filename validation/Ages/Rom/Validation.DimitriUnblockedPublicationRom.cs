@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
                 probeVisits++;
                 for (int i = 0; i < 4; i++) observed[i] = _runtimeState.ReadWramByte(0xcec0 + i);
             });
-            _entities.RegisterEnemySlot(probe, 15); _entities.AddEntity(probe);
+            _entities.EnemySlots.Bind(probe, 15); _entities.AddEntity(probe);
             void Seed()
             {
                 for (int i = 0; i < 4; i++)

@@ -9,7 +9,7 @@ internal sealed class BossDeathExplosionRoomEntity(
     OracleSaveData? saveData,
     Func<int> roomEnemyCount)
     : RoomEntityAdapter<BossDeathExplosionEffect>(
-        explosion, explosion.SetTransitionDrawOffset),
+        explosion, explosion.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity,
         IRoomEnemyOutcomeSource, INativePartHealthRoomEntity, IRoomPartReplacementSource
 {

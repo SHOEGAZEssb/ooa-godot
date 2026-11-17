@@ -23,7 +23,7 @@ public partial class ValidationRoot
             rom[0xd240] = 1; rom[0xd241] = 0x79; rom[0xd242] = 5; rom[0xd24b] = 144; rom[0xd24d] = 48;
             Vector2 observed = default, nativeBefore = default;
             var observer = new ItemPhaseValidationEntity(() => observed = _player.PrecisePosition);
-            _entities.RegisterEnemySlot(observer,0);
+            _entities.EnemySlots.Bind(observer,0);
             _entities.AddEntity(observer);
             var sounds = _sound.AttachPlayRequestAudit(); int update = 0;
             void Step(int count = 1,int angle = 0xff,bool jump = false) => StepGameplayUpdates(count,

@@ -11,6 +11,7 @@ internal sealed partial class MoonlitGrottoArmosEventRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     // Subid $0c never increments its native state byte, even after a visit.
     public bool UpdatesDuringDialogue => !_initialized || _record.SubId == 0x0c;
     public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;

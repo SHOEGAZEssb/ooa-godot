@@ -246,7 +246,7 @@ internal sealed record GrassDebrisDefinition(
 
 internal sealed class GrassDebrisRoomEntity(GrassDebrisEffect debris)
     : RoomEntityAdapter<GrassDebrisEffect>(
-        debris, debris.SetTransitionDrawOffset),
+        debris, debris.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, IRoomEntityLifetime,
         IUpdatesDuringDialogueRoomEntity
 {

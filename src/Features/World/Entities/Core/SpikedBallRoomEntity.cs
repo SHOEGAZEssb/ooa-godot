@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class SpikedBallRoomEntity(SpikedBallPart part, Action<int> sound)
-    : RoomEntityAdapter<SpikedBallPart>(part, part.SetTransitionDrawOffset),
+    : RoomEntityAdapter<SpikedBallPart>(part, part.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, IRoomEntityLifetime, INativePartHealthRoomEntity,
         IPostObjectLinkContactRoomEntity, ILinkContactEntity, IObjectCollisionHeightRoomEntity,
         IPostObjectMeleeCollisionRoomEntity, ISwordHittableRoomEntity, ILinkSwordStateAwareRoomEntity,

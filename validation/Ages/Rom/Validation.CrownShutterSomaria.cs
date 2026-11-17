@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
                     "Actual ITEM pass must place Somaria before the selected shutter's INTERACTION pass.");
                 placementObserved = true;
             });
-            _entities.AddEntity(observer); _entities.RegisterEnemySlot(observer,0);
+            _entities.AddEntity(observer); _entities.EnemySlots.Bind(observer,0);
             Vector2 start = new(120.25f,136.5f); _player.WarpTo(start); _player.Face(Vector2I.Down);
             FailIf(_collision.Collides(start),"Cane/shutter approach must begin on unchanged room4:9d floor.");
             var seed = _random.CaptureState();

@@ -3,7 +3,7 @@ namespace Oracles;
 
 // Declared ENEMY fields exercise the item/parent loop and native live-slot
 // reference; this fixture does not stand in for an enemy AI/combat regression.
-internal sealed class DeclaredBombchuTarget(Vector2 position) : RoomEntityAdapter<Node2D>(new Node2D { Position = position }, _ => { }),
+internal sealed class DeclaredBombchuTarget(Vector2 position) : RoomEntityAdapter<Node2D>(new Node2D { Position = position }, _ => { }, NativeObjectPool.None),
     IBombchuTargetRoomEntity, IRoomEntityLifetime
 {
     internal int Health { get; set; } = 8;

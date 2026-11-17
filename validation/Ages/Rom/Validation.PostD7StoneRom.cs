@@ -46,14 +46,14 @@ public sealed partial class ValidationRoot
                 FailIf(_entities.RuntimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != rom[0xcc8a] ||
                     _entities.RuntimeState.ReadWramByte(AgesWramAddress.wMenuDisabled) != rom[0xcc02],
                     $"Stone update{update}: native input/menu ownership differs.");
-                var slots = SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_interactionSlots");
+                var slots = _entities.InteractionSlots;
                 foreach (var actor in _entities.EntityAdapters<PostD7ActorRoomEntity>())
                 {
-                    int a = 0xd040 + slots[actor] * 256;
+                    int a = 0xd040 + slots.RequireIndex(actor) * 256;
                     FailIf(rom[a + 1] != actor.Id || rom[a + 2] != actor.SubId || rom[a + 4] != actor.State ||
                         rom[a + 5] != actor.Substate || actor.PrecisePosition != new Vector2(rom.Word(a + 12) / 256f, rom.Word(a + 10) / 256f) ||
                         actor.ZFixed != unchecked((short)rom.Word(a + 14)),
-                        $"Stone update{update} slot${slots[actor]:x2} ${actor.Id:x2}:${actor.SubId:x2}: state/sub/XYZ={actor.State}/{actor.Substate}/{actor.PrecisePosition}/{actor.ZFixed}; ROM=${rom[a + 1]:x2}:${rom[a + 2]:x2}/{rom[a + 4]}/{rom[a + 5]}/{rom.Word(a + 12) / 256f},{rom.Word(a + 10) / 256f}/{(short)rom.Word(a + 14)}.");
+                        $"Stone update{update} slot${slots.RequireIndex(actor):x2} ${actor.Id:x2}:${actor.SubId:x2}: state/sub/XYZ={actor.State}/{actor.Substate}/{actor.PrecisePosition}/{actor.ZFixed}; ROM=${rom[a + 1]:x2}:${rom[a + 2]:x2}/{rom[a + 4]}/{rom[a + 5]}/{rom.Word(a + 12) / 256f},{rom.Word(a + 10) / 256f}/{(short)rom.Word(a + 14)}.");
                     ComparePostD7AnimationRom(rom, actor, a, $"Stone update{update}");
                     if (actor.Id is 0x3a or 0x43 && ((NpcCharacter)actor.Node).Record.Palette == 6)
                         CompareInteractionPalettePixelsRom(rom, (NpcCharacter)actor.Node, 6,

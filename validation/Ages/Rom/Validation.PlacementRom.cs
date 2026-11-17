@@ -136,7 +136,7 @@ public sealed partial class ValidationRoot
                     for (int offset = 0; offset < 0x40; offset++) rom[address + offset] = 0;
                     if ((occupied & (1 << slot)) == 0) continue;
                     rom[address] = 2; // outgoing allocation survives the parse
-                    fixture.Manager.RegisterEnemySlot(null, slot);
+                    fixture.Manager.EnemySlots.Bind(null, slot);
                 }
                 rom.ParseRoom();
                 if (occupied != 0)
@@ -176,19 +176,18 @@ public sealed partial class ValidationRoot
                         $"Placement scratch ${address:x4}: ROM=${rom[address]:x2}, runtime=${memory.ReadWramByte(address):x2}; {context}.");
                 FailIf(memory.ReadWramByte(0xcfc0) != rom[0xcfc0],
                     $"parseObjectData failed to clear $cfc0: {context}.");
-                var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager)
-                    .GetField("_enemySlots", flags)!.GetValue(fixture.Manager)!;
+                var slots = fixture.Manager.EnemySlots;
                 int expectedCount = 0;
                 for (int slot = 0; slot < 16; slot++)
                 {
                     int address = 0xd080 + slot * 0x100;
                     if ((occupied & (1 << slot)) != 0)
                     {
-                        FailIf(rom[address] != 2 || slots.ContainsValue(slot),
+                        FailIf(rom[address] != 2 || slots.At(slot) is not null || !slots.IsReserved(slot),
                             $"Outgoing slot ${slot:x2} overwritten: {context}.");
                         continue;
                     }
-                    IRoomEntity? entity = slots.FirstOrDefault(pair => pair.Value == slot).Key;
+                    IRoomEntity? entity = slots.At(slot);
                     if (rom[address] == 0)
                     {
                         FailIf(entity is not null, $"Unexpected allocation at slot ${slot:x2}: {context}.");
@@ -209,7 +208,7 @@ public sealed partial class ValidationRoot
                         $"Slot ${slot:x2}: ROM enabled/id/subid/YX=${rom[address]:x2}/${rom[address + 1]:x2}/${rom[address + 2]:x2}/${rom[address + 0x0b]:x2}/${rom[address + 0x0d]:x2}, " +
                         $"runtime index={index}, id/subid=${record.Id:x2}/${record.SubId:x2}, position={entity.Node.Position}; {context}.");
                 }
-                FailIf(slots.Count != expectedCount || fixture.Manager.RoomEnemyCount != rom[0xcdd1],
+                FailIf(slots.OccupiedSlots().Count() != expectedCount || fixture.Manager.RoomEnemyCount != rom[0xcdd1],
                     $"Room enemy count: ROM={rom[0xcdd1]}, runtime={fixture.Manager.RoomEnemyCount}; {context}.");
                 if (terrain == 0 && occupied == 0 && killed == 0)
                     FailIf(expectedCount != 3 || rom[0xd081] != 0x08 || rom[0xd181] != 0x08 || rom[0xd281] != 0x18,

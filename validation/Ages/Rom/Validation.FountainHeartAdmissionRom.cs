@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
                     // target must survive a subsequent Link-coordinate write.
                     if(perturbTarget)_player.Position+=new Vector2(0,(_entities.FrameCounter&1)==0?1:-1);
                 });
-                _entities.RegisterEnemySlot(before,15);_entities.AddEntity(before);
+                _entities.EnemySlots.Bind(before,15);_entities.AddEntity(before);
                 _entities.AddEntity(new PartMovementScratchProbe(observedCapture.Capture));
             }
             int elapsed = 0;
@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
                 native[0xcbe4] = (byte)_entities.ReadDisplayedHealth();
                 // Initialized filler slots are declared no-ops; retain their
                 // occupancy during allocation, then suppress only their dispatch.
-                var fillers = F1Parts.Where(pair => pair.Key is ItemPhaseValidationEntity).Select(pair => pair.Value).ToArray();
+                var fillers = F1Parts.OccupiedSlots().Where(pair => pair.Entity is ItemPhaseValidationEntity).Select(pair => pair.Index).ToArray();
                 foreach (int slot in fillers) native[0xd0c0 + slot * 256] = 0;
                 if(publication)for(int i=0;i<4;i++)native[0xcec0+i]=(byte)(0xa5+i);
                 native.AdvanceParts(_entities.FrameCounter);
@@ -57,13 +57,13 @@ public sealed partial class ValidationRoot
                 {
                     FailIf(observedCapture.Samples!=1||Enumerable.Range(0,4).Any(i=>observedCapture.Bytes[i]!=native[0xcec0+i]),
                         $"Fountain PART$30/free{test.Free}/release{test.Release}/update{elapsed}: original scaled circle scratch differs before interactions.");
-                    foreach(var pair in F1Parts.Where(p=>p.Key is FountainFairyHeartRoomEntity))
+                    foreach(var pair in F1Parts.OccupiedSlots().Where(p=>p.Entity is FountainFairyHeartRoomEntity))
                     {
-                        var heart=(FountainFairyHeartRoomEntity)pair.Key;int at=0xd0c0+pair.Value*256;
+                        var heart=(FountainFairyHeartRoomEntity)pair.Entity;int at=0xd0c0+pair.Index*256;
                         heartVisits++;angles.Add(heart.Angle);
                         FailIf(heart.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
                             heart.Angle!=native[at+9]||SomariaPrivate<int>(heart,"_counter")!=native[at+6],
-                            $"Fountain PART$30/slot${pair.Value:x2}/update{elapsed}/perturb{perturbTarget}: native target, high/low coordinates or angle counter differs: XY{heart.Position}/{native.Word(at+12)/256f},{native.Word(at+10)/256f}, target{target}, currentLink{_player.Position}, angle{heart.Angle}/{native[at+9]}.");
+                            $"Fountain PART$30/slot${pair.Index:x2}/update{elapsed}/perturb{perturbTarget}: native target, high/low coordinates or angle counter differs: XY{heart.Position}/{native.Word(at+12)/256f},{native.Word(at+10)/256f}, target{target}, currentLink{_player.Position}, angle{heart.Angle}/{native[at+9]}.");
                     }
                     observedCapture.Samples=0;
                 }
@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(15, Vector2.Zero, batched: batched, afterUpdate: Compare);
             if (test.Release)
             {
-                _entities.RetireEntity(_entities.ResolvePartSlot(0)!);
+                _entities.RetireEntity(_entities.PartSlots.Resolve(0)!);
                 for (int i = 0; i < 64; i++) native[0xd0c0 + i] = 0;
             }
             StepGameplayUpdates(360, Vector2.Zero, batched: batched, afterUpdate: Compare);

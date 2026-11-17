@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
                     vines.ResolvePosition(0, _currentRoom, _saveData), _sound.PlaySound, () => { }, () => _entities.FrameCounter, _random),
                 _ => Crystal()
             };
-            _entities.RegisterEnemySlot(adapter, 0); _entities.AddEntity(adapter);
+            _entities.EnemySlots.Bind(adapter, 0); _entities.AddEntity(adapter);
             FailIf(_random.Calls != callsBeforeConstruction,
                 $"ENEMY ${id:x2} construction/allocation must defer common RNG until its state-zero dispatch.");
             int State() => adapter switch

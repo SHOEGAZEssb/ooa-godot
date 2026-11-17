@@ -123,10 +123,10 @@ public sealed partial class ValidationRoot
             _transitions.BeginValidationScroll(_player,Vector2I.Up,target);
             rom.SetOutgoingInteractions(); rom.ClearRoomVariables(true);
             rom.CopyRoom(_currentRoom); rom[0xcc30] = 0x8b; rom[0xcd00] = 8;
-            foreach (var pair in SomariaPrivate<System.Collections.Generic.Dictionary<IRoomEntity,int>>(_entities,"_interactionSlots"))
+            foreach (var pair in _entities.InteractionSlots.OccupiedSlots())
             {
-                if (ReferenceEquals(pair.Key,chest)) continue;
-                int occupied = (0xd0+pair.Value)*256+0x40;
+                if (ReferenceEquals(pair.Entity,chest)) continue;
+                int occupied = (0xd0+pair.Index)*256+0x40;
                 rom[occupied] = 1; rom[occupied+1] = 0; rom[occupied+4] = 1;
             }
             var seed = _random.CaptureState(); int calls = rom.RandomCalls;

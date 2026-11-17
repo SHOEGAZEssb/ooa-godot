@@ -30,9 +30,9 @@ public sealed partial class ValidationRoot
             for (int address = 0xcc24; address <= 0xcc28; address++) native[address] = _runtimeState.ReadWramByte(address);
             native.InitializeLinkGameplay(); native[0xcc2e] = 0; native[0xcc05] = 0xff;
             native.InitializeRoomInteractions(); native[0xff70] = 0;
-            var slots = SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_interactionSlots");
-            FailIf(slots.Count != 2 || slots.Single(pair => pair.Value == 2).Key is not CompanionBarrierRoomEntity ||
-                slots.Single(pair => pair.Value == 3).Key is not CompanionPresetSpawnerRoomEntity { Id: 0x67, SubId: 1 } ||
+            var slots = _entities.InteractionSlots;
+            FailIf(slots.OccupiedSlots().Count() != 2 || slots.OccupiedSlots().Single(pair => pair.Index == 2).Entity is not CompanionBarrierRoomEntity ||
+                slots.OccupiedSlots().Single(pair => pair.Index == 3).Entity is not CompanionPresetSpawnerRoomEntity { Id: 0x67, SubId: 1 } ||
                 native[0xd240] != 1 || native[0xd241] != 0x71 || native[0xd242] != 1 || native[0xd340] != 1 ||
                 native[0xd341] != 0x67 || native[0xd342] != 1 || _runtimeState.ReadWramByte(0xd100) != (remembered ? 1 : 0),
                 "Room $0:$6b must retain its original $71:$01/$67:$01 allocations without an eager D1 birth.");
@@ -54,8 +54,8 @@ public sealed partial class ValidationRoot
                     _saveData.ReadWramByte(0xc638) != native[0xc638] || _saveData.ReadWramByte(0xc639) != native[0xc639] ||
                     RandomDiffers(seed, native[0xff94], native[0xff95], native.RandomCalls),
                     $"Moosh farewell update{updates}: text, save byte, mount point or ordered RNG differs.");
-                FailIf(slots.Count != 1 || slots.Single().Value != 2 ||
-                    ((CompanionBarrierRoomEntity)slots.Single().Key).State != native[0xd244] || native[0xd340] != 0,
+                FailIf(slots.OccupiedSlots().Count() != 1 || slots.OccupiedSlots().Single().Index != 2 ||
+                    ((CompanionBarrierRoomEntity)slots.OccupiedSlots().Single().Entity).State != native[0xd244] || native[0xd340] != 0,
                     "The checked $67:$01 must delete independently while its leading unmounted barrier remains state0.");
                 born |= native[0xd100] != 0;
                 deleted |= born && native[0xd100] == 0;
@@ -131,7 +131,7 @@ public sealed partial class ValidationRoot
             for (int address = 0xcc24; address <= 0xcc28; address++) native[address] = _runtimeState.ReadWramByte(address);
             native.InitializeLinkGameplay();
             var outgoing = AddFairySlotSparkles(native, 14 - free);
-            foreach (var filler in outgoing) native[0xd040 + _entities.NativeInteractionSlot(filler) * 256] = 2;
+            foreach (var filler in outgoing) native[0xd040 + _entities.InteractionSlots.RequireIndex(filler) * 256] = 2;
             native[0xcc2e] = 0; native[0xcc05] = 0xff;
             native.InitializeRoomInteractions(); native[0xff70] = 0; native[0xcd00] = 2;
             _player.WarpTo(new(154, 104), recordSafe: false);
@@ -139,8 +139,8 @@ public sealed partial class ValidationRoot
             native.AdvanceInteractions();
             void Compare()
             {
-                var slots = SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_interactionSlots");
-                var placed = slots.Where(pair => !outgoing.Contains(pair.Key)).ToArray();
+                var slots = _entities.InteractionSlots;
+                var placed = slots.OccupiedSlots().Where(pair => !outgoing.Contains(pair.Entity)).ToArray();
                 FailIf(placed.Length != (free == 0 ? 0 : 1) || _runtimeState.ReadWramByte(0xd100) != native[0xd100] ||
                     _runtimeState.ReadWramByte(0xd101) != native[0xd101] || _runtimeState.ReadWramByte(0xd104) != native[0xd104] ||
                     _runtimeState.ReadWramByte(0xd105) != native[0xd105] || _runtimeState.ReadWramByte(0xd103) != native[0xd103] ||

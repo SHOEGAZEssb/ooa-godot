@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed class MakuRevealSceneActor : RoomCutsceneCommandHost, IRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public override RoomEventContext Context { get; }
     private readonly MakuSeedDatabase _data;
     private readonly NpcCharacter _actor;

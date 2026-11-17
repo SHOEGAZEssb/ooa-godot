@@ -6,6 +6,7 @@ internal sealed partial class FaroreRewardRoomEntity(FaroreScriptHost parent) : 
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private bool _initialized;
     public Node2D Node => this;
     public bool Finished => parent.RewardFinished;

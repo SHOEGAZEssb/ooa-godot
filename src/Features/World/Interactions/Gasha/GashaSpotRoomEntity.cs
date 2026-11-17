@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed class GashaSpotRoomEntity(GashaSpotInteraction interaction)
     : RoomEntityAdapter<GashaSpotInteraction>(
-        interaction, interaction.SetTransitionDrawOffset),
+        interaction, interaction.SetTransitionDrawOffset, NativeObjectPool.None),
         IFixedRoomEntity, ISwordHittableRoomEntity, IPlayerInteractable,
         IPlayerRestriction, IRoomEntityLifetime,
         IScreenTransitionPreloadRoomEntity

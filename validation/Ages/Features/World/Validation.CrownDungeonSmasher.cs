@@ -496,8 +496,8 @@ public partial class ValidationRoot
             FailIf(active.OfType<SmasherRoomEntity>().Any() || _entities.RoomEnemyCount != 1 || restored != 1 ||
                 explosion.ZHigh != -12 || explosion.Position != parent.Position.Floor(),
                 "$74 successful death must transfer exactly one count and high XYZ to the native explosion.");
-            var partSlots = (System.Collections.Generic.Dictionary<IRoomEntity,int>)typeof(RoomEntityManager).GetField("_partSlots",flags)!.GetValue(_entities)!;
-            int explosionSlot = partSlots[active.OfType<BossDeathExplosionRoomEntity>().Single()];
+            var partSlots = _entities.PartSlots;
+            int explosionSlot = partSlots.RequireIndex(active.OfType<BossDeathExplosionRoomEntity>().Single());
             Step(explosion.AnimationDuration);
             FailIf(_entities.RoomEnemyCount != 1 || active.OfType<BossDeathExplosionRoomEntity>().Count() != 1,
                 "$74 explosion must retain its slot and room count through the terminal animation frame.");
@@ -508,7 +508,7 @@ public partial class ValidationRoot
             var drop = (ItemDropEffect)dropAdapter.Node;
             // treasureAndDrops.s row $74=$ef: probability7 always succeeds;
             // setF contains only ITEM_DROP_FAIRY ($00).
-            FailIf(partSlots[dropAdapter] != explosionSlot || drop.SubId != 0 || drop.ElapsedFrames != 0 ||
+            FailIf(partSlots.RequireIndex(dropAdapter) != explosionSlot || drop.SubId != 0 || drop.ElapsedFrames != 0 ||
                 drop.ZFixed != -0x0c00 || drop.Position != explosion.Position.Floor(),
                 "$74 fairy replacement must reuse the explosion's slot and high XYZ without dispatching twice in one pass.");
             Step(1);

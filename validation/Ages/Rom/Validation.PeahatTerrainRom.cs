@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
             F1Set(actor,"_zHigh",z);F1Set(actor,"_speedRaw",speed);
             actor.ZIndex=state is 0 or 8?ObjectDrawPriority.BehindLinkZIndex:ObjectDrawPriority.InFrontOfLinkZIndex;
             var source=data.EnemyHandlers.ResolveHandler(0x3e,0,"peahat.s:terrain/landing").CombatSource(0,0,"peahat.s:terrain/landing");
-            var adapter=new PeahatRoomEntity(actor,source,_sound.PlaySound);_entities.RegisterEnemySlot(adapter,1);_entities.AddEntity(adapter);
+            var adapter=new PeahatRoomEntity(actor,source,_sound.PlaySound);_entities.EnemySlots.Bind(adapter,1);_entities.AddEntity(adapter);
             if(form==0)
             {
                 var current=_random.CaptureState();var trial=new OracleRandom();bool found=false;
@@ -66,9 +66,9 @@ public sealed partial class ValidationRoot
             if(form!=0)native.SetEnemyAnimation(1,0);
             var observedCapture = new MovementScratchCapture(_runtimeState);int updates=0;bool speedPublished=form!=0;
             var stage=new PartMovementScratchProbe(()=>{for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));});
-            _entities.RegisterEnemySlot(stage,0);_entities.AddEntity(stage);
+            _entities.EnemySlots.Bind(stage,0);_entities.AddEntity(stage);
             var after=new PartMovementScratchProbe(observedCapture.Capture);
-            _entities.RegisterEnemySlot(after,15);_entities.AddEntity(after);
+            _entities.EnemySlots.Bind(after,15);_entities.AddEntity(after);
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
             {
                 for(int i=0;i<4;i++)native[0xcec0+i]=(byte)(0xa5+i);

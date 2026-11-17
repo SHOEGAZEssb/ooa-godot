@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class SwordBeamRoomEntity(SwordBeamEffect beam)
-    : RoomEntityAdapter<SwordBeamEffect>(beam, beam.SetTransitionDrawOffset),
+    : RoomEntityAdapter<SwordBeamEffect>(beam, beam.SetTransitionDrawOffset, NativeObjectPool.None),
         IFixedRoomEntity, IPlayerProjectileRoomEntity, IRoomEntityLifetime
 {
     public bool Finished => Entity.Finished;

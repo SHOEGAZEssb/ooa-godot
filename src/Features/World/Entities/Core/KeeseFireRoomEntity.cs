@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class KeeseFireRoomEntity(KeeseFirePart fire)
-    : RoomEntityAdapter<KeeseFirePart>(fire, fire.SetTransitionDrawOffset), IFixedRoomEntity, IRoomEntityLifetime, ILinkContactEntity,
+    : RoomEntityAdapter<KeeseFirePart>(fire, fire.SetTransitionDrawOffset, NativeObjectPool.Part), IFixedRoomEntity, IRoomEntityLifetime, ILinkContactEntity,
         INativePartHealthRoomEntity, IObjectCollisionHeightRoomEntity
 {
     public int CollisionZ => Entity.ZHigh;

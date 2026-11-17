@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
                         $"ITEM$20 shooter={shooter}: scratch ${0xcec0 + i:x4} differs after item movement.");
                 observations++;
             });
-            _entities.RegisterEnemySlot(observer, 0);
+            _entities.EnemySlots.Bind(observer, 0);
             _entities.AddEntity(observer);
             StepGameplayUpdates(1, Vector2.Zero, batched: batch);
             FailIf(seed.State != EmberState.Flying || seed.Position != new Vector2(120, 40),

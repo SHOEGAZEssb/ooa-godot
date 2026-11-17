@@ -37,7 +37,7 @@ internal sealed class SeasonsRodAcquisitionRoomEntity : NativeNpcRoomEntity
                 var aura = _session.Entities.TryAllocateInteraction(() => new SeasonsRodAcquisitionRoomEntity(
                     _session, _npcs, _data, _source with { SubId = 3 }, _session.Room));
                 if (aura is not null)
-                { aura.WriteByte(0x56, 0x40); aura.WriteByte(0x57, 0xd0 + _session.Entities.NativeInteractionSlot(this)); Show(0x81); }
+                { aura.WriteByte(0x56, 0x40); aura.WriteByte(0x57, 0xd0 + _session.Entities.InteractionSlots.RequireIndex(this)); Show(0x81); }
                 return false;
             case 3: WriteByte(0x40, ReadByte(0x40) | 0x80); Show(0x82); return false;
             default: throw new NotSupportedException($"{_source.Source}: INTERAC$e6:${ReadByte(0x42):x2}.");

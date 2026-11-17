@@ -5,6 +5,7 @@ internal sealed partial class JabuBubbleSpawnerRoomEntity(RoomEntityManager enti
     : Node2D, IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity,
       IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private int _state,_counter,_remaining;
     public Node2D Node=>this;
     public bool Finished{get;private set;}

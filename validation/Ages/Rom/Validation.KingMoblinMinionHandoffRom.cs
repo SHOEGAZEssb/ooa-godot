@@ -34,8 +34,8 @@ public sealed partial class ValidationRoot
             _runtimeState.SetWramByte(0xcc8a,1);native[0xcc8a]=1; // Declared stationary Link; other object categories remain live.
             var minion=new KingMoblinMinion();minion.Initialize(parent,0);minion.Position=new(24,8);minion.Visible=true;
             F1Set(minion,"<State>k__BackingField",4);F1Set(minion,"_counter",1);F1Set(minion,"_direction",3);minion.Animation.SetAnimation(2);
-            var minionAdapter=new KingMoblinMinionRoomEntity(minion);_entities.RegisterEnemySlot(minionAdapter,1);_entities.AddEntity(minionAdapter);
-            var bomb=new KingMoblinBomb();bomb.Initialize(parent,minion);var bombAdapter=new KingMoblinBombRoomEntity(bomb);F1Parts.Add(bombAdapter,0);_entities.AddEntity(bombAdapter);
+            var minionAdapter=new KingMoblinMinionRoomEntity(minion);_entities.EnemySlots.Bind(minionAdapter,1);_entities.AddEntity(minionAdapter);
+            var bomb=new KingMoblinBomb();bomb.Initialize(parent,minion);var bombAdapter=new KingMoblinBombRoomEntity(bomb);F1Parts.Bind(bombAdapter,0);_entities.AddEntity(bombAdapter);
             const int enemy=0xd180,at=0xd0c0;
             native[0xd0a9]=6;native[enemy]=1;native[enemy+1]=0x56;native[enemy+4]=4;native[enemy+6]=1;native[enemy+8]=3;
             native[enemy+11]=8;native[enemy+13]=24;native[enemy+0x29]=1;native[enemy+0x1a]=0xc2;
@@ -51,9 +51,9 @@ public sealed partial class ValidationRoot
                 if(lateTarget&&minion.State==5&&SomariaPrivate<int>(minion,"_speedZ")==-0x20)
                     _player.SetScriptedCoordinateHigh(horizontal:true,136);
             });
-            _entities.RegisterEnemySlot(stage,0);_entities.AddEntity(stage);
+            _entities.EnemySlots.Bind(stage,0);_entities.AddEntity(stage);
             var enemyProbe=new PartMovementScratchProbe(()=>{beforeState=bomb.State;beforeZ=bomb.ZFixed;});
-            _entities.RegisterEnemySlot(enemyProbe,15);_entities.AddEntity(enemyProbe);
+            _entities.EnemySlots.Bind(enemyProbe,15);_entities.AddEntity(enemyProbe);
             _entities.AddEntity(new PartMovementScratchProbe(observedCapture.Capture));
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
             {

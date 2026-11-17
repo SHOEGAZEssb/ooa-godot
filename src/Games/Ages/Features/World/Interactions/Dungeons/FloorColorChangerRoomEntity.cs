@@ -6,6 +6,7 @@ internal sealed partial class FloorColorChangerRoomEntity : Node2D, IRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly Func<OracleRoomData> _activeRoom;
     private readonly Func<Vector2,byte,bool> _createWorker;
     private readonly Func<int> _workerCount;

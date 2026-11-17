@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class MoldormSpawnerRoomEntity(MoldormSpawnerCharacter spawner)
-    : RoomEntityAdapter<MoldormSpawnerCharacter>(spawner, spawner.SetTransitionDrawOffset),
+    : RoomEntityAdapter<MoldormSpawnerCharacter>(spawner, spawner.SetTransitionDrawOffset, NativeObjectPool.Enemy),
         IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity,
         IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity,
         IUpdatesDuringRoomEntityFreeze

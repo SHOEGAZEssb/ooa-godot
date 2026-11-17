@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed partial class TokayRescueEmberRoomEntity : TransitionOffsetNode2D, IRoomEntity, IRoomEntityLifetime,
     IFixedRoomEntity,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly TokayRescueEmberRecord _record;
     private readonly EnemyAnimationPlayer _seed;
     private readonly EnemyAnimationPlayer _flame;

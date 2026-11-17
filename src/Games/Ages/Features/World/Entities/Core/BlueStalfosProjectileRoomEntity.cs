@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class BlueStalfosProjectileRoomEntity(BlueStalfosProjectile part)
-    : RoomEntityAdapter<BlueStalfosProjectile>(part, part.SetTransitionDrawOffset),
+    : RoomEntityAdapter<BlueStalfosProjectile>(part, part.SetTransitionDrawOffset, NativeObjectPool.Part),
     IFixedRoomEntity, IRoomEntityLifetime, INativePartHealthRoomEntity,
     IPostObjectLinkContactRoomEntity, ISwordHittableRoomEntity, IPostObjectMeleeCollisionRoomEntity,
     ILinkSwordStateAwareRoomEntity, IItemCollisionHittableRoomEntity, IObjectCollisionHeightRoomEntity,

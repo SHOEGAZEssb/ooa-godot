@@ -108,7 +108,7 @@ public partial class ValidationRoot
     }
 
     private sealed class CrownEntranceFreeze() :
-        RoomEntityAdapter<Node2D>(new Node2D(),static _=>{}), IRoomEntityUpdateFreeze
+        RoomEntityAdapter<Node2D>(new Node2D(),static _=>{}, NativeObjectPool.None), IRoomEntityUpdateFreeze
     {
         public bool FreezesRoomEntities { get; set; }=true;
     }

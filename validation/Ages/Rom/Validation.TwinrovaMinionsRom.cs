@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();LoadValidationRoom(5,0xf5);
             var placed=_entities.EntityAdapters<TwinrovaRoomEntity>().Single();var world=placed.Actor.World;_entities.RetireEntity(placed);
             var boss=new MergedTwinrovaRoomEntity(new(world,new(0x78,0x48),0));
-            _entities.RegisterEnemySlot(boss,0);_entities.AddEntity(boss);
+            _entities.EnemySlots.Bind(boss,0);_entities.AddEntity(boss);
             _player.WarpTo(new(0x78,0x78));_player.Face(Vector2I.Up);_transitions.ResetCamera();_inventory.EquipA(0);_inventory.EquipB(0);
             StepGameplayUpdates(1,Vector2.Zero);_dialogue.Close();
             typeof(MergedTwinrovaCharacter).GetProperty("Counter",BindingFlags.NonPublic|BindingFlags.Instance)!.SetValue(boss.Actor,255);

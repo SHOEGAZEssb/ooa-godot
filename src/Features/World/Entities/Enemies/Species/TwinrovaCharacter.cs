@@ -30,7 +30,7 @@ internal sealed partial class TwinrovaCharacter : EnemyCharacter
     internal int ZFixed { get; private set; }
     private int _speedZ, _palette, _puff = -1;
     private bool _collision = true;
-    internal TwinrovaCharacter Twin => World.Entities.ResolveEnemySlot(TwinSlot) is TwinrovaRoomEntity twin ? twin.Actor :
+    internal TwinrovaCharacter Twin => World.Entities.EnemySlots.Resolve(TwinSlot) is TwinrovaRoomEntity twin ? twin.Actor :
         throw new NotSupportedException($"twinrova.s: ENEMY $03 slot${Slot:x2} relatedObj1 ${TwinSlot:x2} has no live twin.");
     internal override bool InitializationPending => State == 0;
     internal override bool CollisionEnabled => !IsDead && _collision;

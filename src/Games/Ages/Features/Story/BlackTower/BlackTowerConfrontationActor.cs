@@ -4,6 +4,7 @@ namespace Oracles;
 internal sealed class BlackTowerConfrontationActor : RoomCutsceneCommandHost, IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IRoomBlocker, ITalkTarget
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly BlackTowerConfrontationDatabase _data;
     private readonly BlackTowerConfrontationEvent _owner;
     private readonly NpcCharacter _actor;

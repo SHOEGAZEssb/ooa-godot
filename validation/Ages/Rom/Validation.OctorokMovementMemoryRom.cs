@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
                     for (int i = 0; i < 4; i++) _runtimeState.SetWramByte(0xcec0 + i, sentinel[i]);
                     staged++;
                 });
-                _entities.RegisterEnemySlot(stage, 15); _entities.AddEntity(stage);
+                _entities.EnemySlots.Bind(stage, 15); _entities.AddEntity(stage);
                 _entities.AddEntity(new PartMovementScratchProbe(() =>
                 {
                     for (int i = 0; i < 4; i++) observed[i] = _runtimeState.ReadWramByte(0xcec0 + i);

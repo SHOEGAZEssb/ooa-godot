@@ -6,6 +6,7 @@ internal sealed partial class JabuBubbleRoomEntity : DungeonInteractionVisualEnt
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity,
     IUpdatesDuringRoomEntityFreeze, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly OracleRandom _random;
     private readonly OracleRuntimeState _runtime;
     private Vector2 _position;

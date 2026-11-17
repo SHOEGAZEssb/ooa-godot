@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
                 FailIf(resumed.Counter != counter || native[source + 6] != counter, "Reapplying the interaction gate must freeze the initialized Volcano child.");
             }
             finally { _entities.TextActiveSource = priorText; _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 0); }
-            _entities.Clear(); FailIf(InteractionAdmissionPool.Count != 0, "Volcano cancellation must release parent and child slots.");
+            _entities.Clear(); FailIf(InteractionAdmissionPool.OccupiedSlots().Count() != 0, "Volcano cancellation must release parent and child slots.");
         }
         ReinitializeGameplayForValidation();
     }

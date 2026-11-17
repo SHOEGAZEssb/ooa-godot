@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
             {
                 for (int i = 0; i < 4; i++) _runtimeState.SetWramByte(0xcec0 + i, sentinel[i]);
             });
-            _entities.RegisterEnemySlot(stage, 15); _entities.AddEntity(stage);
+            _entities.EnemySlots.Bind(stage, 15); _entities.AddEntity(stage);
             _entities.AddEntity(new PartMovementScratchProbe(() =>
             {
                 for (int i = 0; i < 4; i++) observed[i] = _runtimeState.ReadWramByte(0xcec0 + i);
@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
             {
                 for (int i = 0; i < 4; i++) _runtimeState.SetWramByte(0xcec0 + i, sentinel[i]);
             });
-            _entities.RegisterEnemySlot(stage, 15); _entities.AddEntity(stage);
+            _entities.EnemySlots.Bind(stage, 15); _entities.AddEntity(stage);
             _entities.AddEntity(new PartMovementScratchProbe(() =>
             {
                 for (int i = 0; i < 4; i++) observed[i] = _runtimeState.ReadWramByte(0xcec0 + i);
@@ -168,7 +168,7 @@ public sealed partial class ValidationRoot
             });
             Step(1);
             for (int wait = 0; _entities.Entities<MapleDroppedItem>().Count != 0 && wait < 48; wait++) Step(1);
-            FailIf(maple.MapleScore != 1 || _entities.Entities<MapleDroppedItem>().Count != 0 || F1Parts.Count != 0,
+            FailIf(maple.MapleScore != 1 || _entities.Entities<MapleDroppedItem>().Count != 0 || F1Parts.OccupiedSlots().Count() != 0,
                 "Maple ready consumption must grant the source value once and release the physical PART slot on that update.");
             _entities.Clear();
         }

@@ -55,12 +55,12 @@ public sealed partial class ValidationRoot
                 capture=false;for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));
                 actualWrites.Clear();last=RuntimeScratch();capture=true;
             });
-            _entities.RegisterEnemySlot(before,0);_entities.AddEntity(before);
-            _entities.RegisterEnemySlot(adapter,2);_entities.AddEntity(adapter);
+            _entities.EnemySlots.Bind(before,0);_entities.AddEntity(before);
+            _entities.EnemySlots.Bind(adapter,2);_entities.AddEntity(adapter);
             byte[] observed=new byte[4];int probes=0,updates=0;
             var after=new PartMovementScratchProbe(()=>
             {probes++;capture=false;for(int i=0;i<4;i++)observed[i]=_runtimeState.ReadWramByte(0xcec0+i);});
-            _entities.RegisterEnemySlot(after,15);_entities.AddEntity(after);
+            _entities.EnemySlots.Bind(after,15);_entities.AddEntity(after);
             var seed=_random.CaptureState();var native=new EnemyStatusRom(_currentRoom,_saveData,seed.Calls);
             native[0xff94]=seed.Rng1;native[0xff95]=seed.Rng2;native[0xcc08]=0xa2;
             const int owner=0xd180,at=0xd280;native[owner]=1;native[owner+1]=0x35;native[owner+4]=1;

@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
             app.Step(8,Vector2.Up,batched:batched);
             var native=new BraceletRom(session.Room,session.Link.PrecisePosition,0,session.Inventory.ActiveRing,game:OracleGame.Seasons);
             native.LoadSave(session.Save);native[0xcc2d]=4;
-            int at=0xd040+session.Entities.NativeInteractionSlot(actor)*256;
+            int at=0xd040+session.Entities.InteractionSlots.RequireIndex(actor)*256;
             native[at]=1;native[at+1]=0xc6;native[at+0xb]=32;native[at+0xd]=120;
             native.AdvanceInteractions(session.FrameCounter);
             var sounds=root._sound.AttachPlayRequestAudit();

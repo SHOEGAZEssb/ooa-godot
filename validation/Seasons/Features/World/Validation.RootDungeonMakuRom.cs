@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
                 s.DebugTravel(0,0x96);s.Link.WarpTo(new(72,88));s.Link.Face(Vector2I.Up);
                 FailIf(s.Collision.Collides(s.Link.Position),"The isolated Maku comparison must stand on original floor outside the entrance warp.");
                 var entities=s.Entities;var maku=entities.EntityAdapters<SeasonsRemoteMakuRoomEntity>().Single();
-                int at=((0xd0+entities.NativeInteractionSlot(maku))<<8)|0x40;
+                int at=((0xd0+entities.InteractionSlots.RequireIndex(maku))<<8)|0x40;
                 var native=new BraceletRom(s.Room,s.Link.Position,0,s.Inventory.ActiveRing,game:OracleGame.Seasons);native.LoadSave(s.Save);
                 native.LoadPaletteHeader(0x0f);
                 foreach(string field in new[]{"wActiveGroup","wActiveRoom","wDungeonIndex","wScrollMode"})native.SetNativeByte(s.Memory.FieldAddress(field),s.Memory.ReadField(field));
@@ -43,14 +43,14 @@ public sealed partial class ValidationRoot
                         $"Remote Maku update{updates}: input/map/palette thread differs: objects${s.DisabledObjects:x2}/${native.ReadNativeByte(s.Memory.FieldAddress("wDisabledObjects")):x2}, palette${s.Transitions.NativePaletteThreadMode:x2}/${native.ReadNativeByte(s.Memory.FieldAddress("wPaletteThread_mode")):x2}.");
                     foreach(var leaf in entities.EntityAdapters<SeasonsMakuLeafRoomEntity>())
                     {
-                        sawLeaf=true;int slot=entities.NativeInteractionSlot(leaf);int page=(0xd0+slot)<<8;
+                        sawLeaf=true;int slot=entities.InteractionSlots.RequireIndex(leaf);int page=(0xd0+slot)<<8;
                         foreach(int offset in new[]{0x42,0x44,0x46,0x49,0x4a,0x4b,0x4c,0x4d,0x50,0x7a,0x7b,0x7c})
                             FailIf(s.Memory.ReadWramByte(page+offset)!=native.ReadNativeByte(page+offset),
                                 $"Remote Maku update{updates}/leafslot${slot:x2}/byte${offset:x2}: ${s.Memory.ReadWramByte(page+offset):x2}/${native.ReadNativeByte(page+offset):x2}; native enabled/id/sub/state ${native.ReadNativeByte(page+0x40):x2}/${native.ReadNativeByte(page+0x41):x2}/${native.ReadNativeByte(page+0x42):x2}/${native.ReadNativeByte(page+0x44):x2}, XY{leaf.Position}, counter${s.Memory.ReadWramByte(page+0x46):x2}/${native.ReadNativeByte(page+0x46):x2}.");
                     }
                     foreach(var adapter in entities.EntityAdapters<InteractionSparkleRoomEntity>())
                     {
-                        sawSparkle=true;int slot=entities.NativeInteractionSlot(adapter);int sparkle=((0xd0+slot)<<8)|0x40;
+                        sawSparkle=true;int slot=entities.InteractionSlots.RequireIndex(adapter);int sparkle=((0xd0+slot)<<8)|0x40;
                         FailIf(native.ReadNativeByte(sparkle+1)!=0x84||adapter.Node.Position!=new Vector2(native.Word(sparkle+12)>>8,native.Word(sparkle+10)>>8),
                             $"Remote Maku update{updates}: native $84:$02 component movement differs.");
                     }
@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
                 for(int tick=0;tick<700&&!s.Dialogue.IsOpen;tick++)
                 {
                     if(!declaredAudio&&entities.EntityAdapters<SeasonsMakuLeafRoomEntity>().Any(leaf=>
-                        s.Memory.ReadWramByte(((0xd0+entities.NativeInteractionSlot(leaf))<<8)|0x7c)==1))
+                        s.Memory.ReadWramByte(((0xd0+entities.InteractionSlots.RequireIndex(leaf))<<8)|0x7c)==1))
                     {
                         // Audio updates separately. Declare its live channel
                         // inputs to exercise the clean-US HL alias's zero branch.

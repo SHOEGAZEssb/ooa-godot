@@ -5,6 +5,7 @@ internal sealed class ZeldaApproachRoomEntity(RoomEventContext context, DungeonO
     RoomOfRitesRitualDatabase data, Action trigger) : IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     internal int State { get; private set; }
     public Node2D? PresentationNode => null;
     public bool Finished { get; private set; }

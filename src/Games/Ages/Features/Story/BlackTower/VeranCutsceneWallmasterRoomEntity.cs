@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed class VeranCutsceneWallmasterRoomEntity : IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly RoomEventContext _context;
     private readonly BlackTowerEscapeDatabase _data;
     private readonly NpcCharacter _actor;

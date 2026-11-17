@@ -66,10 +66,10 @@ public sealed partial class ValidationRoot
             Until(WillHit,1600,"actual cart collision boundary");
             FailIf(SomariaPrivate<int>(patch,"_brokenState")!=1||_runtimeState.ReadWramByte(0xcfd5)!=0||patch.Fading,
                 "Broken item must still be active before actual cart collision.");
-            var slots=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_interactionSlots");
-            while(14-slots.Count>free)_entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new(24,104),SoundId.MusNone));
+            var slots=_entities.InteractionSlots;
+            while(14-slots.OccupiedSlots().Count()>free)_entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new(24,104),SoundId.MusNone));
             var rom=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,(int)_player.Position.X,(int)_player.Position.Y);
-            foreach(int slot in slots.Values){int at=0xd040+slot*256;rom[at]=1;rom[at+1]=5;rom[at+2]=0x80;}
+            foreach(int slot in slots.OccupiedSlots().Select(slot => slot.Index)){int at=0xd040+slot*256;rom[at]=1;rom[at+1]=5;rom[at+2]=0x80;}
             int atBroken=0xd040+_entities.InteractionSlot(broken)*256;
             int atCart=0xd040+_entities.InteractionSlot(cart)*256;
             rom[atBroken]=1;rom[atBroken+1]=0x94;rom[atBroken+2]=sword?(byte)5:(byte)4;rom[atBroken+4]=1;
@@ -153,7 +153,7 @@ public sealed partial class ValidationRoot
                 "A reused earlier interaction slot must wait until the next pass, then cue exactly once.");
             GD.Print($"ROM_PATCH_PHASE patch_repeat sword={sword} batch={batch} free={free} reachable_talk=1 repeated_cart_hit=1 fresh_explosion=1");
             _dialogue.Close();patch.Cancel();_entities.Clear();
-            FailIf(slots.Count!=0,"Patch cancellation must release actor/effect slots.");
+            FailIf(slots.OccupiedSlots().Count()!=0,"Patch cancellation must release actor/effect slots.");
         }
         ReinitializeGameplayForValidation();
     }

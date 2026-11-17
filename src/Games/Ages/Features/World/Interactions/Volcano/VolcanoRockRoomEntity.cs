@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class VolcanoRockRoomEntity(VolcanoRock rock)
-    : RoomEntityAdapter<VolcanoRock>(rock, rock.SetTransitionDrawOffset),
+    : RoomEntityAdapter<VolcanoRock>(rock, rock.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, IRoomEntityLifetime, ILinkContactEntity,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {

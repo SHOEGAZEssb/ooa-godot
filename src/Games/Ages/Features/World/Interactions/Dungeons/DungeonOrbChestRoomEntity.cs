@@ -5,6 +5,7 @@ internal sealed partial class DungeonOrbChestRoomEntity : Node2D, IRoomEntity, I
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity,
     IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly OracleRuntimeState _runtime;
     private readonly Action<int> _sound;
     private readonly Action _writeChest;

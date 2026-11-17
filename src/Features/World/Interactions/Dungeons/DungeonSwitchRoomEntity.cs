@@ -53,7 +53,7 @@ internal sealed partial class DungeonSwitchRoomEntity : DungeonMechanicRoomEntit
         Action<int> playSound,
         Func<byte,byte,bool> setTile,
         OracleSaveData? save = null)
-        : base(record, $"DungeonSwitch_{record.SubId:x2}_{record.Order}")
+        : base(record, $"DungeonSwitch_{record.SubId:x2}_{record.Order}", NativeObjectPool.Part)
     {
         if (record.Id != InteractionId.Puff || record.SubId == 0)
             throw new ArgumentOutOfRangeException(nameof(record));

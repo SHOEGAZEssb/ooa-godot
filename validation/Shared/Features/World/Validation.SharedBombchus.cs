@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
                     // Declared target fields exercise capture/explosion; enemy
                     // AI and explosion damage are separate regressions.
                     var target = new DeclaredBombchuTarget(new(104,64)) { Id = 0x0a };
-                    entities.RegisterEnemySlot(target,0); entities.AddEntity(target);
+                    entities.EnemySlots.Bind(target,0); entities.AddEntity(target);
                     native[0xd080] = 1; native[0xd081] = 0x0a; native[0xd09a] = 0x80;
                     native[0xd08d] = 104; native[0xd08b] = 64; native[0xd0a6] = native[0xd0a7] = 4; native[0xd0a9] = 8;
                 }

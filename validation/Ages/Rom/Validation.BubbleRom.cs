@@ -17,9 +17,8 @@ public sealed partial class ValidationRoot
                 "$5:$3e must retain two uncounted $15:$00 Bubbles before its two counted enemies.");
             foreach (var enemy in _entities.Entities<EnemyCharacter>().Where(enemy => enemy is not BubbleCharacter))
                 enemy.FinishGale();
-            var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager)
-                .GetField("_enemySlots", flags)!.GetValue(_entities)!;
-            var targets = slots.Where(pair => pair.Key.Node is BubbleCharacter).ToArray();
+            var slots = _entities.EnemySlots;
+            var targets = slots.OccupiedSlots().Where(pair => pair.Entity.Node is BubbleCharacter).ToArray();
             var rom = new EnemyStatusRom(_currentRoom, _saveData, _random.Calls);
             rom[0xcc08] = ValidationRom.LoadCleanUs().Span[0xfdd4b + 0x15 * 4];
             rom[0xcdd1] = 0;
@@ -43,14 +42,14 @@ public sealed partial class ValidationRoot
                 rom.Update(_entities.FrameCounter, _player.Position);
                 for (int index = 0; index < targets.Length; index++)
                 {
-                    var enemy = (BubbleCharacter)targets[index].Key.Node;
-                    int address = 0xd080 + targets[index].Value * 256;
+                    var enemy = (BubbleCharacter)targets[index].Entity.Node;
+                    int address = 0xd080 + targets[index].Index * 256;
                     int timer = (int)typeof(EnemyAnimationPlayer).GetField("_frameCounter", flags)!.GetValue(enemy.Animation)!;
                     FailIf(enemy.State != rom[address + 4] || enemy.Angle != rom[address + 9] ||
                         enemy.Position != new Vector2(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f) ||
                         timer != rom[address + 0x20] || enemy.AnimationParameter != rom[address + 0x21] ||
                         enemy.Visible != ((rom[address + 0x1a] & 0x80) != 0),
-                        $"Bubble $5:$3e slot${targets[index].Value:x2}, update={update}, batch={batched}: " +
+                        $"Bubble $5:$3e slot${targets[index].Index:x2}, update={update}, batch={batched}: " +
                         $"runtime state/angle=${enemy.State:x2}/${enemy.Angle:x2}, XY={enemy.Position}, animation={timer}/{enemy.AnimationParameter}; " +
                         $"ROM=${rom[address + 4]:x2}/${rom[address + 9]:x2}, XY=${rom.Word(address + 12):x4}/${rom.Word(address + 10):x4}, animation={rom[address + 0x20]}/{rom[address + 0x21]}.");
                     if (enemy.State == 8 && angles[index] != enemy.Angle) turns++;

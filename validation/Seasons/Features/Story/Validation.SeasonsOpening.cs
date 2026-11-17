@@ -381,7 +381,7 @@ public sealed partial class ValidationRoot
                 int allocationRng = session.Random.Calls;
                 while (session.Entities.TryCreateExclamation(new Vector2(80,64),0xff) is { } helper) helpers.Add(helper);
                 FailIf(helpers.Count != 13 || session.Random.Calls != allocationRng ||
-                    helpers.Select(session.Entities.NativeInteractionSlot).Distinct().Count() != 13,
+                    helpers.Select(session.Entities.InteractionSlots.RequireIndex).Distinct().Count() != 13,
                     "The shared allocator must admit exactly fourteen dynamic interactions including Impa, without construction RNG or unchecked over-allocation.");
                 var script=session.Data.Scripts.Values.First(script=>script.OfType<CutsceneNativeCommand>()
                     .Any(command=>command.Handler.Contains("din_createExclamationMark",StringComparison.Ordinal)));
@@ -392,10 +392,10 @@ public sealed partial class ValidationRoot
                 runner.Start(script,command.Source.CommandIndex);runner.AdvanceFrame();
                 FailIf(helperSounds.Requests.Count!=0 || session.Random.Calls!=allocationRng,
                     "Din's actual imported native helper command must reject a full interaction pool before its SND_CLINK or RNG.");
-                int releasedSlot = session.Entities.NativeInteractionSlot(helpers[0]);
+                int releasedSlot = session.Entities.InteractionSlots.RequireIndex(helpers[0]);
                 session.Entities.RetireEntity(helpers[0]);
                 var replacement = session.Entities.TryCreateExclamation(new Vector2(80,64),0xff);
-                FailIf(replacement is null || session.Entities.NativeInteractionSlot(replacement) != releasedSlot,
+                FailIf(replacement is null || session.Entities.InteractionSlots.RequireIndex(replacement) != releasedSlot,
                     "interactionDelete must release its native slot for the next checked shared allocation.");
             }
             finally { root.Free(); captureViewport?.Free(); ResetValidationInput(); }

@@ -36,7 +36,7 @@ internal sealed partial class GroundButtonRoomEntity : DungeonMechanicRoomEntity
         Action<int, bool> setTrigger,
         Action<byte,byte> setTile,
         Action<int> playSound)
-        : base(record, $"GroundButton_{record.SubId:x2}_{record.Order}")
+        : base(record, $"GroundButton_{record.SubId:x2}_{record.Order}", NativeObjectPool.Part)
     {
         if (record.Id != PartId.Button)
             throw new ArgumentOutOfRangeException(nameof(record));

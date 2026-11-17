@@ -37,7 +37,26 @@ internal sealed class BlackTowerPossessionEvent(RoomEventContext context) : IRoo
     {
         NativeScriptInputControl.SetEnabled(context.Entities.RuntimeState, context.Player, enabled);
     }
-    internal void Aftermath() {HasState=true;_owned.Clear();context.Transitions.ResetCamera();}
+    internal void CompleteFight()
+    {
+        context.Entities.Clear();
+        context.Player.ClearNativeItemParents();
+        context.Player.WarpTo(new(0x78,0x58),recordSafe:false);
+        HasState=true;
+        _owned.Clear();
+        context.Transitions.ResetCamera();
+        context.Entities.TryCreatePalacePossessionEnemy(new(0x78,0x48),3);
+        context.Entities.SetNativeRoomEnemyCount(1);
+    }
+    internal bool TryResumeAmbi(Vector2 position)
+    {
+        if (!context.Entities.InteractionSlotAvailable) return false;
+        var actor=new BlackTowerPossessionActor(context,_data,this,0x4d,7,new((int)position.X,(int)position.Y));
+        _owned.Add(actor);
+        context.Entities.AddEntity(actor);
+        context.Entities.RuntimeState.SetField("wLoadedTreeGfxIndex",1);
+        return true;
+    }
     internal void RequestLinkState()=>context.Player.RequestAmbiUnpossessedCutscene(()=>context.Entities.TryCreateExclamation(context.Player.Position+new Vector2(-8,-12),30));
     internal void ShowFairyText(int id)=>context.ShowDialogue(FairyData.Text(id),sourceTextId:id);
     internal VeranFairyRoomEntity? SpawnFairy(Vector2 position)=>

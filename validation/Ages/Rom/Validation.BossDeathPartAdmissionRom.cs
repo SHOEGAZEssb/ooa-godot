@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
             {
                 FailIf(Dead() || _entities.EntityAdapters<BossDeathExplosionRoomEntity>().Count() != 0,
                     "Full PART capacity must preserve a live retrying boss without an explosion.");
-                _entities.RetireEntity(_entities.ResolvePartSlot(0)!);
+                _entities.RetireEntity(_entities.PartSlots.Resolve(0)!);
                 for (int offset = 0; offset < 64; offset++) native[0xd0c0 + offset] = 0;
                 Step(1); Step(2);
             }

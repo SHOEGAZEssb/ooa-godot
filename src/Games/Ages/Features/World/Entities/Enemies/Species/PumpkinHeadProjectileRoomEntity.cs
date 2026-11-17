@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed class PumpkinHeadProjectileRoomEntity(PumpkinHeadProjectile projectile)
     : RoomEntityAdapter<PumpkinHeadProjectile>(
-        projectile, projectile.SetTransitionDrawOffset),
+        projectile, projectile.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, IRoomEntityLifetime,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {

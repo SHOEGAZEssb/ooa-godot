@@ -90,13 +90,13 @@ public sealed partial class ValidationRoot
                     FailIf(owner.State != rom[0xcc03] || _dialogue.IsOpen != (rom[0xcba0] != 0) ||
                         _transitions.NativePaletteFadeActive != (rom[0xc4ab] != 0),
                         $"Post-D7 update{update}, linked={linked}: stage={owner.Stage}, state={owner.State}/{rom[0xcc03]}, text={_dialogue.IsOpen}/{rom[0xcba0]}, fade={_transitions.NativePaletteFadeActive}/{rom[0xc4ab]}.");
-                var slots = SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_interactionSlots");
+                var slots = _entities.InteractionSlots;
                 if (owner.Stage != PostD7Stage.Ascent)
                 foreach (var actor in _entities.EntityAdapters<PostD7ActorRoomEntity>())
                 {
-                    int s = 0xd040 + slots[actor] * 256;
+                    int s = 0xd040 + slots.RequireIndex(actor) * 256;
                     FailIf(rom[s + 1] != actor.Id || rom[s + 2] != actor.SubId || rom[s + 4] != actor.State || rom[s + 5] != actor.Substate,
-                        $"Post-D7 update{update} slot${slots[actor]:x2}: port=${actor.Id:x2}:${actor.SubId:x2}/{actor.State}/{actor.Substate}, ROM=${rom[s + 1]:x2}:${rom[s + 2]:x2}/{rom[s + 4]}/{rom[s + 5]}.");
+                        $"Post-D7 update{update} slot${slots.RequireIndex(actor):x2}: port=${actor.Id:x2}:${actor.SubId:x2}/{actor.State}/{actor.Substate}, ROM=${rom[s + 1]:x2}:${rom[s + 2]:x2}/{rom[s + 4]}/{rom[s + 5]}.");
                     ComparePostD7AnimationRom(rom, actor, s, $"Post-D7 update{update}");
                     if (_transitions.NativeRoomUsesFullScreen)
                         CompareFullscreenActorPositionRom(rom, (NpcCharacter)actor.Node, s, $"Post-D7 update{update}");

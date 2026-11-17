@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             {
                 for (int i = 0; i < 4; i++) scratch[i] = _runtimeState.ReadWramByte(0xcec0 + i);
             });
-            _entities.RegisterEnemySlot(probe, 15); _entities.AddEntity(probe);
+            _entities.EnemySlots.Bind(probe, 15); _entities.AddEntity(probe);
             int update = 0;
             StepGameplayUpdates(3, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
@@ -77,7 +77,7 @@ public sealed partial class ValidationRoot
             {
                 for (int i = 0; i < 4; i++) scratch[i] = _runtimeState.ReadWramByte(0xcec0 + i);
             });
-            _entities.RegisterEnemySlot(probe, 15); _entities.AddEntity(probe);
+            _entities.EnemySlots.Bind(probe, 15); _entities.AddEntity(probe);
             int update = 0;
             void Step(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
             {

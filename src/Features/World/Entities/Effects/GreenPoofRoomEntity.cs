@@ -7,6 +7,7 @@ internal sealed partial class GreenPoofRoomEntity : DungeonInteractionVisualEnti
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IAlwaysUpdateDuringScreenTransitionRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly int _z;
     private bool _initialized;
     internal int Parameter => AnimationParameter;

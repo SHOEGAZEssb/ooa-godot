@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed class PostD7ActorRoomEntity : CutsceneCommandHost, IRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly RoomEventContext _context;
     private readonly PostD7EventDatabase _data;
     private readonly PostD7Event _owner;

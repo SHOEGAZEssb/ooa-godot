@@ -5,7 +5,7 @@ internal class HostileProjectileRoomEntity<TProjectile>(
     TProjectile projectile)
     : RoomEntityAdapter<TProjectile>(
         projectile,
-        projectile.SetTransitionDrawOffset),
+        projectile.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity,
         ISwordHittableRoomEntity,
         IRoomEntityLifetime,

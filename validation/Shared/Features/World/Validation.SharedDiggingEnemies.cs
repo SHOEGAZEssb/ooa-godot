@@ -111,7 +111,7 @@ public sealed partial class ValidationRoot
                     for (int slot = 0; slot < 16; slot++)
                     {
                         var reservation = new ItemPhaseValidationEntity(static () => { });
-                        entities.RegisterEnemySlot(reservation, slot); entities.AddEntity(reservation);
+                        entities.EnemySlots.Bind(reservation, slot); entities.AddEntity(reservation);
                         native[0xd080 + slot * 256] = 1; native[0xd084 + slot * 256] = 8;
                     }
                     root._scene.Dialogue.ShowMessage("Retain the occupied native pool.", player.Position.Y);
@@ -125,7 +125,7 @@ public sealed partial class ValidationRoot
                 var rng = entities.Random.CaptureState();
                 bool deleted = !rare || game == OracleGame.Seasons;
                 FailIf(drop.Finished != deleted || drop.Finished != (native[0xd0c0] == 0) ||
-                    entities.FindFreeEnemySlot() != (mode == 1 ? -1 : 0) ||
+                    entities.EnemySlots.FindFree() != (mode == 1 ? -1 : 0) ||
                     rng.Calls != seed.Calls + 1 || native.RandomCalls != 1 ||
                     rng.Rng1 != native[0xff94] || rng.Rng2 != native[0xff95],
                     $"{game}: digging gate mode {mode}, batch={batched}: forbidden/full-pool/rare branches must retain one producer RNG draw and native retirement.");

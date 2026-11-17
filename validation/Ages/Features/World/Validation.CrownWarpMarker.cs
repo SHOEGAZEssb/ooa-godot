@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
                 _entities.LockSmogLinkAndMenu();
             });
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-            _entities.RegisterEnemySlot(observer, 0);
+            _entities.EnemySlots.Bind(observer, 0);
             _entities.AddEntity(observer);
             StepGameplayUpdates(3, Vector2.Down, batched: batched);
             FailIf(!locked || _runtimeState.ReadField("wEnteredWarpPosition") != 0xff || IsTransitioning,

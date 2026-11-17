@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed class DinRoomEntity(RoomEventContext context,BlackTowerEndingDatabase data,Vector2 position,int subid=0) :
     IRoomEntity,IFixedRoomEntity,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly NpcCharacter _actor=data.Actor(0xaa,subid,position);
     internal int State {get;private set;}
     internal int Substate {get;private set;}

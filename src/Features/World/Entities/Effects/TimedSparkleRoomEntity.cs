@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed partial class TimedSparkleRoomEntity : TransitionOffsetNode2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly EnemyAnimationPlayer _animation;
     public Node2D Node => this;
     public bool Finished => RemainingUpdates == 0;

@@ -34,8 +34,8 @@ public sealed partial class ValidationRoot
                 FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects)!=rom[0xcc8a] ||
                     _runtimeState.ReadWramByte(AgesWramAddress.wMenuDisabled)!=rom[0xcc02],
                     "Jabu opening native menu/object masks differ.");
-                var slots=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_partSlots");
-                var bubbles=_entities.EntityAdapters<JabuBubbleRoomEntity>().OrderBy(bubble=>slots[bubble]).ToArray();
+                var slots=_entities.PartSlots;
+                var bubbles=_entities.EntityAdapters<JabuBubbleRoomEntity>().OrderBy(bubble=>slots.RequireIndex(bubble)).ToArray();
                 int[] native=Enumerable.Range(0,16).Select(index=>0xd0c0+index*0x100).Where(slot=>rom[slot]!=0&&rom[slot+1]==0x16).ToArray();
                 FailIf(bubbles.Length!=native.Length,"Jabu native bubble allocation/deletion differs.");
                 for(int index=0;index<bubbles.Length;index++)

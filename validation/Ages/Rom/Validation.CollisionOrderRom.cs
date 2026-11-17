@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
                 _entities.Spawn<SmogProjectilePart>(new SmogProjectileSpawn(new(80, 72), subid)),
                 _entities.Spawn<SmogProjectilePart>(new SmogProjectileSpawn(new(80, 72), subid))
             };
-            var parts = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_partSlots", flags)!.GetValue(_entities)!;
+            var parts = _entities.PartSlots;
             var targets = _entities.EntityAdapters<SmogProjectileRoomEntity>().ToArray();
             var rom = new ObjectCollisionRom();
             var data = new SmogProjectileDatabase();
@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
                 foreach (var target in targets)
                 {
                     var shot = (SmogProjectilePart)target.Node;
-                    int address = 0xd0c0 + parts.GetValueOrDefault(target) * 256;
+                    int address = 0xd0c0 + parts.RequireIndex(target) * 256;
                     rom[address + 0x24] = (byte)(shot.CollisionEnabled ? 0xca : 0x4a);
                     rom[address + 0x25] = (byte)shot.CollisionMode;
                     rom[address + 0x28] = (byte)data.RawDamage;
@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
                 foreach (var target in targets)
                 {
                     var shot = (SmogProjectilePart)target.Node;
-                    int address = 0xd0c0 + parts.GetValueOrDefault(target) * 256;
+                    int address = 0xd0c0 + parts.RequireIndex(target) * 256;
                     FailIf(shot.ContactFlags != rom[address + 0x2a] || shot.InvincibilityCounter != unchecked((sbyte)rom[address + 0x2b]),
                         $"ROM collision slot=${address:x4}, subid={subid}, update={observed}, reversed={reverse}, batch={batched}: ROM flags/inv=${rom[address + 0x2a]:x2}/${rom[address + 0x2b]:x2}, runtime=${shot.ContactFlags:x2}/{shot.InvincibilityCounter}.");
                 }

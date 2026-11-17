@@ -3,7 +3,7 @@ namespace Oracles;
 
 // Native slot/lifecycle adapter for the linked miniboss and its ball.
 internal sealed class SmasherRoomEntity(SmasherCharacter actor, SmasherRoomEnvironment world, bool placed)
-    : RoomEntityAdapter<SmasherCharacter>(actor, actor.SetTransitionDrawOffset),
+    : RoomEntityAdapter<SmasherCharacter>(actor, actor.SetTransitionDrawOffset, NativeObjectPool.Enemy),
         IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity,
         IRoomEnemyOutcomeSource, INativeEnemySlotRoomEntity,
         ISwordHittableRoomEntity, IPostObjectMeleeCollisionRoomEntity, ILinkSwordStateAwareRoomEntity,

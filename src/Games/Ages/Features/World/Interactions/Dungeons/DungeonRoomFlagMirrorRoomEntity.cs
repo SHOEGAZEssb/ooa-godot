@@ -7,6 +7,7 @@ internal sealed partial class DungeonRoomFlagMirrorRoomEntity : Node2D, IRoomEnt
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly Func<IRoomEntity,bool> _isOutgoing;
     private readonly Func<bool> _flagSet;
     private readonly Action _mirrorFlag;

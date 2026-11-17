@@ -15,9 +15,8 @@ public sealed partial class ValidationRoot
             // banks and collision geometry; Link waits on the southern floor.
             _player.WarpTo(new(0x78, 0x98));
             FailIf(_currentRoom.IsSolid(_player.Position), "Water Tektite $5:$23 fixture must stand on reachable floor.");
-            var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager)
-                .GetField("_enemySlots", flags)!.GetValue(_entities)!;
-            var enemies = slots.Where(pair => pair.Key.Node is WaterTektiteCharacter).ToArray();
+            var slots = _entities.EnemySlots;
+            var enemies = slots.OccupiedSlots().Where(pair => pair.Entity.Node is WaterTektiteCharacter).ToArray();
             FailIf(enemies.Length != 3 || _entities.RoomEnemyCount != 3,
                 "Water Tektite $5:$23 must construct the three source placements in the counted enemy stream.");
             var rom = new EnemyStatusRom(_currentRoom, _saveData, _random.Calls);
@@ -28,7 +27,7 @@ public sealed partial class ValidationRoot
             var seed = _random.CaptureState();
             rom[0xff94] = seed.Rng1;
             rom[0xff95] = seed.Rng2;
-            foreach (var (entity, slot) in slots)
+            foreach (var (entity, slot) in slots.OccupiedSlots())
             {
                 int address = 0xd080 + slot * 0x100;
                 bool water = entity.Node is WaterTektiteCharacter;
@@ -80,8 +79,8 @@ public sealed partial class ValidationRoot
             // Supply the declared post-collision recoil signal, then use the
             // real update phases. Water recoil has its own handler rather than
             // ecom_updateKnockback's wall cancellation and high-recoil dust.
-            var first = (WaterTektiteCharacter)enemies[0].Key.Node;
-            int firstAddress = 0xd080 + enemies[0].Value * 0x100;
+            var first = (WaterTektiteCharacter)enemies[0].Entity.Node;
+            int firstAddress = 0xd080 + enemies[0].Index * 0x100;
             foreach (int recoil in new[] { 9, 0x89 })
             {
                 SetEnemyStatusByte(first, nameof(EnemyCharacter.KnockbackCounter), recoil);
@@ -98,7 +97,7 @@ public sealed partial class ValidationRoot
             // The common collision table maps boomerang to effect22. Execute
             // that native collision, then compare the shared stun/shake walk
             // while the two other swimmers and Whisps keep updating normally.
-            FailIf(enemies[0].Value != 0, "Water Tektite $5:$23 source's first enemy must occupy native slot $00.");
+            FailIf(enemies[0].Index != 0, "Water Tektite $5:$23 source's first enemy must occupy native slot $00.");
             rom.HitWithSword(ItemCollisionType.L1Boomerang, 0);
             FailIf(rom[firstAddress + 0x2e] != 120 || rom[firstAddress + 0x2b] != 0xf0,
                 "Water Tektite boomerang source collision must assign 120 stun ticks and signed -16 invincibility.");
@@ -107,7 +106,7 @@ public sealed partial class ValidationRoot
             try
             {
                 boomerang.UpdateFrame(_player.Position, _player.Position, 0);
-                var response = ((IBoomerangCollisionRoomEntity)enemies[0].Key)
+                var response = ((IBoomerangCollisionRoomEntity)enemies[0].Entity)
                     .ApplyBoomerangCollision(boomerang, new List<RoomEntitySpawn>());
                 FailIf(!response.Contact || !response.Returns || first.StunCounter != 120 ||
                     first.InvincibilityCounter != -16 || first.NativeHitPending,

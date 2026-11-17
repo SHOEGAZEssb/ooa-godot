@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
                 foreach(var puff in _entities.EntityAdapters<DeathPuffRoomEntity>())
                 {
                     var effect=(EnemyDeathPuffEffect)puff.Node;
-                    int slot=Enumerable.Range(0,16).Single(slot=>ReferenceEquals(_entities.ResolvePartSlot(slot),puff));
+                    int slot=Enumerable.Range(0,16).Single(slot=>ReferenceEquals(_entities.PartSlots.Resolve(slot),puff));
                     int address=0xd0c0+slot*256;
                     FailIf(rom[address+1]!=2||effect.Position!=new Vector2(rom[address+13],rom[address+11])||
                         effect.ZHigh!=unchecked((sbyte)rom[address+15]),

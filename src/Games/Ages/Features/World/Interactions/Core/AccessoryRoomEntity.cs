@@ -8,6 +8,7 @@ internal sealed class AccessoryRoomEntity(NpcCharacter actor,NpcCharacter parent
     : IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private int _animation;
     internal int State {get;private set;}
     public Node2D Node=>actor;

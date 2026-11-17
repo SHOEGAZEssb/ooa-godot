@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                         $"ITEM$06 scratch ${0xcec0 + i:x4} differs after the item pass.");
                 observations++;
             });
-            _entities.RegisterEnemySlot(observer, 0);
+            _entities.EnemySlots.Bind(observer, 0);
             _entities.AddEntity(observer);
             StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"], batch);
             var item = _entities.Entities<BoomerangItem>().Single();

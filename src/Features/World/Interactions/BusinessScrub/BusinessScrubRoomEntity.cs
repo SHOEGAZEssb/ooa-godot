@@ -10,6 +10,7 @@ internal sealed class BusinessScrubRoomEntity
     : IRoomEntity, IFixedRoomEntity, ITalkTarget, IOrdinaryNpcEntity,
         IUpdatesDuringDialogueRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly BusinessScrubDatabase _database;
     private readonly NpcCharacter _npc;
     private readonly Sprite2D _bush;

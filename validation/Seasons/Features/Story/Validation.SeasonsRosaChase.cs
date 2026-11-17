@@ -107,12 +107,12 @@ public sealed partial class ValidationRoot
         while (!s.Scrolling && updates++ < 90) app.Step(1, Vector2.Left);
         FailIf(!s.Scrolling || !s.Transitions.RoomPackTransitionActive,
             "The native fourth-screen west exit must begin $0:9a's room-pack fade.");
-        int slot = s.Entities.NativeInteractionSlot(controller);
+        int slot = s.Entities.InteractionSlots.RequireIndex(controller);
         bool retainedAtLoad = false;
         app.Step(96, Vector2.Zero, batched: batched, afterUpdate: () =>
         {
             if (controller.Finished) return;
-            FailIf(s.Entities.NativeInteractionSlot(controller) != slot || controller.ReadByte(0x40) != 0x83,
+            FailIf(s.Entities.InteractionSlots.RequireIndex(controller) != slot || controller.ReadByte(0x40) != 0x83,
                 "CUTSCENE_05 must retain Rosa's enabled $83 allocation without recreating its native cursor.");
             if (s.RoomId == 0x9a) retainedAtLoad = true;
         });
@@ -156,7 +156,7 @@ public sealed partial class ValidationRoot
                 for (int index = 0; index < 14; index++)
                 {
                     var actor = s.Entities.TryAllocateInteraction(() => new SeasonsRosaChaseRoomEntity(s, data, source, s.Room))!;
-                    int page = (0xd0 + s.Entities.NativeInteractionSlot(actor)) << 8;
+                    int page = (0xd0 + s.Entities.InteractionSlots.RequireIndex(actor)) << 8;
                     if (index == 0)
                     {
                         controller = actor;
@@ -228,7 +228,7 @@ public sealed partial class ValidationRoot
                 var rosa = s.Entities.TryAllocateInteraction(() => new SeasonsRosaChaseRoomEntity(s, data,
                     source with { SubId = 1, Var03 = step, X = x, Y = y }, s.Room))!;
                 rosa.WriteByte(0x40, 0x81);
-                int page = (0xd0 + s.Entities.NativeInteractionSlot(rosa)) << 8;
+                int page = (0xd0 + s.Entities.InteractionSlots.RequireIndex(rosa)) << 8;
                 var seed = s.Random.CaptureState();
                 var probe = new OracleRandom();
                 for (int candidate = 0; candidate < 256; candidate++)

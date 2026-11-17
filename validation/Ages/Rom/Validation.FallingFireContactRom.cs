@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
                     context + ": applied health differs.");
                 for (int slot = 0; slot < 16; slot++)
                 {
-                    var fire = _entities.ResolvePartSlot(slot) as FallingFireRoomEntity;
+                    var fire = _entities.PartSlots.Resolve(slot) as FallingFireRoomEntity;
                     int address = 0xd0c0 + slot * 0x100;
                     FailIf((fire is null) != (native[address] == 0), context + ": fire lifetime differs.");
                     if (fire is not null)

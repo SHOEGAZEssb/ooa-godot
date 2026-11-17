@@ -7,6 +7,7 @@ internal sealed partial class MoonlitGrottoFallingKeyRoomEntity : Node2D,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly DungeonMechanicDatabase _data;
     private readonly Func<OracleRoomData> _activeRoom;
     private readonly GroundTreasureGrantRequest _request;

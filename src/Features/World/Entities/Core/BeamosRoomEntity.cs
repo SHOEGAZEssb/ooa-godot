@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class BeamosRoomEntity(BeamosCharacter enemy, bool countsAsEnemy)
-    : RoomEntityAdapter<BeamosCharacter>(enemy, enemy.SetTransitionDrawOffset),
+    : RoomEntityAdapter<BeamosCharacter>(enemy, enemy.SetTransitionDrawOffset, NativeObjectPool.Enemy),
         IFixedRoomEntity, IRoomEnemyCounterEntity, IScreenTransitionPreloadRoomEntity
 {
     public bool CountsAsEnemy => countsAsEnemy;

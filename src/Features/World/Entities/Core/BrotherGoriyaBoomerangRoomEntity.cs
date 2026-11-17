@@ -5,6 +5,7 @@ internal sealed partial class BrotherGoriyaBoomerangRoomEntity : TransitionOffse
     IRoomEntityLifetime,IPostObjectLinkContactRoomEntity,IObjectCollisionHeightRoomEntity,
     IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze,INativePartHealthRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly RoomEntityManager _world;
     private readonly int _parentSlot,_receiverSlot;
     private readonly Vector2 _target;
@@ -32,7 +33,7 @@ internal sealed partial class BrotherGoriyaBoomerangRoomEntity : TransitionOffse
         _slot=slot;_world.RuntimeState.SetWramByte(0xd0d7+slot*0x100,(byte)(0xd0+_parentSlot));
         Parent!.BoomerangHigh=(byte)(0xd0+slot);
     }
-    private BrotherGoriyaCharacter? Parent=>_world.ResolveEnemySlot(_parentSlot) switch
+    private BrotherGoriyaCharacter? Parent=>_world.EnemySlots.Resolve(_parentSlot) switch
     {
         null=>null, // enemyDelete clears the entire related ENEMY struct.
         {Node:BrotherGoriyaCharacter actor}=>actor,
@@ -55,7 +56,7 @@ internal sealed partial class BrotherGoriyaBoomerangRoomEntity : TransitionOffse
             if(Counter!=0&&--Counter!=0)return;
             State=2;ZIndex=ObjectDrawPriority.FromVisible(0x81);
         }
-        Vector2 target=State==2?_target:_world.ResolveEnemySlot(_receiverSlot)?.Node.Position??Vector2.Zero;
+        Vector2 target=State==2?_target:_world.EnemySlots.Resolve(_receiverSlot)?.Node.Position??Vector2.Zero;
         Angle=OracleObjectMovement.Shared.RelativeAngle(Position,target);
         if(State==2)
         {

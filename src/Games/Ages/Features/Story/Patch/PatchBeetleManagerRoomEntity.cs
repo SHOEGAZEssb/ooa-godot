@@ -6,6 +6,7 @@ internal sealed partial class PatchBeetleManagerRoomEntity(PatchEvent owner) : N
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public Node2D Node => this;
     public bool Finished => owner.ManagerFinished;
     public bool UpdatesDuringDialogue => owner.ManagerInitializationPending;

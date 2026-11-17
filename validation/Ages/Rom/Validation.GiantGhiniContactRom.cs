@@ -25,10 +25,10 @@ public sealed partial class ValidationRoot
             // body steering, charge and its physical earlier ENEMY slot remain live.
             parent.GaleCollisionDisabled=true;
             var body=new GiantGhiniBossRoomEntity(parent);
-            _entities.RegisterEnemySlot(body,0);_entities.AddEntity(body);
+            _entities.EnemySlots.Bind(body,0);_entities.AddEntity(body);
             var child=new GiantGhiniChild();child.Initialize(data.Enemy(0x3f),parent,_currentRoom,0,_random);
             var adapter=new GiantGhiniChildRoomEntity(child,_sound.PlaySound);
-            _entities.RegisterEnemySlot(adapter,1);_entities.AddEntity(adapter);
+            _entities.EnemySlots.Bind(adapter,1);_entities.AddEntity(adapter);
             var seed=_random.CaptureState();var rom=new SomariaRom(_saveData,seed,_currentRoom,3,160,64)
                 {CompanionDispatchEnabled=true,HostileEnemiesEnabled=true,HostilePartsEnabled=true,NativeGameKeysEnabled=true};
             rom.InitializeLinkGameplay();rom.InitializeLinkWalkingAnimation();rom[0xcc08]=0xad;

@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
             {
                 for (int i = 0; i < 4; i++) observedVelocity[i] = _runtimeState.ReadWramByte(0xcec0 + i);
             });
-            _entities.RegisterEnemySlot(observer, 15); _entities.AddEntity(observer);
+            _entities.EnemySlots.Bind(observer, 15); _entities.AddEntity(observer);
             _player.WarpTo(new(88.25f, 72.5f));
             _player.Face(directions[row.Direction]);
             _player.FinishMinecartMount(Point(center), row.Direction, 0);

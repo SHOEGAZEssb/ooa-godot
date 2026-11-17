@@ -557,7 +557,7 @@ public sealed partial class ValidationRoot
                 session.Memory.SetField("wIsLinkedGame", 0);
                 EnterSeasonsNpcRoom(session, 0, 0xe7);
                 var fountain = session.Entities.EntityAdapters<NativeNpcRoomEntity>().Single(actor => actor.Npc.Record.Id == 0x3d);
-                int address = ((0xd0 + session.Entities.NativeInteractionSlot(fountain)) << 8) | 0x40;
+                int address = ((0xd0 + session.Entities.InteractionSlots.RequireIndex(fountain)) << 8) | 0x40;
                 app.Step(1, Vector2.Zero, batched: batched);
                 // miscNPC_state0 animates without dispatching this script.
                 FailIf(fountain.GetType() != typeof(NativeNpcRoomEntity) || fountain.ReadByte(0x44) != 1 ||

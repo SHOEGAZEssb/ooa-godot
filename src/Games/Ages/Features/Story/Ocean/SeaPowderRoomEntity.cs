@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed partial class SeaPowderRoomEntity : TransitionOffsetNode2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly SeaFairyDatabase _data;
     private readonly OracleRandom _random;
     private readonly bool _powder;

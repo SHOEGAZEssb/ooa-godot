@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
                 if(_dialogue.IsOpen)
                 {
                     FailIf(native.Word(0xcba2)!=0x0e16||_dialogue.CurrentMessage!=DialogueBox.PlainText(new TokayInteractionDatabase().Text(0x0a16)),source+": source start message differs.");
-                    while(14-InteractionAdmissionPool.Count>capacity)
+                    while(14-InteractionAdmissionPool.OccupiedSlots().Count()>capacity)
                     {
                         var puff=new StationaryDebrisEffect();puff.Initialize(AgesGameContent.AssetRoot, new(24,24),SoundId.MusNone);_entities.AddEntity(new InteractionSlotValidationEntity(puff,static _=>{}));
                         // A held $8c substate1 has no timed or era-dependent

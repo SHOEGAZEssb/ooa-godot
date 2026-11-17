@@ -22,14 +22,14 @@ public sealed partial class ValidationRoot
                 { CompanionDispatchEnabled = true, NativeGameKeysEnabled = true, PostObjectCollisionsEnabled = false };
             native.InitializeLinkGameplay(); native[0xcc2e] = 0; native[0xcc05] = 0xff;
             native.InitializeRoomInteractions(); native[0xff70] = 0;
-            var slots = SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_interactionSlots");
+            var slots = _entities.InteractionSlots;
             var expected = new[] { (0x31, 0), (0xdc, 8), (0x71, 4), (0x71, 5), (0x67, 2), (0x71, 3) };
-            FailIf(slots.Count != 6 || _runtimeState.ReadWramByte(0xd100) != 0,
+            FailIf(slots.OccupiedSlots().Count() != 6 || _runtimeState.ReadWramByte(0xd100) != 0,
                 "Room $0:$6a must allocate its six source interactions before $67:$02 creates D1.");
             for (int index = 0; index < expected.Length; index++)
             {
                 int at = 0xd240 + index * 256;
-                var actual = RickyPlacementIdentity(slots.Single(pair => pair.Value == index + 2).Key);
+                var actual = RickyPlacementIdentity(slots.OccupiedSlots().Single(pair => pair.Index == index + 2).Entity);
                 FailIf((actual.Id, actual.SubId) != expected[index] || native[at] != 1 ||
                     native[at + 1] != actual.Id || native[at + 2] != actual.SubId,
                     $"Ricky source stream row{index} must retain its original allocation before state0.");
@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
                 native.UpdateGameplay(pressed, held, 0xff, _entities.FrameCounter); updates++;
                 for (int slot = 2; slot < 16; slot++)
                 {
-                    var entity = slots.SingleOrDefault(pair => pair.Value == slot).Key;
+                    var entity = slots.OccupiedSlots().SingleOrDefault(pair => pair.Index == slot).Entity;
                     int at = 0xd040 + slot * 256;
                     FailIf((entity is not null) != (native[at] != 0),
                         $"Ricky placed slot$d{slot:x1} lifetime differs at update{updates}, flags=${flags:x2}, prerequisite={prerequisite}.");
@@ -119,7 +119,7 @@ public sealed partial class ValidationRoot
                 { CompanionDispatchEnabled = true, NativeGameKeysEnabled = true, PostObjectCollisionsEnabled = false };
             native.InitializeLinkGameplay();
             var outgoing = AddFairySlotSparkles(native, 14 - free);
-            foreach (var filler in outgoing) native[0xd040 + _entities.NativeInteractionSlot(filler) * 256] = 2;
+            foreach (var filler in outgoing) native[0xd040 + _entities.InteractionSlots.RequireIndex(filler) * 256] = 2;
             native[0xcc2e] = 0; native[0xcc05] = 0xff;
             native.InitializeRoomInteractions(); native[0xff70] = 0; native[0xcd00] = 2;
             _player.WarpTo(new(154, 88), recordSafe: false);
@@ -127,8 +127,8 @@ public sealed partial class ValidationRoot
             native.AdvanceInteractions();
             void Compare()
             {
-                var slots = SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_interactionSlots");
-                var placed = slots.Where(pair => !outgoing.Contains(pair.Key)).ToArray();
+                var slots = _entities.InteractionSlots;
+                var placed = slots.OccupiedSlots().Where(pair => !outgoing.Contains(pair.Entity)).ToArray();
                 int expectedCount = free - (free > 0 ? 1 : 0) - (free >= 5 ? 1 : 0);
                 FailIf(placed.Length != expectedCount || _runtimeState.ReadWramByte(0xd100) != native[0xd100] ||
                     _runtimeState.ReadField("wDisabledObjects") != native[0xcc8a] ||
@@ -137,7 +137,7 @@ public sealed partial class ValidationRoot
                     $"Ricky scroll with {free} free slots changed the source admitted prefix, D1 birth, controls or RNG.");
                 for (int slot = 16 - free; slot < 16; slot++)
                 {
-                    var entity = placed.SingleOrDefault(pair => pair.Value == slot).Key;
+                    var entity = placed.SingleOrDefault(pair => pair.Index == slot).Entity;
                     int at = 0xd040 + slot * 256;
                     FailIf((entity is not null) != (native[at] != 0),
                         $"Ricky capacity{free}: source slot$d{slot:x1} lifetime differs.");

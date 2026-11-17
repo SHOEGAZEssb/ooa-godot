@@ -31,7 +31,7 @@ internal sealed class MinibossPortalRoomEntity :
         Func<IRoomEntity, bool> isOutgoing,
         OracleRuntimeState runtime,
         Warp? caveWarp = null)
-        : base(portal, portal.SetTransitionDrawOffset)
+        : base(portal, portal.SetTransitionDrawOffset, NativeObjectPool.Interaction)
     {
         _placement = placement;
         _data = data;

@@ -9,6 +9,7 @@ internal sealed partial class SlateSlotRoomEntity(DungeonObjectRecord record,
     : Node2D, IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IPlayerInteractable,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private int _genericStep;
     private bool _collisionsInitialized;
     internal int State { get; private set; }

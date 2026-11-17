@@ -7,6 +7,7 @@ internal sealed partial class JabuLadderRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity,
     IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly Func<bool> _completed;
     private readonly Action _complete;
     private readonly Func<int> _enemies;

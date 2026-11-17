@@ -4,7 +4,7 @@ namespace Oracles;
 // Native room scheduling and allocation use the shared owners; collision
 // interfaces preserve the post-object item-before-Link scan.
 internal sealed class SmogRoomEntity(SmogCharacter actor, SmogCollisionDatabase data, Action<int> sound, SmogRoomEnvironment? world = null)
-    : RoomEntityAdapter<SmogCharacter>(actor, actor.SetTransitionDrawOffset),
+    : RoomEntityAdapter<SmogCharacter>(actor, actor.SetTransitionDrawOffset, NativeObjectPool.Enemy),
         ISwordHittableRoomEntity, ILinkSwordStateAwareRoomEntity, IPostObjectMeleeCollisionRoomEntity,
         IPostObjectLinkContactRoomEntity, IObjectCollisionHeightRoomEntity,
         IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity, IRoomEnemyOutcomeSource,
@@ -18,7 +18,7 @@ internal sealed class SmogRoomEntity(SmogCharacter actor, SmogCollisionDatabase 
     public bool Finished => Entity.IsDead;
     public bool CountsAsEnemy => !Finished && !_sentinelCountReleased;
     internal bool IsRoomSentinel => !Finished && Entity.SubId == 5;
-    internal int InitializeBossRoom(bool scrolling) => world?.InitializeBossRoom?.Invoke(scrolling) ??
+    private int InitializeBossRoom() => world?.InitializeBossRoom() ??
         throw new NotSupportedException("Smog room initialization requires the active room's boss-entry owner.");
     internal void ReleaseSentinelCount()
     {
@@ -37,8 +37,8 @@ internal sealed class SmogRoomEntity(SmogCharacter actor, SmogCollisionDatabase 
         if (Entity.State == 0 && Entity.SubId is 5 or 6)
         {
             var environment = world ?? throw new InvalidOperationException("Smog preload requires its room environment.");
-            Entity.UpdateNativeFrame(false,environment.FrameCounter?.Invoke() ?? 0,environment.NextRandom,
-                () => Entity.UpdateRoomSentinel(() => InitializeBossRoom(true),
+            Entity.UpdateNativeFrame(false,environment.FrameCounter(),environment.NextRandom,
+                () => Entity.UpdateRoomSentinel(InitializeBossRoom,
                     position => environment.CreatePuff(position),() => _decrement = true),
                 () => throw new InvalidOperationException("Smog state0 preload cannot dispatch boss death."));
         }
@@ -67,8 +67,7 @@ internal sealed class SmogRoomEntity(SmogCharacter actor, SmogCollisionDatabase 
             // bytes through echo RAM rather than a seventeenth PART slot.
             if (!environment.PartSlotAvailable())
             {
-                (environment.WriteFailedProjectile ?? throw new InvalidOperationException(
-                    "Smog full-PART fallthrough requires the runtime WRAM owner."))(position, subid);
+                environment.WriteFailedProjectile(position, subid);
                 return;
             }
             spawns.Add(new SmogProjectileSpawn(position,subid));
@@ -99,7 +98,7 @@ internal sealed class SmogRoomEntity(SmogCharacter actor, SmogCollisionDatabase 
                 case 4: Entity.UpdateLargeCloud(frame.Player.EnemyContactPosition,position => Projectile(position,1),environment.NextRandom); break;
                 case 5: case 6:
                     Entity.UpdateRoomSentinel(
-                        () => InitializeBossRoom(false),
+                        InitializeBossRoom,
                         Puff,() => _decrement = true);
                     break;
                 default: throw new NotSupportedException($"Smog native subid${Entity.SubId:x2} is not represented.");

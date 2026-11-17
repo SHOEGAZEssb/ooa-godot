@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed partial class Room5bfSlidingBlock : NpcCharacter,
     IRoomEntity, IFixedRoomEntity, IRoomBlocker
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly LeverState _leverState;
     private readonly Room5bfConstants _constants;
     private readonly int _baseX;

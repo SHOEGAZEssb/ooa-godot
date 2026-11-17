@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
                 observed = true;
                 FailIf(!ItemActive(), "The item must run before the post-object stair check.");
             });
-            _entities.RegisterEnemySlot(observer, 0);
+            _entities.EnemySlots.Bind(observer, 0);
             _entities.AddEntity(observer);
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled, 0);
             int sounds = _sound.PlayRequestsFor(SoundId.SndEnterCave);

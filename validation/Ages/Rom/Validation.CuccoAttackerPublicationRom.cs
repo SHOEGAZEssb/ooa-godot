@@ -34,11 +34,11 @@ public sealed partial class ValidationRoot
                 FailIf(!_entities.TryCreatePart(new CuccoAttackerSpawn(hits)),"Cucco flight requires an admitted PART slot.");
                 var actor=_entities.Entities<CuccoAttackerCharacter>().Single();
                 var adapter=_entities.EntityAdapters<CuccoAttackerRoomEntity>().Single();
-                int at=0xd0c0+F1Parts[adapter]*256;native[at]=1;native[at+1]=0x22;native[at+0x16]=0x80;native[at+0x17]=0xd0;
+                int at=0xd0c0+F1Parts.RequireIndex(adapter)*256;native[at]=1;native[at+1]=0x22;native[at+0x16]=0x80;native[at+0x17]=0xd0;
                 var observedCapture = new MovementScratchCapture(_runtimeState);int updates=0,moves=0;
                 var before=new PartMovementScratchProbe(()=>
                 {for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));});
-                _entities.RegisterEnemySlot(before,15);_entities.AddEntity(before);
+                _entities.EnemySlots.Bind(before,15);_entities.AddEntity(before);
                 _entities.AddEntity(new PartMovementScratchProbe(observedCapture.Capture));
                 void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
                 {

@@ -13,6 +13,7 @@ internal sealed partial class CompanionBarrierRoomEntity : Node2D,
     IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeAllocationEnabled ? NativeObjectPool.Interaction : NativeObjectPool.None;
     private readonly CompanionBarrierRecord _record;
     private readonly OracleRuntimeState _memory;
     private readonly Action<bool, int> _setCoordinate;

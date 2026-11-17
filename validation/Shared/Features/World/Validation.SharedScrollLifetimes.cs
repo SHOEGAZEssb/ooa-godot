@@ -63,7 +63,7 @@ public sealed partial class ValidationRoot
             var banner = entities.Entities<EraOrSeasonInfoDisplay>().Single();
             var mark=(ExclamationMarkRoomEntity)entities.TryCreateExclamation(new(72,64),30)!;
             var markNode=(NpcCharacter)mark.Node;
-            int markSlot=0xd040+entities.NativeInteractionSlot(mark)*256;
+            int markSlot=0xd040+entities.InteractionSlots.RequireIndex(mark)*256;
             native[markSlot]=1;native[markSlot+1]=0x9f;native[markSlot+6]=30;
             native[markSlot+0xb]=64;native[markSlot+0xd]=72;
             if (warm)

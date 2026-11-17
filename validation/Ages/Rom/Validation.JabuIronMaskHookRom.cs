@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation();_inventory.GiveTreasure(TreasureId.SwitchHook,2);
             LoadValidationRoom(5,0x6e);_inventory.EquipA(TreasureId.SwitchHook);_inventory.EquipB(0);
-            var slots=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_enemySlots");
+            var slots=_entities.EnemySlots;
             var active=SomariaPrivate<List<IRoomEntity>>(_entities,"_activeEntities");
             var free=typeof(RoomEntityManager).GetMethod("FreeEntity",BindingFlags.Instance|BindingFlags.NonPublic)!;
             foreach(var entity in active.Where(entity=>entity.Node is not IronMaskCharacter).ToArray())
@@ -19,12 +19,12 @@ public sealed partial class ValidationRoot
             int startX=front?40:104;
             _player.WarpTo(new(startX,136));_player.Face(front?Vector2I.Right:Vector2I.Left);
             FailIf(_collision.Collides(_player.Position),"Hook removal must approach $5:$6e masks from original reachable floor.");
-            var original=slots.First().Key.Node as IronMaskCharacter;
+            var original=slots.OccupiedSlots().First().Entity.Node as IronMaskCharacter;
             var seed=_random.CaptureState();var rom=new SomariaRom(_saveData,seed,_currentRoom,5,startX,136)
                 {HostileEnemiesEnabled=true,HostilePartsEnabled=true};
             rom.InitializeLinkGameplay();rom[0xd008]=(byte)(front?1:3);rom[0xd009]=(byte)(front?8:24);
             rom[0xcc08]=ValidationRom.LoadCleanUs().Span[0xfdd4b+0x1c*4];rom[0xcdd1]=2;
-            foreach(var (entity,slot) in slots)
+            foreach(var (entity,slot) in slots.OccupiedSlots())
             {
                 // The uncounted $15:$00 has flag$01 and consumes no checked index.
                 FailIf(((IronMaskRoomEntity)entity).Source.KillableEnemyIndex!=slot,"$5:$6e mask placements require checked indices$01/$02.");
@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
             void Compare(int edge,int held=0,int angle=0xff)
             {
                 rom.UpdateGameplay(edge,held|edge,angle,_entities.FrameCounter);update++;
-                var live=slots.Where(pair=>pair.Key.Node is IronMaskCharacter).ToArray();
+                var live=slots.OccupiedSlots().Where(pair=>pair.Entity.Node is IronMaskCharacter).ToArray();
                 int nativeCount=Enumerable.Range(0,16).Count(slot=>rom[0xd080+slot*256]!=0);
                 FailIf(live.Length!=nativeCount || _entities.RoomEnemyCount!=rom[0xcdd1],
                     $"Iron Mask Hook update{update}: live slots/count differ {live.Length}/{nativeCount}, {_entities.RoomEnemyCount}/{rom[0xcdd1]}.");

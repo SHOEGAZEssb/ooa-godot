@@ -7,6 +7,7 @@ internal sealed partial class DungeonPatternKeyRoomEntity : Node2D,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly DungeonObjectRecord _record;
     private readonly Func<OracleRoomData> _activeRoom;
     private readonly int _firstTile;

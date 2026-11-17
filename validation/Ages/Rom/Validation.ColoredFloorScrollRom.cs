@@ -44,10 +44,10 @@ public sealed partial class ValidationRoot
             // Incoming producers and scroll coordinates are declared inputs.
             // Retained state0 handlers still execute the original dispatcher
             // against the destination's current shared tile buffers.
-            foreach (var pair in SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_interactionSlots"))
+            foreach (var pair in _entities.InteractionSlots.OccupiedSlots())
             {
-                if (ReferenceEquals(pair.Key,actor)) continue;
-                int slot = (0xd0+pair.Value)*256+0x40;
+                if (ReferenceEquals(pair.Entity,actor)) continue;
+                int slot = (0xd0+pair.Index)*256+0x40;
                 rom[slot] = 1; rom[slot+1] = 5; rom[slot+4] = 1;
             }
             _currentRoom.SetPositionTileAndCollision(new(56,72),0xad,null,0);

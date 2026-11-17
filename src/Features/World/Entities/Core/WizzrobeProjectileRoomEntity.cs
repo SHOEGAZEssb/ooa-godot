@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class WizzrobeProjectileRoomEntity(WizzrobeProjectile projectile, Func<Vector2> camera, Action<int> sound)
-    : RoomEntityAdapter<WizzrobeProjectile>(projectile, projectile.SetTransitionDrawOffset), IFixedRoomEntity,
+    : RoomEntityAdapter<WizzrobeProjectile>(projectile, projectile.SetTransitionDrawOffset, NativeObjectPool.Part), IFixedRoomEntity,
         IRoomEntityLifetime, IPostObjectLinkContactRoomEntity, IObjectCollisionHeightRoomEntity,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativePartHealthRoomEntity
 {

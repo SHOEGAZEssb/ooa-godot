@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class EmberSeedRoomEntity(EmberSeedEffect seed)
-    : RoomEntityAdapter<EmberSeedEffect>(seed, seed.SetTransitionDrawOffset),
+    : RoomEntityAdapter<EmberSeedEffect>(seed, seed.SetTransitionDrawOffset, NativeObjectPool.None),
         IFixedRoomEntity, ISeedProjectileRoomEntity, IRoomEntityLifetime
 {
     public bool Finished => Entity.Finished;

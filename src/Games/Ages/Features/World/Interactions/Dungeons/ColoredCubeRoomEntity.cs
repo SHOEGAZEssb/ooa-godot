@@ -7,6 +7,7 @@ internal sealed partial class ColoredCubeRoomEntity : DungeonInteractionVisualEn
     IColoredCubePuzzleStateSource, IUpdatesDuringDialogueRoomEntity,
     IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private static readonly int[,] RollAnimations =
     {
         { 0x12, 0x07, 0x13, 0x06 },

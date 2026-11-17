@@ -57,13 +57,13 @@ public sealed partial class ValidationRoot
             int s=0xd040+_entities.InteractionSlot(script)*256;
             FailIf(s != 0xd240,"Source room$5:$38 must reserve INTERAC$20:$01 first.");
             rom[s]=1; rom[s+1]=0x20; rom[s+2]=1;
-            var slots=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_partSlots");
-            int o=0xd0c0+slots[orb]*256;
+            var slots=_entities.PartSlots;
+            int o=0xd0c0+slots.RequireIndex(orb)*256;
             rom[o]=1; rom[o+1]=3; rom[o+11]=56; rom[o+13]=88;
             var reservations=new List<EnemyAiSlotReservation>();
-            if (full) for (int slot=0;slot<16;slot++) if (slot != slots[orb])
+            if (full) for (int slot=0;slot<16;slot++) if (slot != slots.RequireIndex(orb))
             {
-                var reserve=new EnemyAiSlotReservation(); reservations.Add(reserve); slots.Add(reserve,slot);
+                var reserve=new EnemyAiSlotReservation(); reservations.Add(reserve); slots.Bind(reserve,slot);
                 int a=0xd0c0+slot*256; rom[a]=1; rom[a+1]=0x0a; rom[a+4]=1;
             }
             rom[0xcfc1]=0x91; rom[0xcfc2]=0xd2;
@@ -92,7 +92,7 @@ public sealed partial class ValidationRoot
                 FailIf(parts.Count != native.Length,context+": source bridge allocation differs.");
                 foreach (var part in parts)
                 {
-                    int a=0xd0c0+slots[part]*256;
+                    int a=0xd0c0+slots.RequireIndex(part)*256;
                     FailIf(!native.Contains(a) || SomariaPrivate<bool>(part,"_initialized") != (rom[a+4] != 0) ||
                         SomariaPrivate<int>(part,"_counter") != rom[a+6] || SomariaPrivate<int>(part,"_remaining") != rom[a+7] ||
                         SomariaPrivate<int>(part,"_position") != rom[a+11],context+": ordered bridge half-step/clock differs.");
@@ -123,7 +123,7 @@ public sealed partial class ValidationRoot
                 }
                 else
                 {
-                    foreach (var reserve in reservations) { int slot=slots[reserve]; slots.Remove(reserve); reserve.Node.Free(); rom[0xd0c0+slot*256]=0; }
+                    foreach (var reserve in reservations) { int slot=slots.RequireIndex(reserve); slots.Release(reserve); reserve.Node.Free(); rom[0xd0c0+slot*256]=0; }
                     reservations.Clear(); Step(10);
                     FailIf(_entities.Entities<BridgeSpawnerRoomEntity>().Count != 0,
                         "Unlike DC:$12, the completed $20 bridge script must not retry a full-pool failure.");
@@ -140,7 +140,7 @@ public sealed partial class ValidationRoot
                 FailIf(_entities.Entities<DungeonSignalScriptRoomEntity>().Count != 0 || _entities.Entities<BridgeSpawnerRoomEntity>().Count != 0,
                     "The source bridge script must stop on its saved flag without another builder.");
             }
-            finally { foreach (var reserve in reservations) { slots.Remove(reserve); reserve.Node.Free(); } _dialogue.Close(); }
+            finally { foreach (var reserve in reservations) { slots.Release(reserve); reserve.Node.Free(); } _dialogue.Close(); }
         }
         GD.Print("Validated clean-US Mermaid orb/bridge actual Sword contact, script carry/order, full-pool failure, timed northward half-steps, text pause and flag-backed re-entry in split/batched gameplay.");
     }
@@ -168,10 +168,10 @@ public sealed partial class ValidationRoot
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation(); rom[0xcc39]=0x0c; rom[0xcca0]=0x80;
             rom[0xd240]=1; rom[0xd241]=0x1e; rom[0xd242]=4; rom[0xd24b]=7; rom[0xd24d]=2;
             rom[0xd340]=1; rom[0xd341]=0x20; rom[0xd342]=2;
-            var slots=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_partSlots");
+            var slots=_entities.PartSlots;
             foreach (var button in buttons)
             {
-                int a=0xd0c0+slots[button]*256;
+                int a=0xd0c0+slots.RequireIndex(button)*256;
                 rom[a]=1; rom[a+1]=9; rom[a+2]=(byte)button.SubId;
                 rom[a+11]=(byte)((button.PackedPosition>>4)*16+8); rom[a+13]=(byte)((button.PackedPosition&15)*16+8);
             }
@@ -186,7 +186,7 @@ public sealed partial class ValidationRoot
                     $"{context}: script/door clock or shared trigger handoff differs (${_entities.ActiveTriggers:x2}/${rom[0xcca0]:x2}).");
                 foreach (var button in buttons)
                 {
-                    int a=0xd0c0+slots[button]*256;
+                    int a=0xd0c0+slots.RequireIndex(button)*256;
                     FailIf(button.Pressed != (rom[a+0x30] != 0) || button.ReleaseCounter != rom[a+6],context+": pressure/button release differs.");
                 }
                 FailIf(RandomDiffers(seed, rom[0xff94], rom[0xff95], rom.RandomCalls) ||

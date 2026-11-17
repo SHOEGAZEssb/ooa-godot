@@ -8,6 +8,7 @@ namespace Oracles;
 internal sealed partial class DarkRoomHandlerRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly DarkRoomDatabaseRecord _record;
     private readonly OracleRoomData _room;
     private readonly DarkRoomDatabase _data;

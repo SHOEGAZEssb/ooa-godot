@@ -94,8 +94,8 @@ public sealed partial class ValidationRoot
                 _entities.Entities<BurningEnemyPart>().Count != 0 || _entities.Entities<EnemyDeathPuffEffect>().Count != 0 ||
                 _entities.RoomEnemyCount != roomCount,
                 "enemyReplaceWithID must retain the enemy count and high position, clear old health, defer new state0, and delete the old-ID flame without death rewards.");
-            var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_enemySlots", flags)!.GetValue(_entities)!;
-            FailIf(slots.Single(p => p.Key.Node == result).Value != 0,
+            var slots = _entities.EnemySlots;
+            FailIf(slots.OccupiedSlots().Single(p => p.Entity.Node == result).Index != 0,
                 "Gibdo conversion changed the enemy slot/order.");
             int calls = _entities.RandomCalls;
             Step();

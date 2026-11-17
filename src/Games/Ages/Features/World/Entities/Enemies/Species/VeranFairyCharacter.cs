@@ -109,7 +109,7 @@ internal sealed partial class VeranFairyCharacter : EnemyCharacter
                 int[] lightning=[0x33,0x7b,0x55,0x3b,0x73];
                 Strike(lightning[Substate-3]);Counter=10;Substate++;return;
             case 8:
-                if(DecCounter()!=0)return;Substate=9;Strike(0x59);World.Entities.BeginPalacePossessionFade(true,1);return;
+                if(DecCounter()!=0)return;Substate=9;Strike(0x59);World.Entities.PalacePossession.Fade(true,1);return;
             case 9:
                 foreach(int packed in Data.Bytes("pillars"))
                     World.Entities.ActiveRoom.SetPositionTileAndCollision(ShortPosition(packed),0xa5,null,World.Entities.AnimationTick());
@@ -118,7 +118,7 @@ internal sealed partial class VeranFairyCharacter : EnemyCharacter
                 foreach(int packed in Data.Bytes("mimics"))SpawnMimic(ShortPosition(packed));
                 Substate=11;Counter=30;_palette=0;ZFixed=unchecked((short)(ZFixed-0x100));
                 Visible=true;ZIndex=ObjectDrawPriority.FixedLowPriorityZIndex;RestartAnimation(5);
-                World.Entities.BeginPalacePossessionFade(false,4);return;
+                World.Entities.PalacePossession.Fade(false,4);return;
             case 11:
                 if(World.Transitions.PaletteFadeActive||DecCounter()!=0)return;Substate=12;Text(0x5610);return;
             case 12:
@@ -217,7 +217,7 @@ internal sealed partial class VeranFairyCharacter : EnemyCharacter
                     byte enemyCount=(byte)World.Entities.RoomEnemyCount;Finish();World.Entities.SetNativeRoomEnemyCount(enemyCount);return;
                 }
                 if((Counter2&15)!=0)return;
-                int index=(Counter2>>4)-1;if(index==1)World.Entities.BeginPalacePossessionFade(true,1);
+                int index=(Counter2>>4)-1;if(index==1)World.Entities.PalacePossession.Fade(true,1);
                 var offsets=Data.Bytes("explosions");
                 World.Explosion(new(((int)Position.X+unchecked((sbyte)offsets[index*2+1]))&255,
                     ((int)Position.Y+unchecked((sbyte)offsets[index*2]))&255),ZFixed>>8);return;

@@ -7,6 +7,7 @@ internal sealed partial class GanonAttackPart : EnemyCharacter,IRoomEntity,IFixe
     ILinkSwordStateAwareRoomEntity,ISwordHittableRoomEntity,IObjectCollisionHeightRoomEntity,INativePartHealthRoomEntity,
     ISwordAttackerKnockbackRoomEntity,ISomariaBlockCollisionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     internal GanonEnvironment World {get;}
     internal int Id {get;}
     internal int Subid {get;}
@@ -50,7 +51,7 @@ internal sealed partial class GanonAttackPart : EnemyCharacter,IRoomEntity,IFixe
         {
             // Split children have a zero related pointer in the source. Its
             // state read aliases the clean ROM's JR NC opcode at $0004.
-            var parent=ParentSlot<0?null:World.Entities.ResolveEnemySlot(ParentSlot) as GanonRoomEntity;
+            var parent=ParentSlot<0?null:World.Entities.EnemySlots.Resolve(ParentSlot) as GanonRoomEntity;
             int parentState=ParentSlot<0?World.Data.Bytes("null-related-state")[0]:parent?.Actor.State??-1;
             if(parentState==0x0e){Finish();return;}
             if(ParentSlot>=0&&parent is null)throw new NotSupportedException($"PART${Id:x2}: related ENEMY slot${ParentSlot:x2} has no Ganon state owner.");

@@ -4,17 +4,19 @@ namespace Oracles;
 internal abstract partial class DungeonMechanicRoomEntity : Node2D, IRoomEntity
 {
     public Node2D Node => this;
+    public NativeObjectPool NativePool { get; }
 
     protected DungeonMechanicRoomEntity(
         DungeonMechanicDatabaseRecord record,
-        string name)
-        : this(record.PackedPosition, name)
+        string name, NativeObjectPool nativePool)
+        : this(record.PackedPosition, name, nativePool)
     {
     }
 
-    protected DungeonMechanicRoomEntity(int packedPosition, string name)
+    protected DungeonMechanicRoomEntity(int packedPosition, string name, NativeObjectPool nativePool)
     {
         Name = name;
+        NativePool = nativePool;
         Position = PositionFromPacked(packedPosition);
     }
 

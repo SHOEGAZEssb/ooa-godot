@@ -9,6 +9,7 @@ internal sealed class KeyholeControllerRoomEntity : IRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly KeyholeControllerRecord _record;
     private readonly OracleSaveData _save;
     private readonly RoomSession? _rooms;

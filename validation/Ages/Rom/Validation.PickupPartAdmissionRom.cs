@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
                 "Rejected Head Thwomp hearts must preserve the nonterminal red reaction and health decrement.");
             if (free == 0)
             {
-                _entities.RetireEntity(_entities.ResolvePartSlot(0)!);
+                _entities.RetireEntity(_entities.PartSlots.Resolve(0)!);
                 StepGameplayUpdates(2, Vector2.Zero, batched: batched);
                 FailIf(_entities.Entities<ItemDropEffect>().Count != 0, "The red reaction must not retry a rejected optional heart.");
             }
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             var prediction = new OracleRandom(); prediction.RestoreState(_random.CaptureState());
             while (true) { var seed = prediction.CaptureState(); if ((prediction.Next().Value & 1) != 0) { _random.RestoreState(seed); break; } }
             var bushNative = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, (int)_player.Position.X, (int)_player.Position.Y);
-            int at = 0xd0c0 + F1Parts[bush] * 256;
+            int at = 0xd0c0 + F1Parts.RequireIndex(bush) * 256;
             bushNative[at] = 1; bushNative[at + 1] = 0x0f; bushNative[at + 2] = (byte)bush.DropSubId;
             bushNative[at + 4] = 1; bushNative[at + 0x29] = 1; bushNative[at + 0x2a] = 0x80;
             bushNative[at + 11] = (byte)bush.Position.Y; bushNative[at + 13] = (byte)bush.Position.X;

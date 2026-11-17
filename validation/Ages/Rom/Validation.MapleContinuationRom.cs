@@ -113,7 +113,7 @@ public sealed partial class ValidationRoot
             }
             bool? availableBeforeParts = null;
             var probe = new PartMovementScratchProbe(() => availableBeforeParts = _entities.PartSlotAvailable);
-            _entities.RegisterEnemySlot(probe, 15); _entities.AddEntity(probe);
+            _entities.EnemySlots.Bind(probe, 15); _entities.AddEntity(probe);
             StepGameplayUpdates(1, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter, beforeParts: () =>

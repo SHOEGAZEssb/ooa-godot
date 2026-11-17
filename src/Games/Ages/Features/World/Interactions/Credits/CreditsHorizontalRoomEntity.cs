@@ -6,6 +6,7 @@ namespace Oracles;
 internal sealed class CreditsHorizontalRoomEntity : IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly RoomEventContext _context;
     private readonly CreditsHorizontalDatabase _data;
     private readonly EndingScreen _screen;

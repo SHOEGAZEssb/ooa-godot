@@ -19,13 +19,13 @@ public sealed partial class ValidationRoot
             var actor=_entities.Spawn<BlueEnergyBeadRoomEntity>(new BlueEnergyBeadSpawn(index,center,duration,outgoing));
             _player.BeginCutsceneControl(owner:actor);
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,0,120,40);
-            int at=0xd0c0+F1Parts[actor]*256;
+            int at=0xd0c0+F1Parts.RequireIndex(actor)*256;
             native[at]=1;native[at+1]=0x53;native[at+3]=(byte)index;native[at+6]=duration;
             native[at+0x30]=(byte)center.Y;native[at+0x31]=(byte)center.X;native[at+0x32]=outgoing?(byte)1:(byte)0;
             var observedCapture = new MovementScratchCapture(_runtimeState);int updates=0,starts=0,moves=0;
             var before=new PartMovementScratchProbe(()=>
             {for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));});
-            _entities.RegisterEnemySlot(before,15);_entities.AddEntity(before);
+            _entities.EnemySlots.Bind(before,15);_entities.AddEntity(before);
             _entities.AddEntity(new PartMovementScratchProbe(observedCapture.Capture));
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
             {

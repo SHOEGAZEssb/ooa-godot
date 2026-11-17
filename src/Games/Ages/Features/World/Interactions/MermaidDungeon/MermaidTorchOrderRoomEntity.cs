@@ -6,6 +6,7 @@ internal sealed partial class MermaidTorchOrderRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity,
     IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly MermaidTorchOrderDatabase _data;
     private readonly OracleRoomData _room;
     private readonly Func<bool> _completed;

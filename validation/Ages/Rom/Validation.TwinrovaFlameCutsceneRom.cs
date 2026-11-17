@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
                         $"Flame cutscene update{update}: Link={_player.Position}/{rom.Word(0xd00c)/256f},{rom.Word(0xd00a)/256f}, visible={_player.Visible}/{rom[0xd01a]:x2}.");
                     foreach (var flame in _entities.EntityAdapters<TwinrovaFlameRoomEntity>())
                     {
-                        int at = 0xd040 + _entities.NativeInteractionSlot(flame)*256;
+                        int at = 0xd040 + _entities.InteractionSlots.RequireIndex(flame)*256;
                         FailIf(rom[at+1] != 0xa9 || flame.Subid != rom[at+2] || flame.State != rom[at+4] ||
                             flame.Visible != ((rom[at+0x1a]&128)!=0) || flame.Position != new Vector2(rom[at+13],rom[at+11]),
                             $"Flame cutscene update{update},frame={_entities.FrameCounter}: interaction${at:x4} flame differs; id={rom[at+1]:x2},sub={flame.Subid}/{rom[at+2]},state={flame.State}/{rom[at+4]},visible={flame.Visible}/{rom[at+0x1a]:x2},pos={flame.Position}/{rom[at+13]},{rom[at+11]}; slots={string.Join(';',Enumerable.Range(2,14).Select(s=>$"{s:x1}:{rom[0xd040+s*256]:x2},{rom[0xd041+s*256]:x2},{rom[0xd042+s*256]:x2}"))}.");
@@ -55,8 +55,8 @@ public sealed partial class ValidationRoot
                     var debris = _entities.EntityAdapters<GrassDebrisRoomEntity>().ToArray();
                     int nativeDebris = Enumerable.Range(2,14).Count(slot => rom[0xd040+slot*256]!=0 && rom[0xd041+slot*256]==0);
                     FailIf(debris.Length != nativeDebris || debris.Any(effect =>
-                        rom[0xd041+_entities.NativeInteractionSlot(effect)*256] != 0 ||
-                        rom[0xd040+_entities.NativeInteractionSlot(effect)*256] == 0),
+                        rom[0xd041+_entities.InteractionSlots.RequireIndex(effect)*256] != 0 ||
+                        rom[0xd040+_entities.InteractionSlots.RequireIndex(effect)*256] == 0),
                         $"Flame cutscene update{update}: cleared-ID grass debris occupancy/lifetime differs.");
                     FailIf(_entities.ScreenShakeCounter != rom[0xcd18] || _entities.HorizontalScreenShakeCounter != rom[0xcd19] ||
                         -_transitions.WorldToGameplayScreen(Vector2.Zero) != new Vector2(rom[0xffac],rom[0xffaa]),

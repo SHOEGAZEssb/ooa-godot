@@ -6,6 +6,7 @@ namespace Oracles;
 internal sealed class CreditsCompanionLoaderRoomEntity(RoomEventContext context,Vector2 position,System.Action<Vector2>? initialize=null) :
     IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public Node2D Node {get;}=new(){Visible=false};
     public bool Finished {get;private set;}
     public bool UpdatesDuringDialogue=>true;

@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed class LinkedSwordRoomEntity(NpcCharacter actor, Func<NpcCharacter?> parent, Func<int, string> animation)
     : IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private bool _initialized;
     private int _lastAnimation = -1;
     public Node2D Node => actor;

@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class StalfosBoneRoomEntity(StalfosBoneProjectile bone)
-    : RoomEntityAdapter<StalfosBoneProjectile>(bone, bone.SetTransitionDrawOffset),
+    : RoomEntityAdapter<StalfosBoneProjectile>(bone, bone.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, IRoomEntityLifetime, ISwordHittableRoomEntity, ILinkContactEntity,
         IObjectCollisionHeightRoomEntity, INativePartHealthRoomEntity,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze

@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
             var observedCapture = new MovementScratchCapture(_runtimeState);int movementVisits=0;
             var before=new PartMovementScratchProbe(()=>
             {for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));});
-            _entities.RegisterEnemySlot(before,15);_entities.AddEntity(before);
+            _entities.EnemySlots.Bind(before,15);_entities.AddEntity(before);
             _entities.AddEntity(new PartMovementScratchProbe(observedCapture.Capture));
             var sounds = _sound.AttachPlayRequestAudit();
             int update = 0;

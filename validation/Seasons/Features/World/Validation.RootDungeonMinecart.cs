@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
                     waiting.Position!=new Vector2(120,40) || waiting.State!=1 || waiting.Direction!=0 ||
                     s.Room.Layout[0x07]!=0x7c || s.Collision.Collides(s.Link.Position),
                     "$4:15 must construct four Zols, two torches, closed north rail and its original stationary cart; the undefeated miniboss portal deletes.");
-                int at=0xd040+s.Entities.NativeInteractionSlot(waiting)*0x100;
+                int at=0xd040+s.Entities.InteractionSlots.RequireIndex(waiting)*0x100;
                 var native=new BraceletRom(s.Room,s.Link.PrecisePosition,0,s.Inventory.ActiveRing,game:OracleGame.Seasons);
                 native.LoadSave(s.Save);native.LoadDungeon(1);native.InitializeWalkingAnimation();
                 native[0xd004]=0;native[0xd009]=unchecked((byte)s.Link.NativePlanarAngle);

@@ -6,6 +6,7 @@ internal sealed partial class FloorColorWorkerRoomEntity : Node2D, IRoomEntity, 
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly byte _targetTile;
     private readonly int _firstFloor;
     private readonly int _somariaTile;

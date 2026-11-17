@@ -1,12 +1,9 @@
-using System.Reflection;
-
 namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
     private void ValidateSkullMoldormReferences()
     {
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         foreach (bool batch in new[] { false, true })
         {
             void Step(int count = 1, Vector2 movement = default) =>
@@ -33,13 +30,13 @@ public sealed partial class ValidationRoot
             Vector2 replacementPosition = head.Position;
             FailIf(!head.TakeSwordHit(head.Position, 0x7f), "Moldorm head deletion fixture rejected its hit.");
             _entities.ApplySwordHit(new Rect2(-100, -100, 1, 1)); // Flush the completed owner without advancing tails.
-            var reserved = (HashSet<int>)typeof(RoomEntityManager).GetField("_reservedEnemySlots", flags)!.GetValue(_entities)!;
-            bool occupiedZero = reserved.Add(0);
+            var reserved = _entities.EnemySlots;
+            bool occupiedZero = reserved.Reserve(0);
             try
             {
                 FailIf(!_entities.TrySpawnEnemy(EnemyId.Zol, 1, replacementPosition, "Reused Moldorm parent ENEMY page", out error), error);
             }
-            finally { if (occupiedZero) reserved.Remove(0); }
+            finally { if (occupiedZero) reserved.Release(0); }
             var replacement = _entities.Entities<ZolCharacter>().Single();
             FailIf(tail1.Parent != replacement || tail2.Parent != tail1,
                 "Moldorm tail must follow the current occupant of its parent page, without checking the old object's identity or enemy ID.");

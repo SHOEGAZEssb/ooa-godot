@@ -22,7 +22,7 @@ internal sealed partial class RetractableTriggerChestRoomEntity : DungeonMechani
 
     internal RetractableTriggerChestRoomEntity(DungeonMechanicDatabaseRecord record,OracleRoomData room,
         DungeonMechanicDatabase data,Func<int> triggers,Func<bool> itemFlag,Func<IRoomEntity,bool> outgoing,
-        Action<byte,byte> setTile,Func<Vector2,bool> puff,Action<int> sound) : base(record,$"RetractableChest_{record.Order}")
+        Action<byte,byte> setTile,Func<Vector2,bool> puff,Action<int> sound) : base(record,$"RetractableChest_{record.Order}", NativeObjectPool.Interaction)
     {
         if(record.Id!=AgesInteractionId.DungeonEvents || record.SubId!=0x17 || record.Predicate!=TriggerPredicate.Exact)
             throw new ArgumentOutOfRangeException(nameof(record));

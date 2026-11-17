@@ -40,7 +40,7 @@ public sealed partial class RoomEntityManager
                 throw new NotSupportedException("dungeonKeySprite.s: INTERAC $17 has no transient debug reconstruction.");
             if(actor is ExclamationMarkRoomEntity &&
                 actor is not IRoomEntityLifetime { Finished: true })
-                throw new NotSupportedException($"exclamationMark.s: INTERAC $9f slot${NativeInteractionSlot(actor):x2} has no transient debug reconstruction.");
+                throw new NotSupportedException($"exclamationMark.s: INTERAC $9f slot${InteractionSlots.RequireIndex(actor):x2} has no transient debug reconstruction.");
         }
     }
 

@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class OctogonPartRoomEntity(OctogonPart part,Action<int> sound)
-    : RoomEntityAdapter<OctogonPart>(part,part.SetTransitionDrawOffset), IFixedRoomEntity,
+    : RoomEntityAdapter<OctogonPart>(part,part.SetTransitionDrawOffset, NativeObjectPool.Part), IFixedRoomEntity,
         IRoomEntityLifetime, INativePartHealthRoomEntity, IObjectCollisionHeightRoomEntity,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
         ISwordHittableRoomEntity, IPostObjectMeleeCollisionRoomEntity, ILinkSwordStateAwareRoomEntity,

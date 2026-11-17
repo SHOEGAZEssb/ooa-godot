@@ -90,7 +90,7 @@ public partial class ValidationRoot
             FailIf(bomb.ElapsedFrames!=1+observed || !beam.Initialized,
                 "The enemy pass must observe exactly one prior ITEM$03/$27 update, not a later interaction-phase update.");
         });
-        _entities.RegisterEnemySlot(observer,0);
+        _entities.EnemySlots.Bind(observer,0);
         _entities.AddEntity(observer);
         Step();
         Application.Capture([],[],Vector2.Zero);

@@ -6,9 +6,9 @@ public sealed partial class ValidationRoot
 {
     private void ValidateSkullEssenceObjects()
     {
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+
         var textSource = _entities.TextActiveSource;
-        var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_interactionSlots", flags)!.GetValue(_entities)!;
+        var slots = _entities.InteractionSlots;
         try
         {
             foreach (bool batch in new[] {false, true})
@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
                 Step();
                 var pedestal = _entities.Entities<DungeonEssencePedestal>().Single();
                 var glow = _entities.Entities<DungeonEssenceGlow>().Single();
-                FailIf(slots[essence] != 2 || slots[pedestal] != 3 || slots.ContainsKey(glow),
+                FailIf(slots.RequireIndex(essence) != 2 || slots.RequireIndex(pedestal) != 3 || (slots.IndexOf(glow) >= 0),
                     "The Essence must use dynamic $d2, its pedestal $d3, and the glow reserved $d1 outside the dynamic allocator.");
                 FailIf(!essence.Initialized || !essence.Visible || !pedestal.Initialized || !pedestal.Visible ||
                     glow.Initialized || glow.Visible || _currentRoom.GetTerrainInfo(new(120,40)).Collision != 15 ||
@@ -74,8 +74,8 @@ public sealed partial class ValidationRoot
                     _entities.Entities<DungeonEssence>().Single().Visible ||
                     _entities.Entities<DungeonEssencePedestal>().Single() is not {Visible:true, Initialized:true},
                     "Collected re-entry must initialize only the persistent pedestal, without an Essence/glow sprite.");
-                FailIf(slots.ContainsKey(_entities.Entities<DungeonEssence>().Single()) ||
-                    slots[_entities.Entities<DungeonEssencePedestal>().Single()] != 3,
+                FailIf(slots.IndexOf(_entities.Entities<DungeonEssence>().Single()) >= 0 ||
+                    slots.RequireIndex(_entities.Entities<DungeonEssencePedestal>().Single()) != 3,
                     "Collected state0 must free dynamic parent $d2 after creating the pedestal in $d3.");
 
                 _saveData.SetRoomFlag(4, 0x69, OracleSaveData.RoomFlagItem, false);
@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
                     for (int slot = 3; slot < 16; slot++)
                     {
                         var reservation = new ArmosSlotReservation();
-                        reservations.Add(reservation); slots.Add(reservation, slot);
+                        reservations.Add(reservation); slots.Bind(reservation, slot);
                     }
                     Step();
                     FailIf(_entities.Entities<DungeonEssencePedestal>().Count != 0 ||
@@ -94,7 +94,7 @@ public sealed partial class ValidationRoot
                         "With all fourteen dynamic slots occupied, pedestal allocation must fail while reserved glow creation still succeeds.");
                 }
                 finally
-                { foreach (var reservation in reservations) { slots.Remove(reservation); reservation.Node.Free(); } }
+                { foreach (var reservation in reservations) { slots.Release(reservation); reservation.Node.Free(); } }
             }
         }
         finally { _entities.TextActiveSource = textSource; }

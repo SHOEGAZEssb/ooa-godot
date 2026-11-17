@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
                 actor.Position+=new Vector2(.25f,.5f);
                 var motion=new CarriedObjectMotion(actor.Position){ZFixed=0x80};F1Set(actor,"_motion",motion);
             }
-            var adapter=new KingMoblinBombRoomEntity(actor);F1Parts.Add(adapter,0);_entities.AddEntity(adapter);
+            var adapter=new KingMoblinBombRoomEntity(actor);F1Parts.Bind(adapter,0);_entities.AddEntity(adapter);
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,0,16,120);
             native.InitializeLinkGameplay();native[0xcd00]=0;native[0xd024]=0;native[0xcc08]=(byte)(form==0?0xab:0x78);
             // Declared healthy stationary parent fields isolate the PART's

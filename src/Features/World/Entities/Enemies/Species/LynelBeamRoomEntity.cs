@@ -6,6 +6,7 @@ internal sealed partial class LynelBeamRoomEntity : TransitionOffsetNode2D, IRoo
     IFixedRoomEntity, IRoomEntityLifetime, IPostObjectLinkContactRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativePartHealthRoomEntity, IObjectCollisionHeightRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private EnemyBehaviorTables? _dataSourceCache;
     private EnemyBehaviorTables _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot);
     private readonly EnemyAnimationPlayer _animation;

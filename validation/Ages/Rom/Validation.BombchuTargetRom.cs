@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
             _inventory.GiveTreasure(TreasureId.Bombchus, 0x10); EquipSomariaMotionItem(rom, TreasureId.Bombchus, true);
             rom[0xc6b3] = 0x10; rom.InitializeLinkWalkingAnimation();
             var target = new DeclaredBombchuTarget(_player.Position + new Vector2(0, -32));
-            _entities.RegisterEnemySlot(target, 0); _entities.AddEntity(target);
+            _entities.EnemySlots.Bind(target, 0); _entities.AddEntity(target);
             void PublishTarget()
             {
                 rom[0xd080] = (byte)(target.Finished ? 0 : 1);
@@ -46,10 +46,10 @@ public sealed partial class ValidationRoot
             // boundary while the captured item's wait prevents a health read.
             for (int offset = 0; offset < 0x40; offset++) rom[0xd080 + offset] = 0;
             Step();
-            FailIf(_entities.FindFreeEnemySlot() != 0, "Finished target must release its actual ENEMY slot before reuse.");
+            FailIf(_entities.EnemySlots.FindFree() != 0, "Finished target must release its actual ENEMY slot before reuse.");
             target = new DeclaredBombchuTarget(_player.Position + new Vector2(16, -48)) { Id = 0, Health = 8 };
             target.Node.Visible = false;
-            _entities.RegisterEnemySlot(target, 0); _entities.AddEntity(target);
+            _entities.EnemySlots.Bind(target, 0); _entities.AddEntity(target);
             Step(7);
             FailIf(rom[0xd704] != 3 || rom[0xd706] != 1, "Bombchu must retain the target wait through counter$01.");
             Step();

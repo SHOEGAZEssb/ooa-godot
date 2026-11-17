@@ -7,6 +7,7 @@ internal sealed partial class SeasonsNpcBubbleRoomEntity : DungeonInteractionVis
     IPostObjectMeleeCollisionRoomEntity, ISwordHittableRoomEntity, ILinkSwordStateAwareRoomEntity,
     IPostObjectItemCollisionRoomEntity, IBoomerangCollisionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly SeasonsOpeningSession _session;
     private readonly SeasonsTalkNpcDatabase _data;
     private readonly int _subid;

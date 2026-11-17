@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed partial class LeverLavaFillerRoomEntity : Node2D, IRoomEntity, IFixedRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly OracleRoomData _room;
     private readonly LeverLavaScript _script;
     private readonly LeverState _lever;

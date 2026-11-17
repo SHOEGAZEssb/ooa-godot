@@ -168,7 +168,7 @@ public sealed partial class ValidationRoot
             var writes = new System.Collections.Generic.List<(int Address, byte Value)>();
             void Capture(int address, byte value) => writes.Add((address, value));
             _entities.NativeSoundAllocationAliasWritten += Capture;
-            int page = 0xd0 + _entities.NativeInteractionSlot(parent);
+            int page = 0xd0 + _entities.InteractionSlots.RequireIndex(parent);
             try { Step(); }
             finally { _entities.NativeSoundAllocationAliasWritten -= Capture; }
             FailIf(!writes.SequenceEqual(new[] { (0xc056, (byte)0x40), (0xc057, (byte)page) }) ||

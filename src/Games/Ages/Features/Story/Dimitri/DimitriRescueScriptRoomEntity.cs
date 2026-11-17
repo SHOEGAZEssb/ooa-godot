@@ -4,7 +4,7 @@ namespace Oracles;
 // INTERAC_COMPANION_SCRIPTS $71:$07 is an independent ordinary interaction,
 // not part of Dimitri's earlier SPECIALOBJECT update or either Tokay slot.
 internal sealed class DimitriRescueScriptRoomEntity(OracleSaveData save)
-    : RoomEntityAdapter<Node2D>(new Node2D { Name="DimitriRescueScript_71_07",Visible=false },static _=>{}),
+    : RoomEntityAdapter<Node2D>(new Node2D { Name="DimitriRescueScript_71_07",Visible=false },static _=>{}, NativeObjectPool.Interaction),
       IFixedRoomEntity,IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze,
       IScreenTransitionPreloadRoomEntity
 {

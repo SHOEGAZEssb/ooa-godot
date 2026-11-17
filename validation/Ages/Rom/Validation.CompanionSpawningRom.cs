@@ -177,7 +177,7 @@ public sealed partial class ValidationRoot
             if(subid==3)
             {
                 FailIf(_entities.EntityAdapters<IRoomEntity>().Any(e=>e is IRoomInitializedCompanion)||
-                    _entities.NativeInteractionSlot(_entities.EntityAdapters<CompanionPresetSpawnerRoomEntity>().Single())!=4,
+                    _entities.InteractionSlots.RequireIndex(_entities.EntityAdapters<CompanionPresetSpawnerRoomEntity>().Single())!=4,
                     "Placed $67:$03 must reserve $d4 after both Tokays and defer the companion until its own first dispatch.");
                 StepGameplayUpdates(1,Vector2.Zero);
             }

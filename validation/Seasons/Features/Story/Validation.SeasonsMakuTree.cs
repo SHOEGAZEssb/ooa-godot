@@ -83,7 +83,7 @@ public sealed partial class ValidationRoot
                         animation=(EnemyAnimationPlayer)typeof(DungeonInteractionVisualEntity).GetField("_animation",
                             System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(bubble)!;
                         bubble.Draw+=()=>{draws++;drawnOffset=bubble.DrawOffset;};
-                        int parent=0xd040+session.Entities.NativeInteractionSlot(session.Entities.EntityAdapters<SeasonsMakuTreeRoomEntity>().Single())*0x100;
+                        int parent=0xd040+session.Entities.InteractionSlots.RequireIndex(session.Entities.EntityAdapters<SeasonsMakuTreeRoomEntity>().Single())*0x100;
                         rom[address]=1;rom[address+1]=0x56;rom[address+0x29]=1;
                         rom[address+0x18]=0x40;rom[address+0x19]=(byte)(parent>>8);
                         rom[parent+0x0b]=0x26;rom[parent+0x0d]=0x50;
@@ -241,7 +241,7 @@ public sealed partial class ValidationRoot
                 session.DebugTravel(2,0x0b);session.Link.WarpTo(new(80,112));Step(8);
                 FailIf(session.Entities.Entities<GroundTreasurePickup>().Count!=1 || session.Save.HasTreasure(0x42),
                     "An uncollected Gnarled Key must respawn once at saved X and Y=$58 on Maku-room re-entry.");
-                FailIf(session.Entities.NativeInteractionSlot(session.Entities.EntityAdapters<GroundTreasureRoomEntity>().Single())!=5,
+                FailIf(session.Entities.InteractionSlots.RequireIndex(session.Entities.EntityAdapters<GroundTreasureRoomEntity>().Single())!=5,
                     "Maku must restore the key into slot$05 before linked-only slots$03/$04 run their native deletion.");
                 WalkSeasons(app,session,point=>point.X==80&&point.Y==100);
                 for(int i=0;i<40&&!session.Dialogue.IsOpen;i++)Step(1,new Vector2(1,-1));

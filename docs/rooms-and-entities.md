@@ -1,5 +1,38 @@
 # Rooms and entities
 
+## Native slot ownership
+
+The enemy pool owns its sixteen physical slots directly. Each slot retains its
+occupant, reservation, outgoing-scroll status and source-retained counter byte.
+Reservations can exist without a presenter. Room enemy counts remain separate
+from occupancy, including uncounted allocations and deleted producers.
+
+Ordered dispatch reads each live slot when reached. A later-slot birth can run
+in the current pass; a replacement below the cursor waits until the next pass.
+Resolving a finished actor returns no live target while its allocation remains
+reserved until the source release boundary. Retirement releases native actor
+bindings and preserves only explicitly retained bytes; room clearing also
+clears those bytes. Scrolling retains outgoing allocations while incoming
+objects use actual free slots, then releases the outgoing reservations without
+renumbering incoming objects.
+
+PARTs and interactions also own physical slot arrays. Their finished actors
+release allocation eligibility immediately, even while presentation cleanup is
+pending. Binding a successor replaces the old occupant; retiring the old actor
+cannot release that successor's slot. Dynamic interactions start at `$d2`;
+reserved `$d0`/`$d1` pages require explicit allocation. Retained inactive
+interaction counter bytes belong to the interaction pool and clear on room
+reset. Enabled `$03` actors retained across room-pack reloads keep their original
+slot and native state. Lever parent/connection role swaps exchange physical
+membership without constructing either actor again.
+
+Entities declare their ordinary native allocation pool independently of their
+presenter and room enemy-count capability. Shared adapter and dungeon-mechanic
+constructors require that declaration; generic effects receive it at their
+construction site. Sharing a sprite or NPC presenter does not enroll a logical
+controller in a native pool. ITEM and SPECIALOBJECT allocations retain their
+separate owners. Actual physical membership takes precedence for dispatch.
+
 ## Room identity and geometry
 
 `RoomSession` owns active room identity, data, layout state, and dungeon context.

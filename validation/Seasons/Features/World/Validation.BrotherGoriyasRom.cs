@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                     FailIf(parts.Length!=partCount,$"Goriya update{update}: PART$38 allocation/lifetime differs.");
                     foreach(var part in parts)
                     {
-                        int slot=Enumerable.Range(0,16).Single(slot=>ReferenceEquals(entities.ResolvePartSlot(slot),part));
+                        int slot=Enumerable.Range(0,16).Single(slot=>ReferenceEquals(entities.PartSlots.Resolve(slot),part));
                         int at=0xd0c0+slot*256;sawPart=true;
                         FailIf(part.State!=native[at+4]||part.Counter!=native[at+6]||part.Angle!=native[at+9]||
                             part.Position!=new Vector2(native.Word(at+0xc)/256f,native.Word(at+0xa)/256f),

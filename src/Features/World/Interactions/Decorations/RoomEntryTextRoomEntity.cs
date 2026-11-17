@@ -6,6 +6,7 @@ internal sealed partial class RoomEntryTextRoomEntity(DungeonObjectRecord record
     Action<Player> showText) : Node2D, IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private bool _initialized;
     public Node2D Node => this;
     public bool Finished { get; private set; }

@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(test.Group, test.Room);
             // Keep the real placed PARTs while isolating their update/RNG
             // contract from unrelated room interactions and Link behavior.
-            var parts = Enumerable.Range(0, 16).Select(_entities.ResolvePartSlot).Where(entity => entity is not null).ToArray();
+            var parts = Enumerable.Range(0, 16).Select(_entities.PartSlots.Resolve).Where(entity => entity is not null).ToArray();
             foreach (var entity in _entities.EntityAdapters<IRoomEntity>().Where(entity => !parts.Contains(entity)).ToArray())
                 _entities.RetireEntity(entity);
             _player.WarpTo(new(8, 8)); _player.BeginCutsceneControl();
@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
                 for (int slot = 0; slot < 16; slot++)
                 {
                     int address = 0xd0c0 + slot * 0x100;
-                    var actor = _entities.ResolvePartSlot(slot);
+                    var actor = _entities.PartSlots.Resolve(slot);
                     FailIf((actor is null) != (native[address] == 0),
                         $"Placed PART slot${slot:x2} lifetime differs at update {updates}.");
                     if (actor is FallingFireRoomEntity fire)
@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
                 FailIf(_entities.Entities<FallingFireRoomEntity>().Count != 2 + freeSlots ||
                     ValidationNodeLifetime.OrphanIds().Any(id => !orphans.Contains(id)),
                     "PART$23 full/one-free admission must drop failed children before constructing a node.");
-                _entities.RetireEntity(_entities.ResolvePartSlot(2)!); native[0xd2c0] = 0;
+                _entities.RetireEntity(_entities.PartSlots.Resolve(2)!); native[0xd2c0] = 0;
                 Step(1);
                 FailIf(_entities.Entities<FallingFireRoomEntity>().Count != 2 + freeSlots,
                     "PART$23 allocation failure consumes its interval; freeing capacity must not retry immediately.");

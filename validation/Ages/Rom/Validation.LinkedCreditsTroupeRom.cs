@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
                 foreach(var member in _entities.EntityAdapters<TroupeMemberRoomEntity>())Actor(member.Actor);
                 foreach(var dog in _entities.EntityAdapters<HoronDogCreditsRoomEntity>())
                 {
-                    int at=0xd040+_entities.NativeInteractionSlot(dog)*256;Actor(dog.Actor);
+                    int at=0xd040+_entities.InteractionSlots.RequireIndex(dog)*256;Actor(dog.Actor);
                     FailIf(dog.State!=rom[at+4]||dog.Substate!=rom[at+5]||dog.Counter!=rom[at+6]||dog.Counter2!=rom[at+7]||dog.Angle!=rom[at+9]||dog.Speed!=rom[at+16]||
                         dog.PrecisePosition!=new Vector2(rom.Word(at+12)/256f,rom.Word(at+10)/256f)||dog.ZFixed!=unchecked((short)rom.Word(at+14))||
                         dog.SpeedZ!=unchecked((short)rom.Word(at+20))||dog.Landed!=rom[at+0x37],

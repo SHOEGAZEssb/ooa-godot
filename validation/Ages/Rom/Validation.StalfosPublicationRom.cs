@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
             var adapter=new AgesRoomEnemyFactory(_entities,data,new AgesRoomEntityResources(_rooms),_rooms)
                 .CreateOrderedEnemy(data.EnemyHandlers.ResolveHandler(source),source,_currentRoom,initial,0,0,EnemyPlacementContext.Unrestricted)
                 ??throw new InvalidOperationException("Missing Stalfos source handler.");
-            var actor=(StalfosCharacter)adapter.Node;_entities.RegisterEnemySlot(adapter,1);_entities.AddEntity(adapter);
+            var actor=(StalfosCharacter)adapter.Node;_entities.EnemySlots.Bind(adapter,1);_entities.AddEntity(adapter);
             int z=fractional?128:0;F1Set(actor,"_zFixed",z);
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,facing,(int)link.X,(int)link.Y)
                 {HostileEnemiesEnabled=true,HostilePartsEnabled=true,PostObjectCollisionsEnabled=false};
@@ -77,9 +77,9 @@ public sealed partial class ValidationRoot
             {
                 for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));
                 if(late&&updates==writerAt){_player.SetScriptedCoordinateHigh(true,(int)lateLink.X);_player.SetScriptedCoordinateHigh(false,(int)lateLink.Y);}
-            });_entities.RegisterEnemySlot(before,0);_entities.AddEntity(before);
+            });_entities.EnemySlots.Bind(before,0);_entities.AddEntity(before);
             var after=new PartMovementScratchProbe(observedCapture.Capture);
-            _entities.RegisterEnemySlot(after,15);_entities.AddEntity(after);
+            _entities.EnemySlots.Bind(after,15);_entities.AddEntity(after);
             var sounds=_sound.AttachPlayRequestAudit();
             void Step(int count,bool pressed=false)
             {

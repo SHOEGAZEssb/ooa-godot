@@ -88,7 +88,7 @@ public sealed partial class ValidationRoot
                 var app=new ApplicationValidationFixture(root);
                 app.Step(1,Vector2.Zero,batched:batched);
                 var controller=entities.EntityAdapters<SeasonsGnarledKeyholeRoomEntity>().Single();
-                int address=0xd040+entities.NativeInteractionSlot(controller)*0x100;
+                int address=0xd040+entities.InteractionSlots.RequireIndex(controller)*0x100;
                 FailIf(!controller.CanTrigger || memory.ReadField("wDisableWarpTiles")!=1 || !entities.NativeWarpTilesDisabled ||
                     session.Room.IsSolid(player.Position) || session.Room.GetMetatile(new(104,40))!=0xec,
                     "Seasons INTERAC$21 must initialize on native floor below keyhole$26, disabling the hidden warp.");
@@ -137,7 +137,7 @@ public sealed partial class ValidationRoot
                     FailIf(stones.Length!=nativeStones,$"{context}: native stone/dust lifetime differs.");
                     foreach(var stone in stones)
                     {
-                        int at=0xd040+entities.NativeInteractionSlot(stone)*0x100;
+                        int at=0xd040+entities.InteractionSlots.RequireIndex(stone)*0x100;
                         foreach(int offset in new[]{0x40,0x41,0x42,0x44,0x49,0x4a,0x4b,0x4c,0x4d,0x4e,0x4f,0x50,0x54,0x55,0x5a,0x70})
                             FailIf(memory.ReadWramByte(at+offset-0x40)!=native.ReadNativeByte(at+offset-0x40),$"{context}: stone slot${at>>8:x2} byte${offset:x2} differs.");
                         // A birth below its producer waits for the next native
@@ -182,7 +182,7 @@ public sealed partial class ValidationRoot
                     while(entities.InteractionSlotAvailable)
                     {
                         var mark=(ExclamationMarkRoomEntity)entities.TryCreateInteractionEntity(new ExclamationMarkSpawn(new(8,112),Duration:255,PlaySound:false))!;
-                        int at=0xd040+entities.NativeInteractionSlot(mark)*0x100;
+                        int at=0xd040+entities.InteractionSlots.RequireIndex(mark)*0x100;
                         native.SetNativeByte(at,1);native.SetNativeByte(at+1,0x9f);native.SetNativeByte(at+6,255);
                         native.SetNativeByte(at+0x0b,112);native.SetNativeByte(at+0x0d,8);
                     }

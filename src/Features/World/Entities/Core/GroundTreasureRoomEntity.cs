@@ -7,7 +7,7 @@ internal sealed class GroundTreasureRoomEntity(
     Func<bool> collectionAllowed,
     Action<GroundTreasurePickup, Player> collected)
     : RoomEntityAdapter<GroundTreasurePickup>(
-        treasure, treasure.SetTransitionDrawOffset),
+        treasure, treasure.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, IRoomEntityLifetime, INativeInteractionRoomEntity,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IDugTileRoomEntity,
         IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity

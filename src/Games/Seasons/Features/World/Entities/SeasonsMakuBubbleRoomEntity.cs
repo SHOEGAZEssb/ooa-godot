@@ -34,7 +34,7 @@ internal sealed partial class SeasonsMakuBubbleRoomEntity : DungeonInteractionVi
         for(int i=0;i<64;i++)Write(i,0);
         Write(0,1);Write(1,0x56);Write(0x24,0xd6);Write(0x25,2);Write(0x29,1);
         Write(0x1b,3);Write(0x1c,3);Write(0x1d,10);
-        Write(0x18,0x40);Write(0x19,0xd0+_session.Entities.NativeInteractionSlot(_parent));
+        Write(0x18,0x40);Write(0x19,0xd0+_session.Entities.InteractionSlots.RequireIndex(_parent));
     }
     public void ReleaseEnemySlot()
     {

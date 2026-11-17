@@ -10,9 +10,9 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();LoadValidationRoom(5,0x57);
             _inventory.EquipA(0);_inventory.EquipB(0);_player.WarpTo(new(184,56));
             FailIf(_collision.Collides(_player.Position),"Pincer fixture requires original reachable floor in room$5:$57.");
-            var slots=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_enemySlots");
-            var spawners=slots.Where(pair=>pair.Key.Node is PincerCharacter).ToArray();
-            FailIf(spawners.Length!=2 || !spawners.Select(pair=>pair.Key.Node.Position).SequenceEqual(new Vector2[]{new(136,56),new(120,136)}),
+            var slots=_entities.EnemySlots;
+            var spawners=slots.OccupiedSlots().Where(pair=>pair.Entity.Node is PincerCharacter).ToArray();
+            FailIf(spawners.Length!=2 || !spawners.Select(pair=>pair.Entity.Node.Position).SequenceEqual(new Vector2[]{new(136,56),new(120,136)}),
                 "Room$5:$57 source requires two Pincer spawners at YX$38/$88 and $88/$78.");
             var seed=_random.CaptureState();var rom=new SomariaRom(_saveData,seed,_currentRoom,5,184,56)
                 {HostileEnemiesEnabled=true,HostilePartsEnabled=true};
@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
             void Compare(int held=0,int angle=0xff)
             {
                 rom.UpdateGameplay(0,held,angle,_entities.FrameCounter);update++;
-                var live=slots.Where(pair=>pair.Key.Node is PincerCharacter).ToArray();
+                var live=slots.OccupiedSlots().Where(pair=>pair.Entity.Node is PincerCharacter).ToArray();
                 int nativeCount=Enumerable.Range(0,16).Count(slot=>rom[0xd080+slot*256]!=0);
                 FailIf(live.Length!=nativeCount || _entities.RoomEnemyCount!=rom[0xcdd1],
                     $"Pincer update{update}: ordered slots/count differ {live.Length}/{nativeCount}, {_entities.RoomEnemyCount}/{rom[0xcdd1]}.");

@@ -6,6 +6,7 @@ internal sealed partial class SpiritsGraveMovingPlatformSpawner : Node2D,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly Func<int, bool> _triggerActive;
     private readonly Action<int> _playSound;
     private readonly int _spawnWait;

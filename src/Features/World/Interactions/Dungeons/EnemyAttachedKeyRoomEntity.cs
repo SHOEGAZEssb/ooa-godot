@@ -8,6 +8,7 @@ internal sealed partial class EnemyAttachedKeyRoomEntity : DungeonInteractionVis
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly DungeonObjectRecord _record;
     private readonly Func<bool> _itemCollected;
     private readonly Func<NativeEnemyAttachment?> _enemySlotZero;

@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class ZoraFireRoomEntity(ZoraFireProjectile projectile)
-    : RoomEntityAdapter<ZoraFireProjectile>(projectile, projectile.SetTransitionDrawOffset),
+    : RoomEntityAdapter<ZoraFireProjectile>(projectile, projectile.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, IRoomEntityLifetime, ISwordHittableRoomEntity,
         IItemCollisionHittableRoomEntity, INativePartHealthRoomEntity,
         ILinkContactEntity, IPostObjectLinkContactRoomEntity,

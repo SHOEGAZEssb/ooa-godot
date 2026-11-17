@@ -15,7 +15,7 @@ internal sealed class MiscellaneousTreasureRoomEntity(
     Action? postGrantCompleted = null,
     Action? preGrant = null)
     : RoomEntityAdapter<GroundTreasurePickup>(
-        pickup, pickup.SetTransitionDrawOffset),
+        pickup, pickup.SetTransitionDrawOffset, NativeObjectPool.None),
         IFixedRoomEntity, ILinkContactEntity, IRoomEntityLifetime,
         IUpdatesDuringDialogueRoomEntity, IPlayerRestriction
 {

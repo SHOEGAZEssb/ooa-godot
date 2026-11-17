@@ -43,10 +43,10 @@ public sealed partial class ValidationRoot
                 var projectiles=_entities.EntityAdapters<VeranProjectileRoomEntity>().ToArray();
                 int nativeProjectiles=Enumerable.Range(0,16).Count(slot=>rom[0xd0c0+slot*256]!=0&&rom[0xd0c1+slot*256]==0x37);
                 FailIf(projectiles.Length!=nativeProjectiles,$"Veran PART$37 allocation differs update={update}: port={projectiles.Length}, ROM={nativeProjectiles}.");
-                var slots=(Dictionary<IRoomEntity,int>)typeof(RoomEntityManager).GetField("_partSlots",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(_entities)!;
+                var slots=_entities.PartSlots;
                 foreach (var part in projectiles)
                 {
-                    int address=0xd0c0+slots[part]*256; projectileUpdates++;
+                    int address=0xd0c0+slots.RequireIndex(part)*256; projectileUpdates++;
                     FailIf(part.State!=rom[address+4] || part.Counter!=rom[address+6] || part.Position!=new Vector2(rom.Word(address+12)/256f,rom.Word(address+10)/256f) ||
                         part.ZFixed!=unchecked((short)rom.Word(address+14)),
                         $"PART$37:${part.SubId:x2} differs update={update}: port={part.State}/{part.Counter}/{part.Position}/{part.ZFixed}, ROM={rom[address+4]}/{rom[address+6]}/{rom.Word(address+12)/256f},{rom.Word(address+10)/256f}/{unchecked((short)rom.Word(address+14))}.");

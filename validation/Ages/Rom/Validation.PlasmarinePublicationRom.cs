@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
             F1Set(boss,"<Counter2>k__BackingField",counter2);F1Set(boss,"<Speed>k__BackingField",speed);
             F1Set(boss,"<Angle>k__BackingField",angle);F1Set(boss,"<Target>k__BackingField",targetPosition);
             F1Set(boss,"_collision",state!=8);boss.Animation.SetAnimation(0);
-            var adapter=new PlasmarineRoomEntity(boss,world);_entities.RegisterEnemySlot(adapter,1);_entities.AddEntity(adapter);
+            var adapter=new PlasmarineRoomEntity(boss,world);_entities.EnemySlots.Bind(adapter,1);_entities.AddEntity(adapter);
             byte[] headers=[0xcb,0xcc,0xcd,0x8e,0xa7,0x78];
             for(int i=0;i<headers.Length;i++)native[0xcc08+i*2]=headers[i];
             const int at=0xd180;native[at]=1;native[at+1]=0x7e;native[at+4]=(byte)state;native[at+6]=(byte)counter;
@@ -66,9 +66,9 @@ public sealed partial class ValidationRoot
                 if(lateTarget&&boss.State==10&&boss.Counter1==1&&(boss.AnimationParameter&1)!=0)
                 {_player.SetScriptedCoordinateHigh(horizontal:true,200);latePublished=true;}
             });
-            _entities.RegisterEnemySlot(stage,0);_entities.AddEntity(stage);
+            _entities.EnemySlots.Bind(stage,0);_entities.AddEntity(stage);
             var after=new PartMovementScratchProbe(observedCapture.Capture);
-            _entities.RegisterEnemySlot(after,15);_entities.AddEntity(after);
+            _entities.EnemySlots.Bind(after,15);_entities.AddEntity(after);
             var startRandom=_random.CaptureState();int nativeRandom=native.RandomCalls,nativeSounds=native.Sounds.Count;
             var sounds=_sound.AttachPlayRequestAudit();
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>

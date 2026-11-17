@@ -15,6 +15,7 @@ internal sealed partial class TokayEyeballSlotRoomEntity : Node2D,
     IRoomEntityLifetime,
     IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private const float CombinedLinkRadius = 11.0f;
     private readonly NpcRecord _placement;
     private readonly TokayEntranceEyeDatabase _database;

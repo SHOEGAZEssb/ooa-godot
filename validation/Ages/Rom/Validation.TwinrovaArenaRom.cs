@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
             var placed=_entities.EntityAdapters<TwinrovaRoomEntity>().Single();var world=placed.Actor.World;
             _entities.RetireEntity(placed);
             var boss=new MergedTwinrovaRoomEntity(new(world,new(0x78,0x48),0));
-            _entities.RegisterEnemySlot(boss,0);_entities.AddEntity(boss);
+            _entities.EnemySlots.Bind(boss,0);_entities.AddEntity(boss);
             _player.WarpTo(new(0x78,0x78));_player.Face(Vector2I.Up);_transitions.ResetCamera();
             _inventory.EquipA(0);_inventory.EquipB(0);
             _random.RestoreState(_random.CaptureState() with {Rng1=initial,Rng2=1});
@@ -121,14 +121,14 @@ public sealed partial class ValidationRoot
                     $"Merged arena update{update}: state={a.State:x2}:{a.Substate}/{rom[0xd084]:x2}:{rom[0xd085]},count={a.Counter}/{rom[0xd086]},swap={a.SwapCounter}/{rom[0xd0b0]},disable={a.SwapDisabled}/{rom[0xd0b9]},subid={a.Subid}/{rom[0xd082]},palette={a.Palette}/{rom[0xd09b]}.");
                 foreach(var part in _entities.EntityAdapters<TwinrovaAttackPart>())
                 {
-                    int slot=Enumerable.Range(0,16).Single(s=>ReferenceEquals(_entities.ResolvePartSlot(s),part));int at=0xd0c0+slot*256;
+                    int slot=Enumerable.Range(0,16).Single(s=>ReferenceEquals(_entities.PartSlots.Resolve(s),part));int at=0xd0c0+slot*256;
                     FailIf(part.Id!=rom[at+1]||part.Subid!=rom[at+2]||part.Position!=new Vector2(rom.Word(at+12)/256f,rom.Word(at+10)/256f)||
                         part.ZFixed!=unchecked((short)rom.Word(at+14))||part.State!=rom[at+4]||part.Counter!=rom[at+6],
                         $"Merged arena update{update}: parent-spawned PART slot${slot:x2} differs.");
                 }
                 for(int slot=0;slot<16;slot++)
                 {
-                    int at=0xd080+slot*256;var child=_entities.ResolveEnemySlot(slot) as TwinrovaMinionRoomEntity;
+                    int at=0xd080+slot*256;var child=_entities.EnemySlots.Resolve(slot) as TwinrovaMinionRoomEntity;
                     FailIf((child is not null)!=(rom[at]!=0&&rom[at+1] is 0x5d or 0x5e),
                         $"Merged arena update{update}: minion slot${slot:x2} admission/lifetime differs.");
                     if(child is null)continue;

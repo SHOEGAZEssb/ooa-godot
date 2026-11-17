@@ -4,6 +4,7 @@ namespace Oracles;
 internal sealed partial class ColoredCubeSensorRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly ColoredCubePuzzleState _puzzle;
     private readonly bool _light;
     private readonly int _packedPosition;

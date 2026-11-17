@@ -25,8 +25,8 @@ public sealed partial class ValidationRoot
                 native.SetNativeByte(s.Memory.FieldAddress("wActiveRoom"),0x0f);
                 foreach(string field in new[]{"wSwitchState","wDisabledObjects","wScrollMode"})
                     native.SetNativeByte(s.Memory.FieldAddress(field),s.Memory.ReadField(field));
-                int partAt=0xd0c0+Enumerable.Range(0,8).Single(slot=>ReferenceEquals(s.Entities.ResolvePartSlot(slot),part))*0x100;
-                int railAt=0xd040+s.Entities.NativeInteractionSlot(rail)*0x100;
+                int partAt=0xd0c0+Enumerable.Range(0,8).Single(slot=>ReferenceEquals(s.Entities.PartSlots.Resolve(slot),part))*0x100;
+                int railAt=0xd040+s.Entities.InteractionSlots.RequireIndex(rail)*0x100;
                 native.SetNativeByte(partAt,1);native.SetNativeByte(partAt+1,5);native.SetNativeByte(partAt+2,1);
                 native.SetNativeByte(partAt+0x0b,56);native.SetNativeByte(partAt+0x0d,56);
                 native.SetNativeByte(railAt,1);native.SetNativeByte(railAt+1,0x78);native.SetNativeByte(railAt+2,1);

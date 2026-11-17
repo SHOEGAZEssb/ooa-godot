@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
                 // boundary; a partial group must never have been constructed.
                 for (int slot = free; slot < 4; slot++)
                 {
-                    _entities.RetireEntity(_entities.ResolvePartSlot(slot)!);
+                    _entities.RetireEntity(_entities.PartSlots.Resolve(slot)!);
                     for (int offset = 0; offset < 64; offset++) native[0xd0c0 + slot * 256 + offset] = 0;
                 }
                 StepGameplayUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Compare);

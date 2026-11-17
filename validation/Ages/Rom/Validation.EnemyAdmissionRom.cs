@@ -3,7 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private Dictionary<IRoomEntity, int> F8Enemies => SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_enemySlots");
+    private EnemySlotPool F8Enemies => _entities.EnemySlots;
 
     private void F8Setup()
     {
@@ -16,9 +16,9 @@ public sealed partial class ValidationRoot
 
     private void F8Fill(SomariaRom native, int free)
     {
-        foreach (int slot in Enumerable.Range(0, 16).Where(slot => !F8Enemies.ContainsValue(slot)).Skip(free).ToArray())
+        foreach (int slot in Enumerable.Range(0, 16).Where(slot => F8Enemies.At(slot) is null).Skip(free).ToArray())
         {
-            var held = new EnemyAiSlotReservation(); _entities.RegisterEnemySlot(held, slot); _entities.AddEntity(held);
+            var held = new EnemyAiSlotReservation(); _entities.EnemySlots.Bind(held, slot); _entities.AddEntity(held);
             int at = 0xd080 + slot * 256; native[at] = 1; native[at + 4] = 8;
         }
     }
@@ -82,7 +82,7 @@ public sealed partial class ValidationRoot
                 F1Set(scanner, "_state", FlyingTileSpawnerState.Waiting); F1Set(scanner, "_counter", 1);
                 parent = scanner;
             }
-            _entities.RegisterEnemySlot(parent, parentSlot); _entities.AddEntity(parent);
+            _entities.EnemySlots.Bind(parent, parentSlot); _entities.AddEntity(parent);
             var native = F8Native(id, id == 0x34 ? 1 : 0, parentSlot);
             int at = 0xd080 + parentSlot * 256;
             if (id != 0x70)
@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
                 else { F8Parent(native, parentSlot); native[at + 6] = 1; }
             }
             F8Fill(native, free);
-            int[] freeSlots = Enumerable.Range(0, 16).Where(slot => !F8Enemies.ContainsValue(slot)).ToArray();
+            int[] freeSlots = Enumerable.Range(0, 16).Where(slot => F8Enemies.At(slot) is null).ToArray();
             var seed=_random.CaptureState();
             StepGameplayUpdates(1, Vector2.Zero, batched: batched); F8Parent(native, parentSlot);
             int childId = id switch { 0x34 => 0x43, 0x70 => 0x3f, 0x7a => 0x42, _ => 0x52 };
@@ -102,8 +102,8 @@ public sealed partial class ValidationRoot
             int[] nativeChildren = Enumerable.Range(0, 16).Where(slot => slot != parentSlot && native[0xd080 + slot * 256] != 0 && native[0xd081 + slot * 256] == childId).ToArray();
             int expected = Math.Min(free, id == 0x70 ? 3 : id == 0x34 ? 2 : 1);
             FailIf(children.Length != expected || nativeChildren.Length != expected ||
-                children.Any(child => !F8Enemies.ContainsKey(child)) || !nativeChildren.SequenceEqual(freeSlots.Take(expected)) ||
-                !children.Select(child => F8Enemies[child]).Order().SequenceEqual(nativeChildren),
+                children.Any(child => (F8Enemies.IndexOf(child) < 0)) || !nativeChildren.SequenceEqual(freeSlots.Take(expected)) ||
+                !children.Select(child => F8Enemies.IndexOf(child)).Order().SequenceEqual(nativeChildren),
                 $"ENEMY${id:x2} must preserve checked ordered allocation before parent deletion: free={free}, parentSlot=${parentSlot:x2}, runtime={children.Length}, native={nativeChildren.Length}.");
             if (id == 0x70)
             {
@@ -125,12 +125,12 @@ public sealed partial class ValidationRoot
             FailIf(_entities.RoomEnemyCount != native[0xcdd1], "Checked enemy failures must not invent room-count contributions.");
             if (free == 0)
             {
-                var held = F8Enemies.First(pair => pair.Key is EnemyAiSlotReservation); _entities.RetireEntity(held.Key);
+                var held = F8Enemies.OccupiedSlots().First(pair => pair.Entity is EnemyAiSlotReservation); _entities.RetireEntity(held.Entity);
                 StepGameplayUpdates(2, Vector2.Zero, batched: batched);
                 FailIf(_entities.EntityAdapters<IRoomEntity>().Any(actor => childType.IsInstanceOfType(actor.Node)),
                     "Released capacity must not replay a failed split, initial child batch, bug gate, or consumed tile entry.");
             }
-            _entities.Clear(); FailIf(F8Enemies.Count != 0, "Cancellation must release admitted enemies and fixture reservations.");
+            _entities.Clear(); FailIf(F8Enemies.OccupiedSlots().Count() != 0, "Cancellation must release admitted enemies and fixture reservations.");
         }
         ReinitializeGameplayForValidation();
         GD.Print("Compared F8 checked child admission, partial batches, parent counts, occupied-parent boundaries and cancellation against original handlers.");

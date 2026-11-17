@@ -7,6 +7,7 @@ internal sealed partial class MinecartGateRoomEntity : DungeonInteractionVisualE
     IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity,
     IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private const int SndOpenGate = 0x7d;
 
     private readonly DungeonObjectRecord _record;

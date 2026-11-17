@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
                 else _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled, (byte)gate);
             });
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-            _entities.RegisterEnemySlot(observer, 0);
+            _entities.EnemySlots.Bind(observer, 0);
             _entities.AddEntity(observer);
             int sounds = _sound.PlayRequestsFor(SoundId.SndEnterCave);
             StepGameplayUpdates(1, Vector2.Up);

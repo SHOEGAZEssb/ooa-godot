@@ -15,8 +15,7 @@ public sealed partial class ValidationRoot
             _player.WarpTo(new Vector2(8, 120), recordSafe: false);
             if (gate == 4) StepGameplayUpdates(1, Vector2.Zero);
             var rom = new EnemyAiRom();
-            var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager)
-                .GetField("_enemySlots", flags)!.GetValue(_entities)!;
+            var slots = _entities.EnemySlots;
             OracleRandomState seed = _random.CaptureState();
             rom[0xff94] = seed.Rng1;
             rom[0xff95] = seed.Rng2;
@@ -33,7 +32,7 @@ public sealed partial class ValidationRoot
                 _entities.BeginScreenTransition(0, room: _rooms.CurrentRoom, incomingOffset: Vector2.Left * 160);
                 rom[0xcd00] = 8;
             }
-            foreach ((IRoomEntity entity, int slot) in slots)
+            foreach ((IRoomEntity entity, int slot) in slots.OccupiedSlots())
             {
                 if (gate == 4 && slot < 3) continue; // initialized outgoing objects are frozen
                 int address = 0xd080 + slot * 0x100;
@@ -58,19 +57,18 @@ public sealed partial class ValidationRoot
             _entities.TextActiveSource = () => gate == 1 && frozen;
             _entities.NonInteractionObjectsDisabledSource = () => gate == 2 && frozen;
             _entities.PaletteFadeActiveSource = () => gate == 3 && frozen;
-            var parts = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager)
-                .GetField("_partSlots", flags)!.GetValue(_entities)!;
+            var parts = _entities.PartSlots;
             var reservations = new List<EnemyAiSlotReservation>();
             if (gate == 0)
             {
                 // Occupy all slots until the first fire request. Releasing them
                 // immediately afterward must not replay the consumed signal.
-                FailIf(parts.Count != 0, "Enemy AI PART-capacity fixture must start with an empty pool.");
+                FailIf(parts.OccupiedSlots().Count() != 0, "Enemy AI PART-capacity fixture must start with an empty pool.");
                 for (int slot = 0; slot < 16; slot++)
                 {
                     var reservation = new EnemyAiSlotReservation();
                     reservations.Add(reservation);
-                    parts.Add(reservation, slot);
+                    parts.Bind(reservation, slot);
                     rom[0xd0c0 + slot * 0x100] = 1;
                 }
             }
@@ -87,7 +85,7 @@ public sealed partial class ValidationRoot
                     bool shotAttempt = Enumerable.Range(0, 2).Any(slot =>
                         rom[0xd084 + slot * 0x100] == 0x0b && rom[0xd0a1 + slot * 0x100] is > 0 and < 0xff);
                     rom.Update();
-                    foreach ((IRoomEntity entity, int slot) in slots)
+                    foreach ((IRoomEntity entity, int slot) in slots.OccupiedSlots())
                     {
                         if (gate == 4 && slot < 3) continue;
                         int address = 0xd080 + slot * 0x100;
@@ -110,7 +108,7 @@ public sealed partial class ValidationRoot
                         FailIf(_entities.Entities<ZoraFireProjectile>().Count != 0,
                             "Full PART pool must reject the Zora fire request.");
                         failedShots++;
-                        foreach (var reservation in reservations) parts.Remove(reservation);
+                        foreach (var reservation in reservations) parts.Release(reservation);
                         for (int slot = 0; slot < 16; slot++) rom[0xd0c0 + slot * 0x100] = 0;
                         releasedAt = update;
                     }
@@ -136,7 +134,7 @@ public sealed partial class ValidationRoot
             }
             finally
             {
-                foreach (var reservation in reservations) { parts.Remove(reservation); reservation.Node.Free(); }
+                foreach (var reservation in reservations) { parts.Release(reservation); reservation.Node.Free(); }
             }
         }
         GD.Print("Validated ROM enemy slot/RNG order through individual/batched gameplay updates, state-zero and initialized text/object/palette gates, scrolling preload/freeze/resume and full-PART failed-shot consumption.");

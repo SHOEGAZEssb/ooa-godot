@@ -3,6 +3,18 @@ namespace Oracles;
 
 public sealed partial class RoomEntityManager
 {
+    private PalacePossessionEvent? _palacePossession;
+    internal PalacePossessionEvent PalacePossession
+    {
+        get => _palacePossession ?? throw new InvalidOperationException("veranPossessionBoss.s: possession requires its Palace event owner.");
+        set => _palacePossession = value;
+    }
+    private BlackTowerPossessionEvent? _blackTowerPossession;
+    internal BlackTowerPossessionEvent BlackTowerPossession
+    {
+        get => _blackTowerPossession ?? throw new InvalidOperationException("veranPossessionBoss.s: Ambi $4d requires its Black Tower event owner.");
+        set => _blackTowerPossession = value;
+    }
     internal void BindNativeCompanions(AgesCompanionScriptController controller) => _agesFactory.NativeCompanions = controller;
     private AgesRoomEntityFactory _agesFactory => _factory as AgesRoomEntityFactory ??
         throw new NotSupportedException($"{AssetRoot}: this operation requires Ages entity content.");
@@ -16,7 +28,6 @@ public sealed partial class RoomEntityManager
 
     internal TwinrovaRoomEntity? TryCreateTwinrova(Vector2 position, int var03) =>
         (TwinrovaRoomEntity?)TryAllocateEnemy(_ => _agesFactory.EnemyFactory.CreateTwinrova(position, var03, _roomForActiveEntities));
-    internal void AddPalaceRescueActor() => AddEntity(new PalacePossessionRoomEntity(this,_agesFactory.Resources.PalacePossession,0x6e,0,Vector2.Zero));
     internal PossessedNayruRoomEntity? TryCreatePalacePossessionEnemy(Vector2 position,int subid,PossessedNayruCharacter? parent=null) =>
         (PossessedNayruRoomEntity?)TryAllocateEnemy(_ =>
         {
@@ -133,13 +144,14 @@ public sealed partial class RoomEntityManager
 
     private void ReplaceEnemy(IRoomEntity original, RoomEnemyReplacement replacement)
     {
-        if (!_enemySlots.TryGetValue(original, out int slot))
+        int slot = EnemySlots.IndexOf(original);
+        if (slot < 0)
             throw new InvalidOperationException($"{replacement.Source.Source}: enemy replacement has no original slot.");
         int index = _activeEntities.IndexOf(original);
         var next = _agesFactory.EnemyFactory.CreateEnemyReplacement(replacement, _roomForActiveEntities);
         _activeEntities.RemoveAt(index);
         FreeEntity(original);
-        RegisterEnemySlot(next, slot);
+        EnemySlots.Bind(next, slot);
         AddEntity(next);
         _activeEntities.Remove(next);
         _activeEntities.Insert(index, next);
@@ -184,18 +196,15 @@ public sealed partial class RoomEntityManager
     }
 
     internal bool TryMergeSmogClouds(int phase) => SmogCloudMerge.TryMerge(
-        _enemySlots.OrderBy(pair => pair.Value).Select(pair => pair.Key.PresentationNode).OfType<SmogCharacter>(),
-        phase, spawn =>
-        {
-            if (TryAllocateEnemy(_ => _agesFactory.Create(spawn,_roomForActiveEntities)) is null)
-                _agesFactory.ApplyFailedSmogControllerAllocation(spawn, merged: true);
-        });
+        EnemySlots.OccupiedSlots().Select(slot => slot.Entity.PresentationNode).OfType<SmogCharacter>(),
+        phase, spawn => SmogEncounterServices.SpawnControllerEnemy(this,spawn,
+            () => _agesFactory.Create(spawn,_roomForActiveEntities),merged:true));
     internal int TryCreateInteractionExplosion(Vector2 position,int zHigh=0,int var03=1)
     {
         if (!InteractionSlotAvailable) return -1;
         var entity = AddEntity(_agesFactory.Create(new InteractionExplosionSpawn(position, zHigh,
             _agesFactory.Resources.Patch.ExplosionVisual, Var03: var03), _roomForActiveEntities));
-        return _interactionSlots[entity];
+        return InteractionSlots.RequireIndex(entity);
     }
     internal bool TryCreateFallingRock(int subid,int var03,Vector2 position,int counter=0,int angle=0)
     {

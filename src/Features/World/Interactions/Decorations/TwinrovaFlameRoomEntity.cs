@@ -7,6 +7,7 @@ internal sealed partial class TwinrovaFlameRoomEntity : DungeonInteractionVisual
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly OracleSaveData _save;
     private readonly int _group, _room;
     private readonly int _saveRoom, _saveAdd;

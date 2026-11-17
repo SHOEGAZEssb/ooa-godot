@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
                 _entities.RetireEntity(other);
             // Declare the parent in the low source slot so children receive
             // state zero later in this same interaction walk.
-            InteractionAdmissionPool[parent] = 2;
+            InteractionAdmissionPool.Release(parent); InteractionAdmissionPool.Bind(parent, 2);
             _inventory.SetScriptedEquippedItems(0, 0);
             var floors = (from y in Enumerable.Range(0, _currentRoom.HeightInTiles)
                 from x in Enumerable.Range(0, _currentRoom.WidthInTiles)

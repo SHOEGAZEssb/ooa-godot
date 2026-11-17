@@ -4,7 +4,7 @@ namespace Oracles;
 // PART$43's native active mask admits only Link ($00). Weapons, shields,
 // Switch Hook and seeds therefore continue through the common collision scan.
 internal sealed class PlasmarineProjectileRoomEntity(PlasmarineProjectile part)
-    :RoomEntityAdapter<PlasmarineProjectile>(part,part.SetTransitionDrawOffset),IFixedRoomEntity,
+    :RoomEntityAdapter<PlasmarineProjectile>(part,part.SetTransitionDrawOffset, NativeObjectPool.Part),IFixedRoomEntity,
         IRoomEntityLifetime,INativePartHealthRoomEntity,IPostObjectLinkContactRoomEntity,
         IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {

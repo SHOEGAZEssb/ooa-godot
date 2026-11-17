@@ -5,6 +5,7 @@ internal sealed class BlackTowerPossessionActor : RoomCutsceneCommandHost,IRoomE
     IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity,IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly BlackTowerPossessionDatabase _data;
     private readonly BlackTowerPossessionEvent _owner;
     private readonly NpcCharacter _actor;

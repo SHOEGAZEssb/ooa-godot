@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed partial class DungeonPatternHintRoomEntity : Node2D, IRoomEntity, IFixedRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly IReadOnlyList<DungeonPatternHintTile> _tiles;
     private readonly Func<int> _triggers;
     private readonly Action<byte,byte> _setTile;

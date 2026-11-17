@@ -24,8 +24,8 @@ public sealed partial class ValidationRoot
             var animation = (EnemyAnimationPlayer)typeof(DungeonInteractionVisualEntity)
                 .GetField("_animation", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(decoration)!;
             var animationCounter = typeof(EnemyAnimationPlayer).GetField("_frameCounter", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            int at = 0xd040 + _entities.NativeInteractionSlot(actor) * 256;
-            int decorationAt = 0xd040 + _entities.NativeInteractionSlot(decoration) * 256;
+            int at = 0xd040 + _entities.InteractionSlots.RequireIndex(actor) * 256;
+            int decorationAt = 0xd040 + _entities.InteractionSlots.RequireIndex(decoration) * 256;
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData, seed, _currentRoom, 0, 0x78, 0x58)
                 { HostilePartsEnabled = true, PostObjectCollisionsEnabled = false };
@@ -61,7 +61,7 @@ public sealed partial class ValidationRoot
                 for (int slot = 0; slot < 16; slot++)
                 {
                     int part = 0xd0c0 + slot * 256;
-                    var bead = _entities.ResolvePartSlot(slot) as BlueEnergyBeadRoomEntity;
+                    var bead = _entities.PartSlots.Resolve(slot) as BlueEnergyBeadRoomEntity;
                     FailIf((bead is not null) != (rom[part] != 0), $"Final dungeon entry update{update}: PART slot${slot:x2} occupancy differs.");
                     if (bead is null) continue;
                     FailIf(bead.Index != rom[part + 3] || bead.Duration != rom[part + 6] || bead.Delay != rom[part + 7] ||

@@ -7,6 +7,7 @@ internal sealed class VeranDeathFadeRoomEntity(RoomEventContext context,VeranFin
     Vector2 position,int z,Action<int> fade) : IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public Node2D Node {get;}=new() {Name="VeranDeathFade_90_21",Position=position.Floor(),Visible=false};
     internal int State {get;private set;}
     public bool Finished {get;private set;}

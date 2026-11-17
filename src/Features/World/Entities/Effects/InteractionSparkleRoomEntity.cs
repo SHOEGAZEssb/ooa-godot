@@ -4,7 +4,7 @@ namespace Oracles;
 // INTERAC$84:$00 state0 sets enabled bit$80 and angle-dependent visible81/82. Its handler
 // continues during text, disabled-object updates and scrolling.
 internal sealed class InteractionSparkleRoomEntity(InteractionSparkleEffect effect) :
-    FixedEffectRoomEntityAdapter<InteractionSparkleEffect>(effect),
+    FixedEffectRoomEntityAdapter<InteractionSparkleEffect>(effect, NativeObjectPool.Interaction),
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IAlwaysUpdateDuringScreenTransitionRoomEntity, IScreenTransitionPreloadRoomEntity
 {

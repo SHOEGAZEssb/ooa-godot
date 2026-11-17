@@ -18,12 +18,12 @@ public sealed partial class ValidationRoot
             var adapter=_entities.EntityAdapters<BeamosBeamRoomEntity>().Single();_player.BeginCutsceneControl(owner:actor);
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,120,40);
             native.InitializeLinkGameplay(); // Install real right/bottom collision-buffer sentinels.
-            int at=0xd0c0+F1Parts[adapter]*256;native[at]=1;native[at+1]=0x29;native[at+2]=(byte)sub;native[at+9]=(byte)angle;
+            int at=0xd0c0+F1Parts.RequireIndex(adapter)*256;native[at]=1;native[at+1]=0x29;native[at+2]=(byte)sub;native[at+9]=(byte)angle;
             native.Word(at+10,(int)(initial.Y*256));native.Word(at+12,(int)(initial.X*256));
             var observedCapture = new MovementScratchCapture(_runtimeState);int updates=0,moves=0;
             var before=new PartMovementScratchProbe(()=>
             {for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));});
-            _entities.RegisterEnemySlot(before,15);_entities.AddEntity(before);
+            _entities.EnemySlots.Bind(before,15);_entities.AddEntity(before);
             _entities.AddEntity(new PartMovementScratchProbe(observedCapture.Capture));
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
             {

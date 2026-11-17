@@ -19,7 +19,8 @@ public sealed partial class ValidationRoot
                 _ => entity.Node is ShadowHagBoss
             });
             F1Retain(owner);
-            FailIf(!F8Enemies.TryGetValue(owner,out int slot) || slot != 0,
+            int slot = F8Enemies.IndexOf(owner);
+            FailIf(slot != 0,
                 $"ENEMY${source.Id:x2}: actual placement must bind its native enemy slot before initialization.");
             _inventory.SetScriptedEquippedItems(0,0);
             // Declared clear floor and frozen state8 isolate the common state0
@@ -70,7 +71,7 @@ public sealed partial class ValidationRoot
             Check(); prepare.Invoke(_entities,[_player]); Check(); // No replay while initialized bodies remain frozen.
             if (fullParts)
             {
-                foreach (var part in F1Parts.Keys.ToArray()) _entities.RetireEntity(part);
+                foreach (var part in F1Parts.OccupiedSlots().Select(slot => slot.Entity).ToArray()) _entities.RetireEntity(part);
                 for (int index=0;index<16;index++) native[0xd0c0+index*256]=0;
             }
             _runtimeState.SetField("wScrollMode",1); native[_runtimeState.FieldAddress("wScrollMode")]=1;

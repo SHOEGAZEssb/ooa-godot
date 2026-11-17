@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
                 RoomEntitySpawn request=id==5?new PuzzlePuffSpawn(new(72,64),SoundId.SndPoof):new KillEnemyPuffSpawn(new(72,64));
                 var actor=entities.TryCreateInteractionEntity(request)!;
                 var life=(IRoomEntityLifetime)actor;
-                int at=0xd040+entities.NativeInteractionSlot(actor)*256;
+                int at=0xd040+entities.InteractionSlots.RequireIndex(actor)*256;
                 var native=new BraceletRom(rooms.CurrentRoom,player.PrecisePosition,0,player.Inventory.ActiveRing,game:rooms.SaveData.Game);
                 native.LoadSave(rooms.SaveData);native[0xcc2d]=(byte)rooms.ActiveGroup;
                 native[at]=1;native[at+1]=(byte)id;native[at+0xb]=64;native[at+0xd]=72;

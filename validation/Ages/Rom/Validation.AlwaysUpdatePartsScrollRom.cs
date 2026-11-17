@@ -38,14 +38,14 @@ public sealed partial class ValidationRoot
             var beam = _entities.Spawn<BeamosBeamPart>(new BeamosBeamSpawn(new(80, 72), 8, 0));
             native[0xdac0] = 1; native[0xdac1] = 0x29; native[0xdac9] = 8;
             native[0xdacb] = 72; native[0xdacd] = 80;
-            var slots = SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_partSlots");
-            var originalSlots = new Dictionary<IRoomEntity, int>(slots);
+            var slots = _entities.PartSlots;
+            var originalSlots = slots.OccupiedSlots().ToDictionary(slot => slot.Entity, slot => slot.Index);
             var originals = originalSlots.Keys.ToArray();
             void Compare()
             {
                 foreach (var entity in originals)
                 {
-                    bool exists = slots.TryGetValue(entity, out int slot);
+                    bool exists = (slots.IndexOf(entity) is var slot && slot >= 0);
                     int at = 0xd0c0 + originalSlots[entity] * 256;
                     FailIf(exists != (native[at] != 0), $"PART scroll {ending}, repeat{repeat}: slot ${at:x4} lifetime differs.");
                     if (!exists) continue;
@@ -103,7 +103,7 @@ public sealed partial class ValidationRoot
                 LoadValidationRoom(4, 0xa1); native.ClearOutgoingParts();
                 // Debug room replacement clears the entity owner, not the
                 // independent transition clock. Check the relevant lifetime.
-                FailIf(originals.Any(slots.ContainsKey), "Room replacement during scrolling must clear outgoing PART ownership.");
+                FailIf(originals.Any(entity => slots.IndexOf(entity) >= 0), "Room replacement during scrolling must clear outgoing PART ownership.");
                 Compare(); StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             }
             else
@@ -112,20 +112,20 @@ public sealed partial class ValidationRoot
                 {
                     _runtimeState.SetWramByte(AgesWramAddress.wDeleteEnergyBeads, 1); native[AgesWramAddress.wDeleteEnergyBeads] = 1;
                     Step(1);
-                    FailIf(originals.OfType<BlueEnergyBeadRoomEntity>().Any(slots.ContainsKey), "The shared delete signal must retire beads during scrolling.");
+                    FailIf(originals.OfType<BlueEnergyBeadRoomEntity>().Any(entity => slots.IndexOf(entity) >= 0), "The shared delete signal must retire beads during scrolling.");
                 }
                 if (ending == "expiry")
                 {
                     Step(16);
-                    FailIf(originals.OfType<BlueEnergyBeadRoomEntity>().Any(bead => bead.Duration != 1 || !slots.ContainsKey(bead)),
+                    FailIf(originals.OfType<BlueEnergyBeadRoomEntity>().Any(bead => bead.Duration != 1 || !(slots.IndexOf(bead) >= 0)),
                         "Finite beads must remain alive through scroll update19.");
                     Step(1);
-                    FailIf(originals.OfType<BlueEnergyBeadRoomEntity>().Any(slots.ContainsKey), "Finite beads must expire on scroll update20.");
+                    FailIf(originals.OfType<BlueEnergyBeadRoomEntity>().Any(entity => slots.IndexOf(entity) >= 0), "Finite beads must expire on scroll update20.");
                 }
                 Step(_transitions.ScrollTotalFrames - update);
-                FailIf(_transitions.ScrollActive || originals.Any(slots.ContainsKey), "The finishing scroll update must release all outgoing slots.");
+                FailIf(_transitions.ScrollActive || originals.Any(entity => slots.IndexOf(entity) >= 0), "The finishing scroll update must release all outgoing slots.");
                 StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-                FailIf(originals.Any(slots.ContainsKey), "Destination updates must not revive retired PARTs.");
+                FailIf(originals.Any(entity => slots.IndexOf(entity) >= 0), "Destination updates must not revive retired PARTs.");
             }
         }
         FailIf(publicationChecks==0,"Real scroll comparison must observe positive Jabu bubble publication.");

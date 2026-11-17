@@ -6,6 +6,7 @@ internal sealed partial class SideScrollBubbleRoomEntity : TransitionOffsetNode2
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity,
     IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly OracleRoomData _room;
     private readonly OracleRandom _random;
     private readonly OracleRuntimeState _runtime;

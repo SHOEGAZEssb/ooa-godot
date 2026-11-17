@@ -30,8 +30,8 @@ public sealed partial class ValidationRoot
             rom.InitializeLinkGameplay(); rom[0xd009] = 0xff; rom[0xcc39] = 0x0c;
             int p = 0xd040+_entities.InteractionSlot(controller)*256;
             rom[p] = 1; rom[p+1] = 0x90; rom[p+2] = 4;
-            var partSlots = SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_partSlots");
-            int o = 0xd0c0+partSlots[orb]*256;
+            var partSlots = _entities.PartSlots;
+            int o = 0xd0c0+partSlots.RequireIndex(orb)*256;
             rom[o] = 1; rom[o+1] = 3; rom[o+11] = 0x58; rom[o+13] = 0x78;
             var sounds = _sound.AttachPlayRequestAudit(); int update = 0;
             void Step(int count = 1,bool held = false,bool press = false,int angle = 0xff)

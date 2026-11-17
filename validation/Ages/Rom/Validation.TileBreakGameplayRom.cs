@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateTileBreakGameplayRom()
     {
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+
         foreach (bool batched in new[] { false, true })
         for (int full = 0; full < 4; full++)
         {
@@ -41,18 +41,17 @@ public sealed partial class ValidationRoot
             var afterSlash = replay.CaptureState();
             rom.Reset(_saveData, afterSlash.Rng1 | afterSlash.Rng2 << 8);
             rom.SetTile(0, 0xc5, 0xc5, _currentRoom);
-            var reservations = new List<(Dictionary<IRoomEntity, int> Slots, IRoomEntity Entity)>();
+            var reservations = new List<(ObjectSlotPool Slots, IRoomEntity Entity)>();
             try
             {
                 for (int pool = 0; pool < 2; pool++)
                 {
                     if ((full & (1 << pool)) == 0) continue;
-                    var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager)
-                        .GetField(pool == 0 ? "_partSlots" : "_interactionSlots", flags)!.GetValue(_entities)!;
+                    ObjectSlotPool slots = pool == 0 ? _entities.PartSlots : _entities.InteractionSlots;
                     for (int slot = 0; slot < 16; slot++)
                     {
                         var reservation = new EnemyAiSlotReservation();
-                        slots.Add(reservation, slot); reservations.Add((slots, reservation));
+                        slots.Bind(reservation, slot); reservations.Add((slots, reservation));
                         rom[0xd000 + slot * 0x100 + (pool == 0 ? 0xc0 : 0x40)] = 1;
                         rom[0xd001 + slot * 0x100 + (pool == 0 ? 0xc0 : 0x40)] = 0xff;
                     }
@@ -86,7 +85,7 @@ public sealed partial class ValidationRoot
             }
             finally
             {
-                foreach (var (slots, entity) in reservations) { slots.Remove(entity); entity.Node.Free(); }
+                foreach (var (slots, entity) in reservations) { slots.Release(entity); entity.Node.Free(); }
             }
             int dropsBefore = _entities.Entities<ItemDropEffect>().Count;
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);

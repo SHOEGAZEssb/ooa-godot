@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
             FailIf(!_entities.TryCreatePart(new BlueStalfosProjectileSpawn(new(120,160), -256, parent.Slot, 0)),
                 "Baby handoff fixture requires one free native projectile slot.");
             var shot = _entities.Entities<BlueStalfosProjectile>().Single();
-            int partSlot = SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities, "_partSlots").Single().Value;
+            int partSlot = _entities.PartSlots.OccupiedSlots().Single().Index;
             var seed = _random.CaptureState(); var rom = new SomariaRom(_saveData, seed, _currentRoom, 0,120,136) { HostilePartsEnabled = true };
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation(); rom[0xcc39] = 8;
             rom[0xcc8a] = 4; rom[0xcc08] = 0x8e;
@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
                 "Baby Link must initialize its 480-update lifetime on the following special-object pass.");
             FailIf(!shot.Finished || parent.State != 16 || rom[parentAddress+4] != 16,
                 "The next part pass must consume Link's contact signal, delete the baby ball and select the parent's baby-chase state$10.");
-            active.Remove(_entities.ResolveEnemySlot(parent.Slot)!); free.Invoke(_entities, [_entities.ResolveEnemySlot(parent.Slot)!]);
+            active.Remove(_entities.EnemySlots.Resolve(parent.Slot)!); free.Invoke(_entities, [_entities.EnemySlots.Resolve(parent.Slot)!]);
             for (int offset=0;offset<64;offset++) rom[parentAddress+offset] = 0;
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,0); rom[0xcc8a] = 0;
             Step(12, angle: 0, press: true);

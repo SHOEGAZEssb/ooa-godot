@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
                     $"ROM={rom[0xd084]}/{rom[0xd085]}/{rom[0xd086]},{rom[0xd087]}/{rom[0xd089]}/{rom.Word(0xd08c)/256f},{rom.Word(0xd08a)/256f}/{rom[0xd090]}/{unchecked((short)rom.Word(0xd08e))}/{rom[0xd0b0]}/{rom[0xd083]}/{rom[0xd0b5]}/{rom[0xd0b6]}/{rom[0xd0b7]}/{rom[0xd0b8]}/{rom[0xd0a9]}/{rom[0xd0ab]}/{rom[0xd0a0]},{rom[0xd0a1]}.");
                 foreach(var part in _entities.EntityAdapters<VeranFairyProjectileRoomEntity>())
                 {
-                    int slot=Enumerable.Range(0,16).Single(s=>ReferenceEquals(_entities.ResolvePartSlot(s),part));int at=0xd0c0+slot*256;
+                    int slot=Enumerable.Range(0,16).Single(s=>ReferenceEquals(_entities.PartSlots.Resolve(s),part));int at=0xd0c0+slot*256;
                     FailIf(rom[at]==0||rom[at+1]!=part.Id||part.State!=rom[at+4]||part.Counter!=rom[at+6]||part.Angle!=rom[at+9]||
                         part.Speed!=rom[at+16]||part.Position!=new Vector2(rom.Word(at+12)/256f,rom.Word(at+10)/256f)||
                         part.ZFixed!=unchecked((short)rom.Word(at+14)),
@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
                 }
                 foreach(var part in _entities.EntityAdapters<VeranProjectileRoomEntity>())
                 {
-                    int slot=Enumerable.Range(0,16).Single(s=>ReferenceEquals(_entities.ResolvePartSlot(s),part));int at=0xd0c0+slot*256;
+                    int slot=Enumerable.Range(0,16).Single(s=>ReferenceEquals(_entities.PartSlots.Resolve(s),part));int at=0xd0c0+slot*256;
                     FailIf(rom[at]==0||rom[at+1]!=0x37||part.SubId!=rom[at+2]||part.State!=rom[at+4]||part.Counter!=rom[at+6]||
                         part.Position!=new Vector2(rom.Word(at+12)/256f,rom.Word(at+10)/256f)||part.ZFixed!=unchecked((short)rom.Word(at+14)),
                         $"Fairy circular PART $37:{part.SubId:x2} slot {slot:x2} update {update} differs from native XYZ/state/counter.");
@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
                 foreach(var mimic in _entities.EntityAdapters<ArmMimicRoomEntity>())
                 {
                     var body=(ArmMimicCharacter)mimic.Node;
-                    int slot=Enumerable.Range(0,16).Single(s=>ReferenceEquals(_entities.ResolveEnemySlot(s),mimic));int at=0xd080+slot*256;
+                    int slot=Enumerable.Range(0,16).Single(s=>ReferenceEquals(_entities.EnemySlots.Resolve(s),mimic));int at=0xd080+slot*256;
                     FailIf(rom[at+1]!=0x64||body.Position!=new Vector2(rom.Word(at+12)/256f,rom.Word(at+10)/256f)||body.Angle!=rom[at+9]||
                         body.Direction!=rom[at+0x30]||SomariaPrivate<int>(body.Animation,"_frameCounter")!=rom[at+0x20],
                         $"Link Mimic $64 slot {slot:x2} update {update}: XY/angle/direction/animation must follow the shared Arm Mimic source dispatch.");
@@ -111,7 +111,7 @@ public sealed partial class ValidationRoot
             for(int wait=0;wait<100&&_player.InvincibilityFrames!=0;wait++)Step(1);
             if(_player.ActiveTransformation==0)
             {
-                int slot=Enumerable.Range(0,16).First(s=>_entities.ResolvePartSlot(s) is null);int at=0xd0c0+slot*256;
+                int slot=Enumerable.Range(0,16).First(s=>_entities.PartSlots.Resolve(s) is null);int at=0xd0c0+slot*256;
                 Vector2 position=_player.Position.Floor();
                 _entities.AddEntity(new VeranFairyProjectileRoomEntity(_entities,actor.Data,actor,0x2f,position,-256,0));
                 FailIf(rom[at]!=0,"Baby-ball fixture requires the same free PART slot in the ROM.");

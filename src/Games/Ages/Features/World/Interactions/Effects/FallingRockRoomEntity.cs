@@ -6,6 +6,7 @@ namespace Oracles;
 internal sealed class FallingRockRoomEntity : IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly RoomEntityManager _owner;
     private readonly FallingRockDatabase _data;
     private readonly NpcCharacter? _actor;

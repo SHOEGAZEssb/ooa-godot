@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class ShadowHagShadowRoomEntity(ShadowHagShadowEffect effect)
-    : RoomEntityAdapter<ShadowHagShadowEffect>(effect, effect.SetTransitionDrawOffset),
+    : RoomEntityAdapter<ShadowHagShadowEffect>(effect, effect.SetTransitionDrawOffset, NativeObjectPool.Part),
       IFixedRoomEntity, IRoomEntityLifetime
 {
     public bool Finished => Entity.Finished;

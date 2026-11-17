@@ -4,7 +4,7 @@ namespace Oracles;
 // The encounter host drives $31:$00. Keep its placed allocation until its
 // native visit even when room-entry predicates already hide the presenter.
 internal sealed class ImpaEncounterRoomEntity(NpcCharacter npc)
-    : RoomEntityAdapter<NpcCharacter>(npc, npc.SetTransitionDrawOffset), INativeInteractionRoomEntity,
+    : RoomEntityAdapter<NpcCharacter>(npc, npc.SetTransitionDrawOffset, NativeObjectPool.Interaction), INativeInteractionRoomEntity,
       IFixedRoomEntity, IVariableRoomEntity, IRoomEntityLifetime, IRoomBlocker, ITalkTarget,
       IOrdinaryNpcEntity, IScreenTransitionPreloadRoomEntity,
       IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze

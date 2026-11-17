@@ -7,6 +7,7 @@ internal sealed class PalaceApproachRoomEntity : CutsceneCommandHost, IRoomEntit
     IRoomEntityLifetime, IPlayerRestriction, IRoomBlocker,
     IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly RoomEntityManager _owner;
     private readonly RoomSession _rooms;
     private readonly PalaceApproachDatabase _data;

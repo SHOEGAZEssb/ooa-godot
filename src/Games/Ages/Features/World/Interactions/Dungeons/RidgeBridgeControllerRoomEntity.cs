@@ -19,7 +19,7 @@ internal sealed partial class RidgeBridgeControllerRoomEntity : DungeonMechanicR
 
     internal RidgeBridgeControllerRoomEntity(DungeonMechanicDatabaseRecord record, OracleSaveData save,
         Func<int> triggers, Func<bool> freePartSlot, Action<int> sound, DungeonMechanicDatabase data)
-        : base(record, $"RidgeBridge_dc_{record.SubId:x2}")
+        : base(record, $"RidgeBridge_dc_{record.SubId:x2}", NativeObjectPool.Interaction)
     {
         _record = record; _save = save; _triggers = triggers;
         _freePartSlot = freePartSlot; _sound = sound; _data = data;

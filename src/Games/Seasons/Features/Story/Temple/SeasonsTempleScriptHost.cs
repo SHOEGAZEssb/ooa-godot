@@ -135,7 +135,7 @@ internal sealed class SeasonsTempleScriptHost : NpcInteractionCommandHost
     {
         var spirit = _session.Entities.TryAllocateInteraction(() => new SeasonsSpiritRoomEntity(_session, _npcs,
             Child(0x50, _owner.ReadByte(0x43), variant, new(112,24)), _session.Room, _data));
-        if (spirit is not null) _owner.WriteByte(0x57, 0xd0 + _session.Entities.NativeInteractionSlot(spirit));
+        if (spirit is not null) _owner.WriteByte(0x57, 0xd0 + _session.Entities.InteractionSlots.RequireIndex(spirit));
     }
     private static int Hex(string value) => Convert.ToInt32(value.StartsWith("DIR_", StringComparison.Ordinal) ? "02" : value.TrimStart('$'), 16);
     private NativeObjectInstruction Child(int id, int subid, int variable, Vector2 position) =>

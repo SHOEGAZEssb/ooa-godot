@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             int at=0xd040+_entities.InteractionSlot(parent)*256;
             native[at]=1;native[at+1]=0x48;native[at+2]=0x1e;
             native[at+11]=(byte)parent.Position.Y;native[at+13]=(byte)parent.Position.X;
-            while(14-InteractionAdmissionPool.Count>free)
+            while(14-InteractionAdmissionPool.OccupiedSlots().Count()>free)
             {
                 var puff=new StationaryDebrisEffect();puff.Initialize(AgesGameContent.AssetRoot, new(24,24),SoundId.MusNone);
                 _entities.AddEntity(new InteractionSlotValidationEntity(puff,static _=>{}));

@@ -6,6 +6,7 @@ internal sealed class ZeldaRescueActor : RoomCutsceneCommandHost, IRoomEntity, I
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, IRoomBlocker, ITalkTarget
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public override RoomEventContext Context { get; }
     private readonly ZeldaRescueEvent _owner;
     private readonly ZeldaRescueDatabase _data;

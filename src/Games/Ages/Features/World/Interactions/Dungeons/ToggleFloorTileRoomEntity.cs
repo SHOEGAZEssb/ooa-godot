@@ -6,6 +6,7 @@ internal sealed partial class ToggleFloorTileRoomEntity : Node2D, IRoomEntity, I
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly byte _tilePosition;
     private readonly byte _takeoffPosition;
     private readonly int _firstTile;

@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class LynnaShopItemRoomEntity(LynnaShopItem item, OracleRuntimeState? memory = null, Func<bool>? initialize = null)
-    : RoomEntityAdapter<LynnaShopItem>(item, item.SetTransitionDrawOffset),
+    : RoomEntityAdapter<LynnaShopItem>(item, item.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {

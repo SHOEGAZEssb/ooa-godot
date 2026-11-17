@@ -6,6 +6,7 @@ internal sealed partial class SeedReflectorChildRoomEntity(RotatableSeedThingRoo
     ISeedHeightAwareHittableRoomEntity, ISeedPreMovementCollisionTarget,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     internal bool Initialized { get; private set; }
     internal Vector2 CollisionRadii { get; private set; }
     public int SeedBounceOrientation { get; private set; }

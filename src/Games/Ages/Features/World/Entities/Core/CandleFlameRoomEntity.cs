@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class CandleFlameRoomEntity(CandleFlame flame)
-    : RoomEntityAdapter<CandleFlame>(flame, flame.SetTransitionDrawOffset), IFixedRoomEntity,
+    : RoomEntityAdapter<CandleFlame>(flame, flame.SetTransitionDrawOffset, NativeObjectPool.Part), IFixedRoomEntity,
         IRoomEntityLifetime, IPostObjectLinkContactRoomEntity, IObjectCollisionHeightRoomEntity,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {

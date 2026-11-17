@@ -7,6 +7,7 @@ internal sealed class CreditsSceneActorRoomEntity(RoomEventContext context,Black
     EndingScreen screen,int id,int subid,int variant=0,CreditsSceneActorRoomEntity? parent=null) :
     IRoomEntity,IFixedRoomEntity,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private EnemyAnimationPlayer _animation=null!;
     internal int Id=>id;
     internal int Subid=>subid;
@@ -52,6 +53,6 @@ internal sealed class CreditsSceneActorRoomEntity(RoomEventContext context,Black
             _animation.Advance();
         }
         screen.SetObjectOam(this,data.NativeFrames(id,subid)[_animation.FrameIndex],(int)Position.Y,(int)Position.X,
-            context.Entities.NativeInteractionSlot(this),id==0x4a&&subid==10?0:2,context.Transitions.WorldToScreen);
+            context.Entities.InteractionSlots.RequireIndex(this),id==0x4a&&subid==10?0:2,context.Transitions.WorldToScreen);
     }
 }

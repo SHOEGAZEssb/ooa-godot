@@ -10,6 +10,7 @@ internal sealed partial class DungeonStateController : Node2D,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly DungeonObjectRecord _record;
     private readonly Func<OracleRoomData> _activeRoom;
     private readonly DungeonInteractionDatabase _data;

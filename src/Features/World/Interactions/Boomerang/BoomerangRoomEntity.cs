@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class BoomerangRoomEntity(BoomerangItem item)
-    : RoomEntityAdapter<BoomerangItem>(item, item.SetTransitionDrawOffset), IFixedRoomEntity, IRoomEntityLifetime
+    : RoomEntityAdapter<BoomerangItem>(item, item.SetTransitionDrawOffset, NativeObjectPool.None), IFixedRoomEntity, IRoomEntityLifetime
 {
     internal BoomerangItem Item => Entity;
     public bool Finished => Entity.Finished;

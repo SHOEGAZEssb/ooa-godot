@@ -6,6 +6,7 @@ namespace Oracles;
 internal sealed class TwinrovaKidnapRoomEntity(RoomEventContext context,BlackTowerEndingDatabase data,int subid,Vector2 position) :
     IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly NpcCharacter _actor=data.Actor(0xbc,subid,position);
     private Vector2 _position=position;
     private int _state,_substate,_counter,_target,_path,_direction=255,_angle,_z;

@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
                 "Three rejected Heart Piece attempts must retain the PART, grant nothing, and preserve source repeated score additions ($3c each).");
             if (!cancel)
             {
-                var filler = InteractionAdmissionPool.Single(pair => pair.Value == 2).Key;
+                var filler = InteractionAdmissionPool.OccupiedSlots().Single(pair => pair.Index == 2).Entity;
                 _entities.RetireEntity(filler);
                 for (int offset = 0; offset < 0x40; offset++) native[0xd240 + offset] = 0;
                 Step(1);
@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
                 Step(3);
             }
             _entities.Clear();
-            FailIf(InteractionAdmissionPool.Count != 0 || cancel && _inventory.HeartPieces != hearts,
+            FailIf(InteractionAdmissionPool.OccupiedSlots().Count() != 0 || cancel && _inventory.HeartPieces != hearts,
                 "Room cancellation must release a rejected Maple Heart Piece without a reward.");
         }
     }

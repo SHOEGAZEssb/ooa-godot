@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
                 var actor = new LynelCharacter();
                 actor.Initialize(database.ImportedEnemy(0x0d), _currentRoom, new(80 + 80 * slot, 80), _random);
                 var adapter = new LynelRoomEntity(actor, database.EnemyHandlers.ResolveHandler(record).CombatSource(record, slot + 1), _entities);
-                _entities.RegisterEnemySlot(adapter, slot); _entities.AddEntity(adapter); actors.Add(actor);
+                _entities.EnemySlots.Bind(adapter, slot); _entities.AddEntity(adapter); actors.Add(actor);
             }
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 24, 24)
                 { HostileEnemiesEnabled = true, HostilePartsEnabled = true };
@@ -66,7 +66,7 @@ public sealed partial class ValidationRoot
                 FailIf(flames.Count != nativeCount,
                     $"Competing burn admission differs: free={free}, mask=${mask:x2}, update={elapsed}, runtime={flames.Count}, ROM={nativeCount}.");
                 for (int slot = 0; slot < 16; slot++)
-                    if (_entities.ResolvePartSlot(slot)?.Node is BurningEnemyPart flame)
+                    if (_entities.PartSlots.Resolve(slot)?.Node is BurningEnemyPart flame)
                         FailIf(native[0xd0c1 + slot * 256] != 0x12 ||
                             native[0xd0c4 + slot * 256] != 0 && flame.Counter != native[0xd0c6 + slot * 256],
                             $"Burn PART${slot:x2} lifetime differs at update={elapsed}: runtime={flame.Counter}, ROM={native[0xd0c6 + slot * 256]}, state={native[0xd0c4 + slot * 256]}.");
@@ -89,7 +89,7 @@ public sealed partial class ValidationRoot
                 "Burn completion must restore source health and leave no frozen excess effect.");
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 0);
             _entities.Clear();
-            FailIf(Enumerable.Range(0, 16).Any(slot => _entities.ResolvePartSlot(slot) is not null), "Cancellation must release every PART slot.");
+            FailIf(Enumerable.Range(0, 16).Any(slot => _entities.PartSlots.Resolve(slot) is not null), "Cancellation must release every PART slot.");
         }
         ReinitializeGameplayForValidation();
         GD.Print("Validated clean-US competing burn PART requests through completion, including the final free physical slot.");

@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
             var native = new SomariaRom(_saveData, initial, _currentRoom, 0, 24, 24);
             var adapter = CreateOctorokInitializationActor(sub);
             var actor = (OctorokCharacter)adapter.Node;
-            _entities.RegisterEnemySlot(adapter, 0); _entities.AddEntity(adapter);
+            _entities.EnemySlots.Bind(adapter, 0); _entities.AddEntity(adapter);
             FailIf(_random.Calls != initial.Calls || (int)actor.State != 0 || actor.Visible,
                 $"Octorok $09:${sub:x2} construction must remain hidden/state0 without consuming RNG.");
             native[0xd080] = 1; native[0xd081] = 9; native[0xd082] = (byte)sub;
@@ -117,7 +117,7 @@ public sealed partial class ValidationRoot
             var initial = _random.CaptureState();
             var native = new SomariaRom(_saveData, initial, _currentRoom, 0, 24, 24);
             var adapter = CreateOctorokInitializationActor(0); var actor = (OctorokCharacter)adapter.Node;
-            _entities.RegisterEnemySlot(adapter, 0); _entities.AddEntity(adapter);
+            _entities.EnemySlots.Bind(adapter, 0); _entities.AddEntity(adapter);
             native[0xd080] = 1; native[0xd081] = 9; native[0xcdd1] = 1; // wNumEnemies.
             native.Word(0xd08a, 0x4880); native.Word(0xd08c, 0x5040);
             int update = 0;

@@ -5,6 +5,7 @@ internal sealed partial class ColoredCubeFlameRoomEntity : DungeonInteractionVis
     IRoomEntity, IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly ColoredCubePuzzleState _puzzle;
     private readonly EnemyAnimationPlayer[] _palettes = new EnemyAnimationPlayer[3];
     private int _palette;

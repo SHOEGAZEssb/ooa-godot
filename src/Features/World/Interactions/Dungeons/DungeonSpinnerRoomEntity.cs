@@ -11,6 +11,7 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
     IRoomEntityUpdateFreeze, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private const int InitialWait = 30;
     private const int ExitUpdates = 0x10;
     private const int CollisionRadius = 9 + 6;

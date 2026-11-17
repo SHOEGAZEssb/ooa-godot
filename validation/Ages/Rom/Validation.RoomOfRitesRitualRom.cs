@@ -19,19 +19,19 @@ public sealed partial class ValidationRoot
             var flames = _entities.EntityAdapters<TwinrovaFlameRoomEntity>().ToArray();
             FailIf(flames.Length != 3 || flames.Select(f => f.Subid).SequenceEqual(new[] { 3, 4, 5 }) == false,
                 "Room $5:$f1 requires the ordered $a9:$03/$04/$05 ritual flames.");
-            FailIf(_entities.InteractionSlot(zelda) != 2 || _entities.NativeInteractionSlot(trigger) != 3 ||
-                !flames.Select(f => _entities.NativeInteractionSlot(f)).SequenceEqual(new[] { 4, 5, 6 }),
+            FailIf(_entities.InteractionSlot(zelda) != 2 || _entities.InteractionSlots.RequireIndex(trigger) != 3 ||
+                !flames.Select(f => _entities.InteractionSlots.RequireIndex(f)).SequenceEqual(new[] { 4, 5, 6 }),
                 "Room $5:$f1 must allocate Zelda, approach trigger and flames in the original $d2-$d6 slot order.");
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData, seed, _currentRoom, 0, 0x78, 0x88);
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
             int za = Address(_entities.InteractionSlot(zelda));
-            int ta = Address(_entities.NativeInteractionSlot(trigger));
+            int ta = Address(_entities.InteractionSlots.RequireIndex(trigger));
             rom[za] = 1; rom[za + 1] = 0xad; rom[za + 11] = 0x42; rom[za + 13] = 0x78;
             rom[ta] = 1; rom[ta + 1] = 0xda; rom[ta + 11] = 0x5c; rom[ta + 13] = 0x78;
             foreach (var flame in flames)
             {
-                int at = Address(_entities.NativeInteractionSlot(flame));
+                int at = Address(_entities.InteractionSlots.RequireIndex(flame));
                 rom[at] = 1; rom[at + 1] = 0xa9; rom[at + 2] = (byte)flame.Subid;
             }
             var animations = flames.Select(f => (EnemyAnimationPlayer)typeof(DungeonInteractionVisualEntity)
@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
             {
                 for (int i = 0; i < flames.Length; i++)
                 {
-                    var flame = flames[i]; int at = Address(_entities.NativeInteractionSlot(flame));
+                    var flame = flames[i]; int at = Address(_entities.InteractionSlots.RequireIndex(flame));
                     FailIf(flame.Position != new Vector2(rom[at + 13], rom[at + 11]) || flame.State != rom[at + 4] ||
                         flame.Visible != ((rom[at + 0x1a] & 128) != 0) ||
                         (int)counter.GetValue(animations[i])! != rom[at + 0x20],

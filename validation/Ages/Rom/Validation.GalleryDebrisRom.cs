@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             var session=new ShootingGallerySession();session.BeginBall();
             var ball=_entities.Spawn<ShootingGalleryBall>(new ShootingGalleryBallSpawn(session,new(doubleHit?32:24,56)));
             F1Set(ball,"_state",ShootingGalleryBallState.Reflected);F1Set(ball,"_speed",0x78);F1Set(ball,"_angle",0);
-            int at=0xd0c0+F1Parts[_entities.EntityAdapters<ShootingGalleryBallRoomEntity>().Single()]*256;
+            int at=0xd0c0+F1Parts.RequireIndex(_entities.EntityAdapters<ShootingGalleryBallRoomEntity>().Single())*256;
             native[at]=1;native[at+1]=0x38;native[at+4]=3;native[at+16]=0x78;
             native.Word(at+10,56*256);native.Word(at+12,(doubleHit?32:24)*256);
             native[0xccd4]=native[0xccd6]=native[0xcfd6]=0;native[0xcfd5]=0xff;
@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
             byte[] observed=new byte[4],expected=new byte[4];int updates=0;
             var seed=new PartMovementScratchProbe(()=>
             {for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));});
-            _entities.RegisterEnemySlot(seed,15);_entities.AddEntity(seed);
+            _entities.EnemySlots.Bind(seed,15);_entities.AddEntity(seed);
             _entities.AddEntity(new PartMovementScratchProbe(()=>
             {for(int i=0;i<4;i++)observed[i]=_runtimeState.ReadWramByte(0xcec0+i);}));
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>

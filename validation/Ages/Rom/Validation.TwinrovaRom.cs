@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
             var world = placed.Actor.World;
             _entities.RetireEntity(placed);
             var boss = new TwinrovaRoomEntity(new(world, Vector2.Zero, 0, combat ? 0x80 : 0));
-            _entities.RegisterEnemySlot(boss, parentSlot); _entities.AddEntity(boss);
+            _entities.EnemySlots.Bind(boss, parentSlot); _entities.AddEntity(boss);
             _player.WarpTo(new(0x78, 0x78)); _player.Face(Vector2I.Up); _transitions.ResetCamera();
             _inventory.EquipA(0); _inventory.EquipB(0);
             var seed = _random.CaptureState();
@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
                 foreach (int slot in Enumerable.Range(0, 16))
                 {
                     int address = 0xd080 + slot * 256;
-                    var twin = _entities.ResolveEnemySlot(slot) as TwinrovaRoomEntity;
+                    var twin = _entities.EnemySlots.Resolve(slot) as TwinrovaRoomEntity;
                     FailIf((twin is not null) != (rom[address] != 0 && rom[address + 1] == 3), $"Twinrova update{update}: enemy slot${slot:x2} occupancy differs.");
                     if (twin is null) continue;
                     var a = twin.Actor;
@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
                 foreach (int slot in Enumerable.Range(0, 16))
                 {
                     int address = 0xd0c0 + slot * 256;
-                    var shot = _entities.ResolvePartSlot(slot) as TwinrovaProjectileRoomEntity;
+                    var shot = _entities.PartSlots.Resolve(slot) as TwinrovaProjectileRoomEntity;
                     FailIf((shot is not null) != (rom[address] != 0 && rom[address + 1] is 0x4b or 0x4d), $"Twinrova update{update}: PART slot${slot:x2} occupancy differs.");
                     if (shot is null) continue;
                     sawShot = true;

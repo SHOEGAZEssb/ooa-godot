@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
             FailIf(!_transitions.CheckDisplayEraInfoAfterFullRoomLoad() || _entities.InteractionSlot(_entities.Entities<EraOrSeasonInfoDisplay>().Single()) != 2,
                 "A later room-load request must reuse lowest dynamic slot $d2 after ordinary completion.");
             StepGameplayUpdates(2, Vector2.Zero, batched: batched); _entities.Clear();
-            FailIf(InteractionAdmissionPool.Count != 0, "Era cancellation must release the physical interaction owner.");
+            FailIf(InteractionAdmissionPool.OccupiedSlots().Count() != 0, "Era cancellation must release the physical interaction owner.");
         }
         ReinitializeGameplayForValidation();
         GD.Print("Compared Present/Past era admission, native slot order, complete ordinary lifetime, repeat and cancellation.");

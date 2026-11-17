@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
                 _inventory.SetScriptedHealth(4);
                 var seed = _random.CaptureState();
                 LoadValidationRoom(3, 0x4f);
-                var fairy = (SmallFairyRoomEntity)_entities.ResolvePartSlot(0)!;
+                var fairy = (SmallFairyRoomEntity)_entities.PartSlots.Resolve(0)!;
                 foreach (var entity in _entities.EntityAdapters<IRoomEntity>().Where(entity => !ReferenceEquals(entity, fairy)).ToArray())
                     _entities.RetireEntity(entity);
                 // Actual source fairy at $45, approached from the original

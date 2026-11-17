@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
                 for (int i = 0; i < 4; i++) _runtimeState.SetWramByte(0xcec0 + i, (byte)(0xa5 + i));
                 _runtimeState.SetWramByte(0xcddb, 0x55);
             });
-            _entities.RegisterEnemySlot(before, 15); _entities.AddEntity(before);
+            _entities.EnemySlots.Bind(before, 15); _entities.AddEntity(before);
             _entities.AddEntity(new PartMovementScratchProbe(() =>
             { for (int i = 0; i < 4; i++) observed[i] = _runtimeState.ReadWramByte(0xcec0 + i); }));
             int update = 0;
@@ -314,7 +314,7 @@ public sealed partial class ValidationRoot
             byte[] observed = new byte[4], expected = new byte[4];
             var before = new PartMovementScratchProbe(() =>
             { for (int i = 0; i < 4; i++) _runtimeState.SetWramByte(0xcec0 + i, (byte)(0xa5 + i)); });
-            _entities.RegisterEnemySlot(before, 15); _entities.AddEntity(before);
+            _entities.EnemySlots.Bind(before, 15); _entities.AddEntity(before);
             _entities.AddEntity(new PartMovementScratchProbe(() =>
             { for (int i = 0; i < 4; i++) observed[i] = _runtimeState.ReadWramByte(0xcec0 + i); }));
             int update = 0, moving = 0, armed = 0, completed = 0;

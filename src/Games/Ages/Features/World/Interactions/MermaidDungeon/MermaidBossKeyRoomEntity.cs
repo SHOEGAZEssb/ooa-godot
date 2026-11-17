@@ -6,6 +6,7 @@ internal sealed partial class MermaidBossKeyRoomEntity : Node2D, IRoomEntity, IF
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly OracleRuntimeState _runtime;
     private readonly OracleRandom _random;
     private readonly Func<bool> _itemFlagSet;

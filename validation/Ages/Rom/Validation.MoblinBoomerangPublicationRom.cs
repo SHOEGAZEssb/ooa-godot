@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             F1Set(parent,"_initialized",true);F1Set(parent,"_state",BoomerangMoblinCharacterMoblinState.WaitingForBoomerang);
             F1Set(parent,"_angle",angle);parent.Animation.SetAnimation(angle>>3);
             var source=data.EnemyHandlers.ResolveHandler(0x0a,0,"moblinBoomerang.s:owner handoff").CombatSource(0,0,"moblinBoomerang.s:owner handoff");
-            var ownerAdapter=new BoomerangMoblinRoomEntity(parent,source,_sound.PlaySound);_entities.RegisterEnemySlot(ownerAdapter,1);_entities.AddEntity(ownerAdapter);
+            var ownerAdapter=new BoomerangMoblinRoomEntity(parent,source,_sound.PlaySound);_entities.EnemySlots.Bind(ownerAdapter,1);_entities.AddEntity(ownerAdapter);
             Vector2 initial=scenario==1?cells.Where(p=>_currentRoom.IsSolid(p)&&p.DistanceTo(parentPosition)>12)
                 .OrderBy(p=>p.DistanceSquaredTo(parentPosition)).First():parentPosition;
             if(scenario==1&&fractional)initial+=new Vector2(.5f,.75f);
@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
             }
             var actor=new MoblinBoomerangProjectile(parent,_currentRoom,initial,angle,data.MoblinBoomerang,_runtimeState);
             actor.Position=initial; // Declared retained words after allocation, separate from fresh birth.
-            var adapter=new MoblinBoomerangRoomEntity(actor);F1Parts.Add(adapter,0);_entities.AddEntity(adapter);
+            var adapter=new MoblinBoomerangRoomEntity(actor);F1Parts.Bind(adapter,0);_entities.AddEntity(adapter);
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,0,120,120)
                 {HostileEnemiesEnabled=true,HostilePartsEnabled=true,PostObjectCollisionsEnabled=false};
             native.InitializeLinkGameplay();native[0xcd00]=0;native[0xcc8a]=1;native[AgesWramAddress.wWarpsDisabled]=1;
@@ -54,9 +54,9 @@ public sealed partial class ValidationRoot
             native.Word(at+10,(int)(initial.Y*256));native.Word(at+12,(int)(initial.X*256));
             byte[] observed=new byte[4],enemyObserved=new byte[4];int probes=0,enemyProbes=0,updates=0;
             var stage=new PartMovementScratchProbe(()=>{for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));});
-            _entities.RegisterEnemySlot(stage,0);_entities.AddEntity(stage);
+            _entities.EnemySlots.Bind(stage,0);_entities.AddEntity(stage);
             var enemyProbe=new PartMovementScratchProbe(()=>{enemyProbes++;for(int i=0;i<4;i++)enemyObserved[i]=_runtimeState.ReadWramByte(0xcec0+i);});
-            _entities.RegisterEnemySlot(enemyProbe,15);_entities.AddEntity(enemyProbe);
+            _entities.EnemySlots.Bind(enemyProbe,15);_entities.AddEntity(enemyProbe);
             _entities.AddEntity(new PartMovementScratchProbe(()=>{probes++;for(int i=0;i<4;i++)observed[i]=_runtimeState.ReadWramByte(0xcec0+i);}));
             var animation=SomariaPrivate<EnemyAnimationPlayer>(actor,"_animation");
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>

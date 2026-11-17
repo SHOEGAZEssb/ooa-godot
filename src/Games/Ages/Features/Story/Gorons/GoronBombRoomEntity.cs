@@ -15,7 +15,7 @@ internal sealed class GoronBombRoomEntity : RoomEntityAdapter<NpcCharacter>,
     internal int Counter => _counter;
     internal int Wave => _wave;
     internal GoronBombRoomEntity(NpcCharacter actor,GoronBigBangController owner,int subid)
-        : base(actor,actor.SetTransitionDrawOffset)
+        : base(actor,actor.SetTransitionDrawOffset, NativeObjectPool.Part)
     {
         _owner=owner; _subid=subid; actor.SetAnimationRate(0);
         actor.SetScriptVisible(subid!=0xff); owner.Parts.Add(this);

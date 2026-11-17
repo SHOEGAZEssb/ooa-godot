@@ -14,8 +14,8 @@ public sealed partial class ValidationRoot
             // Keep Link protected while this bounded encounter fixture compares
             // native enemy/part dispatch. Item exchanges have a separate test.
             typeof(Player).GetField("_enemyInvincibilityFrames",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(_player,100000f);
-            var slots=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_enemySlots");
-            var parts=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_partSlots");
+            var slots=_entities.EnemySlots;
+            var parts=_entities.PartSlots;
             var boss=_entities.Entities<PlasmarineCharacter>().Single();
             FailIf(boss.Position!=new Vector2(80,0) || boss.Health!=7 || _entities.RoomEnemyCount!=1,
                 "Plasmarine$7e must enter source room$5:$62 at Y$00/X$50 with seven HP.");
@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
             rom[0xd080]=1;rom[0xd081]=0x7e;rom[0xd08d]=80;
             rom[0xff94]=seed.Rng1;rom[0xff95]=seed.Rng2;
             int update=0,projectiles=0;var states=new HashSet<int>();
-            int bossAddress=0xd080+slots.Single(pair=>pair.Key.Node==boss).Value*256;
+            int bossAddress=0xd080+slots.OccupiedSlots().Single(pair=>pair.Entity.Node==boss).Index*256;
             void Compare()
             {
                 rom.Update(_entities.FrameCounter,_player.Position);update++;
@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
                     boss.ProjectileCount!=rom[s+0x34] || boss.CollisionMode!=rom[s+0x25] || boss.AnimationParameter!=rom[s+0x21] ||
                     (boss.InvincibilityCounter&255)!=rom[s+0x2b] || boss.Position!=new Vector2(rom.Word(s+12)/256f,rom.Word(s+10)/256f)),
                     $"Plasmarine update{update}, batch={batch}: runtime state={boss.State}, c={boss.Counter1}/{boss.Counter2}, angle/speed={boss.Angle}/${boss.Speed:x2}, HP/color/pal={boss.Health}/{boss.ColorIndex}/{boss.Palette}, projectile/mode/anim={boss.ProjectileCount}/${boss.CollisionMode:x2}/{boss.AnimationParameter}, XY={boss.Position}; ROM={rom[s+4]}, c={rom[s+6]}/{rom[s+7]}, angle/speed={rom[s+9]}/${rom[s+16]:x2}, HP/color/pal={rom[s+0x29]}/{rom[s+0x32]}/{rom[s+0x1c]}, projectile/mode/anim={rom[s+0x34]}/${rom[s+0x25]:x2}/{rom[s+0x21]}, XY={rom.Word(s+12)/256f},{rom.Word(s+10)/256f}.");
-                foreach(var (entity,slot) in parts.Where(pair=>pair.Key.Node is PlasmarineProjectile))
+                foreach(var (entity,slot) in parts.OccupiedSlots().Where(pair=>pair.Entity.Node is PlasmarineProjectile))
                 {
                     var shot=(PlasmarineProjectile)entity.Node;int p=0xd0c0+slot*256;if(shot.State==1 && shot.Counter1==150)projectiles++;
                     FailIf(rom[p]==0 || shot.SubId!=rom[p+2] || shot.State!=rom[p+4] || shot.Counter1!=rom[p+6] || shot.Counter2!=rom[p+7] ||
@@ -54,13 +54,13 @@ public sealed partial class ValidationRoot
             void ReturnShot()
             {
                 int wait=0;
-                while(!parts.Keys.Any(entity=>entity.Node is PlasmarineProjectile {State:1,Counter1:150}) && wait++<500)Step(1);
+                while(!parts.OccupiedSlots().Select(slot => slot.Entity).Any(entity=>entity.Node is PlasmarineProjectile {State:1,Counter1:150}) && wait++<500)Step(1);
                 FailIf(wait>=500 || boss.InvincibilityCounter!=0 || boss.CollisionMode!=0x4f,"Plasmarine must emit a reachable ordinary-color projectile.");
-                var target=slots.Single(pair=>pair.Key.Node==boss);
+                var target=slots.OccupiedSlots().Single(pair=>pair.Entity.Node==boss);
                 int before=boss.Health,color=boss.ColorIndex;
-                rom.HitWithSword(ItemCollisionType.L1Sword,99,target.Value);
-                ((ILinkSwordStateAwareRoomEntity)target.Key).SetLinkSwordState(SwordActionState.Swing,1);
-                FailIf(!((ISwordHittableRoomEntity)target.Key).ApplySwordHit(boss.CollisionBounds,boss.Position-Vector2.Right,99,
+                rom.HitWithSword(ItemCollisionType.L1Sword,99,target.Index);
+                ((ILinkSwordStateAwareRoomEntity)target.Entity).SetLinkSwordState(SwordActionState.Swing,1);
+                FailIf(!((ISwordHittableRoomEntity)target.Entity).ApplySwordHit(boss.CollisionBounds,boss.Position-Vector2.Right,99,
                     EnemyKnockbackStrength.Normal,new List<RoomEntitySpawn>()),"Plasmarine must accept the sword color-switch collision.");
                 Step(1);
                 FailIf(boss.Health!=before || boss.ColorIndex!=(color^1),"Sword contact must change color without removing Plasmarine HP.");

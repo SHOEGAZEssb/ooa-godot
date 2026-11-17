@@ -16,7 +16,7 @@ internal sealed class StatueEyeballSpawnerRoomEntity : RoomEntityAdapter<Node2D>
         DungeonEntranceInteractionDatabase data,
         Func<Vector2,bool> tryCreateEye,
         Func<bool>? prepare = null)
-        : base(new Node2D { Name = "StatueEyeballSpawner", Visible = false }, static _ => { })
+        : base(new Node2D { Name = "StatueEyeballSpawner", Visible = false }, static _ => { }, NativeObjectPool.Interaction)
     {
         _room = room;
         _data = data;

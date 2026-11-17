@@ -4,6 +4,7 @@ namespace Oracles;
 internal sealed class BlackTowerSeedRoomEntity : IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly RoomEventContext _context;
     private readonly BlackTowerSeedDatabase _data;
     private readonly BlackTowerSeedEvent _owner;

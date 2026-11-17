@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             F1Set(parent,"_initialized",true);F1Set(parent,"_introActive",false);F1Set(parent,"_state",ShadowHagState.ShadowsConverging);
             F1Set(parent,"_counter1",255);F1Set(parent,"_counter2",1);F1Set(parent,"_bugsAlive",ownerCount);
             var parentAdapter=new ShadowHagBossRoomEntity(parent);
-            _entities.RegisterEnemySlot(parentAdapter,5);_entities.AddEntity(parentAdapter);
+            _entities.EnemySlots.Bind(parentAdapter,5);_entities.AddEntity(parentAdapter);
             int angle=variant&31,gate=form==0?angle&3:0;bool late=form==1&&variant>=32;
             if(form==0)
             {
@@ -61,7 +61,7 @@ public sealed partial class ValidationRoot
                 F1Set(actor,"_initialized",true);F1Set(actor,"_state",ShadowHagBugState.Chasing);F1Set(actor,"_angle",angle);
                 F1Set(actor,"_counter1",c1);F1Set(actor,"_counter2",c2);actor.Visible=true;actor.Animation.SetAnimation(0);
             }
-            var adapter=new ShadowHagBugRoomEntity(actor,_sound.PlaySound);_entities.RegisterEnemySlot(adapter,10);_entities.AddEntity(adapter);
+            var adapter=new ShadowHagBugRoomEntity(actor,_sound.PlaySound);_entities.EnemySlots.Bind(adapter,10);_entities.AddEntity(adapter);
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,0,(int)link.X,(int)link.Y)
                 {HostileEnemiesEnabled=true,HostilePartsEnabled=true,PostObjectCollisionsEnabled=false};
             native.InitializeLinkGameplay();native[0xcd00]=0;native[AgesWramAddress.wWarpsDisabled]=1;
@@ -79,9 +79,9 @@ public sealed partial class ValidationRoot
                 for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));
                 if(late&&updates==0){_player.SetScriptedCoordinateHigh(horizontal:true,200);_player.SetScriptedCoordinateHigh(horizontal:false,144);}
             });
-            _entities.RegisterEnemySlot(before,0);_entities.AddEntity(before);
+            _entities.EnemySlots.Bind(before,0);_entities.AddEntity(before);
             var after=new PartMovementScratchProbe(observedCapture.Capture);
-            _entities.RegisterEnemySlot(after,15);_entities.AddEntity(after);
+            _entities.EnemySlots.Bind(after,15);_entities.AddEntity(after);
             var sounds=_sound.AttachPlayRequestAudit();
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
             {

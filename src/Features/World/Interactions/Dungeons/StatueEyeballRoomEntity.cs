@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class StatueEyeballRoomEntity(StatueEyeball eye)
-    : RoomEntityAdapter<StatueEyeball>(eye, eye.SetTransitionDrawOffset),
+    : RoomEntityAdapter<StatueEyeball>(eye, eye.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     public bool UpdatesDuringDialogue => !Entity.Initialized;

@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class TokayShopItemRoomEntity(TokayShopItem item)
-    : RoomEntityAdapter<TokayShopItem>(item, item.SetTransitionDrawOffset),
+    : RoomEntityAdapter<TokayShopItem>(item, item.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, IRoomBlocker, IRoomEntityLifetime,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {

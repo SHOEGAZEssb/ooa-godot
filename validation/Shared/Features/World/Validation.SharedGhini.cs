@@ -86,18 +86,18 @@ public sealed partial class ValidationRoot
                 }
                 app.Step(2,Vector2.Zero,batched:batched,afterUpdate:()=>native.AdvanceEnemies(entities.FrameCounter));
                 FailIf(entities.RoomEnemyCount!=4,"Native scripted/grave Ghini allocation must be counted, unlike standalone debug spawning.");
-                ((EnemyCharacter)entities.ResolveEnemySlot(0)!.Node).Health=0;native[0xd0a9]=0;
+                ((EnemyCharacter)entities.EnemySlots.Resolve(0)!.Node).Health=0;native[0xd0a9]=0;
                 app.Step(3,Vector2.Zero,batched:batched,afterUpdate:()=>
                 {
                     native.AdvanceEnemies(entities.FrameCounter);native.AdvanceParts();
                     for(int index=0;index<4;index++)
-                        FailIf((entities.ResolveEnemySlot(index) is null)!=(native[0xd080+index*256]==0),
+                        FailIf((entities.EnemySlots.Resolve(index) is null)!=(native[0xd080+index*256]==0),
                             $"{game}: parent$17:${parentSubid:x2} death must kill all slow Ghinis and preserve the other normal Ghini in physical slot order.");
                     FailIf(entities.RoomEnemyCount!=native[0xcdd1],$"{game}: parent-death enemy count {entities.RoomEnemyCount}/{native[0xcdd1]} differs from native getFreeEnemySlot/decNumEnemies.");
                 });
                 bool killsChildren=parentSubid!=1;
-                FailIf(entities.ResolveEnemySlot(3) is null || (entities.ResolveEnemySlot(1) is null)!=killsChildren ||
-                    (entities.ResolveEnemySlot(2) is null)!=killsChildren,
+                FailIf(entities.EnemySlots.Resolve(3) is null || (entities.EnemySlots.Resolve(1) is null)!=killsChildren ||
+                    (entities.EnemySlots.Resolve(2) is null)!=killsChildren,
                     "Normal/target Ghini deaths kill their slow children; a slow Ghini dies alone, retaining the normal sibling.");
             }
         }

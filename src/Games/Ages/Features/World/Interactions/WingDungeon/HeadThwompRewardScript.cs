@@ -9,6 +9,7 @@ namespace Oracles;
 internal sealed partial class HeadThwompRewardScript : Node2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly DungeonObjectRecord _record;
     private readonly DungeonBossRewardScriptDefinition _definition;
     private readonly OracleRoomData _room;

@@ -17,9 +17,9 @@ public sealed partial class ValidationRoot
             foreach (var entity in active.Where(e => e.Node is not RamrockCharacter && e is not DungeonRewardRoomEntity).ToArray())
             { active.Remove(entity); free.Invoke(_entities,[entity]); }
             typeof(Player).GetField("_enemyInvincibilityFrames",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(_player,100000f);
-            var slots = SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_enemySlots");
-            var parts = SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_partSlots");
-            FailIf(slots.Count != 1 || slots.Single().Value != 0 || _entities.RoomEnemyCount != 1,
+            var slots = _entities.EnemySlots;
+            var parts = _entities.PartSlots;
+            FailIf(slots.OccupiedSlots().Count() != 1 || slots.OccupiedSlots().Single().Index != 0 || _entities.RoomEnemyCount != 1,
                 "Room$5:$78 must allocate one counted Ramrock$07 in source before-event order$05.");
             var seed = _random.CaptureState(); var rom = new EnemyStatusRom(_currentRoom,_saveData,seed.Calls);
             foreach (var (header,index) in new byte[] {0xce,0xcf,0xa7,0x78,0x8e}.Select((header,index)=>(header,index))) rom[0xcc08+index*2]=header;
@@ -45,13 +45,13 @@ public sealed partial class ValidationRoot
                     rom[0xff94]=gameplayRom[0xff94]; rom[0xff95]=gameplayRom[0xff95];
                     FailIf(_player.PrecisePosition!=new Vector2(gameplayRom.Word(0xd00c)/256f,gameplayRom.Word(0xd00a)/256f),
                         $"Ramrock glove update{update+1}: Link runtime={_player.PrecisePosition}, ROM={gameplayRom.Word(0xd00c)/256f},{gameplayRom.Word(0xd00a)/256f}, input=${inputHeld:x2}/${inputAngle:x2}, roots="+
-                        string.Join(";",parts.Where(p=>p.Key.Node is RamrockPart {Id:0x35,Subid:0 or 16}).Select(p=>{
-                            var glove=(RamrockPart)p.Key.Node; int at=0xd0c0+p.Value*256;
-                            return $"${p.Value:x2} runtime{glove.State}/{glove.Substate} ROM{gameplayRom[at+4]}/{gameplayRom[at+5]}";
+                        string.Join(";",parts.OccupiedSlots().Where(p=>p.Entity.Node is RamrockPart {Id:0x35,Subid:0 or 16}).Select(p=>{
+                            var glove=(RamrockPart)p.Entity.Node; int at=0xd0c0+p.Index*256;
+                            return $"${p.Index:x2} runtime{glove.State}/{glove.Substate} ROM{gameplayRom[at+4]}/{gameplayRom[at+5]}";
                         })));
                 }
                 update++;
-                foreach (var (entity,slot) in slots)
+                foreach (var (entity,slot) in slots.OccupiedSlots())
                 {
                     var actor=(RamrockCharacter)entity.Node; int address=0xd080+slot*256;
                     if (actor.Record.Id==7) states.Add(actor.State);
@@ -67,8 +67,8 @@ public sealed partial class ValidationRoot
                         $"Ramrock update{update}: native phase/hand signals differ.");
                 }
                 int nativeEnemies=Enumerable.Range(0,16).Count(slot=>rom[0xd080+slot*256]!=0);
-                FailIf(nativeEnemies!=slots.Count || _entities.RoomEnemyCount!=rom[0xcdd1],$"Ramrock update{update}: counted enemy allocation differs.");
-                foreach(var (entity,slot) in parts.Where(pair=>pair.Key.Node is RamrockPart))
+                FailIf(nativeEnemies!=slots.OccupiedSlots().Count() || _entities.RoomEnemyCount!=rom[0xcdd1],$"Ramrock update{update}: counted enemy allocation differs.");
+                foreach(var (entity,slot) in parts.OccupiedSlots().Where(pair=>pair.Entity.Node is RamrockPart))
                 {
                     var part=(RamrockPart)entity.Node; int address=0xd0c0+slot*256;
                     FailIf(rom[address]==0 || part.Id!=rom[address+1] || part.Subid!=rom[address+2] || part.State!=rom[address+4] ||
@@ -80,7 +80,7 @@ public sealed partial class ValidationRoot
                         $"{rom[address+2]}/{rom[address+4]}/{rom[address+5]}/{rom[address+6]},{rom[address+7]}/{rom[address+16]}/{rom[address+9]}/{rom.Word(address+12)/256f},{rom.Word(address+10)/256f}/{rom.Word(address+14)}/{rom[address+26]}.");
                 }
                 int nativeBossParts=Enumerable.Range(0,16).Count(slot=>rom[0xd0c0+slot*256]!=0 && rom[0xd0c1+slot*256] is 0x34 or 0x35 or 0x4f);
-                FailIf(nativeBossParts!=parts.Keys.Count(entity=>entity.Node is RamrockPart),$"Ramrock update{update}: part allocation closure differs.");
+                FailIf(nativeBossParts!=parts.OccupiedSlots().Select(slot => slot.Entity).Count(entity=>entity.Node is RamrockPart),$"Ramrock update{update}: part allocation closure differs.");
                 var rng=_random.CaptureState();
                 int calls=gameplayRom is null?rom.RandomCalls:gameplayRandomBase+gameplayRom.RandomCalls;
                 FailIf(rng.Rng1!=rom[0xff94] || rng.Rng2!=rom[0xff95] || rng.Calls-seed.Calls!=calls,$"Ramrock update{update}: global RNG differs.");
@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
             }
             void Step(int count) => StepGameplayUpdates(count,Vector2.Zero,batched:batch,afterUpdate:Compare);
             Step(450);
-            FailIf(!states.Contains(9) || slots.Count!=3,"Ramrock must finish the source intro and enter fist mode with two counted hands.");
+            FailIf(!states.Contains(9) || slots.OccupiedSlots().Count()!=3,"Ramrock must finish the source intro and enter fist mode with two counted hands.");
             var boss = _entities.Entities<RamrockCharacter>().Single(a=>a.Record.Id==7);
             int bossSlot = boss.Slot;
             // Declare the two prior exchanges to focus on the last real fist
@@ -102,7 +102,7 @@ public sealed partial class ValidationRoot
             bool reflected=false;
             for (int wait=0;wait<1800 && boss.State==9;wait++)
             {
-                var incoming=slots.Keys.FirstOrDefault(e=>e.Node is RamrockCharacter {Record.Id:5,Subid:0 or 1,Substate:3} hand &&
+                var incoming=slots.OccupiedSlots().Select(occupied => occupied.Entity).FirstOrDefault(e=>e.Node is RamrockCharacter {Record.Id:5,Subid:0 or 1,Substate:3} hand &&
                     hand.Position.Y >= boss.Position.Y+12 && hand.Position.Y <= boss.Position.Y+36);
                 if (incoming is not null)
                 {
@@ -144,11 +144,11 @@ public sealed partial class ValidationRoot
                 $"Ramrock bomb exchange: runtime finished={bomb.Finished}/state={bomb.State}/XY={bomb.Position}/Z={bomb.ZFixed}, boss={boss.State}/{boss.Substate}/sub{boss.Subid}/hits{boss.HitCount}/inv{boss.InvincibilityCounter}, grabber={grabber.Position}/sub{grabber.Substate}; ROM flag=${rom[bombAddress+0x2f]:x2}, bomb=${bombAddress:x4}/XY{bombPosition}.");
             for(int offset=0;offset<64;offset++) rom[bombAddress+offset]=0;
             for(int wait=0;wait<600 && !(boss.State==11 && boss.Substate==2);wait++) Step(1);
-            FailIf(boss.State!=11 || boss.Substate!=2 || slots.Count!=3,
+            FailIf(boss.State!=11 || boss.Substate!=2 || slots.OccupiedSlots().Count()!=3,
                 "The third bomb must retire the grabber and initialize both native shield hands in seed form.");
             Step(650);
             boss.HitCount=2; rom[0xd080+bossSlot*256+0x35]=2;
-            var bossEntity=slots.Single(pair=>pair.Value==bossSlot).Key;
+            var bossEntity=slots.OccupiedSlots().Single(pair=>pair.Index==bossSlot).Entity;
             void SeedHit()
             {
                 rom.HitWithSword(0x1b,0,bossSlot);

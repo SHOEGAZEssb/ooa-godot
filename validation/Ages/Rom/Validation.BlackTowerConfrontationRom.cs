@@ -22,10 +22,10 @@ public sealed partial class ValidationRoot
             void Compare()
             {
                 rom.AdvanceWarpPalette(); rom.UpdateGameplay(0, 0, 0xff, ++update); rom.AdvanceCameraPosition();
-                var slots = SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_interactionSlots");
+                var slots = _entities.InteractionSlots;
                 foreach (var actor in _entities.EntityAdapters<BlackTowerConfrontationActor>())
                 {
-                    int address = 0xd040 + slots[actor] * 256;
+                    int address = 0xd040 + slots.RequireIndex(actor) * 256;
                     FailIf(rom[address] == 0 || actor.Id != rom[address + 1] || actor.State != rom[address + 4] ||
                         actor.PrecisePosition != new Vector2(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f) ||
                         actor.ZFixed != unchecked((short)rom.Word(address + 14)) || actor.Node.Visible != ((rom[address + 0x1a] & 0x80) != 0),
@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
                 }
                 foreach (var sword in _entities.EntityAdapters<LinkedSwordRoomEntity>())
                 {
-                    int address = 0xd040 + slots[sword] * 256;
+                    int address = 0xd040 + slots.RequireIndex(sword) * 256;
                     FailIf(sword.Node.Visible != ((rom[address + 0x1a] & 0x80) != 0), $"Ralph linked sword $5e visibility differs update {update}.");
                     sawSword |= sword.Node.Visible;
                 }

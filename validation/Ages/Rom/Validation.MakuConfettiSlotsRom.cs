@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             rom.InitializeLinkGameplay();rom.InitializeLinkWalkingAnimation();rom[0xcd17]=0xd0;
             Vector2 camera=-_transitions.WorldToGameplayScreen(Vector2.Zero);rom[0xffaa]=(byte)camera.Y;rom[0xffac]=(byte)camera.X;
             var parent=new MakuConfettiRoomEntity(_entities,new());_entities.AddEntity(parent);
-            FailIf(_entities.NativeInteractionSlot(parent)!=2,"Native getFreeInteractionSlot must retain reserved slots $d0/$d1.");
+            FailIf(_entities.InteractionSlots.RequireIndex(parent)!=2,"Native getFreeInteractionSlot must retain reserved slots $d0/$d1.");
             rom[0xd240]=1;rom[0xd241]=0x62;
             var sounds=_sound.AttachPlayRequestAudit();int update=0;bool sawFlower=false,sawSparkle=false;
             var checkedDirections=new System.Collections.Generic.HashSet<int>();

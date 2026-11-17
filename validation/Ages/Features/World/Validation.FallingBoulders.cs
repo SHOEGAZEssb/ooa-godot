@@ -202,7 +202,7 @@ public sealed partial class ValidationRoot
                 for (int i = 0; i < 4; i++) _runtimeState.SetWramByte(0xcec0 + i, (byte)(0xa5 + i));
             });
             _entities.AddEntity(stage);
-            _entities.RegisterEnemySlot(stage, 15);
+            _entities.EnemySlots.Bind(stage, 15);
             _entities.AddEntity(new PartMovementScratchProbe(() =>
             {
                 // Literal bank3 SPEED_140 words, after gravity can choose a new angle.

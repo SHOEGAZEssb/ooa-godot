@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed class BombRoomEntity(BombEffect bomb)
     : RoomEntityAdapter<BombEffect>(
-        bomb, bomb.SetTransitionDrawOffset),
+        bomb, bomb.SetTransitionDrawOffset, NativeObjectPool.None),
         IFixedRoomEntity, IBombExplosionRoomEntity, IRoomEntityLifetime, IHeldObjectPositionRoomEntity
 {
     internal BombEffect Bomb => Entity;

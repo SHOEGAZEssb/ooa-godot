@@ -25,9 +25,9 @@ public sealed partial class ValidationRoot
             parent.Initialize(EnemyDatabase.For(AgesGameContent.AssetRoot).ImportedEnemy(0x0c, 0), _currentRoom, floor, _random);
             parent.Health = health;
             var parentOwner = new EnemyAiSlotReservation(parent);
-            _entities.AddEntity(parentOwner); _entities.RegisterEnemySlot(parentOwner, 0);
-            var parts = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_partSlots", flags)!.GetValue(_entities)!;
-            var interactions = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_interactionSlots", flags)!.GetValue(_entities)!;
+            _entities.AddEntity(parentOwner); _entities.EnemySlots.Bind(parentOwner, 0);
+            var parts = _entities.PartSlots;
+            var interactions = _entities.InteractionSlots;
             var rom = new EnemyStatusRom(_currentRoom, _saveData, _random.Calls);
             rom[0xcc0a] = 0x8e; // PART$3a graphics resident; INTERAC$05 common graphics.
             rom[0xd080] = 1; rom[0xd081] = 0x75; rom[0xd084] = 1; rom[0xd0a9] = (byte)health;
@@ -45,14 +45,14 @@ public sealed partial class ValidationRoot
                 }
                 rom[0xcba0] = (byte)(text ? 1 : 0);
                 rom.Update(_entities.FrameCounter, _player.Position);
-                var current = parts.Where(pair => pair.Key.Node is VireProjectile).ToArray();
+                var current = parts.OccupiedSlots().Where(pair => pair.Entity.Node is VireProjectile).ToArray();
                 peak = System.Math.Max(peak, current.Length);
                 int nativeCount = Enumerable.Range(0, 16).Count(slot => rom[0xd0c0 + slot * 256] != 0 && rom[0xd0c1 + slot * 256] == 0x3a);
                 FailIf(current.Length != nativeCount, $"PART$3a sub${subid:x2} HP${health:x2} update{update}: allocation/lifetime {current.Length}/{nativeCount}.");
                 foreach (var pair in current)
                 {
-                    var actor = (VireProjectile)pair.Key.Node;
-                    int p = 0xd0c0 + pair.Value * 256;
+                    var actor = (VireProjectile)pair.Entity.Node;
+                    int p = 0xd0c0 + pair.Index * 256;
                     int timer = (int)typeof(EnemyAnimationPlayer).GetField("_frameCounter", flags)!.GetValue(actor.Animation)!;
                     var xy = new Vector2(rom.Word(p + 12) / 256f, rom.Word(p + 10) / 256f);
                     FailIf(actor.SubId != rom[p + 2] || actor.Var03 != rom[p + 3] || actor.State != rom[p + 4] ||
@@ -64,17 +64,17 @@ public sealed partial class ValidationRoot
                         (actor.InvincibilityCounter & 0xff) != rom[p + 43] || actor.ContactFlags != rom[p + 42] ||
                         actor.SubId == 2 && actor.Var03 == 0 && actor.State >= 1 && actor.Target != new Vector2(rom[p + 49], rom[p + 48]) ||
                         rom.Word(p + 22) != 0xd080 || actor.PuffSlot >= 0 && rom.Word(p + 24) != 0xd040 + actor.PuffSlot * 256,
-                        $"PART$3a sub${subid:x2} HP${health:x2} slot${pair.Value:x2} update{update} batch={batched}: " +
+                        $"PART$3a sub${subid:x2} HP${health:x2} slot${pair.Index:x2} update{update} batch={batched}: " +
                         $"runtime={actor.State}/{actor.Speed}/{actor.Angle}/{actor.Position}, count={actor.Counter1}/{actor.Counter2}, anim={actor.Animation.AnimationIndex}/{timer}, visible={actor.Visible}; " +
                         $"ROM={rom[p + 4]}/{rom[p + 16]}/{rom[p + 9]}/{xy}, count={rom[p + 6]}/{rom[p + 7]}, anim={rom[p + 32]}, visible=${rom[p + 26]:x2}.");
                 }
                 var nativePuffs = Enumerable.Range(2, 14).Where(slot => rom[0xd040 + slot * 256] != 0 && rom[0xd041 + slot * 256] == 5).ToArray();
-                var puffs = interactions.Where(pair => pair.Key.Node is StationaryDebrisEffect).ToArray();
+                var puffs = interactions.OccupiedSlots().Where(pair => pair.Entity.Node is StationaryDebrisEffect).ToArray();
                 FailIf(puffs.Length != nativePuffs.Length, "PART$3a must use the real INTERAC$05 pool and deletion boundary.");
                 foreach (var pair in puffs)
                 {
-                    var puff = (StationaryDebrisEffect)pair.Key.Node;
-                    int p = 0xd040 + pair.Value * 256;
+                    var puff = (StationaryDebrisEffect)pair.Entity.Node;
+                    int p = 0xd040 + pair.Index * 256;
                     FailIf(puff.Position != new Vector2(rom[p + 13], rom[p + 11]) || puff.CurrentParameter != rom[p + 33] ||
                         puff.Visible != ((rom[p + 26] & 0x80) != 0), "PART$3a related puff animation/position/visibility differs.");
                 }
@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
             VireProjectile Spawn(Vector2 position)
             {
                 var actor = _entities.Spawn<VireProjectile>(new VireProjectileSpawn(position, subid, 0, ZHigh: -4));
-                int slot = parts.Single(pair => ReferenceEquals(pair.Key.Node, actor)).Value;
+                int slot = parts.OccupiedSlots().Single(pair => ReferenceEquals(pair.Entity.Node, actor)).Index;
                 int p = 0xd0c0 + slot * 256;
                 rom[p] = 1; rom[p + 1] = 0x3a; rom[p + 2] = (byte)subid;
                 rom[p + 11] = (byte)position.Y; rom[p + 13] = (byte)position.X; rom[p + 15] = 0xfc;
@@ -116,7 +116,7 @@ public sealed partial class ValidationRoot
                 // five-part reservation. Neither retry moves or animates.
                 for (int slot = 2; slot < 16; slot++)
                 {
-                    var owner = new EnemyAiSlotReservation(); _entities.AddEntity(owner); interactions.Add(owner, slot);
+                    var owner = new EnemyAiSlotReservation(); _entities.AddEntity(owner); interactions.Bind(owner, slot);
                     puffReservations.Add((owner, slot));
                 }
                 int guard = 0;
@@ -129,7 +129,7 @@ public sealed partial class ValidationRoot
                 // free slots and the last one is free.
                 for (int slot = 4; slot < 16; slot++)
                 {
-                    var owner = new EnemyAiSlotReservation(); _entities.AddEntity(owner); parts.Add(owner, slot);
+                    var owner = new EnemyAiSlotReservation(); _entities.AddEntity(owner); parts.Bind(owner, slot);
                     reservations.Add((owner, slot)); int p = 0xd0c0 + slot * 256;
                     rom[p] = 1; rom[p + 1] = 0x0a; rom[p + 4] = 1; rom[p + 0x29] = 1;
                 }
@@ -149,17 +149,17 @@ public sealed partial class ValidationRoot
             }
             int limit = subid == 3 ? 250 : 520; // slow double rays can cross the large room.
             int remaining = 0;
-            while (parts.Keys.Any(entity => entity.Node is VireProjectile) && remaining++ < limit) Step();
+            while (parts.OccupiedSlots().Select(slot => slot.Entity).Any(entity => entity.Node is VireProjectile) && remaining++ < limit) Step();
             Step(20); // finish any collision/expiry puffs before slot reuse.
-            FailIf(parts.Keys.Any(entity => entity.Node is VireProjectile) || peak != (subid == 1 ? 2 : subid == 2 ? 6 : 1),
-                $"PART$3a sub${subid:x2} HP${health:x2} batch={batched} must execute its complete source flight/split/expiry lifetime: peak={peak}, remaining={parts.Keys.Count(entity => entity.Node is VireProjectile)}.");
+            FailIf(parts.OccupiedSlots().Select(slot => slot.Entity).Any(entity => entity.Node is VireProjectile) || peak != (subid == 1 ? 2 : subid == 2 ? 6 : 1),
+                $"PART$3a sub${subid:x2} HP${health:x2} batch={batched} must execute its complete source flight/split/expiry lifetime: peak={peak}, remaining={parts.OccupiedSlots().Select(slot => slot.Entity).Count(entity => entity.Node is VireProjectile)}.");
             // Repopulate the freed slot and publish an overlapping sword hit.
             // Its pending signal survives text, then deletes with one puff.
             var repeated = Spawn(floor + launchOffset); Step();
-            var target = parts.Single(pair => ReferenceEquals(pair.Key.Node, repeated));
-            ((ISwordHittableRoomEntity)target.Key).ApplySwordHit(repeated.CollisionBounds, floor, 1,
+            var target = parts.OccupiedSlots().Single(pair => ReferenceEquals(pair.Entity.Node, repeated));
+            ((ISwordHittableRoomEntity)target.Entity).ApplySwordHit(repeated.CollisionBounds, floor, 1,
                 EnemyKnockbackStrength.Low, new List<RoomEntitySpawn>());
-            rom.HitPartWithItem(4, target.Value);
+            rom.HitPartWithItem(4, target.Index);
             text = true; Step(3); FailIf(repeated.Finished || !repeated.PendingCollision, "PART$3a pending item contact must survive text.");
             text = false; Step(); FailIf(!repeated.Finished, "PART$3a sword contact must create a puff and delete on its next eligible handler.");
             Step(24);

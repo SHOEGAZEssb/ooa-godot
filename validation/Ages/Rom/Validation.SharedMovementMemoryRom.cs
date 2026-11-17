@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
                     .CreateOrderedEnemy(database.EnemyHandlers.ResolveHandler(source), source, _currentRoom,
                         initial, 0, 0, EnemyPlacementContext.Unrestricted)
                     ?? throw new InvalidOperationException($"Missing movement-memory ENEMY ${id:x2}.");
-                _entities.RegisterEnemySlot(actor, 1);
+                _entities.EnemySlots.Bind(actor, 1);
             }
             else if (kind == 2)
             {
@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
                     for (int i = 0; i < 4; i++) _runtimeState.SetWramByte(0xcec0 + i, sentinel[i]);
                     staged++;
                 });
-                _entities.RegisterEnemySlot(stage, 0); _entities.AddEntity(stage);
+                _entities.EnemySlots.Bind(stage, 0); _entities.AddEntity(stage);
                 _entities.AddEntity(new PartMovementScratchProbe(() =>
                 {
                     for (int i = 0; i < 4; i++) observed[i] = _runtimeState.ReadWramByte(0xcec0 + i);

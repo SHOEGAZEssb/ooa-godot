@@ -7,6 +7,7 @@ public sealed partial class ValidationRoot
     private void ValidateSmogFullEnemySplit()
     {
         foreach (bool batch in new[] { false, true })
+        foreach (int freeSlots in new[] { 0, 1 })
         for (int repeat = 0; repeat < 2; repeat++)
         {
             LoadValidationRoom(0, 0x60);
@@ -17,7 +18,7 @@ public sealed partial class ValidationRoot
             intro.UpdateIntro(false, _ => { }, (_, _) => { }, _ => { }, () => { }, () => 0);
             typeof(SmogCharacter).GetProperty("Counter2", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(intro, 1);
             var db = new EnemyDatabase(AgesGameContent.AssetRoot);
-            for (int slotIndex = 0; slotIndex < 15; slotIndex++)
+            for (int slotIndex = 0; slotIndex < 15 - freeSlots; slotIndex++)
                 _entities.TryAllocateEnemy(slot =>
                 {
                     var filler = new SmasherCharacter();
@@ -41,14 +42,17 @@ public sealed partial class ValidationRoot
                 FailIf(intro.Counter2 != 1 || writes.Count != 0, "Frozen intro cannot perform unchecked allocation writes.");
                 _entities.TextActiveSource = text;
                 StepGameplayUpdates(1, Vector2.Zero);
-                FailIf(!intro.IsDead || _entities.Entities<SmogCharacter>().Count != 0 ||
-                    _entities.Entities<SmasherCharacter>().Count != 15 || _entities.RoomEnemyCount != 0 ||
-                    !writes.SequenceEqual(new (int, byte)[] { (3,0x7c),(4,1),(3,0x7c),(4,1) }) ||
+                var expectedWrites = freeSlots == 0
+                    ? new (int, byte)[] { (3,0x7c),(4,1),(3,0x7c),(4,1) }
+                    : new (int, byte)[] { (3,0x7c),(4,1) };
+                FailIf(!intro.IsDead || _entities.Entities<SmogCharacter>().Count != freeSlots ||
+                    _entities.Entities<SmasherCharacter>().Count != 15 - freeSlots || _entities.RoomEnemyCount != freeSlots ||
+                    !writes.SequenceEqual(expectedWrites) ||
                     _runtimeState.ReadWramByte(0xc08b) != 72 || _runtimeState.ReadWramByte(0xc08d) != 88 ||
                     _runtimeState.ReadWramByte(0xc08f) != 0,
-                    "Full ENEMY pool must preserve15 fillers, complete intro deletion, and perform both ordered failed-child writes.");
+                    $"Smog intro with {freeSlots} free ENEMY slots must admit children in source order, retain fillers, and write only failed children through $e080.");
                 StepGameplayUpdates(2, Vector2.Zero, batched: batch);
-                FailIf(writes.Count != 4 || _entities.Entities<SmogCharacter>().Count != 0,
+                FailIf(writes.Count != expectedWrites.Length || _entities.Entities<SmogCharacter>().Count != freeSlots,
                     "Deleted intro must not retry failed children when its own slot becomes free.");
             }
             finally

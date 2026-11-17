@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             var seed=_random.CaptureState() with{Rng1=0};_random.RestoreState(seed);
             var session=new ShootingGallerySession();session.BeginBall();
             var ball=_entities.Spawn<ShootingGalleryBall>(new ShootingGalleryBallSpawn(session,new(80,8)));
-            var adapter=_entities.EntityAdapters<ShootingGalleryBallRoomEntity>().Single();int at=0xd0c0+F1Parts[adapter]*256;
+            var adapter=_entities.EntityAdapters<ShootingGalleryBallRoomEntity>().Single();int at=0xd0c0+F1Parts.RequireIndex(adapter)*256;
             var native=new SomariaRom(_saveData,seed,_currentRoom,0,linkX,96)
                 {CompanionDispatchEnabled=true,HostilePartsEnabled=true};
             native.InitializeLinkGameplay();native[0xcd00]=0;native[0xcc6e]=1;native[0xd009]=0xff;
@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
             byte[] observed=new byte[4],expected=new byte[4];int probes=0;
             void Seed(OracleRuntimeState memory){for(int i=0;i<4;i++)memory.SetWramByte(0xcec0+i,(byte)(0xa5+i));}
             var beforeParts=new PartMovementScratchProbe(()=>Seed(_runtimeState));
-            _entities.RegisterEnemySlot(beforeParts,15);_entities.AddEntity(beforeParts);
+            _entities.EnemySlots.Bind(beforeParts,15);_entities.AddEntity(beforeParts);
             _entities.AddEntity(new PartMovementScratchProbe(()=>
             {probes++;for(int i=0;i<4;i++)observed[i]=_runtimeState.ReadWramByte(0xcec0+i);}));
             int updates=0;bool contacted=false,reflected=false;
@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
             FailIf(!contacted||!reflected||!ball.Finished,
                 "Gallery regression must use an actual sword contact, original reflected state and complete flight.");
             session.BeginBall();ball=_entities.Spawn<ShootingGalleryBall>(new ShootingGalleryBallSpawn(session,new(80,8)));
-            adapter=_entities.EntityAdapters<ShootingGalleryBallRoomEntity>().Single();at=0xd0c0+F1Parts[adapter]*256;
+            adapter=_entities.EntityAdapters<ShootingGalleryBallRoomEntity>().Single();at=0xd0c0+F1Parts.RequireIndex(adapter)*256;
             native[at]=1;native[at+1]=0x38;native[at+11]=8;native[at+13]=80;native[0xccd6]=native[0xcfd6]=0;
             updates=0;contacted=reflected=false;
             while(ball.Position.Y<attackY&&!ball.Finished&&updates<120)Step(1);

@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed class RestoredRabbitRoomEntity : RoomCutsceneCommandHost,IRoomEntity,IFixedRoomEntity,
     IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public override RoomEventContext Context {get;}
     private readonly BlackTowerEndingDatabase _data;
     private readonly NayruRescueWarpDatabase _shared;

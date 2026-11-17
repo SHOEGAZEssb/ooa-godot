@@ -13,7 +13,15 @@ internal sealed class PalacePossessionEvent(RoomEventContext context, System.Act
         HasState=true; _resources.CaptureFullScreenFade();
         context.Transitions.BeginNativeWhiteFade(fadeOut,delay);
     }
-    internal void BeginRescue() {HasState=true;context.Transitions.ResetCamera();}
+    internal void CompleteFight(PalacePossessionDatabase data)
+    {
+        context.Entities.Clear();
+        context.Player.ClearNativeItemParents();
+        context.Player.WarpTo(Vector2.Zero,recordSafe:false);
+        HasState=true;
+        context.Transitions.ResetCamera();
+        context.Entities.AddEntity(new PalacePossessionRoomEntity(context.Entities,data,0x6e,0,Vector2.Zero));
+    }
     internal void RequestWarp() { HasState=true; _warpRequested=true; }
     internal void ReleaseForNativeContinuation(bool restoreColor=true){HasState=false;_warpRequested=false;_resources.ReleaseFullScreenFade(restoreColor);}
     internal void AdvanceBeforeObjects()

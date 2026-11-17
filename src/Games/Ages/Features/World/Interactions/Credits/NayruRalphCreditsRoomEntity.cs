@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed class NayruRalphCreditsRoomEntity(RoomEventContext context,BlackTowerEndingDatabase data,int subid,Vector2 position) :
     IRoomEntity,IFixedRoomEntity,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     internal NpcCharacter Actor {get;}=data.Actor(0xdf,subid,position);
     private Vector2 _position=position;
     internal int Subid=>subid;

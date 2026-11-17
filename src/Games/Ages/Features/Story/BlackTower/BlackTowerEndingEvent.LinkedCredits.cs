@@ -36,7 +36,7 @@ internal sealed partial class BlackTowerEndingEvent
                     {
                         BeginCreditsCompanionLink(position);
                         // thing5 retains D (the interaction page), not H=$d0.
-                        Write(AgesWramAddress.wLinkObjectIndex,0xd0+context.Entities.NativeInteractionSlot(loader!));
+                        Write(AgesWramAddress.wLinkObjectIndex,0xd0+context.Entities.InteractionSlots.RequireIndex(loader!));
                     });context.Entities.AddEntity(loader);break;
                 case 0xad:context.Entities.AddEntity(new ZeldaEndingRoomEntity(context,Data,actor.SubId,actor.Position));break;
                 case 0xc1:context.Entities.AddEntity(new CreditsFlyingSpriteRoomEntity(context,Data,actor.Position));break;

@@ -22,7 +22,7 @@ internal sealed class DungeonEntranceRoomEntity : RoomEntityAdapter<Node2D>,
         bool whiteoutEntry,
         Action<int> initializeStaticObjects,
         Action<int, string> triggered)
-        : base(new Node2D { Name = "DungeonEntrance", Visible = false }, static _ => { })
+        : base(new Node2D { Name = "DungeonEntrance", Visible = false }, static _ => { }, NativeObjectPool.Interaction)
     {
         Entity.Position = position;
         _record = record;

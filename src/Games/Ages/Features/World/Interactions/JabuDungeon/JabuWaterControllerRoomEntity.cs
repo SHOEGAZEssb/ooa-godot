@@ -7,6 +7,7 @@ internal sealed partial class JabuWaterControllerRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity,
     IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly OracleSaveData _save;
     private readonly OracleRuntimeState _runtime;
     private readonly Func<byte> _triggers;

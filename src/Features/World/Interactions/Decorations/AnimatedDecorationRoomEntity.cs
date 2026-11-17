@@ -7,12 +7,14 @@ internal abstract partial class AnimatedDecorationRoomEntity : TransitionOffsetN
     private readonly EnemyAnimationPlayer _animation;
     private readonly Vector2? _drawOrigin;
     public Node2D Node => this;
+    public NativeObjectPool NativePool { get; }
 
     protected AnimatedDecorationRoomEntity(string assetRoot, string name, Vector2 position,
-        string sprite, string animation, int tileBase, int palette, Vector2? drawOrigin = null)
+        string sprite, string animation, int tileBase, int palette, NativeObjectPool nativePool, Vector2? drawOrigin = null)
     {
         AssetRoot = assetRoot;
         Name = name;
+        NativePool = nativePool;
         Position = position;
         ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex;
         _drawOrigin = drawOrigin;

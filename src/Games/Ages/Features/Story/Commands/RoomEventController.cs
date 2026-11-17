@@ -275,7 +275,7 @@ public sealed class RoomEventController
         _context.Entities.BindMooshRescue(Get<MooshRescueEvent>());
         _context.Entities.BindRickyGloves(Get<RickyGlovesEvent>());
         _context.Entities.BindMooshGoodbye(Get<MooshGoodbyeEvent>());
-        _context.Entities.BlackTowerAmbiFactory = Get<BlackTowerPossessionEvent>().CreateAmbi;
+        _context.Entities.BlackTowerPossession = Get<BlackTowerPossessionEvent>();
         _context.Entities.ZeldaRescueFactory = Get<ZeldaRescueEvent>().CreatePlaced;
         _context.Entities.RoomOfRitesZeldaFactory = Get<RoomOfRitesZeldaEvent>().CreatePlaced;
         _context.Entities.FinalDungeonEnergyFactory = data => Get<FinalDungeonEntryEvent>().Create(data);
@@ -295,7 +295,6 @@ public sealed class RoomEventController
         };
         _context.Entities.VeranFinalEscape=Get<BlackTowerEndingEvent>().Begin;
         _context.Entities.RoomOfRitesCollapse=Get<BlackTowerEndingEvent>().BeginRoomOfRitesCollapse;
-        _context.Entities.BlackTowerPossessionAftermath = Get<BlackTowerPossessionEvent>().Aftermath;
         Get<BlackTowerPossessionEvent>().BeginEscapeAttempt=Get<BlackTowerEscapeAttemptEvent>().Begin;
         Get<RemoteMakuFifthEssenceEvent>().SpawnTunnelGoron=Get<GoronCaveEvent>().SpawnTunnelGoron;
         _context.Entities.ObjectFellInHole += NotifyObjectFellInHole;
@@ -306,12 +305,9 @@ public sealed class RoomEventController
         var palaceBoot = Get<PalaceBootEvent>();
         _context.Entities.PalaceBootTriggered += palaceBoot.Begin;
         _context.Entities.PalacePassageTriggered += Get<PalacePassageEvent>().Begin;
-        _context.Entities.BeginPalacePossessionFade = Get<PalacePossessionEvent>().Fade;
-        _context.Entities.PalacePossessionPaletteActive = () => Get<PalacePossessionEvent>().PaletteActive;
-        _context.Entities.PalaceRescueTriggered += Get<PalacePossessionEvent>().BeginRescue;
+        _context.Entities.PalacePossession = Get<PalacePossessionEvent>();
         _context.Entities.InitializePirateCaptain = Get<PirateCaptainEvent>().InitializeCaptain;
         _context.Entities.UpdatePirateCaptain = Get<PirateCaptainEvent>().AdvanceInteraction;
-        _context.Entities.NayruRescueWarpTriggered += Get<PalacePossessionEvent>().RequestWarp;
         palaceBoot.PrepareEntrance = () => Get<DekuForestPalaceEvent>().Cancel();
         palaceBoot.AdvanceEntrance = () =>
         {

@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
                         $"ITEM$16 dropped={dropped}: scratch ${0xcec0 + i:x4} differs after the thrown item update.");
                 observations++;
             });
-            _entities.RegisterEnemySlot(observer, 0);
+            _entities.EnemySlots.Bind(observer, 0);
             _entities.AddEntity(observer);
             StepGameplayUpdates(1, dropped ? Vector2.Zero : Vector2.Up, ["attack"], ["attack"], batch);
             var item = _bracelet.LiftedObject!;

@@ -375,7 +375,7 @@ public sealed partial class ValidationRoot
     {
         LoadValidationRoom(record.Group, record.StartRoom);
         var controller = _entities.EntityAdapters<FairyHidingMinigameRoomEntity>().Single();
-        FailIf(controller.State != 0 || _entities.NativeInteractionSlot(controller) != 2 || fairies.Flights.Count != 0,
+        FailIf(controller.State != 0 || _entities.InteractionSlots.RequireIndex(controller) != 2 || fairies.Flights.Count != 0,
             "Room $0:$82 must allocate its leading $6c:$00 in slot $d2 before state0 or children.");
         AdvanceFairiesWoodsFrame();
         FailIf(

@@ -26,8 +26,8 @@ public sealed partial class ValidationRoot
             var free = typeof(RoomEntityManager).GetMethod("FreeEntity",flags)!;
             foreach (var entity in active.Where(entity => entity.Node != main).ToArray())
             { active.Remove(entity); free.Invoke(_entities,[entity]); }
-            var slots = SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_enemySlots");
-            var parts = SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_partSlots");
+            var slots = _entities.EnemySlots;
+            var parts = _entities.PartSlots;
             typeof(Player).GetField("_enemyInvincibilityFrames",flags)!.SetValue(_player,100000f);
             var rom = new EnemyStatusRom(_currentRoom,_saveData,_random.Calls);
             rom[0xcc08] = 0xc8; rom[0xcc0a] = 0xc9; rom[0xcc0c] = 0xca;
@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
             rom[0xcc12] = 0x8f; rom[0xcc14] = 0xa7;
             rom[0xcc39] = 0x0c; // Both boss layers belong to present Mermaid's Cave.
             for (int index = 0; index < shared.Length; index++) rom[0xcfd0+index] = shared[index];
-            int p0 = 0xd080+slots.Single().Value*256;
+            int p0 = 0xd080+slots.OccupiedSlots().Single().Index*256;
             rom[p0] = 1; rom[p0+1] = 0x7d; rom[p0+2] = (byte)main.Record.SubId;
             rom[p0+11] = (byte)main.Position.Y; rom[p0+13] = (byte)main.Position.X;
             var seed = _random.CaptureState(); rom[0xff94] = seed.Rng1; rom[0xff95] = seed.Rng2;
@@ -47,9 +47,9 @@ public sealed partial class ValidationRoot
             void Compare()
             {
                 rom.Update(_entities.FrameCounter,_player.Position);
-                foreach (var pair in slots.Where(pair => pair.Key.Node is OctogonCharacter))
+                foreach (var pair in slots.OccupiedSlots().Where(pair => pair.Entity.Node is OctogonCharacter))
                 {
-                    var actor = (OctogonCharacter)pair.Key.Node; int p = 0xd080+pair.Value*256;
+                    var actor = (OctogonCharacter)pair.Entity.Node; int p = 0xd080+pair.Index*256;
                     ValidateOctogonDrawTexture(actor,rom[p+0x1c]&7,checkedTextures);
                     if (!actor.ShellForm && actor.Visible)
                         ValidateOctogonOamTexture(actor,actor.CurrentDrawTexture,OctogonNativeOam(rom.Word(p+0x1e)),
@@ -63,13 +63,13 @@ public sealed partial class ValidationRoot
                         (actor.InvincibilityCounter&255) != rom[p+43] || actor.TargetIndex != rom[p+48] ||
                         actor.SwimCounter != rom[p+53] || actor.AttackCounter != rom[p+54] ||
                         actor.Visible != ((rom[p+26]&128) != 0) || actor.AnimationParameter != rom[p+33],
-                        $"Octogon room$5:${room:x2} slot${pair.Value:x2} update{update} batch={batched}: " +
+                        $"Octogon room$5:${room:x2} slot${pair.Index:x2} update{update} batch={batched}: " +
                         $"runtime={actor.State:x2}/{actor.Depth}, c={actor.Counter1}/{actor.Counter2}, dir/angle={actor.Direction}/{actor.Angle}, XY={actor.Position}, Z={actor.ZFixed}, speed={actor.Speed}, HP={actor.Health}, target={actor.TargetIndex}, swim/attack={actor.SwimCounter}/{actor.AttackCounter}, anim={actor.AnimationParameter}, visible={actor.Visible}; " +
                         $"ROM={rom[p+4]:x2}/{rom[p+3]}, c={rom[p+6]}/{rom[p+7]}, dir/angle={rom[p+8]}/{rom[p+9]}, XY={xy}, Z={rom.Word(p+14)}, speed={rom[p+16]}, HP={rom[p+41]}, target={rom[p+48]}, swim/attack={rom[p+53]}/{rom[p+54]}, anim={rom[p+33]}, visible=${rom[p+26]:x2}; Link={_player.Position}, health={_inventory.HealthQuarters}, dying={_player.IsDying}, transition={IsTransitioning}, freeze={_entities.RoomEntityFreezeActive()}, text={_dialogue.IsOpen}, disabled={_entities.InitializedObjectsDisabledSource()}, palette={_entities.PaletteFadeActiveSource()}, frame={_entities.FrameCounter}.");
                 }
-                foreach (var pair in parts.Where(pair => pair.Key.Node is OctogonPart))
+                foreach (var pair in parts.OccupiedSlots().Where(pair => pair.Entity.Node is OctogonPart))
                 {
-                    var part = (OctogonPart)pair.Key.Node; int p = 0xd0c0+pair.Value*256; emitted.Add(part.Id);
+                    var part = (OctogonPart)pair.Entity.Node; int p = 0xd0c0+pair.Index*256; emitted.Add(part.Id);
                     FailIf(rom[p] == 0 || part.State != rom[p+4] || part.Counter != rom[p+6] || part.Angle != rom[p+9] ||
                         part.Position != new Vector2(rom.Word(p+12)/256f,rom.Word(p+10)/256f) || (part.ZFixed&0xffff) != rom.Word(p+14) ||
                         part.Speed != rom[p+16] || part.SpeedZ != unchecked((short)rom.Word(p+0x14)) || part.Visible != ((rom[p+26]&128) != 0),
@@ -93,10 +93,10 @@ public sealed partial class ValidationRoot
                 // Native JUST_HIT accelerates the next phase after ten HP of
                 // damage. Resolve the declared sword through its table scan;
                 // the gameplay loop owns the following shell/phase handoff.
-                var body = slots.Single(pair => pair.Key.Node == main);
-                rom.HitWithSword(ItemCollisionType.L1Sword,10,body.Value);
-                ((ILinkSwordStateAwareRoomEntity)body.Key).SetLinkSwordState(SwordActionState.Swing,1);
-                FailIf(!((ISwordHittableRoomEntity)body.Key).ApplySwordHit(main.CollisionBounds,main.Position-Vector2.Right,10,
+                var body = slots.OccupiedSlots().Single(pair => pair.Entity.Node == main);
+                rom.HitWithSword(ItemCollisionType.L1Sword,10,body.Index);
+                ((ILinkSwordStateAwareRoomEntity)body.Entity).SetLinkSwordState(SwordActionState.Swing,1);
+                FailIf(!((ISwordHittableRoomEntity)body.Entity).ApplySwordHit(main.CollisionBounds,main.Position-Vector2.Right,10,
                     EnemyKnockbackStrength.Normal,new List<RoomEntitySpawn>()),"Underwater Octogon must accept the declared ten-HP contact.");
                 Step(400);
             }

@@ -6,6 +6,7 @@ internal sealed partial class DungeonPuzzleChestRoomEntity : Node2D, IRoomEntity
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly DungeonObjectRecord _record;
     private readonly OracleRoomData _room;
     private readonly Func<bool> _conditionMet;

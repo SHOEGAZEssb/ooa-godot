@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
                     $"Sacrifice/revival update{update}: Link={_player.Position}/{rom.Word(0xd00c)/256f},{rom.Word(0xd00a)/256f},visible={_player.Visible}/{rom[0xd01a]:x2},nativeLink={rom[0xd000]:x2}:{rom[0xd001]:x2}:{rom[0xd004]:x2}:{rom[0xd005]:x2},boss={rom[0xd084]:x2},cutscene={nativeCutscene},SVBK={rom[0xff70]:x2}.");
                 for(int slot=0;slot<16;slot++)
                 {
-                    int at=0xd080+slot*256;var entity=_entities.ResolveEnemySlot(slot);
+                    int at=0xd080+slot*256;var entity=_entities.EnemySlots.Resolve(slot);
                     FailIf((entity is GanonRoomEntity or GanonRevivalRoomEntity)!=(rom[at]!=0&&rom[at+1] is 4 or 0x60),$"Revival update{update}: ENEMY slot${slot:x2} admission/lifetime differs.");
                     if(entity is GanonRoomEntity boss)
                     {

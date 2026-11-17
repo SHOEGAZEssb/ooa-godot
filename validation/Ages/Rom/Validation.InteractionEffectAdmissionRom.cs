@@ -3,12 +3,12 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private Dictionary<IRoomEntity, int> InteractionAdmissionPool =>
-        SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_interactionSlots");
+    private InteractionSlotPool InteractionAdmissionPool =>
+        _entities.InteractionSlots;
 
     private void FillInteractionAdmissionPool(SomariaRom native, int free)
     {
-        while (14 - InteractionAdmissionPool.Count > free)
+        while (14 - InteractionAdmissionPool.OccupiedSlots().Count() > free)
         {
             var puff = _entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new(144, 104), SoundId.MusNone));
             int at = 0xd040 + _entities.InteractionSlot(puff) * 256;
@@ -56,12 +56,12 @@ public sealed partial class ValidationRoot
                 FailIf(_entities.InteractionSlot(bubbles.Single()) != (source.Single() >> 8) - 0xd0 ||
                     bubbles.Single().TurnCounter != 4 || bubbles.Single().TurnsRemaining != 5,
                     "Swimming bubble must own the source slot and initialize once in the later interaction pass.");
-            _entities.RetireEntity(InteractionAdmissionPool.First(pair => pair.Key.Node is StationaryDebrisEffect).Key);
+            _entities.RetireEntity(InteractionAdmissionPool.OccupiedSlots().First(pair => pair.Entity.Node is StationaryDebrisEffect).Entity);
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             FailIf(_entities.Entities<SideScrollBubbleRoomEntity>().Count != free,
                 "Released capacity must not retry a failed swimming bubble before Link's reloaded interval expires.");
             _entities.Clear();
-            FailIf(InteractionAdmissionPool.Count != 0, "Bubble cancellation must release every interaction slot.");
+            FailIf(InteractionAdmissionPool.OccupiedSlots().Count() != 0, "Bubble cancellation must release every interaction slot.");
         }
 
         foreach (bool batched in new[] { false, true })
@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
             F1Set(script, "_stage", TingleEventStage.UpgradeAnimation);
             _inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 24, 112);
-            foreach (int slot in InteractionAdmissionPool.Values)
+            foreach (int slot in InteractionAdmissionPool.OccupiedSlots().Select(slot => slot.Index))
             {
                 int at = 0xd040 + slot * 256;
                 native[at] = 1; native[at + 1] = 5; native[at + 2] = 0x80;

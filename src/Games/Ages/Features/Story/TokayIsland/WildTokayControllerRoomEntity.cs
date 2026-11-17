@@ -23,7 +23,7 @@ internal sealed class WildTokayControllerRoomEntity : RoomEntityAdapter<Node2D>,
     private int Read(int address)=>Context.Entities.RuntimeState.ReadWramByte(address);
     private void Write(int address,int value)=>Context.Entities.RuntimeState.SetWramByte(address,(byte)value);
     internal WildTokayControllerRoomEntity(WildTokayGameEvent owner,NpcRecord record)
-        :base(new Node2D{Name="WildTokayController_70",Visible=false},static _=>{})
+        :base(new Node2D{Name="WildTokayController_70",Visible=false},static _=>{}, NativeObjectPool.Interaction)
     {_owner=owner;_record=record;_schedule=new(owner.Database,()=>Context.Entities.NextRandomValue());}
     public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {

@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
             if(scenario==8){actor.Health=1;F1Set(actor,"_deathSequence",true);}
             int animation=state==16||state==17?(angle==24?3:1):state==12?4:state==13?2:6;
             actor.Animation.SetAnimation(animation);
-            var adapter=new KingMoblinRoomEntity(actor);_entities.RegisterEnemySlot(adapter,1);_entities.AddEntity(adapter);
+            var adapter=new KingMoblinRoomEntity(actor);_entities.EnemySlots.Bind(adapter,1);_entities.AddEntity(adapter);
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,0,80,104)
                 {HostileEnemiesEnabled=true,HostilePartsEnabled=true,PostObjectCollisionsEnabled=false};
             native.InitializeLinkGameplay();native[0xcd00]=0;native[0xcc8a]=9;native[AgesWramAddress.wWarpsDisabled]=1;
@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
                 var bomb=new KingMoblinBomb();bomb.Initialize(actor,null);bomb.Position=new(target+.75f,40.25f);
                 F1Set(bomb,"<State>k__BackingField",scenario<5?4:1);F1Set(bomb,"_speed",0x55);
                 F1Set(bomb,"_motion",new CarriedObjectMotion(bomb.Position){ZFixed=0x80});
-                var child=new KingMoblinBombRoomEntity(bomb);F1Parts.Add(child,0);_entities.AddEntity(child);
+                var child=new KingMoblinBombRoomEntity(bomb);F1Parts.Bind(child,0);_entities.AddEntity(child);
                 native[part]=1;native[part+1]=0x3f;native[part+4]=(byte)bomb.State;native[part+16]=0x55;native[part+9]=(byte)actor.Angle;
                 native.Word(part+10,(int)(bomb.Position.Y*256));native.Word(part+12,(int)(bomb.Position.X*256));native.Word(part+14,0x80);
                 native.Word(at+0x18,part);native.Word(part+0x16,at);
@@ -54,9 +54,9 @@ public sealed partial class ValidationRoot
             {
                 for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));
                 if(scenario==7&&!lateWritten){lateWritten=true;_player.SetScriptedCoordinateHigh(horizontal:true,136);}
-            });_entities.RegisterEnemySlot(stage,0);_entities.AddEntity(stage);
+            });_entities.EnemySlots.Bind(stage,0);_entities.AddEntity(stage);
             var after=new PartMovementScratchProbe(observedCapture.Capture);
-            _entities.RegisterEnemySlot(after,15);_entities.AddEntity(after);
+            _entities.EnemySlots.Bind(after,15);_entities.AddEntity(after);
             var sounds=_sound.AttachPlayRequestAudit();
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
             {

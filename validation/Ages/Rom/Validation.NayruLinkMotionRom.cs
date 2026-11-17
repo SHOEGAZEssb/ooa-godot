@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
                 sampledCounter=SomariaPrivate<int>(driver,"_counter"); sampledSubstate=SomariaPrivate<int>(driver,"_substate");
                 for(int i=0;i<4;i++) sampledBytes[i]=_runtimeState.ReadWramByte(0xcec0+i);
             });
-            _entities.RegisterEnemySlot(probe,15); _entities.AddEntity(probe);
+            _entities.EnemySlots.Bind(probe,15); _entities.AddEntity(probe);
             _sound.ClearPlayRequestAudit();
             void Seed() { for(int i=0;i<4;i++) { byte value=(byte)(0xa5+i); native[0xcec0+i]=value; _runtimeState.SetWramByte(0xcec0+i,value); } }
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>

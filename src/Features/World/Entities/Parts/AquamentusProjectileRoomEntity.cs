@@ -6,6 +6,7 @@ internal sealed partial class AquamentusProjectileRoomEntity : TransitionOffsetN
     IRoomEntityLifetime,IPostObjectLinkContactRoomEntity,IObjectCollisionHeightRoomEntity,
     IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze,INativePartHealthRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private const int NativePartId=0x40; // constants/seasons/parts.s: PART_AQUAMENTUS_PROJECTILE.
     private readonly RoomEntityManager _world;
     private readonly EnemyAnimationPlayer _animation;
@@ -35,7 +36,7 @@ internal sealed partial class AquamentusProjectileRoomEntity : TransitionOffsetN
         _animation=new(this,1);_animation.Load(EnemyVisualSource.LoadComposite(visual.Sprites,AssetRoot),visual.Animations,
             visual.TileBase,visual.Palette,sourceGrayscaleInverted:visual.SourceGrayscaleInverted,paletteVariants:[0,1,2,3]);
         _animation.SetAnimation(0);
-        if(_world.ResolveEnemySlot(_parentSlot)?.Node is AquamentusCharacter parent)ZHigh=parent.ZFixed>>8;
+        if(_world.EnemySlots.Resolve(_parentSlot)?.Node is AquamentusCharacter parent)ZHigh=parent.ZFixed>>8;
     }
     internal void BindSlot(int slot)=>_slot=slot;
     public void ClearHealthAndCollision()=>_pendingDelete=true;
@@ -55,7 +56,7 @@ internal sealed partial class AquamentusProjectileRoomEntity : TransitionOffsetN
         {
             if(Counter!=0&&--Counter!=0)return;
             State=2;
-            var parent=_world.ResolveEnemySlot(_parentSlot)?.Node;
+            var parent=_world.EnemySlots.Resolve(_parentSlot)?.Node;
             Position=((parent?.Position??Vector2.Zero).Floor()+new Vector2(240,240)).PosMod(256);
             ZHigh=parent is AquamentusCharacter body?body.ZFixed>>8:0;
             Visible=true;ZIndex=ObjectDrawPriority.FixedHighPriorityZIndex;return;

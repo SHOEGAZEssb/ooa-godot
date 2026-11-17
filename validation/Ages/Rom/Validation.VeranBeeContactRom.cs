@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,4);rom[AgesWramAddress.wDisabledObjects]=4;
             _runtimeState.SetWramByte(AgesWramAddress.wMenuDisabled,0);rom[AgesWramAddress.wMenuDisabled]=0;
             shot=new(_entities,boss.Actor.Data,boss.Slot,boss.Actor.Position,0);_entities.AddEntity(shot);
-            int slot=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_partSlots")[shot];at=0xd0c0+slot*256;
+            int slot=_entities.PartSlots.RequireIndex(shot);at=0xd0c0+slot*256;
             rom[at]=1;rom[at+1]=0x58;rom[at+11]=64;rom[at+13]=120;rom.Word(at+0x16,0xd080);
             for(int count=0;count<24&&!collided;count++)StepGameplayUpdates(1,Vector2.Zero,["attack"],afterUpdate:Compare);
             FailIf(!collided||(level==1)!=(shot.State==3)||_player.HealthQuarters!=(level==1?_inventory.MaxHealthQuarters-4:_inventory.MaxHealthQuarters),
@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,4);rom[AgesWramAddress.wDisabledObjects]=4;
             _runtimeState.SetWramByte(AgesWramAddress.wMenuDisabled,0);rom[AgesWramAddress.wMenuDisabled]=0;
             var data=boss.Actor.Data;shot=new(_entities,data,boss.Slot,boss.Actor.Position,0);_entities.AddEntity(shot);
-            int slot=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_partSlots")[shot];at=0xd0c0+slot*256;
+            int slot=_entities.PartSlots.RequireIndex(shot);at=0xd0c0+slot*256;
             rom[at]=1;rom[at+1]=0x58;rom[at+11]=64;rom[at+13]=120;rom.Word(at+0x16,0xd080);
             StepGameplayUpdates(2,Vector2.Zero,batched:batched,afterUpdate:Compare);
             FailIf(shot.State!=3||shot.Counter!=239,"Body contact must enter the source 240-update restriction and decrement on that same dispatch.");

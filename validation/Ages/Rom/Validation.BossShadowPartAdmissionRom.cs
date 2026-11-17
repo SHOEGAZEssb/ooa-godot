@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Compare);
             if (free == 0)
             {
-                _entities.RetireEntity(_entities.ResolvePartSlot(0)!);
+                _entities.RetireEntity(_entities.PartSlots.Resolve(0)!);
                 for (int i = 0; i < 64; i++) native[0xd0c0 + i] = 0;
                 StepGameplayUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Compare);
                 FailIf(_entities.Entities<BossShadowEffect>().Count != (id == 0x70 ? 0 : 1),

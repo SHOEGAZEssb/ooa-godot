@@ -7,6 +7,7 @@ internal sealed class MonkeyRoomEntity : CutsceneCommandHost, IRoomEntity, IFixe
     IRoomEntityLifetime, IPlayerInteractable, IRoomBlocker, IObjectCollisionHeightRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly DungeonObjectRecord _record;
     private readonly MonkeyDatabase _data;
     private readonly RoomEntityManager _owner;

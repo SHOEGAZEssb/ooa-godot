@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
             parent.Actor.Flags |= 5; rom[0xd0b2 + parent.Slot * 256] |= 5;
             Step(30);
             shot = _entities.EntityAdapters<TwinrovaProjectileRoomEntity>().Single();
-            int partSlot = Enumerable.Range(0, 16).Single(slot => ReferenceEquals(_entities.ResolvePartSlot(slot), shot));
+            int partSlot = Enumerable.Range(0, 16).Single(slot => ReferenceEquals(_entities.PartSlots.Resolve(slot), shot));
             partAt = 0xd0c0 + partSlot * 256;
             if (critical)
             {

@@ -12,6 +12,7 @@ internal sealed partial class RotatableSeedThingRoomEntity :
     ISeedPreMovementCollisionTarget, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly DungeonMechanicDatabaseRecord _record;
     private readonly OracleRuntimeState _runtime;
     private readonly EnemyAnimationPlayer _animation;

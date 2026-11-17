@@ -8,6 +8,7 @@ internal sealed partial class MovingSideScrollPlatformRoomEntity :
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly MovingSideScrollPlatformRecord _record;
     private Vector2 _precisePosition;
     private int _commandIndex;

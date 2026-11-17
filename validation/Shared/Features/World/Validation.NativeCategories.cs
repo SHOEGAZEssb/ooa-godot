@@ -1,0 +1,69 @@
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private void ValidateNativeCategories()
+    {
+        var contract = typeof(IRoomEntity).GetProperty(nameof(IRoomEntity.NativePool))!.GetMethod!;
+        foreach (var type in typeof(IRoomEntity).Assembly.GetTypes().Where(type =>
+            type.IsClass && !type.ContainsGenericParameters && typeof(IRoomEntity).IsAssignableFrom(type)))
+        {
+            // A subclass property must not silently leave an inherited interface default in use.
+            if (type.GetProperty(nameof(IRoomEntity.NativePool))?.GetMethod is not { } getter) continue;
+            var mapping = type.GetInterfaceMap(typeof(IRoomEntity));
+            int index = Array.IndexOf(mapping.InterfaceMethods, contract);
+            FailIf(index < 0 || mapping.TargetMethods[index] != getter,
+                $"{type.Name}: the native category declaration must be the getter used through IRoomEntity.");
+        }
+        foreach (bool batched in new[] { false, true })
+        {
+            LoadValidationRoom(0, 0x60); _entities.Clear();
+            _player.BeginCutsceneControl();
+            var trace = new List<string>();
+            var puff = new StationaryDebrisEffect();
+            puff.Initialize(AgesGameContent.AssetRoot, new(80, 64), SoundId.MusNone);
+            var logical = new NativeCategoryProbe(NativeObjectPool.None, () => trace.Add("L"), puff);
+            var interaction = new NativeCategoryProbe(NativeObjectPool.Interaction, () => trace.Add("I"));
+            var part = new NativeCategoryProbe(NativeObjectPool.Part, () => trace.Add("P"));
+            var enemy = new NativeCategoryProbe(NativeObjectPool.Enemy, () => trace.Add("E"));
+            var nativeEnemy = new EnemySlotLifetimeProbe();
+            _entities.AddEntity(logical); _entities.AddEntity(interaction); _entities.AddEntity(part);
+            _entities.AddEntity(nativeEnemy); _entities.AddEntity(enemy);
+            FailIf(_entities.InteractionSlots.IndexOf(logical) != -1 ||
+                _entities.InteractionSlots.RequireIndex(interaction) != 2 || _entities.PartSlots.RequireIndex(part) != 0 ||
+                _entities.EnemySlots.IndexOf(nativeEnemy) != 0 || _entities.EnemySlots.IndexOf(enemy) != 1 ||
+                _entities.RoomEnemyCount != 0,
+                "Native declaration must allocate without a presenter or count capability; a PUFF presenter alone must not allocate an INTERACTION.");
+            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            FailIf(string.Join(',', trace) != "E,P,I,L",
+                "Declared native objects must run in ENEMY/PART/INTERACTION order before logical owners.");
+
+            // A bound source page remains authoritative even for a logical observer.
+            _entities.Clear(); trace.Clear();
+            var bound = new NativeCategoryProbe(NativeObjectPool.None, () => trace.Add("B"));
+            _entities.PartSlots.Bind(bound, 3); _entities.AddEntity(bound);
+            _entities.AddEntity(new NativeCategoryProbe(NativeObjectPool.Interaction, () => trace.Add("I")));
+            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            FailIf(string.Join(',', trace) != "B,I" || _entities.PartSlots.RequireIndex(bound) != 3,
+                "Physical source membership must retain dispatch precedence over the ordinary allocation declaration.");
+
+            _entities.Clear();
+            foreach (var (pool, capacity) in new[] {
+                (NativeObjectPool.Enemy, 16), (NativeObjectPool.Part, 16), (NativeObjectPool.Interaction, 14) })
+            {
+                for (int index = 0; index < capacity; index++) _entities.AddEntity(new NativeCategoryProbe(pool));
+                bool rejected = false;
+                try { _entities.AddEntity(new NativeCategoryProbe(pool)); }
+                catch (InvalidOperationException) { rejected = true; }
+                FailIf(!rejected, $"Declared {pool} objects must reject an exhausted native pool.");
+            }
+            var observer = new NativeCategoryProbe(NativeObjectPool.None);
+            _entities.AddEntity(observer);
+            FailIf(_entities.EnemySlotAvailable || _entities.PartSlotAvailable || _entities.InteractionSlotAvailable ||
+                _entities.EnemySlots.IndexOf(observer) >= 0 || _entities.PartSlots.IndexOf(observer) >= 0 ||
+                _entities.InteractionSlots.IndexOf(observer) >= 0 || _entities.RoomEnemyCount != 0,
+                "Logical owners must remain independent of exhausted native pools and room enemy counts.");
+            _entities.Clear(); _player.EndCutsceneControl();
+        }
+    }
+}

@@ -6,6 +6,7 @@ namespace Oracles;
 internal sealed class KissHeartRoomEntity(BlackTowerEndingDatabase data,int subid,Vector2 position) :
     IRoomEntity,IFixedRoomEntity,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly NpcCharacter _actor=data.Actor(0xb7,subid,position.Floor());
     internal int Subid=>subid;
     internal int State {get;private set;}

@@ -262,6 +262,12 @@ actors coordinated by one source sequence share an event owner; independent
 dialogues, trades, room-entry scripts, and minigames remain separate even when
 they reuse one imported database or live in adjacent rooms.
 
+Native fight-to-cutscene handoffs belong to the receiving event. That event
+orders actor retirement, Link placement, camera reset and successor creation
+through the existing runtime owners. Entity factories bind these owners and
+construct actors; source-specific allocation-failure writes and terrain rules
+belong to the consuming feature, not factory callbacks.
+
 Retained state does not implicitly grant exclusive update priority. A composite
 event explicitly owns its children's dispatch, including dialogue updates;
 uncoordinated active owners fail with room and event diagnostics. Events expose

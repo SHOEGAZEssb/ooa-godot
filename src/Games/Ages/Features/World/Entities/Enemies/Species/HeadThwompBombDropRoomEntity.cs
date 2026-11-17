@@ -21,7 +21,7 @@ internal sealed class HeadThwompBombDropRoomEntity : RoomEntityAdapter<Node2D>,
 
     internal HeadThwompBombDropRoomEntity(OracleRoomData room, OracleRandom random,
         Func<ItemDropEffect?> drop, Vector2 position, OracleRuntimeState memory)
-        : base(new Node2D { Name = "HeadThwompBombDropper_40", Visible = false }, static _ => { })
+        : base(new Node2D { Name = "HeadThwompBombDropper_40", Visible = false }, static _ => { }, NativeObjectPool.Part)
     {
         _room = room; _random = random; _drop = drop; _memory = memory;
         _position = OracleObjectMovement.Shared.PositionFromPixels(position.Floor());

@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
             native[0xc646] = 0; native[0xd124] = 0;
             int visits = 0, observedCounter = -1;
             var probe = new PartMovementScratchProbe(() => observedCounter = _runtimeState.ReadWramByte(0xd120));
-            _entities.RegisterEnemySlot(probe, 15); _entities.AddEntity(probe);
+            _entities.EnemySlots.Bind(probe, 15); _entities.AddEntity(probe);
             void Step(int count = 1)
             {
                 StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>

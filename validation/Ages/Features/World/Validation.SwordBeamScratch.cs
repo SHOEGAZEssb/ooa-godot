@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
                         $"ITEM$27 direction {direction:x2} scratch ${0xcec0 + i:x4} differs before the enemy pass.");
                 observations++;
             });
-            _entities.RegisterEnemySlot(observer, 0);
+            _entities.EnemySlots.Bind(observer, 0);
             _entities.AddEntity(observer);
             StepGameplayUpdates(1, Vector2.Zero, batched: batch);
             FailIf(!beam.Initialized || beam.Position != start.Value, "Sword-beam setup must not move or publish velocity.");

@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
             for (int slot = ids.Length - 1; slot >= 0; slot--)
             {
                 actors[slot] = CreateInitializationRngEnemy(ids[slot], slot);
-                _entities.RegisterEnemySlot(actors[slot], slot); _entities.AddEntity(actors[slot]);
+                _entities.EnemySlots.Bind(actors[slot], slot); _entities.AddEntity(actors[slot]);
                 int at = 0xd080 + slot * 256;
                 native[at] = 1; native[at + 1] = (byte)ids[slot];
                 native[at + 11] = 40; native[at + 13] = 120;
@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
             F8Setup();
             var seed = _random.CaptureState();
             var actor = CreateInitializationRngEnemy(id, 0);
-            _entities.RegisterEnemySlot(actor, 0); _entities.AddEntity(actor);
+            _entities.EnemySlots.Bind(actor, 0); _entities.AddEntity(actor);
             var native = F8Native(id, 0, 0);
             var preload = (IScreenTransitionPreloadRoomEntity)actor;
             var spawns = new List<RoomEntitySpawn>();

@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class TimePortalRoomEntity(TimePortal portal, Action<TimePortal> entered)
-    : RoomEntityAdapter<TimePortal>(portal, portal.SetTransitionDrawOffset),
+    : RoomEntityAdapter<TimePortal>(portal, portal.SetTransitionDrawOffset, NativeObjectPool.None),
         IFixedRoomEntity, ILinkContactEntity,
         IUpdatesDuringDialogueRoomEntity, IRoomEntityLifetime,
         IScreenTransitionPreloadRoomEntity, IUpdatesDuringRoomEntityFreeze

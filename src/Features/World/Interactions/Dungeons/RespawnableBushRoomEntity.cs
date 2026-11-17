@@ -13,6 +13,7 @@ internal sealed partial class RespawnableBushRoomEntity : Node2D,
     IPostObjectItemCollisionRoomEntity, IUpdatesDuringDialogueRoomEntity,
     IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly int _packedPosition;
     private readonly int _dropSubId;
     private readonly OracleRoomData _room;

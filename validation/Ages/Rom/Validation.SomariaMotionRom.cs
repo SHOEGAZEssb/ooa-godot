@@ -231,7 +231,7 @@ public sealed partial class ValidationRoot
                 for (int index = 0; index < 4; index++)
                     enemyPhaseVelocity[index] = _runtimeState.ReadWramByte(AgesWramAddress.wTmpcec0 + index);
             });
-            _entities.RegisterEnemySlot(observer,0); _entities.AddEntity(observer);
+            _entities.EnemySlots.Bind(observer,0); _entities.AddEntity(observer);
             void Step(int count, int angle = 0xff, int held = 0, int pressed = 0) =>
                 StepSomariaMotionRom(rom, count, batched, angle, held, pressed, () =>
                 {

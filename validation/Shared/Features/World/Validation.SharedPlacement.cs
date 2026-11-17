@@ -45,8 +45,7 @@ public sealed partial class ValidationRoot
                 (0,0,0,0,0,0xff),(0,0,2,0,0,0xff),(1,0,0,0,0,0xff),(1,4,0,0,0,0xff),
                 (0,2,0,0,0,0xff),(0,1,2,0,0,0xff),(0,0,0,16,0,0xff),(0,0,0,15,0,0xff),
                 (0,0,0,0,1,1),(0,0,0,0,2,4),(0,0,0,0,7,0x80),(0,0,0,0,0,0)];
-            var slots=SomariaPrivate<Dictionary<IRoomEntity,int>>(entities,"_enemySlots");
-            var reserved=SomariaPrivate<HashSet<int>>(entities,"_reservedEnemySlots");
+            var slots=entities.EnemySlots;
             int cases=0;
             for (int context=0; context<contexts.Length; context++)
             foreach (var scenario in scenarios)
@@ -73,7 +72,7 @@ public sealed partial class ValidationRoot
                 native[0xcec9]=(byte)scenario.Killed;
                 for (int slot=0; slot<scenario.Occupied; slot++)
                 {
-                    entities.RegisterEnemySlot(null,slot);
+                    entities.EnemySlots.Bind(null,slot);
                     // Initialized dummy slots remain frozen; no native handler is replaced.
                     native[0xd080+slot*256]=1; native[0xd084+slot*256]=8;
                 }
@@ -98,15 +97,15 @@ public sealed partial class ValidationRoot
                     FailIf(rng.Rng1!=native[0xff94] || rng.Rng2!=native[0xff95] || rng.Calls!=native.RandomCalls,
                         source+$": placement/dispatch changed native RNG order: initialized={initialized}, " +
                         $"rng={rng.Rng1:x2},{rng.Rng2:x2}/{native[0xff94]:x2},{native[0xff95]:x2}, calls={rng.Calls}/{native.RandomCalls}, mask=${memory.ReadField("wDisabledObjects"):x2}, " +
-                        $"states={string.Join(',',slots.Select(pair=>$"{pair.Value}:{((EnemyCharacter)pair.Key.PresentationNode!).InitializationPending}/{native[0xd084+pair.Value*256]:x2}"))}.");
+                        $"states={string.Join(',',slots.OccupiedSlots().Select(pair=>$"{pair.Index}:{((EnemyCharacter)pair.Entity.PresentationNode!).InitializationPending}/{native[0xd084+pair.Index*256]:x2}"))}.");
                     for (int slot=0; slot<16; slot++)
                     {
                         int at=0xd080+slot*256;
-                        FailIf(reserved.Contains(slot)!=(native[at]!=0),source+$": physical enemy slot${slot:x2} differs.");
-                        var pair=slots.FirstOrDefault(pair=>pair.Value==slot);
-                        if (pair.Key is null) continue;
-                        var actor=(EnemyCharacter)pair.Key.PresentationNode!;
-                        int index=(int)pair.Key.GetType().GetProperty("KillableEnemyIndex",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(pair.Key)!;
+                        FailIf(slots.IsReserved(slot)!=(native[at]!=0),source+$": physical enemy slot${slot:x2} differs.");
+                        var entity=slots.At(slot);
+                        if (entity is null) continue;
+                        var actor=(EnemyCharacter)entity.PresentationNode!;
+                        int index=(int)entity.GetType().GetProperty("KillableEnemyIndex",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(entity)!;
                         FailIf(native[at]!=(1|(index<<4)) || actor.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f),
                             source+$": enemy slot${slot:x2} kill index or declared/random XY differs.");
                         if (!initialized) continue;

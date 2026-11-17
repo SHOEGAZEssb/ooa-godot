@@ -96,7 +96,7 @@ public sealed partial class RoomEntityManager : IDisposable
             ((flags & TilesetFlags.Past) == 0) != _saveData.IsLinkedGame ||
             room.Id != _saveData.ReadField("wPirateShipRoom") ||
             ReservedPushBlock is { Active: true } ||
-            _interactionSlots.Any(pair => pair.Value == 1 && pair.Key is not IRoomEntityLifetime { Finished: true })) return;
+            InteractionSlots.Resolve(1) is not null) return;
         var data = PirateShipDatabase.Shared;
         AddEntity(new PirateShipRoomEntity(this, data.Ship(room.Group, room.Id, 0,
             _saveData.ReadField("wPirateShipY"), _saveData.ReadField("wPirateShipX"))));
@@ -107,14 +107,14 @@ public sealed partial class RoomEntityManager : IDisposable
         _activeEntities.OfType<DarkRoomHandlerRoomEntity>().Any(handler => handler.State.FadeActive);
     internal bool TryCreateSynchronizedBlock(byte position,int angle)
     {
-        if (FindFreeInteractionSlot() < 0) return false;
+        if (InteractionSlots.FindFree() < 0) return false;
         var actor = (ReservedPushBlock ?? throw new InvalidOperationException("INTERAC $bd has no reserved $14 owner."))
             .CreateSynchronizedController();
         actor.Name = $"SynchronizedPushBlock_{position:x2}";
         AddEntity(new SynchronizedPushBlockRoomEntity(actor,position,angle,() => _inventory?.BraceletLevel ?? 0));
         return true;
     }
-    private readonly Dictionary<IRoomEntity, int> _enemySlots = new();
+    internal EnemySlotPool EnemySlots { get; } = new();
     private readonly DynamicItemSlotPool _dynamicItems = new();
     internal bool DynamicItemSlotAvailable => _dynamicItems.FindFree() >= 0;
     internal int DynamicItemSlotOf(IRoomEntity entity) => _dynamicItems.SlotOf(entity);
@@ -150,50 +150,15 @@ public sealed partial class RoomEntityManager : IDisposable
         BoomerangItem boomerang => boomerang.State == 0,
         _ => false
     };
-    private readonly HashSet<int> _reservedEnemySlots = new();
-    private readonly HashSet<int> _unownedOutgoingEnemySlots = new();
-    private readonly byte[] _deletedEnemyCounter1 = new byte[16];
     private readonly HashSet<IRoomEntity> _updatedEntitiesThisFrame = new();
     private readonly HashSet<IRoomEntity> _specialObjectsUpdatedBeforePlayer = new();
     private bool _specialObjectPassVisited, _nativeEntityWalkActive;
     internal bool ReconstructingDebugObjects { get; private set; }
     private TimeWarpLandingDatabase? _companionSolidPositions;
 
-    internal void RegisterEnemySlot(IRoomEntity? entity, int slot)
-    {
-        if (slot is < 0 or >= 16 || _reservedEnemySlots.Contains(slot))
-            throw new InvalidOperationException($"getFreeEnemySlot: duplicate or invalid enemy slot ${slot:x2}.");
-        if (_deletedEnemyCounter1[slot] != 0)
-        {
-            if (entity is not INativeEnemyCounter1RoomEntity counter)
-                throw new NotSupportedException($"ENEMY slot ${slot:x2} retains counter1=${_deletedEnemyCounter1[slot]:x2} " +
-                    $"from fireballShooter_state9 after enemyDelete; {entity?.GetType().Name ?? "unsupported enemy"} does not represent that initial byte.");
-            counter.Counter1 = _deletedEnemyCounter1[slot];
-            _deletedEnemyCounter1[slot] = 0;
-        }
-        _reservedEnemySlots.Add(slot);
-        if (entity is not null)
-        {
-            _enemySlots.Add(entity, slot);
-            if (entity is INativeEnemySlotRoomEntity native) native.BindEnemySlot(slot, ResolveEnemySlot);
-        }
-    }
-
-    internal IRoomEntity? ResolveEnemySlot(int slot)
-    {
-        var entity = _enemySlots.FirstOrDefault(pair => pair.Value == slot).Key;
-        return entity is IRoomEntityLifetime { Finished: true } ? null : entity;
-    }
-
-    internal IRoomEntity? ResolvePartSlot(int slot)
-    {
-        var entity = _partSlots.FirstOrDefault(pair => pair.Value == slot).Key;
-        return entity is IRoomEntityLifetime { Finished: true } ? null : entity;
-    }
-
     internal BombchuTarget? BombchuTargetAt(int slot, bool requireVisible = false)
     {
-        IRoomEntity? entity = ResolveEnemySlot(slot);
+        IRoomEntity? entity = EnemySlots.Resolve(slot);
         if (entity is null) return null;
         // Scan checks visibility before reading the ID/health/radii. Invisible
         // ENEMY$59 producers never require a target projection for capture.
@@ -204,9 +169,6 @@ public sealed partial class RoomEntityManager : IDisposable
                 $"${_roomForActiveEntities.Group:x1}:${_roomForActiveEntities.Id:x2} ({entity.GetType().Name}) has no native ID/health/radius owner.");
     }
 
-    internal int FindFreeEnemySlot() => Enumerable.Range(0,16)
-        .FirstOrDefault(slot => !_reservedEnemySlots.Contains(slot), -1);
-
     internal bool MaplePresent() => _activeEntities.Any(
         entity => entity is MapleEncounterRoomEntity { Finished: false });
 
@@ -214,16 +176,11 @@ public sealed partial class RoomEntityManager : IDisposable
     // later slot freed during this pass cannot satisfy an earlier request.
     internal IRoomEntity? TryAllocateEnemy(Func<int, IRoomEntity> create)
     {
-        for (int slot = 0; slot < 16; slot++)
-        {
-            if (_reservedEnemySlots.Contains(slot))
-                continue;
-            IRoomEntity entity = create(slot);
-            RegisterEnemySlot(entity, slot);
-            AddEntity(entity);
-            return entity;
-        }
-        return null;
+        int slot = EnemySlots.FindFree();
+        if (slot < 0) return null;
+        IRoomEntity entity = create(slot);
+        EnemySlots.Bind(entity, slot);
+        return AddEntity(entity);
     }
     internal bool TryCreateEnemy(RoomEntitySpawn spawn) => TryCreateEnemyEntity(spawn) is not null;
 
@@ -234,16 +191,13 @@ public sealed partial class RoomEntityManager : IDisposable
         // wNumEnemies. The parent's slot remains occupied during this scan.
         if (parent.Slot == 15)
             throw new NotSupportedException("twinrova_state10@substate7: parent $df80 scans outside the native enemy pool at $e080.");
-        for (int slot = parent.Slot + 1; slot < 16; slot++)
-        {
-            if (_reservedEnemySlots.Contains(slot)) continue;
-            byte count = (byte)RoomEnemyCount;
-            var merged = new MergedTwinrovaRoomEntity(new(parent.World, parent.Position, parent.ZFixed));
-            RegisterEnemySlot(merged, slot); AddEntity(merged);
-            RuntimeState.SetField("wLoadedTreeGfxIndex", 1);
-            parent.DeleteNative(); SetNativeRoomEnemyCount(count);
-            return;
-        }
+        int slot = EnemySlots.FindFree(parent.Slot + 1);
+        if (slot < 0) return;
+        byte count = (byte)RoomEnemyCount;
+        var merged = new MergedTwinrovaRoomEntity(new(parent.World, parent.Position, parent.ZFixed));
+        EnemySlots.Bind(merged, slot); AddEntity(merged);
+        RuntimeState.SetField("wLoadedTreeGfxIndex", 1);
+        parent.DeleteNative(); SetNativeRoomEnemyCount(count);
     }
 
     private IRoomEntity? TryCreateEnemyEntity(RoomEntitySpawn spawn) =>
@@ -272,11 +226,7 @@ public sealed partial class RoomEntityManager : IDisposable
     internal event Action? WallRetractionTriggered;
     internal event Action? PalaceBootTriggered;
     internal event Action? PalacePassageTriggered;
-    internal event Action? PalaceRescueTriggered;
-    internal event Action? NayruRescueWarpTriggered;
-    internal Action<bool,int> BeginPalacePossessionFade { get; set; } = null!;
     internal Func<NpcRecord, IRoomEntity>? BlackTowerRalphFactory { get; set; }
-    internal Func<NpcRecord, IRoomEntity>? BlackTowerAmbiFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? ZeldaRescueFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? RoomOfRitesZeldaFactory { get; set; }
     internal Func<FinalDungeonEntryDatabase, IRoomEntity>? FinalDungeonEnergyFactory { get; set; }
@@ -289,29 +239,6 @@ public sealed partial class RoomEntityManager : IDisposable
     internal Action<TwinrovaCharacter>? TwinrovaMerged { get; set; }
     internal Action? VeranFinalEscape {get;set;}
     internal Action? RoomOfRitesCollapse {get;set;}
-    internal Action? BlackTowerPossessionAftermath { get; set; }
-    internal Func<bool> PalacePossessionPaletteActive { get; set; } = null!;
-    internal void RequestNayruRescueWarp() => NayruRescueWarpTriggered?.Invoke();
-    internal void CompletePalacePossessionFight(Player player)
-    {
-        Clear(); player.ClearNativeItemParents(); player.WarpTo(Vector2.Zero,recordSafe:false);
-        PalaceRescueTriggered?.Invoke(); AddPalaceRescueActor();
-    }
-    internal void CompleteBlackTowerPossessionFight(Player player)
-    {
-        Clear(); player.ClearNativeItemParents(); player.WarpTo(new(0x78,0x58),recordSafe:false);
-        BlackTowerPossessionAftermath?.Invoke();
-        TryCreatePalacePossessionEnemy(new(0x78,0x48),3);
-        SetNativeRoomEnemyCount(1);
-    }
-    internal bool TryResumeBlackTowerAmbi(Vector2 position)
-    {
-        if (!InteractionSlotAvailable) return false;
-        var record=new NpcRecord(4,0xfc,0x4d,7,(int)position.Y,(int)position.X,0,0,"",0,0,0,false,"","","","","",NpcImplementationClassification.EventOwned);
-        AddEntity(BlackTowerAmbiFactory?.Invoke(record) ?? throw new InvalidOperationException("veranPossessionBoss.s: Ambi $4d:$07 requires its Black Tower event owner."));
-        RuntimeState.SetField("wLoadedTreeGfxIndex",1);
-        return true;
-    }
     internal IRoomEntity? TryCreateExclamation(Vector2 position,int duration) =>
         TryCreateInteractionEntity(new ExclamationMarkSpawn(position,Duration:duration));
     internal void RequestPalacePassage() => PalacePassageTriggered?.Invoke();
@@ -380,15 +307,12 @@ public sealed partial class RoomEntityManager : IDisposable
     private readonly List<IRoomEntity> _activeEntities = new();
     private readonly List<IRoomEntity> _outgoingEntities = new();
     private readonly List<RoomEntitySpawn> _pendingSpawns = new();
-    private readonly Dictionary<IRoomEntity, int> _partSlots = new();
+    internal PartSlotPool PartSlots { get; } = new();
     // enemyCreateDeathPuff leaves wNumEnemies unreleased if PART allocation
     // fails. No live entity then owns that count; room loading clears it.
     private int _unreleasedEnemyCounts;
     private int _enemyCountOffset;
-    private readonly Dictionary<IRoomEntity, int> _interactionSlots = new();
-    // Writes to disabled interaction pages survive getFreeInteractionSlot,
-    // which only sets enabled. Transfer ownership to the next live actor.
-    private readonly byte[] _inactiveInteractionCounter2 = new byte[16];
+    internal InteractionSlotPool InteractionSlots { get; } = new();
     private readonly Dictionary<NpcCharacter, INpcTalkLifecycle>
         _npcTalkLifecycles = new(ReferenceEqualityComparer.Instance);
     private Warp? _pendingRoomWarp;
@@ -548,7 +472,7 @@ public sealed partial class RoomEntityManager : IDisposable
                 if (source.TryGetReservedBraceletCollision(out var collision))
                     ApplyThrownObjectHit(collision.Bounds, collision.Z, collision.Radius, collision.Damage);
             foreach (var entity in _activeEntities.OrderBy(EntityPhase)
-                .ThenBy(entity => _enemySlots.TryGetValue(entity, out int slot) ? slot : _partSlots.GetValueOrDefault(entity, 16)).ToArray())
+                .ThenBy(entity => EnemySlots.IndexOf(entity) is var slot && slot >= 0 ? slot : (PartSlots.IndexOf(entity) is var partSlot && partSlot >= 0 ? partSlot : 16)).ToArray())
             {
                 if (_postObjectMeleeHits.TryGetValue(entity, out var melee) && melee()) continue;
                 // ITEM_SHOVEL retains the reserved weapon child for four
@@ -702,7 +626,7 @@ public sealed partial class RoomEntityManager : IDisposable
     internal Vector2 ToScreen(Vector2 position) => WorldToScreen(position);
     internal byte ActiveRoomDefeatBitset => _recentEnemyDefeats.ActiveRoomBitset;
     internal bool ScreenIsShaking => _screenShakeCounter != 0 || _horizontalScreenShakeCounter != 0;
-    internal bool CanAllocateEnemies(int count) => _reservedEnemySlots.Count <= 16 - count;
+    internal bool CanAllocateEnemies(int count) => EnemySlots.ReservedCount <= 16 - count;
     internal bool IsOutgoingEntity(IRoomEntity entity) => _outgoingEntities.Contains(entity);
 
     internal bool ActiveRoomHasFlag(OracleSaveData? saveData, byte flag) =>
@@ -939,16 +863,18 @@ public sealed partial class RoomEntityManager : IDisposable
         bool retainReservedInteractions = false)
     {
         // cutscene05 marks ordinary interactions $02, preserving enabled $03 slots across room-pack reloads.
-        var retained = retainReservedInteractions ? _interactionSlots.Where(pair => pair.Value != 0 &&
-            pair.Key is not IRoomEntityLifetime { Finished: true } &&
-            (_runtimeState.ReadWramByte(((0xd0 + pair.Value) << 8) | 0x40) & 3) == 3)
-            .Select(pair => pair.Key).ToArray() : [];
-        foreach (var entity in retained) { _activeEntities.Remove(entity); _outgoingEntities.Remove(entity); }
+        var retained = retainReservedInteractions ? InteractionSlots.OccupiedSlots().Where(slot => slot.Index != 0 &&
+            slot.Entity is not IRoomEntityLifetime { Finished: true } &&
+            (_runtimeState.ReadWramByte(((0xd0 + slot.Index) << 8) | 0x40) & 3) == 3).ToArray() : [];
+        foreach (var slot in retained) { _activeEntities.Remove(slot.Entity); _outgoingEntities.Remove(slot.Entity); }
         Clear();
         _roomForActiveEntities = room;
-        _activeEntities.AddRange(retained);
-        foreach (var entity in retained)
-            if (entity is IScrollPersistentRoomEntity persistent) persistent.EnterRoom(room);
+        foreach (var slot in retained)
+        {
+            InteractionSlots.Bind(slot.Entity,slot.Index);
+            _activeEntities.Add(slot.Entity);
+            if (slot.Entity is IScrollPersistentRoomEntity persistent) persistent.EnterRoom(room);
+        }
         AddRoomEntities(group, room, placementContext);
     }
 
@@ -999,9 +925,7 @@ public sealed partial class RoomEntityManager : IDisposable
         // outgoing tileset is outdoors. Warp/direct loads bypass this path.
         _factory.UpdateSeedTreeRefillState(group, room.Id);
         ClearEntities(_outgoingEntities);
-        _reservedEnemySlots.ExceptWith(_unownedOutgoingEnemySlots);
-        _unownedOutgoingEnemySlots.Clear();
-        _unownedOutgoingEnemySlots.UnionWith(_reservedEnemySlots.Except(_enemySlots.Values));
+        EnemySlots.BeginScroll();
         _outgoingEntities.AddRange(_activeEntities);
         _activeEntities.Clear();
         _grabbableObjects.Clear();
@@ -1061,8 +985,7 @@ public sealed partial class RoomEntityManager : IDisposable
             entity.SetTransitionDrawOffset(Vector2.Zero);
         _screenTransitionActive = false;
         _incomingTransitionDrawOffset = Vector2.Zero;
-        _reservedEnemySlots.ExceptWith(_unownedOutgoingEnemySlots);
-        _unownedOutgoingEnemySlots.Clear();
+        EnemySlots.ClearOutgoingReservations();
         _screenTransitionFrameAccumulator = 0.0;
     }
 
@@ -1139,7 +1062,7 @@ public sealed partial class RoomEntityManager : IDisposable
             push.Advance(1.0 / 60.0, player);
         foreach (IRoomEntity entity in EntitiesForUpdatePhase(2))
         {
-            if (!UsesInteractionSlot(entity) || entity is IRoomEntityLifetime { Finished: true } ||
+            if (entity.NativePool != NativeObjectPool.Interaction || entity is IRoomEntityLifetime { Finished: true } ||
                 disabled && !UpdatesDuringDialogue(entity)) continue;
             if (entity is IFixedRoomEntity fixedEntity) fixedEntity.UpdateFrame(frame, _pendingSpawns);
             ProcessSpawns(frame);
@@ -1159,7 +1082,7 @@ public sealed partial class RoomEntityManager : IDisposable
         for (int phase = 0; phase < 3; phase++)
         foreach (IRoomEntity entity in _activeEntities
             .Where(entity => EntityPhase(entity) == phase)
-            .OrderBy(entity => _enemySlots.GetValueOrDefault(entity, 16)).ToArray())
+            .OrderBy(entity => EnemySlots.IndexOf(entity) is var slot && slot >= 0 ? slot : 16).ToArray())
         {
             if (phase == 0 && entity.PresentationNode is EnemyCharacter statusEnemy)
                 statusEnemy.SetStatusPaletteSuppressed(enemiesDisabled);
@@ -1391,8 +1314,7 @@ public sealed partial class RoomEntityManager : IDisposable
                         continue;
                     if (entity is IRoomEntityLifetime { Finished: true })
                     {
-                        if (phase == 0 && _enemySlots.Remove(entity, out int finishedSlot))
-                            _reservedEnemySlots.Remove(finishedSlot);
+                        if (phase == 0) EnemySlots.Release(entity);
                         continue;
                     }
                     if (textActive && !UpdatesDuringDialogue(entity))
@@ -1444,9 +1366,8 @@ public sealed partial class RoomEntityManager : IDisposable
                         FreeEntity(entity);
                     }
                     ProcessSpawns(frame);
-                    if (phase == 0 && entity is IRoomEntityLifetime { Finished: true } &&
-                        _enemySlots.Remove(entity, out int releasedSlot))
-                        _reservedEnemySlots.Remove(releasedSlot);
+                    if (phase == 0 && entity is IRoomEntityLifetime { Finished: true })
+                        EnemySlots.Release(entity);
                 }
                 if (phase == 2)
                 {
@@ -1476,7 +1397,7 @@ public sealed partial class RoomEntityManager : IDisposable
         {
             if (!timeWarpArrival && !textActive &&
                 !LegacyRoomEntityFreezeActive() &&
-                (_enemySlots.ContainsKey(entity) || _partSlots.ContainsKey(entity) || _updatedEntitiesThisFrame.Contains(entity)) &&
+                ((EnemySlots.IndexOf(entity) >= 0) || (PartSlots.IndexOf(entity) >= 0) || _updatedEntitiesThisFrame.Contains(entity)) &&
                 !_linkCollisionsAndMenuDisabled &&
                 (LinkContactDispatchEnabled(player, entity) ||
                     entity is TimePortalRoomEntity && player.AcceptsTimePortalContact) &&
@@ -1499,7 +1420,7 @@ public sealed partial class RoomEntityManager : IDisposable
         // collisionEffects.s checks native Enemy/Part Z before shield/body
         // contact. Ordinary Feather air is eligible; interaction callers
         // retain their separate ground-contact dispatch boundary.
-        if (_enemySlots.ContainsKey(entity) || _partSlots.ContainsKey(entity))
+        if ((EnemySlots.IndexOf(entity) >= 0) || (PartSlots.IndexOf(entity) >= 0))
             return _runtimeState.ReadField("wMenuDisabled") == 0 &&
                 player.PatchCollisionsEnabled && player.EnemyContactHeightOverlaps(
                 entity is IObjectCollisionHeightRoomEntity height ? height.CollisionZ : 0);
@@ -2076,7 +1997,7 @@ public sealed partial class RoomEntityManager : IDisposable
         // Native interactions can allocate while scrolling; the debug entry
         // adds its separate transition gate before this common pool operation.
         if (!CanSpawnRoomObject(position,out error)) return false;
-        int slot = Enumerable.Range(0,16).FirstOrDefault(candidate => !_reservedEnemySlots.Contains(candidate),-1);
+        int slot = EnemySlots.FindFree();
         if (slot < 0)
         {
             error = $"Enemy ${id:x2}:${subId:x2}: all $10 enemy slots are occupied.";
@@ -2084,7 +2005,7 @@ public sealed partial class RoomEntityManager : IDisposable
         }
         IRoomEntity? entity = _factory.CreateStandaloneEnemy(id,subId,_roomForActiveEntities,position,source,out error);
         if (entity is null) return false;
-        RegisterEnemySlot(entity,slot);
+        EnemySlots.Bind(entity,slot);
         AddEntity(entity);
         return true;
     }
@@ -2153,9 +2074,9 @@ public sealed partial class RoomEntityManager : IDisposable
         if (original is not EventOwnedNpcRoomEntity || !ReferenceEquals(replacement.PresentationNode, actor))
             throw new InvalidOperationException($"NPC ${actor.Record.Id:x2}:${actor.Record.SubId:x2}: only an event-owned slot can transfer its native dispatch.");
         int index = _activeEntities.IndexOf(original);
-        int slot = _interactionSlots[original];
-        _interactionSlots.Remove(original);
-        _interactionSlots.Add(replacement, slot);
+        int slot = InteractionSlots.RequireIndex(original);
+        InteractionSlots.Release(original);
+        InteractionSlots.Bind(replacement, slot);
         _activeEntities[index] = replacement;
         actor.NativeActivationChanged = active => SetNpcInteractionActive(replacement, active);
     }
@@ -2165,7 +2086,7 @@ public sealed partial class RoomEntityManager : IDisposable
         // bank0.s:clearDynamicInteractions preserves reserved $d0/$d1,
         // enemies and PARTs. Native cutscenes supply the replacement stream.
         foreach (var entity in _activeEntities.Where(entity =>
-            _interactionSlots.TryGetValue(entity, out int slot) && slot >= 2).ToArray())
+            (InteractionSlots.IndexOf(entity) is var slot && slot >= 0) && slot >= 2).ToArray())
         {
             _activeEntities.Remove(entity);
             FreeEntity(entity);
@@ -2180,10 +2101,10 @@ public sealed partial class RoomEntityManager : IDisposable
 
     internal IRoomEntity ReplaceInteraction(IRoomEntity original, RoomEntitySpawn spawn)
     {
-        int slot = _interactionSlots[original];
+        int slot = InteractionSlots.RequireIndex(original);
         RetireEntity(original);
         IRoomEntity replacement = _factory.Create(spawn, _roomForActiveEntities);
-        _interactionSlots.Add(replacement, slot);
+        InteractionSlots.Bind(replacement, slot);
         AddEntity(replacement);
         return replacement;
     }
@@ -2388,14 +2309,12 @@ public sealed partial class RoomEntityManager : IDisposable
         ClearEntities(_outgoingEntities);
         ClearEntities(_activeEntities);
         _dynamicItems.Clear();
-        _enemySlots.Clear();
-        _reservedEnemySlots.Clear();
-        _unownedOutgoingEnemySlots.Clear();
-        Array.Clear(_deletedEnemyCounter1);
+        EnemySlots.Clear();
         // clearEnemies clears inactive bytes too. PART$23 writes through
         // this ENEMY.counter2 alias even when no enemy owns the page.
         for (int slot = 0; slot < 16; slot++) _runtimeState.SetWramByte(0xd087 + slot * 0x100, 0);
-        Array.Clear(_inactiveInteractionCounter2);
+        PartSlots.Clear();
+        InteractionSlots.Clear();
         _unreleasedEnemyCounts = 0;
         _enemyCountOffset = 0;
         _pendingSpawns.Clear();
@@ -2468,7 +2387,7 @@ public sealed partial class RoomEntityManager : IDisposable
         }
         foreach (IRoomEntity entity in _factory.CreateStaticRoomEntities(group, room))
         {
-            if (UsesInteractionSlot(entity) && !InteractionSlotAvailable)
+            if (entity.NativePool == NativeObjectPool.Interaction && !InteractionSlotAvailable)
             {
                 FreeEntity(entity);
                 continue;
@@ -2706,7 +2625,7 @@ public sealed partial class RoomEntityManager : IDisposable
         {
             enemy.TryCreateKnockbackDust = TryCreateKnockbackDust;
             enemy.BindMovementMemory(_runtimeState);
-            enemy.BindNativePartAllocation(TryCreateQueuedPart, CanAllocateParts);
+            enemy.BindNativePartAllocation(TryCreateQueuedPart, PartSlots.CanAllocate);
             enemy.BindNativeEnemyAllocation(TryCreateEnemy);
         }
         if (entity.PresentationNode is ItemDropProducer producer) producer.BindPartCreation(TryCreatePart);
@@ -2805,27 +2724,27 @@ public sealed partial class RoomEntityManager : IDisposable
             essence.BindEnergySwirl(center => CreateEnergySwirl(center), () => _runtimeState.SetWramByte(BlueEnergyBeadDatabase.For(AssetRoot).DeleteAddress, 1));
             essence.BindChildren(CreateEssenceChildren);
         }
-        if (UsesInteractionSlot(entity) && entity is NpcCharacterRoomEntityAdapter or RaftonRoomEntity && entity.PresentationNode is NpcCharacter npcActor)
+        if (entity.NativePool == NativeObjectPool.Interaction && entity is NpcCharacterRoomEntityAdapter or RaftonRoomEntity && entity.PresentationNode is NpcCharacter npcActor)
             npcActor.NativeActivationChanged = active => SetNpcInteractionActive(entity, active);
-        if (UsesInteractionSlot(entity) && !_interactionSlots.ContainsKey(entity) && (entity is INativeInteractionRoomEntity || entity.PresentationNode is not NpcCharacter { Active: false }||entity is TokayNpcRoomEntity{ReservesInitializationSlot:true}))
+        if (entity.NativePool == NativeObjectPool.Interaction && InteractionSlots.IndexOf(entity) < 0 && (entity is INativeInteractionRoomEntity || entity.PresentationNode is not NpcCharacter { Active: false }||entity is TokayNpcRoomEntity{ReservesInitializationSlot:true}))
         {
             int slot;
             if (entity is INativeInteractionRoomEntity { NativeReconstructionSlot: { } restoredSlot })
             {
                 if (!ReconstructingDebugObjects || restoredSlot is < 2 or > 15 ||
-                    _interactionSlots.Any(pair => pair.Value == restoredSlot && pair.Key is not IRoomEntityLifetime { Finished: true }))
+                    InteractionSlots.Resolve(restoredSlot) is not null)
                     throw new InvalidOperationException($"Native INTERACTION slot${restoredSlot:x2}: invalid debug presentation binding.");
                 slot = restoredSlot;
             }
-            else slot = entity is PirateShipRoomEntity { Reserved: true } ? 1 : FindFreeInteractionSlot();
+            else slot = entity is PirateShipRoomEntity { Reserved: true } ? 1 : InteractionSlots.FindFree();
             if (slot < 0) throw new InvalidOperationException($"{entity.GetType().Name}: native dynamic INTERACTION pool is full ($d2-$df).");
-            _interactionSlots.Add(entity, slot);
+            InteractionSlots.Bind(entity, slot);
             if (entity is INativeInteractionRoomEntity nativeInteraction)
                 nativeInteraction.BindNativeInteractionSlot(slot);
-            if (_inactiveInteractionCounter2[slot] != 0)
+            if (InteractionSlots.ReadRetainedCounter2(slot) != 0)
             {
-                WriteSmogInteractionCounter(slot, _inactiveInteractionCounter2[slot]);
-                _inactiveInteractionCounter2[slot] = 0;
+                WriteSmogInteractionCounter(slot, InteractionSlots.ReadRetainedCounter2(slot));
+                InteractionSlots.WriteRetainedCounter2(slot,0);
             }
             if (entity.PresentationNode is StationaryDebrisEffect puff)
                 puff.BindNativeTiming(slot, () => _enemyFrameCounter);
@@ -2834,15 +2753,15 @@ public sealed partial class RoomEntityManager : IDisposable
             if (entity.PresentationNode is GrassDebrisEffect grass)
                 grass.BindNativeSlot(slot);
         }
-        if (EntityPhase(entity) == 1 && !_partSlots.ContainsKey(entity))
+        if (entity.NativePool == NativeObjectPool.Part && PartSlots.IndexOf(entity) < 0)
         {
-            int slot = FindFreePartSlot();
+            int slot = PartSlots.FindFree();
             if (slot < 0)
             {
                 entity.PresentationNode?.Free();
                 throw new InvalidOperationException($"getFreePartSlot: {entity.GetType().Name} bypassed checked allocation with all $10 native PART slots occupied ($d0c0-$dfc0).");
             }
-            _partSlots.Add(entity, slot);
+            PartSlots.Bind(entity, slot);
             if (entity.PresentationNode is VolcanoRock rock) rock.SetPartSlot(slot);
             if (entity.PresentationNode is FallingBoulder boulder) boulder.SetPartSlot(slot);
             if (entity is RoomOfRitesBoulderRoomEntity ritesBoulder) ritesBoulder.Slot=slot;
@@ -2852,23 +2771,19 @@ public sealed partial class RoomEntityManager : IDisposable
             if (entity.PresentationNode is RamrockPart ramrockPart) ramrockPart.Slot = slot;
             if (entity is VeranSpiderwebRoomEntity web) web.Slot=slot;
         }
-        if (entity.PresentationNode is ItemDropEffect partDrop && _partSlots.TryGetValue(entity, out int dropSlot))
+        if (entity.PresentationNode is ItemDropEffect partDrop && (PartSlots.IndexOf(entity) is var dropSlot && dropSlot >= 0))
             partDrop.SetPartSlot(dropSlot);
-        if (entity.PresentationNode is MapleDroppedItem mapleDrop && _partSlots.TryGetValue(entity, out int mapleSlot))
+        if (entity.PresentationNode is MapleDroppedItem mapleDrop && (PartSlots.IndexOf(entity) is var mapleSlot && mapleSlot >= 0))
             mapleDrop.SetPartSlot(mapleSlot);
         if (_activeObjectPaletteOverride is not null) ApplyObjectPaletteOverride(entity);
         // Children created by enemy handlers also occupy the shared pool.
         // Placed entities and itemDrop_spawnEnemy already registered their slot.
-        if ((entity.PresentationNode is EnemyCharacter || entity is INativeEnemyRoomEntity) && entity is IRoomEnemyCounterEntity &&
-            !_enemySlots.ContainsKey(entity))
+        if (entity.NativePool == NativeObjectPool.Enemy &&
+            EnemySlots.IndexOf(entity) < 0)
         {
-            for (int slot = 0; slot < 16; slot++)
-            {
-                if (_reservedEnemySlots.Contains(slot)) continue;
-                RegisterEnemySlot(entity, slot);
-                break;
-            }
-            if (!_enemySlots.ContainsKey(entity))
+            int slot = EnemySlots.FindFree();
+            if (slot >= 0) EnemySlots.Bind(entity, slot);
+            if (EnemySlots.IndexOf(entity) < 0)
             {
                 FreeEntity(entity);
                 throw new InvalidOperationException($"getFreeEnemySlot: {entity.GetType().Name} bypassed checked allocation with all $10 ENEMY slots occupied ($d080-$df80); native in-place replacements require objectReplaceWithID ownership.");
@@ -2921,11 +2836,14 @@ public sealed partial class RoomEntityManager : IDisposable
         int itemSlot = _dynamicItems.SlotOf(entity);
         if (itemSlot >= 0) return itemSlot - 0xd0;
         if (entity is PegasusDustRoomEntity) return 0x0f; // reserved ITEM $df
-        if (_enemySlots.TryGetValue(entity, out int enemySlot)) return 0x10 + enemySlot;
-        if (_partSlots.TryGetValue(entity, out int partSlot)) return 0x20 + partSlot;
+        int enemySlot = EnemySlots.IndexOf(entity);
+        if (enemySlot >= 0) return 0x10 + enemySlot;
+        int partSlot = PartSlots.IndexOf(entity);
+        if (partSlot >= 0) return 0x20 + partSlot;
         if (entity is DungeonEssenceGlow) return 0x31; // reserved INTERACTION $d1
         if (UsesSpecialObjectSlot(entity)) return 1; // w1Companion, before ordinary object slots.
-        if (_interactionSlots.TryGetValue(entity, out int interactionSlot)) return 0x30 + interactionSlot;
+        int interactionSlot = InteractionSlots.IndexOf(entity);
+        if (interactionSlot >= 0) return 0x30 + interactionSlot;
         return null;
     }
 
@@ -2954,11 +2872,11 @@ public sealed partial class RoomEntityManager : IDisposable
         if (!active && entity is INativeInteractionRoomEntity { NativeInitializationPending: true }) return;
         // Event actors retain their managed node for script references after
         // interactionDelete. Their native allocation must still be reusable.
-        if (!active) { _interactionSlots.Remove(entity); return; }
-        if (_interactionSlots.ContainsKey(entity)) return;
-        int slot = FindFreeInteractionSlot();
+        if (!active) { InteractionSlots.Release(entity); return; }
+        if ((InteractionSlots.IndexOf(entity) >= 0)) return;
+        int slot = InteractionSlots.FindFree();
         if (slot < 0) throw new InvalidOperationException($"{entity.GetType().Name}: native INTERACTION pool full while reactivating actor.");
-        _interactionSlots.Add(entity, slot);
+        InteractionSlots.Bind(entity, slot);
         if (entity.PresentationNode?.GetParent() == _worldRoot) ApplyNativeDrawOrder(entity);
     }
 
@@ -3009,22 +2927,22 @@ public sealed partial class RoomEntityManager : IDisposable
             }
             // River Zora consumes animParameter before ecom_spawnProjectile;
             // a full PART pool drops this request without retrying it.
-            if (spawn is ZoraFireSpawn or SeaPowderSpawn && FindFreePartSlot() < 0) continue;
+            if (spawn is ZoraFireSpawn or SeaPowderSpawn && PartSlots.FindFree() < 0) continue;
             // INTERAC $6b:$0f advances to state1 before attempting PART$05;
             // getFreePartSlot failure leaves it waiting without a retry.
-            if (spawn is DungeonSwitchSpawn or RespawnableBushSpawn && FindFreePartSlot() < 0) continue;
-            if (spawn is SpikedBallSpawn ball && FindFreePartSlot() < 0)
+            if (spawn is DungeonSwitchSpawn or RespawnableBushSpawn && PartSlots.FindFree() < 0) continue;
+            if (spawn is SpikedBallSpawn ball && PartSlots.FindFree() < 0)
             {
                 // ecom_spawnProjectile checks failure for the head. The
                 // three chain allocations do not: HL=$e0c0 aliases main
                 // stack RAM, and the last CP$04 still returns Z to state0.
                 if (ball.Part.SubId != 0)
                 {
-                    var head = _partSlots.FirstOrDefault(pair => ReferenceEquals(pair.Key.PresentationNode, ball.Part.Head));
+                    var head = PartSlots.OccupiedSlots().FirstOrDefault(slot => ReferenceEquals(slot.Entity.PresentationNode, ball.Part.Head));
                     _runtimeState.SetWramByte(0xc0c0, 0x2a);
                     _runtimeState.SetWramByte(0xc0c1, (byte)ball.Part.SubId);
                     _runtimeState.SetWramByte(0xc0d6, 0xc0);
-                    _runtimeState.SetWramByte(0xc0d7, (byte)(head.Key is null ? 0xe0 : 0xd0 + head.Value));
+                    _runtimeState.SetWramByte(0xc0d7, (byte)(head.Entity is null ? 0xe0 : 0xd0 + head.Index));
                 }
                 ball.Part.Free();
                 continue;
@@ -3045,7 +2963,7 @@ public sealed partial class RoomEntityManager : IDisposable
             // INTERAC_CLINK$81, including when objectCreateInteraction fails.
             if (spawn is SwordBeamClinkSpawn && !InteractionSlotAvailable) continue;
             if (spawn is MinecartShutterOpenSpawn && !InteractionSlotAvailable) continue;
-            if (spawn is EnemyDeathPuffSpawn puff && FindFreePartSlot() < 0)
+            if (spawn is EnemyDeathPuffSpawn puff && PartSlots.FindFree() < 0)
             {
                 if (puff.DecrementsRoomCount) _unreleasedEnemyCounts++;
                 continue; // No retry, kill sound, or item drop on allocation failure.
@@ -3080,9 +2998,9 @@ public sealed partial class RoomEntityManager : IDisposable
             return TryCreateEnemyEntity(spawn);
         if (spawn is HeadThwompBombDropSpawn bomb)
         {
-            if (!CanAllocateParts(2)) return null;
+            if (!PartSlots.CanAllocate(2)) return null;
             var drop = TryCreatePartEntity(new ItemDropSpawn(ItemDropDatabase.Bombs, bomb.Position.Floor()))!;
-            TryCreatePartEntity(new HeadThwompBombDropperSpawn(_partSlots[drop], bomb.Position.Floor()));
+            TryCreatePartEntity(new HeadThwompBombDropperSpawn(PartSlots.RequireIndex(drop), bomb.Position.Floor()));
             return null;
         }
         // ecom_spawnProjectile / createFlamePart: getFreePartSlot failure
@@ -3106,21 +3024,14 @@ public sealed partial class RoomEntityManager : IDisposable
         {
             for (int slot = 0; slot < 16; slot++)
             {
-                IRoomEntity? entity = null;
-                foreach (var pair in phase == 0 ? _enemySlots : _partSlots)
-                {
-                    if (pair.Value != slot || (phase != 0 && pair.Key is IRoomEntityLifetime { Finished: true }))
-                        continue;
-                    entity = pair.Key;
-                    break;
-                }
+                IRoomEntity? entity = phase == 0 ? EnemySlots.At(slot) : PartSlots.Resolve(slot);
                 if (entity is not null) yield return entity;
             }
             // Composite ENEMY owners still dispatch before PARTs even while
             // their separate native actor slots are not yet represented.
             if (phase == 0)
                 foreach (var entity in _activeEntities.Where(entity => EntityPhase(entity) == 0 &&
-                    !_enemySlots.ContainsKey(entity)).ToArray())
+                    EnemySlots.IndexOf(entity) < 0).ToArray())
                     yield return entity;
             yield break;
         }
@@ -3129,19 +3040,12 @@ public sealed partial class RoomEntityManager : IDisposable
         // next pass. Insertion-order snapshots lose both rules ($bd pushes
         // allocate ordinary $14 children while traversing this same pool).
         var logicalOwners = _activeEntities.Where(entity => EntityPhase(entity) == phase &&
-            !_interactionSlots.ContainsKey(entity) && !UsesSpecialObjectSlot(entity)).ToArray();
+            InteractionSlots.IndexOf(entity) < 0 && !UsesSpecialObjectSlot(entity)).ToArray();
         foreach (var entity in logicalOwners.Where(entity => entity is DungeonEssenceGlow))
             yield return entity;
         for (int slot = 0; slot < 16; slot++)
         {
-            IRoomEntity? entity = null;
-            foreach (var pair in _interactionSlots)
-            {
-                if (pair.Value != slot || pair.Key is IRoomEntityLifetime { Finished: true })
-                    continue;
-                entity = pair.Key;
-                break;
-            }
+            IRoomEntity? entity = InteractionSlots.Resolve(slot);
             if (entity is not null) yield return entity;
         }
         foreach (var entity in logicalOwners.Where(entity => entity is not DungeonEssenceGlow))
@@ -3149,24 +3053,20 @@ public sealed partial class RoomEntityManager : IDisposable
     }
 
     private int EntityPhase(IRoomEntity entity) =>
-        _enemySlots.ContainsKey(entity) ? 0 :
-        _partSlots.ContainsKey(entity) ? 1 :
-        _interactionSlots.ContainsKey(entity) || entity is INativeInteractionRoomEntity ? 2 :
-        entity is LightningRoomEntity ? 1 :
-          entity is VeranAcidPoolRoomEntity or VeranSpiderwebRoomEntity or VeranBeeProjectileRoomEntity or TwinrovaProjectileRoomEntity or TwinrovaAttackPart or GanonAttackPart or RoomOfRitesBoulderRoomEntity ? 1 :
-        entity is RamrockPart or BlueStalfosProjectileRoomEntity or LynelBeamRoomEntity or PlasmarineProjectileRoomEntity or VeranProjectileRoomEntity or VeranFairyProjectileRoomEntity or DetectionHelperRoomEntity or SuctionPitRoomEntity or ItemDropRoomEntity or BridgeSpawnerRoomEntity or GroundButtonRoomEntity or BeamosBeamRoomEntity or SpikedBallRoomEntity or SmogProjectileRoomEntity or OctogonPartRoomEntity or VireProjectileRoomEntity or WizzrobeProjectileRoomEntity or CandleFlameRoomEntity or WallArrowShooterRoomEntity or ZoraFireRoomEntity or DungeonSwitchRoomEntity
-            or FountainFairyHeartRoomEntity or SeaPowderRoomEntity or VolcanoRockRoomEntity or FallingBoulderRoomEntity or BlackTowerFlameRoomEntity or FallingFireRoomEntity or SmallFairyRoomEntity or GoronBombRoomEntity or KingMoblinBombRoomEntity or JabuBubbleRoomEntity or SeasonsNpcBubbleRoomEntity
-            or EnemySwordRoomEntity or StalfosBoneRoomEntity or BurningEnemyRoomEntity or KeeseFireRoomEntity
-            or BossShadowRoomEntity or BossDeathExplosionRoomEntity or DeathPuffRoomEntity or MovingOrbRoomEntity or DungeonOrbRoomEntity or SeedShooterEyeStatueRoomEntity or BlueEnergyBeadRoomEntity
-            or OwlStatueRoomEntity or RotatableSeedThingRoomEntity or SeedReflectorChildRoomEntity or LightableTorchRoomEntity or DarkRoomHandlerRoomEntity or RespawnableBushRoomEntity
-            or CuccoAttackerRoomEntity or MoblinBoomerangRoomEntity or BrotherGoriyaBoomerangRoomEntity or AquamentusProjectileRoomEntity or SeedOnTreeRoomEntity or ShootingGalleryBallRoomEntity
-            or HeadThwompBombDropRoomEntity or PumpkinHeadProjectileRoomEntity or ShadowHagShadowRoomEntity or MapleDroppedItemRoomEntity ||
-        entity.PresentationNode is OctorokRockProjectile or EnemyArrowProjectile or HeadThwompProjectile or HeadThwompBoulder or SubterrorDirtEffect ? 1 : 2;
+        EnemySlots.IndexOf(entity) >= 0 ? 0 :
+        PartSlots.IndexOf(entity) >= 0 ? 1 :
+        InteractionSlots.IndexOf(entity) >= 0 ? 2 :
+        entity.NativePool switch
+        {
+            NativeObjectPool.Enemy => 0,
+            NativeObjectPool.Part => 1,
+            _ => 2
+        };
 
     internal IReadOnlyList<BlueEnergyBeadRoomEntity> CreateEnergySwirl(Vector2 center, byte duration = 0xff,bool outgoing=false)
     {
         var beads = new List<BlueEnergyBeadRoomEntity>();
-        for (int index = BlueEnergyBeadDatabase.For(AssetRoot).Count - 1; index >= 0 && FindFreePartSlot() >= 0; index--)
+        for (int index = BlueEnergyBeadDatabase.For(AssetRoot).Count - 1; index >= 0 && PartSlots.FindFree() >= 0; index--)
             beads.Add((BlueEnergyBeadRoomEntity)AddEntity(_factory.Create(new BlueEnergyBeadSpawn(index, center, duration,outgoing), _roomForActiveEntities)));
         OnSoundRequested(SoundId.SndEnergyThing);
         return beads;
@@ -3178,7 +3078,7 @@ public sealed partial class RoomEntityManager : IDisposable
         // determines whether it initializes this pass or next; it survives
         // ROOMFLAG_ITEM. Reserved $d1 has
         // already run, so the new glow first dispatches next update.
-        if (FindFreeInteractionSlot() >= 0)
+        if (InteractionSlots.FindFree() >= 0)
         {
             var pedestal = essence.CreatePedestal();
             AddEntity(pedestal);
@@ -3187,7 +3087,7 @@ public sealed partial class RoomEntityManager : IDisposable
         {
             // Keep only the logical collection record; source state0 deletes
             // the dynamic parent after allocating the persistent pedestal.
-            _interactionSlots.Remove(essence);
+            InteractionSlots.Release(essence);
             return;
         }
         // essence.s clears reserved $d1 even if its previous object belongs
@@ -3201,14 +3101,15 @@ public sealed partial class RoomEntityManager : IDisposable
     {
         if (original is not IRoomPartReplacementSource source ||
             !source.TryTakePartReplacement(out var spawn)) return false;
-        if (!_partSlots.Remove(original, out int slot))
+        int slot = PartSlots.Release(original);
+        if (slot < 0)
             throw new InvalidOperationException($"{original.GetType().Name}: objectReplaceWithID has no native PART slot.");
         ApplyEnemyOutcomes(original);
         int index = _activeEntities.IndexOf(original);
         var replacement = _factory.Create(spawn, _roomForActiveEntities);
         _activeEntities.RemoveAt(index);
         FreeEntity(original);
-        _partSlots.Add(replacement, slot);
+        PartSlots.Bind(replacement, slot);
         AddEntity(replacement);
         _activeEntities.Remove(replacement);
         _activeEntities.Insert(index, replacement);
@@ -3223,7 +3124,7 @@ public sealed partial class RoomEntityManager : IDisposable
         foreach (int slot in new[] { head.Tail1Slot, head.Tail2Slot })
         {
             if (slot < 0) continue;
-            var part = _partSlots.FirstOrDefault(pair => pair.Value == slot).Key;
+            var part = PartSlots.Resolve(slot);
             if (part is null or IRoomEntityLifetime { Finished: true }) continue;
             if (part is INativePartHealthRoomEntity health)
             {
@@ -3236,69 +3137,20 @@ public sealed partial class RoomEntityManager : IDisposable
         }
     }
 
-    private int FindFreePartSlot()
-    {
-        // getFreePartSlot scans $d0..$df in ascending order. Retain holes:
-        // source slot parity controls each falling part's terrain shadow.
-        for (int slot = 0; slot < 16; slot++)
-        {
-            bool occupied = false;
-            foreach (var pair in _partSlots)
-            {
-                if (pair.Value == slot && pair.Key is not IRoomEntityLifetime { Finished: true })
-                {
-                    occupied = true;
-                    break;
-                }
-            }
-            if (!occupied) return slot;
-        }
-        return -1;
-    }
-
-    // These owners represent native INTERACTION objects. The default update
-    // phase also contains logical controllers and ITEM/SPECIALOBJECT owners,
-    // which must not consume one of the fourteen dynamic allocations.
-    private static bool UsesInteractionSlot(IRoomEntity entity) => entity is
-        INativeInteractionRoomEntity or
-        FaroreMemoryRoomEntity or FaroreRewardRoomEntity or FaroreMakeChestRoomEntity or FaroreSparkleRoomEntity or ZeldaRescueActor or RoomOfRitesZeldaActor or ZeldaEndingRoomEntity or DinRoomEntity or KissHeartRoomEntity or MakuConfettiRoomEntity or
-        PatchBeetleManagerRoomEntity or SideScrollBubbleRoomEntity or TimedSparkleRoomEntity or MapleTouchingBookRoomEntity or
-        MoonlitGrottoArmosEventRoomEntity or EnemyClearChestRoomEntity or VolcanoRoomEntity or
-        TokayEntranceEyeRoomEntity or TokayEyeballSlotRoomEntity or TokaySeedlingDecorationRoomEntity or TokayHeldAccessoryRoomEntity or TokayShopItemRoomEntity or
-          TokayStatueRoomEntity or TokayRescueEmberRoomEntity or DimitriRescueScriptRoomEntity or WildTokayControllerRoomEntity or WildTokayParticipantRoomEntity or WildTokayMeatRoomEntity or TokayAttachedVisualRoomEntity { NativeAllocationEnabled: true } or
-        BusinessScrubRoomEntity or BusinessScrubBushRoomEntity or
-        GameCompleteDialogRoomEntity or CreditsShipRoomEntity or CreditsSceneActorRoomEntity or CreditsFlyingSpriteRoomEntity or HoronDogCreditsRoomEntity or TroupeMemberRoomEntity or NayruRalphCreditsRoomEntity or BoyPatternRoomEntity or CreditsBananaRoomEntity or
-        LinkedLeadInActorRoomEntity or TwinrovaKidnapRoomEntity or BlackTowerSeedRoomEntity or BlackTowerConfrontationActor or BlackTowerPossessionActor or BlackTowerEndingActor or ImpaCreditsRoomEntity or CreditsLinkLoaderRoomEntity or CreditsCompanionLoaderRoomEntity or CreditsHorizontalRoomEntity or CreditsVerticalRoomEntity or ForestAudienceRoomEntity or RestoredRabbitRoomEntity or LinkedSwordRoomEntity or FallingRockRoomEntity or VeranCutsceneWallmasterRoomEntity or VeranFaceRoomEntity or VeranDeathFadeRoomEntity or ExplosionWithDebrisRoomEntity or PickaxeWorkerCreditsRoomEntity or MakuStatueConstructionRoomEntity or
-        MakuSeedTreeRoomEntity or MakuSeedFallingRoomEntity or MakuSeedSparkleRoomEntity or TwinrovaRevealRoomEntity or MakuSeedFlowerRoomEntity or MakuRevealSceneActor or
-        PirateShipRoomEntity or PostD7ActorRoomEntity or PostD7BallRoomEntity or NayruRescueActorRoomEntity or NayruRescueFlowerRoomEntity or NayruRescueHarpRoomEntity or AccessoryRoomEntity or RestoredFamilyRoomEntity or NativeBallRoomEntity or PalacePossessionRoomEntity or PalaceApproachRoomEntity or PalaceButtonRoomEntity or CompanionBarrierRoomEntity { NativeAllocationEnabled: true } or
-        CompanionTutorialRoomEntity { NativeAllocationEnabled: true } or
-        KeyholeControllerRoomEntity or NpcCharacterRoomEntityAdapter or RaftonRoomEntity or CleanSeasZoraRoomEntity or JabuExteriorActorRoomEntity or JabuBubbleSpawnerRoomEntity or FountainDecorationRoomEntity or LynnaShopItemRoomEntity or Room149BallRoomEntity or
-        LeverRoomEntity or LeverConnectionRoomEntity or LeverLavaFillerRoomEntity or Room5bfSlidingBlock or WaterPushblockRoomEntity or ShootingGalleryTargetDebrisRoomEntity or
-        TingleRoomEntity or KnowItAllBirdRoomEntity or KnockbackDustRoomEntity or SnowDebrisRoomEntity or EnemyClearStairsRoomEntity or RalphAfterChevalRoomEntity or DungeonEntranceRoomEntity or FinalDungeonEnergyRoomEntity or DecorationRoomEntity or TwinrovaFlameRoomEntity or ZeldaApproachRoomEntity or EyePuzzleExitRoomEntity or StatueEyeballSpawnerRoomEntity or StatueEyeballRoomEntity or EyePuzzleStatueRoomEntity or MinibossPortalRoomEntity or
-        AncientTombEntranceRoomEntity or RidgeBridgeControllerRoomEntity or CollapsingFloorRoomEntity or ExclamationMarkRoomEntity or FallingDownHoleRoomEntity or DefeatedMoblinActorRoomEntity or DungeonDoorRoomEntity or DungeonRewardRoomEntity or KillPuffRoomEntity or SwordBeamClinkRoomEntity or NpcRoomEntity or DungeonEssence or DungeonEssencePedestal ||
-        entity.PresentationNode is StationaryDebrisEffect or EyesoarSpawnEffect or InteractionSparkleEffect or InteractionExplosionEffect or DungeonKeyUseEffect
-            or GrassDebrisEffect or RockDebrisEffect or ShovelDebrisEffect or SplashEffect or OverworldKeyUseEffect or Room148PickaxeDebris || entity is GoronCaveRoomEntity or TargetCartDebrisRoomEntity or SmogEncounterRoomEntity or MovingSideScrollPlatformRoomEntity or DungeonTriggerChestScriptRoomEntity or DungeonPuzzleChestRoomEntity or DungeonPatternHintRoomEntity
-            or RetractableTriggerChestRoomEntity or TorchTriggerTranslatorRoomEntity or LightableTorchScannerRoomEntity or ButtonBridgeRoomEntity or PushBlockTriggerRoomEntity or NuunBridgeRoomEntity or OrbBridgeControllerRoomEntity or DungeonOrbChestRoomEntity or ColoredCubeRoomEntity or ColoredCubeSensorRoomEntity or ColoredCubeFlameRoomEntity
-            or SharedDungeonScriptRoomEntity or SwitchTriggerTranslatorRoomEntity or DungeonCrystalRestoreRoomEntity or MakuPortalDecorationRoomEntity or MakuGashaRewardRoomEntity or RoomEntryTextRoomEntity or SymmetryCompanionBarrierRoomEntity or MonkeyRoomEntity
-            or DungeonStateController or ColoredCubeFloorSensorRoomEntity or HerosCavePuzzleRoomEntity or MermaidChangingFloorRoomEntity or MermaidChangingFloorWorkerRoomEntity or MermaidBossKeyRoomEntity or MermaidTorchOrderRoomEntity or DungeonRoomFlagMirrorRoomEntity or MinecartGateRoomEntity or SwitchTileTogglerRoomEntity or MinecartShutterRoomEntity or DungeonSignalScriptRoomEntity
-            or GreenPoofRoomEntity or StonePanelRoomEntity or SarcophagusRoomEntity or EnemyAttachedKeyRoomEntity or SlateSlotRoomEntity or PanelStairsRoomEntity or DungeonTileScriptRoomEntity or JabuWaterControllerRoomEntity or JabuLadderRoomEntity or OctogonInteractionRoomEntity or OctogonEncounterInitializerRoomEntity or PushBlockSynchronizerRoomEntity or SynchronizedPushBlockRoomEntity or PuzzleTrapResetRoomEntity or WallSquishRoomEntity or DungeonTilePatternFallingKeyRoomEntity or MoonlitGrottoFallingKeyRoomEntity
-            or DungeonSpinnerRoomEntity or DungeonSpinnerArrowRoomEntity or DungeonBossKeyMirrorRoomEntity or ChestContentsRoomEntity or MovingPlatformRoomEntity or CircularSideScrollPlatformRoomEntity or HeadThwompRewardScript or SpiritsGraveMovingPlatformSpawner or TileFillerRoomEntity or DungeonPatternTriggerRoomEntity or DungeonPatternKeyRoomEntity or GroundTreasureRoomEntity or ToggleFloorRoomEntity or ToggleFloorTileRoomEntity or FloorColorChangerRoomEntity or FloorColorWorkerRoomEntity;
-
     internal LeverChildAllocation TryCreateLeverConnection(LeverRoomEntity parent,NpcRecord record,LeverProfile profile)
     {
-        int slot = FindFreeInteractionSlot();
+        int slot = InteractionSlots.FindFree();
         if (slot < 0) return LeverChildAllocation.Full;
         int parentSlot = InteractionSlot(parent);
         var child = new LeverConnectionRoomEntity(record,profile.Connections,parent,profile.Behavior.ConnectionStep);
         AddEntity(child);
         if (slot >= parentSlot) return LeverChildAllocation.LaterSlot;
         // Keep logical ownership while matching lever.s's native role swap.
-        _interactionSlots[parent] = slot;
-        _interactionSlots[child] = parentSlot;
+        InteractionSlots.Swap(parent,child);
         return LeverChildAllocation.EarlierSlot;
     }
 
-    internal bool InteractionSlotAvailable => FindFreeInteractionSlot() >= 0;
+    internal bool InteractionSlotAvailable => InteractionSlots.FindFree() >= 0;
     internal bool TryCreateMovingPlatform(Vector2 position, int subId)
     {
         if (!InteractionSlotAvailable) return false;
@@ -3318,35 +3170,25 @@ public sealed partial class RoomEntityManager : IDisposable
         AddEntity(_factory.Create(new MinecartShutterOpenSpawn(position,tile),_roomForActiveEntities));
         return true;
     }
-    internal bool PartSlotAvailable => FindFreePartSlot() >= 0;
+    internal bool PartSlotAvailable => PartSlots.FindFree() >= 0;
     internal int AdvanceFallingFireCycle(int slot)
     {
         if (slot is < 0 or >= 16) throw new ArgumentOutOfRangeException(nameof(slot));
-        if (ResolveEnemySlot(slot) is INativeEnemyCounter2RoomEntity counter)
+        if (EnemySlots.Resolve(slot) is INativeEnemyCounter2RoomEntity counter)
         {
             counter.Counter2 = (counter.Counter2 + 1) & 3;
             return counter.Counter2;
         }
-        if (_reservedEnemySlots.Contains(slot))
+        if (EnemySlots.IsReserved(slot))
             throw new NotSupportedException($"fallingFire.s: PART$23 slot${slot:x2} writes ENEMY.counter2 ($87); " +
-                $"occupied {ResolveEnemySlot(slot)?.GetType().Name ?? "unowned enemy"} alias is not represented " +
+                $"occupied {EnemySlots.Resolve(slot)?.GetType().Name ?? "unowned enemy"} alias is not represented " +
                 $"in room${_roomForActiveEntities.Group:x1}:${_roomForActiveEntities.Id:x2}, scrolling={_screenTransitionActive}.");
         int address = 0xd087 + slot * 0x100;
         int cycle = (_runtimeState.ReadWramByte(address) + 1) & 3;
         _runtimeState.SetWramByte(address, (byte)cycle);
         return cycle;
     }
-    internal bool CanAllocateParts(int count)
-    {
-        bool Occupied(int slot) => _partSlots.Any(pair => pair.Value == slot && pair.Key is not IRoomEntityLifetime { Finished: true });
-        if (Enumerable.Range(0, 16).Count(slot => !Occupied(slot)) >= count) return true;
-        // checkBPartSlotsAvailable advances H before testing each free slot.
-        // With insufficient capacity and a free final slot it reads $e0c0,
-        // outside the source PART pool. Preserve a source-aware diagnostic.
-        if (!Occupied(15)) throw new NotSupportedException("bank0.s:checkBPartSlotsAvailable would scan beyond the PART pool at $e0c0; this overflowing source capacity check is not represented.");
-        return false;
-    }
-    internal int ReadNativeEnemyHealth(int slot) => ResolveEnemySlot(slot) switch
+    internal int ReadNativeEnemyHealth(int slot) => EnemySlots.Resolve(slot) switch
     {
         null => 0, // enemyDelete clears the related object's whole native page.
         { Node: EnemyCharacter enemy } => enemy.Health,
@@ -3364,8 +3206,7 @@ public sealed partial class RoomEntityManager : IDisposable
         AddEntity(_factory.Create(spawn,_roomForActiveEntities));
         return true;
     }
-    internal bool EnemySlotAvailable => _reservedEnemySlots.Count<16;
-    internal int NativeInteractionSlot(IRoomEntity entity) => _interactionSlots[entity];
+    internal bool EnemySlotAvailable => EnemySlots.ReservedCount<16;
     internal int FindNativeInteractionWithId(int id)
     {
         // objectFindSameTypeObjectWithID includes reserved slots and does
@@ -3378,16 +3219,7 @@ public sealed partial class RoomEntityManager : IDisposable
         InteractionSlotAvailable ? (T)AddEntity(create()) : null;
 
     internal int InteractionSlot(Node2D actor) =>
-        _interactionSlots.Single(pair => ReferenceEquals(pair.Key.PresentationNode, actor)).Value;
-
-    private int FindFreeInteractionSlot()
-    {
-        // getFreeInteractionSlot starts at FIRST_DYNAMIC_INTERACTION_INDEX
-        // $d2; $d0/$d1 are reserved and never satisfy a dynamic allocation.
-        for (int slot = 2; slot < 16; slot++)
-            if (!_interactionSlots.Any(pair => pair.Value == slot && pair.Key is not IRoomEntityLifetime { Finished: true })) return slot;
-        return -1;
-    }
+        InteractionSlots.OccupiedSlots().Single(slot => ReferenceEquals(slot.Entity.PresentationNode, actor)).Index;
 
     // enabled=$03 retains the ordinary byte projection and survives scrolling.
     private static bool PersistsAcrossScroll(IRoomEntity entity) =>
@@ -3424,10 +3256,10 @@ public sealed partial class RoomEntityManager : IDisposable
                     {
                         IRoomEntity candidate = _activeEntities[index];
                         if (prepared.Contains(candidate) || EntityPhase(candidate) != phase) continue;
-                        int order = phase == 0 ? _enemySlots[candidate] :
-                            phase == 1 ? _partSlots.GetValueOrDefault(candidate, 16 + index) :
+                        int order = phase == 0 ? EnemySlots.IndexOf(candidate) :
+                            phase == 1 ? (PartSlots.IndexOf(candidate) is var partSlot && partSlot >= 0 ? partSlot : 16 + index) :
                             candidate is DungeonEssenceGlow ? -1 :
-                            _interactionSlots.GetValueOrDefault(candidate, 16 + index);
+                            (InteractionSlots.IndexOf(candidate) is var interactionSlot && interactionSlot >= 0 ? interactionSlot : 16 + index);
                         if (order < cursor || order >= firstOrder) continue;
                         firstOrder = order;
                         entity = candidate;
@@ -3451,8 +3283,7 @@ public sealed partial class RoomEntityManager : IDisposable
             ScreenTransitionPresentation presentation =
                 preloader.PrepareForScreenTransition(player, _pendingSpawns);
             ProcessScreenTransitionPreloadSpawns();
-            if (entity is IRoomEntityLifetime { Finished: true } && _enemySlots.Remove(entity, out int finishedSlot))
-                _reservedEnemySlots.Remove(finishedSlot);
+            if (entity is IRoomEntityLifetime { Finished: true }) EnemySlots.Release(entity);
             ValidateScreenTransitionPresentation(entity, presentation);
             if (entity is IRoomEntityLifetime { Finished: true } lifetime)
             {
@@ -3564,13 +3395,12 @@ public sealed partial class RoomEntityManager : IDisposable
     internal void WriteSmogInteractionCounter(int slot, int value)
     {
         if (slot is < 0 or >= 16) throw new InvalidOperationException("Smog $47 write requires its native ENEMY page.");
-        var target = _interactionSlots.FirstOrDefault(pair => pair.Value == slot &&
-            pair.Key is not IRoomEntityLifetime { Finished: true }).Key;
+        var target = InteractionSlots.Resolve(slot);
         // Active actor aliases require explicit support. interactionDelete
         // clears counter2; getFreeInteractionSlot itself does not clear it.
         if (target is null)
         {
-            _inactiveInteractionCounter2[slot] = unchecked((byte)value);
+            InteractionSlots.WriteRetainedCounter2(slot,unchecked((byte)value));
             return;
         }
         if (target is SmogEncounterRoomEntity smog)
@@ -3650,13 +3480,13 @@ public sealed partial class RoomEntityManager : IDisposable
         if (!InteractionSlotAvailable) return -1;
         var entity = AddEntity(_factory.Create(new PuzzlePuffSpawn(position.Floor(),(subid & 0x80)==0?SoundId.SndPoof:SoundId.MusNone,
             ZHigh:zHigh,Flickers:(subid & 1) != 0,AlwaysUpdates:(subid & 2)==0),_roomForActiveEntities));
-        return _interactionSlots[entity];
+        return InteractionSlots.RequireIndex(entity);
     }
 
     internal bool CanAllocateVireBats(int count)
     {
         if (CanAllocateEnemies(count)) return true;
-        if (!_reservedEnemySlots.Contains(15))
+        if (!EnemySlots.IsReserved(15))
             throw new NotSupportedException("vire_stateF: checkBEnemySlotsAvailable scans beyond ENEMY$df to $e080 when too few slots are free and the final slot is empty.");
         return false;
     }
@@ -3666,7 +3496,7 @@ public sealed partial class RoomEntityManager : IDisposable
         if (!InteractionSlotAvailable) return -1;
         IRoomEntity puff = AddEntity(_factory.Create(new PuzzlePuffSpawn(
             position, SoundId.SndPoof, AlwaysUpdates: false), _roomForActiveEntities));
-        return _interactionSlots[puff];
+        return InteractionSlots.RequireIndex(puff);
     }
 
     internal void TryCreateBabyTransformationPoof(Vector2 position, int z)
@@ -3676,7 +3506,7 @@ public sealed partial class RoomEntityManager : IDisposable
 
     internal int InteractionAnimationParameter(int slot)
     {
-        IRoomEntity? owner = _interactionSlots.FirstOrDefault(pair => pair.Value == slot).Key;
+        IRoomEntity? owner = InteractionSlots.Resolve(slot);
         if (owner is null or IRoomEntityLifetime { Finished: true }) return 0;
         return owner.PresentationNode switch
         {
@@ -3707,7 +3537,7 @@ public sealed partial class RoomEntityManager : IDisposable
         => TryCreateInteractionExplosion(position,var03:0);
     internal void ConsumeCandleExplosionSignal(int slot, int radius)
     {
-        var entity = _interactionSlots.FirstOrDefault(pair => pair.Value == slot).Key;
+        var entity = InteractionSlots.Resolve(slot);
         if (entity?.PresentationNode is not InteractionExplosionEffect explosion)
             throw new NotSupportedException($"candle_stateE relatedObj1 INTERACTION$d{slot:x1} was reused by " +
                 $"{entity?.GetType().Name ?? "deleted interaction"}; clearing its native animParameter is not represented.");
@@ -3715,7 +3545,7 @@ public sealed partial class RoomEntityManager : IDisposable
         // Native H remains the related INTERACTION page. Enemy radii at
         // offsets $a6/$a7 alias the ENEMY on that same page; this is a ROM
         // quirk, including when a different live enemy occupies that slot.
-        IRoomEntity? aliased = ResolveEnemySlot(slot);
+        IRoomEntity? aliased = EnemySlots.Resolve(slot);
         if (aliased?.PresentationNode is EnemyCharacter enemy) enemy.SetNativeCollisionRadii(radius, radius);
         else if (aliased is not null)
             throw new NotSupportedException($"candle_stateE radius write aliases live ENEMY$d{slot:x1}: {aliased.GetType().Name} has no native collision-radius owner.");
@@ -3727,7 +3557,7 @@ public sealed partial class RoomEntityManager : IDisposable
     {
         // ecom_spawnProjectile checks PART capacity. spark_stateA deletes the
         // enemy regardless of success and never runs enemyDie/kill counters.
-        if (FindFreePartSlot() >= 0)
+        if (PartSlots.FindFree() >= 0)
             AddEntity(_factory.Create(new ItemDropSpawn(ItemDropDatabase.Fairy, position, angle), _roomForActiveEntities));
     }
 
@@ -3758,28 +3588,28 @@ public sealed partial class RoomEntityManager : IDisposable
 
     internal bool TryCreateOwlSparkle(OwlStatueSparkleSpawn spawn)
     {
-        if (FindFreeInteractionSlot() < 0) return false;
+        if (InteractionSlots.FindFree() < 0) return false;
         AddEntity(_factory.Create(spawn, _roomForActiveEntities));
         return true;
     }
 
     internal bool TryCreateStatueEyeball(Vector2 position)
     {
-        if (FindFreeInteractionSlot() < 0) return false;
+        if (InteractionSlots.FindFree() < 0) return false;
         AddEntity(_factory.Create(new StatueEyeballSpawn(position), _roomForActiveEntities));
         return true;
     }
 
     internal bool TryCreateEyePuzzleEye(Vector2 position)
     {
-        if (FindFreeInteractionSlot() < 0) return false;
+        if (InteractionSlots.FindFree() < 0) return false;
         AddEntity(_factory.Create(new StatueEyeballSpawn(position, Puzzle: true), _roomForActiveEntities));
         return true;
     }
 
     internal bool TryCreateRockDebris(Vector2 position)
     {
-        if (FindFreeInteractionSlot() < 0) return false;
+        if (InteractionSlots.FindFree() < 0) return false;
         var entity = _factory.Create(new RockDebrisSpawn(position),_roomForActiveEntities);
         AddEntity(entity);
         return true;
@@ -3787,14 +3617,14 @@ public sealed partial class RoomEntityManager : IDisposable
 
     internal bool TryCreateSeedReflectorChild(RotatableSeedThingRoomEntity parent,Vector2 offset,int z)
     {
-        if (FindFreePartSlot() < 0) return false;
+        if (PartSlots.FindFree() < 0) return false;
         AddEntity(new SeedReflectorChildRoomEntity(parent,offset,z));
         return true;
     }
 
     internal bool TryCreateLightableTorch(LightableTorchState state,int packedPosition)
     {
-        if (FindFreePartSlot() < 0) return false;
+        if (PartSlots.FindFree() < 0) return false;
         AddEntity(_factory.Create(new LightableTorchSpawn(state,packedPosition),_roomForActiveEntities));
         return true;
     }
@@ -3809,7 +3639,7 @@ public sealed partial class RoomEntityManager : IDisposable
         EntityPhase(entity) == 2 &&
         FloorToggle?.Frozen != true &&
         (entity is not (IPlayerProjectileRoomEntity or ISeedProjectileRoomEntity or BombRoomEntity or IPlayerRideableRoomEntity) ||
-            _interactionSlots.ContainsKey(entity)) &&
+            (InteractionSlots.IndexOf(entity) >= 0)) &&
         !(interactionsDisabled ?? ((NativeObjectMask&0x02) != 0 || _activeEntities.Any(candidate =>
             candidate is IRoomEntityUpdateFreeze { FreezesRoomEntities: true, FreezesInteractions: true })));
 
@@ -3923,16 +3753,16 @@ public sealed partial class RoomEntityManager : IDisposable
     private IEnumerable<IRoomEntity> ScreenTransitionUpdateOrder()
     {
         foreach (IRoomEntity entity in _outgoingEntities.Concat(_activeEntities).Where(entity =>
-            !_enemySlots.ContainsKey(entity) && !_interactionSlots.ContainsKey(entity) && !_partSlots.ContainsKey(entity)).ToArray())
+            EnemySlots.IndexOf(entity) < 0 && InteractionSlots.IndexOf(entity) < 0 && PartSlots.IndexOf(entity) < 0).ToArray())
             yield return entity;
         // The scroll gate changes eligibility, not updateInteractions' live
         // ascending walk. A chest puff allocated above this cursor must run
         // state 0 in the same pass; a child below it waits until the next pass.
-        foreach (var slots in new[] { _enemySlots, _partSlots, _interactionSlots })
+        for (int phase = 0; phase < 3; phase++)
             for (int slot = 0; slot < 16; slot++)
             {
-                IRoomEntity? entity = slots.FirstOrDefault(pair => pair.Value == slot &&
-                    pair.Key is not IRoomEntityLifetime { Finished: true }).Key;
+                IRoomEntity? entity = phase == 0 ? EnemySlots.Resolve(slot) :
+                    (phase == 1 ? PartSlots : (ObjectSlotPool)InteractionSlots).Resolve(slot);
                 if (entity is not null)
                     yield return entity;
             }
@@ -3942,13 +3772,13 @@ public sealed partial class RoomEntityManager : IDisposable
     {
         foreach (IRoomEntity entity in entities)
         {
-            int slot = _enemySlots.GetValueOrDefault(entity, -1);
+            int slot = EnemySlots.IndexOf(entity);
             ReleaseSpecialObject(entity, preserveRetained: true);
             FreeEntity(entity);
             // clearObjectsWithEnabled2 clears all $40 object bytes. Unlike
             // a handler's enemyDelete path it cannot retain counter1.
             if (slot >= 0)
-                _deletedEnemyCounter1[slot] = 0;
+                EnemySlots.ClearRetainedCounter(slot);
         }
         entities.Clear();
     }
@@ -3969,15 +3799,9 @@ public sealed partial class RoomEntityManager : IDisposable
             npc.NativeActivationChanged = null;
             npc.NotifyRetired();
         }
-        _interactionSlots.Remove(entity);
-        _partSlots.Remove(entity);
-        if (_enemySlots.Remove(entity, out int enemySlot))
-        {
-            if (entity is INativeEnemySlotRoomEntity nativeEnemy) nativeEnemy.ReleaseEnemySlot();
-            if (entity is INativeEnemyCounter1RoomEntity { RetainsCounter1AfterDeletion: true } counter)
-                _deletedEnemyCounter1[enemySlot] = checked((byte)counter.Counter1);
-            _reservedEnemySlots.Remove(enemySlot);
-        }
+        InteractionSlots.Release(entity);
+        PartSlots.Release(entity);
+        EnemySlots.Retire(entity);
         if (entity is INpcTalkLifecycle lifecycle &&
             _npcTalkLifecycles.TryGetValue(
                 lifecycle.TalkNpc, out INpcTalkLifecycle? registered) &&

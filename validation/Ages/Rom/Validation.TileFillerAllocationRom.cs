@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
             // Retained initialized ENEMY capacity isolates the interaction
             // parser. Native enemy state0 timing has separate comparisons.
-            SomariaPrivate<HashSet<int>>(_entities, "_reservedEnemySlots").UnionWith(Enumerable.Range(0,16));
+            foreach (int slot in Enumerable.Range(0,16)) _entities.EnemySlots.Reserve(slot);
             for (int slot = 0; slot < 16; slot++)
             {
                 int address = (0xd0+slot)*256+0x80;

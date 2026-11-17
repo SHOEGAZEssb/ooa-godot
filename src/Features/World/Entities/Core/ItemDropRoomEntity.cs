@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class ItemDropRoomEntity(
     ItemDropEffect drop,
     Action<Vector2, HazardType> enteredHazard)
-    : RoomEntityAdapter<ItemDropEffect>(drop, drop.SetTransitionDrawOffset),
+    : RoomEntityAdapter<ItemDropEffect>(drop, drop.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, IRoomEntityLifetime,
         ILinkSwordCollectibleRoomEntity, INativePartHealthRoomEntity, IBoomerangCollisionRoomEntity,
         IAttachableCollectibleRoomEntity, IUpdatesDuringDialogueRoomEntity,

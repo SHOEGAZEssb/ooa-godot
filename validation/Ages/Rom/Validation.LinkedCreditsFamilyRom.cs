@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
                     $"Linked family update{update}: native controller/signal differs.");
                 foreach(var actor in _entities.EntityAdapters<NayruRalphCreditsRoomEntity>())
                 {
-                    int at=0xd040+_entities.NativeInteractionSlot(actor)*256;Actor(actor.Actor,actor.PrecisePosition);
+                    int at=0xd040+_entities.InteractionSlots.RequireIndex(actor)*256;Actor(actor.Actor,actor.PrecisePosition);
                     FailIf(actor.State!=rom[at+4]||actor.Substate!=rom[at+5]||actor.Counter!=(actor.Substate==3?rom.Word(at+6):rom[at+6])||
                         actor.TurnCounter!=rom[at+0x38]||actor.Direction!=rom[at+8]||actor.Speed!=rom[at+16],
                         $"DF${actor.Subid:x2} update{update}: state{actor.Substate}/{rom[at+5]},count{actor.Counter}/{rom.Word(at+6)},turn{actor.TurnCounter}/{rom[at+0x38]},direction{actor.Direction}/{rom[at+8]},speed{actor.Speed}/{rom[at+16]}.");
@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
                 }
                 foreach(var actor in _entities.EntityAdapters<BoyPatternRoomEntity>())
                 {
-                    int at=0xd040+_entities.NativeInteractionSlot(actor)*256;Actor(actor.Actor,actor.PrecisePosition);
+                    int at=0xd040+_entities.InteractionSlots.RequireIndex(actor)*256;Actor(actor.Actor,actor.PrecisePosition);
                     FailIf(actor.State!=rom[at+4]||actor.Substate!=rom[at+5]||actor.Counter!=rom[at+6]||actor.Counter2!=rom[at+7]||
                         actor.PatternState!=rom[at+0x37]||actor.Angle!=rom[at+9]||actor.Speed!=rom[at+16]||
                         actor.ZFixed!=unchecked((short)rom.Word(at+14))||actor.SpeedZ!=unchecked((short)rom.Word(at+20)),
@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
                 FailIf(_entities.EntityAdapters<BoyPatternRoomEntity>().Count()!=Enumerable.Range(2,14).Count(slot=>rom[0xd040+slot*256]!=0&&rom[0xd041+slot*256] is 0x3c or 0x3f),"Family children must delete in their own source slots.");
                 foreach(var fountain in _entities.EntityAdapters<FountainDecorationRoomEntity>())
                 {
-                    int at=0xd040+_entities.NativeInteractionSlot(fountain)*256;
+                    int at=0xd040+_entities.InteractionSlots.RequireIndex(fountain)*256;
                     FailIf(fountain.Position!=new Vector2(rom[at+13],rom[at+11])||fountain.Visible!=((rom[at+0x1a]&128)!=0)||fountain.ZIndex!=ObjectDrawPriority.FromVisible(rom[at+0x1a]),"Family fountain source position/priority differs.");
                     if(!_transitions.NativePaletteFadeActive&&frames.Add((at,rom.Word(at+0x1e))))
                     {

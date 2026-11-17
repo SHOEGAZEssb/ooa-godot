@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
         var initialRandom = entities.Random.CaptureState();
         var projection = entities.WorldToScreen;
         int originalGroup = rooms.ActiveGroup, originalRoom = rooms.CurrentRoom.Id;
-        var slots = SomariaPrivate<Dictionary<IRoomEntity,int>>(entities,"_partSlots");
+        var slots = entities.PartSlots;
         void Load(int group, int room)
         {
             root._scene.Dialogue.Close(); memory.SetField("wDisabledObjects",0);
@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
             for (int slot=0; slot<16; slot++)
             {
                 int at=0xd0c0+slot*256;
-                var entry = slots.FirstOrDefault(pair => pair.Value==slot && pair.Key is not IRoomEntityLifetime { Finished:true }).Key;
+                var entry = slots.OccupiedSlots().FirstOrDefault(pair => pair.Index==slot && pair.Entity is not IRoomEntityLifetime { Finished:true }).Entity;
                 FailIf((entry is null)!=(native[at]==0),context+$": PART${0xd0+slot:x2} membership differs.");
                 if (entry is null) continue;
                 var arrow=(EnemyArrowProjectile)entry.PresentationNode!;

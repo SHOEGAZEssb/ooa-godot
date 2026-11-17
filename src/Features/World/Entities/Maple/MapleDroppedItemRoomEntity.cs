@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed class MapleDroppedItemRoomEntity(MapleDroppedItem item, RoomEntityManager owner)
     : RoomEntityAdapter<MapleDroppedItem>(
-        item, item.SetTransitionDrawOffset),
+        item, item.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, ILinkContactEntity, IRoomEntityLifetime,
         ILinkSwordCollectibleRoomEntity, IBoomerangCollisionRoomEntity, IAttachableCollectibleRoomEntity,
         ISwitchHookHittableRoomEntity, IObjectCollisionHeightRoomEntity

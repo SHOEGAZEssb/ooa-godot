@@ -6,7 +6,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
     IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity, IPlayerInteractable, IRoomBlocker
 {
     private readonly SeasonsOpeningSession _session;
-    internal int Slot => _session.Entities.NativeInteractionSlot(this);
+    internal int Slot => _session.Entities.InteractionSlots.RequireIndex(this);
     internal int Id { get; }
     internal int Subid { get; private set; }
     internal int Variable { get; }

@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed partial class TileFillerRoomEntity : Node2D, IRoomEntity, IFixedRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly OracleRoomData _room;
     private readonly DungeonInteractionDatabase _data;
     private readonly Action<int> _playSound;

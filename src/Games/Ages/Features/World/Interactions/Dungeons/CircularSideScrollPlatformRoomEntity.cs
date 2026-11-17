@@ -8,6 +8,7 @@ internal sealed partial class CircularSideScrollPlatformRoomEntity :
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly CircularSideScrollPlatformRecord _record;
     private OracleRuntimeState? _movementMemory;
     internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;

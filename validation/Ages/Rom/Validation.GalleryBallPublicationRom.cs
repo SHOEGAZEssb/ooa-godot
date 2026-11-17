@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
             var sounds=_sound.AttachPlayRequestAudit();sounds.Clear();
             var ball=_entities.Spawn<ShootingGalleryBall>(new ShootingGalleryBallSpawn(session,new(80,8)));
             var adapter=_entities.EntityAdapters<ShootingGalleryBallRoomEntity>().Single();
-            int at=0xd0c0+F1Parts[adapter]*256;
+            int at=0xd0c0+F1Parts.RequireIndex(adapter)*256;
             var native=new SomariaRom(_saveData,seed,_currentRoom,0,24,104);
             native[0xcd00]=0;native[at]=1;native[at+1]=0x38;native[at+11]=8;native[at+13]=80;
             var observedCapture = new MovementScratchCapture(_runtimeState);int updates=0,moves=0;

@@ -7,6 +7,7 @@ internal sealed partial class VeranBeeProjectileRoomEntity : EnemyCharacter,IRoo
     IRoomEntityLifetime,IPostObjectLinkContactRoomEntity,INativePartHealthRoomEntity,IObjectCollisionHeightRoomEntity,
     IPlayerRestriction,IAfterPlayerUpdateRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly RoomEntityManager _owner;
     private readonly VeranFinalDatabase _data;
     private readonly int _parentSlot;
@@ -48,7 +49,7 @@ internal sealed partial class VeranBeeProjectileRoomEntity : EnemyCharacter,IRoo
             case 1:
                 if(Dec()!=0)
                 {
-                    if(_owner.ResolveEnemySlot(_parentSlot)?.Node is not VeranFinalCharacter parent)
+                    if(_owner.EnemySlots.Resolve(_parentSlot)?.Node is not VeranFinalCharacter parent)
                         throw new System.NotSupportedException("veranBeeProjectile.s:$58 has no live enemy relatedObj1.");
                     Position=new((int)parent.Position.X+Position.X%1,(((int)parent.Position.Y+20)&255)+Position.Y%1);_z=(parent.ZFixed&0xff00)|(_z&255);return;
                 }

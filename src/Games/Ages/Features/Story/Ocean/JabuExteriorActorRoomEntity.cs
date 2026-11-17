@@ -7,6 +7,7 @@ internal sealed partial class JabuExteriorActorRoomEntity(byte subid, JabuExteri
     RoomEntityManager entities, RoomSession rooms) : Node2D, IRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private int _state, _phase, _counter;
     public Node2D Node=>this;
     public bool Finished{get;private set;}

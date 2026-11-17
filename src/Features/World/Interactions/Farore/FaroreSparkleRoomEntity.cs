@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed class FaroreSparkleRoomEntity : IRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly FaroreSparkleSpawn _spawn;
     private readonly RoomEntityManager _entities;
     private readonly NpcCharacter _actor;

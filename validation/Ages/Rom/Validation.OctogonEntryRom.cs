@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             var seed=_random.CaptureState();
             var destination=_world.LoadRoom(5,0x36);
             var rom=new EnemyStatusRom(destination,_saveData,seed.Calls);
-            var outgoingSlots=SomariaPrivate<HashSet<int>>(_entities,"_reservedEnemySlots").ToArray();
+            var outgoingSlots=_entities.EnemySlots.ReservedSlots().ToArray();
             foreach(int slot in outgoingSlots)
             { rom[0xd080+slot*256]=2; rom[0xd081+slot*256]=0x32; }
             rom[0xff94]=seed.Rng1; rom[0xff95]=seed.Rng2;
@@ -60,12 +60,12 @@ public sealed partial class ValidationRoot
             rom.Update(_entities.FrameCounter,_player.Position);
             var body=_entities.Entities<OctogonCharacter>().Single(actor => !actor.ShellForm);
             var incoming=SomariaPrivate<OracleRoomData>(_entities,"_roomForActiveEntities");
-            var enemySlots=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_enemySlots");
+            var enemySlots=_entities.EnemySlots;
             void Compare(string phase)
             {
-                foreach(var pair in enemySlots.Where(pair => pair.Key.Node is OctogonCharacter))
+                foreach(var pair in enemySlots.OccupiedSlots().Where(pair => pair.Entity.Node is OctogonCharacter))
                 {
-                    var actor=(OctogonCharacter)pair.Key.Node; int s=0xd080+pair.Value*256;
+                    var actor=(OctogonCharacter)pair.Entity.Node; int s=0xd080+pair.Index*256;
                     FailIf(rom[s]==0 || actor.State != rom[s+4] || actor.Depth != rom[s+3] || actor.Health != rom[s+41] ||
                         actor.Counter1 != rom[s+6] || actor.Counter2 != rom[s+7] || actor.Direction != rom[s+8] ||
                         actor.Position != new Vector2(rom.Word(s+12)/256f,rom.Word(s+10)/256f),

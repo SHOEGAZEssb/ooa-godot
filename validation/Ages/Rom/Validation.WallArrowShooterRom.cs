@@ -11,15 +11,15 @@ public sealed partial class ValidationRoot
         foreach (bool batched in new[] { false, true })
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(5, room);
-            var parts = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_partSlots", flags)!.GetValue(_entities)!;
+            var parts = _entities.PartSlots;
             var active = (List<IRoomEntity>)typeof(RoomEntityManager).GetField("_activeEntities", flags)!.GetValue(_entities)!;
             var free = typeof(RoomEntityManager).GetMethod("FreeEntity", flags)!;
-            var shooters = parts.Where(pair => pair.Key is WallArrowShooterRoomEntity).ToArray();
+            var shooters = parts.OccupiedSlots().Where(pair => pair.Entity is WallArrowShooterRoomEntity).ToArray();
             var columns = room == 0x2b ? new[] { 72, 152 } : new[] { 136, 152, 168 };
-            FailIf(shooters.Length != columns.Length || shooters.Select(pair => pair.Value).Order().Where((slot, i) => slot != i).Any(),
+            FailIf(shooters.Length != columns.Length || shooters.Select(pair => pair.Index).Order().Where((slot, i) => slot != i).Any(),
                 $"Room $5:${room:x2} must admit its ordered PART$25:$02 stream into slots $00..${columns.Length - 1:x2}.");
             foreach (var pair in shooters)
-                FailIf(pair.Key.Node.Position != new Vector2(columns[pair.Value], 8) || ((WallArrowShooterRoomEntity)pair.Key).SubId != 2,
+                FailIf(pair.Entity.Node.Position != new Vector2(columns[pair.Index], 8) || ((WallArrowShooterRoomEntity)pair.Entity).SubId != 2,
                     "Wall shooter source positions $04/$09 and $08/$09/$0a were not preserved.");
             // Isolate this hazard from the room's Octoroks/Bari and unrelated
             // interactions. Keep its admitted source objects and actual walls.
@@ -41,9 +41,9 @@ public sealed partial class ValidationRoot
             rom[0xcdd1] = 0;
             foreach (var pair in shooters)
             {
-                int p = 0xd0c0 + pair.Value * 256;
+                int p = 0xd0c0 + pair.Index * 256;
                 rom[p] = 1; rom[p + 1] = 0x25; rom[p + 2] = 2;
-                rom[p + 11] = 8; rom[p + 13] = (byte)columns[pair.Value];
+                rom[p + 11] = 8; rom[p + 13] = (byte)columns[pair.Index];
             }
             var seed = _random.CaptureState(); rom[0xff94] = seed.Rng1; rom[0xff95] = seed.Rng2;
             bool text = true; _entities.TextActiveSource = () => text;
@@ -55,22 +55,22 @@ public sealed partial class ValidationRoot
                 rom.Update(_entities.FrameCounter, _player.Position);
                 foreach (var pair in shooters)
                 {
-                    var shooter = (WallArrowShooterRoomEntity)pair.Key;
-                    int p = 0xd0c0 + pair.Value * 256;
+                    var shooter = (WallArrowShooterRoomEntity)pair.Entity;
+                    int p = 0xd0c0 + pair.Index * 256;
                     FailIf(shooter.State != rom[p + 4] || shooter.Counter != rom[p + 6] || shooter.Angle != rom[p + 9] || shooter.Visible,
                         $"PART$25 $5:${room:x2} update{update}: state/cooldown/angle {shooter.State}/{shooter.Counter}/{shooter.Angle}, ROM {rom[p + 4]}/{rom[p + 6]}/{rom[p + 9]}.");
                 }
-                var arrows = parts.Where(pair => pair.Key.Node is EnemyArrowProjectile).ToArray();
+                var arrows = parts.OccupiedSlots().Where(pair => pair.Entity.Node is EnemyArrowProjectile).ToArray();
                 int nativeCount = Enumerable.Range(0, 16).Count(slot => rom[0xd0c0 + slot * 256] != 0 && rom[0xd0c1 + slot * 256] == 0x1a);
                 FailIf(arrows.Length != nativeCount, $"Wall arrow update{update}: ordered allocation/deletion differs {arrows.Length}/{nativeCount}.");
                 foreach (var pair in arrows)
                 {
-                    var arrow = (EnemyArrowProjectile)pair.Key.Node;
-                    int p = 0xd0c0 + pair.Value * 256;
+                    var arrow = (EnemyArrowProjectile)pair.Entity.Node;
+                    int p = 0xd0c0 + pair.Index * 256;
                     var xy = new Vector2(rom.Word(p + 12) / 256f, rom.Word(p + 10) / 256f);
                     FailIf(arrow.SubId != 1 || arrow.NativeState != rom[p + 4] || arrow.Angle != rom[p + 9] ||
                         arrow.Counter != rom[p + 6] || arrow.Position != xy || (arrow.ZFixed & 0xffff) != rom.Word(p + 14),
-                        $"PART$1a:$01 $5:${room:x2} slot${pair.Value:x2} update{update} batch={batched}: " +
+                        $"PART$1a:$01 $5:${room:x2} slot${pair.Index:x2} update{update} batch={batched}: " +
                         $"runtime state{arrow.NativeState}/angle{arrow.Angle}/counter{arrow.Counter}/XY{arrow.Position}/Z{arrow.ZFixed}; " +
                         $"ROM state{rom[p + 4]}/angle{rom[p + 9]}/counter{rom[p + 6]}/XY{xy}/Z{rom.Word(p + 14)}.");
                     if (priorArrows.Add(arrow)) shots++;
@@ -86,14 +86,14 @@ public sealed partial class ValidationRoot
             {
                 for (int slot = columns.Length; slot < 16; slot++)
                 {
-                    var owner = new EnemyAiSlotReservation(); _entities.AddEntity(owner); parts.Add(owner, slot);
+                    var owner = new EnemyAiSlotReservation(); _entities.AddEntity(owner); parts.Bind(owner, slot);
                     reservations.Add((owner, slot)); int p = 0xd0c0 + slot * 256;
                     rom[p] = 1; rom[p + 1] = 0x0a; rom[p + 4] = 1; rom[p + 41] = 1;
                 }
             }
             Step(3); // state0 runs through text; later PART states freeze.
-            FailIf(shooters.Where(pair => System.Math.Abs(pair.Key.Node.Position.X - floor.X) <= 16)
-                .Any(pair => ((WallArrowShooterRoomEntity)pair.Key).Counter != 33),
+            FailIf(shooters.Where(pair => System.Math.Abs(pair.Entity.Node.Position.X - floor.X) <= 16)
+                .Any(pair => ((WallArrowShooterRoomEntity)pair.Entity).Counter != 33),
                 "Wall shooter initial shot/cooldown must occur in state0 and remain frozen during text.");
             text = false;
             if (fullPool)
@@ -118,27 +118,27 @@ public sealed partial class ValidationRoot
             // must initialize in the same native PART walk, then stay frozen.
             _entities.Clear(); _player.WarpTo(floor);
             _entities.BeginScreenTransition(5, _currentRoom, Vector2.Left * _currentRoom.Width, _player);
-            shooters = parts.Where(pair => pair.Key is WallArrowShooterRoomEntity).ToArray();
+            shooters = parts.OccupiedSlots().Where(pair => pair.Entity is WallArrowShooterRoomEntity).ToArray();
             foreach (var entity in active.Where(entity => entity is not WallArrowShooterRoomEntity && entity.Node is not EnemyArrowProjectile).ToArray())
             { active.Remove(entity); free.Invoke(_entities, [entity]); }
             rom = new EnemyStatusRom(_currentRoom, _saveData, _random.Calls);
             rom[0xcdd1] = 0;
             foreach (var pair in shooters)
             {
-                int p = 0xd0c0 + pair.Value * 256;
+                int p = 0xd0c0 + pair.Index * 256;
                 rom[p] = 1; rom[p + 1] = 0x25; rom[p + 2] = 2;
-                rom[p + 11] = 8; rom[p + 13] = (byte)columns[pair.Value];
+                rom[p + 11] = 8; rom[p + 13] = (byte)columns[pair.Index];
             }
             seed = _random.CaptureState(); rom[0xff94] = seed.Rng1; rom[0xff95] = seed.Rng2;
             priorArrows.Clear(); Compare();
-            var preload = parts.Values.Count;
-            var snapshot = shooters.Select(pair => ((WallArrowShooterRoomEntity)pair.Key).Counter).ToArray();
-            var incomingArrows = parts.Keys.Select(entity => entity.Node).OfType<EnemyArrowProjectile>()
+            var preload = parts.OccupiedSlots().Count();
+            var snapshot = shooters.Select(pair => ((WallArrowShooterRoomEntity)pair.Entity).Counter).ToArray();
+            var incomingArrows = parts.OccupiedSlots().Select(slot => slot.Entity).Select(entity => entity.Node).OfType<EnemyArrowProjectile>()
                 .Select(arrow => (Arrow: arrow, arrow.Position, arrow.Counter)).ToArray();
             FailIf(incomingArrows.Length == 0 || incomingArrows.Any(pair => pair.Arrow.NativeState != 1 || pair.Counter != 8),
                 "Wall shooter preload must complete the arrow's state0 with counter8 before scrolling.");
             StepGameplayUpdates(4, Vector2.Zero, batched: batched);
-            FailIf(parts.Count != preload || shooters.Where((pair, i) => ((WallArrowShooterRoomEntity)pair.Key).Counter != snapshot[i]).Any() ||
+            FailIf(parts.OccupiedSlots().Count() != preload || shooters.Where((pair, i) => ((WallArrowShooterRoomEntity)pair.Entity).Counter != snapshot[i]).Any() ||
                 incomingArrows.Any(pair => pair.Arrow.Position != pair.Position || pair.Arrow.Counter != pair.Counter),
                 "Destination wall shooter/arrow counters and movement must remain frozen throughout scrolling.");
             _entities.FinishScreenTransition(); Step();

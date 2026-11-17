@@ -3,6 +3,7 @@ namespace Oracles;
 
 internal interface IRoomEntity
 {
+    NativeObjectPool NativePool => NativeObjectPool.None;
     // Presentation is optional. Native allocation, update eligibility and
     // lifetime belong to the entity even when it has no scene-tree node.
     Node2D? PresentationNode => Node;

@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
                     _runtimeState.ReadWramByte(0xcec3) != (mode == "normal" ? 2 : 3),
                     "Native recoil must publish SPEED_200/300 at angle $08 before wall rejection and post-object warp scratch.");
             });
-            _entities.RegisterEnemySlot(observer, 15);
+            _entities.EnemySlots.Bind(observer, 15);
             _entities.AddEntity(observer);
             if (mode == "full")
                 while (_entities.InteractionSlotAvailable)

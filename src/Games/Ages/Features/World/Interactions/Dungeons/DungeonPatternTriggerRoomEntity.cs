@@ -6,6 +6,7 @@ internal sealed partial class DungeonPatternTriggerRoomEntity : Node2D, IRoomEnt
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly OracleRoomData _room;
     private readonly int _firstTile;
     private readonly IReadOnlyList<byte>[] _patterns;

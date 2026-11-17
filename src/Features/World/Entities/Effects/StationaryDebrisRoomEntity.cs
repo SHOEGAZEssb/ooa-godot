@@ -5,7 +5,7 @@ namespace Oracles;
 // bit 1 clear. Spark/Whisp use subid$02, which has ordinary eligibility. Outgoing
 // enabled=$02 does not delete this interaction before its terminal frame.
 internal sealed class StationaryDebrisRoomEntity(StationaryDebrisEffect effect)
-    : FixedEffectRoomEntityAdapter<StationaryDebrisEffect>(effect),
+    : FixedEffectRoomEntityAdapter<StationaryDebrisEffect>(effect, NativeObjectPool.Interaction),
         IUpdatesDuringDialogueRoomEntity,
         IUpdatesDuringRoomEntityFreeze,
         IAlwaysUpdateDuringScreenTransitionRoomEntity,

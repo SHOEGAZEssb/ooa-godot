@@ -17,7 +17,7 @@ internal sealed partial class RespawnableBushScannerRoomEntity :
     internal RespawnableBushScannerRoomEntity(
         DungeonMechanicDatabaseRecord record,
         OracleRoomData room)
-        : base(record, $"RespawnableBushScanner_{record.Order}")
+        : base(record, $"RespawnableBushScanner_{record.Order}", NativeObjectPool.None)
     {
         if (record is not { Id: InteractionId.CreateObjectAtEachTileIndex, SubId: 0x04, PackedPosition: 0x0f } ||
             (record.Parameter & 0xf0) != 0x10)

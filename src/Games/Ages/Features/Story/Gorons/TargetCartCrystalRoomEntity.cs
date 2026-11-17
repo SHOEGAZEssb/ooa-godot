@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed class TargetCartCrystalRoomEntity(NpcCharacter actor,int subid,
     OracleRuntimeState state,GoronCaveDatabase data,Action<int> sound,OracleRandom random)
-    : RoomEntityAdapter<NpcCharacter>(actor,actor.SetTransitionDrawOffset),
+    : RoomEntityAdapter<NpcCharacter>(actor,actor.SetTransitionDrawOffset, NativeObjectPool.Enemy),
       IFixedRoomEntity,IRoomEntityLifetime,IRoomEnemyCounterEntity,ISeedCollisionTarget,
       IPostObjectItemCollisionRoomEntity,IObjectCollisionHeightRoomEntity,IScreenTransitionPreloadRoomEntity,
       IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze

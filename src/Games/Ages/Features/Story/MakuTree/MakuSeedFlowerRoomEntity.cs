@@ -4,6 +4,7 @@ namespace Oracles;
 internal sealed class MakuSeedFlowerRoomEntity : IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly MakuTreeAdviceDatabase _data;
     private readonly MakuSeedEvent _parent;
     private readonly NpcCharacter _actor;

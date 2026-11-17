@@ -7,6 +7,7 @@ internal sealed partial class FaroreMakeChestRoomEntity(
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private int _state;
     private int _counter;
     public Node2D Node => this;
@@ -58,7 +59,7 @@ internal sealed partial class FaroreMakeChestRoomEntity(
                     // The unchecked relatedObj1 write retains HL=$e040 from
                     // getFreeInteractionSlot. $e056/$e057 alias sound WRAM.
                     entities.WriteSoundAllocationAlias(0xc056, 0x40);
-                    entities.WriteSoundAllocationAlias(0xc057, (byte)(0xd0 + entities.NativeInteractionSlot(this)));
+                    entities.WriteSoundAllocationAlias(0xc057, (byte)(0xd0 + entities.InteractionSlots.RequireIndex(this)));
                 }
                 entities.TryCreatePuzzlePuff(new Vector2(0x58, 0x78));
                 parent.InstallChestTile();

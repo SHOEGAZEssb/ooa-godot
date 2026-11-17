@@ -6,8 +6,8 @@ public partial class ValidationRoot
 {
     private void ValidateCrownPlacedAllocation()
     {
-        const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
-        var parts=(Dictionary<IRoomEntity,int>)typeof(RoomEntityManager).GetField("_partSlots",flags)!.GetValue(_entities)!;
+
+        var parts=_entities.PartSlots;
         foreach(bool batch in new[]{false,true})
         {
             void Step(int count) =>
@@ -70,7 +70,7 @@ public partial class ValidationRoot
                     {
                         var reservation=new ArmosSlotReservation();
                         reservations.Add(reservation);
-                        parts.Add(reservation,slot);
+                        parts.Bind(reservation,slot);
                     }
                     _entities.BeginScreenTransition(4,_currentRoom,new(240,0),_player);
                     FailIf(_entities.Entities<GroundButtonRoomEntity>().Count!=0 ||
@@ -81,7 +81,7 @@ public partial class ValidationRoot
                     if(room==0xbc)
                         FailIf(_entities.Entities<RetractableTriggerChestRoomEntity>().Count!=1,
                             "A full PART pool must not prevent the independent INTERACTION allocation.");
-                    parts.Remove(reservations[0]);
+                    parts.Release(reservations[0]);
                     Step(2);
                     FailIf(_entities.Entities<GroundButtonRoomEntity>().Count!=0 ||
                         _entities.Entities<RotatableSeedThingRoomEntity>().Count!=0 ||
@@ -94,7 +94,7 @@ public partial class ValidationRoot
                 {
                     foreach(var reservation in reservations)
                     {
-                        parts.Remove(reservation);
+                        parts.Release(reservation);
                         reservation.Node.Free();
                     }
                 }

@@ -1,11 +1,10 @@
 
 namespace Oracles;
 
-// Uses a real INTERAC_PUFF node for native allocation; dispatch orchestration
-// stays in the validation assembly and does not change production handlers.
+// Declared INTERACTION allocation; dispatch orchestration stays in validation.
 internal sealed class InteractionSlotValidationEntity(StationaryDebrisEffect actor,
     Action<InteractionSlotValidationEntity> dispatch)
-    : RoomEntityAdapter<StationaryDebrisEffect>(actor, actor.SetTransitionDrawOffset),
+    : RoomEntityAdapter<StationaryDebrisEffect>(actor, actor.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity
 {
     internal int Updates { get; private set; }

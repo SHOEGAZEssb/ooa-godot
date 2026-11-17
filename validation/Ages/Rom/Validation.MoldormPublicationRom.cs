@@ -28,14 +28,14 @@ public sealed partial class ValidationRoot
             _entities.AddEntity(new ProjectileMotionContactSuppression());
             var data=EnemyDatabase.For(AgesGameContent.AssetRoot);var head=new MoldormCharacter();head.Initialize(data.ImportedEnemy(0x4f,1),_currentRoom,initial,_random);
             var source=data.EnemyHandlers.ResolveHandler(0x4f,0,"moldorm.s:head/tail publication").CombatSource(0,0,"moldorm.s:head/tail publication");
-            var adapter=new MoldormRoomEntity(head,source with{SubId=1},_sound.PlaySound);_entities.RegisterEnemySlot(adapter,1);_entities.AddEntity(adapter);
+            var adapter=new MoldormRoomEntity(head,source with{SubId=1},_sound.PlaySound);_entities.EnemySlots.Bind(adapter,1);_entities.AddEntity(adapter);
             var tails=new MoldormTailCharacter[2];
             for(int index=0;index<2;index++)
             {
                 var tail=new MoldormTailCharacter{Head=head};tail.Initialize(data.ImportedEnemy(0x4f,index+2),_currentRoom,initial.Floor(),_random,index==0?head:tails[0]);tails[index]=tail;
                 if(index==0)head.Tail1=tail;else head.Tail2=tail;
                 var child=new MoldormTailRoomEntity(tail,source with{SubId=index+2,ObjectFlags=0,KillableEnemyIndex=0},_sound.PlaySound);
-                _entities.RegisterEnemySlot(child,index+2);_entities.AddEntity(child);
+                _entities.EnemySlots.Bind(child,index+2);_entities.AddEntity(child);
             }
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,0,(int)link.X,(int)link.Y)
                 {HostileEnemiesEnabled=true,HostilePartsEnabled=true,PostObjectCollisionsEnabled=false};
@@ -51,9 +51,9 @@ public sealed partial class ValidationRoot
             native[at+0x30]=0xd2;native[at+0x31]=0xd3;
             var observedCapture = new MovementScratchCapture(_runtimeState);int updates=0;
             var stage=new PartMovementScratchProbe(()=>{for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));});
-            _entities.RegisterEnemySlot(stage,0);_entities.AddEntity(stage);
+            _entities.EnemySlots.Bind(stage,0);_entities.AddEntity(stage);
             var after=new PartMovementScratchProbe(observedCapture.Capture);
-            _entities.RegisterEnemySlot(after,15);_entities.AddEntity(after);
+            _entities.EnemySlots.Bind(after,15);_entities.AddEntity(after);
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
             {
                 for(int i=0;i<4;i++)native[0xcec0+i]=(byte)(0xa5+i);

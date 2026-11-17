@@ -25,7 +25,7 @@ internal sealed partial class ShootingGalleryCharacter : NpcCharacter
 internal sealed class ShootingGalleryNpcRoomEntity(
     ShootingGalleryCharacter keeper)
     : RoomEntityAdapter<ShootingGalleryCharacter>(
-        keeper, keeper.SetTransitionDrawOffset),
+        keeper, keeper.SetTransitionDrawOffset, NativeObjectPool.None),
         IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity
 {
     public NpcCharacter Npc => Entity;

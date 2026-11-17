@@ -21,12 +21,12 @@ public sealed partial class ValidationRoot
             var slots=_entities.EntityAdapters<TokayNpcRoomEntity>().OrderBy(s=>s.Npc.Record.SubId).ToArray();
             var controller=_entities.EntityAdapters<DimitriRescueScriptRoomEntity>().Single();
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,80,104);
-            foreach(var pair in InteractionAdmissionPool)
+            foreach(var pair in InteractionAdmissionPool.OccupiedSlots())
             {
-                int at=0xd040+pair.Value*256;native[at]=1;
-                (int id,int sub)=pair.Key switch{TokayNpcRoomEntity n=>(0x48,n.Npc.Record.SubId),CompanionPresetSpawnerRoomEntity p=>(p.Id,p.SubId),DimitriRescueScriptRoomEntity=>(0x71,7),_=>throw new InvalidOperationException()};
+                int at=0xd040+pair.Index*256;native[at]=1;
+                (int id,int sub)=pair.Entity switch{TokayNpcRoomEntity n=>(0x48,n.Npc.Record.SubId),CompanionPresetSpawnerRoomEntity p=>(p.Id,p.SubId),DimitriRescueScriptRoomEntity=>(0x71,7),_=>throw new InvalidOperationException()};
                 native[at+1]=(byte)id;native[at+2]=(byte)sub;
-                Vector2 position=pair.Key.PresentationNode?.Position??Vector2.Zero;
+                Vector2 position=pair.Entity.PresentationNode?.Position??Vector2.Zero;
                 native[at+11]=(byte)position.Y;native[at+13]=(byte)position.X;
             }
             FailIf(slots.Length!=2||_entities.InteractionSlot(slots[0].Node)!=2||_entities.InteractionSlot(slots[1].Node)!=3||_entities.InteractionSlot(controller.Node)!=5,"Dimitri's imported $48/$48/$67/$71 prefix must retain native slots $d2-$d5.");
@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
             }
             FailIf(!_saveData.ReadWramByte(AgesWramAddress.wDimitriState).Equals((byte)1),source+": independent introduction did not finish.");
             if(!heard)FailIf(!texts.IsSupersetOf(new[]{0x0a1d,0x0a1e,0x2100}),source+": missing original introduction text.");
-            while(14-InteractionAdmissionPool.Count>free)
+            while(14-InteractionAdmissionPool.OccupiedSlots().Count()>free)
             {
                 var puff=new StationaryDebrisEffect();puff.Initialize(AgesGameContent.AssetRoot, new(24,24),SoundId.MusNone);_entities.AddEntity(new InteractionSlotValidationEntity(puff,static _=>{}));
                 int at=0xd040+_entities.InteractionSlot(puff)*256;native[at]=1;native[at+1]=0x48;native[at+2]=0x1b;native[at+4]=1;

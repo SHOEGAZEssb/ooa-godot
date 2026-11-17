@@ -4,7 +4,7 @@ namespace Oracles;
 // A native D1 actor can use the NPC presenter without becoming an INTERACTION.
 internal abstract class ScriptedCompanionRoomEntity(
     NpcCharacter npc, int id, OracleRuntimeState memory, Func<OracleRoomData> currentRoom)
-    : RoomEntityAdapter<NpcCharacter>(npc, npc.SetTransitionDrawOffset),
+    : RoomEntityAdapter<NpcCharacter>(npc, npc.SetTransitionDrawOffset, NativeObjectPool.None),
         INativeSpecialObjectRoomEntity, IFixedRoomEntity, IRoomInitializedCompanion,
         IRoomEntityLifetime, ITalkTarget, IScreenTransitionPreloadRoomEntity
 {

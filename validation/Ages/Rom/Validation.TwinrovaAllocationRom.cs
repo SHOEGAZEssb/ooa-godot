@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         var blockers = new EnemyAiSlotReservation[15];
         for (int slot = 1; slot < 16; slot++)
         {
-            blockers[slot - 1] = new(); _entities.RegisterEnemySlot(blockers[slot - 1], slot); _entities.AddEntity(blockers[slot - 1]);
+            blockers[slot - 1] = new(); _entities.EnemySlots.Bind(blockers[slot - 1], slot); _entities.AddEntity(blockers[slot - 1]);
         }
         _player.WarpTo(new(0x78, 0x78));
         var seed = _random.CaptureState();

@@ -23,11 +23,11 @@ public sealed partial class ValidationRoot
             var adapter=new GhiniRoomEntity(actor,source,_sound.PlaySound);
             var before=new PartMovementScratchProbe(()=>
             {for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));});
-            _entities.RegisterEnemySlot(before,0);_entities.AddEntity(before);
-            _entities.RegisterEnemySlot(adapter,1);_entities.AddEntity(adapter);
+            _entities.EnemySlots.Bind(before,0);_entities.AddEntity(before);
+            _entities.EnemySlots.Bind(adapter,1);_entities.AddEntity(adapter);
             var observedCapture = new MovementScratchCapture(_runtimeState);int updates=0,bounces=0;
             var after=new PartMovementScratchProbe(observedCapture.Capture);
-            _entities.RegisterEnemySlot(after,15);_entities.AddEntity(after);
+            _entities.EnemySlots.Bind(after,15);_entities.AddEntity(after);
             var seed=_random.CaptureState();var native=new EnemyStatusRom(_currentRoom,_saveData,seed.Calls);
             native[0xff94]=seed.Rng1;native[0xff95]=seed.Rng2;
             native[0xcc08]=ValidationRom.LoadCleanUs().Span[0xfdd4b+0x17*4];

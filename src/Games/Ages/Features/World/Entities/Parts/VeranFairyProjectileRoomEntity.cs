@@ -8,6 +8,7 @@ internal sealed partial class VeranFairyProjectileRoomEntity : EnemyCharacter,IR
     ILinkSwordStateAwareRoomEntity,ISwordHittableRoomEntity,ISeedCollisionTarget,IBoomerangCollisionRoomEntity,
     IBombCollisionRoomEntity,IObjectCollisionHeightRoomEntity,INativePartHealthRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly RoomEntityManager _owner;
     private readonly VeranFairyDatabase _data;
     private readonly VeranFairyCharacter _parent;

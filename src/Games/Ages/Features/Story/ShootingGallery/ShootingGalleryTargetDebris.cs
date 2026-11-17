@@ -97,7 +97,7 @@ internal sealed partial class ShootingGalleryTargetDebris
 internal sealed class ShootingGalleryTargetDebrisRoomEntity(
     ShootingGalleryTargetDebris debris)
     : RoomEntityAdapter<ShootingGalleryTargetDebris>(
-        debris, debris.SetTransitionDrawOffset),
+        debris, debris.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, IRoomEntityLifetime,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {

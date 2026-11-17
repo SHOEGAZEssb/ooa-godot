@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
                     entities.DisableLinkCollisionsAndMenu();session.Inventory.EquipA(0);session.Inventory.EquipB(0);
                     var seed=entities.Random.CaptureState();
                     FailIf(!entities.TrySpawnDebugEnemy(spec.Id,spec.SubId,new(64,56),out var error),error);
-                    var actor=(EnemyCharacter)entities.ResolveEnemySlot(0)!.Node;
+                    var actor=(EnemyCharacter)entities.EnemySlots.Resolve(0)!.Node;
                     var native=SharedNativeEnemyReference(session.Rooms,session.Link,spec.Id);
                     native[0xff94]=seed.Rng1;native[0xff95]=seed.Rng2;
                     native[0xd080]=1;native[0xd081]=(byte)spec.Id;native[0xd082]=(byte)spec.SubId;

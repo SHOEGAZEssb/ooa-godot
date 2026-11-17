@@ -3,6 +3,7 @@ namespace Oracles;
 
 internal sealed class NayruRescueFlowerRoomEntity : IRoomEntity,IFixedRoomEntity,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly MakuTreeAdviceDatabase _data;
     private readonly NayruRescueActorRoomEntity _parent;
     private readonly NpcCharacter _actor;

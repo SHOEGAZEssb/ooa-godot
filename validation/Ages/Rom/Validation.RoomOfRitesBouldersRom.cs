@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
                 rom.UpdateGameplay(0,0,255,_entities.FrameCounter);rom.AdvanceCameraPosition();rom.AdvanceScreenShake();update++;
                 for(int slot=0;slot<16;slot++)
                 {
-                    int at=0xd0c0+slot*256;var rock=_entities.ResolvePartSlot(slot) as RoomOfRitesBoulderRoomEntity;
+                    int at=0xd0c0+slot*256;var rock=_entities.PartSlots.Resolve(slot) as RoomOfRitesBoulderRoomEntity;
                     FailIf((rock is not null)!=(rom[at]!=0&&rom[at+1]==0x54),$"PART$54 update{update}: native slot${slot:x2} admission/lifetime differs.");
                     if(rock is null)continue;
                     sawChild|=rock.Subid==1;

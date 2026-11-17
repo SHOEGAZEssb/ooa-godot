@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
                 LoadValidationRoom(0, 0x34);
                 var parent = _entities.EntityAdapters<CompanionForestControllerRoomEntity>().Single();
                 F1Retain(parent);
-                FailIf(_entities.NativeInteractionSlot(parent) != 2 || parent.State != 0,
+                FailIf(_entities.InteractionSlots.RequireIndex(parent) != 2 || parent.State != 0,
                     "mainData.s: $0:$34 must allocate its source-leading $71:$08 before state0 save/direction gates.");
                 int floorY = Enumerable.Range(2, 12).Select(row => row * 8).First(y =>
                     !_collision.Collides(new Vector2(80, y)) && !_collision.Collides(new Vector2(79, y)) &&
@@ -82,7 +82,7 @@ public sealed partial class ValidationRoot
                 var preset = _entities.EntityAdapters<CompanionPresetSpawnerRoomEntity>().Single();
                 foreach (var entity in _entities.EntityAdapters<IRoomEntity>().ToArray())
                     if (!ReferenceEquals(entity, parent) && !ReferenceEquals(entity, preset)) _entities.RetireEntity(entity);
-                FailIf(_entities.NativeInteractionSlot(parent) != 2 || _entities.NativeInteractionSlot(preset) != 3,
+                FailIf(_entities.InteractionSlots.RequireIndex(parent) != 2 || _entities.InteractionSlots.RequireIndex(preset) != 3,
                     "Source $71:$0a and $67:$05 must occupy $d2/$d3 together before child admission.");
                 _player.WarpTo(new(104, 88));
                 var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 104, 88);
@@ -122,9 +122,9 @@ public sealed partial class ValidationRoot
                 _saveData.WriteWramByte(AgesWramAddress.wDimitriState, 0x20);
                 LoadValidationRoom(placement.Group, placement.Room);
                 var parent = _entities.EntityAdapters<CompanionForestControllerRoomEntity>().Single();
-                FailIf(_entities.NativeInteractionSlot(parent) != placement.Order + 2,
+                FailIf(_entities.InteractionSlots.RequireIndex(parent) != placement.Order + 2,
                     $"{placement.Group:x}:{placement.Room:x2} $71:$0c must follow all {placement.Order} source placements before initialization.");
-                int slot = _entities.NativeInteractionSlot(parent); F1Retain(parent);
+                int slot = _entities.InteractionSlots.RequireIndex(parent); F1Retain(parent);
                 var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 80, 112);
                 native.InitializeLinkGameplay(); native[0xd040 + slot * 256] = 1;
                 native[0xd041 + slot * 256] = 0x71; native[0xd042 + slot * 256] = 0x0c;

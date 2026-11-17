@@ -6,6 +6,7 @@ internal sealed partial class TwinrovaAttackPart : EnemyCharacter,IRoomEntity,IF
     IPostObjectLinkContactRoomEntity,IPostObjectMeleeCollisionRoomEntity,ILinkSwordStateAwareRoomEntity,
     ISwordHittableRoomEntity,IObjectCollisionHeightRoomEntity,INativePartHealthRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly TwinrovaEnvironment _world;
     internal int Id {get;}
     internal int Subid {get;}

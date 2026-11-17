@@ -6,6 +6,7 @@ internal sealed partial class SeedShooterEyeStatueRoomEntity : DungeonInteractio
     IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity,
     IUpdatesDuringRoomEntityFreeze, INativePartHealthRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly SeedShooterEyeStatueRecord _record;
     private readonly SeedShooterEyeStatueDatabase _data;
     private readonly SeedShooterEyeStatueState _state;

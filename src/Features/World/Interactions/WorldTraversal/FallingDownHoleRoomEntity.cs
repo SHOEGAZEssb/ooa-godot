@@ -6,7 +6,7 @@ namespace Oracles;
 /// including the interval after its hole-event signal triggers Patch's win.
 /// </summary>
 internal sealed class FallingDownHoleRoomEntity(FallingDownHoleEffect effect)
-    : FixedEffectRoomEntityAdapter<FallingDownHoleEffect>(effect),
+    : FixedEffectRoomEntityAdapter<FallingDownHoleEffect>(effect, NativeObjectPool.Interaction),
         IUpdatesDuringDialogueRoomEntity,
         IUpdatesDuringRoomEntityFreeze,
         IAlwaysUpdateDuringScreenTransitionRoomEntity

@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
     private void CompareEnemyDeathRom(EnemyStatusRom rom)
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_partSlots", flags)!.GetValue(_entities)!;
+        var slots = _entities.PartSlots;
         FailIf(_entities.RoomEnemyCount != rom[0xcdd1] || _entities.ActiveRoomDefeatBitset != rom[0xcdc1] ||
             _sound.PlayRequestsFor(SoundId.SndKillEnemy) != rom.Sounds.Count(sound => sound == SoundId.SndKillEnemy),
             $"Enemy death frame={_entities.FrameCounter}: runtime count/bits/sound={_entities.RoomEnemyCount}/${_entities.ActiveRoomDefeatBitset:x2}/{_sound.PlayRequestsFor(SoundId.SndKillEnemy)}, native={rom[0xcdd1]}/${rom[0xcdc1]:x2}/{rom.Sounds.Count(sound => sound == SoundId.SndKillEnemy)}.");
@@ -96,7 +96,7 @@ public sealed partial class ValidationRoot
         foreach (var owner in _entities.EntityAdapters<DeathPuffRoomEntity>())
         {
             var puff = (EnemyDeathPuffEffect)owner.Node;
-            int address = 0xd0c0 + slots[owner] * 0x100;
+            int address = 0xd0c0 + slots.RequireIndex(owner) * 0x100;
             int counter = (int)typeof(EnemyDeathPuffEffect).GetField("_animationCounter", flags)!.GetValue(puff)!;
             FailIf(rom[address] == 0 || rom[address + 1] != 2 || rom[address + 2] != 0x0c ||
                 puff.Position != new Vector2(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f) ||
@@ -107,7 +107,7 @@ public sealed partial class ValidationRoot
         foreach (var owner in _entities.EntityAdapters<ItemDropRoomEntity>())
         {
             var drop = (ItemDropEffect)owner.Node;
-            int address = 0xd0c0 + slots[owner] * 0x100;
+            int address = 0xd0c0 + slots.RequireIndex(owner) * 0x100;
             FailIf(rom[address] == 0 || rom[address + 1] != 1 || drop.SubId != rom[address + 2] ||
                 (int)drop.State != rom[address + 4] || drop.Counter != rom[address + 6] ||
                 drop.PrecisePosition != new Vector2(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f) ||
@@ -232,13 +232,13 @@ public sealed partial class ValidationRoot
             _random.RestoreState(_random.CaptureState() with { Rng1 = (byte)seed, Rng2 = (byte)(seed >> 8) });
             rom[0xff94] = (byte)seed;
             rom[0xff95] = (byte)(seed >> 8);
-            var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_partSlots", flags)!.GetValue(_entities)!;
+            var slots = _entities.PartSlots;
             var reservations = new List<EnemyAiSlotReservation>();
             for (int slot = 0; slot < (full ? 16 : 3); slot++)
             {
                 var reservation = new EnemyAiSlotReservation();
                 reservations.Add(reservation);
-                slots.Add(reservation, slot);
+                slots.Bind(reservation, slot);
                 int address = 0xd0c0 + slot * 0x100;
                 rom[address] = 1;
                 rom[address + 1] = 0x0a; // original partCodeNil: RET
@@ -288,7 +288,7 @@ public sealed partial class ValidationRoot
                             enemy.Position != new Vector2(rom.Word(0xd08c) / 256f, rom.Word(0xd08a) / 256f) ||
                             enemy.KnockbackCounter != rom[0xd0ad] || enemy.CollisionEnabled,
                             "Lethal recoil diverged before the native enemyDelete handoff.");
-                    else FailIf(!enemy.IsDead || _entities.FindFreeEnemySlot() != 0,
+                    else FailIf(!enemy.IsDead || _entities.EnemySlots.FindFree() != 0,
                         "enemyDelete must release the live enemy slot when its death handler completes.");
                     CompareEnemyStatusDustRom(rom);
                     CompareEnemyDeathRom(rom);
@@ -311,7 +311,7 @@ public sealed partial class ValidationRoot
                 {
                     for (int slot = 0; slot < 16; slot++)
                     {
-                        slots.Remove(reservations[slot]);
+                        slots.Release(reservations[slot]);
                         rom[0xd0c0 + slot * 0x100] = 0;
                     }
                     Step(32);
@@ -321,9 +321,9 @@ public sealed partial class ValidationRoot
                 }
                 var puff = _entities.Entities<EnemyDeathPuffEffect>().Single();
                 var puffOwner = _entities.EntityAdapters<DeathPuffRoomEntity>().Single();
-                FailIf(puff.ElapsedFrames != 1 || slots[puffOwner] != 3,
+                FailIf(puff.ElapsedFrames != 1 || slots.RequireIndex(puffOwner) != 3,
                     "Death must allocate PART $d3 and animate it in the same update's later PART pass.");
-                slots.Remove(reservations[0]);
+                slots.Release(reservations[0]);
                 rom[0xd0c0] = 0;
                 _dialogue.ShowMessage("Death puff pause.", _player.Position.Y);
                 rom[0xcba0] = 1;
@@ -339,7 +339,7 @@ public sealed partial class ValidationRoot
                     replacements++;
                     var drop = _entities.Entities<ItemDropEffect>().Single();
                     var dropOwner = _entities.EntityAdapters<ItemDropRoomEntity>().Single();
-                    FailIf(slots[dropOwner] != 3 || drop.State != DropState.Initializing || drop.ElapsedFrames != 0 || slots.Values.Contains(0),
+                    FailIf(slots.RequireIndex(dropOwner) != 3 || drop.State != DropState.Initializing || drop.ElapsedFrames != 0 || slots.OccupiedSlots().Select(slot => slot.Index).Contains(0),
                         "objectReplaceWithID must reuse PART $d3 and defer initialization despite the lower free page $d0.");
                 }
                 else emptyDrops++;
@@ -349,7 +349,7 @@ public sealed partial class ValidationRoot
             {
                 foreach (var reservation in reservations)
                 {
-                    slots.Remove(reservation);
+                    slots.Release(reservation);
                     reservation.Node.Free();
                 }
             }

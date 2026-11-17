@@ -27,7 +27,7 @@ internal sealed partial class LightableTorchScannerRoomEntity :
         LightableTorchState state,
         LightableTorchDatabase data,
         Func<LightableTorchState,int,bool> createTorch)
-        : base(record, $"LightableTorchScanner_{record.Order}")
+        : base(record, $"LightableTorchScanner_{record.Order}", NativeObjectPool.Interaction)
     {
         if (record is not
             { Id: InteractionId.CreateObjectAtEachTileIndex, SubId: 0x08, PackedPosition: 0x06, Parameter: 0x10 })

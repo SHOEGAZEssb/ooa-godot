@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class ItemDropProducerRoomEntity(
     ItemDropProducer producer,
     int killableEnemyIndex)
-    : RoomEntityAdapter<ItemDropProducer>(producer, static _ => { }),
+    : RoomEntityAdapter<ItemDropProducer>(producer, static _ => { }, NativeObjectPool.Enemy),
         IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyOutcomeSource,
         IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity,
         IUpdatesDuringRoomEntityFreeze, INativeEnemyCounter1RoomEntity

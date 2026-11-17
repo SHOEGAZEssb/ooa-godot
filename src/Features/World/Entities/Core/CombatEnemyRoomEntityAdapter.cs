@@ -7,7 +7,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
     EnemyCombatDescriptor combatDescriptor,
     Action? finished = null,
     Func<int>? collisionZ = null)
-    : RoomEntityAdapter<T>(entity, setTransitionDrawOffset),
+    : RoomEntityAdapter<T>(entity, setTransitionDrawOffset, NativeObjectPool.Enemy),
         ILinkContactEntity, ISwordHittableRoomEntity, ISeedHittableRoomEntity,
         ISeedBurnTarget, IRoomEntityLifetime,
         IRoomEnemyCounterEntity, IRoomEnemyOutcomeSource,

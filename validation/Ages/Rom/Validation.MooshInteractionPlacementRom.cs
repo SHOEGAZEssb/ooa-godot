@@ -19,8 +19,8 @@ public sealed partial class ValidationRoot
             _player.WarpTo(link, recordSafe: false);
             var owner = _roomEvents.Get<MooshRescueEvent>();
             var controller = _entities.EntityAdapters<MooshRescueControllerRoomEntity>().Single();
-            var slots = SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_interactionSlots");
-            var placed = slots.OrderBy(pair => pair.Value).ToArray();
+            var slots = _entities.InteractionSlots;
+            var placed = slots.OccupiedSlots().OrderBy(pair => pair.Index).ToArray();
             var expected = new[] { (0x73, 0), (0x73, 1), (0x73, 2), (0x71, 0), (0x71, 2), (0x67, 0) };
             FailIf(placed.Length != 6 || _runtimeState.ReadWramByte(0xd100) != 0 || owner.MooshActor is not null,
                 "Room $0:$6c must retain six fresh source interactions without creating D1 before the $67 visit.");
@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
                         $"Moosh placed D1 update{updates}: ${address:x4} port=${_runtimeState.ReadWramByte(address):x2}, ROM=${native[address]:x2}.");
                 for (int index = 0; index < 3; index++)
                 {
-                    var ghini = (MooshRescueGhiniRoomEntity)placed[index].Key;
+                    var ghini = (MooshRescueGhiniRoomEntity)placed[index].Entity;
                     var actor = (NpcCharacter)ghini.Node;
                     int at = 0xd240 + index * 256;
                     OracleObjectPosition position = positions[$"Ghini{index}"];
@@ -140,7 +140,7 @@ public sealed partial class ValidationRoot
             var outgoing = AddFairySlotSparkles(native, 14 - free);
             // setObjectsEnabledTo2 retains these real outgoing allocations while
             // the original parser attempts the incoming stream in source order.
-            foreach (var filler in outgoing) native[0xd040 + _entities.NativeInteractionSlot(filler) * 256] = 2;
+            foreach (var filler in outgoing) native[0xd040 + _entities.InteractionSlots.RequireIndex(filler) * 256] = 2;
             native[0xcc2e] = 0; native[0xcc05] = 0xff;
             native.InitializeRoomInteractions(); native[0xff70] = 0;
             native[0xcd00] = 2;
@@ -149,8 +149,8 @@ public sealed partial class ValidationRoot
             SomariaPrivate<FrontendRom>(native, "_rom").Call(0x3b36, 0);
             void Compare()
             {
-                var slots = SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_interactionSlots");
-                var placed = slots.Where(pair => !outgoing.Contains(pair.Key)).OrderBy(pair => pair.Value).ToArray();
+                var slots = _entities.InteractionSlots;
+                var placed = slots.OccupiedSlots().Where(pair => !outgoing.Contains(pair.Entity)).OrderBy(pair => pair.Index).ToArray();
                 int expectedCount = free == 6 ? 5 : free; // $67 deletes after its state0 birth.
                 FailIf(placed.Length != expectedCount || _runtimeState.ReadWramByte(0xd100) != native[0xd100] ||
                     _runtimeState.ReadField("wDisableScreenTransitions") != native[0xcc91] ||

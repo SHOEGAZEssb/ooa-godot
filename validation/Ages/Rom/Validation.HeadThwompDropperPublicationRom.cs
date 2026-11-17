@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             var seed=_random.CaptureState() with {Rng1=test.Value.Rng1,Rng2=test.Value.Rng2};_random.RestoreState(seed);
             var pickup=_entities.Spawn<ItemDropEffect>(new ItemDropSpawn(ItemDropDatabase.Bombs,new(120,72)));
             var helper=new HeadThwompBombDropRoomEntity(_currentRoom,_random,()=>pickup,new(120,72),_runtimeState);
-            F1Parts.Add(helper,1);_entities.AddEntity(helper);
+            F1Parts.Bind(helper,1);_entities.AddEntity(helper);
             if(fractional)F1Set(helper,"_position",new OracleObjectPosition(0x4880,0x7840));
             var native=new SomariaRom(_saveData,seed,_currentRoom,0,16,160);native.InitializeLinkGameplay();native[0xcd00]=0;
             native[0xd0c0]=1;native[0xd0c1]=1;native[0xd0c2]=4;native[0xd0cb]=72;native[0xd0cd]=120;

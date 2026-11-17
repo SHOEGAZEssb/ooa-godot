@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
                 parent=>_entities.TryAllocateEnemy(_=>new SpinyBeetleCoverRoomEntity(new(parent,_random,_currentRoom,
                     new BraceletDatabase(AgesGameContent.AssetRoot).Data,new BombDatabase(AgesGameContent.AssetRoot).Data,_entities.ApplyThrownObjectHit),_sound.PlaySound,()=>_entities.PartSlotAvailable)) is not null);
             var adapter=new SpinyBeetleRoomEntity(actor,data.EnemyHandlers.ResolveHandler(row).CombatSource(row,0),_sound.PlaySound);
-            _entities.RegisterEnemySlot(adapter,0);_entities.AddEntity(adapter);
+            _entities.EnemySlots.Bind(adapter,0);_entities.AddEntity(adapter);
             _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(row.X+32,row.Y));_player.BeginCutsceneControl();
             _entities.DisableLinkCollisionsAndMenu();_runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);_runtimeState.SetWramByte(AgesWramAddress.wScrollMode,0);
             var seed=_random.CaptureState();var rom=new EnemyStatusRom(_currentRoom,_saveData,seed.Calls);
@@ -111,11 +111,11 @@ public sealed partial class ValidationRoot
             parent=>_entities.TryAllocateEnemy(_=>new SpinyBeetleCoverRoomEntity(new(parent,_random,_currentRoom,
                 new BraceletDatabase(AgesGameContent.AssetRoot).Data,new BombDatabase(AgesGameContent.AssetRoot).Data,_entities.ApplyThrownObjectHit),_sound.PlaySound,()=>_entities.PartSlotAvailable)) is not null);
         var pendingAdapter=new SpinyBeetleRoomEntity(pending,database.EnemyHandlers.ResolveHandler(sourceRow).CombatSource(sourceRow,0),_sound.PlaySound);
-        _entities.RegisterEnemySlot(pendingAdapter,0);_entities.AddEntity(pendingAdapter);
+        _entities.EnemySlots.Bind(pendingAdapter,0);_entities.AddEntity(pendingAdapter);
         EnemyAiSlotReservation? release=null;
         for(int slot=1;slot<16;slot++)
         {
-            var reservation=new EnemyAiSlotReservation();_entities.RegisterEnemySlot(reservation,slot);_entities.AddEntity(reservation);
+            var reservation=new EnemyAiSlotReservation();_entities.EnemySlots.Bind(reservation,slot);_entities.AddEntity(reservation);
             if(slot==1)release=reservation;
         }
         _player.BeginCutsceneControl();_entities.DisableLinkCollisionsAndMenu();
@@ -125,7 +125,7 @@ public sealed partial class ValidationRoot
             "$1b state0 must retry a full ENEMY pool and repeat exactly its enemyStandardUpdate RNG draw on each attempt.");
         _entities.RetireEntity(release!);calls=_random.Calls;
         StepGameplayUpdates(1,Vector2.Zero);
-        FailIf(pending.State!=SpinyBeetleState.CoveredWaiting||_entities.ResolveEnemySlot(1) is not SpinyBeetleCoverRoomEntity||_random.Calls!=calls+2,
+        FailIf(pending.State!=SpinyBeetleState.CoveredWaiting||_entities.EnemySlots.Resolve(1) is not SpinyBeetleCoverRoomEntity||_random.Calls!=calls+2,
             "$1b must allocate its uncounted cover in the released physical slot; both parent and later child initialize in this update.");
         _entities.EnableLinkCollisionsAndMenu();_player.EndCutsceneControl();
         GD.Print("Validated Spiny Beetle $1b:$00/$03 independent $58 cover slots, exact full-pool retry/RNG, charge/wait boundaries, freezes, bush destruction and gameplay rock lift/throw.");

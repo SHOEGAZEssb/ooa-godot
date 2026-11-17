@@ -1,8 +1,8 @@
 
 namespace Oracles;
 
-internal class FixedEffectRoomEntityAdapter<T>(T effect)
-    : RoomEntityAdapter<T>(effect, effect.SetTransitionDrawOffset),
+internal class FixedEffectRoomEntityAdapter<T>(T effect, NativeObjectPool nativePool)
+    : RoomEntityAdapter<T>(effect, effect.SetTransitionDrawOffset, nativePool),
         IFixedRoomEntity,
         IRoomEntityLifetime
     where T : FixedEffectNode2D
@@ -19,7 +19,7 @@ internal class FixedEffectRoomEntityAdapter<T>(T effect)
 /// Source objects carrying the original always-update-during-text capability.
 /// The marker interface's default value is intentionally the only extra policy.
 /// </summary>
-internal sealed class DialogueFixedEffectRoomEntityAdapter<T>(T effect)
-    : FixedEffectRoomEntityAdapter<T>(effect),
+internal sealed class DialogueFixedEffectRoomEntityAdapter<T>(T effect, NativeObjectPool nativePool)
+    : FixedEffectRoomEntityAdapter<T>(effect, nativePool),
         IUpdatesDuringDialogueRoomEntity
     where T : FixedEffectNode2D;

@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
                 FailIf(actors.Length!=nativeCount,$"Linked staff roll update{update}: actor count{actors.Length}/{nativeCount}.");
                 foreach(var actor in actors)
                 {
-                    int at=0xd040+_entities.NativeInteractionSlot(actor)*256;
+                    int at=0xd040+_entities.InteractionSlots.RequireIndex(actor)*256;
                     FailIf(actor.Id!=rom[at+1]||actor.Subid!=rom[at+2]||actor.Variant!=rom[at+3]||actor.State!=rom[at+4]||
                         actor.Position!=new Vector2(rom[at+13],rom[at+11])||actor.AnimationCounter!=rom[at+0x20]||actor.AnimationParameter!=rom[at+0x21],
                         $"Linked staff roll actor${actor.Id:x2}:${actor.Subid:x2} update{update}: position{actor.Position}/{rom[at+13]},{rom[at+11]},clock{actor.AnimationCounter}/{rom[at+0x20]},param{actor.AnimationParameter}/{rom[at+0x21]}.");

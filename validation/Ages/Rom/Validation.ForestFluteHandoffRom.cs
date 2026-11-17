@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
                 }
                 if (controller.State == 3 && !controller.Finished)
                 {
-                    int at = 0xd040 + _entities.NativeInteractionSlot(controller) * 256;
+                    int at = 0xd040 + _entities.InteractionSlots.RequireIndex(controller) * 256;
                     var flute = (NpcCharacter)controller.PresentationNode!;
                     FailIf(flute.Visible != ((native[at + 0x1a] & 0x80) != 0), context + ": flute visibility differs.");
                     if (flute.Visible)

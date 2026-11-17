@@ -18,7 +18,7 @@ internal sealed partial class OrbBridgeControllerRoomEntity : DungeonMechanicRoo
 
     internal OrbBridgeControllerRoomEntity(DungeonMechanicDatabaseRecord record,
         OracleSaveData save, OracleRuntimeState runtime, System.Action<int> playSound,
-        int solveSound,RoomSession? rooms,Func<BridgeSpawnerSpawn,bool> createPart) : base(record, "OrbBridgeController")
+        int solveSound,RoomSession? rooms,Func<BridgeSpawnerSpawn,bool> createPart) : base(record, "OrbBridgeController", NativeObjectPool.Interaction)
     {
         _record = record;
         _save = save;

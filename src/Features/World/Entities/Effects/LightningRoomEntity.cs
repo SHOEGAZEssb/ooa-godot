@@ -3,6 +3,7 @@ namespace Oracles;
 
 internal sealed class LightningRoomEntity : IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly LightningEffect _effect;
     private readonly RoomEntityManager _owner;
     private int _updates;

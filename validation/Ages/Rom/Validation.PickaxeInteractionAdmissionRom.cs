@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
             _entities.AddEntity(parent);
             // Normal source placement is $d2. The declared $df case isolates
             // earlier-slot reuse without asserting a retail saturation route.
-            InteractionAdmissionPool[parent] = parentSlot;
+            InteractionAdmissionPool.Release(parent); InteractionAdmissionPool.Bind(parent, parentSlot);
             StepGameplayUpdates(25, Vector2.Zero, batched: batched);
             _sound.ClearPlayRequestAudit();
             FailIf(_entities.Entities<Room148PickaxeDebris>().Count != 0, "INTERAC$57 first strike must wait for update 26.");
@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
             });
             FailIf(_entities.Entities<Room148PickaxeDebris>().Count != 0, "Admitted chips must retire and release their native slots after landing.");
             _entities.Clear();
-            FailIf(InteractionAdmissionPool.Count != 0, "Pickaxe cancellation must release all native interaction owners.");
+            FailIf(InteractionAdmissionPool.OccupiedSlots().Count() != 0, "Pickaxe cancellation must release all native interaction owners.");
         }
         ReinitializeGameplayForValidation();
         GD.Print("Compared original ordered pickaxe admission with partial capacity, both slot sides, application-loop lifetime and cancellation.");

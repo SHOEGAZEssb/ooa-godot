@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
                 var mark=(ExclamationMarkRoomEntity)entities.TryCreateInteractionEntity(
                     new ExclamationMarkSpawn(new(72,64),Duration:counter,PlaySound:false))!;
                 var native=new BraceletRom(room,player.PrecisePosition,0,player.Inventory.ActiveRing,game:rooms.SaveData.Game);
-                int at=0xd040+entities.NativeInteractionSlot(mark)*256;
+                int at=0xd040+entities.InteractionSlots.RequireIndex(mark)*256;
                 native[at]=1;native[at+1]=0x9f;native[at+6]=(byte)counter;native[at+0xb]=64;native[at+0xd]=72;
                 app.Step(20,Vector2.Zero,batched:batched,afterUpdate:()=>
                 {

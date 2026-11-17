@@ -26,7 +26,7 @@ internal sealed class SmogEncounterRoomEntity : RoomEntityAdapter<Node2D>,
     }
 
     internal SmogEncounterRoomEntity(SmogControllerDatabase data, Vector2I position, SmogEncounterServices world)
-        : base(new Node2D { Name = "SmogController_33", Position = position, Visible = false },_ => {})
+        : base(new Node2D { Name = "SmogController_33", Position = position, Visible = false },_ => {}, NativeObjectPool.Interaction)
     {
         _world = world; Controller = new(data,position);
     }

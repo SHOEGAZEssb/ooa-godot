@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed class ExplosionWithDebrisRoomEntity : IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly RoomEntityManager _owner;
     private readonly ExplosionWithDebrisDatabase _data;
     private readonly byte[] _positions,_speeds;

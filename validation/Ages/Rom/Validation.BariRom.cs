@@ -14,10 +14,9 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(5, 0x35);
             _player.WarpTo(new(0x28, 0x28));
             FailIf(_collision.Collides(_player.Position), "$5:$35 Bari fixture must keep Link on real room floor.");
-            var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager)
-                .GetField("_enemySlots", flags)!.GetValue(_entities)!;
+            var slots = _entities.EnemySlots;
             var parent = _entities.Entities<BariCharacter>().Single();
-            FailIf(parent.Position != new Vector2(0x88, 0x88) || slots.Single().Value != 0 || _entities.RoomEnemyCount != 1,
+            FailIf(parent.Position != new Vector2(0x88, 0x88) || slots.OccupiedSlots().Single().Index != 0 || _entities.RoomEnemyCount != 1,
                 "$5:$35 must admit its counted $3c:$00 placement at YX=$88,$88 in native slot $00.");
             var rom = new EnemyStatusRom(_currentRoom, _saveData, _random.Calls);
             rom[0xcc08] = ValidationRom.LoadCleanUs().Span[0xfdd4b + 0x3c * 4];
@@ -34,7 +33,7 @@ public sealed partial class ValidationRoot
                 rom.Update(_entities.FrameCounter, _player.Position);
                 FailIf(RandomDiffers(seed, rom[0xff94], rom[0xff95], rom.RandomCalls),
                     $"Bari $5:$35 update={update}, batch={batched}: shared RNG runtime=${_random.CaptureState().Rng2:x2}{_random.CaptureState().Rng1:x2}/{_random.CaptureState().Calls - seed.Calls}, native=${rom[0xff95]:x2}{rom[0xff94]:x2}/{rom.RandomCalls}, Link={_player.Position}, state/counter={parent.State}/{parent.Counter2}, native={rom[0xd084]}/{rom[0xd087]}.");
-                foreach (var (entity, slot) in slots.Where(pair => pair.Key.Node is BariCharacter))
+                foreach (var (entity, slot) in slots.OccupiedSlots().Where(pair => pair.Entity.Node is BariCharacter))
                 {
                     var enemy = (BariCharacter)entity.Node;
                     int address = 0xd080 + slot * 256;
@@ -70,7 +69,7 @@ public sealed partial class ValidationRoot
                         puff.Visible != ((rom[address + 0x1a] & 0x80) != 0),
                         "Bari's split puff must copy integer XY/Z and preserve its native animation and visibility.");
                 }
-                FailIf(slots.Count != nativeCount || _entities.RoomEnemyCount != rom[0xcdd1] ||
+                FailIf(slots.OccupiedSlots().Count() != nativeCount || _entities.RoomEnemyCount != rom[0xcdd1] ||
                     _entities.ActiveRoomDefeatBitset != rom[0xcdc1] ||
                     _sound.PlayRequestsFor(SoundId.SndKillEnemy) - initialKillSounds != rom.Sounds.Count(sound => sound == SoundId.SndKillEnemy),
                     $"Bari split update={update}: native slots, counted enemies, defeat bits or puff sound differ.");
@@ -93,7 +92,7 @@ public sealed partial class ValidationRoot
             // Execute the native late-collision handler, supply the same
             // declared sword to the adapter, and run recoil/splitting through
             // ordinary game updates. Keep Link out of the enemy's hitbox.
-            var target = slots.Single(pair => pair.Key.Node == parent).Key;
+            var target = slots.OccupiedSlots().Single(pair => pair.Entity.Node == parent).Entity;
             Vector2 origin = parent.Position.Floor() - Vector2.Right;
             rom.HitWithSword(ItemCollisionType.L1Sword, 1);
             var spawns = new List<RoomEntitySpawn>();
@@ -107,14 +106,14 @@ public sealed partial class ValidationRoot
             Step(16);
             var children = _entities.Entities<BariCharacter>().ToArray();
             FailIf(children.Length != 2 || children.Any(child => child.Record.SubId != 1) ||
-                slots.Values.Order().SequenceEqual(new[] { 1, 2 }) == false || _entities.RoomEnemyCount != 2 ||
+                slots.OccupiedSlots().Select(occupied => occupied.Index).Order().SequenceEqual(new[] { 1, 2 }) == false || _entities.RoomEnemyCount != 2 ||
                 _entities.ActiveRoomDefeatBitset != 0,
                 "Bari must allocate two counted Biri in slots $01/$02 before deleting its parent, preserving its kill index without recording a defeat.");
             Step(96); // The small Biri now nudge toward Link and share RNG.
-            var childTarget = slots.OrderBy(pair => pair.Value).First();
-            var child = (BariCharacter)childTarget.Key.Node;
-            rom.HitWithSword(ItemCollisionType.L1Sword, 1, childTarget.Value);
-            FailIf(!((ISwordHittableRoomEntity)childTarget.Key).ApplySwordHit(child.CollisionBounds,
+            var childTarget = slots.OccupiedSlots().First();
+            var child = (BariCharacter)childTarget.Entity.Node;
+            rom.HitWithSword(ItemCollisionType.L1Sword, 1, childTarget.Index);
+            FailIf(!((ISwordHittableRoomEntity)childTarget.Entity).ApplySwordHit(child.CollisionBounds,
                 child.Position.Floor() - Vector2.Right, 1, EnemyKnockbackStrength.Low, spawns),
                 "Biri must accept its source one-hit lethal damage without splitting again.");
             Step(12);
@@ -160,7 +159,7 @@ public sealed partial class ValidationRoot
         // Only slot $01 is free when Bari attempts its two child allocations.
         for (int slot = 2; slot < 16; slot++)
         {
-            _entities.RegisterEnemySlot(null, slot);
+            _entities.EnemySlots.Bind(null, slot);
             int address = 0xd080 + slot * 256;
             rom[address] = 3; rom[address + 4] = 8; rom[address + 0x29] = 1;
         }
@@ -177,7 +176,7 @@ public sealed partial class ValidationRoot
             actual.Rng1 != rom[0xff94] || actual.Rng2 != rom[0xff95] || actual.Calls - seed.Calls != rom.RandomCalls,
             "One free Bari slot must admit only the first (+$04) child, drop the second attempt, then free its parent without defeat or extra RNG.");
         Step(8);
-        FailIf(_entities.Entities<BariCharacter>().Count != 1 || _entities.FindFreeEnemySlot() != 0,
+        FailIf(_entities.Entities<BariCharacter>().Count != 1 || _entities.EnemySlots.FindFree() != 0,
             "Bari's dropped second child must not retry after parent deletion frees slot $00.");
     }
 

@@ -24,7 +24,7 @@ internal sealed partial class BridgeSpawnerRoomEntity : DungeonMechanicRoomEntit
     internal BridgeSpawnerRoomEntity(BridgeSpawnerSpawn spawn, OracleRoomData room,
         DungeonMechanicDatabase data, Action roomTileChanged, Action<int> playSound,
         Func<byte,byte,bool> setTile)
-        : base(spawn.PackedPosition, "BridgeSpawner")
+        : base(spawn.PackedPosition, "BridgeSpawner", NativeObjectPool.Part)
     {
         _position = spawn.PackedPosition;
         if (spawn.Angle is < 0 or > 3) throw new ArgumentOutOfRangeException(nameof(spawn));

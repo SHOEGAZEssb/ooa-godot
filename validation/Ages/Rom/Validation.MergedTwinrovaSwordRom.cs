@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();LoadValidationRoom(5,0xf5);
             var placed=_entities.EntityAdapters<TwinrovaRoomEntity>().Single();var world=placed.Actor.World;_entities.RetireEntity(placed);
             var target=new MergedTwinrovaRoomEntity(new(world,new(0x78,0x48),0));var actor=target.Actor;
-            _entities.RegisterEnemySlot(target,0);_entities.AddEntity(target);
+            _entities.EnemySlots.Bind(target,0);_entities.AddEntity(target);
             _inventory.GiveTreasure(TreasureId.Sword,2);_inventory.EquipA(0);_inventory.EquipB(TreasureId.Sword);
             _player.WarpTo(new(0x78,0x78));_player.Face(Vector2I.Up);_transitions.ResetCamera();
             var seed=_random.CaptureState();

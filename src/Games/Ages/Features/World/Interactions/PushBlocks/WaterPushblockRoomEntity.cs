@@ -6,6 +6,7 @@ internal sealed partial class WaterPushblockRoomEntity : NpcCharacter,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
     IPlayerRestriction, IRoomEntityUpdateFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly WaterPushblockRecord _placement;
     private readonly WaterPushblockDatabase _data;
     private readonly OracleRoomData _room;

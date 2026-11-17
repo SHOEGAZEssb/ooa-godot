@@ -6,6 +6,7 @@ namespace Oracles;
 internal sealed partial class MakuConfettiRoomEntity : DungeonInteractionVisualEntity,
     IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly RoomEntityManager _owner;
     private readonly MakuConfettiDatabase _data;
     internal int Var03 {get;}

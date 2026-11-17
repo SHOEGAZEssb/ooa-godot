@@ -60,14 +60,14 @@ public sealed partial class ValidationRoot
                 native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
                 native[0xd080] = 1; native[0xd081] = 0x16;
                 native.Word(0xd08a, 72 * 256); native.Word(0xd08c, 80 * 256);
-                var slots = SomariaPrivate<Dictionary<IRoomEntity, int>>(entities, "_partSlots");
+                var slots = entities.PartSlots;
                 if (pressure)
                 {
                     memory.SetField("wDisabledObjects", 8); native[0xcc8a] = 8;
                     for (int index=0; index<16; index++)
                     {
                         var actor = entities.Spawn<BeamosBeamPart>(new BeamosBeamSpawn(new(32, 96), 8, index & 1));
-                        int slot = slots.Single(pair => ReferenceEquals(pair.Key.PresentationNode, actor)).Value;
+                        int slot = slots.OccupiedSlots().Single(pair => ReferenceEquals(pair.Entity.PresentationNode, actor)).Index;
                         int at = 0xd0c0 + slot * 256;
                         native[at] = 1; native[at + 1] = 0x29; native[at + 2] = (byte)(index & 1); native[at + 9] = 8;
                         native.Word(at + 10, 96 * 256); native.Word(at + 12, 32 * 256);
@@ -91,7 +91,7 @@ public sealed partial class ValidationRoot
                     for (int slot=0; slot<16; slot++)
                     {
                         int at = 0xd0c0 + slot * 256;
-                        var entity = slots.FirstOrDefault(pair => pair.Value == slot && pair.Key is not IRoomEntityLifetime { Finished: true }).Key;
+                        var entity = slots.OccupiedSlots().FirstOrDefault(pair => pair.Index == slot && pair.Entity is not IRoomEntityLifetime { Finished: true }).Entity;
                         FailIf((entity is null) != (native[at] == 0), $"{context}: PART${0xd0 + slot:x2} occupancy differs.");
                         if (entity is null) continue;
                         var segment = (BeamosBeamPart)entity.PresentationNode!;

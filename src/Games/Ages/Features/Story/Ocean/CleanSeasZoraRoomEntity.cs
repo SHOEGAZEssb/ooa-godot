@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed class CleanSeasZoraRoomEntity : CutsceneCommandHost, IRoomEntity,
     IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly NpcCharacter _actor;
     private readonly SeaFairyDatabase _data;
     private readonly OracleRuntimeState _runtime;

@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
                         string.Join(';',Enumerable.Range(0xd0,16).Select(page => page*256+0xc0).Where(a => rom[a] != 0).Select(a => $"${a:x4}:${rom[a+1]:x2}")));
                     foreach (var torch in torches)
                     {
-                        int a=0xd0c0+SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_partSlots")[torch]*256;
+                        int a=0xd0c0+_entities.PartSlots.RequireIndex(torch)*256;
                         FailIf(rom[a+1] != 6 || torch.Initialized != (rom[a+4] != 0) ||
                             torch.Position != new Vector2(rom[a+13],rom[a+11]),context+": torch physical slot/position/init differs.");
                     }

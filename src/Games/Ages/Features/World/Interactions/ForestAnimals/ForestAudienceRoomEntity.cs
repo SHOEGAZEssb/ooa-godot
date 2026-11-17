@@ -5,6 +5,7 @@ namespace Oracles;
 // Birds initialize speedZ=-$c0 but these subids never call the gravity helper.
 internal sealed class ForestAudienceRoomEntity : IRoomEntity,IFixedRoomEntity,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly NpcCharacter _actor;
     internal int State {get;private set;}
     internal int Id {get;}

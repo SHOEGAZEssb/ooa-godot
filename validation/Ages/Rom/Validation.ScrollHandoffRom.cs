@@ -37,10 +37,10 @@ public sealed partial class ValidationRoot
             var placement = new PlacementRom();
             placement[0xff94] = seed.Rng1; placement[0xff95] = seed.Rng2; placement.Generate();
             enemies[0xff94] = placement[0xff94]; enemies[0xff95] = placement[0xff95];
-            var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_enemySlots", flags)!.GetValue(_entities)!;
-            FailIf(slots.Count != 3 || slots.Keys.Any(e => e.Node is not (RiverZoraCharacter or BuzzBlobCharacter)),
+            var slots = _entities.EnemySlots;
+            FailIf(slots.OccupiedSlots().Count() != 3 || slots.OccupiedSlots().Select(occupied => occupied.Entity).Any(e => e.Node is not (RiverZoraCharacter or BuzzBlobCharacter)),
                 "Room 0:$33 must supply its original three enemies for the shared handoff fixture.");
-            foreach (var (entity, slot) in slots)
+            foreach (var (entity, slot) in slots.OccupiedSlots())
             {
                 int address = 0xd080 + slot * 0x100;
                 enemies[address] = (byte)(((slot + 1) << 4) | 1);
@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
                     enemies[0xcc00] = (byte)_entities.FrameCounter;
                     enemies.Update(); // Object pass precedes the scroll handler.
                     if (frozen) scroll.Update(); else resumed++;
-                    foreach (var (entity, slot) in slots)
+                    foreach (var (entity, slot) in slots.OccupiedSlots())
                     {
                         int address = 0xd080 + slot * 0x100;
                         var enemy = (EnemyCharacter)entity.Node;

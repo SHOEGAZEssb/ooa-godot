@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
                 .Where(entity => !ReferenceEquals(entity.Node, target)).ToArray())
                 _entities.RetireEntity(other);
             int slot = Enumerable.Range(0, 16).Single(index =>
-                ReferenceEquals(_entities.ResolveEnemySlot(index)?.Node, target));
+                ReferenceEquals(_entities.EnemySlots.Resolve(index)?.Node, target));
             int address = 0xd080 + slot * 0x100;
             _player.WarpTo(new(8, 120), recordSafe: false);
             _player.ApplicationUpdateOwned = true;
@@ -126,7 +126,7 @@ public sealed partial class ValidationRoot
             Step(1);
             FailIf(target.IsDead, "ENEMY$08 JUST_HIT must precede health-zero deletion.");
             Step(1);
-            FailIf(!target.IsDead || _entities.ResolveEnemySlot(slot) is not null,
+            FailIf(!target.IsDead || _entities.EnemySlots.Resolve(slot) is not null,
                 "ENEMY$08 must release its native slot after the following health-zero dispatch.");
             FailIf(sounds.Requests.Count(sound => sound == SoundId.SndDamageEnemy) != 2 ||
                 native.Sounds.Count(sound => sound == SoundId.SndDamageEnemy) != 2,

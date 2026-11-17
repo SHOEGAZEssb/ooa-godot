@@ -132,7 +132,7 @@ internal sealed partial class RaftInteractionRoomEntity : TransitionOffsetNode2D
         if (subid == 0 && (_save.ReadWramByte(_behavior.DimitriStateAddress) & _behavior.DimitriMask) == 0 ||
             subid < 2 && (!_save.HasGlobalFlag(_behavior.ChangedRoomsFlag) ||
                 _memory.ReadWramByte(0xd101) == _behavior.SpecialObjectId ||
-                _owner.FindNativeInteractionWithId(_behavior.InteractionId) != _owner.NativeInteractionSlot(this)))
+                _owner.FindNativeInteractionWithId(_behavior.InteractionId) != _owner.InteractionSlots.RequireIndex(this)))
         { Delete(); return; }
         Write(4, 1);
         _animation.SetAnimation(Direction & 1);

@@ -7,7 +7,7 @@ namespace Oracles;
 /// a time without consuming the room-placement RNG again.
 /// </summary>
 internal sealed partial class FlyingTileSpawnerRoomEntity : Node2D,
-    IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity,
+    IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity, INativeEnemyRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     public bool UpdatesDuringDialogue => _state == FlyingTileSpawnerState.Uninitialized;

@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
                     $"ROM={rom[0xd082]}:{rom[0xd084]}:{rom[0xd085]}/{rom[0xd086]},{rom[0xd087]}/{rom.Word(0xd08c)/256f},{rom.Word(0xd08a)/256f}/{rom[0xd090]},{rom[0xd089]}/{unchecked((short)rom.Word(0xd08e))},{unchecked((short)rom.Word(0xd094))}/HP{rom[0xd0a9]},inv{rom[0xd0ab]}/mode{rom[0xd0a5]:x2}/anim{rom[0xd0a0]},{rom[0xd0a1]}.");
                 foreach(var acid in _entities.EntityAdapters<VeranAcidPoolRoomEntity>())
                 {
-                    int slot=Enumerable.Range(0,16).Single(index=>ReferenceEquals(_entities.ResolvePartSlot(index),acid));int at=0xd0c0+slot*256;
+                    int slot=Enumerable.Range(0,16).Single(index=>ReferenceEquals(_entities.PartSlots.Resolve(index),acid));int at=0xd0c0+slot*256;
                     FailIf(rom[at+1]!=0x57||acid.State!=rom[at+4]||acid.Counter!=rom[at+6]||acid.Packed!=rom[at+0x30],
                         $"Acid PART $57 slot ${slot:x2} update {update}: port={acid.State}/{acid.Counter}/${acid.Packed:x2}, ROM={rom[at+4]}/{rom[at+6]}/${rom[at+0x30]:x2}.");sawAcid=true;
                 }
@@ -54,17 +54,17 @@ public sealed partial class ValidationRoot
                         web.ZFixed!=unchecked((short)rom.Word(at+14))||web.Visible!=((rom[at+0x1a]&128)!=0),
                         $"Web $56:{web.SubId:x2} slot ${web.Slot:x2} update {update}: port={web.State}/{web.Counter},{web.Counter2}/{web.Position}/{web.Angle},{web.Speed}/{web.ZFixed}; ROM={rom[at+4]}/{rom[at+6]},{rom[at+7]}/{rom.Word(at+12)/256f},{rom.Word(at+10)/256f}/{rom[at+9]},{rom[at+16]}/{unchecked((short)rom.Word(at+14))}.");
                 }
-                var parts=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_partSlots");
+                var parts=_entities.PartSlots;
                 foreach(var shot in _entities.EntityAdapters<VeranBeeProjectileRoomEntity>())
                 {
-                    int at=0xd0c0+parts[shot]*256;children.Add(0x58);
+                    int at=0xd0c0+parts.RequireIndex(shot)*256;children.Add(0x58);
                     FailIf(shot.State!=rom[at+4]||shot.Counter!=rom[at+6]||shot.Angle!=rom[at+9]||shot.Speed!=rom[at+16]||
                         shot.Position!=new Vector2(rom.Word(at+12)/256f,rom.Word(at+10)/256f),$"Bee PART $58 update {update}: native state/counter/XY mismatch.");
                 }
-                var enemies=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_enemySlots");
+                var enemies=_entities.EnemySlots;
                 foreach(var child in _entities.EntityAdapters<VeranChildBeeRoomEntity>())
                 {
-                    int at=0xd080+enemies[child]*256;var bee=child.Actor;children.Add(0x1f);
+                    int at=0xd080+enemies.IndexOf(child)*256;var bee=child.Actor;children.Add(0x1f);
                     FailIf(bee.SubId!=rom[at+2]||bee.State!=rom[at+4]||bee.Counter!=rom[at+6]||bee.Angle!=rom[at+9]||bee.Speed!=rom[at+16]||
                         bee.Position!=new Vector2(rom.Word(at+12)/256f,rom.Word(at+10)/256f),$"Child bee $1f:{bee.SubId:x2} update {update}: port={bee.State}/{bee.Counter}/{bee.Position}/{bee.Angle}, ROM={rom[at+4]}/{rom[at+6]}/{rom.Word(at+12)/256f},{rom.Word(at+10)/256f}/{rom[at+9]}.");
                 }

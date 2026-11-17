@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
             var seed = _random.CaptureState();
             LoadValidationRoom(0, 0x81); _player.WarpTo(new(80, 112), recordSafe: false);
             var parent = _entities.EntityAdapters<CompanionForestControllerRoomEntity>().Single();
-            int slot = _entities.NativeInteractionSlot(parent);
+            int slot = _entities.InteractionSlots.RequireIndex(parent);
             var native = new SomariaRom(_saveData, seed, _currentRoom, 0, 80, 112)
                 { CompanionDispatchEnabled = true, NativeGameKeysEnabled = true, PostObjectCollisionsEnabled = false,
                     HostileEnemiesEnabled = true, HostilePartsEnabled = true };
@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
             native[0xcc30] = 0x80; native.CopyRoom(next);
             native.InitializeRoomInteractions(); native[0xff70] = 0;
             _transitions.BeginValidationScroll(_player, Vector2I.Left, 0x80);
-            FailIf(parent.Finished || !_entities.IsOutgoingEntity(parent) || _entities.NativeInteractionSlot(parent) != slot,
+            FailIf(parent.Finished || !_entities.IsOutgoingEntity(parent) || _entities.InteractionSlots.RequireIndex(parent) != slot,
                 "Destination room cancellation must retain the outgoing $71:$09 native allocation until clearObjectsWithEnabled2.");
             bool completed = false;
             while (!completed && updates < warm + 100)

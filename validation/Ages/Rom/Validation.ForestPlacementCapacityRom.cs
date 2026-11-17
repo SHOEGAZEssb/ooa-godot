@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             for (int address = 0xcc24; address <= 0xcc28; address++) native[address] = _runtimeState.ReadWramByte(address);
             native.InitializeLinkGameplay();
             var outgoing = AddFairySlotSparkles(native, 14 - free);
-            foreach (var filler in outgoing) native[0xd040 + _entities.NativeInteractionSlot(filler) * 256] = 2;
+            foreach (var filler in outgoing) native[0xd040 + _entities.InteractionSlots.RequireIndex(filler) * 256] = 2;
             native[0xcc2e] = 0; native[0xcc05] = 0xff;
             native.InitializeRoomInteractions(); native[0xff70] = 0; native[0xcd00] = 8;
             _player.WarpTo(new(154, 104), recordSafe: false);
@@ -74,7 +74,7 @@ public sealed partial class ValidationRoot
             // The original parser reserves all four rows before state0 can
             // delete $49:$0d, even when its visibility predicate is false.
             var npc = _entities.EntityAdapters<ForestNpcRoomEntity>().Single(entity => entity.Npc.Record.SubId == 0x0d);
-            FailIf(_entities.NativeInteractionSlot(npc) != 4 || !npc.NativeInitializationPending || npc.Npc.Visible,
+            FailIf(_entities.InteractionSlots.RequireIndex(npc) != 4 || !npc.NativeInitializationPending || npc.Npc.Visible,
                 "Forest $49:$0d must reserve $d4, hidden and pending, before its native visibility/deletion visit.");
             foreach (var row in new (int Slot, int Id, int Sub)[] { (2, 0x6c, 1), (3, 0x71, 9), (4, 0x49, 0x0d), (5, 0x67, 4) })
                 FailIf(native[0xd040 + row.Slot * 256] != 1 || native[0xd041 + row.Slot * 256] != row.Id ||

@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
                     $"Twinrova attack update{update}: fixture Link differs {_player.Position}/{rom.Word(0xd00c)/256f},{rom.Word(0xd00a)/256f},nativeState={rom[0xd004]:x2}:{rom[0xd005]:x2},SVBK={rom[0xff70]},tile={rom[0xcc9a]:x2},terrain={_currentRoom.GetTerrainInfo(_player.Position)},activeColl={_currentRoom.ActiveCollisions}/{rom[0xcc33]},flags={_currentRoom.TilesetFlags}/{rom[0xcc34]}.");
                 for(int slot=0;slot<16;slot++)
                 {
-                    int at=0xd0c0+slot*256;var actor=_entities.ResolvePartSlot(slot) as TwinrovaAttackPart;
+                    int at=0xd0c0+slot*256;var actor=_entities.PartSlots.Resolve(slot) as TwinrovaAttackPart;
                     FailIf((actor is not null)!=(rom[at]!=0&&rom[at+1] is 0x4c or 0x4e),$"Twinrova attack update{update}: PART slot${slot:x2} occupancy differs; native={rom[at]:x2}:{rom[at+1]:x2},pos={rom.Word(at+12)/256f},{rom.Word(at+10)/256f},angle={rom[at+9]},managed={actor is not null},last={seen.GetValueOrDefault(slot)?.Position}.");
                     if(actor is null)continue;
                     seen[slot]=actor;
@@ -63,7 +63,7 @@ public sealed partial class ValidationRoot
                 }
                 foreach(var snow in _entities.EntityAdapters<SnowDebrisRoomEntity>())
                 {
-                    sawSnow=true;int at=0xd040+_entities.NativeInteractionSlot(snow)*256;
+                    sawSnow=true;int at=0xd040+_entities.InteractionSlots.RequireIndex(snow)*256;
                     FailIf(rom[at+1]!=9||snow.Position!=new Vector2(rom[at+13],rom[at+11])||snow.Visible!=((rom[at+0x1a]&128)!=0),
                         $"Twinrova snow debris update{update}: source identity, position or visibility differs.");
                 }

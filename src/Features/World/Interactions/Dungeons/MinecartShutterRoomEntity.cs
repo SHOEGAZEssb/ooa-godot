@@ -11,6 +11,7 @@ internal sealed partial class MinecartShutterRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly OracleRoomData _room;
     private readonly DungeonPuzzleDatabase _data;
     private readonly Func<Vector2, Vector2> _worldToScreen;

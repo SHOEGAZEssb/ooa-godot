@@ -34,8 +34,8 @@ public partial class ValidationRoot
             _transitions.BeginValidationScroll(_player, Vector2I.Right, 0x24);
             var whisp = _entities.Entities<WhispCharacter>().Single();
             var swimmers = _entities.Entities<WaterTektiteCharacter>().ToArray();
-            var producer = _entities.ResolveEnemySlot(8)?.Node as ItemDropProducer;
-            FailIf(_entities.ResolveEnemySlot(5)?.Node != whisp || whisp.Counter1 != 0xff ||
+            var producer = _entities.EnemySlots.Resolve(8)?.Node as ItemDropProducer;
+            FailIf(_entities.EnemySlots.Resolve(5)?.Node != whisp || whisp.Counter1 != 0xff ||
                 !whisp.Initialized || !whisp.Visible || whisp.Position != new Vector2(0x78, 0x58) ||
                 swimmers.Length != 2 || swimmers.Any(s => s.State != 8 || s.Counter != 0x40) ||
                 !swimmers.Select(s => s.Position).SequenceEqual(new Vector2[] { new(0x48, 0x48), new(0x98, 0x58) }) ||

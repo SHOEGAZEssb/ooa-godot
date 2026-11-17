@@ -7,6 +7,7 @@ internal sealed partial class LeverRoomEntity : NpcCharacter,
     IBraceletPullInteractableRoomEntity, IUpdatesDuringDialogueRoomEntity,
     IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly LeverState _state;
     private readonly LeverBehavior _constants;
     private readonly Action<int> _playSound;

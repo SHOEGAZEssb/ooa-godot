@@ -6,6 +6,7 @@ internal sealed partial class DungeonTileScriptRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity,
     IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly DungeonTileScriptProfile _profile;
     private readonly OracleRuntimeState _runtime;
     private readonly Func<int> _triggers, _torches, _enemies;

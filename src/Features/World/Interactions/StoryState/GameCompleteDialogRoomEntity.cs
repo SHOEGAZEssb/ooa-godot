@@ -6,6 +6,7 @@ namespace Oracles;
 internal sealed class GameCompleteDialogRoomEntity : RoomCutsceneCommandHost,
     IRoomEntity,IFixedRoomEntity,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly CutsceneCommandRunner _runner;
     public override RoomEventContext Context {get;}
     internal GameCompleteDialogRoomEntity(RoomEventContext context){Context=context;_runner=new(this);}

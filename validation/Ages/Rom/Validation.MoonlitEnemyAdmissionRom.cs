@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
             var seed = _random.CaptureState();
             var native = new SomariaRom(_saveData, seed, _currentRoom, 0, (int)_player.Position.X, (int)_player.Position.Y);
             native[0xcc8a] = 4; native[0xd240] = 1; native[0xd241] = 0x21; native[0xd242] = (byte)(orbCase ? 0x0a : 0x0c); native[0xd244] = 1;
-            foreach (int slot in InteractionAdmissionPool.Values)
+            foreach (int slot in InteractionAdmissionPool.OccupiedSlots().Select(slot => slot.Index))
             {
                 int at = 0xd040 + slot * 256;
                 if (at == 0xd240) continue;
@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
             // Observe admission from the next physical slot, before the new
             // higher-slot watcher can execute its own script. This isolates
             // allocation from the existing small-key script-yield mismatch.
-            var prior = InteractionAdmissionPool.First(pair => pair.Value == 3).Key;
+            var prior = InteractionAdmissionPool.OccupiedSlots().First(pair => pair.Index == 3).Entity;
             _entities.RetireEntity(prior);
             var observerNode = new StationaryDebrisEffect(); observerNode.Initialize(AgesGameContent.AssetRoot, new(216, 152), SoundId.MusNone);
             _entities.AddEntity(new InteractionSlotValidationEntity(observerNode, _ =>
@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                 observedWatchers = watcher is null ? 0 : 1;
                 observedSlot = watcher is null ? -1 : _entities.InteractionSlot(watcher);
             }));
-            foreach (int slot in F8Enemies.Values) { native[0xd080 + slot * 256] = 1; native[0xd084 + slot * 256] = 8; }
+            foreach (int slot in F8Enemies.OccupiedSlots().Select(occupied => occupied.Index)) { native[0xd080 + slot * 256] = 1; native[0xd084 + slot * 256] = 8; }
             native[0xcec1] = native[0xcec9] = native[0xceca] = 0; native[0xced0] = 0xaa;
             F8Fill(native, free);
             if (orbCase) StepGameplayUpdates(1, Vector2.Zero, batched: batched);
@@ -114,7 +114,7 @@ public sealed partial class ValidationRoot
             }
             if (free == 0)
             {
-                _entities.RetireEntity(F8Enemies.First(pair => pair.Key is EnemyAiSlotReservation).Key);
+                _entities.RetireEntity(F8Enemies.OccupiedSlots().First(pair => pair.Entity is EnemyAiSlotReservation).Entity);
                 StepGameplayUpdates(2, Vector2.Zero, batched: batched);
                 FailIf(_entities.Entities<ArmosSpawnerRoomEntity>().Count != 0, "Released capacity must not replay the consumed nested object list.");
             }

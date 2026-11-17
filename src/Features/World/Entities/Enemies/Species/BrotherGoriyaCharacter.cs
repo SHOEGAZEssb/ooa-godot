@@ -141,7 +141,7 @@ internal sealed partial class BrotherGoriyaCharacter : EnemyCharacter
                     if(BoomerangHigh==1&&(frame.Counter&7)==0)
                     {
                         int slot=Partner.BoomerangHigh-0xd0;
-                        if(_world.ResolvePartSlot(slot) is not BrotherGoriyaBoomerangRoomEntity boomerang)
+                        if(_world.PartSlots.Resolve(slot) is not BrotherGoriyaBoomerangRoomEntity boomerang)
                             throw new NotSupportedException($"Brother Goriya slot${Slot:x2} cannot face PART page${Partner.BoomerangHigh:x2}.");
                         Angle=OracleObjectMovement.Shared.RelativeAngle(Position,boomerang.Position);SetAnimationFromAngle();
                     }

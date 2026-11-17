@@ -21,7 +21,7 @@ internal sealed class RoomTileChangeWatcherRoomEntity
         RoomTileChangeWatcherDatabaseRecord record,
         OracleRoomData room,
         OracleSaveData save)
-        : base(CreateNode(record), static _ => { })
+        : base(CreateNode(record), static _ => { }, NativeObjectPool.Interaction)
     {
         _record = record;
         _room = room;

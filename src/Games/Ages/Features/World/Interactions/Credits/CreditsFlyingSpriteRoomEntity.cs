@@ -6,6 +6,7 @@ namespace Oracles;
 internal sealed class CreditsFlyingSpriteRoomEntity(RoomEventContext context,BlackTowerEndingDatabase data,Vector2 position) :
     IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly NpcCharacter _actor=data.Actor(0xc1,0,position);
     private Vector2 _position=position;
     internal int State {get;private set;}

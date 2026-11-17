@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class KingMoblinMinionRoomEntity(KingMoblinMinion actor)
-    : RoomEntityAdapter<KingMoblinMinion>(actor,actor.SetTransitionDrawOffset), IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity
+    : RoomEntityAdapter<KingMoblinMinion>(actor,actor.SetTransitionDrawOffset, NativeObjectPool.Enemy), IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity
 {
     public bool Finished => Entity.IsDead;
     public bool CountsAsEnemy => false;

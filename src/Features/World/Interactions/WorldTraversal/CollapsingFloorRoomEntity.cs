@@ -20,7 +20,7 @@ internal sealed class CollapsingFloorRoomEntity : RoomEntityAdapter<Node2D>, IFi
 
     internal CollapsingFloorRoomEntity(CollapsingFloorRecord record,
         Action<int> sound, Action<byte,byte> breakFloor, Func<bool> freeSlot)
-        : base(new Node2D { Name = "CollapsingFloor_dc_0b", Position = new(record.X, record.Y), Visible = false }, static _ => { })
+        : base(new Node2D { Name = "CollapsingFloor_dc_0b", Position = new(record.X, record.Y), Visible = false }, static _ => { }, NativeObjectPool.Interaction)
     {
         _record = record; _sound = sound; _breakFloor = breakFloor; _freeSlot = freeSlot;
     }

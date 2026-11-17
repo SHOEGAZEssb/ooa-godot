@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
                         !sounds.Requests.SequenceEqual(native.Sounds),context+": native cues or RNG differ.");
                     for(int slot=0;slot<16;slot++)
                     {
-                        int at=0xd080+slot*256;var ghini=entities.ResolveEnemySlot(slot)?.Node as GhiniCharacter;
+                        int at=0xd080+slot*256;var ghini=entities.EnemySlots.Resolve(slot)?.Node as GhiniCharacter;
                         FailIf((ghini is not null)!=(native[at]!=0),context+": physical enemy admission differs.");
                         if(ghini is null)continue;
                         FailIf((int)ghini.State!=native[at+4] || ghini.Counter!=native[at+6] || ghini.Record.SubId!=native[at+2] ||

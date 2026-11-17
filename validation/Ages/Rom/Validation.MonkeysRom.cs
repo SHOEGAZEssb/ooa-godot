@@ -13,10 +13,10 @@ public sealed partial class ValidationRoot
             _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, finished);
             LoadValidationRoom(0, 0x5a); _player.WarpTo(new(104, 104));
             var rom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 104, 104);
-            foreach (var pair in InteractionAdmissionPool.ToArray())
+            foreach (var pair in InteractionAdmissionPool.OccupiedSlots().ToArray())
             {
-                if (pair.Key.Node is not NpcCharacter npc) continue;
-                int at = 0xd040 + pair.Value * 256;
+                if (pair.Entity.Node is not NpcCharacter npc) continue;
+                int at = 0xd040 + pair.Index * 256;
                 rom[at] = 1; rom[at + 1] = (byte)npc.Record.Id; rom[at + 2] = (byte)npc.Record.SubId;
                 rom.Word(at + 10, (int)(npc.Position.Y * 256)); rom.Word(at + 12, (int)(npc.Position.X * 256));
             }
@@ -62,13 +62,13 @@ public sealed partial class ValidationRoot
             var parent = _entities.EntityAdapters<MonkeyRoomEntity>().Single();
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData, seed, _currentRoom, 0, 104, 104);
-            int at = 0xd040 + _entities.NativeInteractionSlot(parent) * 256;
+            int at = 0xd040 + _entities.InteractionSlots.RequireIndex(parent) * 256;
             rom[at] = 1; rom[at + 1] = 0x39; rom[at + 2] = 5;
             FillInteractionAdmissionPool(rom, free);
             StepGameplayUpdates(2, Vector2.Zero, afterUpdate: () => rom.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter));
             foreach (var monkey in _entities.EntityAdapters<MonkeyRoomEntity>())
             {
-                int address = 0xd040 + _entities.NativeInteractionSlot(monkey) * 256;
+                int address = 0xd040 + _entities.InteractionSlots.RequireIndex(monkey) * 256;
                 FailIf(rom[address + 1] != 0x39 || rom[address + 3] != monkey.Index,
                     $"Monkey exhausted pool free={free}: descending child identity differs at ${address:x4}.");
             }
@@ -89,14 +89,14 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(0, 0x5a);
             _player.WarpTo(new(104, 104));
             FailIf(_collision.Collides(_player.Position), "Monkey fixture must start on source floor.");
-            var slots = SomariaPrivate<Dictionary<IRoomEntity, int>>(_entities, "_interactionSlots");
+            var slots = _entities.InteractionSlots;
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData, seed, _currentRoom, 0, 104, 104);
-            foreach (var pair in slots.ToArray())
+            foreach (var pair in slots.OccupiedSlots().ToArray())
             {
-                NpcCharacter? npc = pair.Key.Node as NpcCharacter;
+                NpcCharacter? npc = pair.Entity.Node as NpcCharacter;
                 if (npc is null) continue;
-                int address = 0xd040 + pair.Value * 256;
+                int address = 0xd040 + pair.Index * 256;
                 rom[address] = 1; rom[address + 1] = (byte)npc.Record.Id;
                 rom[address + 2] = (byte)npc.Record.SubId;
                 rom.Word(address + 10, (int)(npc.Position.Y * 256));
@@ -109,14 +109,14 @@ public sealed partial class ValidationRoot
                 var monkeys = _entities.EntityAdapters<MonkeyRoomEntity>().ToArray();
                 foreach (var monkey in monkeys)
                 {
-                    int address = 0xd040 + slots[monkey] * 256;
+                    int address = 0xd040 + slots.RequireIndex(monkey) * 256;
                     FailIf(rom[address + 1] != 0x39 || rom[address + 3] != monkey.Index ||
                         monkey.Node.Position != new Vector2(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f) ||
                         (monkey.ZFixed & 0xffff) != rom.Word(address + 14) ||
                         (monkey.SpeedZ & 0xffff) != rom.Word(address + 0x14) ||
                         rom[address + 4] != 0 && (((NpcCharacter)monkey.Node).CurrentAnimationCounter != rom[address + 0x20] ||
                         ((NpcCharacter)monkey.Node).CurrentAnimationParameter != rom[address + 0x21]),
-                        $"Saved monkey ${monkey.Index:x2}, update={update}, batch={batch}, slot=${slots[monkey]:x2}: " +
+                        $"Saved monkey ${monkey.Index:x2}, update={update}, batch={batch}, slot=${slots.RequireIndex(monkey):x2}: " +
                         $"port XY/Z/speed={monkey.Node.Position}/{monkey.ZFixed}/{monkey.SpeedZ}; " +
                         $"ROM enabled/state/id/index=${rom[address]:x2}/${rom[address+4]:x2}/${rom[address+1]:x2}/${rom[address+3]:x2}, XY={rom.Word(address+12)/256f},{rom.Word(address+10)/256f}, Z/speed={rom.Word(address+14)}/{rom.Word(address+0x14)}, animation={((NpcCharacter)monkey.Node).CurrentAnimationCounter}/{((NpcCharacter)monkey.Node).CurrentAnimationParameter} vs {rom[address+0x20]}/{rom[address+0x21]}.");
                 }

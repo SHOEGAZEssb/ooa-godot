@@ -16,9 +16,9 @@ public sealed partial class ValidationRoot
             foreach (var entity in active.Where(e => e.Node is not BlueStalfosCharacter && e is not DungeonRewardRoomEntity).ToArray())
             { active.Remove(entity); free.Invoke(_entities, [entity]); }
             typeof(Player).GetField("_enemyInvincibilityFrames", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(_player, 100000f);
-            var slots = SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities, "_enemySlots");
-            var parts = SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities, "_partSlots");
-            FailIf(slots.Count != 1 || slots.Single().Value != 0 || _entities.RoomEnemyCount != 1 ||
+            var slots = _entities.EnemySlots;
+            var parts = _entities.PartSlots;
+            FailIf(slots.OccupiedSlots().Count() != 1 || slots.OccupiedSlots().Single().Index != 0 || _entities.RoomEnemyCount != 1 ||
                 _entities.Entities<BlueStalfosCharacter>().Single() is not { Health: 18, Position: var position } || position != new Vector2(120,0),
                 "D8 Blue Stalfos must begin as one counted spawner$77:$00 with HP$12 at Y$00/X$78 in enemy slot$00.");
             var seed = _random.CaptureState(); var rom = new EnemyStatusRom(_currentRoom, _saveData, seed.Calls);
@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             void Compare()
             {
                 rom.Update(_entities.FrameCounter, _player.EnemyContactPosition); update++;
-                foreach (var (entity, slot) in slots)
+                foreach (var (entity, slot) in slots.OccupiedSlots())
                 {
                     var actor = (BlueStalfosCharacter)entity.Node; int address = 0xd080 + slot * 256;
                     if (actor.Record.SubId == 1) states.Add(actor.State);
@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
                             actor.Target != new Vector2(rom[address + 0x31], rom[address + 0x30]),
                             $"Blue Stalfos update{update}: target, pattern index or main animation parameter differs.");
                 }
-                foreach (var (entity, slot) in parts.Where(pair => pair.Key.Node is BlueStalfosProjectile))
+                foreach (var (entity, slot) in parts.OccupiedSlots().Where(pair => pair.Entity.Node is BlueStalfosProjectile))
                 {
                     var shot = (BlueStalfosProjectile)entity.Node; int address = 0xd0c0 + slot * 256;
                     if (shot.State == 1 && shot.Counter1 == 40 && shot.Counter2 == 0) projectiles++;
@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
                 }
                 var rng = _random.CaptureState();
                 int nativeParts = Enumerable.Range(0,16).Count(slot => rom[0xd0c0+slot*256] != 0 && rom[0xd0c1+slot*256] == 0x3d);
-                FailIf(nativeParts != parts.Keys.Count(entity => entity.Node is BlueStalfosProjectile),
+                FailIf(nativeParts != parts.OccupiedSlots().Select(slot => slot.Entity).Count(entity => entity.Node is BlueStalfosProjectile),
                     $"Blue Stalfos update{update}: native PART$3d allocation closure differs.");
                 FailIf(rng.Rng1 != rom[0xff94] || rng.Rng2 != rom[0xff95] || rng.Calls-seed.Calls != rom.RandomCalls ||
                     _entities.RoomEnemyCount != rom[0xcdd1], $"Blue Stalfos update{update}: ordered allocation count or global RNG differs.");
@@ -74,13 +74,13 @@ public sealed partial class ValidationRoot
             for (int wait = 0; wait < 650 && incoming is null; wait++)
             {
                 var main = Main();
-                incoming = parts.Keys.FirstOrDefault(entity => entity.Node is BlueStalfosProjectile
+                incoming = parts.OccupiedSlots().Select(slot => slot.Entity).FirstOrDefault(entity => entity.Node is BlueStalfosProjectile
                     { SubId: 0, NonReflectable: false, State: 2 or 3 } shot && main.State == 15 && main.Counter1 > 20 &&
                     shot.Position.Y >= main.Position.Y + 8 && shot.Position.Y <= main.Position.Y + 32);
                 if (incoming is null) Step(1);
             }
             FailIf(incoming is null, "Blue Stalfos must emit a reflectable ball while its main body pauses after firing.");
-            var ball = (BlueStalfosProjectile)incoming!.Node; int ballSlot = parts[incoming];
+            var ball = (BlueStalfosProjectile)incoming!.Node; int ballSlot = parts.RequireIndex(incoming);
             rom.HitPartWithItem(ItemCollisionType.L1Sword, ballSlot);
             ((ILinkSwordStateAwareRoomEntity)incoming).SetLinkSwordState(SwordActionState.Swing, 1);
             FailIf(!((ISwordHittableRoomEntity)incoming).ApplySwordHit(ball.CollisionBounds, ball.Position - Vector2.Down, 1,
@@ -103,13 +103,13 @@ public sealed partial class ValidationRoot
             incoming=null;
             for(int wait=0;wait<1200 && incoming is null;wait++)
             {
-                incoming=parts.Keys.FirstOrDefault(entity=>entity.Node is BlueStalfosProjectile
+                incoming=parts.OccupiedSlots().Select(slot => slot.Entity).FirstOrDefault(entity=>entity.Node is BlueStalfosProjectile
                     {SubId:0,NonReflectable:false,State:2 or 3} shot && bat.State==15 && bat.Counter1>20 &&
                     shot.Position.Y>=bat.Position.Y+8 && shot.Position.Y<=bat.Position.Y+32);
                 if(incoming is null) Step(1);
             }
             FailIf(incoming is null,"Restored Blue Stalfos must repeat its reflectable-ball attack.");
-            ball=(BlueStalfosProjectile)incoming!.Node; ballSlot=parts[incoming];
+            ball=(BlueStalfosProjectile)incoming!.Node; ballSlot=parts.RequireIndex(incoming);
             rom.HitPartWithItem(4,ballSlot);
             ((ILinkSwordStateAwareRoomEntity)incoming).SetLinkSwordState(SwordActionState.Swing,1);
             FailIf(!((ISwordHittableRoomEntity)incoming).ApplySwordHit(ball.CollisionBounds,ball.Position-Vector2.Down,1,
@@ -118,10 +118,10 @@ public sealed partial class ValidationRoot
             FailIf(bat.State!=22 || batEntries!=2,"The repeated reflection must reopen the source bat-damage window.");
             // Exercise one real damage exchange and the shared death/reward
             // handoff with declared final HP, rather than replaying 18 hits.
-            bat.Health = 1; int batSlot = slots.Single(pair => pair.Key.Node == bat).Value;
+            bat.Health = 1; int batSlot = slots.OccupiedSlots().Single(pair => pair.Entity.Node == bat).Index;
             rom[0xd080 + batSlot * 256 + 0x29] = 1;
             rom.HitWithSword(ItemCollisionType.L1Sword, 1, batSlot);
-            var batEntity = slots.Single(pair => pair.Value == batSlot).Key;
+            var batEntity = slots.OccupiedSlots().Single(pair => pair.Index == batSlot).Entity;
             ((ILinkSwordStateAwareRoomEntity)batEntity).SetLinkSwordState(SwordActionState.Swing, 1);
             FailIf(!((ISwordHittableRoomEntity)batEntity).ApplySwordHit(bat.CollisionBounds, bat.Position - Vector2.Right,
                 1, EnemyKnockbackStrength.Normal, []), "The vulnerable bat must accept the source sword damage exchange.");

@@ -10,7 +10,7 @@ internal sealed class PostmanRoomEntity
         ITalkTarget, IOrdinaryNpcEntity, IUpdatesDuringDialogueRoomEntity
 {
     public PostmanRoomEntity(PostmanCharacter postman)
-        : base(postman, postman.SetTransitionDrawOffset)
+        : base(postman, postman.SetTransitionDrawOffset, NativeObjectPool.None)
     {
     }
 

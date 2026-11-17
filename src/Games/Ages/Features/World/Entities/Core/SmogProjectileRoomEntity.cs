@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed class SmogProjectileRoomEntity(SmogProjectilePart projectile, SmogProjectileDatabase data,
     Func<Vector2I> camera, Func<int> roomFlags, Func<int> enemyCount, Action<int> sound)
-    : RoomEntityAdapter<SmogProjectilePart>(projectile, projectile.SetTransitionDrawOffset),
+    : RoomEntityAdapter<SmogProjectilePart>(projectile, projectile.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, IRoomEntityLifetime, INativePartHealthRoomEntity, IObjectCollisionHeightRoomEntity,
         ISwordHittableRoomEntity, IPostObjectMeleeCollisionRoomEntity, ILinkSwordStateAwareRoomEntity,
         IPostObjectLinkContactRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze

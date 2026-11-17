@@ -68,7 +68,7 @@ public sealed partial class ValidationRoot
                 var trap = new BladeTrapCharacter(); trap.Initialize(data.ImportedEnemy(id,subid),_currentRoom,new(56,120),_random,_sound.PlaySound);
                 actor = trap; adapter = new BladeTrapRoomEntity(trap,source,_sound.PlaySound);
             }
-            _entities.RegisterEnemySlot(adapter,0); _entities.AddEntity(adapter);
+            _entities.EnemySlots.Bind(adapter,0); _entities.AddEntity(adapter);
             var seed = _random.CaptureState(); var rom = new EnemyStatusRom(_currentRoom,_saveData,seed.Calls);
             rom[0xff94]=seed.Rng1; rom[0xff95]=seed.Rng2;
             rom[0xcc08]=ValidationRom.LoadCleanUs().Span[0xfdd4b+id*4];

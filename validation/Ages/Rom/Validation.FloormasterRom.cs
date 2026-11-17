@@ -15,11 +15,11 @@ public sealed partial class ValidationRoot
             FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wDungeonWallmasterDestRoom) != (room == 0x19 ? 0x26 : 0xaa),
                 "dungeonData06/08 must publish their original $26/$aa return rooms when their layouts load.");
             var parent = _entities.Entities<FloormasterCharacter>().Single();
-            var slots = (Dictionary<IRoomEntity, int>)typeof(RoomEntityManager).GetField("_enemySlots", flags)!.GetValue(_entities)!;
+            var slots = _entities.EnemySlots;
             int parentSlot = room == 0x19 ? 6 : 0; // Six ordered ITEM_DROP reservations precede $5:$19's spawner.
             FailIf(parent.Position != new Vector2(room == 0x19 ? 0 : 16, 48) ||
-                slots.Single(pair => pair.Key.Node == parent).Value != parentSlot,
-                $"Floormaster $5:${room:x2} must reuse its original ordered room placement and encoded YX=$30/$00 or $10; actual XY={parent.Position}, slot={slots.Single(pair => pair.Key.Node == parent).Value}.");
+                slots.OccupiedSlots().Single(pair => pair.Entity.Node == parent).Index != parentSlot,
+                $"Floormaster $5:${room:x2} must reuse its original ordered room placement and encoded YX=$30/$00 or $10; actual XY={parent.Position}, slot={slots.OccupiedSlots().Single(pair => pair.Entity.Node == parent).Index}.");
             // A focused enemy fixture retains the actual room collision map.
             // $5:$19 also runs its ordered red Wizzrobe in slot$07. Keep
             // that neighbor in both object walks and the shared RNG stream.
@@ -48,8 +48,8 @@ public sealed partial class ValidationRoot
             rom[0xd004] = 1; rom[0xd024] = 0x80; rom[0xd009] = 0xff;
             rom[0xcc6e] = 1;
             rom[0xcdd1] = (byte)_entities.RoomEnemyCount;
-            var reserved = (HashSet<int>)typeof(RoomEntityManager).GetField("_reservedEnemySlots", flags)!.GetValue(_entities)!;
-            foreach (int slot in reserved.Where(slot => slot != parentSlot && !(room == 0x19 && slot == 7)))
+            var reserved = _entities.EnemySlots;
+            foreach (int slot in reserved.ReservedSlots().Where(slot => slot != parentSlot && !(room == 0x19 && slot == 7)))
             {
                 int address = 0xd080 + slot * 256;
                 rom[address] = 3; rom[address + 1] = 0x35; rom[address + 2] = 1;
@@ -67,7 +67,7 @@ public sealed partial class ValidationRoot
                 rom[0xffaa] = (byte)(-(int)_entities.ToScreen(Vector2.Zero).Y);
                 rom[0xffac] = (byte)(-(int)_entities.ToScreen(Vector2.Zero).X);
                 rom.Update(_entities.FrameCounter, _player.Position);
-                foreach (var (adapter, slot) in slots.Where(pair => pair.Key.Node is FloormasterCharacter))
+                foreach (var (adapter, slot) in slots.OccupiedSlots().Where(pair => pair.Entity.Node is FloormasterCharacter))
                 {
                     var hand = (FloormasterCharacter)adapter.Node;
                     int address = 0xd080 + slot * 256;
@@ -108,11 +108,11 @@ public sealed partial class ValidationRoot
             int killed = 0, guard = 0;
             while (!parent.IsDead && guard++ < 600)
             {
-                var pair = slots.FirstOrDefault(pair => pair.Key.Node is FloormasterCharacter { State: 11, InvincibilityCounter: 0, Health: > 0 });
-                if (pair.Key is null) { Step(1); continue; }
-                var hand = (FloormasterCharacter)pair.Key.Node;
-                rom.HitWithSword(ItemCollisionType.L1Sword, 17, pair.Value);
-                FailIf(!((ISwordHittableRoomEntity)pair.Key).ApplySwordHit(hand.CollisionBounds,
+                var pair = slots.OccupiedSlots().FirstOrDefault(pair => pair.Entity.Node is FloormasterCharacter { State: 11, InvincibilityCounter: 0, Health: > 0 });
+                if (pair.Entity is null) { Step(1); continue; }
+                var hand = (FloormasterCharacter)pair.Entity.Node;
+                rom.HitWithSword(ItemCollisionType.L1Sword, 17, pair.Index);
+                FailIf(!((ISwordHittableRoomEntity)pair.Entity).ApplySwordHit(hand.CollisionBounds,
                     hand.Position.Floor() - Vector2.Right, 17, EnemyKnockbackStrength.Low, new List<RoomEntitySpawn>()),
                     "A chasing Floormaster must accept its native lethal sword collision.");
                 killed++; Step(20);

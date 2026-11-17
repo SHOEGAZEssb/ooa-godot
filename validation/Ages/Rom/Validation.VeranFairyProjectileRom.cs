@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,4);rom[AgesWramAddress.wDisabledObjects]=4;
             _runtimeState.SetWramByte(AgesWramAddress.wMenuDisabled,0);rom[AgesWramAddress.wMenuDisabled]=0;
             shot=new(_entities,parent.Data,parent,id,new(120,84),0,16);_entities.AddEntity(shot);
-            int partSlot=Enumerable.Range(0,16).Single(slot=>ReferenceEquals(_entities.ResolvePartSlot(slot),shot));at=0xd0c0+partSlot*256;
+            int partSlot=Enumerable.Range(0,16).Single(slot=>ReferenceEquals(_entities.PartSlots.Resolve(slot),shot));at=0xd0c0+partSlot*256;
             rom[at]=1;rom[at+1]=(byte)id;rom[at+11]=84;rom[at+13]=120;rom[at+9]=16;rom.Word(at+0x16,0xd080);
             if(level==0)
             {
@@ -62,12 +62,12 @@ public sealed partial class ValidationRoot
                     FailIf(rom[at+0x2a]!=0||shot.ApplyItemCollision((RoomEntityItemCollision)collision,shot.CollisionBounds,shot.Position,1,new List<RoomEntitySpawn>()),"Fairy projectile accepted a source-masked physical item.");
                 }
                 rom[0xd724]=0;rom[0xd0a4]=parentCollision;
-                var interactionSlots=SomariaPrivate<Dictionary<IRoomEntity,int>>(_entities,"_interactionSlots");
+                var interactionSlots=_entities.InteractionSlots;
                 var reservations=new List<EnemyAiSlotReservation>();
                 if(fixture==5)
                     for(int slot=2;slot<16;slot++)
                     {
-                        var reservation=new EnemyAiSlotReservation(fairy.Node);interactionSlots.Add(reservation,slot);reservations.Add(reservation);
+                        var reservation=new EnemyAiSlotReservation(fairy.Node);interactionSlots.Bind(reservation,slot);reservations.Add(reservation);
                         int address=0xd040+slot*256;rom[address]=1;rom[address+1]=0x33;rom[address+4]=1; // Source state1 waits for enemy count==1.
                     }
                 if(fixture==5)rom[0xcdd1]=2; // Keep the source reservation handlers waiting.
@@ -75,7 +75,7 @@ public sealed partial class ValidationRoot
                 FailIf(!shot.Finished||_entities.Entities<StationaryDebrisEffect>().Count!=(fixture==4?1:0),"Parent death must delete its projectile and make one checked puff allocation.");
                 foreach(var reservation in reservations)
                 {
-                    int address=0xd040+interactionSlots[reservation]*256;interactionSlots.Remove(reservation);
+                    int address=0xd040+interactionSlots.RequireIndex(reservation)*256;interactionSlots.Release(reservation);
                     for(int offset=0;offset<64;offset++)rom[address+offset]=0;
                 }
                 if(fixture==5){rom[0xcdd1]=1;Step(2);FailIf(_entities.Entities<StationaryDebrisEffect>().Count!=0,"Releasing the interaction pool must not retry a deleted projectile's puff.");}
