@@ -18,7 +18,7 @@ public sealed class GroundWalking
         if (game is not (Game.Ages or Game.Seasons))
             throw new ArgumentOutOfRangeException(nameof(game));
 
-        var data = new byte[HeaderSize + Angles * 6];
+        var data = new byte[HeaderSize + Angles * 6 + 16];
         try
         {
             source.ReadExactly(data);
@@ -29,11 +29,14 @@ public sealed class GroundWalking
         }
 
         if (source.ReadByte() != -1 || !data.AsSpan(0, 4).SequenceEqual("ORWK"u8) ||
-            data[4] != 1 || data[5] != (byte)game)
+            data[4] != 2 || data[5] != (byte)game)
             throw new InvalidDataException($"Invalid walking tables for {game}.");
 
         return new GroundWalking(game, data);
     }
+
+    /// <summary>Maps the native held-button high nibble to a walking angle (bit 7 set means no movement).</summary>
+    public byte AngleFor(DPad buttons) => _tables[HeaderSize + Angles * 6 + ((byte)buttons >> 4)];
 
     /// <summary>Samples ordinary quadrant collisions and advances by one native update.</summary>
     public WalkingFrame Step(WalkingPosition position, byte angle, ReadOnlySpan<byte> collisionMap)

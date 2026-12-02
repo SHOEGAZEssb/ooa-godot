@@ -17,7 +17,7 @@ BASE = 0xc2c0  # unused thread state area in this isolated call
 LINK = 0xd000  # bank-1 Link special object record
 
 
-def trace(game, rom, symbols):
+def trace(game, rom, symbols, rooms):
     labels = {name: int(address, 16) for address, name in re.findall(
         r"^[0-9a-f]{2}:([0-9a-f]{4}) (\S+)$", symbols, re.M)}
 
@@ -25,7 +25,7 @@ def trace(game, rom, symbols):
         address = labels[name]
         return [0xcd, address & 255, address >> 8]
 
-    def driver(scan_collision):
+    def driver(scan_collision, from_input=False):
         code = [
             0xf3, 0x31, 0x10, 0xc1,       # di; ld sp,wMainStackTop
             0xaf, 0xe0, 0x40,             # LCD off
@@ -33,6 +33,10 @@ def trace(game, rom, symbols):
             0xea, 0, 0x20,                # select native Link bank 5
             0x3e, 1, 0xe0, 0x70,          # select WRAM bank 1
         ]
+        if from_input:
+            angle = labels["wLinkAngle"]
+            code += call("updateGameKeysPressed")
+            code += [0xfa, angle & 255, angle >> 8, 0xea, 9, 0xd0]  # copy native angle to Link
         if scan_collision:
             code += [0x16, 0xd0] + call("specialObjectUpdateAdjacentWallsBitset")
         code += [0x16, 0xd0] + call("updateLinkSpeed_standard")
@@ -100,6 +104,32 @@ def trace(game, rom, symbols):
                 step(code, 255)
                 scans.append(memory[1, LINK + 0x33])
         print(f"{game} scans {sha256(scans).hexdigest()}")
+        # Exercise the retail input decoder itself, not just its ROM table.
+        code = driver(False, from_input=True)
+        memory[BASE:BASE + len(code)] = code
+        keys = labels["wKeysPressed"]
+        angles = bytearray()
+        for buttons in range(16):
+            memory[keys] = (buttons << 4) | 9  # unrelated action buttons do not change the angle
+            step(code, 0)
+            angles.append(memory[labels["wLinkAngle"]])
+        print(f"{game} input {angles.hex()}")
+
+        if rooms is not None:
+            code = driver(True, from_input=True)
+            memory[BASE:BASE + len(code)] = code
+            grid = (rooms / f"{game}-collision-0.orcl").read_bytes()[12:]
+            memory[collisions:collisions + len(grid)] = list(grid)
+            y = 0x50 if game == "ages" else 0x38
+            forward, reverse, diagonal = (0x10, 0x20, 0x50) if game == "ages" else (0x80, 0x40, 0xa0)
+            memory[1, LINK + 10:LINK + 14] = [128, y, 128, 0x70]
+            route = bytearray()
+            for buttons in [forward] * 24 + [0, 0x30] + [reverse] * 5 + [diagonal] * 6:
+                memory[keys] = buttons
+                route.extend(step(code, 0))
+                route.append(memory[1, LINK + 0x33])
+            print(f"{game} room {sha256(route).hexdigest()} last={route[-6:].hex()}")
+            print(f"{game} room trace {route.hex()}")
     finally:
         emulator.stop(save=False)
 
@@ -108,6 +138,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ages", type=Path)
     parser.add_argument("seasons", type=Path)
+    parser.add_argument("--room-packs", type=Path)
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -119,7 +150,7 @@ def main():
                 raise ValueError(f"{game}: ROM does not match the pinned build")
             rom = Path(work) / (game + ".gbc")
             rom.write_bytes(data)
-            trace(game, rom, reference.with_suffix(".sym").read_text(encoding="utf-8"))
+            trace(game, rom, reference.with_suffix(".sym").read_text(encoding="utf-8"), args.room_packs)
 
 
 if __name__ == "__main__":

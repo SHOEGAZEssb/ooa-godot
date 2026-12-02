@@ -2,9 +2,9 @@ using Oracle.Core;
 using System.Security.Cryptography;
 
 var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
-if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking")))
+if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking")))
 {
-    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking]");
+    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking]");
     return 2;
 }
 
@@ -197,11 +197,100 @@ if (flags.Contains("--walking"))
                 : "0f981e6902bdac1f88c54838a06b19c20e199e3743639c2a5a56547b6fe0c142");
         }));
 
+        checks.Add(($"{game}: all 16 held D-pad combinations match the native decoder", () =>
+        {
+            var angles = Enumerable.Range(0, 16).Select(n => walking.AngleFor((DPad)((n << 4) | 9)));
+            Equal("FF0818FF00041CFF100C14FFFFFFFFAF", Convert.ToHexString(angles.ToArray()));
+        }));
+
         checks.Add(($"{game}: unsupported collisions and directions fail explicitly", () =>
         {
             var special = Enumerable.Repeat((byte)16, 192).ToArray();
             Reject<NotSupportedException>(() => walking.Step(new(0x3f80, 0x2fc0), 8, special));
             Reject<ArgumentOutOfRangeException>(() => walking.StepWithMask(new(0, 0), 32, 0));
+        }));
+    }
+}
+
+if (flags.Contains("--room-walking"))
+{
+    var expected = new[]
+    {
+        "d4c6e90bb6dd6b0f92c2fe306d24fa3bd0bfb0c2423922b9b79f0f89e18e345d",
+        "93458c80e69da35920bc94e43c43ba5af729fc5b9556a57d714c5a7bf4f096a5",
+        "8bfb43cba011e5541ab07f098b082878e60575a463efebc36bb5a9d5c49b6ac5",
+        "f0a09f2a7a3f45ff682ebf80f08011ba257f4c177e864b726d89d8193745edae",
+        "eb9322459211c311f370af74f45e07b536aadb1f476e201f1483bddadf8a3ee8",
+        "eb9322459211c311f370af74f45e07b536aadb1f476e201f1483bddadf8a3ee8",
+        "a0cdb2a6ab93a551ce8a5496e7b631d44791f442587f35c590dfff377569e721",
+        "eb9322459211c311f370af74f45e07b536aadb1f476e201f1483bddadf8a3ee8",
+        "fc333ff3eda9328a4734fdc1e719d169d4810703b451a92ce52cdd6bdcf17fe8",
+        "fc333ff3eda9328a4734fdc1e719d169d4810703b451a92ce52cdd6bdcf17fe8",
+        "fc333ff3eda9328a4734fdc1e719d169d4810703b451a92ce52cdd6bdcf17fe8",
+        "fc333ff3eda9328a4734fdc1e719d169d4810703b451a92ce52cdd6bdcf17fe8",
+    };
+    var index = 0;
+    foreach (var game in new[] { Game.Ages, Game.Seasons })
+    {
+        var isAges = game == Game.Ages;
+        var name = game.ToString().ToLowerInvariant();
+        RoomEntry AtVariant(RoomEntryCatalog catalog, int variant) => isAges
+            ? catalog.MakuTree((variant & 1) != 0, (variant & 2) != 0)
+            : catalog.TempleRemains((Season)(variant & 3), (variant & 4) != 0);
+
+        var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(args[0], name + ".orad")), game);
+        var count = isAges ? 4 : 8;
+        for (var variant = 0; variant < count; variant++)
+        {
+            var entry = AtVariant(catalog, variant);
+            var basename = $"{name}-collision-{variant}.orcl";
+            var digest = expected[index++];
+            checks.Add(($"Native collision capture: {basename}", () =>
+            {
+                using var capture = File.OpenRead(Path.Combine(args[0], basename));
+                var room = RoomCollision.Read(capture, game, entry);
+                Equal(digest, Convert.ToHexString(SHA256.HashData(room.Tiles)).ToLowerInvariant());
+            }));
+        }
+
+        checks.Add(($"{game}: 37 native ticks with real room collision and D-pad input", () =>
+        {
+            using var capture = File.OpenRead(Path.Combine(args[0], $"{name}-collision-0.orcl"));
+            var room = RoomCollision.Read(capture, game, AtVariant(catalog, 0));
+            using var walkPack = File.OpenRead(Path.Combine(args[0], name + ".orwk"));
+            var walking = GroundWalking.Read(walkPack, game);
+            var position = new WalkingPosition(0x7080, (ushort)(isAges ? 0x5080 : 0x3880));
+            var (forward, reverse, diagonal) = isAges
+                ? (DPad.Right, DPad.Left, DPad.Up | DPad.Right)
+                : (DPad.Down, DPad.Up, DPad.Down | DPad.Left);
+            using var trace = new MemoryStream();
+            using var writer = new BinaryWriter(trace);
+            for (var tick = 0; tick < 37; tick++)
+            {
+                var buttons = tick switch
+                {
+                    < 24 => forward,
+                    24 => DPad.None,
+                    25 => DPad.Left | DPad.Right,
+                    < 31 => reverse,
+                    _ => diagonal,
+                };
+                var frame = walking.Step(position, walking.AngleFor(buttons), room.Tiles);
+                WriteWalkFrame(writer, frame, includeWalls: true);
+                position = frame.Position;
+            }
+
+            CheckTrace(trace, isAges
+                ? "71311edf615c42ca0d23d822f3dd404569451b9538a5979ef725a18d355e9381"
+                : "0e7dd374553a1258c7bc7427304feba0117081e06e8835f4688caf44f48f1273");
+        }));
+
+        checks.Add(($"{game}: collision capture rejects the wrong variant and incomplete data", () =>
+        {
+            var bytes = File.ReadAllBytes(Path.Combine(args[0], $"{name}-collision-0.orcl"));
+            Reject<InvalidDataException>(() => RoomCollision.Read(new MemoryStream(bytes), game, AtVariant(catalog, 1)));
+            Reject<InvalidDataException>(() => RoomCollision.Read(new MemoryStream(bytes[..^1]), game, AtVariant(catalog, 0)));
+            Reject<InvalidDataException>(() => RoomCollision.Read(new MemoryStream([.. bytes, 0]), game, AtVariant(catalog, 0)));
         }));
     }
 }

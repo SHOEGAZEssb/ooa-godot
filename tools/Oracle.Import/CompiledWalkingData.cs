@@ -7,10 +7,10 @@ internal static class CompiledWalkingData
     internal static byte[] Import(byte[] rom, Game game)
     {
         // Pinned symbols in object_code/common/specialObjects/link.s and code/bank0.s.
-        var (speedRow, walls, slide) = game switch
+        var (speedRow, walls, slide, directions) = game switch
         {
-            Game.Ages => (0x15d3b, 0x15def, 0x2461),
-            Game.Seasons => (0x15c34, 0x15ce0, 0x244d),
+            Game.Ages => (0x15d3b, 0x15def, 0x2461, 0x140fe),
+            Game.Seasons => (0x15c34, 0x15ce0, 0x244d, 0x140e2),
             _ => throw new ArgumentOutOfRangeException(nameof(game)),
         };
 
@@ -20,7 +20,7 @@ internal static class CompiledWalkingData
         var baseOffset = 0xc09b - 0x50 + speed * 16;
         using var pack = new MemoryStream();
         pack.Write("ORWK"u8);
-        pack.WriteByte(1);
+        pack.WriteByte(2);
         pack.WriteByte((byte)game);
         pack.Write(rom.AsSpan(walls, 32));
         pack.Write(rom.AsSpan(slide, 32));
@@ -31,6 +31,9 @@ internal static class CompiledWalkingData
             pack.Write(rom.AsSpan(index + 16, 2));
         }
 
+        // The native decoder reads all 16 indices, even opposite directions.
+        // On these builds the last index falls through to $af, also a stop angle.
+        pack.Write(rom.AsSpan(directions, 16));
         return pack.ToArray();
     }
 }

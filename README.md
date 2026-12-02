@@ -6,8 +6,8 @@ No implementation or generated assets from the prior application are copied in.
 
 **Current scope:** physical layouts for both games, logical admission for
 two representative entrances and their static backgrounds, plus a verified
-ordinary ground movement core. No playable route, live animation, full-map
-visuals or save migration is claimed.
+ordinary ground movement preview using native room collision. No full gameplay
+route, live animation, full-map visuals or save migration is claimed.
 A physical layout is not a logical room: broader room selection and warp
 routing are separate work. See the [parity checklist](docs/parity.md).
 
@@ -69,4 +69,25 @@ python3 tests/trace_ground_walking.py /path/to/ages.gbc /path/to/seasons.gbc
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --walking
 godot --headless --path src/Oracle.Godot -- --game=ages --check-walk
 godot --headless --path src/Oracle.Godot -- --game=seasons --check-walk
+```
+
+### Walk around the preview rooms
+
+Regenerate the captures and the two-ROM importer output after upgrading from
+an older branch revision. Use the arrow keys or a mapped controller D-pad.
+The marker is not Link's sprite, and the preview stops at unsupported collision
+probes. It does not open doors, warp between rooms or run scene scripts.
+
+```sh
+godot --path src/Oracle.Godot -- --game=ages --entry=maku --walk-preview
+godot --path src/Oracle.Godot -- --game=seasons --entry=temple --walk-preview
+```
+
+The same Godot input path can replay a 37-tick ROM trace in each default room:
+
+```sh
+python3 tests/trace_ground_walking.py /path/to/ages.gbc /path/to/seasons.gbc --room-packs src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --backgrounds --walking --room-walking
+godot --headless --path src/Oracle.Godot -- --game=ages --entry=maku --check-room-walk
+godot --headless --path src/Oracle.Godot -- --game=seasons --entry=temple --check-room-walk
 ```

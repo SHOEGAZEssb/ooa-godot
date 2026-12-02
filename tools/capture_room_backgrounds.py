@@ -1,4 +1,4 @@
-"""Generate optional static backgrounds by executing the pinned ROM room loader."""
+"""Capture static backgrounds and collision maps using the pinned ROM room loader."""
 
 import argparse
 from hashlib import md5, sha256
@@ -25,28 +25,32 @@ def capture(rom, symbols, game, variant):
     def address(name):
         return labels[name][1]
 
-    # Bypass retail startup at the first cartridge entry, then call the original
-    # forceLoadRoom with a tiny RAM driver. ROM instructions are not replaced.
-    # The driver is in the unused thread state area for this isolated call.
+    # Bypass retail startup, then execute the native room-load routines.
+    # Unlike the cutscene forceLoadRoom wrapper, a normal transition prepares
+    # collisions before applying room-specific graphics/collision changes.
     base = 0xc2c0
-    loader = address("forceLoadRoom")
     season = 0 if game == "ages" else variant & 3
-    program = bytes([
+    program = [
         0xf3,                    # di
         0x31, 0x10, 0xc1,        # ld sp,wMainStackTop
         0xaf, 0xe0, 0x40,        # xor a; ldh [LCDC],a
         0x3e, 1, 0xe0, 0x97,     # ld a,1; ldh [hRomBank],a
         0xea, 0, 0x20,           # ld [$2000],a
-        0x3e, season, 0x06, 0, 0x0e, room,  # ld a,season; ld b,group; ld c,room
-        0xcd, loader & 255, loader >> 8,     # call forceLoadRoom
-        0x18, 0xfe,              # jr to itself, preserving the completed state
-    ])
+    ]
+    for routine in ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGraphics",
+                    "loadTilesetAndRoomLayout", "loadRoomCollisions", "generateVramTilesWithRoomChanges"):
+        target = address(routine)
+        program.extend((0xcd, target & 255, target >> 8))
+    program.extend((0x18, 0xfe))   # jr to itself, preserving the completed state
     finished = base + len(program) - 2
     emulator = PyBoy(str(rom), window="null", cgb=True,
                      sound_emulated=False, log_level="ERROR")
     memory = emulator.memory
 
     def start(_):
+        memory[address("wRoomStateModifier")] = season
+        memory[address("wActiveGroup")] = 0
+        memory[address("wActiveRoom")] = room
         if game == "ages":
             # Room flag bit 0 for the corresponding past Maku room means saved.
             if variant & 1:
@@ -91,6 +95,11 @@ def capture(rom, symbols, game, variant):
             memory[address("wTilesetLayout")], memory[address("wTilesetGfx")],
             memory[address("wTilesetPalette")],
         ])
+        # Capture the post-load collisions, including room-specific changes.
+        collisions = read_label("wRoomCollisions", 192)
+        if any(value > 0x1f and value not in (0xfe, 0xff) for value in collisions):
+            raise RuntimeError(f"{game}/{variant}: unrecognized native collision byte")
+        collisions = b"ORCL" + header[4:] + collisions
         pack = header + left_20_by_16(tiles) + left_20_by_16(attributes) + graphics + palette
 
         # Independently ask the emulator PPU for RGB pixels, rather than
@@ -105,7 +114,7 @@ def capture(rom, symbols, game, variant):
         memory[0xff40] = 0x81    # LCD on, signed BG tile mode, sprites/windows off
         emulator.tick(3, True)
         rgb = emulator.screen.ndarray[:128, :160, :3].tobytes()
-        return pack, sha256(rgb).hexdigest()
+        return pack, sha256(rgb).hexdigest(), collisions
     finally:
         emulator.stop(save=False)
 
@@ -132,7 +141,9 @@ def main():
             symbols = source.with_suffix(".sym").read_text(encoding="utf-8")
             for variant in range(variants):
                 name = f"{game}-bg-{variant}.orbg"
-                captures[name] = capture(rom, symbols, game, variant)
+                background, digest, collisions = capture(rom, symbols, game, variant)
+                captures[name] = background, digest
+                captures[f"{game}-collision-{variant}.orcl"] = collisions, sha256(collisions[12:]).hexdigest()
 
     args.output.mkdir(parents=True, exist_ok=True)
     for name, (payload, digest) in captures.items():

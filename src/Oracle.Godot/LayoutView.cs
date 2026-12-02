@@ -29,13 +29,18 @@ public partial class LayoutView : Node2D
                 return;
             }
 
+            var checkRoomWalk = args.Contains("--check-room-walk");
+            var previewWalk = checkRoomWalk || args.Contains("--walk-preview");
+            if (previewWalk && args.Contains("--check"))
+                throw new ArgumentException("Choose a layout check or a walking preview, not both.");
+
             using var layoutBytes = OpenPack(gameName, "orly");
             var pack = LayoutPack.Read(layoutBytes, _game);
             var entry = Option(args, "--entry=");
             if (entry is null)
             {
-                if (args.Contains("--background"))
-                    throw new ArgumentException("Background previews require a supported --entry.");
+                if (args.Contains("--background") || previewWalk)
+                    throw new ArgumentException("Background and walking previews require a supported --entry.");
                 var room = Option(args, "--room=") ?? "0000";
                 if (room.Length != 4 || !ushort.TryParse(room, NumberStyles.AllowHexSpecifier,
                         CultureInfo.InvariantCulture, out var id))
@@ -57,7 +62,7 @@ public partial class LayoutView : Node2D
                 };
                 _address = resolved.Layout;
                 GD.Print($"ENTRY_OK {_game} {entry} layout={_address} mapping=${resolved.Tileset.Mapping:x2} graphics=${resolved.Tileset.Graphics:x2} palette=${resolved.Tileset.Palette:x2}");
-                if (args.Contains("--background"))
+                if (args.Contains("--background") || previewWalk)
                 {
                     using var capture = OpenPack($"{gameName}-bg-{resolved.Variant}", "orbg");
                     var pixels = RoomBackground.Read(capture, _game, resolved).RenderRgb();
@@ -65,6 +70,17 @@ public partial class LayoutView : Node2D
                     _background = ImageTexture.CreateFromImage(image);
                     TextureFilter = TextureFilterEnum.Nearest;
                     GD.Print($"BG_OK {_game} {_address} {Convert.ToHexString(SHA256.HashData(pixels)).ToLowerInvariant()}");
+                }
+                if (previewWalk)
+                {
+                    if (resolved.Variant != 0)
+                        throw new ArgumentException("Walking starts are verified only for the default entrance variants.");
+                    using var walkBytes = OpenPack(gameName, "orwk");
+                    using var roomBytes = OpenPack($"{gameName}-collision-{resolved.Variant}", "orcl");
+                    var preview = new RoomWalkPreview { Position = new Vector2(8, 24) };
+                    preview.Initialize(_game, GroundWalking.Read(walkBytes, _game),
+                        RoomCollision.Read(roomBytes, _game, resolved), checkRoomWalk);
+                    AddChild(preview);
                 }
             }
             _layout = pack.Get(_address);
