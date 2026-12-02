@@ -7,6 +7,8 @@ public sealed class GroundWalking
 {
     private const int Angles = 32;
     private const int HeaderSize = 6;
+    private const int DirectionTable = HeaderSize + Angles * 6;
+    private const int CollisionTable = DirectionTable + 16;
     private readonly byte[] _tables;
     private readonly Game _game;
 
@@ -18,7 +20,7 @@ public sealed class GroundWalking
         if (game is not (Game.Ages or Game.Seasons))
             throw new ArgumentOutOfRangeException(nameof(game));
 
-        var data = new byte[HeaderSize + Angles * 6 + 16];
+        var data = new byte[CollisionTable + 16];
         try
         {
             source.ReadExactly(data);
@@ -29,18 +31,31 @@ public sealed class GroundWalking
         }
 
         if (source.ReadByte() != -1 || !data.AsSpan(0, 4).SequenceEqual("ORWK"u8) ||
-            data[4] != 2 || data[5] != (byte)game)
+            data[4] != 3 || data[5] != (byte)game)
             throw new InvalidDataException($"Invalid walking tables for {game}.");
 
         return new GroundWalking(game, data);
     }
 
     /// <summary>Maps the native held-button high nibble to a walking angle (bit 7 set means no movement).</summary>
-    public byte AngleFor(DPad buttons) => _tables[HeaderSize + Angles * 6 + ((byte)buttons >> 4)];
+    public byte AngleFor(DPad buttons) => _tables[DirectionTable + ((byte)buttons >> 4)];
 
-    /// <summary>Samples ordinary quadrant collisions and advances by one native update.</summary>
+    /// <summary>Advances one update while Link is standing on ordinary ground.</summary>
     public WalkingFrame Step(WalkingPosition position, byte angle, ReadOnlySpan<byte> collisionMap)
-        => StepWithMask(position, angle, ScanWalls(position, collisionMap));
+    {
+        if (!IsOrdinaryGround(position, collisionMap))
+            throw new NotSupportedException("Walking on special terrain requires its own movement behavior.");
+
+        return StepWithMask(position, angle, ScanWalls(position, collisionMap));
+    }
+
+    /// <summary>Checks the center tile for terrain that the ordinary movement preview supports.</summary>
+    public static bool IsOrdinaryGround(WalkingPosition position, ReadOnlySpan<byte> collisionMap)
+    {
+        RequireCollisionMap(collisionMap);
+        var y = position.Y >> 8;
+        return y < 192 && collisionMap[(y & 0xf0) | (position.X >> 12)] < 16;
+    }
 
     /// <summary>Advances by one native update given an already computed directional wall mask.</summary>
     public WalkingFrame StepWithMask(WalkingPosition position, byte angle, byte walls)
@@ -70,8 +85,7 @@ public sealed class GroundWalking
     /// <summary>Produces the eight adjacent-wall bits from the native top-down probe positions.</summary>
     public byte ScanWalls(WalkingPosition position, ReadOnlySpan<byte> collisionMap)
     {
-        if (collisionMap.Length != 192)
-            throw new ArgumentException("Expected 16×12 collision bytes using the native row stride.", nameof(collisionMap));
+        RequireCollisionMap(collisionMap);
 
         ReadOnlySpan<sbyte> offsets = [-3, -3, 0, 5, 10, -5, 0, 5, -7, -7, 5, 0, -5, 9, 5, 0];
         var y = position.Y >> 8;
@@ -79,17 +93,14 @@ public sealed class GroundWalking
         var walls = 0;
         for (var i = 0; i < offsets.Length; i += 2)
         {
-            y += offsets[i];
-            x += offsets[i + 1];
-            if ((uint)y >= 192 || (uint)x >= 256)
-                throw new ArgumentOutOfRangeException(nameof(position), "The ground probe left the collision map.");
+            // The original additions each wrap in an eight-bit register.
+            y = (y + offsets[i]) & 255;
+            x = (x + offsets[i + 1]) & 255;
+            if (y >= 192)
+                throw new ArgumentOutOfRangeException(nameof(position), "The ground probe left the captured collision rows.");
 
             var collision = collisionMap[(y & 0xf0) | (x >> 4)];
-            if (collision >= 16)
-                throw new NotSupportedException($"Special collision ${collision:x2} is not ordinary ground.");
-
-            var quadrant = ((y & 8) == 0 ? 2 : 0) + ((x & 8) == 0 ? 1 : 0);
-            walls = (walls << 1) | ((collision >> quadrant) & 1);
+            walls = (walls << 1) | (BlocksProbe(collision, x, y) ? 1 : 0);
         }
 
         // Ages rewrites these two masks for Link before applying movement.
@@ -97,6 +108,28 @@ public sealed class GroundWalking
             walls = walls switch { 0xdb => 0xc3, 0xee => 0xcc, _ => walls };
 
         return (byte)walls;
+    }
+
+    private static void RequireCollisionMap(ReadOnlySpan<byte> collisionMap)
+    {
+        if (collisionMap.Length != 192)
+            throw new ArgumentException("Expected 16×12 collision bytes using the native row stride.", nameof(collisionMap));
+    }
+
+    /// <summary>Reads one pixel's native Link wall probe, not the tile's terrain behavior.</summary>
+    public bool BlocksProbe(byte collision, int x, int y)
+    {
+        if (collision < 16)
+        {
+            var quadrant = ((y & 8) == 0 ? 2 : 0) + ((x & 8) == 0 ? 1 : 0);
+            return ((collision >> quadrant) & 1) != 0;
+        }
+
+        // The native probe masks every special value down to its low nibble.
+        // Entries 0–7 select a column stripe, 8–15 select a row stripe.
+        var index = collision & 15;
+        var stripe = ((index < 8 ? x : y) >> 1) & 7;
+        return ((_tables[CollisionTable + index] >> stripe) & 1) != 0;
     }
 
     private static byte? SlideAngle(byte hint, byte walls)

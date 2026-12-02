@@ -79,7 +79,7 @@ public partial class LayoutView : Node2D
                     using var roomBytes = OpenPack($"{gameName}-collision-{resolved.Variant}", "orcl");
                     var preview = new RoomWalkPreview { Position = new Vector2(8, 24) };
                     preview.Initialize(_game, GroundWalking.Read(walkBytes, _game),
-                        RoomCollision.Read(roomBytes, _game, resolved), checkRoomWalk);
+                        RoomCollision.Read(roomBytes, _game, resolved), checkRoomWalk, args.Contains("--show-probes"));
                     AddChild(preview);
                 }
             }

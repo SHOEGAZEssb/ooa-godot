@@ -9,7 +9,7 @@ claim that all features in the two original games are in scope.
 | --- | --- |
 | Source content | Physical layout tables match both pinned ROMs. Finish logical admission, substitutions and warp destinations beyond the two entrance cases. |
 | Graphics and sound | Two entrances render static backgrounds across 12 states. Add sprite/OAM order, per-tick background and palette updates, scroll/fade, HUD, music and SFX. |
-| Input, movement and terrain | D-pad decoding, ordinary walking and fixed-tick traces through the default Maku Tree and Temple Remains maps match both ROMs. The 12 collision captures include native room load changes. Add live terrain behavior, speed variants and room transfers; prove a playable route. |
+| Input, movement and terrain | D-pad decoding, ordinary walking and fixed-tick traces through the default Maku Tree and Temple Remains maps match both ROMs. The 12 collision captures include native room load changes, and 10,752 additional scans per ROM cover special terrain stripes and mixed maps. Add terrain state transitions, speed variants and room transfers; prove a playable route. |
 | Native objects, combat and items | Inventory main's scenario coverage; preserve slot order, RNG consumption, contact order, item behavior, and room lifetime. |
 | Menus and save state | Prove boot, file selection, pause, map, inventory, saves and reloads. Get an explicit compatibility decision before touching old saves. |
 | Story and world progress | Map main's Ages and Seasons coverage ledgers to individual routes and externally observed tests; include NPCs, scripts, cutscenes, dungeons and checkpoints. |

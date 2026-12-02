@@ -197,6 +197,45 @@ if (flags.Contains("--walking"))
                 : "0f981e6902bdac1f88c54838a06b19c20e199e3743639c2a5a56547b6fe0c142");
         }));
 
+        checks.Add(($"{game}: 10,752 native special and mixed-terrain wall scans", () =>
+        {
+            using var trace = new MemoryStream();
+            var specials = Enumerable.Range(0x10, 16).Select(n => (byte)n).Concat(new byte[] { 0xfe, 0xff }).ToArray();
+            var tiles = new byte[192];
+
+            foreach (var value in specials)
+            {
+                Array.Fill(tiles, value);
+                for (var y = 32; y < 48; y++)
+                for (var x = 48; x < 64; x++)
+                    trace.WriteByte(walking.ScanWalls(new((ushort)(x << 8), (ushort)(y << 8)), tiles));
+            }
+
+            var pattern = Enumerable.Range(0, 16).Select(n => (byte)n).Concat(specials).ToArray();
+            for (var n = 0; n < tiles.Length; n++)
+                tiles[n] = pattern[n % pattern.Length];
+            for (var y = 12; y <= 178; y += 7)
+            for (var x = 0; x < 256; x++)
+                trace.WriteByte(walking.ScanWalls(new((ushort)(x << 8), (ushort)(y << 8)), tiles));
+
+            Equal(10_752L, trace.Length);
+            CheckTrace(trace, game == Game.Ages
+                ? "2ba8e834c35d650ec48de1807bcc7159567575f733390d7eeee6c3306e76ba9d"
+                : "a1d8317d41fcdad2244bfcd4558c57a8cccc52b682d3ff71422bab4a388485f4");
+        }));
+
+        checks.Add(($"{game}: ordinary walking reads adjacent special terrain without entering its state", () =>
+        {
+            var tiles = new byte[192];
+            tiles[0x34] = 0x10;  // hole: collision probe is open, but ordinary walking does not handle falling.
+            var start = new WalkingPosition(0x3f80, 0x3880);
+            Equal(true, GroundWalking.IsOrdinaryGround(start, tiles));
+            var frame = walking.Step(start, 8, tiles);
+            Equal(new WalkingPosition(0x4080, 0x3880), frame.Position);
+            Equal(false, GroundWalking.IsOrdinaryGround(frame.Position, tiles));
+            Reject<NotSupportedException>(() => walking.Step(frame.Position, 8, tiles));
+        }));
+
         checks.Add(($"{game}: all 16 held D-pad combinations match the native decoder", () =>
         {
             var angles = Enumerable.Range(0, 16).Select(n => walking.AngleFor((DPad)((n << 4) | 9)));

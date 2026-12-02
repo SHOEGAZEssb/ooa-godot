@@ -75,8 +75,10 @@ godot --headless --path src/Oracle.Godot -- --game=seasons --check-walk
 
 Regenerate the captures and the two-ROM importer output after upgrading from
 an older branch revision. Use the arrow keys or a mapped controller D-pad.
-The marker is not Link's sprite, and the preview stops at unsupported collision
-probes. It does not open doors, warp between rooms or run scene scripts.
+The marker is not Link's sprite. Adjacent walls use ordinary quadrants and native
+special-tile stripes, but the preview will not enter a special terrain state.
+Use `--show-probes` to see special collision bytes and their blocking stripes.
+The preview does not open doors, warp between rooms or run scene scripts.
 
 ```sh
 godot --path src/Oracle.Godot -- --game=ages --entry=maku --walk-preview

@@ -104,6 +104,26 @@ def trace(game, rom, symbols, rooms):
                 step(code, 255)
                 scans.append(memory[1, LINK + 0x33])
         print(f"{game} scans {sha256(scans).hexdigest()}")
+        # Native special collision stripe scans. Include edge sentinel aliases
+        # and a mixed map that wraps horizontally across the 8-bit seam.
+        specials = [*range(0x10, 0x20), 0xfe, 0xff]
+        terrain = bytearray()
+        for value in specials:
+            memory[collisions:collisions + 192] = [value] * 192
+            for y in range(32, 48):
+                for x in range(48, 64):
+                    memory[1, LINK + 10:LINK + 14] = [0, y, 0, x]
+                    step(code, 255)
+                    terrain.append(memory[1, LINK + 0x33])
+        mixed = ([*range(16), *specials] * 6)[:192]
+        memory[collisions:collisions + 192] = mixed
+        for y in range(12, 179, 7):
+            for x in range(256):
+                memory[1, LINK + 10:LINK + 14] = [0, y, 0, x]
+                step(code, 255)
+                terrain.append(memory[1, LINK + 0x33])
+        print(f"{game} stripes {len(terrain)} {sha256(terrain).hexdigest()}")
+
         # Exercise the retail input decoder itself, not just its ROM table.
         code = driver(False, from_input=True)
         memory[BASE:BASE + len(code)] = code
