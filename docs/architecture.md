@@ -94,3 +94,25 @@ and compare its RGB bytes with the engine-neutral renderer for all 12 supported
 states. This is pixel equivalence for a static 160×128 background without
 scrolling, sprites, the HUD, fades, or later animation ticks. It is not a
 claim that whole frames match during play.
+
+## Ordinary ground walking
+
+`GroundWalking.Step` handles one normal, unboosted native update in a
+top-down room with four-bit quadrant collision values. It samples eight
+points with the native row stride, applies Ages' wall-mask normalization,
+then resolves tile-edge slides, per-axis blocking and signed 8.8 movement.
+The caller supplies the angle and collision bytes. It does not own input
+decoding, terrain-dependent speed, special collisions, animation, actors
+or screen transfers. Unsupported sampled collision bytes are refused.
+
+The `ORWK` v1 pack contains magic/version/game, the 32 direction masks,
+32 slide hints, and 32 little-endian pairs of Y and X offsets. The importer
+reads from the pinned compiled tables and shares ROM validation with the
+entrance importer. The PyBoy oracle calls the native speed, wall and position
+routines, independently verifying the table interpretation and the fixed
+point results. Synthetic collision layouts exercise those routines without
+copying any retail game maps into tests.
+
+The Godot probe is a headless integration check of the same wall sequence.
+It calls the core exactly once per fixed 60 Hz update. It is not a playable
+control loop and does not change saves.

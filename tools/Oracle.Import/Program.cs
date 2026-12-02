@@ -13,9 +13,13 @@ try
 {
     // validate both games before replacing either generated artifact
     var packs = new[] { SourceLayouts.Import(source, Game.Ages), SourceLayouts.Import(source, Game.Seasons) };
-    var entrances = args.Length == 4
-        ? new[] { CompiledEntranceData.Import(args[2], Game.Ages), CompiledEntranceData.Import(args[3], Game.Seasons) }
-        : [];
+    var games = args.Length == 4 ? new[] { Game.Ages, Game.Seasons } : [];
+    var native = games.Select((game, index) =>
+    {
+        var rom = PinnedRom.Read(args[index + 2], game);
+        return (game, Entrance: CompiledEntranceData.Import(rom, game),
+            Walking: CompiledWalkingData.Import(rom, game));
+    }).ToArray();
     Directory.CreateDirectory(destination);
     foreach (var pack in packs)
     {
@@ -24,11 +28,12 @@ try
         Console.WriteLine($"{pack.Game}: {pack.Count} physical layouts -> {path}");
     }
 
-    foreach (var entrance in entrances)
+    foreach (var (game, entrance, walking) in native)
     {
-        var path = Path.Combine(destination, entrance.Game.ToString().ToLowerInvariant() + ".orad");
-        WriteAtomically(path, entrance.Write);
-        Console.WriteLine($"{entrance.Game}: representative room admission -> {path}");
+        var path = Path.Combine(destination, game.ToString().ToLowerInvariant());
+        WriteAtomically(path + ".orad", entrance.Write);
+        WriteAtomically(path + ".orwk", stream => stream.Write(walking));
+        Console.WriteLine($"{game}: representative room admission and walking tables -> {path}.*");
     }
 
     return 0;

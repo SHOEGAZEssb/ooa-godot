@@ -1,0 +1,123 @@
+using System.Buffers.Binary;
+
+namespace Oracle.Core;
+
+/// <summary>Top-down normal ground movement at the native base speed.</summary>
+public sealed class GroundWalking
+{
+    private const int Angles = 32;
+    private const int HeaderSize = 6;
+    private readonly byte[] _tables;
+    private readonly Game _game;
+
+    private GroundWalking(Game game, byte[] tables) => (_game, _tables) = (game, tables);
+
+    /// <summary>Loads the pinned directions, wall masks and speed offsets for one game.</summary>
+    public static GroundWalking Read(Stream source, Game game)
+    {
+        if (game is not (Game.Ages or Game.Seasons))
+            throw new ArgumentOutOfRangeException(nameof(game));
+
+        var data = new byte[HeaderSize + Angles * 6];
+        try
+        {
+            source.ReadExactly(data);
+        }
+        catch (EndOfStreamException error)
+        {
+            throw new InvalidDataException("Truncated walking tables.", error);
+        }
+
+        if (source.ReadByte() != -1 || !data.AsSpan(0, 4).SequenceEqual("ORWK"u8) ||
+            data[4] != 1 || data[5] != (byte)game)
+            throw new InvalidDataException($"Invalid walking tables for {game}.");
+
+        return new GroundWalking(game, data);
+    }
+
+    /// <summary>Samples ordinary quadrant collisions and advances by one native update.</summary>
+    public WalkingFrame Step(WalkingPosition position, byte angle, ReadOnlySpan<byte> collisionMap)
+        => StepWithMask(position, angle, ScanWalls(position, collisionMap));
+
+    /// <summary>Advances by one native update given an already computed directional wall mask.</summary>
+    public WalkingFrame StepWithMask(WalkingPosition position, byte angle, byte walls)
+    {
+        if ((angle & 0x80) != 0)
+            return new WalkingFrame(position, walls, 0);
+        if (angle >= Angles)
+            throw new ArgumentOutOfRangeException(nameof(angle));
+
+        var originalWalls = walls;
+        var slide = SlideAngle(_tables[HeaderSize + Angles + angle], walls);
+        if (slide is { } adjusted)
+        {
+            angle = adjusted;
+            walls = 0;
+        }
+
+        var blocked = walls & _tables[HeaderSize + angle];
+        var offset = HeaderSize + 2 * Angles + 4 * angle;
+        var dy = (blocked & 0xf0) == 0 ? BinaryPrimitives.ReadInt16LittleEndian(_tables.AsSpan(offset, 2)) : 0;
+        var dx = (blocked & 0x0f) == 0 ? BinaryPrimitives.ReadInt16LittleEndian(_tables.AsSpan(offset + 2, 2)) : 0;
+        var moved = (byte)((dy != 0 ? 1 : 0) | (dx != 0 ? 2 : 0));
+        return new WalkingFrame(new WalkingPosition(
+            unchecked((ushort)(position.X + dx)), unchecked((ushort)(position.Y + dy))), originalWalls, moved);
+    }
+
+    /// <summary>Produces the eight adjacent-wall bits from the native top-down probe positions.</summary>
+    public byte ScanWalls(WalkingPosition position, ReadOnlySpan<byte> collisionMap)
+    {
+        if (collisionMap.Length != 192)
+            throw new ArgumentException("Expected 16×12 collision bytes using the native row stride.", nameof(collisionMap));
+
+        ReadOnlySpan<sbyte> offsets = [-3, -3, 0, 5, 10, -5, 0, 5, -7, -7, 5, 0, -5, 9, 5, 0];
+        var y = position.Y >> 8;
+        var x = position.X >> 8;
+        var walls = 0;
+        for (var i = 0; i < offsets.Length; i += 2)
+        {
+            y += offsets[i];
+            x += offsets[i + 1];
+            if ((uint)y >= 192 || (uint)x >= 256)
+                throw new ArgumentOutOfRangeException(nameof(position), "The ground probe left the collision map.");
+
+            var collision = collisionMap[(y & 0xf0) | (x >> 4)];
+            if (collision >= 16)
+                throw new NotSupportedException($"Special collision ${collision:x2} is not ordinary ground.");
+
+            var quadrant = ((y & 8) == 0 ? 2 : 0) + ((x & 8) == 0 ? 1 : 0);
+            walls = (walls << 1) | ((collision >> quadrant) & 1);
+        }
+
+        // Ages rewrites these two masks for Link before applying movement.
+        if (_game == Game.Ages)
+            walls = walls switch { 0xdb => 0xc3, 0xee => 0xcc, _ => walls };
+
+        return (byte)walls;
+    }
+
+    private static byte? SlideAngle(byte hint, byte walls)
+    {
+        if ((hint & 3) != 0)
+            return null;
+
+        return (hint & 0xe0) switch
+        {
+            0x80 when (walls & 0xc3) == 0x80 => 0x08,
+            0x80 when (walls & 0xcc) == 0x40 => 0x18,
+            0x40 when (walls & 0x33) == 0x20 => 0x08,
+            0x40 when (walls & 0x3c) == 0x10 => 0x18,
+            0x20 when (walls & 0xc3) == 0x01 => 0x00,
+            0x20 when (walls & 0x33) == 0x02 => 0x10,
+            0x00 when (walls & 0xcc) == 0x04 => 0x00,
+            0x00 when (walls & 0x3c) == 0x08 => 0x10,
+            _ => null,
+        };
+    }
+}
+
+/// <summary>Native 8.8 fixed-point room coordinates.</summary>
+public readonly record struct WalkingPosition(ushort X, ushort Y);
+
+/// <summary>Position, original adjacent walls, and moved-axis bits (Y=1, X=2).</summary>
+public readonly record struct WalkingFrame(WalkingPosition Position, byte AdjacentWalls, byte MovedAxes);

@@ -20,6 +20,15 @@ public partial class LayoutView : Node2D
             var args = OS.GetCmdlineUserArgs();
             _game = ParseGame(Option(args, "--game=") ?? "ages");
             var gameName = _game.ToString().ToLowerInvariant();
+            if (args.Contains("--check-walk"))
+            {
+                using var walkBytes = OpenPack(gameName, "orwk");
+                var probe = new WalkingProbe();
+                probe.Initialize(_game, GroundWalking.Read(walkBytes, _game));
+                AddChild(probe);
+                return;
+            }
+
             using var layoutBytes = OpenPack(gameName, "orly");
             var pack = LayoutPack.Read(layoutBytes, _game);
             var entry = Option(args, "--entry=");

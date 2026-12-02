@@ -1,22 +1,18 @@
 using Oracle.Core;
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 
 namespace Oracle.Import;
 
 internal static class CompiledEntranceData
 {
-    internal static RoomEntryCatalog Import(string path, Game game)
+    internal static RoomEntryCatalog Import(byte[] rom, Game game)
     {
-        var rom = File.ReadAllBytes(path);
-        var (expectedMd5, tilesetData, assignmentTable) = game switch
+        var (tilesetData, assignmentTable) = game switch
         {
-            Game.Ages => ("c4639cc61c049e5a085526bb6cac03bb", 0x10f9c, 0x112d4),
-            Game.Seasons => ("d109f98637a19c57af16c5e5396a8d51", 0x10c84, 0x1133c),
+            Game.Ages => (0x10f9c, 0x112d4),
+            Game.Seasons => (0x10c84, 0x1133c),
             _ => throw new ArgumentOutOfRangeException(nameof(game)),
         };
-        if (rom.Length != 0x100000 || !Convert.ToHexString(MD5.HashData(rom)).Equals(expectedMd5, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"{game}: {path} does not match the pinned ROM build.");
 
         if (game == Game.Ages)
         {

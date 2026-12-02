@@ -2,9 +2,9 @@ using Oracle.Core;
 using System.Security.Cryptography;
 
 var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
-if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds")))
+if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking")))
 {
-    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds]");
+    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking]");
     return 2;
 }
 
@@ -145,6 +145,67 @@ if (flags.Contains("--backgrounds"))
     }));
 }
 
+if (flags.Contains("--walking"))
+{
+    foreach (var game in new[] { Game.Ages, Game.Seasons })
+    {
+        var path = Path.Combine(args[0], game.ToString().ToLowerInvariant() + ".orwk");
+        using var pack = File.OpenRead(path);
+        var walking = GroundWalking.Read(pack, game);
+
+        checks.Add(($"{game}: all 8,448 native angle/wall-mask results", () =>
+        {
+            using var trace = new MemoryStream();
+            using var writer = new BinaryWriter(trace);
+            for (var index = 0; index <= 32; index++)
+            for (var walls = 0; walls <= 255; walls++)
+            {
+                var angle = (byte)(index == 32 ? 255 : index);
+                var frame = walking.StepWithMask(new(0x3f80, 0x2fc0), angle, (byte)walls);
+                WriteWalkFrame(writer, frame, includeWalls: false);
+            }
+            CheckTrace(trace, "af86ba25fa1e35daa0252c2fb4b149a2bd38a27187e98ad21c0471ec96132c95");
+        }));
+
+        checks.Add(($"{game}: 16 native ticks of walk, wall, idle, retreat and diagonal", () =>
+        {
+            var collisions = new byte[192];
+            collisions[0x24] = collisions[0x34] = 15;
+            var position = new WalkingPosition(0x3b80, 0x2fc0);
+            using var trace = new MemoryStream();
+            using var writer = new BinaryWriter(trace);
+            ReadOnlySpan<byte> angles = [8, 8, 8, 8, 8, 8, 8, 8, 255, 24, 24, 24, 4, 4, 4, 4];
+            foreach (var angle in angles)
+            {
+                var frame = walking.Step(position, angle, collisions);
+                WriteWalkFrame(writer, frame, includeWalls: true);
+                position = frame.Position;
+            }
+            CheckTrace(trace, "104b1b9863d0573216101ff685c96517d3122b25ba3fc88af43d7f998ff9677c");
+        }));
+
+        checks.Add(($"{game}: ordinary quadrant wall reads at 1,075 positions", () =>
+        {
+            var quadrants = Enumerable.Range(0, 192).Select(i => (byte)((i * 73 ^ (i >> 1) ^ (i >> 3)) & 15)).ToArray();
+            using var trace = new MemoryStream();
+            for (var y = 24; y <= 96; y += 3)
+            for (var x = 16; x <= 144; x += 3)
+                trace.WriteByte(walking.ScanWalls(new((ushort)(x << 8), (ushort)(y << 8)), quadrants));
+
+            CheckTrace(trace, game == Game.Ages
+                ? "bb6ca5bb912d9cda57e7934247ff575cef115107ccc4eb6d0ae8d4ecb99469c6"
+                : "0f981e6902bdac1f88c54838a06b19c20e199e3743639c2a5a56547b6fe0c142");
+        }));
+
+        checks.Add(($"{game}: unsupported collisions and directions fail explicitly", () =>
+        {
+            var special = Enumerable.Repeat((byte)16, 192).ToArray();
+            Reject<NotSupportedException>(() => walking.Step(new(0x3f80, 0x2fc0), 8, special));
+            Reject<ArgumentOutOfRangeException>(() => walking.StepWithMask(new(0, 0), 32, 0));
+        }));
+    }
+}
+
 var failures = 0;
 foreach (var (name, check) in checks)
 {
@@ -205,3 +266,16 @@ static void CheckEntry(RoomEntry entry, LayoutAddress address, string tilesetByt
     Equal(address, entry.Layout);
     Equal(TilesetFields.Decode(Convert.FromHexString(tilesetBytes)), entry.Tileset);
 }
+
+
+static void WriteWalkFrame(BinaryWriter writer, WalkingFrame frame, bool includeWalls)
+{
+    writer.Write(frame.Position.Y);
+    writer.Write(frame.Position.X);
+    writer.Write(frame.MovedAxes);
+    if (includeWalls)
+        writer.Write(frame.AdjacentWalls);
+}
+
+static void CheckTrace(MemoryStream trace, string expected) =>
+    Equal(expected, Convert.ToHexString(SHA256.HashData(trace.ToArray())).ToLowerInvariant());

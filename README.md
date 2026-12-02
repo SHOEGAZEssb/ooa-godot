@@ -5,8 +5,9 @@ Oracle of Ages and Oracle of Seasons. It starts with an empty root commit.
 No implementation or generated assets from the prior application are copied in.
 
 **Current scope:** physical layouts for both games, logical admission for
-two representative entrances, and their static ROM-backed backgrounds.
-No gameplay, live animation, full-map visuals or save migration is claimed.
+two representative entrances and their static backgrounds, plus a verified
+ordinary ground movement core. No playable route, live animation, full-map
+visuals or save migration is claimed.
 A physical layout is not a logical room: broader room selection and warp
 routing are separate work. See the [parity checklist](docs/parity.md).
 
@@ -57,3 +58,15 @@ godot --path src/Oracle.Godot -- --game=seasons --entry=temple --season=winter -
 
 PyBoy is only needed to generate the captures or refresh the reference.
 The Godot preview needs neither an emulator nor ROM files at runtime.
+
+### Verify ordinary ground walking
+
+Generate the compiled data with the same two-ROM importer command above.
+The optional native oracle takes each ROM and its sibling `.sym` file:
+
+```sh
+python3 tests/trace_ground_walking.py /path/to/ages.gbc /path/to/seasons.gbc
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --walking
+godot --headless --path src/Oracle.Godot -- --game=ages --check-walk
+godot --headless --path src/Oracle.Godot -- --game=seasons --check-walk
+```
