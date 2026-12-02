@@ -1,0 +1,32 @@
+# Oracles: clean-room rewrite
+
+Independent development branch for the Godot 4.7.1/.NET reconstruction of
+Oracle of Ages and Oracle of Seasons. It starts with an empty root commit.
+No implementation or generated assets from the prior application are copied in.
+
+**Current scope:** physical room-layout import, validation and a Godot
+metatile-ID inspector. No gameplay, save migration or visual parity is claimed.
+A physical layout is not a logical room: age, season, persistent substitutions,
+rooms sharing layouts, warp routing and tileset selection are separate work.
+
+## Run the first slice
+
+Install .NET 8 and Godot 4.7.1 **.NET**. Use a separate checkout of
+[oracles-disasm](https://github.com/stewmath/oracles-disasm) at
+`842c5649b63f5b6fae8ffd55f80f45f86e9c10e7`.
+
+From this branch's root:
+
+```sh
+dotnet run -c Release --project tools/Oracle.Import -- /path/to/oracles-disasm src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle
+dotnet build src/Oracle.Godot -t:Rebuild -p:Optimize=true
+godot --headless --path src/Oracle.Godot -- --game=ages --room=040e --check
+godot --headless --path src/Oracle.Godot -- --game=seasons --room=0400 --check
+```
+
+Use the command name of your Godot .NET executable in place of `godot`.
+Remove `--headless` and `--check` to see the inspector. Generated packs and
+ROMs are not committed. Do not copy old save files to this branch.
+
+[Architecture and evidence rules](docs/architecture.md)

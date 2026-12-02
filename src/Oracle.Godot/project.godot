@@ -1,0 +1,20 @@
+config_version=5
+
+[application]
+config/name="Oracles layout inspector"
+run/main_scene="res://LayoutView.tscn"
+config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
+
+[display]
+window/size/viewport_width=256
+window/size/viewport_height=208
+window/size/window_width_override=768
+window/size/window_height_override=624
+window/stretch/mode="canvas_items"
+
+[dotnet]
+project/assembly_name="Oracle.Godot"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

@@ -1,0 +1,6 @@
+**/bin/
+**/obj/
+**/.godot/
+src/Oracle.Godot/assets/oracle/
+.cache/
+local-audits/
