@@ -1,9 +1,10 @@
 using Oracle.Core;
 using System.Security.Cryptography;
 
-if (args.Length is not (1 or 2) || (args.Length == 2 && args[1] != "--entrances"))
+var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
+if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds")))
 {
-    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances]");
+    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds]");
     return 2;
 }
 
@@ -53,7 +54,7 @@ var checks = new List<(string Name, Action Run)>
     }),
 };
 
-if (args.Length == 2)
+if (flags.Contains("--entrances") || flags.Contains("--backgrounds"))
 {
     var agesEntries = File.ReadAllBytes(Path.Combine(args[0], "ages.orad"));
     var seasonsEntries = File.ReadAllBytes(Path.Combine(args[0], "seasons.orad"));
@@ -87,6 +88,60 @@ if (args.Length == 2)
         var catalog = ParseEntries(seasonsEntries, Game.Seasons);
         Reject<ArgumentOutOfRangeException>(() => catalog.TempleRemains((Season)4, lava: false));
         Reject<InvalidOperationException>(() => catalog.MakuTree(rescued: false));
+    }));
+}
+
+
+// These digests are PyBoy's PPU output for the corresponding native room
+// loader calls, not output captured from the implementation under test.
+if (flags.Contains("--backgrounds"))
+{
+    var expected = new[]
+    {
+        "2a25ad93e5e380a3fcb63ca8669640530f2678092a03bbd7edaa42233a97f522",
+        "12eb3835c2f6a9d4ac5897671325ab86c5f5b54d67a5d36523a0838c0fcdc391",
+        "55ccda41ea85e8a9cce6edfb5fc71413be7c1c01ca24915627575297ead05cb7",
+        "a74d6de4187ca12fa423b6b1d4a30d657f2b3336f41ccb2d175116f39879e3c3",
+        "f158c28828915e7ddaab787f89a58a68aae19b42708bc2931dce3b1c915972d0",
+        "39b892f0b749214807e327767f889eb46ba31aeb3af0243104d34d51ef03ed53",
+        "eac862df05798da5eaffd7fd103f7ffa94935eec89c171ab57e51e14da181d55",
+        "ec4fae3aae44015b9332e7ebd0ad890fa9e5a3844636940a61735d42f8aa58d7",
+        "33aaa4784e95b650624f60ac149bc8d2cee6883c57cfd34811b2e427652301b9",
+        "9b314511dab6db4573a9492fe69d18786257e0b15094f15d6c2d1fd479480757",
+        "3dfc762d1a5400909f21821d975f92a80bc589ce1a8353058c130c519f9b73de",
+        "469c86ef998b0d52e5dfaca28da363009ee4aaa42de3e74befca8c44e4b51578",
+    };
+    var index = 0;
+    foreach (var game in new[] { Game.Ages, Game.Seasons })
+    {
+        var name = game.ToString().ToLowerInvariant();
+        var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(args[0], name + ".orad")), game);
+        var count = game == Game.Ages ? 4 : 8;
+        for (var variant = 0; variant < count; variant++)
+        {
+            var entry = game == Game.Ages
+                ? catalog.MakuTree((variant & 1) != 0, (variant & 2) != 0)
+                : catalog.TempleRemains((Season)(variant & 3), (variant & 4) != 0);
+            var basename = $"{name}-bg-{variant}.orbg";
+            var digest = expected[index++];
+            checks.Add(($"Native PPU RGB: {basename}", () =>
+            {
+                using var capture = File.OpenRead(Path.Combine(args[0], basename));
+                var rgb = RoomBackground.Read(capture, game, entry).RenderRgb();
+                Equal(RoomBackground.Width * RoomBackground.Height * 3, rgb.Length);
+                Equal(digest, Convert.ToHexString(SHA256.HashData(rgb)).ToLowerInvariant());
+            }));
+        }
+    }
+
+    checks.Add(("Room backgrounds reject incorrect variant and truncated records", () =>
+    {
+        var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(args[0], "ages.orad")), Game.Ages);
+        var bytes = File.ReadAllBytes(Path.Combine(args[0], "ages-bg-0.orbg"));
+        using var wrong = new MemoryStream(bytes, writable: false);
+        using var shortData = new MemoryStream(bytes[..^1], writable: false);
+        Reject<InvalidDataException>(() => RoomBackground.Read(wrong, Game.Ages, catalog.MakuTree(rescued: true)));
+        Reject<InvalidDataException>(() => RoomBackground.Read(shortData, Game.Ages, catalog.MakuTree(rescued: false)));
     }));
 }
 

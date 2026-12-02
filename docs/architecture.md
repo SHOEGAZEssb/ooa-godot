@@ -72,3 +72,25 @@ The Ages rescue and layout-swap choices follow `getAdjustedRoomGroup` and
 The tests compare exact tileset bytes and layout addresses traced from the
 reference ROM. Explicit input flag combinations are test states, not proof
 that a combination is reachable in ordinary play.
+
+## Static room backgrounds
+
+The optional capture tool runs the pinned ROM's `forceLoadRoom` in PyBoy
+from a controlled state. The original room loader produces tiles, attributes,
+graphics, and palettes, including room-specific changes and the initialized
+animation frame. The tool writes only generated data; the ROM remains unmodified
+and no retail save is read or written.
+
+Version 1 `ORBG` files contain magic, version, game, physical layout group
+and index, variant, mapping, graphics, and palette IDs. The payload is a
+20×16 compact tile map, the matching attributes, two 4,096-byte CGB VRAM banks
+covering `$8800–$97ff`, and 64 bytes of BG palette data. The C# reader refuses
+a mismatched entry or wrong size. The C# renderer handles signed tile indices,
+bank selection, flips, 2bpp and RGB555. Godot only displays the resulting
+nearest-neighbor texture.
+
+The test captures copy the native maps and palettes into the emulated display
+and compare its RGB bytes with the engine-neutral renderer for all 12 supported
+states. This is pixel equivalence for a static 160×128 background without
+scrolling, sprites, the HUD, fades, or later animation ticks. It is not a
+claim that whole frames match during play.

@@ -28,7 +28,7 @@ public sealed class RoomEntryCatalog
     {
         RequireGame(Game.Ages);
         var choice = (swapLayoutGroup ? 2 : 0) + (rescued ? 1 : 0);
-        return new RoomEntry(new LayoutAddress(_choices[choice].LayoutGroup, 0x38), _choices[choice]);
+        return new RoomEntry(new LayoutAddress(_choices[choice].LayoutGroup, 0x38), _choices[choice], (byte)choice);
     }
 
     /// <summary>Resolve the first Temple Remains screen at logical address $0014.</summary>
@@ -40,7 +40,7 @@ public sealed class RoomEntryCatalog
 
         var choice = (int)season + (lava ? 4 : 0);
         var index = lava ? unchecked((byte)(0x14 + _offsets[(int)season])) : (byte)0x14;
-        return new RoomEntry(new LayoutAddress(_choices[choice].LayoutGroup, index), _choices[choice]);
+        return new RoomEntry(new LayoutAddress(_choices[choice].LayoutGroup, index), _choices[choice], (byte)choice);
     }
 
     public void Write(Stream destination)

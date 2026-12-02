@@ -1,0 +1,151 @@
+"""Generate optional static backgrounds by executing the pinned ROM room loader."""
+
+import argparse
+from hashlib import md5, sha256
+from importlib.metadata import version
+from pathlib import Path
+import re
+import sys
+import tempfile
+
+from pyboy import PyBoy
+
+PINS = {
+    "ages": ("c4639cc61c049e5a085526bb6cac03bb", 1, 0x38, 4),
+    "seasons": ("d109f98637a19c57af16c5e5396a8d51", 2, 0x14, 8),
+}
+
+
+def capture(rom, symbols, game, variant):
+    _, game_id, room, _ = PINS[game]
+    labels = dict((name, (int(bank, 16), int(address, 16)))
+                  for bank, address, name in re.findall(
+                      r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M))
+
+    def address(name):
+        return labels[name][1]
+
+    # Bypass retail startup at the first cartridge entry, then call the original
+    # forceLoadRoom with a tiny RAM driver. ROM instructions are not replaced.
+    # The driver is in the unused thread state area for this isolated call.
+    base = 0xc2c0
+    loader = address("forceLoadRoom")
+    season = 0 if game == "ages" else variant & 3
+    program = bytes([
+        0xf3,                    # di
+        0x31, 0x10, 0xc1,        # ld sp,wMainStackTop
+        0xaf, 0xe0, 0x40,        # xor a; ldh [LCDC],a
+        0x3e, 1, 0xe0, 0x97,     # ld a,1; ldh [hRomBank],a
+        0xea, 0, 0x20,           # ld [$2000],a
+        0x3e, season, 0x06, 0, 0x0e, room,  # ld a,season; ld b,group; ld c,room
+        0xcd, loader & 255, loader >> 8,     # call forceLoadRoom
+        0x18, 0xfe,              # jr to itself, preserving the completed state
+    ])
+    finished = base + len(program) - 2
+    emulator = PyBoy(str(rom), window="null", cgb=True,
+                     sound_emulated=False, log_level="ERROR")
+    memory = emulator.memory
+
+    def start(_):
+        if game == "ages":
+            # Room flag bit 0 for the corresponding past Maku room means saved.
+            if variant & 1:
+                memory[address("wGroup1RoomFlags") + 0x48] = 1
+            if variant & 2:
+                memory[address("wGroup0RoomFlags") + room] = 1
+        elif variant & 4:
+            # GLOBALFLAG_TEMPLE_REMAINS_FILLED_WITH_LAVA = $15.
+            memory[address("wGlobalFlags") + 2] = 0x20
+        memory[base:base + len(program)] = list(program)
+        emulator.register_file.PC = base
+
+    def read_label(name, length):
+        bank, start_address = labels[name]
+        return bytes(memory[bank, start_address:start_address + length])
+
+    def left_20_by_16(rows):
+        return b"".join(rows[y * 32:y * 32 + 20] for y in range(16))
+
+    try:
+        emulator.set_emulation_speed(0)
+        emulator.hook_register(0, 0x100, start, None)
+        for _ in range(120):
+            emulator.tick(1, False)
+            if emulator.register_file.PC == finished:
+                break
+        else:
+            raise RuntimeError(f"{game}/{variant}: native room loader did not return")
+
+        # Bank 3 tilemaps include the native room-specific overrides. Bank 2 is
+        # the palette before presentation fades. Capture both CGB tile banks.
+        tiles = read_label("w3VramTiles", 0x200)
+        attributes = read_label("w3VramAttributes", 0x200)
+        palette = read_label("w2TilesetBgPalettes", 64)
+        graphics = b"".join(bytes(memory[bank, 0x8800:0x9800]) for bank in (0, 1))
+        if not any(graphics) or not any(palette):
+            raise RuntimeError(f"{game}/{variant}: native loader produced empty graphics or palettes")
+
+        header = b"ORBG" + bytes([
+            1, game_id,
+            memory[address("wTilesetLayoutGroup")], memory[address("wLoadingRoom")], variant,
+            memory[address("wTilesetLayout")], memory[address("wTilesetGfx")],
+            memory[address("wTilesetPalette")],
+        ])
+        pack = header + left_20_by_16(tiles) + left_20_by_16(attributes) + graphics + palette
+
+        # Independently ask the emulator PPU for RGB pixels, rather than
+        # calculating the expected reference with the C# rendering algorithm.
+        memory[0, 0x9800:0x9a00] = list(tiles)
+        memory[1, 0x9800:0x9a00] = list(attributes)
+        memory[0xff68] = 0x80     # BG palette index, auto-increment
+        for byte in palette:
+            memory[0xff69] = byte
+        memory[0xff42] = 0        # SCY, SCX
+        memory[0xff43] = 0
+        memory[0xff40] = 0x81    # LCD on, signed BG tile mode, sprites/windows off
+        emulator.tick(3, True)
+        rgb = emulator.screen.ndarray[:128, :160, :3].tobytes()
+        return pack, sha256(rgb).hexdigest()
+    finally:
+        emulator.stop(save=False)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("ages", type=Path)
+    parser.add_argument("seasons", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    if version("pyboy") != "2.9.0":
+        raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
+
+    captures = {}
+    with tempfile.TemporaryDirectory() as work:
+        for game, source in (("ages", args.ages), ("seasons", args.seasons)):
+            expected, _, _, variants = PINS[game]
+            data = source.read_bytes()
+            if len(data) != 0x100000 or md5(data, usedforsecurity=False).hexdigest() != expected:
+                raise ValueError(f"{game}: ROM does not match the pinned build")
+            rom = Path(work) / (game + ".gbc")
+            rom.write_bytes(data)
+            # Do not let the emulator create or load a save next to the source ROM.
+            symbols = source.with_suffix(".sym").read_text(encoding="utf-8")
+            for variant in range(variants):
+                name = f"{game}-bg-{variant}.orbg"
+                captures[name] = capture(rom, symbols, game, variant)
+
+    args.output.mkdir(parents=True, exist_ok=True)
+    for name, (payload, digest) in captures.items():
+        path = args.output / name
+        temporary = path.with_suffix(".tmp")
+        temporary.write_bytes(payload)
+        temporary.replace(path)
+        print(f"{name} {digest}")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, RuntimeError, KeyError) as error:
+        sys.exit(str(error))

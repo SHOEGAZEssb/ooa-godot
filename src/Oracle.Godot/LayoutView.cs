@@ -1,6 +1,7 @@
 using Godot;
 using Oracle.Core;
 using System.Globalization;
+using System.Security.Cryptography;
 
 namespace Oracle.Desktop;
 
@@ -8,6 +9,7 @@ namespace Oracle.Desktop;
 public partial class LayoutView : Node2D
 {
     private RoomLayout? _layout;
+    private ImageTexture? _background;
     private LayoutAddress _address;
     private Game _game;
 
@@ -23,6 +25,8 @@ public partial class LayoutView : Node2D
             var entry = Option(args, "--entry=");
             if (entry is null)
             {
+                if (args.Contains("--background"))
+                    throw new ArgumentException("Background previews require a supported --entry.");
                 var room = Option(args, "--room=") ?? "0000";
                 if (room.Length != 4 || !ushort.TryParse(room, NumberStyles.AllowHexSpecifier,
                         CultureInfo.InvariantCulture, out var id))
@@ -44,6 +48,15 @@ public partial class LayoutView : Node2D
                 };
                 _address = resolved.Layout;
                 GD.Print($"ENTRY_OK {_game} {entry} layout={_address} mapping=${resolved.Tileset.Mapping:x2} graphics=${resolved.Tileset.Graphics:x2} palette=${resolved.Tileset.Palette:x2}");
+                if (args.Contains("--background"))
+                {
+                    using var capture = OpenPack($"{gameName}-bg-{resolved.Variant}", "orbg");
+                    var pixels = RoomBackground.Read(capture, _game, resolved).RenderRgb();
+                    using var image = Image.CreateFromData(RoomBackground.Width, RoomBackground.Height, false, Image.Format.Rgb8, pixels);
+                    _background = ImageTexture.CreateFromImage(image);
+                    TextureFilter = TextureFilterEnum.Nearest;
+                    GD.Print($"BG_OK {_game} {_address} {Convert.ToHexString(SHA256.HashData(pixels)).ToLowerInvariant()}");
+                }
             }
             _layout = pack.Get(_address);
 
@@ -65,7 +78,13 @@ public partial class LayoutView : Node2D
         if (_layout is not { } layout)
             return;
 
-        DrawString(ThemeDB.FallbackFont, new Vector2(8, 16), $"{_game} {_address} • metatile IDs", fontSize: 12);
+        var title = _background is null ? "metatile IDs" : "static background";
+        DrawString(ThemeDB.FallbackFont, new Vector2(8, 16), $"{_game} {_address} • {title}", fontSize: 12);
+        if (_background is not null)
+        {
+            DrawTexture(_background, new Vector2(8, 24));
+            return;
+        }
         for (var y = 0; y < layout.Height; y++)
         for (var x = 0; x < layout.Width; x++)
         {

@@ -1,0 +1,20 @@
+# Rewrite parity checklist
+
+Use the [main-branch baseline at 06d8e69](https://github.com/SHOEGAZEssb/ooa-godot/tree/06d8e695ece19c5e461c019134a262426b19218f)
+to identify features that must not disappear. Use the supported ROMs to
+resolve behavioral disagreements. This is a migration checklist, not a
+claim that all features in the two original games are in scope.
+
+| Area | Rewrite evidence still required |
+| --- | --- |
+| Source content | Physical layout tables match both pinned ROMs. Finish logical admission, substitutions and warp destinations beyond the two entrance cases. |
+| Graphics and sound | Two entrances render static backgrounds across 12 states. Add sprite/OAM order, per-tick background and palette updates, scroll/fade, HUD, music and SFX. |
+| Input, movement and terrain | Compare fixed-tick input, position, collision and terrain traces before adding broader movement and room transfers. |
+| Native objects, combat and items | Inventory main's scenario coverage; preserve slot order, RNG consumption, contact order, item behavior, and room lifetime. |
+| Menus and save state | Prove boot, file selection, pause, map, inventory, saves and reloads. Get an explicit compatibility decision before touching old saves. |
+| Story and world progress | Map main's Ages and Seasons coverage ledgers to individual routes and externally observed tests; include NPCs, scripts, cutscenes, dungeons and checkpoints. |
+| Packaging and release | Verify the existing supported launch, CI and export scenarios before any cutover. Leave main's workflow and tags alone meanwhile. |
+
+Add paired ROM traces before labeling a behavior shared. Exercise Godot's
+entry point after every integrated slice. A local fixture, a screenshot,
+and a build of the rewrite are not substitutes for main's route coverage.

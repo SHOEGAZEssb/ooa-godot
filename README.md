@@ -4,10 +4,11 @@ Independent development branch for the Godot 4.7.1/.NET reconstruction of
 Oracle of Ages and Oracle of Seasons. It starts with an empty root commit.
 No implementation or generated assets from the prior application are copied in.
 
-**Current scope:** physical room-layout import, validation and a Godot
-metatile-ID inspector. No gameplay, save migration or visual parity is claimed.
-A physical layout is not a logical room: age, season, persistent substitutions,
-rooms sharing layouts, warp routing and tileset selection are separate work.
+**Current scope:** physical layouts for both games, logical admission for
+two representative entrances, and their static ROM-backed backgrounds.
+No gameplay, live animation, full-map visuals or save migration is claimed.
+A physical layout is not a logical room: broader room selection and warp
+routing are separate work. See the [parity checklist](docs/parity.md).
 
 ## Run the first slice
 
@@ -42,3 +43,17 @@ dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/o
 godot --headless --path src/Oracle.Godot -- --game=ages --entry=maku --rescued --check
 godot --headless --path src/Oracle.Godot -- --game=seasons --entry=temple --season=winter --lava --check
 ```
+
+### Render those room backgrounds
+
+With the same reference ROMs and their matching sibling WLA `.sym` files:
+
+```sh
+python3 -m pip install pyboy==2.9.0
+python3 tools/capture_room_backgrounds.py /path/to/ages.gbc /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --backgrounds
+godot --path src/Oracle.Godot -- --game=seasons --entry=temple --season=winter --lava --background
+```
+
+PyBoy is only needed to generate the captures or refresh the reference.
+The Godot preview needs neither an emulator nor ROM files at runtime.
