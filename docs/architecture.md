@@ -54,3 +54,21 @@ before choosing an actor API. Introduce script, contact and state owners
 from their native lifetimes rather than a catch-all entity service.
 Use explicit title/save actions and separate versioned save outputs; do not
 write existing application save locations during development.
+
+## Representative room admission
+
+The optional version 1 `ORAD` pack covers two logical entrances only: Ages
+`$0038` (Maku Tree rescue/layout-swap) and Seasons `$0014` (first Temple
+Remains screen, four seasons, with/without lava). The adapter still accepts
+physical layouts directly. The new logical path selects the physical layout
+and exposes the eight resolved tileset fields; it does not draw that tileset
+or apply persistent mutations to the selected room.
+
+The compiled import checks each ROM against its pinned checksum before reading
+`roomTilesetsGroupTable` and `tilesetData`. The Seasons lava path additionally
+reads `templeRemainsSeasons` and the offset table in `loadTilesetAndRoomLayout`.
+The Ages rescue and layout-swap choices follow `getAdjustedRoomGroup` and
+`checkTilesetOverride@checkMakuTreeSaved` in `code/ages/loadTilesetData.s`.
+The tests compare exact tileset bytes and layout addresses traced from the
+reference ROM. Explicit input flag combinations are test states, not proof
+that a combination is reachable in ordinary play.

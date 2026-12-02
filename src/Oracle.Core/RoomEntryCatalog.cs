@@ -1,0 +1,88 @@
+using System.Text;
+
+namespace Oracle.Core;
+
+/// <summary>Source-backed entrance selection for the supported rooms, before tile substitutions.</summary>
+public sealed class RoomEntryCatalog
+{
+    private static readonly byte[] Magic = "ORAD"u8.ToArray();
+    private const byte Version = 1;
+    private readonly byte[] _offsets;
+    private readonly TilesetFields[] _choices;
+
+    public RoomEntryCatalog(Game game, ReadOnlySpan<byte> offsets, IEnumerable<TilesetFields> choices)
+    {
+        Game = game;
+        var (offsetCount, choiceCount) = Shape(game);
+        _offsets = offsets.ToArray();
+        _choices = choices.ToArray();
+        if (_offsets.Length != offsetCount || _choices.Length != choiceCount ||
+            _choices.Any(x => x.LayoutGroup >= LayoutPack.GroupCount(game)))
+            throw new InvalidDataException($"{game}: invalid entrance catalog dimensions or layout group.");
+    }
+
+    public Game Game { get; }
+
+    /// <summary>Resolve the present Maku Tree entrance at logical address $0038.</summary>
+    public RoomEntry MakuTree(bool rescued, bool swapLayoutGroup = false)
+    {
+        RequireGame(Game.Ages);
+        var choice = (swapLayoutGroup ? 2 : 0) + (rescued ? 1 : 0);
+        return new RoomEntry(new LayoutAddress(_choices[choice].LayoutGroup, 0x38), _choices[choice]);
+    }
+
+    /// <summary>Resolve the first Temple Remains screen at logical address $0014.</summary>
+    public RoomEntry TempleRemains(Season season, bool lava)
+    {
+        RequireGame(Game.Seasons);
+        if ((uint)season >= 4)
+            throw new ArgumentOutOfRangeException(nameof(season));
+
+        var choice = (int)season + (lava ? 4 : 0);
+        var index = lava ? unchecked((byte)(0x14 + _offsets[(int)season])) : (byte)0x14;
+        return new RoomEntry(new LayoutAddress(_choices[choice].LayoutGroup, index), _choices[choice]);
+    }
+
+    public void Write(Stream destination)
+    {
+        using var writer = new BinaryWriter(destination, Encoding.UTF8, leaveOpen: true);
+        writer.Write(Magic);
+        writer.Write(Version);
+        writer.Write((byte)Game);
+        writer.Write(_offsets);
+        foreach (var choice in _choices)
+            choice.Write(writer);
+    }
+
+    public static RoomEntryCatalog Read(Stream source, Game expectedGame)
+    {
+        using var reader = new BinaryReader(source, Encoding.UTF8, leaveOpen: true);
+        var header = reader.ReadBytes(6);
+        if (header.Length != 6 || !header.AsSpan(0, 4).SequenceEqual(Magic) ||
+            header[4] != Version || header[5] != (byte)expectedGame)
+            throw new InvalidDataException($"{expectedGame}: invalid entrance pack header.");
+
+        var (offsetCount, choiceCount) = Shape(expectedGame);
+        var offsets = reader.ReadBytes(offsetCount);
+        var choices = new TilesetFields[choiceCount];
+        for (var index = 0; index < choices.Length; index++)
+            choices[index] = TilesetFields.Decode(reader.ReadBytes(8));
+        if (source.ReadByte() != -1)
+            throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
+
+        return new RoomEntryCatalog(expectedGame, offsets, choices);
+    }
+
+    private void RequireGame(Game expected)
+    {
+        if (Game != expected)
+            throw new InvalidOperationException($"Cannot resolve a room in {expected} from a {Game} catalog.");
+    }
+
+    private static (int Offsets, int Choices) Shape(Game game) => game switch
+    {
+        Game.Ages => (0, 4),
+        Game.Seasons => (4, 8),
+        _ => throw new ArgumentOutOfRangeException(nameof(game)),
+    };
+}

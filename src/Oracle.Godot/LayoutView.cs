@@ -17,18 +17,34 @@ public partial class LayoutView : Node2D
         {
             var args = OS.GetCmdlineUserArgs();
             _game = ParseGame(Option(args, "--game=") ?? "ages");
-            var room = Option(args, "--room=") ?? "0000";
-            if (room.Length != 4 || !ushort.TryParse(room, NumberStyles.AllowHexSpecifier,
-                    CultureInfo.InvariantCulture, out var id))
-                throw new ArgumentException("Expected --room=GGII in four hexadecimal digits.");
-            _address = new LayoutAddress((byte)(id >> 8), (byte)id);
+            var gameName = _game.ToString().ToLowerInvariant();
+            using var layoutBytes = OpenPack(gameName, "orly");
+            var pack = LayoutPack.Read(layoutBytes, _game);
+            var entry = Option(args, "--entry=");
+            if (entry is null)
+            {
+                var room = Option(args, "--room=") ?? "0000";
+                if (room.Length != 4 || !ushort.TryParse(room, NumberStyles.AllowHexSpecifier,
+                        CultureInfo.InvariantCulture, out var id))
+                    throw new ArgumentException("Expected --room=GGII in four hexadecimal digits.");
+                _address = new LayoutAddress((byte)(id >> 8), (byte)id);
+            }
+            else
+            {
+                if (Option(args, "--room=") is not null)
+                    throw new ArgumentException("Choose --entry or --room, not both.");
 
-            var path = $"res://assets/oracle/{_game.ToString().ToLowerInvariant()}.orly";
-            using var file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Read);
-            if (file is null)
-                throw new IOException($"Could not open {path}. Run the source importer first.");
-            using var bytes = new MemoryStream(file.GetBuffer((long)file.GetLength()), writable: false);
-            var pack = LayoutPack.Read(bytes, _game);
+                using var admissionBytes = OpenPack(gameName, "orad");
+                var catalog = RoomEntryCatalog.Read(admissionBytes, _game);
+                var resolved = (_game, entry) switch
+                {
+                    (Game.Ages, "maku") => catalog.MakuTree(args.Contains("--rescued"), args.Contains("--layout-swap")),
+                    (Game.Seasons, "temple") => catalog.TempleRemains(ParseSeason(Option(args, "--season=")), args.Contains("--lava")),
+                    _ => throw new ArgumentException($"Unsupported entry '{entry}' for {_game}."),
+                };
+                _address = resolved.Layout;
+                GD.Print($"ENTRY_OK {_game} {entry} layout={_address} mapping=${resolved.Tileset.Mapping:x2} graphics=${resolved.Tileset.Graphics:x2} palette=${resolved.Tileset.Palette:x2}");
+            }
             _layout = pack.Get(_address);
 
             if (args.Contains("--check"))
@@ -37,7 +53,7 @@ public partial class LayoutView : Node2D
                 GetTree().Quit();
             }
         }
-        catch (Exception error) when (error is IOException or InvalidDataException or ArgumentException)
+        catch (Exception error) when (error is IOException or InvalidDataException or ArgumentException or InvalidOperationException)
         {
             GD.PushError(error.Message);
             GetTree().Quit(1);
@@ -60,6 +76,25 @@ public partial class LayoutView : Node2D
             DrawString(ThemeDB.FallbackFont, origin + new Vector2(1, 11), value.ToString("X2"), fontSize: 8);
         }
     }
+
+    private static MemoryStream OpenPack(string name, string extension)
+    {
+        var path = $"res://assets/oracle/{name}.{extension}";
+        using var file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Read);
+        if (file is null)
+            throw new IOException($"Could not open {path}. Run the source importer first.");
+
+        return new MemoryStream(file.GetBuffer((long)file.GetLength()), writable: false);
+    }
+
+    private static Season ParseSeason(string? name) => name switch
+    {
+        null or "spring" => Season.Spring,
+        "summer" => Season.Summer,
+        "autumn" => Season.Autumn,
+        "winter" => Season.Winter,
+        _ => throw new ArgumentException($"Unsupported season: {name}."),
+    };
 
     private static string? Option(string[] args, string key) =>
         args.SingleOrDefault(arg => arg.StartsWith(key, StringComparison.Ordinal))?[key.Length..];

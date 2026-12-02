@@ -30,3 +30,15 @@ Remove `--headless` and `--check` to see the inspector. Generated packs and
 ROMs are not committed. Do not copy old save files to this branch.
 
 [Architecture and evidence rules](docs/architecture.md)
+
+### Inspect representative logical entrances
+
+Provide both pinned compiled ROMs in addition to the disassembly checkout.
+See the architecture guide for the reference revision and build settings.
+
+```sh
+dotnet run -c Release --project tools/Oracle.Import -- /path/to/oracles-disasm src/Oracle.Godot/assets/oracle /path/to/ages.gbc /path/to/seasons.gbc
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --entrances
+godot --headless --path src/Oracle.Godot -- --game=ages --entry=maku --rescued --check
+godot --headless --path src/Oracle.Godot -- --game=seasons --entry=temple --season=winter --lava --check
+```
