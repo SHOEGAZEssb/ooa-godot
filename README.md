@@ -527,6 +527,20 @@ their own handlers. It does not yet execute room events:
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0015 --play-room --spawn-tile=30
 ```
 
+Add `--room-actors` to admit supported enemy objects from the catalog.
+These fixtures exercise fixed and seeded random Keese placement through
+the same loader:
+
+```sh
+python3 tools/capture_room_backgrounds.py /path/to/ages.gbc /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_maku_push.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0404 --play-room --room-actors
+godot --path src/Oracle.Godot -- --game=ages --logical-room=040a --play-room --room-actors
+```
+
+This preview uses the existing Keese proof packs for sprite artwork;
+unsupported mixed encounters and combat are not enabled.
+
 In that preview, hold Left from the selected start tile to scroll to the
 adjacent room. To check the native map grid and the shared scroll traces:
 

@@ -705,6 +705,9 @@ public partial class LayoutView : Node2D
             var logical = Option(args, "--logical-room=");
             var walkLogical = args.Contains("--play-room");
             var assembled = walkLogical || args.Contains("--atlas");
+            var actors = args.Contains("--room-actors");
+            if (actors && !walkLogical)
+                throw new ArgumentException("Use --room-actors with --play-room.");
             byte? spawnTile = null;
             if (Option(args, "--spawn-tile=") is { } tile)
             {
@@ -747,6 +750,15 @@ public partial class LayoutView : Node2D
                         var play = new LogicalRoomWalkPreview { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                         play.Initialize(_game, initial, assets.Admit, GroundWalking.Read(walk, _game),
                             OverworldEdges.Read(edges, _game), WarpCatalog.Read(warps, _game), LinkWalkSprite.Read(link, _game), spawnTile);
+                        if (actors)
+                        {
+                            using var objects = OpenPack(gameName, "orob");
+                            using var motion = OpenPack(gameName, "orfl");
+                            using var keese = _game == Game.Ages ? OpenPack("ages-keese", "orke") : OpenPack("seasons-first-sword", "orfk");
+                            var poses = _game == Game.Ages ? KeeseArtwork.Read(keese).Poses : FixedKeeseCapture.Read(keese).Poses;
+                            var mode = _game == Game.Ages ? (byte)0 : (byte)ParseSeason(Option(args, "--season="));
+                            play.EnableImportedActors(RoomObjectCatalog.Read(objects, _game), ActorMotion.Read(motion, _game), poses, mode);
+                        }
                         AddChild(play);
                         if (args.Contains("--check"))
                             GetTree().Quit();

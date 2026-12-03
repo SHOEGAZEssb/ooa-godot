@@ -22,7 +22,12 @@ internal static class KeeseChecks
         var motion = ActorMotion.Read(flying, Game.Ages);
         var room = RoomCollision.Read(collisions, Game.Ages, entry);
         var random = new OracleRandom(0x715a);
-        var flock = new KeeseFlock(motion, room, random, ScreenEdge.Up, rule);
+        using var objectBytes = Open("ages.orob");
+        var objects = RoomObjectCatalog.Read(objectBytes, Game.Ages);
+        var roster = RoomEnemyActors.Admit(new(4, entry.Layout.Index), objects.Select(4, entry.Layout.Index),
+            motion, room, random, ScreenEdge.Up);
+        var flock = roster.Keese ?? throw new InvalidDataException("Room object data did not admit its ordinary random Keese.");
+        Require(roster.EnemyCount == 3, "The complete Keese room must expose its initial count.");
         WalkingPosition[] spawns = [new(0x8800, 0x4800), new(0x1800, 0x2800), new(0x4800, 0x6800)];
         Require(flock.Actors.Select(actor => actor.Position).SequenceEqual(spawns), "Native random Keese position differs.");
         Require(random.State == 0x745f, "Native room shuffle changed.");
@@ -83,7 +88,9 @@ internal static class KeeseChecks
         var catalog = RoomEntryCatalog.Read(catalogBytes, Game.Seasons);
         var entry = catalog.FirstSwordEntranceRoom();
         using var objectBytes = Open("seasons.orob");
-        var placements = RoomObjectCatalog.Read(objectBytes, Game.Seasons).FixedEnemies(4, entry.Layout.Index, 0x32, 0).ToArray();
+        var objects = RoomObjectCatalog.Read(objectBytes, Game.Seasons);
+        var source = objects.Select(4, entry.Layout.Index).ToArray();
+        var placements = objects.FixedEnemies(4, entry.Layout.Index, 0x32, 0).ToArray();
         WalkingPosition[] spawns = [new(0x4800, 0x0800), new(0x5800, 0x0800), new(0x4800, 0x1800), new(0x5800, 0x1800)];
         Require(placements.Select(actor => actor.Position).SequenceEqual(spawns), "Native fixed Keese positions differ.");
         using var collisions = Open($"seasons-collision-{entry.Variant}.orcl");
@@ -97,11 +104,19 @@ internal static class KeeseChecks
         var motion = ActorMotion.Read(flying, Game.Seasons);
         var room = RoomCollision.Read(collisions, Game.Seasons, entry);
         var random = new OracleRandom(proof.Seed);
-        var flock = new KeeseFlock(motion, room, random, placements);
+        var roster = RoomEnemyActors.Admit(new(4, entry.Layout.Index), source, motion, room, random);
+        var flock = roster.Keese ?? throw new InvalidDataException("Room object data did not admit its fixed Keese.");
+        Require(roster.EnemyCount == 4, "The complete fixed Keese room must expose its initial count.");
+        var unhandled = source.Append(new RoomObjectRecord(RoomObjectKind.FixedEnemy, 0x43, 0, 0x48, 0x48, 0, 0, 255, RoomObjectEvent.Any, false));
+        var mixed = RoomEnemyActors.Admit(new(4, entry.Layout.Index), unhandled, motion, room, random);
+        Require(mixed.HasUnsupportedEnemies && mixed.EnemyCount is null && mixed.Keese is null,
+            "Incomplete supports must not create a partial encounter or a false clear.");
+        Require(RoomEnemyActors.Admit(new(4, 0), [], motion, room, random).EnemyCount == 0,
+            "An actually empty object list should expose a zero initial enemy count.");
         Require(random.State == proof.Seed, "Fixed enemies must not shuffle spawn positions.");
         for (var frame = 0; frame < proof.Frames; frame++)
         {
-            flock.Tick(frame);
+            roster.Tick(frame);
             proof.Verify(frame, flock, random);
         }
 
