@@ -1,4 +1,4 @@
-"""Capture Maku Tree advice and Maku Road title and item text from the original Ages ROM."""
+"""Capture native dialogue and chest presentations from the pinned Oracle ROMs."""
 
 import argparse
 from hashlib import md5, sha256
@@ -13,6 +13,7 @@ import zlib
 from pyboy import PyBoy
 
 ROM_MD5 = "c4639cc61c049e5a085526bb6cac03bb"
+SEASONS_MD5 = "d109f98637a19c57af16c5e5396a8d51"
 PROGRAM = 0xc2c0
 LEFT, WIDTH, HEIGHT = 8, 144, 40
 LINK = 0xd000
@@ -21,6 +22,7 @@ LINK = 0xd000
 def capture(rom, symbols, scene):
     room, group, text_high, text_low, expected_top = {
         "advice": (0x38, 0, 9, 3, 80),
+        "first-sword": (6, 4, 4, 0x1c, None),
         "title": (4, 4, 6, 0, 8),
         "past-title": (0x0d, 4, 6, 0x0d, 8),
         "rupees": (5, 4, 4, 5, 79),
@@ -62,15 +64,20 @@ def capture(rom, symbols, scene):
         if boot:
             def start(_):
                 write("wLinkObjectIndex", 0xd0)
-                write("wcc05", 3 if scene in ("small-key", "heart-piece", "saved-sprout") else 1)  # admit the dynamic room objects
+                # Select the dynamic object-loading path.
+                if scene == "first-sword":
+                    write("wLoadedObjectGfxIndex", 3)
+                else:
+                    write("wcc05", 3 if scene in ("small-key", "heart-piece", "saved-sprout") else 1)
                 write("wActiveGroup", group)
                 write("wActiveRoom", room)
-                write("wMakuTreeState", 1 if scene == "saved-sprout" else 4)
                 write("wLoadedTilesetLayout", 0xff)
-                globals_at = labels["wGlobalFlags"][1]
-                memory[globals_at + 1] = 0x10  # Maku Tree disappeared
-                memory[globals_at + 2] = 0x04  # Maku Tree saved
-                memory[labels["wGroup1RoomFlags"][1] + 0x48] = 1
+                if scene != "first-sword":
+                    write("wMakuTreeState", 1 if scene == "saved-sprout" else 4)
+                    globals_at = labels["wGlobalFlags"][1]
+                    memory[globals_at + 1] = 0x10  # Maku Tree disappeared
+                    memory[globals_at + 2] = 0x04  # Maku Tree saved
+                    memory[labels["wGroup1RoomFlags"][1] + 0x48] = 1
                 emulator.register_file.PC = PROGRAM
             emulator.hook_register(0, 0x100, start, None)
         else:
@@ -138,7 +145,7 @@ def capture(rom, symbols, scene):
         run(("drawAllSpritesUnconditionally", 0))
         memory[1, visible] = saved
         if not memory[labels["hOamTail"][1]]:
-            raise RuntimeError("The spawned Rupees did not emit OAM.")
+            raise RuntimeError("The captured actor did not emit OAM.")
         memory[0, 0x97f0:0x9800] = [0] * 16
         memory[0, 0x9800:0x9c00] = [0x7f] * 1024
         memory[1, 0x9800:0x9c00] = [0] * 1024
@@ -160,7 +167,7 @@ def capture(rom, symbols, scene):
         rgba = b"".join(bytes(4) if rgb[i:i + 3] == mask else rgb[i:i + 3] + b"\xff"
                         for i in range(0, len(rgb), 3))
         if not any(rgba) or rgba[:4] != bytes(4):
-            raise RuntimeError("The spawned Rupees did not rasterize on a transparent mask.")
+            raise RuntimeError("The captured actor did not rasterize on a transparent mask.")
         return rgba
 
     def defer_text_thread():
@@ -263,6 +270,58 @@ def capture(rom, symbols, scene):
         emulator.load_state(checkpoint)
         print("Native chest tile/key sprite SHA-256:", sha256(tile + key).hexdigest())
         return b"ORCT\x01" + tile + key
+
+    def first_sword_interaction():
+        defer_text_thread()
+        run(("loadCommonGraphics", 0))
+        memory[1, LINK+4] = 1
+        memory[1, LINK+8] = 0
+        memory[1, LINK+10:LINK+14] = [0, 0x32, 0, 0x78]
+        memory[1, LINK+0x26:LINK+0x28] = [6, 6]
+        write("wScrollMode", 1)
+        run(("updateInteractions", 0), ("specialObjectUpdateAdjacentWallsBitset", 0))
+        slot, = (p for p in range(0xd240,0xe000,0x100) if memory[1,p] and memory[1,p+1] == 0xc6)
+        tile = labels["wRoomLayout"][1] + 0x27
+        if not memory[1,slot+4] == 1 or memory[tile] != 0xf1 or memory[labels["wSwordLevel"][1]]:
+            raise RuntimeError("The sword scene was not armed with a closed chest and empty inventory.")
+
+        for key in (0, 1):
+            write("wGameKeysJustPressed", key)
+            run(("interactWithTileBeforeLink", 0))
+            if memory[tile] != (0xf0 if key else 0xf1) or memory[labels["wcca2"][1]] != (0x27 if key else 0):
+                raise RuntimeError("The native A-button chest signal changed.")
+
+        trace = bytearray()
+        for tick in range(33):
+            write("wFrameCounter", tick)
+            run(("updateInteractions", 0))
+            yx = bytes(memory[1,slot+10:slot+14])
+            sword, text, disabled = (memory[labels[name][1]] for name in
+                                     ("wSwordLevel", "wTextIsActive", "wDisabledObjects"))
+            trace.extend(yx + bytes((sword, text, disabled)))
+            if (int.from_bytes(yx[:2], "little"), sword, bool(text), disabled) != (
+                    0x2000-min(tick,31)*0x40, int(tick==32), tick==32, 0x81):
+                raise RuntimeError(f"Native sword rise or reward changed at update {tick+1}.")
+
+        run(("updateChangedTileQueue", 0), ("generateVramTilesWithRoomChanges", 0))
+        checkpoint = BytesIO()
+        emulator.save_state(checkpoint)
+        for bank, name in ((0, "w3VramTiles"), (1, "w3VramAttributes")):
+            address = labels[name][1]
+            memory[bank, 0x9800:0x9ac0] = list(memory[3, address:address+704])
+        address = labels["w2TilesetBgPalettes"][1]
+        memory[0xff68] = 0x80
+        for color in memory[2,address:address+64]:
+            memory[0xff69] = color
+        memory[0xff42] = memory[0xff43] = 0
+        memory[0xff40] = 0x81
+        emulator.tick(3, True)
+        patch = emulator.screen.ndarray[0x20:0x30,0x70:0x80,:3].tobytes()
+        sword = reward_picture(0x78, 0x18)
+        checkpoint.seek(0)
+        emulator.load_state(checkpoint)
+        print("Native scripted sword chest:", sha256(trace).hexdigest(), "art", sha256(patch+sword).hexdigest())
+        return b"ORSF\x01"+patch+sword+trace
 
     def heart_piece_interaction():
         defer_text_thread()
@@ -370,6 +429,8 @@ def capture(rom, symbols, scene):
         reward = None
         if scene == "rupees":
             reward = reward_interaction()
+        elif scene == "first-sword":
+            reward = first_sword_interaction()
         elif scene == "small-key":
             reward = chest_interaction()
         elif scene == "heart-piece":
@@ -492,17 +553,27 @@ def main():
     parser.add_argument("--rescue-gate-only", action="store_true")
     parser.add_argument("--rescue-exit-only", action="store_true")
     parser.add_argument("--rescue-intro-only", action="store_true")
+    parser.add_argument("--first-sword-only", action="store_true", help="capture the route from the Seasons ROM")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
     source = args.ages.read_bytes()
-    if len(source) != 0x100000 or md5(source, usedforsecurity=False).hexdigest() != ROM_MD5:
-        raise ValueError("Ages ROM does not match the pinned build.")
+    expected_md5 = SEASONS_MD5 if args.first_sword_only else ROM_MD5
+    if len(source) != 0x100000 or md5(source, usedforsecurity=False).hexdigest() != expected_md5:
+        raise ValueError("ROM does not match the pinned build.")
     symbols = args.ages.with_suffix(".sym").read_text(encoding="utf-8")
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
         args.output.mkdir(parents=True, exist_ok=True)
+        if args.first_sword_only:
+            box, reward = capture(rom, symbols, "first-sword")
+            for extension, pack in (("ordg", box), ("orsf", reward)):
+                path = args.output / ("seasons-first-sword." + extension)
+                temporary = path.with_suffix(".tmp")
+                temporary.write_bytes(pack)
+                temporary.replace(path)
+            return
         for scene, name in (("advice", "ages-maku-advice"), ("title", "ages-maku-title"), ("past-title", "ages-maku-past-title"),
                             ("rupees", "ages-maku-rupee"), ("small-key", "ages-small-key"), ("heart-piece", "ages-heart-piece"), ("saved-sprout", "ages-saved-sprout"),
                             ("rescue-warning", "ages-rescue-warning"), ("rescue-clear", "ages-rescue-clear"),

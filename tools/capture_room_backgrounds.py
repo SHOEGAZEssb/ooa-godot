@@ -22,7 +22,8 @@ SCROLL_ENTRIES = {("ages", 16): (1, 0xea, 0x52), ("ages", 18): (0, 0x78, 6), ("a
 def capture(rom, symbols, game, variant, room=None, group=0):
     _, game_id, default_room, _ = PINS[game]
     room = default_room if room is None else room
-    large = group >= (4 if game == "ages" else 5)
+    # This is the logical room group, not the physical layout-pack group.
+    large = (group & 4) != 0
     columns, rows = (30, 22) if large else (20, 16)
     labels = dict((name, (int(bank, 16), int(address, 16)))
                   for bank, address, name in re.findall(
@@ -43,7 +44,7 @@ def capture(rom, symbols, game, variant, room=None, group=0):
         0x3e, 1, 0xe0, 0x97,     # ld a,1; ldh [hRomBank],a
         0xea, 0, 0x20,           # ld [$2000],a
     ]
-    if game == "ages" and variant >= 4:
+    if (game == "ages" and variant >= 4) or large:
         # The normal game initializes shared palette 0 before loading a room.
         target = address("loadPaletteHeader")
         program.extend((0x3e, 0x0f, 0xcd, target & 255, target >> 8))
@@ -81,7 +82,7 @@ def capture(rom, symbols, game, variant, room=None, group=0):
                 memory[address("wGlobalFlags") + 2] = 0x04  # GLOBALFLAG_MAKU_TREE_SAVED
             elif variant & 2:
                 memory[address("wGroup0RoomFlags") + room] = 1
-        elif variant & 4:
+        elif variant < 8 and variant & 4:
             # GLOBALFLAG_TEMPLE_REMAINS_FILLED_WITH_LAVA = $15.
             memory[address("wGlobalFlags") + 2] = 0x20
         memory[base:base + len(program)] = list(program)
@@ -206,7 +207,7 @@ def main():
                 captures[f"{game}-collision-{variant}.orcl"] = collisions, sha256(collisions[12:]).hexdigest()
                 captures[f"{game}-terrain-{variant}.ortr"] = terrain, sha256(terrain[12:]).hexdigest()
 
-            extra = ((4, 0x38, 0), (5, 0x48, 0), (6, 0x04, 4), (7, 0x03, 4), (8, 0x02, 4), (9, 0x01, 4), (10, 0x05, 6), (11, 0x09, 4), (12, 0x48, 1), (13, 0x0d, 4), (14, 0x0c, 4), (15, 0x0a, 4), (16, 0x0b, 4), (17, 0x08, 4), (18, 0x06, 4), (19, 0x07, 4), (20, 0x38, 1)) if game == "ages" else ((8, 0x15, 0), (9, 0x24, 0))
+            extra = ((4, 0x38, 0), (5, 0x48, 0), (6, 0x04, 4), (7, 0x03, 4), (8, 0x02, 4), (9, 0x01, 4), (10, 0x05, 6), (11, 0x09, 4), (12, 0x48, 1), (13, 0x0d, 4), (14, 0x0c, 4), (15, 0x0a, 4), (16, 0x0b, 4), (17, 0x08, 4), (18, 0x06, 4), (19, 0x07, 4), (20, 0x38, 1)) if game == "ages" else ((8, 0x15, 0), (9, 0x24, 0), (10, 0x06, 4))
             for variant, room, group in extra:
                 background, digest, collisions, terrain = capture(rom, symbols, game, variant, room, group)
                 captures[f"{game}-bg-{variant}.orbg"] = background, digest

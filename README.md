@@ -481,3 +481,19 @@ outgoing swing in the lower corridor. In the front fixture, tap Left and Z
 together. In the rear and defeat fixtures, tap Z. The defeat fixture starts
 with a wounded Darknut to isolate the lethal hit. The normal preview retains patrol,
 pursuit, and incoming contact damage.
+
+### Play the Seasons first-sword chamber preview
+
+Generate the native room and interaction packs from the pinned ROMs:
+
+```sh
+python3 tools/capture_room_backgrounds.py /path/to/ages.gbc /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_maku_advice.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --first-sword-only
+godot --path src/Oracle.Godot -- --game=seasons --first-sword
+godot --headless --path src/Oracle.Godot -- --game=seasons --check-first-sword
+```
+
+Walk north with the arrow keys and press Z to open the chest. The preview
+matches the original rise and sword award through the acquisition text.
+The subsequent spin, overworld return, and saved inventory are not
+part of this preview.

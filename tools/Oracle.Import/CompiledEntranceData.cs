@@ -442,7 +442,32 @@ internal static class CompiledEntranceData
         // Pinned symbols: templeRemainsSeasons (04:52fc), loadTilesetAndRoomLayout@seasonOffsets (00:3890).
         var choices = Enumerable.Range(0, 4).Select(s => Fields(seasonal + s * 8, normalTemple))
             .Concat(Enumerable.Range(0, 4).Select(s => Fields(0x112fc + s * 8, 0)));
-        return new RoomEntryCatalog(game, rom.AsSpan(0x3890, 4), choices);
+        var swordChamberAssignment = Assigned(4, 6);
+        var swordChamber = Fields(tilesetData + (swordChamberAssignment & 0x7f) * 8, swordChamberAssignment);
+        if (swordChamber is not { LayoutGroup: 5, Mapping: 0x21, Graphics: 0x60, Palette: 0x40 })
+            throw new InvalidDataException("Seasons: unexpected original first-sword chamber tileset.");
+        // $11:70ef places the native chest actor. Its $0a:7b68/$7b86 code
+        // defines the visibility/lock, timer, first treasure and textbox.
+        var swordActor = rom.AsSpan(0x470ef, 6);
+        var swordRise = rom.AsSpan(0x2bb68, 30);
+        var swordGrant = rom.AsSpan(0x2bb86, 27);
+        if (!swordActor.SequenceEqual(Convert.FromHexString("f2c6002078ff")) ||
+            !swordRise.SequenceEqual(Convert.FromHexString("fabcccb7c83e81eacacbeaa4cccd9b23cdac262e50360a2e463620c3151e")) ||
+            !swordGrant.SequenceEqual(Convert.FromHexString("cd8723c2db1fcd9b233e050e01cdeb163e4ccd740c011c00c34b18")))
+            throw new InvalidDataException("Seasons: unexpected first-sword chest actor or award.");
+        var swordEvent = new ScriptedChestRecipe((byte)((swordActor[3] & 0xf0) | (swordActor[4] >> 4)),
+            swordActor[4], swordActor[3], (byte)(swordRise[26] - 1), 0x40, new SceneProgram(
+                new(SceneOp.RequireSignal, Signal: SceneSignal.ChestOpened),
+                new(SceneOp.ApplyEffect, Value: 1, Effect: SceneEffect.SetControlLock),
+                new(SceneOp.ApplyEffect, Value: 1, Effect: SceneEffect.SetTreasureVisible),
+                new(SceneOp.Yield),
+                new(SceneOp.AdvanceTreasureMotion),
+                new(SceneOp.ApplyEffect, Value: swordGrant[10], Effect: SceneEffect.GrantTreasure),
+                new(SceneOp.ShowText, Value: BinaryPrimitives.ReadUInt16LittleEndian(swordGrant[22..])),
+                new(SceneOp.ApplyEffect, Effect: SceneEffect.SetTreasureVisible),
+                new(SceneOp.ApplyEffect, Effect: SceneEffect.SetControlLock),
+                new(SceneOp.End)));
+        return new RoomEntryCatalog(game, rom.AsSpan(0x3890, 4), choices.Append(swordChamber), scriptedChest: swordEvent);
 
         byte Assigned(int group, int room) => rom[Bank4Pointer(assignmentTable + group * 2) + room];
 

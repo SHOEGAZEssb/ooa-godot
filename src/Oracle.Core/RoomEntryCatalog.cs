@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 36;
+    private const byte Version = 37;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -36,7 +36,7 @@ public sealed class RoomEntryCatalog
         ReadOnlySpan<byte> makuFloors = default, IEnumerable<BlockShutterRule>? blockShutters = null,
         IEnumerable<RandomEnemyRule>? randomEnemies = null, IEnumerable<FloorBlockTile>? floorBlockTiles = null, ReadOnlySpan<byte> blockedDungeonSpawnTiles = default,
         IEnumerable<ShutterPlacement>? enemyShutters = null, IReadOnlyDictionary<byte, ulong>? dropProbabilities = null,
-        IEnumerable<PressureRevealRule>? pressureReveals = null, IReadOnlyDictionary<ushort, ChestPlacement>? chests = null, IEnumerable<DungeonDoorTile>? keyDoorTiles = null, IEnumerable<StairPuzzleSetup>? stairPuzzles = null, IEnumerable<PositionedEnemyPlacement>? positionedEnemies = null, IEnumerable<BlockGatePlacement>? blockGates = null, IEnumerable<GroundTreasurePlacement>? groundTreasures = null, IEnumerable<TileWarpPlacement>? tileWarps = null, IEnumerable<NpcTalkPlacement>? npcTalk = null, IEnumerable<TimedTileRecipe>? tileSequences = null, IEnumerable<VerticalEdgeWarpPlacement>? edgeWarps = null, IEnumerable<ScriptedEncounter>? encounters = null)
+        IEnumerable<PressureRevealRule>? pressureReveals = null, IReadOnlyDictionary<ushort, ChestPlacement>? chests = null, IEnumerable<DungeonDoorTile>? keyDoorTiles = null, IEnumerable<StairPuzzleSetup>? stairPuzzles = null, IEnumerable<PositionedEnemyPlacement>? positionedEnemies = null, IEnumerable<BlockGatePlacement>? blockGates = null, IEnumerable<GroundTreasurePlacement>? groundTreasures = null, IEnumerable<TileWarpPlacement>? tileWarps = null, IEnumerable<NpcTalkPlacement>? npcTalk = null, IEnumerable<TimedTileRecipe>? tileSequences = null, IEnumerable<VerticalEdgeWarpPlacement>? edgeWarps = null, IEnumerable<ScriptedEncounter>? encounters = null, ScriptedChestRecipe? scriptedChest = null)
     {
         Game = game;
         var (offsetCount, choiceCount) = Shape(game);
@@ -56,6 +56,7 @@ public sealed class RoomEntryCatalog
         _keyDoorTiles = doors.Where(tile => !tile.OpensOnEntry).ToDictionary(tile => tile.Closed);
         _entryShutterTiles = doors.Where(tile => tile.OpensOnEntry).ToDictionary(tile => tile.Closed);
         _encounters = encounters?.ToArray() ?? [];
+        ScriptedChest = scriptedChest;
         _edgeWarps = edgeWarps?.ToArray() ?? [];
         _tileSequences = tileSequences?.ToArray() ?? [];
         _npcTalk = npcTalk?.ToArray() ?? [];
@@ -69,6 +70,7 @@ public sealed class RoomEntryCatalog
     }
 
     public Game Game { get; }
+    public ScriptedChestRecipe? ScriptedChest { get; }
 
     /// <summary>Find the imported setup for a floor-block-controlled shutter.</summary>
     public BlockShutterRule? BlockShutterFor(byte room)
@@ -259,6 +261,14 @@ public sealed class RoomEntryCatalog
     {
         var entry = TempleRemains(Season.Spring, lava: false);
         return new RoomEntry(new LayoutAddress(entry.Layout.Group, 0x24), entry.Tileset, 9);
+    }
+
+    /// <summary>Resolve the native first-sword chamber at logical Seasons $0406.</summary>
+    public RoomEntry FirstSwordChamber()
+    {
+        RequireGame(Game.Seasons);
+        var tileset = _choices[8];
+        return new RoomEntry(new LayoutAddress(tileset.LayoutGroup, 6), tileset, 10);
     }
 
     public void Write(Stream destination)
@@ -453,6 +463,12 @@ public sealed class RoomEntryCatalog
             writer.Write(encounter.Observer.HasValue);
             if (encounter.Observer is { } observer)
                 writer.Write(new[] { observer.RadiusY, observer.RadiusX, observer.ReactionWait, observer.RestWait });
+        }
+        writer.Write(ScriptedChest is not null);
+        if (ScriptedChest is { } scripted)
+        {
+            writer.Write(new[] { scripted.Tile, scripted.X, scripted.Y, scripted.RiseUpdates, scripted.Speed });
+            scripted.Program.Write(writer);
         }
     }
 
@@ -788,10 +804,24 @@ public sealed class RoomEntryCatalog
             }
             encounters[index] = new(row[0], row[1], actors, dialogue, aftermath, departure, opening, observer);
         }
+        var hasScriptedChest = source.ReadByte();
+        if (hasScriptedChest is < 0 or > 1)
+            throw new InvalidDataException("Invalid scripted chest marker.");
+        ScriptedChestRecipe? scriptedChest = null;
+        if (hasScriptedChest == 1)
+        {
+            var row = reader.ReadBytes(5);
+            if (row.Length != 5 || row[0] >= 0xb0 || row[1] >= 240 || row[2] >= 176 || row[3] == 0 || row[4] == 0)
+                throw new InvalidDataException("Invalid scripted chest motion.");
+            var program = SceneProgram.Read(reader);
+            if (program.TextIds.Count() != 1)
+                throw new InvalidDataException("Invalid scripted chest dialogue.");
+            scriptedChest = new(row[0], row[1], row[2], row[3], row[4], program);
+        }
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
 
-        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities, reveals, chests, keyDoorTiles, stairPuzzles, positioned, blockGates, groundTreasures, tileWarps, npcTalk, sequences, edgeWarps, encounters);
+        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities, reveals, chests, keyDoorTiles, stairPuzzles, positioned, blockGates, groundTreasures, tileWarps, npcTalk, sequences, edgeWarps, encounters, scriptedChest);
     }
 
     private void RequireGame(Game expected)
@@ -805,7 +835,7 @@ public sealed class RoomEntryCatalog
     private static (int Offsets, int Choices) Shape(Game game) => game switch
     {
         Game.Ages => (0, 11),
-        Game.Seasons => (4, 8),
+        Game.Seasons => (4, 9),
         _ => throw new ArgumentOutOfRangeException(nameof(game)),
     };
 }

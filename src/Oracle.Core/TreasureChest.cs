@@ -21,12 +21,26 @@ public static class AdjacentTile
     }
 }
 
+/// <summary>Original interaction and tile publication, independent of how a chest rewards Link.</summary>
+public static class ChestContact
+{
+    public static bool TryOpen(RoomTileState tiles, byte tile, WalkingPosition position, byte facing, byte walls, bool aPressed)
+    {
+        if (!aPressed || facing != 0 || (walls & 0xc0) != 0xc0 || AdjacentTile.InFront(position, facing) != tile ||
+            tiles.MetatileOr(tile, 0) != TreasureChest.ClosedMetatile)
+            return false;
+        OpenTile(tiles, tile);
+        return true;
+    }
+
+    public static void OpenTile(RoomTileState tiles, byte tile) => tiles.Replace(tile, TreasureChest.OpenMetatile, 15);
+}
+
 /// <summary>Shared ordinary chest opening. The caller supplies the room tile map and treasure award handler.</summary>
 public sealed class TreasureChest(RoomTileState tiles, ChestPlacement placement, Action<ChestPlacement> award)
 {
     public const byte ClosedMetatile = 0xf1;
     public const byte OpenMetatile = 0xf0;
-    private const byte SolidCollision = 15;
 
     private int _age = -1;
     public ChestPlacement Placement => placement;
@@ -41,12 +55,8 @@ public sealed class TreasureChest(RoomTileState tiles, ChestPlacement placement,
     /// <summary>Open only a currently present, unopened chest with a new A press from below.</summary>
     public bool TryOpen(WalkingPosition position, byte facing, byte walls, bool aPressed)
     {
-        if (!aPressed || facing != 0 || (walls & 0xc0) != 0xc0 ||
-            AdjacentTile.InFront(position, facing) != placement.Tile ||
-            tiles.MetatileOr(placement.Tile, 0) != ClosedMetatile)
+        if (!ChestContact.TryOpen(tiles, placement.Tile, position, facing, walls, aPressed))
             return false;
-
-        RestoreOpenTile();
         _age = 0;
         return true;
     }
@@ -64,7 +74,7 @@ public sealed class TreasureChest(RoomTileState tiles, ChestPlacement placement,
             _age = -1;
     }
 
-    public void RestoreOpenTile() => tiles.Replace(placement.Tile, OpenMetatile, SolidCollision);
+    public void RestoreOpenTile() => ChestContact.OpenTile(tiles, placement.Tile);
 }
 
 /// <summary>Small keys belong to a dungeon, rather than a specific chest or puzzle.</summary>

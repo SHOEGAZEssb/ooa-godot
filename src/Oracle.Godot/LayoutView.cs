@@ -20,6 +20,32 @@ public partial class LayoutView : Node2D
             var args = OS.GetCmdlineUserArgs();
             _game = ParseGame(Option(args, "--game=") ?? "ages");
             var gameName = _game.ToString().ToLowerInvariant();
+            var checkSwordChest = args.Contains("--check-first-sword");
+            var replaySwordChest = args.Contains("--replay-first-sword");
+            if (checkSwordChest || replaySwordChest || args.Contains("--first-sword"))
+            {
+                if (_game != Game.Seasons)
+                    throw new ArgumentException("The first-sword chamber preview is Seasons only.");
+                using var admission = OpenPack(gameName, "orad");
+                var catalog = RoomEntryCatalog.Read(admission, _game);
+                var room = catalog.FirstSwordChamber();
+                using var swordLayoutBytes = OpenPack(gameName, "orly");
+                using var walkBytes = OpenPack(gameName, "orwk");
+                using var collisionBytes = OpenPack($"{gameName}-collision-{room.Variant}", "orcl");
+                using var terrainBytes = OpenPack($"{gameName}-terrain-{room.Variant}", "ortr");
+                using var capture = OpenPack("seasons-first-sword", "orsf");
+                using var dialog = OpenPack("seasons-first-sword", "ordg");
+                using var link = OpenPack(gameName, "orlw");
+                var recipe = catalog.ScriptedChest ?? throw new InvalidDataException("Missing the native scripted chest.");
+                var node = new ScriptedChestPreview { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
+                node.Initialize(_game, room, GroundWalking.Read(walkBytes, _game), RoomCollision.Read(collisionBytes, _game, room),
+                    RoomTerrain.Read(terrainBytes, _game, room), LayoutPack.Read(swordLayoutBytes, _game).Get(room.Layout), recipe,
+                    ScriptedChestCapture.Read(capture), NativeTextbox.Read(dialog, (byte)recipe.Text), LinkWalkSprite.Read(link, _game),
+                    LoadBackground(gameName, room), "Hero's Cave • First sword", checkSwordChest, replaySwordChest);
+                AddChild(node);
+                return;
+            }
+
             if (args.Contains("--check-walk"))
             {
                 using var walkBytes = OpenPack(gameName, "orwk");
@@ -667,6 +693,7 @@ public partial class LayoutView : Node2D
                 {
                     (Game.Ages, "maku") => catalog.MakuTree(args.Contains("--rescued"), args.Contains("--layout-swap")),
                     (Game.Seasons, "temple") => catalog.TempleRemains(ParseSeason(Option(args, "--season=")), args.Contains("--lava")),
+                    (Game.Seasons, "first-sword") => catalog.FirstSwordChamber(),
                     _ => throw new ArgumentException($"Unsupported entry '{entry}' for {_game}."),
                 };
                 _address = resolved.Layout;

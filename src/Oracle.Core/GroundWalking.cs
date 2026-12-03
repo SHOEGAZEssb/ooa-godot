@@ -75,7 +75,7 @@ public sealed class GroundWalking
     internal WalkingFrame StepKnockback(WalkingPosition position, byte angle, byte walls)
         => StepAtSpeed(position, angle, walls, KnockbackOffsets);
 
-    internal BoundaryFrame MoveInRoom(byte room, bool large, bool outdoors, ReadOnlySpan<byte> collision,
+    public BoundaryFrame MoveInRoom(byte room, bool large, bool outdoors, ReadOnlySpan<byte> collision,
         WalkingPosition position, byte angle, out byte walls, RoomTerrain? terrain = null)
     {
         walls = ScanWalls(position, collision);
