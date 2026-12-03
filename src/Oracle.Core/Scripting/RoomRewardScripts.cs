@@ -12,7 +12,8 @@ public sealed class RoomRewardScripts
     private readonly DungeonScriptActor[] _actors;
 
     public RoomRewardScripts(DungeonScriptCatalog catalog, IEnumerable<RoomObjectRecord> objects,
-        RoomTileState tiles, MetatileProperties metatiles) : this(catalog.Admit(objects), tiles, metatiles.CollisionFor) { }
+        RoomTileState tiles, MetatileProperties metatiles, byte dungeon = 0xff)
+        : this(catalog.Admit(objects, dungeon), tiles, metatiles.CollisionFor) { }
 
     internal RoomRewardScripts(IEnumerable<DungeonScriptActor> actors, RoomTileState tiles, Func<byte, byte> collisionFor)
         => (_actors, _tiles, _collisionFor) = (actors.ToArray(), tiles, collisionFor);

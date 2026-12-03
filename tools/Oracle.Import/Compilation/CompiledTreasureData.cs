@@ -44,6 +44,27 @@ internal sealed class CompiledTreasureData
         return chests;
     }
 
+    internal RupeeTreasureCatalog ReadAgesRupees()
+    {
+        if (_bank != 0x16)
+            throw new InvalidOperationException("The verified Rupee object table belongs to Ages.");
+        const int variants = 0x17;
+        const int nativeAmounts = 0x1791;
+        var rows = new RupeeTreasure[variants];
+        for (byte subtype = 0; subtype < rows.Length; subtype++)
+        {
+            var descriptor = ReadDescriptor(RupeeTreasureCatalog.TreasureId, subtype);
+            if (descriptor[1] >= 0x15)
+                throw new InvalidDataException("Invalid native Rupee value index.");
+            var bcd = BinaryPrimitives.ReadUInt16LittleEndian(_rom.AsSpan(nativeAmounts + descriptor[1] * 2, 2));
+            if (bcd > 0x0999 || (bcd & 0x0f) > 9 || ((bcd >> 4) & 0x0f) > 9 || (bcd >> 8) > 9)
+                throw new InvalidDataException("Invalid original packed-decimal Rupee value.");
+            var amount = (ushort)((bcd >> 8) * 100 + ((bcd >> 4) & 15) * 10 + (bcd & 15));
+            rows[subtype] = new(amount, descriptor[2], descriptor[3], descriptor[0]);
+        }
+        return new(rows);
+    }
+
     internal ReadOnlySpan<byte> ReadDescriptor(byte treasure, byte subtype)
     {
         var descriptor = Slice(_descriptorTable + treasure * 4, 4);

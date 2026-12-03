@@ -129,9 +129,11 @@ public partial class LayoutView : Node2D
                     using var itemBytes = OpenPack("ages-maku-rupee", "orrp");
                     using var textBytes = OpenPack("ages-maku-rupee", "ordg");
                     var item = RupeeRewardCapture.Read(itemBytes);
-                    var text = NativeTextbox.Read(textBytes, expectedIndex: 5);
+                    var pickup = LoadNativeRupeePickup(gameName, passage.Destination);
+                    var text = NativeTextbox.Read(textBytes, pickup.Treasure.Text);
                     var chamber = new SideRoomRewardWalk(motion, RoomCollision.Read(rewardCollision, _game, rewardRoom),
-                        RoomTerrain.Read(rewardTerrain, _game, rewardRoom), passage.Entrance.Position, passage.Entrance.Facing, item.CreateReward());
+                        RoomTerrain.Read(rewardTerrain, _game, rewardRoom), passage.Entrance.Position, passage.Entrance.Facing,
+                        new GroundRupeeReward(pickup.Position, pickup.Treasure.Amount, initialFlags: 0));
                     probe.Connect(new SideRoomRewardRoute(walk, new RoomRewardSession(chamber, text)), item, checkRewardRoute);
                 }
                 AddChild(probe);
@@ -152,14 +154,16 @@ public partial class LayoutView : Node2D
                 using var rewardBytes = OpenPack("ages-maku-rupee", "orrp");
                 using var textBytes = OpenPack("ages-maku-rupee", "ordg");
                 var capture = RupeeRewardCapture.Read(rewardBytes);
+                var pickup = LoadNativeRupeePickup(gameName, new(6, rewardRoom.Layout.Index));
                 using var terrain = OpenPack($"ages-terrain-{rewardRoom.Variant}", "ortr");
                 var walk = new SideRoomRewardWalk(GroundWalking.Read(walking, _game),
                     RoomCollision.Read(collision, _game, rewardRoom), RoomTerrain.Read(terrain, _game, rewardRoom),
                     checkLadderStart ? new(0x2800, 0x0800) : new(0x6800, 0x4900),
-                    checkLadderStart ? 2 : 1, capture.CreateReward(checkLadderStart ? (byte)0 : (byte)0x10));
+                    checkLadderStart ? 2 : 1, new GroundRupeeReward(pickup.Position, pickup.Treasure.Amount,
+                        checkLadderStart ? (byte)0 : (byte)0x10));
                 var probe = new MakuRupeeProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), capture,
-                    NativeTextbox.Read(textBytes, expectedIndex: 5), LoadBackground(gameName, rewardRoom), checkRupee, checkLadderStart);
+                    NativeTextbox.Read(textBytes, pickup.Treasure.Text), LoadBackground(gameName, rewardRoom), checkRupee, checkLadderStart);
                 AddChild(probe);
                 return;
             }
@@ -549,13 +553,15 @@ public partial class LayoutView : Node2D
                         using var itemBytes = OpenPack("ages-maku-rupee", "orrp");
                         using var rewardBoxBytes = OpenPack("ages-maku-rupee", "ordg");
                         rewardArt = RupeeRewardCapture.Read(itemBytes);
-                        var rewardText = NativeTextbox.Read(rewardBoxBytes, expectedIndex: 5);
                         var stairRule = catalog.StairPuzzleIn(west.Layout.Index)?.Stairs
                             ?? throw new InvalidDataException("Missing the native block and stair triggers.");
                         var passage = LoadSideViewStairLink(gameName, new(4, west.Layout.Index), west.Tileset, stairRule,
                             new(6, rewardRoom.Layout.Index));
+                        var pickup = LoadNativeRupeePickup(gameName, passage.Destination);
+                        var rewardText = NativeTextbox.Read(rewardBoxBytes, pickup.Treasure.Text);
                         var chamber = new SideRoomRewardWalk(movement, LoadCollision(rewardRoom),
-                            LoadTerrain(rewardRoom), passage.Entrance.Position, passage.Entrance.Facing, rewardArt.CreateReward());
+                            LoadTerrain(rewardRoom), passage.Entrance.Position, passage.Entrance.Facing,
+                            new GroundRupeeReward(pickup.Position, pickup.Treasure.Amount, initialFlags: 0));
                         sidePassage = new(passage, new RoomRewardSession(chamber, rewardText));
                         rooms.Add(rewardRoom.Layout.Index, LoadBackground(gameName, rewardRoom));
                         if (makuReplay is MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece or MakuReplay.PastTree or MakuReplay.PastSprout or MakuReplay.PastSouthGate or MakuReplay.PastMoblin or MakuReplay.PastMoblinSword)
@@ -838,6 +844,20 @@ public partial class LayoutView : Node2D
                                 stalfosArt is null ? null : StalfosArtwork.Read(stalfosArt),
                                 Option(args, "--fixture-defeated=") is { } mask ? Convert.ToByte(mask, 16) : (byte)0,
                                 gelArt is null ? null : GelArtwork.Read(gelArt), entries.EnemyDropProbability(0x43));
+                            using var rupeeCatalog = _game == Game.Ages ? TryOpenPack(gameName, "orur") : null;
+                            if (rupeeCatalog is not null)
+                                play.EnableImportedSideRewards(roomObjects, dungeonScripts!, RupeeTreasureCatalog.Read(rupeeCatalog), mode, text =>
+                                {
+                                    using var textResource = TryOpenPack($"{gameName}-text-{text:x4}", "ordg") ??
+                                        (_game == Game.Ages && text == 5 ? TryOpenPack("ages-maku-rupee", "ordg") : null);
+                                    return textResource is null ? null : NativeTextbox.Read(textResource, text);
+                                }, graphics =>
+                                {
+                                    if (_game != Game.Ages || graphics != 0x2b)
+                                        return null;
+                                    using var artResource = TryOpenPack("ages-maku-rupee", "orrp");
+                                    return artResource is null ? null : RupeeRewardCapture.Read(artResource).Picture;
+                                });
                             using var holdPose = TryOpenPack($"{gameName}-link-hold-two-hands", "orlp");
                             play.EnableImportedChests(entries, text =>
                             {
@@ -1008,13 +1028,29 @@ public partial class LayoutView : Node2D
         "seasons" => Game.Seasons,
         _ => throw new ArgumentException($"Unsupported game: {name}."),
     };
+    private ScriptedRupeePickup LoadNativeRupeePickup(string gameName, LayoutAddress room)
+    {
+        using var scriptsPack = OpenPack(gameName, "orsc");
+        using var objectsPack = OpenPack(gameName, "orob");
+        using var tilesetPack = OpenPack(gameName, "orat");
+        using var treasuresPack = OpenPack(gameName, "orur");
+        var scripts = DungeonScriptCatalog.Read(scriptsPack, _game);
+        var objects = RoomObjectCatalog.Read(objectsPack, _game);
+        var dungeon = RoomTilesetCatalog.Read(tilesetPack, _game).AgesRoom(room.Group, room.Index).DungeonIndex;
+        return scripts.RupeePickup(objects.Select(room.Group, room.Index), dungeon, RupeeTreasureCatalog.Read(treasuresPack))
+            ?? throw new InvalidDataException("The generated data did not supply the original Rupee producer.");
+    }
+
     private Func<byte, DungeonScriptActor?> LoadStairScripts(string gameName)
     {
         using var scripts = OpenPack(gameName, "orsc");
         using var objects = OpenPack(gameName, "orob");
         var catalog = DungeonScriptCatalog.Read(scripts, _game);
         var records = RoomObjectCatalog.Read(objects, _game);
-        return room => catalog.Admit(records.Select(4, room)).SingleOrDefault(actor => actor.Interaction == 0x20 && actor.Subtype == 1);
+        using var tilePack = OpenPack(gameName, "orat");
+        var tilesets = RoomTilesetCatalog.Read(tilePack, _game);
+        return room => catalog.Admit(records.Select(4, room), tilesets.AgesRoom(4, room).DungeonIndex)
+            .SingleOrDefault(actor => actor.Interaction == 0x20 && actor.Subtype == 1);
     }
 
     private SideViewStairLink LoadSideViewStairLink(string gameName, LayoutAddress source, TilesetFields tileset,

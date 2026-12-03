@@ -4,15 +4,17 @@ using Oracle.Core;
 namespace Oracle.Desktop;
 
 /// <summary>Renders the shared room reward and native textbox over the room and Link.</summary>
-internal sealed class RewardRoomArtwork(RupeeRewardCapture capture, NativeTextbox text)
+internal sealed class RewardRoomArtwork(byte[]? picture, NativeTextbox text)
 {
-    private readonly Texture2D _rupee = Texture(capture.Picture, RupeeRewardCapture.PictureSize,
+    private readonly Texture2D? _rupee = picture is null ? null : Texture(picture, RupeeRewardCapture.PictureSize,
         RupeeRewardCapture.PictureSize, Image.Format.Rgba8);
     private readonly Texture2D?[] _pages = new Texture2D?[text.ImageCount];
 
+    public RewardRoomArtwork(RupeeRewardCapture capture, NativeTextbox text) : this(capture.Picture, text) { }
+
     public void DrawReward(Node2D canvas, GroundRupeeReward reward, Rect2 viewport, Vector2 camera)
     {
-        if (!reward.TreasureVisible)
+        if (!reward.TreasureVisible || _rupee is null)
             return;
         var (x, y) = reward.Treasure;
         var place = new Vector2(x >> 8, y >> 8) - camera - Vector2.One * (RupeeRewardCapture.PictureSize / 2);

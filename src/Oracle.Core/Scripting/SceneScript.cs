@@ -43,6 +43,11 @@ public sealed class SceneProgram
         => _instructions.Length >= 2 && _instructions[^2] is { Op: SceneOp.ShowText } show && show.Value == text &&
             _instructions[..^2].All(command => command is { Op: SceneOp.ApplyEffect, Effect: SceneEffect.SetPresentMapAdvice });
 
+    internal ushort? ImmediateGroundTreasure => _instructions is
+        [{ Op: SceneOp.EndIfRoomFlags, Value: GroundTreasure.ItemObtained },
+         { Op: SceneOp.ApplyRoomEffect, RoomEffect: RoomSceneEffect.SpawnTreasure } spawn,
+         { Op: SceneOp.Yield }, { Op: SceneOp.End }] ? spawn.Value : null;
+
     internal byte? PersistentRoomTile(byte roomFlags)
     {
         if (_instructions[0] is not { Op: SceneOp.EndIfRoomFlags } guard || (roomFlags & guard.Value) == 0 ||

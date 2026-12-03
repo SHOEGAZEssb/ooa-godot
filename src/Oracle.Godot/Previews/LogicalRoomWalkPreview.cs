@@ -34,6 +34,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private readonly Dictionary<ushort, NativeTextbox?> _chestText = [];
     private readonly Dictionary<(NativeTextbox, int), Texture2D> _chestTextImages = [];
     private NativeTextbox? _activeChestText;
+    private RewardRoomArtwork? _sideRewardArt;
     private Texture2D? _holdPose;
     private readonly Dictionary<byte, Texture2D?> _treasureArt = [];
     private int _tileRevision;
@@ -110,7 +111,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                 return null;
             var heldTiles = objects.BlockGatesIn(room.Address, mode).Select(gate => (int)gate.Tile).ToHashSet();
             return new(rooms.FloorBlocksIn(visual.Layout).ToArray(), heldTiles,
-                objects.InitialFloorBlockTrigger(room.Address, visual.Layout, mode, scripts));
+                objects.InitialFloorBlockTrigger(room.Address, visual.Layout, mode, scripts, visual.Dungeon));
         });
     }
 
@@ -167,7 +168,21 @@ public partial class LogicalRoomWalkPreview : Node2D
             return enemies;
         }, body, ScreenEdge.Up); // preview starts as if arriving from the south
         _walk.EnableRewards((room, tiles) => new(scripts, objects.Select(room.Address.Group, room.Address.Index, mode),
-            tiles, _admit(room.Address)!.Metatiles));
+            tiles, _admit(room.Address)!.Metatiles, room.DungeonIndex));
+    }
+
+    internal void EnableImportedSideRewards(RoomObjectCatalog objects, DungeonScriptCatalog scripts,
+        RupeeTreasureCatalog treasures, byte mode, Func<byte, NativeTextbox?> loadText, Func<byte, byte[]?> loadArt)
+    {
+        _walk.EnableSideViewRewards(room =>
+        {
+            _sideRewardArt = null;
+            if (scripts.RupeePickup(objects.Select(room.Address.Group, room.Address.Index, mode), room.DungeonIndex, treasures) is not { } pickup ||
+                loadText(pickup.Treasure.Text) is not { } text)
+                return null;
+            _sideRewardArt = new(loadArt(pickup.Treasure.Graphics), text);
+            return new(pickup, text);
+        });
     }
 
     internal void EnableImportedChests(RoomEntryCatalog rooms, Func<ushort, NativeTextbox?> loadText, Func<byte, byte[]?> loadArt, byte[]? heldPose)
@@ -269,6 +284,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var incoming = _walk.Scrolling;
         var enteringDoorway = _walk.DoorwayActive;
         var wasSideView = _walk.InSideView;
+        var sideTextWasOpen = _walk.SideViewReward?.Text.IsOpen == true;
         var wasEnteringSideView = _walk.EnteringSideView;
         var priorPit = _walk.Pit?.Phase;
         var block = _walk.MovingBlock;
@@ -325,6 +341,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_SWORD_HIT {_game} {room}");
         if (_walk.Enemies?.EnemyCount is int after && count is int before && after < before && room == _walk.Room.Address)
             GD.Print($"LOGICAL_ROOM_ENEMY_DEFEATED {_game} {room} count={after}");
+        if (!sideTextWasOpen && _walk.SideViewReward?.Text.IsOpen == true)
+            GD.Print($"LOGICAL_ROOM_SIDE_REWARD {_game} {_walk.Room.Address} rupees={_walk.Rupees}");
         if (!wasEnteringSideView && _walk.EnteringSideView)
             GD.Print($"LOGICAL_ROOM_STAIRS_DESCENT {_game} {room}");
         if (!enteringDoorway && _walk.DoorwayActive)
@@ -474,6 +492,8 @@ public partial class LogicalRoomWalkPreview : Node2D
                 var texture = _revealPuffPoses[puff.Frame];
                 DrawClipped(texture, sourceOrigin + new Vector2(puff.X, puff.Y) - camera - texture.GetSize() / 2);
             }
+        if (_walk.SideViewReward is { } sideReward && _sideRewardArt is { } rewardArt)
+            rewardArt.DrawReward(this, sideReward.Walk.Reward, view, camera);
         DrawGels(aboveLink: false);
         var sprite = _walk.Chest is { TextRequested: true, Placement.SpawnMode: 6 } && _holdPose is not null ? _holdPose
             : _walk.Sword.Active && _swordPoses is { } swords ? swords[_walk.Facing, _walk.Sword.Phase]
@@ -502,12 +522,15 @@ public partial class LogicalRoomWalkPreview : Node2D
             var top = unchecked((byte)(fieldY - 16)) < 0x48 ? 80 : 8;
             DrawClipped(texture, new Vector2(text.Left + GridOffset(_camera.X), top + GridOffset(_camera.Y)));
         }
+        if (_walk.SideViewReward is not null)
+            _sideRewardArt?.DrawText(this);
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
         var label = _activeChestText is not null ? "Z / X: continue"
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
-            : _walk.InSideView ? "Arrow keys / D-pad • Side-view ladders"
+            : _walk.SideViewReward?.Text.IsOpen == true ? $"Z / X: continue • Rupees: {_walk.Rupees}"
+            : _walk.InSideView ? $"Arrow keys / D-pad • Side-view ladders • Rupees: {_walk.Rupees}"
             : _walk.FloorTriggerTarget == FloorBlockTriggerTarget.RoomScript
                 ? (_walk.PersistentRevealVisible ? "Stairs revealed" : "Push the block to reveal the stairs")
             : _walk.FloorTriggerTarget == FloorBlockTriggerTarget.EnemyShutter

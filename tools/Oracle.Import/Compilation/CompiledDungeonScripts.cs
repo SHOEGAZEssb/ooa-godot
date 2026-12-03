@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Oracle.Core;
 
 namespace Oracle.Import;
@@ -19,7 +20,22 @@ internal static class CompiledDungeonScripts
             [new(0x12, 2)] = Decode(rom, bank, reveal),
         };
         if (game == Game.Ages)
-            programs.Add(new(0x20, 1), Decode(rom, bank, 0x4b78));
+        {
+            // Interaction $20 dispatches by native dungeon index before reading its subtype.
+            // Import only the three decoded native programs and their validated dispatch entries.
+            foreach (var (dungeon, subtype, expected) in new (byte, byte, ushort)[]
+            {
+                (0, 1, 0x4b78), (0, 2, 0x4b84), (13, 1, 0x4b78), (13, 2, 0x4b84), (2, 1, 0x4c0d),
+            })
+            {
+                const int codeBank = (8 - 1) * 0x4000;
+                var list = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(codeBank + 0x4c2c + dungeon * 2, 2));
+                var address = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(codeBank + list + subtype * 2, 2));
+                if (address != expected)
+                    throw new InvalidDataException("Ages: unexpected dungeon interaction script dispatch.");
+                programs.Add(new(0x20, subtype, dungeon), Decode(rom, bank, address));
+            }
+        }
         return new(game, programs);
     }
 

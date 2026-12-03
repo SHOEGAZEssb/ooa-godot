@@ -103,7 +103,7 @@ internal static class MakuPushChecks
         var objects = RoomObjectCatalog.Read(objectsPack, Game.Ages);
         var room = new LogicalRoomGround(passage.Source, entry.Tileset, collision, terrain);
         return (new(room, layout, walking, entries.FloorBlocksIn(layout).ToArray(), rule,
-            () => scripts.Admit(objects.Select(passage.Source.Group, passage.Source.Index)).Single(), passage,
+            () => scripts.Admit(objects.Select(passage.Source.Group, passage.Source.Index), (byte)(entry.Tileset.DungeonAndCollision & 15)).Single(), passage,
             start ?? new(0x9600, 0x2800), (int)ScreenEdge.Right, roomFlags: 0x10), collision);
 
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));

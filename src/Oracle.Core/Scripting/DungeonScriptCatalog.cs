@@ -1,7 +1,7 @@
 namespace Oracle.Core;
 
 /// <summary>Native interaction table entry that selects one compiled room script.</summary>
-public readonly record struct RoomScriptKey(byte Interaction, byte Subtype);
+public readonly record struct RoomScriptKey(byte Interaction, byte Subtype, byte Dungeon = 0xff);
 
 /// <summary>Compiled shared dungeon scripts indexed by their native interaction and subtype.</summary>
 public sealed class DungeonScriptCatalog(Game game, IReadOnlyDictionary<RoomScriptKey, SceneProgram> programs)
@@ -11,25 +11,42 @@ public sealed class DungeonScriptCatalog(Game game, IReadOnlyDictionary<RoomScri
     public bool Supports(RoomScriptKey key) => _programs.ContainsKey(key);
 
     /// <summary>Admit the supported dungeon producers in the room's native object order.</summary>
-    public IEnumerable<DungeonScriptActor> Admit(IEnumerable<RoomObjectRecord> objects)
+    public IEnumerable<DungeonScriptActor> Admit(IEnumerable<RoomObjectRecord> objects, byte dungeon = 0xff)
     {
         foreach (var record in objects)
             if (record.Kind == RoomObjectKind.PositionedInteraction &&
-                _programs.TryGetValue(new(record.Id, record.Subtype), out var program))
+                _programs.TryGetValue(new(record.Id, record.Subtype, record.Id == 0x20 ? dungeon : (byte)0xff), out var program))
                 yield return new(record.Id, record.Subtype, record.X, record.Y, program);
+    }
+
+    /// <summary>Bind the simple flag-guarded pickup producer to the common ground treasure actor.</summary>
+    public ScriptedRupeePickup? RupeePickup(IEnumerable<RoomObjectRecord> objects, byte dungeon, RupeeTreasureCatalog treasures)
+    {
+        ScriptedRupeePickup? pickup = null;
+        foreach (var actor in Admit(objects, dungeon))
+        {
+            if (actor.ImmediateGroundTreasure is not { } native ||
+                treasures.Find((byte)(native >> 8), (byte)native) is not { IsScriptedGroundReward: true } item)
+                continue;
+            if (pickup is not null)
+                return null; // multiple concurrent producers are not represented by one side room reward
+            pickup = new(new((ushort)(actor.X << 8), (ushort)(actor.Y << 8)), item);
+        }
+        return pickup;
     }
 
     public void Write(Stream destination)
     {
         using var writer = new BinaryWriter(destination, System.Text.Encoding.UTF8, leaveOpen: true);
         writer.Write("ORSC"u8);
-        writer.Write((byte)2);
+        writer.Write((byte)3);
         writer.Write((byte)game);
         writer.Write(checked((byte)_programs.Count));
-        foreach (var (key, program) in _programs.OrderBy(entry => entry.Key.Interaction).ThenBy(entry => entry.Key.Subtype))
+        foreach (var (key, program) in _programs.OrderBy(entry => entry.Key.Interaction).ThenBy(entry => entry.Key.Dungeon).ThenBy(entry => entry.Key.Subtype))
         {
             writer.Write(key.Interaction);
             writer.Write(key.Subtype);
+            writer.Write(key.Dungeon);
             program.Write(writer);
         }
     }
@@ -41,21 +58,35 @@ public sealed class DungeonScriptCatalog(Game game, IReadOnlyDictionary<RoomScri
         {
             var header = reader.ReadBytes(4);
             var version = reader.ReadByte();
-            if (!header.AsSpan().SequenceEqual("ORSC"u8) || version is not (1 or 2) || reader.ReadByte() != (byte)game)
+            if (!header.AsSpan().SequenceEqual("ORSC"u8) || version is not (1 or 2 or 3) || reader.ReadByte() != (byte)game)
                 throw new InvalidDataException("Invalid shared dungeon script header.");
             var count = reader.ReadByte();
-            if (count is 0 or > 16)
+            if (count is 0 or > 64)
                 throw new InvalidDataException("Invalid number of dungeon scripts.");
             var programs = new Dictionary<RoomScriptKey, SceneProgram>();
             for (var index = 0; index < count; index++)
             {
                 var interaction = version == 1 ? (byte)0x12 : reader.ReadByte();
-                if (!programs.TryAdd(new(interaction, reader.ReadByte()), SceneProgram.Read(reader)))
-                    throw new InvalidDataException("Duplicate shared dungeon script key.");
+                var subtype = reader.ReadByte();
+                var dungeon = version >= 3 ? reader.ReadByte() : (byte)0xff;
+                var program = SceneProgram.Read(reader);
+                if (version == 2 && game == Game.Ages && interaction == 0x20 && subtype == 1)
+                {
+                    Add(new(interaction, subtype, 0), program);
+                    Add(new(interaction, subtype, 13), program);
+                }
+                else
+                    Add(new(interaction, subtype, dungeon), program);
             }
             if (source.ReadByte() != -1)
                 throw new InvalidDataException("Unexpected end of shared dungeon script data.");
             return new(game, programs);
+
+            void Add(RoomScriptKey key, SceneProgram program)
+            {
+                if (!programs.TryAdd(key, program))
+                    throw new InvalidDataException("Duplicate shared dungeon script key.");
+            }
         }
         catch (EndOfStreamException error)
         {
@@ -92,6 +123,7 @@ public sealed class DungeonScriptActor
         _script = new(program, applyRoomEffect: ApplyEffect);
     }
 
+    internal ushort? ImmediateGroundTreasure => _program.ImmediateGroundTreasure;
     internal byte? PersistentTile(byte roomFlags) => _program.PersistentRoomTile(roomFlags);
 
     /// <summary>Advance this object's script; an unknown enemy count cannot satisfy a clear check.</summary>

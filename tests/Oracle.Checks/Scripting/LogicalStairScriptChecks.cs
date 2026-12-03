@@ -17,6 +17,7 @@ internal static class LogicalStairScriptChecks
         using var motionPack = Open("ages.orfl");
         using var proofPack = Open("ages-maku-push.orpb");
         using var surfacePack = Open("ages.orws");
+        using var rupeePack = Open("ages.orur");
         var entries = RoomEntryCatalog.Read(entryPack, game);
         var tilesets = RoomTilesetCatalog.Read(tilesetPack, game);
         var layouts = LayoutPack.Read(layoutPack, game);
@@ -25,10 +26,10 @@ internal static class LogicalStairScriptChecks
         var objects = RoomObjectCatalog.Read(objectPack, game);
         var records = objects.Select(address.Group, address.Index).ToArray();
         var scripts = DungeonScriptCatalog.Read(scriptPack, game);
-        var binding = objects.InitialFloorBlockTrigger(address, layout, scripts: scripts);
+        var binding = objects.InitialFloorBlockTrigger(address, layout, scripts: scripts, dungeon: selected.DungeonIndex);
         Require(binding is { Placement.Tile: 0x2a, Placement.ReleaseThreshold: 1, Target: FloorBlockTriggerTarget.RoomScript },
             "The original block trigger and its following script were not linked from native objects.");
-        var stairs = scripts.Admit(records).Single();
+        var stairs = scripts.Admit(records, selected.DungeonIndex).Single();
         Require(stairs is { Interaction: 0x20, Subtype: 1, Tile: 0x1a }, "The imported stair script did not retain its object position.");
 
         var walking = GroundWalking.Read(walkPack, game);
@@ -56,7 +57,17 @@ internal static class LogicalStairScriptChecks
         Require(sideCollision.Tiles.SequenceEqual(RoomCollision.Read(sideCollisionPack, game, sideRoom).Tiles) &&
             sideTerrain.Types.SequenceEqual(RoomTerrain.Read(sideTerrainPack, game, sideRoom).Types),
             "Native side-room atlas properties lost the original ladder classes or collisions.");
-        var sideGround = new LogicalRoomGround(destination, sideSelection.Tileset, sideCollision, sideTerrain);
+        var sideGround = new LogicalRoomGround(destination, sideSelection.Tileset, sideCollision, sideTerrain)
+        {
+            DungeonIndex = sideSelection.DungeonIndex,
+        };
+        var sideObjects = objects.Select(destination.Group, destination.Index).ToArray();
+        var treasures = RupeeTreasureCatalog.Read(rupeePack);
+        var pickup = scripts.RupeePickup(sideObjects, sideGround.DungeonIndex, treasures);
+        Require(pickup is { Treasure.Amount: 30, Treasure.Text: 5, Treasure.Graphics: 0x2b } &&
+            pickup.Value.Position == new WalkingPosition(0x8800, 0x4800), "Native script or Rupee subtype data do not resolve.");
+        Require(scripts.RupeePickup(sideObjects, 1, treasures) is null && !scripts.Admit(records, dungeon: 1).Any(),
+            "Dungeon-specific scripts were mistaken for the same interaction in another dungeon.");
         const int Source = 0x2a, Destination = 0x2b, Stair = 0x1a;
 
         for (var scenario = 0; scenario < proof.Traces.Count; scenario++)
@@ -65,11 +76,14 @@ internal static class LogicalStairScriptChecks
             walk.EnableGroundEffects(initialFacing: 1);
             walk.EnableTileDoorways(warpSurfaces, _ => new RoomWarpTiles(layout, selected.CollisionIndex));
             walk.EnableSideViewStairs(room => room == destination ? sideGround : null);
+            using var rewardText = Open("ages-maku-rupee.ordg");
+            var text = NativeTextbox.Read(rewardText, pickup!.Value.Treasure.Text);
+            walk.EnableSideViewRewards(room => room.Address == destination ? new(pickup.Value, text) : null);
             walk.EnableFloorBlocks(_ => new(entries.FloorBlocksIn(layout).ToArray(),
                 objects.BlockGatesIn(address).Select(gate => (int)gate.Tile).ToHashSet(), binding));
             walk.EnableEnemies((_, edge, defeated) => RoomEnemyActors.Admit(address, records, motion, collision,
                 new OracleRandom(0x715a), edge, defeated), default, ScreenEdge.Right);
-            walk.EnableRewards((_, tiles) => new(scripts, records, tiles, properties));
+            walk.EnableRewards((_, tiles) => new(scripts, records, tiles, properties, selected.DungeonIndex));
 
             var trace = proof.Traces[scenario];
             for (var tick = 0; tick < trace.Length; tick++)
@@ -95,11 +109,33 @@ internal static class LogicalStairScriptChecks
                 Require(walk.InSideView && walk.Room.Address == destination && walk.Position == proof.ArrivalPosition &&
                     walk.Facing == proof.ArrivalFacing, "The original landing was not resolved from the warp tables.");
 
-                for (var tick = 0; tick < 18; tick++)
-                    walk.Tick(DPad.Down);
+                Step(DPad.Down, 18);
                 Require(walk.Position == new WalkingPosition(0x2800, 0x1a00), "The generic visit did not use side-view ladder movement.");
-                for (var tick = 0; tick < 21; tick++)
-                    walk.Tick(DPad.Up);
+                Step(DPad.Down, 95);
+                Step(DPad.Right, 64);
+                Step(DPad.Up, 48);
+                Step(DPad.Right, 19);
+                Require(!text.IsOpen && walk.Rupees == 0, "Rupees were awarded before the original contact.");
+                Step(DPad.Right, 1);
+                var contact = walk.Position;
+                Require(text.IsOpen && walk.Rupees == 30 && walk.RoomFlags == 0x20 && contact == new WalkingPosition(0x7c00, 0x4900),
+                    "The imported ground pickup failed at the native contact.");
+                for (var tick = 0; tick < 224; tick++)
+                {
+                    Require(text.IsOpen && text.AwaitsInput == (tick is 127 or 222),
+                        $"The original reward textbox gate differs at update {tick}.");
+                    walk.Tick(DPad.Left, text.AwaitsInput ? ItemButtons.A : ItemButtons.None);
+                    Require(walk.Position == contact, "Movement leaked through the native reward textbox.");
+                }
+                Require(!text.IsOpen && walk.SideViewReward?.TextTicks == 224 && walk.Rupees == 30,
+                    "The original reward textbox did not finish on the expected tick.");
+                Step(DPad.Left, 20);
+                Step(DPad.Down, 48);
+                Step(DPad.Left, 64);
+                Step(DPad.Up, 115);
+                Require(!walk.LeavingSideView && walk.Position == new WalkingPosition(0x2800, 0x0600),
+                    "The ladder triggered the native return too early.");
+                Step(DPad.Up, 1);
                 Require(walk.LeavingSideView && walk.Position == new WalkingPosition(0x2800, 0x0600),
                     "The original upward exit did not start at the clamped ladder edge.");
                 for (var tick = 1; tick <= 17; tick++)
@@ -112,10 +148,27 @@ internal static class LogicalStairScriptChecks
                 walk.Tick(DPad.None);
                 Require(!walk.InSideView && walk.Room.Address == address && walk.Position == new WalkingPosition(0xa800, 0x1800) &&
                     walk.Facing == 1 && walk.PersistentRevealVisible && Tile(Stair) == 0x45 &&
-                    Tile(Source) == 0x19 && Tile(Destination) == 0xa2 && !walk.RewardPuffs.Any(),
+                    Tile(Source) == 0x19 && Tile(Destination) == 0xa2 && !walk.RewardPuffs.Any() && walk.Rupees == 30 &&
+                    walk.RoomFlagsAt(destination) == 0x20,
                     "The return didn't restore the native stair flag, fresh block state and arrival location.");
                 walk.Tick(DPad.None);
                 Require(!walk.EnteringSideView, "The original return suppresses the entered stair until Link leaves it.");
+                var wallet = new RupeeWallet();
+                var firstVisit = new GroundRupeeReward(pickup.Value.Position, pickup.Value.Treasure.Amount, initialFlags: 0, wallet);
+                firstVisit.Tick(pickup.Value.Position);
+                firstVisit.Tick(pickup.Value.Position);
+                var revisit = new GroundRupeeReward(pickup.Value.Position, pickup.Value.Treasure.Amount,
+                    walk.RoomFlagsAt(destination), wallet);
+                revisit.Tick(pickup.Value.Position);
+                revisit.Tick(pickup.Value.Position);
+                Require(wallet.Balance == 30 && !revisit.TreasureVisible && !revisit.TextRequested,
+                    "The saved item flag did not prevent another Rupee award on re-admission.");
+            }
+
+            void Step(DPad input, int ticks)
+            {
+                for (var tick = 0; tick < ticks; tick++)
+                    walk.Tick(input);
             }
 
             byte Tile(int index) => walk.ChangedTiles.GetValueOrDefault(index, layout.TileAt(index & 15, index >> 4));

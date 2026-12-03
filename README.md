@@ -536,9 +536,11 @@ python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/a
 /path/to/godot --path src/Oracle.Godot -- --game=ages --logical-room=0409 --play-room --room-actors --spawn-tile=29
 ```
 
-This preview supports the descent and reciprocal ladder exit. The bulk
-base atlas currently excludes side-view variants; additional side-view
-graphics may need distinct signatures before bulk capture.
+This preview supports the descent, the scripted Rupee pickup and dialogue,
+and the reciprocal ladder exit. Re-run the ROM importer for the native
+Rupee descriptors and dungeon script dispatch. The bulk base atlas currently
+excludes side-view variants; additional side-view graphics may need
+distinct signatures before bulk capture.
 
 This covers 2,096 Ages and 7,072 Seasons base room variants admitted by
 the top-down preview. Generated packs stay local. The loader still

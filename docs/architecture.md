@@ -114,7 +114,9 @@ all-direction block on the eastward route from `$040a`. These are dry,
 standard-weight floor blocks, not proof of every special block, hazard,
 or weight variant.
 
-The room script pack indexes programs by original interaction and subtype.
+The room script pack indexes programs by original interaction, subtype,
+and the native dungeon index when the interaction's dispatch table needs
+it. A subtype in one dungeon does not imply the same script elsewhere.
 The common interpreter runs the native staircase script: wait on admission,
 await zero enemies, set the persistent room bit, spawn the puff, then write
 the metatile. Both the story stair adapter and generic room use those
@@ -122,7 +124,11 @@ opcodes. The generic walker can reveal and restore the tile, descend
 into the side-view chamber, and climb back out using the reciprocal
 native warp. On the way back the floor block reloads, the stair stays
 revealed and the entered-warp latch prevents immediate re-entry.
-The treasure and dialogue are still hosted by the story route.
+The side-view reward is admitted from the native script and object placement.
+The original treasure descriptor and room text resource determine the amount,
+pickup behavior, and dialogue. Both hosts use the ground pickup and textbox
+controllers; the generic visit also preserves the shared wallet and room
+flag when it returns to the top-down world.
 
 The logical room walker uses the same ordinary small-key door controller as
 the story route. It discovers Ages lock and entry-shutter placements from the

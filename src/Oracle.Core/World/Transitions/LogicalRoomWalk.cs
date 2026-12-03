@@ -22,6 +22,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private SideEntry? _sideEntry;
     private SideViewVisit? _sideVisit;
     private Func<LayoutAddress, LogicalRoomGround?>? _admitSideView;
+    private Func<LogicalRoomGround, SideViewRewardAdmission?>? _admitSideViewReward;
+    private readonly RupeeWallet _wallet = new();
     private byte? _enteredSideStair;
     private int _sideHandoffUpdates;
 
@@ -54,7 +56,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private RoomRewardScripts? _rewards;
     private Func<LogicalRoomGround, RoomChestAdmission?>? _admitChest;
     private readonly HashSet<LayoutAddress> _openedChests = [];
-    private readonly Dictionary<LayoutAddress, byte> _scriptFlags = [];
+    private readonly Dictionary<LayoutAddress, byte> _roomFlags = [];
     private bool _aHeld;
     private int _floorEntranceFacing;
     private byte _queuedClash;
@@ -70,6 +72,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public bool EnteringSideView => _sideEntry is not null && _sideVisit is null;
     public bool InSideView => _sideVisit is not null;
     public bool LeavingSideView => _sideVisit?.Departing == true;
+    public RoomRewardSession? SideViewReward => _sideVisit?.Reward;
+    public int Rupees => _wallet.Balance;
     public SmallRoomScrollFrame ScrollFrame { get; private set; }
     public DungeonScrollFrame? LargeScrollFrame { get; private set; }
 
@@ -80,7 +84,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public SmallKeyDoors? KeyDoors { get; private set; }
     public EnemyGateShutters? EnemyGates { get; private set; }
     public byte CollectedRoomFlags => _openedChests.Contains(Room.Address) ? (byte)0x20 : (byte)0;
-    public byte RoomFlags => (byte)(_scriptFlags.GetValueOrDefault(Room.Address) | CollectedRoomFlags);
+    public byte RoomFlags => RoomFlagsAt(Room.Address);
+    public byte RoomFlagsAt(LayoutAddress address) => (byte)(_roomFlags.GetValueOrDefault(address) |
+        (_openedChests.Contains(address) ? 0x20 : 0));
     public LinkSwordSwing Sword { get; } = new();
     public int Facing { get; private set; } = 2;
     public int Frame => _frame;
@@ -189,6 +195,10 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public void EnableSideViewStairs(Func<LayoutAddress, LogicalRoomGround?> admission)
         => _admitSideView = admission;
 
+    /// <summary>Attach the imported ground treasure and its text to side-view room admission.</summary>
+    public void EnableSideViewRewards(Func<LogicalRoomGround, SideViewRewardAdmission?> admission)
+        => _admitSideViewReward = admission;
+
     /// <summary>Bind the rewards supplied by each room's imported native scripts.</summary>
     public void EnableRewards(Func<LogicalRoomGround, RoomTileState, RoomRewardScripts> factory)
     {
@@ -294,10 +304,11 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         RewardCues = [];
         var requestedAngle = PoseAngle = AngleFor(buttons);
         var held = (byte)((byte)buttons | (byte)items | (directSword == true ? 1 : 0));
-        var newButtons = (held & ~_previousButtons) != 0;
+        var pressed = (byte)(held & ~_previousButtons);
+        var newButtons = pressed != 0;
         _previousButtons = held;
         ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
-            !InSideView && Pit?.ControlsLocked == true;
+            SideViewReward?.Text.IsOpen == true || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         var frame = _frame++;
         var aHeld = (items & ItemButtons.A) != 0;
@@ -305,7 +316,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         _aHeld = aHeld;
         if (_sideEntry is not null)
         {
-            TickSideView(buttons);
+            TickSideView(buttons, (pressed & 3) != 0, (pressed & 0xf0) != 0);
             return;
         }
 
@@ -485,7 +496,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         _sideHandoffUpdates = 0;
     }
 
-    private void TickSideView(DPad buttons)
+    private void TickSideView(DPad buttons, bool confirm, bool directionPressed)
     {
         var entry = _sideEntry!;
         if (_sideVisit is null)
@@ -493,8 +504,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             PoseAngle = 0xff;
             if (++_sideHandoffUpdates != 2)
                 return;
-            _sideVisit = new(walking, entry.Destination, entry.Link);
             Room = entry.Destination;
+            _sideVisit = new(walking, Room, entry.Link, _admitSideViewReward?.Invoke(Room), RoomFlags, _wallet);
             _tiles = new(Room.Collision);
             _rewards = null;
             _floorBlocks = null;
@@ -503,7 +514,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             _partialEnemyCount = false;
             (Enemies, KeyDoors, EnemyGates, Chest) = (null, null, null, null);
         }
-        else if (_sideVisit.Tick(buttons) is { } landing)
+        else if (_sideVisit.Tick(buttons, confirm, directionPressed, _frame) is { } landing)
         {
             _sideEntry = null;
             _sideVisit = null;
@@ -517,6 +528,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             return;
         }
 
+        if (_sideVisit.Reward is { } reward)
+            StoreRoomFlags(reward.Walk.Reward.RoomFlags);
         Position = _sideVisit.Position;
         Facing = _sideVisit.Facing;
         PoseAngle = _sideVisit.Angle;
@@ -609,12 +622,17 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         if (_rewards is { } rewards)
         {
             RewardCues = rewards.Tick(RoomEnemyCount, RoomFlags);
-            if (rewards.FlagsSetThisTick != 0)
-                _scriptFlags[Room.Address] = (byte)(_scriptFlags.GetValueOrDefault(Room.Address) | rewards.FlagsSetThisTick);
+            StoreRoomFlags(rewards.FlagsSetThisTick);
         }
         if (Sword.Active && _swordArtwork is { } artwork)
             Enemies?.TrySword(artwork.BladeAt(Position, Facing, Sword.Phase), Position, _enemyBody);
         Enemies?.TryContact(_enemyBody, Vitality, Position);
+    }
+
+    private void StoreRoomFlags(byte flags)
+    {
+        if (flags != 0)
+            _roomFlags[Room.Address] = (byte)(_roomFlags.GetValueOrDefault(Room.Address) | flags);
     }
 
     private void TickFloorBlocks(WalkingPosition before, DPad input = DPad.None, byte angle = 0xff)

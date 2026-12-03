@@ -62,7 +62,7 @@ public sealed class RoomObjectCatalog
 
     /// <summary>Bind one trigger before supported consumers in an ordinary room with no other enemies.</summary>
     public FloorBlockTriggerBinding? InitialFloorBlockTrigger(LayoutAddress room, RoomLayout layout, byte mode = 0,
-        DungeonScriptCatalog? scripts = null)
+        DungeonScriptCatalog? scripts = null, byte dungeon = 0xff)
     {
         if (Game != Game.Ages || room.Group is not (4 or 5) || !layout.IsLarge)
             return null;
@@ -70,7 +70,7 @@ public sealed class RoomObjectCatalog
         var triggerIndex = Array.FindIndex(records, IsBlockTrigger);
         var shutterIndex = Array.FindIndex(records, row => row is
             { Kind: RoomObjectKind.PositionedInteraction, Id: 0x1e, Subtype: >= 8 and <= 11, X: 0, Y: < 0xb0 });
-        var stairIndex = scripts?.Supports(new(0x20, 1)) == true ? Array.FindIndex(records, row => row is
+        var stairIndex = scripts?.Supports(new(0x20, 1, dungeon)) == true ? Array.FindIndex(records, row => row is
             { Kind: RoomObjectKind.PositionedInteraction, Id: 0x20, Subtype: 1 }) : -1;
         if (triggerIndex < 0 || shutterIndex <= triggerIndex && stairIndex <= triggerIndex ||
             shutterIndex >= 0 && shutterIndex < triggerIndex || records.Count(IsBlockTrigger) != 1 ||
