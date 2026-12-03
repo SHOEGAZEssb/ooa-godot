@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 40;
+    private const byte Version = 41;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -369,6 +369,7 @@ public sealed class RoomEntryCatalog
             writer.Write(chest.Treasure);
             writer.Write(chest.Subtype);
             writer.Write(chest.Presentation);
+            writer.Write(chest.Parameter);
             writer.Write(chest.Text);
             writer.Write(chest.Graphics);
         }
@@ -588,10 +589,10 @@ public sealed class RoomEntryCatalog
         var chests = new Dictionary<ushort, ChestPlacement>(chestCount);
         for (var index = 0; index < chestCount; index++)
         {
-            var values = reader.ReadBytes(8);
-            if (values.Length != 8 || values[1] > 7 || values[2] >= 0xb0 || (values[2] & 15) == 15 ||
+            var values = reader.ReadBytes(9);
+            if (values.Length != 9 || values[1] > 7 || values[2] >= 0xb0 || (values[2] & 15) == 15 ||
                 !chests.TryAdd(BinaryPrimitives.ReadUInt16LittleEndian(values),
-                    new ChestPlacement(values[2], values[3], values[4], values[5], values[6], values[7])))
+                    new ChestPlacement(values[2], values[3], values[4], values[5], values[6], values[7], values[8])))
                 throw new InvalidDataException("Invalid chest row.");
         }
         var keyDoorCount = source.ReadByte();

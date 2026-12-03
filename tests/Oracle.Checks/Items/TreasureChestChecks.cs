@@ -67,6 +67,38 @@ internal static class TreasureChestChecks
         Require(!text.IsOpen && gates.SequenceEqual([155, 375, 544]), "Native key text input gates differ.");
     }
 
+    internal static void VerifyCatalog(string directory)
+    {
+        foreach (var (game, count, nativeHash) in new[]
+        {
+            (Game.Ages, 131, "7b171112cb0e3abc94f2e70f8d516706853b3ea466420e41996ef754d8bcb79f"),
+            (Game.Seasons, 108, "4f3111908a308c953945a0973459d83b70e44b5e5bdbd0519d34874335b4e69b"),
+        })
+        {
+            using var pack = File.OpenRead(Path.Combine(directory, $"{game.ToString().ToLowerInvariant()}.orad"));
+            var catalog = RoomEntryCatalog.Read(pack, game);
+            using var data = new MemoryStream();
+            for (byte group = 0; group < 8; group++)
+            for (var room = 0; room < 256; room++)
+            {
+                if (catalog.ChestIn(group, (byte)room) is { } chest)
+                    data.Write([(byte)room, group, chest.Tile, chest.Treasure, chest.Subtype, chest.Presentation,
+                        chest.Parameter, chest.Text, chest.Graphics]);
+            }
+            Require(data.Length == count * 9 && Hash(data.ToArray()) == nativeHash,
+                $"{game}: imported chest catalog differs from the native lookup or treasure setup.");
+            if (game != Game.Seasons)
+                continue;
+            Require(catalog.ChestIn(0, 0xff) is { Tile: 0x18, Treasure: 0x2d, Parameter: 0x0d },
+                "The real room $00ff must not be mistaken for the tile terminator.");
+            Require(catalog.ChestIn(2, 0x9b) == catalog.ChestIn(3, 0x9b) && catalog.ChestIn(6, 0) is null,
+                "The ROM aliases or empty logical groups did not resolve correctly.");
+            Require(catalog.ChestIn(4, 6) is { Tile: 0x27, Treasure: 5, Parameter: 1, Text: 0x1c, Graphics: 0x10 } &&
+                catalog.ScriptedChest is { Tile: 0x27, GrantLevel: 1, Text: 0x1c },
+                "The scripted sword event must use the shared chest tile and item data.");
+        }
+    }
+
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
     private static void Require(bool matches, string problem)
     {

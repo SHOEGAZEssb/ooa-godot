@@ -7,6 +7,9 @@ internal static class CompiledEntranceData
 {
     internal static RoomEntryCatalog Import(byte[] rom, Game game)
     {
+        var treasureData = new CompiledTreasureData(rom, game);
+        var chests = treasureData.ReadChests();
+
         var (tilesetData, assignmentTable) = game switch
         {
             Game.Ages => (0x10f9c, 0x112d4),
@@ -347,7 +350,7 @@ internal static class CompiledEntranceData
             var heartSpawner = rom.AsSpan(0x434b5, 20);
             if (!heartSpawner.SequenceEqual(new byte[] { 0xcd, 0x7d, 0x19, 0xe6, 0x20, 0xc2, 0x05, 0x3b, 1, 0, 0x2b,
                     0xcd, 0xd4, 0x27, 0xcd, 0x42, 0x22, 0xc3, 0x05, 0x3b }) ||
-                !AgesTreasureData(rom, heartSpawner[10], heartSpawner[9]).SequenceEqual(new byte[] { 0x0a, 1, 0x17, 0x3a }))
+                !treasureData.ReadDescriptor(heartSpawner[10], heartSpawner[9]).SequenceEqual(new byte[] { 0x0a, 1, 0x17, 0x3a }))
                 throw new InvalidDataException("Ages: unexpected floor heart treasure producer.");
             var groundHeart = new GroundTreasurePlacement(4, 6, boneRoomObjects[15], boneRoomObjects[16],
                 heartSpawner[10], heartSpawner[9]);
@@ -401,7 +404,6 @@ internal static class CompiledEntranceData
             var button = new PressureSwitchPlacement(revealObjects[8], (byte)(revealObjects[7] & 7), 0x0d,
                 NativeButtonRadius, NativeButtonRadius);
             var chest = new TriggeredTilePlacement(chestCoordinate, revealScript[4], revealScript[10], 15, 15);
-            var chests = ReadAgesChests(rom);
             var keyDoorTiles = ReadAgesDoorTiles(rom);
             var westObjects = rom.AsSpan(0x4a561, 29);
             var stairScript = rom.AsSpan(0x30b78, 12);
@@ -464,15 +466,22 @@ internal static class CompiledEntranceData
         var returnTiles = Fields(rom[returnRecord] == 0xff ? Bank4Pointer(returnRecord + 1) + 3 * 8 : returnRecord, returnAssignment);
         if (returnTiles is not { LayoutGroup: 3, Mapping: 0x13, Graphics: 0x43, Palette: 0x13 })
             throw new InvalidDataException("Seasons: unexpected first-sword arrival room.");
-        var swordEvent = new ScriptedChestRecipe((byte)((swordActor[3] & 0xf0) | (swordActor[4] >> 4)),
-            swordActor[4], swordActor[3], (byte)(swordRise[26] - 1), 0x40, swordGrant[12], new SceneProgram(
+        if (!chests.TryGetValue(0x0406, out var swordChest))
+            throw new InvalidDataException("Seasons: missing first-sword chest record.");
+        var actorTile = (byte)((swordActor[3] & 0xf0) | (swordActor[4] >> 4));
+        var scriptText = BinaryPrimitives.ReadUInt16LittleEndian(swordGrant[22..]);
+        if (swordChest.Tile != actorTile || swordChest.Treasure != swordGrant[10] ||
+            swordChest.Parameter != swordGrant[12] || swordChest.Text != scriptText)
+            throw new InvalidDataException("Seasons: sword scene and chest catalog disagree.");
+        var swordEvent = new ScriptedChestRecipe(swordChest.Tile,
+            swordActor[4], swordActor[3], (byte)(swordRise[26] - 1), 0x40, swordChest.Parameter, new SceneProgram(
                 new(SceneOp.RequireSignal, Signal: SceneSignal.ChestOpened),
                 new(SceneOp.ApplyEffect, Value: 1, Effect: SceneEffect.SetControlLock),
                 new(SceneOp.ApplyEffect, Value: 1, Effect: SceneEffect.SetTreasureVisible),
                 new(SceneOp.Yield),
                 new(SceneOp.AdvanceTreasureMotion),
-                new(SceneOp.ApplyEffect, Value: swordGrant[10], Effect: SceneEffect.GrantTreasure),
-                new(SceneOp.ShowText, Value: BinaryPrimitives.ReadUInt16LittleEndian(swordGrant[22..])),
+                new(SceneOp.ApplyEffect, Value: swordChest.Treasure, Effect: SceneEffect.GrantTreasure),
+                new(SceneOp.ShowText, Value: swordChest.Text),
                 new(SceneOp.ApplyEffect, Effect: SceneEffect.SetTreasureVisible),
                 new(SceneOp.ApplyEffect, Effect: SceneEffect.StartTreasurePresentation),
                 new(SceneOp.Yield),
@@ -489,7 +498,7 @@ internal static class CompiledEntranceData
         var entranceAssignment = Assigned(4, caveArrival[0]);
         var entranceTiles = Fields(tilesetData + (entranceAssignment & 0x7f) * 8, entranceAssignment);
         return new RoomEntryCatalog(game, rom.AsSpan(0x3890, 4), choices.Concat([swordChamber, returnTiles, entranceTiles]),
-            scriptedChest: swordEvent, firstSwordEntrance: new(caveDoor[5], 0x78, 0xb0, 0));
+            chests: chests, scriptedChest: swordEvent, firstSwordEntrance: new(caveDoor[5], 0x78, 0xb0, 0));
 
         byte Assigned(int group, int room) => rom[Bank4Pointer(assignmentTable + group * 2) + room];
 
@@ -576,40 +585,5 @@ internal static class CompiledEntranceData
             doors.Add(new DungeonDoorTile(controller[1], (ScreenEdge)edge, controller[0], OpensOnEntry: true));
         }
         return doors.ToArray();
-    }
-
-    private static Dictionary<ushort, ChestPlacement> ReadAgesChests(ReadOnlySpan<byte> rom)
-    {
-        var bank = rom.Slice(0x16 * 0x4000, 0x4000);
-        const int groupTable = 0x5108 - 0x4000;
-        const int treasureTable = 0x5332 - 0x4000;
-        var chests = new Dictionary<ushort, ChestPlacement>();
-        for (var group = 0; group < 8; group++)
-        {
-            var at = BinaryPrimitives.ReadUInt16LittleEndian(bank[(groupTable + group * 2)..]) - 0x4000;
-            while (at < treasureTable && bank[at] != 0xff)
-            {
-                var row = bank.Slice(at, 4);
-                var descriptor = AgesTreasureData(rom, row[2], row[3]);
-                var address = (ushort)((group << 8) | row[1]);
-                // getChestData uses the first row for a room, even where layouts differ.
-                chests.TryAdd(address, new ChestPlacement(row[0], row[2], row[3], descriptor[0], descriptor[2], descriptor[3]));
-                at += 4;
-            }
-            if (at >= treasureTable)
-                throw new InvalidDataException("Ages: missing chest table terminator.");
-        }
-        return chests;
-    }
-
-    private static ReadOnlySpan<byte> AgesTreasureData(ReadOnlySpan<byte> rom, byte kind, byte subtype)
-    {
-        var bank = rom.Slice(0x16 * 0x4000, 0x4000);
-        const int treasureTable = 0x5332 - 0x4000;
-        var descriptor = bank.Slice(treasureTable + kind * 4, 4);
-        if ((descriptor[0] & 0x80) == 0)
-            return descriptor;
-        var variants = BinaryPrimitives.ReadUInt16LittleEndian(descriptor[1..]) - 0x4000;
-        return bank.Slice(variants + subtype * 4, 4);
     }
 }

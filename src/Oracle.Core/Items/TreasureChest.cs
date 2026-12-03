@@ -1,7 +1,7 @@
 namespace Oracle.Core;
 
 /// <summary>A native chest table row and its resolved item presentation.</summary>
-public readonly record struct ChestPlacement(byte Tile, byte Treasure, byte Subtype, byte Presentation, byte Text, byte Graphics)
+public readonly record struct ChestPlacement(byte Tile, byte Treasure, byte Subtype, byte Presentation, byte Parameter, byte Text, byte Graphics)
 {
     public const byte SmallKey = 0x30;
     public bool CanAwardDungeonKey => Treasure == SmallKey && ((Presentation >> 4) & 7) == 3;

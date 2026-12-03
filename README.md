@@ -494,6 +494,16 @@ godot --headless --path src/Oracle.Godot -- --game=seasons --check-first-sword
 godot --path src/Oracle.Godot -- --game=seasons --replay-first-sword-keese
 ```
 
+The two games share a chest importer for placement, contents, and
+treasure presentation. The catalog matches 4,096 lookups against the
+original ROMs; scripts still decide when a hidden chest appears and what
+happens after opening it. To reproduce the native lookup check:
+
+```sh
+python3 tools/verify_chest_catalog.py /path/to/ages.gbc /path/to/seasons.gbc
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --chest-catalog
+```
+
 Walk north with the arrow keys and press Z to open the chest. The preview
 matches the original rise, sword award, spin sequence, and return to
 winter Holodrum. The sword equips to B when both slots are empty: press
