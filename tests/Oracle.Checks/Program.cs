@@ -69,7 +69,7 @@ if (flags.Contains("--maku-rupee"))
 }
 
 if (flags.Contains("--logical-doorway"))
-    checks.Add(("Imported instant tile doorways match 120 native Ages and Seasons updates", () => LogicalDoorwayChecks.Verify(args[0])));
+    checks.Add(("Imported doorways match native Ages and Seasons round-trip traces", () => LogicalDoorwayChecks.Verify(args[0])));
 if (flags.Contains("--logical-chest"))
     checks.Add(("Native dungeon map chest opens, awards after 16 updates, and unlocks after text", () => LogicalChestChecks.Verify(args[0])));
 if (flags.Contains("--random-stalfos"))

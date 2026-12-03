@@ -611,10 +611,12 @@ godot --path src/Oracle.Godot -- --game=ages --logical-room=008d --play-room --s
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --logical-doorway
 ```
 
-Hold Up to enter. The regression also uses the existing Seasons
-`seasons-first-sword.orde` capture. Returning by a different native
-transition, implicit stairs, faded warps, and special entrances such as
-the chimney are not part of this generic executor yet.
+Hold Up to enter and Down to leave through the same door. Your arrival
+on the outdoor doorway will not send you back inside until you first
+step off its tile. The regression also uses the existing Seasons
+`seasons-first-sword.orde` capture. Other edge directions, implicit
+stairs, faded warps, and special entrances such as chimneys remain
+separate.
 
 The Maku Road and Hero's Cave
 previews now use the imported destinations. To rerun both ROMs' warp

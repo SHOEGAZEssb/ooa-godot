@@ -12,6 +12,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     Func<LayoutAddress, LogicalRoomGround?> admit, LogicalRoomGround initial, WalkingPosition start)
 {
     private sealed record Transition(ScreenEdge Direction, LogicalRoomGround Destination, WalkingPosition Start);
+    private sealed record EdgeDeparture(LogicalRoomGround Destination, DirectRoomLanding Landing, WalkingPosition Start);
+    private EdgeDeparture? _edgeDeparture;
+    private int _edgeDepartureTick;
     private Transition? _transition;
     private RoomDoorway? _doorway;
     private LogicalRoomGround? _doorwayTarget;
@@ -36,8 +39,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public byte PoseAngle { get; private set; } = 0xff;
     public byte AdjacentWalls { get; private set; }
     public ScreenEdge? Scrolling => _transition?.Direction;
-    public LayoutAddress? Destination => _transition?.Destination.Address ?? _doorwayTarget?.Address;
-    public bool EnteringDoorway => _doorway?.BlocksControl ?? false;
+    public LayoutAddress? Destination => _transition?.Destination.Address ?? _doorwayTarget?.Address ?? _edgeDeparture?.Destination.Address;
+    public bool DoorwayActive => _doorway is not null || _edgeDeparture is not null;
     public SmallRoomScrollFrame ScrollFrame { get; private set; }
 
     public LinkVitality Vitality { get; } = new();
@@ -151,6 +154,26 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             return;
         }
 
+        if (_edgeDeparture is { } departure)
+        {
+            if (++_edgeDepartureTick <= VerticalWarpWalk.SourceUpdates)
+            {
+                Position = VerticalWarpWalk.SourcePosition(departure.Start, _edgeDepartureTick, angle: 16);
+                PoseAngle = _edgeDepartureTick is > 1 and < VerticalWarpWalk.SourceUpdates ? (byte)16 : (byte)0xff;
+                Facing = 2;
+            }
+            else
+            {
+                Position = departure.Landing.LandAt(Position);
+                Facing = departure.Landing.Facing;
+                PoseAngle = 0xff;
+                Enter(departure.Destination, ScreenEdge.Down);
+                _enteredWarpTile = departure.Landing.Tile;
+                _edgeDeparture = null;
+            }
+            return;
+        }
+
         Vitality.BeginTick(applyQueuedDamage: _transition is null);
         var swordAvailable = _swordArtwork is not null && Inventory.Level(InventoryItem.Sword) == 1 &&
             Vitality.Health > 0 && _transition is null;
@@ -195,7 +218,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         }
         if (Vitality.Health > 0)
             MoveOnGround();
-        if (_transition is null && _doorway is null)
+        if (_transition is null && !DoorwayActive)
             TickEnemies(frame);
     }
 
@@ -221,6 +244,28 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         return true;
     }
 
+    private bool TryStartEdgeDeparture(ScreenEdge direction)
+    {
+        // Only the ordinary walk-off-bottom source and instant top-down
+        // respawn landing are handled here; other native edge modes defer.
+        if (direction != ScreenEdge.Down || !Room.Large || _warpSurfaces is not { } surfaces ||
+            warps.FindEdge(Room.Address.Group, Room.Address.Index, direction, (byte)(Position.X >> 8)) is not { Transition: 0x43 } request ||
+            request.Group != 0 || warps.Resolve(request) is not { Kind: 1 } target ||
+            admit(new(request.Group, target.Room)) is not { } proposed ||
+            _warpGround?.Invoke(proposed) is not { } destination)
+            return false;
+
+        var x = target.Tile & 15;
+        var y = target.Tile >> 4;
+        if (x >= destination.Layout.Width || y >= destination.Layout.Height ||
+            surfaces.ArrivalFacing(destination.CollisionIndex, destination.Layout.TileAt(x, y)) is not { } facing)
+            return false;
+
+        _edgeDeparture = new(proposed, new(target.Tile, (byte)facing), Position);
+        _edgeDepartureTick = 0;
+        return true;
+    }
+
     private void TickEnemies(int frame)
     {
         Enemies?.Tick(frame, Position);
@@ -241,7 +286,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         AdjacentWalls = walls;
         if (TryStartDoorway())
             return;
-        if (move.Request is not { } direction || Room.Large || !Room.Outdoors ||
+        if (move.Request is not { } direction || TryStartEdgeDeparture(direction) || Room.Large || !Room.Outdoors ||
             edges.Neighbor(Room.Address, direction, (byte)(Position.X >> 8), warps) is not { } target ||
             admit(target) is not { } proposed || proposed.Large || !proposed.Outdoors || proposed.Tileset != Room.Tileset)
             return;

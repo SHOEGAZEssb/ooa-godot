@@ -1,5 +1,6 @@
 """Capture two native ordinary instant doorway walks, including fractional coordinates."""
 import argparse
+import struct
 from hashlib import sha256
 from pathlib import Path
 
@@ -86,9 +87,53 @@ def capture(game, rom, directory):
         position = bytes(m[1, LINK+10:LINK+14])
         if position != bytes.fromhex("19953178"):
             raise RuntimeError(f"{game}: fractional walk-in changed: {position.hex()}.")
+        # Follow the same native room session back through its bottom edge.
+        native.write("wScreenTransitionState", 2)
+        for tick in range(1, 22):
+            native.write("wKeysPressed", 0x80)
+            for label in ("updateSpecialObjects", "screenTransitionState2", "func_60e9"):
+                native.run(label)
+            blocked = native.read("wScrollMode") == 0
+            sample(0x80, blocked)
+            if blocked != (tick == 21):
+                raise RuntimeError(f"{game}: bottom-edge departure triggered on a different native sample.")
+        fields = [native.read(field) for field in ("wWarpDestGroup", "wWarpDestRoom", "wWarpTransition")]
+        if fields != [0, 1 if game == "ages" else 0, 0x53]:
+            raise RuntimeError(f"{game}: reverse door chose unexpected source fields {fields}.")
+        native.write("wKeysPressed", 0)
+        for tick in range(1, 18):
+            native.run("updateSpecialObjects")
+            sample(0, True)
+            if native.read("wWarpTransition2") != int(tick == 17):
+                raise RuntimeError(f"{game}: reverse exit handoff did not match update 17.")
+        for label in ("applyWarpDest", "loadTilesetData", "loadTilesetGraphics", "loadDungeonLayout",
+                      "loadTilesetAndRoomLayout", "loadRoomCollisions", "initializeRoomBoundaryAndLoadAnimations",
+                      "setEnteredWarpPosition"):
+            native.run(label, argument=0)
+        native.write("wScrollMode", 1)
+        native.write("wLinkForceState", 0)
+        native.write("wWarpTransition2", 0)
+        m[1, LINK+4:LINK+7] = [0x0a,0,0]
+        native.run("linkState0a")
+        sample(0, False)
+        position = bytes(m[1, LINK+10:LINK+14])
+        expected = bytes.fromhex("19283168" if game == "ages" else "19583148")
+        if native.read("wActiveRoom") != start or position != expected or m[1, LINK+8] != 2 or (
+                native.read("wEnteredWarpPosition") != tile or native.read("wWarpTransition") != 0x81):
+            raise RuntimeError(f"{game}: native return landing and facing differed.")
+        # Link remains on the original entrance tile. It cannot immediately
+        # bounce back through the door until he steps away.
+        for _ in range(4):
+            native.run("updateSpecialObjects")
+            native.run("func_60e9")
+            if native.read("wScrollMode") == 0:
+                raise RuntimeError(f"{game}: native door re-triggered on arrival.")
+            sample(0, False)
+
     path = directory / name
-    path.write_bytes(b"ORDE\x01" + trace)
-    print(f"{game}: {len(trace)//8} original door updates, final X=$7831 Y=$9519, SHA256={sha256(trace).hexdigest()}")
+    path.write_bytes(b"ORDE\x01" + trace[:40*8])
+    path.with_name(f"{game}-doorway-roundtrip.orde").write_bytes(b"ORDE\x02" + struct.pack("<H", len(trace)//8) + trace)
+    print(f"{game}: {len(trace)//8} original round-trip updates, SHA256={sha256(trace).hexdigest()}")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

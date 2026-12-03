@@ -50,18 +50,34 @@ internal static class LogicalDoorwayChecks
         while (!native.Complete)
         {
             walk.Tick(native.Input);
-            native.Verify(walk.Room.Address.Index, walk.Position, walk.Facing, walk.EnteringDoorway);
+            native.Verify(walk.Room.Address.Index, walk.Position, walk.Facing, walk.DoorwayActive);
         }
         var expected = fractional ? new WalkingPosition(0x7831, 0x9519) : new WalkingPosition(0x7800, 0x9500);
         Require(walk.Room.Address == target && walk.Position == expected,
             "The ordinary room runner did not reach the native walk-in landing.");
+
+        if (fractional)
+        {
+            using var roundTripBytes = Open($"{name}-doorway-roundtrip.orde");
+            var roundTrip = DoorwayCapture.Read(roundTripBytes);
+            var roundTripWalk = Begin(position);
+            while (!roundTrip.Complete)
+            {
+                roundTripWalk.Tick(roundTrip.Input);
+                roundTrip.Verify(roundTripWalk.Room.Address.Index, roundTripWalk.Position, roundTripWalk.Facing, roundTripWalk.DoorwayActive);
+            }
+            var landing = new WalkingPosition((ushort)((((tile & 15) * 16 + 8) << 8) | 0x31),
+                (ushort)((((tile & 0xf0) + 8) << 8) | 0x19));
+            Require(roundTripWalk.Room.Address == source && roundTripWalk.Position == landing && roundTripWalk.Facing == 2,
+                "The full return did not land outside facing South without bouncing back in.");
+        }
 
         var unloaded = Begin(position, admitTarget: false);
         for (var tick = 0; tick < 5; tick++)
             unloaded.Tick(DPad.Down);
         for (var tick = 0; tick < 12; tick++)
             unloaded.Tick(DPad.Up);
-        Require(unloaded.Room.Address == source && !unloaded.EnteringDoorway && unloaded.Destination is null,
+        Require(unloaded.Room.Address == source && !unloaded.DoorwayActive && unloaded.Destination is null,
             "A target without generated room data should not be loaded or replace the active room.");
 
         LogicalRoomWalk Begin(WalkingPosition initial, bool admitTarget = true)

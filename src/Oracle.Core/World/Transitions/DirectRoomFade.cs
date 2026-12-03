@@ -4,6 +4,9 @@ namespace Oracle.Core;
 public readonly record struct DirectRoomLanding(byte Tile, byte Facing)
 {
     public WalkingPosition Position => new((ushort)(((Tile & 15) * 16 + 8) << 8), (ushort)(((Tile & 0xf0) + 8) << 8));
+
+    internal WalkingPosition LandAt(WalkingPosition source) => new((ushort)(Position.X | (source.X & 255)),
+        (ushort)(Position.Y | (source.Y & 255)));
 }
 
 /// <summary>Divisor-four white exit and ordinary white entry for a direct scene warp.</summary>
