@@ -800,16 +800,19 @@ public partial class LayoutView : Node2D
                             using var surfaces = TryOpenPack(gameName, "orsp");
                             using var stalfosArt = TryOpenPack($"{gameName}-stalfos", "orsa");
                             using var keese = _game == Game.Ages ? OpenPack("ages-keese", "orke") : OpenPack("seasons-first-sword", "orfk");
+                            using var gelArt = _game == Game.Ages ? TryOpenPack("ages-gels", "orge") : null;
+                            using var roomData = OpenPack(gameName, "orad");
+                            var entries = RoomEntryCatalog.Read(roomData, _game);
                             var (poses, body) = _game == Game.Ages
                                 ? AgesActors(KeeseArtwork.Read(keese)) : SeasonsActors(FixedKeeseCapture.Read(keese));
                             var mode = _game == Game.Ages ? (byte)0 : (byte)ParseSeason(Option(args, "--season="));
                             play.EnableImportedActors(RoomObjectCatalog.Read(objects, _game), ActorMotion.Read(motion, _game), poses, body, mode,
                                 DungeonScriptCatalog.Read(scripts, _game), surfaces is null ? null : EnemySpawnSurfaces.Read(surfaces, _game),
                                 stalfosArt is null ? null : StalfosArtwork.Read(stalfosArt),
-                                Option(args, "--fixture-defeated=") is { } mask ? Convert.ToByte(mask, 16) : (byte)0);
-                            using var chests = OpenPack(gameName, "orad");
+                                Option(args, "--fixture-defeated=") is { } mask ? Convert.ToByte(mask, 16) : (byte)0,
+                                gelArt is null ? null : GelArtwork.Read(gelArt), entries.EnemyDropProbability(0x43));
                             using var holdPose = TryOpenPack($"{gameName}-link-hold-two-hands", "orlp");
-                            play.EnableImportedChests(RoomEntryCatalog.Read(chests, _game), text =>
+                            play.EnableImportedChests(entries, text =>
                             {
                                 using var box = TryOpenPack($"{gameName}-text-{text:x4}", "ordg");
                                 return box is null ? null : NativeTextbox.Read(box, (byte)text);

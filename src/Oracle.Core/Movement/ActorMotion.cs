@@ -11,6 +11,7 @@ public sealed class ActorMotion
     private const int AngleTable = 6 + ProbeBytes + SpeedRows * Angles * 4;
     private const int CollisionTables = AngleTable + 64;
     private readonly byte[] _tables;
+    internal Game Game => (Game)_tables[5];
     internal ReadOnlySpan<byte> ContactAngles => _tables.AsSpan(AngleTable, 64);
 
     private ActorMotion(byte[] tables) => _tables = tables;

@@ -22,24 +22,35 @@ internal static class GelChecks
             "The original motion or CGB pose capture differs.");
         using var motionPack = Open("ages.orfl");
         var motion = ActorMotion.Read(motionPack, Game.Ages);
+        using var objectPack = Open("ages.orob");
+        using var surfacePack = Open("ages.orsp");
+        using var walkingPack = Open("ages.orwk");
+        using var terrainPack = Open($"ages-terrain-{entry.Variant}.ortr");
+        using var edgePack = Open("ages.orst");
+        using var warpPack = Open("ages.orwp");
+        var objects = RoomObjectCatalog.Read(objectPack, Game.Ages);
+        var surfaces = EnemySpawnSurfaces.Read(surfacePack, Game.Ages);
         var random = new OracleRandom(0xa2e3);
-        var positions = new RandomEnemyPlacement(random).PlaceGroup(rule, ScreenEdge.Right, true,
-            tile => catalog.CanSpawnOnDungeonTile(tile, layout, room));
+        var address = new LayoutAddress(4, entry.Layout.Index);
+        var ground = new LogicalRoomGround(address, entry.Tileset, room, RoomTerrain.Read(terrainPack, Game.Ages, entry));
+        var walking = GroundWalking.Read(walkingPack, Game.Ages);
+        var edges = OverworldEdges.Read(edgePack, Game.Ages);
+        var warps = WarpCatalog.Read(warpPack, Game.Ages);
+        var session = CreateSession(random, new(0x0900, 0x5200));
+        var g = session.Enemies?.Gels?.Actors ?? throw new InvalidDataException("Gels were not admitted from the room object records.");
         Require(rule is { Enemy: 0x43, Subtype: 0, Flags: 0x60 }, "The imported Gel rule differs.");
-        Require(random.State == 0x7318 && positions.SequenceEqual(new WalkingPosition[]
-        {
-            new(0x8800, 0x4800), new(0x4800, 0x5800), new(0x7800, 0x5800),
-        }), "Original solid-aware Gel admission differs.");
+        Require(random.State == 0x7318 && session.Enemies.EnemyCount == 3 && g.Select(actor => actor.Position).SequenceEqual(
+            new WalkingPosition[] { new(0x8800, 0x4800), new(0x4800, 0x5800), new(0x7800, 0x5800) }),
+            "Original solid-aware Gel admission differs.");
 
-        var g = positions.Select(position => new Gel(position, motion)).ToArray();
         Span<byte> actual = stackalloc byte[GelArtwork.SampleSize];
         for (var tick = 0; tick < GelArtwork.FrameCount; tick++)
         {
-            foreach (var actor in g)
-                actor.Tick(random, new WalkingPosition(0x0900, 0x5200), room.Tiles);
+            // The original pursuit capture omits body contact; verify the actor stage alone.
+            session.Enemies.Tick(tick, session.Position, room.Tiles);
             var expected = art.Trace.AsSpan(tick * GelArtwork.FrameSize, GelArtwork.FrameSize);
             Require(BinaryPrimitives.ReadUInt16LittleEndian(expected) == random.State, $"Gel room RNG differs at tick {tick + 1}.");
-            for (var slot = 0; slot < g.Length; slot++)
+            for (var slot = 0; slot < g.Count; slot++)
             {
                 var actor = g[slot];
                 BinaryPrimitives.WriteUInt16LittleEndian(actual, actor.Position.Y);
@@ -55,6 +66,32 @@ internal static class GelChecks
                 Require(actual.SequenceEqual(native),
                     $"Gel {slot} tick {tick + 1}: {Convert.ToHexString(actual)} vs native {Convert.ToHexString(native)}.");
             }
+        }
+
+        var latch = CreateSession(new OracleRandom(0xa2e3), new(0x8800, 0x4800));
+        var attached = latch.Enemies!.Gels!.Actors[0];
+        for (var tick = 0; tick < 8 && (latch.Restrictions & LinkRestrictions.Movement) == 0; tick++)
+            latch.Tick(DPad.None);
+        Require(attached.Phase == GelPhase.Attached && latch.Restrictions ==
+            (LinkRestrictions.Movement | LinkRestrictions.Sword), "The logical walker did not receive both latch gates.");
+        var heldAt = latch.Position;
+        latch.Tick(DPad.Right, swordHeld: true);
+        Require(latch.Position == heldAt && !latch.Sword.Active && latch.Vitality.Health == 12,
+            "The latched logical walker moved, swung or lost health while the controls were gated.");
+        for (var tick = 0; tick < 70 && attached.Phase == GelPhase.Attached; tick++)
+            latch.Tick(tick % 2 == 0 ? DPad.Up : DPad.Left);
+        Require(attached.Phase == GelPhase.Hopping && attached.LatchTimer == 0 && latch.Vitality.Health == 12,
+            "New buttons did not shake the Gel loose without damage.");
+
+        LogicalRoomWalk CreateSession(OracleRandom rng, WalkingPosition target)
+        {
+            var walk = new LogicalRoomWalk(walking, edges, warps, _ => null, ground, target);
+            walk.EnableEnemies((admitted, incoming, defeated) => RoomEnemyActors.Admit(admitted.Address,
+                objects.Select(admitted.Address.Group, admitted.Address.Index), motion, admitted.Collision, rng, incoming,
+                defeated, tile => surfaces.CanSpawn((byte)((entry.Tileset.DungeonAndCollision >> 4) & 7),
+                    layout.TileAt(tile & 15, tile >> 4), room.Tiles[tile]),
+                gelDropProbability: catalog.EnemyDropProbability(0x43)), default, ScreenEdge.Right);
+            return walk;
         }
     }
 

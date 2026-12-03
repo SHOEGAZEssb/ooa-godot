@@ -147,7 +147,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public EnemyGateShutters? ScrollingShutters { get; private set; }
     public PushBlockGround? FloorBlocks { get; private set; }
     public KeeseFlock? FlyingEnemies { get; private set; }
-    public IReadOnlyList<Gel> Gels { get; private set; } = [];
+    private GelGroup? _gels;
+    public IReadOnlyList<Gel> Gels => _gels?.Actors ?? [];
     // Retain original slots for actors not yet supported so enemy shutters
     // never report an unimplemented encounter as cleared.
     public IReadOnlyList<PositionedEnemyPlacement> PendingActors { get; private set; } = [];
@@ -227,7 +228,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public byte DefeatedEnemySlots => _rememberedEnemies.DefeatedSlots(Room);
     private int ActiveEnemies => CountedGels + (FlyingEnemies?.EnemyCount ?? 0) + PendingActors.Count + Stalfos.Count(actor => actor.Defeat.CountsAsEnemy);
     public int EnemyCount => ActiveEnemies + (_blockGate?.EnemyCount ?? 0);
-    public int CountedGels => Gels.Count(gel => gel.Defeat.CountsAsEnemy);
+    public int CountedGels => _gels?.EnemyCount ?? 0;
     public byte? SuppressedWarpTile => _suppressedWarpTile;
     public bool IsPast { get; } = past;
     public byte DungeonEntryRoom => IsPast ? PastPathRoom : PathRoom;
@@ -450,18 +451,14 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 stalfos.Defeat.ConsumeDropRoll(_enemyRandom, dropProbability?.Invoke(stalfos.Placement.Enemy));
             }
             Restrictions = LinkRestrictions.None;
-            foreach (var gel in Gels)
-                Restrictions |= gel.Tick(_enemyRandom, Position, groundCollision, FrameCounter, newButtons, requestedAngle);
-            foreach (var gel in Gels)
+            if (_gels is { } gels)
             {
+                gels.Tick(Position, groundCollision, FrameCounter, newButtons, requestedAngle);
+                Restrictions = gels.Restrictions;
                 if (Sword.Active && sword is not null)
-                    gel.TrySword(sword.BladeAt(Position, Facing, Sword.Phase));
-                gel.TryAttach(Position);
-            }
-            foreach (var gel in Gels)
-            {
-                gel.Defeat.Remember(_rememberedEnemies, Room);
-                gel.Defeat.ConsumeDropRoll(_enemyRandom, dropProbability?.Invoke(0x43));
+                    gels.TrySword(sword.BladeAt(Position, Facing, Sword.Phase));
+                gels.TryAttach(Position);
+                gels.RememberDefeats(_rememberedEnemies, Room, dropProbability?.Invoke(0x43));
             }
             if (FlyingEnemies is { } flying)
                 foreach (var keese in flying.Actors)
@@ -906,7 +903,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         PendingActors = fixedActors.Where(actor => !Stalfos.Any(stalfos => stalfos.Placement == actor.Placement))
             .Select(actor => actor.Placement).ToArray();
         FlyingEnemies = null;
-        Gels = [];
+        _gels = null;
         Restrictions = LinkRestrictions.None;
         if (actorMotion is null || randomEnemies?.TryGetValue(Room, out var rule) != true)
             return;
@@ -914,11 +911,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         if (rule is { Enemy: 0x32, Subtype: 0 })
             FlyingEnemies = new KeeseFlock(actorMotion, road![Room], _enemyRandom, _scrollDirection, rule, defeated);
         else if (rule is { Enemy: 0x43, Subtype: 0 } && canSpawnOnTile is not null)
-        {
-            var positions = new RandomEnemyPlacement(_enemyRandom).PlaceGroupWithSlots(rule, _scrollDirection, large: true,
+            _gels = new GelGroup(actorMotion, _enemyRandom, _scrollDirection, rule,
                 tile => canSpawnOnTile(Room, tile), defeated);
-            Gels = positions.Select(spawn => new Gel(spawn.Position, actorMotion, spawn.Slot)).ToArray();
-        }
     }
 
     private void BeginWarp(Warp warp)

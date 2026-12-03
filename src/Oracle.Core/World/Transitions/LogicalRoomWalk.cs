@@ -33,6 +33,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private Func<LogicalRoomGround, ScreenEdge?, byte, RoomEnemyActors>? _admitEnemies;
     private readonly RoomEnemyMemory _enemyMemory = new();
     private BodyContact _enemyBody;
+    private byte _previousButtons;
     private LinkSwordArtwork? _swordArtwork;
     private RoomTileState _tiles = new(initial.Collision);
     private Func<LogicalRoomGround, RoomTileState, RoomRewardScripts>? _admitRewards;
@@ -70,6 +71,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public byte AngleFor(DPad buttons) => walking.AngleFor(buttons);
     public byte DefeatedSlots => _enemyMemory.DefeatedSlots(Room.Address.Index);
     public RoomEnemyActors? Enemies { get; private set; }
+    public LinkRestrictions Restrictions => Enemies?.Restrictions ?? LinkRestrictions.None;
     public int TileRevision => _tiles.Revision;
     public IReadOnlyDictionary<int, byte> ChangedTiles => _tiles.ChangedTiles;
     public IReadOnlyDictionary<int, byte>? DestinationTileChanges => _transition?.Doors?.Tiles.ChangedTiles;
@@ -216,7 +218,10 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private void TickCore(DPad buttons, ItemButtons items, bool chestTextClosed, bool? directSword)
     {
         RewardCues = [];
-        PoseAngle = AngleFor(buttons);
+        var requestedAngle = PoseAngle = AngleFor(buttons);
+        var held = (byte)((byte)buttons | (byte)items | (directSword == true ? 1 : 0));
+        var newButtons = (held & ~_previousButtons) != 0;
+        _previousButtons = held;
         ControlsLocked = _transition is not null || DoorwayActive || Pit?.ControlsLocked == true;
         OnStairs = false;
         var frame = _frame++;
@@ -279,12 +284,15 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         }
 
         Vitality.BeginTick(applyQueuedDamage: !ControlsLocked);
-        var swordAvailable = !ControlsLocked && Vitality.Health > 0;
+        var swordAvailable = !ControlsLocked && Vitality.Health > 0 && (Restrictions & LinkRestrictions.Sword) == 0;
         var started = directSword is bool swordHeld
             ? Sword.Tick(swordHeld, swordAvailable && (Vitality.Knockback == 0 || Sword.Active))
             : Sword.Tick(Inventory.IsHeld(InventoryItem.Sword, items),
                 swordAvailable && _swordArtwork is not null && Inventory.Level(InventoryItem.Sword) == 1, Vitality.Knockback == 0);
-        if (started || directSword is null && !Sword.Active && _transition is null && Vitality.Knockback == 0)
+        if (started)
+            Enemies?.OnSwordStarted();
+        var mayMove = (Restrictions & LinkRestrictions.Movement) == 0;
+        if (started || mayMove && directSword is null && !Sword.Active && _transition is null && Vitality.Knockback == 0)
             Facing = LinkWalkPose.FacingFromAngle(Facing, PoseAngle);
         if (_transition is { } active)
         {
@@ -340,16 +348,16 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
                 if (directSword is null)
                     PoseAngle = 0xff;
                 TickKeyDoors(Position, 0xff);
-                TickEnemies(frame);
+                TickEnemies(frame, newButtons, requestedAngle);
                 return;
             }
         }
 
-        if (directSword is not null && !Sword.Active)
+        if (mayMove && directSword is not null && !Sword.Active)
             Facing = LinkWalkPose.FacingFromAngle(Facing, PoseAngle);
-        if (directSword is null && Sword.Active && !started)
+        if (!mayMove || directSword is null && Sword.Active && !started)
             PoseAngle = 0xff;
-        if (aPressed && !Sword.Active && Vitality.Health > 0 && Chest is { } chest &&
+        if (mayMove && aPressed && !Sword.Active && Vitality.Health > 0 && Chest is { } chest &&
             chest.TryOpen(Position, (byte)Facing, walking.ScanWalls(Position, _tiles.Collisions), aPressed))
         {
             _openedChests.Add(Room.Address);
@@ -357,13 +365,13 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             PoseAngle = 0xff;
             return;
         }
-        if (Vitality.Health > 0 && (directSword is null || !Sword.Active) && Pit?.CanSteer != false &&
+        if (mayMove && Vitality.Health > 0 && (directSword is null || !Sword.Active) && Pit?.CanSteer != false &&
             (surface is null || (PoseAngle & 0x80) == 0))
             MoveOnGround(surface);
         else
             TickKeyDoors(Position, 0xff);
         if (_transition is null && !DoorwayActive)
-            TickEnemies(frame);
+            TickEnemies(frame, newButtons, requestedAngle);
     }
 
     private void FinishScroll(Transition active, bool keepVramOrigin = false)
@@ -432,9 +440,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         return true;
     }
 
-    private void TickEnemies(int frame)
+    private void TickEnemies(int frame, bool pressed, byte angle)
     {
-        Enemies?.Tick(frame, Position);
+        Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle);
         Enemies?.RememberDefeats(_enemyMemory, Room.Address.Index);
         // Original interaction updates run after the enemies and before fresh hit events.
         if (_rewards is { } rewards)

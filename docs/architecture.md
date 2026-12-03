@@ -321,7 +321,8 @@ scroll engine. The original east crossing takes 56 updates and lands at
 by the original room loader. Register-level horizontal tile streaming is
 outside this proof.
 
-Gels in `$040b` use the same shuffled room admission and shared RNG as
+The shared logical room walker and story route both admit and advance Gels
+through the same group controller. Gels in `$040b` use the same shuffled room admission and shared RNG as
 Keese, with an additional source-backed solid and forbidden-metatile
 filter. `ActorMotion` shares the side-profile probe table and fixed-point
 velocities between flight and ground actors. Gels use ground collision

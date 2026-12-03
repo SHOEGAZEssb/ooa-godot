@@ -25,6 +25,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private readonly OracleRandom _roomRandom = new(0x715a);
     private Texture2D[] _keesePoses = [];
     private Texture2D[] _stalfosPoses = [];
+    private Texture2D[] _gelPoses = [];
     private Texture2D? _changedBackground, _scrollBackground;
     private readonly Dictionary<ushort, NativeTextbox?> _chestText = [];
     private readonly Dictionary<(NativeTextbox, int), Texture2D> _chestTextImages = [];
@@ -86,7 +87,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         });
 
     internal void EnableImportedActors(RoomObjectCatalog objects, ActorMotion motion, byte[][] poses, BodyContact body, byte mode,
-        DungeonScriptCatalog scripts, EnemySpawnSurfaces? surfaces, StalfosArtwork? stalfos, byte initialDefeatFixture = 0)
+        DungeonScriptCatalog scripts, EnemySpawnSurfaces? surfaces, StalfosArtwork? stalfos, byte initialDefeatFixture = 0,
+        GelArtwork? gels = null, ulong? gelDropProbability = null)
     {
         _keesePoses = poses.Select(pixels =>
         {
@@ -96,6 +98,11 @@ public partial class LogicalRoomWalkPreview : Node2D
         _stalfosPoses = stalfos?.Poses.Select(pixels =>
         {
             using var image = Image.CreateFromData(StalfosArtwork.Size, StalfosArtwork.Size, false, Image.Format.Rgba8, pixels);
+            return (Texture2D)ImageTexture.CreateFromImage(image);
+        }).ToArray() ?? [];
+        _gelPoses = gels?.Poses.Select(pixels =>
+        {
+            using var image = Image.CreateFromData(GelArtwork.Size, GelArtwork.Size, false, Image.Format.Rgba8, pixels);
             return (Texture2D)ImageTexture.CreateFromImage(image);
         }).ToArray() ?? [];
         var firstAdmission = true;
@@ -108,11 +115,13 @@ public partial class LogicalRoomWalkPreview : Node2D
             var enemies = RoomEnemyActors.Admit(room.Address, objects.Select(room.Address.Group, room.Address.Index, mode),
                 motion, room.Collision, _roomRandom, incoming, defeated,
                 surfaces is null ? null : tile => surfaces.CanSpawn(visual.CollisionIndex,
-                    visual.Layout.TileAt(tile & 15, tile >> 4), room.Collision.Tiles[tile]), stalfos?.Contact);
+                    visual.Layout.TileAt(tile & 15, tile >> 4), room.Collision.Tiles[tile]), stalfos?.Contact, gelDropProbability);
             if (enemies.Keese is { } flock)
                 GD.Print($"LOGICAL_ROOM_KEESE {_game} {room.Address} count={flock.Actors.Count}");
             if (enemies.Stalfos is { } group)
                 GD.Print($"LOGICAL_ROOM_STALFOS {_game} {room.Address} count={group.Actors.Count}");
+            if (enemies.Gels is { } gelGroup)
+                GD.Print($"LOGICAL_ROOM_GELS {_game} {room.Address} count={gelGroup.Actors.Count}");
             return enemies;
         }, body, ScreenEdge.Up); // preview starts as if arriving from the south
         _walk.EnableRewards((room, tiles) => new(scripts, objects.Select(room.Address.Group, room.Address.Index, mode),
@@ -218,6 +227,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var incoming = _walk.Scrolling;
         var enteringDoorway = _walk.DoorwayActive;
         var priorPit = _walk.Pit?.Phase;
+        var latched = _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true;
         var alreadyScrolling = incoming is not null;
         var alive = _walk.Enemies?.Keese?.Actors.Count(actor => actor.Health > 0);
         var count = _walk.Enemies?.EnemyCount;
@@ -247,6 +257,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             newBox.Open();
             GD.Print($"LOGICAL_ROOM_CHEST_TEXT {_game} {room} text=${chest.Placement.TextId:x4} map={_walk.DungeonItems.HasMap(_admit(room)!.Dungeon)}");
         }
+        if (!latched && _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true)
+            GD.Print($"LOGICAL_ROOM_GEL_ATTACHED {_game} {room} health={_walk.Vitality.Health}");
         if (alive is int healthy && _walk.Enemies?.Keese is { } flock &&
             flock.Actors.Count(actor => actor.Health > 0) < healthy && room == _walk.Room.Address)
             GD.Print($"LOGICAL_ROOM_SWORD_HIT {_game} {room}");
@@ -373,6 +385,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                 }
             }
 
+        DrawGels(aboveLink: false);
         var sprite = _walk.Chest is { TextRequested: true, Placement.SpawnMode: 6 } && _holdPose is not null ? _holdPose
             : _walk.Sword.Active && _swordPoses is { } swords ? swords[_walk.Facing, _walk.Sword.Phase]
                 : _link[_pose.Direction, _pose.Frame];
@@ -382,6 +395,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             DrawClipped(_pitPoses[falling.FallFrame], sourceOrigin + position - camera - sprite.GetSize() / 2);
         else if (_walk.Pit?.Phase != PitPhase.Hidden)
             DrawClipped(sprite, sourceOrigin + position - camera - sprite.GetSize() / 2);
+        DrawGels(aboveLink: true);
         if (_walk.Chest is { DisplayPosition: { } held } chest &&
             _treasureArt.GetValueOrDefault(chest.Placement.Graphics) is { } art)
             DrawClipped(art, new Vector2(held.X >> 8, held.Y >> 8) - camera - art.GetSize() / 2);
@@ -401,11 +415,33 @@ public partial class LogicalRoomWalkPreview : Node2D
         }
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
         var label = _activeChestText is not null ? "Z / X: continue"
+            : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
+            : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
             : _walk.Chest is not null ? "Arrow keys / D-pad · Z: open chest"
             : _walk.KeyDoors is not null ? $"Arrow keys / D-pad • Small keys: {_walk.DungeonItems.Keys.Count(current.Dungeon)}"
             : _walk.Enemies?.EnemyCount is > 0 ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/12" : "Arrow keys / D-pad • movement preview";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, view.Size.Y + 15), label, fontSize: 10);
+
+        void DrawGels(bool aboveLink)
+        {
+            if (_walk.Scrolling is not null || _gelPoses.Length == 0 || _walk.Enemies?.Gels is not { } group)
+                return;
+            foreach (var gel in group.Actors)
+            {
+                var pixel = new Vector2(gel.Position.X >> 8, (gel.Position.Y >> 8) + (gel.Z >> 8)) - camera;
+                if (gel.Visible && aboveLink == gel.DrawAboveLink)
+                {
+                    var texture = _gelPoses[gel.Pose];
+                    DrawClipped(texture, pixel - texture.GetSize() / 2);
+                }
+                else if (!aboveLink && gel.Defeat.Frame is int frame && _smokePoses is { } smoke)
+                {
+                    var puff = smoke[frame, gel.Defeat.Palette(_walk.Frame)];
+                    DrawClipped(puff, pixel - puff.GetSize() / 2);
+                }
+            }
+        }
 
         static int GridOffset(int camera) => ((camera + 4) & ~7) - camera;
 
