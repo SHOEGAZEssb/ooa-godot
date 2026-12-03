@@ -57,7 +57,7 @@ public sealed class TriggerShutters
                     respawn = rule.InteriorCheckpoint;
             }
             if ((triggers & (1 << gate.Placement.TriggerBit)) != 0)
-                gate.Movement.StartOpen(delay: 1);
+                gate.Movement.StartOpen(delay: 3);
             else
                 gate.Movement.StartClose();
         }

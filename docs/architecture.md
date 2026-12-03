@@ -366,6 +366,22 @@ original approach, traversal, pickup, and return samples; the separate
 native text pack verifies the input gates. No save-file persistence is
 implied.
 
+### Post-reward floor switch and north exit
+
+The following 712-update route reuses ordinary block movement and the
+same latching button as the chest puzzle. The button sets trigger bit 0
+on update 605. Both original trigger shutters show the open tile four
+updates later, and collision clears six updates after that. The native
+button pixels are identical to the chest-room capture.
+
+The 44-update north scroll settles at `($78,$a6)` in `$0406`. Its
+original background, south entrance substitution, east shutter, and
+two fixed-position Stalfos records are imported separately. The room
+does not count the unimplemented Stalfos encounter as cleared. Stalfos
+movement, combat, and the destination's block gate are not part of this
+slice.
+
+
 
 ## Dry side-view movement
 

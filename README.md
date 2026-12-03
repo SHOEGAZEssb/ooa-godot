@@ -232,6 +232,9 @@ east shutter. From that entrance, three ordinary block pushes clear the
 maze and reveal the staircase. Take it down to the side-view chamber,
 collect the 30 Rupees, and climb back to the same staircase. The stair
 remains open, placed blocks reset, and the Rupees stay in the wallet.
+After the climb, solve the remaining block route to the floor button
+and take the north shutter into `$0406`. The two Stalfos placements
+are imported there; their movement and combat are not implemented yet.
 Generate the room, Link, and textbox packs described above, plus the
 pushblock and Keese captures:
 
@@ -279,6 +282,8 @@ python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracl
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-west-stairs
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --connected-reward
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-connected-rupees
+python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --north-switch
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-north-switch
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-gel-clear
 ```
 

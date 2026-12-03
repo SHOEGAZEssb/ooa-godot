@@ -24,7 +24,7 @@ internal static class TriggerShutterChecks
                 shutters.MetatileAt(0x5e) != (tick < 26 ? 0xa0 : 0x79))
                 throw new InvalidDataException($"Native east shutter differs at tick {tick}.");
         }
-        for (var tick = 1; tick <= 8; tick++)
+        for (var tick = 1; tick <= 10; tick++)
             checkpoint = shutters.Tick(new WalkingPosition(0x7800, 0x5200), checkpoint, 1);
         if (tiles.Collisions[0x5e] != 0 || tiles.Collisions[7] != 0)
             throw new InvalidDataException("The switch trigger did not open both shared controllers.");

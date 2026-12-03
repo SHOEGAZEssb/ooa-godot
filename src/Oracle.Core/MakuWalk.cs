@@ -15,7 +15,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     Func<byte, byte, ChestPlacement?>? chests = null, byte dungeonIndex = 0,
     IReadOnlyDictionary<byte, SmallKeyDoorPlacement[]>? keyDoors = null,
     IReadOnlyDictionary<byte, EntryShutterPlacement[]>? entryShutters = null, Func<byte, StairPuzzleSetup?>? stairPuzzles = null,
-    SideRoomPassage? sidePassage = null)
+    SideRoomPassage? sidePassage = null, Func<byte, IEnumerable<PositionedEnemyPlacement>>? positionedEnemies = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -86,6 +86,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public PushBlockGround? FloorBlocks { get; private set; }
     public KeeseFlock? FlyingEnemies { get; private set; }
     public IReadOnlyList<Gel> Gels { get; private set; } = [];
+    // Retain original slots for actors not yet supported so enemy shutters
+    // never report an unimplemented encounter as cleared.
+    public IReadOnlyList<PositionedEnemyPlacement> PendingActors { get; private set; } = [];
     public byte DefeatedEnemySlots => _rememberedEnemies.DefeatedSlots(Room);
     public int CountedGels => Gels.Count(gel => gel.Defeat.CountsAsEnemy);
     public bool IsPast { get; } = past;
@@ -253,7 +256,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 floorSwitch.Observe(Position, radiusY: 6, radiusX: 6, grounded: blockGround?.Pit.ControlsLocked != true);
             }
             if (EnemyShutters is { } gateSet)
-                Respawn = gateSet.Tick(Position, Respawn, CountedGels + (FlyingEnemies?.EnemyCount ?? 0));
+                Respawn = gateSet.Tick(Position, Respawn, CountedGels + (FlyingEnemies?.EnemyCount ?? 0) + PendingActors.Count);
             if (FlyingEnemies is { } flock)
             {
                 flock.Tick();
@@ -552,6 +555,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
     private void AdmitEnemies()
     {
+        PendingActors = positionedEnemies?.Invoke(Room).ToArray() ?? [];
         FlyingEnemies = null;
         Gels = [];
         Restrictions = LinkRestrictions.None;

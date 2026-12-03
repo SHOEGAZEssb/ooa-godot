@@ -140,18 +140,34 @@ internal static class CompiledEntranceData
             var gelObjects = rom.AsSpan(0x4a582, 13);
             if (!gelObjects.SequenceEqual(new byte[] { 0xf2, 0x1e, 8, 7, 0, 0x1e, 0x0b, 0x50, 0, 0xf3, 0x6b, 0x47, 0xff }))
                 throw new InvalidDataException("Ages: unexpected enemy-gated door objects.");
-            var enemyShutters = new ShutterPlacement[2];
+            var boneRoomObjects = rom.AsSpan(0x4a53e, 21);
+            if (!boneRoomObjects.SequenceEqual(new byte[] { 0xf2, 0x1e, 0x0a, 0xa7, 0, 0x1e, 9, 0x8e, 0, 0x13, 1, 0x78, 0xa8,
+                    0xdc, 7, 0x38, 0x48, 0xf3, 0x4c, 0x47, 0xff }))
+                throw new InvalidDataException("Ages: unexpected Stalfos chamber object list.");
+            var enemyShutters = new ShutterPlacement[4];
             for (var index = 0; index < enemyShutters.Length; index++)
             {
-                var subtype = gelObjects[2 + 4 * index];
+                var room = index < 2 ? (byte)0x0b : (byte)6;
+                var objects = index < 2 ? gelObjects : boneRoomObjects;
+                var at = (index & 1) * 4;
+                var subtype = objects[2 + at];
                 var edge = (ScreenEdge)(subtype - 8);
-                var doorTile = gelObjects[3 + 4 * index];
+                var doorTile = objects[3 + at];
                 var palette = rom.AsSpan(0x20828 + (subtype - 8) * 2, 2);
                 var script = rom.AsSpan(0x306fe + (subtype - 8) * 10, 5);
                 if (palette[0] != 0xa0 || palette[1] != 0x78 + (int)edge ||
                     script[0] != 0x8d || script[3] != 0x89 || script[4] != 0x10 + (int)edge * 2)
                     throw new InvalidDataException("Ages: unexpected directional shutter tile replacements.");
-                enemyShutters[index] = new(0x0b, doorTile, edge, palette[1], palette[0], script[1], script[2]);
+                enemyShutters[index] = new(room, doorTile, edge, palette[1], palette[0], script[1], script[2]);
+            }
+            var positions = rom.AsSpan(0x4874c, 11);
+            if (positions[0] != 0xf7 || positions[^1] != 0xfe)
+                throw new InvalidDataException("Ages: unexpected positioned enemy object.");
+            var positioned = new PositionedEnemyPlacement[2];
+            for (var index = 0; index < positioned.Length; index++)
+            {
+                var spawnRow = positions[(2 + index * 4)..];
+                positioned[index] = new(6, positions[1], spawnRow[0], spawnRow[1], spawnRow[2], spawnRow[3]);
             }
             // The death part rolls 0..63 against this ROM bitfield, then rolls a set entry on success.
             const int dropBank = 0x3e * 0x4000;
@@ -203,7 +219,7 @@ internal static class CompiledEntranceData
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests, keyDoorTiles, [westStairs]);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests, keyDoorTiles, [westStairs], positioned);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.

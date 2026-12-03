@@ -17,7 +17,7 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False, connected_reward=False):
+def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False, connected_reward=False, north_switch=False):
     past_gel_clear = past_gel_clear or chest_return is not None
     past_east = past_east or past_gel_sword or past_gel_clear
     past = past_doorway or past_interior or past_east
@@ -386,6 +386,8 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             memory[1, LINK+4:LINK+7] = [0x0a, 0, 0]
 
         def enter_destination(large=False):
+            if north_switch and large:
+                run("clearReservedInteraction0", "clearReservedInteraction1", "clearDynamicInteractions")
             run("applyWarpDest", "loadScreenMusicAndSetRoomPack", "loadTilesetData",
                 *(("loadDungeonLayout",) if large else ()), "loadTilesetAndRoomLayout", "loadRoomCollisions",
                 "initializeRoomBoundaryAndLoadAnimations", "initializeRoom", "setEnteredWarpPosition")
@@ -454,6 +456,66 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         target = pressure_proof.with_name("ages-connected-rupees.orrr")
         temporary = target.with_suffix(".tmp")
         temporary.write_bytes(b"ORRR\x01" + rewards)
+        temporary.replace(target)
+        if not north_switch:
+            return
+
+        # The full warp loader clears transient interaction and control state.
+        # The isolated descent capture stops before any further pushes.
+        write("wDisabledObjects", 0)
+        write("wDisableLinkCollisionsAndMenu", 0)
+        write("wMenuDisabled", 0)
+        write("wActiveTriggers", 0)
+        north_inputs = ((0x10,65),(0x80,91),(0x10,65),(0x80,32),(0x20,84),(0x40,50),
+                        (0x20,65),(0x10,4),(0x40,65),(0x80,6),(0x20,65),(0x10,4),
+                        (0x40,18),(0x80,18),(0x10,45),(0x40,35))
+        north_walk = bytearray()
+        switch_pixels = None
+        for tick, key in enumerate((key for key, count in north_inputs for _ in range(count)), 1):
+            step(key, tick+1)
+            if switch_pixels is None and memory[layout+0x14] == 0x0d:
+                switch_pixels = patch(0x14)
+                switch_tick = tick
+            mover = next((address for address in range(0xd040,0xe000,0x40)
+                         if memory[1,address] and memory[1,address+1] == 0x14), None)
+            block = bytes(memory[1,mover+10:mover+14]) if mover is not None else bytes(4)
+            watched = (7,0x14,0x5e,0x1b,0x1c,0x4b,0x5b,0x36,0x35,0x26,0x16,0x24,0x23)
+            north_walk.extend(bytes((key,)) + position() + camera() + block +
+                bytes(memory[layout+i] for i in watched) + bytes(memory[collision+i] for i in watched) +
+                bytes((read("wActiveTriggers"),read("wLinkHealth"),read("wNumRupees"))))
+            if read("wScrollMode") & 4:
+                break
+        if switch_pixels is None or position() != bytes.fromhex("00060078") or not (read("wScrollMode") & 4):
+            raise RuntimeError("The original floor switch did not open the north route.")
+        print(f"Native north puzzle: {tick} updates, button at {switch_tick}, SHA={sha256(north_walk).hexdigest()}")
+
+        run("getNextActiveRoom", "loadScreenMusic", "loadTilesetData")
+        if read("wActiveRoom") != 6:
+            raise RuntimeError("The original north opening did not select the Stalfos chamber.")
+        write("wActiveTriggers", 0)
+        write("wLoadingRoom", 6)
+        write("wScrollMode", 8)
+        run("loadTilesetAndRoomLayout", "loadRoomCollisions", "generateVramTilesWithRoomChanges")
+        north_scroll = bytearray()
+        for tick in range(1,45):
+            unpause_presentation()
+            run(f"screenTransitionState{read('wScreenTransitionState')}")
+            after = read("wScreenTransitionState")
+            north_scroll.extend(position() + camera() +
+                bytes((read("wGfxRegs2.SCY"), after, read("wScrollMode"))))
+            if (after == 2) != (tick == 44):
+                raise RuntimeError("The original Stalfos room entrance scroll duration differed.")
+        admit_room()
+        enemies = [(memory[1,i+1],memory[1,i+2],memory[1,i+11],memory[1,i+13])
+                   for i in range(0xd080,0xe000,0x100) if memory[1,i]]
+        gates = tuple((memory[layout+i],memory[collision+i]) for i in (0xa7,0x8e))
+        if enemies != [(0x31,0,0x68,0x68),(0x31,0,0x68,0x98)] or position() != bytes.fromhex("00a60078"):
+            raise RuntimeError(f"Original Stalfos placement or room handoff differs: {enemies}.")
+        print(f"Native north arrival: {gates=}, {enemies=}, SHA={sha256(north_scroll).hexdigest()}")
+        target = pressure_proof.with_name("ages-north-switch.orns")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(b"ORNS\x01" + switch_pixels + north_walk + north_scroll +
+                              bytes(n for pair in gates for n in pair))
         temporary.replace(target)
 
     def east_route():
@@ -890,7 +952,10 @@ def main():
     parser.add_argument("--key-door", action="store_true", help="also verify west small-key door after the return route")
     parser.add_argument("--west-stairs", action="store_true", help="also trace the staircase puzzle reached from the key door")
     parser.add_argument("--connected-reward", action="store_true", help="also trace the side-room pickup and return")
+    parser.add_argument("--north-switch", action="store_true", help="also trace the north chamber entrance after the reward return")
     args = parser.parse_args()
+    if args.north_switch:
+        args.connected_reward = True
     if args.connected_reward:
         args.west_stairs = True
     if args.west_stairs:
@@ -906,7 +971,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs, args.connected_reward)
+        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs, args.connected_reward, args.north_switch)
 
 
 if __name__ == "__main__":
