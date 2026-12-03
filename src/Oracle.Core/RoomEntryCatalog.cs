@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 15;
+    private const byte Version = 16;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -22,12 +22,13 @@ public sealed class RoomEntryCatalog
     private readonly Dictionary<ushort, ChestPlacement> _chests;
     private readonly Dictionary<byte, DungeonDoorTile> _keyDoorTiles;
     private readonly Dictionary<byte, DungeonDoorTile> _entryShutterTiles;
+    private readonly Dictionary<byte, StairPuzzleSetup> _stairPuzzles;
 
     public RoomEntryCatalog(Game game, ReadOnlySpan<byte> offsets, IEnumerable<TilesetFields> choices,
         ReadOnlySpan<byte> makuFloors = default, IEnumerable<BlockShutterRule>? blockShutters = null,
         IEnumerable<RandomEnemyRule>? randomEnemies = null, IEnumerable<FloorBlockTile>? floorBlockTiles = null, ReadOnlySpan<byte> blockedDungeonSpawnTiles = default,
         IEnumerable<ShutterPlacement>? enemyShutters = null, IReadOnlyDictionary<byte, ulong>? dropProbabilities = null,
-        IEnumerable<PressureRevealRule>? pressureReveals = null, IReadOnlyDictionary<ushort, ChestPlacement>? chests = null, IEnumerable<DungeonDoorTile>? keyDoorTiles = null)
+        IEnumerable<PressureRevealRule>? pressureReveals = null, IReadOnlyDictionary<ushort, ChestPlacement>? chests = null, IEnumerable<DungeonDoorTile>? keyDoorTiles = null, IEnumerable<StairPuzzleSetup>? stairPuzzles = null)
     {
         Game = game;
         var (offsetCount, choiceCount) = Shape(game);
@@ -45,6 +46,7 @@ public sealed class RoomEntryCatalog
         var doors = (keyDoorTiles ?? []).ToArray();
         _keyDoorTiles = doors.Where(tile => !tile.OpensOnEntry).ToDictionary(tile => tile.Closed);
         _entryShutterTiles = doors.Where(tile => tile.OpensOnEntry).ToDictionary(tile => tile.Closed);
+        _stairPuzzles = (stairPuzzles ?? []).ToDictionary(puzzle => puzzle.Stairs.Room);
         if (_offsets.Length != offsetCount || _choices.Length != choiceCount ||
             _makuFloors.Length != FloorBytes(game) || _choices.Any(x => x.LayoutGroup >= LayoutPack.GroupCount(game)))
             throw new InvalidDataException($"{game}: invalid entrance catalog dimensions or layout group.");
@@ -98,6 +100,8 @@ public sealed class RoomEntryCatalog
                 if (_keyDoorTiles.TryGetValue(layout.TileAt(x, y), out var tile))
                     yield return new SmallKeyDoorPlacement(checked((byte)(y * layout.Stride + x)), tile);
     }
+
+    public StairPuzzleSetup? StairPuzzleIn(byte room) => _stairPuzzles.GetValueOrDefault(room);
 
     public IEnumerable<EntryShutterPlacement> EntryShuttersIn(RoomLayout layout)
     {
@@ -299,6 +303,20 @@ public sealed class RoomEntryCatalog
             writer.Write((byte)((byte)door.Edge | (door.OpensOnEntry ? 0x80 : 0)));
             writer.Write(door.Open);
         }
+        writer.Write(checked((byte)_stairPuzzles.Count));
+        foreach (var puzzle in _stairPuzzles.Values)
+        {
+            var stairs = puzzle.Stairs;
+            var button = puzzle.Switch;
+            writer.Write(new byte[] { stairs.Room, stairs.Block, stairs.Stair, stairs.RevealedTile, stairs.PuffWait,
+                button.Tile, button.Bit, button.PressedTile, button.RadiusY, button.RadiusX });
+            writer.Write(checked((byte)puzzle.Shutters.Length));
+            foreach (var gate in puzzle.Shutters)
+            {
+                var door = gate.Door;
+                writer.Write(new byte[] { door.Tile, (byte)door.Edge, door.Closed, door.Open, door.RadiusY, door.RadiusX, gate.TriggerBit });
+            }
+        }
     }
 
     public static RoomEntryCatalog Read(Stream source, Game expectedGame)
@@ -416,10 +434,32 @@ public sealed class RoomEntryCatalog
                 throw new InvalidDataException("Invalid small-key door record.");
             keyDoorTiles[index] = new DungeonDoorTile(values[0], (ScreenEdge)(values[1] & 3), values[2], (values[1] & 0x80) != 0);
         }
+        var puzzleCount = source.ReadByte();
+        if (puzzleCount < 0)
+            throw new InvalidDataException("Missing stair puzzle records.");
+        var stairPuzzles = new StairPuzzleSetup[puzzleCount];
+        for (var index = 0; index < puzzleCount; index++)
+        {
+            var values = reader.ReadBytes(10);
+            var shuttersCount = source.ReadByte();
+            if (values.Length != 10 || shuttersCount is < 0 or > 4 || values[1] >= 176 || values[2] >= 176 ||
+                values[5] >= 176 || values[6] > 7 || values[4] == 0 || values[8] == 0 || values[9] == 0)
+                throw new InvalidDataException("Invalid stair puzzle.");
+            var triggerShutters = new TriggerShutterPlacement[shuttersCount];
+            for (var j = 0; j < triggerShutters.Length; j++)
+            {
+                var door = reader.ReadBytes(7);
+                if (door.Length != 7 || door[0] >= 176 || door[1] > 3 || door[4] == 0 || door[5] == 0 || door[6] > 7)
+                    throw new InvalidDataException("Invalid trigger shutter.");
+                triggerShutters[j] = new(new(values[0], door[0], (ScreenEdge)door[1], door[2], door[3], door[4], door[5]), door[6]);
+            }
+            stairPuzzles[index] = new(new(values[0], values[1], values[2], values[3], values[4]),
+                new(values[5], values[6], values[7], values[8], values[9]), triggerShutters);
+        }
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
 
-        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities, reveals, chests, keyDoorTiles);
+        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities, reveals, chests, keyDoorTiles, stairPuzzles);
     }
 
     private void RequireGame(Game expected)

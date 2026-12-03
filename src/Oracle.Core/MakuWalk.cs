@@ -14,7 +14,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     IReadOnlyDictionary<byte, PressureRevealRule>? pressureReveals = null,
     Func<byte, byte, ChestPlacement?>? chests = null, byte dungeonIndex = 0,
     IReadOnlyDictionary<byte, SmallKeyDoorPlacement[]>? keyDoors = null,
-    IReadOnlyDictionary<byte, EntryShutterPlacement[]>? entryShutters = null)
+    IReadOnlyDictionary<byte, EntryShutterPlacement[]>? entryShutters = null, Func<byte, StairPuzzleSetup?>? stairPuzzles = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -62,6 +62,10 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public int FrameCounter { get; private set; }
     public LinkVitality Vitality { get; } = new();
     public BlockShutter? Shutter { get; private set; }
+    public BlockStairReveal? StairReveal { get; private set; }
+    public TriggerShutters? TriggerShutters { get; private set; }
+    public bool StairPuzzleSolved => StairReveal?.Solved == true;
+    public byte FloorMetatile(byte tile, byte initial) => _visitTiles?.MetatileOr(tile, initial) ?? initial;
     public PressureSwitch? FloorSwitch { get; private set; }
     public TriggeredTileReveal? FloorReveal { get; private set; }
     public EnemyGateShutters? EnemyShutters { get; private set; }
@@ -199,6 +203,15 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             KeyDoors?.Tick(beforeWalk, Position,
                 canMove && !recoiling && blockGround?.Pit.ControlsLocked != true ? Angle : (byte)0xff,
                 Facing, AdjacentWalls, reservedFree: blockGround?.BlockSprite is null);
+            if (TriggerShutters is { } triggered)
+            {
+                var checkpoint = triggered.Tick(Position, Respawn, FloorSwitch?.Trigger ?? 0);
+                if (checkpoint != Respawn && checkpoint is { } point)
+                    blockGround?.Pit.RememberEntrance(point);
+                Respawn = checkpoint;
+            }
+            if (StairReveal is { } stairs && blockGround is not null)
+                stairs.Tick(blockGround.HasMovedFrom(stairs.Rule.Block));
             if (FloorSwitch is { } floorSwitch)
             {
                 FloorReveal?.Tick(floorSwitch.Trigger);
@@ -399,6 +412,14 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             ? new PushBlockGround(walking, tileState, Room, Position, Facing, blocks.Rules, blocks.Terrain, Vitality) : null;
         FloorSwitch = null;
         FloorReveal = null;
+        StairReveal = null;
+        TriggerShutters = null;
+        if (stairPuzzles?.Invoke(Room) is { } stairPuzzle)
+        {
+            FloorSwitch = new PressureSwitch(tileState, stairPuzzle.Switch);
+            StairReveal = new BlockStairReveal(tileState, stairPuzzle.Stairs);
+            TriggerShutters = new TriggerShutters(tileState, stairPuzzle.Shutters);
+        }
         if (pressureReveals?.TryGetValue(Room, out var pressure) == true)
         {
             FloorSwitch = new PressureSwitch(tileState, pressure.Switch);

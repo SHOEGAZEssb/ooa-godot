@@ -17,7 +17,7 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False):
+def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False):
     past_gel_clear = past_gel_clear or chest_return is not None
     past_east = past_east or past_gel_sword or past_gel_clear
     past = past_doorway or past_interior or past_east
@@ -195,7 +195,7 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
                   west_col, read("wLinkHealth"), memory[key_at], slot_mask))
 
         def walk_and_scroll(sequence, room, destination, duration, digest, expected_arrival, expected_mask, actors,
-                            *, record=None, remaining_keys=1):
+                            *, record=None, remaining_keys=1, reset_room_triggers=False):
             record = record or (lambda key, mask: sample(key, mask))
             keys = [key for key, length in sequence for _ in range(length)]
             for index, key in enumerate(keys, 1):
@@ -206,6 +206,10 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             run("getNextActiveRoom", "loadScreenMusic", "loadTilesetData")
             if read("wActiveRoom") != destination:
                 raise RuntimeError("Native return selected a different destination.")
+            if reset_room_triggers:
+                # The full game calls func_49c9 here; the isolated runner only
+                # needs its room-local trigger reset for this transition.
+                write("wActiveTriggers", 0)
             write("wLoadingRoom", destination)
             write("wScrollMode", 8)
             run("loadTilesetAndRoomLayout", "loadRoomCollisions", "generateVramTilesWithRoomChanges")
@@ -320,7 +324,7 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
                 memory[flags+10] & 8, memory[flags+9] & 2, height))
 
         walk_and_scroll(((0x20,244),), 10, 9, 56, "0640e626cc20f6bd239c7421e69ae6e59e94a5e87bafc6b902165b22950aa5cf",
-                        "005200e7", 0, 0, record=sample_lock, remaining_keys=0)
+                        "005200e7", 0, 0, record=sample_lock, remaining_keys=0, reset_room_triggers=True)
         if proof[221*16+12] != 0 or proof[222*16+8] != 0xa0 or proof[228*16+9] != 0:
             raise RuntimeError("Original small-key spend, tile appearance or passage changed.")
         print("Native key-door trace SHA-256:", sha256(proof).hexdigest())
@@ -331,6 +335,33 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         temporary.write_bytes(b"ORKD\x01" + art + scroll_frames + proof)
         temporary.replace(target)
 
+        if not west_stairs:
+            return
+
+        inputs = ((0x20,111),(0x40,26),(0x10,65),(0x40,65),(0x10,85),(0x20,1))
+        watched_tiles = (7, 0x5e, 0x38, 0x39, 0x28, 0x18, 0x2a, 0x2b, 0x1a)
+        stairs_trace = bytearray()
+        for tick, key in enumerate((key for key, count in inputs for _ in range(count)), 1):
+            step(key, tick)
+            slot = next((address for address in range(0xd040, 0xe000, 0x40)
+                         if memory[1, address] and memory[1, address+1] == 0x14), None)
+            mover = bytes(memory[1, slot+10:slot+14]) if slot is not None else bytes(4)
+            puff = any(memory[1, slot] == 0x81 and memory[1, slot+1] == 5
+                       for slot in range(0xd240, 0xe000, 0x100))
+            stairs_trace.extend(bytes((key,)) + position() + camera() + mover +
+                bytes(memory[layout+i] for i in watched_tiles) +
+                bytes(memory[collision+i] for i in watched_tiles) +
+                bytes((read("wNumEnemies"), read("wActiveTriggers"), bool(memory[flags+9] & 0x80),
+                       puff, read("wLinkHealth"), read("wLinkLocalRespawnX"), read("wLinkLocalRespawnY"))))
+            if read("wLinkHealth") != 12 or read("wScrollMode") & 4:
+                raise RuntimeError(f"Original west stair route failed at {tick}.")
+        if tick != 353 or memory[layout+0x1a] != 0x45 or not puff or position() != bytes.fromhex("002200ab"):
+            raise RuntimeError("The original stairs failed to appear under the key door route.")
+        print("Native west staircase approach SHA-256:", sha256(stairs_trace).hexdigest())
+        target = pressure_proof.with_name("ages-west-stairs.orws")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(b"ORWS\x01" + stairs_trace)
+        temporary.replace(target)
 
     def east_route():
         def walk_leg(steps, arrival, collision_type, object_table_size):
@@ -764,7 +795,10 @@ def main():
     mode.add_argument("--past-gel-clear", action="store_true", help="trace all enemy shutters and the original north scroll")
     mode.add_argument("--past-chest-return", type=Path, metavar="PRESSURE_PACK", help="generate the native chest return trace beside its pressure proof")
     parser.add_argument("--key-door", action="store_true", help="also verify west small-key door after the return route")
+    parser.add_argument("--west-stairs", action="store_true", help="also trace the staircase puzzle reached from the key door")
     args = parser.parse_args()
+    if args.west_stairs:
+        args.key_door = True
     if args.key_door and args.past_chest_return is None:
         parser.error("--key-door needs --past-chest-return")
     if version("pyboy") != "2.9.0":
@@ -776,7 +810,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door)
+        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs)
 
 
 if __name__ == "__main__":

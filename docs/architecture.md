@@ -336,8 +336,24 @@ open metatile art as ordinary shutters. The opposite tile is an entry
 shutter, not a second key lock: the native loader temporarily opens it
 when Link arrives through it. The connected replay matches another 244
 updates of approach and unlocking plus the 56-update scroll into `$0409`,
-including key OBJ height. The destination room's full puzzle, no-key
-message, and hardware-interleaved door graphics are separate.
+including key OBJ height. The no-key message and hardware-interleaved
+door graphics are separate.
+
+### Revealing the staircase from the real west entrance
+
+The west chamber imports the block detector, stairs, button, and both
+directional trigger shutters. The entry shutter's ordinary controller
+waits until Link has cleared its proximity, updates his checkpoint at
+room tick 17, and closes at 26. The stair script and isolated fixture now
+share `BlockStairReveal`, the generic push detector, and the same puff
+art used by other tile reveals.
+
+The connected Godot replay follows actual entry at `($e7,$52)`. It
+pushes `$38` east, `$28` north, then the puzzle block `$2a` east;
+the original gate drops at 334 and the stair tile appears at 353. All
+353 samples compare the moving block, each relevant tile and collision,
+Link and camera, checkpoint, and reveal. Connected descent and
+room-revisit persistence are not yet wired to this replay.
 
 
 ## Dry side-view movement

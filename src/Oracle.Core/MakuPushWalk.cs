@@ -6,14 +6,11 @@ public sealed class MakuPushWalk
     public const int SourceTile = 0x2a;
     public const int DestinationTile = 0x2b;
     public const int StairTile = 0x1a;
-    private const int MarkRoomSolvedAt = 32;
-    private const int FirstPuffAt = 34;
-    private const int PublishStairsAt = 49;
     private static readonly WalkingPosition Arrival = new(0x9600, 0x2800);
 
     private readonly RoomTileState _tiles;
     private readonly PushBlockGround _ground;
-    private readonly PushBlockTrigger _trigger = new();
+    private readonly BlockStairReveal _reveal;
     private int _handoffUpdates;
     private readonly bool _stairsAlreadyOpen;
     private bool _onEnteredStair;
@@ -24,6 +21,7 @@ public sealed class MakuPushWalk
         var position = start ?? Arrival;
         Camera = RoomCamera.CenterAt(position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
         _tiles = new RoomTileState(room);
+        _reveal = new BlockStairReveal(_tiles, new(9, SourceTile, StairTile, 0x45, 15));
         _stairsAlreadyOpen = _onEnteredStair = returnedFromReward;
         if (_stairsAlreadyOpen)
             _tiles.Replace(StairTile, 0x45, 0);
@@ -40,11 +38,11 @@ public sealed class MakuPushWalk
     public byte AdjacentWalls => _ground.Walls;
     public bool SourceFloored => _ground.HasMoved;
     public bool BlockPlaced => _ground.BlockPlaced;
-    public bool StairsVisible => _stairsAlreadyOpen || _trigger.SincePush >= PublishStairsAt;
-    public int? PuffFrame => RoomRevealPuff.FrameAt(_trigger.SincePush - FirstPuffAt);
-    public byte RoomFlags => _stairsAlreadyOpen || _trigger.SincePush >= MarkRoomSolvedAt ? (byte)0x90 : (byte)0x10;
-    public byte EnemyGate => _trigger.EnemyCount;
-    public byte SourceMetatile => _tiles.MetatileOr(SourceTile, _trigger.SourceTile(0x19));
+    public bool StairsVisible => _stairsAlreadyOpen || _reveal.Visible;
+    public int? PuffFrame => _reveal.PuffFrame;
+    public byte RoomFlags => _stairsAlreadyOpen || _reveal.Solved ? (byte)0x90 : (byte)0x10;
+    public byte EnemyGate => _reveal.EnemyCount;
+    public byte SourceMetatile => _reveal.SourceTile(0x19);
     public byte DestinationMetatile => _tiles.MetatileOr(DestinationTile, 0xa2);
     public byte StairMetatile => _tiles.MetatileOr(StairTile, 0x43);
     public ReadOnlySpan<byte> Collisions => _tiles.Collisions;
@@ -69,12 +67,7 @@ public sealed class MakuPushWalk
         }
         _ground.Tick(input);
         if (!_stairsAlreadyOpen)
-            _trigger.Observe(_ground.HasMoved);
-
-        // These are this room's script delays, not part of moving a block.
-        if (_trigger.SincePush == PublishStairsAt)
-            _tiles.Replace(StairTile, 0x45, 0);
-
+            _reveal.Tick(_ground.HasMoved);
         if (!OnStairTile(Position))
             _onEnteredStair = false;
         if (StairsVisible && !_onEnteredStair && OnStairEntrance(Position))

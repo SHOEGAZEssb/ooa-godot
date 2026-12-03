@@ -51,6 +51,7 @@ internal sealed class PushBlock(BlockPushRule rule, RoomTileState room, RoomTerr
     private int _held;
     private int _slid;
 
+    public int Source => rule.Source;
     public bool HasMoved => _slid != 0;
     public bool Settled => _slid == SlideUpdates;
     public WalkingPosition? Sprite => HasMoved && !Settled ? AtStep(_slid) : null;
