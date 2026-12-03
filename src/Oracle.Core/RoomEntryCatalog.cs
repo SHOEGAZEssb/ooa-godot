@@ -6,18 +6,21 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 6;
+    private const byte Version = 7;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
+    private readonly byte[] _makuFloors;
 
-    public RoomEntryCatalog(Game game, ReadOnlySpan<byte> offsets, IEnumerable<TilesetFields> choices)
+    public RoomEntryCatalog(Game game, ReadOnlySpan<byte> offsets, IEnumerable<TilesetFields> choices,
+        ReadOnlySpan<byte> makuFloors = default)
     {
         Game = game;
         var (offsetCount, choiceCount) = Shape(game);
         _offsets = offsets.ToArray();
         _choices = choices.ToArray();
+        _makuFloors = makuFloors.ToArray();
         if (_offsets.Length != offsetCount || _choices.Length != choiceCount ||
-            _choices.Any(x => x.LayoutGroup >= LayoutPack.GroupCount(game)))
+            _makuFloors.Length != FloorBytes(game) || _choices.Any(x => x.LayoutGroup >= LayoutPack.GroupCount(game)))
             throw new InvalidDataException($"{game}: invalid entrance catalog dimensions or layout group.");
     }
 
@@ -59,6 +62,17 @@ public sealed class RoomEntryCatalog
         var tileset = _choices[inside ? 9 : 8];
         return new RoomEntry(new LayoutAddress(tileset.LayoutGroup,
             inside ? MakuWalk.PastPathRoom : MakuWalk.TownRoom), tileset, inside ? (byte)13 : (byte)12);
+    }
+
+    /// <summary>The first interior room north of the past entrance.</summary>
+    public RoomEntry PastMakuInterior()
+        => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, 0x0c), Variant = 14 };
+
+    /// <summary>Resolve the present or past Maku Road floor graph.</summary>
+    public DungeonFloor MakuRoadFloor(bool past = false)
+    {
+        RequireGame(Game.Ages);
+        return new DungeonFloor(_makuFloors.AsSpan(past ? DungeonFloor.CellCount : 0, DungeonFloor.CellCount));
     }
 
     /// <summary>Resolve the source room of the Maku Road 30-Rupee reward.</summary>
@@ -112,6 +126,7 @@ public sealed class RoomEntryCatalog
         writer.Write(_offsets);
         foreach (var choice in _choices)
             choice.Write(writer);
+        writer.Write(_makuFloors);
     }
 
     public static RoomEntryCatalog Read(Stream source, Game expectedGame)
@@ -127,10 +142,11 @@ public sealed class RoomEntryCatalog
         var choices = new TilesetFields[choiceCount];
         for (var index = 0; index < choices.Length; index++)
             choices[index] = TilesetFields.Decode(reader.ReadBytes(8));
+        var floors = reader.ReadBytes(FloorBytes(expectedGame));
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
 
-        return new RoomEntryCatalog(expectedGame, offsets, choices);
+        return new RoomEntryCatalog(expectedGame, offsets, choices, floors);
     }
 
     private void RequireGame(Game expected)
@@ -138,6 +154,8 @@ public sealed class RoomEntryCatalog
         if (Game != expected)
             throw new InvalidOperationException($"Cannot resolve a room in {expected} from a {Game} catalog.");
     }
+
+    private static int FloorBytes(Game game) => game == Game.Ages ? 2 * DungeonFloor.CellCount : 0;
 
     private static (int Offsets, int Choices) Shape(Game game) => game switch
     {

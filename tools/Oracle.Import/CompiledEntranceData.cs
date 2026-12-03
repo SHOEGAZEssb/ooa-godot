@@ -73,18 +73,22 @@ internal static class CompiledEntranceData
                 !rom.AsSpan(0x132e0, 3).SequenceEqual(new byte[] { 0x0d, 0xff, 0x93 }) ||
                 !rom.AsSpan(0x13aea, 4).SequenceEqual(new byte[] { 4, 0x0d, 0, 0x13 }) ||
                 !rom.AsSpan(0x13052, 3).SequenceEqual(new byte[] { 0x48, 0x21, 1 }) ||
-                rom[0x5031] != MakuWalk.PastPathRoom)
+                rom[0x5031] != MakuWalk.PastPathRoom ||
+                rom[0x5029] != 0x0c || Assigned(4, 0x0c) != Assigned(4, MakuWalk.PastPathRoom))
                 throw new InvalidDataException("Ages: unexpected past Maku Road doorway records.");
 
             // getAdjustedRoomGroup sets bit 1 for the layout-swap room flag.
             // checkMakuTreeSaved adds two to the selected tileset byte.
             var normal = Assigned(0, 0x38);
             var swapped = Assigned(2, 0x38);
+            var floors = new byte[2 * DungeonFloor.CellCount];
+            rom.AsSpan(0x4fce, DungeonFloor.CellCount).CopyTo(floors);
+            rom.AsSpan(0x500e, DungeonFloor.CellCount).CopyTo(floors.AsSpan(DungeonFloor.CellCount));
             return new RoomEntryCatalog(game, [],
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))]);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.

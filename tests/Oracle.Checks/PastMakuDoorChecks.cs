@@ -101,6 +101,90 @@ internal static class PastMakuDoorChecks
         }
     }
 
+    internal static void VerifyInterior(string directory)
+    {
+        using var entryPack = Open("ages.orad");
+        var entries = RoomEntryCatalog.Read(entryPack, Game.Ages);
+        var town = entries.PastMakuGate(inside: false);
+        var entry = entries.PastMakuGate(inside: true);
+        var interior = entries.PastMakuInterior();
+        var floor = entries.MakuRoadFloor(past: true);
+        Require(floor.Neighbor(0x0d, ScreenEdge.Up) == 0x0c && floor.Neighbor(0x0c, ScreenEdge.Up) == 0x0a &&
+            floor.Neighbor(0x0a, ScreenEdge.Left) == 0x09 && floor.Neighbor(0x0d, ScreenEdge.Down) is null,
+            "The original dungeon floor topology differs.");
+        using var walking = Open("ages.orwk");
+        using var terrain = Open($"ages-terrain-{town.Variant}.ortr");
+        var interiorCollision = Load(interior);
+        using var backdrop = Open($"ages-bg-{interior.Variant}.orbg");
+        Require(Hash(interiorCollision.Tiles) == "d9f96d3e248edf805718742dc27517ce846e06fbdf729ffc42738a5437f187fe",
+            "The interior collisions differ from the original.");
+        Require(Hash(RoomBackground.Read(backdrop, Game.Ages, interior).RenderRgb()) ==
+            "c89afd9472ba884146d76a4c1a7c9c124b26cf3c8c1b3aff806c77496f6daf02", "The interior PPU pixels differ.");
+        var route = new MakuWalk(GroundWalking.Read(walking, Game.Ages), tree: null, Load(town),
+            RoomTerrain.Read(terrain, Game.Ages, town), new Dictionary<byte, RoomCollision>
+            {
+                [0x0d] = Load(entry), [0x0c] = interiorCollision,
+            }, past: true, floor: floor);
+        for (var tick = 0; tick < 5; tick++)
+            route.Tick(DPad.Up);
+        for (var tick = 0; tick < 30; tick++)
+            route.Tick(DPad.None);
+        byte vramOrigin = 0;
+        Leg(DPad.Up, 144, ScreenEdge.Up, 0x0c,
+            "a50ade26f9d9faa91b00bd165de28bd9798a5315e79241dd2d6f0ab8ec60df97",
+            "3bb4ff0746e3dd4372c950e07a79a0c75702837ba123677761b7130f16032ffc");
+        Leg(DPad.Down, 4, ScreenEdge.Down, 0x0d,
+            "05ef5066de4beb75ede67a2429702dd8fec96c06f8f6e17bc1f89054cdd40b92",
+            "1eadbeac9acf61dd507d125bd18c63d908edc4c7a5542c2355272efd5fe7b13b");
+        Require(route.Position == new WalkingPosition(0x7800, 0x0900) &&
+            route.DungeonEntries == 1 && route.CompletedScrolls == 2, "The return scroll reopened the title or misplaced Link.");
+
+        Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
+        RoomCollision Load(RoomEntry room)
+        {
+            using var pack = Open($"ages-collision-{room.Variant}.orcl");
+            return RoomCollision.Read(pack, Game.Ages, room);
+        }
+
+        void Leg(DPad input, int ticks, ScreenEdge direction, byte destination, string approachHash, string scrollHash)
+        {
+            using var bytes = new MemoryStream();
+            using var trace = new BinaryWriter(bytes);
+            for (var tick = 0; tick < ticks; tick++)
+            {
+                route.Tick(input);
+                PositionAndCamera();
+            }
+            Require(route.ScrollingTo == destination && route.ScrollDirection == direction &&
+                Hash(bytes.ToArray()) == approachHash, $"The approach to original room {destination:x2} differs.");
+            var start = route.Position;
+            bytes.SetLength(0);
+            for (var tick = 1; tick <= DungeonScroll.Duration; tick++)
+            {
+                route.Tick(DPad.Left);
+                var frame = DungeonScroll.AtTick(start, tick, direction, vramOrigin);
+                Require(route.Position == frame.Position && route.Camera == frame.Camera, $"Scroll differs at tick {tick}.");
+                PositionAndCamera();
+                trace.Write(frame.Scy);
+                trace.Write((byte)frame.Camera.X);
+                trace.Write(frame.State);
+                trace.Write(frame.ScrollMode);
+                if (frame.IsComplete)
+                    vramOrigin = frame.VramOriginY;
+            }
+            Require(route.Room == destination && Hash(bytes.ToArray()) == scrollHash,
+                $"The native scroll trace to {destination:x2} differs.");
+
+            void PositionAndCamera()
+            {
+                trace.Write(route.Position.Y);
+                trace.Write(route.Position.X);
+                trace.Write((byte)route.Camera.X);
+                trace.Write((byte)route.Camera.Y);
+            }
+        }
+    }
+
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 
     private static void Require(bool matches, string problem)

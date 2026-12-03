@@ -24,7 +24,8 @@ internal static class MakuRoadChecks
         var northernRoom = catalog.MakuPath(MakuWalk.PathTopRoom);
         using var northernTerrain = Open($"ages-terrain-{northernRoom.Variant}.ortr");
         var route = new MakuWalk(walking, CollisionFor(tree), CollisionFor(town),
-            RoomTerrain.Read(terrain, Game.Ages, town), rooms, RoomTerrain.Read(northernTerrain, Game.Ages, northernRoom));
+            RoomTerrain.Read(terrain, Game.Ages, town), rooms, RoomTerrain.Read(northernTerrain, Game.Ages, northernRoom),
+            floor: catalog.MakuRoadFloor());
         foreach (var (buttons, count) in new[]
         {
             (DPad.Down, 64), (DPad.Down, 90), (DPad.Left, 56), (DPad.Up, 42), (DPad.None, 30),

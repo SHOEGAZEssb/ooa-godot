@@ -3,7 +3,7 @@ using Oracle.Core;
 
 namespace Oracle.Desktop;
 
-internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth, RoadExit, PastDoorway }
+internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth, RoadExit, PastDoorway, PastInterior }
 
 /// <summary>Playable rescued Maku Tree passage and an input-driven round-trip check.</summary>
 public partial class MakuCrossingProbe : Node2D
@@ -103,6 +103,7 @@ public partial class MakuCrossingProbe : Node2D
             MakuReplay.RoadNorth => 912,
             MakuReplay.RoadExit => 1115,
             MakuReplay.PastDoorway => 74,
+            MakuReplay.PastInterior => 271,
             _ => 518,
         };
         var checking = _replay != MakuReplay.None;
@@ -119,6 +120,7 @@ public partial class MakuCrossingProbe : Node2D
             {
                 (not MakuWarpPhase.Walking, _) => DPad.None,
                 _ when _replay == MakuReplay.PastDoorway => _walk.InDungeon ? DPad.Down : DPad.Up,
+                _ when _replay == MakuReplay.PastInterior => _walk.CompletedScrolls == 0 ? DPad.Up : DPad.Down,
                 _ when _replay == MakuReplay.RoadExit && _walk.CompletedWarps >= 3 => ExitInput(),
                 (_, MakuWalk.PathTopRoom) when _replay == MakuReplay.RoadExit => DPad.Up,
                 (_, var room) when (_replay is MakuReplay.Road or MakuReplay.RoadNorth or MakuReplay.RoadExit) &&
@@ -178,6 +180,22 @@ public partial class MakuCrossingProbe : Node2D
 
         if (!checking)
             return;
+
+        if (_replay == MakuReplay.PastInterior)
+        {
+            if (_walk.CompletedScrolls != 2)
+                return;
+            if (_ticks != expectedTicks || _walk.Room != MakuWalk.PastPathRoom || _walk.DungeonEntries != 1 ||
+                _walk.Position != new WalkingPosition(0x7800, 0x0900) || _walk.Camera != new RoomCamera(40, 0))
+            {
+                GD.PushError($"The past Maku Road scrolls differed at tick {_ticks}.");
+                GetTree().Quit(1);
+                return;
+            }
+            GD.Print($"MAKU_PAST_INTERIOR_OK Ages $040d → $040c → $040d ticks={_ticks}");
+            GetTree().Quit();
+            return;
+        }
 
         if (_replay == MakuReplay.PastDoorway)
         {
@@ -302,7 +320,7 @@ public partial class MakuCrossingProbe : Node2D
         var camera = new Vector2(_walk.Camera.X, _walk.Camera.Y);
         DrawRoom(_walk.Room, Vector2.Zero, viewport, camera);
         if (_walk.ScrollingTo is { } destination)
-            DrawRoom(destination, new Vector2(0, destination < _walk.Room ? -MakuPathWalk.Height : MakuPathWalk.Height),
+            DrawRoom(destination, new Vector2(0, _walk.ScrollDirection == ScreenEdge.Up ? -MakuPathWalk.Height : MakuPathWalk.Height),
                 viewport, camera);
         if (_actor?.Pose is { } expression)
             DrawTexture(_expressions[expression], new Vector2(MakuTreeArtwork.Left, MakuTreeArtwork.Top));
@@ -328,7 +346,9 @@ public partial class MakuCrossingProbe : Node2D
             MakuWarpPhase.Scrolling => "Crossing the dungeon room",
             _ when tree && _advice is not null => "Z to talk • South to Lynna City",
             _ when tree => "Walk south to Lynna City",
-            _ when _walk.IsPast => path ? "South: Lynna Village" : "North: Maku Road entrance",
+            _ when _walk.IsPast && _walk.Room == MakuWalk.PastPathRoom => "North: Maku Road • South: Lynna Village",
+            _ when _walk.IsPast && path => "South: Maku Road entrance",
+            _ when _walk.IsPast => "North: Maku Road entrance",
             _ when _walk.Room == MakuWalk.PathTopRoom => "North: Maku Tree • South: Maku Road",
             _ when _walk.Room == MakuWalk.PathRoom => "North: Maku Road • South: Lynna City",
             _ when path => "North / south: Maku Road",

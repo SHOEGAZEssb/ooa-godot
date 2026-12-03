@@ -136,7 +136,8 @@ public partial class LayoutView : Node2D
                 return;
             }
 
-            var makuReplay = args.Contains("--check-maku-past-road") ? MakuReplay.PastDoorway
+            var makuReplay = args.Contains("--check-maku-past-interior") ? MakuReplay.PastInterior
+                : args.Contains("--check-maku-past-road") ? MakuReplay.PastDoorway
                 : args.Contains("--check-maku-road-exit") ? MakuReplay.RoadExit
                 : args.Contains("--replay-maku-road") ? MakuReplay.RoadNorth
                 : args.Contains("--check-maku-road") ? MakuReplay.Road
@@ -144,7 +145,7 @@ public partial class LayoutView : Node2D
                 : args.Contains("--check-maku-doorway") ? MakuReplay.Doorway
                 : args.Contains("--check-maku-crossing") ? MakuReplay.Tree
                 : MakuReplay.None;
-            var pastRoad = makuReplay == MakuReplay.PastDoorway || args.Contains("--maku-past-road");
+            var pastRoad = makuReplay is MakuReplay.PastDoorway or MakuReplay.PastInterior || args.Contains("--maku-past-road");
             if (makuReplay != MakuReplay.None || args.Contains("--maku-crossing") || pastRoad)
             {
                 if (_game != Game.Ages)
@@ -159,7 +160,10 @@ public partial class LayoutView : Node2D
                 MakuTreeArtwork? artwork = null;
                 MakuAdvice? advice = null;
                 if (pastRoad)
+                {
                     AddDungeon(MakuWalk.PastPathRoom, catalog.PastMakuGate(inside: true));
+                    AddDungeon(0x0c, catalog.PastMakuInterior());
+                }
                 else
                 {
                     var tree = catalog.MakuPassage(MakuWalk.TreeRoom);
@@ -186,7 +190,7 @@ public partial class LayoutView : Node2D
                 using var sprite = OpenPack(gameName, "orlw");
                 using var titleBytes = OpenPack(pastRoad ? "ages-maku-past-title" : "ages-maku-title", "ordg");
                 var walk = new MakuWalk(GroundWalking.Read(walking, _game), treeCollision,
-                    LoadCollision(lynna), LoadTerrain(lynna), road, northStairs, past: pastRoad);
+                    LoadCollision(lynna), LoadTerrain(lynna), road, northStairs, past: pastRoad, floor: catalog.MakuRoadFloor(pastRoad));
                 var title = NativeTextbox.Read(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay);

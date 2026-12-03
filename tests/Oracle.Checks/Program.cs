@@ -71,6 +71,7 @@ if (flags.Contains("--maku-road"))
 {
     checks.Add(("All six Maku Road scrolls and detours match the original full northbound route", () => MakuRoadChecks.Verify(args[0])));
     checks.Add(("Lynna Village uses the shared Maku Road doorway and title engine", () => PastMakuDoorChecks.Verify(args[0])));
+    checks.Add(("The past floor map drives both original 44-tick interior scrolls", () => PastMakuDoorChecks.VerifyInterior(args[0])));
     checks.Add(("The Maku Road north staircase and both doorways match the original route", () => MakuRoadChecks.Verify(args[0], northDoor: true)));
 }
 
@@ -328,7 +329,7 @@ if (flags.Contains("--maku-path"))
             {
                 [MakuWalk.PathRoom] = CollisionFor(entry),
                 [MakuWalk.NorthPathRoom] = CollisionFor(catalog.MakuPath(MakuWalk.NorthPathRoom)),
-            });
+            }, floor: catalog.MakuRoadFloor());
         foreach (var (button, duration) in new[]
         {
             (DPad.Down, 64), (DPad.Down, 90), (DPad.Left, 56), (DPad.Up, 42), (DPad.None, 30)

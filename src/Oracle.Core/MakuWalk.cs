@@ -5,7 +5,7 @@ public enum MakuWarpPhase : byte { Walking, Leaving, Entering, Scrolling }
 /// <summary>Ground walking and shared warps for both Ages Maku Road entrances.</summary>
 public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCollision lynna,
     RoomTerrain? townTerrain = null, IReadOnlyDictionary<byte, RoomCollision>? road = null, RoomTerrain? northStairs = null,
-    bool past = false)
+    bool past = false, DungeonFloor? floor = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -49,6 +49,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public int CompletedScrolls { get; private set; }
     public int DungeonEntries { get; private set; }
     public WalkingPosition? DungeonCheckpoint { get; private set; }
+    public ScreenEdge? ScrollDirection => Phase == MakuWarpPhase.Scrolling ? _scrollDirection : null;
     public byte? ScrollingTo => Phase == MakuWarpPhase.Scrolling ? _scrollDestination : null;
     public WalkingPosition? Respawn { get; private set; }
 
@@ -87,8 +88,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             if (step.Request is ScreenEdge.Up or ScreenEdge.Down)
             {
                 var northbound = step.Request == ScreenEdge.Up;
-                var neighbor = (byte)(Room + (northbound ? -1 : 1));
-                if (road.TryGetValue(neighbor, out var destination))
+                if (floor?.Neighbor(Room, step.Request.Value) is { } neighbor &&
+                    road.TryGetValue(neighbor, out var destination))
                     BeginScroll(neighbor, step.Request.Value, destination);
                 else if (!northbound && Room == DungeonEntryRoom && Position.X < 0x8000)
                     BeginWarp(new(TownRoom, 16, new(0x1800, 0x2800), WalkIn: false, SuppressDoor: TownDoor));

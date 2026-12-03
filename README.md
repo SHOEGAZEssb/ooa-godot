@@ -4,14 +4,14 @@ Independent development branch for the Godot 4.7.1/.NET reconstruction of
 Oracle of Ages and Oracle of Seasons. It starts with an empty root commit.
 No implementation or generated assets from the prior application are copied in.
 
-**Current scope:** physical layouts for both games, logical admission for
-two representative entrances and their static backgrounds, plus a verified
-ordinary ground movement preview using native room collision. No full gameplay
-route, live animation, full-map visuals or save migration is claimed.
-A physical layout is not a logical room: broader room selection and warp
-routing are separate work. See the [parity checklist](docs/parity.md).
+**Current scope:** both games' physical layouts and selected playable rooms
+with original collision and transition timing. Ages includes present and
+past Maku Road routes and the side-view reward round trip. Seasons includes
+a three-room Temple Remains route, ordinary pits and stairs, and a Darknut
+combat fixture. These are verified portions of the games, not full maps,
+story, audio, or save support. See the [parity checklist](docs/parity.md).
 
-## Run the first slice
+## Build and run
 
 Install .NET 8 and Godot 4.7.1 **.NET**. Use a separate checkout of
 [oracles-disasm](https://github.com/stewmath/oracles-disasm) at
@@ -209,14 +209,17 @@ pit effects, sound and persistence across rooms are outside this fixture.
 
 The Ages preview starts near the real village doorway in the rescued story
 state. Walk up to enter room `$040d`, dismiss the original Maku Road
-title with Z or X, and walk south to return. The path farther into the
-past dungeon is not yet connected here. Generate the room, Link, and
-textbox packs described above, then run:
+title with Z or X, and walk south to return. Walk north to reach the first
+interior room `$040c` and turn around to scroll back. The north shutter's
+pushblock script and the route farther in are not yet connected. Generate
+the room, Link, and textbox packs described above, then run:
 
 ```sh
 godot --path src/Oracle.Godot -- --game=ages --maku-past-road
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-past-road
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-past-interior
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-doorway
+python3 tests/trace_maku_path.py /path/to/ages.gbc --past-interior
 ```
 
 ### Play the Maku Road reward round trip

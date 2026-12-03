@@ -53,10 +53,12 @@ special block, hazard, or weight variant.
 The independent comparison in `tests/verify_layouts_from_rom.py` follows
 `loadRoomLayout` in `code/bank0.s` and decodes each compression mode from
 the compiled ROM. It uses checksum-verified local ROM files and the
-corresponding WLA symbols. The two reference builds use upstream revision
-`dfaba5238b102fa2b70f737a977a32219ba80c6b`, WLA-DX 10.6 and `BUILD_VANILLA=true`.
-The Seasons reference uses the pinned empty-fill variant. These checks are
-not emulator execution or a proof of gameplay parity.
+corresponding WLA symbols. The initial layout audit recorded upstream revision
+`dfaba5238b102fa2b70f737a977a32219ba80c6b`. The current setup uses the source
+revision in the README and exact compiled ROM checksums in the verifier.
+Both layout comparisons pass with that setup (WLA-DX 10.6,
+`BUILD_VANILLA=true`, and the pinned Seasons empty-fill variant). They
+are not emulator execution or a proof of gameplay parity.
 
 ```sh
 python3 tests/verify_layouts_from_rom.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle/ages.orly
@@ -80,7 +82,7 @@ write existing application save locations during development.
 
 ## Representative room admission
 
-The version 6 `ORAD` pack covers representative logical entrances: Ages
+The version 7 `ORAD` pack covers representative logical entrances: Ages
 `$0038` (Maku Tree rescue/layout-swap) and Seasons `$0014` (first Temple
 Remains screen, four seasons, with/without lava), plus the Ages Lynna City
 neighbor, the first Maku Path interior, and Seasons spring destinations. The adapter still accepts
@@ -202,6 +204,15 @@ title is native text `$020d`; its independent capture matches the present
 title's artwork and timing. The 74-tick route proof starts below the
 village door, not at a new story or map entrance. It walks into the
 original room and returns to `($18,$28)` facing down.
+
+
+The same dungeon scroll engine resolves both era layouts through
+`DungeonFloor`, imported directly as the original 8×8 rooms rather than
+assuming consecutive room IDs. Past rooms `$040d` and `$040c` share the
+same 44-tick vertical scroll and preserve camera/VRAM origin and entrance
+title state on return. The floor bytes also resolve `$040c` north to
+`$040a` and `$040a` west to `$0409`; those links are not yet admitted by
+this preview. Topology does not bypass room collisions or closed shutters.
 
 
 ## Dry side-view movement
