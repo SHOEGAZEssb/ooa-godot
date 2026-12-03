@@ -5,7 +5,8 @@ public enum MakuWarpPhase : byte { Walking, Leaving, Entering, Scrolling }
 /// <summary>Ground walking and shared warps for both Ages Maku Road entrances.</summary>
 public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCollision lynna,
     RoomTerrain? townTerrain = null, IReadOnlyDictionary<byte, RoomCollision>? road = null, RoomTerrain? northStairs = null,
-    bool past = false, DungeonFloor? floor = null, IReadOnlyDictionary<byte, (RoomTerrain Terrain, BlockShutterRule Rule)>? shutters = null)
+    bool past = false, DungeonFloor? floor = null, IReadOnlyDictionary<byte, (RoomTerrain Terrain, BlockShutterRule Rule)>? shutters = null,
+    IReadOnlyDictionary<byte, RandomEnemyRule>? flyingEnemies = null, FlyingMotion? flight = null, ushort seed = 0x715a)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -33,7 +34,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private byte _vramOriginY;
     private int _scrollTick;
 
+    private readonly OracleRandom _enemyRandom = new(seed);
     public BlockShutter? Shutter { get; private set; }
+    public KeeseFlock? FlyingEnemies { get; private set; }
     public bool IsPast { get; } = past;
     public byte DungeonEntryRoom => IsPast ? PastPathRoom : PathRoom;
     public bool InDungeon => road?.ContainsKey(Room) == true;
@@ -92,6 +95,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 Position = step.Position;
                 request = step.Request;
             }
+            FlyingEnemies?.Tick();
             Camera = FollowPathCamera();
             ClearDoorSuppression();
             if (roadTerrain is not null && NorthDoorAccepts(Position, _enteredDoor == NorthDoor))
@@ -213,6 +217,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         Room = _scrollDestination;
         Shutter = shutters?.TryGetValue(Room, out var setup) == true
             ? new BlockShutter(walking, road![Room], setup.Terrain, Position, Facing, setup.Rule) : null;
+        FlyingEnemies = flight is not null && flyingEnemies?.TryGetValue(Room, out var enemyRule) == true
+            ? new KeeseFlock(flight, road![Room], _enemyRandom, _scrollDirection, enemyRule) : null;
         Respawn = Position;
         Phase = MakuWarpPhase.Walking;
         CompletedScrolls++;

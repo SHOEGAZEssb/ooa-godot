@@ -136,7 +136,8 @@ public partial class LayoutView : Node2D
                 return;
             }
 
-            var makuReplay = args.Contains("--check-maku-past-shutter") ? MakuReplay.PastShutter
+            var makuReplay = args.Contains("--check-maku-keese") ? MakuReplay.PastKeese
+                : args.Contains("--check-maku-past-shutter") ? MakuReplay.PastShutter
                 : args.Contains("--check-maku-past-interior") ? MakuReplay.PastInterior
                 : args.Contains("--check-maku-past-road") ? MakuReplay.PastDoorway
                 : args.Contains("--check-maku-road-exit") ? MakuReplay.RoadExit
@@ -146,7 +147,7 @@ public partial class LayoutView : Node2D
                 : args.Contains("--check-maku-doorway") ? MakuReplay.Doorway
                 : args.Contains("--check-maku-crossing") ? MakuReplay.Tree
                 : MakuReplay.None;
-            var pastRoad = makuReplay is MakuReplay.PastDoorway or MakuReplay.PastInterior or MakuReplay.PastShutter || args.Contains("--maku-past-road");
+            var pastRoad = makuReplay is MakuReplay.PastDoorway or MakuReplay.PastInterior or MakuReplay.PastShutter or MakuReplay.PastKeese || args.Contains("--maku-past-road");
             if (makuReplay != MakuReplay.None || args.Contains("--maku-crossing") || pastRoad)
             {
                 if (_game != Game.Ages)
@@ -162,12 +163,22 @@ public partial class LayoutView : Node2D
                 MakuAdvice? advice = null;
                 var shutters = new Dictionary<byte, (RoomTerrain, BlockShutterRule)>();
                 ShutterCapture? shutter = null;
+                KeeseArtwork? keese = null;
+                FlyingMotion? flight = null;
+                var flyingEnemies = new Dictionary<byte, RandomEnemyRule>();
                 if (pastRoad)
                 {
                     AddDungeon(MakuWalk.PastPathRoom, catalog.PastMakuGate(inside: true));
                     var interior = catalog.PastMakuInterior();
                     AddDungeon(interior.Layout.Index, interior);
-                    AddDungeon(0x0a, catalog.PastMakuInterior(0x0a));
+                    var keeseRoom = catalog.PastMakuInterior(0x0a);
+                    AddDungeon(keeseRoom.Layout.Index, keeseRoom);
+                    foreach (var group in catalog.RandomEnemiesIn(keeseRoom.Layout.Index))
+                        flyingEnemies.Add(group.Room, group);
+                    using var flightBytes = OpenPack(gameName, "orfl");
+                    using var keeseBytes = OpenPack("ages-keese", "orke");
+                    flight = FlyingMotion.Read(flightBytes, _game);
+                    keese = KeeseArtwork.Read(keeseBytes);
                     var rule = catalog.BlockShutterFor(interior.Layout.Index)
                         ?? throw new InvalidDataException("Missing the native block/shutter setup.");
                     shutters.Add(rule.Room, (LoadTerrain(interior), rule));
@@ -201,10 +212,10 @@ public partial class LayoutView : Node2D
                 using var titleBytes = OpenPack(pastRoad ? "ages-maku-past-title" : "ages-maku-title", "ordg");
                 var walk = new MakuWalk(GroundWalking.Read(walking, _game), treeCollision,
                     LoadCollision(lynna), LoadTerrain(lynna), road, northStairs, past: pastRoad, floor: catalog.MakuRoadFloor(pastRoad),
-                    shutters: shutters);
+                    shutters: shutters, flyingEnemies: flyingEnemies, flight: flight);
                 var title = NativeTextbox.Read(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
-                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter);
+                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese);
                 AddChild(probe);
                 return;
 

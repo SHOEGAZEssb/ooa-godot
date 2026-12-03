@@ -34,6 +34,19 @@ internal static class CompiledWalkingData
         WriteOffsets(pack, rom, 0x32); // Native Link knockback speed $140.
         return pack.ToArray();
     }
+    internal static byte[] ImportFlying(byte[] rom, Game game)
+    {
+        using var pack = new MemoryStream();
+        pack.Write("ORFL"u8);
+        pack.WriteByte(1);
+        pack.WriteByte((byte)game);
+        // Shared side-view enemy shape, used by native flying boundary reflection.
+        pack.Write(rom.AsSpan(0x3425e, 64));
+        foreach (var speed in new byte[] { 5, 10, 20, 30 })
+            WriteOffsets(pack, rom, speed);
+        return pack.ToArray();
+    }
+
     private static void WriteOffsets(Stream pack, byte[] rom, byte speed)
     {
         var baseOffset = 0xc09b - 0x50 + speed * 16;

@@ -211,9 +211,10 @@ The Ages preview starts near the real village doorway in the rescued story
 state. Walk up to enter room `$040d`, dismiss the original Maku Road
 title with Z or X, and walk south to return. Walk north to reach the first
 interior room `$040c` and turn around to scroll back. Or push the block
-north, walk around it, and take the open shutter into `$040a`. The latter
-room's enemies and west exit are not part of this preview. Generate the
-room, Link, and textbox packs described above, plus the pushblock capture:
+north, walk around it, and take the open shutter into `$040a`. Three
+Keese spawn and fly using the original room rules. Keese combat and the
+west key door are not part of this preview. Generate the room, Link, and
+textbox packs described above, plus the pushblock and Keese captures:
 
 ```sh
 python3 tools/capture_maku_push.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
@@ -221,6 +222,7 @@ godot --path src/Oracle.Godot -- --game=ages --maku-past-road
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-past-road
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-past-interior
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-past-shutter
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-keese
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-doorway
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-interior
 ```

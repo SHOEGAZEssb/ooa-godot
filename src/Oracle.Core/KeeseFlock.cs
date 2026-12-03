@@ -1,0 +1,32 @@
+namespace Oracle.Core;
+
+/// <summary>Admit and advance a flock in native slot order using the shared room stream.</summary>
+public sealed class KeeseFlock
+{
+    private readonly RoomCollision _room;
+    private readonly OracleRandom _random;
+    private int _frame;
+
+    public KeeseFlock(FlyingMotion motion, RoomCollision room, OracleRandom random,
+        ScreenEdge direction, RandomEnemyRule rule)
+    {
+        if (rule.Enemy != 0x32 || rule.Subtype != 0 || !rule.CanSpawnOnSolids)
+            throw new NotSupportedException("This flying actor profile requires ordinary Keese with unrestricted tiles.");
+        (_room, _random) = (room, random);
+        var placement = new RandomEnemyPlacement(random);
+        var actors = new List<Keese>(rule.Count);
+        for (var index = 0; index < rule.Count; index++)
+            if (placement.PlaceOnScroll(direction, large: true) is { } position)
+                actors.Add(new Keese(position, motion));
+        Actors = actors;
+    }
+
+    public IReadOnlyList<Keese> Actors { get; }
+
+    public void Tick()
+    {
+        foreach (var actor in Actors)
+            actor.Tick(_random, _frame, _room.Tiles);
+        _frame++;
+    }
+}

@@ -3,7 +3,7 @@ using Oracle.Core;
 
 namespace Oracle.Desktop;
 
-internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth, RoadExit, PastDoorway, PastInterior, PastShutter }
+internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth, RoadExit, PastDoorway, PastInterior, PastShutter, PastKeese }
 
 /// <summary>Playable rescued Maku Tree passage and an input-driven round-trip check.</summary>
 public partial class MakuCrossingProbe : Node2D
@@ -36,14 +36,17 @@ public partial class MakuCrossingProbe : Node2D
     private Texture2D[]? _shutterPatches;
     private Texture2D? _shutterBlock;
     private int _shutterTicks;
+    private Texture2D[]? _keesePoses;
 
     internal void Initialize(MakuWalk walk, LinkWalkSprite sprite, IReadOnlyDictionary<byte, Texture2D> rooms,
-        MakuTreeArtwork? art, MakuAdvice? advice, NativeTextbox dungeonTitle, MakuReplay replay, ShutterCapture? shutter = null)
+        MakuTreeArtwork? art, MakuAdvice? advice, NativeTextbox dungeonTitle, MakuReplay replay, ShutterCapture? shutter = null, KeeseArtwork? keese = null)
     {
         (_walk, _rooms, _replay) = (walk, rooms, replay);
         _advice = advice;
         _dungeonTitle = dungeonTitle;
         _shutter = shutter;
+        if (keese is not null)
+            _keesePoses = keese.Poses.Select(pixels => Texture(pixels, KeeseArtwork.Size, Image.Format.Rgba8)).ToArray();
         if (shutter is not null)
         {
             _shutterPatches = shutter.Patches.Select(pixels => Texture(pixels, 16, Image.Format.Rgb8)).ToArray();
@@ -121,6 +124,7 @@ public partial class MakuCrossingProbe : Node2D
             MakuReplay.PastDoorway => 74,
             MakuReplay.PastInterior => 271,
             MakuReplay.PastShutter => 517,
+            MakuReplay.PastKeese => 613,
             _ => 518,
         };
         var checking = _replay != MakuReplay.None;
@@ -136,9 +140,10 @@ public partial class MakuCrossingProbe : Node2D
             var next = (_walk.Phase, _walk.Room) switch
             {
                 (not MakuWarpPhase.Walking, _) => DPad.None,
-                _ when _replay == MakuReplay.PastShutter && _walk.Shutter is not null =>
+                _ when _replay == MakuReplay.PastKeese && _walk.FlyingEnemies is not null => DPad.None,
+                _ when (_replay is MakuReplay.PastShutter or MakuReplay.PastKeese) && _walk.Shutter is not null =>
                     (DPad)_shutter!.Trace[_shutterTicks++ * ShutterCapture.RecordSize],
-                _ when _replay == MakuReplay.PastShutter => DPad.Up,
+                _ when _replay is MakuReplay.PastShutter or MakuReplay.PastKeese => DPad.Up,
                 _ when _replay == MakuReplay.PastDoorway => _walk.InDungeon ? DPad.Down : DPad.Up,
                 _ when _replay == MakuReplay.PastInterior => _walk.CompletedScrolls == 0 ? DPad.Up : DPad.Down,
                 _ when _replay == MakuReplay.RoadExit && _walk.CompletedWarps >= 3 => ExitInput(),
@@ -175,9 +180,12 @@ public partial class MakuCrossingProbe : Node2D
         var previousRoom = _walk.Room;
         var previousDungeonEntries = _walk.DungeonEntries;
         var previousScrolls = _walk.CompletedScrolls;
+        var previousFlock = _walk.FlyingEnemies;
         var doorWasOpen = _walk.Shutter?.DoorPassable == true;
         var wasVisible = _actor?.IsVisible == true;
         _walk.Tick(buttons);
+        if (_walk.FlyingEnemies is { } flying && !ReferenceEquals(flying, previousFlock))
+            GD.Print($"KEESE admitted count={flying.Actors.Count}");
         if (!doorWasOpen && _walk.Shutter?.DoorPassable == true)
             GD.Print("MAKU_SHUTTER open");
         if (_walk.CompletedScrolls != previousScrolls)
@@ -203,6 +211,22 @@ public partial class MakuCrossingProbe : Node2D
 
         if (!checking)
             return;
+
+        if (_replay == MakuReplay.PastKeese)
+        {
+            if (_ticks < expectedTicks)
+                return;
+            if (_walk.FlyingEnemies is not { Actors.Count: 3 } flock || flock.Actors.Any(actor => actor.State != 9) ||
+                _walk.Position != new WalkingPosition(0x7800, 0xa600))
+            {
+                GD.PushError("The original Keese failed to enter flight after admission.");
+                GetTree().Quit(1);
+                return;
+            }
+            GD.Print($"MAKU_KEESE_OK Ages $040a count=3 ticks={_ticks}");
+            GetTree().Quit();
+            return;
+        }
 
         if (_replay == MakuReplay.PastShutter)
         {
@@ -381,6 +405,14 @@ public partial class MakuCrossingProbe : Node2D
                     DrawTextureRectRegion(texture, clip, new Rect2(clip.Position - at, clip.Size));
             }
         }
+        if (_walk.FlyingEnemies is { } flock && _keesePoses is { } batArt)
+            foreach (var bat in flock.Actors)
+            {
+                var at = new Vector2(bat.Position.X >> 8, bat.Position.Y >> 8) - camera - Vector2.One * 12;
+                var region = new Rect2(at, new Vector2(KeeseArtwork.Size, KeeseArtwork.Size)).Intersection(viewport);
+                if (region.HasArea())
+                    DrawTextureRectRegion(batArt[bat.Pose], region, new Rect2(region.Position - at, region.Size));
+            }
         if (_actor?.Pose is { } expression)
             DrawTexture(_expressions[expression], new Vector2(MakuTreeArtwork.Left, MakuTreeArtwork.Top));
         var y = _walk.Position.Y >> 8;
@@ -408,6 +440,7 @@ public partial class MakuCrossingProbe : Node2D
             _ when _walk.IsPast && _walk.Room == MakuWalk.PastPathRoom => "North: Maku Road • South: Lynna Village",
             _ when _walk.Shutter is { DoorPassable: true } => "North shutter open • Walk around the block",
             _ when _walk.Shutter is not null => "Push the block north to open the shutter",
+            _ when _walk.FlyingEnemies is not null => "Keese • Flight preview",
             _ when _walk.IsPast && path => "South: Maku Road entrance",
             _ when _walk.IsPast => "North: Maku Road entrance",
             _ when _walk.Room == MakuWalk.PathTopRoom => "North: Maku Tree • South: Maku Road",

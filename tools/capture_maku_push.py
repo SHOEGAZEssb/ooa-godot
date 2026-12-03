@@ -49,7 +49,11 @@ def capture(rom, symbols, room=9, verify_reward_route=False):
         if boot:
             def start(_):
                 write("wLinkObjectIndex", 0xd0)
-                write("wcc05", 1)
+                write("wcc05", 3 if room == 0x0a else 1)
+                if room == 0x0a:
+                    memory[0xff94], memory[0xff95] = 0x5a, 0x71
+                    write("wScrollMode", 8)
+                    write("wScreenTransitionDirection", 0)
                 write("wActiveGroup", 4)
                 write("wActiveRoom", room)
                 write("wMakuTreeState", 4)
@@ -215,7 +219,8 @@ def capture(rom, symbols, room=9, verify_reward_route=False):
             ("loadTilesetData", 0), ("loadTilesetGraphics", 0), ("loadDungeonLayout", 0),
             ("loadTilesetAndRoomLayout", 0), ("loadRoomCollisions", 0), ("generateVramTilesWithRoomChanges", 0),
             ("initializeRoomBoundaryAndLoadAnimations", 0), ("initializeRoom", 0), boot=True)
-        facing, x, y = {9: (1, 0x96, 0x28), 8: (0, 0xb8, 0x58), 0x0c: (0, 0x78, 0xa6)}[room]
+        facing, x, y = {9: (1, 0x96, 0x28), 8: (0, 0xb8, 0x58), 0x0c: (0, 0x78, 0xa6),
+                        0x0a: (0, 0x78, 0xa6)}[room]
         for field, value in (("enabled", 1), ("state", 1), ("direction", facing), ("yh", y), ("xh", x),
                              ("collisionType", 0xc1), ("visible", 0x80),
                              ("collisionRadiusY", 6), ("collisionRadiusX", 6)):
@@ -237,6 +242,30 @@ def capture(rom, symbols, room=9, verify_reward_route=False):
                 ("updateParts", 0), ("loadLinkAndCompanionAnimationFrame", 0), ("updateChangedTileQueue", 0))
             if check_warp:
                 run(("func_60e9", 0))
+
+        if room == 0x0a:
+            slots = [slot for slot in range(0xd080, 0xe000, 0x100)
+                     if memory[1, slot] and memory[1, slot+1] == 0x32]
+            positions = [(memory[1, slot+13], memory[1, slot+11]) for slot in slots]
+            if positions != [(0x88, 0x48), (0x18, 0x28), (0x48, 0x68)]:
+                raise RuntimeError(f"Native Keese placement changed: {positions}.")
+            artwork, trace = [], bytearray()
+            for tick in range(650):
+                control(tick & 255, 0)
+                trace.extend((memory[0xff94], memory[0xff95]))
+                for slot in slots:
+                    trace.extend(memory[1, slot+10:slot+14])
+                    trace.extend(memory[1, slot+i] for i in (4, 6, 9, 0x1e, 0x20))
+                if tick in (0, 32):
+                    visibility = [memory[1, slot+0x1a] for slot in slots[1:]]
+                    for slot in slots[1:]:
+                        memory[1, slot+0x1a] = 0
+                    artwork.append(picture(memory[1, slots[0]+13], memory[1, slots[0]+11]))
+                    for slot, previous in zip(slots[1:], visibility):
+                        memory[1, slot+0x1a] = previous
+            print("Native Keese trace SHA-256:", sha256(trace).hexdigest())
+            print("Native Keese art SHA-256:", sha256(b"".join(artwork)).hexdigest())
+            return b"ORKE" + bytes((1, 4, room)) + b"".join(artwork) + trace
 
         if room == 0x0c:
             indices = (0x47, 0x37, 7)
@@ -357,9 +386,10 @@ def main():
         pack = capture(rom, symbols, verify_reward_route=args.verify_reward_route)
         north = capture(rom, symbols, room=8)
         shutter = capture(rom, symbols, room=0x0c)
+        keese = capture(rom, symbols, room=0x0a)
     args.output.mkdir(parents=True, exist_ok=True)
     for name, content in (("ages-maku-push.orpb", pack), ("ages-maku-push-north.ornp", north),
-                          ("ages-maku-shutter.orgw", shutter)):
+                          ("ages-maku-shutter.orgw", shutter), ("ages-keese.orke", keese)):
         target = args.output / name
         temporary = target.with_suffix(".tmp")
         temporary.write_bytes(content)

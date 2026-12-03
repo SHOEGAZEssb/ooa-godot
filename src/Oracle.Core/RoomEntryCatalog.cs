@@ -6,14 +6,16 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 8;
+    private const byte Version = 9;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
     private readonly Dictionary<byte, BlockShutterRule> _blockShutters;
+    private readonly RandomEnemyRule[] _randomEnemies;
 
     public RoomEntryCatalog(Game game, ReadOnlySpan<byte> offsets, IEnumerable<TilesetFields> choices,
-        ReadOnlySpan<byte> makuFloors = default, IEnumerable<BlockShutterRule>? blockShutters = null)
+        ReadOnlySpan<byte> makuFloors = default, IEnumerable<BlockShutterRule>? blockShutters = null,
+        IEnumerable<RandomEnemyRule>? randomEnemies = null)
     {
         Game = game;
         var (offsetCount, choiceCount) = Shape(game);
@@ -21,6 +23,7 @@ public sealed class RoomEntryCatalog
         _choices = choices.ToArray();
         _makuFloors = makuFloors.ToArray();
         _blockShutters = (blockShutters ?? []).ToDictionary(rule => rule.Room);
+        _randomEnemies = randomEnemies?.ToArray() ?? [];
         if (_offsets.Length != offsetCount || _choices.Length != choiceCount ||
             _makuFloors.Length != FloorBytes(game) || _choices.Any(x => x.LayoutGroup >= LayoutPack.GroupCount(game)))
             throw new InvalidDataException($"{game}: invalid entrance catalog dimensions or layout group.");
@@ -31,6 +34,10 @@ public sealed class RoomEntryCatalog
     /// <summary>Find the imported setup for a floor-block-controlled shutter.</summary>
     public BlockShutterRule? BlockShutterFor(byte room)
         => _blockShutters.TryGetValue(room, out var setup) ? setup : null;
+
+    /// <summary>Read the native random-enemy setups for a room, in object order.</summary>
+    public IEnumerable<RandomEnemyRule> RandomEnemiesIn(byte room)
+        => _randomEnemies.Where(rule => rule.Room == room);
 
     /// <summary>Resolve the present Maku Tree entrance at logical address $0038.</summary>
     public RoomEntry MakuTree(bool rescued, bool swapLayoutGroup = false)
@@ -151,6 +158,14 @@ public sealed class RoomEntryCatalog
             writer.Write(rule.ClosedDoor);
             writer.Write(rule.OpenDoor);
         }
+        writer.Write(checked((byte)_randomEnemies.Length));
+        foreach (var rule in _randomEnemies)
+        {
+            writer.Write(rule.Room);
+            writer.Write(rule.Flags);
+            writer.Write(rule.Enemy);
+            writer.Write(rule.Subtype);
+        }
     }
 
     public static RoomEntryCatalog Read(Stream source, Game expectedGame)
@@ -181,10 +196,21 @@ public sealed class RoomEntryCatalog
                 throw new InvalidDataException("Invalid block destination.");
             shutters[index] = new BlockShutterRule(values[0], push, values[5], values[6], values[7], values[8], values[9]);
         }
+        var enemyCount = source.ReadByte();
+        if (enemyCount < 0)
+            throw new InvalidDataException("Missing random-enemy records.");
+        var enemies = new RandomEnemyRule[enemyCount];
+        for (var index = 0; index < enemyCount; index++)
+        {
+            var values = reader.ReadBytes(4);
+            if (values.Length != 4 || (values[1] >> 5) == 0)
+                throw new InvalidDataException("Invalid random-enemy rule.");
+            enemies[index] = new RandomEnemyRule(values[0], values[1], values[2], values[3]);
+        }
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
 
-        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters);
+        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies);
     }
 
     private void RequireGame(Game expected)

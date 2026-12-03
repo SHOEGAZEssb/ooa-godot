@@ -101,11 +101,17 @@ internal static class CompiledEntranceData
             var push = new BlockPushRule((roomObjects[3] & 0xf0) | (roomObjects[4] >> 4),
                 (ScreenEdge)(interactionTile[1] >> 4), pushable[1], pushable[2]);
             var shutter = new BlockShutterRule(0x0c, push, pushable[0], 0xa0, roomObjects[7], doorTiles[1], doorTiles[0]);
+            // The object-pointer target supplies flags, enemy ID, then subtype.
+            // $64 is the flags byte (three actors, solidity ignored), not the ID.
+            var enemy = rom.AsSpan(0x48766, 5);
+            if (!enemy.SequenceEqual(new byte[] { 0xf6, 0x64, 0x32, 0, 0xfe }))
+                throw new InvalidDataException("Ages: unexpected Keese placement record.");
+            var randomEnemy = new RandomEnemyRule(0x0a, enemy[1], enemy[2], enemy[3]);
             return new RoomEntryCatalog(game, [],
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter]);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter], [randomEnemy]);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.

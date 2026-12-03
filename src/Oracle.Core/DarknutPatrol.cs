@@ -5,7 +5,7 @@ public sealed class DarknutPatrol
 {
     private readonly DarknutMotion _motion;
     private readonly RoomCollision _room;
-    private ushort _rng;
+    private readonly OracleRandom _rng;
     private bool _justStruck;
     private int _swordProtection;
     private int? _queuedSwordAngle;
@@ -15,7 +15,7 @@ public sealed class DarknutPatrol
         _motion = motion;
         _room = room;
         Position = new WalkingPosition((ushort)(spawn.X << 8), (ushort)(spawn.Y << 8));
-        _rng = seed;
+        _rng = new OracleRandom(seed);
         Health = startingHealth ?? motion.InitialHealth;
     }
 
@@ -27,7 +27,7 @@ public sealed class DarknutPatrol
     public int PoseTicks { get; private set; } = 1;
     public int Countdown { get; private set; }
     public int ChaseCooldown { get; private set; }
-    public ushort RngState => _rng;
+    public ushort RngState => _rng.State;
     public int Health { get; private set; }
     public int Protection { get; private set; }
     public int KnockbackTicks { get; private set; }
@@ -157,9 +157,9 @@ public sealed class DarknutPatrol
             case 0:
                 // The room's item-drop producer and Darknut each draw once in
                 // enemyStandardUpdate before the Darknut chooses its heading.
-                NextRandom();
-                NextRandom();
-                Angle = NextRandom().Output & 0x18;
+                _rng.Next();
+                _rng.Next();
+                Angle = _rng.Next().Output & 0x18;
                 FaceAngle();
                 State = 8;
                 Countdown = 1;
@@ -198,10 +198,10 @@ public sealed class DarknutPatrol
         Countdown = (Countdown - 1) & 255;
         if (Countdown == 0)
         {
-            var random = NextRandom();
+            var random = _rng.Next();
             Countdown = 80 + (random.High & 63);
             Angle = (random.Low & 7) == 0 ? (_motion.AngleToward(Position, link) + 4) & 24
-                : NextRandom().Output & 24;
+                : _rng.Next().Output & 24;
             FaceAngle();
             return;
         }
@@ -277,14 +277,5 @@ public sealed class DarknutPatrol
             Frame ^= 1;
             PoseTicks = 12;
         }
-    }
-
-    private (int Output, int High, int Low) NextRandom()
-    {
-        var triple = unchecked((ushort)(_rng * 3));
-        var high = triple >> 8;
-        var output = (high + (_rng & 255)) & 255;
-        _rng = (ushort)((high << 8) | output);
-        return (output, high, triple & 255);
     }
 }

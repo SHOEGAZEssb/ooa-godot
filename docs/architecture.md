@@ -82,7 +82,7 @@ write existing application save locations during development.
 
 ## Representative room admission
 
-The version 8 `ORAD` pack covers representative logical entrances: Ages
+The version 9 `ORAD` pack covers representative logical entrances: Ages
 `$0038` (Maku Tree rescue/layout-swap) and Seasons `$0014` (first Temple
 Remains screen, four seasons, with/without lava), plus the Ages Lynna City
 neighbor, the first Maku Path interior, and Seasons spring destinations. The adapter still accepts
@@ -219,8 +219,16 @@ push direction and replacement tiles from the original block tables. No
 room class is needed to connect those mechanics. The shutter draws the
 open tile first, then clears its collision six updates later. The native
 250-tick proof also needs the detour around the settled block; the 517-tick
-Godot replay goes from Lynna Village into `$040a`. That room's enemies
-and the west link to `$0409` are not yet in this preview.
+Godot replay goes from Lynna Village into `$040a`.
+
+The native random-enemy object record there has flags `$64` and enemy ID
+`$32`: three ordinary Keese, not fixed actor placements. One room RNG
+drives their shuffled placement and flight in slot order. The exact RNG
+primitive is also used by the Darknut. Tests compare all three actors
+over 650 updates: seeded admission, 8.8 coordinates, flight angle,
+timers, rest/deceleration, boundary reflection, and sprite poses.
+The preview uses a known seed and does not yet resolve Keese contact,
+combat, or the west key door.
 
 
 ## Dry side-view movement
