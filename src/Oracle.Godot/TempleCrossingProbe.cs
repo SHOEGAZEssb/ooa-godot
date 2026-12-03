@@ -74,6 +74,7 @@ public partial class TempleCrossingProbe : Node2D
         var crossings = _walk.CompletedCrossings;
         var previousPitPhase = _walk.Pit.Phase;
         var wasPushing = _pose.Pushing;
+        var wasOnStairs = _walk.OnStairs;
         _walk.Tick(buttons);
         if (_walk.Pit.Phase == PitPhase.Recovering)
             _pose.Reset(_entranceFacing);
@@ -81,6 +82,8 @@ public partial class TempleCrossingProbe : Node2D
             _pose.Tick(_walk.PoseAngle, _walk.ControlsLocked, buttons, _walk.AdjacentWalls);
         if (_walk.Pit.Phase != previousPitPhase)
             GD.Print($"TEMPLE_PIT phase={_walk.Pit.Phase} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4} health={_walk.Pit.Health}");
+        if (wasOnStairs != _walk.OnStairs)
+            GD.Print($"TEMPLE_STAIRS on={_walk.OnStairs} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4}");
         if (wasPushing != _pose.Pushing)
             GD.Print($"TEMPLE_PUSH pushing={_pose.Pushing} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4}");
         if (_walk.CompletedCrossings != crossings)
@@ -131,6 +134,7 @@ public partial class TempleCrossingProbe : Node2D
             : _walk.Pit.Phase is PitPhase.Hidden or PitPhase.Recovering ? "Returning to the room entrance"
             : _walk.Pit.Health == 0 ? "Out of health • restart this preview"
             : _pose.Pushing ? "Pushing against the wall"
+            : _walk.OnStairs ? "Walking on the stairs"
             : _walk.CompletedCrossings == 0 ? "Arrow keys / D-pad • cross the east edge"
             : $"Crossings: {_walk.CompletedCrossings} • x=${_walk.Position.X:x4}, y=${_walk.Position.Y:x4}";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"Seasons • Temple Remains • $00{_walk.Room:x2}", fontSize: 12);

@@ -8,10 +8,12 @@ public sealed class RoomTerrain
     private RoomTerrain(byte[] capture) => _capture = capture;
 
     /// <summary>Link checks the tile five pixels below his origin.</summary>
-    internal static int TileUnder(WalkingPosition position)
-        => ((((position.Y >> 8) + 5) & 0xf0) | (position.X >> 12));
+    internal static int TileUnder(WalkingPosition position) => TileAt(position, yOffset: 5);
 
-    internal bool IsPitAt(int tile) => (uint)tile < 192 && _capture[12 + tile] == 1;
+    internal static int TileAt(WalkingPosition position, int yOffset = 0)
+        => (((position.Y >> 8) + yOffset) & 0xf0) | (position.X >> 12);
+
+    internal LinkTerrain At(int tile) => (uint)tile < 192 ? (LinkTerrain)_capture[12 + tile] : LinkTerrain.Normal;
 
     public static RoomTerrain Read(Stream source, Game game, RoomEntry entry)
     {
@@ -34,4 +36,12 @@ public sealed class RoomTerrain
             throw new InvalidDataException("Room terrain does not match the resolved entrance.");
         return new RoomTerrain(bytes);
     }
+}
+
+
+internal enum LinkTerrain : byte
+{
+    Normal = 0,
+    Pit = 1,
+    Stairs = 6,
 }

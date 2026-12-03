@@ -105,7 +105,7 @@ The caller supplies the angle and collision bytes. It does not own input
 decoding, terrain-dependent speed, special collisions, animation, actors
 or screen transfers. Unsupported sampled collision bytes are refused.
 
-The `ORWK` v4 pack contains magic/version/game, the 32 direction masks,
+The `ORWK` v5 pack contains magic/version/game, the 32 direction masks,
 32 slide hints, input and probe tables, and 32 little-endian pairs of Y and X offsets per supported speed. The importer
 reads from the pinned compiled tables and shares ROM validation with the
 entrance importer. The PyBoy oracle calls the native speed, wall and position
@@ -149,3 +149,12 @@ centers the fall, and uses the last room entrance for the return. The ROM
 trace checks 166 ticks including damage, the control lock, and backing out
 during a second approach. CGB recovery palette flashing and warp pits are
 outside this slice.
+
+
+## Ordinary stairs
+
+The spring Temple Remains west-room staircase is terrain type `$06`, not a
+warp tile. The same Y+5 terrain sample selects the native half-speed movement
+table while preserving normal directional probes. A 191-tick native trace
+covers approach, descent, idle on flat ground, and ascent; its 62 stair ticks
+use the slower table. Warp stairs and ladders are separate behaviors.

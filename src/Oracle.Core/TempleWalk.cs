@@ -19,6 +19,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
     public TemplePit Pit { get; } = new(Start);
     public byte PoseAngle { get; private set; } = 0xff;
     public bool ControlsLocked { get; private set; }
+    public bool OnStairs { get; private set; }
     public byte AdjacentWalls { get; private set; }
     public byte AngleFor(DPad buttons) => walking.AngleFor(buttons);
     public int CompletedCrossings { get; private set; }
@@ -34,6 +35,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
     {
         PoseAngle = AngleFor(buttons);
         ControlsLocked = _scroll is not null || Pit.Phase != PitPhase.None;
+        OnStairs = false;
         if (_scroll is { } direction)
         {
             _frame = TempleScroll.AtTick(_scrollStart, ++_scrollTick, direction);
@@ -57,8 +59,9 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
 
         var terrain = Room == WestRoom ? westTerrain : eastTerrain;
         var tile = RoomTerrain.TileUnder(Position);
-        var overPit = terrain?.IsPitAt(tile) == true;
-        if (overPit)
+        var surface = terrain?.At(tile) ?? LinkTerrain.Normal;
+        OnStairs = surface == LinkTerrain.Stairs;
+        if (surface == LinkTerrain.Pit)
             Position = Pit.Pull(Position, tile);
         else
             Pit.LeavePit();
@@ -69,11 +72,12 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
         if ((angle & 0x80) != 0 || Pit.TicksOverPit >= 16)
             return;
 
-        var moved = overPit ? walking.StepOverPit(Position, angle, AdjacentWalls)
-            : walking.StepWithMask(Position, angle, AdjacentWalls);
+        var moved = walking.StepOnTerrain(Position, angle, AdjacentWalls, surface);
         var edge = RoomBoundary.Check(Game.Seasons, Room, large: false, outdoors: true, moved.Position, angle, delay: 0);
+        // The feet switch speed before the center clears the stair tile.
         if (!GroundWalking.IsOrdinaryGround(edge.Position, collision) &&
-            terrain?.IsPitAt(RoomTerrain.TileUnder(edge.Position)) != true)
+            terrain?.At(RoomTerrain.TileUnder(edge.Position)) != LinkTerrain.Pit &&
+            terrain?.At(RoomTerrain.TileAt(edge.Position)) != LinkTerrain.Stairs)
             return;
 
         Position = edge.Position;

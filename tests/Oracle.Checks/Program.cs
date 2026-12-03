@@ -2,9 +2,9 @@ using Oracle.Core;
 using System.Security.Cryptography;
 
 var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
-if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit")))
+if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs")))
 {
-    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit]");
+    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs]");
     return 2;
 }
 
@@ -173,20 +173,7 @@ if (flags.Contains("--temple-pit"))
     }));
     checks.Add(("Ordinary pit pull, fall, damage, recovery and early escape match 166 native ticks", () =>
     {
-        var directory = args[0];
-        var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(directory, "seasons.orad")), Game.Seasons);
-        using var walking = File.OpenRead(Path.Combine(directory, "seasons.orwk"));
-        using var west = File.OpenRead(Path.Combine(directory, "seasons-collision-0.orcl"));
-        using var east = File.OpenRead(Path.Combine(directory, "seasons-collision-8.orcl"));
-        using var westTerrain = File.OpenRead(Path.Combine(directory, "seasons-terrain-0.ortr"));
-        using var eastTerrain = File.OpenRead(Path.Combine(directory, "seasons-terrain-8.ortr"));
-        var start = catalog.TempleRemains(Season.Spring, lava: false);
-        var destination = catalog.TempleRemainsEast();
-        var walk = new TempleWalk(GroundWalking.Read(walking, Game.Seasons),
-            RoomCollision.Read(west, Game.Seasons, start),
-            RoomCollision.Read(east, Game.Seasons, destination),
-            RoomTerrain.Read(westTerrain, Game.Seasons, start),
-            RoomTerrain.Read(eastTerrain, Game.Seasons, destination));
+        var walk = LoadTempleWithTerrain(args[0]);
         for (var tick = 0; tick < 52; tick++)
             walk.Tick(DPad.Right);
         Equal(TempleWalk.EastRoom, walk.Room);
@@ -206,6 +193,34 @@ if (flags.Contains("--temple-pit"))
                 (byte)pit.TicksOverPit, (byte)(pit.Phase == PitPhase.Falling ? pit.FallFrame : 0), (byte)pit.Health]);
         }
         Equal("069dc877896f271ee8cf8a6e751033d831624cfdba2d36377a701c8b78e9bfc9",
+            Convert.ToHexString(SHA256.HashData(actual.ToArray())).ToLowerInvariant());
+    }));
+}
+
+if (flags.Contains("--temple-stairs"))
+{
+    checks.Add(("Temple Remains stairs match 62 slowed ticks and full two-way route", () =>
+    {
+        var walk = LoadTempleWithTerrain(args[0]);
+        (DPad Buttons, int Ticks)[] input =
+        [
+            (DPad.Left, 46), (DPad.Down, 71), (DPad.None, 3), (DPad.Up, 71),
+        ];
+        var actual = new List<byte>();
+        var stairTicks = 0;
+        foreach (var (buttons, ticks) in input)
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            walk.Tick(buttons);
+            var (x, y) = walk.Position;
+            actual.AddRange([(byte)y, (byte)(y >> 8), (byte)x, (byte)(x >> 8),
+                walk.OnStairs ? (byte)6 : (byte)0, walk.AdjacentWalls]);
+            if (walk.OnStairs)
+                stairTicks++;
+        }
+        Equal(62, stairTicks);
+        Equal(TempleWalk.WestRoom, walk.Room);
+        Equal("30d545f89f85385d5b48d5dbd0a2ec754203907bc8d1bae385a9cbd0af718750",
             Convert.ToHexString(SHA256.HashData(actual.ToArray())).ToLowerInvariant());
     }));
 }
@@ -634,6 +649,23 @@ foreach (var (name, check) in checks)
 
 Console.WriteLine($"{checks.Count - failures}/{checks.Count} checks passed");
 return failures == 0 ? 0 : 1;
+
+static TempleWalk LoadTempleWithTerrain(string directory)
+{
+    var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(directory, "seasons.orad")), Game.Seasons);
+    using var walking = File.OpenRead(Path.Combine(directory, "seasons.orwk"));
+    using var west = File.OpenRead(Path.Combine(directory, "seasons-collision-0.orcl"));
+    using var east = File.OpenRead(Path.Combine(directory, "seasons-collision-8.orcl"));
+    using var westTerrain = File.OpenRead(Path.Combine(directory, "seasons-terrain-0.ortr"));
+    using var eastTerrain = File.OpenRead(Path.Combine(directory, "seasons-terrain-8.ortr"));
+    var start = catalog.TempleRemains(Season.Spring, lava: false);
+    var destination = catalog.TempleRemainsEast();
+    return new TempleWalk(GroundWalking.Read(walking, Game.Seasons),
+        RoomCollision.Read(west, Game.Seasons, start),
+        RoomCollision.Read(east, Game.Seasons, destination),
+        RoomTerrain.Read(westTerrain, Game.Seasons, start),
+        RoomTerrain.Read(eastTerrain, Game.Seasons, destination));
+}
 
 static void CheckPack(byte[] bytes, Game game, int count, string sha256)
 {

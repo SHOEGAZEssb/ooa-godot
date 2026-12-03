@@ -18,7 +18,7 @@ internal static class CompiledWalkingData
         // updateLinkSpeed_standard picks entry 4 for normal, unboosted ground.
         using var pack = new MemoryStream();
         pack.Write("ORWK"u8);
-        pack.WriteByte(4);
+        pack.WriteByte(5);
         pack.WriteByte((byte)game);
         pack.Write(rom.AsSpan(walls, 32));
         pack.Write(rom.AsSpan(slide, 32));
@@ -28,8 +28,9 @@ internal static class CompiledWalkingData
         // On these builds the last index falls through to $af, also a stop angle.
         pack.Write(rom.AsSpan(directions, 16));
         pack.Write(rom.AsSpan(collisionStripes, 16));
-        // Entry 2 applies while Link can still steer over an ordinary pit.
+        // The slow entries apply to pits and ordinary slopes/stairs.
         WriteOffsets(pack, rom, rom[speedRow + 2]);
+        WriteOffsets(pack, rom, rom[speedRow + 3]);
         return pack.ToArray();
     }
     private static void WriteOffsets(Stream pack, byte[] rom, byte speed)

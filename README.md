@@ -120,15 +120,18 @@ In the preview, hold right to leave Seasons room `$0014`, then hold left in
 preview shows native ordinary Link idle, walking and wall-pushing poses.
 Hold Up from the initial position to push against the north wall. Keep holding
 Right after the crossing to enter an ordinary pit, or turn back quickly to
-escape the pull. A fall damages Link and returns him to the room entrance.
+escape the pull. A fall damages Link and returns him to the room entrance. The staircase in
+the west room can be climbed in both directions. Link slows on the steps
+and stays in the same room.
 Warp pits, recovery palette flashing, the game-over scene, movable blocks,
 items, other actors and non-spring variants are not implemented here.
 
 ```sh
 python3 tools/capture_link_walk.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
 python3 tests/trace_temple_crossing.py /path/to/seasons.gbc
-python3 tests/trace_temple_pit.py /path/to/seasons.gbc
-dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --temple-crossing --link-walk --temple-pit
+python3 tests/trace_temple_terrain.py /path/to/seasons.gbc
+python3 tests/trace_temple_terrain.py /path/to/seasons.gbc --stairs
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --temple-crossing --link-walk --temple-pit --temple-stairs
 godot --headless --path src/Oracle.Godot -- --game=seasons --check-temple-crossing
 godot --path src/Oracle.Godot -- --game=seasons --temple-crossing
 ```
