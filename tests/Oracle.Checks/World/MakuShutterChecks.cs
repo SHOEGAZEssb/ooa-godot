@@ -22,8 +22,42 @@ internal static class MakuShutterChecks
         Require(rule.Room == 0x0c && rule.Push.Source == 0x47 && rule.Destination == 0x37 &&
             rule.Direction == ScreenEdge.Up && rule.DoorTile == 7 &&
             entries.BlockShutterFor(0x0d) is null, "Wrong original room composition.");
-        var room = new BlockShutter(GroundWalking.Read(walkingPack, Game.Ages),
-            RoomCollision.Read(collisionPack, Game.Ages, entry), RoomTerrain.Read(terrainPack, Game.Ages, entry),
+        using var nativeObjects = Open("ages.orob");
+        using var nativeDoorRules = Open("ages.ores");
+        using var layouts = Open("ages.orly");
+        using var eastPack = Open("ages.orst");
+        using var warpPack = Open("ages.orwp");
+        using var actorPack = Open("ages.orfl");
+        const Game game = Game.Ages;
+        var objects = RoomObjectCatalog.Read(nativeObjects, game);
+        var doors = EnemyShutterRules.Read(nativeDoorRules);
+        var layout = LayoutPack.Read(layouts, game).Get(entry.Layout);
+        var address = new LayoutAddress(4, entry.Layout.Index);
+        var records = objects.Select(address.Group, address.Index).ToArray();
+        var binding = objects.InitialBlockShutterTrigger(address, layout);
+        Require(binding is { Placement.Tile: 0x47, Placement.ReleaseThreshold: 1 } &&
+            doors.In(address, records).Single().Tile == rule.DoorTile &&
+            objects.InitialBlockShutterTrigger(new(4, 6), layout) is null,
+            "The native block and shutter records did not resolve through the shared admission.");
+        var walking = GroundWalking.Read(walkingPack, game);
+        var collision = RoomCollision.Read(collisionPack, game, entry);
+        var terrain = RoomTerrain.Read(terrainPack, game, entry);
+        var ground = new LogicalRoomGround(address, entry.Tileset, collision, terrain)
+        {
+            DungeonIndex = (byte)(entry.Tileset.DungeonAndCollision & 15),
+        };
+        var walk = new LogicalRoomWalk(walking, OverworldEdges.Read(eastPack, game), WarpCatalog.Read(warpPack, game), _ => null,
+            ground, new WalkingPosition(0x7800, 0xa600));
+        walk.EnableGroundEffects(initialFacing: 0);
+        walk.EnableDungeonDoors(_ => new([], entries.EntryShuttersIn(layout).ToArray(), doors.In(address, records).ToArray(),
+            EnemyCountIsPartial: true));
+        walk.EnableFloorBlocks(_ => new(entries.FloorBlocksIn(layout).ToArray(),
+            objects.BlockGatesIn(address).Select(gate => (int)gate.Tile).ToHashSet(), binding));
+        var motion = ActorMotion.Read(actorPack, game);
+        walk.EnableEnemies((_, edge, defeated) => RoomEnemyActors.Admit(address, records, motion, collision,
+            new OracleRandom(0x715a), edge, defeated), default, ScreenEdge.Up);
+
+        var room = new BlockShutter(walking, collision, terrain,
             new WalkingPosition(0x7800, 0xa600), facing: 0, rule);
         for (var tick = 0; tick < ShutterCapture.FrameCount; tick++)
         {
@@ -34,8 +68,16 @@ internal static class MakuShutterChecks
                 room.SourceMetatile, room.DestinationMetatile, room.DoorMetatile,
                 room.Collisions[rule.DoorTile], room.EnemyGate, (byte)(room.Movement.EdgeRequest == ScreenEdge.Up ? 1 : 0)];
             Require(frame[1..].SequenceEqual(actual), $"Native north shutter at tick {tick + 1} differs.");
+            walk.Tick((DPad)frame[0]);
+            var (logicalX, logicalY) = walk.Position;
+            ReadOnlySpan<byte> admitted = [(byte)logicalY, (byte)(logicalY >> 8), (byte)logicalX, (byte)(logicalX >> 8),
+                Metatile(rule.Push.Source), Metatile(rule.Destination), Metatile(rule.DoorTile),
+                walk.Collisions[rule.DoorTile], (byte)(walk.RoomEnemyCount ?? 255)];
+            Require(frame[1..^1].SequenceEqual(admitted),
+                $"Shared room trigger at update {tick + 1}: expected {Convert.ToHexString(frame[1..^1])}, got {Convert.ToHexString(admitted)}.");
         }
 
+        byte Metatile(int tile) => walk.ChangedTiles.GetValueOrDefault(tile, layout.TileAt(tile & 15, tile >> 4));
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
     }
 

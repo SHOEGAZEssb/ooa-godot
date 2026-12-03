@@ -24,3 +24,23 @@ internal sealed class PushBlockTrigger(int releaseThreshold = 1)
             SincePush++;
     }
 }
+
+/// <summary>One ordinary push trigger with its actual original layout metatile.</summary>
+public readonly record struct FloorBlockTriggerBinding(BlockGatePlacement Placement, byte InitialMetatile);
+
+/// <summary>Bind the native pseudo-enemy's appearance and input lock to the shared floor collection.</summary>
+internal sealed class FloorBlockTrigger(FloorBlockTriggerBinding binding, FloorBlockSet blocks, RoomTileState tiles)
+{
+    private readonly PushBlockTrigger _trigger = new(binding.Placement.ReleaseThreshold);
+    public byte EnemyCount => _trigger.EnemyCount;
+
+    public void Tick(int? realEnemyCount)
+    {
+        var tile = binding.Placement.Tile;
+        var wasLocked = _trigger.Locked;
+        _trigger.Observe(blocks.HasMovedFrom(tile), realEnemyCount ?? 256);
+        blocks.LockedBlock = _trigger.Locked ? tile : null;
+        if (_trigger.Locked != wasLocked)
+            tiles.Replace(tile, _trigger.SourceTile(binding.InitialMetatile), tiles.Collisions[tile]);
+    }
+}

@@ -95,9 +95,12 @@ by the bracelet fixture. The reserved actor collection runs in both
 the generic logical room and the story walker, without moving Link twice.
 Physical layout and native metatile tables supply each ordinary block's
 allowed directions and replacements. A native block trigger discovered
-in the room objects keeps its tile out of the free-push path until that
-trigger's behavior is admitted. The collection knows neither the
-staircase flag nor a warp destination.
+in the room objects keeps its tile out of the free-push path unless its
+room loads the matching controller. The ordinary one-trigger room with
+no other enemies uses the same block-trigger state in the generic engine
+and story walkthrough. It opens the combat shutter only after the
+block's native delay. Mixed producers and the separate staircase scripts
+are not admitted by this controller.
 
 `StairPuzzleWalk` receives the room's layout, block and trigger records rather
 than naming a particular room. `SideViewStairLink` resolves the descent and

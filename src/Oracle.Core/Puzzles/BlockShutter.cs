@@ -20,7 +20,7 @@ public readonly record struct BlockShutterRule(byte Room, BlockPushRule Push, by
 public sealed class BlockShutter
 {
     private readonly RoomTileState _tiles;
-    private readonly PushBlockTrigger _trigger = new();
+    private readonly FloorBlockTrigger _trigger;
     private readonly DungeonShutter _shutter;
 
     public BlockShutter(GroundWalking walking, RoomCollision room, RoomTerrain terrain,
@@ -30,12 +30,14 @@ public sealed class BlockShutter
         _tiles = new RoomTileState(room);
         _shutter = new DungeonShutter(_tiles, rule.DoorTile, rule.ClosedDoor, rule.OpenDoor);
         Movement = new PushBlockGround(walking, _tiles, rule.Room, entry, facing, rule.Push, terrain);
+        var binding = new FloorBlockTriggerBinding(new(rule.Room, (byte)rule.Push.Source, 1), rule.InitialSource);
+        _trigger = new(binding, Movement.Blocks, _tiles);
     }
 
     public BlockShutterRule Rule { get; }
     public PushBlockGround Movement { get; }
     public byte EnemyGate => _trigger.EnemyCount;
-    public byte SourceMetatile => _tiles.MetatileOr(Rule.Push.Source, _trigger.SourceTile(Rule.InitialSource));
+    public byte SourceMetatile => _tiles.MetatileOr(Rule.Push.Source, Rule.InitialSource);
     public byte DestinationMetatile => _tiles.MetatileOr(Rule.Destination, Rule.InitialDestination);
     public byte DoorMetatile => _tiles.MetatileOr(Rule.DoorTile, Rule.ClosedDoor);
     public bool DoorShowsOpen => _shutter.ShowingOpen;
@@ -45,7 +47,7 @@ public sealed class BlockShutter
     public void Tick(DPad input)
     {
         Movement.Tick(input);
-        _trigger.Observe(Movement.HasMoved);
+        _trigger.Tick(realEnemyCount: 0);
         _shutter.Tick();
         if (EnemyGate == 0)
             _shutter.StartOpen(delay: 11);

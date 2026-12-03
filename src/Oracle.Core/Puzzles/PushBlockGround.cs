@@ -20,6 +20,7 @@ public sealed class PushBlockGround(
     public byte Angle { get; internal set; } = 0xff;
     public byte Walls { get; private set; }
     public ScreenEdge? EdgeRequest { get; private set; }
+    internal FloorBlockSet Blocks => _blocks;
     internal int? LockedBlock { get => _blocks.LockedBlock; set => _blocks.LockedBlock = value; }
     public bool HasMovedFrom(int source) => _blocks.HasMovedFrom(source);
     internal bool SettledFrom(int source) => _blocks.SettledFrom(source);

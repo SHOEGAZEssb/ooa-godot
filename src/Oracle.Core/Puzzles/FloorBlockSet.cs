@@ -4,7 +4,8 @@ namespace Oracle.Core;
 public readonly record struct MovingFloorBlock(int Source, WalkingPosition Position);
 
 /// <summary>Native block metatiles and positions whose additional trigger has not been admitted.</summary>
-public sealed record FloorBlockAdmission(IReadOnlyList<BlockPushRule> Rules, IReadOnlySet<int>? HeldTiles = null);
+public sealed record FloorBlockAdmission(IReadOnlyList<BlockPushRule> Rules, IReadOnlySet<int>? HeldTiles = null,
+    FloorBlockTriggerBinding? Trigger = null);
 
 /// <summary>One room visit's ordinary floor blocks. Movement and scripts can share this collection.</summary>
 internal sealed class FloorBlockSet(RoomTileState room, RoomTerrain? terrain, IReadOnlyList<BlockPushRule> rules,

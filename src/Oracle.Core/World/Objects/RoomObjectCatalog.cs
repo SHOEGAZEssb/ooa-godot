@@ -57,8 +57,30 @@ public sealed class RoomObjectCatalog
     /// <summary>Find floor blocks controlled by a native pseudo-enemy trigger.</summary>
     public IEnumerable<BlockGatePlacement> BlockGatesIn(LayoutAddress room, byte mode = 0)
         => Select(room.Group, room.Index, mode)
-            .Where(record => record is { Kind: RoomObjectKind.PositionedInteraction, Id: 0x13 })
+            .Where(IsBlockTrigger)
             .Select(record => new BlockGatePlacement(room.Index, (byte)((record.Y & 0xf0) | (record.X >> 4)), record.Subtype));
+
+    /// <summary>Bind the ordinary zero-real-enemy case where one trigger runs before its combat shutters.</summary>
+    public FloorBlockTriggerBinding? InitialBlockShutterTrigger(LayoutAddress room, RoomLayout layout, byte mode = 0)
+    {
+        var records = Select(room.Group, room.Index, mode).ToArray();
+        var triggerIndex = Array.FindIndex(records, IsBlockTrigger);
+        var shutterIndex = Array.FindIndex(records, row => row is
+            { Kind: RoomObjectKind.PositionedInteraction, Id: 0x1e, Subtype: >= 8 and <= 11, X: 0, Y: < 0xb0 });
+        if (triggerIndex < 0 || shutterIndex <= triggerIndex || records.Count(IsBlockTrigger) != 1 ||
+            records.Any(row => row.Kind is RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or
+                RoomObjectKind.ParameterizedEnemy or RoomObjectKind.ItemDrop))
+            return null;
+
+        var trigger = records[triggerIndex];
+        var x = trigger.X >> 4;
+        var y = trigger.Y >> 4;
+        return trigger.Subtype == 1 && x < layout.Width && y < layout.Height
+            ? new(new(room.Index, (byte)(y * layout.Stride + x), trigger.Subtype), layout.TileAt(x, y)) : null;
+    }
+
+    private static bool IsBlockTrigger(RoomObjectRecord record)
+        => record is { Kind: RoomObjectKind.PositionedInteraction, Id: 0x13 };
 
     public void Write(Stream destination)
     {

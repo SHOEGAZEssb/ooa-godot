@@ -99,7 +99,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             if (_admit(room.Address) is not { } visual)
                 return null;
             var heldTiles = objects.BlockGatesIn(room.Address, mode).Select(gate => (int)gate.Tile).ToHashSet();
-            return new(rooms.FloorBlocksIn(visual.Layout).ToArray(), heldTiles);
+            return new(rooms.FloorBlocksIn(visual.Layout).ToArray(), heldTiles,
+                objects.InitialBlockShutterTrigger(room.Address, visual.Layout, mode));
         });
     }
 
@@ -259,6 +260,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var enteringDoorway = _walk.DoorwayActive;
         var priorPit = _walk.Pit?.Phase;
         var block = _walk.MovingBlock;
+        var gatesWereOpen = _walk.EnemyGates?.AllPassable == true;
         var latched = _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true;
         var alreadyScrolling = incoming is not null;
         var alive = _walk.Enemies?.Keese?.Actors.Count(actor => actor.Health > 0);
@@ -280,6 +282,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         var wasOpen = _walk.Chest?.IsOpen ?? false;
         var keys = _walk.DungeonItems.Keys.Count(_walk.Room.DungeonIndex);
         _walk.Tick(buttons, items, textClosed);
+        if (_walk.HasFloorTrigger && !gatesWereOpen && _walk.EnemyGates?.AllPassable == true)
+            GD.Print($"LOGICAL_ROOM_BLOCK_GATE_OPEN {_game} {room}");
         if (block is null && _walk.MovingBlock is { } sliding)
             GD.Print($"LOGICAL_ROOM_BLOCK_MOVING {_game} {room} tile={sliding.Source:x2}");
         if (block is not null && _walk.MovingBlock is null && room == _walk.Room.Address)
@@ -474,6 +478,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
+            : _walk.HasFloorTrigger ? (_walk.EnemyGates?.AllPassable == true ? "Shutter open" : "Push the block to open the shutter")
             : _walk.Chest is not null ? "Arrow keys / D-pad · Z: open chest"
             : _walk.KeyDoors is not null ? $"Arrow keys / D-pad • Small keys: {_walk.DungeonItems.Keys.Count(current.Dungeon)}"
             : _walk.Enemies?.EnemyCount is > 0 ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/12" : "Arrow keys / D-pad • movement preview";

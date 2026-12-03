@@ -40,6 +40,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private RoomTileState _tiles = new(initial.Collision);
     private Func<LogicalRoomGround, FloorBlockAdmission?>? _admitFloorBlocks;
     private FloorBlockSet? _floorBlocks;
+    private FloorBlockTrigger? _floorTrigger;
     private Func<LogicalRoomGround, RoomTileState, RoomRewardScripts>? _admitRewards;
     private RoomRewardScripts? _rewards;
     private Func<LogicalRoomGround, RoomChestAdmission?>? _admitChest;
@@ -78,6 +79,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public RoomEnemyActors? Enemies { get; private set; }
     public LinkRestrictions Restrictions => Enemies?.Restrictions ?? LinkRestrictions.None;
     public MovingFloorBlock? MovingBlock => _floorBlocks?.Moving;
+    public bool HasFloorTrigger => _floorTrigger is not null;
+    public int? RoomEnemyCount => _partialEnemyCount && _floorTrigger is null ? null
+        : Enemies?.EnemyCount + (_floorTrigger?.EnemyCount ?? 0);
     public ReadOnlySpan<byte> Collisions => _tiles.Collisions;
     public int TileRevision => _tiles.Revision;
     public IReadOnlyDictionary<int, byte> ChangedTiles => _tiles.ChangedTiles;
@@ -97,6 +101,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     {
         _doorSetup = setup;
         BindDoors(PrepareDoors(Room, _tiles, incoming, Position));
+        EnterFloorBlocks();
     }
 
     private void BindDoors(DoorVisit visit)
@@ -133,8 +138,21 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     }
 
     private void EnterFloorBlocks()
-        => _floorBlocks = Room.Large && !Room.Outdoors && _admitFloorBlocks?.Invoke(Room) is { Rules.Count: > 0 } setup
-            ? new(_tiles, Room.Terrain, setup.Rules, setup.HeldTiles) : null;
+    {
+        _floorBlocks = null;
+        _floorTrigger = null;
+        if (!Room.Large || Room.Outdoors || _admitFloorBlocks?.Invoke(Room) is not { Rules.Count: > 0 } setup)
+            return;
+        var trigger = setup.Trigger;
+        var held = setup.HeldTiles;
+        if (EnemyGates is null || trigger is { } recipe && !setup.Rules.Any(rule => rule.Source == recipe.Placement.Tile))
+            trigger = null;
+        if (trigger is { } actual && held is not null)
+            held = held.Where(tile => tile != actual.Placement.Tile).ToHashSet();
+        _floorBlocks = new(_tiles, Room.Terrain, setup.Rules, held);
+        if (trigger is { } bound)
+            _floorTrigger = new(bound, _floorBlocks, _tiles);
+    }
 
     /// <summary>Enable supported native tile warps wherever the room catalogs can admit their destination.</summary>
     public void EnableTileDoorways(WarpSurfaces surfaces, Func<LogicalRoomGround, RoomWarpTiles?> lookup)
@@ -473,10 +491,11 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
 
     private void TickEnemies(int frame, bool pressed, byte angle)
     {
+        _floorTrigger?.Tick(Enemies?.EnemyCount);
         if (EnemyGates is { } gates)
         {
             // Unknown producers still keep the native gate closed; never treat an incomplete count as cleared.
-            var count = _partialEnemyCount ? 1 : Enemies?.EnemyCount ?? 1;
+            var count = RoomEnemyCount ?? 1;
             if (gates.Tick(Position, _checkpoint, count) is { } checkpoint && checkpoint != _checkpoint)
             {
                 _checkpoint = checkpoint;
@@ -487,7 +506,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         Enemies?.RememberDefeats(_enemyMemory, Room.Address.Index);
         // Original interaction updates run after the enemies and before fresh hit events.
         if (_rewards is { } rewards)
-            RewardCues = rewards.Tick(Enemies?.EnemyCount, CollectedRoomFlags);
+            RewardCues = rewards.Tick(RoomEnemyCount, CollectedRoomFlags);
         if (Sword.Active && _swordArtwork is { } artwork)
             Enemies?.TrySword(artwork.BladeAt(Position, Facing, Sword.Phase), Position, _enemyBody);
         Enemies?.TryContact(_enemyBody, Vitality, Position);
