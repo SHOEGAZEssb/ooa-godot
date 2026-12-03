@@ -3,6 +3,22 @@ using Oracle.Core;
 
 internal static class MakuRoadChecks
 {
+    internal static void VerifyPastTree(string directory)
+    {
+        using var entryPack = File.OpenRead(Path.Combine(directory, "ages.orad"));
+        var catalog = RoomEntryCatalog.Read(entryPack, Game.Ages);
+        var room = catalog.PastMakuTree();
+        if (room.Layout != new LayoutAddress(2, 0x38) ||
+            !catalog.TileWarpsIn(4, 7).SequenceEqual([new(4, 7, 0x17, 1, 0x38, 0x52, 2)]) ||
+            !catalog.TileWarpsIn(1, 0x38).SequenceEqual([new(1, 0x38, 0x52, 4, 7, 0x17, 3)]))
+            throw new InvalidOperationException("The past Tree admission or its directional stair records changed.");
+        using var backgroundPack = File.OpenRead(Path.Combine(directory, "ages-bg-20.orbg"));
+        var background = RoomBackground.Read(backgroundPack, Game.Ages, room).RenderRgb();
+        if (!Convert.ToHexString(SHA256.HashData(background)).Equals(
+                "f675abe5986796d3ad62422364ea16a7f800f1a1482c3300a3659c7d5cb80afa", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The past Tree background must match the admitted CGB layout.");
+    }
+
     internal static void Verify(string directory, bool northDoor = false)
     {
         using var entryPack = Open("ages.orad");
@@ -25,7 +41,7 @@ internal static class MakuRoadChecks
         using var northernTerrain = Open($"ages-terrain-{northernRoom.Variant}.ortr");
         var route = new MakuWalk(walking, CollisionFor(tree), CollisionFor(town),
             RoomTerrain.Read(terrain, Game.Ages, town), rooms, RoomTerrain.Read(northernTerrain, Game.Ages, northernRoom),
-            floor: catalog.MakuRoadFloor());
+            floor: catalog.MakuRoadFloor(), tileWarps: catalog.TileWarpsIn);
         foreach (var (buttons, count) in new[]
         {
             (DPad.Down, 64), (DPad.Down, 90), (DPad.Left, 56), (DPad.Up, 42), (DPad.None, 30),

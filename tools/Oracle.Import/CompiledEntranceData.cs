@@ -33,11 +33,35 @@ internal static class CompiledEntranceData
 
             // The upper Maku Road doorway returns to the present tree;
             // standing on the tree's floor doorway leads back to $0401.
-            if (!rom.AsSpan(0x13af6, 4).SequenceEqual(new byte[] { 0, 1, 0x26, 4 }) ||
-                !rom.AsSpan(0x12fdd, 3).SequenceEqual(new byte[] { 0x38, 0x52, 1 }) ||
-                !rom.AsSpan(0x136ee, 4).SequenceEqual(new byte[] { 0, 0x52, 0x0a, 0x44 }) ||
-                !rom.AsSpan(0x132fb, 3).SequenceEqual(new byte[] { 1, 7, 1 }))
+            var presentStair = rom.AsSpan(0x13af6, 4);
+            var presentTree = rom.AsSpan(0x12fdd, 3);
+            var presentReturn = rom.AsSpan(0x136ee, 4);
+            var presentDungeon = rom.AsSpan(0x132fb, 3);
+            if (!presentStair.SequenceEqual(new byte[] { 0, 1, 0x26, 4 }) ||
+                !presentTree.SequenceEqual(new byte[] { 0x38, 0x52, 1 }) ||
+                !presentReturn.SequenceEqual(new byte[] { 0, 0x52, 0x0a, 0x44 }) ||
+                !presentDungeon.SequenceEqual(new byte[] { 1, 7, 1 }))
                 throw new InvalidDataException("Ages: unexpected north Maku Road doorway records.");
+
+            // Past-tree stairs use the standard room warp records in both directions.
+            var pastStair = rom.AsSpan(0x13af2, 4);
+            var pastTree = rom.AsSpan(0x130a9, 3);
+            var treeStair = rom.AsSpan(0x13732, 4);
+            var dungeonStair = rom.AsSpan(0x132f8, 3);
+            var facingOnStair = rom.AsSpan(0x14a96, 2);
+            if (!pastStair.SequenceEqual(new byte[] { 0, 7, 0x1d, 0x14 }) ||
+                !pastTree.SequenceEqual(new byte[] { 0x38, 0x52, 1 }) ||
+                !treeStair.SequenceEqual(new byte[] { 0, 0x38, 9, 0x42 }) ||
+                !dungeonStair.SequenceEqual(new byte[] { 7, 0x17, 1 }) ||
+                !facingOnStair.SequenceEqual(new byte[] { 0x44, 3 }))
+                throw new InvalidDataException("Ages: unexpected past Tree position warps.");
+            var positionWarps = new TileWarpPlacement[]
+            {
+                new(4, presentStair[1], presentDungeon[1], 0, presentTree[0], presentTree[1], 2),
+                new(0, presentTree[0], presentReturn[1], 4, presentDungeon[0], presentDungeon[1], 2),
+                new(4, pastStair[1], dungeonStair[1], 1, pastTree[0], pastTree[1], 2),
+                new(1, treeStair[1], pastTree[1], 4, dungeonStair[0], dungeonStair[1], facingOnStair[1]),
+            };
 
             // The dungeon00Layout column (pinned $01:4fce) admits the
             // four rooms of the rescued route, sharing one tileset.
@@ -228,7 +252,7 @@ internal static class CompiledEntranceData
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests, keyDoorTiles, [westStairs], positioned, [boneGate], [groundHeart]);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests, keyDoorTiles, [westStairs], positioned, [boneGate], [groundHeart], positionWarps);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.

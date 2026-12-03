@@ -17,7 +17,7 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False, connected_reward=False, north_switch=False, stalfos=False, stalfos_sword=False, heart_piece=False):
+def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False, connected_reward=False, north_switch=False, stalfos=False, stalfos_sword=False, heart_piece=False, past_tree=False):
     past_gel_clear = past_gel_clear or chest_return is not None
     past_east = past_east or past_gel_sword or past_gel_clear
     past = past_doorway or past_interior or past_east
@@ -679,6 +679,81 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         temporary = target.with_suffix(".tmp")
         temporary.write_bytes(b"ORSE\x01" + records + east)
         temporary.replace(target)
+        if past_tree:
+            past_tree_route(pressure_proof)
+
+    def past_tree_route(pressure_proof):
+        write("wcc05", 3)
+        write("wScrollMode", 8)
+        run("setObjectsEnabledTo2", "clearObjectsWithEnabled2", "initializeRoom")
+        write("wPaletteThread_mode", 0)
+        write("wScrollMode", 1)
+        records = bytearray()
+
+        def sample(key, phase):
+            records.extend(bytes((key, read("wActiveGroup"), read("wActiveRoom"))) + position() + camera() +
+                           bytes((memory[1, LINK+8], read("wEnteredWarpPosition"), phase)))
+
+        def walk(buttons, trigger_at_end):
+            for tick, key in enumerate(buttons, 1):
+                memory[0xffa3] = 0
+                write("hVBlankFunctionQueueTail", 0)
+                write("wKeysPressed", key)
+                write("wFrameCounter", tick & 255)
+                run("updateSpecialObjects", "updateItems", "setEnemyTargetToLinkPosition", "updateEnemies",
+                    "updateInteractions", "updateParts", "loadLinkAndCompanionAnimationFrame", "updateChangedTileQueue",
+                    "updateItemsPost", "checkEnemyAndPartCollisionsIfTextInactive", "screenTransitionState2", "updateCamera",
+                    "func_60e9")
+                triggered = not read("wScrollMode")
+                sample(key, 1 if triggered else 0)
+                if triggered != (trigger_at_end and tick == len(buttons)):
+                    raise RuntimeError(f"Native Tree stair trigger changed at update {tick}.")
+
+        def handoff(source, selector, group, room, source_mode, handoff_mode, facing, tile, arrival, large):
+            if (read("wWarpDestGroup"), read("wWarpDestRoom"), read("wWarpTransition")) != (group, selector, source_mode):
+                raise RuntimeError("Unexpected original north route destination selector.")
+            memory[1, LINK+4:LINK+7] = [0x0a,0,0]
+            write("hActiveObjectType", 0)  # Link normally runs through the special-object dispatcher.
+            run("linkState0a")
+            if read("wWarpTransition2") != handoff_mode or read("wActiveRoom") != source:
+                raise RuntimeError("The tile warp did not hand off in one native update.")
+            sample(0, 2)
+            routines = list(LOAD_ROOM)
+            if large:
+                routines.insert(3, "loadDungeonLayout")
+            run("applyWarpDest", *routines, "setEnteredWarpPosition")
+            if (read("wActiveGroup"), read("wActiveRoom"), read("wWarpTransition")) != (group, room, 0x81):
+                raise RuntimeError("Original stair transition loaded the wrong room.")
+            write("wWarpTransition2", 0)
+            write("wLinkForceState", 0)
+            write("wScreenTransitionState", 2)
+            write("wScrollMode", 1)
+            write("wDisableLinkCollisionsAndMenu", 0)
+            write("wMenuDisabled", 0)
+            write("wDisabledObjects", 0)
+            memory[1, LINK+4:LINK+7] = [0x0a,0,0]
+            write("hActiveObjectType", 0)
+            run("linkState0a", "resetCamera")
+            if position() != bytes.fromhex(arrival) or (memory[1, LINK+8], read("wEnteredWarpPosition")) != (facing, tile):
+                raise RuntimeError(f"Unexpected original stair arrival: {position().hex()}, facing {memory[1, LINK+8]}, tile {read('wEnteredWarpPosition')}, group {read('wActiveGroup')}, tileset {read('wTilesetLayout')}, tile data {memory[labels['wRoomLayout'][1]+tile]}.")
+            sample(0, 0)
+
+        walk([0x10]*111 + [0x40]*126, True)
+        handoff(7, 0x1d, 1, 0x38, 4, 1, 2, 0x52, "be583e28", False)
+        # Keep the story actors out of this movement-only capture; the tile
+        # warp and its suppression use the actual admitted room and collisions.
+        walk([0]*3 + [0x40]*16 + [0x80]*8, True)
+        handoff(0x38, 9, 4, 7, 2, 3, 3, 0x17, "be183e78", True)
+        walk([0], False)
+        digest = sha256(records).hexdigest()
+        if digest != "9fd874ea719da2f1b12390306524e984139c8c690551a6926012946111d21e47":
+            raise RuntimeError(f"Native past Tree round trip changed: {digest}.")
+        print("Native past Tree round trip:", len(records) // 12, digest)
+        target = pressure_proof.with_name("ages-past-tree-route.orpt")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(b"ORPT\x01" + records)
+        temporary.replace(target)
+
 
     def east_route():
         def walk_leg(steps, arrival, collision_type, object_table_size):
@@ -1118,7 +1193,10 @@ def main():
     parser.add_argument("--stalfos", action="store_true", help="also trace ordinary Stalfos movement and sprite frames")
     parser.add_argument("--stalfos-sword", action="store_true", help="also trace connected Stalfos sword combat and the east exit")
     parser.add_argument("--heart-piece", action="store_true", help="trace the connected fixed treasure pickup after the Stalfos")
+    parser.add_argument("--past-tree", action="store_true", help="trace the connected stair warp to the past Tree and back")
     args = parser.parse_args()
+    if args.past_tree:
+        args.stalfos_sword = True
     if args.heart_piece:
         args.stalfos_sword = True
     if args.stalfos_sword:
@@ -1142,7 +1220,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs, args.connected_reward, args.north_switch, args.stalfos, args.stalfos_sword, args.heart_piece)
+        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs, args.connected_reward, args.north_switch, args.stalfos, args.stalfos_sword, args.heart_piece, args.past_tree)
 
 
 if __name__ == "__main__":

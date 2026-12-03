@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 19;
+    private const byte Version = 20;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -26,12 +26,13 @@ public sealed class RoomEntryCatalog
     private readonly Dictionary<byte, StairPuzzleSetup> _stairPuzzles;
     private readonly Dictionary<byte, BlockGatePlacement> _blockGates;
     private readonly Dictionary<ushort, GroundTreasurePlacement> _groundTreasures;
+    private readonly TileWarpPlacement[] _tileWarps;
 
     public RoomEntryCatalog(Game game, ReadOnlySpan<byte> offsets, IEnumerable<TilesetFields> choices,
         ReadOnlySpan<byte> makuFloors = default, IEnumerable<BlockShutterRule>? blockShutters = null,
         IEnumerable<RandomEnemyRule>? randomEnemies = null, IEnumerable<FloorBlockTile>? floorBlockTiles = null, ReadOnlySpan<byte> blockedDungeonSpawnTiles = default,
         IEnumerable<ShutterPlacement>? enemyShutters = null, IReadOnlyDictionary<byte, ulong>? dropProbabilities = null,
-        IEnumerable<PressureRevealRule>? pressureReveals = null, IReadOnlyDictionary<ushort, ChestPlacement>? chests = null, IEnumerable<DungeonDoorTile>? keyDoorTiles = null, IEnumerable<StairPuzzleSetup>? stairPuzzles = null, IEnumerable<PositionedEnemyPlacement>? positionedEnemies = null, IEnumerable<BlockGatePlacement>? blockGates = null, IEnumerable<GroundTreasurePlacement>? groundTreasures = null)
+        IEnumerable<PressureRevealRule>? pressureReveals = null, IReadOnlyDictionary<ushort, ChestPlacement>? chests = null, IEnumerable<DungeonDoorTile>? keyDoorTiles = null, IEnumerable<StairPuzzleSetup>? stairPuzzles = null, IEnumerable<PositionedEnemyPlacement>? positionedEnemies = null, IEnumerable<BlockGatePlacement>? blockGates = null, IEnumerable<GroundTreasurePlacement>? groundTreasures = null, IEnumerable<TileWarpPlacement>? tileWarps = null)
     {
         Game = game;
         var (offsetCount, choiceCount) = Shape(game);
@@ -50,6 +51,7 @@ public sealed class RoomEntryCatalog
         var doors = (keyDoorTiles ?? []).ToArray();
         _keyDoorTiles = doors.Where(tile => !tile.OpensOnEntry).ToDictionary(tile => tile.Closed);
         _entryShutterTiles = doors.Where(tile => tile.OpensOnEntry).ToDictionary(tile => tile.Closed);
+        _tileWarps = tileWarps?.ToArray() ?? [];
         _groundTreasures = (groundTreasures ?? []).ToDictionary(row => (ushort)((row.Group << 8) | row.Room));
         _blockGates = (blockGates ?? []).ToDictionary(gate => gate.Room);
         _stairPuzzles = (stairPuzzles ?? []).ToDictionary(puzzle => puzzle.Stairs.Room);
@@ -109,6 +111,9 @@ public sealed class RoomEntryCatalog
                 if (_keyDoorTiles.TryGetValue(layout.TileAt(x, y), out var tile))
                     yield return new SmallKeyDoorPlacement(checked((byte)(y * layout.Stride + x)), tile);
     }
+
+    public IEnumerable<TileWarpPlacement> TileWarpsIn(byte group, byte room)
+        => _tileWarps.Where(row => row.SourceGroup == group && row.SourceRoom == room);
 
     public GroundTreasurePlacement? GroundTreasureIn(byte group, byte room)
         => _groundTreasures.TryGetValue((ushort)((group << 8) | room), out var row) ? row : null;
@@ -184,6 +189,14 @@ public sealed class RoomEntryCatalog
     {
         RequireGame(Game.Ages);
         return new DungeonFloor(_makuFloors.AsSpan(past ? DungeonFloor.CellCount : 0, DungeonFloor.CellCount));
+    }
+
+    /// <summary>Resolve the original past Tree landscape after reaching the north stair.</summary>
+    public RoomEntry PastMakuTree()
+    {
+        RequireGame(Game.Ages);
+        var tileset = _choices[10];
+        return new RoomEntry(new LayoutAddress(tileset.LayoutGroup, MakuWalk.TreeRoom), tileset, 20);
     }
 
     /// <summary>Resolve the source room of the Maku Road 30-Rupee reward.</summary>
@@ -343,6 +356,10 @@ public sealed class RoomEntryCatalog
         writer.Write(checked((byte)_groundTreasures.Count));
         foreach (var row in _groundTreasures.Values.OrderBy(row => row.Group).ThenBy(row => row.Room))
             writer.Write(new byte[] { row.Group, row.Room, row.Y, row.X, row.Kind, row.Subtype });
+        writer.Write(checked((byte)_tileWarps.Length));
+        foreach (var warp in _tileWarps)
+            writer.Write(new byte[] { warp.SourceGroup, warp.SourceRoom, warp.SourceTile,
+                warp.DestinationGroup, warp.DestinationRoom, warp.DestinationTile, warp.ArrivalFacing });
     }
 
     public static RoomEntryCatalog Read(Stream source, Game expectedGame)
@@ -518,10 +535,21 @@ public sealed class RoomEntryCatalog
                 throw new InvalidDataException("Invalid fixed treasure record.");
             groundTreasures[index] = new(row[0], row[1], row[2], row[3], row[4], row[5]);
         }
+        var warpCount = source.ReadByte();
+        if (warpCount < 0)
+            throw new InvalidDataException("Missing position warp records.");
+        var tileWarps = new TileWarpPlacement[warpCount];
+        for (var index = 0; index < warpCount; index++)
+        {
+            var row = reader.ReadBytes(7);
+            if (row.Length != 7 || row[0] > 4 || row[3] > 4 || row[2] >= 176 || row[5] >= 176 || row[6] > 3)
+                throw new InvalidDataException("Invalid position warp record.");
+            tileWarps[index] = new(row[0], row[1], row[2], row[3], row[4], row[5], row[6]);
+        }
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
 
-        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities, reveals, chests, keyDoorTiles, stairPuzzles, positioned, blockGates, groundTreasures);
+        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities, reveals, chests, keyDoorTiles, stairPuzzles, positioned, blockGates, groundTreasures, tileWarps);
     }
 
     private void RequireGame(Game expected)
@@ -534,7 +562,7 @@ public sealed class RoomEntryCatalog
 
     private static (int Offsets, int Choices) Shape(Game game) => game switch
     {
-        Game.Ages => (0, 10),
+        Game.Ages => (0, 11),
         Game.Seasons => (4, 8),
         _ => throw new ArgumentOutOfRangeException(nameof(game)),
     };

@@ -17,7 +17,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     IReadOnlyDictionary<byte, EntryShutterPlacement[]>? entryShutters = null, Func<byte, StairPuzzleSetup?>? stairPuzzles = null,
     SideRoomPassage? sidePassage = null, Func<byte, IEnumerable<PositionedEnemyPlacement>>? positionedEnemies = null,
     BodyContact? stalfosContact = null, Func<byte, BlockGatePlacement?>? blockGates = null,
-    Func<byte, byte, GroundTreasurePlacement?>? groundTreasures = null)
+    Func<byte, byte, GroundTreasurePlacement?>? groundTreasures = null,
+    IReadOnlyDictionary<byte, RoomTerrain>? dungeonTerrain = null, RoomTerrain? treeTerrain = null,
+    Func<byte, byte, IEnumerable<TileWarpPlacement>>? tileWarps = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -35,10 +37,10 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private const int ExitFrames = VerticalWarpWalk.SourceUpdates - 1;
     private const int EntryFrames = 28;
     private readonly record struct Warp(byte Destination, byte Angle, WalkingPosition Entrance,
-        bool Instant = false, bool WalkIn = true, byte? SuppressDoor = null);
+        bool Instant = false, bool WalkIn = true, byte? SuppressTile = null);
     private Warp _warp;
     private int _warpTick;
-    private byte? _enteredDoor;
+    private byte? _suppressedWarpTile;
     private WalkingPosition _scrollStart;
     private ScreenEdge _scrollDirection;
     private byte _scrollDestination;
@@ -103,6 +105,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private int ActiveEnemies => CountedGels + (FlyingEnemies?.EnemyCount ?? 0) + PendingActors.Count + Stalfos.Count(actor => actor.Defeat.CountsAsEnemy);
     public int EnemyCount => ActiveEnemies + (_blockGate?.EnemyCount ?? 0);
     public int CountedGels => Gels.Count(gel => gel.Defeat.CountsAsEnemy);
+    public byte? SuppressedWarpTile => _suppressedWarpTile;
     public bool IsPast { get; } = past;
     public byte DungeonEntryRoom => IsPast ? PastPathRoom : PathRoom;
     public bool InDungeon => road?.ContainsKey(Room) == true;
@@ -189,7 +192,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         if (InDungeon)
         {
             var roomCollision = road![Room];
-            var roadTerrain = Room == PathTopRoom ? northStairs : null;
+            var roadTerrain = dungeonTerrain?.GetValueOrDefault(Room) ?? (Room == PathTopRoom ? northStairs : null);
             ScreenEdge? request = null;
             var blockGround = FloorBlocks;
             var groundCollision = _visitTiles is { } roomTiles ? roomTiles.Collisions : roomCollision.Tiles;
@@ -336,11 +339,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 }
             }
             UpdatePathView();
-            if (roadTerrain is not null && NorthDoorAccepts(Position, _enteredDoor == NorthDoor))
-            {
-                BeginWarp(DoorWarp(TreeRoom, new(0x2800, 0x5800), TreeDoor));
+            if (TryPositionWarp(groundCollision))
                 return;
-            }
 
             if (request is { } direction)
             {
@@ -348,12 +348,12 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                     road.TryGetValue(neighbor, out var destination))
                     BeginScroll(neighbor, direction, destination);
                 else if (direction == ScreenEdge.Down && Room == DungeonEntryRoom && Position.X < 0x8000)
-                    BeginWarp(new(TownRoom, 16, new(0x1800, 0x2800), WalkIn: false, SuppressDoor: TownDoor));
+                    BeginWarp(new(TownRoom, 16, new(0x1800, 0x2800), WalkIn: false, SuppressTile: TownDoor));
             }
             return;
         }
 
-        var terrain = Room == TownRoom ? townTerrain : null;
+        var terrain = Room == TownRoom ? townTerrain : treeTerrain;
         var collision = (Room == TreeRoom ? tree! : lynna).Tiles;
         AdjacentWalls = walking.ScanWalls(Position, collision);
         var surface = terrain?.At(RoomTerrain.TileUnder(Position)) ?? LinkTerrain.Normal;
@@ -366,17 +366,13 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             Position = edge.Position;
 
         // A position warp can trigger even when no direction is held.
-        ClearDoorSuppression();
-        if (Room == TreeRoom && northStairs is not null && road?.ContainsKey(PathTopRoom) == true &&
-            TreeDoorAccepts(Position, _enteredDoor == TreeDoor))
-        {
-            BeginWarp(DoorWarp(PathTopRoom, new(0x7800, 0x0800), NorthDoor));
+        ClearWarpSuppression();
+        if (TryPositionWarp(collision))
             return;
-        }
 
         if (Room == TownRoom && road?.ContainsKey(DungeonEntryRoom) == true)
         {
-            if (TownDoorAccepts(Position, _enteredDoor == TownDoor))
+            if (TownDoorAccepts(Position, _suppressedWarpTile == TownDoor))
             {
                 BeginWarp(new(DungeonEntryRoom, 0, new(0x7800, 0xb000), Instant: true));
                 return;
@@ -385,7 +381,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
         if (walkable)
         {
-            if ((Room, edge.Request) == (TreeRoom, ScreenEdge.Down))
+            if (!IsPast && (Room, edge.Request) == (TreeRoom, ScreenEdge.Down))
                 BeginWarp(new(TownRoom, 16, new(0x5000, 0xf000)));
             else if (!IsPast && (Room, edge.Request) == (TownRoom, ScreenEdge.Up))
                 BeginWarp(new(TreeRoom, 0, new(0x5000, 0x8000)));
@@ -403,43 +399,44 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
     /// <summary>Native single-tile warp probe for Lynna City's partially solid left doorway.</summary>
     public static bool TownDoorAccepts(WalkingPosition position, bool justEntered)
-        => DoorAccepts(position, TownDoor, partiallySolid: true, justEntered);
+        => TileWarpPlacement.Accepts(position, TownDoor, partiallySolid: true, suppressed: justEntered);
 
     /// <summary>Native single-tile warp probe at the north end of Maku Road.</summary>
     public static bool NorthDoorAccepts(WalkingPosition position, bool justEntered)
-        => DoorAccepts(position, NorthDoor, partiallySolid: true, justEntered);
+        => TileWarpPlacement.Accepts(position, NorthDoor, partiallySolid: true, suppressed: justEntered);
 
     /// <summary>Native floor-door warp probe to return from the present Maku Tree.</summary>
     public static bool TreeDoorAccepts(WalkingPosition position, bool justEntered)
-        => DoorAccepts(position, TreeDoor, partiallySolid: false, justEntered);
+        => TileWarpPlacement.Accepts(position, TreeDoor, partiallySolid: false, suppressed: justEntered);
 
-    private static bool DoorAccepts(WalkingPosition position, byte tile, bool partiallySolid, bool justEntered)
+    private bool TryPositionWarp(ReadOnlySpan<byte> collision)
     {
-        if (justEntered || RoomTerrain.TileAt(position, yOffset: 4) != tile)
+        if (tileWarps is null)
             return false;
-        var y = (position.Y >> 8) + (partiallySolid ? 2 : 4);
-        return (y & 15) is >= 4 and <= 13 &&
-            (partiallySolid || ((position.X >> 8) & 15) is >= 4 and <= 13);
+        foreach (var row in tileWarps(RoomGroup, Room))
+        {
+            var admitted = row.DestinationGroup == 4 ? road?.ContainsKey(row.DestinationRoom) == true
+                : row.DestinationRoom == TreeRoom && tree is not null;
+            if (!admitted || !TileWarpPlacement.Accepts(Position, row.SourceTile,
+                    collision[row.SourceTile] != 0, _suppressedWarpTile == row.SourceTile))
+                continue;
+            BeginWarp(new(row.DestinationRoom, (byte)(row.ArrivalFacing << 3), row.LandAt(Position),
+                Instant: true, WalkIn: false, SuppressTile: row.DestinationTile));
+            return true;
+        }
+        return false;
     }
 
-    private Warp DoorWarp(byte destination, WalkingPosition entrance, byte suppressDoor)
+    private void ClearWarpSuppression()
     {
-        // Original position warps write only the pixel bytes of Link's coordinates.
-        var position = new WalkingPosition((ushort)(entrance.X | (Position.X & 255)),
-            (ushort)(entrance.Y | (Position.Y & 255)));
-        return new Warp(destination, 16, position, Instant: true, WalkIn: false, SuppressDoor: suppressDoor);
-    }
-
-    private void ClearDoorSuppression()
-    {
-        if (_enteredDoor is { } tile && RoomTerrain.TileAt(Position, yOffset: 4) != tile)
-            _enteredDoor = null;
+        if (_suppressedWarpTile is { } tile && RoomTerrain.TileAt(Position, yOffset: 4) != tile)
+            _suppressedWarpTile = null;
     }
 
     private void UpdatePathView()
     {
         Camera = FollowPathCamera();
-        ClearDoorSuppression();
+        ClearWarpSuppression();
     }
 
     /// <summary>Continue the chamber textbox without giving movement another gameplay sample.</summary>
@@ -652,8 +649,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
     private void AdvanceWarp()
     {
-        Angle = _warp.Angle;
-        Facing = (byte)(Angle >> 3);
+        if (!_warp.Instant || Phase == MakuWarpPhase.Entering || _warp.WalkIn)
+        {
+            Angle = _warp.Angle;
+            Facing = (byte)(Angle >> 3);
+        }
         if (Phase == MakuWarpPhase.Leaving)
         {
             _warpTick++;
@@ -679,9 +679,16 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             Camera = InDungeon ? RoomCamera.CenterAt(Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight) : default;
             AdjacentWalls = 0;
             _warpTick = 0;
-            _enteredDoor = _warp.SuppressDoor;
+            _suppressedWarpTile = _warp.SuppressTile;
             if (!_warp.WalkIn)
+            {
+                if (InDungeon && road!.TryGetValue(Room, out var collision))
+                {
+                    ResetFloor(new RoomTileState(collision));
+                    AdmitEnemies();
+                }
                 CompleteWarp();
+            }
             return;
         }
         if (++_warpTick < EntryFrames)

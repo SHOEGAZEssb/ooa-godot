@@ -648,3 +648,19 @@ are native captures; the shared textbox retains the timed heart meter
 animation rather than treating it as repeated input gates. The piece
 count and one-time pickup flag are in memory. Four-piece container
 conversion and save persistence are not yet covered.
+
+
+### Position warps between the past Tree and Maku Road
+
+Present and past Tree doors use the same sourced position-warp records,
+collision-dependent aperture, fractional-coordinate transfer, and landing
+tile suppression. The past Tree resolves logical `$0138` to the original
+physical group 2 layout, not to the present tree's artwork. Large rooms
+receive their own imported terrain; the center stair in `$0407` slows
+ordinary walking before the north warp opens.
+
+The connected proof covers 237 walking updates to the north stair,
+its immediate source handoff, the native landing and facing, and the
+return after leaving the suppressed doorway. It verifies both logical
+warp modes, including the return's fade request, but excludes hardware
+fades and story actors from the movement-only sequence.
