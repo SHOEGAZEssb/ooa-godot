@@ -2,9 +2,9 @@ using Oracle.Core;
 using System.Security.Cryptography;
 
 var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
-if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking")))
+if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries")))
 {
-    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking]");
+    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries]");
     return 2;
 }
 
@@ -330,6 +330,45 @@ if (flags.Contains("--room-walking"))
             Reject<InvalidDataException>(() => RoomCollision.Read(new MemoryStream(bytes), game, AtVariant(catalog, 1)));
             Reject<InvalidDataException>(() => RoomCollision.Read(new MemoryStream(bytes[..^1]), game, AtVariant(catalog, 0)));
             Reject<InvalidDataException>(() => RoomCollision.Read(new MemoryStream([.. bytes, 0]), game, AtVariant(catalog, 0)));
+        }));
+    }
+}
+
+if (flags.Contains("--boundaries"))
+{
+    foreach (var game in new[] { Game.Ages, Game.Seasons })
+    {
+        checks.Add(($"{game}: 27,000 original dry-land boundary results", () =>
+        {
+            using var trace = new MemoryStream();
+            using var writer = new BinaryWriter(trace);
+            foreach (var large in new[] { false, true })
+            {
+                var right = large ? 234 : 154;
+                var bottom = large ? 169 : 121;
+                foreach (var x in new[] { 5, 6, 80, right, right + 1 })
+                foreach (var y in new[] { 5, 6, 64, bottom, bottom + 1 })
+                foreach (var angle in new byte[] { 0, 4, 8, 12, 16, 20, 24, 28, 255 })
+                foreach (var delay in new byte[] { 0, 1, 2 })
+                foreach (var room in new byte[] { 0x30, 0x38, 0x3d, 0xd8 })
+                foreach (var gates in new[] { 0, 1, 3, 5, 9 })
+                {
+                    var position = new WalkingPosition((ushort)((x << 8) | 0xa6), (ushort)((y << 8) | 0x53));
+                    var frame = RoomBoundary.Check(game, room, large, (gates & 1) != 0,
+                        position, angle, delay, (gates & 2) == 0, (gates & 4) != 0, (gates & 8) != 0);
+                    writer.Write(frame.Position.Y);
+                    writer.Write(frame.Position.X);
+                    writer.Write(frame.Delay);
+                    writer.Write(frame.Request is { } edge ? (byte)edge : (byte)0x7f);
+                    writer.Write(frame.Request is null ? (byte)2 : (byte)3);
+                    writer.Write(frame.Request is null ? (byte)1 : (byte)4);
+                }
+            }
+
+            Equal(27_000 * 8L, trace.Length);
+            CheckTrace(trace, game == Game.Ages
+                ? "e2a34351fc1ce8e82ba63c31ee2ffe75e29fb57ce0b30fc04010489e6ff99559"
+                : "4b9c7458c1c0508de0f7e746f517d6fc13086e9b2da2df49b3cc8b29ddc3b5fb");
         }));
     }
 }

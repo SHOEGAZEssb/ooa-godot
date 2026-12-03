@@ -93,3 +93,21 @@ dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/o
 godot --headless --path src/Oracle.Godot -- --game=ages --entry=maku --check-room-walk
 godot --headless --path src/Oracle.Godot -- --game=seasons --entry=temple --check-room-walk
 ```
+
+### Inspect ordinary room-edge requests
+
+After generating the same packs, the boundary preview walks to the right edge
+of each default room and shows the request. This verifies the pre-scroll step;
+the destination room is not loaded.
+
+```sh
+python3 tests/trace_room_boundaries.py /path/to/ages.gbc /path/to/seasons.gbc
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --boundaries
+godot --headless --path src/Oracle.Godot -- --game=ages --entry=maku --check-boundary
+godot --headless --path src/Oracle.Godot -- --game=seasons --entry=temple --check-boundary
+godot --path src/Oracle.Godot -- --game=seasons --entry=temple --boundary-preview
+```
+
+The ROM matrix covers small and large edges, corners, input, delays,
+lockouts, knockback and the Ages outdoor map limits on dry ground.
+Forced transitions, water/ledge rules and scrolling remain separate work.
