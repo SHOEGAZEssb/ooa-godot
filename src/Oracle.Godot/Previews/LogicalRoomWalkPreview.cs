@@ -131,7 +131,7 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     internal void EnableImportedActors(RoomObjectCatalog objects, ActorMotion motion, byte[][] poses, BodyContact body, byte mode,
         DungeonScriptCatalog scripts, EnemySpawnSurfaces? surfaces, StalfosArtwork? stalfos, byte initialDefeatFixture = 0,
-        GelArtwork? gels = null, ulong? gelDropProbability = null)
+        GelArtwork? gels = null, ulong? gelDropProbability = null, ulong? stalfosDropProbability = null)
     {
         _keesePoses = poses.Select(pixels =>
         {
@@ -158,7 +158,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             var enemies = RoomEnemyActors.Admit(room.Address, objects.Select(room.Address.Group, room.Address.Index, mode),
                 motion, room.Collision, _roomRandom, incoming, defeated,
                 surfaces is null ? null : tile => surfaces.CanSpawn(visual.CollisionIndex,
-                    visual.Layout.TileAt(tile & 15, tile >> 4), room.Collision.Tiles[tile]), stalfos?.Contact, gelDropProbability);
+                    visual.Layout.TileAt(tile & 15, tile >> 4), room.Collision.Tiles[tile]), stalfos?.Contact, gelDropProbability, stalfosDropProbability);
             if (enemies.Keese is { } flock)
                 GD.Print($"LOGICAL_ROOM_KEESE {_game} {room.Address} count={flock.Actors.Count}");
             if (enemies.Stalfos is { } group)

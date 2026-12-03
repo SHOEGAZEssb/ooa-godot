@@ -136,6 +136,13 @@ different pattern banks for the same nominal visual tileset. Properties
 are still shared by native layout and collision profile; the importer
 refuses conflicting payloads for a shared key.
 
+Ordinary fixed-position Stalfos use the same group controller as the
+story route and the generic walk. Native room object order supplies
+their slots; a defeated slot does not renumber later actors. They use
+the current room collision buffer, the common body/sword hit checks,
+and the existing defeat and drop timing. Encounters that mix unmodeled
+producers do not report a cleared room.
+
 The logical room walker uses the same ordinary small-key door controller as
 the story route. It discovers Ages lock and entry-shutter placements from the
 layout, stages the receiving opening before a same-floor scroll, and preserves

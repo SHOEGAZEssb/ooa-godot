@@ -13,6 +13,10 @@ internal static class StalfosChecks
         using var motionPack = Open("ages.orfl");
         using var artPack = Open("ages-stalfos.orst");
         using var walkPack = Open("ages.orwk");
+        using var objectPack = Open("ages.orob");
+        var objects = RoomObjectCatalog.Read(objectPack, Game.Ages);
+        var address = new LayoutAddress(4, 6);
+        var records = objects.Select(address.Group, address.Index).ToArray();
         var room = RoomCollision.Read(collisionPack, Game.Ages, entries.PastMakuInterior(6));
         var motion = ActorMotion.Read(motionPack, Game.Ages);
         var walking = GroundWalking.Read(walkPack, Game.Ages);
@@ -27,11 +31,13 @@ internal static class StalfosChecks
         {
             Require(Hash(proof.Trace(seed)) == hash, $"The original Stalfos proof for {seed:x4} changed.");
             var random = new OracleRandom(seed);
-            var actors = CreateActors();
+            var encounter = Admit(random);
+            var actors = encounter.Stalfos?.Actors ?? throw new InvalidDataException("Fixed native enemies did not admit through the shared room actor group.");
+            Require(actors.Select(actor => actor.Placement).SequenceEqual(entries.PositionedEnemiesIn(address.Index)) &&
+                encounter.EnemyCount == 2, "Native fixed placement order or count changed.");
             for (var frame = 0; frame < StalfosCapture.Frames; frame++)
             {
-                foreach (var actor in actors)
-                    actor.Tick(random, new(0x7800, 0xa600), room.Tiles);
+                encounter.Tick(frame, new(0x7800, 0xa600), room.Tiles);
                 proof.VerifyFrame(seed, frame, random.State, actors);
             }
         }
@@ -41,9 +47,8 @@ internal static class StalfosChecks
         {
             var position = new WalkingPosition(test == 0 ? (ushort)0x7200 : (ushort)0x7400, 0x6800);
             var random = new OracleRandom(0xc27e);
-            var actors = CreateActors();
-            foreach (var actor in actors)
-                actor.Tick(random, position, room.Tiles);
+            var encounter = Admit(random);
+            encounter.Tick(0, position, room.Tiles);
             var vitality = new LinkVitality();
             for (var frame = 0; frame < StalfosCapture.ContactFrames; frame++)
             {
@@ -51,11 +56,8 @@ internal static class StalfosChecks
                 if (vitality.Knockback != 0)
                     position = vitality.ApplyRoomKnockback(Game.Ages, 6, large: true, outdoors: false,
                         walking, position, walking.ScanWalls(position, room.Tiles));
-                foreach (var actor in actors)
-                    actor.Tick(random, position, room.Tiles);
-                foreach (var actor in actors)
-                    if (actor.TryContact(proof.Contact, vitality, position))
-                        break;
+                encounter.Tick(frame + 1, position, room.Tiles);
+                encounter.TryContact(proof.Contact, vitality, position);
                 BinaryPrimitives.WriteUInt16LittleEndian(actual, position.Y);
                 BinaryPrimitives.WriteUInt16LittleEndian(actual[2..], position.X);
                 actual[4] = (byte)vitality.Health;
@@ -68,7 +70,18 @@ internal static class StalfosChecks
             }
         }
 
-        Stalfos[] CreateActors() => entries.PositionedEnemiesIn(6).Select(spawn => new Stalfos(spawn, motion)).ToArray();
+        var remembered = Admit(new OracleRandom(0xc27e), defeated: 1 << 1);
+        Require(remembered.EnemyCount == 1 && remembered.Stalfos?.Actors.Single().Placement == entries.PositionedEnemiesIn(6).Last(),
+            "Native fixed slot masking removed the wrong enemy after re-entry.");
+        var unknown = new RoomObjectRecord(RoomObjectKind.FixedEnemy, 0x7f, 0, 0x58, 0x78, 0, 0, 0xff, RoomObjectEvent.Any, false);
+        var mixed = RoomEnemyActors.Admit(address, records.Append(unknown), motion, room, new OracleRandom(0xc27e),
+            stalfosBody: proof.Contact);
+        Require(mixed.HasUnsupportedEnemies && mixed.EnemyCount is null && mixed.Stalfos is null,
+            "An unmodeled mixed encounter was incorrectly admitted or counted.");
+
+        RoomEnemyActors Admit(OracleRandom rng, byte defeated = 0)
+            => RoomEnemyActors.Admit(address, records, motion, room, rng, defeated: defeated, stalfosBody: proof.Contact,
+                stalfosDropProbability: entries.EnemyDropProbability(0x31));
     }
 
     internal static void VerifyGroundTreasure(string directory)

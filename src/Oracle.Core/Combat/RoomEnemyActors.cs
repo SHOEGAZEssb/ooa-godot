@@ -21,15 +21,20 @@ public sealed class RoomEnemyActors
 
     public static RoomEnemyActors Admit(LayoutAddress room, IEnumerable<RoomObjectRecord> objects, ActorMotion motion,
         RoomCollision collision, OracleRandom random, ScreenEdge? incomingDirection = null, byte defeated = 0,
-        Func<byte, bool>? tileAllowed = null, BodyContact? stalfosBody = null, ulong? gelDropProbability = null)
+        Func<byte, bool>? tileAllowed = null, BodyContact? stalfosBody = null, ulong? gelDropProbability = null,
+        ulong? stalfosDropProbability = null)
     {
         var fixedKeese = new List<PositionedEnemyPlacement>();
+        var fixedStalfos = new List<PositionedEnemyPlacement>();
         RandomEnemyRule? randomGroup = null;
         var unknown = false;
         foreach (var actor in objects)
         {
             if (actor is { Kind: RoomObjectKind.FixedEnemy, Id: 0x32, Subtype: 0, Flags: 0 })
                 fixedKeese.Add(actor.FixedEnemyIn(room.Index));
+            else if (actor is { Kind: RoomObjectKind.FixedEnemy, Id: 0x31, Subtype: 0, Flags: 0 } &&
+                room.Group is 4 or 5 && stalfosBody is not null)
+                fixedStalfos.Add(actor.FixedEnemyIn(room.Index));
             else if (actor is { Kind: RoomObjectKind.RandomEnemy, Subtype: 0 } &&
                 randomGroup is null && room.Group >= 4 && incomingDirection is not null &&
                 (actor.Id == 0x32 && (actor.Flags & 4) != 0 ||
@@ -42,7 +47,9 @@ public sealed class RoomEnemyActors
 
         // Mixed encounters need the native slot and RNG ordering for all
         // producers. Don't start a partial flock or misreport a cleared room.
-        if (unknown || fixedKeese.Count > 8 || fixedKeese.Count != 0 && randomGroup is not null)
+        var fixedCount = fixedKeese.Count + fixedStalfos.Count;
+        if (unknown || fixedCount > 8 || fixedCount != 0 && randomGroup is not null ||
+            fixedKeese.Count != 0 && fixedStalfos.Count != 0)
             return new(hasUnsupportedEnemies: true);
         if (randomGroup is { } rule && incomingDirection is { } edge)
             return rule.Enemy switch
@@ -53,6 +60,9 @@ public sealed class RoomEnemyActors
                 0x43 => new(gels: new GelGroup(motion, random, edge, rule, tileAllowed!, defeated), gelDropProbability: gelDropProbability),
                 _ => throw new InvalidOperationException("Unsupported random enemy admitted."),
             };
+        if (fixedStalfos.Count != 0)
+            return new(stalfos: StalfosGroup.AdmitFixed(motion, collision, random, fixedStalfos, defeated, stalfosBody,
+                stalfosDropProbability));
         return new(keese: fixedKeese.Count == 0 ? null : new KeeseFlock(motion, collision, random, fixedKeese, defeated));
     }
 
@@ -69,14 +79,18 @@ public sealed class RoomEnemyActors
         Gels?.RememberDefeats(memory, room, _gelDropProbability);
     }
 
-    internal void OnSwordStarted() => Gels?.StartSwordSound();
+    internal void OnSwordStarted()
+    {
+        Gels?.StartSwordSound();
+        Stalfos?.OnSwordStarted();
+    }
 
     /// <summary>Advance admitted actors once in native producer order.</summary>
     public void Tick(int frame, WalkingPosition target = default, ReadOnlySpan<byte> collision = default,
         bool pressed = false, byte angle = 0xff)
     {
         Keese?.Tick(frame);
-        Stalfos?.Tick(target);
+        Stalfos?.Tick(target, collision);
         if (!collision.IsEmpty)
             Gels?.Tick(target, collision, frame + 1, pressed, angle);
     }

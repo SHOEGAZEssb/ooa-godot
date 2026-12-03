@@ -832,6 +832,9 @@ public partial class LayoutView : Node2D
                             using var motion = OpenPack(gameName, "orfl");
                             using var surfaces = TryOpenPack(gameName, "orsp");
                             using var stalfosArt = TryOpenPack($"{gameName}-stalfos", "orsa");
+                            using var fixedStalfosArt = stalfosArt is null && _game == Game.Ages ? TryOpenPack("ages-stalfos", "orst") : null;
+                            var stalfosArtwork = stalfosArt is not null ? StalfosArtwork.Read(stalfosArt)
+                                : fixedStalfosArt is not null ? FixedStalfos(StalfosCapture.Read(fixedStalfosArt)) : null;
                             using var keese = _game == Game.Ages ? OpenPack("ages-keese", "orke") : OpenPack("seasons-first-sword", "orfk");
                             using var gelArt = _game == Game.Ages ? TryOpenPack("ages-gels", "orge") : null;
                             var (poses, body) = _game == Game.Ages
@@ -841,9 +844,9 @@ public partial class LayoutView : Node2D
                                 play.EnableDungeonDoors(entries, EnemyShutterRules.Read(enemyDoors), roomObjects, mode);
                             play.EnableImportedActors(roomObjects, ActorMotion.Read(motion, _game), poses, body, mode,
                                 dungeonScripts!, surfaces is null ? null : EnemySpawnSurfaces.Read(surfaces, _game),
-                                stalfosArt is null ? null : StalfosArtwork.Read(stalfosArt),
+                                stalfosArtwork,
                                 Option(args, "--fixture-defeated=") is { } mask ? Convert.ToByte(mask, 16) : (byte)0,
-                                gelArt is null ? null : GelArtwork.Read(gelArt), entries.EnemyDropProbability(0x43));
+                                gelArt is null ? null : GelArtwork.Read(gelArt), entries.EnemyDropProbability(0x43), entries.EnemyDropProbability(0x31));
                             using var rupeeCatalog = _game == Game.Ages ? TryOpenPack(gameName, "orur") : null;
                             if (rupeeCatalog is not null)
                                 play.EnableImportedSideRewards(roomObjects, dungeonScripts!, RupeeTreasureCatalog.Read(rupeeCatalog), mode, text =>
@@ -869,6 +872,7 @@ public partial class LayoutView : Node2D
                                 return art is null ? null : TreasureArtwork.Read(art, graphics);
                             }, holdPose is null ? null : HeldItemPose.Read(holdPose));
 
+                            static StalfosArtwork FixedStalfos(StalfosCapture capture) => new(capture.Contact, capture.Poses.ToArray());
                             static (byte[][], BodyContact) AgesActors(KeeseArtwork capture) => (capture.Poses, capture.Contact);
                             static (byte[][], BodyContact) SeasonsActors(FixedKeeseCapture capture) => (capture.Poses, capture.Contact);
                         }

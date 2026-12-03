@@ -153,7 +153,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     // Retain original slots for actors not yet supported so enemy shutters
     // never report an unimplemented encounter as cleared.
     public IReadOnlyList<PositionedEnemyPlacement> PendingActors { get; private set; } = [];
-    public IReadOnlyList<Stalfos> Stalfos { get; private set; } = [];
+    private StalfosGroup? _stalfos;
+    public IReadOnlyList<Stalfos> Stalfos => _stalfos?.Actors ?? [];
     public IReadOnlyList<CardinalArcher> Archers { get; private set; } = [];
     private readonly RoomProjectiles _projectiles = new();
     public IEnumerable<EnemyArrow> EnemyArrows => _projectiles.Arrows;
@@ -227,7 +228,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
     public ushort RoomRandomState => _enemyRandom.State;
     public byte DefeatedEnemySlots => _rememberedEnemies.DefeatedSlots(Room);
-    private int ActiveEnemies => CountedGels + (FlyingEnemies?.EnemyCount ?? 0) + PendingActors.Count + Stalfos.Count(actor => actor.Defeat.CountsAsEnemy);
+    private int ActiveEnemies => CountedGels + (FlyingEnemies?.EnemyCount ?? 0) + PendingActors.Count + (_stalfos?.EnemyCount ?? 0);
     public int EnemyCount => ActiveEnemies + (_blockGate?.EnemyCount ?? 0);
     public int CountedGels => _gels?.EnemyCount ?? 0;
     public byte? SuppressedWarpTile => _suppressedWarpTile;
@@ -432,24 +433,13 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                     flock.TryContact(profile, Vitality, Position);
                 }
             }
-            foreach (var stalfos in Stalfos)
-                stalfos.Tick(_enemyRandom, Position, groundCollision);
-            if (stalfosContact is { } body)
+            if (_stalfos is { } stalfos)
             {
+                stalfos.Tick(Position, groundCollision);
                 if (Sword.Active && sword is not null)
-                {
-                    var blade = sword.BladeAt(Position, Facing, Sword.Phase);
-                    foreach (var stalfos in Stalfos)
-                        stalfos.TrySword(blade, Position, body);
-                }
-                foreach (var stalfos in Stalfos)
-                    if (stalfos.TryContact(body, Vitality, Position))
-                        break;
-            }
-            foreach (var stalfos in Stalfos)
-            {
-                stalfos.Defeat.Remember(_rememberedEnemies, Room);
-                stalfos.Defeat.ConsumeDropRoll(_enemyRandom, dropProbability?.Invoke(stalfos.Placement.Enemy));
+                    stalfos.TrySword(sword.BladeAt(Position, Facing, Sword.Phase), Position);
+                stalfos.TryContact(Vitality, Position);
+                stalfos.RememberDefeats(_rememberedEnemies, Room);
             }
             Restrictions = LinkRestrictions.None;
             if (_gels is { } gels)
@@ -900,8 +890,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         var defeated = _rememberedEnemies.Enter(Room);
         var fixedActors = placements.Select((placement, index) => (Placement: placement, Slot: index + 1))
             .Where(actor => actor.Slot > 7 || (defeated & (1 << actor.Slot)) == 0).ToArray();
-        Stalfos = actorMotion is null ? [] : fixedActors.Where(actor => actor.Placement is { Enemy: 0x31, Subtype: 0 })
-            .Select(actor => new Stalfos(actor.Placement, actorMotion, (byte)actor.Slot)).ToArray();
+        _stalfos = actorMotion is not null && road?.TryGetValue(Room, out var collision) == true && placements.Length != 0
+            ? StalfosGroup.AdmitFixed(actorMotion, collision, _enemyRandom, placements, defeated, stalfosContact, dropProbability?.Invoke(0x31))
+            : null;
         PendingActors = fixedActors.Where(actor => !Stalfos.Any(stalfos => stalfos.Placement == actor.Placement))
             .Select(actor => actor.Placement).ToArray();
         FlyingEnemies = null;
@@ -921,7 +912,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     {
         Chest = null;
         RoomTreasure = null;
-        Stalfos = [];
+        _stalfos = null;
         Archers = [];
         BattleDialogue = null;
         _battleVictoryText = null;
