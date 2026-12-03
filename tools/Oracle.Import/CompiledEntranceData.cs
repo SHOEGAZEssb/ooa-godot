@@ -46,6 +46,13 @@ internal static class CompiledEntranceData
                 if (rom[0x4fce + 0x0b + (room - 1) * 8] != room || Assigned(4, room) != roadAssignment)
                     throw new InvalidDataException("Ages: unexpected Maku Road dungeon column.");
 
+            // The past room's producer is an actual $20:$02 slot, and its
+            // script stops after creating the $0c rupee treasure variant.
+            if (!rom.AsSpan(0x4a538, 6).SequenceEqual(new byte[] { 0xf2, 0x20, 2, 0x48, 0x88, 0xff }) ||
+                !rom.AsSpan(0x30b84, 5).SequenceEqual(new byte[] { 0xcd, 0xdd, 0x28, 0x0c, 0 }) ||
+                Assigned(4, 5) != 0x4b)
+                throw new InvalidDataException("Ages: unexpected Maku Road Rupee producer or room tileset.");
+
             // getAdjustedRoomGroup sets bit 1 for the layout-swap room flag.
             // checkMakuTreeSaved adds two to the selected tileset byte.
             var normal = Assigned(0, 0x38);
@@ -53,7 +60,7 @@ internal static class CompiledEntranceData
             return new RoomEntryCatalog(game, [],
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
-                 AgesTileset(roadAssignment)]);
+                 AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5))]);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.

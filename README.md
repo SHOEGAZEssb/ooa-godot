@@ -205,6 +205,27 @@ ground impact, and Link regaining movement. Throw and dry debris sprites
 come from the original CGB renderer. Other lift targets, item interactions,
 pit effects, sound and persistence across rooms are outside this fixture.
 
+### Collect the original Maku Road Rupee reward
+
+The standalone Ages development fixture loads the source reward room
+`$0405`. It reproduces its scripted pickup on the starting floor without
+adding a doorway to the present Maku Road or claiming general side-view
+movement. After generating the room and Ages Link data above:
+
+```sh
+python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
+godot --path src/Oracle.Godot -- --game=ages --maku-rupee
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rupee
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --maku-rupee
+```
+
+Walk right to collect the blue Rupee. The original notice pauses movement
+until dismissed with Z or X. R reloads the room in the same session:
+the wallet still holds 30 Rupees and the item does not respawn. The
+verification compares original actor timing, position, item flag and
+both textbox input gates. Save files and the route into this room are
+outside the fixture.
+
 ### Walk through three spring Temple Remains rooms
 
 Generate the background/collision captures and the Seasons Link walk pack.

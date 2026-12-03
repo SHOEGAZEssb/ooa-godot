@@ -1,4 +1,4 @@
-"""Capture the Maku Tree advice and Maku Path title from the pinned Ages ROM."""
+"""Capture Maku Tree advice and Maku Road title and reward from the original Ages ROM."""
 
 import argparse
 from hashlib import md5, sha256
@@ -18,8 +18,12 @@ LEFT, WIDTH, HEIGHT = 8, 144, 40
 LINK = 0xd000
 
 
-def capture(rom, symbols, dungeon_title=False):
-    room, group, text_high, text_low = (4, 4, 6, 0) if dungeon_title else (0x38, 0, 9, 3)
+def capture(rom, symbols, scene):
+    room, group, text_high, text_low, expected_top = {
+        "advice": (0x38, 0, 9, 3, 80),
+        "title": (4, 4, 6, 0, 8),
+        "rupees": (5, 4, 4, 5, 79),
+    }[scene]
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
     labels.update({name: (0, int(address, 16))
@@ -105,10 +109,98 @@ def capture(rom, symbols, dungeon_title=False):
                 return y
         return None
 
+    def reward_picture():
+        # The room's actual producer has already loaded the collectible.
+        # Publish only its native OAM over a transparent CGB mask.
+        visible, oam = 0xd024, labels["wOam"][1]
+        saved = memory[1, visible]
+        memory[1, visible] = 0
+        write("hOamTail", 0)
+        write("hCameraX", 0)
+        write("hCameraY", 0)
+        memory[oam:oam + 160] = [0] * 160
+        run(("drawAllSpritesUnconditionally", 0))
+        memory[1, visible] = saved
+        if not memory[labels["hOamTail"][1]]:
+            raise RuntimeError("The spawned Rupees did not emit OAM.")
+        memory[0, 0x97f0:0x9800] = [0] * 16
+        memory[0, 0x9800:0x9c00] = [0x7f] * 1024
+        memory[1, 0x9800:0x9c00] = [0] * 1024
+        mask = bytes((248, 0, 248))
+        memory[0xff68] = 0x80
+        for value in (0x1f, 0x7c):
+            memory[0xff69] = value
+        bank, palette_at = labels["w2TilesetSprPalettes"]
+        memory[0xff6a] = 0x80
+        for value in memory[bank, palette_at:palette_at + 64]:
+            memory[0xff6b] = value
+        memory[0xfe00:0xfea0] = list(memory[oam:oam + 160])
+        memory[0xff42] = 0
+        memory[0xff43] = 0
+        memory[0xff40] = 0x87
+        emulator.tick(3, True)
+        top, left = 0x48 + 16 - 12, 0x88 - 12
+        rgb = emulator.screen.ndarray[top:top + 24, left:left + 24, :3].tobytes()
+        rgba = b"".join(bytes(4) if rgb[i:i + 3] == mask else rgb[i:i + 3] + b"\xff"
+                        for i in range(0, len(rgb), 3))
+        if not any(rgba) or rgba[:4] != bytes(4):
+            raise RuntimeError("The spawned Rupees did not rasterize on a transparent mask.")
+        print("Native 30-Rupee PPU SHA-256:", sha256(rgba).hexdigest())
+        return b"ORRP" + bytes((1, 4, 5, 0x88, 0x48, 30)) + rgba
+
+    def reward_interaction():
+        def defer_thread(_):
+            # showText writes the real request; this test runs its thread
+            # directly below rather than starting the scheduler mid-call.
+            registers = emulator.register_file
+            sp = registers.SP
+            registers.PC = memory[sp] | (memory[sp + 1] << 8)
+            registers.SP = sp + 2
+
+        emulator.hook_register(*labels["threadRestart"], defer_thread, None)
+        run(("loadCommonGraphics", 0))
+        memory[1, LINK] = 1
+        memory[1, LINK + 4] = 1
+        memory[1, LINK + 8] = 1
+        memory[1, LINK + 10:LINK + 14] = [0, 0x49, 0, 0x68]
+        memory[1, LINK + 0x1a] = 0xc1
+        memory[1, LINK + 0x24] = 0x80
+        memory[1, LINK + 0x26:LINK + 0x28] = [6, 6]
+        write("wLinkHealth", 12)
+        write("wLinkMaxHealth", 12)
+        write("wActiveRing", 0xff)
+        write("wScrollMode", 1)
+        run(("specialObjectSetOamVariables", 0), ("animateLinkStanding", 0), ("resetCamera", 0))
+        trace = bytearray()
+        art = None
+        for tick in range(24):
+            key = 0x10 if tick >= 3 else 0
+            write("wKeysPressed", key)
+            run(("updateSpecialObjects", 0), ("updateInteractions", 0), ("updateCamera", 0))
+            cash = labels["wNumRupees"][1]
+            flags = labels["wGroup4RoomFlags"][1] + room
+            scripted = int(memory[1, 0xd240] != 0)
+            reward = memory[1, 0xd344]
+            text = memory[labels["wTextIsActive"][1]]
+            trace.extend(bytes((key,)) + bytes(memory[1, LINK + 10:LINK + 14]) +
+                         bytes((scripted, reward, memory[cash], memory[flags], text)))
+            if tick == 2:
+                art = reward_picture()
+                run(("resetCamera", 0))
+            if tick == 22 and (not text or memory[cash] != 0x30 or memory[flags] & 0x20 == 0):
+                raise RuntimeError("The native ground reward did not give 30 Rupees and set the room flag.")
+        if art is None:
+            raise RuntimeError("Missing Rupee art.")
+        print("Native reward route SHA-256:", sha256(trace).hexdigest())
+        return art + trace
+
     try:
         emulator.set_emulation_speed(0)
         load()
-        if dungeon_title:
+        reward = None
+        if scene == "rupees":
+            reward = reward_interaction()
+        elif scene == "title":
             snapshot = BytesIO()
             emulator.save_state(snapshot)
             if title_interaction(8) is not None:
@@ -146,7 +238,7 @@ def capture(rom, symbols, dungeon_title=False):
         camera_x = memory[labels["hCameraX"][1]]
         camera_y = memory[labels["hCameraY"][1]]
         top = (((address - 0x9800) // 32) * 8 - camera_y) & 255
-        if top != (8 if dungeon_title else 80):
+        if top != expected_top:
             raise RuntimeError(f"The native textbox began at unexpected field pixel {top}.")
 
         # Sample settled VRAM publications. A dry run with immediate page
@@ -194,8 +286,9 @@ def capture(rom, symbols, dungeon_title=False):
         print("Native timeline SHA-256:", sha256(b"".join(struct.pack("<HB", *row[:2]) for row in timeline)).hexdigest())
         print("Native textbox RGB SHA-256:", sha256(b"".join(frames)).hexdigest())
         header = b"ORDG" + bytes((2, LEFT, top, WIDTH, HEIGHT, text_low))
-        return header + struct.pack("<HH", len(timeline), len(frames)) + zlib.compress(
+        box = header + struct.pack("<HH", len(timeline), len(frames)) + zlib.compress(
             b"".join(struct.pack("<HBH", *row) for row in timeline) + b"".join(frames))
+        return box, reward
     finally:
         emulator.stop(save=False)
 
@@ -215,11 +308,17 @@ def main():
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
         args.output.mkdir(parents=True, exist_ok=True)
-        for dungeon_title, name in ((False, "ages-maku-advice"), (True, "ages-maku-title")):
-            pack = capture(rom, symbols, dungeon_title)
-            temporary = args.output / (name + ".tmp")
-            temporary.write_bytes(pack)
-            temporary.replace(args.output / (name + ".ordg"))
+        for scene, name in (("advice", "ages-maku-advice"), ("title", "ages-maku-title"),
+                            ("rupees", "ages-maku-rupee")):
+            box, reward = capture(rom, symbols, scene)
+            outputs = [("ordg", box)]
+            if reward is not None:
+                outputs.append(("orrp", reward))
+            for extension, pack in outputs:
+                temporary = args.output / (name + ".tmp")
+                temporary.write_bytes(pack)
+                temporary.replace(args.output / (name + "." + extension))
+
 
 
 if __name__ == "__main__":

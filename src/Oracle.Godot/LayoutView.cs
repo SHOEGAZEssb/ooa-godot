@@ -29,6 +29,28 @@ public partial class LayoutView : Node2D
                 return;
             }
 
+            var checkRupee = args.Contains("--check-maku-rupee");
+            if (checkRupee || args.Contains("--maku-rupee"))
+            {
+                if (_game != Game.Ages)
+                    throw new ArgumentException("The Maku Road reward fixture is available in Ages only.");
+                using var admissionBytes = OpenPack(gameName, "orad");
+                var rewardRoom = RoomEntryCatalog.Read(admissionBytes, _game).MakuRupeeRoom();
+                using var walking = OpenPack(gameName, "orwk");
+                using var collision = OpenPack($"ages-collision-{rewardRoom.Variant}", "orcl");
+                using var sprite = OpenPack(gameName, "orlw");
+                using var rewardBytes = OpenPack("ages-maku-rupee", "orrp");
+                using var textBytes = OpenPack("ages-maku-rupee", "ordg");
+                var capture = RupeeRewardCapture.Read(rewardBytes);
+                var walk = new MakuRupeeWalk(GroundWalking.Read(walking, _game),
+                    RoomCollision.Read(collision, _game, rewardRoom), capture);
+                var probe = new MakuRupeeProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
+                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), capture,
+                    NativeTextbox.Read(textBytes, expectedIndex: 5), LoadBackground(gameName, rewardRoom), checkRupee);
+                AddChild(probe);
+                return;
+            }
+
             var checkBracelet = args.Contains("--check-maku-bracelet");
             var checkThrow = args.Contains("--check-maku-bracelet-throw");
             if (checkBracelet || checkThrow || args.Contains("--maku-bracelet"))
