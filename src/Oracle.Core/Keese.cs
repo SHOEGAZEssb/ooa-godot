@@ -4,27 +4,18 @@ namespace Oracle.Core;
 public sealed class Keese(WalkingPosition spawn, ActorMotion flight, byte roomSlot = 0)
 {
     private int _speed;
-    private bool _justStruck;
-    public int Health { get; private set; } = 1;
-    public int Protection { get; private set; }
-    public int KnockbackAngle { get; private set; }
-    public int KnockbackTicks { get; private set; }
-    public EnemyDefeatPuff Defeat { get; } = new(roomSlot);
+    private readonly EnemyDamageResponse _hurt = new(1, roomSlot);
+    public int Health => _hurt.Health;
+    public int Protection => _hurt.Protection;
+    public int KnockbackAngle => _hurt.KnockbackAngle;
+    public int KnockbackTicks => _hurt.KnockbackTicks;
+    public EnemyDefeatPuff Defeat => _hurt.Defeat;
     public bool CanContact => State != 0 && Health > 0;
     public bool Visible => State != 0 && Defeat.Age < 0;
 
     internal bool TrySword(SwordBlade blade, WalkingPosition link, BodyContact body)
-    {
-        if (!CanContact || !blade.HitsActor(Position, body.RadiusY, body.RadiusX))
-            return false;
+        => CanContact && _hurt.TryStrike(blade, Position, link, body, flight.ContactAngles);
 
-        Health = Math.Max(0, Health - blade.HealthDamage);
-        Protection = 16;
-        KnockbackTicks = 8;
-        KnockbackAngle = ContactGeometry.AngleToward(Position, link, flight.ContactAngles) ^ 16;
-        _justStruck = true;
-        return true;
-    }
     public WalkingPosition Position { get; private set; } = spawn;
     public int State { get; private set; }
     public int Angle { get; private set; }
@@ -35,18 +26,10 @@ public sealed class Keese(WalkingPosition spawn, ActorMotion flight, byte roomSl
 
     public void Tick(OracleRandom random, int frame, ReadOnlySpan<byte> collision)
     {
-        if (Health == 0)
+        var position = Position;
+        if (_hurt.Advance(ref position, flight, collision, grounded: false))
         {
-            if (_justStruck)
-                _justStruck = false;
-            else if (KnockbackTicks > 0)
-            {
-                Position = flight.Recoil(Position, KnockbackAngle);
-                KnockbackTicks--;
-            }
-            else
-                Defeat.Advance();
-            Protection = Math.Max(0, Protection - 1);
+            Position = position;
             return;
         }
 

@@ -144,6 +144,7 @@ internal static class CompiledEntranceData
             if (!boneRoomObjects.SequenceEqual(new byte[] { 0xf2, 0x1e, 0x0a, 0xa7, 0, 0x1e, 9, 0x8e, 0, 0x13, 1, 0x78, 0xa8,
                     0xdc, 7, 0x38, 0x48, 0xf3, 0x4c, 0x47, 0xff }))
                 throw new InvalidDataException("Ages: unexpected Stalfos chamber object list.");
+            var boneGate = new BlockGatePlacement(6, (byte)((boneRoomObjects[11] & 0xf0) | (boneRoomObjects[12] >> 4)), boneRoomObjects[10]);
             var enemyShutters = new ShutterPlacement[4];
             for (var index = 0; index < enemyShutters.Length; index++)
             {
@@ -172,7 +173,7 @@ internal static class CompiledEntranceData
             // The death part rolls 0..63 against this ROM bitfield, then rolls a set entry on success.
             const int dropBank = 0x3e * 0x4000;
             var probabilities = new Dictionary<byte, ulong>();
-            foreach (var kind in new[] { randomEnemy.Enemy, gels.Enemy })
+            foreach (var kind in positioned.Select(actor => actor.Enemy).Append(randomEnemy.Enemy).Append(gels.Enemy).Distinct())
             {
                 var descriptor = rom[dropBank + 0x4a46 + kind];
                 if (descriptor == 0xff)
@@ -219,7 +220,7 @@ internal static class CompiledEntranceData
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests, keyDoorTiles, [westStairs], positioned);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests, keyDoorTiles, [westStairs], positioned, [boneGate]);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.

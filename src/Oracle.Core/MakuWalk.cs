@@ -16,7 +16,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     IReadOnlyDictionary<byte, SmallKeyDoorPlacement[]>? keyDoors = null,
     IReadOnlyDictionary<byte, EntryShutterPlacement[]>? entryShutters = null, Func<byte, StairPuzzleSetup?>? stairPuzzles = null,
     SideRoomPassage? sidePassage = null, Func<byte, IEnumerable<PositionedEnemyPlacement>>? positionedEnemies = null,
-    BodyContact? stalfosContact = null)
+    BodyContact? stalfosContact = null, Func<byte, BlockGatePlacement?>? blockGates = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -79,7 +79,10 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public BlockStairReveal? StairReveal { get; private set; }
     public TriggerShutters? TriggerShutters { get; private set; }
     public bool StairPuzzleSolved => StairReveal?.Solved == true;
-    public byte FloorMetatile(byte tile, byte initial) => _visitTiles?.MetatileOr(tile, initial) ?? initial;
+    private PushBlockTrigger? _blockGate;
+    private BlockGatePlacement? _blockGatePlacement;
+    public byte FloorMetatile(byte tile, byte initial)
+        => _visitTiles?.MetatileOr(tile, _blockGatePlacement?.Tile == tile ? _blockGate!.SourceTile(initial) : initial) ?? initial;
     public PressureSwitch? FloorSwitch { get; private set; }
     public TriggeredTileReveal? FloorReveal { get; private set; }
     public EnemyGateShutters? EnemyShutters { get; private set; }
@@ -93,6 +96,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public IReadOnlyList<Stalfos> Stalfos { get; private set; } = [];
     public ushort RoomRandomState => _enemyRandom.State;
     public byte DefeatedEnemySlots => _rememberedEnemies.DefeatedSlots(Room);
+    private int ActiveEnemies => CountedGels + (FlyingEnemies?.EnemyCount ?? 0) + PendingActors.Count + Stalfos.Count(actor => actor.Defeat.CountsAsEnemy);
+    public int EnemyCount => ActiveEnemies + (_blockGate?.EnemyCount ?? 0);
     public int CountedGels => Gels.Count(gel => gel.Defeat.CountsAsEnemy);
     public bool IsPast { get; } = past;
     public byte DungeonEntryRoom => IsPast ? PastPathRoom : PathRoom;
@@ -163,8 +168,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         var previousFacing = Facing;
         var requestedAngle = walking.AngleFor(input);
         var wasSwinging = Sword.Active;
-        var startedSwing = Sword.Tick(swordHeld, sword is not null && (FlyingEnemies is not null || Gels.Count != 0) && Vitality.Knockback == 0 &&
-            (Restrictions & LinkRestrictions.Sword) == 0);
+        var startedSwing = Sword.Tick(swordHeld,
+            sword is not null && (FlyingEnemies is not null || Gels.Count != 0 || Stalfos.Count != 0) &&
+            (Restrictions & LinkRestrictions.Sword) == 0, canStart: Vitality.Knockback == 0);
         if (startedSwing && !wasSwinging)
             _enemyRandom.Next(); // The native weapon item draws its initial slash-sound variation.
         if (!Sword.Active || startedSwing)
@@ -259,7 +265,12 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 floorSwitch.Observe(Position, radiusY: 6, radiusX: 6, grounded: blockGround?.Pit.ControlsLocked != true);
             }
             if (EnemyShutters is { } gateSet)
-                Respawn = gateSet.Tick(Position, Respawn, CountedGels + (FlyingEnemies?.EnemyCount ?? 0) + PendingActors.Count + Stalfos.Count);
+                Respawn = gateSet.Tick(Position, Respawn, EnemyCount);
+            if (_blockGate is { } blockGate && _blockGatePlacement is { } placement && blockGround is not null)
+            {
+                blockGate.Observe(blockGround.HasMovedFrom(placement.Tile), ActiveEnemies);
+                blockGround.LockedBlock = blockGate.Locked ? placement.Tile : null;
+            }
             if (FlyingEnemies is { } flock)
             {
                 flock.Tick();
@@ -273,9 +284,22 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             foreach (var stalfos in Stalfos)
                 stalfos.Tick(_enemyRandom, Position, groundCollision);
             if (stalfosContact is { } body)
+            {
+                if (Sword.Active && sword is not null)
+                {
+                    var blade = sword.BladeAt(Position, Facing, Sword.Phase);
+                    foreach (var stalfos in Stalfos)
+                        stalfos.TrySword(blade, Position, body);
+                }
                 foreach (var stalfos in Stalfos)
                     if (stalfos.TryContact(body, Vitality, Position))
                         break;
+            }
+            foreach (var stalfos in Stalfos)
+            {
+                stalfos.Defeat.Remember(_rememberedEnemies, Room);
+                stalfos.Defeat.ConsumeDropRoll(_enemyRandom, dropProbability?.Invoke(stalfos.Placement.Enemy));
+            }
             Restrictions = LinkRestrictions.None;
             foreach (var gel in Gels)
                 Restrictions |= gel.Tick(_enemyRandom, Position, groundCollision, FrameCounter, newButtons, requestedAngle);
@@ -535,6 +559,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         _visitTiles = tileState;
         FloorBlocks = Shutter is null && floorBlocks?.TryGetValue(Room, out var blocks) == true
             ? new PushBlockGround(walking, tileState, Room, Position, Facing, blocks.Rules, blocks.Terrain, Vitality) : null;
+        _blockGatePlacement = FloorBlocks is not null ? blockGates?.Invoke(Room) : null;
+        _blockGate = _blockGatePlacement is { } gate ? new PushBlockTrigger(gate.ReleaseThreshold) : null;
         FloorSwitch = null;
         FloorReveal = null;
         StairReveal = null;
@@ -565,13 +591,16 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private void AdmitEnemies()
     {
         var placements = positionedEnemies?.Invoke(Room).ToArray() ?? [];
-        Stalfos = actorMotion is null ? [] : placements.Where(placement => placement is { Enemy: 0x31, Subtype: 0 })
-            .Select(placement => new Stalfos(placement, actorMotion)).ToArray();
-        PendingActors = placements.Where(placement => !Stalfos.Any(actor => actor.Placement == placement)).ToArray();
+        var defeated = _rememberedEnemies.Enter(Room);
+        var fixedActors = placements.Select((placement, index) => (Placement: placement, Slot: index + 1))
+            .Where(actor => actor.Slot > 7 || (defeated & (1 << actor.Slot)) == 0).ToArray();
+        Stalfos = actorMotion is null ? [] : fixedActors.Where(actor => actor.Placement is { Enemy: 0x31, Subtype: 0 })
+            .Select(actor => new Stalfos(actor.Placement, actorMotion, (byte)actor.Slot)).ToArray();
+        PendingActors = fixedActors.Where(actor => !Stalfos.Any(stalfos => stalfos.Placement == actor.Placement))
+            .Select(actor => actor.Placement).ToArray();
         FlyingEnemies = null;
         Gels = [];
         Restrictions = LinkRestrictions.None;
-        var defeated = _rememberedEnemies.Enter(Room);
         if (actorMotion is null || randomEnemies?.TryGetValue(Room, out var rule) != true)
             return;
 
@@ -590,6 +619,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         Chest = null;
         Stalfos = [];
         PendingActors = [];
+        _blockGate = null;
+        _blockGatePlacement = null;
         KeyDoors = null;
         EnteredShutter = null;
         _visitTiles = null;

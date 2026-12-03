@@ -234,8 +234,11 @@ collect the 30 Rupees, and climb back to the same staircase. The stair
 remains open, placed blocks reset, and the Rupees stay in the wallet.
 After the climb, solve the remaining block route to the floor button
 and take the north shutter into `$0406`. The two Stalfos walk in their
-original patterns and hurt Link on contact. Sword damage to Stalfos
-and clearing their room are not implemented yet.
+original patterns and hurt Link on contact. The same L1 sword can defeat
+them, with native ground recoil, smoke, and remembered enemy slots.
+When their smoke clears, the ordinary pushblock unlocks. Move it to
+open the east shutter and walk into the torch room at `$0407`.
+The torch interaction itself is not yet implemented.
 Generate the room, Link, and textbox packs described above, plus the
 pushblock and Keese captures:
 
@@ -287,6 +290,8 @@ python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracl
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-north-switch
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --stalfos
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-stalfos
+python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --stalfos-sword
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-stalfos-east
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-gel-clear
 ```
 

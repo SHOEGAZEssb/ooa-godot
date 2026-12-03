@@ -11,7 +11,7 @@ public sealed class LinkSwordSwing
     public int TicksRemaining { get; private set; }
 
     /// <summary>Advance the tap latch and report when a new swing starts.</summary>
-    public bool Tick(bool held, bool available)
+    public bool Tick(bool held, bool available, bool canStart = true)
     {
         var pressed = held && !_wasHeld;
         _wasHeld = held;
@@ -21,7 +21,7 @@ public sealed class LinkSwordSwing
             return false;
         }
 
-        if (pressed)
+        if (pressed && canStart)
         {
             Phase = 0;
             TicksRemaining = Durations[Phase];

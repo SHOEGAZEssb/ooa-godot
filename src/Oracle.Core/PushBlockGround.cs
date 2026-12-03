@@ -20,6 +20,7 @@ public sealed class PushBlockGround(
     public byte Angle { get; internal set; } = 0xff;
     public byte Walls { get; private set; }
     public ScreenEdge? EdgeRequest { get; private set; }
+    internal int? LockedBlock { get; set; }
     public bool HasMovedFrom(int source) => _blocks.Any(block => block.Source == source && block.HasMoved);
     public bool HasMoved => _blocks.Length == 1 && _blocks[0].HasMoved;
     public bool BlockPlaced => _blocks.Length == 1 && _blocks[0].Settled;
@@ -67,7 +68,7 @@ public sealed class PushBlockGround(
         var active = _blocks.FirstOrDefault(block => block.Sprite is not null);
         foreach (var block in _blocks)
         {
-            var mayPush = active is null || block == active;
+            var mayPush = block.Source != LockedBlock && (active is null || block == active);
             moved = block.Tick(before, moved, mayPush ? input : DPad.None, mayPush ? angle : (byte)0xff, Facing, walls);
             if (block.Sprite is not null)
                 active = block;

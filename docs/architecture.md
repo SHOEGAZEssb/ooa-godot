@@ -616,3 +616,21 @@ clock. The title begins eight pixels into the gameplay field vertically
 and its ordinary reveal and close span 87 updates, plus any time waiting
 for input. The checkpoint remains in memory after the next room scroll;
 the shared save format and death flow are not yet implemented.
+
+
+### Enemy damage, block triggers, and room exits
+
+The Stalfos fight in Ages `$0406` uses the ordinary L1 swing, shared
+enemy damage and recoil clocks, and the same defeat puff and recent-room
+memory as other enemies. Ground recoil stops against a wall while a
+flying enemy can pass through room solids. A body hit signals a
+one-update pause to the Stalfos, even as Link starts recoiling.
+
+The pinned object record supplies the block position and enemy-count
+threshold. The shared block trigger contributes one enemy to the room
+count; it restores the original pushable block when both Stalfos are
+gone, then releases its own count 30 updates after the block moves.
+The same shutter and scroll systems take Link east into `$0407`.
+The connected proof checks 350 in-room updates and 56 scroll updates.
+The ROM fixture equips L1 explicitly; this is not story equipment
+progression or a port of the torch interaction in the next room.

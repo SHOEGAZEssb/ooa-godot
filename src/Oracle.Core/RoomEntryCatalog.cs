@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 17;
+    private const byte Version = 18;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -24,12 +24,13 @@ public sealed class RoomEntryCatalog
     private readonly Dictionary<byte, DungeonDoorTile> _keyDoorTiles;
     private readonly Dictionary<byte, DungeonDoorTile> _entryShutterTiles;
     private readonly Dictionary<byte, StairPuzzleSetup> _stairPuzzles;
+    private readonly Dictionary<byte, BlockGatePlacement> _blockGates;
 
     public RoomEntryCatalog(Game game, ReadOnlySpan<byte> offsets, IEnumerable<TilesetFields> choices,
         ReadOnlySpan<byte> makuFloors = default, IEnumerable<BlockShutterRule>? blockShutters = null,
         IEnumerable<RandomEnemyRule>? randomEnemies = null, IEnumerable<FloorBlockTile>? floorBlockTiles = null, ReadOnlySpan<byte> blockedDungeonSpawnTiles = default,
         IEnumerable<ShutterPlacement>? enemyShutters = null, IReadOnlyDictionary<byte, ulong>? dropProbabilities = null,
-        IEnumerable<PressureRevealRule>? pressureReveals = null, IReadOnlyDictionary<ushort, ChestPlacement>? chests = null, IEnumerable<DungeonDoorTile>? keyDoorTiles = null, IEnumerable<StairPuzzleSetup>? stairPuzzles = null, IEnumerable<PositionedEnemyPlacement>? positionedEnemies = null)
+        IEnumerable<PressureRevealRule>? pressureReveals = null, IReadOnlyDictionary<ushort, ChestPlacement>? chests = null, IEnumerable<DungeonDoorTile>? keyDoorTiles = null, IEnumerable<StairPuzzleSetup>? stairPuzzles = null, IEnumerable<PositionedEnemyPlacement>? positionedEnemies = null, IEnumerable<BlockGatePlacement>? blockGates = null)
     {
         Game = game;
         var (offsetCount, choiceCount) = Shape(game);
@@ -48,6 +49,7 @@ public sealed class RoomEntryCatalog
         var doors = (keyDoorTiles ?? []).ToArray();
         _keyDoorTiles = doors.Where(tile => !tile.OpensOnEntry).ToDictionary(tile => tile.Closed);
         _entryShutterTiles = doors.Where(tile => tile.OpensOnEntry).ToDictionary(tile => tile.Closed);
+        _blockGates = (blockGates ?? []).ToDictionary(gate => gate.Room);
         _stairPuzzles = (stairPuzzles ?? []).ToDictionary(puzzle => puzzle.Stairs.Room);
         if (_offsets.Length != offsetCount || _choices.Length != choiceCount ||
             _makuFloors.Length != FloorBytes(game) || _choices.Any(x => x.LayoutGroup >= LayoutPack.GroupCount(game)))
@@ -105,6 +107,9 @@ public sealed class RoomEntryCatalog
                 if (_keyDoorTiles.TryGetValue(layout.TileAt(x, y), out var tile))
                     yield return new SmallKeyDoorPlacement(checked((byte)(y * layout.Stride + x)), tile);
     }
+
+    public BlockGatePlacement? BlockGateIn(byte room)
+        => _blockGates.TryGetValue(room, out var gate) ? gate : null;
 
     public StairPuzzleSetup? StairPuzzleIn(byte room) => _stairPuzzles.GetValueOrDefault(room);
 
@@ -165,6 +170,7 @@ public sealed class RoomEntryCatalog
         0x08 => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, room), Variant = 17 },
         0x09 => MakuPushRoom(),
         0x06 => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, room), Variant = 18 },
+        0x07 => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, room), Variant = 19 },
         _ => throw new ArgumentOutOfRangeException(nameof(room)),
     };
 
@@ -326,6 +332,9 @@ public sealed class RoomEntryCatalog
         writer.Write(checked((byte)_positionedEnemies.Length));
         foreach (var actor in _positionedEnemies)
             writer.Write(new byte[] { actor.Room, actor.Flags, actor.Enemy, actor.Subtype, actor.Y, actor.X });
+        writer.Write(checked((byte)_blockGates.Count));
+        foreach (var gate in _blockGates.Values.OrderBy(gate => gate.Room))
+            writer.Write(new byte[] { gate.Room, gate.Tile, gate.ReleaseThreshold });
     }
 
     public static RoomEntryCatalog Read(Stream source, Game expectedGame)
@@ -476,10 +485,22 @@ public sealed class RoomEntryCatalog
                 throw new InvalidDataException("Invalid fixed-position enemy record.");
             positioned[index] = new(values[0], values[1], values[2], values[3], values[4], values[5]);
         }
+        var blockGateCount = source.ReadByte();
+        if (blockGateCount < 0)
+            throw new InvalidDataException("Missing push-block gate records.");
+        var blockGates = new BlockGatePlacement[blockGateCount];
+        var gateRooms = new HashSet<byte>();
+        for (var index = 0; index < blockGateCount; index++)
+        {
+            var values = reader.ReadBytes(3);
+            if (values.Length != 3 || values[1] >= 176 || values[2] == 0 || !gateRooms.Add(values[0]))
+                throw new InvalidDataException("Invalid push-block gate record.");
+            blockGates[index] = new(values[0], values[1], values[2]);
+        }
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
 
-        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities, reveals, chests, keyDoorTiles, stairPuzzles, positioned);
+        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities, reveals, chests, keyDoorTiles, stairPuzzles, positioned, blockGates);
     }
 
     private void RequireGame(Game expected)

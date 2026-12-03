@@ -47,36 +47,59 @@ public sealed class ActorMotion
     /// <summary>Apply the native four-probe movement, including sliding along one blocked corner.</summary>
     internal WalkingPosition StepOnGround(WalkingPosition position, int angle, bool hopping,
         ReadOnlySpan<byte> collision)
+        => StepWithWalls(position, angle, hopping ? 5 : 1, collision,
+            holesAreWalls: !hopping, out _); // Native speed $100 or $40.
+
+    internal WalkingPosition RecoilOnGround(WalkingPosition position, int angle,
+        ReadOnlySpan<byte> collision, out bool progressed)
+        => StepWithWalls(position, angle, 4, collision, holesAreWalls: false, out progressed);
+
+    private WalkingPosition StepWithWalls(WalkingPosition position, int angle, int speed,
+        ReadOnlySpan<byte> collision, bool holesAreWalls, out bool progressed)
     {
-        var walls = Scan(position, angle, collision, boundariesOnly: false, holesAreWalls: !hopping);
-        var moved = Step(position, angle, hopping ? 5 : 1); // Native speed $100 or $40.
+        var walls = Scan(position, angle, collision, boundariesOnly: false, holesAreWalls);
+        var moved = Step(position, angle, speed);
         var (x, y) = (position.X, position.Y);
+        var (dx, dy) = ((short)(moved.X - x), (short)(moved.Y - y));
+        progressed = false;
         switch (walls & 12)
         {
             case 0:
                 y = moved.Y;
+                progressed = RecoilProgress(moved.Y, position.Y, dy);
                 break;
             case 8 when angle <= 16:
                 x = unchecked((ushort)(x + 0x60));
+                progressed = true;
                 break;
             case 4 when (angle ^ 16) <= 16:
                 x = unchecked((ushort)(x - 0x60));
+                progressed = true;
                 break;
         }
         switch (walls & 3)
         {
             case 0:
-                x = unchecked((ushort)(x + (short)(moved.X - position.X)));
+                var beforeX = x;
+                x = unchecked((ushort)(x + dx));
+                progressed |= RecoilProgress(x, beforeX, dx);
                 break;
             case 2 when ((angle + 8) & 31) <= 16:
                 y = unchecked((ushort)(y + 0x60));
+                progressed = true;
                 break;
             case 1 when ((angle - 8) & 31) <= 16:
                 y = unchecked((ushort)(y - 0x60));
+                progressed = true;
                 break;
         }
         return new(x, y);
     }
+
+    // Ordinary-speed actors keep recoiling when a component crosses a pixel
+    // boundary or its fractional byte reaches the native minimum.
+    private static bool RecoilProgress(ushort after, ushort before, short velocity)
+        => (after >> 8) != (before >> 8) || unchecked((byte)velocity) >= 0x20;
 
     private int Scan(WalkingPosition origin, int angle, ReadOnlySpan<byte> collision, bool boundariesOnly, bool holesAreWalls)
     {

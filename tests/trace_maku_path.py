@@ -17,7 +17,7 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False, connected_reward=False, north_switch=False, stalfos=False):
+def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False, connected_reward=False, north_switch=False, stalfos=False, stalfos_sword=False):
     past_gel_clear = past_gel_clear or chest_return is not None
     past_east = past_east or past_gel_sword or past_gel_clear
     past = past_doorway or past_interior or past_east
@@ -580,6 +580,74 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         temporary.write_bytes(b"ORST\x02" + artwork + traces + radii_and_damage + contacts)
         temporary.replace(target)
 
+        if stalfos_sword:
+            restore(start)
+            stalfos_combat(slots, layout, collision, pressure_proof)
+
+    def stalfos_combat(slots, layout, collision, pressure_proof):
+        # The previous parts trace the real arrival. Here we explicitly equip
+        # L1 and use the measured connected engine's arrival stream.
+        if position() != bytes.fromhex("00a60078") or memory[1, LINK+8] != 0:
+            raise RuntimeError(f"Unexpected Stalfos room arrival: {position().hex()}.")
+        memory[1, LINK+0x24] = 0x80
+        write("wSwordLevel", 1)
+        write("wInventoryA", 5)
+        memory[0xff94:0xff96] = [0xb3, 0x99]
+        sequence = ((0x40,35),(1,1),(0,35),(0x10,52),(0x40,34),(1,1),
+                    (0,30),(0x80,10),(0x20,65),(0x80,16),(0x10,71))
+        keys = [key for key, count in sequence for _ in range(count)]
+        records = bytearray()
+        killed = labels["wEnemiesKilledList"][1]
+        remembered = next(killed + i + 1 for i in range(0, 16, 2) if memory[killed+i] == 6)
+        for tick, key in enumerate(keys, 1):
+            memory[0xffa3] = 0
+            if read("wPaletteThread_mode") > 0x0e:
+                write("wPaletteThread_mode", 0)
+            write("wKeysPressed", key)
+            write("wFrameCounter", tick & 255)
+            run("updateSpecialObjects", "updateItems", "setEnemyTargetToLinkPosition", "updateEnemies",
+                "updateInteractions", "updateParts", "loadLinkAndCompanionAnimationFrame", "updateChangedTileQueue",
+                "updateItemsPost", "checkEnemyAndPartCollisionsIfTextInactive", "screenTransitionState2", "updateCamera")
+            smoke = next((part for part in range(0xd0c0,0xe000,0x100)
+                          if memory[1,part] and memory[1,part+1] == 2), 0)
+            records.extend(bytes((key,)) + position() + camera() +
+                           bytes((read("wLinkHealth"), read("wNumEnemies"), memory[layout+0x7a],
+                                  memory[layout+0x8e], memory[collision+0x8e], int(bool(smoke)), memory[remembered])))
+            for slot in slots:
+                raw = bytes(memory[1,slot:slot+0x40])
+                records.extend(bytes((int(bool(raw[0])), raw[0x29], raw[0x2d], raw[0x2b], raw[0x2c])) + raw[10:14])
+            if bool(read("wScrollMode") & 4) != (tick == len(keys)):
+                raise RuntimeError(f"Unexpected east passage at update {tick}.")
+        combat_digest = sha256(records).hexdigest()
+        if combat_digest != "59f5f1b0b730861de3c5d1f40dc972aefec5b61185223194c8863e6c55b06945":
+            raise RuntimeError(f"Unexpected native Stalfos combat trace: {combat_digest}.")
+        print("Native Stalfos combat and block:", len(keys), combat_digest)
+        run("getNextActiveRoom", "loadScreenMusic", "loadTilesetData")
+        if read("wActiveRoom") != 7:
+            raise RuntimeError("The Stalfos east exit did not select room $0407.")
+        write("wActiveTriggers", 0)
+        write("wLoadingRoom", read("wActiveRoom"))
+        write("wScrollMode", 8)
+        run("loadTilesetAndRoomLayout", "loadRoomCollisions", "generateVramTilesWithRoomChanges")
+        east = bytearray()
+        for tick in range(1, 57):
+            memory[0xffa3] = 0
+            # The isolated runner does not dispatch VBlank uploads. Drain
+            # the prior frame's queue so it cannot overwrite scroll registers.
+            write("hVBlankFunctionQueueTail", 0)
+            run(f"screenTransitionState{read('wScreenTransitionState')}")
+            east.extend(position() + camera() + bytes((read("wGfxRegs2.SCY"), read("wScreenTransitionState"), read("wScrollMode"))))
+            if (read("wScreenTransitionState") == 2) != (tick == 56):
+                raise RuntimeError(f"Unexpected Stalfos east scroll handoff at update {tick}.")
+        scroll_digest = sha256(east).hexdigest()
+        if scroll_digest != "d18ae4f4d06b873a9de0daeb028e00e9038c546a4a9f7a3575a0cfa1f89b737c":
+            raise RuntimeError(f"Unexpected native Stalfos east scroll: {scroll_digest}.")
+        print("Native Stalfos east:", scroll_digest)
+        target = pressure_proof.with_name("ages-stalfos-east.orse")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(b"ORSE\x01" + records + east)
+        temporary.replace(target)
+
     def east_route():
         def walk_leg(steps, arrival, collision_type, object_table_size):
             memory[1, LINK+0x26:LINK+0x28] = [6, 6]
@@ -1016,7 +1084,10 @@ def main():
     parser.add_argument("--connected-reward", action="store_true", help="also trace the side-room pickup and return")
     parser.add_argument("--north-switch", action="store_true", help="also trace the north chamber entrance after the reward return")
     parser.add_argument("--stalfos", action="store_true", help="also trace ordinary Stalfos movement and sprite frames")
+    parser.add_argument("--stalfos-sword", action="store_true", help="also trace connected Stalfos sword combat and the east exit")
     args = parser.parse_args()
+    if args.stalfos_sword:
+        args.stalfos = True
     if args.stalfos:
         args.north_switch = True
     if args.north_switch:
@@ -1036,7 +1107,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs, args.connected_reward, args.north_switch, args.stalfos)
+        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs, args.connected_reward, args.north_switch, args.stalfos, args.stalfos_sword)
 
 
 if __name__ == "__main__":
