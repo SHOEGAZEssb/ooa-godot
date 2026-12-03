@@ -13,6 +13,9 @@ public sealed class TilesetAtlas
     /// <summary>Identify the base artwork without including a logical or physical room.</summary>
     public static string Key(TilesetFields fields) => Convert.ToHexString(Signature(fields)).ToLowerInvariant();
 
+    /// <summary>Separate side-view graphics which the original loader recolors or reloads per dungeon context.</summary>
+    public static string SideViewKey(TilesetFields fields) => $"{Key(fields)}-side-{fields.DungeonAndCollision:x2}";
+
     private static byte[] Signature(TilesetFields fields)
         => [fields.Flags, fields.UniqueGraphics, fields.Graphics, fields.Palette, fields.Mapping, fields.Animation];
 

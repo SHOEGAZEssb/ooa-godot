@@ -120,7 +120,7 @@ if (flags.Contains("--logical-scroll"))
     checks.Add(("Catalog-built rooms match the native bidirectional small-room scrolls", () => LogicalRoomScrollChecks.Verify(args[0])));
 
 if (flags.Contains("--bulk-atlas"))
-    checks.Add(("All 9,168 ordinary base room variants have their native art and property packs", () => BulkAtlasInventoryChecks.Verify(args[0])));
+    checks.Add(("All 10,304 base room variants have their native art and property packs", () => BulkAtlasInventoryChecks.Verify(args[0])));
 if (flags.Contains("--tileset-atlas"))
     checks.Add(("Reusable tileset atlases reproduce native room pixels", () => TilesetAtlasChecks.Verify(args[0])));
 

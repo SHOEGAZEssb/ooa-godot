@@ -14,9 +14,9 @@ FIELDS = ("wTilesetFlags", "wTilesetUniqueGfx", "wTilesetGfx", "wTilesetPalette"
 def capture(game, source, group, room, season, output):
     with NativeLookup(game, source, PINS[game]) as native:
         native.run("getChestData")
-        key, pack, profile, properties = read_packs(native, game, group, room, season)
+        key, pack, profile, properties, side_context = read_packs(native, game, group, room, season)
     output.mkdir(parents=True, exist_ok=True)
-    atlas = output / f"{game}-atlas-{key.hex()}.orta"
+    atlas = output / f"{game}-atlas-{atlas_key(key, side_context)}.orta"
     store(atlas, pack)
     print(f"{game} ${group:02x}{room:02x} → {atlas.name} {sha256(pack).hexdigest()}")
     path = output / f"{game}-metatiles-{profile.hex()}.ormt"
@@ -63,7 +63,12 @@ def read_packs(native, game, group, room, mode):
     mapping_index = native.read("wTilesetLayout")
     properties = (b"ORMT" + bytes((1, 1 if game == "ages" else 2, mapping_index, collision_index))
                   + read_block("w3TileCollisions", 256) + terrain)
-    return key, pack, bytes((mapping_index, collision_index)), properties
+    side_context = ((collision_index << 4) | (native.read("wDungeonIndex") & 15)) if key[0] & 0x20 else None
+    return key, pack, bytes((mapping_index, collision_index)), properties, side_context
+
+
+def atlas_key(fields, side_context):
+    return fields.hex() if side_context is None else f"{fields.hex()}-side-{side_context:02x}"
 
 
 def base_rooms(game, admissions):
@@ -81,14 +86,15 @@ def base_rooms(game, admissions):
                 choice = admissions[offset:offset+8]
                 case_index += 1
                 flags, physical = choice[1], choice[6]
-                if flags & 0x20 or game == "ages" and flags & 0x40:
+                if game == "ages" and flags & 0x40:
                     continue
                 if (physical >= large_layout_start) != (group >= 4):
                     continue
                 key = choice[1:6] + choice[7:8]
                 collision_profile = (choice[0] >> 4) & (7 if game == "ages" else 15)
                 profile = bytes((choice[5], collision_profile))
-                yield (mode, group, room), (key, profile)
+                side_context = choice[0] if flags & 0x20 else None
+                yield (mode, group, room), (key, profile, side_context)
 
 
 def capture_base(game, source, output):
@@ -116,10 +122,10 @@ def capture_base(game, source, output):
                 mode, group, room = case
                 base.seek(0)
                 native.emulator.load_state(base)
-                key, atlas, profile, properties = read_packs(native, game, group, room, mode)
-                if (key, profile) != expected:
+                key, atlas, profile, properties, context = read_packs(native, game, group, room, mode)
+                if (key, profile, context) != expected:
                     raise RuntimeError(f"{game} ${group:02x}{room:02x} state {mode}: native room chose different base tileset keys.")
-                add(f"{game}-atlas-{key.hex()}.orta", atlas, case)
+                add(f"{game}-atlas-{atlas_key(key, context)}.orta", atlas, case)
                 add(f"{game}-metatiles-{profile.hex()}.ormt", properties, case)
                 checked += 1
 
@@ -133,7 +139,7 @@ def capture_base(game, source, output):
     atlas_count = sum(name.endswith(".orta") for name in generated)
     variants = sum(len(cases) for cases in groups.values())
     print(f"{game}: {atlas_count} atlases and {len(generated)-atlas_count} property packs for "
-          f"{variants} ordinary base room variants; checked {checked} native representatives.")
+          f"{variants} base room variants (including side-view); checked {checked} native representatives.")
 
 
 def store(path, payload):

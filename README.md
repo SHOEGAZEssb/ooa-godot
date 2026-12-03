@@ -527,26 +527,19 @@ python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.G
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --bulk-atlas
 ```
 
-The connected stair preview also needs the native side-view atlas and property
-pack. Capture its currently verified tileset and start the source room with
-actors (the room script produces the stair):
+The bulk capture covers 2,184 Ages and 8,120 Seasons base variants,
+including 88 Ages and 1,048 Seasons side-view variants. The importer
+keeps dungeon-specific side-view graphics separate even when their
+base tileset metadata matches. Generated packs stay local. Coverage here
+means the base room can be composed, not that every room mechanic or
+transition is implemented.
 
-```bash
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0605
+Start the connected stair and Rupee preview with actors enabled (the room
+script produces the stair):
+
+```sh
 /path/to/godot --path src/Oracle.Godot -- --game=ages --logical-room=0409 --play-room --room-actors --spawn-tile=29
 ```
-
-This preview supports the descent, the scripted Rupee pickup and dialogue,
-and the reciprocal ladder exit. Re-run the ROM importer for the native
-Rupee descriptors and dungeon script dispatch. The bulk base atlas currently
-excludes side-view variants; additional side-view graphics may need
-distinct signatures before bulk capture.
-
-This covers 2,096 Ages and 7,072 Seasons base room variants admitted by
-the top-down preview. Generated packs stay local. The loader still
-defers side-view layouts, unsupported underwater scenes, and dynamic
-room-specific artwork or substitutions. Coverage here means the base
-room can be composed, not that every area interaction is implemented.
 
 Run the generic movement preview in any supported base room with both
 files present. The preview scrolls through ordinary edges between loaded

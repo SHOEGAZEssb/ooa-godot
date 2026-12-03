@@ -886,7 +886,8 @@ public partial class LayoutView : Node2D
                     if (assembled)
                     {
                         var layout = pack.Get(_address);
-                        var key = TilesetAtlas.Key(selection.Tileset);
+                        var key = (selection.Tileset.Flags & 0x20) != 0
+                            ? TilesetAtlas.SideViewKey(selection.Tileset) : TilesetAtlas.Key(selection.Tileset);
                         using var atlasBytes = OpenPack($"{gameName}-atlas-{key}", "orta");
                         var atlas = TilesetAtlas.Read(atlasBytes, _game, selection.Tileset);
                         var pixels = atlas.RenderRgb(layout);

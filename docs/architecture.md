@@ -130,6 +130,12 @@ pickup behavior, and dialogue. Both hosts use the ground pickup and textbox
 controllers; the generic visit also preserves the shared wallet and room
 flag when it returns to the top-down world.
 
+Bulk base room capture includes side-view layouts. Side-view atlas keys
+include the original dungeon/collision byte, because the loader can emit
+different pattern banks for the same nominal visual tileset. Properties
+are still shared by native layout and collision profile; the importer
+refuses conflicting payloads for a shared key.
+
 The logical room walker uses the same ordinary small-key door controller as
 the story route. It discovers Ages lock and entry-shutter placements from the
 layout, stages the receiving opening before a same-floor scroll, and preserves
