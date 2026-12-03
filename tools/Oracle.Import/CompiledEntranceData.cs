@@ -27,6 +27,8 @@ internal static class CompiledEntranceData
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.
         var normalTemple = Assigned(0, 0x14);
+        if (Assigned(0, 0x15) != normalTemple)
+            throw new InvalidDataException("Temple Remains and the east room no longer share the pinned seasonal tileset.");
         var record = tilesetData + (normalTemple & 0x7f) * 8;
         if (rom[record] != 0xff)
             throw new InvalidDataException("Seasons $0014 does not point to a seasonal tileset.");

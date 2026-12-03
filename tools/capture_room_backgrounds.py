@@ -16,8 +16,9 @@ PINS = {
 }
 
 
-def capture(rom, symbols, game, variant):
-    _, game_id, room, _ = PINS[game]
+def capture(rom, symbols, game, variant, room=None):
+    _, game_id, default_room, _ = PINS[game]
+    room = default_room if room is None else room
     labels = dict((name, (int(bank, 16), int(address, 16)))
                   for bank, address, name in re.findall(
                       r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M))
@@ -144,6 +145,11 @@ def main():
                 background, digest, collisions = capture(rom, symbols, game, variant)
                 captures[name] = background, digest
                 captures[f"{game}-collision-{variant}.orcl"] = collisions, sha256(collisions[12:]).hexdigest()
+
+            if game == "seasons":
+                background, digest, collisions = capture(rom, symbols, game, variant=8, room=0x15)
+                captures["seasons-bg-8.orbg"] = background, digest
+                captures["seasons-collision-8.orcl"] = collisions, sha256(collisions[12:]).hexdigest()
 
     args.output.mkdir(parents=True, exist_ok=True)
     for name, (payload, digest) in captures.items():

@@ -29,6 +29,27 @@ public partial class LayoutView : Node2D
                 return;
             }
 
+            if (args.Contains("--temple-crossing") || args.Contains("--check-temple-crossing"))
+            {
+                if (_game != Game.Seasons || args.Any(arg => arg.StartsWith("--entry=", StringComparison.Ordinal) ||
+                        arg.StartsWith("--room=", StringComparison.Ordinal) || arg.StartsWith("--season=", StringComparison.Ordinal) || arg == "--lava"))
+                    throw new ArgumentException("The crossing is fixed to default spring Seasons Temple Remains.");
+
+                using var admission = OpenPack(gameName, "orad");
+                var catalog = RoomEntryCatalog.Read(admission, _game);
+                var start = catalog.TempleRemains(Season.Spring, lava: false);
+                var destination = catalog.TempleRemainsEast();
+                using var walkBytes = OpenPack(gameName, "orwk");
+                using var startBytes = OpenPack($"{gameName}-collision-{start.Variant}", "orcl");
+                using var destinationBytes = OpenPack($"{gameName}-collision-{destination.Variant}", "orcl");
+                var crossing = new TempleCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
+                crossing.Initialize(GroundWalking.Read(walkBytes, _game),
+                    RoomCollision.Read(startBytes, _game, start), RoomCollision.Read(destinationBytes, _game, destination),
+                    LoadBackground(gameName, start), LoadBackground(gameName, destination), args.Contains("--check-temple-crossing"));
+                AddChild(crossing);
+                return;
+            }
+
             var checkRoomWalk = args.Contains("--check-room-walk");
             var checkBoundary = args.Contains("--check-boundary");
             var previewBoundary = checkBoundary || args.Contains("--boundary-preview");
@@ -69,12 +90,8 @@ public partial class LayoutView : Node2D
                 GD.Print($"ENTRY_OK {_game} {entry} layout={_address} mapping=${resolved.Tileset.Mapping:x2} graphics=${resolved.Tileset.Graphics:x2} palette=${resolved.Tileset.Palette:x2}");
                 if (args.Contains("--background") || preview)
                 {
-                    using var capture = OpenPack($"{gameName}-bg-{resolved.Variant}", "orbg");
-                    var pixels = RoomBackground.Read(capture, _game, resolved).RenderRgb();
-                    using var image = Image.CreateFromData(RoomBackground.Width, RoomBackground.Height, false, Image.Format.Rgb8, pixels);
-                    _background = ImageTexture.CreateFromImage(image);
+                    _background = LoadBackground(gameName, resolved);
                     TextureFilter = TextureFilterEnum.Nearest;
-                    GD.Print($"BG_OK {_game} {_address} {Convert.ToHexString(SHA256.HashData(pixels)).ToLowerInvariant()}");
                 }
                 if (preview)
                 {
@@ -135,6 +152,15 @@ public partial class LayoutView : Node2D
             DrawRect(new Rect2(origin, new Vector2(15, 15)), new Color(shade, shade, shade));
             DrawString(ThemeDB.FallbackFont, origin + new Vector2(1, 11), value.ToString("X2"), fontSize: 8);
         }
+    }
+
+    private ImageTexture LoadBackground(string gameName, RoomEntry entry)
+    {
+        using var capture = OpenPack($"{gameName}-bg-{entry.Variant}", "orbg");
+        var pixels = RoomBackground.Read(capture, _game, entry).RenderRgb();
+        using var image = Image.CreateFromData(RoomBackground.Width, RoomBackground.Height, false, Image.Format.Rgb8, pixels);
+        GD.Print($"BG_OK {_game} {entry.Layout} {Convert.ToHexString(SHA256.HashData(pixels)).ToLowerInvariant()}");
+        return ImageTexture.CreateFromImage(image);
     }
 
     private static MemoryStream OpenPack(string name, string extension)

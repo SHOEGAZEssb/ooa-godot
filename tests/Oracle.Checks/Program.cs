@@ -2,9 +2,9 @@ using Oracle.Core;
 using System.Security.Cryptography;
 
 var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
-if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries")))
+if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing")))
 {
-    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries]");
+    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing]");
     return 2;
 }
 
@@ -371,6 +371,46 @@ if (flags.Contains("--boundaries"))
                 : "4b9c7458c1c0508de0f7e746f517d6fc13086e9b2da2df49b3cc8b29ddc3b5fb");
         }));
     }
+}
+
+if (flags.Contains("--temple-crossing"))
+{
+    checks.Add(("Seasons: east destination pack matches the original room loader", () =>
+    {
+        var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(args[0], "seasons.orad")), Game.Seasons);
+        var destination = catalog.TempleRemainsEast();
+        Equal(new LayoutAddress(0, 0x15), destination.Layout);
+        Equal(catalog.TempleRemains(Season.Spring, false).Tileset, destination.Tileset);
+        using var graphics = File.OpenRead(Path.Combine(args[0], "seasons-bg-8.orbg"));
+        using var collision = File.OpenRead(Path.Combine(args[0], "seasons-collision-8.orcl"));
+        var image = RoomBackground.Read(graphics, Game.Seasons, destination).RenderRgb();
+        var room = RoomCollision.Read(collision, Game.Seasons, destination);
+        Equal("1B0B34FFD63C658503173AC822072C1105BF49283AFA9BACA882F7D5714D7707",
+            Convert.ToHexString(SHA256.HashData(image)));
+        Equal("B9426A6A61B857A6AF7BB046254FF6883C2F2917819CD1227EB346C4D89F1851",
+            Convert.ToHexString(SHA256.HashData(room.Tiles)));
+        Equal(true, GroundWalking.IsOrdinaryGround(new(0x0980, 0x3880), room.Tiles));
+    }));
+
+    checks.Add(("Seasons: all 47 native transition samples agree through the opposite-edge spawn", () =>
+    {
+        var start = new WalkingPosition(0x9a80, 0x3880);
+        Equal(new TempleScrollFrame(0, start, 3, 8), TempleScroll.AtTick(start, 0));
+        using var trace = new MemoryStream();
+        using var writer = new BinaryWriter(trace);
+        for (var tick = 1; tick <= TempleScroll.Duration; tick++)
+        {
+            var frame = TempleScroll.AtTick(start, tick);
+            writer.Write(frame.CameraX);
+            writer.Write(frame.Position.Y);
+            writer.Write(frame.Position.X);
+            writer.Write(frame.State);
+            writer.Write(frame.ScrollMode);
+            Equal(tick == TempleScroll.Duration, frame.IsComplete);
+        }
+
+        CheckTrace(trace, "6eb4e152d0ce0325c10f5aeb72fe647ac59798a25c599f7949a0b68ceee42799");
+    }));
 }
 
 var failures = 0;
