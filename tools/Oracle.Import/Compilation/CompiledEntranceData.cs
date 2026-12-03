@@ -5,7 +5,7 @@ namespace Oracle.Import;
 
 internal static class CompiledEntranceData
 {
-    internal static RoomEntryCatalog Import(byte[] rom, Game game)
+    internal static RoomEntryCatalog Import(byte[] rom, Game game, WarpCatalog warps)
     {
         var treasureData = new CompiledTreasureData(rom, game);
         var chests = treasureData.ReadChests();
@@ -19,52 +19,28 @@ internal static class CompiledEntranceData
 
         if (game == Game.Ages)
         {
-            // Both vertical screen halves use the same leave-screen warp.
-            // Pinned symbols: group0WarpSources ($04:75ae), group0WarpDestTable ($04:6f6b).
-            if (!rom.AsSpan(0x135ae, 16).SequenceEqual(
-                new byte[] { 4, 0x38, 6, 3, 8, 0x38, 6, 3, 1, 0x48, 7, 3, 2, 0x48, 7, 3 }) ||
-                !rom.AsSpan(0x12f6b + 6 * 3, 6).SequenceEqual(new byte[] { 0x48, 0xff, 0xf3, 0x38, 0xff, 0x93 }))
-                throw new InvalidDataException("Ages: unexpected Maku passage edge-warp records.");
-
-            // Lynna City's left door reaches large room $4:04, entering from the bottom.
-            // warpSource7706 ($04:7706) and group4WarpDestTable ($04:72dd).
-            if (!rom.AsSpan(0x13706, 4).SequenceEqual(new byte[] { 0, 0x21, 0, 0x44 }) ||
-                !rom.AsSpan(0x132dd, 3).SequenceEqual(new byte[] { 4, 0xff, 0x93 }) ||
-                !rom.AsSpan(0x13ace + 6 * 4, 4).SequenceEqual(new byte[] { 4, 4, 0, 3 }) ||
-                !rom.AsSpan(0x12f6b, 3).SequenceEqual(new byte[] { 0x48, 0x21, 1 }))
+            ValidateEdge(0, 0x38, ScreenEdge.Down, 6, 0x48, 0xf3);
+            ValidateEdge(0, 0x48, ScreenEdge.Up, 7, 0x38, 0x93);
+            if (warps.FindTile(0, 0x48, 0x21) is not { TileSpecific: true, UsedDefault: false,
+                    Request: { Group: 4, Index: 0, Transition: 4 } } cityDoor ||
+                warps.Resolve(cityDoor.Request) is not { Room: 4, Tile: 0xff, Transition: 0x93 } ||
+                warps.FindEdge(4, 4, ScreenEdge.Down, 0x40) is not { Group: 0, Index: 0, Transition: 0x43 } pathExit ||
+                warps.Resolve(pathExit) is not { Room: 0x48, Tile: 0x21, Transition: 1 })
                 throw new InvalidDataException("Ages: unexpected Maku Path doorway records.");
 
-            // The upper Maku Road doorway returns to the present tree;
-            // standing on the tree's floor doorway leads back to $0401.
-            var presentStair = rom.AsSpan(0x13af6, 4);
-            var presentTree = rom.AsSpan(0x12fdd, 3);
-            var presentReturn = rom.AsSpan(0x136ee, 4);
-            var presentDungeon = rom.AsSpan(0x132fb, 3);
-            if (!presentStair.SequenceEqual(new byte[] { 0, 1, 0x26, 4 }) ||
-                !presentTree.SequenceEqual(new byte[] { 0x38, 0x52, 1 }) ||
-                !presentReturn.SequenceEqual(new byte[] { 0, 0x52, 0x0a, 0x44 }) ||
-                !presentDungeon.SequenceEqual(new byte[] { 1, 7, 1 }))
-                throw new InvalidDataException("Ages: unexpected north Maku Road doorway records.");
-
-            // Past-tree stairs use the standard room warp records in both directions.
-            var pastStair = rom.AsSpan(0x13af2, 4);
-            var pastTree = rom.AsSpan(0x130a9, 3);
-            var treeStair = rom.AsSpan(0x13732, 4);
-            var dungeonStair = rom.AsSpan(0x132f8, 3);
+            // Older probes know where each trigger tile is; the catalog owns all targets.
             var facingOnStair = rom.AsSpan(0x14a96, 2);
-            if (!pastStair.SequenceEqual(new byte[] { 0, 7, 0x1d, 0x14 }) ||
-                !pastTree.SequenceEqual(new byte[] { 0x38, 0x52, 1 }) ||
-                !treeStair.SequenceEqual(new byte[] { 0, 0x38, 9, 0x42 }) ||
-                !dungeonStair.SequenceEqual(new byte[] { 7, 0x17, 1 }) ||
-                !facingOnStair.SequenceEqual(new byte[] { 0x44, 3 }))
-                throw new InvalidDataException("Ages: unexpected past Tree position warps.");
-            var positionWarps = new TileWarpPlacement[]
+            if (!facingOnStair.SequenceEqual(new byte[] { 0x44, 3 }))
+                throw new InvalidDataException("Ages: unexpected stair facing override.");
+            var positionWarps = new[]
             {
-                new(4, presentStair[1], presentDungeon[1], 0, presentTree[0], presentTree[1], 2),
-                new(0, presentTree[0], presentReturn[1], 4, presentDungeon[0], presentDungeon[1], 2),
-                new(4, pastStair[1], dungeonStair[1], 1, pastTree[0], pastTree[1], 2),
-                new(1, treeStair[1], pastTree[1], 4, dungeonStair[0], dungeonStair[1], facingOnStair[1]),
+                PositionWarp(4, 1, 7, 4, 0, 0x38, 0x52, 2),
+                PositionWarp(0, 0x38, 0x52, 4, 4, 1, 7, 2),
+                PositionWarp(4, 7, 0x17, 4, 1, 0x38, 0x52, 2),
+                PositionWarp(1, 0x38, 0x52, 2, 4, 7, 0x17, facingOnStair[1]),
             };
+            var presentTreeRoom = positionWarps[0].DestinationRoom;
+            var pastTreeRoom = positionWarps[2].DestinationRoom;
 
             // The present Tree's state $04 selects mode 0, text $0503.
             // That mode checks A, updates the map hint and opens text on the same update.
@@ -80,7 +56,7 @@ internal static class CompiledEntranceData
                 !advicePublish.SequenceEqual(Convert.FromHexString("622e7f86cdb2701e7d1a21e6c6d771c9")))
                 throw new InvalidDataException("Ages: unexpected present Maku advice event.");
             var adviceText = (ushort)(0x0500 | adviceState[1]);
-            var presentAdvice = new NpcTalkPlacement(0, presentTree[0], presentTreeObjects[3], presentTreeObjects[4],
+            var presentAdvice = new NpcTalkPlacement(0, presentTreeRoom, presentTreeObjects[3], presentTreeObjects[4],
                 adviceMode[5], adviceMode[6], adviceText, Script: new SceneProgram(
                     new(SceneOp.ApplyEffect, Value: adviceState[1], Effect: SceneEffect.SetPresentMapAdvice), new(SceneOp.ShowText, Value: adviceText), new(SceneOp.End)));
 
@@ -93,7 +69,7 @@ internal static class CompiledEntranceData
                 !savedSproutFlag.SequenceEqual(new byte[] { 0xb5, 0x12 }) ||
                 !savedSproutScript.SequenceEqual(new byte[] { 0x8f, 0, 0x8d, 8, 8, 0x9b, 0x9e, 0x98, 0xd5, 0x77, 0xd7 }))
                 throw new InvalidDataException("Ages: unexpected saved Sprout NPC placement or script.");
-            var savedSprout = new NpcTalkPlacement(1, pastTree[0], pastTreeObjects[3], pastTreeObjects[4],
+            var savedSprout = new NpcTalkPlacement(1, pastTreeRoom, pastTreeObjects[3], pastTreeObjects[4],
                 savedSproutScript[3], savedSproutScript[4], (ushort)(0x0500 | savedSproutScript[8]),
                 RequiredStoryFlag: savedSproutFlag[1]);
 
@@ -103,19 +79,9 @@ internal static class CompiledEntranceData
 
             var southEdge = rom.AsSpan(0x13736, 8);
             var southDest = rom.AsSpan(0x1305b, 3);
-            // Both native bottom halves use the same enter-from-top warp.
-            if (!southEdge.SequenceEqual(new byte[] { 4, 0x38, 3, 0x13, 8, 0x38, 3, 0x13 }) ||
-                !southDest.SequenceEqual(new byte[] { 0x48, 0xff, 0xf3 }))
-                throw new InvalidDataException("Ages: unexpected southern past edge warp.");
-            var southExit = new VerticalEdgeWarpPlacement(1, southEdge[1], ScreenEdge.Down, 1, southDest[0],
-                0x50, 0xf0, gateSequence.CompletionFlag);
-            var northEdge = rom.AsSpan(0x1373e, 8);
-            var northDest = rom.AsSpan(0x1305e, 3);
-            if (!northEdge.SequenceEqual(new byte[] { 1, 0x48, 4, 0x13, 2, 0x48, 4, 0x13 }) ||
-                !northDest.SequenceEqual(new byte[] { 0x38, 0xff, 0x93 }))
-                throw new InvalidDataException("Ages: unexpected northern past edge warp.");
-            var northReturn = new VerticalEdgeWarpPlacement(1, northEdge[1], ScreenEdge.Up, 1, northDest[0],
-                0x50, 0x80, 0);
+            var southExit = ValidateEdge(1, 0x38, ScreenEdge.Down, 3, 0x48, 0xf3)
+                with { RequiredRoomFlag = gateSequence.CompletionFlag };
+            var northReturn = ValidateEdge(1, 0x48, ScreenEdge.Up, 4, 0x38, 0x93);
 
             // The rescue scene replaces both placed actors with an ordinary enemy
             // of the type copied by the native object conversion helper.
@@ -489,16 +455,41 @@ internal static class CompiledEntranceData
                 new(SceneOp.ApplyEffect, Value: 0x20, Effect: SceneEffect.SetRoomFlag),
                 new(SceneOp.ApplyEffect, Effect: SceneEffect.RequestRoomWarp),
                 new(SceneOp.End)), new(swordReturn[^2], Facing: 2));
-        // $04:764b contains two doors; $54 is the ordinary unlinked cave entrance.
-        var caveDoor = rom.AsSpan(0x1364b, 8);
-        var caveArrival = rom.AsSpan(0x130df, 3);
-        if (!caveDoor.SequenceEqual(Convert.FromHexString("0057014980540044")) ||
-            !caveArrival.SequenceEqual(Convert.FromHexString("04ff93")))
+        // The unlinked winter Holodrum doorway owns tile $54; tile $57 is a different entrance.
+        var caveDoor = warps.FindTile(0, swordReturn[^4], 0x54);
+        if (caveDoor is not { TileSpecific: true, UsedDefault: false,
+                Request: { Group: 4, Transition: 4 } } caveSource ||
+            warps.Resolve(caveSource.Request) is not { Room: 4, Tile: 0xff, Kind: 3, Parameter: 9 } caveArrival)
             throw new InvalidDataException("Seasons: unexpected Hero's Cave position warp.");
-        var entranceAssignment = Assigned(4, caveArrival[0]);
+        var entranceAssignment = Assigned(caveSource.Request.Group, caveArrival.Room);
         var entranceTiles = Fields(tilesetData + (entranceAssignment & 0x7f) * 8, entranceAssignment);
         return new RoomEntryCatalog(game, rom.AsSpan(0x3890, 4), choices.Concat([swordChamber, returnTiles, entranceTiles]),
-            chests: chests, scriptedChest: swordEvent, firstSwordEntrance: new(caveDoor[5], 0x78, 0xb0, 0));
+            chests: chests, scriptedChest: swordEvent, firstSwordEntrance: new(caveSource.Selector, 0x78, 0xb0, 0));
+
+        TileWarpPlacement PositionWarp(byte group, byte room, byte tile, byte transition, byte targetGroup,
+            byte targetRoom, byte targetTile, byte facing)
+        {
+            if (warps.FindTile(group, room, tile) is not { UsedDefault: false } source ||
+                source.Request.Group != targetGroup || source.Request.Transition != transition ||
+                warps.Resolve(source.Request) is not { Kind: 1 } target ||
+                target.Room != targetRoom || target.Tile != targetTile)
+                throw new InvalidDataException($"Unexpected position warp from ${group:x2}${room:x2}:${tile:x2}.");
+            return new(group, room, tile, source.Request.Group, target.Room, target.Tile, facing);
+        }
+
+        VerticalEdgeWarpPlacement ValidateEdge(byte group, byte room, ScreenEdge edge,
+            byte expectedIndex, byte expectedRoom, byte expectedDestinationTransition)
+        {
+            var transition = (byte)(edge == ScreenEdge.Down ? 0x43 : 3);
+            if (warps.FindEdge(group, room, edge, 0) is not { } left ||
+                left != new WarpRequest(group, expectedIndex, transition) ||
+                warps.FindEdge(group, room, edge, 255) != left ||
+                warps.Resolve(left) is not { Tile: 0xff } destination ||
+                destination.Room != expectedRoom || destination.Transition != expectedDestinationTransition)
+                throw new InvalidDataException($"Unexpected edge warp from ${group:x2}${room:x2}.");
+            var startY = (byte)(destination.Parameter == 15 ? 0xf0 : 0x80);
+            return new(group, room, edge, left.Group, destination.Room, 0x50, startY, 0);
+        }
 
         byte Assigned(int group, int room) => rom[Bank4Pointer(assignmentTable + group * 2) + room];
 

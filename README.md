@@ -494,6 +494,16 @@ godot --headless --path src/Oracle.Godot -- --game=seasons --check-first-sword
 godot --path src/Oracle.Godot -- --game=seasons --replay-first-sword-keese
 ```
 
+The shared warp catalog resolves explicit tile and vertical-edge requests
+before a transition chooses how to move Link. The Maku Road and Hero's Cave
+previews now use the imported destinations. To rerun both ROMs' warp
+lookups and arrival checks:
+
+```sh
+python3 tools/verify_warp_catalog.py /path/to/ages.gbc /path/to/seasons.gbc
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --warp-catalog
+```
+
 The two games share a chest importer for placement, contents, and
 treasure presentation. The catalog matches 4,096 lookups against the
 original ROMs; scripts still decide when a hidden chest appears and what
