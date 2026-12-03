@@ -15,6 +15,9 @@ PINS = {
     "seasons": ("d109f98637a19c57af16c5e5396a8d51", 2, 0x14, 8),
 }
 
+# Direction and source Link X/Y for captures that actually enter by scrolling.
+SCROLL_ENTRIES = {("ages", 16): (1, 0xea, 0x52)}
+
 
 def capture(rom, symbols, game, variant, room=None, group=0):
     _, game_id, default_room, _ = PINS[game]
@@ -62,6 +65,14 @@ def capture(rom, symbols, game, variant, room=None, group=0):
         memory[address("wActiveGroup")] = group
         memory[address("wActiveRoom")] = room
         memory[address("wLoadedTilesetLayout")] = 0xff
+        if entry := SCROLL_ENTRIES.get((game, variant)):
+            # The native tile loader substitutes only the shutter Link enters.
+            direction, x, y = entry
+            memory[address("wScrollMode")] = 8
+            memory[address("wScreenTransitionDirection")] = direction
+            memory[address("wLinkObjectIndex")] = 0xd0
+            memory[1, 0xd00b] = y
+            memory[1, 0xd00d] = x
         if game == "ages":
             # Room flag bit 0 for the corresponding past Maku room means saved.
             if variant & 1 or variant >= 4:
@@ -195,7 +206,7 @@ def main():
                 captures[f"{game}-collision-{variant}.orcl"] = collisions, sha256(collisions[12:]).hexdigest()
                 captures[f"{game}-terrain-{variant}.ortr"] = terrain, sha256(terrain[12:]).hexdigest()
 
-            extra = ((4, 0x38, 0), (5, 0x48, 0), (6, 0x04, 4), (7, 0x03, 4), (8, 0x02, 4), (9, 0x01, 4), (10, 0x05, 6), (11, 0x09, 4), (12, 0x48, 1), (13, 0x0d, 4), (14, 0x0c, 4), (15, 0x0a, 4)) if game == "ages" else ((8, 0x15, 0), (9, 0x24, 0))
+            extra = ((4, 0x38, 0), (5, 0x48, 0), (6, 0x04, 4), (7, 0x03, 4), (8, 0x02, 4), (9, 0x01, 4), (10, 0x05, 6), (11, 0x09, 4), (12, 0x48, 1), (13, 0x0d, 4), (14, 0x0c, 4), (15, 0x0a, 4), (16, 0x0b, 4)) if game == "ages" else ((8, 0x15, 0), (9, 0x24, 0))
             for variant, room, group in extra:
                 background, digest, collisions, terrain = capture(rom, symbols, game, variant, room, group)
                 captures[f"{game}-bg-{variant}.orbg"] = background, digest

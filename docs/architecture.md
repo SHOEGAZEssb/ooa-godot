@@ -244,6 +244,20 @@ decrement. The actual sword acquisition, random drops, and persistent
 defeat flags are outside this fixture.
 
 
+Ordinary floor blocks are discovered by matching physical layout tiles
+against the imported metatile definitions. Direction masks, floor and
+settled replacements come from the ROM; the engine locks the selected
+face only when a push starts and uses one moving-block slot per room.
+The `$040a` east route compares 289 original Link, block and collision
+updates. It uses the same block actor and ROM-captured art as the
+`$040c` shutter, without the shutter script. Large-room horizontal and
+vertical scrolling share position and camera math with the small-room
+scroll engine. The original east crossing takes 56 updates and lands at
+`($09,$52)` in `$040b`. The entered west shutter is already substituted
+by the original room loader. Register-level horizontal tile streaming,
+Gels and later shutter behavior are outside this proof.
+
+
 ## Dry side-view movement
 
 `SideViewWalking` shares fixed-point steps and wall probes with ordinary

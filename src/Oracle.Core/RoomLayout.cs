@@ -3,6 +3,12 @@ namespace Oracle.Core;
 /// <summary>Immutable source metatile indices, including the original large-room row stride.</summary>
 public sealed class RoomLayout
 {
+    public const int MetatileSize = 16;
+    public const int LargeColumns = 15;
+    public const int LargeRows = 11;
+    public const int LargePixelWidth = LargeColumns * MetatileSize;
+    public const int LargePixelHeight = LargeRows * MetatileSize;
+
     private readonly byte[] _tiles;
 
     public RoomLayout(bool large, ReadOnlySpan<byte> tiles)
@@ -15,9 +21,9 @@ public sealed class RoomLayout
     }
 
     public bool IsLarge { get; }
-    public int Width => IsLarge ? 15 : 10;
+    public int Width => IsLarge ? LargeColumns : 10;
     public int Stride => IsLarge ? 16 : 10;
-    public int Height => IsLarge ? 11 : 8;
+    public int Height => IsLarge ? LargeRows : 8;
 
     public byte TileAt(int x, int y)
     {

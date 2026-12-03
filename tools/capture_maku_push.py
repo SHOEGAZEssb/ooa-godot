@@ -16,7 +16,7 @@ HUD, ANCHOR, SIZE = 16, 12, 24
 MASK = bytes((248, 0, 248))
 
 
-def capture(rom, symbols, room=9, verify_reward_route=False):
+def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False):
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
     labels.update({name: (1, int(address, 16))
@@ -75,8 +75,8 @@ def capture(rom, symbols, room=9, verify_reward_route=False):
         for value in bytes_:
             memory[index_register + 1] = value
 
-    def raster(top, left, height, width, lcdc, camera_x=0):
-        memory[0xff42] = 0
+    def raster(top, left, height, width, lcdc, camera_x=0, camera_y=0):
+        memory[0xff42] = camera_y
         memory[0xff43] = camera_x
         memory[0xff40] = lcdc
         emulator.tick(3, True)
@@ -89,17 +89,18 @@ def capture(rom, symbols, room=9, verify_reward_route=False):
         x, y = (index & 15) * 16, (index >> 4) * 16
         return raster(y, x - 80, 16, 16, 0x81, camera_x=80)
 
-    def picture(x, y, size=SIZE, anchor=ANCHOR):
+    def picture(x, y, size=SIZE, anchor=ANCHOR, camera_y=0, hide_link_sprite=False):
         # The block and later smoke use actual OBJ data; hide Link only.
         oam = labels["wOam"][1]
-        visible = memory[1, LINK + 0x24]
-        memory[1, LINK + 0x24] = 0
+        link_mask = LINK + (0x1a if hide_link_sprite else 0x24)
+        visible = memory[1, link_mask]
+        memory[1, link_mask] = 0
         write("hOamTail", 0)
         write("hCameraX", 80)
-        write("hCameraY", 0)
+        write("hCameraY", camera_y)
         memory[oam:oam + 160] = [0] * 160
         run(("drawAllSpritesUnconditionally", 0))
-        memory[1, LINK + 0x24] = visible
+        memory[1, link_mask] = visible
         if not read("hOamTail"):
             raise RuntimeError("The native pushblock or staircase smoke emitted no OAM.")
         memory[0, 0x97f0:0x9800] = [0] * 16
@@ -108,7 +109,7 @@ def capture(rom, symbols, room=9, verify_reward_route=False):
         color_palette(0xff68, (0x1f, 0x7c))
         color_palette(0xff6a, block("w2TilesetSprPalettes", 64))
         memory[0xfe00:0xfea0] = list(memory[oam:oam + 160])
-        rgb = raster(y + HUD - anchor, x - 80 - anchor, size, size, 0x87)
+        rgb = raster(y + HUD - anchor - camera_y, x - 80 - anchor, size, size, 0x87, camera_y=camera_y)
         rgba = b"".join(bytes(4) if rgb[i:i + 3] == MASK else rgb[i:i + 3] + b"\xff"
                         for i in range(0, len(rgb), 3))
         if not any(rgba) or rgba[:4] != bytes(4):
@@ -249,6 +250,41 @@ def capture(rom, symbols, room=9, verify_reward_route=False):
             positions = [(memory[1, slot+13], memory[1, slot+11]) for slot in slots]
             if positions != [(0x88, 0x48), (0x18, 0x28), (0x48, 0x68)]:
                 raise RuntimeError(f"Native Keese placement changed: {positions}.")
+            if verify_east:
+                set_link("collisionType", 0x80)
+                write("wScreenTransitionState", 2)
+                write("wScreenOffsetY", 0xa0)  # two incoming north scrolls in the circular tile map
+                run(("resetCamera", 0))
+                layout, collision = labels["wRoomLayout"][1], labels["wRoomCollisions"][1]
+                steps = (0x40,)*38 + (0x20,)*16 + (0x40,)*8 + (0x10,)*60 + (0x20,)*8 + (0x40,)*40 + (0x10,)*119
+                trace, patches, sprite = bytearray(), [], None
+                for tick, key in enumerate(steps, 1):
+                    control((tick - 1) & 255, key)
+                    run(("screenTransitionState2", 0), ("updateCamera", 0),
+                        ("checkEnemyAndPartCollisionsIfTextInactive", 0))
+                    requested = bool(read("wScrollMode") & 4)
+                    moving = bytes(memory[1, BLOCK+10:BLOCK+14]) if memory[1, BLOCK] else bytes(4)
+                    trace.extend(bytes(memory[1, LINK+10:LINK+14]) +
+                                 bytes(memory[layout+i] for i in (0x76, 0x77, 0x78)) +
+                                 bytes(memory[collision+i] for i in (0x77, 0x78)) + moving)
+                    if requested != (tick == len(steps)) or read("wLinkHealth") != 12:
+                        raise RuntimeError(f"Native east approach diverged at {tick}.")
+                    if tick in (87, 118):
+                        saved = BytesIO()
+                        emulator.save_state(saved)
+                        patches.append(tile_patch(0x77 if tick == 87 else 0x78))
+                        if tick == 87:
+                            for slot in slots:
+                                memory[1, slot+0x1a] = 0
+                            sprite = picture(memory[1, BLOCK+13], memory[1, BLOCK+11], camera_y=32, hide_link_sprite=True)
+                        saved.seek(0)
+                        emulator.load_state(saved)
+                actual = sha256(trace).hexdigest()
+                if actual != "a2c28a8fd620dded3454aeed14ceb68df3ae305e39163ab84b960b2d7674a595":
+                    raise RuntimeError(f"Native east approach trace changed: {actual}.")
+                print("Native east approach:", actual)
+                return b"".join(patches) + sprite
+
             snapshot = BytesIO()
             emulator.save_state(snapshot)
             for x, name, digest in (
@@ -363,7 +399,7 @@ def capture(rom, symbols, room=9, verify_reward_route=False):
                     raise RuntimeError(f"Native north shutter crossing differs at tick {tick}.")
                 if tick == 105:
                     patches.append(tile_patch(indices[0]))
-                    sprite = picture(0x78, memory[1, BLOCK+11])
+                    sprite = picture(0x78, memory[1, BLOCK+11], hide_link_sprite=True)
                 elif tick in (136, 152):
                     patches.append(tile_patch(indices[len(patches)]))
             run(("getNextActiveRoom", 0))
@@ -452,6 +488,7 @@ def main():
     parser.add_argument("ages", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--verify-reward-route", action="store_true")
+    parser.add_argument("--verify-east-route", action="store_true")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -466,6 +503,12 @@ def main():
         north = capture(rom, symbols, room=8)
         shutter = capture(rom, symbols, room=0x0c)
         keese, puff = capture(rom, symbols, room=0x0a)
+        if args.verify_east_route:
+            east_art = capture(rom, symbols, room=0x0a, verify_east=True)
+            shared_art = shutter[8:8+2*16*16*3] + shutter[8+3*16*16*3:8+3*16*16*3+SIZE*SIZE*4]
+            if east_art != shared_art:
+                raise RuntimeError(f"Native east floor-block art differs: {sha256(east_art).hexdigest()} vs {sha256(shared_art).hexdigest()}.")
+            print("Native east floor block shares both metatile patches and moving OBJ pixels.")
     args.output.mkdir(parents=True, exist_ok=True)
     for name, content in (("ages-maku-push.orpb", pack), ("ages-maku-push-north.ornp", north),
                           ("ages-maku-shutter.orgw", shutter), ("ages-keese.orke", keese), ("ages-enemy-defeat.ordp", puff)):

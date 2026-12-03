@@ -23,7 +23,7 @@ public sealed class MakuPushWalk
         bool returnedFromReward = false)
     {
         var position = start ?? Arrival;
-        Camera = RoomCamera.CenterAt(position, MakuPathWalk.Width, MakuPathWalk.Height);
+        Camera = RoomCamera.CenterAt(position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
         _tiles = new RoomTileState(room);
         _stairsAlreadyOpen = _onEnteredStair = returnedFromReward;
         if (_stairsAlreadyOpen)
@@ -62,7 +62,7 @@ public sealed class MakuPushWalk
             if (_handoffUpdates < 2 && ++_handoffUpdates == 2)
             {
                 _ground.Position = new WalkingPosition(0x2800, 0x0800);
-                Camera = RoomCamera.CenterAt(Position, MakuPathWalk.Width, MakuPathWalk.Height);
+                Camera = RoomCamera.CenterAt(Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
                 _ground.Facing = 2;
             }
             _ground.Angle = 0xff;
@@ -80,7 +80,7 @@ public sealed class MakuPushWalk
             _onEnteredStair = false;
         if (StairsVisible && !_onEnteredStair && OnStairEntrance(Position))
             DescentRequested = true;
-        Camera = Camera.Follow(Position, MakuPathWalk.Width, MakuPathWalk.Height);
+        Camera = Camera.Follow(Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
     }
 
     private static bool OnStairTile(WalkingPosition position)

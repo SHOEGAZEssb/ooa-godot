@@ -16,11 +16,11 @@ internal static class MakuShutterChecks
         Require(Hash(capture.Trace) == "4544e20b29816a2cb194c59f608853cc1f0669977c9c9b275017e0adc4a98313",
             "Wrong original shutter trace.");
         Require(Hash(capture.Patches.SelectMany(patch => patch).Concat(capture.Block).ToArray()) ==
-            "2d305caaec3ae4db7a5e1242be92fb569bf2c912fa0e7483234d089c90755a43", "Wrong original shutter pixels.");
+            "ba315e536b09021dfad81d42dacbb776eae7225f07b7c6ef1da2d1f08c5b207d", "Wrong original shutter pixels.");
         var rule = entries.BlockShutterFor(entry.Layout.Index)
             ?? throw new InvalidDataException("The generated catalog did not supply the room rule.");
-        Require(rule.Room == 0x0c && rule.Push.Source == 0x47 && rule.Push.Destination == 0x37 &&
-            rule.Push.Direction == ScreenEdge.Up && rule.DoorTile == 7 &&
+        Require(rule.Room == 0x0c && rule.Push.Source == 0x47 && rule.Destination == 0x37 &&
+            rule.Direction == ScreenEdge.Up && rule.DoorTile == 7 &&
             entries.BlockShutterFor(0x0d) is null, "Wrong original room composition.");
         var room = new BlockShutter(GroundWalking.Read(walkingPack, Game.Ages),
             RoomCollision.Read(collisionPack, Game.Ages, entry), RoomTerrain.Read(terrainPack, Game.Ages, entry),

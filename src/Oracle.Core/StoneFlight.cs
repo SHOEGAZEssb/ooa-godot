@@ -85,7 +85,7 @@ internal sealed class StoneFlight
         var (dx, dy) = Cardinal(_direction);
         var x = ((position.X >> 8) + dx * 3) & 255;
         var y = ((position.Y >> 8) + dy * (_direction == 2 ? 7 : 3)) & 255;
-        if (y >= MakuPathWalk.Height)
+        if (y >= RoomLayout.LargePixelHeight)
             return false;
 
         var index = TileAt(x, y);

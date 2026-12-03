@@ -6,16 +6,17 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 9;
+    private const byte Version = 10;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
     private readonly Dictionary<byte, BlockShutterRule> _blockShutters;
     private readonly RandomEnemyRule[] _randomEnemies;
+    private readonly Dictionary<byte, FloorBlockTile> _floorBlockTiles;
 
     public RoomEntryCatalog(Game game, ReadOnlySpan<byte> offsets, IEnumerable<TilesetFields> choices,
         ReadOnlySpan<byte> makuFloors = default, IEnumerable<BlockShutterRule>? blockShutters = null,
-        IEnumerable<RandomEnemyRule>? randomEnemies = null)
+        IEnumerable<RandomEnemyRule>? randomEnemies = null, IEnumerable<FloorBlockTile>? floorBlockTiles = null)
     {
         Game = game;
         var (offsetCount, choiceCount) = Shape(game);
@@ -24,6 +25,7 @@ public sealed class RoomEntryCatalog
         _makuFloors = makuFloors.ToArray();
         _blockShutters = (blockShutters ?? []).ToDictionary(rule => rule.Room);
         _randomEnemies = randomEnemies?.ToArray() ?? [];
+        _floorBlockTiles = (floorBlockTiles ?? []).ToDictionary(tile => tile.Metatile);
         if (_offsets.Length != offsetCount || _choices.Length != choiceCount ||
             _makuFloors.Length != FloorBytes(game) || _choices.Any(x => x.LayoutGroup >= LayoutPack.GroupCount(game)))
             throw new InvalidDataException($"{game}: invalid entrance catalog dimensions or layout group.");
@@ -38,6 +40,17 @@ public sealed class RoomEntryCatalog
     /// <summary>Read the native random-enemy setups for a room, in object order.</summary>
     public IEnumerable<RandomEnemyRule> RandomEnemiesIn(byte room)
         => _randomEnemies.Where(rule => rule.Room == room);
+
+    /// <summary>Discover ordinary floor blocks from the layout and native metatile definitions.</summary>
+    public IEnumerable<BlockPushRule> FloorBlocksIn(RoomLayout layout)
+    {
+        if (!layout.IsLarge)
+            yield break;
+        for (var y = 0; y < layout.Height; y++)
+            for (var x = 0; x < layout.Width; x++)
+                if (_floorBlockTiles.TryGetValue(layout.TileAt(x, y), out var tile))
+                    yield return new BlockPushRule(y * layout.Stride + x, tile.Allowed, tile.Floor, tile.Settled);
+    }
 
     /// <summary>Resolve the present Maku Tree entrance at logical address $0038.</summary>
     public RoomEntry MakuTree(bool rescued, bool swapLayoutGroup = false)
@@ -82,6 +95,7 @@ public sealed class RoomEntryCatalog
     {
         0x0c => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, room), Variant = 14 },
         0x0a => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, room), Variant = 15 },
+        0x0b => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, room), Variant = 16 },
         _ => throw new ArgumentOutOfRangeException(nameof(room)),
     };
 
@@ -149,7 +163,7 @@ public sealed class RoomEntryCatalog
         {
             writer.Write(rule.Room);
             writer.Write(checked((byte)rule.Push.Source));
-            writer.Write((byte)rule.Push.Direction);
+            writer.Write((byte)rule.Direction);
             writer.Write(rule.Push.Floor);
             writer.Write(rule.Push.Settled);
             writer.Write(rule.InitialSource);
@@ -165,6 +179,14 @@ public sealed class RoomEntryCatalog
             writer.Write(rule.Flags);
             writer.Write(rule.Enemy);
             writer.Write(rule.Subtype);
+        }
+        writer.Write(checked((byte)_floorBlockTiles.Count));
+        foreach (var tile in _floorBlockTiles.Values)
+        {
+            writer.Write(tile.Metatile);
+            writer.Write((byte)tile.Allowed);
+            writer.Write(tile.Floor);
+            writer.Write(tile.Settled);
         }
     }
 
@@ -192,7 +214,7 @@ public sealed class RoomEntryCatalog
             if (values.Length != 10 || values[2] > 3 || values[1] >= 192 || values[7] >= 192)
                 throw new InvalidDataException("Invalid block/shutter rule.");
             var push = new BlockPushRule(values[1], (ScreenEdge)values[2], values[3], values[4]);
-            if ((uint)push.Destination >= 192)
+            if ((uint)push.DestinationFor((ScreenEdge)values[2]) >= 192)
                 throw new InvalidDataException("Invalid block destination.");
             shutters[index] = new BlockShutterRule(values[0], push, values[5], values[6], values[7], values[8], values[9]);
         }
@@ -207,10 +229,21 @@ public sealed class RoomEntryCatalog
                 throw new InvalidDataException("Invalid random-enemy rule.");
             enemies[index] = new RandomEnemyRule(values[0], values[1], values[2], values[3]);
         }
+        var floorBlockCount = source.ReadByte();
+        if (floorBlockCount < 0)
+            throw new InvalidDataException("Missing floor-block definitions.");
+        var floorBlocks = new FloorBlockTile[floorBlockCount];
+        for (var index = 0; index < floorBlocks.Length; index++)
+        {
+            var values = reader.ReadBytes(4);
+            if (values.Length != 4 || values[1] == 0 || (values[1] & 15) != 0)
+                throw new InvalidDataException("Invalid floor-block tile definition.");
+            floorBlocks[index] = new FloorBlockTile(values[0], (DPad)values[1], values[2], values[3]);
+        }
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
 
-        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies);
+        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks);
     }
 
     private void RequireGame(Game expected)

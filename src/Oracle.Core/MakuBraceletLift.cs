@@ -31,7 +31,7 @@ public sealed class MakuBraceletLift
     private int _liftTicks;
 
     public WalkingPosition Position { get; private set; } = Arrival;
-    public RoomCamera Camera { get; private set; } = RoomCamera.CenterAt(Arrival, MakuPathWalk.Width, MakuPathWalk.Height);
+    public RoomCamera Camera { get; private set; } = RoomCamera.CenterAt(Arrival, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
     public BraceletStage Stage { get; private set; }
     public byte Angle { get; private set; } = 0xff;
     public byte AdjacentWalls { get; private set; }
@@ -137,7 +137,7 @@ public sealed class MakuBraceletLift
         _walkPose.Tick(Angle, scrolling: false, buttons, AdjacentWalls);
         _walkPose.SetFacing(Facing);
         _flight?.Tick(_collision.Collisions, _metatiles.Span);
-        Camera = Camera.Follow(Position, MakuPathWalk.Width, MakuPathWalk.Height);
+        Camera = Camera.Follow(Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
     }
 
     private bool CanGrabStone()

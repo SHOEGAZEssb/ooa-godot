@@ -101,6 +101,77 @@ internal static class PastMakuDoorChecks
         }
     }
 
+    internal static void VerifyEastBlock(string directory)
+    {
+        Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
+        using var entryPack = Open("ages.orad");
+        using var layoutPack = Open("ages.orly");
+        using var walking = Open("ages.orwk");
+        var entries = RoomEntryCatalog.Read(entryPack, Game.Ages);
+        var layouts = LayoutPack.Read(layoutPack, Game.Ages);
+        var room = entries.PastMakuInterior(0x0a);
+        var layout = layouts.Get(room.Layout);
+        var rules = entries.FloorBlocksIn(layout).ToArray();
+        const DPad allDirections = DPad.Up | DPad.Right | DPad.Down | DPad.Left;
+        Require(rules is [{ Source: 0x77, Allowed: allDirections, Floor: 0xa0, Settled: 0x1d }],
+            "The original layout and tile tables must supply the ordinary block.");
+        using var source = Open($"ages-collision-{room.Variant}.orcl");
+        using var terrain = Open($"ages-terrain-{room.Variant}.ortr");
+        var tiles = new RoomTileState(RoomCollision.Read(source, Game.Ages, room));
+        var ground = new PushBlockGround(GroundWalking.Read(walking, Game.Ages), tiles, room.Layout.Index,
+            new WalkingPosition(0x7800, 0xa600), 0, rules, RoomTerrain.Read(terrain, Game.Ages, room));
+        using var raw = new MemoryStream();
+        using var writer = new BinaryWriter(raw);
+        ReadOnlySpan<(DPad, int)> route = [(DPad.Up, 38), (DPad.Left, 16), (DPad.Up, 8), (DPad.Right, 60),
+            (DPad.Left, 8), (DPad.Up, 40), (DPad.Right, 119)];
+        foreach (var (input, total) in route)
+            for (var tick = 0; tick < total; tick++)
+            {
+                ground.Tick(input);
+                writer.Write(ground.Position.Y);
+                writer.Write(ground.Position.X);
+                for (var x = 6; x <= 8; x++)
+                    writer.Write(tiles.MetatileOr(0x70 + x, layout.TileAt(x, 7)));
+                writer.Write(ground.Collisions[0x77]);
+                writer.Write(ground.Collisions[0x78]);
+                writer.Write(ground.BlockSprite?.Y ?? 0);
+                writer.Write(ground.BlockSprite?.X ?? 0);
+            }
+        var actual = Hash(raw.ToArray());
+        Require(actual == "a2c28a8fd620dded3454aeed14ceb68df3ae305e39163ab84b960b2d7674a595",
+            $"The native east block approach differs: {actual}.");
+        Require(ground.EdgeRequest == ScreenEdge.Right && ground.Position == new WalkingPosition(0xea00, 0x5200),
+            "The original approach must reach the east edge.");
+        var east = entries.PastMakuInterior(0x0b);
+        using var destination = Open($"ages-collision-{east.Variant}.orcl");
+        var collision = RoomCollision.Read(destination, Game.Ages, east);
+        Require(entries.MakuRoadFloor(true).Neighbor(room.Layout.Index, ScreenEdge.Right) == east.Layout.Index &&
+            collision.Tiles[0x50] == 0 && collision.Tiles[0x07] == 15,
+            "The native loader must substitute the entering west shutter only.");
+    }
+
+    internal static void VerifyEastScroll()
+    {
+        using var raw = new MemoryStream();
+        using var writer = new BinaryWriter(raw);
+        var duration = DungeonScroll.DurationFor(ScreenEdge.Right);
+        Require(duration == 56, "Wrong original horizontal scroll duration.");
+        for (var tick = 1; tick <= duration; tick++)
+        {
+            var frame = DungeonScroll.AtTick(new WalkingPosition(0xea00, 0x5200), tick, ScreenEdge.Right);
+            writer.Write(frame.Position.Y);
+            writer.Write(frame.Position.X);
+            writer.Write((byte)frame.Camera.X);
+            writer.Write((byte)frame.Camera.Y);
+            writer.Write(frame.State);
+            writer.Write(frame.ScrollMode);
+        }
+        // Exclude the transient hardware map registers; the trace covers camera,
+        // Link and handoff, not how the original streams columns to circular VRAM.
+        Require(Hash(raw.ToArray()) == "5d9e00187eb29dee638bd12fe91865d319b144b7958a37e9fe7b5ca3fe408094",
+            "The original east scroll differs.");
+    }
+
     internal static void VerifyInterior(string directory)
     {
         using var entryPack = Open("ages.orad");

@@ -136,7 +136,8 @@ public partial class LayoutView : Node2D
                 return;
             }
 
-            var makuReplay = args.Contains("--check-maku-keese-sword") ? MakuReplay.PastKeeseSword
+            var makuReplay = args.Contains("--check-maku-east") || args.Contains("--replay-maku-east") ? MakuReplay.PastEast
+                : args.Contains("--check-maku-keese-sword") ? MakuReplay.PastKeeseSword
                 : args.Contains("--check-maku-keese-contact") ? MakuReplay.PastKeeseContact
                 : args.Contains("--check-maku-keese") ? MakuReplay.PastKeese
                 : args.Contains("--check-maku-past-shutter") ? MakuReplay.PastShutter
@@ -150,7 +151,7 @@ public partial class LayoutView : Node2D
                 : args.Contains("--check-maku-crossing") ? MakuReplay.Tree
                 : MakuReplay.None;
             var swordPreview = makuReplay == MakuReplay.PastKeeseSword || args.Contains("--maku-keese-sword");
-            var pastRoad = swordPreview || makuReplay is MakuReplay.PastDoorway or MakuReplay.PastInterior or MakuReplay.PastShutter or MakuReplay.PastKeese or MakuReplay.PastKeeseContact || args.Contains("--maku-past-road");
+            var pastRoad = swordPreview || makuReplay is MakuReplay.PastDoorway or MakuReplay.PastInterior or MakuReplay.PastShutter or MakuReplay.PastKeese or MakuReplay.PastKeeseContact or MakuReplay.PastEast || args.Contains("--maku-past-road");
             if (makuReplay != MakuReplay.None || args.Contains("--maku-crossing") || pastRoad)
             {
                 if (_game != Game.Ages)
@@ -166,6 +167,7 @@ public partial class LayoutView : Node2D
                 MakuAdvice? advice = null;
                 var shutters = new Dictionary<byte, (RoomTerrain, BlockShutterRule)>();
                 ShutterCapture? shutter = null;
+                var floorBlocks = new Dictionary<byte, (RoomTerrain, BlockPushRule[])>();
                 KeeseArtwork? keese = null;
                 FlyingMotion? flight = null;
                 LinkSwordArtwork? sword = null;
@@ -178,6 +180,18 @@ public partial class LayoutView : Node2D
                     AddDungeon(interior.Layout.Index, interior);
                     var keeseRoom = catalog.PastMakuInterior(0x0a);
                     AddDungeon(keeseRoom.Layout.Index, keeseRoom);
+                    var east = catalog.PastMakuInterior(0x0b);
+                    AddDungeon(east.Layout.Index, east);
+                    using var roadLayoutBytes = OpenPack(gameName, "orly");
+                    var layout = LayoutPack.Read(roadLayoutBytes, _game);
+                    foreach (var admittedRoom in new[] { interior, keeseRoom, east })
+                    {
+                        if (catalog.BlockShutterFor(admittedRoom.Layout.Index) is not null)
+                            continue;
+                        var rules = catalog.FloorBlocksIn(layout.Get(admittedRoom.Layout)).ToArray();
+                        if (rules.Length > 0)
+                            floorBlocks.Add(admittedRoom.Layout.Index, (LoadTerrain(admittedRoom), rules));
+                    }
                     foreach (var group in catalog.RandomEnemiesIn(keeseRoom.Layout.Index))
                         flyingEnemies.Add(group.Room, group);
                     using var flightBytes = OpenPack(gameName, "orfl");
@@ -224,10 +238,10 @@ public partial class LayoutView : Node2D
                 using var titleBytes = OpenPack(pastRoad ? "ages-maku-past-title" : "ages-maku-title", "ordg");
                 var walk = new MakuWalk(GroundWalking.Read(walking, _game), treeCollision,
                     LoadCollision(lynna), LoadTerrain(lynna), road, northStairs, past: pastRoad, floor: catalog.MakuRoadFloor(pastRoad),
-                    shutters: shutters, flyingEnemies: flyingEnemies, flight: flight, flyingContact: keese?.Contact, sword: sword);
+                    shutters: shutters, flyingEnemies: flyingEnemies, flight: flight, flyingContact: keese?.Contact, sword: sword, floorBlocks: floorBlocks);
                 var title = NativeTextbox.Read(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
-                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff);
+                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, stayOpen: args.Contains("--replay-maku-east"));
                 AddChild(probe);
                 return;
 

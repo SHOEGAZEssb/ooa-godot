@@ -17,7 +17,7 @@ public sealed class MakuRupeeWalk
         (_walking, _room, _terrain) = (walking, room, terrain);
         (_start, _facing) = fromStair ? (StairLanding, 2) : (GroundTestStart, 1);
         Movement = new(walking, room, terrain, _start, _facing);
-        Camera = RoomCamera.CenterAt(_start, MakuPathWalk.Width, MakuPathWalk.Height);
+        Camera = RoomCamera.CenterAt(_start, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
         Reward = new(capture.Treasure, capture.Amount, initialFlags: fromStair ? (byte)0 : (byte)0x10);
     }
 
@@ -33,7 +33,7 @@ public sealed class MakuRupeeWalk
         if (!Reward.TextRequested)
         {
             Movement.Tick(input);
-            Camera = Camera.Follow(Position, MakuPathWalk.Width, MakuPathWalk.Height);
+            Camera = Camera.Follow(Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
         }
         Reward.Tick(Position);
     }
@@ -42,7 +42,7 @@ public sealed class MakuRupeeWalk
     public void Reload()
     {
         Movement = new(_walking, _room, _terrain, _start, _facing);
-        Camera = RoomCamera.CenterAt(Position, MakuPathWalk.Width, MakuPathWalk.Height);
+        Camera = RoomCamera.CenterAt(Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
         Reward.Reload();
     }
 }

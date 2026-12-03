@@ -3,7 +3,7 @@ using Oracle.Core;
 
 namespace Oracle.Desktop;
 
-internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth, RoadExit, PastDoorway, PastInterior, PastShutter, PastKeese, PastKeeseContact, PastKeeseSword }
+internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth, RoadExit, PastDoorway, PastInterior, PastShutter, PastKeese, PastKeeseContact, PastKeeseSword, PastEast }
 
 /// <summary>Playable rescued Maku Tree passage and an input-driven round-trip check.</summary>
 public partial class MakuCrossingProbe : Node2D
@@ -34,20 +34,23 @@ public partial class MakuCrossingProbe : Node2D
     private int _treeDoorTicks;
     private ShutterCapture? _shutter;
     private Texture2D[]? _shutterPatches;
-    private Texture2D? _shutterBlock;
+    private Texture2D? _movingBlockTexture;
     private int _shutterTicks;
     private Texture2D[]? _keesePoses;
     private Texture2D[,]? _swordPoses;
     private Texture2D[,]? _puffPoses;
     private bool _testedSword;
+    private bool _stayOpen;
+    private int _eastTicks;
 
     internal void Initialize(MakuWalk walk, LinkWalkSprite sprite, IReadOnlyDictionary<byte, Texture2D> rooms,
-        MakuTreeArtwork? art, MakuAdvice? advice, NativeTextbox dungeonTitle, MakuReplay replay, ShutterCapture? shutter = null, KeeseArtwork? keese = null, LinkSwordArtwork? sword = null, DeathPuffArtwork? puff = null)
+        MakuTreeArtwork? art, MakuAdvice? advice, NativeTextbox dungeonTitle, MakuReplay replay, ShutterCapture? shutter = null, KeeseArtwork? keese = null, LinkSwordArtwork? sword = null, DeathPuffArtwork? puff = null, bool stayOpen = false)
     {
         (_walk, _rooms, _replay) = (walk, rooms, replay);
         _advice = advice;
         _dungeonTitle = dungeonTitle;
         _shutter = shutter;
+        _stayOpen = stayOpen;
         if (keese is not null)
             _keesePoses = keese.Poses.Select(pixels => Texture(pixels, KeeseArtwork.Size, Image.Format.Rgba8)).ToArray();
         if (sword is not null && puff is not null)
@@ -64,7 +67,7 @@ public partial class MakuCrossingProbe : Node2D
         if (shutter is not null)
         {
             _shutterPatches = shutter.Patches.Select(pixels => Texture(pixels, 16, Image.Format.Rgb8)).ToArray();
-            _shutterBlock = Texture(shutter.Block, 24, Image.Format.Rgba8);
+            _movingBlockTexture = Texture(shutter.Block, 24, Image.Format.Rgba8);
         }
         Bind("advice_talk", Key.Z, JoyButton.A);
         Bind("advice_back", Key.X, JoyButton.B);
@@ -141,6 +144,7 @@ public partial class MakuCrossingProbe : Node2D
             MakuReplay.PastKeese => 613,
             MakuReplay.PastKeeseContact => 547,
             MakuReplay.PastKeeseSword => 572,
+            MakuReplay.PastEast => 862,
             _ => 518,
         };
         var checking = _replay != MakuReplay.None;
@@ -156,10 +160,11 @@ public partial class MakuCrossingProbe : Node2D
             var next = (_walk.Phase, _walk.Room) switch
             {
                 (not MakuWarpPhase.Walking, _) => DPad.None,
+                _ when _replay == MakuReplay.PastEast && _walk.FloorBlocks is not null => EastInput(_eastTicks++),
                 _ when (_replay is MakuReplay.PastKeese or MakuReplay.PastKeeseContact or MakuReplay.PastKeeseSword) && _walk.FlyingEnemies is not null => DPad.None,
-                _ when (_replay is MakuReplay.PastShutter or MakuReplay.PastKeese or MakuReplay.PastKeeseContact or MakuReplay.PastKeeseSword) && _walk.Shutter is not null =>
+                _ when (_replay is MakuReplay.PastShutter or MakuReplay.PastKeese or MakuReplay.PastKeeseContact or MakuReplay.PastKeeseSword or MakuReplay.PastEast) && _walk.Shutter is not null =>
                     (DPad)_shutter!.Trace[_shutterTicks++ * ShutterCapture.RecordSize],
-                _ when _replay is MakuReplay.PastShutter or MakuReplay.PastKeese or MakuReplay.PastKeeseContact or MakuReplay.PastKeeseSword => DPad.Up,
+                _ when _replay is MakuReplay.PastShutter or MakuReplay.PastKeese or MakuReplay.PastKeeseContact or MakuReplay.PastKeeseSword or MakuReplay.PastEast => DPad.Up,
                 _ when _replay == MakuReplay.PastDoorway => _walk.InDungeon ? DPad.Down : DPad.Up,
                 _ when _replay == MakuReplay.PastInterior => _walk.CompletedScrolls == 0 ? DPad.Up : DPad.Down,
                 _ when _replay == MakuReplay.RoadExit && _walk.CompletedWarps >= 3 => ExitInput(),
@@ -321,6 +326,25 @@ public partial class MakuCrossingProbe : Node2D
             return;
         }
 
+        if (_replay == MakuReplay.PastEast)
+        {
+            if (_walk.CompletedScrolls != 3)
+                return;
+            if (_ticks != expectedTicks || _walk.Room != 0x0b || _walk.Position != new WalkingPosition(0x0900, 0x5200) ||
+                _walk.Camera != new RoomCamera(0, 18) || _walk.Vitality.Health != 12)
+            {
+                GD.PushError($"The east scroll differed at tick {_ticks}: room={_walk.Room:x2}, Link={_walk.Position}, hp={_walk.Vitality.Health}.");
+                GetTree().Quit(1);
+                return;
+            }
+            GD.Print($"MAKU_PAST_EAST_OK Ages $040a → $040b ticks={_ticks} pos=$09,$52");
+            if (_stayOpen)
+                _replay = MakuReplay.None;
+            else
+                GetTree().Quit();
+            return;
+        }
+
         if (_replay == MakuReplay.PastDoorway)
         {
             if (_walk.CompletedWarps != 2)
@@ -426,6 +450,17 @@ public partial class MakuCrossingProbe : Node2D
         return _treeDoorTicks++ switch { < 4 => DPad.None, < 17 => DPad.Right, _ => DPad.Left };
     }
 
+    private static DPad EastInput(int tick) => tick switch
+    {
+        < 38 => DPad.Up,
+        < 54 => DPad.Left,
+        < 62 => DPad.Up,
+        < 122 => DPad.Right,
+        < 130 => DPad.Left,
+        < 170 => DPad.Up,
+        _ => DPad.Right,
+    };
+
     private static DPad RoadInput(int completedScrolls, int tick) => completedScrolls switch
     {
         1 => tick switch { < 89 => DPad.Up, < 105 => DPad.Left, < 148 => DPad.Up, < 164 => DPad.Right, _ => DPad.Up },
@@ -444,27 +479,42 @@ public partial class MakuCrossingProbe : Node2D
         var camera = new Vector2(_walk.Camera.X, _walk.Camera.Y);
         DrawRoom(_walk.Room, Vector2.Zero, viewport, camera);
         if (_walk.ScrollingTo is { } destination)
-            DrawRoom(destination, new Vector2(0, _walk.ScrollDirection == ScreenEdge.Up ? -MakuPathWalk.Height : MakuPathWalk.Height),
-                viewport, camera);
-        if (_walk.Shutter is { } shutter && _shutterPatches is { } patches)
+            DrawRoom(destination, _walk.ScrollDirection switch
+            {
+                ScreenEdge.Up => new Vector2(0, -RoomLayout.LargePixelHeight),
+                ScreenEdge.Right => new Vector2(RoomLayout.LargePixelWidth, 0),
+                ScreenEdge.Down => new Vector2(0, RoomLayout.LargePixelHeight),
+                ScreenEdge.Left => new Vector2(-RoomLayout.LargePixelWidth, 0),
+                _ => Vector2.Zero,
+            }, viewport, camera);
+        if (_shutterPatches is { } patches)
         {
-            if (shutter.Movement.HasMoved)
-                Patch(0, shutter.Rule.Push.Source);
-            if (shutter.Movement.BlockPlaced)
-                Patch(1, shutter.Rule.Push.Destination);
-            if (shutter.DoorShowsOpen)
-                Patch(2, shutter.Rule.DoorTile);
-            if (shutter.Movement.BlockSprite is { } block)
-                DrawClipped(_shutterBlock!, new Vector2(block.X >> 8, block.Y >> 8) - camera - Vector2.One * 12);
+            if (_walk.Shutter is { } shutter)
+            {
+                if (shutter.Movement.HasMoved)
+                    Patch(0, shutter.Rule.Push.Source);
+                if (shutter.Movement.BlockPlaced)
+                    Patch(1, shutter.Rule.Destination);
+                if (shutter.DoorShowsOpen)
+                    Patch(2, shutter.Rule.DoorTile);
+                if (shutter.Movement.BlockSprite is { } block)
+                    DrawActor(_movingBlockTexture!, block);
+            }
+            if (_walk.FloorBlocks is { } ground)
+            {
+                foreach (var (index, tile) in ground.ChangedTiles)
+                    if (tile is 0xa0 or 0x1d)
+                        Patch(tile == 0xa0 ? 0 : 1, index);
+                if (ground.BlockSprite is { } block)
+                    DrawActor(_movingBlockTexture!, block);
+            }
 
             void Patch(int index, int tile)
-                => DrawClipped(patches[index], new Vector2((tile & 15) * 16, (tile >> 4) * 16) - camera);
-
-            void DrawClipped(Texture2D texture, Vector2 at)
             {
-                var clip = new Rect2(at, texture.GetSize()).Intersection(viewport);
+                var at = new Vector2((tile & 15) * 16, (tile >> 4) * 16) - camera;
+                var clip = new Rect2(at, patches[index].GetSize()).Intersection(viewport);
                 if (clip.HasArea())
-                    DrawTextureRectRegion(texture, clip, new Rect2(clip.Position - at, clip.Size));
+                    DrawTextureRectRegion(patches[index], clip, new Rect2(clip.Position - at, clip.Size));
             }
         }
         if (_walk.FlyingEnemies is { } flock && _keesePoses is { } batArt)
@@ -486,7 +536,10 @@ public partial class MakuCrossingProbe : Node2D
             var y = position.Y >> 8;
             if (y >= 0xf0)
                 y -= 256;
-            var at = new Vector2(position.X >> 8, y) - camera - texture.GetSize() / 2;
+            var x = position.X >> 8;
+            if (_walk.ScrollDirection == ScreenEdge.Left && x >= 0xf0)
+                x -= 256;
+            var at = new Vector2(x, y) - camera - texture.GetSize() / 2;
             var region = new Rect2(at, texture.GetSize()).Intersection(viewport);
             if (region.HasArea())
                 DrawTextureRectRegion(texture, region, new Rect2(region.Position - at, region.Size));
@@ -509,7 +562,7 @@ public partial class MakuCrossingProbe : Node2D
             _ when _walk.Shutter is not null => "Push the block north to open the shutter",
             _ when _walk.FlyingEnemies is { } group && _swordPoses is not null => $"Keese: {group.EnemyCount} • Z: Sword",
             _ when _walk.FlyingEnemies is not null => $"Keese • Health {_walk.Vitality.Health}/12",
-            _ when _walk.IsPast && path => "South: Maku Road entrance",
+            _ when _walk.IsPast && path => "Maku Road interior",
             _ when _walk.IsPast => "North: Maku Road entrance",
             _ when _walk.Room == MakuWalk.PathTopRoom => "North: Maku Tree • South: Maku Road",
             _ when _walk.Room == MakuWalk.PathRoom => "North: Maku Road • South: Lynna City",

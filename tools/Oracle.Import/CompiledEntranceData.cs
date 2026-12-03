@@ -74,9 +74,10 @@ internal static class CompiledEntranceData
                 !rom.AsSpan(0x13aea, 4).SequenceEqual(new byte[] { 4, 0x0d, 0, 0x13 }) ||
                 !rom.AsSpan(0x13052, 3).SequenceEqual(new byte[] { 0x48, 0x21, 1 }) ||
                 rom[0x5031] != MakuWalk.PastPathRoom ||
-                rom[0x5029] != 0x0c || rom[0x5021] != 0x0a ||
+                rom[0x5029] != 0x0c || rom[0x5021] != 0x0a || rom[0x5022] != 0x0b ||
                 Assigned(4, 0x0c) != Assigned(4, MakuWalk.PastPathRoom) ||
-                Assigned(4, 0x0a) != Assigned(4, MakuWalk.PastPathRoom))
+                Assigned(4, 0x0a) != Assigned(4, MakuWalk.PastPathRoom) ||
+                Assigned(4, 0x0b) != Assigned(4, MakuWalk.PastPathRoom))
                 throw new InvalidDataException("Ages: unexpected past Maku Road doorway records.");
 
             // getAdjustedRoomGroup sets bit 1 for the layout-swap room flag.
@@ -90,17 +91,29 @@ internal static class CompiledEntranceData
             // its shutter interaction supplies the door tile. Read the
             // block's direction and replacements from the original tables.
             var roomObjects = rom.AsSpan(0x4a58f, 10);
-            var pushable = rom.AsSpan(0x20544, 4);
-            var interactionTile = rom.AsSpan(0x183cf, 2);
             var doorTiles = rom.AsSpan(0x20828, 2);
             if (!roomObjects.SequenceEqual(new byte[] { 0xf2, 0x13, 1, 0x48, 0x78, 0x1e, 8, 7, 0, 0xff }) ||
-                !pushable.SequenceEqual(new byte[] { 0x18, 0xa0, 0x1d, 1 }) ||
-                !interactionTile.SequenceEqual(new byte[] { 0x18, 0 }) ||
                 !doorTiles.SequenceEqual(new byte[] { 0xa0, 0x78 }))
                 throw new InvalidDataException("Ages: unexpected block/shutter producer records.");
-            var push = new BlockPushRule((roomObjects[3] & 0xf0) | (roomObjects[4] >> 4),
-                (ScreenEdge)(interactionTile[1] >> 4), pushable[1], pushable[2]);
-            var shutter = new BlockShutterRule(0x0c, push, pushable[0], 0xa0, roomObjects[7], doorTiles[1], doorTiles[0]);
+
+            // Five ordinary floor blocks share one movement interaction. The tile
+            // parameter is directional unless bit 7 allows all four directions.
+            var floorBlocks = new FloorBlockTile[5];
+            for (var index = 0; index < floorBlocks.Length; index++)
+            {
+                var replacement = rom.AsSpan(0x20544 + index * 4, 4);
+                var interaction = rom.AsSpan(0x183cf + index * 2, 2);
+                var expected = (byte)(0x18 + index);
+                if (replacement[0] != expected || replacement[3] != 1 || interaction[0] != expected ||
+                    interaction[1] != (index == 4 ? 0x80 : index << 4))
+                    throw new InvalidDataException("Ages: unexpected ordinary floor-block tile records.");
+                var allowed = (interaction[1] & 0x80) != 0
+                    ? DPad.Up | DPad.Right | DPad.Down | DPad.Left : BlockPushRule.Button((ScreenEdge)(interaction[1] >> 4));
+                floorBlocks[index] = new FloorBlockTile(expected, allowed, replacement[1], replacement[2]);
+            }
+            var tile = floorBlocks[0];
+            var push = new BlockPushRule((roomObjects[3] & 0xf0) | (roomObjects[4] >> 4), tile.Allowed, tile.Floor, tile.Settled);
+            var shutter = new BlockShutterRule(0x0c, push, tile.Metatile, 0xa0, roomObjects[7], doorTiles[1], doorTiles[0]);
             // The object-pointer target supplies flags, enemy ID, then subtype.
             // $64 is the flags byte (three actors, solidity ignored), not the ID.
             var enemy = rom.AsSpan(0x48766, 5);
@@ -111,7 +124,7 @@ internal static class CompiledEntranceData
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter], [randomEnemy]);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter], [randomEnemy], floorBlocks);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.

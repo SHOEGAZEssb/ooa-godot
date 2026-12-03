@@ -7,6 +7,7 @@ public sealed class RoomTileState(RoomCollision source)
     private readonly Dictionary<int, byte> _changes = [];
 
     public ReadOnlySpan<byte> Collisions => _collision;
+    public IReadOnlyDictionary<int, byte> ChangedTiles => _changes;
     public byte MetatileOr(int tile, byte initial) => _changes.GetValueOrDefault(tile, initial);
 
     /// <summary>Publish a metatile and its collision together.</summary>

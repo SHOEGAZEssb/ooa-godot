@@ -213,8 +213,13 @@ title with Z or X, and walk south to return. Walk north to reach the first
 interior room `$040c` and turn around to scroll back. Or push the block
 north, walk around it, and take the open shutter into `$040a`. Three
 Keese spawn and fly using the original room rules. Touching a Keese
-damages and knocks back Link. The west key door is not part of this preview. Generate the room, Link, and
-textbox packs described above, plus the pushblock and Keese captures:
+damages and knocks back Link. One ordinary floor block can be pushed
+from any side if its destination is clear. Push it east, detour around it,
+and reach the east opening to enter `$040b` through the native west-shutter
+entrance. Play is verified through arrival there; its Gels and shutter
+scripts, and the locked west door from `$040a`, are not implemented.
+Generate the room, Link, and textbox packs described above, plus the
+pushblock and Keese captures:
 
 ```sh
 python3 tools/capture_maku_push.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
@@ -226,6 +231,9 @@ godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-keese
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-keese-contact
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-doorway
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-interior
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-east
+python3 tests/trace_maku_path.py /path/to/ages.gbc --past-east
+python3 tools/capture_maku_push.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --verify-east-route
 ```
 
 ### Test the Ages sword against Keese

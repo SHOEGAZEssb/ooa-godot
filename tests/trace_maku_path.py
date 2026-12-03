@@ -17,8 +17,8 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False):
-    past = past_doorway or past_interior
+def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False):
+    past = past_doorway or past_interior or past_east
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
     labels.update({name: (0, int(address, 16))
@@ -141,6 +141,54 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             raise RuntimeError("The original position warp did not return control in one frame.")
         arm_room()
         return position() + camera() + bytes((memory[1, LINK + 8], read("wEnteredWarpPosition")))
+
+    def east_route():
+        def walk_leg(steps, arrival, collision_type, object_table_size):
+            memory[1, LINK+0x26:LINK+0x28] = [6, 6]
+            memory[1, LINK+0x24] = collision_type
+            write("wcc05", object_table_size)
+            arm_room()
+            write("wScrollMode", 1)
+            run("initializeRoom")
+            for frame, key in enumerate(steps):
+                write("wKeysPressed", key)
+                write("wFrameCounter", frame & 255)
+                run("updateSpecialObjects", "updateEnemies", "updateInteractions", "updateParts",
+                    "loadLinkAndCompanionAnimationFrame", "updateChangedTileQueue", "screenTransitionState2", "updateCamera")
+                if arrival == 0x0b:
+                    run("checkEnemyAndPartCollisionsIfTextInactive")
+                if bool(read("wScrollMode") & 4) != (frame == len(steps) - 1):
+                    raise RuntimeError(f"Native route to {arrival:02x} differs at frame {frame + 1}.")
+            run("getNextActiveRoom", "loadScreenMusic", "loadTilesetData")
+            if read("wActiveRoom") != arrival:
+                raise RuntimeError(f"Native route selected {read('wActiveRoom'):02x} instead of {arrival:02x}.")
+            write("wLoadingRoom", arrival)
+            write("wScrollMode", 8)
+            run("loadTilesetAndRoomLayout", "loadRoomCollisions", "generateVramTilesWithRoomChanges")
+            trace = bytearray()
+            for tick in range(1, 110):
+                transition = read("wScreenTransitionState")
+                memory[0xffa3] = 0  # isolated calls omit native queue interrupts
+                run(f"screenTransitionState{transition}")
+                after = read("wScreenTransitionState")
+                trace.extend(position() + camera() + bytes((after, read("wScrollMode"))))
+                if after == 2:
+                    return tick, sha256(trace).hexdigest()
+            raise RuntimeError("Large scroll did not settle.")
+
+        north = [0x40]*155 + [0x20]*17 + [0x40]*36 + [0x10]*17 + [0x40]*25
+        memory[1, LINK+0x1a] = 0xc1
+        walk_leg(north, 0x0a, 0, 1)
+        if position() != bytes.fromhex("00a60078"):
+            raise RuntimeError("Wrong original Keese-room arrival.")
+        memory[0xff94], memory[0xff95] = 0x5a, 0x71
+        east = [0x40]*38 + [0x20]*16 + [0x40]*8 + [0x10]*60 + [0x20]*8 + [0x40]*40 + [0x10]*119
+        ticks, digest = walk_leg(east, 0x0b, 0x80, 3)
+        layout, collision = labels["wRoomLayout"][1], labels["wRoomCollisions"][1]
+        if (ticks != 56 or digest != "5d9e00187eb29dee638bd12fe91865d319b144b7958a37e9fe7b5ca3fe408094" or
+                read("wLinkHealth") != 12 or (memory[layout+0x50], memory[collision+0x50], memory[layout+7]) != (0xa0, 0, 0x78)):
+            raise RuntimeError(f"Native east handoff differs: {ticks} updates, {digest}.")
+        print(f"Native east scroll: {ticks} ticks, Link={position().hex()}, camera={camera().hex()}, SHA={digest}")
 
     def northern_door():
         arm_room()
@@ -304,7 +352,7 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             print("Native Lynna Village arrival: $18,$28 facing down")
             return
 
-        if scroll or road or road_exit or past_interior:
+        if scroll or road or road_exit or past_interior or past_east:
             run("findActiveRoomInDungeonLayout")
             if read("wDungeonMapPosition") != 0x23:
                 raise RuntimeError("The ROM did not locate the dungeon entrance.")
@@ -313,7 +361,9 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             north_detour = ((0x40, 89), (0x20, 16), (0x40, 43), (0x10, 16))
             south_detour = ((0x80, 25), (0x20, 16), (0x80, 43), (0x10, 16))
             legs = ((4, 3, (), 0x40), (3, 4, (), 0x80))
-            if past_interior:
+            if past_east:
+                legs = ((0x0d, 0x0c, (), 0x40),)
+            elif past_interior:
                 legs = ((0x0d, 0x0c, (), 0x40), (0x0c, 0x0d, (), 0x80))
             elif road or road_exit:
                 legs = (
@@ -365,6 +415,9 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
                 else:
                     raise RuntimeError("Large scroll did not settle.")
                 print(f"Scroll {source:02x}→{destination:02x}: {tick} ticks final={row.hex()} SHA={sha256(scroll).hexdigest()}")
+                if past_east:
+                    east_route()
+                    return
                 if road_exit and destination == 1:
                     northern_door()
                     return
@@ -450,6 +503,7 @@ def main():
     mode.add_argument("--road-exit", action="store_true", help="trace Maku Road stairs and the northern door loop")
     mode.add_argument("--past-doorway", action="store_true", help="trace the original Lynna Village doorway round trip")
     mode.add_argument("--past-interior", action="store_true", help="trace the first two past Maku Road scrolls")
+    mode.add_argument("--past-east", action="store_true", help="trace the original connected east scroll")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -460,7 +514,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior)
+        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east)
 
 
 if __name__ == "__main__":
