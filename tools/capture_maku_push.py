@@ -675,7 +675,7 @@ def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False, 
                     if tick in (30, 61, 79):
                         rooms.append(tile_patch(indices[len(rooms)]))
                         if tick == 30:
-                            artwork.append(picture(0xa8, 0x26))
+                            artwork.append(picture(0xa8, 0x26, hide_link_sprite=True))
                     if puff:
                         artwork.append(picture(0xa8, 0x18, hide_link_sprite=True))
             captured.append(bytes((len(keys),)) + trace)

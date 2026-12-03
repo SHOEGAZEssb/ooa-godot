@@ -91,18 +91,24 @@ A floor block is a shared actor. The room supplies its source tile, allowed
 direction, and replacement tiles. `PushBlock` owns the pressure gate,
 8.8 slide, and response to contact with the moving actor. It publishes metatile
 and collision edits through `RoomTileState`, the same room-local state used
-by the bracelet fixture. `PushBlockGround` composes that actor with shared
-`GroundWalking`. It knows neither the staircase flag nor a warp destination.
+by the bracelet fixture. The reserved actor collection runs in both
+the generic logical room and the story walker, without moving Link twice.
+Physical layout and native metatile tables supply each ordinary block's
+allowed directions and replacements. A native block trigger discovered
+in the room objects keeps its tile out of the free-push path until that
+trigger's behavior is admitted. The collection knows neither the
+staircase flag nor a warp destination.
 
 `StairPuzzleWalk` receives the room's layout, block and trigger records rather
 than naming a particular room. `SideViewStairLink` resolves the descent and
 reciprocal exit from the warp tables. `SideRoomRewardRoute` composes that
 passage with side-view movement and reward persistence. Godot's named
 fixture selects the scenario and draws native artwork. The native traces
-verify the right-moving block and stairs in `$0409` plus an independent
-north-moving block in `$0408`; the latter never invokes the staircase
-script. These are dry, standard-weight floor blocks, not proof of every
-special block, hazard, or weight variant.
+verify the right-moving block and stairs in `$0409`. The general room
+walker also matches the north-moving block in `$0408` and the
+all-direction block on the eastward route from `$040a`. These are dry,
+standard-weight floor blocks, not proof of every special block, hazard,
+or weight variant.
 
 The logical room walker uses the same ordinary small-key door controller as
 the story route. It discovers Ages lock and entry-shutter placements from the

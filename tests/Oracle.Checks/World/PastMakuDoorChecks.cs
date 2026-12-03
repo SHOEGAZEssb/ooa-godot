@@ -175,9 +175,14 @@ internal static class PastMakuDoorChecks
             "The original layout and tile tables must supply the ordinary block.");
         using var source = Open($"ages-collision-{room.Variant}.orcl");
         using var terrain = Open($"ages-terrain-{room.Variant}.ortr");
-        var tiles = new RoomTileState(RoomCollision.Read(source, Game.Ages, room));
-        var ground = new PushBlockGround(GroundWalking.Read(walking, Game.Ages), tiles, room.Layout.Index,
-            new WalkingPosition(0x7800, 0xa600), 0, rules, RoomTerrain.Read(terrain, Game.Ages, room));
+        using var edgePack = Open("ages.orst");
+        using var warpPack = Open("ages.orwp");
+        var data = new LogicalRoomGround(room.Layout, room.Tileset, RoomCollision.Read(source, Game.Ages, room),
+            RoomTerrain.Read(terrain, Game.Ages, room));
+        var ground = new LogicalRoomWalk(GroundWalking.Read(walking, Game.Ages), OverworldEdges.Read(edgePack, Game.Ages),
+            WarpCatalog.Read(warpPack, Game.Ages), _ => null, data, new WalkingPosition(0x7800, 0xa600));
+        ground.EnableGroundEffects(initialFacing: 0);
+        ground.EnableFloorBlocks(_ => new(rules));
         using var raw = new MemoryStream();
         using var writer = new BinaryWriter(raw);
         ReadOnlySpan<(DPad, int)> route = [(DPad.Up, 38), (DPad.Left, 16), (DPad.Up, 8), (DPad.Right, 60),
@@ -189,16 +194,16 @@ internal static class PastMakuDoorChecks
                 writer.Write(ground.Position.Y);
                 writer.Write(ground.Position.X);
                 for (var x = 6; x <= 8; x++)
-                    writer.Write(tiles.MetatileOr(0x70 + x, layout.TileAt(x, 7)));
+                    writer.Write(ground.ChangedTiles.GetValueOrDefault(0x70 + x, layout.TileAt(x, 7)));
                 writer.Write(ground.Collisions[0x77]);
                 writer.Write(ground.Collisions[0x78]);
-                writer.Write(ground.BlockSprite?.Y ?? 0);
-                writer.Write(ground.BlockSprite?.X ?? 0);
+                writer.Write(ground.MovingBlock?.Position.Y ?? 0);
+                writer.Write(ground.MovingBlock?.Position.X ?? 0);
             }
         var actual = Hash(raw.ToArray());
         Require(actual == "a2c28a8fd620dded3454aeed14ceb68df3ae305e39163ab84b960b2d7674a595",
             $"The native east block approach differs: {actual}.");
-        Require(ground.EdgeRequest == ScreenEdge.Right && ground.Position == new WalkingPosition(0xea00, 0x5200),
+        Require(ground.Position == new WalkingPosition(0xea00, 0x5200),
             "The original approach must reach the east edge.");
         var east = entries.PastMakuInterior(0x0b);
         using var destination = Open($"ages-collision-{east.Variant}.orcl");

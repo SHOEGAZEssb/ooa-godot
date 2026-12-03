@@ -792,8 +792,21 @@ public partial class LayoutView : Node2D
                         if (dungeonFloors is not null)
                             play.EnableDungeonFloors(DungeonLayoutCatalog.Read(dungeonFloors, _game));
                         using var roomCatalog = TryOpenPack(gameName, "orad");
-                        if (roomCatalog is not null)
-                            play.EnableDungeonDoors(RoomEntryCatalog.Read(roomCatalog, _game));
+                        using var objectPack = TryOpenPack(gameName, "orob");
+                        var entries = roomCatalog is null ? null : RoomEntryCatalog.Read(roomCatalog, _game);
+                        var roomObjects = objectPack is null ? null : RoomObjectCatalog.Read(objectPack, _game);
+                        var mode = _game == Game.Ages ? (byte)0 : (byte)ParseSeason(Option(args, "--season="));
+                        if (entries is not null)
+                        {
+                            play.EnableDungeonDoors(entries);
+                            if (roomObjects is not null)
+                            {
+                                using var blockPack = _game == Game.Ages ? TryOpenPack("ages-maku-push", "orpb") : null;
+                                var pixels = blockPack is null ? null : MakuPushCapture.Read(blockPack).ActorsRgba[0];
+                                var artTileset = pixels is null ? null : TilesetAtlas.Key(entries.MakuPushRoom().Tileset);
+                                play.EnableFloorBlocks(entries, roomObjects, mode, artTileset, pixels);
+                            }
+                        }
                         if (fixtureKey)
                             play.GrantFixtureKey();
                         using var warpTiles = TryOpenPack(gameName, "orws");
@@ -801,19 +814,16 @@ public partial class LayoutView : Node2D
                             play.EnableTileDoorways(WarpSurfaces.Read(warpTiles, _game));
                         if (actors)
                         {
-                            using var objects = OpenPack(gameName, "orob");
+                            if (entries is null || roomObjects is null)
+                                throw new InvalidDataException("Room actors require the native room and object packs.");
                             using var motion = OpenPack(gameName, "orfl");
                             using var scripts = OpenPack(gameName, "orsc");
                             using var surfaces = TryOpenPack(gameName, "orsp");
                             using var stalfosArt = TryOpenPack($"{gameName}-stalfos", "orsa");
                             using var keese = _game == Game.Ages ? OpenPack("ages-keese", "orke") : OpenPack("seasons-first-sword", "orfk");
                             using var gelArt = _game == Game.Ages ? TryOpenPack("ages-gels", "orge") : null;
-                            using var roomData = OpenPack(gameName, "orad");
-                            var entries = RoomEntryCatalog.Read(roomData, _game);
                             var (poses, body) = _game == Game.Ages
                                 ? AgesActors(KeeseArtwork.Read(keese)) : SeasonsActors(FixedKeeseCapture.Read(keese));
-                            var mode = _game == Game.Ages ? (byte)0 : (byte)ParseSeason(Option(args, "--season="));
-                            var roomObjects = RoomObjectCatalog.Read(objects, _game);
                             using var enemyDoors = _game == Game.Ages ? TryOpenPack(gameName, "ores") : null;
                             if (enemyDoors is not null)
                                 play.EnableDungeonDoors(entries, EnemyShutterRules.Read(enemyDoors), roomObjects, mode);

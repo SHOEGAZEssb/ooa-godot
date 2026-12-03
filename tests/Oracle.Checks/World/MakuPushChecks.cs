@@ -15,7 +15,7 @@ internal static class MakuPushChecks
         foreach (var frame in capture.PatchesRgb.Concat(capture.ActorsRgba))
             art.AppendData(frame);
         if (Convert.ToHexString(art.GetHashAndReset()).ToLowerInvariant() !=
-            "e1d8d6e2457ebc55dca27b3ff8ea56a515cd7283f78bf8a7995effc18fa4cf29")
+            "052e67ab6c421ff01f7327d6762eda2eaa424c9c1f8a0db952d11d979242149c")
             throw new InvalidDataException("Original pushblock/stair pixels differ.");
         for (var scenario = 0; scenario < capture.Traces.Count; scenario++)
         {
@@ -106,11 +106,16 @@ internal static class MakuPushChecks
 
     internal static void VerifyNorth(string directory)
     {
-        using var entryPack = File.OpenRead(Path.Combine(directory, "ages.orad"));
-        var entry = RoomEntryCatalog.Read(entryPack, Game.Ages).MakuPushRoom();
-        var north = entry with { Layout = new LayoutAddress(4, 8), Variant = 12 };
-        using var walkingPack = File.OpenRead(Path.Combine(directory, "ages.orwk"));
-        using var native = File.OpenRead(Path.Combine(directory, "ages-maku-push-north.ornp"));
+        using var entryPack = Open("ages.orad");
+        var entries = RoomEntryCatalog.Read(entryPack, Game.Ages);
+        var entry = entries.PastMakuInterior(8);
+        var north = entry with { Variant = 12 };
+        using var walkingPack = Open("ages.orwk");
+        using var native = Open("ages-maku-push-north.ornp");
+        using var terrainPack = Open($"ages-terrain-{entry.Variant}.ortr");
+        using var layoutPack = Open("ages.orly");
+        using var edgePack = Open("ages.orst");
+        using var warpPack = Open("ages.orwp");
         using var reader = new BinaryReader(native);
         if (!reader.ReadBytes(7).AsSpan().SequenceEqual(new byte[] { 0x4f, 0x52, 0x4e, 0x50, 1, 4, 8 }))
             throw new InvalidDataException("Wrong original second-room push proof.");
@@ -124,10 +129,17 @@ internal static class MakuPushChecks
             throw new InvalidDataException("Wrong native northbound setup.");
 
         using var collisionPack = new MemoryStream(reader.ReadBytes(204));
-        var terrain = new RoomTileState(RoomCollision.Read(collisionPack, Game.Ages, north));
-        var movement = new PushBlockGround(GroundWalking.Read(walkingPack, Game.Ages), terrain, north.Layout.Index,
-            new WalkingPosition((ushort)(startX << 8), (ushort)(startY << 8)), facing,
-            new BlockPushRule(source, ScreenEdge.Up, Floor: 0xa0, Settled: 0x1d));
+        var layouts = LayoutPack.Read(layoutPack, Game.Ages);
+        var layout = layouts.Get(north.Layout);
+        var walking = GroundWalking.Read(walkingPack, Game.Ages);
+        var edges = OverworldEdges.Read(edgePack, Game.Ages);
+        var warps = WarpCatalog.Read(warpPack, Game.Ages);
+        var ground = new LogicalRoomGround(north.Layout, north.Tileset, RoomCollision.Read(collisionPack, Game.Ages, north),
+            RoomTerrain.Read(terrainPack, Game.Ages, entry));
+        var movement = new LogicalRoomWalk(walking, edges, warps, _ => null, ground,
+            new WalkingPosition((ushort)(startX << 8), (ushort)(startY << 8)));
+        movement.EnableGroundEffects(initialFacing: facing);
+        movement.EnableFloorBlocks(_ => new(entries.FloorBlocksIn(layout).ToArray()));
         var trace = reader.ReadBytes(length * 13);
         if (native.ReadByte() != -1 || Convert.ToHexString(SHA256.HashData(trace)).ToLowerInvariant() !=
             "228e28939cd5657f55440f78fbfe9b6a0764bc82df70371860c558b312c4b0a2")
@@ -143,14 +155,35 @@ internal static class MakuPushChecks
             var destinationMetatile = samples.ReadByte();
             var sourceCollision = samples.ReadByte();
             var destinationCollision = samples.ReadByte();
-            if (movement.Position != link || (movement.BlockSprite ?? default) != block ||
-                terrain.MetatileOr(source, 0x1c) != sourceMetatile ||
-                terrain.MetatileOr(destination, 0xa0) != destinationMetatile ||
-                terrain.Collisions[source] != sourceCollision || terrain.Collisions[destination] != destinationCollision)
-                throw new InvalidOperationException($"Second-room northbound block trace differs on tick {tick}: Link {link} vs {movement.Position}, block {block} vs {movement.BlockSprite}.");
+            if (movement.Position != link || (movement.MovingBlock?.Position ?? default) != block ||
+                movement.ChangedTiles.GetValueOrDefault(source, layout.TileAt(source & 15, source >> 4)) != sourceMetatile ||
+                movement.ChangedTiles.GetValueOrDefault(destination, layout.TileAt(destination & 15, destination >> 4)) != destinationMetatile ||
+                movement.Collisions[source] != sourceCollision || movement.Collisions[destination] != destinationCollision)
+                throw new InvalidOperationException($"Second-room northbound block trace differs on tick {tick}: Link {link} vs {movement.Position}, block {block} vs {movement.MovingBlock}.");
         }
-        if (!movement.BlockPlaced)
+        if (movement.MovingBlock is not null || !movement.ChangedTiles.ContainsKey(destination))
             throw new InvalidOperationException("The same engine did not finish the second room's push.");
+
+        // A block with a native pseudo-enemy trigger must not become an ordinary free push.
+        var gated = entries.MakuPushRoom();
+        using var objects = Open("ages.orob");
+        using var gatedCollision = Open($"ages-collision-{gated.Variant}.orcl");
+        using var gatedTerrain = Open($"ages-terrain-{gated.Variant}.ortr");
+        var gateLayout = layouts.Get(gated.Layout);
+        var gates = RoomObjectCatalog.Read(objects, Game.Ages).BlockGatesIn(gated.Layout).ToArray();
+        if (gates is not [{ Tile: 0x2a, ReleaseThreshold: 1 }])
+            throw new InvalidDataException("The locked block trigger was not resolved from native objects.");
+        var gatedGround = new LogicalRoomGround(gated.Layout, gated.Tileset, RoomCollision.Read(gatedCollision, Game.Ages, gated),
+            RoomTerrain.Read(gatedTerrain, Game.Ages, gated));
+        var guarded = new LogicalRoomWalk(walking, edges, warps, _ => null, gatedGround, new(0x9600, 0x2800));
+        guarded.EnableGroundEffects(initialFacing: 1);
+        guarded.EnableFloorBlocks(_ => new(entries.FloorBlocksIn(gateLayout).ToArray(), gates.Select(gate => (int)gate.Tile).ToHashSet()));
+        for (var tick = 0; tick < 100; tick++)
+            guarded.Tick(DPad.Right);
+        if (guarded.MovingBlock is not null || guarded.ChangedTiles.ContainsKey(0x2a) || guarded.Collisions[0x2a] == 0)
+            throw new InvalidOperationException("The generic walker bypassed a missing room trigger.");
+
+        Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
 
         WalkingPosition Position()
         {

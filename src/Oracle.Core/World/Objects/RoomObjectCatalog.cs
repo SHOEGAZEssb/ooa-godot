@@ -54,6 +54,12 @@ public sealed class RoomObjectCatalog
             .Where(record => record.Kind == RoomObjectKind.FixedEnemy && record.Id == enemy && record.Subtype == subtype)
             .Select(record => record.FixedEnemyIn(room));
 
+    /// <summary>Find floor blocks controlled by a native pseudo-enemy trigger.</summary>
+    public IEnumerable<BlockGatePlacement> BlockGatesIn(LayoutAddress room, byte mode = 0)
+        => Select(room.Group, room.Index, mode)
+            .Where(record => record is { Kind: RoomObjectKind.PositionedInteraction, Id: 0x13 })
+            .Select(record => new BlockGatePlacement(room.Index, (byte)((record.Y & 0xf0) | (record.X >> 4)), record.Subtype));
+
     public void Write(Stream destination)
     {
         using var writer = new BinaryWriter(destination, System.Text.Encoding.UTF8, leaveOpen: true);

@@ -38,6 +38,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private byte _previousButtons;
     private LinkSwordArtwork? _swordArtwork;
     private RoomTileState _tiles = new(initial.Collision);
+    private Func<LogicalRoomGround, FloorBlockAdmission?>? _admitFloorBlocks;
+    private FloorBlockSet? _floorBlocks;
     private Func<LogicalRoomGround, RoomTileState, RoomRewardScripts>? _admitRewards;
     private RoomRewardScripts? _rewards;
     private Func<LogicalRoomGround, RoomChestAdmission?>? _admitChest;
@@ -75,6 +77,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public byte DefeatedSlots => _enemyMemory.DefeatedSlots(Room.Address.Index);
     public RoomEnemyActors? Enemies { get; private set; }
     public LinkRestrictions Restrictions => Enemies?.Restrictions ?? LinkRestrictions.None;
+    public MovingFloorBlock? MovingBlock => _floorBlocks?.Moving;
+    public ReadOnlySpan<byte> Collisions => _tiles.Collisions;
     public int TileRevision => _tiles.Revision;
     public IReadOnlyDictionary<int, byte> ChangedTiles => _tiles.ChangedTiles;
     public IReadOnlyDictionary<int, byte>? DestinationTileChanges => _transition?.Doors?.Tiles.ChangedTiles;
@@ -120,6 +124,17 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             ? new EnemyGateShutters(tiles, placements, travel, landing) : null;
         return new(tiles, doors, gates, setup.EnemyCountIsPartial);
     }
+
+    /// <summary>Admit ordinary floor blocks without replacing Link's movement or pit state.</summary>
+    public void EnableFloorBlocks(Func<LogicalRoomGround, FloorBlockAdmission?> factory)
+    {
+        _admitFloorBlocks = factory;
+        EnterFloorBlocks();
+    }
+
+    private void EnterFloorBlocks()
+        => _floorBlocks = Room.Large && !Room.Outdoors && _admitFloorBlocks?.Invoke(Room) is { Rules.Count: > 0 } setup
+            ? new(_tiles, Room.Terrain, setup.Rules, setup.HeldTiles) : null;
 
     /// <summary>Enable supported native tile warps wherever the room catalogs can admit their destination.</summary>
     public void EnableTileDoorways(WarpSurfaces surfaces, Func<LogicalRoomGround, RoomWarpTiles?> lookup)
@@ -329,6 +344,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         if (Pit?.ControlsLocked == true)
         {
             Position = Pit.AdvanceRecovery(Position, Vitality);
+            TickFloorBlocks(Position);
             TickKeyDoors(Position, 0xff);
             if (Pit.Phase == PitPhase.Recovering)
                 Facing = _floorEntranceFacing;
@@ -348,8 +364,11 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         if (Vitality.Knockback != 0)
         {
             AdjacentWalls = walking.ScanWalls(Position, _tiles.Collisions);
+            var recoilStart = Position;
             Position = Vitality.ApplyRoomKnockback(warps.Game, Room.Address.Index, Room.Large, Room.Outdoors,
                 walking, Position, AdjacentWalls);
+            if (Vitality.Knockback != 0)
+                TickFloorBlocks(recoilStart);
             if (Vitality.Knockback != 0)
             {
                 ControlsLocked = true;
@@ -375,9 +394,12 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         }
         if (mayMove && Vitality.Health > 0 && (directSword is null || !Sword.Active) && Pit?.CanSteer != false &&
             (surface is null || (PoseAngle & 0x80) == 0))
-            MoveOnGround(surface);
+            MoveOnGround(surface, Sword.Active ? DPad.None : buttons);
         else
+        {
+            TickFloorBlocks(Position);
             TickKeyDoors(Position, 0xff);
+        }
         if (_transition is null && !DoorwayActive)
             TickEnemies(frame, newButtons, requestedAngle);
     }
@@ -408,6 +430,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         }
         Room = destination;
         BindDoors(staged ?? PrepareDoors(destination, new RoomTileState(destination.Collision), null, Position));
+        EnterFloorBlocks();
         _rewards = _admitRewards?.Invoke(destination, _tiles);
         EnterChest();
         EnterEnemies(incoming);
@@ -470,10 +493,16 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         Enemies?.TryContact(_enemyBody, Vitality, Position);
     }
 
-    private void TickKeyDoors(WalkingPosition before, byte angle)
-        => KeyDoors?.Tick(before, Position, angle, (byte)Facing, AdjacentWalls, reservedFree: true);
+    private void TickFloorBlocks(WalkingPosition before, DPad input = DPad.None, byte angle = 0xff)
+    {
+        if (_floorBlocks is { } blocks)
+            Position = blocks.Tick(before, Position, input, angle, Facing, AdjacentWalls);
+    }
 
-    private void MoveOnGround(LinkTerrain? surface)
+    private void TickKeyDoors(WalkingPosition before, byte angle)
+        => KeyDoors?.Tick(before, Position, angle, (byte)Facing, AdjacentWalls, reservedFree: _floorBlocks?.SlotFree != false);
+
+    private void MoveOnGround(LinkTerrain? surface, DPad buttons)
     {
         var before = Position;
         var walls = AdjacentWalls;
@@ -484,6 +513,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
                 Position, PoseAngle, out walls, Room.Terrain);
         Position = move.Position;
         AdjacentWalls = walls;
+        TickFloorBlocks(before, buttons, PoseAngle);
         TickKeyDoors(before, PoseAngle);
         if (TryStartDoorway())
             return;

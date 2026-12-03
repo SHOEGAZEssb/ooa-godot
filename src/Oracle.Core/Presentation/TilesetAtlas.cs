@@ -34,17 +34,30 @@ public sealed class TilesetAtlas
     {
         var width = layout.Width * 16;
         var pixels = new byte[width * layout.Height * 16 * 3];
-        var patterns = _bytes.AsSpan(MapBytes, PatternBytes);
-        var palettes = _bytes.AsSpan(MapBytes + PatternBytes, PaletteBytes);
         for (var y = 0; y < layout.Height; y++)
         for (var x = 0; x < layout.Width; x++)
         {
             var id = replacements?.GetValueOrDefault(y * 16 + x, layout.TileAt(x, y)) ?? layout.TileAt(x, y);
-            var map = id * 8;
-            for (var quadrant = 0; quadrant < 4; quadrant++)
-                CgbTileRaster.Draw(patterns, palettes, _bytes[map + quadrant], _bytes[map + 4 + quadrant], pixels, width,
-                    x * 16 + (quadrant & 1) * 8, y * 16 + (quadrant >> 1) * 8);
+            DrawMetatile(id, pixels, width, x * 16, y * 16);
         }
         return pixels;
+    }
+
+    /// <summary>Render a standalone metatile using the same atlas and palette as its room.</summary>
+    public byte[] RenderMetatileRgb(byte id)
+    {
+        var pixels = new byte[16 * 16 * 3];
+        DrawMetatile(id, pixels, 16, 0, 0);
+        return pixels;
+    }
+
+    private void DrawMetatile(byte id, byte[] pixels, int width, int x, int y)
+    {
+        var patterns = _bytes.AsSpan(MapBytes, PatternBytes);
+        var palettes = _bytes.AsSpan(MapBytes + PatternBytes, PaletteBytes);
+        var map = id * 8;
+        for (var quadrant = 0; quadrant < 4; quadrant++)
+            CgbTileRaster.Draw(patterns, palettes, _bytes[map + quadrant], _bytes[map + 4 + quadrant], pixels, width,
+                x + (quadrant & 1) * 8, y + (quadrant >> 1) * 8);
     }
 }

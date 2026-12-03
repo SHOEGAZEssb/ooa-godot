@@ -26,6 +26,9 @@ public partial class LogicalRoomWalkPreview : Node2D
     private Texture2D[] _keesePoses = [];
     private Texture2D[] _stalfosPoses = [];
     private Texture2D[] _gelPoses = [];
+    private Texture2D? _movingBlockArt;
+    private string? _blockArtTileset;
+    private readonly Dictionary<(TilesetAtlas Atlas, byte Tile), Texture2D> _blockMetatiles = [];
     private Texture2D? _changedBackground, _scrollBackground;
     private readonly Dictionary<ushort, NativeTextbox?> _chestText = [];
     private readonly Dictionary<(NativeTextbox, int), Texture2D> _chestTextImages = [];
@@ -79,6 +82,24 @@ public partial class LogicalRoomWalkPreview : Node2D
             return new(rooms.SmallKeyDoorsIn(visual.Layout).ToArray(), rooms.EntryShuttersIn(visual.Layout).ToArray(),
                 enemyDoors?.In(room.Address, records).ToArray(),
                 EnemyCountIsPartial: records.Any(actor => actor is { Kind: RoomObjectKind.PositionedInteraction, Id: 0x13 }));
+        });
+    }
+
+    internal void EnableFloorBlocks(RoomEntryCatalog rooms, RoomObjectCatalog objects, byte mode,
+        string? artTileset, byte[]? pixels)
+    {
+        _blockArtTileset = artTileset;
+        if (pixels is not null)
+        {
+            using var image = Image.CreateFromData(MakuPushCapture.ActorSize, MakuPushCapture.ActorSize, false, Image.Format.Rgba8, pixels);
+            _movingBlockArt = ImageTexture.CreateFromImage(image);
+        }
+        _walk.EnableFloorBlocks(room =>
+        {
+            if (_admit(room.Address) is not { } visual)
+                return null;
+            var heldTiles = objects.BlockGatesIn(room.Address, mode).Select(gate => (int)gate.Tile).ToHashSet();
+            return new(rooms.FloorBlocksIn(visual.Layout).ToArray(), heldTiles);
         });
     }
 
@@ -237,6 +258,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var incoming = _walk.Scrolling;
         var enteringDoorway = _walk.DoorwayActive;
         var priorPit = _walk.Pit?.Phase;
+        var block = _walk.MovingBlock;
         var latched = _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true;
         var alreadyScrolling = incoming is not null;
         var alive = _walk.Enemies?.Keese?.Actors.Count(actor => actor.Health > 0);
@@ -258,6 +280,10 @@ public partial class LogicalRoomWalkPreview : Node2D
         var wasOpen = _walk.Chest?.IsOpen ?? false;
         var keys = _walk.DungeonItems.Keys.Count(_walk.Room.DungeonIndex);
         _walk.Tick(buttons, items, textClosed);
+        if (block is null && _walk.MovingBlock is { } sliding)
+            GD.Print($"LOGICAL_ROOM_BLOCK_MOVING {_game} {room} tile={sliding.Source:x2}");
+        if (block is not null && _walk.MovingBlock is null && room == _walk.Room.Address)
+            GD.Print($"LOGICAL_ROOM_BLOCK_SETTLED {_game} {room}");
         if (!wasOpen && _walk.Chest is { IsOpen: true } opened && room == _walk.Room.Address)
             GD.Print($"LOGICAL_ROOM_CHEST_OPEN {_game} {room} treasure=${opened.Placement.Treasure:x2}");
         if (!textClosed && _activeChestText is null && _walk.Chest is { TextRequested: true } chest &&
@@ -324,6 +350,20 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_walk.Scrolling is null && _admit(_walk.Room.Address) is { } current)
             _camera = _camera.Follow(_walk.Position, current.Background.GetWidth(), current.Background.GetHeight());
         QueueRedraw();
+    }
+
+    private (Texture2D Art, Vector2 Anchor) BlockTexture(LogicalRoomVisual visual, int source)
+    {
+        if (_movingBlockArt is { } art && TilesetAtlas.Key(visual.Ground.Tileset) == _blockArtTileset)
+            return (art, art.GetSize() / 2);
+        var tile = visual.Layout.TileAt(source & 15, source >> 4);
+        var key = (visual.Atlas, tile);
+        if (!_blockMetatiles.TryGetValue(key, out var texture))
+        {
+            using var image = Image.CreateFromData(16, 16, false, Image.Format.Rgb8, visual.Atlas.RenderMetatileRgb(tile));
+            _blockMetatiles.Add(key, texture = ImageTexture.CreateFromImage(image));
+        }
+        return (texture, new Vector2(8, 6));
     }
 
     private static Texture2D RenderBackground(LogicalRoomVisual visual, IReadOnlyDictionary<int, byte> changes)
@@ -395,6 +435,12 @@ public partial class LogicalRoomWalkPreview : Node2D
                 }
             }
 
+        if (_walk.MovingBlock is { } block)
+        {
+            var point = new Vector2(block.Position.X >> 8, block.Position.Y >> 8);
+            var (blockArt, anchor) = BlockTexture(current, block.Source);
+            DrawClipped(blockArt, sourceOrigin + point - camera - anchor);
+        }
         DrawGels(aboveLink: false);
         var sprite = _walk.Chest is { TextRequested: true, Placement.SpawnMode: 6 } && _holdPose is not null ? _holdPose
             : _walk.Sword.Active && _swordPoses is { } swords ? swords[_walk.Facing, _walk.Sword.Phase]

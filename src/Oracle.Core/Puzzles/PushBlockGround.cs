@@ -5,7 +5,7 @@ public sealed class PushBlockGround(
     GroundWalking walking, RoomTileState room, byte roomIndex, WalkingPosition start, int facing, IReadOnlyList<BlockPushRule> rules,
     RoomTerrain? terrain = null, LinkVitality? vitality = null)
 {
-    private readonly PushBlock[] _blocks = rules.Select(rule => new PushBlock(rule, room, terrain)).ToArray();
+    private readonly FloorBlockSet _blocks = new(room, terrain, rules);
 
     public PushBlockGround(GroundWalking walking, RoomTileState room, byte roomIndex, WalkingPosition start, int facing,
         BlockPushRule rule, RoomTerrain? terrain = null)
@@ -20,12 +20,12 @@ public sealed class PushBlockGround(
     public byte Angle { get; internal set; } = 0xff;
     public byte Walls { get; private set; }
     public ScreenEdge? EdgeRequest { get; private set; }
-    internal int? LockedBlock { get; set; }
-    public bool HasMovedFrom(int source) => _blocks.Any(block => block.Source == source && block.HasMoved);
-    internal bool SettledFrom(int source) => _blocks.Any(block => block.Source == source && block.Settled);
-    public bool HasMoved => _blocks.Length == 1 && _blocks[0].HasMoved;
-    public bool BlockPlaced => _blocks.Length == 1 && _blocks[0].Settled;
-    public WalkingPosition? BlockSprite => _blocks.FirstOrDefault(block => block.Sprite is not null)?.Sprite;
+    internal int? LockedBlock { get => _blocks.LockedBlock; set => _blocks.LockedBlock = value; }
+    public bool HasMovedFrom(int source) => _blocks.HasMovedFrom(source);
+    internal bool SettledFrom(int source) => _blocks.SettledFrom(source);
+    public bool HasMoved => _blocks.SingleMoved;
+    public bool BlockPlaced => _blocks.SingleSettled;
+    public WalkingPosition? BlockSprite => _blocks.Moving?.Position;
     public IReadOnlyDictionary<int, byte> ChangedTiles => room.ChangedTiles;
     public ReadOnlySpan<byte> Collisions => room.Collisions;
 
@@ -64,16 +64,5 @@ public sealed class PushBlockGround(
         => Position = AdvanceBlocks(before, moved, DPad.None, 0xff, 0);
 
     private WalkingPosition AdvanceBlocks(WalkingPosition before, WalkingPosition moved, DPad input, byte angle, byte walls)
-    {
-        // The original uses one reserved interaction for a moving block.
-        var active = _blocks.FirstOrDefault(block => block.Sprite is not null);
-        foreach (var block in _blocks)
-        {
-            var mayPush = block.Source != LockedBlock && (active is null || block == active);
-            moved = block.Tick(before, moved, mayPush ? input : DPad.None, mayPush ? angle : (byte)0xff, Facing, walls);
-            if (block.Sprite is not null)
-                active = block;
-        }
-        return moved;
-    }
+        => _blocks.Tick(before, moved, input, angle, Facing, walls);
 }
