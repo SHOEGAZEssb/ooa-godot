@@ -29,7 +29,7 @@ public partial class LayoutView : Node2D
                 return;
             }
 
-            if (args.Contains("--temple-crossing") || args.Contains("--check-temple-crossing"))
+            if (args.Contains("--temple-crossing") || args.Contains("--replay-temple-crossing") || args.Contains("--check-temple-crossing"))
             {
                 if (_game != Game.Seasons || args.Any(arg => arg.StartsWith("--entry=", StringComparison.Ordinal) ||
                         arg.StartsWith("--room=", StringComparison.Ordinal) || arg.StartsWith("--season=", StringComparison.Ordinal) || arg == "--lava"))
@@ -43,9 +43,11 @@ public partial class LayoutView : Node2D
                 using var startBytes = OpenPack($"{gameName}-collision-{start.Variant}", "orcl");
                 using var destinationBytes = OpenPack($"{gameName}-collision-{destination.Variant}", "orcl");
                 var crossing = new TempleCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
-                crossing.Initialize(GroundWalking.Read(walkBytes, _game),
-                    RoomCollision.Read(startBytes, _game, start), RoomCollision.Read(destinationBytes, _game, destination),
-                    LoadBackground(gameName, start), LoadBackground(gameName, destination), args.Contains("--check-temple-crossing"));
+                var walk = new TempleWalk(GroundWalking.Read(walkBytes, _game),
+                    RoomCollision.Read(startBytes, _game, start), RoomCollision.Read(destinationBytes, _game, destination));
+                var check = args.Contains("--check-temple-crossing");
+                crossing.Initialize(walk, LoadBackground(gameName, start), LoadBackground(gameName, destination),
+                    check || args.Contains("--replay-temple-crossing"), check);
                 AddChild(crossing);
                 return;
             }

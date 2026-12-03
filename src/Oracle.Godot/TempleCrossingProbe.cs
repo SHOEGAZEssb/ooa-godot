@@ -3,73 +3,78 @@ using Oracle.Core;
 
 namespace Oracle.Desktop;
 
-/// <summary>Scripted, visible Seasons $0014 to $0015 crossing with a development marker.</summary>
+/// <summary>Controllable two-room preview and its optional input-driven smoke test.</summary>
 public partial class TempleCrossingProbe : Node2D
 {
-    private GroundWalking _walking = null!;
-    private RoomCollision _start = null!;
-    private RoomCollision _destination = null!;
+    private static readonly (StringName Action, DPad Button)[] Directions =
+    [
+        ("ui_right", DPad.Right), ("ui_left", DPad.Left),
+        ("ui_up", DPad.Up), ("ui_down", DPad.Down),
+    ];
+
+    private TempleWalk _walk = null!;
     private Texture2D _left = null!;
     private Texture2D _right = null!;
-    private WalkingPosition _position = new(0x9680, 0x3880);
-    private WalkingPosition? _admittedFrom;
-    private TempleScrollFrame _frame;
-    private int _approachTick;
-    private int _scrollTick;
+    private bool _replay;
     private bool _check;
+    private int _ticks;
 
-    internal void Initialize(GroundWalking walking, RoomCollision start, RoomCollision destination,
-        Texture2D left, Texture2D right, bool check)
-        => (_walking, _start, _destination, _left, _right, _check) = (walking, start, destination, left, right, check);
+    internal void Initialize(TempleWalk walk, Texture2D left, Texture2D right, bool replay, bool check)
+        => (_walk, _left, _right, _replay, _check) = (walk, left, right, replay, check);
 
     public override void _PhysicsProcess(double delta)
     {
-        if (_frame.IsComplete)
+        if (_replay && _walk.CompletedCrossings == 2)
             return;
-        try
+        if ((_replay && ++_ticks > 104) || Math.Abs(delta - 1.0 / 60) > 0.000001)
         {
-            if (Math.Abs(delta - 1.0 / 60) > 0.000001)
-                throw new InvalidOperationException("The crossing requires 60 Hz simulation ticks.");
-
-            if (_admittedFrom is { } origin)
-            {
-                _frame = TempleScroll.AtTick(origin, ++_scrollTick);
-                if (_frame.IsComplete)
-                {
-                    if (_frame.Position != new WalkingPosition(0x0980, 0x3880) ||
-                        !GroundWalking.IsOrdinaryGround(_frame.Position, _destination.Tiles))
-                        throw new InvalidOperationException("The crossing did not land on the verified tile in $0015.");
-
-                    GD.Print($"CROSSING_OK Seasons from=$0014 to=$0015 scroll_ticks={_scrollTick} x=${_frame.Position.X:x4} y=${_frame.Position.Y:x4}");
-                    if (_check)
-                        GetTree().Quit();
-                }
-            }
-            else
-            {
-                var angle = _walking.AngleFor(DPad.Right);
-                var step = _walking.Step(_position, angle, _start.Tiles);
-                var boundary = RoomBoundary.Check(Game.Seasons, 0x14, large: false, outdoors: true, step.Position, angle, delay: 0);
-                _position = boundary.Position;
-                if (++_approachTick == 5 && boundary.Request == ScreenEdge.Right && _position.X == 0x9a80)
-                    _admittedFrom = _position;
-                else if (_approachTick >= 5 || boundary.Request is not null)
-                    throw new InvalidOperationException("The crossing did not reach the right edge on the verified tick.");
-            }
-            QueueRedraw();
-        }
-        catch (Exception error) when (error is InvalidOperationException or NotSupportedException or ArgumentOutOfRangeException)
-        {
-            GD.PushError(error.Message);
+            GD.PushError("The timed round trip did not finish in the expected number of 60 Hz ticks.");
             GetTree().Quit(1);
+            return;
         }
+
+        if (_replay)
+        {
+            var next = _walk.Scrolling is not null ? DPad.None
+                : _walk.Room == TempleWalk.WestRoom ? DPad.Right : DPad.Left;
+            foreach (var (action, button) in Directions)
+                if (button == next)
+                    Input.ActionPress(action);
+                else
+                    Input.ActionRelease(action);
+        }
+
+        var buttons = DPad.None;
+        foreach (var (action, button) in Directions)
+            if (Input.IsActionPressed(action))
+                buttons |= button;
+
+        var crossings = _walk.CompletedCrossings;
+        _walk.Tick(buttons);
+        if (_walk.CompletedCrossings != crossings)
+            GD.Print($"TEMPLE_ARRIVAL room=$00{_walk.Room:x2} crossings={_walk.CompletedCrossings}");
+        QueueRedraw();
+
+        if (!_replay || _walk.CompletedCrossings != 2)
+            return;
+
+        if (_ticks != 103 || _walk.Room != TempleWalk.WestRoom || _walk.Position != new WalkingPosition(0x9780, 0x3880))
+        {
+            GD.PushError("The round trip did not finish at the native arrival position.");
+            GetTree().Quit(1);
+            return;
+        }
+
+        GD.Print($"ROUND_TRIP_OK Seasons $0014 → $0015 → $0014 ticks={_ticks} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4}");
+        if (_check)
+            GetTree().Quit();
     }
 
     public override void _Draw()
     {
         const int width = RoomBackground.Width;
         const int height = RoomBackground.Height;
-        var scroll = _frame.CameraX;
+        var scroll = _walk.CameraX;
         if (scroll < width)
             DrawTextureRectRegion(_left, new Rect2(0, 0, width - scroll, height),
                 new Rect2(scroll, 0, width - scroll, height));
@@ -77,15 +82,14 @@ public partial class TempleCrossingProbe : Node2D
             DrawTextureRectRegion(_right, new Rect2(width - scroll, 0, scroll, height),
                 new Rect2(0, 0, scroll, height));
 
-        var position = _scrollTick == 0 ? _position : _frame.Position;
-        var pixel = new Vector2((position.X >> 8) - (_frame.IsComplete ? 0 : scroll), position.Y >> 8);
+        var pixel = new Vector2(_walk.WorldX - scroll, _walk.Position.Y >> 8);
         DrawCircle(pixel, 3, Colors.Black);
         DrawCircle(pixel, 2, Colors.Gold);
 
-        var room = _frame.IsComplete ? "$0015" : "$0014";
-        DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"Seasons • Temple Remains • {room}", fontSize: 12);
-        var label = _frame.IsComplete ? $"Arrived at x=${position.X:x4}, y=${position.Y:x4} in {_scrollTick} ticks."
-            : $"East crossing • scroll {_scrollTick}/{TempleScroll.Duration}";
+        var label = _walk.Scrolling is { } direction ? $"Crossing {direction.ToString().ToLowerInvariant()}"
+            : _walk.CompletedCrossings == 0 ? "Arrow keys / D-pad • cross the east edge"
+            : $"Crossings: {_walk.CompletedCrossings} • x=${_walk.Position.X:x4}, y=${_walk.Position.Y:x4}";
+        DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"Seasons • Temple Remains • $00{_walk.Room:x2}", fontSize: 12);
         DrawString(ThemeDB.FallbackFont, new Vector2(0, height + 15), label, fontSize: 10);
     }
 }

@@ -112,14 +112,13 @@ The ROM matrix covers small and large edges, corners, input, delays,
 lockouts, knockback and the Ages outdoor map limits on dry ground.
 Forced transitions, water/ledge rules and scrolling remain separate work.
 
-### Replay the spring Temple Remains east crossing
+### Walk between the two spring Temple Remains rooms
 
 Regenerate the optional background/collision captures for the destination.
-The scripted preview scrolls from Seasons `$0014` to `$0015` and places the
-marker at the native opposite-edge coordinates. The test compares camera X,
-position, transition state and scroll mode over all 47 scroll updates. It
-does not exercise the full cutscene or object pass, other routes/seasons,
-live palette or tile changes, or movement after arrival.
+In the preview, hold right to leave Seasons room `$0014`, then hold left in
+`$0015` to return. Arrow keys and the controller D-pad are supported. The marker
+stands in for Link. Other exits, special terrain, actors and non-spring variants
+are not implemented here.
 
 ```sh
 python3 tests/trace_temple_crossing.py /path/to/seasons.gbc
@@ -127,3 +126,8 @@ dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/o
 godot --headless --path src/Oracle.Godot -- --game=seasons --check-temple-crossing
 godot --path src/Oracle.Godot -- --game=seasons --temple-crossing
 ```
+
+Use `--replay-temple-crossing` instead to watch the 103-tick round trip driven
+by the same input path. Native tests exercise both walking approaches and
+47 scroll updates each way. They do not execute the full cutscene/object pass,
+or compare live palette transitions.

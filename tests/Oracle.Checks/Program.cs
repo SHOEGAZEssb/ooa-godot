@@ -392,24 +392,72 @@ if (flags.Contains("--temple-crossing"))
         Equal(true, GroundWalking.IsOrdinaryGround(new(0x0980, 0x3880), room.Tiles));
     }));
 
-    checks.Add(("Seasons: all 47 native transition samples agree through the opposite-edge spawn", () =>
+    checks.Add(("Seasons: both 47-tick scroll traces match native phases and arrival", () =>
     {
-        var start = new WalkingPosition(0x9a80, 0x3880);
-        Equal(new TempleScrollFrame(0, start, 3, 8), TempleScroll.AtTick(start, 0));
-        using var trace = new MemoryStream();
-        using var writer = new BinaryWriter(trace);
-        for (var tick = 1; tick <= TempleScroll.Duration; tick++)
+        foreach (var direction in new[] { ScreenEdge.Right, ScreenEdge.Left })
         {
-            var frame = TempleScroll.AtTick(start, tick);
-            writer.Write(frame.CameraX);
-            writer.Write(frame.Position.Y);
-            writer.Write(frame.Position.X);
-            writer.Write(frame.State);
-            writer.Write(frame.ScrollMode);
-            Equal(tick == TempleScroll.Duration, frame.IsComplete);
+            var right = direction == ScreenEdge.Right;
+            var start = new WalkingPosition(right ? (ushort)0x9a80 : (ushort)0x0680, 0x3880);
+            Equal(new TempleScrollFrame(right ? (byte)0 : (byte)160, start, 3, 8), TempleScroll.AtTick(start, 0, direction));
+            using var trace = new MemoryStream();
+            using var writer = new BinaryWriter(trace);
+            for (var tick = 1; tick <= TempleScroll.Duration; tick++)
+            {
+                var frame = TempleScroll.AtTick(start, tick, direction);
+                writer.Write(frame.CameraX);
+                writer.Write(frame.Position.Y);
+                writer.Write(frame.Position.X);
+                writer.Write(frame.State);
+                writer.Write(frame.ScrollMode);
+                Equal(tick == TempleScroll.Duration, frame.IsComplete);
+            }
+
+            CheckTrace(trace, right
+                ? "6eb4e152d0ce0325c10f5aeb72fe647ac59798a25c599f7949a0b68ceee42799"
+                : "9b7dbd394bfa8a42cfeab1508dc00fcbfe637be341f5f00071a4a31886739caa");
+        }
+    }));
+
+    checks.Add(("Seasons: held input follows the native approaches and control resumes after each scroll", () =>
+    {
+        var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(args[0], "seasons.orad")), Game.Seasons);
+        using var pack = File.OpenRead(Path.Combine(args[0], "seasons.orwk"));
+        using var west = File.OpenRead(Path.Combine(args[0], "seasons-collision-0.orcl"));
+        using var east = File.OpenRead(Path.Combine(args[0], "seasons-collision-8.orcl"));
+        var simulation = new TempleWalk(GroundWalking.Read(pack, Game.Seasons),
+            RoomCollision.Read(west, Game.Seasons, catalog.TempleRemains(Season.Spring, false)),
+            RoomCollision.Read(east, Game.Seasons, catalog.TempleRemainsEast()));
+
+        foreach (var direction in new[] { ScreenEdge.Right, ScreenEdge.Left })
+        {
+            var right = direction == ScreenEdge.Right;
+            using var approach = new MemoryStream();
+            using var writer = new BinaryWriter(approach);
+            for (var tick = 0; tick < (right ? 5 : 4); tick++)
+            {
+                simulation.Tick(right ? DPad.Right : DPad.Left);
+                writer.Write(simulation.Position.Y);
+                writer.Write(simulation.Position.X);
+                writer.Write(simulation.Scrolling is null ? (byte)1 : (byte)4);
+            }
+
+            CheckTrace(approach, right
+                ? "a47a5ea63b937d39266be85e384b048e3f4d92fc78249641c00b0689aaefdc02"
+                : "7b8a7ba45252bba1d31597a5bd07ed2c503806a12ea733d9cd7de68b30e29e05");
+            Equal<ScreenEdge?>(direction, simulation.Scrolling);
+            for (var tick = 0; tick < TempleScroll.Duration; tick++)
+            {
+                Equal(right ? TempleWalk.WestRoom : TempleWalk.EastRoom, simulation.Room);
+                simulation.Tick(tick % 2 == 0 ? DPad.Up : DPad.Down);
+            }
+            Equal(right ? TempleWalk.EastRoom : TempleWalk.WestRoom, simulation.Room);
+            Equal<ScreenEdge?>(null, simulation.Scrolling);
+            Equal(new WalkingPosition(right ? (ushort)0x0980 : (ushort)0x9780, 0x3880), simulation.Position);
         }
 
-        CheckTrace(trace, "6eb4e152d0ce0325c10f5aeb72fe647ac59798a25c599f7949a0b68ceee42799");
+        simulation.Tick(DPad.Left);
+        Equal(new WalkingPosition(0x9680, 0x3880), simulation.Position);
+        Equal(2, simulation.CompletedCrossings);
     }));
 }
 

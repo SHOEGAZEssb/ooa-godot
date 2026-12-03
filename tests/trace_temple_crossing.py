@@ -1,4 +1,4 @@
-"""Trace the native default Seasons $14 → $15 horizontal room scroll."""
+"""Trace the native Seasons round trip between spring rooms $14 and $15."""
 
 import argparse
 from hashlib import md5, sha256
@@ -32,6 +32,19 @@ def trace(rom, symbols):
             0x3e, 1, 0xe0, 0x70,                        # WRAM bank 1
         ]
         for routine in routines:
+            if routine == "walking_bank":
+                code.extend((0x3e, 5, 0xe0, 0x97, 0xea, 0, 0x20))
+                continue
+            if routine == "boundary_bank":
+                code.extend((0x3e, 1, 0xe0, 0x97, 0xea, 0, 0x20))
+                continue
+            if routine == "link_object":
+                code.extend((0x16, 0xd0))
+                continue
+            if routine == "copy_angle":
+                angle = labels["wLinkAngle"]
+                code.extend((0xfa, angle & 255, angle >> 8, 0xea, 9, 0xd0))
+                continue
             target = labels[routine]
             code.extend((0xcd, target & 255, target >> 8))
         code.extend((0x18, 0xfe))
@@ -59,35 +72,51 @@ def trace(rom, symbols):
                                ("wTilesetPalette", "wLoadedTilesetPalette"),
                                ("wTilesetAnimation", "wLoadedTilesetAnimation")):
             write(loaded, read(actual))
-        write("wScreenTransitionDirection", 1)
-        write("wScrollMode", 4)
-        write("wScreenTransitionState", 3)
-        memory[1, LINK + 10:LINK + 14] = [0x80, 0x38, 0x80, 0x9a]
-        run("getNextActiveRoom", "loadScreenMusic", "loadTilesetData")
-        if read("wActiveRoom") != 0x15 or read("wRoomPack") != read("wLoadingRoomPack"):
-            raise RuntimeError("The native request did not admit Seasons $0015 in the current room pack.")
-        write("wLoadingRoom", read("wActiveRoom"))
-        write("wScrollMode", 8)
-        run("loadTilesetAndRoomLayout", "loadRoomCollisions", "generateVramTilesWithRoomChanges")
-        collision = labels["wRoomCollisions"]
-        print("Destination collision", sha256(bytes(memory[collision:collision + 192])).hexdigest())
-        records = bytearray()
-        for tick in range(1, 90):
-            state = read("wScreenTransitionState")
-            # Isolated calls omit the LCD interrupt, which drains this queue every frame.
-            memory[0xffa3] = 0  # hVBlankFunctionQueueTail
-            run(f"screenTransitionState{state}")
-            state = read("wScreenTransitionState")
-            scroll = read("wGfxRegs2.SCX")
-            position = bytes(memory[1, LINK + 10:LINK + 14])
-            records.extend(bytes((scroll,)) + position + bytes((state, read("wScrollMode"))))
-            if state == 2:
-                break
-        else:
-            raise RuntimeError("Native scroll did not complete.")
-        # SCX remains $a0 after the room origin changes. It does not snap back to zero.
-        print(f"Seasons $14 → $15: ticks={tick} final={records[-7:].hex()} sha256={sha256(records).hexdigest()}")
-        print(records.hex())
+        memory[1, LINK] = 1  # enabled
+        memory[1, LINK + 10:LINK + 14] = [0x80, 0x38, 0x80, 0x96]
+        write("wScreenTransitionState", 2)
+        write("wScrollMode", 1)
+        for buttons, source, destination, direction in ((0x10, 0x14, 0x15, 1), (0x20, 0x15, 0x14, 3)):
+            approach = bytearray()
+            for step in range(1, 12):
+                write("wKeysPressed", buttons)
+                run("walking_bank", "updateGameKeysPressed", "copy_angle",
+                    "link_object", "specialObjectUpdateAdjacentWallsBitset",
+                    "link_object", "updateLinkSpeed_standard", "link_object", "specialObjectUpdatePosition",
+                    "boundary_bank", "screenTransitionState2")
+                approach.extend(bytes(memory[1, LINK + 10:LINK + 14]) + bytes((read("wScrollMode"),)))
+                if read("wScrollMode") == 4:
+                    break
+            else:
+                raise RuntimeError(f"Native walking did not reach the 00{source:02x} edge.")
+            if read("wScreenTransitionDirection") != direction:
+                raise RuntimeError("Unexpected native edge request.")
+            print(f"Approach {source:02x}: ticks={step} sha256={sha256(approach).hexdigest()} trace={approach.hex()}")
+
+            run("getNextActiveRoom", "loadScreenMusic", "loadTilesetData")
+            if read("wActiveRoom") != destination or read("wRoomPack") != read("wLoadingRoomPack"):
+                raise RuntimeError(f"The native request did not admit Seasons 00{destination:02x} in the current room pack.")
+            write("wLoadingRoom", read("wActiveRoom"))
+            write("wScrollMode", 8)
+            run("loadTilesetAndRoomLayout", "loadRoomCollisions", "generateVramTilesWithRoomChanges")
+            collision = labels["wRoomCollisions"]
+            print("Destination collision", sha256(bytes(memory[collision:collision + 192])).hexdigest())
+            records = bytearray()
+            for tick in range(1, 90):
+                state = read("wScreenTransitionState")
+                # Isolated calls omit the LCD interrupt, which drains this queue every frame.
+                memory[0xffa3] = 0  # hVBlankFunctionQueueTail
+                run(f"screenTransitionState{state}")
+                state = read("wScreenTransitionState")
+                scroll = read("wGfxRegs2.SCX")
+                position = bytes(memory[1, LINK + 10:LINK + 14])
+                records.extend(bytes((scroll,)) + position + bytes((state, read("wScrollMode"))))
+                if state == 2:
+                    break
+            else:
+                raise RuntimeError("Native scroll did not complete.")
+            print(f"Seasons {source:02x} → {destination:02x}: ticks={tick} final={records[-7:].hex()} sha256={sha256(records).hexdigest()}")
+            print(records.hex())
     finally:
         emulator.stop(save=False)
 
