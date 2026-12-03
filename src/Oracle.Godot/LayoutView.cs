@@ -136,7 +136,8 @@ public partial class LayoutView : Node2D
                 return;
             }
 
-            var makuReplay = args.Contains("--check-maku-chest-return") || args.Contains("--replay-maku-chest-return") ? MakuReplay.PastChestReturn
+            var makuReplay = args.Contains("--check-maku-key-door") || args.Contains("--replay-maku-key-door") ? MakuReplay.PastKeyDoor
+                : args.Contains("--check-maku-chest-return") || args.Contains("--replay-maku-chest-return") ? MakuReplay.PastChestReturn
                 : args.Contains("--check-maku-chest-key") || args.Contains("--replay-maku-chest-key") ? MakuReplay.PastChestKey
                 : args.Contains("--check-maku-pressure-chest") || args.Contains("--replay-maku-pressure-chest") ? MakuReplay.PastPressureReveal
                 : args.Contains("--check-maku-gel-clear") || args.Contains("--replay-maku-gel-clear") ? MakuReplay.PastGelClear
@@ -157,7 +158,7 @@ public partial class LayoutView : Node2D
                 : args.Contains("--check-maku-doorway") ? MakuReplay.Doorway
                 : args.Contains("--check-maku-crossing") ? MakuReplay.Tree
                 : MakuReplay.None;
-            var swordPreview = makuReplay is MakuReplay.PastKeeseSword or MakuReplay.PastGelSword or MakuReplay.PastGelClear or MakuReplay.PastPressureReveal or MakuReplay.PastChestKey or MakuReplay.PastChestReturn ||
+            var swordPreview = makuReplay is MakuReplay.PastKeeseSword or MakuReplay.PastGelSword or MakuReplay.PastGelClear or MakuReplay.PastPressureReveal or MakuReplay.PastChestKey or MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor ||
                 args.Contains("--maku-sword") || args.Contains("--maku-keese-sword");
             var pastRoad = swordPreview || MakuCrossingProbe.IsPastReplay(makuReplay) || args.Contains("--maku-past-road");
             if (makuReplay != MakuReplay.None || args.Contains("--maku-crossing") || pastRoad)
@@ -179,6 +180,7 @@ public partial class LayoutView : Node2D
                 NativeTextbox? chestText = null;
                 ChestArtwork? chestArt = null;
                 ChestReturnReplay? chestReturn = null;
+                KeyDoorReplay? keyDoor = null;
                 IEnumerable<byte[]>? revealPuffArt = null;
                 var pressureReveals = new Dictionary<byte, PressureRevealRule>();
                 IReadOnlyDictionary<byte, byte[]>? shutterTiles = null;
@@ -188,6 +190,8 @@ public partial class LayoutView : Node2D
                 GelArtwork? gels = null;
                 var roomLayouts = new Dictionary<byte, RoomLayout>();
                 var enemyShutters = new Dictionary<byte, ShutterPlacement[]>();
+                var keyDoors = new Dictionary<byte, SmallKeyDoorPlacement[]>();
+                var entryShutters = new Dictionary<byte, EntryShutterPlacement[]>();
                 LinkSwordArtwork? sword = null;
                 DeathPuffArtwork? puff = null;
                 var randomEnemies = new Dictionary<byte, RandomEnemyRule>();
@@ -202,14 +206,22 @@ public partial class LayoutView : Node2D
                     AddDungeon(east.Layout.Index, east);
                     var north = catalog.PastMakuInterior(0x08);
                     AddDungeon(north.Layout.Index, north);
+                    var west = catalog.PastMakuInterior(0x09);
+                    AddDungeon(west.Layout.Index, west);
                     using var roadLayoutBytes = OpenPack(gameName, "orly");
                     var layout = LayoutPack.Read(roadLayoutBytes, _game);
-                    foreach (var admittedRoom in new[] { interior, keeseRoom, east, north })
+                    foreach (var admittedRoom in new[] { interior, keeseRoom, east, north, west })
                     {
                         var roomLayout = layout.Get(admittedRoom.Layout);
                         roomLayouts.Add(admittedRoom.Layout.Index, roomLayout);
                         if (catalog.PressureRevealIn(admittedRoom.Layout.Index) is { } pressure)
                             pressureReveals.Add(pressure.Room, pressure);
+                        var entrances = catalog.EntryShuttersIn(roomLayout).ToArray();
+                        if (entrances.Length != 0)
+                            entryShutters.Add(admittedRoom.Layout.Index, entrances);
+                        var locks = catalog.SmallKeyDoorsIn(roomLayout).ToArray();
+                        if (locks.Length != 0)
+                            keyDoors.Add(admittedRoom.Layout.Index, locks);
                         var doors = catalog.EnemyShuttersIn(admittedRoom.Layout.Index).ToArray();
                         if (doors.Length != 0)
                             enemyShutters.Add(admittedRoom.Layout.Index, doors);
@@ -252,7 +264,14 @@ public partial class LayoutView : Node2D
                         chestText = NativeTextbox.Read(chestTextBytes, chest.Text);
                         chestArt = ChestArtwork.Read(chestArtBytes);
                     }
-                    if (makuReplay == MakuReplay.PastChestReturn)
+                    if (Godot.FileAccess.FileExists("res://assets/oracle/ages-key-door.orkd"))
+                    {
+                        using var keyDoorBytes = OpenPack("ages-key-door", "orkd");
+                        keyDoor = KeyDoorReplay.Read(keyDoorBytes, shutterTiles[0xa0]);
+                    }
+                    if (makuReplay == MakuReplay.PastKeyDoor && keyDoor is null)
+                        throw new IOException("Generate the original key-door replay pack first.");
+                    if (makuReplay is MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor)
                     {
                         using var returnBytes = OpenPack("ages-chest-return", "orcr");
                         chestReturn = ChestReturnReplay.Read(returnBytes);
@@ -290,11 +309,11 @@ public partial class LayoutView : Node2D
                     shutters: shutters, randomEnemies: randomEnemies, actorMotion: actorMotion, flyingContact: keese?.Contact, sword: sword,
                     floorBlocks: floorBlocks, canSpawnOnTile: (room, tile) => catalog.CanSpawnOnDungeonTile(tile, roomLayouts[room], road[room]),
                     enemyShutters: enemyShutters, dropProbability: catalog.EnemyDropProbability, pressureReveals: pressureReveals,
-                    chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0);
+                    chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0, keyDoors: keyDoors, entryShutters: entryShutters);
                 var title = NativeTextbox.Read(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
-                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, shutterTiles, pressureArt, revealPuffArt, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch") || args.Contains("--replay-maku-gel-sword") || args.Contains("--replay-maku-gel-clear") || args.Contains("--replay-maku-pressure-chest") || args.Contains("--replay-maku-chest-key") || args.Contains("--replay-maku-chest-return"),
-                    chestText: chestText, chestArt: chestArt, chestReturn: chestReturn);
+                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, shutterTiles, pressureArt, revealPuffArt, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch") || args.Contains("--replay-maku-gel-sword") || args.Contains("--replay-maku-gel-clear") || args.Contains("--replay-maku-pressure-chest") || args.Contains("--replay-maku-chest-key") || args.Contains("--replay-maku-chest-return") || args.Contains("--replay-maku-key-door"),
+                    chestText: chestText, chestArt: chestArt, chestReturn: chestReturn, keyDoor: keyDoor);
                 AddChild(probe);
                 return;
 

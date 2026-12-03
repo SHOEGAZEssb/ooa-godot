@@ -73,4 +73,13 @@ public sealed class DungeonKeys
     private readonly Dictionary<byte, byte> _counts = [];
     public byte Count(byte dungeon) => _counts.GetValueOrDefault(dungeon);
     public void Grant(byte dungeon) => _counts[dungeon] = unchecked((byte)(Count(dungeon) + 1));
+
+    public bool TrySpend(byte dungeon)
+    {
+        var keys = Count(dungeon);
+        if (keys == 0)
+            return false;
+        _counts[dungeon] = (byte)(keys - 1);
+        return true;
+    }
 }

@@ -1,5 +1,4 @@
 using Oracle.Core;
-using System.Buffers.Binary;
 
 namespace Oracle.Desktop;
 
@@ -10,7 +9,7 @@ internal sealed class ChestReturnReplay(byte[] frames, byte[] scrollFrames)
     internal const int SecondLeg = 188;
     internal const int WalkFrames = FirstLeg + SecondLeg;
     private const int RecordSize = 16;
-    private const int ScrollRecordSize = 9;
+    private const int ScrollRecordSize = NativeDungeonScrollTrace.RecordSize;
     private static readonly int FirstScroll = DungeonScroll.DurationFor(ScreenEdge.Down);
     private static readonly int AllScroll = FirstScroll + DungeonScroll.DurationFor(ScreenEdge.Left);
     private int _sample, _scrollSample;
@@ -22,20 +21,13 @@ internal sealed class ChestReturnReplay(byte[] frames, byte[] scrollFrames)
     {
         if (previousPhase == MakuWarpPhase.Scrolling)
         {
-            var scroll = scrollFrames.AsSpan(_scrollSample++ * ScrollRecordSize, ScrollRecordSize);
-            var expectedPhase = scroll[7] == 2 ? MakuWarpPhase.Walking : MakuWarpPhase.Scrolling;
-            var expectedLink = ReadPosition(scroll);
-            if (walk.Position != expectedLink || unchecked((byte)walk.Camera.X) != scroll[4] ||
-                unchecked((byte)walk.Camera.Y) != scroll[5] ||
-                walk.Phase != expectedPhase)
-                throw new InvalidDataException($"Native return scroll differs at update {_scrollSample}: " +
-                    $"expected {expectedLink}, camera ({scroll[4]}, {scroll[5]}), got {walk.Position}, {walk.Camera}.");
+            NativeDungeonScrollTrace.Verify(scrollFrames, _scrollSample++, walk);
             if (!Arrival || walk.Phase == MakuWarpPhase.Scrolling)
                 return;
         }
         var arrival = Arrival;
         var native = frames.AsSpan(_sample++ * RecordSize, RecordSize);
-        var position = ReadPosition(native[2..]);
+        var position = NativeDungeonScrollTrace.ReadPosition(native[2..]);
         var gates = walk.EnemyShutters;
         if (native[1] != walk.Room || position != walk.Position || native[6] != walk.Camera.X || native[7] != walk.Camera.Y ||
             native[8] != walk.CountedGels + (walk.FlyingEnemies?.EnemyCount ?? 0) ||
@@ -46,9 +38,6 @@ internal sealed class ChestReturnReplay(byte[] frames, byte[] scrollFrames)
             throw new InvalidDataException($"Native return differs at sample {_sample}: {Convert.ToHexString(native)}, " +
                 $"room ${walk.Room:x2}, Link {walk.Position}, camera {walk.Camera}, gates {gates?.MetatileAt(7):x2}/{gates?.MetatileAt(0x50):x2}.");
     }
-
-    private static WalkingPosition ReadPosition(ReadOnlySpan<byte> native)
-        => new(BinaryPrimitives.ReadUInt16LittleEndian(native[2..]), BinaryPrimitives.ReadUInt16LittleEndian(native));
 
     internal static ChestReturnReplay Read(Stream source)
     {

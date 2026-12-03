@@ -79,6 +79,7 @@ if (flags.Contains("--maku-road"))
     checks.Add(("Room defeat memory preserves slots and evicts old rooms in native order", RoomEnemyMemoryChecks.Verify));
     checks.Add(("The original pressure button, three blocks and chest reveal match native updates", () => PressureRevealChecks.Verify(args[0])));
     checks.Add(("Native chest opening, dungeon key and textbox share their original timing", () => TreasureChestChecks.Verify(args[0])));
+    checks.Add(("Native small-key doors spend only the current dungeon key and remember both sides", () => SmallKeyDoorChecks.Verify(args[0])));
     checks.Add(("Native Keese placement and 650 updates share one room RNG", () => KeeseChecks.Verify(args[0])));
     checks.Add(("Native Gel admission and pursuit share room RNG and actor movement", () => GelChecks.Verify(args[0])));
     checks.Add(("Gel body latch, button release and control gates match native traces", () => GelChecks.VerifyAttachment(args[0])));

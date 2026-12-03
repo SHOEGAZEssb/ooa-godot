@@ -325,7 +325,19 @@ Gels; the usual shutter controllers reopen the west door. After another
 188 walking updates and a 56-update west scroll, all three undefeated
 Keese still spawn. The Godot replay compares Link, camera, shutter
 tiles and collision, enemy counts, and the retained key against the
-native path. The locked west key door in `$040a` remains closed.
+native path.
+
+The ordinary west key door uses the imported directional tile definition
+and the same timed door controller as block and enemy shutters. A sustained
+cardinal push spends one key from the current dungeon and sets both
+room-edge flags. Its open tile appears one update after the spend; six
+updates later its collision clears. Both sides use the same verified
+open metatile art as ordinary shutters. The opposite tile is an entry
+shutter, not a second key lock: the native loader temporarily opens it
+when Link arrives through it. The connected replay matches another 244
+updates of approach and unlocking plus the 56-update scroll into `$0409`,
+including key OBJ height. The destination room's full puzzle, no-key
+message, and hardware-interleaved door graphics are separate.
 
 
 ## Dry side-view movement

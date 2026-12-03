@@ -25,11 +25,10 @@ public sealed class EnemyGateShutters
         _gates = placements.Select(placement => new Gate(placement, _tiles)).ToArray();
         if (incoming is not { } direction || landing is not { } point)
             return;
-        var edge = (ScreenEdge)((int)direction ^ 2);
         foreach (var gate in _gates)
         {
             var rule = gate.Placement;
-            var admitted = rule.Edge == edge && TileAt(point) == rule.Tile;
+            var admitted = EntryShutterPlacement.Matches(rule.Tile, rule.Edge, direction, point);
             if (admitted != gate.Door.Passable)
                 _tiles.Replace(rule.Tile, admitted ? rule.Open : rule.Closed, admitted ? (byte)0 : (byte)15);
         }

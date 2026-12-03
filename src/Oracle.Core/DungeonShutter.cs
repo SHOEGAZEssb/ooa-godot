@@ -26,6 +26,13 @@ public readonly record struct ShutterPlacement(byte Room, byte Tile, ScreenEdge 
         => ContactGeometry.Overlaps(link, Center, RadiusY + 6, RadiusX + 6);
 }
 
+/// <summary>Native edge shutter tile substituted when Link is about to enter through it.</summary>
+public readonly record struct EntryShutterPlacement(byte Tile, ScreenEdge Edge, byte Open)
+{
+    internal static bool Matches(byte tile, ScreenEdge edge, ScreenEdge fromTravel, WalkingPosition landing)
+        => edge == (ScreenEdge)((int)fromTravel ^ 2) && RoomTerrain.TileAt(landing) == tile;
+}
+
 /// <summary>Shared shutter transitions; art changes before collision on opening.</summary>
 internal sealed class DungeonShutter(RoomTileState tiles, int tile, byte closedMetatile, byte openMetatile)
 {

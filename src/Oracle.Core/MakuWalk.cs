@@ -12,7 +12,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     Func<byte, int, bool>? canSpawnOnTile = null,
     IReadOnlyDictionary<byte, ShutterPlacement[]>? enemyShutters = null, Func<byte, ulong?>? dropProbability = null,
     IReadOnlyDictionary<byte, PressureRevealRule>? pressureReveals = null,
-    Func<byte, byte, ChestPlacement?>? chests = null, byte dungeonIndex = 0)
+    Func<byte, byte, ChestPlacement?>? chests = null, byte dungeonIndex = 0,
+    IReadOnlyDictionary<byte, SmallKeyDoorPlacement[]>? keyDoors = null,
+    IReadOnlyDictionary<byte, EntryShutterPlacement[]>? entryShutters = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -43,7 +45,14 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private readonly OracleRandom _enemyRandom = new(seed);
     private readonly RoomEnemyMemory _rememberedEnemies = new();
     private byte _previousButtons;
-    private RoomTileState? _visitTiles;
+    private RoomTileState? _visitTiles, _scrollTiles;
+    private readonly DungeonUnlocks? _unlocks = floor is null ? null : new DungeonUnlocks(floor);
+    public SmallKeyDoors? KeyDoors { get; private set; }
+    public SmallKeyDoors? ScrollingKeyDoors { get; private set; }
+    public EntryShutterPlacement? EnteredShutter { get; private set; }
+    public EntryShutterPlacement? ScrollingEntryShutter { get; private set; }
+    public byte MetatileCollision(byte tile) => _visitTiles is { } visit ? visit.Collisions[tile] : (byte)0xff;
+    public byte UnlockedEdges(byte room) => _unlocks?.Edges(room) ?? 0;
     private readonly HashSet<(byte Group, byte Room)> _openedChests = [];
     public TreasureChest? Chest { get; private set; }
     public DungeonKeys Keys { get; } = new();
@@ -144,6 +153,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             ScreenEdge? request = null;
             var blockGround = FloorBlocks;
             var groundCollision = _visitTiles is { } roomTiles ? roomTiles.Collisions : roomCollision.Tiles;
+            var beforeWalk = Position;
             var recoiling = false;
             if (Vitality.Knockback > 0)
             {
@@ -186,6 +196,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 Position = step.Position;
                 request = step.Request;
             }
+            KeyDoors?.Tick(beforeWalk, Position,
+                canMove && !recoiling && blockGround?.Pit.ControlsLocked != true ? Angle : (byte)0xff,
+                Facing, AdjacentWalls, reservedFree: blockGround?.BlockSprite is null);
             if (FloorSwitch is { } floorSwitch)
             {
                 FloorReveal?.Tick(floorSwitch.Trigger);
@@ -330,12 +343,29 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private void BeginScroll(byte destination, ScreenEdge direction, RoomCollision collision)
     {
         var landing = DungeonScroll.AtTick(Position, DungeonScroll.DurationFor(direction), direction);
+        var tiles = new RoomTileState(collision);
         var gates = enemyShutters?.TryGetValue(destination, out var placements) == true
-            ? new EnemyGateShutters(collision, placements, direction, landing.Position) : null;
-        if (!GroundWalking.IsOrdinaryGround(landing.Position, gates is null ? collision.Tiles : gates.Collisions))
+            ? new EnemyGateShutters(tiles, placements, direction, landing.Position) : null;
+        var locks = _unlocks is not null && keyDoors?.TryGetValue(destination, out var locked) == true
+            ? new SmallKeyDoors(tiles, destination, dungeonIndex, locked, _unlocks, Keys) : null;
+        EntryShutterPlacement? entered = null;
+        if (entryShutters?.TryGetValue(destination, out var entries) == true)
+            foreach (var entry in entries)
+            {
+                if (!EntryShutterPlacement.Matches(entry.Tile, entry.Edge, direction, landing.Position))
+                    continue;
+                tiles.Replace(entry.Tile, entry.Open, 0);
+                if (gates is null)
+                    entered = entry;
+                break;
+            }
+        if (!GroundWalking.IsOrdinaryGround(landing.Position, tiles.Collisions))
             return;
 
         ScrollingShutters = gates;
+        ScrollingKeyDoors = locks;
+        ScrollingEntryShutter = entered;
+        _scrollTiles = tiles;
 
         _scrollStart = Position;
         _scrollDirection = direction;
@@ -358,7 +388,12 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             ? new BlockShutter(walking, road![Room], setup.Terrain, Position, Facing, setup.Rule) : null;
         EnemyShutters = ScrollingShutters;
         ScrollingShutters = null;
-        var tileState = EnemyShutters?.Tiles ?? new RoomTileState(road![Room]);
+        KeyDoors = ScrollingKeyDoors;
+        ScrollingKeyDoors = null;
+        EnteredShutter = ScrollingEntryShutter;
+        ScrollingEntryShutter = null;
+        var tileState = _scrollTiles!;
+        _scrollTiles = null;
         _visitTiles = tileState;
         FloorBlocks = Shutter is null && floorBlocks?.TryGetValue(Room, out var blocks) == true
             ? new PushBlockGround(walking, tileState, Room, Position, Facing, blocks.Rules, blocks.Terrain, Vitality) : null;
@@ -407,6 +442,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private void BeginWarp(Warp warp)
     {
         Chest = null;
+        KeyDoors = null;
+        EnteredShutter = null;
         _visitTiles = null;
         _warp = warp;
         _warpTick = -1;

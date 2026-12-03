@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 14;
+    private const byte Version = 15;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -20,12 +20,14 @@ public sealed class RoomEntryCatalog
     private readonly Dictionary<byte, PressureRevealRule> _pressureReveals;
 
     private readonly Dictionary<ushort, ChestPlacement> _chests;
+    private readonly Dictionary<byte, DungeonDoorTile> _keyDoorTiles;
+    private readonly Dictionary<byte, DungeonDoorTile> _entryShutterTiles;
 
     public RoomEntryCatalog(Game game, ReadOnlySpan<byte> offsets, IEnumerable<TilesetFields> choices,
         ReadOnlySpan<byte> makuFloors = default, IEnumerable<BlockShutterRule>? blockShutters = null,
         IEnumerable<RandomEnemyRule>? randomEnemies = null, IEnumerable<FloorBlockTile>? floorBlockTiles = null, ReadOnlySpan<byte> blockedDungeonSpawnTiles = default,
         IEnumerable<ShutterPlacement>? enemyShutters = null, IReadOnlyDictionary<byte, ulong>? dropProbabilities = null,
-        IEnumerable<PressureRevealRule>? pressureReveals = null, IReadOnlyDictionary<ushort, ChestPlacement>? chests = null)
+        IEnumerable<PressureRevealRule>? pressureReveals = null, IReadOnlyDictionary<ushort, ChestPlacement>? chests = null, IEnumerable<DungeonDoorTile>? keyDoorTiles = null)
     {
         Game = game;
         var (offsetCount, choiceCount) = Shape(game);
@@ -40,6 +42,9 @@ public sealed class RoomEntryCatalog
         _dropProbabilities = dropProbabilities?.ToDictionary() ?? [];
         _pressureReveals = (pressureReveals ?? []).ToDictionary(rule => rule.Room);
         _chests = chests?.ToDictionary() ?? [];
+        var doors = (keyDoorTiles ?? []).ToArray();
+        _keyDoorTiles = doors.Where(tile => !tile.OpensOnEntry).ToDictionary(tile => tile.Closed);
+        _entryShutterTiles = doors.Where(tile => tile.OpensOnEntry).ToDictionary(tile => tile.Closed);
         if (_offsets.Length != offsetCount || _choices.Length != choiceCount ||
             _makuFloors.Length != FloorBytes(game) || _choices.Any(x => x.LayoutGroup >= LayoutPack.GroupCount(game)))
             throw new InvalidDataException($"{game}: invalid entrance catalog dimensions or layout group.");
@@ -81,6 +86,27 @@ public sealed class RoomEntryCatalog
             for (var x = 0; x < layout.Width; x++)
                 if (_floorBlockTiles.TryGetValue(layout.TileAt(x, y), out var tile))
                     yield return new BlockPushRule(y * layout.Stride + x, tile.Allowed, tile.Floor, tile.Settled);
+    }
+
+    /// <summary>Discover ordinary small-key doors by their native layout metatiles.</summary>
+    public IEnumerable<SmallKeyDoorPlacement> SmallKeyDoorsIn(RoomLayout layout)
+    {
+        if (!layout.IsLarge)
+            yield break;
+        for (var y = 0; y < layout.Height; y++)
+            for (var x = 0; x < layout.Width; x++)
+                if (_keyDoorTiles.TryGetValue(layout.TileAt(x, y), out var tile))
+                    yield return new SmallKeyDoorPlacement(checked((byte)(y * layout.Stride + x)), tile);
+    }
+
+    public IEnumerable<EntryShutterPlacement> EntryShuttersIn(RoomLayout layout)
+    {
+        if (!layout.IsLarge)
+            yield break;
+        for (var y = 0; y < layout.Height; y++)
+            for (var x = 0; x < layout.Width; x++)
+                if (_entryShutterTiles.TryGetValue(layout.TileAt(x, y), out var tile))
+                    yield return new EntryShutterPlacement(checked((byte)(y * layout.Stride + x)), tile.Edge, tile.Open);
     }
 
     /// <summary>Resolve the present Maku Tree entrance at logical address $0038.</summary>
@@ -128,6 +154,7 @@ public sealed class RoomEntryCatalog
         0x0a => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, room), Variant = 15 },
         0x0b => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, room), Variant = 16 },
         0x08 => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, room), Variant = 17 },
+        0x09 => MakuPushRoom(),
         _ => throw new ArgumentOutOfRangeException(nameof(room)),
     };
 
@@ -265,6 +292,13 @@ public sealed class RoomEntryCatalog
             writer.Write(chest.Text);
             writer.Write(chest.Graphics);
         }
+        writer.Write(checked((byte)(_keyDoorTiles.Count + _entryShutterTiles.Count)));
+        foreach (var door in _keyDoorTiles.Values.Concat(_entryShutterTiles.Values).OrderBy(door => door.Closed))
+        {
+            writer.Write(door.Closed);
+            writer.Write((byte)((byte)door.Edge | (door.OpensOnEntry ? 0x80 : 0)));
+            writer.Write(door.Open);
+        }
     }
 
     public static RoomEntryCatalog Read(Stream source, Game expectedGame)
@@ -370,10 +404,22 @@ public sealed class RoomEntryCatalog
                     new ChestPlacement(values[2], values[3], values[4], values[5], values[6], values[7])))
                 throw new InvalidDataException("Invalid chest row.");
         }
+        var keyDoorCount = source.ReadByte();
+        if (keyDoorCount is < 0 or > 8)
+            throw new InvalidDataException("Invalid small-key door table count.");
+        var keyDoorTiles = new DungeonDoorTile[keyDoorCount];
+        var doorTypes = new HashSet<byte>();
+        for (var index = 0; index < keyDoorCount; index++)
+        {
+            var values = reader.ReadBytes(3);
+            if (values.Length != 3 || (values[1] & 0x7c) != 0 || !doorTypes.Add(values[0]))
+                throw new InvalidDataException("Invalid small-key door record.");
+            keyDoorTiles[index] = new DungeonDoorTile(values[0], (ScreenEdge)(values[1] & 3), values[2], (values[1] & 0x80) != 0);
+        }
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
 
-        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities, reveals, chests);
+        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities, reveals, chests, keyDoorTiles);
     }
 
     private void RequireGame(Game expected)

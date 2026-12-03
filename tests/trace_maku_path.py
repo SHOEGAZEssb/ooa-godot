@@ -17,7 +17,7 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None):
+def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False):
     past_gel_clear = past_gel_clear or chest_return is not None
     past_east = past_east or past_gel_sword or past_gel_clear
     past = past_doorway or past_interior or past_east
@@ -191,11 +191,13 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             return bytes((key, room)) + position() + camera() + bytes((read("wNumEnemies"), north, north_col, west,
                   west_col, read("wLinkHealth"), memory[key_at], slot_mask))
 
-        def walk_and_scroll(sequence, room, destination, duration, digest, expected_arrival, expected_mask, actors):
+        def walk_and_scroll(sequence, room, destination, duration, digest, expected_arrival, expected_mask, actors,
+                            *, record=None, remaining_keys=1):
+            record = record or (lambda key, mask: sample(key, mask))
             keys = [key for key, length in sequence for _ in range(length)]
             for index, key in enumerate(keys, 1):
                 step(key, index + 1378)
-                proof.extend(sample(key))
+                proof.extend(record(key, 0))
                 if bool(read("wScrollMode") & 4) != (index == len(keys)):
                     raise RuntimeError(f"Native return {room:02x} route diverged on tick {index}.")
             run("getNextActiveRoom", "loadScreenMusic", "loadTilesetData")
@@ -217,9 +219,9 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             scroll_frames.extend(raw)
             admit_room()
             mask = read("wEnemyPlacement.killedEnemiesBitset")
-            if mask != expected_mask or read("wNumEnemies") != actors or read("wLinkHealth") != 12 or memory[key_at] != 1:
+            if mask != expected_mask or read("wNumEnemies") != actors or read("wLinkHealth") != 12 or memory[key_at] != remaining_keys:
                 raise RuntimeError(f"Unexpected native return admission: {mask:02x} mask, {read('wNumEnemies')} enemies.")
-            proof.extend(sample(0, mask))
+            proof.extend(record(0, mask))
             print(f"Native return {room:02x}->{destination:02x}: {len(keys)} walk + {duration} scroll; "
                   f"landing {position().hex()}, {actors} enemies, remembered mask {mask:02x}.")
 
@@ -235,6 +237,95 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         temporary = return_pack.with_suffix(".tmp")
         temporary.write_bytes(b"ORCR\x02" + scroll_frames + proof)
         temporary.replace(return_pack)
+
+        if not key_door:
+            return
+
+        def write_palette(register, name):
+            bank, address = labels[name]
+            memory[register] = 0x80
+            for color in memory[bank, address:address+64]:
+                memory[register+1] = color
+
+        def patch(tile):
+            snapshot = state_snapshot()
+            run("generateVramTilesWithRoomChanges")
+            for bank, name in ((0, "w3VramTiles"), (1, "w3VramAttributes")):
+                _, address = labels[name]
+                memory[bank, 0x9800:0x9ac0] = list(memory[3, address:address+704])
+            write_palette(0xff68, "w2TilesetBgPalettes")
+            x, y = (tile & 15) * 16, (tile >> 4) * 16
+            offset = min(x, 80)
+            memory[0xff42], memory[0xff43], memory[0xff40] = 0, offset, 0x81
+            emulator.tick(3, True)
+            pixels = emulator.screen.ndarray[y:y+16, x-offset:x-offset+16, :3].tobytes()
+            restore(snapshot)
+            return pixels
+
+        def key_sprite(slot):
+            snapshot = state_snapshot()
+            oam = labels["wOam"][1]
+            for obj in range(0xd000, 0xe000, 0x40):
+                if obj != slot:
+                    memory[1, obj] = 0
+            memory[1, slot+13] = 0x78
+            memory[1, slot+11] = 0x58
+            memory[1, slot+15] = 0
+            write("hCameraX", 0)
+            write("hCameraY", 0)
+            write("hOamTail", 0)
+            memory[oam:oam+160] = [0]*160
+            run("loadCommonGraphics", "drawAllSpritesUnconditionally")
+            memory[0, 0x97f0:0x9800] = [0]*16
+            memory[0, 0x9800:0x9c00] = [0x7f]*1024
+            memory[1, 0x9800:0x9c00] = [0]*1024
+            memory[0xff68] = 0x80
+            memory[0xff69] = 0x1f
+            memory[0xff69] = 0x7c
+            write_palette(0xff6a, "w2TilesetSprPalettes")
+            memory[0xfe00:0xfea0] = list(memory[oam:oam+160])
+            memory[0xff42], memory[0xff43], memory[0xff40] = 0, 0, 0x87
+            emulator.tick(3, True)
+            rgb = emulator.screen.ndarray[0x5c:0x74, 0x6c:0x84, :3].tobytes()
+            transparent = bytes((248, 0, 248))
+            rgba = b"".join(bytes(4) if rgb[i:i+3] == transparent else rgb[i:i+3]+b"\xff"
+                            for i in range(0, len(rgb), 3))
+            restore(snapshot)
+            if not any(rgba) or rgba[:4] != bytes(4):
+                raise RuntimeError("The original key door sprite did not rasterize.")
+            return rgba
+
+        proof.clear()
+        scroll_frames.clear()
+        pixels = {}
+        flags = labels["wGroup4RoomFlags"][1]
+
+        def sample_lock(key, _):
+            room = read("wActiveRoom")
+            tile = 0x50 if room == 10 else 0x5e
+            sprite = next((slot for slot in range(0xd040, 0xe000, 0x40)
+                           if memory[1, slot] and memory[1, slot+1] == 0x17 and memory[1, slot+4]), None)
+            height = memory[1, sprite+15] if sprite else 0
+            if sprite is not None and "key" not in pixels:
+                pixels["key"] = key_sprite(sprite)
+            if not memory[collision+tile] and room not in pixels:
+                pixels[room] = patch(tile)
+            return bytes((room,)) + position() + camera() + bytes((read("wNumEnemies"), memory[layout+tile],
+                memory[collision+tile], read("wPushingAgainstTileCounter"), read("wLinkHealth"), memory[key_at],
+                memory[flags+10] & 8, memory[flags+9] & 2, height))
+
+        walk_and_scroll(((0x20,244),), 10, 9, 56, "0640e626cc20f6bd239c7421e69ae6e59e94a5e87bafc6b902165b22950aa5cf",
+                        "005200e7", 0, 0, record=sample_lock, remaining_keys=0)
+        if proof[221*16+12] != 0 or proof[222*16+8] != 0xa0 or proof[228*16+9] != 0:
+            raise RuntimeError("Original small-key spend, tile appearance or passage changed.")
+        print("Native key-door trace SHA-256:", sha256(proof).hexdigest())
+        art = pixels[10] + pixels[9] + pixels["key"]
+        print("Native key-door art SHA-256:", sha256(art).hexdigest())
+        target = pressure_proof.with_name("ages-key-door.orkd")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(b"ORKD\x01" + art + scroll_frames + proof)
+        temporary.replace(target)
+
 
     def east_route():
         def walk_leg(steps, arrival, collision_type, object_table_size):
@@ -667,7 +758,10 @@ def main():
     mode.add_argument("--past-gel-sword", action="store_true", help="trace the connected native Gel sword route")
     mode.add_argument("--past-gel-clear", action="store_true", help="trace all enemy shutters and the original north scroll")
     mode.add_argument("--past-chest-return", type=Path, metavar="PRESSURE_PACK", help="generate the native chest return trace beside its pressure proof")
+    parser.add_argument("--key-door", action="store_true", help="also verify west small-key door after the return route")
     args = parser.parse_args()
+    if args.key_door and args.past_chest_return is None:
+        parser.error("--key-door needs --past-chest-return")
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
     source = args.ages.read_bytes()
@@ -677,7 +771,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return)
+        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door)
 
 
 if __name__ == "__main__":

@@ -178,11 +178,12 @@ internal static class CompiledEntranceData
                 NativeButtonRadius, NativeButtonRadius);
             var chest = new TriggeredTilePlacement(chestCoordinate, revealScript[4], revealScript[10], 15, 15);
             var chests = ReadAgesChests(rom);
+            var keyDoorTiles = ReadAgesDoorTiles(rom);
             return new RoomEntryCatalog(game, [],
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests, keyDoorTiles);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.
@@ -218,6 +219,37 @@ internal static class CompiledEntranceData
             return fields with { UniqueGraphics = (byte)(fields.UniqueGraphics | (assignment & 0x80)) };
         }
     }
+    private static DungeonDoorTile[] ReadAgesDoorTiles(ReadOnlySpan<byte> rom)
+    {
+        // Read ordinary key-door dispatch rows and their shared controller replacements.
+        var bank = rom.Slice(6 * 0x4000, 0x4000);
+        const int roomKindTable = 0x43b2 - 0x4000;
+        var dungeon = BinaryPrimitives.ReadUInt16LittleEndian(bank[(roomKindTable + 4)..]) - 0x4000;
+        var doors = new List<DungeonDoorTile>(8);
+        for (var at = dungeon; bank[at] != 0; at += 2)
+        {
+            var (tile, action) = (bank[at], bank[at + 1]);
+            if ((action & 15) != 2 || action >= 0x40)
+                continue;
+            var edge = (ScreenEdge)(action >> 4);
+            var controller = rom.Slice(0x20818 + (int)edge * 2, 2);
+            if (controller[1] != tile)
+                throw new InvalidDataException("Ages: key door table disagrees with its controller.");
+            doors.Add(new DungeonDoorTile(tile, edge, controller[0]));
+        }
+        if (doors.Count != 4)
+            throw new InvalidDataException("Ages: incomplete ordinary key door table.");
+        // The native entry substitution for ordinary shutters uses the same open tile.
+        for (var edge = 0; edge < 4; edge++)
+        {
+            var controller = rom.Slice(0x20818 + (8 + edge) * 2, 2);
+            if (controller[1] != 0x78 + edge)
+                throw new InvalidDataException("Ages: incomplete standard shutter table.");
+            doors.Add(new DungeonDoorTile(controller[1], (ScreenEdge)edge, controller[0], OpensOnEntry: true));
+        }
+        return doors.ToArray();
+    }
+
     private static Dictionary<ushort, ChestPlacement> ReadAgesChests(ReadOnlySpan<byte> rom)
     {
         var bank = rom.Slice(0x16 * 0x4000, 0x4000);
