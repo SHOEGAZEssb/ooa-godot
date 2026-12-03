@@ -1,0 +1,27 @@
+namespace Oracle.Core;
+
+/// <summary>Advance a room reward and its textbox in the same fixed tick order.</summary>
+public sealed class RoomRewardSession(MakuRupeeWalk walk, NativeTextbox text)
+{
+    public MakuRupeeWalk Walk { get; } = walk;
+    public NativeTextbox Text { get; } = text;
+    public int TextTicks { get; private set; }
+
+    public void Tick(DPad input, bool confirm, bool directionPressed, int tick)
+    {
+        var wasOpen = Text.IsOpen;
+        Walk.Tick(input);
+        if (!wasOpen && Walk.Reward.TextRequested)
+        {
+            TextTicks = 0;
+            Text.Open();
+        }
+        else if (wasOpen)
+        {
+            TextTicks++;
+            Text.Tick(confirm, directionPressed, tick);
+            if (!Text.IsOpen)
+                Walk.Reward.CloseText();
+        }
+    }
+}

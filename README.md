@@ -205,20 +205,24 @@ ground impact, and Link regaining movement. Throw and dry debris sprites
 come from the original CGB renderer. Other lift targets, item interactions,
 pit effects, sound and persistence across rooms are outside this fixture.
 
-### Reveal the original Maku Road reward stairs
+### Play the Maku Road reward round trip
 
 The Ages development fixture starts in the past Maku Road puzzle room
 `$0409`. Hold Right to move its original pushblock, then wait for the
-stairs and walk north onto them. Link arrives at the original side-view
-entrance in logical room `$0605`; the rest of the side-view route is not
-implemented in this fixture.
+stairs and walk north onto them. In side-view room `$0605`, climb down
+the first ladder, cross right, climb up the second ladder, and head right
+to the blue Rupee. Dismiss its original text with Z or X, then retrace the
+route and climb out. The original stair remains open and the wallet keeps
+the 30 Rupees; the block resets to its initial position.
 
 ```sh
-python3 tools/capture_maku_push.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_maku_push.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --verify-reward-route
+python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
 godot --path src/Oracle.Godot -- --game=ages --maku-push
 godot --path src/Oracle.Godot -- --game=ages --maku-reward-ladders  # start at the ladder landing
 godot --path src/Oracle.Godot -- --game=ages --maku-pit  # start near the ordinary pits in the same room
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-push
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-reward-route
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --maku-push
 ```
 
@@ -226,7 +230,10 @@ The ROM traces check a continuous push, a released and restarted push,
 and no input. The same movement code also matches a separate
 northbound block in room `$0408`, with no stair script. Motion, changed floor and collision tiles, room flag,
 smoke, and the arrival match the original. The stair script waits for
-the block's trigger, not for the defeat of a visible enemy.
+the block's trigger, not for the defeat of a visible enemy. The 843-tick
+Godot replay exercises the descent, climb, pickup, both textbox gates and
+the walk-off and reentry warp. It does not include native fades, warp audio,
+or the dedicated ladder sprite animations.
 
 ### Collect the original Maku Road Rupee reward
 

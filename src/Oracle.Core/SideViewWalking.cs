@@ -11,7 +11,7 @@ public sealed class SideViewWalking(GroundWalking walking, RoomCollision room, R
     private const int TerminalVelocity = 0x300;
     private int _fallSpeed;
 
-    public WalkingPosition Position { get; private set; } = start;
+    public WalkingPosition Position { get; internal set; } = start;
     public int Facing { get; private set; } = facing;
     public byte Angle { get; private set; } = 0xff;
     public byte Walls { get; private set; }

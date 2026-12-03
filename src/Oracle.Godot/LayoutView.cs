@@ -29,9 +29,10 @@ public partial class LayoutView : Node2D
                 return;
             }
 
+            var checkRewardRoute = args.Contains("--check-maku-reward-route");
             var checkPush = args.Contains("--check-maku-push");
             var pitStart = args.Contains("--maku-pit");
-            if (checkPush || args.Contains("--maku-push") || pitStart)
+            if (checkPush || checkRewardRoute || args.Contains("--maku-push") || pitStart)
             {
                 if (_game != Game.Ages)
                     throw new ArgumentException("The Maku Road pushblock fixture is available in Ages only.");
@@ -43,11 +44,28 @@ public partial class LayoutView : Node2D
                 using var sprite = OpenPack(gameName, "orlw");
                 using var capture = OpenPack("ages-maku-push", "orpb");
                 using var terrain = OpenPack($"ages-terrain-{pushRoom.Variant}", "ortr");
-                var walk = new MakuPushWalk(GroundWalking.Read(walking, _game), RoomCollision.Read(collision, _game, pushRoom),
-                    RoomTerrain.Read(terrain, _game, pushRoom), pitStart ? new WalkingPosition(0x9880, 0x8280) : null);
+                var motion = GroundWalking.Read(walking, _game);
+                var puzzleCollision = RoomCollision.Read(collision, _game, pushRoom);
+                var puzzleTerrain = RoomTerrain.Read(terrain, _game, pushRoom);
+                var walk = new MakuPushWalk(motion, puzzleCollision, puzzleTerrain,
+                    pitStart ? new WalkingPosition(0x9880, 0x8280) : null);
+                var rewardRoom = catalog.MakuRupeeRoom();
                 var probe = new MakuPushProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 probe.Initialize(walk, MakuPushCapture.Read(capture), LinkWalkSprite.Read(sprite, _game),
-                    LoadBackground(gameName, pushRoom), LoadBackground(gameName, catalog.MakuRupeeRoom()), checkPush, pitStart);
+                    LoadBackground(gameName, pushRoom), LoadBackground(gameName, rewardRoom), checkPush || checkRewardRoute, pitStart);
+                if (!checkPush && !pitStart)
+                {
+                    using var rewardCollision = OpenPack($"ages-collision-{rewardRoom.Variant}", "orcl");
+                    using var rewardTerrain = OpenPack($"ages-terrain-{rewardRoom.Variant}", "ortr");
+                    using var itemBytes = OpenPack("ages-maku-rupee", "orrp");
+                    using var textBytes = OpenPack("ages-maku-rupee", "ordg");
+                    var item = RupeeRewardCapture.Read(itemBytes);
+                    var text = NativeTextbox.Read(textBytes, expectedIndex: 5);
+                    var chamber = new MakuRupeeWalk(motion, RoomCollision.Read(rewardCollision, _game, rewardRoom),
+                        RoomTerrain.Read(rewardTerrain, _game, rewardRoom), item, fromStair: true);
+                    probe.Connect(new MakuRewardRoute(motion, puzzleCollision, puzzleTerrain,
+                        walk, new RoomRewardSession(chamber, text)), item, checkRewardRoute);
+                }
                 AddChild(probe);
                 return;
             }

@@ -60,6 +60,13 @@ internal static class CompiledEntranceData
                 Assigned(4, 9) != 0x35)
                 throw new InvalidDataException("Ages: unexpected Maku Road pushblock stair producer.");
 
+            // The side-view room's north edge leaves for group 4 selector 8.
+            // Verify source, destination, and the $0605 stair landing record.
+            if (!rom.AsSpan(0x13e0e, 4).SequenceEqual(new byte[] { 1, 5, 8, 0x43 }) ||
+                !rom.AsSpan(0x132dd + 8 * 3, 3).SequenceEqual(new byte[] { 9, 0x1a, 4 }) ||
+                !rom.AsSpan(0x1350e, 3).SequenceEqual(new byte[] { 5, 2, 0xf3 }))
+                throw new InvalidDataException("Ages: unexpected Maku Road reward chamber warp records.");
+
             // getAdjustedRoomGroup sets bit 1 for the layout-swap room flag.
             // checkMakuTreeSaved adds two to the selected tileset byte.
             var normal = Assigned(0, 0x38);

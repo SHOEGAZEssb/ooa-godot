@@ -8,14 +8,14 @@ public partial class MakuRupeeProbe : Node2D
 {
     private MakuRupeeWalk _walk = null!;
     private LinkWalkPose _pose = null!;
-    private NativeTextbox _text = null!;
+    private RoomRewardSession _session = null!;
+    private NativeTextbox _text => _session.Text;
+    private RewardRoomArtwork _art = null!;
     private Texture2D _background = null!;
-    private Texture2D _rupee = null!;
     private Texture2D[,] _link = null!;
-    private Texture2D?[] _pages = null!;
     private IReadOnlyList<RupeeRewardSample>? _native;
-    private static readonly StringName Confirm = "maku_reward_confirm";
-    private static readonly StringName Back = "maku_reward_back";
+    internal static readonly StringName Confirm = "maku_reward_confirm";
+    internal static readonly StringName Back = "maku_reward_back";
     private static readonly StringName ReloadRoom = "maku_reward_reload";
     private bool _fromStair;
     private int _frame;
@@ -26,7 +26,9 @@ public partial class MakuRupeeProbe : Node2D
     internal void Initialize(MakuRupeeWalk walk, LinkWalkSprite link, RupeeRewardCapture capture,
         NativeTextbox text, Texture2D background, bool check, bool fromStair)
     {
-        (_walk, _text, _background) = (walk, text, background);
+        (_walk, _background) = (walk, background);
+        _session = new RoomRewardSession(walk, text);
+        _art = new RewardRoomArtwork(capture, text);
         _fromStair = fromStair;
         _native = check ? capture.Trace : null;
         _pose = new LinkWalkPose(link, direction: walk.Movement.Facing);
@@ -35,8 +37,6 @@ public partial class MakuRupeeProbe : Node2D
         for (var frame = 0; frame < link.FrameCount; frame++)
             _link[direction, frame] = Texture(link.RenderRgba(direction, frame),
                 LinkWalkSprite.Size, LinkWalkSprite.Size, Image.Format.Rgba8);
-        _rupee = Texture(capture.Picture, RupeeRewardCapture.PictureSize, RupeeRewardCapture.PictureSize, Image.Format.Rgba8);
-        _pages = new Texture2D?[text.ImageCount];
         Bind(Confirm, Key.Z);
         Bind(Back, Key.X);
         Bind(ReloadRoom, Key.R);
@@ -48,7 +48,7 @@ public partial class MakuRupeeProbe : Node2D
         return ImageTexture.CreateFromImage(image);
     }
 
-    private static void Bind(StringName action, Key key)
+    internal static void Bind(StringName action, Key key)
     {
         if (InputMap.HasAction(action))
             return;
@@ -88,34 +88,24 @@ public partial class MakuRupeeProbe : Node2D
             buttons |= DPad.Down;
 
         var wasOpen = _text.IsOpen;
+        var ready = _text.AwaitsInput;
         var wasClimbing = _walk.Movement.Climbing;
-        _walk.Tick(buttons);
+        var confirm = Input.IsActionJustPressed(Confirm) || Input.IsActionJustPressed(Back);
+        var directional = Input.IsActionJustPressed("ui_right") || Input.IsActionJustPressed("ui_left") ||
+                          Input.IsActionJustPressed("ui_up") || Input.IsActionJustPressed("ui_down");
+        _session.Tick(buttons, confirm || (_native is not null && ready), directional, _frame);
         if (_fromStair && wasClimbing != _walk.Movement.Climbing && _walk.Movement.Climbing)
             GD.Print($"SIDE_VIEW climbing x=${_walk.Position.X:X4} y=${_walk.Position.Y:X4}");
         var reward = _walk.Reward;
         _pose.Tick(_walk.Angle, scrolling: wasOpen);
         _pose.SetFacing(_walk.Movement.Facing);
-        if (!wasOpen && reward.TextRequested)
-        {
-            _text.Open();
+        _modalTick = _session.TextTicks;
+        if (!wasOpen && _text.IsOpen)
             GD.Print($"MAKU_RUPEE collected amount={reward.Rupees} flag=${reward.RoomFlags:X2}");
-        }
-        else if (wasOpen)
-        {
-            var ready = _text.AwaitsInput;
-            var confirm = Input.IsActionJustPressed(Confirm) || Input.IsActionJustPressed(Back);
-            var directional = Input.IsActionJustPressed("ui_right") || Input.IsActionJustPressed("ui_left") ||
-                              Input.IsActionJustPressed("ui_up") || Input.IsActionJustPressed("ui_down");
-            _text.Tick(confirm || (_native is not null && ready), directional, _frame);
-            _modalTick++;
-            if (!ready && _text.AwaitsInput)
-                GD.Print($"MAKU_RUPEE waiting tick={_modalTick}");
-            if (!_text.IsOpen)
-            {
-                reward.CloseText();
-                GD.Print($"MAKU_RUPEE closed ticks={_modalTick}");
-            }
-        }
+        else if (wasOpen && !ready && _text.AwaitsInput)
+            GD.Print($"MAKU_RUPEE waiting tick={_modalTick}");
+        else if (wasOpen && !_text.IsOpen)
+            GD.Print($"MAKU_RUPEE closed ticks={_modalTick}");
         QueueRedraw();
 
         if (_native is null)
@@ -191,16 +181,9 @@ public partial class MakuRupeeProbe : Node2D
         var viewport = new Rect2(0, 0, RoomBackground.Width, RoomBackground.Height);
         var camera = new Vector2(_walk.Camera.X, _walk.Camera.Y);
         DrawTextureRectRegion(_background, viewport, new Rect2(camera, viewport.Size));
-        if (_walk.Reward.TreasureVisible)
-            DrawSprite(_rupee, _walk.Reward.Treasure, RupeeRewardCapture.PictureSize / 2);
+        _art.DrawReward(this, _walk.Reward, viewport, camera);
         DrawSprite(_link[_pose.Direction, _pose.Frame], _walk.Position, LinkWalkSprite.Anchor);
-
-        if (_text.ImageIndex is { } image)
-        {
-            _pages[image] ??= Texture(_text.RenderRgb(image).ToArray(),
-                NativeTextbox.Width, NativeTextbox.Height, Image.Format.Rgb8);
-            DrawTexture(_pages[image]!, new Vector2(_text.Left, _text.Top));
-        }
+        _art.DrawText(this);
 
         var room = _fromStair ? "$0605" : "$0405";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"Ages • Maku Road Rupee room • {room}", fontSize: 10);

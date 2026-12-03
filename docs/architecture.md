@@ -202,9 +202,17 @@ Both the isolated Rupee approach and the start at the genuine `$0605`
 landing use the same movement and reward code. Independent native traces
 verify 492 movement updates through the two ladders, pickup and climb back,
 and 253 updates for walking off a ladder and falling with horizontal
-momentum. The preview starts in the reward chamber; it does not yet execute
-the return warp or use the native ladder sprite animation. Water, ice, jumps
-and hazard responses are separate from this dry movement slice.
+momentum. Water, ice, jumps, hazard responses and the native ladder sprite
+animation are separate from this dry movement slice.
+
+The connected Maku Road route composes that chamber with the top-down
+pushblock room. The original records select a north edge to group 4
+selector 8, then a short position entry on the opposite stair. The north
+exit uses the same fixed-speed vertical warp walk as the other doors.
+A new room visit resets the block's tile state without resetting the
+open stair or wallet. The entered-stair latch suppresses instant reentry.
+The standalone and connected reward share the same textbox session
+and presentation; the route itself owns only room changes.
 
 
 ## Small-room scrolling

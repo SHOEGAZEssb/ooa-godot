@@ -18,7 +18,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
     private const byte TownDoor = 0x21;
     private const byte NorthDoor = 0x07;
     private const byte TreeDoor = 0x52;
-    private const int ExitFrames = 16;
+    private const int ExitFrames = VerticalWarpWalk.SourceUpdates - 1;
     private const int EntryFrames = 28;
     private readonly record struct Warp(byte Destination, byte Angle, WalkingPosition Entrance,
         bool Instant = false, bool WalkIn = true, byte? SuppressDoor = null);
@@ -254,5 +254,5 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
     }
 
     private void WalkOnePixel()
-        => Position = Position with { Y = unchecked((ushort)(Position.Y + (Angle == 16 ? 0x100 : -0x100))) };
+        => Position = VerticalWarpWalk.Step(Position, Angle);
 }

@@ -16,7 +16,7 @@ HUD, ANCHOR, SIZE = 16, 12, 24
 MASK = bytes((248, 0, 248))
 
 
-def capture(rom, symbols, room=9):
+def capture(rom, symbols, room=9, verify_reward_route=False):
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
     labels.update({name: (1, int(address, 16))
@@ -136,6 +136,79 @@ def capture(rom, symbols, room=9):
         return (bytes((read("wActiveGroup"), read("wActiveRoom"))) +
                 bytes(memory[1, LINK + 10:LINK + 14]) + bytes((memory[1, LINK + 8],)))
 
+    def verify_reward_and_return():
+        # Keep the actual reward interaction and text request. The text
+        # scheduler is exercised separately by capture_maku_rupee.py.
+        def defer_text_thread(_):
+            registers = emulator.register_file
+            sp = registers.SP
+            registers.PC = memory[sp] | (memory[sp + 1] << 8)
+            registers.SP = sp + 2
+        emulator.hook_register(*labels["threadRestart"], defer_text_thread, None)
+
+        write("wDisabledObjects", 0)
+        write("wDisableLinkCollisionsAndMenu", 0)
+        def advance(frame, key, check_edge=False):
+            write("wKeysPressed", key)
+            write("wFrameCounter", frame & 255)
+            run(("updateSpecialObjects", 0), ("updateEnemies", 0), ("updateInteractions", 0),
+                ("updateParts", 0), ("loadLinkAndCompanionAnimationFrame", 0))
+            if check_edge:
+                run(("screenTransitionState2", 0), ("func_60e9", 0))
+            run(("updateCamera", 0))
+
+        pickup = [0x80]*113 + [0x10]*64 + [0x40]*48 + [0x10]*20
+        chamber_flags = labels["wGroup4RoomFlags"][1] + 5
+        for frame, key in enumerate(pickup):
+            advance(frame, key)
+            if bool(read("wTextIsActive")) != (frame == len(pickup) - 1):
+                raise RuntimeError(f"Native reward textbox latch differed at {frame}.")
+        item = read("wNumRupees"), memory[chamber_flags], read("wTextIndexH"), read("wTextIndexL")
+        if item != (0x30, 0x20, 4, 5):
+            raise RuntimeError(f"Native connected reward differed: {item}.")
+        write("wTextIsActive", 0)
+        write("wTextboxFlags", 0)
+        write("wScreenTransitionState", 2)
+
+        climb = [0x20]*20 + [0x80]*48 + [0x20]*64 + [0x40]*116
+        for frame, key in enumerate(climb):
+            advance(frame, key, check_edge=True)
+            if (read("wScrollMode") == 0) != (frame == len(climb) - 1):
+                raise RuntimeError(f"Native return edge request differed at {frame}.")
+        if (read("wWarpDestGroup"), read("wWarpDestRoom"), read("wWarpTransition")) != (4, 8, 0x33):
+            raise RuntimeError("The original ladder did not request the return warp.")
+        if bytes(memory[1, LINK + 10:LINK + 14]) != bytes.fromhex("00060028"):
+            raise RuntimeError("The original ladder did not clamp at the expected return coordinate.")
+
+        def begin_warp():
+            memory[1, LINK + 4] = 0x0a
+            memory[1, LINK + 5:LINK + 7] = [0, 0]
+
+        begin_warp()
+        for update in range(1, 18):
+            run(("linkState0a", 0))
+            expected_y = (6 - min(update - 1, 15)) & 255
+            if (bytes(memory[1, LINK + 10:LINK + 14]) != bytes((0, expected_y, 0, 0x28)) or
+                    bool(read("wWarpTransition2")) != (update == 17)):
+                raise RuntimeError(f"Original source walk-off differed at {update}.")
+        run(("applyWarpDest", 0), ("loadScreenMusicAndSetRoomPack", 0), ("loadTilesetData", 0),
+            ("loadDungeonLayout", 0), ("loadTilesetAndRoomLayout", 0), ("loadRoomCollisions", 0),
+            ("initializeRoomBoundaryAndLoadAnimations", 0), ("initializeRoom", 0), ("setEnteredWarpPosition", 0))
+        state = read("wActiveGroup"), read("wActiveRoom"), read("wWarpTransition"), read("wEnteredWarpPosition")
+        layout = labels["wRoomLayout"][1]
+        if state != (4, 9, 0x84, 0x1a) or tuple(memory[layout + i] for i in (0x1a, 0x2a, 0x2b)) != (0x45, 0x19, 0xa2):
+            raise RuntimeError("The original return did not preserve the stairs and reset the block.")
+
+        write("wWarpTransition2", 0)
+        write("wLinkForceState", 0)
+        write("wScrollMode", 1)
+        begin_warp()
+        run(("linkState0a", 0))
+        if (bytes(memory[1, LINK + 10:LINK + 14]) != bytes.fromhex("001800a8") or
+                memory[1, LINK + 8] != 1 or memory[1, LINK + 4] == 0x0a):
+            raise RuntimeError("The original return did not settle on the open stair.")
+        print("Native connected reward: 245 approach, 248 return approach, 17 source and 1 arrival update.")
+
     try:
         emulator.set_emulation_speed(0)
         run(("loadCommonGraphics", 0), ("loadPaletteHeader", 0x0f), ("loadScreenMusicAndSetRoomPack", 0),
@@ -223,6 +296,8 @@ def capture(rom, symbols, room=9):
             captured.append(bytes((len(keys),)) + trace)
             if scenario == 0:
                 arrival = descend()
+                if verify_reward_route:
+                    verify_reward_and_return()
         if len(rooms) != 3 or len(artwork) != 20:
             raise RuntimeError(f"Native room patch or smoke duration changed: {len(rooms)}, {len(artwork)}.")
         image = b"".join(rooms + artwork)
@@ -241,6 +316,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ages", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--verify-reward-route", action="store_true")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -251,7 +327,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        pack = capture(rom, symbols)
+        pack = capture(rom, symbols, verify_reward_route=args.verify_reward_route)
         north = capture(rom, symbols, room=8)
     args.output.mkdir(parents=True, exist_ok=True)
     for name, content in (("ages-maku-push.orpb", pack), ("ages-maku-push-north.ornp", north)):
