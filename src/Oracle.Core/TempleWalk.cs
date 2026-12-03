@@ -1,10 +1,12 @@
 namespace Oracle.Core;
 
 /// <summary>Ordinary ground movement and both horizontal crossings for the spring temple pair.</summary>
-public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCollision east)
+public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCollision east,
+    RoomTerrain? westTerrain = null, RoomTerrain? eastTerrain = null)
 {
     public const byte WestRoom = 0x14;
     public const byte EastRoom = 0x15;
+    private static readonly WalkingPosition Start = new(0x9680, 0x3880);
     private TempleScrollFrame _frame;
     private ScreenEdge? _scroll;
     private WalkingPosition _scrollStart;
@@ -12,8 +14,11 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
 
     /// <summary>The room whose local coordinates are current until the scroll completes.</summary>
     public byte Room { get; private set; } = WestRoom;
-    public WalkingPosition Position { get; private set; } = new(0x9680, 0x3880);
+    public WalkingPosition Position { get; private set; } = Start;
     public ScreenEdge? Scrolling => _scroll;
+    public TemplePit Pit { get; } = new(Start);
+    public byte PoseAngle { get; private set; } = 0xff;
+    public bool ControlsLocked { get; private set; }
     public byte AdjacentWalls { get; private set; }
     public byte AngleFor(DPad buttons) => walking.AngleFor(buttons);
     public int CompletedCrossings { get; private set; }
@@ -27,6 +32,8 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
     /// <summary>Advance one simulation tick. Scroll consumes ticks rather than the held input.</summary>
     public void Tick(DPad buttons)
     {
+        PoseAngle = AngleFor(buttons);
+        ControlsLocked = _scroll is not null || Pit.Phase != PitPhase.None;
         if (_scroll is { } direction)
         {
             _frame = TempleScroll.AtTick(_scrollStart, ++_scrollTick, direction);
@@ -36,20 +43,37 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
                 Room = Room == WestRoom ? EastRoom : WestRoom;
                 _scroll = null;
                 CompletedCrossings++;
+                Pit.RememberEntrance(Position);
             }
 
             return;
         }
 
+        if (ControlsLocked)
+        {
+            Position = Pit.AdvanceRecovery(Position);
+            return;
+        }
+
+        var terrain = Room == WestRoom ? westTerrain : eastTerrain;
+        var tile = RoomTerrain.TileUnder(Position);
+        var overPit = terrain?.IsPitAt(tile) == true;
+        if (overPit)
+            Position = Pit.Pull(Position, tile);
+        else
+            Pit.LeavePit();
+
         var collision = (Room == WestRoom ? west : east).Tiles;
         AdjacentWalls = walking.ScanWalls(Position, collision);
-        var angle = AngleFor(buttons);
-        if ((angle & 0x80) != 0)
+        var angle = PoseAngle;
+        if ((angle & 0x80) != 0 || Pit.TicksOverPit >= 16)
             return;
 
-        var moved = walking.StepWithMask(Position, angle, AdjacentWalls);
+        var moved = overPit ? walking.StepOverPit(Position, angle, AdjacentWalls)
+            : walking.StepWithMask(Position, angle, AdjacentWalls);
         var edge = RoomBoundary.Check(Game.Seasons, Room, large: false, outdoors: true, moved.Position, angle, delay: 0);
-        if (!GroundWalking.IsOrdinaryGround(edge.Position, collision))
+        if (!GroundWalking.IsOrdinaryGround(edge.Position, collision) &&
+            terrain?.IsPitAt(RoomTerrain.TileUnder(edge.Position)) != true)
             return;
 
         Position = edge.Position;

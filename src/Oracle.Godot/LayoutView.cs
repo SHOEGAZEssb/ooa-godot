@@ -42,9 +42,12 @@ public partial class LayoutView : Node2D
                 using var walkBytes = OpenPack(gameName, "orwk");
                 using var startBytes = OpenPack($"{gameName}-collision-{start.Variant}", "orcl");
                 using var destinationBytes = OpenPack($"{gameName}-collision-{destination.Variant}", "orcl");
+                using var startTerrain = OpenPack($"seasons-terrain-{start.Variant}", "ortr");
+                using var destinationTerrain = OpenPack($"seasons-terrain-{destination.Variant}", "ortr");
                 var crossing = new TempleCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 var walk = new TempleWalk(GroundWalking.Read(walkBytes, _game),
-                    RoomCollision.Read(startBytes, _game, start), RoomCollision.Read(destinationBytes, _game, destination));
+                    RoomCollision.Read(startBytes, _game, start), RoomCollision.Read(destinationBytes, _game, destination),
+                    RoomTerrain.Read(startTerrain, _game, start), RoomTerrain.Read(destinationTerrain, _game, destination));
                 using var spriteBytes = OpenPack(gameName, "orlw");
                 var check = args.Contains("--check-temple-crossing");
                 crossing.Initialize(walk, LoadBackground(gameName, start), LoadBackground(gameName, destination),

@@ -2,9 +2,9 @@ using Oracle.Core;
 using System.Security.Cryptography;
 
 var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
-if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk")))
+if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit")))
 {
-    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk]");
+    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit]");
     return 2;
 }
 
@@ -156,6 +156,57 @@ if (flags.Contains("--link-walk"))
             using var stream = new MemoryStream(bytes, writable: false);
             Reject<InvalidDataException>(() => LinkWalkSprite.Read(stream));
         }
+    }));
+}
+
+if (flags.Contains("--temple-pit"))
+{
+    checks.Add(("Native Seasons pit-fall poses match PPU pixel output", () =>
+    {
+        using var pack = File.OpenRead(Path.Combine(args[0], "seasons.orlw"));
+        var sprite = LinkWalkSprite.Read(pack);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        for (var frame = 0; frame < 3; frame++)
+            hash.AppendData(sprite.RenderFallRgba(frame));
+        Equal("cd9c0afecd331451127699d2fa373e0e0cc1689d3f8f9b7f11425db74e957651",
+            Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant());
+    }));
+    checks.Add(("Ordinary pit pull, fall, damage, recovery and early escape match 166 native ticks", () =>
+    {
+        var directory = args[0];
+        var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(directory, "seasons.orad")), Game.Seasons);
+        using var walking = File.OpenRead(Path.Combine(directory, "seasons.orwk"));
+        using var west = File.OpenRead(Path.Combine(directory, "seasons-collision-0.orcl"));
+        using var east = File.OpenRead(Path.Combine(directory, "seasons-collision-8.orcl"));
+        using var westTerrain = File.OpenRead(Path.Combine(directory, "seasons-terrain-0.ortr"));
+        using var eastTerrain = File.OpenRead(Path.Combine(directory, "seasons-terrain-8.ortr"));
+        var start = catalog.TempleRemains(Season.Spring, lava: false);
+        var destination = catalog.TempleRemainsEast();
+        var walk = new TempleWalk(GroundWalking.Read(walking, Game.Seasons),
+            RoomCollision.Read(west, Game.Seasons, start),
+            RoomCollision.Read(east, Game.Seasons, destination),
+            RoomTerrain.Read(westTerrain, Game.Seasons, start),
+            RoomTerrain.Read(eastTerrain, Game.Seasons, destination));
+        for (var tick = 0; tick < 52; tick++)
+            walk.Tick(DPad.Right);
+        Equal(TempleWalk.EastRoom, walk.Room);
+        Equal(new WalkingPosition(0x0980, 0x3880), walk.Position);
+        var actual = new List<byte>();
+        (DPad Buttons, int Ticks)[] input =
+        [
+            (DPad.Right, 26), (DPad.None, 95), (DPad.Right, 25), (DPad.Left, 12), (DPad.None, 8),
+        ];
+        foreach (var (buttons, ticks) in input)
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            walk.Tick(buttons);
+            var (x, y) = walk.Position;
+            var pit = walk.Pit;
+            actual.AddRange([(byte)y, (byte)(y >> 8), (byte)x, (byte)(x >> 8), (byte)pit.Phase,
+                (byte)pit.TicksOverPit, (byte)(pit.Phase == PitPhase.Falling ? pit.FallFrame : 0), (byte)pit.Health]);
+        }
+        Equal("069dc877896f271ee8cf8a6e751033d831624cfdba2d36377a701c8b78e9bfc9",
+            Convert.ToHexString(SHA256.HashData(actual.ToArray())).ToLowerInvariant());
     }));
 }
 

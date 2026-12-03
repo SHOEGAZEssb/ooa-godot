@@ -101,6 +101,24 @@ def capture(rom, symbols, game, variant, room=None):
         if any(value > 0x1f and value not in (0xfe, 0xff) for value in collisions):
             raise RuntimeError(f"{game}/{variant}: unrecognized native collision byte")
         collisions = b"ORCL" + header[4:] + collisions
+        # Classify native room tiles separately from the wall masks. The
+        # active collision set selects a terminated tile-index/type table.
+        table_bank, table = labels["tileTypesTable"]
+        collision_set = memory[address("wActiveCollisions")]
+        pointer = memory[table_bank, table + collision_set * 2]
+        pointer |= memory[table_bank, table + collision_set * 2 + 1] << 8
+        types = bytearray(256)
+        for _ in range(256):
+            tile, terrain = memory[table_bank, pointer:pointer + 2]
+            if tile == 0:
+                break
+            types[tile] = terrain
+            pointer += 2
+        else:
+            raise RuntimeError("The native tile-type table did not terminate.")
+        _, layout = labels["wRoomLayout"]
+        terrain = bytes(types[tile] for tile in memory[layout:layout + 192])
+        terrain = b"ORTR" + header[4:] + terrain
         pack = header + left_20_by_16(tiles) + left_20_by_16(attributes) + graphics + palette
 
         # Independently ask the emulator PPU for RGB pixels, rather than
@@ -115,7 +133,7 @@ def capture(rom, symbols, game, variant, room=None):
         memory[0xff40] = 0x81    # LCD on, signed BG tile mode, sprites/windows off
         emulator.tick(3, True)
         rgb = emulator.screen.ndarray[:128, :160, :3].tobytes()
-        return pack, sha256(rgb).hexdigest(), collisions
+        return pack, sha256(rgb).hexdigest(), collisions, terrain
     finally:
         emulator.stop(save=False)
 
@@ -142,14 +160,16 @@ def main():
             symbols = source.with_suffix(".sym").read_text(encoding="utf-8")
             for variant in range(variants):
                 name = f"{game}-bg-{variant}.orbg"
-                background, digest, collisions = capture(rom, symbols, game, variant)
+                background, digest, collisions, terrain = capture(rom, symbols, game, variant)
                 captures[name] = background, digest
                 captures[f"{game}-collision-{variant}.orcl"] = collisions, sha256(collisions[12:]).hexdigest()
+                captures[f"{game}-terrain-{variant}.ortr"] = terrain, sha256(terrain[12:]).hexdigest()
 
             if game == "seasons":
-                background, digest, collisions = capture(rom, symbols, game, variant=8, room=0x15)
+                background, digest, collisions, terrain = capture(rom, symbols, game, variant=8, room=0x15)
                 captures["seasons-bg-8.orbg"] = background, digest
                 captures["seasons-collision-8.orcl"] = collisions, sha256(collisions[12:]).hexdigest()
+                captures["seasons-terrain-8.ortr"] = terrain, sha256(terrain[12:]).hexdigest()
 
     args.output.mkdir(parents=True, exist_ok=True)
     for name, (payload, digest) in captures.items():

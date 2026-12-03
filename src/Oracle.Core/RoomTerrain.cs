@@ -1,0 +1,37 @@
+namespace Oracle.Core;
+
+/// <summary>Native Link tile classifications, independent of wall collision bytes.</summary>
+public sealed class RoomTerrain
+{
+    private readonly byte[] _capture;
+
+    private RoomTerrain(byte[] capture) => _capture = capture;
+
+    /// <summary>Link checks the tile five pixels below his origin.</summary>
+    internal static int TileUnder(WalkingPosition position)
+        => ((((position.Y >> 8) + 5) & 0xf0) | (position.X >> 12));
+
+    internal bool IsPitAt(int tile) => (uint)tile < 192 && _capture[12 + tile] == 1;
+
+    public static RoomTerrain Read(Stream source, Game game, RoomEntry entry)
+    {
+        var bytes = new byte[12 + 192];
+        try
+        {
+            source.ReadExactly(bytes);
+        }
+        catch (EndOfStreamException error)
+        {
+            throw new InvalidDataException("Truncated room terrain.", error);
+        }
+
+        if (source.ReadByte() != -1 || !bytes.AsSpan(0, 4).SequenceEqual("ORTR"u8) || bytes[4] != 1)
+            throw new InvalidDataException("Invalid room terrain format or size.");
+
+        if (bytes[5] != (byte)game || bytes[6] != entry.Layout.Group || bytes[7] != entry.Layout.Index ||
+            bytes[8] != entry.Variant || bytes[9] != entry.Tileset.Mapping ||
+            bytes[10] != entry.Tileset.Graphics || bytes[11] != entry.Tileset.Palette)
+            throw new InvalidDataException("Room terrain does not match the resolved entrance.");
+        return new RoomTerrain(bytes);
+    }
+}

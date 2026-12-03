@@ -12,9 +12,10 @@ public sealed class LinkWalkSprite
     private readonly byte[][][] _poses;
     private readonly int _loopStart;
     private readonly byte[] _palette;
+    private readonly byte[][] _falling;
 
-    private LinkWalkSprite(byte[][][] poses, int loopStart, byte[] palette)
-        => (_poses, _loopStart, _palette) = (poses, loopStart, palette);
+    private LinkWalkSprite(byte[][][] poses, int loopStart, byte[] palette, byte[][] falling)
+        => (_poses, _loopStart, _palette, _falling) = (poses, loopStart, palette, falling);
 
     public static LinkWalkSprite Read(Stream source)
     {
@@ -22,7 +23,7 @@ public sealed class LinkWalkSprite
         try
         {
             if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORLW"u8) ||
-                reader.ReadByte() != 2 || reader.ReadByte() != (byte)Game.Seasons)
+                reader.ReadByte() != 3 || reader.ReadByte() != (byte)Game.Seasons)
                 throw new InvalidDataException("Not a Seasons Link walk capture.");
 
             var palette = reader.ReadBytes(8);
@@ -41,30 +42,44 @@ public sealed class LinkWalkSprite
                 poses[sequence] = new byte[count][];
                 for (var frame = 0; frame < count; frame++)
                 {
-                    var bytes = reader.ReadBytes(PoseBytes);
-                    if (bytes.Length != PoseBytes || bytes[0] == 0)
-                        throw new InvalidDataException("Invalid Link walk pose.");
-
-                    for (var offset = 1; offset <= 5; offset += 4)
-                        if (bytes[offset] > Size - 16 || bytes[offset + 1] > Size - 8 ||
-                            bytes[offset + 2] is not (0x70 or 0x72) ||
-                            (bytes[offset + 3] & ~0x60) != 8)
-                            throw new InvalidDataException("Unsupported Link walk hardware sprite.");
-
+                    var bytes = ReadPose(reader, allowSingle: false);
                     poses[sequence][frame] = bytes;
                     if (sequence > 0 && bytes[0] != poses[0][frame][0])
                         throw new InvalidDataException("Link walk timing must agree across sequences.");
                 }
             }
 
+            var falling = new byte[3][];
+            for (var frame = 0; frame < falling.Length; frame++)
+                falling[frame] = ReadPose(reader, allowSingle: true);
+
             if (source.ReadByte() != -1)
                 throw new InvalidDataException("Unexpected bytes after the Link walk capture.");
-            return new LinkWalkSprite(poses, loopStart, palette);
+            return new LinkWalkSprite(poses, loopStart, palette, falling);
         }
         catch (EndOfStreamException error)
         {
             throw new InvalidDataException("Truncated Link walk capture.", error);
         }
+    }
+
+    private static byte[] ReadPose(BinaryReader reader, bool allowSingle)
+    {
+        var bytes = reader.ReadBytes(PoseBytes);
+        if (bytes.Length != PoseBytes || bytes[0] == 0)
+            throw new InvalidDataException("Invalid Link pose.");
+
+        for (var offset = 1; offset <= 5; offset += 4)
+        {
+            if (allowSingle && offset == 5 && bytes[offset] == 0xff)
+                continue;
+            if (bytes[offset] > Size - 16 || bytes[offset + 1] > Size - 8 ||
+                bytes[offset + 2] is not (0x70 or 0x72) ||
+                (bytes[offset + 3] & ~0x60) != 8)
+                throw new InvalidDataException("Unsupported Link hardware sprite.");
+        }
+
+        return bytes;
     }
 
     public int FrameCount => _poses[0].Length;
@@ -73,13 +88,19 @@ public sealed class LinkWalkSprite
 
     /// <summary>Decode the two 8×16 CGB sprites into one transparent playfield-relative image.</summary>
     public byte[] RenderRgba(int direction, int frame, bool pushing = false)
+        => Render(_poses[(pushing ? 4 : 0) + direction][frame]);
+
+    public byte[] RenderFallRgba(int frame) => Render(_falling[frame]);
+
+    private byte[] Render(byte[] pose)
     {
-        var pose = _poses[(pushing ? 4 : 0) + direction][frame];
         var pixels = new byte[Size * Size * 4];
         // At equal priority the lower OAM entry wins; draw it last.
         for (var entry = 5; entry >= 1; entry -= 4)
         {
             var top = pose[entry];
+            if (top == 0xff)
+                continue;
             var left = pose[entry + 1];
             var tile = 9 + (pose[entry + 2] - 0x70) * 16;
             var attributes = pose[entry + 3];
@@ -115,6 +136,14 @@ public sealed class LinkWalkPose(LinkWalkSprite sprite, int direction)
     public int Direction { get; private set; } = direction;
     public int Frame { get; private set; }
     public bool Pushing { get; private set; }
+
+    public void Reset(int direction)
+    {
+        Direction = direction;
+        Frame = 0;
+        Pushing = false;
+        _remaining = sprite.Duration(0);
+    }
 
     /// <summary>Update before the frame's draw, using the same game angle as ground movement.</summary>
     public void Tick(byte angle, bool scrolling, DPad buttons = DPad.None, byte adjacentWalls = 0)

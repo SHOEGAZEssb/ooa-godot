@@ -105,8 +105,8 @@ The caller supplies the angle and collision bytes. It does not own input
 decoding, terrain-dependent speed, special collisions, animation, actors
 or screen transfers. Unsupported sampled collision bytes are refused.
 
-The `ORWK` v1 pack contains magic/version/game, the 32 direction masks,
-32 slide hints, and 32 little-endian pairs of Y and X offsets. The importer
+The `ORWK` v4 pack contains magic/version/game, the 32 direction masks,
+32 slide hints, input and probe tables, and 32 little-endian pairs of Y and X offsets per supported speed. The importer
 reads from the pinned compiled tables and shares ROM validation with the
 entrance importer. The PyBoy oracle calls the native speed, wall and position
 routines, independently verifying the table interpretation and the fixed
@@ -120,10 +120,10 @@ control loop and does not change saves.
 
 ## Ordinary Link sprite and wall-pushing
 
-The version 2 `ORLW` pack holds palette zero and eight sequences: four
+The version 3 `ORLW` pack holds palette zero and eight sequences: four
 facings each for ordinary walking and wall-pushing. Each sequence stores
 two native OAM entries and four VRAM tiles per animation step, with its step
-duration and loop start. The renderer decodes the pair as 8×16 CGB objects,
+duration and loop start. Three additional records contain the visible fall poses. The renderer decodes 8×16 CGB objects,
 honors tile flips and leaves color zero transparent. The sprite crop excludes
 the original 16-pixel HUD.
 
@@ -134,3 +134,18 @@ that side, not simply a blocked axis. A diagonal can therefore keep the
 push pose while sliding. A screen transition pauses the ordinary animation
 clock and skips pushing. Nothing here moves interactable blocks or draws
 multiple actors in native OAM order.
+
+
+## Ordinary pits
+
+The native room capture resolves the active tile type table against the
+loaded layout and writes it separately as version 1 `ORTR`. Its identity
+header is the same as the background and collision captures. Collision
+probes still use the wall map; Link samples terrain five pixels below his
+origin. Movement uses the native pit-speed table only during the pull.
+
+The spring Temple Remains preview lets Link steer briefly during the pull,
+centers the fall, and uses the last room entrance for the return. The ROM
+trace checks 166 ticks including damage, the control lock, and backing out
+during a second approach. CGB recovery palette flashing and warp pits are
+outside this slice.

@@ -67,24 +67,28 @@ def capture(rom, symbols):
                 return
         raise RuntimeError(f"Native sprite routine did not return: {calls}")
 
-    def frame():
+    def frame(allow_single=False):
         write("hOamTail", 0)
         write("hCameraX", 0)
         write("hCameraY", 0)
         write("wScrollMode", 1)
         run(("loadLinkAndCompanionAnimationFrame", 0), ("drawAllSpritesUnconditionally", 0))
         _, oam = labels["wOam"]
-        entries = bytes(memory[oam:oam + 8])
-        if memory[labels["hOamTail"][1]] != 8:
-            raise RuntimeError("Expected exactly two hardware sprites for ordinary Link.")
+        count = memory[labels["hOamTail"][1]]
+        if count != 8 and not (allow_single and count == 4):
+            raise RuntimeError(f"Unexpected OAM size for Link pose: {count}.")
         gfx = bytes(memory[1, 0x8700:0x8740])
         if not any(gfx):
             raise RuntimeError("Link's native graphics are empty.")
         # Convert hardware coordinates to the playfield, excluding the HUD.
-        return bytes((entries[0] - 16 - HUD_HEIGHT - CENTER + ANCHOR[1],
-                      entries[1] - 8 - CENTER + ANCHOR[0], entries[2], entries[3],
-                      entries[4] - 16 - HUD_HEIGHT - CENTER + ANCHOR[1],
-                      entries[5] - 8 - CENTER + ANCHOR[0], entries[6], entries[7])) + gfx
+        sprites = bytearray()
+        for slot in range(oam, oam + count, 4):
+            y, x, tile, attributes = memory[slot:slot + 4]
+            sprites.extend((y - 16 - HUD_HEIGHT - CENTER + ANCHOR[1],
+                            x - 8 - CENTER + ANCHOR[0], tile, attributes))
+        if count == 4:
+            sprites.extend((0xff, 0, 0, 0))  # empty second entry
+        return bytes(sprites) + gfx
 
     def ppu_pose(palette):
         # Observe the hardware renderer against a solid unused mask color.
@@ -203,8 +207,26 @@ def capture(rom, symbols):
                     run(("loadLinkAndCompanionAnimationFrame", 0))
                     probes.append(memory[labels["wLinkPushingDirection"][1]])
         print(f"Native push selection: {len(probes)} cases, SHA-256: {sha256(probes).hexdigest()}")
-        return b"ORLW" + bytes((2, 2)) + palette + b"".join(
-            bytes((len(poses), loop)) + b"".join(poses) for loop, poses in frames)
+        # Collect the three visible frames of the ordinary pit fall.
+        set_link("direction", 1)
+        set_link("yh", CENTER)
+        set_link("xh", CENTER)
+        set_link("visible", 0x80)
+        run(("specialObjectSetAnimation", 0x0d))
+        falling = []
+        reference = sha256()
+        for _ in range(3):
+            duration = read_link("animCounter")[0]
+            falling.append(bytes((duration,)) + frame(allow_single=True))
+            reference.update(ppu_pose(palette))
+            for _ in range(duration):
+                run(("specialObjectAnimate", 0))
+        if not read_link("animParameter")[0] & 0x80:
+            raise RuntimeError("The native fall did not reach its terminal frame.")
+        print(f"Native pit-fall PPU RGBA SHA-256: {reference.hexdigest()}")
+
+        return b"ORLW" + bytes((3, 2)) + palette + b"".join(
+            bytes((len(poses), loop)) + b"".join(poses) for loop, poses in frames) + b"".join(falling)
     finally:
         emulator.stop(save=False)
 

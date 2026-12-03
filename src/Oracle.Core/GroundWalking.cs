@@ -9,6 +9,7 @@ public sealed class GroundWalking
     private const int HeaderSize = 6;
     private const int DirectionTable = HeaderSize + Angles * 6;
     private const int CollisionTable = DirectionTable + 16;
+    private const int PitOffsets = CollisionTable + 16;
     private readonly byte[] _tables;
     private readonly Game _game;
 
@@ -20,7 +21,7 @@ public sealed class GroundWalking
         if (game is not (Game.Ages or Game.Seasons))
             throw new ArgumentOutOfRangeException(nameof(game));
 
-        var data = new byte[CollisionTable + 16];
+        var data = new byte[PitOffsets + Angles * 4];
         try
         {
             source.ReadExactly(data);
@@ -31,7 +32,7 @@ public sealed class GroundWalking
         }
 
         if (source.ReadByte() != -1 || !data.AsSpan(0, 4).SequenceEqual("ORWK"u8) ||
-            data[4] != 3 || data[5] != (byte)game)
+            data[4] != 4 || data[5] != (byte)game)
             throw new InvalidDataException($"Invalid walking tables for {game}.");
 
         return new GroundWalking(game, data);
@@ -59,6 +60,12 @@ public sealed class GroundWalking
 
     /// <summary>Advances by one native update given an already computed directional wall mask.</summary>
     public WalkingFrame StepWithMask(WalkingPosition position, byte angle, byte walls)
+        => StepAtSpeed(position, angle, walls, HeaderSize + 2 * Angles);
+
+    internal WalkingFrame StepOverPit(WalkingPosition position, byte angle, byte walls)
+        => StepAtSpeed(position, angle, walls, PitOffsets);
+
+    private WalkingFrame StepAtSpeed(WalkingPosition position, byte angle, byte walls, int offsets)
     {
         if ((angle & 0x80) != 0)
             return new WalkingFrame(position, walls, 0);
@@ -74,7 +81,7 @@ public sealed class GroundWalking
         }
 
         var blocked = walls & _tables[HeaderSize + angle];
-        var offset = HeaderSize + 2 * Angles + 4 * angle;
+        var offset = offsets + 4 * angle;
         var dy = (blocked & 0xf0) == 0 ? BinaryPrimitives.ReadInt16LittleEndian(_tables.AsSpan(offset, 2)) : 0;
         var dx = (blocked & 0x0f) == 0 ? BinaryPrimitives.ReadInt16LittleEndian(_tables.AsSpan(offset + 2, 2)) : 0;
         var moved = (byte)((dy != 0 ? 1 : 0) | (dx != 0 ? 2 : 0));

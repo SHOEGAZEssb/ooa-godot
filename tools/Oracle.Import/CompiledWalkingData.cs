@@ -16,25 +16,30 @@ internal static class CompiledWalkingData
 
         // getPositionOffsetForVelocity indexes the bank 3 objectSpeedTable.
         // updateLinkSpeed_standard picks entry 4 for normal, unboosted ground.
-        var speed = rom[speedRow + 4];
-        var baseOffset = 0xc09b - 0x50 + speed * 16;
         using var pack = new MemoryStream();
         pack.Write("ORWK"u8);
-        pack.WriteByte(3);
+        pack.WriteByte(4);
         pack.WriteByte((byte)game);
         pack.Write(rom.AsSpan(walls, 32));
         pack.Write(rom.AsSpan(slide, 32));
+        WriteOffsets(pack, rom, rom[speedRow + 4]);
+
+        // The native decoder reads all 16 indices, even opposite directions.
+        // On these builds the last index falls through to $af, also a stop angle.
+        pack.Write(rom.AsSpan(directions, 16));
+        pack.Write(rom.AsSpan(collisionStripes, 16));
+        // Entry 2 applies while Link can still steer over an ordinary pit.
+        WriteOffsets(pack, rom, rom[speedRow + 2]);
+        return pack.ToArray();
+    }
+    private static void WriteOffsets(Stream pack, byte[] rom, byte speed)
+    {
+        var baseOffset = 0xc09b - 0x50 + speed * 16;
         for (var angle = 0; angle < 32; angle++)
         {
             var index = baseOffset + angle * 2;
             pack.Write(rom.AsSpan(index, 2));
             pack.Write(rom.AsSpan(index + 16, 2));
         }
-
-        // The native decoder reads all 16 indices, even opposite directions.
-        // On these builds the last index falls through to $af, also a stop angle.
-        pack.Write(rom.AsSpan(directions, 16));
-        pack.Write(rom.AsSpan(collisionStripes, 16));
-        return pack.ToArray();
     }
 }
