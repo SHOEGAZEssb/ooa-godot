@@ -82,7 +82,7 @@ write existing application save locations during development.
 
 ## Representative room admission
 
-The version 7 `ORAD` pack covers representative logical entrances: Ages
+The version 8 `ORAD` pack covers representative logical entrances: Ages
 `$0038` (Maku Tree rescue/layout-swap) and Seasons `$0014` (first Temple
 Remains screen, four seasons, with/without lava), plus the Ages Lynna City
 neighbor, the first Maku Path interior, and Seasons spring destinations. The adapter still accepts
@@ -212,7 +212,11 @@ assuming consecutive room IDs. Past rooms `$040d` and `$040c` share the
 same 44-tick vertical scroll and preserve camera/VRAM origin and entrance
 title state on return. Topology does not bypass room collisions or closed
 shutters. In `$040c`, the north-only floor block uses the same motion and
-30-update enemy-gate trigger as the stairs puzzle. The shutter draws the
+30-update enemy-gate trigger as the stairs puzzle. The generic
+`BlockShutter` consumes a rule from imported room data. The importer takes
+the block and shutter positions from the original interactions, and the
+push direction and replacement tiles from the original block tables. No
+room class is needed to connect those mechanics. The shutter draws the
 open tile first, then clears its collision six updates later. The native
 250-tick proof also needs the detour around the settled block; the 517-tick
 Godot replay goes from Lynna Village into `$040a`. That room's enemies

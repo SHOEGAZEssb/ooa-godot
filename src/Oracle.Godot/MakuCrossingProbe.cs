@@ -136,7 +136,7 @@ public partial class MakuCrossingProbe : Node2D
             var next = (_walk.Phase, _walk.Room) switch
             {
                 (not MakuWarpPhase.Walking, _) => DPad.None,
-                _ when _replay == MakuReplay.PastShutter && _walk.Room == MakuShutterRoom.Room =>
+                _ when _replay == MakuReplay.PastShutter && _walk.Shutter is not null =>
                     (DPad)_shutter!.Trace[_shutterTicks++ * ShutterCapture.RecordSize],
                 _ when _replay == MakuReplay.PastShutter => DPad.Up,
                 _ when _replay == MakuReplay.PastDoorway => _walk.InDungeon ? DPad.Down : DPad.Up,
@@ -363,11 +363,11 @@ public partial class MakuCrossingProbe : Node2D
         if (_walk.Shutter is { } shutter && _shutterPatches is { } patches)
         {
             if (shutter.Movement.HasMoved)
-                Patch(0, MakuShutterRoom.Source);
+                Patch(0, shutter.Rule.Push.Source);
             if (shutter.Movement.BlockPlaced)
-                Patch(1, MakuShutterRoom.Destination);
+                Patch(1, shutter.Rule.Push.Destination);
             if (shutter.DoorShowsOpen)
-                Patch(2, MakuShutterRoom.Door);
+                Patch(2, shutter.Rule.DoorTile);
             if (shutter.Movement.BlockSprite is { } block)
                 DrawClipped(_shutterBlock!, new Vector2(block.X >> 8, block.Y >> 8) - camera - Vector2.One * 12);
 

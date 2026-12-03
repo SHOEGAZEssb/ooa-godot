@@ -6,25 +6,31 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 7;
+    private const byte Version = 8;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
+    private readonly Dictionary<byte, BlockShutterRule> _blockShutters;
 
     public RoomEntryCatalog(Game game, ReadOnlySpan<byte> offsets, IEnumerable<TilesetFields> choices,
-        ReadOnlySpan<byte> makuFloors = default)
+        ReadOnlySpan<byte> makuFloors = default, IEnumerable<BlockShutterRule>? blockShutters = null)
     {
         Game = game;
         var (offsetCount, choiceCount) = Shape(game);
         _offsets = offsets.ToArray();
         _choices = choices.ToArray();
         _makuFloors = makuFloors.ToArray();
+        _blockShutters = (blockShutters ?? []).ToDictionary(rule => rule.Room);
         if (_offsets.Length != offsetCount || _choices.Length != choiceCount ||
             _makuFloors.Length != FloorBytes(game) || _choices.Any(x => x.LayoutGroup >= LayoutPack.GroupCount(game)))
             throw new InvalidDataException($"{game}: invalid entrance catalog dimensions or layout group.");
     }
 
     public Game Game { get; }
+
+    /// <summary>Find the imported setup for a floor-block-controlled shutter.</summary>
+    public BlockShutterRule? BlockShutterFor(byte room)
+        => _blockShutters.TryGetValue(room, out var setup) ? setup : null;
 
     /// <summary>Resolve the present Maku Tree entrance at logical address $0038.</summary>
     public RoomEntry MakuTree(bool rescued, bool swapLayoutGroup = false)
@@ -65,9 +71,9 @@ public sealed class RoomEntryCatalog
     }
 
     /// <summary>Resolve a supported room immediately beyond the past entrance.</summary>
-    public RoomEntry PastMakuInterior(byte room = MakuShutterRoom.Room) => room switch
+    public RoomEntry PastMakuInterior(byte room = 0x0c) => room switch
     {
-        MakuShutterRoom.Room => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, room), Variant = 14 },
+        0x0c => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, room), Variant = 14 },
         0x0a => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, room), Variant = 15 },
         _ => throw new ArgumentOutOfRangeException(nameof(room)),
     };
@@ -131,6 +137,20 @@ public sealed class RoomEntryCatalog
         foreach (var choice in _choices)
             choice.Write(writer);
         writer.Write(_makuFloors);
+        writer.Write(checked((byte)_blockShutters.Count));
+        foreach (var rule in _blockShutters.Values)
+        {
+            writer.Write(rule.Room);
+            writer.Write(checked((byte)rule.Push.Source));
+            writer.Write((byte)rule.Push.Direction);
+            writer.Write(rule.Push.Floor);
+            writer.Write(rule.Push.Settled);
+            writer.Write(rule.InitialSource);
+            writer.Write(rule.InitialDestination);
+            writer.Write(rule.DoorTile);
+            writer.Write(rule.ClosedDoor);
+            writer.Write(rule.OpenDoor);
+        }
     }
 
     public static RoomEntryCatalog Read(Stream source, Game expectedGame)
@@ -147,10 +167,24 @@ public sealed class RoomEntryCatalog
         for (var index = 0; index < choices.Length; index++)
             choices[index] = TilesetFields.Decode(reader.ReadBytes(8));
         var floors = reader.ReadBytes(FloorBytes(expectedGame));
+        var count = source.ReadByte();
+        if (count < 0)
+            throw new InvalidDataException("Missing block/shutter rule count.");
+        var shutters = new BlockShutterRule[count];
+        for (var index = 0; index < count; index++)
+        {
+            var values = reader.ReadBytes(10);
+            if (values.Length != 10 || values[2] > 3 || values[1] >= 192 || values[7] >= 192)
+                throw new InvalidDataException("Invalid block/shutter rule.");
+            var push = new BlockPushRule(values[1], (ScreenEdge)values[2], values[3], values[4]);
+            if ((uint)push.Destination >= 192)
+                throw new InvalidDataException("Invalid block destination.");
+            shutters[index] = new BlockShutterRule(values[0], push, values[5], values[6], values[7], values[8], values[9]);
+        }
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
 
-        return new RoomEntryCatalog(expectedGame, offsets, choices, floors);
+        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters);
     }
 
     private void RequireGame(Game expected)

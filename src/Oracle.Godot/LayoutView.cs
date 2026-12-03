@@ -160,15 +160,17 @@ public partial class LayoutView : Node2D
                 RoomTerrain? northStairs = null;
                 MakuTreeArtwork? artwork = null;
                 MakuAdvice? advice = null;
-                RoomTerrain? shutterTerrain = null;
+                var shutters = new Dictionary<byte, (RoomTerrain, BlockShutterRule)>();
                 ShutterCapture? shutter = null;
                 if (pastRoad)
                 {
                     AddDungeon(MakuWalk.PastPathRoom, catalog.PastMakuGate(inside: true));
                     var interior = catalog.PastMakuInterior();
-                    AddDungeon(MakuShutterRoom.Room, interior);
+                    AddDungeon(interior.Layout.Index, interior);
                     AddDungeon(0x0a, catalog.PastMakuInterior(0x0a));
-                    shutterTerrain = LoadTerrain(interior);
+                    var rule = catalog.BlockShutterFor(interior.Layout.Index)
+                        ?? throw new InvalidDataException("Missing the native block/shutter setup.");
+                    shutters.Add(rule.Room, (LoadTerrain(interior), rule));
                     using var shutterBytes = OpenPack("ages-maku-shutter", "orgw");
                     shutter = ShutterCapture.Read(shutterBytes);
                 }
@@ -199,7 +201,7 @@ public partial class LayoutView : Node2D
                 using var titleBytes = OpenPack(pastRoad ? "ages-maku-past-title" : "ages-maku-title", "ordg");
                 var walk = new MakuWalk(GroundWalking.Read(walking, _game), treeCollision,
                     LoadCollision(lynna), LoadTerrain(lynna), road, northStairs, past: pastRoad, floor: catalog.MakuRoadFloor(pastRoad),
-                    shutterTerrain: shutterTerrain);
+                    shutters: shutters);
                 var title = NativeTextbox.Read(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter);

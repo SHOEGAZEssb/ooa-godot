@@ -74,8 +74,8 @@ internal static class CompiledEntranceData
                 !rom.AsSpan(0x13aea, 4).SequenceEqual(new byte[] { 4, 0x0d, 0, 0x13 }) ||
                 !rom.AsSpan(0x13052, 3).SequenceEqual(new byte[] { 0x48, 0x21, 1 }) ||
                 rom[0x5031] != MakuWalk.PastPathRoom ||
-                rom[0x5029] != MakuShutterRoom.Room || rom[0x5021] != 0x0a ||
-                Assigned(4, MakuShutterRoom.Room) != Assigned(4, MakuWalk.PastPathRoom) ||
+                rom[0x5029] != 0x0c || rom[0x5021] != 0x0a ||
+                Assigned(4, 0x0c) != Assigned(4, MakuWalk.PastPathRoom) ||
                 Assigned(4, 0x0a) != Assigned(4, MakuWalk.PastPathRoom))
                 throw new InvalidDataException("Ages: unexpected past Maku Road doorway records.");
 
@@ -86,11 +86,26 @@ internal static class CompiledEntranceData
             var floors = new byte[2 * DungeonFloor.CellCount];
             rom.AsSpan(0x4fce, DungeonFloor.CellCount).CopyTo(floors);
             rom.AsSpan(0x500e, DungeonFloor.CellCount).CopyTo(floors.AsSpan(DungeonFloor.CellCount));
+            // The original room's trigger supplies the block coordinate;
+            // its shutter interaction supplies the door tile. Read the
+            // block's direction and replacements from the original tables.
+            var roomObjects = rom.AsSpan(0x4a58f, 10);
+            var pushable = rom.AsSpan(0x20544, 4);
+            var interactionTile = rom.AsSpan(0x183cf, 2);
+            var doorTiles = rom.AsSpan(0x20828, 2);
+            if (!roomObjects.SequenceEqual(new byte[] { 0xf2, 0x13, 1, 0x48, 0x78, 0x1e, 8, 7, 0, 0xff }) ||
+                !pushable.SequenceEqual(new byte[] { 0x18, 0xa0, 0x1d, 1 }) ||
+                !interactionTile.SequenceEqual(new byte[] { 0x18, 0 }) ||
+                !doorTiles.SequenceEqual(new byte[] { 0xa0, 0x78 }))
+                throw new InvalidDataException("Ages: unexpected block/shutter producer records.");
+            var push = new BlockPushRule((roomObjects[3] & 0xf0) | (roomObjects[4] >> 4),
+                (ScreenEdge)(interactionTile[1] >> 4), pushable[1], pushable[2]);
+            var shutter = new BlockShutterRule(0x0c, push, pushable[0], 0xa0, roomObjects[7], doorTiles[1], doorTiles[0]);
             return new RoomEntryCatalog(game, [],
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter]);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.

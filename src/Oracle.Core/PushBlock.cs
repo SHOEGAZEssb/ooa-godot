@@ -1,7 +1,17 @@
 namespace Oracle.Core;
 
 /// <summary>Source tile, allowed direction, and the two metatiles published by a one-tile floor push.</summary>
-public readonly record struct BlockPushRule(int Source, ScreenEdge Direction, byte Floor, byte Settled);
+public readonly record struct BlockPushRule(int Source, ScreenEdge Direction, byte Floor, byte Settled)
+{
+    public int Destination => Source + (Direction switch
+    {
+        ScreenEdge.Up => -16,
+        ScreenEdge.Right => 1,
+        ScreenEdge.Down => 16,
+        ScreenEdge.Left => -1,
+        _ => throw new ArgumentOutOfRangeException(nameof(Direction)),
+    });
+}
 
 /// <summary>A one-tile floor block with original ground push timing, independent of room scripts.</summary>
 internal sealed class PushBlock(BlockPushRule rule, RoomTileState room)
@@ -20,7 +30,7 @@ internal sealed class PushBlock(BlockPushRule rule, RoomTileState room)
         _ => throw new ArgumentOutOfRangeException(nameof(rule)),
     };
 
-    private int Destination => rule.Source + Forward.X + Forward.Y * 16;
+    private int Destination => rule.Destination;
     private bool _contact;
     private int _held;
     private int _slid;
