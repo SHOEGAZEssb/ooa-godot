@@ -43,6 +43,13 @@ gameplay update loop, so an input gate or a branch cannot collapse two
 native beats into one. This is a small supported instruction set, not yet
 a general interpreter for every ROM opcode.
 
+The present Tree’s ordinary advice runs in the same interpreter but is
+started by the shared NPC interaction instead of a cutscene. The imported
+script publishes the map hint and opens the text in the same update. The
+textbox can still wait for a page turn, and the original talk action can
+start the same program again after it closes. The map hint is an explicit
+effect delivered to the host, not a generic write to emulated memory.
+
 A floor block is a shared actor. The room supplies its source tile, allowed
 direction, and replacement tiles. `PushBlock` owns the pressure gate,
 8.8 slide, and response to contact with the moving actor. It publishes metatile

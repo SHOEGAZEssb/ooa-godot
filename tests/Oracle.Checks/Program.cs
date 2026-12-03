@@ -510,26 +510,32 @@ if (flags.Contains("--maku-crossing"))
     checks.Add(("Native Maku advice input rejects wrong range, facing, and room state", () =>
     {
         using var pack = File.OpenRead(Path.Combine(directory, "ages-maku-advice.ordg"));
-        var dialogue = MakuAdvice.Read(pack);
+        using var entryPack = File.OpenRead(Path.Combine(directory, "ages.orad"));
+        var npc = RoomEntryCatalog.Read(entryPack, Game.Ages).NpcTalkIn(0, MakuWalk.TreeRoom).Single();
+        if (npc.Script is null)
+            throw new InvalidDataException("Present advice must be imported as an event script.");
+        var dialogue = new NpcDialogue(npc, NativeTextbox.Read(pack, expectedIndex: (byte)npc.Text));
         foreach (var (x, y, facing, press) in new (int, int, byte, bool)[]
         {
             (80, 82, 0, true), (80, 66, 0, true), (72, 74, 0, true), (88, 74, 0, true),
             (80, 74, 2, true), (80, 74, 0, false),
         })
-            Equal(false, dialogue.TryOpen(MakuWalk.TreeRoom, MakuWarpPhase.Walking,
+            Equal(false, dialogue.TryOpen(0, MakuWalk.TreeRoom, true,
                 new((ushort)(x << 8), (ushort)(y << 8)), facing, press));
         var center = new WalkingPosition(0x5000, 0x4a00);
-        Equal(false, dialogue.TryOpen(MakuWalk.TownRoom, MakuWarpPhase.Walking, center, 0, true));
-        Equal(false, dialogue.TryOpen(MakuWalk.TreeRoom, MakuWarpPhase.Entering, center, 0, true));
+        Equal(false, dialogue.TryOpen(0, MakuWalk.TownRoom, true, center, 0, true));
+        Equal(false, dialogue.TryOpen(0, MakuWalk.TreeRoom, false, center, 0, true));
         Equal<byte?>(null, dialogue.MapAdvice);
-        Equal(true, dialogue.TryOpen(MakuWalk.TreeRoom, MakuWarpPhase.Walking, center, 0, true));
+        Equal(true, dialogue.TryOpen(0, MakuWalk.TreeRoom, true, center, 0, true));
         Equal<byte?>((byte)3, dialogue.MapAdvice);
-        Equal(false, dialogue.TryOpen(MakuWalk.TreeRoom, MakuWarpPhase.Walking, center, 0, true));
+        Equal(false, dialogue.TryOpen(0, MakuWalk.TreeRoom, true, center, 0, true));
     }));
     checks.Add(("Maku advice publishes the native textbox frames and stops on both page and close gates", () =>
     {
         using var pack = File.OpenRead(Path.Combine(directory, "ages-maku-advice.ordg"));
-        var dialogue = MakuAdvice.Read(pack);
+        using var entryPack = File.OpenRead(Path.Combine(directory, "ages.orad"));
+        var npc = RoomEntryCatalog.Read(entryPack, Game.Ages).NpcTalkIn(0, MakuWalk.TreeRoom).Single();
+        var dialogue = new NpcDialogue(npc, NativeTextbox.Read(pack, expectedIndex: (byte)npc.Text));
         using var pixels = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         for (var index = 0; index < dialogue.Box.ImageCount; index++)
             pixels.AppendData(dialogue.Box.RenderRgb(index));
@@ -539,7 +545,7 @@ if (flags.Contains("--maku-crossing"))
         var center = new WalkingPosition(0x5000, 0x4a00);
         for (var visit = 0; visit < 2; visit++)
         {
-            Equal(true, dialogue.TryOpen(MakuWalk.TreeRoom, MakuWarpPhase.Walking, center, 0, true));
+            Equal(true, dialogue.TryOpen(0, MakuWalk.TreeRoom, true, center, 0, true));
             using var trace = new MemoryStream();
             using var writer = new BinaryWriter(trace);
             for (var tick = 0; tick < 428; tick++)

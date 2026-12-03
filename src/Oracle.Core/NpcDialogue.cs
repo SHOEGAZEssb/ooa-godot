@@ -1,7 +1,7 @@
 namespace Oracle.Core;
 
 /// <summary>A sourced standing NPC placement and its ordinary A-button response.</summary>
-public readonly record struct NpcTalkPlacement(byte Group, byte Room, byte Y, byte X, byte RadiusY, byte RadiusX, ushort Text, byte RequiredStoryFlag = 0)
+public readonly record struct NpcTalkPlacement(byte Group, byte Room, byte Y, byte X, byte RadiusY, byte RadiusX, ushort Text, byte RequiredStoryFlag = 0, SceneProgram? Script = null)
 {
     public WalkingPosition Position => new((ushort)(X << 8), (ushort)(Y << 8));
 
@@ -28,12 +28,29 @@ public sealed class NpcDialogue(NpcTalkPlacement placement, NativeTextbox box)
 {
     public NpcTalkPlacement Placement { get; } = placement;
     public NativeTextbox Box { get; } = box;
+    public byte? MapAdvice { get; private set; }
+    private SceneScript? _conversation;
 
     public bool TryOpen(byte group, byte room, bool canTalk, WalkingPosition position, byte facing, bool aPressed)
     {
+        if (_conversation is not null && !Box.IsOpen)
+        {
+            _conversation.CloseText();
+            _conversation.Tick(SceneSignal.None, position);
+            if (!_conversation.Complete)
+                throw new InvalidDataException("A single-line NPC script must end after its text.");
+            _conversation = null;
+        }
         if (Box.IsOpen || group != Placement.Group || room != Placement.Room || !canTalk ||
             !aPressed || !Placement.CanTalkFrom(position, facing))
             return false;
+        if (Placement.Script is { } program)
+        {
+            _conversation = new SceneScript(program, value => MapAdvice = value);
+            _conversation.Tick(SceneSignal.None, position);
+            if (_conversation.Text != Placement.Text)
+                throw new InvalidDataException("The NPC script did not open its imported text.");
+        }
         Box.Open();
         return true;
     }

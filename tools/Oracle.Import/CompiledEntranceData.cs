@@ -63,6 +63,24 @@ internal static class CompiledEntranceData
                 new(1, treeStair[1], pastTree[1], 4, dungeonStair[0], dungeonStair[1], facingOnStair[1]),
             };
 
+            // The present Tree's state $04 selects mode 0, text $0503.
+            // That mode checks A, updates the map hint and opens text on the same update.
+            var presentTreeObjects = rom.AsSpan(0x49af8, 5);
+            var adviceState = rom.AsSpan(0x2a7a2, 5);
+            var adviceMode = rom.AsSpan(0x57149, 15);
+            var adviceCall = rom.AsSpan(0x57082, 5);
+            var advicePublish = rom.AsSpan(0x570a2, 16);
+            if (!presentTreeObjects.SequenceEqual(Convert.FromHexString("f287004050")) ||
+                !adviceState.SequenceEqual(Convert.FromHexString("0103001850")) ||
+                !adviceMode.SequenceEqual(Convert.FromHexString("e17c70008d08089b9ee18270007151")) ||
+                !adviceCall.SequenceEqual(Convert.FromHexString("cda2701810")) ||
+                !advicePublish.SequenceEqual(Convert.FromHexString("622e7f86cdb2701e7d1a21e6c6d771c9")))
+                throw new InvalidDataException("Ages: unexpected present Maku advice event.");
+            var adviceText = (ushort)(0x0500 | adviceState[1]);
+            var presentAdvice = new NpcTalkPlacement(0, presentTree[0], presentTreeObjects[3], presentTreeObjects[4],
+                adviceMode[5], adviceMode[6], adviceText, Script: new SceneProgram(
+                    new(SceneOp.PublishMapAdvice, Value: adviceState[1]), new(SceneOp.ShowText, Value: adviceText), new(SceneOp.End)));
+
             // The saved Sprout enters the ordinary animation/radii/dialogue script
             // after the rescue predicate has already been satisfied.
             var pastTreeObjects = rom.AsSpan(0x49f89, 10);
@@ -351,7 +369,7 @@ internal static class CompiledEntranceData
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests, keyDoorTiles, [westStairs], positioned, [boneGate], [groundHeart], positionWarps, [savedSprout], [gateSequence], [southExit, northReturn], [rescueEncounter]);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests, keyDoorTiles, [westStairs], positioned, [boneGate], [groundHeart], positionWarps, [savedSprout, presentAdvice], [gateSequence], [southExit, northReturn], [rescueEncounter]);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.

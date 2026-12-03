@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 32;
+    private const byte Version = 33;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -386,6 +386,8 @@ public sealed class RoomEntryCatalog
             writer.Write(new byte[] { npc.Group, npc.Room, npc.Y, npc.X, npc.RadiusY, npc.RadiusX });
             writer.Write(npc.Text);
             writer.Write(npc.RequiredStoryFlag);
+            writer.Write(npc.Script is not null);
+            npc.Script?.Write(writer);
         }
         writer.Write(checked((byte)_tileSequences.Length));
         foreach (var sequence in _tileSequences)
@@ -656,8 +658,14 @@ public sealed class RoomEntryCatalog
             var row = reader.ReadBytes(9);
             if (row.Length != 9 || row[0] > 4 || row[2] >= 176 || row[3] >= 240 || row[4] is 0 or > 16 || row[5] is 0 or > 16)
                 throw new InvalidDataException("Invalid ordinary NPC placement.");
-            npcTalk[index] = new(row[0], row[1], row[2], row[3], row[4], row[5],
-                BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(6)), row[8]);
+            var hasScript = reader.ReadByte();
+            if (hasScript > 1)
+                throw new InvalidDataException("Invalid ordinary NPC event script marker.");
+            var text = BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(6));
+            var script = hasScript == 1 ? SceneProgram.Read(reader) : null;
+            if (script is not null && !script.IsImmediateConversation(text))
+                throw new InvalidDataException("An ordinary NPC event script must expose its single imported text.");
+            npcTalk[index] = new(row[0], row[1], row[2], row[3], row[4], row[5], text, row[8], script);
         }
         var sequenceCount = source.ReadByte();
         if (sequenceCount < 0)

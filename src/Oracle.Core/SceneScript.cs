@@ -3,7 +3,7 @@ namespace Oracle.Core;
 [Flags]
 public enum SceneSignal : byte { None = 0, EncounterFinished = 1 }
 
-public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End }
+public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, PublishMapAdvice }
 
 public readonly record struct SceneBounds(byte Left, byte Top, byte Width, byte Height)
 {
@@ -24,6 +24,10 @@ public sealed class SceneProgram
     internal SceneInstruction this[int index] => _instructions[index];
     public IEnumerable<ushort> TextIds => _instructions.Where(command => command.Op == SceneOp.ShowText).Select(command => command.Value);
 
+    internal bool IsImmediateConversation(ushort text)
+        => _instructions.Length >= 2 && _instructions[^2] is { Op: SceneOp.ShowText } show && show.Value == text &&
+            _instructions[..^2].All(command => command.Op == SceneOp.PublishMapAdvice);
+
     public SceneProgram(params SceneInstruction[] instructions)
     {
         if (instructions.Length is 0 or > 64 || instructions[^1].Op != SceneOp.End ||
@@ -37,6 +41,7 @@ public sealed class SceneProgram
         SceneOp.AwaitSignal => command.Signal is SceneSignal.EncounterFinished,
         SceneOp.AwaitOutside => command.Bounds.IsValid,
         SceneOp.WaitFrames or SceneOp.ShowText => command.Value != 0,
+        SceneOp.PublishMapAdvice => command.Value <= byte.MaxValue,
         SceneOp.End => true,
         _ => false,
     };
@@ -56,7 +61,7 @@ public sealed class SceneProgram
                     var bounds = instruction.Bounds;
                     writer.Write(new[] { bounds.Left, bounds.Top, bounds.Width, bounds.Height });
                     break;
-                case SceneOp.WaitFrames or SceneOp.ShowText:
+                case SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.PublishMapAdvice:
                     writer.Write(instruction.Value);
                     break;
             }
@@ -76,7 +81,7 @@ public sealed class SceneProgram
             {
                 SceneOp.AwaitSignal => new(op, Signal: (SceneSignal)reader.ReadByte()),
                 SceneOp.AwaitOutside => new(op, Bounds: new(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte())),
-                SceneOp.WaitFrames or SceneOp.ShowText => new(op, Value: reader.ReadUInt16()),
+                SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.PublishMapAdvice => new(op, Value: reader.ReadUInt16()),
                 SceneOp.End => new(op),
                 _ => throw new InvalidDataException($"Unsupported event script opcode {(byte)op}."),
             };
@@ -86,7 +91,7 @@ public sealed class SceneProgram
 }
 
 /// <summary>One event instance. Each blocking instruction yields to the gameplay update loop.</summary>
-public sealed class SceneScript(SceneProgram program)
+public sealed class SceneScript(SceneProgram program, Action<byte>? publishMapAdvice = null)
 {
     private int _instruction;
     private int _elapsed;
@@ -98,6 +103,14 @@ public sealed class SceneScript(SceneProgram program)
         if (Complete || Text is not null)
             return;
 
+        // A map update and its following showtext run in the same native update.
+        while (program[_instruction] is { Op: SceneOp.PublishMapAdvice } effect)
+        {
+            if (publishMapAdvice is null)
+                throw new InvalidOperationException("The event host does not support map advice.");
+            publishMapAdvice((byte)effect.Value);
+            _instruction++;
+        }
         var command = program[_instruction];
         switch (command.Op)
         {

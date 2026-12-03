@@ -210,7 +210,7 @@ public partial class LayoutView : Node2D
                 NpcIdleArtwork? npcArt = null;
                 NpcTalkReplay? npcReplay = null;
                 MakuTreeArtwork? artwork = null;
-                MakuAdvice? advice = null;
+                NpcDialogue? advice = null;
                 var shutters = new Dictionary<byte, (RoomTerrain, BlockShutterRule)>();
                 ShutterCapture? shutter = null;
                 PressureRevealArtwork? pressureArt = null;
@@ -533,7 +533,8 @@ public partial class LayoutView : Node2D
                     if (story == 4)
                     {
                         using var adviceBytes = OpenPack("ages-maku-advice", "ordg");
-                        advice = MakuAdvice.Read(adviceBytes);
+                        var placement = catalog.NpcTalkIn(0, tree.Layout.Index).Single();
+                        advice = new NpcDialogue(placement, NativeTextbox.Read(adviceBytes, (byte)placement.Text));
                     }
                 }
                 using var sprite = OpenPack(gameName, "orlw");

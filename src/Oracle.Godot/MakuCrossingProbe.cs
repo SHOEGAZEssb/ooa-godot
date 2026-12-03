@@ -20,7 +20,7 @@ public partial class MakuCrossingProbe : Node2D
     private Texture2D[,] _poses = null!;
     private IReadOnlyDictionary<byte, Texture2D> _rooms = null!;
     private MakuTreeArtwork.MakuTreeActor? _actor;
-    private MakuAdvice? _advice;
+    private NpcDialogue? _advice;
     private NativeTextbox _dungeonTitle = null!;
     private readonly Dictionary<(NativeTextbox, int), Texture2D> _textImages = new();
     private NativeTextbox? OpenTextbox => _dungeonTitle.IsOpen ? _dungeonTitle
@@ -138,7 +138,7 @@ public partial class MakuCrossingProbe : Node2D
     private bool CrossesEast => _replay >= MakuReplay.PastEast;
 
     internal void Initialize(MakuWalk walk, LinkWalkSprite sprite, IReadOnlyDictionary<byte, Texture2D> rooms,
-        MakuTreeArtwork? art, MakuAdvice? advice, NativeTextbox dungeonTitle, MakuReplay replay, ShutterCapture? shutter = null, KeeseArtwork? keese = null, LinkSwordArtwork? sword = null, DeathPuffArtwork? puff = null, GelArtwork? gels = null,
+        MakuTreeArtwork? art, NpcDialogue? advice, NativeTextbox dungeonTitle, MakuReplay replay, ShutterCapture? shutter = null, KeeseArtwork? keese = null, LinkSwordArtwork? sword = null, DeathPuffArtwork? puff = null, GelArtwork? gels = null,
         IReadOnlyDictionary<byte, byte[]>? shutterTiles = null, PressureRevealArtwork? pressureArt = null,
         IEnumerable<byte[]>? revealPuffArt = null, bool stayOpen = false,
         NativeTextbox? chestText = null, ChestArtwork? chestArt = null, ChestReturnReplay? chestReturn = null,
@@ -575,7 +575,7 @@ public partial class MakuCrossingProbe : Node2D
             return;
         }
 
-        if (_advice is { } advice && advice.TryOpen(_walk.Room, _walk.Phase, _walk.Position, _walk.Facing, a))
+        if (_advice is { } advice && advice.TryOpen(_walk.RoomGroup, _walk.Room, _walk.Phase == MakuWarpPhase.Walking, _walk.Position, _walk.Facing, a))
         {
             GD.Print($"MAKU_ADVICE opened map=${advice.MapAdvice:x2} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4}");
             _actor?.Tick(_walk.Room);
