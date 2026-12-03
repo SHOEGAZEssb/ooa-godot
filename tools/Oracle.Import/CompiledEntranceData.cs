@@ -31,6 +31,14 @@ internal static class CompiledEntranceData
                 !rom.AsSpan(0x12f6b, 3).SequenceEqual(new byte[] { 0x48, 0x21, 1 }))
                 throw new InvalidDataException("Ages: unexpected Maku Path doorway records.");
 
+            // The upper Maku Road doorway returns to the present tree;
+            // standing on the tree's floor doorway leads back to $0401.
+            if (!rom.AsSpan(0x13af6, 4).SequenceEqual(new byte[] { 0, 1, 0x26, 4 }) ||
+                !rom.AsSpan(0x12fdd, 3).SequenceEqual(new byte[] { 0x38, 0x52, 1 }) ||
+                !rom.AsSpan(0x136ee, 4).SequenceEqual(new byte[] { 0, 0x52, 0x0a, 0x44 }) ||
+                !rom.AsSpan(0x132fb, 3).SequenceEqual(new byte[] { 1, 7, 1 }))
+                throw new InvalidDataException("Ages: unexpected north Maku Road doorway records.");
+
             // The dungeon00Layout column (pinned $01:4fce) admits the
             // four rooms of the rescued route, sharing one tileset.
             var roadAssignment = Assigned(4, MakuWalk.PathRoom);

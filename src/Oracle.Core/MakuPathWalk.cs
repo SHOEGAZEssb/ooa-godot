@@ -22,13 +22,15 @@ public sealed class MakuPathWalk(GroundWalking walking, RoomCollision room)
     }
 
     internal static BoundaryFrame Move(GroundWalking walking, ReadOnlySpan<byte> collision,
-        WalkingPosition position, byte angle, out byte walls)
+        WalkingPosition position, byte angle, out byte walls, RoomTerrain? terrain = null)
     {
         walls = walking.ScanWalls(position, collision);
-        var moved = walking.StepWithMask(position, angle, walls);
+        var surface = terrain?.At(RoomTerrain.TileUnder(position)) ?? LinkTerrain.Normal;
+        var moved = walking.StepOnTerrain(position, angle, walls, surface);
         var edge = RoomBoundary.Check(Game.Ages, MakuWalk.PathRoom, large: true, outdoors: false,
             moved.Position, angle, delay: 0);
-        return GroundWalking.IsOrdinaryGround(edge.Position, collision)
+        return GroundWalking.IsOrdinaryGround(edge.Position, collision) ||
+            terrain?.At(RoomTerrain.TileAt(edge.Position)) == LinkTerrain.Stairs
             ? edge : new BoundaryFrame(position, 0, null);
     }
 }

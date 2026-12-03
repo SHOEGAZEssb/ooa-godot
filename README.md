@@ -126,9 +126,11 @@ godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-crossing
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-doorway
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-dungeon
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-road
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-road-exit
 godot --path src/Oracle.Godot -- --game=ages --replay-maku-road
 python3 tests/trace_maku_warp.py /path/to/ages.gbc
 python3 tests/trace_maku_path.py /path/to/ages.gbc --road
+python3 tests/trace_maku_path.py /path/to/ages.gbc --road-exit
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --maku-crossing --maku-road
 ```
 
@@ -141,7 +143,11 @@ stone in `$0403` without using the bracelet. Return south by the same
 route. The town door is a warp; all six passages between the dungeon
 rooms use ordinary scrolling. The headless round trip checks 1,402 world
 ticks; the visual replay hands you the controls at the northern arrival.
-The stairs and any far-side departure in `$0401` are outside this slice.
+Climb the stairs in `$0401` and continue north through the door to the
+present Maku Tree. To go back through that door, step east off the
+threshold and walk west onto it. Arriving on either side does not
+immediately send you back. The two-way north-door replay verifies 1,115
+world ticks, including both handoffs and Link's original subpixel position.
 Entering
 from Lynna City shows the original US ROM title, **Maku Road**, and sets
 the dungeon checkpoint. The title does not replay when scrolling back

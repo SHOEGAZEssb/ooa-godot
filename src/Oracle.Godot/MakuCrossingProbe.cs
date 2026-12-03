@@ -3,7 +3,7 @@ using Oracle.Core;
 
 namespace Oracle.Desktop;
 
-internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth }
+internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth, RoadExit }
 
 /// <summary>Playable rescued Maku Tree passage and an input-driven round-trip check.</summary>
 public partial class MakuCrossingProbe : Node2D
@@ -31,6 +31,7 @@ public partial class MakuCrossingProbe : Node2D
     private int _ticks;
     private int _frameCounter;
     private int _roadTicks;
+    private int _treeDoorTicks;
 
     internal void Initialize(MakuWalk walk, LinkWalkSprite sprite, IReadOnlyDictionary<byte, Texture2D> rooms,
         MakuTreeArtwork art, MakuAdvice? advice, NativeTextbox dungeonTitle, MakuReplay replay)
@@ -97,6 +98,7 @@ public partial class MakuCrossingProbe : Node2D
             MakuReplay.Doorway => 321,
             MakuReplay.Road => 1402,
             MakuReplay.RoadNorth => 912,
+            MakuReplay.RoadExit => 1115,
             _ => 518,
         };
         var checking = _replay != MakuReplay.None;
@@ -112,8 +114,10 @@ public partial class MakuCrossingProbe : Node2D
             var next = (_walk.Phase, _walk.Room) switch
             {
                 (not MakuWarpPhase.Walking, _) => DPad.None,
-                (_, var room) when (_replay is MakuReplay.Road or MakuReplay.RoadNorth) && MakuWalk.IsPathRoom(room) =>
-                    RoadInput(_walk.CompletedScrolls, _roadTicks++),
+                _ when _replay == MakuReplay.RoadExit && _walk.CompletedWarps >= 3 => ExitInput(),
+                (_, MakuWalk.PathTopRoom) when _replay == MakuReplay.RoadExit => DPad.Up,
+                (_, var room) when (_replay is MakuReplay.Road or MakuReplay.RoadNorth or MakuReplay.RoadExit) &&
+                    MakuWalk.IsPathRoom(room) => RoadInput(_walk.CompletedScrolls, _roadTicks++),
                 (_, MakuWalk.PathRoom) when _replay == MakuReplay.Dungeon => DPad.Up,
                 (_, MakuWalk.TreeRoom or MakuWalk.PathRoom or MakuWalk.NorthPathRoom) => DPad.Down,
                 _ when _replay != MakuReplay.Tree && _ticks <= 154 => DPad.Down,
@@ -169,6 +173,23 @@ public partial class MakuCrossingProbe : Node2D
 
         if (!checking)
             return;
+
+        if (_replay == MakuReplay.RoadExit)
+        {
+            if (_ticks < expectedTicks)
+                return;
+            if (_walk.CompletedWarps != 4 || _walk.CompletedScrolls != 3 || _walk.DungeonEntries != 1 ||
+                _walk.Room != MakuWalk.PathTopRoom || _walk.Position != new WalkingPosition(0x7800, 0x0880) ||
+                _walk.Camera != new RoomCamera(40, 0) || _walk.Facing != 2 || _walk.Phase != MakuWarpPhase.Walking)
+            {
+                GD.PushError("The northern Maku Road doorway replay differs from the native handoffs.");
+                GetTree().Quit(1);
+                return;
+            }
+            GD.Print($"MAKU_ROAD_EXIT_OK Ages $0401 → $0038 → $0401 ticks={_ticks} respawn=$78,$08.80");
+            GetTree().Quit();
+            return;
+        }
 
         if (_replay == MakuReplay.RoadNorth)
         {
@@ -234,6 +255,13 @@ public partial class MakuCrossingProbe : Node2D
         GetTree().Quit();
     }
 
+    private DPad ExitInput()
+    {
+        if (_walk.CompletedWarps == 4)
+            return DPad.None;
+        return _treeDoorTicks++ switch { < 4 => DPad.None, < 17 => DPad.Right, _ => DPad.Left };
+    }
+
     private static DPad RoadInput(int completedScrolls, int tick) => completedScrolls switch
     {
         1 => tick switch { < 89 => DPad.Up, < 105 => DPad.Left, < 148 => DPad.Up, < 164 => DPad.Right, _ => DPad.Up },
@@ -278,7 +306,7 @@ public partial class MakuCrossingProbe : Node2D
             MakuWarpPhase.Scrolling => "Crossing the dungeon room",
             _ when tree && _advice is not null => "Z to talk • South to Lynna City",
             _ when tree => "Walk south to Lynna City",
-            _ when _walk.Room == MakuWalk.PathTopRoom => "South: Maku Road",
+            _ when _walk.Room == MakuWalk.PathTopRoom => "North: Maku Tree • South: Maku Road",
             _ when _walk.Room == MakuWalk.PathRoom => "North: Maku Road • South: Lynna City",
             _ when path => "North / south: Maku Road",
             _ => "North: Maku Tree • West door: Maku Path",

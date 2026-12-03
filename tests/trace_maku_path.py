@@ -1,6 +1,7 @@
 """Trace the Ages Maku Path entrance, arrival, and large-room camera in the pinned ROM."""
 
 import argparse
+from io import BytesIO
 from hashlib import md5, sha256
 from importlib.metadata import version
 from pathlib import Path
@@ -16,7 +17,7 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False):
+def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False):
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
     labels.update({name: (0, int(address, 16))
@@ -71,6 +72,110 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         write("wKeysPressed", buttons)
         run("updateGameKeysPressed", "copy_angle", "specialObjectUpdateAdjacentWallsBitset",
             "updateLinkSpeed_standard", "specialObjectUpdatePosition", "screenTransitionState2")
+
+    def arm_room():
+        write("wLinkHealth", 12)
+        write("wLinkMaxHealth", 12)
+        write("wActiveRing", 0xff)
+        write("wDisabledObjects", 0)
+        write("wDisableLinkCollisionsAndMenu", 0)
+        write("wMenuDisabled", 0)
+
+    def state_snapshot():
+        state = BytesIO()
+        emulator.save_state(state)
+        return state
+
+    def restore(state):
+        state.seek(0)
+        emulator.load_state(state)
+
+    def doorway_grid(xs, ys, suppressed_tile):
+        def resume():
+            write("wScrollMode", 1)
+            write("wLinkForceState", 0)
+            arm_room()
+
+        snapshot = state_snapshot()
+        grid = bytearray()
+        for entered in (0xff, suppressed_tile):
+            for y in ys:
+                for x in xs:
+                    resume()
+                    write("wEnteredWarpPosition", entered)
+                    memory[1, LINK + 11] = y
+                    memory[1, LINK + 13] = x
+                    run("func_60e9")
+                    grid.append(not read("wScrollMode"))
+        restore(snapshot)
+        return grid
+
+    def walking_and_warp(buttons):
+        write("wKeysPressed", buttons)
+        run("updateSpecialObjects", "screenTransitionState2", "func_60e9", "updateCamera")
+        return position() + camera() + bytes((read("wActiveTileType"), int(not read("wScrollMode"))))
+
+    def doorway_handoff(room):
+        memory[1, LINK + 4] = 0x0a
+        memory[1, LINK + 5:LINK + 7] = [0, 0]
+        run("linkState0a")
+        if read("wWarpTransition2") != 1:
+            raise RuntimeError("The original tile warp did not hand off in one frame.")
+        routines = list(LOAD_ROOM)
+        if room == 1:  # northern Maku Road destination is a large room
+            routines.insert(3, "loadDungeonLayout")
+        run("applyWarpDest", *routines, "setEnteredWarpPosition")
+        loaded = read("wActiveRoom")
+        if loaded != room or read("wWarpTransition") != 0x81:
+            raise RuntimeError(f"Unexpected Maku north door destination: {loaded:02x}.")
+        write("wWarpTransition2", 0)
+        write("wLinkForceState", 0)
+        write("wScreenTransitionState", 2)
+        write("wScrollMode", 1)
+        memory[1, LINK + 4] = 0x0a
+        memory[1, LINK + 5:LINK + 7] = [0, 0]
+        run("linkState0a", "resetCamera")
+        if memory[1, LINK + 4] == 0x0a:
+            raise RuntimeError("The original position warp did not return control in one frame.")
+        arm_room()
+        return position() + camera() + bytes((memory[1, LINK + 8], read("wEnteredWarpPosition")))
+
+    def northern_door():
+        arm_room()
+        grid = doorway_grid(range(108, 132), range(6, 22), 0x07)
+        print(f"Native north door grid: {len(grid)} positions SHA-256={sha256(grid).hexdigest()}")
+        snapshot = state_snapshot()
+        stair = bytearray()
+        for key in [0x40] * 100 + [0x80] * 100:
+            stair.extend(walking_and_warp(key))
+        print(f"Native north stairs double: {len(stair) // 8} ticks, Link={position().hex()}, SHA-256={sha256(stair).hexdigest()}")
+        restore(snapshot)
+
+        approach = bytearray()
+        for tick in range(1, 200):
+            approach.extend(walking_and_warp(0x40))
+            if not read("wScrollMode"):
+                break
+        if (read("wWarpDestGroup"), read("wWarpDestRoom"), read("wWarpTransition")) != (0, 0x26, 4):
+            raise RuntimeError("The northern stairs did not reach the native Maku Tree warp.")
+        print(f"Native north door approach: {tick} ticks, Link={position().hex()}, SHA-256={sha256(approach).hexdigest()}")
+        print("Native Tree door arrival:", doorway_handoff(0x38).hex())
+        grid = doorway_grid(range(30, 50), range(72, 101), 0x52)
+        print(f"Native Tree door grid: {len(grid)} positions SHA-256={sha256(grid).hexdigest()}")
+
+        reenter = bytearray()
+        for key in [0] * 4 + [0x10] * 13 + [0x20] * 13:
+            reenter.extend(walking_and_warp(key))
+            if not read("wScrollMode"):
+                break
+        if (read("wWarpDestGroup"), read("wWarpDestRoom"), read("wWarpTransition")) != (4, 0x0a, 4):
+            raise RuntimeError("The Maku Tree re-entry did not reopen the north door.")
+        print(f"Native Tree re-entry: {len(reenter) // 8} ticks, Link={position().hex()}, SHA-256={sha256(reenter).hexdigest()}")
+        print("Native Path north arrival:", doorway_handoff(1).hex())
+        for _ in range(4):
+            walking_and_warp(0)
+            if not read("wScrollMode"):
+                raise RuntimeError("The north door re-triggered on arrival.")
 
     try:
         emulator.set_emulation_speed(0)
@@ -162,7 +267,7 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         run("resetCamera")
         print("Settled-camera origin:", camera().hex())
 
-        if scroll or road:
+        if scroll or road or road_exit:
             run("findActiveRoomInDungeonLayout")
             if read("wDungeonMapPosition") != 0x23:
                 raise RuntimeError("The ROM did not locate the dungeon entrance.")
@@ -171,7 +276,7 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             north_detour = ((0x40, 89), (0x20, 16), (0x40, 43), (0x10, 16))
             south_detour = ((0x80, 25), (0x20, 16), (0x80, 43), (0x10, 16))
             legs = ((4, 3, (), 0x40), (3, 4, (), 0x80))
-            if road:
+            if road or road_exit:
                 legs = (
                     (4, 3, (), 0x40), (3, 2, north_detour, 0x40), (2, 1, (), 0x40),
                     (1, 2, (), 0x80), (2, 3, (), 0x80), (3, 4, south_detour, 0x80),
@@ -221,6 +326,9 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
                 else:
                     raise RuntimeError("Large scroll did not settle.")
                 print(f"Scroll {source:02x}→{destination:02x}: {tick} ticks final={row.hex()} SHA={sha256(scroll).hexdigest()}")
+                if road_exit and destination == 1:
+                    northern_door()
+                    return
             return
 
         if connected:
@@ -300,6 +408,7 @@ def main():
     mode.add_argument("--door-grid", action="store_true", help="verify the native door aperture and suppression")
     mode.add_argument("--scroll", action="store_true", help="trace the large-room north/south scrolls")
     mode.add_argument("--road", action="store_true", help="trace the complete northern Maku Road round trip")
+    mode.add_argument("--road-exit", action="store_true", help="trace Maku Road stairs and the northern door loop")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -310,7 +419,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road)
+        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit)
 
 
 if __name__ == "__main__":

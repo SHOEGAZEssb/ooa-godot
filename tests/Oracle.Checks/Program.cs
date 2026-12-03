@@ -55,7 +55,10 @@ var checks = new List<(string Name, Action Run)>
 };
 
 if (flags.Contains("--maku-road"))
+{
     checks.Add(("All six Maku Road scrolls and detours match the original full northbound route", () => MakuRoadChecks.Verify(args[0])));
+    checks.Add(("The Maku Road north staircase and both doorways match the original route", () => MakuRoadChecks.Verify(args[0], northDoor: true)));
+}
 
 if (flags.Contains("--maku-bracelet"))
     checks.Add(("Ages Power Bracelet matches original lift, drop, throw and impact traces", () => BraceletChecks.Verify(args[0])));
