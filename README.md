@@ -518,6 +518,21 @@ dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --til
 ```
 
 The atlas capture also saves reusable collision and terrain properties.
+For an ordinary base world build, first run `Oracle.Import` with both
+ROMs, then generate the shared packs without a hand-picked room list:
+
+```sh
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle --all-base
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --all-base
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --bulk-atlas
+```
+
+This covers 2,096 Ages and 7,072 Seasons base room variants admitted by
+the top-down preview. Generated packs stay local. The loader still
+defers side-view layouts, unsupported underwater scenes, and dynamic
+room-specific artwork or substitutions. Coverage here means the base
+room can be composed, not that every area interaction is implemented.
+
 Run the generic movement preview in any supported base room with both
 files present. The preview scrolls through ordinary edges between loaded
 group-0 rooms of the same tileset; authored and special exits wait for

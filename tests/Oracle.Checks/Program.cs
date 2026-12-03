@@ -2,9 +2,9 @@ using Oracle.Core;
 using System.Security.Cryptography;
 
 var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
-if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs" or "--temple-enemy" or "--link-swing" or "--maku-crossing" or "--maku-path" or "--maku-bracelet" or "--maku-road" or "--maku-rupee" or "--maku-push" or "--stalfos" or "--random-stalfos" or "--logical-chest" or "--logical-doorway" or "--logical-dungeon-scroll" or "--fixed-keese" or "--room-objects" or "--chest-catalog" or "--warp-catalog" or "--dungeon-scripts" or "--room-admission" or "--tileset-atlas" or "--logical-scroll" or "--logical-contact")))
+if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs" or "--temple-enemy" or "--link-swing" or "--maku-crossing" or "--maku-path" or "--maku-bracelet" or "--maku-road" or "--maku-rupee" or "--maku-push" or "--stalfos" or "--random-stalfos" or "--logical-chest" or "--logical-doorway" or "--logical-dungeon-scroll" or "--fixed-keese" or "--room-objects" or "--chest-catalog" or "--warp-catalog" or "--dungeon-scripts" or "--room-admission" or "--tileset-atlas" or "--bulk-atlas" or "--logical-scroll" or "--logical-contact")))
 {
-    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs] [--temple-enemy] [--link-swing] [--maku-crossing] [--maku-path] [--maku-bracelet] [--maku-road] [--maku-rupee] [--maku-push] [--stalfos] [--random-stalfos] [--logical-chest] [--logical-doorway] [--logical-dungeon-scroll] [--fixed-keese] [--room-objects] [--chest-catalog] [--warp-catalog] [--dungeon-scripts] [--room-admission] [--tileset-atlas] [--logical-scroll] [--logical-contact]");
+    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs] [--temple-enemy] [--link-swing] [--maku-crossing] [--maku-path] [--maku-bracelet] [--maku-road] [--maku-rupee] [--maku-push] [--stalfos] [--random-stalfos] [--logical-chest] [--logical-doorway] [--logical-dungeon-scroll] [--fixed-keese] [--room-objects] [--chest-catalog] [--warp-catalog] [--dungeon-scripts] [--room-admission] [--tileset-atlas] [--bulk-atlas] [--logical-scroll] [--logical-contact]");
     return 2;
 }
 
@@ -116,6 +116,8 @@ if (flags.Contains("--logical-contact"))
 if (flags.Contains("--logical-scroll"))
     checks.Add(("Catalog-built rooms match the native bidirectional small-room scrolls", () => LogicalRoomScrollChecks.Verify(args[0])));
 
+if (flags.Contains("--bulk-atlas"))
+    checks.Add(("All 9,168 ordinary base room variants have their native art and property packs", () => BulkAtlasInventoryChecks.Verify(args[0])));
 if (flags.Contains("--tileset-atlas"))
     checks.Add(("Reusable tileset atlases reproduce native room pixels", () => TilesetAtlasChecks.Verify(args[0])));
 
