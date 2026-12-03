@@ -1,14 +1,18 @@
 namespace Oracle.Core;
 
 [Flags]
-public enum SceneSignal : byte { None = 0, EncounterFinished = 1 }
+public enum SceneSignal : byte
+{
+    None = 0, EncounterFinished = 1, FirstActorLanded = 2, SecondActorLanded = 4,
+    PlayerApproached = 8, BothActorsReady = 16,
+}
 
-public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, ApplyEffect, BranchOnEnemyCount, Jump, AwaitEnemyCount, AwaitRoomFlags, WalkAxisPath, Yield }
+public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, ApplyEffect, BranchOnEnemyCount, Jump, AwaitEnemyCount, AwaitRoomFlags, WalkAxisPath, Yield, RequireSignal }
 
 public enum SceneEffect : byte
 {
     SetPresentMapAdvice, SetPastMapAdvice, SetControlLock, RestoreActorMovement,
-    StartRoomTileSequence, SetStoryFlag, AdvancePastStoryStage,
+    StartRoomTileSequence, SetStoryFlag, AdvancePastStoryStage, PublishCue,
 }
 
 public readonly record struct SceneBounds(byte Left, byte Top, byte Width, byte Height)
@@ -44,14 +48,16 @@ public sealed class SceneProgram
 
     private static bool Valid(SceneInstruction command, int length) => command.Op switch
     {
-        SceneOp.AwaitSignal => command.Signal is SceneSignal.EncounterFinished,
+        SceneOp.AwaitSignal or SceneOp.RequireSignal => command.Signal != SceneSignal.None &&
+            (command.Signal & ~(SceneSignal.EncounterFinished | SceneSignal.FirstActorLanded | SceneSignal.SecondActorLanded |
+                SceneSignal.PlayerApproached | SceneSignal.BothActorsReady)) == 0,
         SceneOp.AwaitOutside => command.Bounds.IsValid,
         SceneOp.WaitFrames or SceneOp.ShowText => command.Value != 0,
         SceneOp.AwaitEnemyCount or SceneOp.WalkAxisPath => command.Value <= byte.MaxValue,
         SceneOp.AwaitRoomFlags => command.Value is > 0 and <= byte.MaxValue,
         SceneOp.ApplyEffect => command.Effect switch
         {
-            SceneEffect.SetPresentMapAdvice or SceneEffect.SetPastMapAdvice => command.Value <= byte.MaxValue,
+            SceneEffect.SetPresentMapAdvice or SceneEffect.SetPastMapAdvice or SceneEffect.PublishCue => command.Value <= byte.MaxValue,
             SceneEffect.SetControlLock => command.Value <= 1,
             SceneEffect.SetStoryFlag => command.Value is > 0 and <= byte.MaxValue,
             SceneEffect.RestoreActorMovement or SceneEffect.StartRoomTileSequence or SceneEffect.AdvancePastStoryStage => command.Value == 0,
@@ -71,7 +77,7 @@ public sealed class SceneProgram
             writer.Write((byte)instruction.Op);
             switch (instruction.Op)
             {
-                case SceneOp.AwaitSignal:
+                case SceneOp.AwaitSignal or SceneOp.RequireSignal:
                     writer.Write((byte)instruction.Signal);
                     break;
                 case SceneOp.AwaitOutside:
@@ -107,7 +113,7 @@ public sealed class SceneProgram
             var op = (SceneOp)reader.ReadByte();
             instructions[index] = op switch
             {
-                SceneOp.AwaitSignal => new(op, Signal: (SceneSignal)reader.ReadByte()),
+                SceneOp.AwaitSignal or SceneOp.RequireSignal => new(op, Signal: (SceneSignal)reader.ReadByte()),
                 SceneOp.AwaitOutside => new(op, Bounds: new(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte())),
                 SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.WalkAxisPath
                     => new(op, Value: reader.ReadUInt16()),
@@ -163,6 +169,9 @@ public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>?
                 case SceneOp.Jump:
                     _instruction = command.Target;
                     break;
+                case SceneOp.RequireSignal when (signals & command.Signal) == command.Signal:
+                    _instruction++;
+                    continue;
                 case SceneOp.AwaitSignal when (signals & command.Signal) == command.Signal:
                 case SceneOp.AwaitOutside when !command.Bounds.Contains(position):
                 case SceneOp.AwaitEnemyCount when enemyCount == command.Value:

@@ -199,11 +199,38 @@ internal static class CompiledEntranceData
             if (!challengeCode.SequenceEqual(Convert.FromHexString(
                     "f6e42191c0cf05be8d0450dbbde176510091c0cf06d5c0cf08f6981203e3c8f791c0cf09d702be")))
                 throw new InvalidDataException("Ages: unexpected rescue challenge or conversion script.");
+            const byte puffDelay = 60;
+            static SceneInstruction Cue(byte stage) => new(SceneOp.ApplyEffect, Value: stage, Effect: SceneEffect.PublishCue);
             var opening = new EncounterOpeningRecipe(new(0x5000, 0x2800), new((ushort)(openingCode[16] << 8), (ushort)(openingCode[15] << 8)),
-                60, 4, openingCode[19], openingCode[20], 0, unchecked((short)(jumpCode[7] << 8 | jumpCode[4])),
-                jumpCode[14], (ushort)(openingCode[31] << 8 | openingCode[32]), (ushort)(openingCode[44] << 8 | openingCode[45]),
-                new((ushort)(sproutProducer[8] << 8), (ushort)(sproutProducer[7] << 8)),
-                challengeCode[9], challengeCode[10], (ushort)(challengeCode[27] << 8 | challengeCode[28]), 30, 40, 30);
+                puffDelay, openingCode[19], openingCode[20], 0, unchecked((short)(jumpCode[7] << 8 | jumpCode[4])),
+                jumpCode[14], new((ushort)(sproutProducer[8] << 8), (ushort)(sproutProducer[7] << 8)),
+                challengeCode[9], challengeCode[10], 30, new SceneProgram(
+                    new(SceneOp.WaitFrames, Value: puffDelay + 5),
+                    Cue(1),
+                    new(SceneOp.AwaitSignal, Signal: SceneSignal.FirstActorLanded),
+                    Cue(2),
+                    new(SceneOp.WaitFrames, Value: 31),
+                    new(SceneOp.ShowText, Value: (ushort)(openingCode[31] << 8 | openingCode[32])),
+                    new(SceneOp.WaitFrames, Value: 30),
+                    Cue(3),
+                    new(SceneOp.AwaitSignal, Signal: SceneSignal.SecondActorLanded),
+                    Cue(4),
+                    new(SceneOp.WaitFrames, Value: 32),
+                    new(SceneOp.ShowText, Value: (ushort)(openingCode[44] << 8 | openingCode[45])),
+                    new(SceneOp.WaitFrames, Value: 31),
+                    Cue(5),
+                    new(SceneOp.RequireSignal, Signal: SceneSignal.PlayerApproached),
+                    Cue(6),
+                    new(SceneOp.RequireSignal, Signal: SceneSignal.BothActorsReady),
+                    Cue(7),
+                    new(SceneOp.Yield),
+                    Cue(8),
+                    new(SceneOp.WaitFrames, Value: 31),
+                    new(SceneOp.ShowText, Value: (ushort)(challengeCode[27] << 8 | challengeCode[28])),
+                    new(SceneOp.WaitFrames, Value: 41),
+                    Cue(9),
+                    new(SceneOp.WaitFrames, Value: 2),
+                    new(SceneOp.End)));
             var observerCode = rom.AsSpan(0x337b5, 33);
             if (!observerCode.SequenceEqual(Convert.FromHexString(
                     "8d0808d5c0cf09d70287d1cdce77c777be778f01f98f00f8d28f01f98f008d0808")))

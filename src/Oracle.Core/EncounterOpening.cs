@@ -1,11 +1,14 @@
 namespace Oracle.Core;
 
-/// <summary>Source-backed opening beats before the first line of an encounter.</summary>
+/// <summary>Source-backed actor setup and opening event program.</summary>
 public sealed record EncounterOpeningRecipe(WalkingPosition Npc, WalkingPosition Puff,
-    byte PuffDelay, byte PatchDelay, byte Tile, byte Replacement, byte Collision,
-    short JumpVelocity, byte Gravity, ushort FirstLine, ushort SecondLine,
-    WalkingPosition Approach, byte ApproachRadiusY, byte ApproachRadiusX, ushort Challenge,
-    byte ChallengeDelay, byte ConvertDelay, byte HopPause);
+    byte PuffDelay, byte Tile, byte Replacement, byte Collision, short JumpVelocity, byte Gravity,
+    WalkingPosition Approach, byte ApproachRadiusY, byte ApproachRadiusX, byte HopPause, SceneProgram Program)
+{
+    public ushort FirstLine => Program.TextIds.First();
+    public ushort SecondLine => Program.TextIds.ElementAt(1);
+    public ushort Challenge => Program.TextIds.Last();
+}
 
 public readonly record struct CutsceneSprite(WalkingPosition Position, short Z, int? Pose, bool Present = true);
 
@@ -35,29 +38,27 @@ public sealed class EncounterOpening(EncounterOpeningRecipe recipe, WalkingPosit
     private int _rightLandedAt = -1;
     private int _leftLandedAt = -1;
     private int _leftSignalAt;
-    private int _releaseAt;
+    private int _rightSignalAt;
     private int _rightNextHop;
     private int _leftNextHop;
     private bool _rightReady;
     private bool _leftReady;
     private byte _rightFacing = 3;
     private byte _leftFacing = 1;
-    private int _reactionAt;
     private int _convertAt;
-    private int _challengeAt;
     private ScriptedHop? _rightHop;
     private ScriptedHop? _leftHop;
     public EncounterOpeningRecipe Recipe { get; } = recipe;
     public int State { get; private set; }
     internal int ObserverPoseAge => _age - 1;
-    public ushort? Text { get; private set; }
+    private SceneScript? _script;
+    public ushort? Text => _script?.Text;
     public bool ReadyToApproach => State == 5;
     public bool LocksMovement => State != 5 && !Handoff;
-    public bool Handoff => _convertAt != 0 && _age >= _convertAt + 2;
+    public bool Handoff => _script?.Complete == true;
     public int Converted => _convertAt == 0 ? 0 : Math.Clamp(_age - _convertAt, 0, 2);
     public bool PatchPublished => State != 0;
 
-    private int PatchFrame => 2 + Recipe.PuffDelay + Recipe.PatchDelay;
     private static int ActorPose(byte facing, int age) => facing switch
     {
         2 => (age / 16 & 1) == 0 ? 9 : 10,
@@ -83,33 +84,50 @@ public sealed class EncounterOpening(EncounterOpeningRecipe recipe, WalkingPosit
             return;
 
         _age++;
-        if (State >= 5)
+        var wasApproaching = State >= 5;
+        var signals = SceneSignal.None;
+        if (_rightLandedAt >= 0)
+            signals |= SceneSignal.FirstActorLanded;
+        if (_leftLandedAt >= 0)
+            signals |= SceneSignal.SecondActorLanded;
+        if (ReadyToApproach && ContactGeometry.Overlaps(Recipe.Approach, link,
+                Recipe.ApproachRadiusY + 6, Recipe.ApproachRadiusX + 6))
+            signals |= SceneSignal.PlayerApproached;
+        if (_rightReady && _leftReady)
+            signals |= SceneSignal.BothActorsReady;
+
+        _script ??= new SceneScript(Recipe.Program, ApplyCue);
+        _script.Tick(signals, link);
+        if (wasApproaching)
         {
-            TickApproach(link, contactAngles);
+            TickChallengeActor(ref _rightHop, ref _rightLandedAt, ref _rightPoseAge, ref _rightNextHop,
+                ref _rightReady, ref _rightFacing, right, link, contactAngles);
+            if (Converted < 2)
+                TickChallengeActor(ref _leftHop, ref _leftLandedAt, ref _leftPoseAge, ref _leftNextHop,
+                    ref _leftReady, ref _leftFacing, left, link, contactAngles);
             return;
         }
-        if (_age == PatchFrame)
-            State = 1;
-        if (_leftSignalAt != 0 && _age == _leftSignalAt)
-            State = 3;
 
-        TickActor(ref _rightHop, ref _rightLandedAt, ref _rightPoseAge, PatchFrame, startDelay: 4, minimumAge: 2);
+        TickActor(ref _rightHop, ref _rightLandedAt, ref _rightPoseAge, _rightSignalAt, startDelay: 4, minimumAge: 2);
         TickActor(ref _leftHop, ref _leftLandedAt, ref _leftPoseAge, _leftSignalAt, startDelay: 3, minimumAge: 1);
-
-        if (_age == _rightLandedAt + 2 && _rightLandedAt >= 0)
-            State = 2;
-        if (_age == _leftLandedAt + 2 && _leftLandedAt >= 0)
-            State = 4;
-        if (_age == _rightLandedAt + 33 && _rightLandedAt >= 0)
-            Text = Recipe.FirstLine;
-        if (_age == _leftLandedAt + 34 && _leftLandedAt >= 0)
-            Text = Recipe.SecondLine;
-        if (_age == _releaseAt)
+        if (ReadyToApproach)
         {
-            State = 5;
             (_rightNextHop, _leftNextHop) = (_age + 4, _age + Recipe.HopPause + 3);
             _rightLandedAt = _leftLandedAt = -1;
         }
+    }
+
+    private void ApplyCue(SceneEffect effect, byte cue)
+    {
+        if (effect != SceneEffect.PublishCue || cue > 9 || cue != State + 1)
+            throw new InvalidDataException("Invalid actor cue for this opening program.");
+        State = cue;
+        if (cue == 1)
+            _rightSignalAt = _age;
+        else if (cue == 3)
+            _leftSignalAt = _age;
+        else if (cue == 9)
+            _convertAt = _age;
     }
 
     private void TickActor(ref ScriptedHop? hop, ref int landedAt, ref int poseAge,
@@ -127,33 +145,6 @@ public sealed class EncounterOpening(EncounterOpeningRecipe recipe, WalkingPosit
         if (_age >= minimumAge &&
             (signalAt == 0 || _age < signalAt + startDelay - 1 || (landedAt >= 0 && _age > landedAt + 1)))
             poseAge++;
-    }
-
-    private void TickApproach(WalkingPosition link, ReadOnlySpan<byte> contactAngles)
-    {
-        if (State == 5 && ContactGeometry.Overlaps(Recipe.Approach, link,
-                Recipe.ApproachRadiusY + 6, Recipe.ApproachRadiusX + 6))
-            State = 6;
-
-        TickChallengeActor(ref _rightHop, ref _rightLandedAt, ref _rightPoseAge, ref _rightNextHop,
-            ref _rightReady, ref _rightFacing, right, link, contactAngles);
-        if (Converted < 2)
-            TickChallengeActor(ref _leftHop, ref _leftLandedAt, ref _leftPoseAge, ref _leftNextHop,
-                ref _leftReady, ref _leftFacing, left, link, contactAngles);
-
-        if (State == 6 && _rightReady && _leftReady && _reactionAt == 0)
-            _reactionAt = _age + 1;
-        if (_age == _reactionAt)
-            State = 7;
-        if (_reactionAt != 0 && _age == _reactionAt + 1)
-        {
-            State = 8;
-            _challengeAt = _age + Recipe.ChallengeDelay + 1;
-        }
-        if (_age == _challengeAt)
-            Text = Recipe.Challenge;
-        if (_age == _convertAt)
-            State = 9;
     }
 
     private void TickChallengeActor(ref ScriptedHop? hop, ref int landedAt, ref int poseAge,
@@ -193,16 +184,5 @@ public sealed class EncounterOpening(EncounterOpeningRecipe recipe, WalkingPosit
             poseAge++;
     }
 
-    internal void CloseText()
-    {
-        if (Text is null)
-            return;
-        if (Text == Recipe.FirstLine)
-            _leftSignalAt = _age + 31;
-        else if (Text == Recipe.SecondLine)
-            _releaseAt = _age + 32;
-        else
-            _convertAt = _age + Recipe.ConvertDelay + 2;
-        Text = null;
-    }
+    internal void CloseText() => _script?.CloseText();
 }

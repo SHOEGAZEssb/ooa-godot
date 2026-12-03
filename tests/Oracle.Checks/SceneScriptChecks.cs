@@ -86,6 +86,20 @@ internal static class SceneScriptChecks
         Require(gateScene.Complete && effects.Last() == (SceneEffect.SetControlLock, (byte)0),
             "Unlock and End must run on the next gameplay update after the text closes.");
 
+        var cueScene = new SceneScript(new SceneProgram(
+            new(SceneOp.RequireSignal, Signal: SceneSignal.PlayerApproached | SceneSignal.BothActorsReady),
+            new(SceneOp.ApplyEffect, Value: 7, Effect: SceneEffect.PublishCue),
+            new(SceneOp.Yield),
+            new(SceneOp.End)),
+            (effect, value) => effects.Add((effect, value)));
+        cueScene.Tick(SceneSignal.PlayerApproached, inside);
+        Require(effects.Last() == (SceneEffect.SetControlLock, (byte)0), "All required signals must be present.");
+        cueScene.Tick(SceneSignal.PlayerApproached | SceneSignal.BothActorsReady, inside);
+        Require(effects.Last() == (SceneEffect.PublishCue, (byte)7) && !cueScene.Complete,
+            "A satisfied immediate signal publishes its cue before yielding on that update.");
+        cueScene.Tick(SceneSignal.None, inside);
+        Require(cueScene.Complete, "The cue must release the program on the following update.");
+
         static void Reject(params SceneInstruction[] commands)
         {
             try { _ = new SceneProgram(commands); }

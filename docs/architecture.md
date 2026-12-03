@@ -57,8 +57,15 @@ handles both the last-enemy warning and an immediate two-enemy clear. The
 closing program uses typed host effects to lock control, start a room tile
 sequence, and publish story flags; its movement step calls the existing
 axis walker instead of changing positions in the interpreter. Explicit
-yields keep the native gate and dialogue timing. The opening still uses
-its existing controller.
+yields keep the native gate and dialogue timing.
+
+The opening program publishes cues and waits for actor landing, Link's
+approach and both actors' readiness. The cutscene actors still own hops,
+poses and facing; the interpreter does not synthesize movement or read
+captured inputs. The immediate condition used for Link's approach
+publishes the cue on that same update, whereas a landing wait yields.
+Both the normal and the intentionally delayed approaches are checked
+against the original.
 
 A floor block is a shared actor. The room supplies its source tile, allowed
 direction, and replacement tiles. `PushBlock` owns the pressure gate,
