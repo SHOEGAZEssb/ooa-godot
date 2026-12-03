@@ -494,6 +494,16 @@ godot --headless --path src/Oracle.Godot -- --game=seasons --check-first-sword
 godot --path src/Oracle.Godot -- --game=seasons --replay-first-sword-keese
 ```
 
+The common dungeon key-drop and chest-reveal scripts are compiled from the
+original ROMs into the shared scene interpreter. They use the room object
+catalog for where they run, not room-specific classes. To verify their
+isolated update timing against both ROMs:
+
+```sh
+python3 tools/verify_dungeon_scripts.py /path/to/ages.gbc /path/to/seasons.gbc
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --dungeon-scripts
+```
+
 The shared warp catalog resolves explicit tile and vertical-edge requests
 before a transition chooses how to move Link. The Maku Road and Hero's Cave
 previews now use the imported destinations. To rerun both ROMs' warp

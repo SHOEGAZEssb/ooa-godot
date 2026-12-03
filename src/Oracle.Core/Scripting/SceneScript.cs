@@ -7,12 +7,17 @@ public enum SceneSignal : byte
     PlayerApproached = 8, BothActorsReady = 16, ChestOpened = 32,
 }
 
-public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, ApplyEffect, BranchOnEnemyCount, Jump, AwaitEnemyCount, AwaitRoomFlags, WalkAxisPath, Yield, RequireSignal, AdvanceTreasureMotion }
+public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, ApplyEffect, BranchOnEnemyCount, Jump, AwaitEnemyCount, AwaitRoomFlags, WalkAxisPath, Yield, RequireSignal, AdvanceTreasureMotion, EndIfRoomFlags, ApplyRoomEffect }
 
 public enum SceneEffect : byte
 {
     SetPresentMapAdvice, SetPastMapAdvice, SetControlLock, RestoreActorMovement,
     StartRoomTileSequence, SetStoryFlag, AdvancePastStoryStage, PublishCue, SetTreasureVisible, GrantTreasure, StartTreasurePresentation, SetRoomFlag, RequestRoomWarp,
+}
+
+public enum RoomSceneEffect : byte
+{
+    SetCollisionRadii, SpawnTreasure, PlaySound, SpawnPuff, SetTile, IncrementState,
 }
 
 public readonly record struct SceneBounds(byte Left, byte Top, byte Width, byte Height)
@@ -25,7 +30,7 @@ public readonly record struct SceneBounds(byte Left, byte Top, byte Width, byte 
 }
 
 public readonly record struct SceneInstruction(SceneOp Op, SceneSignal Signal = SceneSignal.None,
-    SceneBounds Bounds = default, ushort Value = 0, byte Target = 0, SceneEffect Effect = default);
+    SceneBounds Bounds = default, ushort Value = 0, byte Target = 0, SceneEffect Effect = default, RoomSceneEffect RoomEffect = default);
 
 /// <summary>Validated instructions separate from the systems that implement their effects.</summary>
 public sealed class SceneProgram
@@ -54,13 +59,20 @@ public sealed class SceneProgram
         SceneOp.AwaitOutside => command.Bounds.IsValid,
         SceneOp.WaitFrames or SceneOp.ShowText => command.Value != 0,
         SceneOp.AwaitEnemyCount or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion => command.Value <= byte.MaxValue,
-        SceneOp.AwaitRoomFlags => command.Value is > 0 and <= byte.MaxValue,
+        SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags => command.Value is > 0 and <= byte.MaxValue,
         SceneOp.ApplyEffect => command.Effect switch
         {
             SceneEffect.SetPresentMapAdvice or SceneEffect.SetPastMapAdvice or SceneEffect.PublishCue => command.Value <= byte.MaxValue,
             SceneEffect.SetControlLock or SceneEffect.SetTreasureVisible => command.Value <= 1,
             SceneEffect.SetStoryFlag or SceneEffect.GrantTreasure or SceneEffect.SetRoomFlag => command.Value is > 0 and <= byte.MaxValue,
             SceneEffect.RestoreActorMovement or SceneEffect.StartRoomTileSequence or SceneEffect.AdvancePastStoryStage or SceneEffect.StartTreasurePresentation or SceneEffect.RequestRoomWarp => command.Value == 0,
+            _ => false,
+        },
+        SceneOp.ApplyRoomEffect => command.RoomEffect switch
+        {
+            RoomSceneEffect.SetCollisionRadii or RoomSceneEffect.SpawnTreasure => command.Value != 0,
+            RoomSceneEffect.PlaySound or RoomSceneEffect.SetTile => command.Value <= byte.MaxValue,
+            RoomSceneEffect.SpawnPuff or RoomSceneEffect.IncrementState => command.Value == 0,
             _ => false,
         },
         SceneOp.BranchOnEnemyCount => command.Value <= byte.MaxValue && command.Target < length,
@@ -84,12 +96,16 @@ public sealed class SceneProgram
                     var bounds = instruction.Bounds;
                     writer.Write(new[] { bounds.Left, bounds.Top, bounds.Width, bounds.Height });
                     break;
-                case SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion:
+                case SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion:
                     writer.Write(instruction.Value);
                     break;
                 case SceneOp.ApplyEffect:
                     writer.Write((byte)instruction.Effect);
                     writer.Write((byte)instruction.Value);
+                    break;
+                case SceneOp.ApplyRoomEffect:
+                    writer.Write((byte)instruction.RoomEffect);
+                    writer.Write(instruction.Value);
                     break;
                 case SceneOp.BranchOnEnemyCount:
                     writer.Write((byte)instruction.Value);
@@ -124,9 +140,10 @@ public sealed class SceneProgram
             {
                 SceneOp.AwaitSignal or SceneOp.RequireSignal => new(op, Signal: (SceneSignal)reader.ReadByte()),
                 SceneOp.AwaitOutside => new(op, Bounds: new(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte())),
-                SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion
+                SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion
                     => new(op, Value: reader.ReadUInt16()),
                 SceneOp.ApplyEffect => ReadEffect(reader),
+                SceneOp.ApplyRoomEffect => ReadRoomEffect(reader),
                 SceneOp.BranchOnEnemyCount => new(op, Value: reader.ReadByte(), Target: reader.ReadByte()),
                 SceneOp.Jump => new(op, Target: reader.ReadByte()),
                 SceneOp.End or SceneOp.Yield => new(op),
@@ -134,6 +151,12 @@ public sealed class SceneProgram
             };
         }
         return new SceneProgram(instructions);
+    }
+
+    private static SceneInstruction ReadRoomEffect(BinaryReader reader)
+    {
+        var effect = (RoomSceneEffect)reader.ReadByte();
+        return new(SceneOp.ApplyRoomEffect, Value: reader.ReadUInt16(), RoomEffect: effect);
     }
 
     private static SceneInstruction ReadEffect(BinaryReader reader)
@@ -144,7 +167,8 @@ public sealed class SceneProgram
 }
 
 /// <summary>One event instance. Each blocking instruction yields to the gameplay update loop.</summary>
-public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>? applyEffect = null, Func<byte, bool>? advanceMotion = null)
+public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>? applyEffect = null, Func<byte, bool>? advanceMotion = null,
+    Action<RoomSceneEffect, ushort>? applyRoomEffect = null)
 {
     private int _instruction;
     private int _elapsed;
@@ -165,6 +189,20 @@ public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>?
                     if (applyEffect is null)
                         throw new InvalidOperationException("The event host does not support scene effects.");
                     applyEffect(command.Effect, (byte)command.Value);
+                    _instruction++;
+                    continue;
+                case SceneOp.ApplyRoomEffect:
+                    if (applyRoomEffect is null)
+                        throw new InvalidOperationException("The event host does not support room effects.");
+                    applyRoomEffect(command.RoomEffect, command.Value);
+                    _instruction++;
+                    continue;
+                case SceneOp.EndIfRoomFlags:
+                    if ((roomFlags & command.Value) != 0)
+                    {
+                        Complete = true;
+                        return;
+                    }
                     _instruction++;
                     continue;
                 case SceneOp.BranchOnEnemyCount:

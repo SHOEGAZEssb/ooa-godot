@@ -1,0 +1,81 @@
+using Oracle.Core;
+
+namespace Oracle.Import;
+
+/// <summary>Translate the supported common dungeon opcodes rather than encoding a script per room.</summary>
+internal static class CompiledDungeonScripts
+{
+    internal static DungeonScriptCatalog Import(byte[] rom, Game game)
+    {
+        var (bank, drop, reveal) = game switch
+        {
+            Game.Ages => (0x0c, 0x4683, 0x4689),
+            Game.Seasons => (0x0b, 0x466c, 0x4672),
+            _ => throw new ArgumentOutOfRangeException(nameof(game)),
+        };
+        return new(game, new Dictionary<byte, SceneProgram>
+        {
+            [1] = Decode(rom, bank, drop),
+            [2] = Decode(rom, bank, reveal),
+        });
+    }
+
+    private static SceneProgram Decode(byte[] rom, int bank, int address)
+    {
+        ReadOnlySpan<byte> delays = [1, 4, 8, 10, 15, 20, 30, 40, 60, 90, 120, 180, 240];
+        var program = new List<SceneInstruction>();
+        byte Read()
+        {
+            if (address >= 0x8000)
+                throw new InvalidDataException("Dungeon script exceeded its ROM bank.");
+            return rom[(bank - 1) * 0x4000 + address++];
+        }
+        void Apply(RoomSceneEffect effect, ushort value = 0, bool yield = false)
+        {
+            program.Add(new(SceneOp.ApplyRoomEffect, Value: value, RoomEffect: effect));
+            if (yield)
+                program.Add(new(SceneOp.Yield));
+        }
+
+        for (var budget = 32; budget > 0; budget--)
+        {
+            var opcode = Read();
+            switch (opcode)
+            {
+                case 0:
+                    program.Add(new(SceneOp.End));
+                    return new(program.ToArray());
+                case 0x80 when Read() == 0xff:
+                    Apply(RoomSceneEffect.IncrementState, yield: true);
+                    break;
+                case 0x8d:
+                    Apply(RoomSceneEffect.SetCollisionRadii, (ushort)((Read() << 8) | Read()));
+                    break;
+                case 0xcd:
+                    program.Add(new(SceneOp.EndIfRoomFlags, Value: 0x20));
+                    break;
+                case 0xd2:
+                    program.Add(new(SceneOp.AwaitEnemyCount, Value: 0));
+                    break;
+                case 0xdd:
+                    Apply(RoomSceneEffect.SpawnTreasure, (ushort)((Read() << 8) | Read()), yield: true);
+                    break;
+                case 0xe2:
+                    Apply(RoomSceneEffect.SpawnPuff, yield: true);
+                    break;
+                case 0xe3:
+                    Apply(RoomSceneEffect.PlaySound, Read(), yield: true);
+                    break;
+                case 0xe8:
+                    Apply(RoomSceneEffect.SetTile, Read());
+                    break;
+                case >= 0xf0 and <= 0xfc:
+                    program.Add(new(SceneOp.WaitFrames, Value: delays[opcode - 0xf0]));
+                    break;
+                default:
+                    throw new InvalidDataException($"Unsupported dungeon script opcode ${opcode:x2}.");
+            }
+        }
+        throw new InvalidDataException("Unterminated shared dungeon script.");
+    }
+}
