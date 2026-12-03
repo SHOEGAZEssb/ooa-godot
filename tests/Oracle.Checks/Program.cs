@@ -57,17 +57,23 @@ var checks = new List<(string Name, Action Run)>
 if (flags.Contains("--link-walk"))
 {
     var capture = File.ReadAllBytes(Path.Combine(args[0], "seasons.orlw"));
-    checks.Add(("All 52 Seasons walking poses match native PPU pixels and transparency", () =>
+    checks.Add(("All 104 Seasons walking and wall-push poses match native PPU pixels", () =>
     {
         using var stream = new MemoryStream(capture, writable: false);
         var sprite = LinkWalkSprite.Read(stream);
         Equal(13, sprite.FrameCount);
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        for (var direction = 0; direction < 4; direction++)
-        for (var frame = 0; frame < sprite.FrameCount; frame++)
-            hash.AppendData(sprite.RenderRgba(direction, frame));
-        Equal("b51f8a22345f1717b27c27694baf30f7e96be31f46835fee91a9bc0e2ad0993d",
-            Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant());
+        foreach (var (pushing, digest) in new[]
+        {
+            (false, "b51f8a22345f1717b27c27694baf30f7e96be31f46835fee91a9bc0e2ad0993d"),
+            (true, "a66520879fce5a2719a0723d0df48381f6930ba39e12a2f8da7b5ff857115754"),
+        })
+        {
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            for (var direction = 0; direction < 4; direction++)
+            for (var frame = 0; frame < sprite.FrameCount; frame++)
+                hash.AppendData(sprite.RenderRgba(direction, frame, pushing));
+            Equal(digest, Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant());
+        }
     }));
     checks.Add(("Native facing, animation loops, stops and scroll freeze match over 181 ticks", () =>
     {
@@ -87,6 +93,56 @@ if (flags.Contains("--link-walk"))
             actual.Add((byte)pose.Frame);
         }
         Equal("9f2bca4a2d323469d2cc56a820a4377088ff10b77b772c3bd67475f68bc25a7b",
+            Convert.ToHexString(SHA256.HashData(actual.ToArray())).ToLowerInvariant());
+    }));
+    checks.Add(("Wall-push selection matches all 320 native paired and single probe cases", () =>
+    {
+        using var stream = new MemoryStream(capture, writable: false);
+        var sprite = LinkWalkSprite.Read(stream);
+        (byte First, byte Second)[] masks = [(0x80, 0x40), (1, 2), (0x10, 0x20), (4, 8)];
+        var actual = new List<byte>();
+        for (var facing = 0; facing < 4; facing++)
+        {
+            var (first, second) = masks[facing];
+            var pose = new LinkWalkPose(sprite, facing);
+            foreach (var walls in new byte[] { 0, first, second, (byte)(first | second), 0xff })
+            for (var keys = 0; keys < 16; keys++)
+            {
+                pose.Tick(0xff, scrolling: false, (DPad)(keys << 4), walls);
+                actual.Add(pose.Pushing ? (byte)pose.Direction : (byte)0xff);
+            }
+        }
+        Equal("94ab8a7e5735e2ad7eea1d3c9349258fb377db2a1406328e048c7e489fcd2b49",
+            Convert.ToHexString(SHA256.HashData(actual.ToArray())).ToLowerInvariant());
+    }));
+    checks.Add(("Temple wall approach, hold, release, slide, and retreat match 73 native ticks", () =>
+    {
+        using var stream = new MemoryStream(capture, writable: false);
+        var pose = new LinkWalkPose(LinkWalkSprite.Read(stream), direction: 1);
+        var directory = args[0];
+        var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(directory, "seasons.orad")), Game.Seasons);
+        using var walking = File.OpenRead(Path.Combine(directory, "seasons.orwk"));
+        using var west = File.OpenRead(Path.Combine(directory, "seasons-collision-0.orcl"));
+        using var east = File.OpenRead(Path.Combine(directory, "seasons-collision-8.orcl"));
+        var walk = new TempleWalk(GroundWalking.Read(walking, Game.Seasons),
+            RoomCollision.Read(west, Game.Seasons, catalog.TempleRemains(Season.Spring, lava: false)),
+            RoomCollision.Read(east, Game.Seasons, catalog.TempleRemainsEast()));
+        (DPad Buttons, int Ticks)[] input =
+        [
+            (DPad.Up, 35), (DPad.None, 3), (DPad.Up | DPad.Left, 12), (DPad.Up, 15), (DPad.Down, 8),
+        ];
+        var actual = new List<byte>();
+        foreach (var (buttons, ticks) in input)
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            var scrolling = walk.Scrolling.HasValue;
+            walk.Tick(buttons);
+            pose.Tick(walk.AngleFor(buttons), scrolling, buttons, walk.AdjacentWalls);
+            var (x, y) = walk.Position;
+            actual.AddRange([(byte)y, (byte)(y >> 8), (byte)x, (byte)(x >> 8), walk.AdjacentWalls,
+                (byte)pose.Direction, (byte)pose.Frame, pose.Pushing ? (byte)pose.Direction : (byte)0xff]);
+        }
+        Equal("c760265fdcf52cc072294c882961f5f12ac5106ac2cb9d0b45ac93880a7fb5a0",
             Convert.ToHexString(SHA256.HashData(actual.ToArray())).ToLowerInvariant());
     }));
     checks.Add(("Link walk rejects wrong identity, invalid OAM and malformed length", () =>

@@ -25,13 +25,13 @@ public partial class TempleCrossingProbe : Node2D
     {
         (_walk, _left, _right, _replay, _check) = (walk, left, right, replay, check);
         _pose = new LinkWalkPose(sprite, direction: 1);
-        _poses = new Texture2D[4, sprite.FrameCount];
-        for (var direction = 0; direction < 4; direction++)
+        _poses = new Texture2D[8, sprite.FrameCount];
+        for (var sequence = 0; sequence < 8; sequence++)
         for (var frame = 0; frame < sprite.FrameCount; frame++)
         {
             using var image = Image.CreateFromData(LinkWalkSprite.Size, LinkWalkSprite.Size,
-                false, Image.Format.Rgba8, sprite.RenderRgba(direction, frame));
-            _poses[direction, frame] = ImageTexture.CreateFromImage(image);
+                false, Image.Format.Rgba8, sprite.RenderRgba(sequence % 4, frame, pushing: sequence >= 4));
+            _poses[sequence, frame] = ImageTexture.CreateFromImage(image);
         }
     }
 
@@ -63,8 +63,12 @@ public partial class TempleCrossingProbe : Node2D
                 buttons |= button;
 
         var crossings = _walk.CompletedCrossings;
-        _pose.Tick(_walk.AngleFor(buttons), _walk.Scrolling is not null);
+        var scrolling = _walk.Scrolling is not null;
+        var wasPushing = _pose.Pushing;
         _walk.Tick(buttons);
+        _pose.Tick(_walk.AngleFor(buttons), scrolling, buttons, _walk.AdjacentWalls);
+        if (wasPushing != _pose.Pushing)
+            GD.Print($"TEMPLE_PUSH pushing={_pose.Pushing} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4}");
         if (_walk.CompletedCrossings != crossings)
             GD.Print($"TEMPLE_ARRIVAL room=$00{_walk.Room:x2} crossings={_walk.CompletedCrossings}");
         QueueRedraw();
@@ -98,13 +102,14 @@ public partial class TempleCrossingProbe : Node2D
                 new Rect2(0, 0, scroll, height));
 
         var pixel = new Vector2(_walk.WorldX - scroll, _walk.Position.Y >> 8);
-        var sprite = _poses[_pose.Direction, _pose.Frame];
+        var sprite = _poses[(_pose.Pushing ? 4 : 0) + _pose.Direction, _pose.Frame];
         var spriteRect = new Rect2(pixel - Vector2.One * LinkWalkSprite.Anchor, sprite.GetSize());
         var visible = spriteRect.Intersection(new Rect2(0, 0, width, height));
         if (visible.HasArea())
             DrawTextureRectRegion(sprite, visible, new Rect2(visible.Position - spriteRect.Position, visible.Size));
 
         var label = _walk.Scrolling is { } direction ? $"Crossing {direction.ToString().ToLowerInvariant()}"
+            : _pose.Pushing ? "Pushing against the wall"
             : _walk.CompletedCrossings == 0 ? "Arrow keys / D-pad • cross the east edge"
             : $"Crossings: {_walk.CompletedCrossings} • x=${_walk.Position.X:x4}, y=${_walk.Position.Y:x4}";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"Seasons • Temple Remains • $00{_walk.Room:x2}", fontSize: 12);

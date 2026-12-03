@@ -116,3 +116,21 @@ copying any retail game maps into tests.
 The Godot probe is a headless integration check of the same wall sequence.
 It calls the core exactly once per fixed 60 Hz update. It is not a playable
 control loop and does not change saves.
+
+
+## Ordinary Link sprite and wall-pushing
+
+The version 2 `ORLW` pack holds palette zero and eight sequences: four
+facings each for ordinary walking and wall-pushing. Each sequence stores
+two native OAM entries and four VRAM tiles per animation step, with its step
+duration and loop start. The renderer decodes the pair as 8×16 CGB objects,
+honors tile flips and leaves color zero transparent. The sprite crop excludes
+the original 16-pixel HUD.
+
+`LinkWalkPose` uses one clock for both sets. Movement samples the wall mask
+before moving; the sprite choice uses that mask together with Link's new
+facing and held input. The original sprite loader requires both probes for
+that side, not simply a blocked axis. A diagonal can therefore keep the
+push pose while sliding. A screen transition pauses the ordinary animation
+clock and skips pushing. Nothing here moves interactable blocks or draws
+multiple actors in native OAM order.

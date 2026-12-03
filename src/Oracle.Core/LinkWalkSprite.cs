@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 
 namespace Oracle.Core;
 
-/// <summary>Four directions of unencumbered Seasons Link, captured from the native OAM and VRAM.</summary>
+/// <summary>Walk and wall-push poses of unencumbered Seasons Link, captured from the native OAM and VRAM.</summary>
 public sealed class LinkWalkSprite
 {
     public const int Size = 24;
@@ -10,11 +10,11 @@ public sealed class LinkWalkSprite
     private const int PoseBytes = 1 + 8 + 64;
 
     private readonly byte[][][] _poses;
-    private readonly int[] _loops;
+    private readonly int _loopStart;
     private readonly byte[] _palette;
 
-    private LinkWalkSprite(byte[][][] poses, int[] loops, byte[] palette)
-        => (_poses, _loops, _palette) = (poses, loops, palette);
+    private LinkWalkSprite(byte[][][] poses, int loopStart, byte[] palette)
+        => (_poses, _loopStart, _palette) = (poses, loopStart, palette);
 
     public static LinkWalkSprite Read(Stream source)
     {
@@ -22,20 +22,23 @@ public sealed class LinkWalkSprite
         try
         {
             if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORLW"u8) ||
-                reader.ReadByte() != 1 || reader.ReadByte() != (byte)Game.Seasons)
+                reader.ReadByte() != 2 || reader.ReadByte() != (byte)Game.Seasons)
                 throw new InvalidDataException("Not a Seasons Link walk capture.");
 
             var palette = reader.ReadBytes(8);
-            var poses = new byte[4][][];
-            var loops = new int[4];
-            for (var direction = 0; direction < poses.Length; direction++)
+            var poses = new byte[8][][];
+            var loopStart = 0;
+            for (var sequence = 0; sequence < poses.Length; sequence++)
             {
                 var count = reader.ReadByte();
-                loops[direction] = reader.ReadByte();
-                if (count is 0 or > 16 || loops[direction] >= count)
+                var loop = reader.ReadByte();
+                if (sequence == 0)
+                    loopStart = loop;
+                if (count is 0 or > 16 || loop >= count ||
+                    (sequence > 0 && (count != poses[0].Length || loop != loopStart)))
                     throw new InvalidDataException("Invalid Link walk sequence.");
 
-                poses[direction] = new byte[count][];
+                poses[sequence] = new byte[count][];
                 for (var frame = 0; frame < count; frame++)
                 {
                     var bytes = reader.ReadBytes(PoseBytes);
@@ -48,16 +51,15 @@ public sealed class LinkWalkSprite
                             (bytes[offset + 3] & ~0x60) != 8)
                             throw new InvalidDataException("Unsupported Link walk hardware sprite.");
 
-                    poses[direction][frame] = bytes;
-                    if (direction > 0 && (count != poses[0].Length || loops[direction] != loops[0] ||
-                                          bytes[0] != poses[0][frame][0]))
-                        throw new InvalidDataException("Link walk timing must agree across directions.");
+                    poses[sequence][frame] = bytes;
+                    if (sequence > 0 && bytes[0] != poses[0][frame][0])
+                        throw new InvalidDataException("Link walk timing must agree across sequences.");
                 }
             }
 
             if (source.ReadByte() != -1)
                 throw new InvalidDataException("Unexpected bytes after the Link walk capture.");
-            return new LinkWalkSprite(poses, loops, palette);
+            return new LinkWalkSprite(poses, loopStart, palette);
         }
         catch (EndOfStreamException error)
         {
@@ -66,13 +68,13 @@ public sealed class LinkWalkSprite
     }
 
     public int FrameCount => _poses[0].Length;
-    internal int LoopStart => _loops[0];
+    internal int LoopStart => _loopStart;
     internal int Duration(int frame) => _poses[0][frame][0];
 
     /// <summary>Decode the two 8×16 CGB sprites into one transparent playfield-relative image.</summary>
-    public byte[] RenderRgba(int direction, int frame)
+    public byte[] RenderRgba(int direction, int frame, bool pushing = false)
     {
-        var pose = _poses[direction][frame];
+        var pose = _poses[(pushing ? 4 : 0) + direction][frame];
         var pixels = new byte[Size * Size * 4];
         // At equal priority the lower OAM entry wins; draw it last.
         for (var entry = 5; entry >= 1; entry -= 4)
@@ -112,10 +114,12 @@ public sealed class LinkWalkPose(LinkWalkSprite sprite, int direction)
 
     public int Direction { get; private set; } = direction;
     public int Frame { get; private set; }
+    public bool Pushing { get; private set; }
 
     /// <summary>Update before the frame's draw, using the same game angle as ground movement.</summary>
-    public void Tick(byte angle, bool scrolling)
+    public void Tick(byte angle, bool scrolling, DPad buttons = DPad.None, byte adjacentWalls = 0)
     {
+        Pushing = false;
         if (scrolling)
             return;
 
@@ -123,20 +127,33 @@ public sealed class LinkWalkPose(LinkWalkSprite sprite, int direction)
         {
             Frame = 0;
             _remaining = sprite.Duration(0);
-            return;
         }
-
-        if (--_remaining == 0)
+        else
         {
-            Frame++;
-            if (Frame == sprite.FrameCount)
-                Frame = sprite.LoopStart;
-            _remaining = sprite.Duration(Frame);
+            if (--_remaining == 0)
+            {
+                Frame++;
+                if (Frame == sprite.FrameCount)
+                    Frame = sprite.LoopStart;
+                _remaining = sprite.Duration(Frame);
+            }
+
+            var octant = (angle & 0x1c) >> 2;
+            var facing = octant >> 1;
+            if ((octant & 1) == 0 || ((facing - Direction + 1) & 2) != 0)
+                Direction = facing;
         }
 
-        var octant = (angle & 0x1c) >> 2;
-        var facing = octant >> 1;
-        if ((octant & 1) == 0 || ((facing - Direction + 1) & 2) != 0)
-            Direction = facing;
+        // The native frame loader reads the pre-move probe mask but the new
+        // facing. Both probes in that direction and its held key are required.
+        var (key, mask) = Direction switch
+        {
+            0 => (DPad.Up, 0xc0),
+            1 => (DPad.Right, 0x03),
+            2 => (DPad.Down, 0x30),
+            3 => (DPad.Left, 0x0c),
+            _ => throw new InvalidOperationException("Invalid Link facing."),
+        };
+        Pushing = (buttons & key) != 0 && (adjacentWalls & mask) == mask;
     }
 }

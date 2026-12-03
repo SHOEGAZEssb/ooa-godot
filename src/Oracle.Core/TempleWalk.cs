@@ -14,6 +14,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
     public byte Room { get; private set; } = WestRoom;
     public WalkingPosition Position { get; private set; } = new(0x9680, 0x3880);
     public ScreenEdge? Scrolling => _scroll;
+    public byte AdjacentWalls { get; private set; }
     public byte AngleFor(DPad buttons) => walking.AngleFor(buttons);
     public int CompletedCrossings { get; private set; }
     public int CameraX => _scroll is null ? RoomOrigin : _frame.CameraX;
@@ -40,12 +41,13 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
             return;
         }
 
+        var collision = (Room == WestRoom ? west : east).Tiles;
+        AdjacentWalls = walking.ScanWalls(Position, collision);
         var angle = AngleFor(buttons);
         if ((angle & 0x80) != 0)
             return;
 
-        var collision = (Room == WestRoom ? west : east).Tiles;
-        var moved = walking.Step(Position, angle, collision);
+        var moved = walking.StepWithMask(Position, angle, AdjacentWalls);
         var edge = RoomBoundary.Check(Game.Seasons, Room, large: false, outdoors: true, moved.Position, angle, delay: 0);
         if (!GroundWalking.IsOrdinaryGround(edge.Position, collision))
             return;

@@ -116,9 +116,11 @@ Forced transitions, water/ledge rules and scrolling remain separate work.
 
 Generate the background/collision captures and the Seasons Link walk pack.
 In the preview, hold right to leave Seasons room `$0014`, then hold left in
-`$0015` to return. Arrow keys and the controller D-pad are supported. The preview shows native ordinary Link idle and walk poses. Other exits,
-special terrain, pushing, items, other actors and non-spring variants are not
-implemented here.
+`$0015` to return. Arrow keys and the controller D-pad are supported. The
+preview shows native ordinary Link idle, walking and wall-pushing poses.
+Hold up from the initial position to push against the north wall. Other exits,
+special terrain, movable blocks, items, other actors and non-spring variants
+are not implemented here.
 
 ```sh
 python3 tools/capture_link_walk.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
@@ -133,6 +135,6 @@ by the same input path. Native tests exercise both walking approaches and
 47 scroll updates each way. They do not execute the full cutscene/object pass,
 or compare live palette transitions.
 
-The sprite checks compare 52 poses against the native PPU and 181 facing,
-walking, idle and scrolling ticks against the original routines. Only the
-two-room spring preview uses the new sprite.
+Sprite checks compare 104 poses against the native PPU, plus facing and
+movement traces, single- versus paired-wall probes, release and diagonal
+sliding. Only the two-room spring preview uses these sprites.

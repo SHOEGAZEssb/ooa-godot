@@ -1,4 +1,4 @@
-"""Generate ordinary Link walking poses with the original Seasons sprite routines."""
+"""Generate ordinary Link walking and wall-pushing poses with the original Seasons sprite routines."""
 
 import argparse
 from hashlib import md5, sha256
@@ -114,6 +114,9 @@ def capture(rom, symbols):
             ("loadScreenMusicAndSetRoomPack", 0),
             ("loadTilesetData", 0),
             ("loadTilesetGraphics", 0),
+            ("loadTilesetAndRoomLayout", 0),
+            ("loadRoomCollisions", 0),
+            ("generateVramTilesWithRoomChanges", 0),
             ("specialObjectSetOamVariables", 0), boot=True)
         memory[1, LINK] = 1
         set_link("yh", CENTER)
@@ -123,35 +126,36 @@ def capture(rom, symbols):
         palette = bytes(memory[bank, palette_at:palette_at + 8])
         if not any(palette):
             raise RuntimeError("The native palette is empty.")
-        reference = sha256()
-        # Capture a whole native cycle, stopping only on a repeated animation
-        # pointer and counter, not on equal-looking frames.
+        # Capture the base and forced-push graphics using the same clock. The
+        # real-input trace below verifies when the ROM selects each set.
         frames = []
-        for direction in range(4):
-            set_link("direction", direction)
-            run(("animateLinkStanding", 0))
-            seen = {}
-            direction_frames = []
-            for _ in range(16):
-                pointer = read_link("animPointer", 2)
-                if pointer in seen:
-                    break
-                seen[pointer] = len(direction_frames)
-                duration = read_link("animCounter")[0]
-                pose = frame()
-                direction_frames.append(bytes((duration,)) + pose)
-                rgba = ppu_pose(palette)
-                if not any(rgba) or rgba[:4] != bytes(4):
-                    raise RuntimeError("Native sprite did not render on the expected background.")
-                reference.update(rgba)
-                for _ in range(duration):
-                    run(("animateLinkWalking", 0))
-            else:
-                raise RuntimeError("Native walking animation did not loop.")
-            print(f"Direction {direction}: {len(direction_frames)} frames, loops to {seen[pointer]}")
-            frames.append((seen[pointer], direction_frames))
-        print(f"Native PPU RGBA SHA-256: {reference.hexdigest()}")
+        for pushing in (False, True):
+            write("wForceLinkPushAnimation", int(pushing))
+            reference = sha256()
+            for direction in range(4):
+                set_link("direction", direction)
+                run(("animateLinkStanding", 0))
+                seen = {}
+                direction_frames = []
+                for _ in range(16):
+                    pointer = read_link("animPointer", 2)
+                    if pointer in seen:
+                        break
+                    seen[pointer] = len(direction_frames)
+                    duration = read_link("animCounter")[0]
+                    direction_frames.append(bytes((duration,)) + frame())
+                    rgba = ppu_pose(palette)
+                    if not any(rgba) or rgba[:4] != bytes(4):
+                        raise RuntimeError("Native sprite did not render on the expected background.")
+                    reference.update(rgba)
+                    for _ in range(duration):
+                        run(("animateLinkWalking", 0))
+                else:
+                    raise RuntimeError("Native walking animation did not loop.")
+                frames.append((seen[pointer], direction_frames))
+            print(f"Native {'push' if pushing else 'walk'} PPU RGBA SHA-256: {reference.hexdigest()}")
 
+        write("wForceLinkPushAnimation", 0)
         set_link("direction", 1)
         run(("animateLinkStanding", 0))
         motion = bytearray()
@@ -167,7 +171,39 @@ def capture(rom, symbols):
                         ("updateLinkDirectionFromAngle", 0))
                 motion.extend((read_link("direction")[0], seen[read_link("animPointer", 2)]))
         print(f"Native facing/animation: {len(motion) // 2} ticks, SHA-256: {sha256(motion).hexdigest()}")
-        return b"ORLW" + bytes((1, 2)) + palette + b"".join(
+        # Start from the Godot preview spawn and walk up towards the north wall.
+        set_link("direction", 1)
+        set_link("state", 1)
+        set_link("health", 12)
+        write("wLinkHealth", 12)
+        write("wLinkMaxHealth", 12)
+        for field, value in (("y", 0x80), ("yh", 0x38), ("x", 0x80), ("xh", 0x96)):
+            set_link(field, value)
+        write("wScrollMode", 1)
+        run(("animateLinkStanding", 0))
+        motion = bytearray()
+        for buttons, ticks in ((0x40, 35), (0, 3), (0x60, 12), (0x40, 15), (0x80, 8)):
+            for _ in range(ticks):
+                write("wKeysPressed", buttons)
+                run(("updateSpecialObjects", 0), ("loadLinkAndCompanionAnimationFrame", 0))
+                values = read_link("y", 4) + read_link("adjacentWallsBitset") + bytes((
+                    read_link("direction")[0], seen[read_link("animPointer", 2)],
+                    memory[labels["wLinkPushingDirection"][1]]))
+                motion.extend(values)
+        print(f"Native wall input: {len(motion) // 8} ticks, SHA-256: {sha256(motion).hexdigest()}")
+        # Check both probes separately, both together, and unrelated wall
+        # bits for every possible held-key combination in each facing.
+        probes = bytearray()
+        for direction, (first, second) in enumerate(((0x80, 0x40), (1, 2), (0x10, 0x20), (4, 8))):
+            set_link("direction", direction)
+            for mask in (0, first, second, first | second, 0xff):
+                set_link("adjacentWallsBitset", mask)
+                for keys in range(16):
+                    write("wGameKeysPressed", keys << 4)
+                    run(("loadLinkAndCompanionAnimationFrame", 0))
+                    probes.append(memory[labels["wLinkPushingDirection"][1]])
+        print(f"Native push selection: {len(probes)} cases, SHA-256: {sha256(probes).hexdigest()}")
+        return b"ORLW" + bytes((2, 2)) + palette + b"".join(
             bytes((len(poses), loop)) + b"".join(poses) for loop, poses in frames)
     finally:
         emulator.stop(save=False)
