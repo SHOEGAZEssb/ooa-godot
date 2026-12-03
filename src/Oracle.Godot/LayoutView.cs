@@ -706,6 +706,9 @@ public partial class LayoutView : Node2D
             var walkLogical = args.Contains("--play-room");
             var assembled = walkLogical || args.Contains("--atlas");
             var actors = args.Contains("--room-actors");
+            var fixtureSword = args.Contains("--fixture-sword");
+            if (fixtureSword && !actors)
+                throw new ArgumentException("Use --fixture-sword with --room-actors.");
             if (actors && !walkLogical)
                 throw new ArgumentException("Use --room-actors with --play-room.");
             byte? spawnTile = null;
@@ -762,6 +765,12 @@ public partial class LayoutView : Node2D
 
                             static (byte[][], BodyContact) AgesActors(KeeseArtwork capture) => (capture.Poses, capture.Contact);
                             static (byte[][], BodyContact) SeasonsActors(FixedKeeseCapture capture) => (capture.Poses, capture.Contact);
+                        }
+                        if (fixtureSword)
+                        {
+                            using var sword = OpenPack($"{gameName}-link-swing", "orsw");
+                            using var smoke = OpenPack(_game == Game.Ages ? "ages-enemy-defeat" : "seasons-temple-defeat", "ordp");
+                            play.EquipFixtureSword(LinkSwordArtwork.Read(sword, _game), DeathPuffArtwork.Read(smoke, _game));
                         }
                         AddChild(play);
                         if (args.Contains("--check"))

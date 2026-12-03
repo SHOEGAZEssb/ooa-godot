@@ -17,6 +17,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private int _frame;
     private Func<LogicalRoomGround, ScreenEdge?, RoomEnemyActors>? _admitEnemies;
     private BodyContact _enemyBody;
+    private LinkSwordArtwork? _swordArtwork;
 
     public LogicalRoomGround Room { get; private set; } = initial;
     public WalkingPosition Position { get; private set; } = start;
@@ -27,6 +28,10 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public SmallRoomScrollFrame ScrollFrame { get; private set; }
 
     public LinkVitality Vitality { get; } = new();
+    public ItemInventory Inventory { get; } = new();
+    public LinkSwordSwing Sword { get; } = new();
+    public int Facing { get; private set; } = 2;
+    public int Frame => _frame;
     public RoomEnemyActors? Enemies { get; private set; }
 
     /// <summary>Attach the room's supported enemies and the native body-contact profile.</summary>
@@ -37,11 +42,23 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         Enemies = factory(Room, incoming);
     }
 
-    public void Tick(DPad buttons)
+    public void EnableSword(LinkSwordArtwork artwork, int initialFacing = 2)
+    {
+        if ((uint)initialFacing > 3)
+            throw new ArgumentOutOfRangeException(nameof(initialFacing));
+        (_swordArtwork, Facing) = (artwork, initialFacing);
+    }
+
+    public void Tick(DPad buttons, ItemButtons items = ItemButtons.None)
     {
         PoseAngle = walking.AngleFor(buttons);
         var frame = _frame++;
         Vitality.BeginTick(applyQueuedDamage: _transition is null);
+        var swordAvailable = _swordArtwork is not null && Inventory.Level(InventoryItem.Sword) == 1 &&
+            Vitality.Health > 0 && _transition is null;
+        var started = Sword.Tick(Inventory.IsHeld(InventoryItem.Sword, items), swordAvailable, Vitality.Knockback == 0);
+        if (_transition is null && (started || !Sword.Active) && Vitality.Knockback == 0)
+            Facing = LinkWalkPose.FacingFromAngle(Facing, PoseAngle);
         if (_transition is { } active)
         {
             ScrollFrame = SmallRoomScroll.AtTick(active.Start, ++_scrollTick, active.Direction);
@@ -68,6 +85,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             }
         }
 
+        if (Sword.Active && !started)
+            PoseAngle = 0xff;
         if (Vitality.Health > 0)
             MoveOnGround();
         if (_transition is null)
@@ -77,6 +96,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private void TickEnemies(int frame)
     {
         Enemies?.Tick(frame);
+        if (Sword.Active && _swordArtwork is { } artwork)
+            Enemies?.TrySword(artwork.BladeAt(Position, Facing, Sword.Phase), Position, _enemyBody);
         Enemies?.TryContact(_enemyBody, Vitality, Position);
     }
 

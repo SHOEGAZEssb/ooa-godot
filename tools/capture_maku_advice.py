@@ -339,8 +339,45 @@ def capture(rom, symbols, scene, return_only=False):
                 contact.extend(link[10:14] + bytes((memory[labels["wLinkHealth"][1]], link[0x25])) + link[0x2b:0x2e])
         print("Native Seasons Keese contact:", profile.hex(), sha256(contact).hexdigest(),
               "hit", contact[:9].hex(), "miss", contact[18*9:19*9].hex())
-        return (b"ORFK\x02" + seed + bytes((len(slots),)) + struct.pack("<H", len(trace) // (2 + 9 * len(slots))) +
-                art + trace + profile + contact)
+        contact_start.seek(0)
+        emulator.load_state(contact_start)
+        for slot in slots:
+            if slot != slots[2]:
+                memory[1, slot:slot + 0x40] = [0] * 0x40
+        write("wNumEnemies", 1)
+        write("wSwordLevel", 1)
+        write("wInventoryB", 5)
+        write("wLinkHealth", 12)
+        write("wLinkMaxHealth", 12)
+        write("wActiveRing", 0xff)
+        write("wLinkObjectIndex", LINK >> 8)
+        memory[1, LINK] = 1
+        memory[1, LINK+4:LINK+6] = [1, 0]
+        memory[1, LINK+8] = 0
+        memory[1, LINK+10:LINK+14] = [0x80, 0x28, 0x80, 0x48]
+        memory[1, LINK+0x24] = 0x80
+        memory[1, LINK+0x26:LINK+0x28] = [6, 6]
+        defeat, smoke_poses = bytearray(), {}
+        for tick in range(60):
+            write("wFrameCounter", tick)
+            write("wKeysPressed", 2 if tick == 0 else 0)
+            run(("updateSpecialObjects", 0), ("updateItems", 0), ("setEnemyTargetToLinkPosition", 0),
+                ("updateEnemies", 0), ("updateParts", 0), ("loadLinkAndCompanionAnimationFrame", 0),
+                ("updateItemsPost", 0), ("checkEnemyAndPartCollisionsIfTextInactive", 0))
+            actor = bytes(memory[1, slots[2]:slots[2]+0x40])
+            puff = next((p for p in range(0xd0c0,0xe000,0x100) if memory[1,p] and memory[1,p+1] == 2), None)
+            frame = 0xff
+            if puff is not None:
+                pointer = bytes(memory[1,puff+0x22:puff+0x24])
+                frame = smoke_poses.setdefault(pointer, len(smoke_poses))
+            defeat.extend(bytes((int(actor[0] != 0),)) + actor[10:14] +
+                          bytes((actor[0x29], actor[0x2b], actor[0x2c], actor[0x2d],
+                                 memory[labels["wNumEnemies"][1]], frame)))
+        if len(smoke_poses) != 7 or memory[labels["wNumEnemies"][1]] != 0:
+            raise RuntimeError("The original sword fixture didn't produce the full enemy defeat.")
+        print("Native Seasons Keese defeat:", sha256(defeat).hexdigest())
+        return (b"ORFK\x03" + seed + bytes((len(slots),)) + struct.pack("<H", len(trace) // (2 + 9 * len(slots))) +
+                art + trace + profile + contact + defeat)
 
 
     def sword_return_presentation():

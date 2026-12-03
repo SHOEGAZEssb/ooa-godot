@@ -22,6 +22,10 @@ public partial class LogicalRoomWalkPreview : Node2D
     private bool _moved;
     private readonly OracleRandom _roomRandom = new(0x715a);
     private Texture2D[] _keesePoses = [];
+    private Texture2D[,]? _swordPoses;
+    private Texture2D[,]? _smokePoses;
+    private static readonly StringName ItemA = "logical_item_a";
+    private static readonly StringName ItemB = "logical_item_b";
 
 
     internal void Initialize(Game game, LogicalRoomVisual initial, Func<LayoutAddress, LogicalRoomVisual?> admit,
@@ -58,6 +62,38 @@ public partial class LogicalRoomWalkPreview : Node2D
                 GD.Print($"LOGICAL_ROOM_KEESE {_game} {room.Address} count={flock.Actors.Count}");
             return enemies;
         }, body, ScreenEdge.Up); // preview starts as if arriving from the south
+    }
+
+    internal void EquipFixtureSword(LinkSwordArtwork sword, DeathPuffArtwork smoke)
+    {
+        _walk.EnableSword(sword, initialFacing: 0);
+        _walk.Inventory.Grant(InventoryItem.Sword, 1);
+        _pose.Reset(_walk.Facing);
+        Bind(ItemA, Key.Z, JoyButton.A);
+        Bind(ItemB, Key.X, JoyButton.B);
+        _swordPoses = new Texture2D[4, 4];
+        for (var direction = 0; direction < 4; direction++)
+        for (var phase = 0; phase < 4; phase++)
+            _swordPoses[direction, phase] = Texture(sword.RenderRgba(direction, phase), LinkSwordArtwork.Size);
+        _smokePoses = new Texture2D[DeathPuffArtwork.FrameCount, 2];
+        for (var frame = 0; frame < DeathPuffArtwork.FrameCount; frame++)
+        for (var palette = 0; palette < 2; palette++)
+            _smokePoses[frame, palette] = Texture(smoke.RenderRgba(frame, palette), DeathPuffArtwork.Size);
+
+        static void Bind(StringName action, Key key, JoyButton joy)
+        {
+            if (InputMap.HasAction(action))
+                return;
+            InputMap.AddAction(action);
+            InputMap.ActionAddEvent(action, new InputEventKey { PhysicalKeycode = key });
+            InputMap.ActionAddEvent(action, new InputEventJoypadButton { ButtonIndex = joy });
+        }
+
+        static Texture2D Texture(byte[] pixels, int size)
+        {
+            using var image = Image.CreateFromData(size, size, false, Image.Format.Rgba8, pixels);
+            return ImageTexture.CreateFromImage(image);
+        }
     }
 
     private static WalkingPosition PositionAt(LogicalRoomVisual room, byte tile)
@@ -98,7 +134,17 @@ public partial class LogicalRoomWalkPreview : Node2D
         var health = _walk.Vitality.Health;
         var incoming = _walk.Scrolling;
         var alreadyScrolling = incoming is not null;
-        _walk.Tick(buttons);
+        var alive = _walk.Enemies?.Keese?.Actors.Count(actor => actor.Health > 0);
+        var count = _walk.Enemies?.EnemyCount;
+        var items = _swordPoses is null ? ItemButtons.None
+            : (Input.IsActionPressed(ItemA) ? ItemButtons.A : ItemButtons.None)
+                | (Input.IsActionPressed(ItemB) ? ItemButtons.B : ItemButtons.None);
+        _walk.Tick(buttons, items);
+        if (alive is int healthy && _walk.Enemies?.Keese is { } flock &&
+            flock.Actors.Count(actor => actor.Health > 0) < healthy && room == _walk.Room.Address)
+            GD.Print($"LOGICAL_ROOM_SWORD_HIT {_game} {room}");
+        if (_walk.Enemies?.EnemyCount is int after && count is int before && after < before && room == _walk.Room.Address)
+            GD.Print($"LOGICAL_ROOM_ENEMY_DEFEATED {_game} {room} count={after}");
         if (!alreadyScrolling && _walk.Scrolling is { } direction)
             GD.Print($"LOGICAL_ROOM_SCROLL {_game} {room} → {_walk.Destination} {direction}");
         if (room != _walk.Room.Address)
@@ -115,6 +161,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         }
 
         _pose.Tick(_walk.PoseAngle, alreadyScrolling, buttons, _walk.AdjacentWalls);
+        _pose.SetFacing(_walk.Facing);
         if (_walk.Scrolling is null && _admit(_walk.Room.Address) is { } current)
             _camera = _camera.Follow(_walk.Position, current.Background.GetWidth(), current.Background.GetHeight());
         QueueRedraw();
@@ -145,19 +192,28 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawClipped(current.Background, sourceOrigin - camera);
         if (_walk.Scrolling is null && _walk.Enemies?.Keese is { } flock)
             foreach (var actor in flock.Actors)
+            {
+                var pixel = new Vector2(actor.Position.X >> 8, actor.Position.Y >> 8) - camera;
                 if (actor.Visible)
                 {
-                    var pixel = new Vector2(actor.Position.X >> 8, actor.Position.Y >> 8) - camera;
                     var bat = _keesePoses[actor.Pose];
                     DrawClipped(bat, pixel - bat.GetSize() / 2);
                 }
+                else if (actor.Defeat.Frame is int frame && _smokePoses is { } smoke)
+                {
+                    var puff = smoke[frame, actor.Defeat.Palette(_walk.Frame - 1)];
+                    DrawClipped(puff, pixel - puff.GetSize() / 2);
+                }
+            }
 
-        var sprite = _link[_pose.Direction, _pose.Frame];
+        var sprite = _walk.Sword.Active && _swordPoses is { } swords ? swords[_walk.Facing, _walk.Sword.Phase]
+            : _link[_pose.Direction, _pose.Frame];
         var (x, y) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
         var position = new Vector2(x, y);
         DrawClipped(sprite, sourceOrigin + position - camera - sprite.GetSize() / 2);
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
-        var label = _walk.Enemies?.Keese is not null ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/12" : "Arrow keys / D-pad • movement preview";
+        var label = _swordPoses is not null ? $"X: L1 demo sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
+            : _walk.Enemies?.Keese is not null ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/12" : "Arrow keys / D-pad • movement preview";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, view.Size.Y + 15), label, fontSize: 10);
 
         void DrawClipped(Texture2D texture, Vector2 at)

@@ -541,8 +541,10 @@ godot --path src/Oracle.Godot -- --game=ages --logical-room=040a --play-room --r
 This preview uses the existing Keese proof packs for sprite artwork;
 unsupported mixed encounters are not enabled. Supported Keese collisions
 can damage and recoil Link. To start next to a Keese in the Seasons test
-room, use `--spawn-tile=15`. Sword combat and death/restart are not part
-of this preview.
+room, use `--spawn-tile=15`. For an explicitly equipped L1 test, launch
+with `--fixture-sword --spawn-tile=24` and press X (controller B).
+The default preview grants no equipment. Death/restart and persisted
+defeats are not yet enabled.
 
 In that preview, hold Left from the selected start tile to scroll to the
 adjacent room. To check the native map grid and the shared scroll traces:

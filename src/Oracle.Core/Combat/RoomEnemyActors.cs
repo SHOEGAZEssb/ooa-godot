@@ -39,6 +39,9 @@ public sealed class RoomEnemyActors
             hasUnsupportedEnemies: false);
     }
 
+    public bool TrySword(SwordBlade blade, WalkingPosition position, BodyContact body)
+        => Keese?.TrySword(blade, position, body) ?? false;
+
     public bool TryContact(BodyContact profile, LinkVitality link, WalkingPosition position)
         => Keese?.TryContact(profile, link, position) ?? false;
 
