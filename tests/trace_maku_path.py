@@ -744,6 +744,8 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             snapshot = state_snapshot()
             rescue_opening(pressure_proof, capture_sprite)
             restore(snapshot)
+            rescue_opening(pressure_proof, capture_sprite, delayed=True)
+            restore(snapshot)
             masked_moblin_route(pressure_proof, capture_sprite)
             restore(snapshot)
         if south_gate:
@@ -769,7 +771,7 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         temporary.replace(target)
 
 
-    def rescue_opening(pressure_proof, capture_sprite):
+    def rescue_opening(pressure_proof, capture_sprite, delayed=False):
         # The connected approach is reused, then the native loader admits
         # the same Sprout object in its unsaved story state.
         write("wMakuTreeState", 1)
@@ -787,12 +789,13 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         pose_indices = {}
         events = []
         tile_patch = None
-        for tick in range(1, 382):
+        frames = 437 if delayed else 381
+        for tick in range(1, frames + 1):
             if read("wTextIsActive"):
                 write("wTextIsActive", 0)
             memory[0xffa3] = 0
             write("hVBlankFunctionQueueTail", 0)
-            key = 0x40 if memory[scene] == 5 else 0
+            key = 0x40 if memory[scene] == 5 and (not delayed or tick >= 300) else 0
             write("wKeysPressed", key)
             write("wFrameCounter", tick & 255)
             # Each caller shares the actual object state. Run the calls
@@ -833,23 +836,41 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
                         pose_indices[marker] = poses.index(image)
                     pose = pose_indices[marker]
                 trace.extend(bytes((int(bool(raw[0])), raw[8])) + raw[10:16] + bytes((pose,)))
-        if events != [(125, 0x1202), (215, 0x05d0), (337, 0x1203)] or (
+        if events != [(125, 0x1202), (215, 0x05d0), (393 if delayed else 337, 0x1203)] or (
                 read("wNumEnemies") != 2 or read("wDisabledObjects") != 0 or position() != bytes.fromhex("be493e28")):
             raise RuntimeError(f"The original unsaved rescue opening changed: {events}.")
+        if delayed:
+            # Keep the canonical pose IDs if the delayed route sees the
+            # same sprite frames in a different order.
+            canonical = pressure_proof.with_name("ages-rescue-opening.orri").read_bytes()
+            canonical_poses = [canonical[776+i*2304:776+(i+1)*2304] for i in range(canonical[5])]
+            canonical_poses.extend(pose for pose in poses if pose not in canonical_poses)
+            pose_codes = [canonical_poses.index(pose) for pose in poses]
+            for row in range(0, len(trace), 50):
+                for actor_pose in (22, 31, 40, 49):
+                    if trace[row+actor_pose] != 0xff:
+                        trace[row+actor_pose] = pose_codes[trace[row+actor_pose]]
+            poses = canonical_poses
         artwork = b"".join(poses)
         trace_digest, art_digest = sha256(trace).hexdigest(), sha256(artwork).hexdigest()
-        if (trace_digest != "be01203d40771e92fcf9be88a17dfb84b1dae762948487fa320cac795d5361ae" or
-                art_digest != "d23d90f2337370e1bed21999fb46900892d4214ae3a697f9b5ebb41454d4af7c"):
+        expected_trace, expected_art = (
+            ("40bd7b75a25c0beae0cb3783e9ba35ffae9d0aa9d2ae2a5c71102a633565e812",
+             "98d5031e85477ac9c49806150a43c7b325fa757f82fc7ee8389cde70b815d44a")
+            if delayed else
+            ("be01203d40771e92fcf9be88a17dfb84b1dae762948487fa320cac795d5361ae",
+             "d23d90f2337370e1bed21999fb46900892d4214ae3a697f9b5ebb41454d4af7c")
+        )
+        if (trace_digest, art_digest) != (expected_trace, expected_art):
             raise RuntimeError(f"The original rescue opening trace or artwork changed: {trace_digest}, {art_digest}.")
-        print("Native rescue opening SHA-256:", trace_digest)
+        print(f"Native rescue opening ({frames} updates) SHA-256:", trace_digest)
         print("Native opening artwork:", len(poses), art_digest)
         tile_digest = sha256(tile_patch).hexdigest()
         if tile_digest != "7f21b78432f7a0745d7adeaa3e2641af54f6ce36ad2dd811ae3ed05893a4f1b8":
             raise RuntimeError(f"The original rescue opening tile patch changed: {tile_digest}.")
         print("Native opening tile patch:", tile_digest)
-        target = pressure_proof.with_name("ages-rescue-opening.orri")
+        target = pressure_proof.with_name("ages-rescue-opening-delayed.orri" if delayed else "ages-rescue-opening.orri")
         temporary = target.with_suffix(".tmp")
-        temporary.write_bytes(b"ORRI\x02" + bytes((len(poses),)) + tile_patch + artwork + trace)
+        temporary.write_bytes(b"ORRI\x03" + bytes((len(poses),)) + frames.to_bytes(2, "little") + tile_patch + artwork + trace)
         temporary.replace(target)
 
     def masked_moblin_route(pressure_proof, capture_sprite):

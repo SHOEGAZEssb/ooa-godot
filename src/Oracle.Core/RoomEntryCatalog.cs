@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 27;
+    private const byte Version = 28;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -452,6 +452,11 @@ public sealed class RoomEntryCatalog
                 writer.Write(opening.JumpVelocity);
                 writer.Write(opening.FirstLine);
                 writer.Write(opening.SecondLine);
+                writer.Write(opening.Approach.X);
+                writer.Write(opening.Approach.Y);
+                writer.Write(opening.Challenge);
+                writer.Write(new[] { opening.ApproachRadiusY, opening.ApproachRadiusX, opening.ChallengeDelay,
+                    opening.ConvertDelay, opening.HopPause });
             }
         }
     }
@@ -767,8 +772,16 @@ public sealed class RoomEntryCatalog
                 var jump = reader.ReadInt16();
                 if (jump >= 0)
                     throw new InvalidDataException("An encounter hop must begin upward.");
+                var first = reader.ReadUInt16();
+                var second = reader.ReadUInt16();
+                var approach = new WalkingPosition(reader.ReadUInt16(), reader.ReadUInt16());
+                var challenge = reader.ReadUInt16();
+                var approachSettings = reader.ReadBytes(5);
+                if (approachSettings.Length != 5 || approachSettings.Contains((byte)0))
+                    throw new InvalidDataException("Invalid encounter approach settings.");
                 opening = new(npc, puff, settings[0], settings[1], settings[2], settings[3], settings[4],
-                    jump, settings[5], reader.ReadUInt16(), reader.ReadUInt16());
+                    jump, settings[5], first, second, approach, approachSettings[0], approachSettings[1],
+                    challenge, approachSettings[2], approachSettings[3], approachSettings[4]);
             }
             encounters[index] = new(row[0], row[1], actors, dialogue, aftermath, departure, opening);
         }

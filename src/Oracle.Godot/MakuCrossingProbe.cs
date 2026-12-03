@@ -88,7 +88,7 @@ public partial class MakuCrossingProbe : Node2D
     private NativeTextbox? _activeBattleText;
     private byte ArcherInput => _battleReplay?.Input(_archerFrames) ?? (_arrowScenario >= 0 ? _arrows!.Input(_arrowScenario, _archerFrames) :
         ArcherSword ? _archerCapture!.SwordInput(_archerFrames) : (byte)0);
-    private int ArcherDuration => _openingReplay is not null ? EncounterOpeningCapture.Frames : _battleReplay is not null ? EncounterDialogueCapture.FightFrames : _arrowScenario >= 0 ? EnemyArrowCapture.Frames : ArcherSword ? CardinalArcherCapture.SwordFrames : CardinalArcherCapture.Frames;
+    private int ArcherDuration => _openingReplay is not null ? _openingReplay.Frames : _battleReplay is not null ? EncounterDialogueCapture.FightFrames : _arrowScenario >= 0 ? EnemyArrowCapture.Frames : ArcherSword ? CardinalArcherCapture.SwordFrames : CardinalArcherCapture.Frames;
     private TileSequenceReplay? _tileReplay;
     private Texture2D[][]? _tileReplayArt;
     private bool PlayingTileSequence => _replay == MakuReplay.PastSouthGate && _treeReplay?.AtFirstDestination == true && _tileReplay is not null;
@@ -280,7 +280,7 @@ public partial class MakuCrossingProbe : Node2D
         {
             var directionPressed = Directions.Any(direction => Input.IsActionJustPressed(direction.Action));
             var battleText = ReferenceEquals(activeText, _activeBattleText);
-            if (battleText && _stayOpen && _openingReplay is not null && _walk.Opening?.State == 2 && activeText.AwaitsInput)
+            if (battleText && _stayOpen && _openingReplay is not null && _walk.Opening?.State == 8 && activeText.AwaitsInput)
             {
                 GD.Print("NATIVE_RESCUE_INTRO_ON_SCREEN");
                 QueueRedraw();
@@ -568,8 +568,8 @@ public partial class MakuCrossingProbe : Node2D
                     _openingReplay!.VerifyTick(_walk);
                     if (_openingReplay.Complete)
                     {
-                        if (_ticks != routeBudget || _walk.Opening?.ReadyToApproach != true)
-                            throw new InvalidDataException("The native opening did not release movement and allow the approach on time.");
+                        if (_ticks != routeBudget || _walk.Opening?.Handoff != true)
+                            throw new InvalidDataException("The native opening did not hand off to live combat on time.");
                         GD.Print($"NATIVE_RESCUE_INTRO_OK tick={_ticks}");
                         GetTree().Quit();
                     }

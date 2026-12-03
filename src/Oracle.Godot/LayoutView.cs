@@ -138,7 +138,8 @@ public partial class LayoutView : Node2D
                 return;
             }
 
-            var rescueIntro = args.Contains("--check-maku-rescue-intro") || args.Contains("--replay-maku-rescue-intro");
+            var delayedIntro = args.Contains("--check-maku-rescue-intro-delayed");
+            var rescueIntro = delayedIntro || args.Contains("--check-maku-rescue-intro") || args.Contains("--replay-maku-rescue-intro");
             var rescueExit = args.Contains("--check-maku-rescue-exit") || args.Contains("--replay-maku-rescue-exit");
             var rescueGate = rescueExit || args.Contains("--check-maku-rescue-gate") || args.Contains("--replay-maku-rescue-gate");
             var rescueBattle = rescueGate || args.Contains("--check-maku-rescue-battle") || args.Contains("--replay-maku-rescue-battle");
@@ -306,14 +307,16 @@ public partial class LayoutView : Node2D
                         {
                             var opening = catalog.EncounterIn(1, MakuWalk.TreeRoom)?.Opening
                                 ?? throw new InvalidDataException("Missing rescue opening recipe.");
-                            using var openingBytes = OpenPack("ages-rescue-opening", "orri");
+                            using var openingBytes = OpenPack(delayedIntro ? "ages-rescue-opening-delayed" : "ages-rescue-opening", "orri");
                             using var tauntBytes = OpenPack("ages-rescue-opening-taunt", "ordg");
                             using var pleaBytes = OpenPack("ages-rescue-opening-plea", "ordg");
+                            using var challengeBytes = OpenPack("ages-rescue-opening-challenge", "ordg");
                             openingReplay = EncounterOpeningCapture.Read(openingBytes);
                             battleText = new()
                             {
                                 [opening.FirstLine] = NativeTextbox.Read(tauntBytes, (byte)opening.FirstLine),
-                                [opening.SecondLine] = NativeTextbox.Read(pleaBytes, (byte)opening.SecondLine)
+                                [opening.SecondLine] = NativeTextbox.Read(pleaBytes, (byte)opening.SecondLine),
+                                [opening.Challenge] = NativeTextbox.Read(challengeBytes, (byte)opening.Challenge)
                             };
                         }
                         // Movement fixture begins after script conversion; it

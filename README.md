@@ -243,8 +243,9 @@ steps to reach the past Maku Tree (`$0138`). Step off the landing before
 using the same doorway to return. The saved-state preview lets Link
 talk to the Maku Sprout and repeat her original line. The full rescue
 scene is not yet connected end to end. The opening replay admits the
-unsaved Sprout, runs the first two lines and Moblin hops, and returns
-movement for the approach. A separate combat replay admits the
+unsaved Sprout, runs the original dialogue and Moblin hops, and
+hands off to live combat when Link approaches. A separate combat
+replay verifies the rest of the fight. It admits the
 two Masked Moblins at their source positions, shows their original
 movement, and proves one sword defeat. Shared enemy arrows are active
 in that encounter; separate checks cover sidestepping, taking a hit,
@@ -330,6 +331,7 @@ python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/o
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-exit
 python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --rescue-intro-only
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-intro
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-intro-delayed
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-moblin-sword
 python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --heart-piece-only
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --heart-piece

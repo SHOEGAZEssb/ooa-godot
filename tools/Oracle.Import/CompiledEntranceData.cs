@@ -131,9 +131,15 @@ internal static class CompiledEntranceData
                 !sproutProducer.SequenceEqual(Convert.FromHexString("b512d177846b0440508f028d0808d5")) ||
                 !jumpCode.SequenceEqual(Convert.FromHexString("622e5436002336fe3e53c3980c0e30")))
                 throw new InvalidDataException("Ages: unexpected rescue opening or jump script.");
+            var challengeCode = rom.AsSpan(0x56c15, 39);
+            if (!challengeCode.SequenceEqual(Convert.FromHexString(
+                    "f6e42191c0cf05be8d0450dbbde176510091c0cf06d5c0cf08f6981203e3c8f791c0cf09d702be")))
+                throw new InvalidDataException("Ages: unexpected rescue challenge or conversion script.");
             var opening = new EncounterOpeningRecipe(new(0x5000, 0x2800), new((ushort)(openingCode[16] << 8), (ushort)(openingCode[15] << 8)),
                 60, 4, openingCode[19], openingCode[20], 0, unchecked((short)(jumpCode[7] << 8 | jumpCode[4])),
-                jumpCode[14], (ushort)(openingCode[31] << 8 | openingCode[32]), (ushort)(openingCode[44] << 8 | openingCode[45]));
+                jumpCode[14], (ushort)(openingCode[31] << 8 | openingCode[32]), (ushort)(openingCode[44] << 8 | openingCode[45]),
+                new((ushort)(sproutProducer[8] << 8), (ushort)(sproutProducer[7] << 8)),
+                challengeCode[9], challengeCode[10], (ushort)(challengeCode[27] << 8 | challengeCode[28]), 30, 40, 30);
             var rescueEncounter = new ScriptedEncounter(1, 0x38, rescueActors, rescueDialogue, rescueAftermath, departure, opening);
 
             // The dungeon00Layout column (pinned $01:4fce) admits the

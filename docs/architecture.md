@@ -768,7 +768,12 @@ The opening fixture starts after the original staircase arrival.
 The unsaved story state admits the Sprout and both Moblin actors.
 The encounter opening composes the shared reveal puff, room tile
 publication, native fixed-point hop, and native textbox system.
-The proof checks 248 gameplay updates through both scripted hops,
-the first two original lines, and the first player step after the
-movement lock lifts. The later approach trigger and transition from
-cutscene actors to live enemies are not yet connected.
+The approach tests exercise the original collision trigger with immediate
+and delayed player input. They check 381 and 437 gameplay updates:
+the actors finish their current hop, turn toward Link, play the
+challenge, and convert to live enemies on consecutive updates. The
+first enemy initializes before the second is available, preserving
+the order in which the shared combat code draws random numbers.
+The delayed proof compares the two down-facing pose phases without
+requiring their alternate sprite variants. The remainder of the
+fight is still verified by the separate combat replay.

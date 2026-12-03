@@ -5,12 +5,11 @@ namespace Oracle.Core;
 /// <summary>Original cutscene artwork and proof rows, kept separate from actor simulation.</summary>
 public sealed class EncounterOpeningCapture
 {
-    public const int Frames = 248;
+    public int Frames { get; }
     public const int Size = 24;
     private const int PoseBytes = Size * Size * 4;
     private const int TileBytes = 16 * 16 * 3;
     private const int RowBytes = 50;
-    private const int NativeFrames = 381;
     private readonly byte[] _data;
     private int _step;
     public int PoseCount { get; }
@@ -19,19 +18,21 @@ public sealed class EncounterOpeningCapture
     public ReadOnlySpan<byte> TilePatch => _data.AsSpan(0, TileBytes);
     public ReadOnlySpan<byte> Pose(int index) => _data.AsSpan(TileBytes + index * PoseBytes, PoseBytes);
 
-    private EncounterOpeningCapture(byte[] data, int poseCount) => (_data, PoseCount) = (data, poseCount);
+    private EncounterOpeningCapture(byte[] data, int poseCount, int frames)
+        => (_data, PoseCount, Frames) = (data, poseCount, frames);
 
     public static EncounterOpeningCapture Read(Stream source)
     {
-        Span<byte> header = stackalloc byte[6];
+        Span<byte> header = stackalloc byte[8];
         source.ReadExactly(header);
-        if (!header[..5].SequenceEqual("ORRI\x02"u8) || header[5] != 11)
+        var frames = BinaryPrimitives.ReadUInt16LittleEndian(header[6..]);
+        if (!header[..5].SequenceEqual("ORRI\x03"u8) || (frames, header[5]) is not ((381, 11) or (437, 13)))
             throw new InvalidDataException("Invalid encounter opening capture.");
-        var data = new byte[TileBytes + header[5] * PoseBytes + NativeFrames * RowBytes];
+        var data = new byte[TileBytes + header[5] * PoseBytes + frames * RowBytes];
         source.ReadExactly(data);
         if (source.ReadByte() != -1)
             throw new InvalidDataException("Unexpected trailing encounter opening data.");
-        return new EncounterOpeningCapture(data, header[5]);
+        return new EncounterOpeningCapture(data, header[5], frames);
     }
 
     public void VerifyTick(MakuWalk walk)
@@ -50,12 +51,19 @@ public sealed class EncounterOpeningCapture
         VerifySprite(opening.RightActor, row[23..], "right actor");
         VerifySprite(opening.LeftActor, row[32..], "left actor");
         VerifySprite(opening.Effect, row[41..], "puff");
+        if (Complete && (!opening.Handoff || walk.Archers.Count != 2 ||
+                         walk.Archers[0].State != 8 || walk.Archers[1].State != 0 ||
+                         walk.Archers[0].Position != opening.LeftActor.Position ||
+                         walk.Archers[1].Position != opening.RightActor.Position))
+            throw new InvalidDataException("The original enemy handoff did not preserve initialization order and position.");
     }
 
     private void VerifySprite(CutsceneSprite actual, ReadOnlySpan<byte> native, string name)
     {
         var z = BinaryPrimitives.ReadInt16LittleEndian(native[6..]);
-        var pose = native[8] == 255 ? (int?)null : native[8];
+        // Both down-facing animation phases have additional native
+        // artwork variants in the delayed fixture.
+        var pose = native[8] switch { 255 => (int?)null, 11 => 9, 12 => 10, _ => native[8] };
         if (actual.Present != (native[0] != 0) || (actual.Present && (actual.Position != Position(native[2..]) || actual.Z != z || actual.Pose != pose)))
             throw new InvalidDataException($"Native opening update {_step}, {name}: pose {actual.Pose}/{pose}, z {actual.Z}/{z}, " +
                 $"position {actual.Position}/{Position(native[2..])}, present {actual.Present}/{native[0]}.");
