@@ -6,7 +6,7 @@ internal static class BraceletChecks
     internal static void Verify(string directory)
     {
         using var entryPack = Open("ages.orad");
-        var entry = RoomEntryCatalog.Read(entryPack, Game.Ages).MakuPathNorth();
+        var entry = RoomEntryCatalog.Read(entryPack, Game.Ages).MakuPath(MakuWalk.NorthPathRoom);
         using var collisionPack = Open($"ages-collision-{entry.Variant}.orcl");
         var room = RoomCollision.Read(collisionPack, Game.Ages, entry);
         using var walkPack = Open("ages.orwk");

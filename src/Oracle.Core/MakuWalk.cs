@@ -4,14 +4,16 @@ public enum MakuWarpPhase : byte { Walking, Leaving, Entering, Scrolling }
 
 /// <summary>Ordinary ground walking and the rescued Ages Maku route's verified warps.</summary>
 public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomCollision lynna,
-    RoomTerrain? townTerrain = null, RoomCollision? path = null, RoomCollision? northPath = null)
+    RoomTerrain? townTerrain = null, IReadOnlyDictionary<byte, RoomCollision>? road = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
     public const byte PathRoom = 0x04;
     public const byte NorthPathRoom = 0x03;
 
-    public static bool IsPathRoom(byte room) => room is PathRoom or NorthPathRoom;
+    public const byte PathTopRoom = 0x01;
+
+    public static bool IsPathRoom(byte room) => room is >= PathTopRoom and <= PathRoom;
 
     private const byte TownDoor = 0x21;
     private const int ExitFrames = 16;
@@ -60,17 +62,20 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
         Facing = (byte)LinkWalkPose.FacingFromAngle(Facing, Angle);
         if (IsPathRoom(Room))
         {
-            var roomCollision = Room == PathRoom ? path! : northPath!;
+            var roomCollision = road![Room];
             var step = MakuPathWalk.Move(walking, roomCollision.Tiles, Position, Angle, out var walls);
             AdjacentWalls = walls;
             Position = step.Position;
             Camera = FollowPathCamera();
-            if (Room == PathRoom && step.Request == ScreenEdge.Up && northPath is not null)
-                BeginScroll(NorthPathRoom, ScreenEdge.Up, northPath);
-            else if (Room == NorthPathRoom && step.Request == ScreenEdge.Down)
-                BeginScroll(PathRoom, ScreenEdge.Down, path!);
-            else if (Room == PathRoom && step.Request == ScreenEdge.Down && Position.X < 0x8000)
-                BeginWarp(new(TownRoom, 16, new(0x1800, 0x2800), WalkIn: false));
+            if (step.Request is ScreenEdge.Up or ScreenEdge.Down)
+            {
+                var northbound = step.Request == ScreenEdge.Up;
+                var neighbor = (byte)(Room + (northbound ? -1 : 1));
+                if (IsPathRoom(neighbor) && road.TryGetValue(neighbor, out var destination))
+                    BeginScroll(neighbor, step.Request.Value, destination);
+                else if (!northbound && Room == PathRoom && Position.X < 0x8000)
+                    BeginWarp(new(TownRoom, 16, new(0x1800, 0x2800), WalkIn: false));
+            }
             return;
         }
 
@@ -87,7 +92,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
             Position = edge.Position;
 
         // A position warp can trigger even when no direction is held.
-        if (Room == TownRoom && path is not null)
+        if (Room == TownRoom && road?.ContainsKey(PathRoom) == true)
         {
             if (RoomTerrain.TileAt(Position, yOffset: 4) != TownDoor)
                 _enteredTownDoor = false;

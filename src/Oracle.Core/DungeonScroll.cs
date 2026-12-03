@@ -1,6 +1,6 @@
 namespace Oracle.Core;
 
-/// <summary>A vertical large-room transition in the first Ages dungeon.</summary>
+/// <summary>A vertical large-room transition on the Ages Maku Road.</summary>
 public readonly record struct DungeonScrollFrame(WalkingPosition Position, RoomCamera Camera, byte State, byte ScrollMode,
     byte VramOriginY)
 {

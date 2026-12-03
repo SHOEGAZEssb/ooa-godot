@@ -40,19 +40,16 @@ public sealed class RoomEntryCatalog
         _ => throw new ArgumentOutOfRangeException(nameof(room)),
     };
 
-    /// <summary>Resolve the first large Maku Path room reached from Lynna City.</summary>
-    public RoomEntry MakuPath()
+    /// <summary>Resolve a room in the admitted Maku Road column, starting with the city entrance.</summary>
+    public RoomEntry MakuPath(byte room = MakuWalk.PathRoom)
     {
         RequireGame(Game.Ages);
-        var tileset = _choices[5];
-        return new RoomEntry(new LayoutAddress(tileset.LayoutGroup, 4), tileset, 6);
-    }
+        if (!MakuWalk.IsPathRoom(room))
+            throw new ArgumentOutOfRangeException(nameof(room));
 
-    /// <summary>Resolve the next Maku Path room north of the large entrance.</summary>
-    public RoomEntry MakuPathNorth()
-    {
-        var entry = MakuPath();
-        return new RoomEntry(new LayoutAddress(entry.Layout.Group, 3), entry.Tileset, 7);
+        var tileset = _choices[5];
+        return new RoomEntry(new LayoutAddress(tileset.LayoutGroup, room), tileset,
+            (byte)(6 + MakuWalk.PathRoom - room));
     }
 
     /// <summary>Resolve the first Temple Remains screen at logical address $0014.</summary>

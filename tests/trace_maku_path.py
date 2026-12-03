@@ -16,7 +16,7 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols, connected=False, door_grid=False, scroll=False):
+def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False):
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
     labels.update({name: (0, int(address, 16))
@@ -162,22 +162,44 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False):
         run("resetCamera")
         print("Settled-camera origin:", camera().hex())
 
-        if scroll:
+        if scroll or road:
             run("findActiveRoomInDungeonLayout")
             if read("wDungeonMapPosition") != 0x23:
                 raise RuntimeError("The ROM did not locate the dungeon entrance.")
-            for buttons, source, destination in ((0x40, 4, 3), (0x80, 3, 4)):
+            # Detour around the solid stone in $0403 in both directions. Link
+            # is unarmed, and each leg begins at the previous native arrival.
+            north_detour = ((0x40, 89), (0x20, 16), (0x40, 43), (0x10, 16))
+            south_detour = ((0x80, 25), (0x20, 16), (0x80, 43), (0x10, 16))
+            legs = ((4, 3, (), 0x40), (3, 4, (), 0x80))
+            if road:
+                legs = (
+                    (4, 3, (), 0x40), (3, 2, north_detour, 0x40), (2, 1, (), 0x40),
+                    (1, 2, (), 0x80), (2, 3, (), 0x80), (3, 4, south_detour, 0x80),
+                )
+
+            for source, destination, setup, buttons in legs:
                 approach = bytearray()
-                for tick in range(1, 200):
-                    walking(buttons)
-                    if read("wScrollMode") & 4:
-                        approach.extend(position() + camera())
-                        break
-                    run("updateCamera")
+
+                def advance(key):
+                    walking(key)
+                    crossing = read("wScrollMode") & 4
+                    if not crossing:
+                        run("updateCamera")
                     approach.extend(position() + camera())
+                    return crossing
+
+                for key, count in setup:
+                    for _ in range(count):
+                        if advance(key):
+                            raise RuntimeError(f"Native room {source:02x} exited before the detour.")
+                    if road:
+                        print(f"Detour {source:02x} input={key:02x} ticks={count} Link={position().hex()}")
+                for _ in range(200):
+                    if advance(buttons):
+                        break
                 else:
                     raise RuntimeError(f"No native large exit from {source:02x} {position().hex()}")
-                print(f"Approach {source:02x}: {tick} ticks pos={position().hex()} cam={camera().hex()} SHA={sha256(approach).hexdigest()}")
+                print(f"Approach {source:02x}: {len(approach) // 6} ticks pos={position().hex()} cam={camera().hex()} SHA={sha256(approach).hexdigest()}")
                 run("getNextActiveRoom", "loadScreenMusic", "loadTilesetData")
                 if read("wActiveRoom") != destination:
                     raise RuntimeError(f"Native next room {read('wActiveRoom'):02x} is unexpected")
@@ -277,6 +299,7 @@ def main():
     mode.add_argument("--connected", action="store_true", help="trace the complete route from the town stairs and back")
     mode.add_argument("--door-grid", action="store_true", help="verify the native door aperture and suppression")
     mode.add_argument("--scroll", action="store_true", help="trace the large-room north/south scrolls")
+    mode.add_argument("--road", action="store_true", help="trace the complete northern Maku Road round trip")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -287,7 +310,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols, args.connected, args.door_grid, args.scroll)
+        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road)
 
 
 if __name__ == "__main__":
