@@ -216,8 +216,10 @@ Keese spawn and fly using the original room rules. Touching a Keese
 damages and knocks back Link. One ordinary floor block can be pushed
 from any side if its destination is clear. Push it east, detour around it,
 and reach the east opening to enter `$040b` through the native west-shutter
-entrance. Play is verified through arrival there; its Gels and shutter
-scripts, and the locked west door from `$040a`, are not implemented.
+entrance. Three Gels now appear, inch toward Link and hop using the
+original movement and animation. Gel attachment, combat and the room’s
+shutter scripts are not implemented yet, nor is the locked west door
+from `$040a`.
 Generate the room, Link, and textbox packs described above, plus the
 pushblock and Keese captures:
 
@@ -232,6 +234,7 @@ godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-keese-conta
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-doorway
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-interior
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-east
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-gels
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-east
 python3 tools/capture_maku_push.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --verify-east-route
 ```

@@ -7,6 +7,17 @@ public sealed class RandomEnemyPlacement(OracleRandom random)
     private readonly HashSet<byte> _occupied = [];
     private byte _cursor;
 
+    public WalkingPosition[] PlaceGroup(RandomEnemyRule rule, ScreenEdge direction, bool large, Func<byte, bool>? tileAllowed = null)
+    {
+        if (!rule.CanSpawnOnSolids && tileAllowed is null)
+            throw new ArgumentNullException(nameof(tileAllowed), "Solid-aware placement needs the room's surface filter.");
+        var positions = new List<WalkingPosition>(rule.Count);
+        for (var index = 0; index < rule.Count; index++)
+            if (PlaceOnScroll(direction, large, rule.CanSpawnOnSolids ? null : tileAllowed) is { } position)
+                positions.Add(position);
+        return positions.ToArray();
+    }
+
     public WalkingPosition? PlaceOnScroll(ScreenEdge fromTravel, bool large, Func<byte, bool>? tileAllowed = null)
     {
         var bounds = (large, fromTravel) switch

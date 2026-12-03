@@ -1,0 +1,116 @@
+using System.Buffers.Binary;
+
+namespace Oracle.Core;
+
+/// <summary>Native actor velocities and side-profile wall probes in fixed-point coordinates.</summary>
+public sealed class ActorMotion
+{
+    private const int Angles = 32;
+    private const int ProbeBytes = 64;
+    private const int SpeedRows = 6;
+    private const int AngleTable = 6 + ProbeBytes + SpeedRows * Angles * 4;
+    private const int CollisionTables = AngleTable + 64;
+    private readonly byte[] _tables;
+    internal ReadOnlySpan<byte> ContactAngles => _tables.AsSpan(AngleTable, 64);
+
+    private ActorMotion(byte[] tables) => _tables = tables;
+
+    public static ActorMotion Read(Stream source, Game game)
+    {
+        var data = new byte[CollisionTables + 32];
+        try
+        {
+            source.ReadExactly(data);
+        }
+        catch (EndOfStreamException error)
+        {
+            throw new InvalidDataException("Truncated actor motion tables.", error);
+        }
+
+        if (source.ReadByte() != -1 || !data.AsSpan(0, 4).SequenceEqual("ORFL"u8) ||
+            data[4] != 4 || data[5] != (byte)game)
+            throw new InvalidDataException("Invalid actor motion table header.");
+        return new ActorMotion(data);
+    }
+
+    internal WalkingPosition Recoil(WalkingPosition position, int angle)
+        => Step(position, angle, speed: 4);
+
+    private WalkingPosition Step(WalkingPosition position, int angle, int speed)
+    {
+        var velocity = 6 + ProbeBytes + (speed * Angles + angle) * 4;
+        var dy = BinaryPrimitives.ReadInt16LittleEndian(_tables.AsSpan(velocity, 2));
+        var dx = BinaryPrimitives.ReadInt16LittleEndian(_tables.AsSpan(velocity + 2, 2));
+        return new WalkingPosition(unchecked((ushort)(position.X + dx)), unchecked((ushort)(position.Y + dy)));
+    }
+
+    /// <summary>Apply the native four-probe movement, including sliding along one blocked corner.</summary>
+    internal WalkingPosition StepOnGround(WalkingPosition position, int angle, bool hopping,
+        ReadOnlySpan<byte> collision)
+    {
+        var walls = Scan(position, angle, collision, boundariesOnly: false, holesAreWalls: !hopping);
+        var moved = Step(position, angle, hopping ? 5 : 1); // Native speed $100 or $40.
+        var (x, y) = (position.X, position.Y);
+        switch (walls & 12)
+        {
+            case 0:
+                y = moved.Y;
+                break;
+            case 8 when angle <= 16:
+                x = unchecked((ushort)(x + 0x60));
+                break;
+            case 4 when (angle ^ 16) <= 16:
+                x = unchecked((ushort)(x - 0x60));
+                break;
+        }
+        switch (walls & 3)
+        {
+            case 0:
+                x = unchecked((ushort)(x + (short)(moved.X - position.X)));
+                break;
+            case 2 when ((angle + 8) & 31) <= 16:
+                y = unchecked((ushort)(y + 0x60));
+                break;
+            case 1 when ((angle - 8) & 31) <= 16:
+                y = unchecked((ushort)(y - 0x60));
+                break;
+        }
+        return new(x, y);
+    }
+
+    private int Scan(WalkingPosition origin, int angle, ReadOnlySpan<byte> collision, bool boundariesOnly, bool holesAreWalls)
+    {
+        var probe = 6 + ((angle & 7) == 0 ? angle * 2 : (angle * 2 & 0xf0) + 8);
+        var (x, y) = (origin.X >> 8, origin.Y >> 8);
+        var walls = 0;
+        var stripes = _tables.AsSpan(CollisionTables + (holesAreWalls ? 16 : 0), 16);
+        for (var index = 0; index < 4; index++)
+        {
+            y = (y + unchecked((sbyte)_tables[probe + index * 2])) & 255;
+            x = (x + unchecked((sbyte)_tables[probe + index * 2 + 1])) & 255;
+            var tile = (y & 0xf0) | (x >> 4);
+            var value = (uint)tile >= collision.Length ? (byte)0xff : collision[tile];
+            var blocked = value == 0xff || (!boundariesOnly && RoomCollision.BlocksProbe(value, x, y, stripes));
+            walls = (walls << 1) | (blocked ? 1 : 0);
+        }
+        return walls;
+    }
+
+    /// <summary>Ignore floor solids and reflect only on native screen-boundary probes.</summary>
+    internal (WalkingPosition Position, int Angle) Advance(WalkingPosition position, int angle, int speed,
+        ReadOnlySpan<byte> collision)
+    {
+        var moved = Step(position, angle, speed);
+        var walls = Scan(moved, angle, collision, boundariesOnly: true, holesAreWalls: false);
+        var horizontal = (walls & 3) != 0;
+        var vertical = (walls & 12) != 0;
+        var bounced = (horizontal, vertical) switch
+        {
+            (true, true) => (angle + 16) & 31,
+            (true, false) => (-angle) & 31,
+            (false, true) => (16 - angle) & 31,
+            _ => angle,
+        };
+        return (moved, bounced);
+    }
+}

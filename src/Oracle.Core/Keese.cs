@@ -1,7 +1,7 @@
 namespace Oracle.Core;
 
 /// <summary>A common Keese's rest, flight and deceleration; the room owns actor order and RNG.</summary>
-public sealed class Keese(WalkingPosition spawn, FlyingMotion flight)
+public sealed class Keese(WalkingPosition spawn, ActorMotion flight)
 {
     private int _speed;
     private bool _justStruck;

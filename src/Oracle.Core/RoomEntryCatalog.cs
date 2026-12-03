@@ -6,17 +6,18 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 10;
+    private const byte Version = 11;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
     private readonly Dictionary<byte, BlockShutterRule> _blockShutters;
     private readonly RandomEnemyRule[] _randomEnemies;
     private readonly Dictionary<byte, FloorBlockTile> _floorBlockTiles;
+    private readonly byte[] _blockedDungeonSpawnTiles;
 
     public RoomEntryCatalog(Game game, ReadOnlySpan<byte> offsets, IEnumerable<TilesetFields> choices,
         ReadOnlySpan<byte> makuFloors = default, IEnumerable<BlockShutterRule>? blockShutters = null,
-        IEnumerable<RandomEnemyRule>? randomEnemies = null, IEnumerable<FloorBlockTile>? floorBlockTiles = null)
+        IEnumerable<RandomEnemyRule>? randomEnemies = null, IEnumerable<FloorBlockTile>? floorBlockTiles = null, ReadOnlySpan<byte> blockedDungeonSpawnTiles = default)
     {
         Game = game;
         var (offsetCount, choiceCount) = Shape(game);
@@ -26,6 +27,7 @@ public sealed class RoomEntryCatalog
         _blockShutters = (blockShutters ?? []).ToDictionary(rule => rule.Room);
         _randomEnemies = randomEnemies?.ToArray() ?? [];
         _floorBlockTiles = (floorBlockTiles ?? []).ToDictionary(tile => tile.Metatile);
+        _blockedDungeonSpawnTiles = blockedDungeonSpawnTiles.ToArray();
         if (_offsets.Length != offsetCount || _choices.Length != choiceCount ||
             _makuFloors.Length != FloorBytes(game) || _choices.Any(x => x.LayoutGroup >= LayoutPack.GroupCount(game)))
             throw new InvalidDataException($"{game}: invalid entrance catalog dimensions or layout group.");
@@ -40,6 +42,10 @@ public sealed class RoomEntryCatalog
     /// <summary>Read the native random-enemy setups for a room, in object order.</summary>
     public IEnumerable<RandomEnemyRule> RandomEnemiesIn(byte room)
         => _randomEnemies.Where(rule => rule.Room == room);
+
+    /// <summary>Apply the native non-flying dungeon spawn surface filter.</summary>
+    public bool CanSpawnOnDungeonTile(int tile, RoomLayout layout, RoomCollision collision)
+        => collision.Tiles[tile] == 0 && !_blockedDungeonSpawnTiles.Contains(layout.TileAt(tile & 15, tile >> 4));
 
     /// <summary>Discover ordinary floor blocks from the layout and native metatile definitions.</summary>
     public IEnumerable<BlockPushRule> FloorBlocksIn(RoomLayout layout)
@@ -188,6 +194,8 @@ public sealed class RoomEntryCatalog
             writer.Write(tile.Floor);
             writer.Write(tile.Settled);
         }
+        writer.Write(checked((byte)_blockedDungeonSpawnTiles.Length));
+        writer.Write(_blockedDungeonSpawnTiles);
     }
 
     public static RoomEntryCatalog Read(Stream source, Game expectedGame)
@@ -240,10 +248,14 @@ public sealed class RoomEntryCatalog
                 throw new InvalidDataException("Invalid floor-block tile definition.");
             floorBlocks[index] = new FloorBlockTile(values[0], (DPad)values[1], values[2], values[3]);
         }
-        if (source.ReadByte() != -1)
+        var blockedCount = source.ReadByte();
+        if (blockedCount < 0)
+            throw new InvalidDataException("Missing enemy spawn surface filter.");
+        var blocked = reader.ReadBytes(blockedCount);
+        if (blocked.Length != blockedCount || source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
 
-        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks);
+        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked);
     }
 
     private void RequireGame(Game expected)

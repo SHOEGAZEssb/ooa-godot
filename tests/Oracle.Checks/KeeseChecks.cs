@@ -19,7 +19,7 @@ internal static class KeeseChecks
             "Wrong original Keese trace.");
         Require(Hash(proof.Poses.SelectMany(pose => pose).ToArray()) ==
             "f281a69f439508fad10c131a6b7efac4e3a52615a4bf253c67f4f9820fdcb1f6", "Wrong original Keese PPU poses.");
-        var motion = FlyingMotion.Read(flying, Game.Ages);
+        var motion = ActorMotion.Read(flying, Game.Ages);
         var room = RoomCollision.Read(collisions, Game.Ages, entry);
         var random = new OracleRandom(0x715a);
         var flock = new KeeseFlock(motion, room, random, ScreenEdge.Up, rule);
@@ -105,7 +105,7 @@ internal static class KeeseChecks
             "b3e28e3e1d88e157057d030ab18f7000cf01f090b58a8e0cc6c1a01688315eb9", "Wrong original Ages smoke pixels.");
         Require(Hash(proof.DefeatTrace) == "e04cacc629b4d053c91fc0a4a12f701fca2592a61b1b9f959ddcb8799f489c01",
             "Wrong original sword defeat proof.");
-        var flock = new KeeseFlock(FlyingMotion.Read(motionPack, Game.Ages),
+        var flock = new KeeseFlock(ActorMotion.Read(motionPack, Game.Ages),
             RoomCollision.Read(collisionPack, Game.Ages, room), new OracleRandom(0x715a), ScreenEdge.Up,
             rule with { Flags = 0x24 }); // isolate the first naturally placed actor
         var actor = flock.Actors.Single();

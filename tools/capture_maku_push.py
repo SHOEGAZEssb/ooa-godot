@@ -49,11 +49,15 @@ def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False):
         if boot:
             def start(_):
                 write("wLinkObjectIndex", 0xd0)
-                write("wcc05", 3 if room == 0x0a else 1)
-                if room == 0x0a:
-                    memory[0xff94], memory[0xff95] = 0x5a, 0x71
+                write("wcc05", 3 if room in (0x0a, 0x0b) else 1)
+                if room in (0x0a, 0x0b):
+                    seed = (0x5a, 0x71) if room == 0x0a else (0xe3, 0xa2)
+                    memory[0xff94], memory[0xff95] = seed
                     write("wScrollMode", 8)
-                    write("wScreenTransitionDirection", 0)
+                    write("wScreenTransitionDirection", int(room == 0x0b))
+                    if room == 0x0b:
+                        set_link("yh", 0x52)
+                        set_link("xh", 0xea)
                 write("wActiveGroup", 4)
                 write("wActiveRoom", room)
                 write("wMakuTreeState", 4)
@@ -221,7 +225,7 @@ def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False):
             ("loadTilesetAndRoomLayout", 0), ("loadRoomCollisions", 0), ("generateVramTilesWithRoomChanges", 0),
             ("initializeRoomBoundaryAndLoadAnimations", 0), ("initializeRoom", 0), boot=True)
         facing, x, y = {9: (1, 0x96, 0x28), 8: (0, 0xb8, 0x58), 0x0c: (0, 0x78, 0xa6),
-                        0x0a: (0, 0x78, 0xa6)}[room]
+                        0x0a: (0, 0x78, 0xa6), 0x0b: (1, 0x09, 0x52)}[room]
         for field, value in (("enabled", 1), ("state", 1), ("direction", facing), ("yh", y), ("xh", x),
                              ("collisionType", 0xc1), ("visible", 0x80),
                              ("collisionRadiusY", 6), ("collisionRadiusX", 6)):
@@ -243,6 +247,46 @@ def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False):
                 ("updateParts", 0), ("loadLinkAndCompanionAnimationFrame", 0), ("updateChangedTileQueue", 0))
             if check_warp:
                 run(("func_60e9", 0))
+
+        if room == 0x0b:
+            slots = [slot for slot in range(0xd080, 0xe000, 0x100)
+                     if memory[1, slot] and memory[1, slot+1] == 0x43]
+            positions = [(memory[1, slot+13], memory[1, slot+11]) for slot in slots]
+            if positions != [(0x88, 0x48), (0x48, 0x58), (0x78, 0x58)]:
+                raise RuntimeError(f"Native Gel placement changed: {positions}.")
+            if bytes(memory[0xff94:0xff96]) != bytes.fromhex("1873"):
+                raise RuntimeError("The Gel shuffle did not advance to the original RNG state.")
+            trace, art = bytearray(), {}
+            for tick in range(512):
+                write("wFrameCounter", tick & 255)
+                run(("setEnemyTargetToLinkPosition", 0), ("updateEnemies", 0))
+                trace.extend(memory[0xff94:0xff96])
+                for slot in slots:
+                    raw = bytes(memory[1, slot:slot+48])
+                    animation = 2 if raw[4] == 10 else 0
+                    address = raw[0x1e:0x20]
+                    poses = art.setdefault(animation, {})
+                    if address not in poses:
+                        saved = BytesIO()
+                        emulator.save_state(saved)
+                        for other in slots:
+                            if other != slot:
+                                memory[1, other+0x1a] = 0
+                        memory[1, slot+11] = 0x48
+                        memory[1, slot+13] = 0x78
+                        memory[1, slot+14:slot+16] = [0, 0]
+                        poses[address] = picture(0x78, 0x48, hide_link_sprite=True)
+                        saved.seek(0)
+                        emulator.load_state(saved)
+                    trace.extend(raw[10:16] + raw[0x14:0x16] + raw[4:5] + raw[6:7] + raw[9:10])
+                    trace.extend((animation + list(poses).index(address), raw[0x20]))
+            print("Native Gel motion SHA-256:", sha256(trace).hexdigest())
+            print("Native Gel art poses:", {k: len(v) for k,v in art.items()})
+            if len(art.get(0, {})) != 2 or len(art.get(2, {})) != 2:
+                raise RuntimeError("The original Gel did not exercise the four expected art poses.")
+            pixels = b"".join(list(art[0].values()) + list(art[2].values()))
+            print("Native Gel art SHA-256:", sha256(pixels).hexdigest())
+            return b"ORGE" + bytes((1, 4)) + pixels + trace
 
         if room == 0x0a:
             slots = [slot for slot in range(0xd080, 0xe000, 0x100)
@@ -503,6 +547,7 @@ def main():
         north = capture(rom, symbols, room=8)
         shutter = capture(rom, symbols, room=0x0c)
         keese, puff = capture(rom, symbols, room=0x0a)
+        gels = capture(rom, symbols, room=0x0b)
         if args.verify_east_route:
             east_art = capture(rom, symbols, room=0x0a, verify_east=True)
             shared_art = shutter[8:8+2*16*16*3] + shutter[8+3*16*16*3:8+3*16*16*3+SIZE*SIZE*4]
@@ -511,7 +556,7 @@ def main():
             print("Native east floor block shares both metatile patches and moving OBJ pixels.")
     args.output.mkdir(parents=True, exist_ok=True)
     for name, content in (("ages-maku-push.orpb", pack), ("ages-maku-push-north.ornp", north),
-                          ("ages-maku-shutter.orgw", shutter), ("ages-keese.orke", keese), ("ages-enemy-defeat.ordp", puff)):
+                          ("ages-maku-shutter.orgw", shutter), ("ages-keese.orke", keese), ("ages-enemy-defeat.ordp", puff), ("ages-gels.orge", gels)):
         target = args.output / name
         temporary = target.with_suffix(".tmp")
         temporary.write_bytes(content)

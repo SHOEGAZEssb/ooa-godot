@@ -154,19 +154,7 @@ public sealed class GroundWalking
 
     /// <summary>Reads one pixel's native Link wall probe, not the tile's terrain behavior.</summary>
     public bool BlocksProbe(byte collision, int x, int y)
-    {
-        if (collision < 16)
-        {
-            var quadrant = ((y & 8) == 0 ? 2 : 0) + ((x & 8) == 0 ? 1 : 0);
-            return ((collision >> quadrant) & 1) != 0;
-        }
-
-        // The native probe masks every special value down to its low nibble.
-        // Entries 0–7 select a column stripe, 8–15 select a row stripe.
-        var index = collision & 15;
-        var stripe = ((index < 8 ? x : y) >> 1) & 7;
-        return ((_tables[CollisionTable + index] >> stripe) & 1) != 0;
-    }
+        => RoomCollision.BlocksProbe(collision, x, y, _tables.AsSpan(CollisionTable, 16));
 
     private static byte? SlideAngle(byte hint, byte walls)
     {

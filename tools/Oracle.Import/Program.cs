@@ -18,7 +18,7 @@ try
     {
         var rom = PinnedRom.Read(args[index + 2], game);
         return (game, Entrance: CompiledEntranceData.Import(rom, game),
-            Walking: CompiledWalkingData.Import(rom, game), Flying: CompiledWalkingData.ImportFlying(rom, game));
+            Walking: CompiledWalkingData.Import(rom, game), Actors: CompiledWalkingData.ImportActorMotion(rom, game));
     }).ToArray();
     Directory.CreateDirectory(destination);
     foreach (var pack in packs)
@@ -28,12 +28,12 @@ try
         Console.WriteLine($"{pack.Game}: {pack.Count} physical layouts -> {path}");
     }
 
-    foreach (var (game, entrance, walking, flying) in native)
+    foreach (var (game, entrance, walking, actors) in native)
     {
         var path = Path.Combine(destination, game.ToString().ToLowerInvariant());
         WriteAtomically(path + ".orad", entrance.Write);
         WriteAtomically(path + ".orwk", stream => stream.Write(walking));
-        WriteAtomically(path + ".orfl", stream => stream.Write(flying));
+        WriteAtomically(path + ".orfl", stream => stream.Write(actors));
         Console.WriteLine($"{game}: representative room admission and walking tables -> {path}.*");
     }
 

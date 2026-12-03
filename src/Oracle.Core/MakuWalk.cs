@@ -6,9 +6,10 @@ public enum MakuWarpPhase : byte { Walking, Leaving, Entering, Scrolling }
 public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCollision lynna,
     RoomTerrain? townTerrain = null, IReadOnlyDictionary<byte, RoomCollision>? road = null, RoomTerrain? northStairs = null,
     bool past = false, DungeonFloor? floor = null, IReadOnlyDictionary<byte, (RoomTerrain Terrain, BlockShutterRule Rule)>? shutters = null,
-    IReadOnlyDictionary<byte, RandomEnemyRule>? flyingEnemies = null, FlyingMotion? flight = null, ushort seed = 0x715a,
+    IReadOnlyDictionary<byte, RandomEnemyRule>? randomEnemies = null, ActorMotion? actorMotion = null, ushort seed = 0x715a,
     BodyContact? flyingContact = null, LinkSwordArtwork? sword = null,
-    IReadOnlyDictionary<byte, (RoomTerrain Terrain, BlockPushRule[] Rules)>? floorBlocks = null)
+    IReadOnlyDictionary<byte, (RoomTerrain Terrain, BlockPushRule[] Rules)>? floorBlocks = null,
+    Func<byte, int, bool>? canSpawnOnTile = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -43,6 +44,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public BlockShutter? Shutter { get; private set; }
     public PushBlockGround? FloorBlocks { get; private set; }
     public KeeseFlock? FlyingEnemies { get; private set; }
+    public IReadOnlyList<Gel> Gels { get; private set; } = [];
     public bool IsPast { get; } = past;
     public byte DungeonEntryRoom => IsPast ? PastPathRoom : PathRoom;
     public bool InDungeon => road?.ContainsKey(Room) == true;
@@ -151,6 +153,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                     flock.TryContact(profile, Vitality, Position);
                 }
             }
+            foreach (var gel in Gels)
+                gel.Tick(_enemyRandom, Position, groundCollision);
             Camera = FollowPathCamera();
             ClearDoorSuppression();
             if (roadTerrain is not null && NorthDoorAccepts(Position, _enteredDoor == NorthDoor))
@@ -282,11 +286,27 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             ? new BlockShutter(walking, road![Room], setup.Terrain, Position, Facing, setup.Rule) : null;
         FloorBlocks = Shutter is null && floorBlocks?.TryGetValue(Room, out var blocks) == true
             ? new PushBlockGround(walking, new RoomTileState(road![Room]), Room, Position, Facing, blocks.Rules, blocks.Terrain, Vitality) : null;
-        FlyingEnemies = flight is not null && flyingEnemies?.TryGetValue(Room, out var enemyRule) == true
-            ? new KeeseFlock(flight, road![Room], _enemyRandom, _scrollDirection, enemyRule) : null;
+        AdmitEnemies();
         Respawn = Position;
         Phase = MakuWarpPhase.Walking;
         CompletedScrolls++;
+    }
+
+    private void AdmitEnemies()
+    {
+        FlyingEnemies = null;
+        Gels = [];
+        if (actorMotion is null || randomEnemies?.TryGetValue(Room, out var rule) != true)
+            return;
+
+        if (rule is { Enemy: 0x32, Subtype: 0 })
+            FlyingEnemies = new KeeseFlock(actorMotion, road![Room], _enemyRandom, _scrollDirection, rule);
+        else if (rule is { Enemy: 0x43, Subtype: 0 } && canSpawnOnTile is not null)
+        {
+            var positions = new RandomEnemyPlacement(_enemyRandom).PlaceGroup(rule, _scrollDirection, large: true,
+                tile => canSpawnOnTile(Room, tile));
+            Gels = positions.Select(position => new Gel(position, actorMotion)).ToArray();
+        }
     }
 
     private void BeginWarp(Warp warp)

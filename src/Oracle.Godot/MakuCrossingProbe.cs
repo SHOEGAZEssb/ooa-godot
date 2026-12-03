@@ -3,7 +3,7 @@ using Oracle.Core;
 
 namespace Oracle.Desktop;
 
-internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth, RoadExit, PastDoorway, PastInterior, PastShutter, PastKeese, PastKeeseContact, PastKeeseSword, PastEast }
+internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth, RoadExit, PastDoorway, PastInterior, PastShutter, PastKeese, PastKeeseContact, PastKeeseSword, PastEast, PastGel }
 
 /// <summary>Playable rescued Maku Tree passage and an input-driven round-trip check.</summary>
 public partial class MakuCrossingProbe : Node2D
@@ -42,15 +42,18 @@ public partial class MakuCrossingProbe : Node2D
     private bool _testedSword;
     private bool _stayOpen;
     private int _eastTicks;
+    private Texture2D[]? _gelPoses;
 
     internal void Initialize(MakuWalk walk, LinkWalkSprite sprite, IReadOnlyDictionary<byte, Texture2D> rooms,
-        MakuTreeArtwork? art, MakuAdvice? advice, NativeTextbox dungeonTitle, MakuReplay replay, ShutterCapture? shutter = null, KeeseArtwork? keese = null, LinkSwordArtwork? sword = null, DeathPuffArtwork? puff = null, bool stayOpen = false)
+        MakuTreeArtwork? art, MakuAdvice? advice, NativeTextbox dungeonTitle, MakuReplay replay, ShutterCapture? shutter = null, KeeseArtwork? keese = null, LinkSwordArtwork? sword = null, DeathPuffArtwork? puff = null, GelArtwork? gels = null, bool stayOpen = false)
     {
         (_walk, _rooms, _replay) = (walk, rooms, replay);
         _advice = advice;
         _dungeonTitle = dungeonTitle;
         _shutter = shutter;
         _stayOpen = stayOpen;
+        if (gels is not null)
+            _gelPoses = gels.Poses.Select(pixels => Texture(pixels, GelArtwork.Size, Image.Format.Rgba8)).ToArray();
         if (keese is not null)
             _keesePoses = keese.Poses.Select(pixels => Texture(pixels, KeeseArtwork.Size, Image.Format.Rgba8)).ToArray();
         if (sword is not null && puff is not null)
@@ -145,6 +148,7 @@ public partial class MakuCrossingProbe : Node2D
             MakuReplay.PastKeeseContact => 547,
             MakuReplay.PastKeeseSword => 572,
             MakuReplay.PastEast => 862,
+            MakuReplay.PastGel => 926,
             _ => 518,
         };
         var checking = _replay != MakuReplay.None;
@@ -160,11 +164,12 @@ public partial class MakuCrossingProbe : Node2D
             var next = (_walk.Phase, _walk.Room) switch
             {
                 (not MakuWarpPhase.Walking, _) => DPad.None,
-                _ when _replay == MakuReplay.PastEast && _walk.FloorBlocks is not null => EastInput(_eastTicks++),
+                _ when _replay == MakuReplay.PastGel && _walk.Gels.Count != 0 => DPad.None,
+                _ when (_replay is MakuReplay.PastEast or MakuReplay.PastGel) && _walk.FloorBlocks is not null => EastInput(_eastTicks++),
                 _ when (_replay is MakuReplay.PastKeese or MakuReplay.PastKeeseContact or MakuReplay.PastKeeseSword) && _walk.FlyingEnemies is not null => DPad.None,
-                _ when (_replay is MakuReplay.PastShutter or MakuReplay.PastKeese or MakuReplay.PastKeeseContact or MakuReplay.PastKeeseSword or MakuReplay.PastEast) && _walk.Shutter is not null =>
+                _ when (_replay is MakuReplay.PastShutter or MakuReplay.PastKeese or MakuReplay.PastKeeseContact or MakuReplay.PastKeeseSword or MakuReplay.PastEast or MakuReplay.PastGel) && _walk.Shutter is not null =>
                     (DPad)_shutter!.Trace[_shutterTicks++ * ShutterCapture.RecordSize],
-                _ when _replay is MakuReplay.PastShutter or MakuReplay.PastKeese or MakuReplay.PastKeeseContact or MakuReplay.PastKeeseSword or MakuReplay.PastEast => DPad.Up,
+                _ when _replay is MakuReplay.PastShutter or MakuReplay.PastKeese or MakuReplay.PastKeeseContact or MakuReplay.PastKeeseSword or MakuReplay.PastEast or MakuReplay.PastGel => DPad.Up,
                 _ when _replay == MakuReplay.PastDoorway => _walk.InDungeon ? DPad.Down : DPad.Up,
                 _ when _replay == MakuReplay.PastInterior => _walk.CompletedScrolls == 0 ? DPad.Up : DPad.Down,
                 _ when _replay == MakuReplay.RoadExit && _walk.CompletedWarps >= 3 => ExitInput(),
@@ -323,6 +328,27 @@ public partial class MakuCrossingProbe : Node2D
             }
             GD.Print($"MAKU_PAST_INTERIOR_OK Ages $040d → $040c → $040d ticks={_ticks}");
             GetTree().Quit();
+            return;
+        }
+
+        if (_replay == MakuReplay.PastGel)
+        {
+            if (_ticks < expectedTicks)
+                return;
+            WalkingPosition[] original = [new(0x8400, 0x4800), new(0x4400, 0x5800), new(0x7400, 0x5800)];
+            if (_walk.Room != 0x0b || !_walk.Gels.Select(gel => gel.Position).SequenceEqual(original) ||
+                _walk.Gels.Any(gel => gel.Phase != GelPhase.Idle || gel.Timer != 1 || gel.Pose != 1) ||
+                _walk.Position != new WalkingPosition(0x0900, 0x5200))
+            {
+                GD.PushError($"The original Gel group was not admitted at tick {_ticks}.");
+                GetTree().Quit(1);
+                return;
+            }
+            GD.Print($"MAKU_GELS_OK Ages $040b ticks={_ticks} positions={string.Join(", ", _walk.Gels.Select(gel => gel.Position))}");
+            if (_stayOpen)
+                _replay = MakuReplay.None;
+            else
+                GetTree().Quit();
             return;
         }
 
@@ -525,13 +551,17 @@ public partial class MakuCrossingProbe : Node2D
                 else if (bat.Defeat.Frame is { } frame && _puffPoses is { } puffs)
                     DrawActor(puffs[frame, bat.Defeat.Palette(_walk.FrameCounter)], bat.Position);
             }
+        if (_gelPoses is { } gelArt)
+            foreach (var gel in _walk.Gels)
+                if (gel.Phase != GelPhase.Entering)
+                    DrawActor(gelArt[gel.Pose], gel.Position, gel.Z >> 8);
         if (_actor?.Pose is { } expression)
             DrawTexture(_expressions[expression], new Vector2(MakuTreeArtwork.Left, MakuTreeArtwork.Top));
         var link = _walk.Sword.Active && _swordPoses is { } swords ? swords[_walk.Facing, _walk.Sword.Phase]
             : _poses[(_pose.Pushing ? 4 : 0) + _pose.Direction, _pose.Frame];
         DrawActor(link, _walk.Position);
 
-        void DrawActor(Texture2D texture, WalkingPosition position)
+        void DrawActor(Texture2D texture, WalkingPosition position, int height = 0)
         {
             var y = position.Y >> 8;
             if (y >= 0xf0)
@@ -539,7 +569,7 @@ public partial class MakuCrossingProbe : Node2D
             var x = position.X >> 8;
             if (_walk.ScrollDirection == ScreenEdge.Left && x >= 0xf0)
                 x -= 256;
-            var at = new Vector2(x, y) - camera - texture.GetSize() / 2;
+            var at = new Vector2(x, y + height) - camera - texture.GetSize() / 2;
             var region = new Rect2(at, texture.GetSize()).Intersection(viewport);
             if (region.HasArea())
                 DrawTextureRectRegion(texture, region, new Rect2(region.Position - at, region.Size));
@@ -562,6 +592,7 @@ public partial class MakuCrossingProbe : Node2D
             _ when _walk.Shutter is not null => "Push the block north to open the shutter",
             _ when _walk.FlyingEnemies is { } group && _swordPoses is not null => $"Keese: {group.EnemyCount} • Z: Sword",
             _ when _walk.FlyingEnemies is not null => $"Keese • Health {_walk.Vitality.Health}/12",
+            _ when _walk.Gels.Count != 0 => $"Gels: {_walk.Gels.Count} • Movement preview",
             _ when _walk.IsPast && path => "Maku Road interior",
             _ when _walk.IsPast => "North: Maku Road entrance",
             _ when _walk.Room == MakuWalk.PathTopRoom => "North: Maku Tree • South: Maku Road",

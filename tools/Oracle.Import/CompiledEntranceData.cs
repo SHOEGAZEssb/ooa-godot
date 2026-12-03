@@ -120,11 +120,26 @@ internal static class CompiledEntranceData
             if (!enemy.SequenceEqual(new byte[] { 0xf6, 0x64, 0x32, 0, 0xfe }))
                 throw new InvalidDataException("Ages: unexpected Keese placement record.");
             var randomEnemy = new RandomEnemyRule(0x0a, enemy[1], enemy[2], enemy[3]);
+            var gelEnemy = rom.AsSpan(0x4876b, 5);
+            if (!gelEnemy.SequenceEqual(new byte[] { 0xf6, 0x60, 0x43, 0, 0xfe }))
+                throw new InvalidDataException("Ages: unexpected Gel placement record.");
+            var gels = new RandomEnemyRule(0x0b, gelEnemy[1], gelEnemy[2], gelEnemy[3]);
+            // Dungeon non-solid exceptions: original kind pointer and key/value table.
+            if (BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(0xb923, 2)) != 0x7932 || rom[0xb958] != 0)
+                throw new InvalidDataException("Ages: unexpected enemy spawn filter table.");
+            var blocked = new byte[19];
+            for (var index = 0; index < blocked.Length; index++)
+            {
+                var entry = rom.AsSpan(0xb932 + index * 2, 2);
+                if (entry[0] == 0 || entry[1] != 1)
+                    throw new InvalidDataException("Ages: invalid enemy spawn filter entry.");
+                blocked[index] = entry[0];
+            }
             return new RoomEntryCatalog(game, [],
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter], [randomEnemy], floorBlocks);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.
