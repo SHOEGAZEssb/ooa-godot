@@ -341,6 +341,21 @@ godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-heart-piece
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-gel-clear
 ```
 
+### Play the Maku Sprout rescue
+
+Generate the Ages rescue assets with the commands above, then launch:
+
+```sh
+godot --path src/Oracle.Godot -- --game=ages --maku-rescue
+```
+
+This preview starts at the original stair arrival in the past Maku Tree
+room. Use the arrow keys or D-pad to move, Z to swing the supplied L1 sword,
+and Z or X to advance dialogue (controller A or B). After the opening lines,
+walk up to trigger the challenge. The preview does not feed replay input or
+write a save. The separate `--check-maku-rescue-continuous` still verifies the
+complete route against the ROM.
+
 ### Play the Maku Road reward round trip
 
 The Ages development fixture starts in the past Maku Road puzzle room

@@ -82,6 +82,7 @@ if (flags.Contains("--maku-road"))
     checks.Add(("Native Masked Moblins match both patrol seeds and body contact", () => CardinalArcherChecks.Verify(args[0])));
     checks.Add(("All six Maku Road scrolls and detours match the original full northbound route", () => MakuRoadChecks.Verify(args[0])));
     checks.Add(("Lynna Village uses the shared Maku Road doorway and title engine", () => PastMakuDoorChecks.Verify(args[0])));
+    checks.Add(("The original stair arrival admits rescue and waits for live input", () => PastMakuDoorChecks.VerifyRescueArrival(args[0])));
     checks.Add(("Original room data drives the all-direction east-route block", () => PastMakuDoorChecks.VerifyEastBlock(args[0])));
     checks.Add(("Horizontal dungeon scroll matches 56 original camera and Link updates", PastMakuDoorChecks.VerifyEastScroll));
     checks.Add(("The past floor map drives both original 44-tick interior scrolls", () => PastMakuDoorChecks.VerifyInterior(args[0])));

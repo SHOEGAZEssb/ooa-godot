@@ -101,6 +101,64 @@ internal static class PastMakuDoorChecks
         }
     }
 
+    internal static void VerifyRescueArrival(string directory)
+    {
+        using var entryPack = Open("ages.orad");
+        using var inputPack = Open("ages.orwk");
+        using var actorPack = Open("ages.orfl");
+        using var swordPack = Open("ages-link-swing.orsw");
+        var entries = RoomEntryCatalog.Read(entryPack, Game.Ages);
+        var arrival = entries.TileWarpsIn(4, 7).Single();
+        var walk = new MakuWalk(GroundWalking.Read(inputPack, Game.Ages), Load(entries.PastMakuTree()),
+            Load(entries.PastMakuGate(inside: false)), past: true, actorMotion: ActorMotion.Read(actorPack, Game.Ages),
+            sword: LinkSwordArtwork.Read(swordPack, Game.Ages), encounter: entries.EncounterIn, encounterStoryState: 1);
+
+        walk.StartAtTileArrival(arrival);
+        for (var tick = 0; tick < 3; tick++)
+            walk.Tick(DPad.None);
+        Require(walk.RoomGroup == 1 && walk.Room == MakuWalk.TreeRoom && walk.CompletedWarps == 1 &&
+            walk.Position == new WalkingPosition(0x2800, 0x5800) && walk.SuppressedWarpTile == 0x52 &&
+            walk.Opening is not null && walk.Restrictions.HasFlag(LinkRestrictions.Movement),
+            "The original stair arrival must admit the unsaved scene.");
+
+        var story = entries.EncounterIn(walk.RoomGroup, walk.Room)!.Opening!;
+        Until(() => walk.EncounterText is not null);
+        Require(walk.EncounterText == story.FirstLine, "The unsaved actor must open the first line.");
+        for (var tick = 0; tick < 30; tick++)
+            walk.Tick(DPad.Up, swordHeld: true);
+        Require(walk.EncounterText == story.FirstLine && walk.Position == walk.Respawn && !walk.Sword.Active,
+            "The first line must wait and block gameplay, even while movement and sword are held.");
+        walk.CloseEncounterText();
+        Until(() => walk.EncounterText is not null);
+        Require(walk.EncounterText == story.SecondLine, "The Sprout did not open the second line.");
+        walk.CloseEncounterText();
+        Until(() => walk.Opening?.ReadyToApproach == true);
+        for (var tick = 0; tick < 120; tick++)
+            walk.Tick(DPad.None);
+        Require(walk.Opening?.ReadyToApproach == true && walk.Position == walk.Respawn && walk.EncounterText is null,
+            "The challenge must wait for Link, independent of any capture timing.");
+        Until(() => walk.EncounterText is not null, DPad.Up);
+        Require(walk.EncounterText == story.Challenge && walk.Position != walk.Respawn, "Live movement did not trigger the challenge.");
+        walk.CloseEncounterText();
+        Until(() => walk.Opening is null && walk.ActiveArchers == 2);
+        walk.Tick(DPad.None, swordHeld: true);
+        Require(walk.Sword.Active && walk.Observer is not null, "Live combat did not accept the sword or retain the observer.");
+
+        void Until(Func<bool> condition, DPad input = DPad.None)
+        {
+            for (var tick = 0; tick < 500 && !condition(); tick++)
+                walk.Tick(input);
+            Require(condition(), "The rescue scene did not advance to the required phase.");
+        }
+
+        Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
+        RoomCollision Load(RoomEntry entry)
+        {
+            using var pack = Open($"ages-collision-{entry.Variant}.orcl");
+            return RoomCollision.Read(pack, Game.Ages, entry);
+        }
+    }
+
     internal static void VerifyEastBlock(string directory)
     {
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));

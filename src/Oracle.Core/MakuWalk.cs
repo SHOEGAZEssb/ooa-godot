@@ -22,7 +22,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     Func<byte, byte, IEnumerable<TileWarpPlacement>>? tileWarps = null,
     Func<byte, byte, IEnumerable<NpcTalkPlacement>>? roomNpcs = null, Func<byte, byte, TimedTileRecipe?>? tileSequences = null,
     Func<byte, byte, IEnumerable<VerticalEdgeWarpPlacement>>? edgeWarps = null,
-    Func<byte, byte, ScriptedEncounter?>? encounter = null, BodyContact? archerContact = null)
+    Func<byte, byte, ScriptedEncounter?>? encounter = null, BodyContact? archerContact = null, byte? encounterStoryState = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -664,17 +664,30 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             return false;
         foreach (var row in tileWarps(RoomGroup, Room))
         {
-            var admitted = row.DestinationGroup == 4 ? road?.ContainsKey(row.DestinationRoom) == true
-                : row.DestinationRoom == TreeRoom && tree is not null;
-            if (!admitted || !TileWarpPlacement.Accepts(Position, row.SourceTile,
+            if (!AdmitsTileArrival(row) || !TileWarpPlacement.Accepts(Position, row.SourceTile,
                     collision[row.SourceTile] != 0, _suppressedWarpTile == row.SourceTile))
                 continue;
-            BeginWarp(new(row.DestinationRoom, (byte)(row.ArrivalFacing << 3), row.LandAt(Position),
-                Instant: true, WalkIn: false, SuppressTile: row.DestinationTile));
+            BeginTileArrival(row, Position);
             return true;
         }
         return false;
     }
+
+    /// <summary>Start a new preview at an imported doorway rather than replaying the way there.</summary>
+    public void StartAtTileArrival(TileWarpPlacement row)
+    {
+        if (FrameCounter != 0 || Phase != MakuWarpPhase.Walking || !AdmitsTileArrival(row))
+            throw new InvalidOperationException("The selected tile arrival is not a valid preview start.");
+        BeginTileArrival(row, default);
+    }
+
+    private bool AdmitsTileArrival(TileWarpPlacement row) => row.DestinationGroup == 4
+        ? road?.ContainsKey(row.DestinationRoom) == true
+        : row.DestinationGroup == (IsPast ? 1 : 0) && row.DestinationRoom == TreeRoom && tree is not null;
+
+    private void BeginTileArrival(TileWarpPlacement row, WalkingPosition from)
+        => BeginWarp(new(row.DestinationRoom, (byte)(row.ArrivalFacing << 3), row.LandAt(from),
+            Instant: true, WalkIn: false, SuppressTile: row.DestinationTile));
 
     private void ClearWarpSuppression()
     {
@@ -969,6 +982,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         Phase = MakuWarpPhase.Walking;
         Respawn = Position;
         CompletedWarps++;
+        if (encounterStoryState is { } story)
+            TryStartOpening(story, alreadySaved: false);
         if (Room == DungeonEntryRoom)
         {
             DungeonEntries++;
