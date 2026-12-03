@@ -34,6 +34,16 @@ public sealed class LinkVitality
         KnockbackAngle = direction;
     }
 
+    // Native Link state $08 returns to standing with the non-flashing -8 clock.
+    internal void ProtectAfterCutscene() => Invulnerability = Math.Max(Invulnerability, 8);
+
+    // The native disable-input command starts the non-flashing -128 clock.
+    internal void ProtectDuringSceneLock()
+    {
+        Invulnerability = 128;
+        Knockback = 0;
+    }
+
     public void BeginTick(bool applyQueuedDamage = true)
     {
         if (applyQueuedDamage && PendingDamage != 0)

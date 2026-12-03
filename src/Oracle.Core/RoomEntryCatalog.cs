@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 28;
+    private const byte Version = 29;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -389,7 +389,7 @@ public sealed class RoomEntryCatalog
         writer.Write(checked((byte)_tileSequences.Length));
         foreach (var sequence in _tileSequences)
         {
-            writer.Write(new byte[] { sequence.Group, sequence.Room, sequence.CompletionFlag, checked((byte)sequence.Stages.Length) });
+            writer.Write(new byte[] { sequence.Group, sequence.Room, sequence.CompletionFlag, checked((byte)sequence.Stages.Length), sequence.ShakeUpdates });
             foreach (var stage in sequence.Stages)
             {
                 writer.Write(new byte[] { stage.Wait, checked((byte)stage.Tiles.Length), checked((byte)stage.Puffs.Length) });
@@ -427,6 +427,8 @@ public sealed class RoomEntryCatalog
                     aftermath.WaitAfterPath, aftermath.WaitBeforeGate, aftermath.GateFlag, aftermath.WaitAfterGate });
                 writer.Write(aftermath.ThanksText);
                 writer.Write(aftermath.FarewellText);
+                writer.Write(aftermath.AdviceFlag);
+                writer.Write(aftermath.SavedFlag);
                 writer.Write(checked((byte)aftermath.Path.Length));
                 foreach (var waypoint in aftermath.Path)
                 {
@@ -663,8 +665,8 @@ public sealed class RoomEntryCatalog
         var sequences = new TimedTileRecipe[sequenceCount];
         for (var index = 0; index < sequences.Length; index++)
         {
-            var sequenceHeader = reader.ReadBytes(4);
-            if (sequenceHeader.Length != 4 || sequenceHeader[0] > 4 || sequenceHeader[2] == 0 || sequenceHeader[3] is 0 or > 16)
+            var sequenceHeader = reader.ReadBytes(5);
+            if (sequenceHeader.Length != 5 || sequenceHeader[0] > 4 || sequenceHeader[2] == 0 || sequenceHeader[3] is 0 or > 16)
                 throw new InvalidDataException("Invalid timed tile sequence.");
             var stages = new TimedTileStage[sequenceHeader[3]];
             for (var frame = 0; frame < stages.Length; frame++)
@@ -685,7 +687,7 @@ public sealed class RoomEntryCatalog
                     puffs[puff] = new(reader.ReadUInt16(), reader.ReadUInt16());
                 stages[frame] = new(stage[0], tiles, puffs);
             }
-            sequences[index] = new(sequenceHeader[0], sequenceHeader[1], sequenceHeader[2], stages);
+            sequences[index] = new(sequenceHeader[0], sequenceHeader[1], sequenceHeader[2], stages, sequenceHeader[4]);
         }
         var edgeCount = source.ReadByte();
         if (edgeCount < 0)
@@ -732,6 +734,8 @@ public sealed class RoomEntryCatalog
                     throw new InvalidDataException("Invalid encounter aftermath timing.");
                 var thanks = reader.ReadUInt16();
                 var farewell = reader.ReadUInt16();
+                var adviceFlag = reader.ReadByte();
+                var savedFlag = reader.ReadByte();
                 var pathCount = reader.ReadByte();
                 if (pathCount is 0 or > 16)
                     throw new InvalidDataException("Invalid cutscene path length.");
@@ -743,7 +747,7 @@ public sealed class RoomEntryCatalog
                         throw new InvalidDataException("Invalid cutscene path axis.");
                     path[step] = new(axis == 1, reader.ReadByte());
                 }
-                aftermath = new(timers[0], timers[1], path, timers[2], thanks, timers[3], timers[4], timers[5], farewell);
+                aftermath = new(timers[0], timers[1], path, timers[2], thanks, timers[3], timers[4], timers[5], farewell, adviceFlag, savedFlag);
             }
             var hasDeparture = reader.ReadByte();
             if (hasDeparture > 1 || (hasDeparture == 1 && aftermath is null))

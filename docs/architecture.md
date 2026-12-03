@@ -777,3 +777,17 @@ the order in which the shared combat code draws random numbers.
 The delayed proof compares the two down-facing pose phases without
 requiring their alternate sprite variants. The remainder of the
 fight is still verified by the separate combat replay.
+
+
+### Continuous rescue replay
+
+The continuous replay traverses the actual staircase, starts the
+unsaved opening, fights the converted enemies, and leaves through
+the shared departure path. It does not initialize a replacement
+fight, reset Link's position, or reseed the running engine at the
+handoff. ORRC checks 744 post-handoff gameplay updates and the
+preceding ORRI trace checks the opening. The shared gate now consumes
+the native two-axis shake random draws; the proof checks the room
+random stream through the last gate stage. Both story flags also
+carry through arrival in Lynna. Save-file persistence and the
+Sprout's full combat pose sequence are outside this proof.

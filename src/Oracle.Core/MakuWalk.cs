@@ -90,6 +90,10 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public bool StairPuzzleSolved => StairReveal?.Solved == true;
     private readonly Dictionary<(byte Group, byte Room), byte> _roomFlags = [];
     public TimedTileSequence? TileSequence { get; private set; }
+    private readonly RoomScreenShake _screenShake = new();
+    public (int X, int Y) ScreenShakeOffset => _screenShake.Offset;
+    private readonly HashSet<byte> _storyFlags = [];
+    public bool HasStoryFlag(byte flag) => _storyFlags.Contains(flag);
     public byte RoomFlags => _roomFlags.GetValueOrDefault((RoomGroup, Room));
 
     public bool TryStartTileSequence()
@@ -110,7 +114,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         if (TileSequence is not { } sequence)
             return;
         var completed = sequence.Complete;
+        var previousStage = sequence.Stage;
         sequence.Tick();
+        if (sequence.Stage != previousStage)
+            _screenShake.Start(sequence.Recipe.ShakeUpdates);
+        _screenShake.Tick(_enemyRandom);
         if (!completed && sequence.Complete)
             _roomFlags[(RoomGroup, Room)] = (byte)(RoomFlags | sequence.Recipe.CompletionFlag);
     }
@@ -171,7 +179,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     {
         if (alreadySaved || storyState is not (1 or 2) ||
             Phase != MakuWarpPhase.Walking || Opening is not null || Archers.Count != 0 || actorMotion is null ||
-            encounter?.Invoke(RoomGroup, Room) is not { Opening: { } recipe, Actors: [var right, var left] } ||
+            encounter?.Invoke(RoomGroup, Room) is not { Opening: { } recipe, Actors: [var right, var left] } row ||
+            (row.Aftermath is { SavedFlag: not 0 } progress && HasStoryFlag(progress.SavedFlag)) ||
             CollisionForCurrentRoom() is not { } collision)
             return false;
         PastTreeState = storyState;
@@ -240,8 +249,13 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         }
         if (RoomTreasure?.TextRequested == true || EncounterText is not null)
             return;
-        if (Opening?.Handoff == true)
+        var resumesFromCutscene = Opening?.Handoff == true;
+        if (resumesFromCutscene)
+        {
             Opening = null;
+            input = DPad.None;
+            swordHeld = false;
+        }
         if (Opening is { LocksMovement: true } intro)
         {
             if (Archers.Count != 0 && _visitTiles is { } tiles)
@@ -257,6 +271,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             return;
         }
         Vitality.BeginTick(applyQueuedDamage: Phase == MakuWarpPhase.Walking && FloorBlocks?.Pit.ControlsLocked != true);
+        if (resumesFromCutscene)
+            Vitality.ProtectAfterCutscene();
         if (Vitality.Health == 0)
         {
             Angle = 0xff;
@@ -498,15 +514,22 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             var facing = Facing;
             var angle = Angle;
             var alreadyPublished = aftermath.StoryPublished;
+            var wasLocked = aftermath.LocksControl;
             aftermath.Tick(BattleDialogue?.Complete == true, RoomFlags, ref position, ref facing, ref angle);
             (Position, Facing, Angle) = (position, facing, angle);
             Restrictions = aftermath.LocksControl ? LinkRestrictions.Movement | LinkRestrictions.Sword : LinkRestrictions.None;
+            if (!wasLocked && aftermath.LocksControl)
+                Vitality.ProtectDuringSceneLock();
+            if (aftermath.FarewellStarted && aftermath.AdviceFlag != 0)
+                _storyFlags.Add(aftermath.AdviceFlag);
             if (aftermath.GateRequested && !TryStartTileSequence())
                 throw new InvalidOperationException("The scripted gate could not start.");
             if (!alreadyPublished && aftermath.StoryPublished)
             {
                 PastTreeState++;
                 PastAdviceText = aftermath.PastAdvice;
+                if (aftermath.SavedFlag != 0)
+                    _storyFlags.Add(aftermath.SavedFlag);
             }
         }
         Departure?.Tick(Aftermath?.Complete == true, Position);
@@ -858,6 +881,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         Departure = null;
         Opening = null;
         _projectiles.Clear();
+        _screenShake.Clear();
         PendingActors = [];
         _blockGate = null;
         _blockGatePlacement = null;

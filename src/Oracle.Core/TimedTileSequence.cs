@@ -6,7 +6,7 @@ public readonly record struct TimedTileChange(byte Tile, byte Replacement, byte 
 public sealed record TimedTileStage(byte Wait, TimedTileChange[] Tiles, WalkingPosition[] Puffs);
 
 /// <summary>Source-backed tile and effect stages for one room interaction.</summary>
-public sealed record TimedTileRecipe(byte Group, byte Room, byte CompletionFlag, TimedTileStage[] Stages);
+public sealed record TimedTileRecipe(byte Group, byte Room, byte CompletionFlag, TimedTileStage[] Stages, byte ShakeUpdates = 0);
 
 /// <summary>Advance visual stages separately from logical metatiles and collision.</summary>
 public sealed class TimedTileSequence(TimedTileRecipe recipe, RoomTileState tiles)

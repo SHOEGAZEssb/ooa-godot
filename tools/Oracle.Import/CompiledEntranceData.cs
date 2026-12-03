@@ -116,7 +116,7 @@ internal static class CompiledEntranceData
             // Compact waits and dispatch yields still elapse when sound is absent.
             var rescueAftermath = new EncounterAftermathRecipe(30, 3 * (20 + 1) + 30, waypoints, 30 + 1,
                 (ushort)(rescueEnd[26] << 8 | rescueEnd[27]), 30, rescueEnd[35], 40,
-                (ushort)(rescueEnd[45] << 8 | rescueEnd[46]));
+                (ushort)(rescueEnd[45] << 8 | rescueEnd[46]), rescueEnd[43], rescueEnd[52]);
             var departureScript = rom.AsSpan(0x56c8c, 18);
             var departureProbe = rom.AsSpan(0x56ba4, 13);
             if (!departureScript.SequenceEqual(Convert.FromHexString("f0e0956bc7dbcd808c6c9805d49191cc0000")) ||
@@ -398,7 +398,10 @@ internal static class CompiledEntranceData
                 puffs[index] = new((ushort)(rom[puffAt + 2 + index * 2] << 8), (ushort)(rom[puffAt + 1 + index * 2] << 8));
             stages[stage] = new(stage == stages.Length - 1 ? (byte)0 : wait, tiles, puffs);
         }
-        return new(group, room, 0x80, stages);
+        var shake = rom.AsSpan(routineBase + 0x1f33, 2);
+        if (!shake.SequenceEqual(new byte[] { 0x3e, 6 }))
+            throw new InvalidDataException("Ages: unexpected staged gate camera shake.");
+        return new(group, room, 0x80, stages, shake[1]);
     }
 
     private static DungeonDoorTile[] ReadAgesDoorTiles(ReadOnlySpan<byte> rom)

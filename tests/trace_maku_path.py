@@ -746,6 +746,8 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             restore(snapshot)
             rescue_opening(pressure_proof, capture_sprite, delayed=True)
             restore(snapshot)
+            rescue_opening(pressure_proof, capture_sprite, continuous=True)
+            restore(snapshot)
             masked_moblin_route(pressure_proof, capture_sprite)
             restore(snapshot)
         if south_gate:
@@ -771,7 +773,7 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         temporary.replace(target)
 
 
-    def rescue_opening(pressure_proof, capture_sprite, delayed=False):
+    def rescue_opening(pressure_proof, capture_sprite, delayed=False, continuous=False):
         # The connected approach is reused, then the native loader admits
         # the same Sprout object in its unsaved story state.
         write("wMakuTreeState", 1)
@@ -781,6 +783,11 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         write("wScrollMode", 1)
         run("setObjectsEnabledTo2", "clearObjectsWithEnabled2", "initializeRoom")
         write("wScrollMode", 1)
+        if continuous:
+            # Also compare the connected engine's natural pre-encounter
+            # random state using the original actors, without resetting
+            # RNG after their conversion or during the fight.
+            memory[0xff94:0xff96] = [0x3a,0x4f]
         scene = 0xcfc0
         layout = labels["wRoomLayout"][1]
         collision = labels["wRoomCollisions"][1]
@@ -839,6 +846,9 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         if events != [(125, 0x1202), (215, 0x05d0), (393 if delayed else 337, 0x1203)] or (
                 read("wNumEnemies") != 2 or read("wDisabledObjects") != 0 or position() != bytes.fromhex("be493e28")):
             raise RuntimeError(f"The original unsaved rescue opening changed: {events}.")
+        if continuous:
+            continuous_rescue(pressure_proof)
+            return
         if delayed:
             # Keep the canonical pose IDs if the delayed route sees the
             # same sprite frames in a different order.
@@ -871,6 +881,91 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         target = pressure_proof.with_name("ages-rescue-opening-delayed.orri" if delayed else "ages-rescue-opening.orri")
         temporary = target.with_suffix(".tmp")
         temporary.write_bytes(b"ORRI\x03" + bytes((len(poses),)) + frames.to_bytes(2, "little") + tile_patch + artwork + trace)
+        temporary.replace(target)
+
+    def continuous_rescue(pressure_proof):
+        fight = (
+            (0x40,7), (0x10,2), (0x40,1), (0x10,3), (0x40,1), (0x10,3), (0x40,1), (0x10,3),
+            (0x40,1), (0x10,2), (0x40,1), (0x10,3), (0x40,1), (0x10,3), (0x40,1), (0x10,23),
+            (0x40,1), (0x10,1), (0x40,1), (0x10,1), (0x40,1), (0x10,1), (0x40,1), (0x10,1),
+            (0x40,1), (0x10,1), (0x40,3), (0x10,1), (0x40,3), (0x10,1), (0x40,30), (0x10,1),
+            (0x40,2), (0x41,1), (0x10,23), (0x80,2), (0x10,1), (0x80,3), (0x10,1), (0x80,3),
+            (0x10,1), (0x80,3), (0x10,1), (0x80,3), (0x10,1), (0x80,3), (0x10,1), (0x80,3),
+            (0x10,1), (0x80,3), (0x10,1), (0x80,1), (0x10,1), (0x80,1), (0x10,1), (0x80,1),
+            (0x10,1), (0x80,1), (0x10,1), (0x80,31), (0x10,1), (0x81,1), (0x80,6), (0,51),
+        )
+        keys = [key for key, count in fight for _ in range(count)]
+        if len(keys) != 260:
+            raise RuntimeError("The continuous rescue fixture has an incorrect fight length.")
+        trace = bytearray()
+        events = []
+        globals_at = labels["wGlobalFlags"][1]
+
+        def sample(key, phase, tick):
+            link = bytes(memory[1, LINK:LINK+64])
+            group, room = read("wActiveGroup"), read("wActiveRoom")
+            room_flag = memory[labels["wGroup1RoomFlags"][1] + room]
+            text = (read("wTextIndexH") - 4) * 256 + read("wTextIndexL") if read("wTextIsActive") else 0
+            if text:
+                events.append((tick, text))
+            story_flags = int(bool(memory[globals_at+2] & 4)) | (int(bool(memory[globals_at+7] & 0x80)) << 1)
+            trace.extend(bytes((key, group, room, phase)) + position() + camera() +
+                         bytes((link[8], read("wLinkHealth"), link[0x25], link[0x2b], link[0x2c],
+                                link[0x2d], read("wNumEnemies"), int(bool(read("wDisabledObjects"))),
+                                read("wDisableScreenTransitions"), room_flag, read("wMakuTreeState"),
+                                read("wMakuMapTextPast"), story_flags)) + text.to_bytes(2, "little") +
+                         bytes(memory[0xff94:0xff96]))
+            for slot in (0xd080, 0xd180):
+                raw = bytes(memory[1,slot:slot+0x40])
+                trace.extend(bytes((int(bool(raw[0])), raw[0x29], raw[0x2d], raw[0x2b], raw[0x2c])) + raw[10:14])
+
+        keys += [0]*372 + [0x80]*66
+        for tick, key in enumerate(keys, 382):
+            if read("wTextIsActive"):
+                write("wTextIsActive", 0)
+            memory[0xffa3] = 0
+            write("hVBlankFunctionQueueTail", 0)
+            write("wKeysPressed", key)
+            write("wFrameCounter", tick & 255)
+            for routine in ("updateSpecialObjects", "updateItems", "setEnemyTargetToLinkPosition", "updateEnemies",
+                            "updateInteractions", "updateParts", "loadLinkAndCompanionAnimationFrame", "updateChangedTileQueue",
+                            "updateItemsPost", "checkEnemyAndPartCollisionsIfTextInactive", "screenTransitionState2", "updateCamera", "func_60e9"):
+                run(routine)
+            if read("hVBlankFunctionQueueTail"):
+                run("runVBlankFunctions")
+            triggered = not read("wScrollMode")
+            sample(key, int(triggered), tick)
+            if triggered != (tick == 1079):
+                raise RuntimeError(f"The continuous departure changed at update {tick}.")
+        if (events != [(540,0x05d1),(641,0x05d2),(849,0x05d3),(1011,0x05d6),(1076,0x05d4)] or
+                (read("wWarpTransition"), read("wWarpDestGroup"), read("wWarpDestRoom")) != (0x53,1,3)):
+            raise RuntimeError(f"The continuous rescue script selected unexpected events: {events}.")
+        memory[1, LINK+4:LINK+7] = [0x0a,0,0]
+        for offset in range(1,18):
+            write("hActiveObjectType", 0)
+            run("linkState0a", "updateCamera")
+            ready = bool(read("wWarpTransition2"))
+            sample(0, 2 if ready else 1, 1079 + offset)
+        run("applyWarpDest", *LOAD_ROOM, "setEnteredWarpPosition", "resetCamera")
+        write("wWarpTransition2", 0)
+        write("wLinkForceState", 0)
+        write("wScreenTransitionState", 2)
+        write("wScrollMode", 1)
+        memory[1, LINK+4:LINK+7] = [0x0a,0,0]
+        for offset in range(1,30):
+            write("hActiveObjectType", 0)
+            run("linkState0a", "updateCamera")
+            ready = memory[1, LINK+4] != 0x0a
+            sample(0, 0 if ready else 2, 1096 + offset)
+        if position() != bytes.fromhex("660b2550") or read("wLinkHealth") != 2 or read("wActiveRoom") != 0x48:
+            raise RuntimeError(f"The continuous rescue arrived at an unexpected state: {position().hex()}.")
+        digest = sha256(trace).hexdigest()
+        if digest != "83e9c68b022b74b1d5613e08da7d4d256f483374a4f7213ecba41f8cb64a1e4c":
+            raise RuntimeError(f"The original continuous rescue trace changed: {digest}.")
+        print("Native continuous rescue SHA-256:", digest, len(trace)//45)
+        target = pressure_proof.with_name("ages-rescue-continuous.orrc")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(b"ORRC\x01" + trace)
         temporary.replace(target)
 
     def masked_moblin_route(pressure_proof, capture_sprite):

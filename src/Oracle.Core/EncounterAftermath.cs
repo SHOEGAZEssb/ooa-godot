@@ -6,7 +6,7 @@ public readonly record struct AxisWaypoint(bool Horizontal, byte Target);
 /// <summary>Source-derived closing beats following a cleared encounter.</summary>
 public sealed record EncounterAftermathRecipe(byte WaitBeforeLock, byte WaitBeforePath,
     AxisWaypoint[] Path, byte WaitAfterPath, ushort ThanksText, byte WaitBeforeGate,
-    byte GateFlag, byte WaitAfterGate, ushort FarewellText);
+    byte GateFlag, byte WaitAfterGate, ushort FarewellText, byte AdviceFlag = 0, byte SavedFlag = 0);
 
 /// <summary>The native preset follows one axis at a time without wall probes.</summary>
 internal sealed class ScriptedAxisWalk(AxisWaypoint[] path)
@@ -54,6 +54,9 @@ public sealed class EncounterAftermath(EncounterAftermathRecipe recipe)
     public bool Complete => _beat == Beat.Done;
     public bool StoryPublished => _beat is Beat.Unlock or Beat.Done;
     public byte PastAdvice => (byte)recipe.FarewellText;
+    public byte AdviceFlag => recipe.AdviceFlag;
+    public byte SavedFlag => recipe.SavedFlag;
+    public bool FarewellStarted => _beat is Beat.Farewell or Beat.Publish or Beat.Unlock or Beat.Done;
 
     internal void Tick(bool victory, byte flags, ref WalkingPosition position, ref byte facing, ref byte angle)
     {
