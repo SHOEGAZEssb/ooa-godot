@@ -480,7 +480,16 @@ internal static class CompiledEntranceData
                 new(SceneOp.ApplyEffect, Value: 0x20, Effect: SceneEffect.SetRoomFlag),
                 new(SceneOp.ApplyEffect, Effect: SceneEffect.RequestRoomWarp),
                 new(SceneOp.End)), new(swordReturn[^2], Facing: 2));
-        return new RoomEntryCatalog(game, rom.AsSpan(0x3890, 4), choices.Concat([swordChamber, returnTiles]), scriptedChest: swordEvent);
+        // $04:764b contains two doors; $54 is the ordinary unlinked cave entrance.
+        var caveDoor = rom.AsSpan(0x1364b, 8);
+        var caveArrival = rom.AsSpan(0x130df, 3);
+        if (!caveDoor.SequenceEqual(Convert.FromHexString("0057014980540044")) ||
+            !caveArrival.SequenceEqual(Convert.FromHexString("04ff93")))
+            throw new InvalidDataException("Seasons: unexpected Hero's Cave position warp.");
+        var entranceAssignment = Assigned(4, caveArrival[0]);
+        var entranceTiles = Fields(tilesetData + (entranceAssignment & 0x7f) * 8, entranceAssignment);
+        return new RoomEntryCatalog(game, rom.AsSpan(0x3890, 4), choices.Concat([swordChamber, returnTiles, entranceTiles]),
+            scriptedChest: swordEvent, firstSwordEntrance: new(caveDoor[5], 0x78, 0xb0, 0));
 
         byte Assigned(int group, int room) => rom[Bank4Pointer(assignmentTable + group * 2) + room];
 

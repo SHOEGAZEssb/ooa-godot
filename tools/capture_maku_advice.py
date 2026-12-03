@@ -368,7 +368,53 @@ def capture(rom, symbols, scene, return_only=False):
                 raise RuntimeError(f"Native equipped sword activation changed at update {tick+1}.")
             equipment.extend(bytes((key,)) + bytes(memory[1,LINK+10:LINK+14]) + bytes((memory[1,LINK+8], int(active))))
         print("Native equipped sword after return:", sha256(equipment).hexdigest())
-        return b"ORSR\x01"+data, b"OREQ\x01"+equipment
+
+        # Continue from that same session. Walk off the just-used doorway,
+        # turn back north, then run the native room loader and walk-in state.
+        entry = bytearray()
+
+        def sample_entry(key, blocked):
+            entry.extend(bytes((key, memory[labels["wActiveRoom"][1]])) +
+                         bytes(memory[1,LINK+10:LINK+14]) + bytes((memory[1,LINK+8], int(blocked))))
+
+        for index, key in enumerate([0x80]*5 + [0x40]*5):
+            write("wKeysPressed", key)
+            run(("updateSpecialObjects", 0), ("func_60e9", 0), ("updateCamera", 0))
+            blocked = memory[labels["wScrollMode"][1]] == 0
+            sample_entry(key, blocked)
+            if blocked != (index == 9):
+                raise RuntimeError(f"Native doorway activation changed at approach {index+1}.")
+        fields = [memory[labels[key][1]] for key in ("wWarpDestGroup","wWarpDestRoom","wWarpTransition","wWarpDestPos")]
+        if fields != [4,0,4,0x54]:
+            raise RuntimeError(f"The native return door chose alternate warp fields: {fields!r}.")
+        write("wKeysPressed", 0)
+        run(("updateSpecialObjects",0))
+        if memory[labels["wWarpTransition2"][1]] != 1:
+            raise RuntimeError("The original entrance request did not hand off in one update.")
+        sample_entry(0, True)
+
+        run(("applyWarpDest",0), ("loadTilesetData",0), ("loadTilesetGraphics",0),
+            ("loadDungeonLayout",0), ("loadTilesetAndRoomLayout",0), ("loadRoomCollisions",0),
+            ("initializeRoomBoundaryAndLoadAnimations",0), ("setEnteredWarpPosition",0))
+        write("wScrollMode", 1)
+        write("wLinkForceState", 0)
+        write("wWarpTransition2", 0)
+        memory[1,LINK+4:LINK+7] = [0x0a,0,0]
+        if memory[labels["wActiveRoom"][1]] != 4 or memory[labels["wWarpTransition"][1]] != 0x93:
+            raise RuntimeError("The original entrance did not resolve the cave walk-in.")
+        for tick in range(1,30):
+            run(("linkState0a",0), ("updateCamera",0))
+            locked = memory[1,LINK+4] == 0x0a
+            sample_entry(0, locked)
+            if locked != (tick < 29):
+                raise RuntimeError("Unexpected duration of the original cave walk-in.")
+        if bytes(memory[1,LINK+10:LINK+14]) != bytes((0,0x95,0,0x78)):
+            raise RuntimeError("The first Hero's Cave room settled at an unexpected coordinate.")
+        digest = sha256(entry).hexdigest()
+        if digest != "ac9ee8eb189599236bf40fe89739f579f176d413a8da32851ea58a8cdc62657a":
+            raise RuntimeError(f"The original cave entrance trace changed: {digest}.")
+        print("Native Hero's Cave re-entry:", digest, len(entry)//8)
+        return b"ORSR\x01"+data, b"OREQ\x01"+equipment, b"ORDE\x01"+entry
 
     def first_sword_interaction():
         defer_text_thread()
@@ -669,8 +715,8 @@ def main():
         args.output.mkdir(parents=True, exist_ok=True)
         if args.first_sword_only:
             box, reward = capture(rom, symbols, "first-sword")
-            _, (presentation, equipment) = capture(rom, symbols, "first-sword", return_only=True)
-            for extension, pack in (("ordg", box), ("orsf", reward), ("orsr", presentation), ("oreq", equipment)):
+            _, (presentation, equipment, entry) = capture(rom, symbols, "first-sword", return_only=True)
+            for extension, pack in (("ordg", box), ("orsf", reward), ("orsr", presentation), ("oreq", equipment), ("orde", entry)):
                 path = args.output / ("seasons-first-sword." + extension)
                 temporary = path.with_suffix(".tmp")
                 temporary.write_bytes(pack)

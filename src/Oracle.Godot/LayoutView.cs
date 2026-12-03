@@ -24,7 +24,8 @@ public partial class LayoutView : Node2D
             var replaySwordChest = args.Contains("--replay-first-sword");
             var replaySwordReturn = args.Contains("--replay-first-sword-return");
             var replaySwordEquip = args.Contains("--replay-first-sword-equipped");
-            if (checkSwordChest || replaySwordChest || replaySwordReturn || replaySwordEquip || args.Contains("--first-sword"))
+            var replaySwordEntrance = args.Contains("--replay-first-sword-entry");
+            if (checkSwordChest || replaySwordChest || replaySwordReturn || replaySwordEquip || replaySwordEntrance || args.Contains("--first-sword"))
             {
                 if (_game != Game.Seasons)
                     throw new ArgumentException("The first-sword chamber preview is Seasons only.");
@@ -45,6 +46,11 @@ public partial class LayoutView : Node2D
                 using var returnProof = OpenPack("seasons-first-sword", "orsr");
                 using var equipmentProof = OpenPack("seasons-first-sword", "oreq");
                 using var swordArtwork = OpenPack("seasons-link-swing", "orsw");
+                var entrance = catalog.FirstSwordEntranceRoom();
+                var doorway = catalog.FirstSwordEntrance ?? throw new InvalidDataException("Missing the native cave entry.");
+                using var entranceCollision = OpenPack($"{gameName}-collision-{entrance.Variant}", "orcl");
+                using var entranceTerrain = OpenPack($"{gameName}-terrain-{entrance.Variant}", "ortr");
+                using var doorwayProof = OpenPack("seasons-first-sword", "orde");
                 var node = new ScriptedChestPreview { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 node.Initialize(_game, room, GroundWalking.Read(walkBytes, _game), RoomCollision.Read(collisionBytes, _game, room),
                     RoomTerrain.Read(terrainBytes, _game, room), LayoutPack.Read(swordLayoutBytes, _game).Get(room.Layout), recipe,
@@ -53,7 +59,10 @@ public partial class LayoutView : Node2D
                     destination, RoomCollision.Read(destinationCollision, _game, destination),
                     RoomTerrain.Read(destinationTerrain, _game, destination), LoadBackground(gameName, destination),
                     TreasureReturnCapture.Read(returnProof), EquipReturnCapture.Read(equipmentProof),
-                    LinkSwordArtwork.Read(swordArtwork, _game), replaySwordEquip);
+                    LinkSwordArtwork.Read(swordArtwork, _game), replaySwordEquip,
+                    entrance, RoomCollision.Read(entranceCollision, _game, entrance),
+                    RoomTerrain.Read(entranceTerrain, _game, entrance), LoadBackground(gameName, entrance), doorway,
+                    DoorwayCapture.Read(doorwayProof), replaySwordEntrance);
                 AddChild(node);
                 return;
             }

@@ -496,5 +496,8 @@ godot --headless --path src/Oracle.Godot -- --game=seasons --check-first-sword
 Walk north with the arrow keys and press Z to open the chest. The preview
 matches the original rise, sword award, spin sequence, and return to
 winter Holodrum. The sword equips to B when both slots are empty: press
-X (controller B) to swing after returning. The sword and room flag stay in the preview session;
+X (controller B) to swing after returning. Walk down off the doorway,
+then north to re-enter the native Hero's Cave entrance room. The
+entrance's enemy and puzzle routes are not part of this preview. The
+sword and room flag stay in the preview session;
 they are not written to a save file.
