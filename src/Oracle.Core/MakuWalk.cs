@@ -37,6 +37,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
     public MakuWarpPhase Phase { get; private set; }
     public int CompletedWarps { get; private set; }
     public int CompletedScrolls { get; private set; }
+    public int DungeonEntries { get; private set; }
+    public WalkingPosition? DungeonCheckpoint { get; private set; }
     public byte? ScrollingTo => Phase == MakuWarpPhase.Scrolling ? _scrollDestination : null;
     public WalkingPosition? Respawn { get; private set; }
 
@@ -197,6 +199,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
         Phase = MakuWarpPhase.Walking;
         Respawn = Position;
         CompletedWarps++;
+        if (Room == PathRoom)
+        {
+            DungeonEntries++;
+            DungeonCheckpoint = Position;
+        }
     }
 
     private void WalkOnePixel()

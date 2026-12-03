@@ -23,7 +23,10 @@ public partial class MakuCrossingProbe : Node2D
     private Texture2D _upperPath = null!;
     private MakuTreeArtwork.MakuTreeActor _actor = null!;
     private MakuAdvice? _advice;
-    private Texture2D?[]? _textImages;
+    private NativeTextbox _dungeonTitle = null!;
+    private readonly Dictionary<(NativeTextbox, int), Texture2D> _textImages = new();
+    private NativeTextbox? OpenTextbox => _dungeonTitle.IsOpen ? _dungeonTitle
+        : _advice?.Box is { IsOpen: true } advice ? advice : null;
     private Texture2D[] _expressions = null!;
     private bool _sawFlowerEntering;
     private bool _sawFlowerUnloaded;
@@ -32,16 +35,13 @@ public partial class MakuCrossingProbe : Node2D
     private int _frameCounter;
 
     internal void Initialize(MakuWalk walk, LinkWalkSprite sprite, Texture2D tree, Texture2D lynna, Texture2D path, Texture2D upperPath,
-        MakuTreeArtwork art, MakuAdvice? advice, MakuReplay replay)
+        MakuTreeArtwork art, MakuAdvice? advice, NativeTextbox dungeonTitle, MakuReplay replay)
     {
         (_walk, _tree, _lynna, _path, _upperPath, _replay) = (walk, tree, lynna, path, upperPath, replay);
         _advice = advice;
-        if (advice is not null)
-        {
-            _textImages = new Texture2D?[advice.ImageCount];
-            Bind("advice_talk", Key.Z, JoyButton.A);
-            Bind("advice_back", Key.X, JoyButton.B);
-        }
+        _dungeonTitle = dungeonTitle;
+        Bind("advice_talk", Key.Z, JoyButton.A);
+        Bind("advice_back", Key.X, JoyButton.B);
         _actor = art.CreateActor();
         _actor.Tick(walk.Room);
         _expressions = new Texture2D[art.PoseCount];
@@ -75,6 +75,24 @@ public partial class MakuCrossingProbe : Node2D
     public override void _PhysicsProcess(double delta)
     {
         _frameCounter++;
+        var a = Input.IsActionJustPressed("advice_talk");
+        var b = Input.IsActionJustPressed("advice_back");
+        if (OpenTextbox is { } activeText)
+        {
+            var directionPressed = Directions.Any(direction => Input.IsActionJustPressed(direction.Action));
+            var wasWaiting = activeText.AwaitsInput;
+            var automatedPress = _replay != MakuReplay.None && wasWaiting;
+            var log = ReferenceEquals(activeText, _dungeonTitle) ? "MAKU_TITLE" : "MAKU_ADVICE";
+            activeText.Tick(a || b || automatedPress, directionPressed, _frameCounter);
+            if (!wasWaiting && activeText.AwaitsInput)
+                GD.Print($"{log} waiting");
+            if (!activeText.IsOpen)
+                GD.Print($"{log} closed");
+            _actor.Tick(_walk.Room);
+            QueueRedraw();
+            return;
+        }
+
         var expectedTicks = _replay switch { MakuReplay.Tree => 116, MakuReplay.Doorway => 321, _ => 518 };
         var checking = _replay != MakuReplay.None;
         if (checking && (++_ticks > expectedTicks || Math.Abs(delta - 1.0 / 60) > 0.000001))
@@ -107,37 +125,24 @@ public partial class MakuCrossingProbe : Node2D
             if (Input.IsActionPressed(action))
                 buttons |= button;
 
-        if (_advice is { } advice)
+        if (_advice is { } advice && advice.TryOpen(_walk.Room, _walk.Phase, _walk.Position, _walk.Facing, a))
         {
-            var a = Input.IsActionJustPressed("advice_talk");
-            var b = Input.IsActionJustPressed("advice_back");
-            if (advice.IsOpen)
-            {
-                var directionPressed = Directions.Any(direction => Input.IsActionJustPressed(direction.Action));
-                var wasWaiting = advice.AwaitsInput;
-                advice.Tick(a || b, directionPressed, _frameCounter);
-                if (!wasWaiting && advice.AwaitsInput)
-                    GD.Print("MAKU_ADVICE waiting");
-                if (!advice.IsOpen)
-                    GD.Print("MAKU_ADVICE closed");
-                _actor.Tick(_walk.Room);
-                QueueRedraw();
-                return;
-            }
-
-            if (advice.TryOpen(_walk.Room, _walk.Phase, _walk.Position, _walk.Facing, a))
-            {
-                GD.Print($"MAKU_ADVICE opened map=${advice.MapAdvice:x2} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4}");
-                _actor.Tick(_walk.Room);
-                QueueRedraw();
-                return;
-            }
+            GD.Print($"MAKU_ADVICE opened map=${advice.MapAdvice:x2} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4}");
+            _actor.Tick(_walk.Room);
+            QueueRedraw();
+            return;
         }
 
         var previousPhase = _walk.Phase;
         var previousRoom = _walk.Room;
+        var previousDungeonEntries = _walk.DungeonEntries;
         var wasVisible = _actor.IsVisible;
         _walk.Tick(buttons);
+        if (_walk.DungeonEntries != previousDungeonEntries)
+        {
+            _dungeonTitle.Open();
+            GD.Print($"MAKU_TITLE opened x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4}");
+        }
         _actor.Tick(_walk.Room);
         if (_actor.IsVisible != wasVisible)
         {
@@ -223,12 +228,13 @@ public partial class MakuCrossingProbe : Node2D
         if (visible.HasArea())
             DrawTextureRectRegion(_poses[(_pose.Pushing ? 4 : 0) + _pose.Direction, _pose.Frame], visible,
                 new Rect2(visible.Position - area.Position, visible.Size));
-        if (_advice?.ImageIndex is { } textIndex)
-            DrawTexture(TextImage(textIndex), new Vector2(MakuAdvice.Left, MakuAdvice.Top));
+        var text = OpenTextbox;
+        if (text?.ImageIndex is { } textIndex)
+            DrawTexture(TextImage(text, textIndex), new Vector2(text.Left, text.Top));
         var title = tree ? "Maku Tree" : path ? "Maku Path" : "Lynna City";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"Ages • {title} • ${(path ? 4 : 0):x2}{_walk.Room:x2}", fontSize: 12);
-        var label = _advice is { IsOpen: true } ?
-            (_advice.AwaitsInput ? "Maku advice • Z / X to continue" : "Maku advice") : _walk.Phase switch
+        var label = text is not null ?
+            (text.AwaitsInput ? "Z / X to continue" : " ") : _walk.Phase switch
         {
             MakuWarpPhase.Leaving => "Leaving the room",
             MakuWarpPhase.Entering => $"Entering {title}",
@@ -257,13 +263,15 @@ public partial class MakuCrossingProbe : Node2D
             DrawTextureRectRegion(texture, visible, new Rect2(visible.Position - roomRect.Position, visible.Size));
     }
 
-    private Texture2D TextImage(int index)
+    private Texture2D TextImage(NativeTextbox box, int index)
     {
-        if (_textImages![index] is { } texture)
+        if (_textImages.TryGetValue((box, index), out var texture))
             return texture;
 
-        using var image = Image.CreateFromData(MakuAdvice.Width, MakuAdvice.Height, false, Image.Format.Rgb8,
-            _advice!.RenderRgb(index).ToArray());
-        return _textImages[index] = ImageTexture.CreateFromImage(image);
+        using var image = Image.CreateFromData(NativeTextbox.Width, NativeTextbox.Height, false, Image.Format.Rgb8,
+            box.RenderRgb(index).ToArray());
+        var created = ImageTexture.CreateFromImage(image);
+        _textImages.Add((box, index), created);
+        return created;
     }
 }

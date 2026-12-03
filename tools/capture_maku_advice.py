@@ -1,4 +1,4 @@
-"""Capture one repeatable textbox directly from the pinned Ages ROM."""
+"""Capture the Maku Tree advice and Maku Path title from the pinned Ages ROM."""
 
 import argparse
 from hashlib import md5, sha256
@@ -14,11 +14,12 @@ from pyboy import PyBoy
 
 ROM_MD5 = "c4639cc61c049e5a085526bb6cac03bb"
 PROGRAM = 0xc2c0
-LEFT, TOP, WIDTH, HEIGHT = 8, 80, 144, 40
+LEFT, WIDTH, HEIGHT = 8, 144, 40
 LINK = 0xd000
 
 
-def capture(rom, symbols):
+def capture(rom, symbols, dungeon_title=False):
+    room, group, text_high, text_low = (4, 4, 6, 0) if dungeon_title else (0x38, 0, 9, 3)
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
     labels.update({name: (0, int(address, 16))
@@ -42,7 +43,8 @@ def capture(rom, symbols):
             def start(_):
                 write("wLinkObjectIndex", 0xd0)
                 write("wcc05", 1)  # admit the dynamic room objects
-                write("wActiveRoom", 0x38)
+                write("wActiveGroup", group)
+                write("wActiveRoom", room)
                 write("wMakuTreeState", 4)
                 write("wLoadedTilesetLayout", 0xff)
                 globals_at = labels["wGlobalFlags"][1]
@@ -59,27 +61,23 @@ def capture(rom, symbols):
                 return
         raise RuntimeError(f"Native Maku object call did not return: {routines}")
 
-    def text_pixels():
+    def text_pixels(top, camera_x, camera_y):
         bank, palette_at = labels["w2TilesetBgPalettes"]
         memory[0xff68] = 0x80
         for value in memory[bank, palette_at:palette_at + 64]:
             memory[0xff69] = value
-        memory[0xff42] = 0
-        memory[0xff43] = 0
+        memory[0xff42] = camera_y
+        memory[0xff43] = camera_x
         memory[0xff40] = 0x81  # LCD on, signed BG tile mode, no separate HUD
         emulator.tick(3, True)
-        return emulator.screen.ndarray[TOP:TOP + HEIGHT, LEFT:LEFT + WIDTH, :3].tobytes()
+        return emulator.screen.ndarray[top:top + HEIGHT, LEFT:LEFT + WIDTH, :3].tobytes()
 
-    def load(room, state, boot=False):
-        if not boot:
-            write("wActiveRoom", room)
-            write("wMakuTreeState", state)
-            run(("clearDynamicInteractions", 0), ("clearEnemies", 0), ("clearParts", 0))
+    def load():
         run(("loadPaletteHeader", 0x0f), ("loadScreenMusicAndSetRoomPack", 0),
-            ("loadTilesetData", 0), ("loadTilesetGraphics", 0), ("loadTilesetAndRoomLayout", 0),
-            ("loadRoomCollisions", 0), ("generateVramTilesWithRoomChanges", 0),
-            ("initializeRoomBoundaryAndLoadAnimations", 0), ("initializeRoom", 0), boot=boot)
-        write("wScrollMode", 0)  # entering from offscreen; room logic is active
+            ("loadTilesetData", 0), ("loadTilesetGraphics", 0), ("loadDungeonLayout", 0),
+            ("loadTilesetAndRoomLayout", 0), ("loadRoomCollisions", 0),
+            ("generateVramTilesWithRoomChanges", 0), ("initializeRoomBoundaryAndLoadAnimations", 0),
+            ("initializeRoom", 0), boot=True)
         write("wDisabledObjects", 0)
 
     def offer(x, y, facing, keys):
@@ -91,28 +89,65 @@ def capture(rom, symbols):
         run(("linkInteractWithAButtonSensitiveObjects", 0), ("updateInteractions", 0))
         return memory[labels["wTextIsActive"][1]] != 0
 
+    def title_interaction(mode):
+        memory[1, LINK] = 1
+        memory[1, LINK + 8] = 0
+        memory[1, LINK + 11] = 0xb0
+        memory[1, LINK + 13] = 0x78
+        memory[1, LINK + 0x26:LINK + 0x28] = [6, 6]
+        write("wScrollMode", mode)
+        run(("updateInteractions", 0))
+        for y in range(0xaf, 0x94, -1):
+            memory[1, LINK + 11] = y
+            write("wScrollMode", 0)
+            run(("updateInteractions", 0))
+            if memory[labels["wTextIsActive"][1]]:
+                return y
+        return None
+
     try:
         emulator.set_emulation_speed(0)
-        load(0x38, 4, boot=True)
-        for _ in range(4):
-            run(("refreshLoadedTreeGfx", 0), ("updateInteractions", 0))
-        write("wScrollMode", 1)
-        for x, y, direction, keys in ((80, 82, 0, 1), (80, 66, 0, 1), (72, 74, 0, 1),
-                                       (88, 74, 0, 1), (80, 74, 2, 1), (80, 74, 0, 0)):
-            if offer(x, y, direction, keys):
-                raise RuntimeError("The native NPC accepted an ineligible interaction.")
-        if not offer(80, 74, 0, 1):
-            raise RuntimeError("The native NPC did not accept the centered A press.")
-        if memory[labels["wTextIndexH"][1]] != 9 or memory[labels["wTextIndexL"][1]] != 3:
-            raise RuntimeError("The native Maku Tree selected a different advice page.")
-        if memory[labels["wMakuMapTextPresent"][1]] != 3:
-            raise RuntimeError("The native Maku Tree did not update its map advice byte.")
+        load()
+        if dungeon_title:
+            snapshot = BytesIO()
+            emulator.save_state(snapshot)
+            if title_interaction(8) is not None:
+                raise RuntimeError("The dungeon title retriggered on an ordinary scroll.")
+            snapshot.seek(0)
+            emulator.load_state(snapshot)
+            if title_interaction(2) != 0x95:
+                raise RuntimeError("The entrance title did not trigger at its native walk-in point.")
+            respawn = labels["wDeathRespawnBuffer"][1]
+            if bytes(memory[respawn:respawn + 6]) != bytes((4, 4, 0, 0, 0x95, 0x78)):
+                raise RuntimeError("The dungeon title did not set the native death respawn.")
+            for slot in range(0xd240, 0xe000, 0x100):
+                if memory[1, slot] and bytes(memory[1, slot + 1:slot + 3]) == bytes((0x12, 0)):
+                    raise RuntimeError("The native entrance title survived after firing.")
+            print("Native dungeon title at x=$78 y=$95; scroll re-entry does not retrigger.")
+        else:
+            for _ in range(4):
+                run(("refreshLoadedTreeGfx", 0), ("updateInteractions", 0))
+            write("wScrollMode", 1)
+            for x, y, direction, keys in ((80, 82, 0, 1), (80, 66, 0, 1), (72, 74, 0, 1),
+                                           (88, 74, 0, 1), (80, 74, 2, 1), (80, 74, 0, 0)):
+                if offer(x, y, direction, keys):
+                    raise RuntimeError("The native NPC accepted an ineligible interaction.")
+            if not offer(80, 74, 0, 1):
+                raise RuntimeError("The native NPC did not accept the centered A press.")
+            if memory[labels["wMakuMapTextPresent"][1]] != 3:
+                raise RuntimeError("The native Maku Tree did not update its map advice byte.")
+        if (memory[labels["wTextIndexH"][1]], memory[labels["wTextIndexL"][1]]) != (text_high, text_low):
+            raise RuntimeError("The native interaction selected a different text.")
 
-        run(("loadCommonGraphics", 0), ("initTextbox", 0))
+        run(("resetCamera", 0), ("loadCommonGraphics", 0), ("initTextbox", 0))
         vram = labels["w7TextboxVramPos"][1]
         state_address = labels["w7TextDisplayState"][1]
-        if bytes(memory[7, vram:vram + 2]) != b"\x40\x99":
-            raise RuntimeError("The native textbox no longer begins at field row 10.")
+        address = int.from_bytes(bytes(memory[7, vram:vram + 2]), "little")
+        camera_x = memory[labels["hCameraX"][1]]
+        camera_y = memory[labels["hCameraY"][1]]
+        top = (((address - 0x9800) // 32) * 8 - camera_y) & 255
+        if top != (8 if dungeon_title else 80):
+            raise RuntimeError(f"The native textbox began at unexpected field pixel {top}.")
 
         # Sample settled VRAM publications. A dry run with immediate page
         # input gives the source's reveal and scroll sequence; waiting
@@ -131,7 +166,7 @@ def capture(rom, symbols):
                 break
             run(("updateTextbox", 0))
             state = memory[7, state_address]
-            pixels = text_pixels()
+            pixels = text_pixels(top, camera_x, camera_y)
             if pixels not in frames:
                 frames.append(pixels)
             index = frames.index(pixels)
@@ -145,7 +180,7 @@ def capture(rom, symbols):
                 # The native gate first clears, then draws the red arrow
                 # on successive 16-frame boundaries.
                 run(("updateTextbox", 0), ("updateTextbox", 0))
-                alternate = text_pixels()
+                alternate = text_pixels(top, camera_x, camera_y)
                 if alternate not in frames:
                     frames.append(alternate)
                 arrow = frames.index(alternate)
@@ -154,11 +189,11 @@ def capture(rom, symbols):
             timeline.append((index, gate, arrow))
         else:
             raise RuntimeError("The native advice sequence did not finish.")
-        print(f"Native Maku advice: {len(timeline)} ticks, {len(frames)} images; gates " +
+        print(f"Native Maku text ${text_high - 4:02x}{text_low:02x}: {len(timeline)} ticks, {len(frames)} images; gates " +
               str([tick for tick, (_, gate, _) in enumerate(timeline) if gate]))
         print("Native timeline SHA-256:", sha256(b"".join(struct.pack("<HB", *row[:2]) for row in timeline)).hexdigest())
         print("Native textbox RGB SHA-256:", sha256(b"".join(frames)).hexdigest())
-        header = b"ORDG" + bytes((2, LEFT, TOP, WIDTH, HEIGHT, 3))
+        header = b"ORDG" + bytes((2, LEFT, top, WIDTH, HEIGHT, text_low))
         return header + struct.pack("<HH", len(timeline), len(frames)) + zlib.compress(
             b"".join(struct.pack("<HBH", *row) for row in timeline) + b"".join(frames))
     finally:
@@ -179,11 +214,12 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        pack = capture(rom, symbols)
-    args.output.mkdir(parents=True, exist_ok=True)
-    temporary = args.output / "ages-maku-advice.tmp"
-    temporary.write_bytes(pack)
-    temporary.replace(args.output / "ages-maku-advice.ordg")
+        args.output.mkdir(parents=True, exist_ok=True)
+        for dungeon_title, name in ((False, "ages-maku-advice"), (True, "ages-maku-title")):
+            pack = capture(rom, symbols, dungeon_title)
+            temporary = args.output / (name + ".tmp")
+            temporary.write_bytes(pack)
+            temporary.replace(args.output / (name + ".ordg"))
 
 
 if __name__ == "__main__":

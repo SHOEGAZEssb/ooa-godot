@@ -84,9 +84,11 @@ public partial class LayoutView : Node2D
                     using var adviceBytes = OpenPack("ages-maku-advice", "ordg");
                     advice = MakuAdvice.Read(adviceBytes);
                 }
+                using var titleBytes = OpenPack("ages-maku-title", "ordg");
+                var title = NativeTextbox.Read(titleBytes, expectedIndex: 0);
                 probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), LoadBackground(gameName, tree),
                     LoadBackground(gameName, lynna), LoadBackground(gameName, path), LoadBackground(gameName, upperPath),
-                    MakuTreeArtwork.Read(makuArtwork, story), advice, makuReplay);
+                    MakuTreeArtwork.Read(makuArtwork, story), advice, title, makuReplay);
                 AddChild(probe);
                 return;
             }

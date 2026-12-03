@@ -112,6 +112,39 @@ if (flags.Contains("--maku-path"))
         }
         CheckTrace(trace, "b699d74cf4d247b49d95e95bef7d68a421be540ba7485c9102926f4c31d764b2");
     }));
+    checks.Add(("The entrance title reproduces its original pixels, top placement and 87-update lifetime", () =>
+    {
+        using var pack = File.OpenRead(Path.Combine(directory, "ages-maku-title.ordg"));
+        var title = NativeTextbox.Read(pack, expectedIndex: 0);
+        Equal(8, title.Left);
+        Equal(8, title.Top);
+        using var pixels = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        for (var index = 0; index < title.ImageCount; index++)
+            pixels.AppendData(title.RenderRgb(index));
+        Equal("f9996160e82c707687af09f81e560be5fa6ade4ac27552fb2de389cef5fa31a4",
+            Convert.ToHexString(pixels.GetHashAndReset()).ToLowerInvariant());
+
+        title.Open();
+        using var trace = new MemoryStream();
+        using var writer = new BinaryWriter(trace);
+        for (var tick = 0; tick < 87; tick++)
+        {
+            Equal(true, title.IsOpen);
+            Equal(tick == 85, title.AwaitsInput);
+            var image = title.ImageIndex!.Value;
+            writer.Write((ushort)image);
+            writer.Write(tick == 85 ? (byte)2 : (byte)0);
+            if (tick == 85)
+            {
+                for (var wait = 0; wait < 60; wait++)
+                    title.Tick(aOrBPressed: false);
+                Equal<int?>(image, title.ImageIndex);
+            }
+            title.Tick(aOrBPressed: tick == 85);
+        }
+        Equal(false, title.IsOpen);
+        CheckTrace(trace, "56f839a4b77cd9c76b496997578d266635cdff6998e6c7add0cf2bbf4d3f8fd5");
+    }));
     checks.Add(("Lynna City's left door accepts exactly the native partially solid tile probe", () =>
     {
         using var trace = new MemoryStream();
@@ -178,6 +211,8 @@ if (flags.Contains("--maku-path"))
         }
         CheckTrace(trace, "9ed78a9ba2bd23a3bee9b1cea0015c0e74cce3ce500f4eb82042b93ad2afcaf9");
         Equal(MakuWalk.PathRoom, route.Room);
+        Equal(1, route.DungeonEntries);
+        Equal<WalkingPosition?>(new WalkingPosition(0x7800, 0x9500), route.DungeonCheckpoint);
         Equal<WalkingPosition?>(new WalkingPosition(0x7800, 0x9500), route.Respawn);
 
         trace.SetLength(0);
@@ -206,6 +241,10 @@ if (flags.Contains("--maku-path"))
         for (var tick = 0; tick < 3; tick++)
             route.Tick(DPad.Up);
         Equal(MakuWarpPhase.Leaving, route.Phase);
+        for (var tick = 0; tick < 30; tick++)
+            route.Tick(DPad.None);
+        Equal(2, route.DungeonEntries);
+        Equal<WalkingPosition?>(new WalkingPosition(0x7800, 0x9500), route.DungeonCheckpoint);
     }));
     checks.Add(("The next large Maku Path room matches the native loader and all four PPU viewports", () =>
     {
@@ -302,6 +341,8 @@ if (flags.Contains("--maku-path"))
         Equal(new WalkingPosition(0x7800, 0x0900), route.Position);
         Equal(new RoomCamera(40, 0), route.Camera);
         Equal(2, route.CompletedScrolls);
+        Equal(1, route.DungeonEntries); // the internal scroll never fires the title
+        Equal<WalkingPosition?>(new WalkingPosition(0x7800, 0x9500), route.DungeonCheckpoint);
     }));
 }
 
@@ -435,8 +476,8 @@ if (flags.Contains("--maku-crossing"))
         using var pack = File.OpenRead(Path.Combine(directory, "ages-maku-advice.ordg"));
         var dialogue = MakuAdvice.Read(pack);
         using var pixels = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        for (var index = 0; index < dialogue.ImageCount; index++)
-            pixels.AppendData(dialogue.RenderRgb(index));
+        for (var index = 0; index < dialogue.Box.ImageCount; index++)
+            pixels.AppendData(dialogue.Box.RenderRgb(index));
         Equal("60c40119416a5bd78921b2e6afb316bc9979ccfe6d3e814fa4cdeb65e948c1f2",
             Convert.ToHexString(pixels.GetHashAndReset()).ToLowerInvariant());
 
@@ -448,30 +489,30 @@ if (flags.Contains("--maku-crossing"))
             using var writer = new BinaryWriter(trace);
             for (var tick = 0; tick < 428; tick++)
             {
-                Equal(true, dialogue.IsOpen);
-                var index = dialogue.ImageIndex!.Value;
+                Equal(true, dialogue.Box.IsOpen);
+                var index = dialogue.Box.ImageIndex!.Value;
                 var gate = tick == 426 ? 2 : tick is 183 or 387 ? 1 : 0;
-                Equal(gate != 0, dialogue.AwaitsInput);
+                Equal(gate != 0, dialogue.Box.AwaitsInput);
                 writer.Write((ushort)index);
                 writer.Write((byte)gate);
                 if (gate != 0)
                 {
                     for (var wait = 0; wait < 32; wait++)
-                        dialogue.Tick(aOrBPressed: false, otherPressed: gate == 1);
-                    Equal<int?>(index, dialogue.ImageIndex);
+                        dialogue.Box.Tick(aOrBPressed: false, otherPressed: gate == 1);
+                    Equal<int?>(index, dialogue.Box.ImageIndex);
                     if (gate == 1)
                     {
-                        dialogue.Tick(aOrBPressed: false, frameCounter: 16);
-                        var first = dialogue.ImageIndex;
-                        dialogue.Tick(aOrBPressed: false, frameCounter: 31);
-                        Equal(first, dialogue.ImageIndex);
-                        dialogue.Tick(aOrBPressed: false, frameCounter: 32);
-                        Equal(false, first == dialogue.ImageIndex);
+                        dialogue.Box.Tick(aOrBPressed: false, frameCounter: 16);
+                        var first = dialogue.Box.ImageIndex;
+                        dialogue.Box.Tick(aOrBPressed: false, frameCounter: 31);
+                        Equal(first, dialogue.Box.ImageIndex);
+                        dialogue.Box.Tick(aOrBPressed: false, frameCounter: 32);
+                        Equal(false, first == dialogue.Box.ImageIndex);
                     }
                 }
-                dialogue.Tick(aOrBPressed: gate == 1, otherPressed: gate == 2);
+                dialogue.Box.Tick(aOrBPressed: gate == 1, otherPressed: gate == 2);
             }
-            Equal(false, dialogue.IsOpen);
+            Equal(false, dialogue.Box.IsOpen);
             Equal<byte?>((byte)3, dialogue.MapAdvice);
             CheckTrace(trace, "00fd816a37cccf310cbf0dab834cd8783e2c3ca95526248d05aa52673046141c");
         }

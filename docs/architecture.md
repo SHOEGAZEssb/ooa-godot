@@ -346,3 +346,20 @@ the scroll registers and control handoff. The connected Godot replay
 approaches from the Maku Tree and re-enters the dungeon entrance from the
 north. Drawn tilemaps are still static captures: the full native
 per-row graphics upload pipeline and dungeon actors are not ported.
+
+
+### Dungeon entrance title and checkpoint
+
+The native entrance interaction `$12:$00` initializes during the walk-in
+from the city. Contact at `($78,$95)` consumes the actor, opens text
+`$0200` (the US ROM's “Maku Road”) and records the dungeon checkpoint.
+An ordinary scroll from `$0403` does not rearm the title; leaving through
+the city door and entering again does. The standalone room preview starts
+after entry and does not trigger it. The statue spawner finds no eye tiles
+in this room and produces no sprites.
+
+The title and Maku advice share one native textbox importer and playback
+clock. The title begins eight pixels into the gameplay field vertically
+and its ordinary reveal and close span 87 updates, plus any time waiting
+for input. The checkpoint remains in memory after the next room scroll;
+the shared save format and death flow are not yet implemented.

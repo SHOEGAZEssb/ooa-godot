@@ -134,14 +134,17 @@ down the central stairs, loop left around the cliff, then walk north into
 its west door to enter Maku Path. Walk south from inside to return to the
 city door; step away before re-entering. Walk north inside the Maku Path
 to scroll into the next dungeon room, then south to return. The town
-door is a warp; the two dungeon rooms use ordinary scrolling. The rescued route includes the
-open barriers, automatic exit and entry walking, and original arrival
-positions. The visible Maku Tree and its flower initialize on entry and
-animate at their native idle timing. The default is story state 4. Walk up to the tree and press Z or controller A
-for its original advice; Z/X (A/B) advance the pages. Link remains still
-until the box closes. Use `--maku-state=7` for the frowning idle sequence
-without dialogue. This preview does not support faster text reveal, other
-NPC conversations, or saving the map hint.
+door is a warp; the two dungeon rooms use ordinary scrolling. Entering
+from Lynna City shows the original US ROM title, **Maku Road**, and sets
+the dungeon checkpoint. The title does not replay when scrolling back
+from the next room.
+
+The Maku Tree and its flower initialize on entry and animate at the
+original idle timing. The default is story state 4. Walk up to the tree
+and press Z or controller A for its original advice; Z/X (A/B) advance the
+pages. Link remains still until the box closes. Use `--maku-state=7` for the
+frowning idle sequence without advice. Faster text reveal, other NPC
+conversations and saving the map hint are outside this preview.
 
 ### Walk inside the Ages Maku Path
 
