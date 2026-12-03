@@ -29,6 +29,25 @@ public partial class LayoutView : Node2D
                 return;
             }
 
+            var checkBracelet = args.Contains("--check-maku-bracelet");
+            if (checkBracelet || args.Contains("--maku-bracelet"))
+            {
+                if (_game != Game.Ages)
+                    throw new ArgumentException("The Power Bracelet lift fixture is available in Ages only.");
+                using var admissionBytes = OpenPack(gameName, "orad");
+                var braceletRoom = RoomEntryCatalog.Read(admissionBytes, _game).MakuPathNorth();
+                using var walking = OpenPack(gameName, "orwk");
+                using var collision = OpenPack($"ages-collision-{braceletRoom.Variant}", "orcl");
+                using var sprite = OpenPack(gameName, "orlw");
+                using var capture = OpenPack("ages-maku-bracelet", "orbr");
+                var lift = new MakuBraceletLift(GroundWalking.Read(walking, _game), RoomCollision.Read(collision, _game, braceletRoom));
+                var probe = new MakuBraceletProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
+                probe.Initialize(lift, LinkWalkSprite.Read(sprite, _game), MakuBraceletCapture.Read(capture),
+                    LoadBackground(gameName, braceletRoom), checkBracelet);
+                AddChild(probe);
+                return;
+            }
+
             var checkPath = args.Contains("--check-maku-path");
             if (checkPath || args.Contains("--maku-path"))
             {

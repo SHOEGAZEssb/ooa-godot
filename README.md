@@ -164,6 +164,28 @@ room `$0404`. Explore the 240×176 room through the original 160×128 field.
 The same room is connected to the city in `--maku-crossing`.
 Only the connected route continues into the northern room. Objects and dungeon state are outside this slice.
 
+### Lift the Maku Road stone with the Power Bracelet
+
+This separate Ages development fixture starts in room `$0403`, facing the
+central stone with the Power Bracelet already on A. It does not change story
+equipment or give the bracelet to Link in the connected route.
+
+```sh
+python3 tools/capture_maku_bracelet.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
+godot --path src/Oracle.Godot -- --game=ages --maku-bracelet
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-bracelet
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --maku-bracelet
+```
+
+Hold Z, then hold Down to pull away from the stone. Releasing Z before
+the lift cancels the grab; pausing Down restarts the pull clock. Once
+the stone is overhead, walk with the arrow keys. The state and collision
+traces cover the north-facing grab, interruption, cancellation, release
+during the hoist, and walking back onto the modified tile. The floor patch,
+Link's lift, and carried stone art come from the original CGB renderer.
+Other sides, tiles, throws, and persistence across room loads are outside
+this fixture.
+
 ### Walk through three spring Temple Remains rooms
 
 Generate the background/collision captures and the Seasons Link walk pack.

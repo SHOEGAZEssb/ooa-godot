@@ -18,3 +18,9 @@ project/assembly_name="Oracle.Godot"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+
+[input]
+oracle_a={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":90)]
+}
