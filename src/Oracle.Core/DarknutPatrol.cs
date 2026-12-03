@@ -1,6 +1,6 @@
 namespace Oracle.Core;
 
-/// <summary>Ordinary native Darknut movement, without item, contact or damage processing.</summary>
+/// <summary>Native Darknut movement, sword combat and the ordinary defeat sequence.</summary>
 public sealed class DarknutPatrol
 {
     private readonly DarknutMotion _motion;
@@ -10,13 +10,13 @@ public sealed class DarknutPatrol
     private int _swordProtection;
     private int? _queuedSwordAngle;
 
-    internal DarknutPatrol(DarknutMotion motion, RoomCollision room, DarknutSpawn spawn, ushort seed)
+    internal DarknutPatrol(DarknutMotion motion, RoomCollision room, DarknutSpawn spawn, ushort seed, byte? startingHealth = null)
     {
         _motion = motion;
         _room = room;
         Position = new WalkingPosition((ushort)(spawn.X << 8), (ushort)(spawn.Y << 8));
         _rng = seed;
-        Health = motion.InitialHealth;
+        Health = startingHealth ?? motion.InitialHealth;
     }
 
     public WalkingPosition Position { get; private set; }
@@ -33,6 +33,23 @@ public sealed class DarknutPatrol
     public int KnockbackTicks { get; private set; }
     public int KnockbackAngle { get; private set; }
     public bool Defeated => Health == 0;
+    public bool Removed => PuffAge >= 0;
+    public int PuffAge { get; private set; } = -1;
+    public int? PuffFrame => PuffAge switch
+    {
+        < 0 or >= 19 => null,
+        0 => 0,
+        < 3 => 1,
+        < 5 => 2,
+        < 9 => 3,
+        < 13 => 4,
+        < 17 => 5,
+        _ => 6,
+    };
+
+    // The part starts with palette bit zero and toggles on even native ticks.
+    public int PuffPalette(int frameCounter)
+        => ((frameCounter / 2) - ((frameCounter - PuffAge - 1) / 2)) & 1;
 
     public LinkHit? ContactWith(WalkingPosition link, SwordImpact outgoing = SwordImpact.None) => State == 0 || Defeated ? null
         : _motion.ContactHit(Position, Angle, Frame, link, outgoing);
@@ -73,7 +90,7 @@ public sealed class DarknutPatrol
     /// <summary>Advance the enemy and then its sword part, in native order.</summary>
     public void Tick(WalkingPosition link)
     {
-        if (Defeated)
+        if (AdvanceDefeat())
             return;
         if (_justStruck || KnockbackTicks > 0)
             Recoil();
@@ -86,10 +103,18 @@ public sealed class DarknutPatrol
     /// <summary>Advance the damage response without autonomous movement, for collision fixtures.</summary>
     public void TickRecoil()
     {
-        if (Defeated)
+        if (AdvanceDefeat())
             return;
         Recoil();
         FinishTick();
+    }
+
+    private bool AdvanceDefeat()
+    {
+        if (!Defeated || _justStruck || KnockbackTicks > 0)
+            return false;
+        PuffAge = Math.Min(19, PuffAge + 1);
+        return true;
     }
 
     private void FinishTick()

@@ -723,7 +723,7 @@ if (flags.Contains("--temple-enemy"))
     {
         using var pack = new MemoryStream(captured, writable: false);
         var actors = TempleEnemyPreview.Read(pack);
-        var expected = new DarknutSpawn(1, 0x48, 1, 0x18, 0x68, 0, 8);
+        var expected = new DarknutSpawn(1, 0x48, 1, 0x18, 0x68, 0, 8, 2);
         foreach (var season in new[] { Season.Spring, Season.Summer, Season.Autumn })
             Equal<DarknutSpawn?>(expected, actors.VisibleIn(TempleWalk.SouthRoom, season, scrolling: false));
         Equal<DarknutSpawn?>(null, actors.VisibleIn(TempleWalk.SouthRoom, Season.Winter, scrolling: false));
@@ -747,7 +747,7 @@ if (flags.Contains("--temple-enemy"))
         for (var tick = 0; tick < 39; tick++)
             walk.Tick(DPad.None);
         var firstArrival = Visible();
-        Equal<DarknutSpawn?>(new DarknutSpawn(1, 0x48, 1, 0x18, 0x68, 0, 8), firstArrival);
+        Equal<DarknutSpawn?>(new DarknutSpawn(1, 0x48, 1, 0x18, 0x68, 0, 8, 2), firstArrival);
         for (var tick = 0; tick < 4; tick++)
             walk.Tick(DPad.Up);
         Equal<ScreenEdge?>(ScreenEdge.Up, walk.Scrolling);
@@ -939,6 +939,66 @@ if (flags.Contains("--link-swing"))
             }
             CheckTrace(trace, expected);
         }
+    }));
+    checks.Add(("Lethal Darknut recoil, smoke, and room re-entry match the native trace", () =>
+    {
+        using var bladePack = File.OpenRead(Path.Combine(args[0], "seasons-link-swing.orsw"));
+        var artwork = LinkSwordArtwork.Read(bladePack);
+        using var enemyPack = File.OpenRead(Path.Combine(args[0], "seasons-temple-darknut.orde"));
+        var actors = TempleEnemyPreview.Read(enemyPack);
+        var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(args[0], "seasons.orad")), Game.Seasons);
+        using var collision = File.OpenRead(Path.Combine(args[0], "seasons-collision-9.orcl"));
+        var room = RoomCollision.Read(collision, Game.Seasons, catalog.TempleRemainsSouth());
+        var spawn = actors.VisibleIn(TempleWalk.SouthRoom, Season.Spring, scrolling: false)!.Value;
+        var walk = LoadTempleWithTerrain(args[0], includeSouth: true, initialPosition: new WalkingPosition(0x2f00, 0x6800),
+            initialRoom: TempleWalk.SouthRoom);
+        var actor = actors.CreateDefeatFixture(spawn, room);
+        actor.Tick(walk.Position);
+        var history = new RoomKillHistory();
+        history.Visit(walk.Room);
+        using var trace = new MemoryStream();
+        using var writer = new BinaryWriter(trace);
+        for (var tick = 0; tick < 41; tick++)
+        {
+            walk.Tick(tick == 0 ? DPad.Right : DPad.None, swordHeld: tick == 0);
+            walk.UpdateWeapon();
+            actor.TickRecoil();
+            walk.ResolveSword(artwork, actor);
+            Equal(0, walk.Vitality.Knockback);
+            if (actor.PuffAge == 0)
+                history.RecordKill(walk.Room, spawn.Placement);
+
+            writer.Write((byte)actor.Health);
+            writer.Write((byte)actor.KnockbackTicks);
+            writer.Write(!actor.Removed);
+            writer.Write((byte)(actor.PuffFrame ?? 0xff));
+            writer.Write(actor.PuffFrame.HasValue ? (byte)actor.PuffPalette(tick) : (byte)0xff);
+            // The producer stays active; the native room count includes the
+            // Darknut until either its living slot or its smoke is gone.
+            writer.Write(!actor.Removed || actor.PuffFrame.HasValue ? (byte)2 : (byte)1);
+            writer.Write(actor.Removed ? (ushort)0 : actor.Position.Y);
+            writer.Write(actor.Removed ? (ushort)0 : actor.Position.X);
+            writer.Write(actor.PuffFrame.HasValue ? actor.Position.Y : (ushort)0);
+            writer.Write(actor.PuffFrame.HasValue ? actor.Position.X : (ushort)0);
+        }
+        foreach (var next in new byte[] { 0x14, 0x24, 0x14, 0x15, 0x25, 0x34, 0x35, 0x36, 0x37, 0x38, 0x24 })
+        {
+            history.Visit(next);
+            if (next == TempleWalk.SouthRoom)
+                writer.Write(!history.WasKilled(next, spawn.Placement));
+        }
+        CheckTrace(trace, "774377b03fe7f3d873958e4040ea7adcbbd39bf5ac63eee27450b6eab29a039c");
+    }));
+    checks.Add(("All Seasons death-puff frames match native PPU output", () =>
+    {
+        var data = File.ReadAllBytes(Path.Combine(args[0], "seasons-temple-defeat.ordp"));
+        using var pack = new MemoryStream(data);
+        var art = DeathPuffArtwork.Read(pack);
+        Equal("272ea76df886b75695504b5d966df503d0625f5d451da9f0784143a8db23a6c5",
+            Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant());
+        for (var frame = 0; frame < DeathPuffArtwork.FrameCount; frame++)
+        for (var palette = 0; palette < 2; palette++)
+            Equal(true, art.RenderRgba(frame, palette).Any(value => value != 0));
     }));
     checks.Add(("Holding the preview swing button does not create repeated taps", () =>
     {

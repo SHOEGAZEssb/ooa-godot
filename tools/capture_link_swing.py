@@ -16,9 +16,11 @@ ANCHOR = 24
 X = 0x68
 Y = 0x38
 MASK = bytes((248, 0, 248))
+PUFF_SIZE = 32
+PUFF_ANCHOR = 16
 
 
-def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17):
+def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, defeat=False):
     labels = {}
     for line in symbols.splitlines():
         fields = line.split()
@@ -66,7 +68,9 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17):
                 return
         raise RuntimeError(f"Native swing routine did not return: {routines}")
 
-    def picture():
+    def picture(x=X, y=Y, size=SIZE, anchor=ANCHOR):
+        oam = labels["wOam"][1]
+        memory[oam:oam + 160] = [0] * 160
         write("hOamTail", 0)
         run(("drawAllSpritesUnconditionally", 0))
         memory[0, 0x97f0:0x9800] = [0] * 16
@@ -79,14 +83,13 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17):
         bank, palette_at = labels["w2TilesetSprPalettes"]
         for value in memory[bank, palette_at:palette_at + 64]:
             memory[0xff6b] = value
-        oam = labels["wOam"][1]
         memory[0xfe00:0xfea0] = list(memory[oam:oam + 160])
         memory[0xff42] = 0
         memory[0xff43] = 0
         memory[0xff40] = 0x87  # LCD on, signed BG tile mode, OBJ 8x16.
         emulator.tick(3, True)
-        top, left = Y + 16 - ANCHOR, X - ANCHOR
-        rgb = emulator.screen.ndarray[top:top + SIZE, left:left + SIZE, :3].tobytes()
+        top, left = y + 16 - anchor, x - anchor
+        rgb = emulator.screen.ndarray[top:top + size, left:left + size, :3].tobytes()
         rgba = b"".join(bytes(4) if rgb[i:i + 3] == MASK else rgb[i:i + 3] + b"\xff"
                         for i in range(0, len(rgb), 3))
         if not any(rgba) or rgba[:4] != bytes(4):
@@ -123,18 +126,29 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17):
             memory[1, LINK + 10:LINK + 14] = [0, 0x68, 0, 0x40 + offset]
             memory[1, LINK + 8] = 3 if duel == "front" else 1
             memory[1, LINK + 0x2b] = 90  # Isolate the player's sword, not incoming damage.
+        if defeat:
+            run(("loadCommonGraphics", 0))
+            memory[1, enemy + 0x29] = 1  # Start one rear sword hit away from defeat.
+            write("hRng1", 0x34)
+            write("hRng2", 0x12)
         run(("animateLinkStanding", 0))
         parent = labels["w1ParentItem2"][1]
         weapon = labels["w1WeaponItem"][1]
         poses = []
         trace = bytearray()
         duel_trace = bytearray()
+        defeat_trace = bytearray()
+        puff_poses = {}
+        puff_frames = {}
         for tick, buttons in enumerate(inputs):
+            if defeat:
+                write("wFrameCounter", tick)
             write("wKeysPressed", buttons)
             if duel:
                 run(("updateSpecialObjects", 0), ("updateItems", 0), ("setEnemyTargetToLinkPosition", 0))
                 # After the first hit let the original enemy process its knockback.
-                if memory[1, enemy + 0x2b] or memory[1, enemy + 0x2d]:
+                if ((defeat and not memory[1, enemy + 0x29]) or
+                        memory[1, enemy + 0x2b] or memory[1, enemy + 0x2d]):
                     run(("updateEnemies", 0))
                 else:
                     run(("swordDarknut_updateEnemyCollisionMode", 0), slot_page=0xd1)
@@ -150,7 +164,31 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17):
             trace.extend(link[0x0a:0x0e] + bytes((link[8], phase, p[0x20] if active else 0,
                                                 int(bool(read("wLinkImmobilized"))))))
             blade = bytes(memory[1, weapon:weapon + 64])
-            if duel:
+            if defeat:
+                slot = bytes(memory[1, enemy:enemy + 64])
+                # The death part takes the first free slot; the Darknut sword vacates its slot that tick.
+                address = next((i + 0xc0 for i in range(0xd000, 0xe000, 0x100)
+                                if memory[1, i + 0xc0] and memory[1, i + 0xc1] == 2), None)
+                part = bytes(memory[1, address + j] for j in range(64)) if address is not None else None
+                frame = flags = 0xff
+                if part:
+                    pointer = part[0x22:0x24]
+                    frame = puff_frames.setdefault(pointer, len(puff_frames))
+                    flags = part[0x1c] & 1
+                    if (frame, 0) not in puff_poses:
+                        saved = memory[1, LINK + 0x1a]
+                        memory[1, LINK + 0x1a] = 0
+                        for palette in range(2):
+                            memory[1, address + 0x1c] = (part[0x1c] & 0xfe) | palette
+                            puff_poses[frame, palette] = picture(part[13], part[11], PUFF_SIZE, PUFF_ANCHOR)
+                        memory[1, address + 0x1c] = part[0x1c]
+                        memory[1, LINK + 0x1a] = saved
+                death_pos = part[10:14] if part else bytes(4)
+                row = bytes((slot[0x29], slot[0x2d], bool(slot[0]), frame, flags, read("wNumEnemies")))
+                defeat_trace.extend(row + slot[10:14] + death_pos)
+                if render:
+                    print(f"{tick:02d} {(row + slot[10:14] + death_pos).hex()} LINK={link[0x2c:0x2e].hex()}")
+            elif duel:
                 slot = bytes(memory[1, enemy:enemy + 64])
                 if tick < 16:
                     duel_trace.extend(link[0x0a:0x0e] + link[0x2c:0x2e] + slot[0x0a:0x0e]
@@ -159,13 +197,26 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17):
                       f"{link[0x2c]:02x}{link[0x2d]:02x}", "BODY", slot[0x0a:0x0e].hex(),
                       f"{slot[0x25]:02x}{slot[0x29]:02x}{slot[0x2a]:02x}{slot[0x2b]:02x}{slot[0x2c]:02x}{slot[0x2d]:02x}",
                       "WEAPON", blade[0x0a:0x0e].hex(), f"{blade[0x24]:02x}{blade[0x26]:02x}{blade[0x27]:02x}{blade[0x28]:02x}{blade[0x2a]:02x}{blade[0x2c]:02x}{blade[0x2d]:02x}")
-            if render and active:
+            if render and active and not defeat:
                 if phase == len(poses):
                     hitbox = bytes(((blade[0x0b] - link[0x0b]) & 255, (blade[0x0d] - link[0x0d]) & 255,
                                     blade[0x26], blade[0x27], blade[0x28]))
                     poses.append((p[0x20], hitbox, picture()))
                 elif phase >= len(poses):
                     raise RuntimeError("The sword phases arrived out of order.")
+        if defeat:
+            # Eight other newly added rooms overwrite the initial room entry.
+            for room in (0x14, 0x24, 0x14, 0x15, 0x25, 0x34, 0x35, 0x36, 0x37, 0x38, 0x24):
+                run(("clearEnemies", 0), ("clearParts", 0))
+                write("wActiveRoom", room)
+                run(("parseObjectData", 0))
+                ids = [memory[1, i + 0x81] for i in range(0xd000, 0xe000, 0x100) if memory[1, i + 0x80]]
+                if render:
+                    print(f"Reparse room ${room:02x}: {ids}")
+                if room == 0x24:
+                    defeat_trace.append(0x48 in ids)
+            print(f"Native defeat trace SHA-256: {sha256(defeat_trace).hexdigest()}")
+            return b"".join(puff_poses[frame, palette] for frame in range(7) for palette in range(2))
         if duel:
             print(f"Native {duel} duel (16 ticks) SHA-256: {sha256(duel_trace).hexdigest()}")
         return poses, bytes(trace)
@@ -180,6 +231,7 @@ def main():
     parser.add_argument("--trace", action="store_true", help="print the press, redirect, and recovery trace")
     parser.add_argument("--duel", choices=("front", "rear", "miss"))
     parser.add_argument("--distance", type=int, default=17)
+    parser.add_argument("--defeat", action="store_true", help="print the lethal rear swing and room re-entry trace")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -190,6 +242,9 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "seasons.gbc"
         rom.write_bytes(data)
+        if args.defeat:
+            capture(rom, symbols, 1, [1] + [0] * 40, render=True, duel="rear", defeat=True)
+            return
         if args.duel:
             capture(rom, symbols, 1, [1] + [0] * 40, duel=args.duel, distance=args.distance)
             return
@@ -210,7 +265,11 @@ def main():
                 raise RuntimeError(f"Unexpected native swing phase durations: {durations.hex()}")
             all_poses.extend(b"".join(pixels for _, _, pixels in poses))
             hitboxes.extend(b"".join(box for _, box, _ in poses))
+        death_puff = capture(rom, symbols, 1, [1] + [0] * 40, duel="rear", defeat=True)
         args.output.mkdir(parents=True, exist_ok=True)
+        death_temporary = args.output / "seasons-temple-defeat.tmp"
+        death_temporary.write_bytes(b"ORDP" + bytes((1, 2)) + death_puff)
+        death_temporary.replace(args.output / "seasons-temple-defeat.ordp")
         temporary = args.output / "seasons-link-swing.tmp"
         temporary.write_bytes(b"ORSW" + bytes((2, 2)) + durations + hitboxes + all_poses)
         temporary.replace(args.output / "seasons-link-swing.orsw")

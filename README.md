@@ -130,9 +130,10 @@ shows the Darknut spawning, patrolling and chasing Link. Movement and
 animation are verified against the ROM under a fixed room seed. The body
 and sword can damage and knock back Link. Tap Z (or controller A) to
 perform Link’s level-one sword swing. A front clash can recoil both
-fighters without hurting the Darknut; a rear hit can damage it. The
-hold/charge/spin path, shields, other items, death effects and room defeat
-persistence are not implemented.
+fighters without hurting the Darknut; a rear hit can damage it. A lethal
+hit plays its short recoil and original smoke animation, and prevents immediate
+respawn. The hold/charge/spin path, shields, random drops, and other items are
+not implemented.
 
 ```sh
 python3 tools/capture_link_walk.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
@@ -140,6 +141,7 @@ python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets
 python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --trace
 python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --duel front
 python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --duel rear
+python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --defeat
 python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
 python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --trace far
 python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --trace near
@@ -155,6 +157,7 @@ godot --path src/Oracle.Godot -- --game=seasons --temple-crossing
 godot --path src/Oracle.Godot -- --game=seasons --temple-contact-preview
 godot --path src/Oracle.Godot -- --game=seasons --temple-duel-front
 godot --path src/Oracle.Godot -- --game=seasons --temple-duel-rear
+godot --path src/Oracle.Godot -- --game=seasons --temple-defeat
 ```
 
 Use `--replay-temple-crossing` or `--replay-temple-south` to watch the east
@@ -172,5 +175,6 @@ fixture in the real room, not an additional route from the northern entrance.
 The native contact verifier supports `body`, `sword`, `overlap` and `miss`.
 The duel fixtures keep the Darknut initially facing east and isolate Link’s
 outgoing swing in the lower corridor. In the front fixture, tap Left and Z
-together. In the rear fixture, tap Z. The normal preview retains patrol,
+together. In the rear and defeat fixtures, tap Z. The defeat fixture starts
+with a wounded Darknut to isolate the lethal hit. The normal preview retains patrol,
 pursuit, and incoming contact damage.

@@ -1,7 +1,7 @@
 namespace Oracle.Core;
 
 /// <summary>One initialized actor from the original spring route's southern room object list.</summary>
-public readonly record struct DarknutSpawn(byte Slot, byte Id, byte SubId, byte X, byte Y, byte Direction, byte State);
+public readonly record struct DarknutSpawn(byte Slot, byte Id, byte SubId, byte X, byte Y, byte Direction, byte State, byte Placement);
 
 /// <summary>Native admission and captured body-and-sword poses with the original movement tables.</summary>
 public sealed class TempleEnemyPreview
@@ -26,12 +26,16 @@ public sealed class TempleEnemyPreview
     public DarknutPatrol CreatePatrol(DarknutSpawn spawn, RoomCollision room, ushort seed = 0x1234)
         => new(Motion, room, spawn, seed);
 
+    /// <summary>A wounded, stationary target for the native lethal-strike fixture.</summary>
+    public DarknutPatrol CreateDefeatFixture(DarknutSpawn spawn, RoomCollision room)
+        => new(Motion, room, spawn with { X = 0x40 }, 8, startingHealth: 1);
+
     public static TempleEnemyPreview Read(Stream source)
     {
         using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
         try
         {
-            if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORDE"u8) || reader.ReadByte() != 4 ||
+            if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORDE"u8) || reader.ReadByte() != 5 ||
                 reader.ReadByte() != (byte)Game.Seasons || reader.ReadByte() != TempleWalk.SouthRoom)
                 throw new InvalidDataException("Not a southern Temple Remains enemy capture.");
 
@@ -45,8 +49,8 @@ public sealed class TempleEnemyPreview
                     throw new InvalidDataException("Expected zero or one Darknut per season.");
 
                 var spawn = new DarknutSpawn(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(),
-                    reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte());
-                if (spawn.Slot >= 16 || spawn.Id != 0x48 || spawn.SubId != 1 ||
+                    reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte());
+                if (spawn.Slot >= 16 || spawn.Placement >= 8 || spawn.Id != 0x48 || spawn.SubId != 1 ||
                     spawn.X >= RoomBackground.Width || spawn.Y >= RoomBackground.Height || spawn.Direction >= 4)
                     throw new InvalidDataException("The capture contains an unsupported enemy placement.");
                 seasons[season] = spawn;

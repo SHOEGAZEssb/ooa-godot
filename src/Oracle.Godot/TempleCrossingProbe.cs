@@ -20,6 +20,10 @@ public partial class TempleCrossingProbe : Node2D
     private Texture2D[,] _swordPoses = null!;
     private LinkSwordArtwork _sword = null!;
     private bool _duelFixture;
+    private bool _defeatFixture;
+    private readonly RoomKillHistory _roomKills = new();
+    private int _frameCounter;
+    private Texture2D[,] _puffPoses = null!;
     private SwordImpact _lastImpact;
     private int _impactTicks;
     private TempleEnemyPreview _actors = null!;
@@ -33,13 +37,18 @@ public partial class TempleCrossingProbe : Node2D
     private int _ticks;
 
     internal void Initialize(TempleWalk walk, IReadOnlyDictionary<byte, Texture2D> backgrounds,
-        LinkWalkSprite sprite, LinkSwordArtwork sword, TempleEnemyPreview actors, RoomCollision southCollision,
-        bool replay, bool check, bool southReplay, bool duelFixture)
+        LinkWalkSprite sprite, LinkSwordArtwork sword, TempleEnemyPreview actors, DeathPuffArtwork puff, RoomCollision southCollision,
+        bool replay, bool check, bool southReplay, bool duelFixture, bool defeatFixture)
     {
         (_walk, _backgrounds, _replay, _check, _southReplay) = (walk, backgrounds, replay, check, southReplay);
         _actors = actors;
         _sword = sword;
         _duelFixture = duelFixture;
+        _defeatFixture = defeatFixture;
+        _puffPoses = new Texture2D[DeathPuffArtwork.FrameCount, 2];
+        for (var frame = 0; frame < DeathPuffArtwork.FrameCount; frame++)
+        for (var palette = 0; palette < 2; palette++)
+            _puffPoses[frame, palette] = PoseTexture(puff.RenderRgba(frame, palette), DeathPuffArtwork.Size);
         if (!InputMap.HasAction("sword_tap"))
         {
             InputMap.AddAction("sword_tap");
@@ -134,6 +143,7 @@ public partial class TempleCrossingProbe : Node2D
             GD.Print($"TEMPLE_ARRIVAL room=$00{_walk.Room:x2} crossings={_walk.CompletedCrossings}");
         }
         _walk.UpdateWeapon();
+        _frameCounter++;
         TickRoomActor();
         if (_impactTicks > 0)
             _impactTicks--;
@@ -168,6 +178,9 @@ public partial class TempleCrossingProbe : Node2D
 
     private void TickRoomActor()
     {
+        if (!_walk.Scrolling.HasValue)
+            _roomKills.Visit(_walk.Room);
+
         if (_actors.VisibleIn(_walk.Room, Season.Spring, _walk.Scrolling.HasValue) is not { } actor)
         {
             _darknut = null;
@@ -176,9 +189,12 @@ public partial class TempleCrossingProbe : Node2D
 
         if (_darknut is null)
         {
+            if (_roomKills.WasKilled(_walk.Room, actor.Placement))
+                return;
             if (_duelFixture)
                 actor = actor with { X = 0x40 };
-            _darknut = _actors.CreatePatrol(actor, _southCollision, seed: _duelFixture ? (ushort)8 : (ushort)0x1234);
+            _darknut = _defeatFixture ? _actors.CreateDefeatFixture(actor, _southCollision)
+                : _actors.CreatePatrol(actor, _southCollision, seed: _duelFixture ? (ushort)8 : (ushort)0x1234);
             _reportedPatrol = false;
             GD.Print($"TEMPLE_ACTOR room=$00{_walk.Room:x2} id=${actor.Id:x2} slot={actor.Slot} x=${actor.X:x2} y=${actor.Y:x2}");
         }
@@ -188,6 +204,11 @@ public partial class TempleCrossingProbe : Node2D
             _darknut.TickRecoil();
         else
             _darknut.Tick(_walk.Position);
+        if (_darknut.PuffAge == 0)
+        {
+            _roomKills.RecordKill(_walk.Room, actor.Placement);
+            GD.Print($"TEMPLE_DEFEAT x=${_darknut.Position.X:x4} y=${_darknut.Position.Y:x4}");
+        }
         if (!_reportedPatrol && before != _darknut.Position)
         {
             _reportedPatrol = true;
@@ -210,12 +231,14 @@ public partial class TempleCrossingProbe : Node2D
                 DrawTextureRectRegion(texture, clipped, new Rect2(clipped.Position - roomRect.Position, clipped.Size));
         }
 
-        if (_darknut is { Defeated: false } enemy)
+        if (_darknut is { } enemy && (!enemy.Removed || enemy.PuffFrame.HasValue))
         {
             var (x, y) = TempleWalk.Origin(_walk.Room);
             var (enemyX, enemyY) = enemy.Position;
-            DrawClippedSprite(_darknutPoses[enemy.Direction, enemy.Frame],
-                new Vector2(x + (enemyX >> 8), y + (enemyY >> 8)) - camera, TempleEnemyPreview.Anchor, viewport);
+            var texture = enemy.PuffFrame is { } frame ? _puffPoses[frame, enemy.PuffPalette(_frameCounter)]
+                : _darknutPoses[enemy.Direction, enemy.Frame];
+            DrawClippedSprite(texture, new Vector2(x + (enemyX >> 8), y + (enemyY >> 8)) - camera,
+                TempleEnemyPreview.Anchor, viewport);
         }
 
         var pixel = new Vector2(_walk.WorldX, _walk.WorldY) - camera;
@@ -230,6 +253,7 @@ public partial class TempleCrossingProbe : Node2D
             : _walk.Pit.Phase is PitPhase.BeginFall or PitPhase.Falling ? "Falling into the pit"
             : _walk.Pit.Phase is PitPhase.Hidden or PitPhase.Recovering ? "Returning to the room entrance"
             : _walk.Vitality.Health == 0 ? "Out of health • restart this preview"
+            : _darknut is { Removed: true } ? "Darknut defeated"
             : _impactTicks > 0 && _lastImpact == (SwordImpact.Hit | SwordImpact.Clash) ? "Link landed a hit, then swords clashed"
             : _impactTicks > 0 && (_lastImpact & SwordImpact.Hit) != 0 ? "Link landed a sword hit"
             : _impactTicks > 0 && (_lastImpact & SwordImpact.Clash) != 0 ? "Swords clashed"

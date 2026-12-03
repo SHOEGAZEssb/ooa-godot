@@ -32,7 +32,8 @@ public partial class LayoutView : Node2D
             var checkCrossing = args.Any(arg => arg is "--check-temple-crossing" or "--check-temple-south");
             var replayCrossing = args.Any(arg => arg is "--replay-temple-crossing" or "--replay-temple-south");
             var frontDuel = args.Contains("--temple-duel-front");
-            var rearDuel = args.Contains("--temple-duel-rear");
+            var defeat = args.Contains("--temple-defeat");
+            var rearDuel = args.Contains("--temple-duel-rear") || defeat;
             var duel = frontDuel || rearDuel;
             var contactPreview = duel || args.Contains("--temple-contact-preview");
             if (args.Contains("--temple-crossing") || checkCrossing || replayCrossing || contactPreview)
@@ -66,6 +67,7 @@ public partial class LayoutView : Node2D
                 using var spriteBytes = OpenPack(gameName, "orlw");
                 using var swordBytes = OpenPack("seasons-link-swing", "orsw");
                 using var enemyBytes = OpenPack("seasons-temple-darknut", "orde");
+                using var deathBytes = OpenPack("seasons-temple-defeat", "ordp");
                 var backgrounds = new Dictionary<byte, Texture2D>
                 {
                     [TempleWalk.WestRoom] = LoadBackground(gameName, start),
@@ -73,9 +75,9 @@ public partial class LayoutView : Node2D
                     [TempleWalk.SouthRoom] = LoadBackground(gameName, south),
                 };
                 crossing.Initialize(walk, backgrounds, LinkWalkSprite.Read(spriteBytes), LinkSwordArtwork.Read(swordBytes),
-                    TempleEnemyPreview.Read(enemyBytes),
+                    TempleEnemyPreview.Read(enemyBytes), DeathPuffArtwork.Read(deathBytes),
                     southernCollision, checkCrossing || replayCrossing, checkCrossing,
-                    args.Any(arg => arg is "--check-temple-south" or "--replay-temple-south"), duel);
+                    args.Any(arg => arg is "--check-temple-south" or "--replay-temple-south"), duel, defeat);
                 AddChild(crossing);
                 return;
             }

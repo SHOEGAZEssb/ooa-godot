@@ -180,7 +180,8 @@ the destination position becomes room-local.
 `capture_temple_enemy.py` runs the original room object loader with all
 four season settings and verifies slot re-admission. It initializes the
 Darknut body and sword part and captures two frames per facing with the
-original CGB pixels. `ORDE` version 4 includes the captured spawn records,
+original CGB pixels. `ORDE` version 5 includes the captured spawn records (including the logical
+placement bit, distinct from the physical slot),
 probe offsets, hole-blocking stripes, angle tables, velocities and eight
 render poses. No generated game data is tracked in Git.
 
@@ -233,5 +234,22 @@ after a successful body hit, so the two results are not mutually
 exclusive. The actor reads native guard-angle masks, damage protection
 timings, and short recoil speed. The front and rear corridor fixtures
 match 32 original ticks of health and both positions and recoil
-counters. Full death effects and persistence on room re-entry are not
-yet implemented.
+counters.
+
+## Ordinary Darknut defeat
+
+A lethal rear swing cancels the clash, leaves the body in its enemy slot
+while it recoils, then swaps it for a seven-frame, 19-tick smoke part at
+the final position. `ORDP` contains both palette phases of the original
+PPU poses, captured by the same tool as the sword. The finish is verified
+against the native part and enemy passes in a 41-tick wounded-enemy
+fixture. The tested RNG state produces no random drop.
+
+The preview remembers the defeated logical placement bit on room revisit.
+Revisiting a room does not refresh its entry in the eight-room ring:
+after eight other new rooms, the Darknut can spawn again. The native
+loader trace checks both cases. The current three-room preview cannot
+exercise eviction through normal travel. The nearby `$59` actor waits
+for a tile at its position to change; it is not the Darknut’s drop.
+Random drop selection, kill counters, death audio and other enemy types
+are not ported.

@@ -187,7 +187,7 @@ def capture(rom, symbols, season, trace_target=None, contact_case=None):
                     raise RuntimeError("Unexpected native Darknut walk timing.")
                 for _ in range(duration):
                     run(("enemyAnimate", 0), slot_page=0xd0 + index)
-        return bytes((1, index, spawn[1], spawn[2], x, y, data[8], data[4])), b"".join(poses), data[0x26:0x29] + bytes((sword[0x28], data[0x29]))
+        return bytes((1, index, spawn[1], spawn[2], x, y, data[8], data[4], (spawn[0] >> 4) & 7)), b"".join(poses), data[0x26:0x29] + bytes((sword[0x28], data[0x29]))
 
     finally:
         emulator.stop(save=False)
@@ -264,7 +264,7 @@ def main():
     for angle in range(32):
         address = start + angle * 2
         tables += data[address:address + 2] + data[address + 16:address + 18]
-    pack = b"ORDE" + bytes((4, 2, ROOM)) + b"".join(records) + tables + pictures[0]
+    pack = b"ORDE" + bytes((5, 2, ROOM)) + b"".join(records) + tables + pictures[0]
     temporary = args.output / "seasons-temple-darknut.tmp"
     temporary.write_bytes(pack)
     temporary.replace(args.output / "seasons-temple-darknut.orde")
