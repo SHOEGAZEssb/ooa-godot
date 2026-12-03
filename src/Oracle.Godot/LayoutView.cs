@@ -42,11 +42,18 @@ public partial class LayoutView : Node2D
                 using var treeCollision = OpenPack($"ages-collision-{tree.Variant}", "orcl");
                 using var lynnaCollision = OpenPack($"ages-collision-{lynna.Variant}", "orcl");
                 using var sprite = OpenPack(gameName, "orlw");
+                var story = Option(args, "--maku-state=") switch
+                {
+                    null or "4" => (byte)4,
+                    "7" => (byte)7,
+                    _ => throw new ArgumentException("Choose Maku Tree state 4 or 7."),
+                };
+                using var makuArtwork = OpenPack("ages-maku-tree", "ormk");
                 var walk = new MakuWalk(GroundWalking.Read(walking, _game), RoomCollision.Read(treeCollision, _game, tree),
                     RoomCollision.Read(lynnaCollision, _game, lynna));
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), LoadBackground(gameName, tree),
-                    LoadBackground(gameName, lynna), checkMaku);
+                    LoadBackground(gameName, lynna), MakuTreeArtwork.Read(makuArtwork, story), checkMaku);
                 AddChild(probe);
                 return;
             }

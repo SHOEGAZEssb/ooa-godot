@@ -271,5 +271,16 @@ The PyBoy trace compares approaches, source walk-off (17 logic ticks),
 destination walk-on (29), and both settled positions/respawn coordinates.
 The Godot round trip reproduces 116 traced logic ticks and draws Link
 from the Ages capture. Backgrounds are single frames from the native
-loader. The fixture does not yet cover the room object's flower, NPCs,
-dialogue, HUD, fade or palette scheduling.
+loader. Other NPCs, dialogue, HUD, fade and palette scheduling remain out
+of scope.
+
+The native interaction pass admits the present Maku Tree (`$87:$00`) and
+spawns its flower (`$86:$00`) at the same coordinate, `$50,$40`.
+The flower has higher OAM priority than the expression below it. The
+importer captures their visible composite on the original PPU, and records
+the duration and loop of each pose. It verifies the native parent–child
+references, flower bounds, both animation loops, removal in Lynna City and
+reset on re-entry. Godot loads these visuals as soon as the Maku room is
+admitted, including during automatic entry, and clears them when the next
+room is loaded. State 4 and state 7 match 400 and 56 idle ticks respectively;
+this does not yet implement button sensitivity or advice scripts.

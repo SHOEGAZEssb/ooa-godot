@@ -104,6 +104,62 @@ if (flags.Contains("--maku-crossing"))
         Equal(2, route.CompletedWarps);
         Equal<WalkingPosition?>(new WalkingPosition(0x5000, 0x6500), route.Respawn);
     }));
+    checks.Add(("Rescued Maku tree and blossom match the native PPU and both idle loops", () =>
+    {
+        var bytes = File.ReadAllBytes(Path.Combine(directory, "ages-maku-tree.ormk"));
+        foreach (var (state, ticks, poseDigest, traceDigest) in new (byte, int, string, string)[]
+        {
+            (4, 400, "4de90d5594671af6654b09c509161374f3327be584161ca7b95186f89d400dcf",
+                "3f533892f876e079e399004d5c3badc5a11e3b2725ca02f618daa926408d6be1"),
+            (7, 56, "1dba573b13b0780f6be9c362763b8f53e860e52bda06feb126ed8c2e56047956",
+                "366b1a5a6e4a0a9ad5fdecfd8a9cdfb7f85cc8c0cd2f819640ded08284741d59"),
+        })
+        {
+            using var source = new MemoryStream(bytes, writable: false);
+            var art = MakuTreeArtwork.Read(source, state);
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            for (var pose = 0; pose < art.PoseCount; pose++)
+                hash.AppendData(art.RenderRgba(pose));
+            Equal(poseDigest, Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant());
+
+            var trace = new byte[ticks];
+            var actor = art.CreateActor();
+            Equal(false, actor.IsVisible);
+            for (var tick = 0; tick < ticks; tick++)
+            {
+                actor.Tick(MakuWalk.TreeRoom);
+                trace[tick] = (byte)actor.Pose!.Value;
+            }
+            Equal(traceDigest, Convert.ToHexString(SHA256.HashData(trace)).ToLowerInvariant());
+        }
+        Reject<InvalidDataException>(() => MakuTreeArtwork.Read(new MemoryStream(bytes[..^1]), 4));
+    }));
+    checks.Add(("The Maku blossom is present during entry, clears on exit, and reinitializes on repeat visits", () =>
+    {
+        using var pack = File.OpenRead(Path.Combine(directory, "ages-maku-tree.ormk"));
+        var actor = MakuTreeArtwork.Read(pack, 7).CreateActor();
+        using var data = File.OpenRead(Path.Combine(directory, "ages.orwk"));
+        var walk = new MakuWalk(GroundWalking.Read(data, Game.Ages), Collisions(tree), Collisions(town));
+        actor.Tick(walk.Room);
+        for (var visit = 0; visit < 2; visit++)
+        {
+            for (var tick = 0; tick < 120 && walk.CompletedWarps < (visit + 1) * 2; tick++)
+            {
+                var oldRoom = walk.Room;
+                var buttons = walk.Phase != MakuWarpPhase.Walking ? DPad.None
+                    : walk.Room == MakuWalk.TreeRoom ? DPad.Down : DPad.Up;
+                walk.Tick(buttons);
+                actor.Tick(walk.Room);
+                Equal(walk.Room == MakuWalk.TreeRoom, actor.IsVisible);
+                if (oldRoom == MakuWalk.TownRoom && walk.Room == MakuWalk.TreeRoom)
+                {
+                    Equal(MakuWarpPhase.Entering, walk.Phase);
+                    Equal<int?>(0, actor.Pose);
+                }
+            }
+        }
+        Equal(4, walk.CompletedWarps);
+    }));
     checks.Add(("The Ages Link walking and wall-push frames match the original PPU", () =>
     {
         using var stream = File.OpenRead(Path.Combine(directory, "ages.orlw"));

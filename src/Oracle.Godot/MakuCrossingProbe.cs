@@ -17,12 +17,25 @@ public partial class MakuCrossingProbe : Node2D
     private Texture2D[,] _poses = null!;
     private Texture2D _tree = null!;
     private Texture2D _lynna = null!;
+    private MakuTreeArtwork.MakuTreeActor _actor = null!;
+    private Texture2D[] _expressions = null!;
+    private bool _sawFlowerEntering;
+    private bool _sawFlowerUnloaded;
     private bool _check;
     private int _ticks;
 
-    internal void Initialize(MakuWalk walk, LinkWalkSprite sprite, Texture2D tree, Texture2D lynna, bool check)
+    internal void Initialize(MakuWalk walk, LinkWalkSprite sprite, Texture2D tree, Texture2D lynna, MakuTreeArtwork art, bool check)
     {
         (_walk, _tree, _lynna, _check) = (walk, tree, lynna, check);
+        _actor = art.CreateActor();
+        _actor.Tick(walk.Room);
+        _expressions = new Texture2D[art.PoseCount];
+        for (var index = 0; index < _expressions.Length; index++)
+        {
+            using var image = Image.CreateFromData(MakuTreeArtwork.Width, MakuTreeArtwork.Height, false,
+                Image.Format.Rgba8, art.RenderRgba(index).ToArray());
+            _expressions[index] = ImageTexture.CreateFromImage(image);
+        }
         _pose = new LinkWalkPose(sprite, walk.Facing);
         _poses = new Texture2D[8, sprite.FrameCount];
         for (var sequence = 0; sequence < 8; sequence++)
@@ -60,7 +73,15 @@ public partial class MakuCrossingProbe : Node2D
                 buttons |= button;
 
         var previousPhase = _walk.Phase;
+        var wasVisible = _actor.IsVisible;
         _walk.Tick(buttons);
+        _actor.Tick(_walk.Room);
+        if (_actor.IsVisible != wasVisible)
+        {
+            _sawFlowerEntering |= _actor.IsVisible && _walk.Phase == MakuWarpPhase.Entering && _actor.Pose == 0;
+            _sawFlowerUnloaded |= !_actor.IsVisible;
+            GD.Print($"MAKU_FLOWER visible={_actor.IsVisible} phase={_walk.Phase} room=$00{_walk.Room:x2}");
+        }
         if (previousPhase != _walk.Phase && _walk.Phase != MakuWarpPhase.Entering)
             GD.Print($"MAKU_WARP phase={_walk.Phase} room=$00{_walk.Room:x2} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4}");
         _pose.Tick(_walk.Angle, scrolling: false, _walk.Phase == MakuWarpPhase.Walking ? buttons : DPad.None, _walk.AdjacentWalls);
@@ -70,9 +91,10 @@ public partial class MakuCrossingProbe : Node2D
         if (!_check || _walk.CompletedWarps != 2)
             return;
 
-        if (_ticks != 116 || _walk.Room != MakuWalk.TreeRoom || _walk.Respawn != new WalkingPosition(0x5000, 0x6500))
+        if (_ticks != 116 || _walk.Room != MakuWalk.TreeRoom || _walk.Respawn != new WalkingPosition(0x5000, 0x6500) ||
+            !_sawFlowerEntering || !_sawFlowerUnloaded || !_actor.IsVisible)
         {
-            GD.PushError("The Ages round trip ended at an unexpected room, time, or respawn point.");
+            GD.PushError("The Ages round trip did not match the arrival or Maku flower lifecycle.");
             GetTree().Quit(1);
             return;
         }
@@ -86,6 +108,8 @@ public partial class MakuCrossingProbe : Node2D
         const int height = RoomBackground.Height;
         var tree = _walk.Room == MakuWalk.TreeRoom;
         DrawTexture(tree ? _tree : _lynna, Vector2.Zero);
+        if (_actor.Pose is { } expression)
+            DrawTexture(_expressions[expression], new Vector2(MakuTreeArtwork.Left, MakuTreeArtwork.Top));
         var y = _walk.Position.Y >> 8;
         if (y >= 0xf0)
             y -= 256;
