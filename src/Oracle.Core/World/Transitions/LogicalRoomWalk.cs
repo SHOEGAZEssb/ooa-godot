@@ -19,6 +19,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private readonly RoomEnemyMemory _enemyMemory = new();
     private BodyContact _enemyBody;
     private LinkSwordArtwork? _swordArtwork;
+    private RoomTileState _tiles = new(initial.Collision);
+    private Func<LogicalRoomGround, RoomTileState, RoomRewardScripts>? _admitRewards;
+    private RoomRewardScripts? _rewards;
 
     public LogicalRoomGround Room { get; private set; } = initial;
     public WalkingPosition Position { get; private set; } = start;
@@ -35,6 +38,16 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public int Frame => _frame;
     public byte DefeatedSlots => _enemyMemory.DefeatedSlots(Room.Address.Index);
     public RoomEnemyActors? Enemies { get; private set; }
+    public int TileRevision => _tiles.Revision;
+    public IReadOnlyDictionary<int, byte> ChangedTiles => _tiles.ChangedTiles;
+    public IReadOnlyList<RoomRewardCue> RewardCues { get; private set; } = [];
+
+    /// <summary>Bind the rewards supplied by each room's imported native scripts.</summary>
+    public void EnableRewards(Func<LogicalRoomGround, RoomTileState, RoomRewardScripts> factory)
+    {
+        _admitRewards = factory;
+        _rewards = factory(Room, _tiles);
+    }
 
     /// <summary>Attach the room's supported enemies and the native body-contact profile.</summary>
     public void EnableEnemies(Func<LogicalRoomGround, ScreenEdge?, byte, RoomEnemyActors> factory, BodyContact body,
@@ -59,6 +72,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
 
     public void Tick(DPad buttons, ItemButtons items = ItemButtons.None)
     {
+        RewardCues = [];
         PoseAngle = walking.AngleFor(buttons);
         var frame = _frame++;
         Vitality.BeginTick(applyQueuedDamage: _transition is null);
@@ -75,6 +89,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             {
                 Room = active.Destination;
                 _transition = null;
+                _tiles = new RoomTileState(Room.Collision);
+                _rewards = _admitRewards?.Invoke(Room, _tiles);
                 EnterEnemies(active.Direction);
             }
             return;
@@ -82,7 +98,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
 
         if (Vitality.Knockback != 0)
         {
-            AdjacentWalls = walking.ScanWalls(Position, Room.Collision.Tiles);
+            AdjacentWalls = walking.ScanWalls(Position, _tiles.Collisions);
             Position = Vitality.ApplyRoomKnockback(warps.Game, Room.Address.Index, Room.Large, Room.Outdoors,
                 walking, Position, AdjacentWalls);
             if (Vitality.Knockback != 0)
@@ -103,8 +119,12 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
 
     private void TickEnemies(int frame)
     {
-        Enemies?.Tick(frame);
+        Enemies?.Tick(frame, Position);
         Enemies?.RememberDefeats(_enemyMemory, Room.Address.Index);
+        // Original interaction updates run after the enemies and before fresh hit events.
+        // This preview does not open or collect rewards, so it has no acquired-item flags yet.
+        if (_rewards is { } rewards)
+            RewardCues = rewards.Tick(Enemies?.EnemyCount, roomFlags: 0);
         if (Sword.Active && _swordArtwork is { } artwork)
             Enemies?.TrySword(artwork.BladeAt(Position, Facing, Sword.Phase), Position, _enemyBody);
         Enemies?.TryContact(_enemyBody, Vitality, Position);
@@ -112,7 +132,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
 
     private void MoveOnGround()
     {
-        var move = walking.MoveInRoom(Room.Address.Index, Room.Large, Room.Outdoors, Room.Collision.Tiles,
+        var move = walking.MoveInRoom(Room.Address.Index, Room.Large, Room.Outdoors, _tiles.Collisions,
             Position, PoseAngle, out var walls, Room.Terrain);
         Position = move.Position;
         AdjacentWalls = walls;

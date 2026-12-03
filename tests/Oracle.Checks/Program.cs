@@ -2,9 +2,9 @@ using Oracle.Core;
 using System.Security.Cryptography;
 
 var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
-if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs" or "--temple-enemy" or "--link-swing" or "--maku-crossing" or "--maku-path" or "--maku-bracelet" or "--maku-road" or "--maku-rupee" or "--maku-push" or "--stalfos" or "--fixed-keese" or "--room-objects" or "--chest-catalog" or "--warp-catalog" or "--dungeon-scripts" or "--room-admission" or "--tileset-atlas" or "--logical-scroll" or "--logical-contact")))
+if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs" or "--temple-enemy" or "--link-swing" or "--maku-crossing" or "--maku-path" or "--maku-bracelet" or "--maku-road" or "--maku-rupee" or "--maku-push" or "--stalfos" or "--random-stalfos" or "--fixed-keese" or "--room-objects" or "--chest-catalog" or "--warp-catalog" or "--dungeon-scripts" or "--room-admission" or "--tileset-atlas" or "--logical-scroll" or "--logical-contact")))
 {
-    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs] [--temple-enemy] [--link-swing] [--maku-crossing] [--maku-path] [--maku-bracelet] [--maku-road] [--maku-rupee] [--maku-push] [--stalfos] [--fixed-keese] [--room-objects] [--chest-catalog] [--warp-catalog] [--dungeon-scripts] [--room-admission] [--tileset-atlas] [--logical-scroll] [--logical-contact]");
+    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs] [--temple-enemy] [--link-swing] [--maku-crossing] [--maku-path] [--maku-bracelet] [--maku-road] [--maku-rupee] [--maku-push] [--stalfos] [--random-stalfos] [--fixed-keese] [--room-objects] [--chest-catalog] [--warp-catalog] [--dungeon-scripts] [--room-admission] [--tileset-atlas] [--logical-scroll] [--logical-contact]");
     return 2;
 }
 
@@ -68,6 +68,8 @@ if (flags.Contains("--maku-rupee"))
     checks.Add(("Shared side-view walking, ladders and falling match 745 original updates", () => MakuRupeeChecks.VerifyLadders(args[0])));
 }
 
+if (flags.Contains("--random-stalfos"))
+    checks.Add(("Shared Stalfos placement, 288 updates, and chest-clear timing match Seasons", () => RandomStalfosChecks.Verify(args[0])));
 if (flags.Contains("--stalfos"))
 {
     checks.Add(("Native Stalfos share grounded walking and Link contact recoil", () => StalfosChecks.Verify(args[0])));
@@ -115,7 +117,7 @@ if (flags.Contains("--room-admission"))
     checks.Add(("10,752 room and tileset admissions match the original room loader", () => RoomTilesetChecks.Verify(args[0])));
 
 if (flags.Contains("--dungeon-scripts"))
-    checks.Add(("Native dungeon script events match 600 updates across both games", () => DungeonScriptChecks.Verify(args[0])));
+    checks.Add(("Shared room reward runner matches 600 native script updates", () => DungeonScriptChecks.Verify(args[0])));
 
 if (flags.Contains("--warp-catalog"))
     checks.Add(("28,672 native explicit tile and edge warp lookups match", () => WarpCatalogChecks.Verify(args[0])));

@@ -77,8 +77,8 @@ public sealed class DungeonScriptActor
         _script = new(program, applyRoomEffect: ApplyEffect);
     }
 
-    /// <summary>Advance this object's script and emit this update's engine commands.</summary>
-    public IReadOnlyList<DungeonScriptOutput> Tick(int enemyCount, byte roomFlags, bool roomReady = true, bool scriptPaused = false)
+    /// <summary>Advance this object's script; an unknown enemy count cannot satisfy a clear check.</summary>
+    public IReadOnlyList<DungeonScriptOutput> Tick(int? enemyCount, byte roomFlags, bool roomReady = true, bool scriptPaused = false)
     {
         _outputs.Clear();
         if (Complete || (Subtype == 1 && !roomReady))
@@ -86,7 +86,7 @@ public sealed class DungeonScriptActor
         if (State == 0)
             State = 1;
         if (!scriptPaused)
-            _script.Tick(SceneSignal.None, default, enemyCount, roomFlags);
+            _script.Tick(SceneSignal.None, default, enemyCount ?? -1, roomFlags);
         if (Complete)
             (State, RadiusY, RadiusX) = (0, 0, 0);
         return _outputs;

@@ -22,6 +22,9 @@ public sealed class MetatileProperties
         return new(values);
     }
 
+    /// <summary>Resolve the native collision bits when a script changes a metatile.</summary>
+    public byte CollisionFor(byte metatile) => _values[metatile];
+
     /// <summary>Compose the native 16-column working buffers from an imported layout.</summary>
     public (RoomCollision Collision, RoomTerrain Terrain) Compose(RoomLayout layout, bool largeLogicalGroup)
     {
@@ -34,7 +37,7 @@ public sealed class MetatileProperties
             var slot = y * 16 + x;
             terrain[slot] = _values[256 + tile];
             if (y < 11)
-                collisions[slot] = _values[tile];
+                collisions[slot] = CollisionFor(tile);
             if (y < 11 && x == 15 || largeLogicalGroup && y == 11 ||
                 !largeLogicalGroup && (y == 8 || y < 11 && x == 10))
                 collisions[slot] = 0xff;

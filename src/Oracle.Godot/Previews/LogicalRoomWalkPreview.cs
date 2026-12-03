@@ -3,7 +3,8 @@ using Oracle.Core;
 
 namespace Oracle.Desktop;
 
-internal sealed record LogicalRoomVisual(LogicalRoomGround Ground, RoomLayout Layout, Texture2D Background);
+internal sealed record LogicalRoomVisual(LogicalRoomGround Ground, RoomLayout Layout, Texture2D Background,
+    TilesetAtlas Atlas, MetatileProperties Metatiles, byte CollisionIndex);
 
 /// <summary>Movement and scroll probe assembled from logical layouts, atlases, and metatile properties.</summary>
 public partial class LogicalRoomWalkPreview : Node2D
@@ -22,6 +23,9 @@ public partial class LogicalRoomWalkPreview : Node2D
     private bool _moved;
     private readonly OracleRandom _roomRandom = new(0x715a);
     private Texture2D[] _keesePoses = [];
+    private Texture2D[] _stalfosPoses = [];
+    private Texture2D? _changedBackground;
+    private int _tileRevision;
     private Texture2D[,]? _swordPoses;
     private Texture2D[,]? _smokePoses;
     private static readonly StringName ItemA = "logical_item_a";
@@ -47,21 +51,34 @@ public partial class LogicalRoomWalkPreview : Node2D
         GD.Print($"LOGICAL_ROOM_WALK_OK {game} {initial.Ground.Address} x={position.X:x4} y={position.Y:x4}");
     }
 
-    internal void EnableImportedActors(RoomObjectCatalog objects, ActorMotion motion, byte[][] poses, BodyContact body, byte mode)
+    internal void EnableImportedActors(RoomObjectCatalog objects, ActorMotion motion, byte[][] poses, BodyContact body, byte mode,
+        DungeonScriptCatalog scripts, EnemySpawnSurfaces? surfaces, StalfosArtwork? stalfos)
     {
         _keesePoses = poses.Select(pixels =>
         {
             using var image = Image.CreateFromData(KeeseArtwork.Size, KeeseArtwork.Size, false, Image.Format.Rgba8, pixels);
             return (Texture2D)ImageTexture.CreateFromImage(image);
         }).ToArray();
+        _stalfosPoses = stalfos?.Poses.Select(pixels =>
+        {
+            using var image = Image.CreateFromData(StalfosArtwork.Size, StalfosArtwork.Size, false, Image.Format.Rgba8, pixels);
+            return (Texture2D)ImageTexture.CreateFromImage(image);
+        }).ToArray() ?? [];
         _walk.EnableEnemies((room, incoming, defeated) =>
         {
+            var visual = _admit(room.Address)!;
             var enemies = RoomEnemyActors.Admit(room.Address, objects.Select(room.Address.Group, room.Address.Index, mode),
-                motion, room.Collision, _roomRandom, incoming, defeated);
+                motion, room.Collision, _roomRandom, incoming, defeated,
+                surfaces is null ? null : tile => surfaces.CanSpawn(visual.CollisionIndex,
+                    visual.Layout.TileAt(tile & 15, tile >> 4), room.Collision.Tiles[tile]), stalfos?.Contact);
             if (enemies.Keese is { } flock)
                 GD.Print($"LOGICAL_ROOM_KEESE {_game} {room.Address} count={flock.Actors.Count}");
+            if (enemies.Stalfos is { } group)
+                GD.Print($"LOGICAL_ROOM_STALFOS {_game} {room.Address} count={group.Actors.Count}");
             return enemies;
         }, body, ScreenEdge.Up); // preview starts as if arriving from the south
+        _walk.EnableRewards((room, tiles) => new(scripts, objects.Select(room.Address.Group, room.Address.Index, mode),
+            tiles, _admit(room.Address)!.Metatiles));
     }
 
     internal void EquipFixtureSword(LinkSwordArtwork sword, DeathPuffArtwork smoke)
@@ -152,6 +169,19 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_ARRIVED {_game} {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
 
         }
+        if (_walk.TileRevision != _tileRevision || room != _walk.Room.Address)
+        {
+            _tileRevision = _walk.TileRevision;
+            _changedBackground = null;
+            if (_walk.ChangedTiles.Count != 0 && _admit(_walk.Room.Address) is { } visual)
+            {
+                var pixels = visual.Atlas.RenderRgb(visual.Layout, _walk.ChangedTiles);
+                using var image = Image.CreateFromData(visual.Layout.Width * 16, visual.Layout.Height * 16,
+                    false, Image.Format.Rgb8, pixels);
+                _changedBackground = ImageTexture.CreateFromImage(image);
+                GD.Print($"LOGICAL_ROOM_SCRIPT_TILES {_game} {_walk.Room.Address} count={_walk.ChangedTiles.Count}");
+            }
+        }
         if (_walk.Vitality.Health != health)
             GD.Print($"LOGICAL_ROOM_CONTACT {_game} health={_walk.Vitality.Health} recoil={_walk.Vitality.Knockback}");
         if (!_moved && _walk.Position != position)
@@ -189,7 +219,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             DrawClipped(target.Background, sourceOrigin + offset - camera);
         }
 
-        DrawClipped(current.Background, sourceOrigin - camera);
+        DrawClipped(_changedBackground ?? current.Background, sourceOrigin - camera);
         if (_walk.Scrolling is null && _walk.Enemies?.Keese is { } flock)
             foreach (var actor in flock.Actors)
             {
@@ -206,6 +236,22 @@ public partial class LogicalRoomWalkPreview : Node2D
                 }
             }
 
+        if (_walk.Scrolling is null && _walk.Enemies?.Stalfos is { } group)
+            foreach (var actor in group.Actors)
+            {
+                var pixel = new Vector2(actor.Position.X >> 8, actor.Position.Y >> 8) - camera;
+                if (actor.Visible)
+                {
+                    var pose = _stalfosPoses[actor.Pose];
+                    DrawClipped(pose, pixel - pose.GetSize() / 2);
+                }
+                else if (actor.Defeat.Frame is int frame && _smokePoses is { } smoke)
+                {
+                    var puff = smoke[frame, actor.Defeat.Palette(_walk.Frame - 1)];
+                    DrawClipped(puff, pixel - puff.GetSize() / 2);
+                }
+            }
+
         var sprite = _walk.Sword.Active && _swordPoses is { } swords ? swords[_walk.Facing, _walk.Sword.Phase]
             : _link[_pose.Direction, _pose.Frame];
         var (x, y) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
@@ -213,7 +259,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawClipped(sprite, sourceOrigin + position - camera - sprite.GetSize() / 2);
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
         var label = _swordPoses is not null ? $"X: L1 demo sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
-            : _walk.Enemies?.Keese is not null ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/12" : "Arrow keys / D-pad • movement preview";
+            : _walk.Enemies?.EnemyCount is > 0 ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/12" : "Arrow keys / D-pad • movement preview";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, view.Size.Y + 15), label, fontSize: 10);
 
         void DrawClipped(Texture2D texture, Vector2 at)

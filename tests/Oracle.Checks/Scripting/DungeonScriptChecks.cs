@@ -23,36 +23,57 @@ internal static class DungeonScriptChecks
                     counts[actor.Subtype]++;
             Require(counts[1] == keyCount && counts[2] == revealCount, $"{game}: shared script placement inventory differs.");
 
+            using var admissions = File.OpenRead(Path.Combine(directory, name + ".orat"));
+            var choices = RoomTilesetCatalog.Read(admissions, game);
+            using var layouts = File.OpenRead(Path.Combine(directory, name + ".orly"));
+            var map = LayoutPack.Read(layouts, game);
             using var trace = new MemoryStream();
             foreach (var (subtype, room) in new[] { (1, keyRoom), (2, chestRoom) })
             for (var scenario = 0; scenario < 3; scenario++)
             {
-                var actor = catalog.Admit(world.Select(4, room)).Single(script => script.Subtype == subtype);
+                var selected = game == Game.Seasons ? choices.SeasonsRoom(4, room, Season.Spring) : choices.AgesRoom(4, room);
+                using var propertyBytes = File.OpenRead(Path.Combine(directory, $"{name}-metatiles-{MetatileProperties.Key(selected)}.ormt"));
+                var metatiles = MetatileProperties.Read(propertyBytes, game, selected);
+                var (collision, _) = metatiles.Compose(map.Get(selected.Layout), largeLogicalGroup: true);
+                var tiles = new RoomTileState(collision);
+                var scriptsInRoom = new RoomRewardScripts(catalog, world.Select(4, room), tiles, metatiles);
+                var actor = scriptsInRoom.Actors.Single(script => script.Subtype == subtype);
                 byte roomFlags = (byte)(scenario == 1 ? 0x20 : 0);
-                byte tile = 0, puffs = 0, keys = 0, treasure = 0, variant = 0, keyY = 0, keyX = 0;
+                byte puffs = 0, keys = 0, treasure = 0, variant = 0, keyY = 0, keyX = 0;
                 for (var tick = 0; tick < 50; tick++)
                 {
                     byte sounds = 0;
                     var enemies = tick < 2 ? 2 : tick < 4 ? 1 : 0;
                     var ready = scenario != 2 || tick >= 3;
                     var paused = scenario == 2 && tick is >= 5 and <= 7;
-                    foreach (var action in actor.Tick(enemies, roomFlags, ready, paused))
+                    foreach (var action in scriptsInRoom.Tick(enemies, roomFlags, ready, paused))
                     {
                         switch (action.Effect)
                         {
                             case RoomSceneEffect.SpawnTreasure:
                                 keys++;
-                                (treasure, variant, keyY, keyX) = ((byte)(action.Value >> 8), (byte)action.Value, actor.Y, actor.X);
+                                (treasure, variant, keyY, keyX) = ((byte)(action.Value >> 8), (byte)action.Value, action.Y, action.X);
                                 break;
                             case RoomSceneEffect.PlaySound when action.Value == 0x4d: sounds++; break;
                             case RoomSceneEffect.SpawnPuff: puffs++; break;
-                            case RoomSceneEffect.SetTile: tile = (byte)action.Value; break;
                             default: throw new InvalidDataException("Unexpected command in the common dungeon script.");
                         }
                     }
                     trace.Write([(byte)(actor.Complete ? 0 : 1), actor.State, actor.RadiusY, actor.RadiusX,
-                        tile, puffs, keys, treasure, variant, keyY, keyX, sounds]);
+                        tiles.MetatileOr(actor.Tile, 0), puffs, keys, treasure, variant, keyY, keyX, sounds]);
                 }
+
+                if (subtype == 2 && scenario != 1)
+                    Require(tiles.ChangedTiles.Count == 1 && tiles.MetatileOr(actor.Tile, 0) == TreasureChest.ClosedMetatile &&
+                        tiles.Collisions[actor.Tile] == 15, $"{game}: a revealed chest must update both tile and collision.");
+                else
+                    Require(tiles.ChangedTiles.Count == 0, $"{game}: an absent reveal changed the room.");
+
+                var waitingTiles = new RoomTileState(collision);
+                var waiting = new RoomRewardScripts(catalog, world.Select(4, room), waitingTiles, metatiles);
+                for (var tick = 0; tick < 50; tick++)
+                    Require(waiting.Tick(enemyCount: null, roomFlags: 0).Count == 0, $"{game}: unknown encounter emitted a reward.");
+                Require(waitingTiles.ChangedTiles.Count == 0, $"{game}: unknown encounter revealed a chest.");
             }
 
             var actual = Convert.ToHexString(SHA256.HashData(trace.ToArray())).ToLowerInvariant();

@@ -543,11 +543,27 @@ unsupported mixed encounters are not enabled. Supported Keese collisions
 can damage and recoil Link. To start next to a Keese in the Seasons test
 room, use `--spawn-tile=15`. For an explicitly equipped L1 test, launch
 with `--fixture-sword --spawn-tile=24` and press X (controller B).
-The default preview grants no equipment. Death/restart and persisted
+The default preview grants no equipment. Death/restart and saved
 defeats are not yet enabled.
 
-In that preview, hold Left from the selected start tile to scroll to the
-adjacent room. To check the native map grid and the shared scroll traces:
+The same runner admits ordinary randomly placed Stalfos and runs the
+imported enemy-clear chest script. The Seasons `$0419` fixture starts
+with four enemies and reveals the chest 33 updates after the enemy
+count reaches zero. The preview does not open or award the chest yet:
+
+```sh
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 0419
+python3 tools/verify_random_stalfos.py /path/to/seasons.gbc --art src/Oracle.Godot/assets/oracle/seasons-stalfos.orsa
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0419 --play-room --room-actors --fixture-sword
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --random-stalfos
+```
+
+The ROM importer writes the general enemy spawn exclusions as `.orsp`.
+Run `tools/verify_enemy_spawn_surfaces.py` with both ROM paths and the
+generated directory to verify all profiles.
+
+In the Seasons $0015 movement example with `--spawn-tile=30`, hold Left
+to scroll into the adjacent room. To check the native map grid and the shared scroll traces:
 
 ```sh
 python3 tools/verify_overworld_edges.py /path/to/ages.gbc /path/to/seasons.gbc
@@ -561,10 +577,12 @@ remain separate from base tileset composition.
 The common dungeon key-drop and chest-reveal scripts are compiled from the
 original ROMs into the shared scene interpreter. They use the room object
 catalog for where they run, not room-specific classes. To verify their
-isolated update timing against both ROMs:
+timing, cues, and the room's changed chest tiles against both ROMs:
 
 ```sh
 python3 tools/verify_dungeon_scripts.py /path/to/ages.gbc /path/to/seasons.gbc
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 041e 0430
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 041b 0414
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --dungeon-scripts
 ```
 

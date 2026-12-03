@@ -26,10 +26,12 @@ internal sealed class LogicalRoomAssets(Game game, LayoutPack layouts, RoomTiles
         using var properties = open($"metatiles-{MetatileProperties.Key(selected)}", "ormt");
         if (graphics is null || properties is null)
             return Missing(room);
-        var pixels = TilesetAtlas.Read(graphics, game, selected.Tileset).RenderRgb(layout);
+        var atlas = TilesetAtlas.Read(graphics, game, selected.Tileset);
+        var pixels = atlas.RenderRgb(layout);
         using var image = Image.CreateFromData(layout.Width * 16, layout.Height * 16, false, Image.Format.Rgb8, pixels);
-        var (collision, terrain) = MetatileProperties.Read(properties, game, selected).Compose(layout, room.Group >= 4);
-        var visual = new LogicalRoomVisual(new(room, selected.Tileset, collision, terrain), layout, ImageTexture.CreateFromImage(image));
+        var metatiles = MetatileProperties.Read(properties, game, selected);
+        var (collision, terrain) = metatiles.Compose(layout, room.Group >= 4);
+        var visual = new LogicalRoomVisual(new(room, selected.Tileset, collision, terrain), layout, ImageTexture.CreateFromImage(image), atlas, metatiles, selected.CollisionIndex);
         _rooms.Add(room, visual);
         GD.Print($"TILESET_ATLAS_OK {game} layout={selected.Layout} key={key} {Convert.ToHexString(SHA256.HashData(pixels)).ToLowerInvariant()}");
         return visual;
