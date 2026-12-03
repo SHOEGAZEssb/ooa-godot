@@ -980,6 +980,65 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         temporary.write_bytes(b"ORRG\x01" + end_trace)
         temporary.replace(target)
 
+        # Retain the rescue script's transition lock until its final line.
+        write("wDisableScreenTransitions", 1)
+        write("wScreenTransitionState", 2)
+        write("wScrollMode", 1)
+        departure = bytearray()
+
+        def sample_departure(key, phase):
+            text = read("wTextIndexL") if read("wTextIsActive") else 0
+            departure.extend(bytes((key, read("wActiveGroup"), read("wActiveRoom"))) + position() + camera() +
+                             bytes((memory[1, LINK+8], phase, read("wDisableScreenTransitions"), text)))
+
+        for tick in range(568, 634):
+            if read("wTextIsActive"):
+                write("wTextIsActive", 0)
+            memory[0xffa3] = 0
+            write("wKeysPressed", 0x80)
+            write("wFrameCounter", tick & 255)
+            run("updateSpecialObjects", "updateInteractions", "screenTransitionState2", "updateCamera", "func_60e9")
+            triggered = not read("wScrollMode")
+            sample_departure(0x80, int(triggered))
+            if (triggered != (tick == 633) or bool(read("wTextIsActive")) != (tick == 630) or
+                    read("wDisableScreenTransitions") != int(tick <= 630)):
+                raise RuntimeError(f"The original departure changed at update {tick}.")
+        if (read("wWarpTransition"), read("wWarpDestGroup"), read("wWarpDestRoom")) != (0x53, 1, 3):
+            raise RuntimeError("The completed rescue selected a different south exit.")
+        memory[1, LINK+4:LINK+7] = [0x0a,0,0]
+        for tick in range(1,18):
+            write("hActiveObjectType", 0)
+            run("linkState0a", "updateCamera")
+            ready = bool(read("wWarpTransition2"))
+            sample_departure(0, 2 if ready else 1)
+            if ready != (tick == 17):
+                raise RuntimeError("The original rescue departure walk-off changed length.")
+        run("applyWarpDest", *LOAD_ROOM, "setEnteredWarpPosition", "resetCamera")
+        if (read("wActiveGroup"), read("wActiveRoom"), read("wWarpTransition")) != (1, 0x48, 0xf3):
+            raise RuntimeError("The rescue exit did not admit past Lynna Village.")
+        write("wWarpTransition2", 0)
+        write("wLinkForceState", 0)
+        write("wScreenTransitionState", 2)
+        write("wScrollMode", 1)
+        memory[1, LINK+4:LINK+7] = [0x0a,0,0]
+        for tick in range(1,30):
+            write("hActiveObjectType", 0)
+            run("linkState0a", "updateCamera")
+            ready = memory[1, LINK+4] != 0x0a
+            sample_departure(0, 0 if ready else 2)
+            if ready != (tick == 29):
+                raise RuntimeError("The original Lynna arrival changed length.")
+        if position() != bytes.fromhex("370bda50"):
+            raise RuntimeError(f"The original rescue arrived in Lynna at {position().hex()}.")
+        digest = sha256(departure).hexdigest()
+        if digest != "731bb9257c773e0fbc7239d3c74be60043335005e52eebb2ccfb39b0f3e4d49d":
+            raise RuntimeError(f"The original rescue departure trace changed: {digest}.")
+        print("Native rescue departure SHA-256:", digest)
+        target = pressure_proof.with_name("ages-rescue-exit.orre")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(b"ORRE\x01" + departure)
+        temporary.replace(target)
+
         arrow_digests = (
             "682e75e02cd052e19268fed8e6cbf6502c0963acec6cbb20187219f0d9cd16f2",
             "156d8a56652e2e9e3f442d72ac77c93ce9b93dcd20ab985a93800865aab55366",

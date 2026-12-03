@@ -2,7 +2,8 @@ namespace Oracle.Core;
 
 /// <summary>Script-admitted enemy positions, separate from ordinary room-load placement.</summary>
 public sealed record ScriptedEncounter(byte Group, byte Room, PositionedEnemyPlacement[] Actors,
-    EncounterDialogueRecipe? Dialogue = null, EncounterAftermathRecipe? Aftermath = null);
+    EncounterDialogueRecipe? Dialogue = null, EncounterAftermathRecipe? Aftermath = null,
+    RoomDepartureRecipe? Departure = null);
 
 /// <summary>Common arrow-Moblin and shrouded-Stalfos cardinal movement and attack selection.</summary>
 public sealed class CardinalArcher(PositionedEnemyPlacement placement, ActorMotion motion, byte roomSlot = 0)

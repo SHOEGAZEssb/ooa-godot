@@ -31,6 +31,7 @@ def capture(rom, symbols, scene):
         "rescue-clear": (0x38, 1, 9, 0xd2, None),
         "rescue-thanks": (0x38, 1, 9, 0xd3, None),
         "rescue-farewell": (0x38, 1, 9, 0xd6, None),
+        "rescue-departure": (0x38, 1, 9, 0xd4, None),
     }[scene]
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
@@ -486,6 +487,7 @@ def main():
     parser.add_argument("--saved-sprout-only", action="store_true")
     parser.add_argument("--rescue-battle-only", action="store_true")
     parser.add_argument("--rescue-gate-only", action="store_true")
+    parser.add_argument("--rescue-exit-only", action="store_true")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -500,7 +502,10 @@ def main():
         for scene, name in (("advice", "ages-maku-advice"), ("title", "ages-maku-title"), ("past-title", "ages-maku-past-title"),
                             ("rupees", "ages-maku-rupee"), ("small-key", "ages-small-key"), ("heart-piece", "ages-heart-piece"), ("saved-sprout", "ages-saved-sprout"),
                             ("rescue-warning", "ages-rescue-warning"), ("rescue-clear", "ages-rescue-clear"),
-                            ("rescue-thanks", "ages-rescue-thanks"), ("rescue-farewell", "ages-rescue-farewell")):
+                            ("rescue-thanks", "ages-rescue-thanks"), ("rescue-farewell", "ages-rescue-farewell"),
+                            ("rescue-departure", "ages-rescue-departure")):
+            if args.rescue_exit_only and scene != "rescue-departure":
+                continue
             if args.rescue_gate_only and scene not in ("rescue-thanks", "rescue-farewell"):
                 continue
             if args.rescue_battle_only and scene not in ("rescue-warning", "rescue-clear"):

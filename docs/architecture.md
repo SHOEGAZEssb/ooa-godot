@@ -750,6 +750,13 @@ victory to the return of movement. The shared aftermath controller locks
 input, follows the native axis waypoints without discarding fractional
 position, requests the two native textboxes and existing timed gate,
 and publishes the story index and map-advice result. The opening
-choreography, broader saved-world effects, and final departure dialogue
-are not in this replay. The development textbox fixture leaves the player
-name token blank.
+choreography and broader saved-world effects are not part of this
+replay. The development textbox fixture leaves the player name blank.
+
+The departure controller watches the original interior rectangle after
+movement resumes, defers the goodbye to the next update, and releases
+transitions only after that line closes. The same edge transition and
+room loader then take Link into past Lynna Village. The ORRE proof
+covers all 112 gameplay updates from the aftermath to arrival, including
+the locked approach, textbox request, and the original walk-off and
+walk-in.

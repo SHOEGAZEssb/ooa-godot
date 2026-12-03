@@ -78,6 +78,8 @@ public partial class MakuCrossingProbe : Node2D
     private int _arrowScenario = -1;
     private EncounterDialogueCapture? _battleReplay;
     private EncounterAftermathCapture? _aftermathReplay;
+    private RoomDepartureCapture? _departureReplay;
+    private bool PlayingDeparture => _departureReplay is { Complete: false } && _aftermathReplay?.Complete == true;
     private IReadOnlyDictionary<ushort, NativeTextbox>? _battleText;
     private NativeTextbox? _activeBattleText;
     private byte ArcherInput => _battleReplay?.Input(_archerFrames) ?? (_arrowScenario >= 0 ? _arrows!.Input(_arrowScenario, _archerFrames) :
@@ -130,7 +132,8 @@ public partial class MakuCrossingProbe : Node2D
         KeyDoorReplay? keyDoor = null, WestStairReplay? westStairs = null, byte[]? stairTile = null,
         RupeeRewardCapture? rewardArt = null, ConnectedRupeeReplay? connectedRupees = null, NorthSwitchReplay? northSwitch = null, StalfosCapture? stalfos = null, StalfosEastReplay? stalfosEast = null,
         GroundTreasureReplay? heartReplay = null, GroundTreasureArtwork? heartArt = null, NativeTextbox? heartText = null, TileWarpReplay? treeReplay = null, NpcDialogue? roomNpc = null, NpcIdleArtwork? npcArt = null, NpcTalkReplay? npcReplay = null, TileSequenceReplay? tileReplay = null, CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, int arrowScenario = -1, EncounterDialogueCapture? battleReplay = null,
-        IReadOnlyDictionary<ushort, NativeTextbox>? battleText = null, EncounterAftermathCapture? aftermathReplay = null)
+        IReadOnlyDictionary<ushort, NativeTextbox>? battleText = null, EncounterAftermathCapture? aftermathReplay = null,
+        RoomDepartureCapture? departureReplay = null)
     {
         (_walk, _rooms, _replay) = (walk, rooms, replay);
         _advice = advice;
@@ -150,7 +153,7 @@ public partial class MakuCrossingProbe : Node2D
         _archerCapture = archer;
         _arrows = arrows;
         _arrowScenario = arrowScenario;
-        (_battleReplay, _battleText, _aftermathReplay) = (battleReplay, battleText, aftermathReplay);
+        (_battleReplay, _battleText, _aftermathReplay, _departureReplay) = (battleReplay, battleText, aftermathReplay, departureReplay);
         _arrowPoses = arrows is null ? null : Enumerable.Range(0, EnemyArrowCapture.PoseCount)
             .Select(pose => Texture(arrows.PosePixels(pose), EnemyArrowCapture.Size, Image.Format.Rgba8)).ToArray();
 
@@ -266,6 +269,13 @@ public partial class MakuCrossingProbe : Node2D
         {
             var directionPressed = Directions.Any(direction => Input.IsActionJustPressed(direction.Action));
             var battleText = ReferenceEquals(activeText, _activeBattleText);
+            if (battleText && _stayOpen && _departureReplay is not null && _walk.Departure?.Text is not null && activeText.AwaitsInput)
+            {
+                GD.Print("NATIVE_RESCUE_EXIT_ON_SCREEN");
+                QueueRedraw();
+                SetPhysicsProcess(false);
+                return;
+            }
             if (battleText && _stayOpen && _aftermathReplay is null && _archerFrames == ArcherDuration && activeText.AwaitsInput)
             {
                 GD.Print("NATIVE_RESCUE_BATTLE_ON_SCREEN");
@@ -383,7 +393,8 @@ public partial class MakuCrossingProbe : Node2D
             _ => 518,
         };
         var checking = _replay != MakuReplay.None;
-        var routeBudget = expectedTicks + (_aftermathReplay is not null ? EncounterAftermathCapture.Frames : 0);
+        var aftermathBudget = expectedTicks + (_aftermathReplay is not null ? EncounterAftermathCapture.Frames : 0);
+        var routeBudget = aftermathBudget + (_departureReplay is not null ? RoomDepartureCapture.Frames : 0);
         if (checking && (++_ticks > routeBudget || Math.Abs(delta - 1.0 / 60) > 0.000001))
         {
             GD.PushError($"The Ages route did not finish in {routeBudget} ticks at 60 Hz.");
@@ -397,6 +408,7 @@ public partial class MakuCrossingProbe : Node2D
             {
                 (not MakuWarpPhase.Walking, _) => DPad.None,
                 _ when PlayingArcherRoute => (DPad)(ArcherInput & 0xf0),
+                _ when PlayingDeparture => _departureReplay!.Direction,
                 _ when PlayingTileSequence => _tileReplay!.Direction,
                 _ when PlayingNpcRoute => _npcReplay!.Direction,
                 _ when _stalfosEast?.Complete == true && _treeReplay is { } tree => tree.Input,
@@ -558,16 +570,30 @@ public partial class MakuCrossingProbe : Node2D
                 else if (_aftermathReplay is { Complete: false } aftermath && _archerFrames == ArcherDuration)
                 {
                     aftermath.VerifyTick(_walk);
-                    if (_stayOpen && _walk.TileSequence is { Stage: 2, Age: 1 })
+                    if (_stayOpen && _departureReplay is null && _walk.TileSequence is { Stage: 2, Age: 1 })
                     {
                         GD.Print("NATIVE_RESCUE_GATE_ON_SCREEN");
                         SetPhysicsProcess(false);
                     }
                     if (aftermath.Complete)
                     {
-                        if (_ticks != routeBudget)
+                        if (_ticks != aftermathBudget)
                             throw new InvalidDataException("The aftermath replay finished outside the native update budget.");
-                        GD.Print($"NATIVE_RESCUE_GATE_OK tick={_ticks} story={_walk.PastTreeState}");
+                        if (_departureReplay is null)
+                        {
+                            GD.Print($"NATIVE_RESCUE_GATE_OK tick={_ticks} story={_walk.PastTreeState}");
+                            GetTree().Quit();
+                        }
+                    }
+                }
+                else if (PlayingDeparture)
+                {
+                    _departureReplay!.VerifyTick(_walk);
+                    if (_departureReplay.Complete)
+                    {
+                        if (_ticks != routeBudget)
+                            throw new InvalidDataException("The departure replay finished outside the native update budget.");
+                        GD.Print($"NATIVE_RESCUE_EXIT_OK tick={_ticks} room={_walk.RoomGroup:x2}{_walk.Room:x2}");
                         GetTree().Quit();
                     }
                 }

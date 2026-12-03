@@ -146,9 +146,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
     public EncounterDialogue? BattleDialogue { get; private set; }
     public EncounterAftermath? Aftermath { get; private set; }
+    public RoomDepartureDialogue? Departure { get; private set; }
+    public bool TransitionsLocked => Departure?.BlocksTransitions == true;
     public byte PastTreeState { get; private set; }
     public byte PastAdviceText { get; private set; }
-    public ushort? EncounterText => BattleDialogue?.Text ?? Aftermath?.Text;
+    public ushort? EncounterText => BattleDialogue?.Text ?? Aftermath?.Text ?? Departure?.Text;
 
     public void CloseEncounterText()
     {
@@ -156,6 +158,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             BattleDialogue.CloseText();
         else if (Aftermath?.Text is not null)
             Aftermath.CloseText();
+        else if (Departure?.Text is not null)
+            Departure.CloseText();
     }
 
     public int ActiveArchers => Archers.Count(actor => actor.Defeat.CountsAsEnemy);
@@ -169,6 +173,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         Archers = recipe.Actors.Select((actor, index) => new CardinalArcher(actor, actorMotion, (byte)(index + 1))).ToArray();
         BattleDialogue = enableDialogue && recipe.Dialogue is { } dialogue ? new EncounterDialogue(dialogue) : null;
         Aftermath = enableDialogue && enableAftermath && recipe.Aftermath is { } aftermath ? new EncounterAftermath(aftermath) : null;
+        Departure = Aftermath is not null && recipe.Departure is { } departure ? new RoomDepartureDialogue(departure) : null;
         return Archers.Count != 0;
     }
 
@@ -470,11 +475,10 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 PastAdviceText = aftermath.PastAdvice;
             }
         }
+        Departure?.Tick(Aftermath?.Complete == true, Position);
         // A position warp can trigger even when no direction is held.
         ClearWarpSuppression();
-        // The release of movement is separate from the departure dialogue,
-        // which will explicitly re-enable room transitions.
-        if (Aftermath is not null)
+        if (TransitionsLocked)
             return;
         if (TryPositionWarp(collision))
             return;
@@ -791,6 +795,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         Archers = [];
         BattleDialogue = null;
         Aftermath = null;
+        Departure = null;
         _projectiles.Clear();
         PendingActors = [];
         _blockGate = null;

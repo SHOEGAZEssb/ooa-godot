@@ -117,7 +117,14 @@ internal static class CompiledEntranceData
             var rescueAftermath = new EncounterAftermathRecipe(30, 3 * (20 + 1) + 30, waypoints, 30 + 1,
                 (ushort)(rescueEnd[26] << 8 | rescueEnd[27]), 30, rescueEnd[35], 40,
                 (ushort)(rescueEnd[45] << 8 | rescueEnd[46]));
-            var rescueEncounter = new ScriptedEncounter(1, 0x38, rescueActors, rescueDialogue, rescueAftermath);
+            var departureScript = rom.AsSpan(0x56c8c, 18);
+            var departureProbe = rom.AsSpan(0x56ba4, 13);
+            if (!departureScript.SequenceEqual(Convert.FromHexString("f0e0956bc7dbcd808c6c9805d49191cc0000")) ||
+                !departureProbe.SequenceEqual(Convert.FromHexString("2ad622fe54d02c7ed614fe84c9")))
+                throw new InvalidDataException("Ages: unexpected rescue departure script or bounds check.");
+            var departure = new RoomDepartureRecipe((ushort)(departureScript[11] << 8 | departureScript[12]),
+                departureProbe[9], departureProbe[2], departureProbe[11], departureProbe[4]);
+            var rescueEncounter = new ScriptedEncounter(1, 0x38, rescueActors, rescueDialogue, rescueAftermath, departure);
 
             // The dungeon00Layout column (pinned $01:4fce) admits the
             // four rooms of the rescued route, sharing one tileset.

@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 25;
+    private const byte Version = 26;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -434,6 +434,12 @@ public sealed class RoomEntryCatalog
                     writer.Write(waypoint.Target);
                 }
             }
+            writer.Write(encounter.Departure.HasValue);
+            if (encounter.Departure is { } departure)
+            {
+                writer.Write(departure.Text);
+                writer.Write(new[] { departure.Left, departure.Top, departure.Width, departure.Height });
+            }
         }
     }
 
@@ -721,7 +727,20 @@ public sealed class RoomEntryCatalog
                 }
                 aftermath = new(timers[0], timers[1], path, timers[2], thanks, timers[3], timers[4], timers[5], farewell);
             }
-            encounters[index] = new(row[0], row[1], actors, dialogue, aftermath);
+            var hasDeparture = reader.ReadByte();
+            if (hasDeparture > 1 || (hasDeparture == 1 && aftermath is null))
+                throw new InvalidDataException("Invalid departure dialogue marker.");
+            RoomDepartureRecipe? departure = null;
+            if (hasDeparture == 1)
+            {
+                var text = reader.ReadUInt16();
+                var bounds = reader.ReadBytes(4);
+                if (bounds.Length != 4 || bounds[2] == 0 || bounds[3] == 0 ||
+                    bounds[0] + bounds[2] > 256 || bounds[1] + bounds[3] > 256)
+                    throw new InvalidDataException("Invalid departure dialogue bounds.");
+                departure = new(text, bounds[0], bounds[1], bounds[2], bounds[3]);
+            }
+            encounters[index] = new(row[0], row[1], actors, dialogue, aftermath, departure);
         }
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
