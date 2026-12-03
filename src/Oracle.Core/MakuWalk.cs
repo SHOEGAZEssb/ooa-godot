@@ -141,6 +141,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public IReadOnlyList<PositionedEnemyPlacement> PendingActors { get; private set; } = [];
     public IReadOnlyList<Stalfos> Stalfos { get; private set; } = [];
     public IReadOnlyList<CardinalArcher> Archers { get; private set; } = [];
+    private readonly RoomProjectiles _projectiles = new();
+    public IEnumerable<EnemyArrow> EnemyArrows => _projectiles.Arrows;
+
     public bool TryStartEncounter()
     {
         if (Phase != MakuWarpPhase.Walking || Archers.Count != 0 || actorMotion is null ||
@@ -421,7 +424,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             terrain?.At(RoomTerrain.TileAt(edge.Position)) == LinkTerrain.Stairs;
         if (walkable)
             Position = edge.Position;
-        TickArchers(collision);
+        TickOutdoorCombat(collision);
         if (roomNpcs is not null)
             foreach (var npc in roomNpcs(RoomGroup, Room))
                 Position = ContactGeometry.Separate(npc.Position, Position, npc.RadiusY + 6, npc.RadiusX + 6);
@@ -452,24 +455,28 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         }
     }
 
-    private void TickArchers(ReadOnlySpan<byte> collision)
+    private void TickOutdoorCombat(ReadOnlySpan<byte> collision)
     {
-        if (Archers.Count == 0)
+        if (actorMotion is not { } motion)
             return;
         foreach (var actor in Archers)
+        {
             actor.Tick(_enemyRandom, Position, collision);
+            if (actor.ArrowRequested)
+                _projectiles.SpawnArrow(actor.Position, actor.Angle);
+        }
+        _projectiles.Tick(motion, collision);
+        var blade = Sword.Active && sword is not null ? sword.BladeAt(Position, Facing, Sword.Phase) : default;
         if (archerContact is { } profile)
         {
-            if (Sword.Active && sword is not null)
-            {
-                var blade = sword.BladeAt(Position, Facing, Sword.Phase);
+            if (blade.Damage != 0)
                 foreach (var actor in Archers)
                     actor.TrySword(blade, Position, profile);
-            }
             foreach (var actor in Archers)
                 if (actor.TryContact(profile, Vitality, Position))
                     break;
         }
+        _projectiles.CheckContacts(blade, Position, Vitality, motion);
         foreach (var actor in Archers)
             actor.Defeat.ConsumeDropRoll(_enemyRandom, dropProbability?.Invoke(actor.Placement.Enemy));
     }
@@ -738,6 +745,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         RoomTreasure = null;
         Stalfos = [];
         Archers = [];
+        _projectiles.Clear();
         PendingActors = [];
         _blockGate = null;
         _blockGatePlacement = null;

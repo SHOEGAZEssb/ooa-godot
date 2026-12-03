@@ -866,6 +866,65 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         temporary.write_bytes(b"ORMB\x03" + poses + contact + bytes((2,)) + traces + contacts + sword_trace)
         temporary.replace(target)
 
+        arrow_digests = (
+            "682e75e02cd052e19268fed8e6cbf6502c0963acec6cbb20187219f0d9cd16f2",
+            "156d8a56652e2e9e3f442d72ac77c93ce9b93dcd20ab985a93800865aab55366",
+            "1484f5ac427314a70c51e1c4fabb2ee3e23f1fa24484d38f3648a50f5b799551",
+        )
+        arrows = {}
+        traces = bytearray()
+        for scenario, keys in enumerate(([0x10]*82 + [0]*18, [0]*100, [0x40] + [0]*49 + [1] + [0]*49)):
+            restore(start)
+            memory[0xff94:0xff96] = [0x3a,0x4f]
+            if scenario != 0:
+                memory[1, LINK+10:LINK+14] = [0,0x58,0,0x7a]
+            write("wInventoryA", 5)
+            write("wSwordLevel", 1)
+            trace = bytearray()
+            for tick, key in enumerate(keys, 1):
+                memory[0xffa3] = 0
+                write("wKeysPressed", key)
+                write("wFrameCounter", tick & 255)
+                run("updateSpecialObjects", "updateItems", "setEnemyTargetToLinkPosition", "updateEnemies",
+                    "updateInteractions", "updateParts", "loadLinkAndCompanionAnimationFrame", "updateItemsPost",
+                    "checkEnemyAndPartCollisionsIfTextInactive", "updateCamera")
+                parts = [slot for slot in range(0xd0c0,0xe000,0x100)
+                         if memory[1,slot] and memory[1,slot+1] == 0x1a]
+                if len(parts) > 2:
+                    raise RuntimeError("The arrow proof exceeded its two slots.")
+                trace.extend(bytes((key,)) + position() + bytes((read("wLinkHealth"), len(parts))))
+                for part in parts:
+                    raw = bytes(memory[1,part:part+0x40])
+                    pose = 4 + (raw[0x22] - 0x81) // 3 if raw[4] == 2 else raw[9] >> 3
+                    if pose not in arrows:
+                        arrows[pose] = capture_sprite(part)
+                    trace.extend(raw[10:16] + bytes((raw[9], raw[6], raw[0x2a] if raw[0x2a] & 0x80 else 0, pose)))
+                trace.extend(bytes((2 - len(parts)) * 10))
+            digest = sha256(trace).hexdigest()
+            if digest != arrow_digests[scenario]:
+                raise RuntimeError(f"Native arrow scenario {scenario} changed: {digest}.")
+            print(f"Native arrow scenario {scenario}:", digest)
+            traces.extend(trace)
+
+        # Initialize otherwise unobserved facings with the original part loader.
+        for pose in set(range(4)) - arrows.keys():
+            restore(start)
+            part = 0xd0c0
+            memory[1,part:part+0x40] = [0]*0x40
+            memory[1,part:part+3] = [1,0x1a,0]
+            memory[1,part+9:part+14] = [pose*8,0,0x50,0,0x70]
+            run("updateParts")
+            arrows[pose] = capture_sprite(part)
+        poses = b"".join(arrows[pose] for pose in range(8))
+        digest = sha256(poses).hexdigest()
+        if digest != "288323f60d6d582d31766f7998d48e69c9fa9be3ca110a04af0215fe13d23767":
+            raise RuntimeError(f"Native enemy arrow poses changed: {digest}.")
+        print("Native enemy arrow poses:", digest)
+        target = pressure_proof.with_name("ages-enemy-arrows.orar")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(b"ORAR\x02" + poses + traces)
+        temporary.replace(target)
+
     def gate_opening(pressure_proof, capture_sprite):
         # The rescue script allocates this shared gate interaction after the
         # battle. This proof deliberately isolates that one post-battle action.

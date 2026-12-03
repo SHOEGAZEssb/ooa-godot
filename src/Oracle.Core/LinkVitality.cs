@@ -1,6 +1,6 @@
 namespace Oracle.Core;
 
-public enum EnemyContact : byte { Body, Sword }
+public enum EnemyContact : byte { Body, Sword, Projectile }
 
 /// <summary>Values queued by the enemy/body or sword collision pass after movement.</summary>
 public readonly record struct LinkHit(byte RawDamage, byte Direction, byte Invulnerability,

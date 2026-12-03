@@ -710,5 +710,21 @@ helper rather than treating them as permanent room spawns.
 
 The native proofs cover 320 movement updates in each of two encounter
 streams and one 64-update sword defeat starting from the actual Tree
-arrival. The actor can request an arrow, but that projectile and the
-surrounding rescue script are not yet part of the encounter preview.
+arrival. The surrounding rescue script is not yet part of the
+encounter preview.
+
+Enemy arrows use room-local part slots, independent of the archer.
+The arrow inherits the source actor's whole-pixel position and then
+adds its directional muzzle offset. It initializes before moving,
+checks the tile at its current position, and advances at native speed
+`$200`. It can leave the screen or rebound from a wall. A sword
+collision queues the same rebound on the next update; contact queues
+Link's shared health and recoil reaction and removes the arrow on the
+next update. The rebound reverses course at speed `$40`, applies
+gravity, cycles through four original poses, and ends after 32 updates.
+
+The ORAR fixture checks 100 original updates each for a continuous
+sidestep from the Tree entrance, a direct hit, and a sword collision.
+The latter two start from explicit test positions. The deflection run
+also verifies a second simultaneous arrow from the other archer.
+Shield contact and the distinct subtype 1 startup are not covered.

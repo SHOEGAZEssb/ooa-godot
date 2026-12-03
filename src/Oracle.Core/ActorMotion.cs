@@ -36,7 +36,7 @@ public sealed class ActorMotion
     internal WalkingPosition Recoil(WalkingPosition position, int angle)
         => Step(position, angle, speed: 4);
 
-    private WalkingPosition Step(WalkingPosition position, int angle, int speed)
+    internal WalkingPosition Step(WalkingPosition position, int angle, int speed)
     {
         var velocity = 6 + ProbeBytes + (speed * Angles + angle) * 4;
         var dy = BinaryPrimitives.ReadInt16LittleEndian(_tables.AsSpan(velocity, 2));
@@ -104,6 +104,15 @@ public sealed class ActorMotion
     // boundary or its fractional byte reaches the native minimum.
     private static bool RecoilProgress(ushort after, ushort before, short velocity)
         => (after >> 8) != (before >> 8) || unchecked((byte)velocity) >= 0x20;
+
+    internal static byte TileCollision(WalkingPosition position, ReadOnlySpan<byte> collision)
+    {
+        var tile = ((position.Y >> 8) & 0xf0) | (position.X >> 12);
+        return (uint)tile < collision.Length ? collision[tile] : (byte)0xff;
+    }
+
+    internal bool BlocksProjectile(WalkingPosition position, byte collision)
+        => RoomCollision.BlocksProbe(collision, position.X >> 8, position.Y >> 8, _tables.AsSpan(CollisionTables, 16));
 
     private int Scan(WalkingPosition origin, int angle, ReadOnlySpan<byte> collision, bool boundariesOnly, bool holesAreWalls)
     {

@@ -72,7 +72,12 @@ public partial class MakuCrossingProbe : Node2D
     private int _archerFrames;
     private bool PlayingArcherRoute => _treeReplay?.AtFirstDestination == true && _archerCapture is not null;
     private bool ArcherSword => _replay == MakuReplay.PastMoblinSword;
-    private int ArcherDuration => ArcherSword ? CardinalArcherCapture.SwordFrames : CardinalArcherCapture.Frames;
+    private EnemyArrowCapture? _arrows;
+    private Texture2D[]? _arrowPoses;
+    private int _arrowScenario = -1;
+    private byte ArcherInput => _arrowScenario >= 0 ? _arrows!.Input(_arrowScenario, _archerFrames) :
+        ArcherSword ? _archerCapture!.SwordInput(_archerFrames) : (byte)0;
+    private int ArcherDuration => _arrowScenario >= 0 ? EnemyArrowCapture.Frames : ArcherSword ? CardinalArcherCapture.SwordFrames : CardinalArcherCapture.Frames;
     private TileSequenceReplay? _tileReplay;
     private Texture2D[][]? _tileReplayArt;
     private bool PlayingTileSequence => _treeReplay?.AtFirstDestination == true && _tileReplay is not null;
@@ -119,7 +124,7 @@ public partial class MakuCrossingProbe : Node2D
         NativeTextbox? chestText = null, ChestArtwork? chestArt = null, ChestReturnReplay? chestReturn = null,
         KeyDoorReplay? keyDoor = null, WestStairReplay? westStairs = null, byte[]? stairTile = null,
         RupeeRewardCapture? rewardArt = null, ConnectedRupeeReplay? connectedRupees = null, NorthSwitchReplay? northSwitch = null, StalfosCapture? stalfos = null, StalfosEastReplay? stalfosEast = null,
-        GroundTreasureReplay? heartReplay = null, GroundTreasureArtwork? heartArt = null, NativeTextbox? heartText = null, TileWarpReplay? treeReplay = null, NpcDialogue? roomNpc = null, NpcIdleArtwork? npcArt = null, NpcTalkReplay? npcReplay = null, TileSequenceReplay? tileReplay = null, CardinalArcherCapture? archer = null)
+        GroundTreasureReplay? heartReplay = null, GroundTreasureArtwork? heartArt = null, NativeTextbox? heartText = null, TileWarpReplay? treeReplay = null, NpcDialogue? roomNpc = null, NpcIdleArtwork? npcArt = null, NpcTalkReplay? npcReplay = null, TileSequenceReplay? tileReplay = null, CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, int arrowScenario = -1)
     {
         (_walk, _rooms, _replay) = (walk, rooms, replay);
         _advice = advice;
@@ -137,6 +142,11 @@ public partial class MakuCrossingProbe : Node2D
         _stalfosEast = stalfosEast;
         _treeReplay = treeReplay;
         _archerCapture = archer;
+        _arrows = arrows;
+        _arrowScenario = arrowScenario;
+        _arrowPoses = arrows is null ? null : Enumerable.Range(0, EnemyArrowCapture.PoseCount)
+            .Select(pose => Texture(arrows.PosePixels(pose), EnemyArrowCapture.Size, Image.Format.Rgba8)).ToArray();
+
         _archerPoses = archer?.Poses.Select(pixels => Texture(pixels, CardinalArcherCapture.Size, Image.Format.Rgba8)).ToArray();
         _tileReplay = tileReplay;
         _tileReplayArt = tileReplay?.Art.Select(stage => stage.Select(pixels => Texture(pixels, 16, Image.Format.Rgb8)).ToArray()).ToArray();
@@ -360,7 +370,7 @@ public partial class MakuCrossingProbe : Node2D
             var next = (_walk.Phase, _walk.Room) switch
             {
                 (not MakuWarpPhase.Walking, _) => DPad.None,
-                _ when PlayingArcherRoute => ArcherSword ? (DPad)(_archerCapture!.SwordInput(_archerFrames) & 0xf0) : DPad.None,
+                _ when PlayingArcherRoute => (DPad)(ArcherInput & 0xf0),
                 _ when PlayingTileSequence => _tileReplay!.Direction,
                 _ when PlayingNpcRoute => _npcReplay!.Direction,
                 _ when _stalfosEast?.Complete == true && _treeReplay is { } tree => tree.Input,
@@ -449,7 +459,7 @@ public partial class MakuCrossingProbe : Node2D
         var wasVisible = _actor?.IsVisible == true;
         var beforeDefeated = _walk.FlyingEnemies?.Actors.Count(actor => actor.Health == 0) ?? 0;
         var swing = Input.IsActionPressed("advice_talk") ||
-            (PlayingArcherRoute && ArcherSword && (_archerCapture!.SwordInput(_archerFrames) & 1) != 0) ||
+            (PlayingArcherRoute && (ArcherInput & 1) != 0) ||
             (!PlayingHeartRoute && _northReplay?.Complete == true && _stalfosEast is { } fight && (fight.Buttons & 1) != 0) ||
             (!_returning && _replay is (MakuReplay.PastChestKey or MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece or MakuReplay.PastTree or MakuReplay.PastSprout or MakuReplay.PastSouthGate or MakuReplay.PastMoblin or MakuReplay.PastMoblinSword) && (ChestInput & 1) != 0) ||
             (_replay == MakuReplay.PastGelLatch && !_stayOpen && _latchedGel is not null && (_ticks & 1) == 0) ||
@@ -461,6 +471,8 @@ public partial class MakuCrossingProbe : Node2D
         if (PlayingArcherRoute && _archerFrames == 0)
         {
             _archerSeed = _walk.RoomRandomState;
+            if (_arrowScenario > 0)
+                _walk.SetPreviewPosition(new(0x7a00, 0x5800), _walk.Facing);
             if (!_walk.TryStartEncounter())
             {
                 GD.PushError("Could not start the native archer encounter fixture.");
@@ -485,12 +497,14 @@ public partial class MakuCrossingProbe : Node2D
             {
                 if (PlayingArcherRoute)
                 {
-                    if (ArcherSword)
+                    if (_arrowScenario >= 0)
+                        _arrows!.Verify(_arrowScenario, _archerFrames, _walk.Position, _walk.Vitality.Health, _walk.EnemyArrows);
+                    else if (ArcherSword)
                         _archerCapture!.VerifySword(_archerFrames, _walk);
                     else
                         _archerCapture!.Verify(_archerSeed, _archerFrames, _walk.RoomRandomState, _walk.Archers);
                     _archerFrames++;
-                    if (_stayOpen && _archerFrames == (ArcherSword ? 31 : 22))
+                    if (_stayOpen && _archerFrames == (_arrowScenario == 2 ? 55 : _arrowScenario == 0 ? 56 : ArcherSword ? 31 : 22))
                     {
                         GD.Print("NATIVE_MASKED_MOBLIN_ON_SCREEN");
                         SetPhysicsProcess(false);
@@ -499,7 +513,7 @@ public partial class MakuCrossingProbe : Node2D
                     {
                         if (_ticks != expectedTicks)
                             throw new InvalidDataException("The archer movement replay used an unexpected number of updates.");
-                        GD.Print($"NATIVE_MASKED_MOBLIN_OK tick={_ticks} seed=${_archerSeed:x4}");
+                        GD.Print(_arrowScenario >= 0 ? $"NATIVE_ENEMY_ARROW_OK tick={_ticks} scenario={_arrowScenario}" : $"NATIVE_MASKED_MOBLIN_OK tick={_ticks} seed=${_archerSeed:x4}");
                         GetTree().Quit();
                     }
                 }
@@ -1248,6 +1262,9 @@ public partial class MakuCrossingProbe : Node2D
                 else if (actor.Defeat.Frame is { } frame && _puffPoses is { } smoke)
                     DrawActor(smoke[frame, actor.Defeat.Palette(_walk.FrameCounter)], actor.Position);
             }
+        if (_arrowPoses is { } arrowArt)
+            foreach (var arrow in _walk.EnemyArrows)
+                DrawActor(arrowArt[arrow.Pose], arrow.Position, arrow.Z >> 8);
         if (_stalfosPoses is { } stalfosArt)
             foreach (var actor in _walk.Stalfos)
                 if (actor.Visible)
@@ -1322,6 +1339,8 @@ public partial class MakuCrossingProbe : Node2D
             MakuWarpPhase.Entering => $"Entering {title}",
             MakuWarpPhase.Scrolling => "Crossing the dungeon room",
             _ when tree && _advice is not null => "Z to talk • South to Lynna City",
+            _ when _arrowScenario == 2 => "Enemy arrow deflection",
+            _ when _arrowScenario >= 0 => "Enemy arrow flight",
             _ when _walk.Archers.Count != 0 => "Masked Moblin movement preview",
             _ when _walk.TileSequence is { Complete: false } => "The southern gate opens",
             _ when tree && _walk.IsPast => "The stair leads back to Maku Road",
