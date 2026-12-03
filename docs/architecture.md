@@ -25,6 +25,28 @@ not playable. Expanding compact source arrays to the machine's live
 16-byte-stride small-room state is a future simulation responsibility.
 Neither runtime nor test invents a fallback for a missing group or pack.
 
+## Shared mechanics and room rules
+
+The ROM is the behavioral reference, not the software architecture. Capture
+fixtures name the room or scenario they prove. Runtime mechanics take data and
+inputs, and do not branch on fixture names or depend on captured timelines.
+When a second room exercises a mechanic, give its differences an explicit
+data or policy boundary. Keep native traces as regression tests for both uses.
+
+A floor block is a shared actor. The room supplies its source tile, allowed
+direction, and replacement tiles. `PushBlock` owns the pressure gate,
+8.8 slide, and response to contact with the moving actor. It publishes metatile
+and collision edits through `RoomTileState`, the same room-local state used
+by the bracelet fixture. `PushBlockGround` composes that actor with shared
+`GroundWalking`. It knows neither the staircase flag nor a warp destination.
+
+`MakuPushWalk` supplies the placement and owns the separate staircase script,
+smoke, and room handoff. Godot only draws these results. The native traces
+verify the right-moving block and stairs in `$0409` plus an independent
+north-moving block in `$0408`; the latter never invokes the staircase
+script. These are dry, standard-weight floor blocks, not proof of every
+special block, hazard, or weight variant.
+
 ## Evidence and future implementation
 
 The independent comparison in `tests/verify_layouts_from_rom.py` follows

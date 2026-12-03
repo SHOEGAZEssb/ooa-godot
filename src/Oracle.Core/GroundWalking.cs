@@ -75,6 +75,18 @@ public sealed class GroundWalking
     internal WalkingFrame StepKnockback(WalkingPosition position, byte angle, byte walls)
         => StepAtSpeed(position, angle, walls, KnockbackOffsets);
 
+    internal BoundaryFrame MoveInRoom(byte room, bool large, bool outdoors, ReadOnlySpan<byte> collision,
+        WalkingPosition position, byte angle, out byte walls, RoomTerrain? terrain = null)
+    {
+        walls = ScanWalls(position, collision);
+        var surface = terrain?.At(RoomTerrain.TileUnder(position)) ?? LinkTerrain.Normal;
+        var moved = StepOnTerrain(position, angle, walls, surface);
+        var edge = RoomBoundary.Check(_game, room, large, outdoors, moved.Position, angle, delay: 0);
+        return IsOrdinaryGround(edge.Position, collision) ||
+            terrain?.At(RoomTerrain.TileAt(edge.Position)) == LinkTerrain.Stairs
+            ? edge : new BoundaryFrame(position, 0, null);
+    }
+
     private WalkingFrame StepAtSpeed(WalkingPosition position, byte angle, byte walls, int offsets)
     {
         if ((angle & 0x80) != 0)

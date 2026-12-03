@@ -55,7 +55,10 @@ var checks = new List<(string Name, Action Run)>
 };
 
 if (flags.Contains("--maku-push"))
+{
     checks.Add(("The original Maku Road pushblock controls its stairs at the native ticks", () => MakuPushChecks.Verify(args[0])));
+    checks.Add(("One pushblock engine matches the separate northbound block in Ages $0408", () => MakuPushChecks.VerifyNorth(args[0])));
+}
 
 if (flags.Contains("--maku-rupee"))
     checks.Add(("The Ages 30-Rupee room script, pickup, flag, and text match the original", () => MakuRupeeChecks.Verify(args[0])));

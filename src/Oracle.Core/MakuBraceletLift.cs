@@ -21,7 +21,7 @@ public sealed class MakuBraceletLift
     private static readonly WalkingPosition Arrival = new(0x7800, 0x4200);
 
     private readonly GroundWalking _walking;
-    private readonly MutableRoomCollision _collision;
+    private readonly RoomTileState _collision;
     private readonly ReadOnlyMemory<byte> _metatiles;
     private readonly LinkWalkPose _walkPose;
     private StoneFlight? _flight;
@@ -44,8 +44,8 @@ public sealed class MakuBraceletLift
     public int DebrisFrame => _flight?.DebrisAge ?? 0;
 
     public bool StoneRemoved => StoneCollision == 0;
-    public byte CurrentTile => StoneRemoved ? ClearedTile : StoneTile;
-    public byte StoneCollision => _collision.Tiles[StoneIndex];
+    public byte CurrentTile => _collision.MetatileOr(StoneIndex, StoneTile);
+    public byte StoneCollision => _collision.Collisions[StoneIndex];
     public int LiftPose => Stage switch
     {
         BraceletStage.Grabbing => _pullTicks == 0 ? 0 : _pullTicks + 2,
@@ -68,7 +68,7 @@ public sealed class MakuBraceletLift
         _walking = walking;
         _walkPose = new LinkWalkPose(link, direction: 0);
         _metatiles = throwCapture.Metatiles;
-        _collision = new MutableRoomCollision(room);
+        _collision = new RoomTileState(room);
     }
 
     /// <summary>Advance the button edge, native pull and hoist clocks, then ground movement.</summary>
@@ -80,7 +80,7 @@ public sealed class MakuBraceletLift
         _aHeld = aHeld;
 
         Angle = _walking.AngleFor(buttons);
-        AdjacentWalls = _walking.ScanWalls(Position, _collision.Tiles);
+        AdjacentWalls = _walking.ScanWalls(Position, _collision.Collisions);
         switch (Stage)
         {
             case BraceletStage.Free:
@@ -108,7 +108,7 @@ public sealed class MakuBraceletLift
                     _pullTicks = 0;
                 else if (++_pullTicks == PullDuration)
                 {
-                    _collision.Replace(StoneIndex, 0);
+                    _collision.Replace(StoneIndex, ClearedTile, 0);
                     _liftTicks = 0;
                     Stage = BraceletStage.Lifting;
                 }
@@ -136,7 +136,7 @@ public sealed class MakuBraceletLift
 
         _walkPose.Tick(Angle, scrolling: false, buttons, AdjacentWalls);
         _walkPose.SetFacing(Facing);
-        _flight?.Tick(_collision.Tiles, _metatiles.Span);
+        _flight?.Tick(_collision.Collisions, _metatiles.Span);
         Camera = Camera.Follow(Position, MakuPathWalk.Width, MakuPathWalk.Height);
     }
 
@@ -153,7 +153,7 @@ public sealed class MakuBraceletLift
         var moved = _walking.StepWithMask(Position, Angle, AdjacentWalls);
         var edge = RoomBoundary.Check(Game.Ages, MakuWalk.NorthPathRoom, large: true, outdoors: false,
             moved.Position, Angle, delay: 0);
-        if (GroundWalking.IsOrdinaryGround(edge.Position, _collision.Tiles))
+        if (GroundWalking.IsOrdinaryGround(edge.Position, _collision.Collisions))
             Position = edge.Position;
         Facing = LinkWalkPose.FacingFromAngle(Facing, Angle);
     }

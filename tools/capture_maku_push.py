@@ -16,7 +16,7 @@ HUD, ANCHOR, SIZE = 16, 12, 24
 MASK = bytes((248, 0, 248))
 
 
-def capture(rom, symbols):
+def capture(rom, symbols, room=9):
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
     labels.update({name: (1, int(address, 16))
@@ -51,7 +51,7 @@ def capture(rom, symbols):
                 write("wLinkObjectIndex", 0xd0)
                 write("wcc05", 1)
                 write("wActiveGroup", 4)
-                write("wActiveRoom", 9)
+                write("wActiveRoom", room)
                 write("wMakuTreeState", 4)
                 write("wLoadedTilesetLayout", 0xff)
                 memory[labels["wGlobalFlags"][1] + 2] = 4
@@ -142,7 +142,8 @@ def capture(rom, symbols):
             ("loadTilesetData", 0), ("loadTilesetGraphics", 0), ("loadDungeonLayout", 0),
             ("loadTilesetAndRoomLayout", 0), ("loadRoomCollisions", 0), ("generateVramTilesWithRoomChanges", 0),
             ("initializeRoomBoundaryAndLoadAnimations", 0), ("initializeRoom", 0), boot=True)
-        for field, value in (("enabled", 1), ("state", 1), ("direction", 1), ("yh", 0x28), ("xh", 0x96),
+        facing, x, y = (1, 0x96, 0x28) if room == 9 else (0, 0xb8, 0x58)
+        for field, value in (("enabled", 1), ("state", 1), ("direction", facing), ("yh", y), ("xh", x),
                              ("collisionType", 0xc1), ("visible", 0x80),
                              ("collisionRadiusY", 6), ("collisionRadiusX", 6)):
             set_link(field, value)
@@ -155,6 +156,37 @@ def capture(rom, symbols):
         run(("specialObjectSetOamVariables", 0), ("animateLinkStanding", 0))
         if read("wDungeonIndex") != 13:
             raise RuntimeError("The pushblock fixture did not load the native past dungeon.")
+
+        def control(tick, key, check_warp=False):
+            write("wFrameCounter", tick)
+            write("wKeysPressed", key)
+            run(("updateSpecialObjects", 0), ("updateEnemies", 0), ("updateInteractions", 0),
+                ("updateParts", 0), ("loadLinkAndCompanionAnimationFrame", 0), ("updateChangedTileQueue", 0))
+            if check_warp:
+                run(("func_60e9", 0))
+
+        if room == 8:
+            # Exercise the same native motion in a second room and on a
+            # different axis, without relying on the staircase script.
+            layout, collision = labels["wRoomLayout"][1], labels["wRoomCollisions"][1]
+            indices = (0x4b, 0x3b)
+            if tuple(memory[layout + i] for i in indices) != (0x1c, 0xa0):
+                raise RuntimeError("The northbound push fixture does not contain its original floor block.")
+            raw = bytes(memory[collision:collision + 192])
+            native_collision = b"ORCL" + bytes((1, 1, 4, room, 12, read("wTilesetLayout"),
+                                                  read("wTilesetGfx"), read("wTilesetPalette"))) + raw
+            keys = (0,) * 4 + (0x40,) * 75 + (0,) * 10
+            data = bytearray()
+            for tick, key in enumerate(keys):
+                control(tick, key)
+                data.extend(bytes((key,)) + bytes(memory[1, LINK + 10:LINK + 14]) +
+                            bytes(memory[1, BLOCK + 10:BLOCK + 14]) +
+                            bytes(memory[layout + i] for i in indices) +
+                            bytes(memory[collision + i] for i in indices))
+            if tuple(memory[layout + i] for i in indices) != (0xa0, 0x1d):
+                raise RuntimeError("The northbound native block did not settle on its destination.")
+            print("Native second-room block trace SHA-256:", sha256(data).hexdigest())
+            return b"ORNP" + bytes((1, 4, room, x, y, facing, *indices, len(keys))) + native_collision + data
 
         start = BytesIO()
         emulator.save_state(start)
@@ -172,11 +204,7 @@ def capture(rom, symbols):
             emulator.load_state(start)
             trace = bytearray()
             for tick, key in enumerate(keys):
-                write("wFrameCounter", tick)
-                write("wKeysPressed", key)
-                run(("updateSpecialObjects", 0), ("updateEnemies", 0), ("updateInteractions", 0),
-                    ("updateParts", 0), ("loadLinkAndCompanionAnimationFrame", 0), ("updateChangedTileQueue", 0),
-                    ("func_60e9", 0))
+                control(tick, key, check_warp=True)
                 block_xy = bytes(memory[1, BLOCK + 10:BLOCK + 14])
                 puff = any(memory[1, slot] == 0x81 and memory[1, slot + 1] == 5
                            for slot in range(0xd240, 0xe000, 0x100))
@@ -224,10 +252,13 @@ def main():
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
         pack = capture(rom, symbols)
+        north = capture(rom, symbols, room=8)
     args.output.mkdir(parents=True, exist_ok=True)
-    temporary = args.output / "ages-maku-push.tmp"
-    temporary.write_bytes(pack)
-    temporary.replace(args.output / "ages-maku-push.orpb")
+    for name, content in (("ages-maku-push.orpb", pack), ("ages-maku-push-north.ornp", north)):
+        target = args.output / name
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(content)
+        temporary.replace(target)
 
 
 if __name__ == "__main__":

@@ -15,22 +15,10 @@ public sealed class MakuPathWalk(GroundWalking walking, RoomCollision room)
     public void Tick(DPad input)
     {
         Angle = walking.AngleFor(input);
-        var frame = Move(walking, room.Tiles, Position, Angle, out var walls);
+        var frame = walking.MoveInRoom(MakuWalk.PathRoom, large: true, outdoors: false, room.Tiles, Position, Angle, out var walls);
         AdjacentWalls = walls;
         Position = frame.Position;
         Camera = Camera.Follow(Position, Width, Height);
     }
 
-    internal static BoundaryFrame Move(GroundWalking walking, ReadOnlySpan<byte> collision,
-        WalkingPosition position, byte angle, out byte walls, RoomTerrain? terrain = null)
-    {
-        walls = walking.ScanWalls(position, collision);
-        var surface = terrain?.At(RoomTerrain.TileUnder(position)) ?? LinkTerrain.Normal;
-        var moved = walking.StepOnTerrain(position, angle, walls, surface);
-        var edge = RoomBoundary.Check(Game.Ages, MakuWalk.PathRoom, large: true, outdoors: false,
-            moved.Position, angle, delay: 0);
-        return GroundWalking.IsOrdinaryGround(edge.Position, collision) ||
-            terrain?.At(RoomTerrain.TileAt(edge.Position)) == LinkTerrain.Stairs
-            ? edge : new BoundaryFrame(position, 0, null);
-    }
 }

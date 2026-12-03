@@ -221,7 +221,8 @@ dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/o
 ```
 
 The ROM traces check a continuous push, a released and restarted push,
-and no input. Motion, changed floor and collision tiles, room flag,
+and no input. The same movement code also matches a separate
+northbound block in room `$0408`, with no stair script. Motion, changed floor and collision tiles, room flag,
 smoke, and the arrival match the original. The stair script waits for
 the block's trigger, not for the defeat of a visible enemy.
 

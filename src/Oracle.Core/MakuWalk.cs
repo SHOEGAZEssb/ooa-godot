@@ -67,7 +67,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
             var roomCollision = road![Room];
             var roadTerrain = Room == PathTopRoom ? northStairs : null;
             OnStairs = roadTerrain?.At(RoomTerrain.TileUnder(Position)) == LinkTerrain.Stairs;
-            var step = MakuPathWalk.Move(walking, roomCollision.Tiles, Position, Angle, out var walls, roadTerrain);
+            var step = walking.MoveInRoom(Room, large: true, outdoors: false, roomCollision.Tiles, Position, Angle, out var walls, roadTerrain);
             AdjacentWalls = walls;
             Position = step.Position;
             Camera = FollowPathCamera();
