@@ -126,12 +126,15 @@ the west room can be climbed in both directions. Link slows on the steps
 and stays in the same room.
 Warp pits, recovery palette flashing, the game-over scene, movable blocks,
 items and non-spring gameplay are not implemented here. The south room
-shows the Darknut's native starting position and body-and-sword pose. This
-is a spawn preview only; enemy AI, damage and combat are not implemented.
+shows the Darknut spawning, patrolling and chasing Link. Movement and
+animation are verified against the ROM under a fixed room seed. Attack
+contact, damage, items and combat are not implemented yet.
 
 ```sh
 python3 tools/capture_link_walk.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
 python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --trace far
+python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --trace near
 python3 tests/trace_temple_crossing.py /path/to/seasons.gbc
 python3 tests/trace_temple_crossing.py /path/to/seasons.gbc --south
 python3 tests/trace_temple_terrain.py /path/to/seasons.gbc

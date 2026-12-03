@@ -50,10 +50,11 @@ public partial class LayoutView : Node2D
                 using var southCollision = OpenPack($"seasons-collision-{south.Variant}", "orcl");
                 using var southTerrain = OpenPack($"seasons-terrain-{south.Variant}", "ortr");
                 var crossing = new TempleCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
+                var southernCollision = RoomCollision.Read(southCollision, _game, south);
                 var walk = new TempleWalk(GroundWalking.Read(walkBytes, _game),
                     RoomCollision.Read(startBytes, _game, start), RoomCollision.Read(destinationBytes, _game, destination),
                     RoomTerrain.Read(startTerrain, _game, start), RoomTerrain.Read(destinationTerrain, _game, destination),
-                    RoomCollision.Read(southCollision, _game, south), RoomTerrain.Read(southTerrain, _game, south));
+                    southernCollision, RoomTerrain.Read(southTerrain, _game, south));
                 using var spriteBytes = OpenPack(gameName, "orlw");
                 using var enemyBytes = OpenPack("seasons-temple-darknut", "orde");
                 var backgrounds = new Dictionary<byte, Texture2D>
@@ -63,7 +64,7 @@ public partial class LayoutView : Node2D
                     [TempleWalk.SouthRoom] = LoadBackground(gameName, south),
                 };
                 crossing.Initialize(walk, backgrounds, LinkWalkSprite.Read(spriteBytes), TempleEnemyPreview.Read(enemyBytes),
-                    checkCrossing || replayCrossing, checkCrossing,
+                    southernCollision, checkCrossing || replayCrossing, checkCrossing,
                     args.Any(arg => arg is "--check-temple-south" or "--replay-temple-south"));
                 AddChild(crossing);
                 return;

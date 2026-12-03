@@ -763,6 +763,53 @@ if (flags.Contains("--temple-enemy"))
         Equal(firstArrival, Visible());
     }));
 
+    checks.Add(("All eight Darknut body-and-sword frames match native PPU output", () =>
+    {
+        using var pack = new MemoryStream(captured, writable: false);
+        var actors = TempleEnemyPreview.Read(pack);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        for (var direction = 0; direction < 4; direction++)
+        for (var pose = 0; pose < 2; pose++)
+            hash.AppendData(actors.RenderRgba(direction, pose));
+        Equal("159A24F66960317AD5DD952AB53F235AF40465C0F86343C80964263085091ED4",
+            Convert.ToHexString(hash.GetHashAndReset()));
+    }));
+
+    checks.Add(("Darknut patrol and pursuit match native position, pose, timers and RNG", () =>
+    {
+        using var pack = new MemoryStream(captured, writable: false);
+        var actors = TempleEnemyPreview.Read(pack);
+        var spawn = actors.VisibleIn(TempleWalk.SouthRoom, Season.Spring, scrolling: false)!.Value;
+        var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(args[0], "seasons.orad")), Game.Seasons);
+        using var collision = File.OpenRead(Path.Combine(args[0], "seasons-collision-9.orcl"));
+        var room = RoomCollision.Read(collision, Game.Seasons, catalog.TempleRemainsSouth());
+        foreach (var (target, digest) in new[]
+        {
+            (new WalkingPosition(0x6800, 0x0900), "fd776156d0239c062221624d3467438c3b13cca58656600821b0fbb7a30f3d4a"),
+            (new WalkingPosition(0x3000, 0x6900), "6eb4c729e5c18d7c78178691d0a79bb0d16bf68045b18ad05a14084b42c976d8"),
+        })
+        {
+            var patrol = actors.CreatePatrol(spawn, room);
+            using var trace = new MemoryStream();
+            using var writer = new BinaryWriter(trace);
+            for (var tick = 1; tick <= 384; tick++)
+            {
+                patrol.Tick(target);
+                writer.Write(patrol.Position.Y);
+                writer.Write(patrol.Position.X);
+                writer.Write((byte)patrol.State);
+                writer.Write((byte)patrol.Countdown);
+                writer.Write((byte)patrol.ChaseCooldown);
+                writer.Write((byte)patrol.Direction);
+                writer.Write((byte)patrol.Angle);
+                writer.Write((byte)patrol.PoseTicks);
+                writer.Write((byte)patrol.Frame);
+                writer.Write(patrol.RngState);
+            }
+            CheckTrace(trace, digest);
+        }
+    }));
+
     checks.Add(("Darknut capture rejects another room and malformed bytes", () =>
     {
         var wrongRoom = (byte[])captured.Clone();

@@ -3,30 +3,35 @@ namespace Oracle.Core;
 /// <summary>One initialized actor from the original spring route's southern room object list.</summary>
 public readonly record struct DarknutSpawn(byte Slot, byte Id, byte SubId, byte X, byte Y, byte Direction, byte State);
 
-/// <summary>Native admission and a single captured body-and-sword pose, not enemy AI.</summary>
+/// <summary>Native admission and captured body-and-sword poses with the original movement tables.</summary>
 public sealed class TempleEnemyPreview
 {
     public const int Size = 32;
     public const int Anchor = 16;
 
     private readonly DarknutSpawn?[] _seasons;
-    private readonly byte[] _pose;
+    private readonly byte[] _poses;
+    internal DarknutMotion Motion { get; }
 
-    private TempleEnemyPreview(DarknutSpawn?[] seasons, byte[] pose)
-        => (_seasons, _pose) = (seasons, pose);
+    private TempleEnemyPreview(DarknutSpawn?[] seasons, byte[] poses, DarknutMotion motion)
+        => (_seasons, _poses, Motion) = (seasons, poses, motion);
 
     /// <summary>The supported object belongs to the settled southern room only.</summary>
     public DarknutSpawn? VisibleIn(byte room, Season season, bool scrolling)
         => !scrolling && room == TempleWalk.SouthRoom ? _seasons[(int)season] : null;
 
-    public byte[] RenderRgba() => (byte[])_pose.Clone();
+    public byte[] RenderRgba(int direction = 0, int frame = 0)
+        => _poses.AsSpan((direction * 2 + frame) * Size * Size * 4, Size * Size * 4).ToArray();
+
+    public DarknutPatrol CreatePatrol(DarknutSpawn spawn, RoomCollision room, ushort seed = 0x1234)
+        => new(Motion, room, spawn, seed);
 
     public static TempleEnemyPreview Read(Stream source)
     {
         using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
         try
         {
-            if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORDE"u8) || reader.ReadByte() != 1 ||
+            if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORDE"u8) || reader.ReadByte() != 2 ||
                 reader.ReadByte() != (byte)Game.Seasons || reader.ReadByte() != TempleWalk.SouthRoom)
                 throw new InvalidDataException("Not a southern Temple Remains enemy capture.");
 
@@ -47,10 +52,12 @@ public sealed class TempleEnemyPreview
                 seasons[season] = spawn;
             }
 
-            var pose = reader.ReadBytes(Size * Size * 4);
-            if (pose.Length != Size * Size * 4 || source.ReadByte() != -1)
-                throw new InvalidDataException("Invalid Darknut sprite capture length.");
-            return new TempleEnemyPreview(seasons, pose);
+            const int spriteBytes = 8 * Size * Size * 4;
+            var tables = reader.ReadBytes(DarknutMotion.ByteCount);
+            var poses = reader.ReadBytes(spriteBytes);
+            if (tables.Length != DarknutMotion.ByteCount || poses.Length != spriteBytes || source.ReadByte() != -1)
+                throw new InvalidDataException("Invalid Darknut capture length.");
+            return new TempleEnemyPreview(seasons, poses, new DarknutMotion(tables));
         }
         catch (EndOfStreamException error)
         {

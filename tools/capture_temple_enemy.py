@@ -19,7 +19,7 @@ ANCHOR = 16
 MASK = bytes((248, 0, 248))
 
 
-def capture(rom, symbols, season):
+def capture(rom, symbols, season, trace_target=None):
     labels = {}
     for line in symbols.splitlines():
         fields = line.split()
@@ -39,14 +39,14 @@ def capture(rom, symbols, season):
     def write(name, value):
         memory[labels[name][1]] = value
 
-    def run(*routines, boot=False):
+    def run(*routines, boot=False, slot_page=0xd0):
         code = [
             0xf3, 0x31, 0x10, 0xc1, 0xaf, 0xe0, 0x40,   # DI, stack, LCD off
             0x3e, 1, 0xe0, 0x70,                        # WRAM bank 1
         ]
         for routine, arg in routines:
             bank, address = labels[routine]
-            code.extend((0x3e, bank or 1, 0xe0, 0x97, 0xea, 0, 0x20, 0x16, 0xd0,
+            code.extend((0x3e, bank or 1, 0xe0, 0x97, 0xea, 0, 0x20, 0x16, slot_page,
                          0x3e, arg, 0xcd, address & 255, address >> 8))
         code.extend((0x18, 0xfe))
         memory[PROGRAM:PROGRAM + len(code)] = code
@@ -68,6 +68,37 @@ def capture(rom, symbols, season):
     def slot(index):
         start = SLOT_BASE + index * 0x100 + ENEMY
         return bytes(memory[1, start:start + 64])
+
+    def pose(x, y):
+        write("hOamTail", 0)
+        run(("drawAllSpritesUnconditionally", 0))
+        oam = labels["wOam"][1]
+        # Sixteen-pixel-tall CGB objects: body and sword.
+        if memory[labels["hOamTail"][1]] not in (12, 16):
+            raise RuntimeError(f"Bad OAM count {memory[labels['hOamTail'][1]]}")
+        memory[0, 0x9800:0x9c00] = [0] * 0x400
+        memory[1, 0x9800:0x9c00] = [0] * 0x400
+        memory[0, 0x87f0:0x8800] = [0] * 16
+        memory[0, 0x9800:0x9c00] = [0x7f] * 0x400
+        memory[0xff68] = 0x80
+        for color in (0x1f, 0x7c):
+            memory[0xff69] = color
+        memory[0xff6a] = 0x80
+        bank, palette_at = labels["w2TilesetSprPalettes"]
+        for color in memory[bank, palette_at:palette_at + 64]:
+            memory[0xff6b] = color
+        memory[0xfe00:0xfea0] = list(memory[oam:oam + 160])
+        memory[0xff42] = 0
+        memory[0xff43] = 0
+        memory[0xff40] = 0x97
+        emulator.tick(3, True)
+        top, left = y + 16 - ANCHOR, x - ANCHOR
+        rgb = emulator.screen.ndarray[top:top + SIZE, left:left + SIZE, :3].tobytes()
+        rgba = b"".join(bytes(4) if rgb[i:i + 3] == MASK else rgb[i:i + 3] + b"\xff"
+                        for i in range(0, len(rgb), 3))
+        if not any(rgba) or rgba[:4] != bytes(4):
+            raise RuntimeError("Native Darknut sprite did not render on the expected background.")
+        return rgba
 
     try:
         emulator.set_emulation_speed(0)
@@ -91,45 +122,62 @@ def capture(rom, symbols, season):
         index, spawn = actors[0]
         x, y = spawn[13], spawn[11]
         write("wScrollMode", 1)
+        if trace_target is not None:
+            # Reset to the room spawn then exercise the original active object pass.
+            run(("clearEnemies", 0), ("parseObjectData", 0))
+            write("hRng1", 0x34)
+            write("hRng2", 0x12)
+            link_x, link_y = trace_target
+            memory[1, 0xd00b] = link_y
+            memory[1, 0xd00d] = link_x
+            trace = bytearray()
+            for tick in range(1, 385):
+                write("wFrameCounter", tick & 0xff)
+                run(("setEnemyTargetToLinkPosition", 0), ("updateEnemies", 0), ("updateParts", 0))
+                step = slot(index)
+                values = step[10:14] + bytes((step[4], step[6], step[7], step[8], step[9],
+                    step[0x20], step[0x21],
+                    memory[labels["hRng1"][1]], memory[labels["hRng2"][1]]))
+                print(f"{tick:03d} {values.hex()}")
+                trace.extend(values)
+            print(f"Native trace {trace_target}: {sha256(trace).hexdigest()}")
+            return b"", None
+
         run(("updateEnemies", 0), ("updateParts", 0))
         data = slot(index)
-        write("hOamTail", 0)
-        run(("drawAllSpritesUnconditionally", 0))
-        oam = labels["wOam"][1]
-        # Sixteen-pixel-tall CGB objects: two body sprites and one sword.
-        if memory[labels["hOamTail"][1]] != 12:
-            raise RuntimeError("The initialized Darknut did not draw body and sword.")
-        memory[0, 0x9800:0x9c00] = [0] * 0x400
-        memory[1, 0x9800:0x9c00] = [0] * 0x400
-        memory[0, 0x87f0:0x8800] = [0] * 16
-        memory[0, 0x9800:0x9c00] = [0x7f] * 0x400
-        memory[0xff68] = 0x80
-        for color in (0x1f, 0x7c):
-            memory[0xff69] = color
-        memory[0xff6a] = 0x80
-        bank, palette_at = labels["w2TilesetSprPalettes"]
-        for color in memory[bank, palette_at:palette_at + 64]:
-            memory[0xff6b] = color
-        memory[0xfe00:0xfea0] = list(memory[oam:oam + 160])
-        memory[0xff42] = 0
-        memory[0xff43] = 0
-        memory[0xff40] = 0x97
-        emulator.tick(3, True)
-        top, left = y + 16 - ANCHOR, x - ANCHOR
-        rgb = emulator.screen.ndarray[top:top + SIZE, left:left + SIZE, :3].tobytes()
-        rgba = b"".join(bytes(4) if rgb[i:i + 3] == MASK else rgb[i:i + 3] + b"\xff"
-                        for i in range(0, len(rgb), 3))
-        if not any(rgba) or rgba[:4] != bytes(4):
-            raise RuntimeError("Native Darknut sprite did not render on the expected background.")
-        return bytes((1, index, spawn[1], spawn[2], x, y, data[8], data[4])), rgba
+        poses = []
+        enemy_slot = SLOT_BASE + index * 0x100 + ENEMY
+        for direction in range(4):
+            memory[1, enemy_slot + 8] = direction
+            memory[1, enemy_slot + 9] = direction * 8
+            run(("enemySetAnimation", direction), slot_page=0xd0 + index)
+            for frame in range(2):
+                run(("updateParts", 0))
+                poses.append(pose(x, y))
+                duration = slot(index)[0x20]
+                if duration != 12 or slot(index)[0x21] != frame:
+                    raise RuntimeError("Unexpected native Darknut walk timing.")
+                for _ in range(duration):
+                    run(("enemyAnimate", 0), slot_page=0xd0 + index)
+        return bytes((1, index, spawn[1], spawn[2], x, y, data[8], data[4])), b"".join(poses)
+
     finally:
         emulator.stop(save=False)
+
+
+def bytes_at(data, symbols, label, size):
+    location, _ = next(line.split() for line in symbols.splitlines()
+                       if line.endswith(" " + label))
+    bank, address = (int(value, 16) for value in location.split(":"))
+    offset = bank * 0x4000 + (address & 0x3fff)
+    return data[offset:offset + size]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("seasons", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--trace", choices=("far", "near"))
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -140,6 +188,9 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "seasons.gbc"
         rom.write_bytes(data)
+        if args.trace:
+            capture(rom, symbols, 0, (0x68, 0x09) if args.trace == "far" else (0x30, 0x69))
+            return
         records = []
         pictures = []
         for season in range(4):
@@ -151,7 +202,18 @@ def main():
     if not pictures or any(pose != pictures[0] for pose in pictures[1:]):
         raise RuntimeError("This capture format requires a shared initial pose.")
     args.output.mkdir(parents=True, exist_ok=True)
-    pack = b"ORDE" + bytes((1, 2, ROOM)) + b"".join(records) + pictures[0]
+    # Native side-view wall offsets, pit-blocking stripes, target-angle
+    # octants and two 32-angle velocity tables used by this enemy.
+    tables = bytes_at(data, symbols, "ecom_sideviewAdjacentWallOffsetTable", 64)
+    tables += bytes_at(data, symbols, "checkGivenCollision_disallowHoles@specialCollisions", 16)
+    tables += bytes_at(data, symbols, "pushDirectionData", 64)
+    tables += bytes_at(data, symbols, "ecom_updateAnimationFromAngle@angleToAnimIndex", 32)
+    for speed in (0x14, 0x1e):
+        start = 0xc09b - 0x50 + speed * 16
+        for angle in range(32):
+            address = start + angle * 2
+            tables += data[address:address + 2] + data[address + 16:address + 18]
+    pack = b"ORDE" + bytes((2, 2, ROOM)) + b"".join(records) + tables + pictures[0]
     temporary = args.output / "seasons-temple-darknut.tmp"
     temporary.write_bytes(pack)
     temporary.replace(args.output / "seasons-temple-darknut.orde")

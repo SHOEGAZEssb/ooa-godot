@@ -175,15 +175,18 @@ includes the hardware SCY offset for the 16-pixel HUD. Input is locked until
 the destination position becomes room-local.
 
 
-## First room actor
+## Darknut in southern Temple Remains
 
-For south Temple Remains, `capture_temple_enemy.py` runs the original room
-and object loaders with four season settings, checking the same enemy
-slots on a fresh parse. It then initializes the admitted Darknut and sword
-part and captures their combined original CGB pixels against a mask color.
-The generated `ORDE` pack contains the admitted spawn record for each
-season and one shared pose, with no compiled game data tracked in Git.
+`capture_temple_enemy.py` runs the original room object loader with all
+four season settings and verifies slot re-admission. It initializes the
+Darknut body and sword part and captures two frames per facing with the
+original CGB pixels. `ORDE` version 2 includes the captured spawn records,
+probe offsets, hole-blocking stripes, angle tables, velocities and eight
+render poses. No generated game data is tracked in Git.
 
-The playable spring preview displays this pose in the settled south room.
-It does not yet execute the enemy AI, simulate its sword, draw enemy OAM
-during scrolling, or model persistent defeated enemies.
+The isolated preview starts each visit with a controlled RNG seed and
+accounts for the room's two usual enemy initialization draws. Far and
+near Link fixtures compare 384 ticks each against native positions, patrol
+and pursuit states, timers, facing, animation clocks and RNG. Other
+enemies, attack contact, items, global RNG ownership, and sprite handling
+during scrolling are not covered here.

@@ -18,7 +18,10 @@ public partial class TempleCrossingProbe : Node2D
     private Texture2D[,] _poses = null!;
     private Texture2D[] _pitPoses = null!;
     private TempleEnemyPreview _actors = null!;
-    private Texture2D _darknut = null!;
+    private Texture2D[,] _darknutPoses = null!;
+    private DarknutPatrol? _darknut;
+    private RoomCollision _southCollision = null!;
+    private bool _reportedPatrol;
     private bool _replay;
     private bool _check;
     private bool _southReplay;
@@ -26,11 +29,15 @@ public partial class TempleCrossingProbe : Node2D
     private int _entranceFacing = 1;
 
     internal void Initialize(TempleWalk walk, IReadOnlyDictionary<byte, Texture2D> backgrounds,
-        LinkWalkSprite sprite, TempleEnemyPreview actors, bool replay, bool check, bool southReplay)
+        LinkWalkSprite sprite, TempleEnemyPreview actors, RoomCollision southCollision, bool replay, bool check, bool southReplay)
     {
         (_walk, _backgrounds, _replay, _check, _southReplay) = (walk, backgrounds, replay, check, southReplay);
         _actors = actors;
-        _darknut = PoseTexture(actors.RenderRgba(), TempleEnemyPreview.Size);
+        _southCollision = southCollision;
+        _darknutPoses = new Texture2D[4, 2];
+        for (var direction = 0; direction < 4; direction++)
+        for (var frame = 0; frame < 2; frame++)
+            _darknutPoses[direction, frame] = PoseTexture(actors.RenderRgba(direction, frame), TempleEnemyPreview.Size);
         _pose = new LinkWalkPose(sprite, direction: 1);
         _poses = new Texture2D[8, sprite.FrameCount];
         for (var sequence = 0; sequence < 8; sequence++)
@@ -105,9 +112,8 @@ public partial class TempleCrossingProbe : Node2D
         {
             _entranceFacing = _pose.Direction;
             GD.Print($"TEMPLE_ARRIVAL room=$00{_walk.Room:x2} crossings={_walk.CompletedCrossings}");
-            if (_actors.VisibleIn(_walk.Room, Season.Spring, scrolling: false) is { } actor)
-                GD.Print($"TEMPLE_ACTOR room=$00{_walk.Room:x2} id=${actor.Id:x2} slot={actor.Slot} x=${actor.X:x2} y=${actor.Y:x2}");
         }
+        TickRoomActor();
         QueueRedraw();
 
         if (!_replay || _walk.CompletedCrossings != 2)
@@ -128,6 +134,30 @@ public partial class TempleCrossingProbe : Node2D
             GetTree().Quit();
     }
 
+    private void TickRoomActor()
+    {
+        if (_actors.VisibleIn(_walk.Room, Season.Spring, _walk.Scrolling.HasValue) is not { } actor)
+        {
+            _darknut = null;
+            return;
+        }
+
+        if (_darknut is null)
+        {
+            _darknut = _actors.CreatePatrol(actor, _southCollision);
+            _reportedPatrol = false;
+            GD.Print($"TEMPLE_ACTOR room=$00{_walk.Room:x2} id=${actor.Id:x2} slot={actor.Slot} x=${actor.X:x2} y=${actor.Y:x2}");
+        }
+
+        var before = _darknut.Position;
+        _darknut.Tick(_walk.Position);
+        if (!_reportedPatrol && before != _darknut.Position)
+        {
+            _reportedPatrol = true;
+            GD.Print($"TEMPLE_PATROL x=${_darknut.Position.X:x4} y=${_darknut.Position.Y:x4}");
+        }
+    }
+
     public override void _Draw()
     {
         const int width = RoomBackground.Width;
@@ -143,12 +173,12 @@ public partial class TempleCrossingProbe : Node2D
                 DrawTextureRectRegion(texture, clipped, new Rect2(clipped.Position - roomRect.Position, clipped.Size));
         }
 
-        var actor = _actors.VisibleIn(_walk.Room, Season.Spring, _walk.Scrolling.HasValue);
-        if (actor is { } enemy)
+        if (_darknut is { } enemy)
         {
             var (x, y) = TempleWalk.Origin(_walk.Room);
-            DrawClippedSprite(_darknut, new Vector2(x + enemy.X, y + enemy.Y) - camera,
-                TempleEnemyPreview.Anchor, viewport);
+            var (enemyX, enemyY) = enemy.Position;
+            DrawClippedSprite(_darknutPoses[enemy.Direction, enemy.Frame],
+                new Vector2(x + (enemyX >> 8), y + (enemyY >> 8)) - camera, TempleEnemyPreview.Anchor, viewport);
         }
 
         var pixel = new Vector2(_walk.WorldX, _walk.WorldY) - camera;
@@ -163,7 +193,8 @@ public partial class TempleCrossingProbe : Node2D
             : _walk.Pit.Health == 0 ? "Out of health • restart this preview"
             : _pose.Pushing ? "Pushing against the wall"
             : _walk.OnStairs ? "Walking on the stairs"
-            : actor is not null ? "Darknut • native spawn preview"
+            : _darknut is { State: 9 or 10 } ? "Darknut • pursuing Link"
+            : _darknut is not null ? "Darknut • patrolling"
             : _walk.CompletedCrossings == 0 ? "Arrow keys / D-pad • east or down the stairs"
             : $"Crossings: {_walk.CompletedCrossings} • x=${_walk.Position.X:x4}, y=${_walk.Position.Y:x4}";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"Seasons • Temple Remains • $00{_walk.Room:x2}", fontSize: 12);
