@@ -25,6 +25,7 @@ def capture(rom, symbols, scene):
         "past-title": (0x0d, 4, 6, 0x0d, 8),
         "rupees": (5, 4, 4, 5, 79),
         "small-key": (8, 4, 4, 0x1a, 78),
+        "heart-piece": (6, 4, 4, 0x17, None),
     }[scene]
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
@@ -48,7 +49,7 @@ def capture(rom, symbols, scene):
         if boot:
             def start(_):
                 write("wLinkObjectIndex", 0xd0)
-                write("wcc05", 3 if scene == "small-key" else 1)  # admit the dynamic room objects
+                write("wcc05", 3 if scene in ("small-key", "heart-piece") else 1)  # admit the dynamic room objects
                 write("wActiveGroup", group)
                 write("wActiveRoom", room)
                 write("wMakuTreeState", 4)
@@ -111,10 +112,10 @@ def capture(rom, symbols, scene):
                 return y
         return None
 
-    def reward_picture(x=0x88, y=0x48):
+    def reward_picture(x=0x88, y=0x48, visible=0xd024):
         # The room's actual producer has already loaded the collectible.
         # Publish only its native OAM over a transparent CGB mask.
-        visible, oam = 0xd024, labels["wOam"][1]
+        oam = labels["wOam"][1]
         saved = memory[1, visible]
         memory[1, visible] = 0
         write("hOamTail", 0)
@@ -149,7 +150,7 @@ def capture(rom, symbols, scene):
             raise RuntimeError("The spawned Rupees did not rasterize on a transparent mask.")
         return rgba
 
-    def reward_interaction():
+    def defer_text_thread():
         def defer_thread(_):
             # showText writes the real request; this test runs its thread
             # directly below rather than starting the scheduler mid-call.
@@ -159,6 +160,9 @@ def capture(rom, symbols, scene):
             registers.SP = sp + 2
 
         emulator.hook_register(*labels["threadRestart"], defer_thread, None)
+
+    def reward_interaction():
+        defer_text_thread()
         run(("loadCommonGraphics", 0))
         memory[1, LINK] = 1
         memory[1, LINK + 4] = 1
@@ -247,6 +251,48 @@ def capture(rom, symbols, scene):
         print("Native chest tile/key sprite SHA-256:", sha256(tile + key).hexdigest())
         return b"ORCT\x01" + tile + key
 
+    def heart_piece_interaction():
+        defer_text_thread()
+        run(("loadCommonGraphics", 0))
+        memory[1, LINK] = 1
+        memory[1, LINK + 4] = 1
+        memory[1, LINK + 8] = 3
+        memory[1, LINK + 10:LINK + 14] = [0x3e, 0x32, 0x3e, 0x54]
+        memory[1, LINK + 0x1a] = 0xc1
+        memory[1, LINK + 0x24] = 0x80
+        memory[1, LINK + 0x26:LINK + 0x28] = [6, 6]
+        write("wLinkHealth", 10)
+        write("wLinkMaxHealth", 12)
+        write("wActiveRing", 0xff)
+        write("wScrollMode", 1)
+        run(("specialObjectSetOamVariables", 0), ("animateLinkStanding", 0), ("resetCamera", 0))
+        for _ in range(3):
+            run(("updateInteractions", 0))
+        slot = next(i for i in range(0xd240,0xe000,0x100) if memory[1,i] and memory[1,i+1] == 0x60)
+        if bytes(memory[1,slot+0x30:slot+0x36]) != bytes.fromhex("2b0002080117") or memory[1,slot+4] != 2:
+            raise RuntimeError("The fixed heart pickup did not initialize with the native ground treasure profile.")
+        checkpoint = BytesIO()
+        emulator.save_state(checkpoint)
+        art = reward_picture(0x48, 0x38)
+        checkpoint.seek(0)
+        emulator.load_state(checkpoint)
+
+        memory[1, LINK + 13] = 0x53
+        run(("updateInteractions", 0))
+        if memory[labels["wNumHeartPieces"][1]] != 1 or memory[labels["wGroup4RoomFlags"][1]+6] & 0x20 == 0:
+            raise RuntimeError("The original heart pickup did not set its piece count and room flag.")
+        # Keep the actual pickup text request; advance the hold pose in
+        # an isolated snapshot so its presentation cannot change the gate.
+        pickup_snapshot = BytesIO()
+        emulator.save_state(pickup_snapshot)
+        run(("updateInteractions", 0), ("updateSpecialObjects", 0), ("loadLinkAndCompanionAnimationFrame", 0))
+        held_y, held_x = memory[1,slot+11], memory[1,slot+13]
+        link = reward_picture(0x53, 0x32, visible=slot+0x24)
+        pickup_snapshot.seek(0)
+        emulator.load_state(pickup_snapshot)
+        print("Native heart pickup art:", sha256(art + link).hexdigest(), "held", held_x, held_y)
+        return b"ORHP\x01" + bytes((held_x - 0x53 & 255, held_y - 0x32 & 255)) + art + link
+
     try:
         emulator.set_emulation_speed(0)
         load()
@@ -255,6 +301,8 @@ def capture(rom, symbols, scene):
             reward = reward_interaction()
         elif scene == "small-key":
             reward = chest_interaction()
+        elif scene == "heart-piece":
+            reward = heart_piece_interaction()
         elif scene in ("title", "past-title"):
             snapshot = BytesIO()
             emulator.save_state(snapshot)
@@ -284,7 +332,7 @@ def capture(rom, symbols, scene):
             if memory[labels["wMakuMapTextPresent"][1]] != 3:
                 raise RuntimeError("The native Maku Tree did not update its map advice byte.")
         if (memory[labels["wTextIndexH"][1]], memory[labels["wTextIndexL"][1]]) != (text_high, text_low):
-            raise RuntimeError("The native interaction selected a different text.")
+            raise RuntimeError(f"The native interaction selected a different text: {memory[labels['wTextIndexH'][1]]:02x}{memory[labels['wTextIndexL'][1]]:02x}.")
 
         run(("resetCamera", 0), ("loadCommonGraphics", 0), ("initTextbox", 0))
         vram = labels["w7TextboxVramPos"][1]
@@ -307,7 +355,9 @@ def capture(rom, symbols, scene):
             flags = memory[7, labels["w7d0c1"][1]]
             column = memory[7, labels["w7NextTextColumnToDisplay"][1]]
             line = labels["w7LineTextBuffer"][1]
-            return state in (4, 10) and flags & 3 == 2 and (column == 16 or memory[7, line + column] == 0)
+            # A heart-piece counter animation precedes any input gate.
+            timed = flags & 0x20 or memory[7, labels["w7d0ea"][1]]
+            return not timed and state in (2, 4, 10) and flags & 3 == 2 and (column == 16 or memory[7, line + column] == 0)
 
         for tick in range(1000):
             before = memory[7, state_address]
@@ -361,6 +411,7 @@ def main():
     parser.add_argument("ages", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--small-key-only", action="store_true")
+    parser.add_argument("--heart-piece-only", action="store_true")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -373,13 +424,13 @@ def main():
         rom.write_bytes(source)
         args.output.mkdir(parents=True, exist_ok=True)
         for scene, name in (("advice", "ages-maku-advice"), ("title", "ages-maku-title"), ("past-title", "ages-maku-past-title"),
-                            ("rupees", "ages-maku-rupee"), ("small-key", "ages-small-key")):
-            if args.small_key_only and scene != "small-key":
+                            ("rupees", "ages-maku-rupee"), ("small-key", "ages-small-key"), ("heart-piece", "ages-heart-piece")):
+            if (args.small_key_only and scene != "small-key") or (args.heart_piece_only and scene != "heart-piece"):
                 continue
             box, reward = capture(rom, symbols, scene)
             outputs = [("ordg", box)]
             if reward is not None:
-                outputs.append(("orct" if scene == "small-key" else "orrp", reward))
+                outputs.append(({"small-key": "orct", "heart-piece": "orhp", "rupees": "orrp"}[scene], reward))
             for extension, pack in outputs:
                 temporary = args.output / (name + ".tmp")
                 temporary.write_bytes(pack)

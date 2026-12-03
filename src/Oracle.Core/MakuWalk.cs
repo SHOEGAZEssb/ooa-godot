@@ -16,7 +16,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     IReadOnlyDictionary<byte, SmallKeyDoorPlacement[]>? keyDoors = null,
     IReadOnlyDictionary<byte, EntryShutterPlacement[]>? entryShutters = null, Func<byte, StairPuzzleSetup?>? stairPuzzles = null,
     SideRoomPassage? sidePassage = null, Func<byte, IEnumerable<PositionedEnemyPlacement>>? positionedEnemies = null,
-    BodyContact? stalfosContact = null, Func<byte, BlockGatePlacement?>? blockGates = null)
+    BodyContact? stalfosContact = null, Func<byte, BlockGatePlacement?>? blockGates = null,
+    Func<byte, byte, GroundTreasurePlacement?>? groundTreasures = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -68,6 +69,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public byte MetatileCollision(byte tile) => _visitTiles is { } visit ? visit.Collisions[tile] : (byte)0xff;
     public byte UnlockedEdges(byte room) => _unlocks?.Edges(room) ?? 0;
     private readonly HashSet<(byte Group, byte Room)> _openedChests = [];
+    private readonly HashSet<(byte Group, byte Room)> _gatheredTreasures = [];
+    public GroundTreasure? RoomTreasure { get; private set; }
+    public int HeartPieces { get; private set; }
     public TreasureChest? Chest { get; private set; }
     public DungeonKeys Keys { get; } = new();
     public byte SmallKeys => Keys.Count(dungeonIndex);
@@ -132,6 +136,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             TickSideRoom(input, (pressed & 3) != 0, (pressed & 0xf0) != 0);
             return;
         }
+        if (RoomTreasure?.TextRequested == true)
+            return;
         if (Chest is { BlocksControl: true } opening)
         {
             Angle = 0xff;
@@ -320,6 +326,15 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                     keese.Defeat.Remember(_rememberedEnemies, Room);
                     keese.Defeat.ConsumeDropRoll(_enemyRandom, dropProbability?.Invoke(0x32));
                 }
+            if (RoomTreasure is { } treasure && blockGround?.Pit.ControlsLocked != true && Vitality.Knockback == 0)
+            {
+                treasure.Tick(Position);
+                if (treasure.TextRequested)
+                {
+                    _gatheredTreasures.Add((RoomGroup, Room));
+                    return; // Native camera stops on the pickup/text request.
+                }
+            }
             UpdatePathView();
             if (roadTerrain is not null && NorthDoorAccepts(Position, _enteredDoor == NorthDoor))
             {
@@ -576,6 +591,10 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             FloorSwitch = new PressureSwitch(tileState, pressure.Switch);
             FloorReveal = new TriggeredTileReveal(tileState, pressure.Reveal);
         }
+        RoomTreasure = groundTreasures?.Invoke(RoomGroup, Room) is { Kind: 0x2b, Subtype: 0 } pickup
+            ? new GroundTreasure(pickup.Position,
+                _gatheredTreasures.Contains((RoomGroup, Room)) ? GroundTreasure.ItemObtained : (byte)0, () => HeartPieces++)
+            : null;
         Chest = null;
         if (chests?.Invoke(RoomGroup, Room) is { CanAwardDungeonKey: true } placement)
         {
@@ -617,6 +636,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private void BeginWarp(Warp warp)
     {
         Chest = null;
+        RoomTreasure = null;
         Stalfos = [];
         PendingActors = [];
         _blockGate = null;

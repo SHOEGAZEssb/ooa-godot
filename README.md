@@ -238,7 +238,9 @@ original patterns and hurt Link on contact. The same L1 sword can defeat
 them, with native ground recoil, smoke, and remembered enemy slots.
 When their smoke clears, the ordinary pushblock unlocks. Move it to
 open the east shutter and walk into the torch room at `$0407`.
-The torch interaction itself is not yet implemented.
+The torches in this room are already lit on the traced route.
+Before leaving `$0406`, take the optional Piece of Heart from the
+northwest alcove; its pickup, held pose, and native textbox are playable.
 Generate the room, Link, and textbox packs described above, plus the
 pushblock and Keese captures:
 
@@ -292,6 +294,9 @@ python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracl
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-stalfos
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --stalfos-sword
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-stalfos-east
+python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --heart-piece-only
+python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --heart-piece
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-heart-piece
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-gel-clear
 ```
 

@@ -634,3 +634,17 @@ The same shutter and scroll systems take Link east into `$0407`.
 The connected proof checks 350 in-room updates and 56 scroll updates.
 The ROM fixture equips L1 explicitly; this is not story equipment
 progression or a port of the torch interaction in the next room.
+
+
+### Fixed ground treasure
+
+The Piece of Heart in `$0406` and the side-view 30 Rupee reward share
+the ordinary ground treasure contact, collection flag, and presentation
+request. The fixed hall placement is imported from its original room
+object and the common treasure descriptor. Its optional branch after
+Stalfos combat matches 387 in-room updates, including the half-open hit
+boundary and the camera freeze on award. The held Link and heart sprites
+are native captures; the shared textbox retains the timed heart meter
+animation rather than treating it as repeated input gates. The piece
+count and one-time pickup flag are in memory. Four-piece container
+conversion and save persistence are not yet covered.

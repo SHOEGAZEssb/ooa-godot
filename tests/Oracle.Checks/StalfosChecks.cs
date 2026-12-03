@@ -71,6 +71,28 @@ internal static class StalfosChecks
         Stalfos[] CreateActors() => entries.PositionedEnemiesIn(6).Select(spawn => new Stalfos(spawn, motion)).ToArray();
     }
 
+    internal static void VerifyGroundTreasure(string directory)
+    {
+        using var pack = File.OpenRead(Path.Combine(directory, "ages.orad"));
+        var entries = RoomEntryCatalog.Read(pack, Game.Ages);
+        Require(entries.GroundTreasureIn(4, 6) == new GroundTreasurePlacement(4, 6, 0x38, 0x48, 0x2b, 0),
+            "The original ground heart placement changed.");
+        var awarded = 0;
+        var pickup = new GroundTreasure(new(0x4800, 0x3800), 0, () => awarded++);
+        var boundaryMiss = new WalkingPosition(0x5400, 0x3200);
+        var hit = new WalkingPosition(0x5300, 0x3200);
+        pickup.Tick(boundaryMiss);
+        pickup.Tick(boundaryMiss);
+        Require(awarded == 0 && pickup.Visible, "The native right-edge boundary must miss.");
+        pickup.Tick(hit);
+        Require(awarded == 1 && pickup.TextRequested && pickup.RoomFlags == GroundTreasure.ItemObtained,
+            "The contact must award the original item and set the one-time flag.");
+        pickup.Reload();
+        pickup.Tick(hit);
+        pickup.Tick(hit);
+        Require(awarded == 1 && !pickup.Visible && !pickup.TextRequested, "Collected treasure respawned on reload.");
+    }
+
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
     private static void Require(bool matches, string problem)
     {

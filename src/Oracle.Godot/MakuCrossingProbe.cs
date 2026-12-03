@@ -4,7 +4,7 @@ using Oracle.Core;
 
 namespace Oracle.Desktop;
 
-internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth, RoadExit, PastDoorway, PastInterior, PastShutter, PastKeese, PastKeeseContact, PastKeeseSword, PastEast, PastGel, PastGelLatch, PastGelSword, PastGelClear, PastPressureReveal, PastChestKey, PastChestReturn, PastKeyDoor, PastWestStairs, PastConnectedRupees, PastNorthSwitch, PastStalfos, PastStalfosEast }
+internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth, RoadExit, PastDoorway, PastInterior, PastShutter, PastKeese, PastKeeseContact, PastKeeseSword, PastEast, PastGel, PastGelLatch, PastGelSword, PastGelClear, PastPressureReveal, PastChestKey, PastChestReturn, PastKeyDoor, PastWestStairs, PastConnectedRupees, PastNorthSwitch, PastStalfos, PastStalfosEast, PastHeartPiece }
 
 /// <summary>Playable rescued Maku Tree passage and an input-driven round-trip check.</summary>
 public partial class MakuCrossingProbe : Node2D
@@ -24,7 +24,7 @@ public partial class MakuCrossingProbe : Node2D
     private NativeTextbox _dungeonTitle = null!;
     private readonly Dictionary<(NativeTextbox, int), Texture2D> _textImages = new();
     private NativeTextbox? OpenTextbox => _dungeonTitle.IsOpen ? _dungeonTitle
-        : _chestText is { IsOpen: true } chest ? chest : _advice?.Box is { IsOpen: true } advice ? advice : null;
+        : _heartText is { IsOpen: true } heart ? heart : _chestText is { IsOpen: true } chest ? chest : _advice?.Box is { IsOpen: true } advice ? advice : null;
     private Texture2D[] _expressions = null!;
     private bool _sawFlowerEntering;
     private bool _sawFlowerUnloaded;
@@ -63,6 +63,11 @@ public partial class MakuCrossingProbe : Node2D
     private NorthSwitchReplay? _northReplay;
     private StalfosCapture? _stalfosCapture;
     private StalfosEastReplay? _stalfosEast;
+    private GroundTreasureReplay? _heartReplay;
+    private GroundTreasureArtwork? _heartArt;
+    private NativeTextbox? _heartText;
+    private int _heartGatesSeen;
+    private bool PlayingHeartRoute => _heartReplay is not null && _stalfosEast?.WalkStep == GroundTreasureReplay.CombatPrefix;
     private Texture2D[]? _stalfosPoses;
     private int _stalfosTicks;
     private ushort _stalfosSeed;
@@ -71,7 +76,7 @@ public partial class MakuCrossingProbe : Node2D
     private Texture2D? _keySprite;
     private bool _returning;
     private Texture2D? _openChestTile, _chestTreasure;
-    private bool PlaysPressureRoom => _replay is MakuReplay.PastPressureReveal or MakuReplay.PastChestKey or MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast;
+    private bool PlaysPressureRoom => _replay is MakuReplay.PastPressureReveal or MakuReplay.PastChestKey or MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece;
     private const int ChestAwardTick = PressureRevealArtwork.Frames + PressureRevealArtwork.ChestFrames;
 
     private byte ChestInput => _pressureTicks > PressureRevealArtwork.Frames
@@ -93,7 +98,8 @@ public partial class MakuCrossingProbe : Node2D
         IEnumerable<byte[]>? revealPuffArt = null, bool stayOpen = false,
         NativeTextbox? chestText = null, ChestArtwork? chestArt = null, ChestReturnReplay? chestReturn = null,
         KeyDoorReplay? keyDoor = null, WestStairReplay? westStairs = null, byte[]? stairTile = null,
-        RupeeRewardCapture? rewardArt = null, ConnectedRupeeReplay? connectedRupees = null, NorthSwitchReplay? northSwitch = null, StalfosCapture? stalfos = null, StalfosEastReplay? stalfosEast = null)
+        RupeeRewardCapture? rewardArt = null, ConnectedRupeeReplay? connectedRupees = null, NorthSwitchReplay? northSwitch = null, StalfosCapture? stalfos = null, StalfosEastReplay? stalfosEast = null,
+        GroundTreasureReplay? heartReplay = null, GroundTreasureArtwork? heartArt = null, NativeTextbox? heartText = null)
     {
         (_walk, _rooms, _replay) = (walk, rooms, replay);
         _advice = advice;
@@ -109,6 +115,7 @@ public partial class MakuCrossingProbe : Node2D
         _northReplay = northSwitch;
         _stalfosCapture = stalfos;
         _stalfosEast = stalfosEast;
+        (_heartReplay, _heartArt, _heartText) = (heartReplay, heartArt, heartText);
         if (stalfos is not null)
             _stalfosPoses = stalfos.Poses.Select(pixels => Texture(pixels, StalfosCapture.SpriteSize, Image.Format.Rgba8)).ToArray();
         if (rewardArt is not null && walk.SideReward is { } reward)
@@ -206,7 +213,7 @@ public partial class MakuCrossingProbe : Node2D
                 return;
             }
             var directionPressed = Directions.Any(direction => Input.IsActionJustPressed(direction.Action));
-            _walk.TickSideText(a || b || (_replay is (MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast) && rewardText.AwaitsInput), directionPressed);
+            _walk.TickSideText(a || b || (_replay is (MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece) && rewardText.AwaitsInput), directionPressed);
             QueueRedraw();
             return;
         }
@@ -214,6 +221,14 @@ public partial class MakuCrossingProbe : Node2D
         {
             var directionPressed = Directions.Any(direction => Input.IsActionJustPressed(direction.Action));
             var chestText = ReferenceEquals(activeText, _chestText);
+            var heartText = ReferenceEquals(activeText, _heartText);
+            if (heartText && _replay == MakuReplay.PastHeartPiece && _stayOpen && _heartGatesSeen == 2 && activeText.AwaitsInput)
+            {
+                GD.Print("NATIVE_HEART_PIECE_ON_SCREEN");
+                QueueRedraw();
+                SetPhysicsProcess(false);
+                return;
+            }
             if (chestText && _replay == MakuReplay.PastChestKey && _stayOpen && activeText.AwaitsInput)
             {
                 QueueRedraw();
@@ -222,19 +237,32 @@ public partial class MakuCrossingProbe : Node2D
             }
             var wasWaiting = activeText.AwaitsInput;
             var automatedPress = _replay != MakuReplay.None && wasWaiting;
-            var log = chestText ? "CHEST_KEY_TEXT" : ReferenceEquals(activeText, _dungeonTitle) ? "MAKU_TITLE" : "MAKU_ADVICE";
+            var log = heartText ? "HEART_PIECE_TEXT" : chestText ? "CHEST_KEY_TEXT" : ReferenceEquals(activeText, _dungeonTitle) ? "MAKU_TITLE" : "MAKU_ADVICE";
             activeText.Tick(a || b || automatedPress, directionPressed, _frameCounter);
             if (!wasWaiting && activeText.AwaitsInput)
+            {
+                if (heartText)
+                    _heartGatesSeen++;
                 GD.Print($"{log} waiting");
+            }
             if (!activeText.IsOpen)
             {
                 GD.Print($"{log} closed");
+                if (heartText)
+                {
+                    _walk.RoomTreasure?.CloseText();
+                    if (_replay == MakuReplay.PastHeartPiece)
+                    {
+                        GD.Print($"NATIVE_HEART_PIECE_OK tick={_ticks} pieces={_walk.HeartPieces}");
+                        GetTree().Quit();
+                    }
+                }
                 if (chestText)
                 {
                     _walk.Chest?.CloseText();
                     if (_replay == MakuReplay.PastChestKey)
                         GetTree().Quit();
-                    _returning = _replay is MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast;
+                    _returning = _replay is MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece;
                 }
             }
             _actor?.Tick(_walk.Room);
@@ -269,6 +297,7 @@ public partial class MakuCrossingProbe : Node2D
             MakuReplay.PastWestStairs => chestReturnTicks + KeyDoorReplay.Duration + WestStairReplay.Duration,
             MakuReplay.PastConnectedRupees => chestReturnTicks + KeyDoorReplay.Duration + WestStairReplay.Duration + ConnectedRupeeReplay.Duration,
             MakuReplay.PastNorthSwitch => chestReturnTicks + KeyDoorReplay.Duration + WestStairReplay.Duration + ConnectedRupeeReplay.Duration + NorthSwitchReplay.Duration,
+            MakuReplay.PastHeartPiece => chestReturnTicks + KeyDoorReplay.Duration + WestStairReplay.Duration + ConnectedRupeeReplay.Duration + NorthSwitchReplay.Duration + GroundTreasureReplay.CombatPrefix + GroundTreasureReplay.WalkFrames,
             MakuReplay.PastStalfosEast => chestReturnTicks + KeyDoorReplay.Duration + WestStairReplay.Duration + ConnectedRupeeReplay.Duration + NorthSwitchReplay.Duration + StalfosEastReplay.Duration,
             MakuReplay.PastStalfos => chestReturnTicks + KeyDoorReplay.Duration + WestStairReplay.Duration + ConnectedRupeeReplay.Duration + NorthSwitchReplay.Duration + StalfosCapture.Frames,
             _ => 518,
@@ -286,6 +315,7 @@ public partial class MakuCrossingProbe : Node2D
             var next = (_walk.Phase, _walk.Room) switch
             {
                 (not MakuWarpPhase.Walking, _) => DPad.None,
+                _ when PlayingHeartRoute => _heartReplay!.Input,
                 _ when _northReplay?.Complete == true && _stalfosEast is { } east => (DPad)(east.Buttons & 0xf0),
                 _ when _rupeeReplay?.Complete == true && _northReplay is not null => _northReplay.Input,
                 _ when _stairReplay?.Complete == true && _rupeeReplay is not null => _rupeeReplay.Input,
@@ -346,8 +376,8 @@ public partial class MakuCrossingProbe : Node2D
         var wasVisible = _actor?.IsVisible == true;
         var beforeDefeated = _walk.FlyingEnemies?.Actors.Count(actor => actor.Health == 0) ?? 0;
         var swing = Input.IsActionPressed("advice_talk") ||
-            (_northReplay?.Complete == true && _stalfosEast is { } fight && (fight.Buttons & 1) != 0) ||
-            (!_returning && _replay is (MakuReplay.PastChestKey or MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast) && (ChestInput & 1) != 0) ||
+            (!PlayingHeartRoute && _northReplay?.Complete == true && _stalfosEast is { } fight && (fight.Buttons & 1) != 0) ||
+            (!_returning && _replay is (MakuReplay.PastChestKey or MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece) && (ChestInput & 1) != 0) ||
             (_replay == MakuReplay.PastGelLatch && !_stayOpen && _latchedGel is not null && (_ticks & 1) == 0) ||
             (_replay == MakuReplay.PastGelSword && _gelFightTicks == 45) ||
             (!_returning && ClearsGelRoom && _walk.Phase == MakuWarpPhase.Walking && _gelFightTicks is 45 or 103 or 155);
@@ -355,16 +385,24 @@ public partial class MakuCrossingProbe : Node2D
             _walk.FlyingEnemies?.Actors[0].State == 8)
             swing = _testedSword = true;
         _walk.Tick(buttons, swing, Input.IsActionPressed("advice_back"));
+        if (_walk.RoomTreasure?.TextRequested == true && _heartText is { IsOpen: false } heartBox)
+            heartBox.Open();
         if (_walk.Chest?.TextRequested == true && _chestText is { IsOpen: false } box)
             box.Open();
         if (_returning)
         {
             try
             {
-                if (_northReplay?.Complete == true && _stalfosEast is { } fightReplay)
+                if (PlayingHeartRoute)
+                {
+                    _heartReplay!.VerifyTick(_walk);
+                    if (_heartReplay.Complete && (_ticks != expectedTicks || _heartText?.IsOpen != true))
+                        throw new InvalidDataException("Ground treasure replay ended before the native text request.");
+                }
+                else if (_northReplay?.Complete == true && _stalfosEast is { } fightReplay)
                 {
                     fightReplay.VerifyTick(_walk, previousPhase);
-                    if (_stayOpen && fightReplay.WalkStep == 42)
+                    if (_replay == MakuReplay.PastStalfosEast && _stayOpen && fightReplay.WalkStep == 42)
                     {
                         GD.Print("NATIVE_STALFOS_SWORD_ON_SCREEN");
                         SetPhysicsProcess(false);
@@ -442,7 +480,7 @@ public partial class MakuCrossingProbe : Node2D
                             GetTree().Quit();
                     }
                 }
-                else if (_returnReplay!.Complete && _replay is (MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast))
+                else if (_returnReplay!.Complete && _replay is (MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece))
                 {
                     _keyDoorReplay!.VerifyTick(_walk, previousPhase);
                     if (_replay == MakuReplay.PastKeyDoor && _stayOpen && _walk.KeyDoors?.KeySprite is { Height: -8 } &&
@@ -1070,7 +1108,16 @@ public partial class MakuCrossingProbe : Node2D
             DrawTexture(_expressions[expression], new Vector2(MakuTreeArtwork.Left, MakuTreeArtwork.Top));
         var link = _walk.Sword.Active && _swordPoses is { } swords ? swords[_walk.Facing, _walk.Sword.Phase]
             : _poses[(_pose.Pushing ? 4 : 0) + _pose.Direction, _pose.Frame];
-        DrawActor(link, _walk.Position);
+        if (_heartText?.IsOpen == true && _heartArt is { } heldHeart)
+        {
+            DrawActor(heldHeart.Holding, _walk.Position);
+            var heldAt = _walk.Position with { X = unchecked((ushort)(_walk.Position.X + (heldHeart.HeldX << 8))) };
+            DrawActor(heldHeart.Item, heldAt, heldHeart.HeldY);
+        }
+        else
+            DrawActor(link, _walk.Position);
+        if (_walk.RoomTreasure is { Visible: true } groundTreasure && _heartArt is { } groundArt)
+            DrawActor(groundArt.Item, groundTreasure.Position);
         if (_gelPoses is { } overlayGelArt)
             foreach (var gel in _walk.Gels)
                 if (gel.Visible && gel.DrawAboveLink)
