@@ -22,6 +22,18 @@ public partial class ScriptedChestPreview : Node2D
     private WalkingPosition _position;
     private RoomCamera _camera;
     private Texture2D _background = null!, _open = null!, _treasure = null!;
+    private RoomEntry _destination;
+    private RoomTerrain _destinationTerrain = null!;
+    private RoomCollision _destinationCollision = null!;
+    private Texture2D _destinationBackground = null!;
+    private DirectRoomLanding _landing;
+    private readonly DirectRoomFade _fade = new();
+    private readonly ColorRect _fadeOverlay = new();
+    private int _fadeFrame;
+    private bool _returned;
+    private bool _showcaseReturn;
+    private TreasureReturnCapture _returnProof = null!;
+    private Texture2D[] _presentation = [];
     private Texture2D[,] _link = null!;
     private LinkWalkPose _pose = null!;
     private readonly Dictionary<int, Texture2D> _text = [];
@@ -33,12 +45,23 @@ public partial class ScriptedChestPreview : Node2D
 
     internal void Initialize(Game game, RoomEntry entry, GroundWalking walking, RoomCollision collision, RoomTerrain terrain, RoomLayout layout,
         ScriptedChestRecipe recipe, ScriptedChestCapture capture, NativeTextbox box, LinkWalkSprite link,
-        Texture2D background, string title, bool check, bool showcase)
+        Texture2D background, string title, bool check, bool showcase, bool showcaseReturn,
+        RoomEntry destination, RoomCollision destinationCollision, RoomTerrain destinationTerrain, Texture2D destinationBackground,
+        TreasureReturnCapture returnProof)
     {
         (_game, _entry, _walking, _terrain, _box, _background, _showcase, _tile) =
             (game, entry, walking, terrain, box, background, showcase, recipe.Tile);
         _title = title;
-        _capture = check || showcase ? capture : null;
+        _capture = check || showcase || showcaseReturn ? capture : null;
+        (_destination, _destinationCollision, _destinationTerrain, _destinationBackground, _landing, _returnProof, _showcaseReturn) =
+            (destination, destinationCollision, destinationTerrain, destinationBackground, recipe.Return, returnProof, showcaseReturn);
+        _presentation = Enumerable.Range(0, returnProof.PoseCount)
+            .Select(i => Texture(returnProof.Pose(i), TreasureReturnCapture.Size, TreasureReturnCapture.Size, Image.Format.Rgba8)).ToArray();
+        _fadeOverlay.Size = new Vector2(RoomBackground.Width, RoomBackground.Height);
+        _fadeOverlay.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _fadeOverlay.Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add };
+        _fadeOverlay.Visible = false;
+        AddChild(_fadeOverlay);
         _tiles = new RoomTileState(collision);
         _tiles.Replace(recipe.Tile, layout.TileAt(recipe.Tile & 15, recipe.Tile >> 4), collision.Tiles[recipe.Tile]);
         _chest = new ScriptedChestAcquisition(_tiles, recipe);
@@ -93,18 +116,24 @@ public partial class ScriptedChestPreview : Node2D
                 {
                     _chest.CloseText();
                     if (_capture is not null)
-                    {
                         GD.Print($"NATIVE_SCRIPTED_CHEST_OK updates={ScriptedChestCapture.Frames}");
-                        GetTree().Quit();
-                    }
                 }
             }
             QueueRedraw();
             return;
         }
 
+        if (_chest.WarpRequested && !_fade.Complete)
+        {
+            AdvanceFade();
+            return;
+        }
+
         var walls = _walking.ScanWalls(_position, _tiles.Collisions);
-        _chest.Tick(_position, (byte)_pose.Direction, walls, confirm || (_capture is not null && !_opened));
+        if (!_returned)
+            _chest.Tick(_position, (byte)_pose.Direction, walls, confirm || (_capture is not null && !_opened));
+        if (_capture is not null && _chest.PresentationAge is not null && !_returned)
+            _returnProof.VerifyPresentation(_chest);
         if (!_opened && _chest.Open)
         {
             _opened = true;
@@ -114,7 +143,7 @@ public partial class ScriptedChestPreview : Node2D
             proof.VerifyTick(_chest);
         if (_chest.Text is not null)
             _box.Open();
-        if (!_chest.BlocksControl && _capture is null)
+        if ((_returned || !_chest.BlocksControl) && _capture is null)
         {
             var buttons = DPad.None;
             foreach (var (action, mask) in Directions)
@@ -122,7 +151,7 @@ public partial class ScriptedChestPreview : Node2D
                     buttons |= mask;
             var angle = _walking.AngleFor(buttons);
             if ((angle & 0x80) == 0)
-                _position = _walking.MoveInRoom(_entry.Layout.Index, large: true, outdoors: false,
+                _position = _walking.MoveInRoom(_entry.Layout.Index, large: !_returned, outdoors: _returned,
                     _tiles.Collisions, _position, angle, out walls, _terrain).Position;
             _pose.Tick(angle, false, buttons, walls);
         }
@@ -130,25 +159,58 @@ public partial class ScriptedChestPreview : Node2D
         QueueRedraw();
     }
 
+    private void AdvanceFade()
+    {
+        _fade.Tick();
+        if (_capture is not null)
+            _returnProof.VerifyFade(_fade, ++_fadeFrame);
+        _fadeOverlay.Color = new Color(1, 1, 1, _fade.WhiteAmount / 31f);
+        _fadeOverlay.Visible = !_fade.Complete;
+        if (_fade.Landed && !_returned)
+        {
+            _returned = true;
+            (_entry, _tiles, _terrain, _background, _position) = (_destination,
+                new RoomTileState(_destinationCollision), _destinationTerrain, _destinationBackground, _landing.Position);
+            _camera = RoomCamera.CenterAt(_position, _background.GetWidth(), _background.GetHeight());
+            _pose.Reset(_landing.Facing);
+        }
+        QueueRedraw();
+        if (!_fade.Complete || _capture is null)
+            return;
+        if (_position != new WalkingPosition(0x4800, 0x5800) || _pose.Direction != 2 || _entry.Layout.Index != 0xd4 ||
+            _chest.GrantedTreasure != 5 || _chest.RoomFlags != 0x20)
+            throw new InvalidDataException("The scripted sword return did not match the native position and inventory.");
+        GD.Print($"NATIVE_SCRIPTED_RETURN_OK room={_entry.Layout.Index:x2} fade={_fadeFrame} flags={_chest.RoomFlags:x2}");
+        if (_showcaseReturn)
+            SetPhysicsProcess(false);
+        else
+            GetTree().Quit();
+    }
+
     public override void _Draw()
     {
         var screen = new Rect2(0, 0, RoomBackground.Width, RoomBackground.Height);
         var camera = new Vector2(_camera.X, _camera.Y);
         DrawTextureRectRegion(_background, screen, new Rect2(camera, screen.Size));
-        if (_chest.Open)
+        if (!_returned && _chest.Open)
             Clip(_open, new Vector2((_tile & 15) * 16, _tile & 0xf0) - camera);
-        if (_chest.Visible)
+        if (!_returned && _chest.Visible)
             Clip(_treasure, Pixel(_chest.TreasurePosition) + new Vector2(-12, 4));
-        Clip(_link[_pose.Direction, _pose.Frame], Pixel(_position) - Vector2.One * (LinkWalkSprite.Size / 2));
+        if (!_returned && _chest.PresentationAge is int age)
+            Clip(_presentation[_returnProof.PoseAt(age)], Pixel(_position) + new Vector2(-32, -16));
+        else
+            Clip(_link[_pose.Direction, _pose.Frame], Pixel(_position) - Vector2.One * (LinkWalkSprite.Size / 2));
         if (_box.ImageIndex is { } index)
         {
             if (!_text.TryGetValue(index, out var panel))
                 _text[index] = panel = Texture(_box.RenderRgb(index), NativeTextbox.Width, NativeTextbox.Height, Image.Format.Rgb8);
             DrawTexture(panel, new Vector2(_box.Left, _box.Top));
         }
-        DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} • {_title}", fontSize: 12);
-        var label = _box.AwaitsInput ? "Z / X to continue" : _box.IsOpen ? " " : _chest.GrantedTreasure != 0
-            ? "Treasure acquired • preview complete" : "Arrow keys / D-pad • Z to open the chest";
+        var location = _returned ? "Holodrum • Cave exit" : _title;
+        DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} • {location}", fontSize: 12);
+        var label = _returned ? "Wooden Sword retained • Arrow keys to move" :
+            _box.AwaitsInput ? "Z / X to continue" : _box.IsOpen || _chest.PresentationAge is not null ? " " :
+            "Arrow keys / D-pad • Z to open the chest";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, screen.Size.Y + 15), label, fontSize: 10);
         Vector2 Pixel(WalkingPosition p) => new Vector2(p.X >> 8, p.Y >> 8) - camera;
         void Clip(Texture2D t, Vector2 at)

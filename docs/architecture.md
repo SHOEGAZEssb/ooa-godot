@@ -43,6 +43,13 @@ gameplay update loop, so an input gate or a branch cannot collapse two
 native beats into one. This is a small supported instruction set, not yet
 a general interpreter for every ROM opcode.
 
+The Seasons scripted chest uses the same interpreter and ordinary chest
+contact. Its script starts the post-text treasure presentation, waits
+for the original delayed room flag, then hands off to a direct room
+transition. Sprite artwork is imported separately from the program.
+The return uses source-backed landing coordinates and the original
+white fade schedule; it does not persist inventory to disk.
+
 The present Tree’s ordinary advice runs in the same interpreter but is
 started by the shared NPC interaction instead of a cutscene. The imported
 script publishes the map hint and opens the text in the same update. The

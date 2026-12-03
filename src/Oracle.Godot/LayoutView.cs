@@ -22,7 +22,8 @@ public partial class LayoutView : Node2D
             var gameName = _game.ToString().ToLowerInvariant();
             var checkSwordChest = args.Contains("--check-first-sword");
             var replaySwordChest = args.Contains("--replay-first-sword");
-            if (checkSwordChest || replaySwordChest || args.Contains("--first-sword"))
+            var replaySwordReturn = args.Contains("--replay-first-sword-return");
+            if (checkSwordChest || replaySwordChest || replaySwordReturn || args.Contains("--first-sword"))
             {
                 if (_game != Game.Seasons)
                     throw new ArgumentException("The first-sword chamber preview is Seasons only.");
@@ -37,11 +38,18 @@ public partial class LayoutView : Node2D
                 using var dialog = OpenPack("seasons-first-sword", "ordg");
                 using var link = OpenPack(gameName, "orlw");
                 var recipe = catalog.ScriptedChest ?? throw new InvalidDataException("Missing the native scripted chest.");
+                var destination = catalog.FirstSwordReturn();
+                using var destinationCollision = OpenPack($"{gameName}-collision-{destination.Variant}", "orcl");
+                using var destinationTerrain = OpenPack($"{gameName}-terrain-{destination.Variant}", "ortr");
+                using var returnProof = OpenPack("seasons-first-sword", "orsr");
                 var node = new ScriptedChestPreview { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 node.Initialize(_game, room, GroundWalking.Read(walkBytes, _game), RoomCollision.Read(collisionBytes, _game, room),
                     RoomTerrain.Read(terrainBytes, _game, room), LayoutPack.Read(swordLayoutBytes, _game).Get(room.Layout), recipe,
                     ScriptedChestCapture.Read(capture), NativeTextbox.Read(dialog, (byte)recipe.Text), LinkWalkSprite.Read(link, _game),
-                    LoadBackground(gameName, room), "Hero's Cave • First sword", checkSwordChest, replaySwordChest);
+                    LoadBackground(gameName, room), "Hero's Cave • First sword", checkSwordChest, replaySwordChest, replaySwordReturn,
+                    destination, RoomCollision.Read(destinationCollision, _game, destination),
+                    RoomTerrain.Read(destinationTerrain, _game, destination), LoadBackground(gameName, destination),
+                    TreasureReturnCapture.Read(returnProof));
                 AddChild(node);
                 return;
             }

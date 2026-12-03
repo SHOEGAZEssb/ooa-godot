@@ -19,7 +19,7 @@ LEFT, WIDTH, HEIGHT = 8, 144, 40
 LINK = 0xd000
 
 
-def capture(rom, symbols, scene):
+def capture(rom, symbols, scene, return_only=False):
     room, group, text_high, text_low, expected_top = {
         "advice": (0x38, 0, 9, 3, 80),
         "first-sword": (6, 4, 4, 0x1c, None),
@@ -271,6 +271,87 @@ def capture(rom, symbols, scene):
         print("Native chest tile/key sprite SHA-256:", sha256(tile + key).hexdigest())
         return b"ORCT\x01" + tile + key
 
+    def sword_return_presentation():
+        # This runs from the original awarded sword, after the real textbox pack
+        # has already covered the page/close gates. Initialize Link's draw slot.
+        write("wTextIsActive", 0)
+        write("wPaletteThread_mode", 0)
+        write("wLinkHealth", 12)
+        write("wLinkMaxHealth", 12)
+        write("wActiveRing", 0xff)
+        memory[1, LINK] = 1
+        memory[1, LINK+4:LINK+6] = [0, 0]
+        flag = labels["wGroup4RoomFlags"][1] + 6
+        offset = 0xc2ff  # wPaletteThread_fadeOffset, an assembler alias
+        poses, picture_index, counters = [], bytearray(), bytearray()
+        for tick in range(91):
+            write("wFrameCounter", tick)
+            write("wKeysPressed", 0)
+            run(("updateSpecialObjects", 0), ("updateItems", 0), ("updateInteractions", 0),
+                ("loadLinkAndCompanionAnimationFrame", 0), ("updateItemsPost", 0))
+            child = next((p for p in range(0xd240,0xe000,0x100) if memory[1,p] and memory[1,p+1] == 0x60), None)
+            if child is None:
+                raise RuntimeError("The original chest did not spawn its sword presentation.")
+            counters.extend(bytes((int(bool(memory[flag] & 0x20)), memory[labels["wWarpTransition2"][1]],
+                                   memory[1,child+4], memory[1,child+5], memory[labels["wcc63"][1]])))
+            checkpoint = BytesIO()
+            emulator.save_state(checkpoint)
+            oam = labels["wOam"][1]
+            write("hOamTail", 0)
+            write("hCameraX", 0)
+            write("hCameraY", 0)
+            memory[oam:oam+160] = [0]*160
+            run(("drawAllSpritesUnconditionally", 0))
+            memory[0,0x97f0:0x9800] = [0]*16
+            memory[0,0x9800:0x9c00] = [0x7f]*1024
+            memory[1,0x9800:0x9c00] = [0]*1024
+            memory[0xff68] = 0x80
+            for value in (0x1f, 0x7c):
+                memory[0xff69] = value
+            bank, palette = labels["w2TilesetSprPalettes"]
+            memory[0xff6a] = 0x80
+            for value in memory[bank,palette:palette+64]:
+                memory[0xff6b] = value
+            memory[0xfe00:0xfea0] = list(memory[oam:oam+160])
+            memory[0xff42] = memory[0xff43] = 0
+            memory[0xff40] = 0x87
+            emulator.tick(3, True)
+            rgb = emulator.screen.ndarray[34:98,88:152,:3].tobytes()
+            rgba = b"".join(bytes(4) if rgb[i:i+3] == bytes((248,0,248)) else rgb[i:i+3] + b"\xff"
+                            for i in range(0,len(rgb),3))
+            checkpoint.seek(0)
+            emulator.load_state(checkpoint)
+            if not any(rgba):
+                raise RuntimeError("The original sword presentation did not emit visible pixels.")
+            if rgba not in poses:
+                poses.append(rgba)
+            picture_index.append(poses.index(rgba))
+            if bool(memory[flag] & 0x20) != (tick == 90):
+                raise RuntimeError(f"Native room flag changed at update {tick+1}.")
+
+        if [memory[labels[key][1]] for key in ("wWarpDestGroup", "wWarpDestRoom", "wWarpTransition", "wWarpDestPos", "wWarpTransition2")] != [0x80,0xd4,0,0x54,0x83]:
+            raise RuntimeError("The original first-sword destination changed.")
+        run(("applyWarpTransition2",0))
+        out = bytearray()
+        while memory[labels["wPaletteThread_mode"][1]] and len(out) < 126:
+            run(("paletteFadeHandler",0))
+            out.append(memory[offset] if memory[labels["wPaletteThread_mode"][1]] else 31)
+        if len(out) != 125:
+            raise RuntimeError("The original outgoing white fade changed.")
+        run(("cutscene03",0))
+        dest = bytes(memory[labels[key][1]] for key in ("wActiveGroup","wActiveRoom","wTilesetLayoutGroup","wRoomStateModifier"))
+        if dest != bytes((0,0xd4,3,3)) or bytes(memory[1,LINK+10:LINK+14]) != bytes((0,0x58,0,0x48)):
+            raise RuntimeError("The original direct warp landed in a different room or position.")
+        incoming = bytearray()
+        while memory[labels["wPaletteThread_mode"][1]] and len(incoming) < 34:
+            run(("paletteFadeHandler",0))
+            incoming.append(memory[offset])
+        if len(incoming) != 33:
+            raise RuntimeError("The original incoming white fade changed.")
+        data = bytes((len(poses),))+picture_index+b"".join(poses)+counters+out+incoming
+        print("Native scripted sword return:", sha256(data).hexdigest(), "poses", len(poses), "fade", len(out),len(incoming))
+        return b"ORSR\x01"+data
+
     def first_sword_interaction():
         defer_text_thread()
         run(("loadCommonGraphics", 0))
@@ -431,6 +512,8 @@ def capture(rom, symbols, scene):
             reward = reward_interaction()
         elif scene == "first-sword":
             reward = first_sword_interaction()
+            if return_only:
+                return None, sword_return_presentation()
         elif scene == "small-key":
             reward = chest_interaction()
         elif scene == "heart-piece":
@@ -568,7 +651,8 @@ def main():
         args.output.mkdir(parents=True, exist_ok=True)
         if args.first_sword_only:
             box, reward = capture(rom, symbols, "first-sword")
-            for extension, pack in (("ordg", box), ("orsf", reward)):
+            _, presentation = capture(rom, symbols, "first-sword", return_only=True)
+            for extension, pack in (("ordg", box), ("orsf", reward), ("orsr", presentation)):
                 path = args.output / ("seasons-first-sword." + extension)
                 temporary = path.with_suffix(".tmp")
                 temporary.write_bytes(pack)

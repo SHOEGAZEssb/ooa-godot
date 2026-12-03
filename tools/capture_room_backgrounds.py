@@ -36,7 +36,7 @@ def capture(rom, symbols, game, variant, room=None, group=0):
     # Unlike the cutscene forceLoadRoom wrapper, a normal transition prepares
     # collisions before applying room-specific graphics/collision changes.
     base = 0xc2c0
-    season = 0 if game == "ages" or variant >= 8 else variant & 3
+    season = 3 if (game, variant) == ("seasons", 11) else 0 if game == "ages" or variant >= 8 else variant & 3
     program = [
         0xf3,                    # di
         0x31, 0x10, 0xc1,        # ld sp,wMainStackTop
@@ -44,7 +44,7 @@ def capture(rom, symbols, game, variant, room=None, group=0):
         0x3e, 1, 0xe0, 0x97,     # ld a,1; ldh [hRomBank],a
         0xea, 0, 0x20,           # ld [$2000],a
     ]
-    if (game == "ages" and variant >= 4) or large:
+    if (game == "ages" and variant >= 4) or large or (game, variant) == ("seasons", 11):
         # The normal game initializes shared palette 0 before loading a room.
         target = address("loadPaletteHeader")
         program.extend((0x3e, 0x0f, 0xcd, target & 255, target >> 8))
@@ -207,7 +207,7 @@ def main():
                 captures[f"{game}-collision-{variant}.orcl"] = collisions, sha256(collisions[12:]).hexdigest()
                 captures[f"{game}-terrain-{variant}.ortr"] = terrain, sha256(terrain[12:]).hexdigest()
 
-            extra = ((4, 0x38, 0), (5, 0x48, 0), (6, 0x04, 4), (7, 0x03, 4), (8, 0x02, 4), (9, 0x01, 4), (10, 0x05, 6), (11, 0x09, 4), (12, 0x48, 1), (13, 0x0d, 4), (14, 0x0c, 4), (15, 0x0a, 4), (16, 0x0b, 4), (17, 0x08, 4), (18, 0x06, 4), (19, 0x07, 4), (20, 0x38, 1)) if game == "ages" else ((8, 0x15, 0), (9, 0x24, 0), (10, 0x06, 4))
+            extra = ((4, 0x38, 0), (5, 0x48, 0), (6, 0x04, 4), (7, 0x03, 4), (8, 0x02, 4), (9, 0x01, 4), (10, 0x05, 6), (11, 0x09, 4), (12, 0x48, 1), (13, 0x0d, 4), (14, 0x0c, 4), (15, 0x0a, 4), (16, 0x0b, 4), (17, 0x08, 4), (18, 0x06, 4), (19, 0x07, 4), (20, 0x38, 1)) if game == "ages" else ((8, 0x15, 0), (9, 0x24, 0), (10, 0x06, 4), (11, 0xd4, 0))
             for variant, room, group in extra:
                 background, digest, collisions, terrain = capture(rom, symbols, game, variant, room, group)
                 captures[f"{game}-bg-{variant}.orbg"] = background, digest

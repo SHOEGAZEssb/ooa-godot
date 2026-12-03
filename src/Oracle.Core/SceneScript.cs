@@ -12,7 +12,7 @@ public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, En
 public enum SceneEffect : byte
 {
     SetPresentMapAdvice, SetPastMapAdvice, SetControlLock, RestoreActorMovement,
-    StartRoomTileSequence, SetStoryFlag, AdvancePastStoryStage, PublishCue, SetTreasureVisible, GrantTreasure,
+    StartRoomTileSequence, SetStoryFlag, AdvancePastStoryStage, PublishCue, SetTreasureVisible, GrantTreasure, StartTreasurePresentation, SetRoomFlag, RequestRoomWarp,
 }
 
 public readonly record struct SceneBounds(byte Left, byte Top, byte Width, byte Height)
@@ -59,8 +59,8 @@ public sealed class SceneProgram
         {
             SceneEffect.SetPresentMapAdvice or SceneEffect.SetPastMapAdvice or SceneEffect.PublishCue => command.Value <= byte.MaxValue,
             SceneEffect.SetControlLock or SceneEffect.SetTreasureVisible => command.Value <= 1,
-            SceneEffect.SetStoryFlag or SceneEffect.GrantTreasure => command.Value is > 0 and <= byte.MaxValue,
-            SceneEffect.RestoreActorMovement or SceneEffect.StartRoomTileSequence or SceneEffect.AdvancePastStoryStage => command.Value == 0,
+            SceneEffect.SetStoryFlag or SceneEffect.GrantTreasure or SceneEffect.SetRoomFlag => command.Value is > 0 and <= byte.MaxValue,
+            SceneEffect.RestoreActorMovement or SceneEffect.StartRoomTileSequence or SceneEffect.AdvancePastStoryStage or SceneEffect.StartTreasurePresentation or SceneEffect.RequestRoomWarp => command.Value == 0,
             _ => false,
         },
         SceneOp.BranchOnEnemyCount => command.Value <= byte.MaxValue && command.Target < length,

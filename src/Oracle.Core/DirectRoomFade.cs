@@ -1,0 +1,24 @@
+namespace Oracle.Core;
+
+/// <summary>A native direct warp's packed metatile landing and facing.</summary>
+public readonly record struct DirectRoomLanding(byte Tile, byte Facing)
+{
+    public WalkingPosition Position => new((ushort)(((Tile & 15) * 16 + 8) << 8), (ushort)(((Tile & 0xf0) + 8) << 8));
+}
+
+/// <summary>Divisor-four white exit and ordinary white entry for a direct scene warp.</summary>
+public sealed class DirectRoomFade
+{
+    private int _age;
+    public const int OutUpdates = 125;
+    public const int InUpdates = 33;
+    public int WhiteAmount => _age < OutUpdates ? (_age + 3) / 4 : Math.Clamp(32 - (_age - OutUpdates), 0, 31);
+    public bool Landed => _age >= OutUpdates;
+    public bool Complete => _age >= OutUpdates + InUpdates;
+
+    public void Tick()
+    {
+        if (!Complete)
+            _age++;
+    }
+}

@@ -494,6 +494,6 @@ godot --headless --path src/Oracle.Godot -- --game=seasons --check-first-sword
 ```
 
 Walk north with the arrow keys and press Z to open the chest. The preview
-matches the original rise and sword award through the acquisition text.
-The subsequent spin, overworld return, and saved inventory are not
-part of this preview.
+matches the original rise, sword award, spin sequence, and return to
+winter Holodrum. The sword and room flag stay in the preview session;
+they are not written to a save file.

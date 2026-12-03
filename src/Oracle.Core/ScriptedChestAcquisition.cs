@@ -1,7 +1,7 @@
 namespace Oracle.Core;
 
 /// <summary>A chest's room tile, original rising actor, and source-backed event instructions.</summary>
-public sealed record ScriptedChestRecipe(byte Tile, byte X, byte Y, byte RiseUpdates, byte Speed, SceneProgram Program)
+public sealed record ScriptedChestRecipe(byte Tile, byte X, byte Y, byte RiseUpdates, byte Speed, SceneProgram Program, DirectRoomLanding Return)
 {
     public ushort Text => Program.TextIds.Single();
 }
@@ -26,6 +26,9 @@ public sealed class ScriptedChestAcquisition
     public bool BlocksControl { get; private set; }
     public bool Visible { get; private set; }
     public byte GrantedTreasure { get; private set; }
+    public int? PresentationAge { get; private set; }
+    public byte RoomFlags { get; private set; }
+    public bool WarpRequested { get; private set; }
     public ushort? Text => _script.Text;
     public WalkingPosition TreasurePosition { get; private set; }
 
@@ -33,6 +36,8 @@ public sealed class ScriptedChestAcquisition
     {
         if (!Open)
             Open = ChestContact.TryOpen(_tiles, _recipe.Tile, position, facing, walls, confirm);
+        if (PresentationAge.HasValue && !WarpRequested)
+            PresentationAge++;
         _script.Tick(Open ? SceneSignal.ChestOpened : SceneSignal.None, position);
     }
 
@@ -53,6 +58,9 @@ public sealed class ScriptedChestAcquisition
             case SceneEffect.SetControlLock: BlocksControl = value != 0; break;
             case SceneEffect.SetTreasureVisible: Visible = value != 0; break;
             case SceneEffect.GrantTreasure: GrantedTreasure = value; break;
+            case SceneEffect.StartTreasurePresentation: PresentationAge = 0; break;
+            case SceneEffect.SetRoomFlag: RoomFlags |= value; break;
+            case SceneEffect.RequestRoomWarp: WarpRequested = true; break;
             default: throw new InvalidOperationException($"Unsupported scripted chest effect {effect}.");
         }
     }

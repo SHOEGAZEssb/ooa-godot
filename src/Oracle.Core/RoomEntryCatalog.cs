@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 37;
+    private const byte Version = 38;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -271,6 +271,13 @@ public sealed class RoomEntryCatalog
         return new RoomEntry(new LayoutAddress(tileset.LayoutGroup, 6), tileset, 10);
     }
 
+    public RoomEntry FirstSwordReturn()
+    {
+        RequireGame(Game.Seasons);
+        var tileset = _choices[9];
+        return new RoomEntry(new LayoutAddress(tileset.LayoutGroup, 0xd4), tileset, 11);
+    }
+
     public void Write(Stream destination)
     {
         using var writer = new BinaryWriter(destination, Encoding.UTF8, leaveOpen: true);
@@ -467,7 +474,7 @@ public sealed class RoomEntryCatalog
         writer.Write(ScriptedChest is not null);
         if (ScriptedChest is { } scripted)
         {
-            writer.Write(new[] { scripted.Tile, scripted.X, scripted.Y, scripted.RiseUpdates, scripted.Speed });
+            writer.Write(new[] { scripted.Tile, scripted.X, scripted.Y, scripted.RiseUpdates, scripted.Speed, scripted.Return.Tile, scripted.Return.Facing });
             scripted.Program.Write(writer);
         }
     }
@@ -810,13 +817,13 @@ public sealed class RoomEntryCatalog
         ScriptedChestRecipe? scriptedChest = null;
         if (hasScriptedChest == 1)
         {
-            var row = reader.ReadBytes(5);
-            if (row.Length != 5 || row[0] >= 0xb0 || row[1] >= 240 || row[2] >= 176 || row[3] == 0 || row[4] == 0)
+            var row = reader.ReadBytes(7);
+            if (row.Length != 7 || row[0] >= 0xb0 || row[1] >= 240 || row[2] >= 176 || row[3] == 0 || row[4] == 0 || row[6] > 3)
                 throw new InvalidDataException("Invalid scripted chest motion.");
             var program = SceneProgram.Read(reader);
             if (program.TextIds.Count() != 1)
                 throw new InvalidDataException("Invalid scripted chest dialogue.");
-            scriptedChest = new(row[0], row[1], row[2], row[3], row[4], program);
+            scriptedChest = new(row[0], row[1], row[2], row[3], row[4], program, new(row[5], row[6]));
         }
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
@@ -835,7 +842,7 @@ public sealed class RoomEntryCatalog
     private static (int Offsets, int Choices) Shape(Game game) => game switch
     {
         Game.Ages => (0, 11),
-        Game.Seasons => (4, 9),
+        Game.Seasons => (4, 10),
         _ => throw new ArgumentOutOfRangeException(nameof(game)),
     };
 }
