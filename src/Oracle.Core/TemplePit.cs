@@ -11,7 +11,6 @@ public sealed class TemplePit(WalkingPosition entrance)
     public int TicksOverPit { get; private set; }
     public int FallFrame => _elapsed switch { < 16 => 0, < 26 => 1, _ => 2 };
     public PitPhase Phase { get; private set; }
-    public int Health { get; private set; } = 12;
 
     private static WalkingPosition OnWholePixels(WalkingPosition position)
         => new((ushort)(position.X & 0xff00), (ushort)(position.Y & 0xff00));
@@ -52,7 +51,7 @@ public sealed class TemplePit(WalkingPosition entrance)
             (ushort)((y << 8) | (position.Y & 0xff)));
     }
 
-    internal WalkingPosition AdvanceRecovery(WalkingPosition position)
+    internal WalkingPosition AdvanceRecovery(WalkingPosition position, LinkVitality vitality)
     {
         switch (Phase)
         {
@@ -69,7 +68,7 @@ public sealed class TemplePit(WalkingPosition entrance)
             case PitPhase.Hidden when --_timer == 0:
                 Phase = PitPhase.Recovering;
                 _timer = 16;
-                Health = Math.Max(0, Health - 2);
+                vitality.TakePitDamage();
                 break;
             case PitPhase.Recovering when --_timer == 0:
                 Phase = PitPhase.None;

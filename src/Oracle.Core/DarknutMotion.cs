@@ -5,11 +5,12 @@ namespace Oracle.Core;
 /// <summary>Original side-view enemy probes, angle selection and velocity for the Darknut.</summary>
 internal sealed class DarknutMotion(byte[] tables)
 {
-    internal const int ByteCount = 64 + 16 + 64 + 32 + 2 * 32 * 4;
+    internal const int ByteCount = Contact + 26;
     private const int CollisionTable = 64;
     private const int TargetAngles = CollisionTable + 16;
     private const int AnimationAngles = TargetAngles + 64;
     private const int Velocities = AnimationAngles + 32;
+    private const int Contact = Velocities + 2 * 32 * 4;
 
     internal int Animation(int angle) => tables[AnimationAngles + angle];
 
@@ -60,6 +61,32 @@ internal sealed class DarknutMotion(byte[] tables)
         var stripe = ((index < 8 ? x : y) >> 1) & 7;
         return ((tables[CollisionTable + index] >> stripe) & 1) != 0;
     }
+
+    internal LinkHit? ContactHit(WalkingPosition body, int angle, int frame, WalkingPosition link)
+    {
+        const int linkRadius = 6;
+        if (Overlaps(body, link, tables[Contact + 20] + linkRadius, tables[Contact + 21] + linkRadius))
+            return CreateHit(body, link, tables[Contact + 22], DarknutContact.Body);
+
+        var swordDirection = ((angle + 4) & 24) >> 3;
+        var offset = Contact + swordDirection * 4 + frame * 2;
+        var x = (body.X >> 8) + unchecked((sbyte)tables[offset + 1]);
+        var y = (body.Y >> 8) + unchecked((sbyte)tables[offset]);
+        var sword = new WalkingPosition(unchecked((ushort)(x << 8)), unchecked((ushort)(y << 8)));
+        var radii = Contact + 16 + (swordDirection & 1) * 2;
+        if (Overlaps(sword, link, tables[radii] + linkRadius, tables[radii + 1] + linkRadius))
+            return CreateHit(sword, link, tables[Contact + 23], DarknutContact.Sword);
+
+        return null;
+    }
+
+    private LinkHit CreateHit(WalkingPosition attacker, WalkingPosition link, byte damage, DarknutContact contact)
+        => new(damage, (byte)AngleToward(attacker, link), tables[Contact + 24], tables[Contact + 25], contact);
+
+    private static bool Overlaps(WalkingPosition source, WalkingPosition target, int radiusY, int radiusX)
+        // The native unsigned compare accepts -radius and rejects +radius.
+        => unchecked((byte)((target.Y >> 8) - (source.Y >> 8) + radiusY)) < radiusY * 2 &&
+           unchecked((byte)((target.X >> 8) - (source.X >> 8) + radiusX)) < radiusX * 2;
 
     internal (WalkingPosition Position, bool Moved) Move(WalkingPosition position, int angle, bool chasing,
         ReadOnlySpan<byte> collision)

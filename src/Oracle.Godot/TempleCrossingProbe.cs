@@ -58,7 +58,7 @@ public partial class TempleCrossingProbe : Node2D
 
     public override void _PhysicsProcess(double delta)
     {
-        if ((_replay && _walk.CompletedCrossings == 2) || (_walk.Pit.Health == 0 && _walk.Pit.Phase == PitPhase.None))
+        if ((_replay && _walk.CompletedCrossings == 2) || (_walk.Vitality.Health == 0 && _walk.Pit.Phase == PitPhase.None))
             return;
         var expectedTicks = _southReplay ? 209 : 103;
         if ((_replay && ++_ticks > expectedTicks) || Math.Abs(delta - 1.0 / 60) > 0.000001)
@@ -103,7 +103,7 @@ public partial class TempleCrossingProbe : Node2D
         if (!wasScrolling && _walk.Scrolling is { } departure)
             GD.Print($"TEMPLE_DEPART room=$00{_walk.Room:x2} edge={departure}");
         if (_walk.Pit.Phase != previousPitPhase)
-            GD.Print($"TEMPLE_PIT phase={_walk.Pit.Phase} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4} health={_walk.Pit.Health}");
+            GD.Print($"TEMPLE_PIT phase={_walk.Pit.Phase} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4} health={_walk.Vitality.Health}");
         if (wasOnStairs != _walk.OnStairs)
             GD.Print($"TEMPLE_STAIRS on={_walk.OnStairs} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4}");
         if (wasPushing != _pose.Pushing)
@@ -114,6 +114,8 @@ public partial class TempleCrossingProbe : Node2D
             GD.Print($"TEMPLE_ARRIVAL room=$00{_walk.Room:x2} crossings={_walk.CompletedCrossings}");
         }
         TickRoomActor();
+        if (_darknut is not null && _walk.ApplyEnemyContact(_darknut) is { } hit)
+            GD.Print($"TEMPLE_HIT source={hit} health={_walk.Vitality.Health} angle={_walk.Vitality.KnockbackAngle}");
         QueueRedraw();
 
         if (!_replay || _walk.CompletedCrossings != 2)
@@ -190,7 +192,8 @@ public partial class TempleCrossingProbe : Node2D
         var label = _walk.Scrolling is { } direction ? $"Crossing {direction.ToString().ToLowerInvariant()}"
             : _walk.Pit.Phase is PitPhase.BeginFall or PitPhase.Falling ? "Falling into the pit"
             : _walk.Pit.Phase is PitPhase.Hidden or PitPhase.Recovering ? "Returning to the room entrance"
-            : _walk.Pit.Health == 0 ? "Out of health • restart this preview"
+            : _walk.Vitality.Health == 0 ? "Out of health • restart this preview"
+            : _walk.Vitality.Knockback > 0 ? "Hit by the Darknut"
             : _pose.Pushing ? "Pushing against the wall"
             : _walk.OnStairs ? "Walking on the stairs"
             : _darknut is { State: 9 or 10 } ? "Darknut • pursuing Link"
@@ -199,6 +202,7 @@ public partial class TempleCrossingProbe : Node2D
             : $"Crossings: {_walk.CompletedCrossings} • x=${_walk.Position.X:x4}, y=${_walk.Position.Y:x4}";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"Seasons • Temple Remains • $00{_walk.Room:x2}", fontSize: 12);
         DrawString(ThemeDB.FallbackFont, new Vector2(0, height + 15), label, fontSize: 10);
+        DrawString(ThemeDB.FallbackFont, new Vector2(0, height + 29), $"Health {_walk.Vitality.Health}/12", fontSize: 9);
     }
 
     private void DrawClippedSprite(Texture2D sprite, Vector2 pixel, int anchor, Rect2 viewport)

@@ -3,7 +3,8 @@ namespace Oracle.Core;
 /// <summary>Ordinary movement and verified neighboring screens of spring Temple Remains.</summary>
 public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCollision east,
     RoomTerrain? westTerrain = null, RoomTerrain? eastTerrain = null,
-    RoomCollision? south = null, RoomTerrain? southTerrain = null)
+    RoomCollision? south = null, RoomTerrain? southTerrain = null,
+    byte initialRoom = 0x14, WalkingPosition? initialPosition = null)
 {
     public const byte WestRoom = 0x14;
     public const byte EastRoom = 0x15;
@@ -16,10 +17,11 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
     private byte _destination;
 
     /// <summary>The room whose local coordinates are current until the scroll completes.</summary>
-    public byte Room { get; private set; } = WestRoom;
-    public WalkingPosition Position { get; private set; } = Start;
+    public byte Room { get; private set; } = initialRoom;
+    public WalkingPosition Position { get; private set; } = initialPosition ?? Start;
     public ScreenEdge? Scrolling => _scroll;
-    public TemplePit Pit { get; } = new(Start);
+    public TemplePit Pit { get; } = new(initialPosition ?? Start);
+    public LinkVitality Vitality { get; } = new();
     public byte PoseAngle { get; private set; } = 0xff;
     public bool ControlsLocked { get; private set; }
     public bool OnStairs { get; private set; }
@@ -47,12 +49,22 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
         _ => (null, null),
     };
 
+    public DarknutContact? ApplyEnemyContact(DarknutPatrol darknut)
+    {
+        if (Scrolling is not null || Pit.Phase != PitPhase.None || !Vitality.CanBeHit ||
+            darknut.ContactWith(Position) is not { } hit)
+            return null;
+
+        return Vitality.QueueHit(hit) ? hit.Source : null;
+    }
+
     /// <summary>Advance one simulation tick. Scroll consumes ticks rather than the held input.</summary>
     public void Tick(DPad buttons)
     {
         PoseAngle = AngleFor(buttons);
         ControlsLocked = _scroll is not null || Pit.Phase != PitPhase.None;
         OnStairs = false;
+        Vitality.BeginTick(applyQueuedDamage: !ControlsLocked);
         if (_scroll is { } direction)
         {
             _frame = TempleScroll.AtTick(_scrollStart, ++_scrollTick, direction);
@@ -70,7 +82,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
 
         if (ControlsLocked)
         {
-            Position = Pit.AdvanceRecovery(Position);
+            Position = Pit.AdvanceRecovery(Position, Vitality);
             return;
         }
 
@@ -85,6 +97,18 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
             Pit.LeavePit();
 
         AdjacentWalls = walking.ScanWalls(Position, collision);
+        if (Vitality.Knockback > 0)
+        {
+            var pushed = Vitality.ApplyKnockback(walking, Position, AdjacentWalls);
+            Position = RoomBoundary.Check(Game.Seasons, Room, large: false, outdoors: true,
+                pushed, 0xff, delay: 0, knockback: true).Position;
+            if (Vitality.Knockback != 0)
+            {
+                ControlsLocked = true;
+                return;
+            }
+        }
+
         var angle = PoseAngle;
         if ((angle & 0x80) != 0 || Pit.TicksOverPit >= 16)
             return;

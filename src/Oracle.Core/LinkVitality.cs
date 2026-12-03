@@ -1,0 +1,59 @@
+namespace Oracle.Core;
+
+public enum DarknutContact : byte { Body, Sword }
+
+/// <summary>Values queued by the enemy/body or sword collision pass after movement.</summary>
+public readonly record struct LinkHit(byte RawDamage, byte Direction, byte Invulnerability,
+    byte Knockback, DarknutContact Source);
+
+/// <summary>Health, queued collision damage, and Link's protection and knockback clocks.</summary>
+public sealed class LinkVitality
+{
+    public int Health { get; private set; } = 12;
+    public byte PendingDamage { get; private set; }
+    public int Invulnerability { get; private set; }
+    public byte KnockbackAngle { get; private set; }
+    public int Knockback { get; private set; }
+    public bool CanBeHit => Health > 0 && PendingDamage == 0 && Invulnerability == 0 && Knockback == 0;
+
+    public bool QueueHit(LinkHit hit)
+    {
+        if (!CanBeHit)
+            return false;
+
+        PendingDamage = hit.RawDamage;
+        Invulnerability = hit.Invulnerability;
+        Knockback = hit.Knockback;
+        KnockbackAngle = hit.Direction;
+        return true;
+    }
+
+    public void BeginTick(bool applyQueuedDamage = true)
+    {
+        if (applyQueuedDamage && PendingDamage != 0)
+        {
+            // Native damage bytes are negated in half-health-unit increments.
+            Health = Math.Max(0, Health - (256 - PendingDamage) / 2);
+            PendingDamage = 0;
+        }
+
+        if (Invulnerability > 0)
+            Invulnerability--;
+    }
+
+    public WalkingPosition ApplyKnockback(GroundWalking walking, WalkingPosition position, byte adjacentWalls)
+    {
+        if (Knockback == 0)
+            return position;
+        Knockback--;
+        return walking.StepKnockback(position, KnockbackAngle, adjacentWalls).Position;
+    }
+
+    internal void TakePitDamage()
+    {
+        Health = Math.Max(0, Health - 2);
+        Invulnerability = 59; // Native initial value $3c, decremented in this update.
+        Knockback = 0;
+        PendingDamage = 0;
+    }
+}

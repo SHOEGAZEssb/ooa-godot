@@ -18,7 +18,7 @@ internal static class CompiledWalkingData
         // updateLinkSpeed_standard picks entry 4 for normal, unboosted ground.
         using var pack = new MemoryStream();
         pack.Write("ORWK"u8);
-        pack.WriteByte(5);
+        pack.WriteByte(6);
         pack.WriteByte((byte)game);
         pack.Write(rom.AsSpan(walls, 32));
         pack.Write(rom.AsSpan(slide, 32));
@@ -31,6 +31,7 @@ internal static class CompiledWalkingData
         // The slow entries apply to pits and ordinary slopes/stairs.
         WriteOffsets(pack, rom, rom[speedRow + 2]);
         WriteOffsets(pack, rom, rom[speedRow + 3]);
+        WriteOffsets(pack, rom, 0x32); // Native Link knockback speed $140.
         return pack.ToArray();
     }
     private static void WriteOffsets(Stream pack, byte[] rom, byte speed)

@@ -25,6 +25,9 @@ public sealed class DarknutPatrol
     public int ChaseCooldown { get; private set; }
     public ushort RngState => _rng;
 
+    public LinkHit? ContactWith(WalkingPosition link) => State == 0 ? null
+        : _motion.ContactHit(Position, Angle, Frame, link);
+
     public void Tick(WalkingPosition link)
     {
         switch (State)

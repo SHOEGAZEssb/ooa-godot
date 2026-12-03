@@ -31,7 +31,8 @@ public partial class LayoutView : Node2D
 
             var checkCrossing = args.Any(arg => arg is "--check-temple-crossing" or "--check-temple-south");
             var replayCrossing = args.Any(arg => arg is "--replay-temple-crossing" or "--replay-temple-south");
-            if (args.Contains("--temple-crossing") || checkCrossing || replayCrossing)
+            var contactPreview = args.Contains("--temple-contact-preview");
+            if (args.Contains("--temple-crossing") || checkCrossing || replayCrossing || contactPreview)
             {
                 if (_game != Game.Seasons || args.Any(arg => arg.StartsWith("--entry=", StringComparison.Ordinal) ||
                         arg.StartsWith("--room=", StringComparison.Ordinal) || arg.StartsWith("--season=", StringComparison.Ordinal) || arg == "--lava"))
@@ -54,7 +55,9 @@ public partial class LayoutView : Node2D
                 var walk = new TempleWalk(GroundWalking.Read(walkBytes, _game),
                     RoomCollision.Read(startBytes, _game, start), RoomCollision.Read(destinationBytes, _game, destination),
                     RoomTerrain.Read(startTerrain, _game, start), RoomTerrain.Read(destinationTerrain, _game, destination),
-                    southernCollision, RoomTerrain.Read(southTerrain, _game, south));
+                    southernCollision, RoomTerrain.Read(southTerrain, _game, south),
+                    initialRoom: contactPreview ? TempleWalk.SouthRoom : TempleWalk.WestRoom,
+                    initialPosition: contactPreview ? new WalkingPosition(0x4400, 0x6800) : null);
                 using var spriteBytes = OpenPack(gameName, "orlw");
                 using var enemyBytes = OpenPack("seasons-temple-darknut", "orde");
                 var backgrounds = new Dictionary<byte, Texture2D>

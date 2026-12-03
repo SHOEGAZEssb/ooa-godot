@@ -127,14 +127,16 @@ and stays in the same room.
 Warp pits, recovery palette flashing, the game-over scene, movable blocks,
 items and non-spring gameplay are not implemented here. The south room
 shows the Darknut spawning, patrolling and chasing Link. Movement and
-animation are verified against the ROM under a fixed room seed. Attack
-contact, damage, items and combat are not implemented yet.
+animation are verified against the ROM under a fixed room seed. The body
+and sword can damage and knock back Link. Link's attacks, shields, items,
+and enemy defeat are not implemented yet.
 
 ```sh
 python3 tools/capture_link_walk.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
 python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
 python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --trace far
 python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --trace near
+python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --contact sword
 python3 tests/trace_temple_crossing.py /path/to/seasons.gbc
 python3 tests/trace_temple_crossing.py /path/to/seasons.gbc --south
 python3 tests/trace_temple_terrain.py /path/to/seasons.gbc
@@ -143,6 +145,7 @@ dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/o
 godot --headless --path src/Oracle.Godot -- --game=seasons --check-temple-crossing
 godot --headless --path src/Oracle.Godot -- --game=seasons --check-temple-south
 godot --path src/Oracle.Godot -- --game=seasons --temple-crossing
+godot --path src/Oracle.Godot -- --game=seasons --temple-contact-preview
 ```
 
 Use `--replay-temple-crossing` or `--replay-temple-south` to watch the east
@@ -153,3 +156,8 @@ each way. They do not compare live palette transitions or the full object pass.
 Sprite checks compare 104 poses against the native PPU, plus facing and
 movement traces, single- versus paired-wall probes, release and diagonal
 sliding. Only the three-room spring preview uses these sprites.
+
+
+The contact preview starts in the Darknut's lower corridor. This is a
+fixture in the real room, not an additional route from the northern entrance.
+The native contact verifier supports `body`, `sword`, `overlap` and `miss`.

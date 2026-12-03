@@ -11,6 +11,7 @@ public sealed class GroundWalking
     private const int CollisionTable = DirectionTable + 16;
     private const int PitOffsets = CollisionTable + 16;
     private const int StairOffsets = PitOffsets + Angles * 4;
+    private const int KnockbackOffsets = StairOffsets + Angles * 4;
     private readonly byte[] _tables;
     private readonly Game _game;
 
@@ -22,7 +23,7 @@ public sealed class GroundWalking
         if (game is not (Game.Ages or Game.Seasons))
             throw new ArgumentOutOfRangeException(nameof(game));
 
-        var data = new byte[StairOffsets + Angles * 4];
+        var data = new byte[KnockbackOffsets + Angles * 4];
         try
         {
             source.ReadExactly(data);
@@ -33,7 +34,7 @@ public sealed class GroundWalking
         }
 
         if (source.ReadByte() != -1 || !data.AsSpan(0, 4).SequenceEqual("ORWK"u8) ||
-            data[4] != 5 || data[5] != (byte)game)
+            data[4] != 6 || data[5] != (byte)game)
             throw new InvalidDataException($"Invalid walking tables for {game}.");
 
         return new GroundWalking(game, data);
@@ -70,6 +71,9 @@ public sealed class GroundWalking
             LinkTerrain.Stairs => StairOffsets,
             _ => HeaderSize + 2 * Angles,
         });
+
+    internal WalkingFrame StepKnockback(WalkingPosition position, byte angle, byte walls)
+        => StepAtSpeed(position, angle, walls, KnockbackOffsets);
 
     private WalkingFrame StepAtSpeed(WalkingPosition position, byte angle, byte walls, int offsets)
     {

@@ -19,7 +19,7 @@ ANCHOR = 16
 MASK = bytes((248, 0, 248))
 
 
-def capture(rom, symbols, season, trace_target=None):
+def capture(rom, symbols, season, trace_target=None, contact_case=None):
     labels = {}
     for line in symbols.splitlines():
         fields = line.split()
@@ -116,7 +116,7 @@ def capture(rom, symbols, season, trace_target=None):
             raise RuntimeError(f"Native season {season} enemy slots changed after reloading the same room.")
         actors = [(index, data) for index, data in enemies if data[1] == DARKNUT]
         if not actors:
-            return bytes((0,)), None
+            return bytes((0,)), None, None
         if len(actors) != 1:
             raise RuntimeError("The ROM did not load exactly one expected Darknut.")
         index, spawn = actors[0]
@@ -141,10 +141,38 @@ def capture(rom, symbols, season, trace_target=None):
                 print(f"{tick:03d} {values.hex()}")
                 trace.extend(values)
             print(f"Native trace {trace_target}: {sha256(trace).hexdigest()}")
-            return b"", None
+            return b"", None, None
 
         run(("updateEnemies", 0), ("updateParts", 0))
+        if contact_case:
+            # Keep the initialized body and sword still while the native
+            # collision pass and Link response run on their normal ticks.
+            for field, value in (("enabled", 1), ("state", 1), ("collisionType", 0x80),
+                                 ("collisionRadiusY", 6), ("collisionRadiusX", 6), ("health", 1)):
+                memory[1, labels["w1Link." + field][1]] = value
+            write("wActiveRing", 0xff)
+            write("wLinkHealth", 12)
+            write("wLinkMaxHealth", 12)
+            body = slot(index)
+            sword = bytes(memory[1, 0xd0c0:0xd100])
+            print("native body", body[:0x30].hex(), "native sword", sword[:0x30].hex())
+            dx, dy = {"body": (10, 4), "sword": (4, -15), "overlap": (4, -6), "miss": (12, 0)}[contact_case]
+            memory[1, 0xd00a:0xd00e] = [0x80, y + dy, 0x80, x + dx]
+            run(("animateLinkStanding", 0))
+            results = bytearray()
+            for tick in range(50):
+                write("wFrameCounter", tick)
+                run(("updateSpecialObjects", 0), ("updateParts", 0), ("checkEnemyAndPartCollisionsIfTextInactive", 0))
+                link = bytes(memory[1, 0xd000:0xd040])
+                fields = link[10:14] + bytes((memory[labels["wLinkHealth"][1]], link[0x25],
+                    link[0x2b], link[0x2c], link[0x2d]))
+                print(f"{tick:02d}", fields.hex())
+                results.extend(fields)
+            print(f"Native {contact_case} contact SHA-256: {sha256(results).hexdigest()}")
+            return b"", None, None
+
         data = slot(index)
+        sword = bytes(memory[1, 0xd0c0:0xd100])
         poses = []
         enemy_slot = SLOT_BASE + index * 0x100 + ENEMY
         for direction in range(4):
@@ -159,7 +187,7 @@ def capture(rom, symbols, season, trace_target=None):
                     raise RuntimeError("Unexpected native Darknut walk timing.")
                 for _ in range(duration):
                     run(("enemyAnimate", 0), slot_page=0xd0 + index)
-        return bytes((1, index, spawn[1], spawn[2], x, y, data[8], data[4])), b"".join(poses)
+        return bytes((1, index, spawn[1], spawn[2], x, y, data[8], data[4])), b"".join(poses), data[0x26:0x29] + bytes((sword[0x28],))
 
     finally:
         emulator.stop(save=False)
@@ -178,6 +206,7 @@ def main():
     parser.add_argument("seasons", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--trace", choices=("far", "near"))
+    parser.add_argument("--contact", choices=("body", "sword", "overlap", "miss"))
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -188,16 +217,21 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "seasons.gbc"
         rom.write_bytes(data)
+        if args.contact:
+            capture(rom, symbols, 0, contact_case=args.contact)
+            return
         if args.trace:
             capture(rom, symbols, 0, (0x68, 0x09) if args.trace == "far" else (0x30, 0x69))
             return
         records = []
         pictures = []
+        hitboxes = []
         for season in range(4):
-            record, rgba = capture(rom, symbols, season)
+            record, rgba, hitbox = capture(rom, symbols, season)
             records.append(record)
             if rgba is not None:
                 pictures.append(rgba)
+                hitboxes.append(hitbox)
             print(f"Season {season}: {record.hex()}, pose SHA-256 {sha256(rgba or b'').hexdigest()}")
     if not pictures or any(pose != pictures[0] for pose in pictures[1:]):
         raise RuntimeError("This capture format requires a shared initial pose.")
@@ -213,7 +247,13 @@ def main():
         for angle in range(32):
             address = start + angle * 2
             tables += data[address:address + 2] + data[address + 16:address + 18]
-    pack = b"ORDE" + bytes((2, 2, ROOM)) + b"".join(records) + tables + pictures[0]
+    if any(box != hitboxes[0] for box in hitboxes[1:]):
+        raise RuntimeError("Contact parameters differ across the admitted seasons.")
+    tables += bytes_at(data, symbols, "partCode1d@table_524d", 16)
+    tables += bytes_at(data, symbols, "partCode1d@table_525d", 4)
+    tables += hitboxes[0]
+    tables += bytes_at(data, symbols, "applyDamageToLink@damageTypeTable", 8)[5:7]
+    pack = b"ORDE" + bytes((3, 2, ROOM)) + b"".join(records) + tables + pictures[0]
     temporary = args.output / "seasons-temple-darknut.tmp"
     temporary.write_bytes(pack)
     temporary.replace(args.output / "seasons-temple-darknut.orde")

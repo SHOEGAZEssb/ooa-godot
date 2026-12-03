@@ -31,7 +31,7 @@ public sealed class TempleEnemyPreview
         using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
         try
         {
-            if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORDE"u8) || reader.ReadByte() != 2 ||
+            if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORDE"u8) || reader.ReadByte() != 3 ||
                 reader.ReadByte() != (byte)Game.Seasons || reader.ReadByte() != TempleWalk.SouthRoom)
                 throw new InvalidDataException("Not a southern Temple Remains enemy capture.");
 

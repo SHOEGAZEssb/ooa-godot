@@ -105,7 +105,7 @@ The caller supplies the angle and collision bytes. It does not own input
 decoding, terrain-dependent speed, special collisions, animation, actors
 or screen transfers. Unsupported sampled collision bytes are refused.
 
-The `ORWK` v5 pack contains magic/version/game, the 32 direction masks,
+The `ORWK` v6 pack contains magic/version/game, the 32 direction masks,
 32 slide hints, input and probe tables, and 32 little-endian pairs of Y and X offsets per supported speed. The importer
 reads from the pinned compiled tables and shares ROM validation with the
 entrance importer. The PyBoy oracle calls the native speed, wall and position
@@ -180,7 +180,7 @@ the destination position becomes room-local.
 `capture_temple_enemy.py` runs the original room object loader with all
 four season settings and verifies slot re-admission. It initializes the
 Darknut body and sword part and captures two frames per facing with the
-original CGB pixels. `ORDE` version 2 includes the captured spawn records,
+original CGB pixels. `ORDE` version 3 includes the captured spawn records,
 probe offsets, hole-blocking stripes, angle tables, velocities and eight
 render poses. No generated game data is tracked in Git.
 
@@ -188,5 +188,23 @@ The isolated preview starts each visit with a controlled RNG seed and
 accounts for the room's two usual enemy initialization draws. Far and
 near Link fixtures compare 384 ticks each against native positions, patrol
 and pursuit states, timers, facing, animation clocks and RNG. Other
-enemies, attack contact, items, global RNG ownership, and sprite handling
+enemies, items, global RNG ownership, and sprite handling
 during scrolling are not covered here.
+
+
+## Ordinary enemy contact
+
+The capture reads the Darknut body and sword radii and damage from
+initialized object slots. It also reads the sword offsets, orientation
+radii and contact response timings from the native tables. The ordinary
+contact pass tests the body first and the sword second, using the native
+half-open collision bounds. It queues damage at the end of the current
+tick and applies it before Link moves next tick. `LinkVitality` owns the
+shared health used by both pits and enemy contact.
+
+Four native close-range fixtures isolate body, sword, overlap and a
+boundary miss. Across 200 ticks they compare the pending damage, applied
+health, brief protection, knockback angle, timer and 8.8 coordinates. The
+Godot contact setup places Link in the isolated lower corridor, not at a
+new travel entrance. Shields, player attacks, palette flashing, sound,
+and enemy defeat are still outside this slice.

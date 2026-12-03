@@ -190,7 +190,7 @@ if (flags.Contains("--temple-pit"))
             var (x, y) = walk.Position;
             var pit = walk.Pit;
             actual.AddRange([(byte)y, (byte)(y >> 8), (byte)x, (byte)(x >> 8), (byte)pit.Phase,
-                (byte)pit.TicksOverPit, (byte)(pit.Phase == PitPhase.Falling ? pit.FallFrame : 0), (byte)pit.Health]);
+                (byte)pit.TicksOverPit, (byte)(pit.Phase == PitPhase.Falling ? pit.FallFrame : 0), (byte)walk.Vitality.Health]);
         }
         Equal("069dc877896f271ee8cf8a6e751033d831624cfdba2d36377a701c8b78e9bfc9",
             Convert.ToHexString(SHA256.HashData(actual.ToArray())).ToLowerInvariant());
@@ -807,6 +807,49 @@ if (flags.Contains("--temple-enemy"))
                 writer.Write(patrol.RngState);
             }
             CheckTrace(trace, digest);
+        }
+    }));
+
+    checks.Add(("Darknut body, sword, overlap priority and miss match 200 native ticks", () =>
+    {
+        using var pack = new MemoryStream(captured, writable: false);
+        var actors = TempleEnemyPreview.Read(pack);
+        var spawn = actors.VisibleIn(TempleWalk.SouthRoom, Season.Spring, scrolling: false)!.Value;
+        var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(args[0], "seasons.orad")), Game.Seasons);
+        using var collision = File.OpenRead(Path.Combine(args[0], "seasons-collision-9.orcl"));
+        using var walking = File.OpenRead(Path.Combine(args[0], "seasons.orwk"));
+        var room = RoomCollision.Read(collision, Game.Seasons, catalog.TempleRemainsSouth());
+        var motion = GroundWalking.Read(walking, Game.Seasons);
+        foreach (var (name, x, y, digest) in new[]
+        {
+            ("body", 10, 4, "bc3259e8ebdc229864ef938783b66e848213c6d9e36c7d5568d047e7b3432aad"),
+            ("sword", 4, -15, "e1bc0cc93c022719ebe8d608da50f4f707388632dd71d5c1bd4ea60025448a6f"),
+            ("overlap", 4, -6, "5170432ca129ee0336fce07f70a4d47ca6623165ce74ecc70b464229fcc8436b"),
+            ("miss", 12, 0, "72328b8efca36ad3489c98a6737f2b333366baaa49d9294217ed2dae647ce64f"),
+        })
+        {
+            var enemy = actors.CreatePatrol(spawn, room, seed: 0);
+            enemy.Tick(default);
+            var position = new WalkingPosition((ushort)(((spawn.X + x) << 8) | 0x80),
+                (ushort)(((spawn.Y + y) << 8) | 0x80));
+            var vitality = new LinkVitality();
+            using var trace = new MemoryStream();
+            using var writer = new BinaryWriter(trace);
+            for (var tick = 0; tick < 50; tick++)
+            {
+                vitality.BeginTick();
+                position = vitality.ApplyKnockback(motion, position, motion.ScanWalls(position, room.Tiles));
+                if (enemy.ContactWith(position) is { } hit)
+                    vitality.QueueHit(hit);
+                writer.Write(position.Y);
+                writer.Write(position.X);
+                writer.Write((byte)vitality.Health);
+                writer.Write(vitality.PendingDamage);
+                writer.Write((byte)vitality.Invulnerability);
+                writer.Write(vitality.KnockbackAngle);
+                writer.Write((byte)vitality.Knockback);
+            }
+            Equal($"{name}:{digest}", $"{name}:{Convert.ToHexString(SHA256.HashData(trace.ToArray())).ToLowerInvariant()}");
         }
     }));
 
