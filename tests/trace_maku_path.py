@@ -42,9 +42,12 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
                 _, address = labels["wLinkAngle"]
                 code.extend((0xfa, address & 255, address >> 8, 0xea, 9, 0xd0))
             else:
-                bank, address = labels[routine]
-                code.extend((0x3e, bank or 1, 0xe0, 0x97, 0xea, 0, 0x20, 0x16, 0xd0,
-                             0xcd, address & 255, address >> 8))
+                name, argument = routine if isinstance(routine, tuple) else (routine, None)
+                bank, address = labels[name]
+                code.extend((0x3e, bank or 1, 0xe0, 0x97, 0xea, 0, 0x20, 0x16, 0xd0))
+                if argument is not None:
+                    code.extend((0x3e, argument))
+                code.extend((0xcd, address & 255, address >> 8))
         code.extend((0x18, 0xfe))
         memory[BASE:BASE + len(code)] = code
         if boot:
@@ -275,7 +278,8 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             write("hCameraY", 0)
             write("hOamTail", 0)
             memory[oam:oam+160] = [0]*160
-            run("loadCommonGraphics", "drawAllSpritesUnconditionally")
+            # This isolated caller skips the normal game's common palette setup.
+            run(("loadPaletteHeader", 0x0f), "loadCommonGraphics", "drawAllSpritesUnconditionally")
             memory[0, 0x97f0:0x9800] = [0]*16
             memory[0, 0x9800:0x9c00] = [0x7f]*1024
             memory[1, 0x9800:0x9c00] = [0]*1024
@@ -291,8 +295,9 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             rgba = b"".join(bytes(4) if rgb[i:i+3] == transparent else rgb[i:i+3]+b"\xff"
                             for i in range(0, len(rgb), 3))
             restore(snapshot)
-            if not any(rgba) or rgba[:4] != bytes(4):
-                raise RuntimeError("The original key door sprite did not rasterize.")
+            if not any(rgba) or rgba[:4] != bytes(4) or not any(
+                    rgba[i+3] and any(rgba[i:i+3]) for i in range(0, len(rgba), 4)):
+                raise RuntimeError("The original key door sprite did not rasterize with its palette.")
             return rgba
 
         proof.clear()
