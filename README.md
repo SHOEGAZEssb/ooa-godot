@@ -120,6 +120,7 @@ Ages Link sprite and start the rescued passage:
 ```sh
 python3 tools/capture_link_walk.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --game ages
 python3 tools/capture_maku_tree.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
 godot --path src/Oracle.Godot -- --game=ages --maku-crossing
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-crossing
 python3 tests/trace_maku_warp.py /path/to/ages.gbc
@@ -130,9 +131,11 @@ Walk south from the Maku Tree and north from Lynna City. These are native
 screen-edge warps, not ordinary scrolling. The rescued route includes the
 open barriers, automatic exit and entry walking, and original arrival
 positions. The visible Maku Tree and its flower initialize on entry and
-animate at their native idle timing. The default is story state 4; use
-`--maku-state=7` for the frowning idle sequence. Advice dialogue, other NPCs
-and live palette updates are not part of this preview.
+animate at their native idle timing. The default is story state 4. Walk up to the tree and press Z or controller A
+for its original advice; Z/X (A/B) advance the pages. Link remains still
+until the box closes. Use `--maku-state=7` for the frowning idle sequence
+without dialogue. This preview does not support faster text reveal, other
+NPC conversations, or saving the map hint.
 
 ### Walk through three spring Temple Remains rooms
 

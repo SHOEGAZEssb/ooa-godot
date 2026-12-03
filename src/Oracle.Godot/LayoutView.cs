@@ -52,8 +52,14 @@ public partial class LayoutView : Node2D
                 var walk = new MakuWalk(GroundWalking.Read(walking, _game), RoomCollision.Read(treeCollision, _game, tree),
                     RoomCollision.Read(lynnaCollision, _game, lynna));
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
+                MakuAdvice? advice = null;
+                if (story == 4)
+                {
+                    using var adviceBytes = OpenPack("ages-maku-advice", "ordg");
+                    advice = MakuAdvice.Read(adviceBytes);
+                }
                 probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), LoadBackground(gameName, tree),
-                    LoadBackground(gameName, lynna), MakuTreeArtwork.Read(makuArtwork, story), checkMaku);
+                    LoadBackground(gameName, lynna), MakuTreeArtwork.Read(makuArtwork, story), advice, checkMaku);
                 AddChild(probe);
                 return;
             }

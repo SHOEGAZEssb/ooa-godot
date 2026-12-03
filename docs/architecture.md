@@ -271,7 +271,7 @@ The PyBoy trace compares approaches, source walk-off (17 logic ticks),
 destination walk-on (29), and both settled positions/respawn coordinates.
 The Godot round trip reproduces 116 traced logic ticks and draws Link
 from the Ages capture. Backgrounds are single frames from the native
-loader. Other NPCs, dialogue, HUD, fade and palette scheduling remain out
+loader. Other NPCs, the normal HUD, fade and palette scheduling remain out
 of scope.
 
 The native interaction pass admits the present Maku Tree (`$87:$00`) and
@@ -283,4 +283,22 @@ references, flower bounds, both animation loops, removal in Lynna City and
 reset on re-entry. Godot loads these visuals as soon as the Maku room is
 admitted, including during automatic entry, and clears them when the next
 room is loaded. State 4 and state 7 match 400 and 56 idle ticks respectively;
-this does not yet implement button sensitivity or advice scripts.
+state 7 advice remains unimplemented.
+
+### Maku state 4 advice
+
+The supported unlinked advice uses the native interaction radius of eight
+pixels (strict bound), measured at a point ten pixels ahead of Link.
+The native A edge writes map advice byte `$03` and opens text `$0503`.
+The importer advances the original textbox with the pinned default text
+speed, captures the PPU output at each publication, and records the
+two page waits and the final close. It also verifies the native arrow's
+alternate image. The compressed generated pack `ORDG` is never committed.
+
+The preview keeps movement locked through the closing frame and preserves
+the map hint in memory, not in a save. The 428-frame publication sequence,
+blinking page cursor and input gates are checked against the native capture.
+This is one complete repeatable dialogue fixture at normal reveal speed,
+not a shared text decoder or a port of the advice script engine. Text-speed
+settings, reveal acceleration, sound and the remaining story states are
+not yet supported.

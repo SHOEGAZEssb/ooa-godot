@@ -160,6 +160,71 @@ if (flags.Contains("--maku-crossing"))
         }
         Equal(4, walk.CompletedWarps);
     }));
+    checks.Add(("Native Maku advice input rejects wrong range, facing, and room state", () =>
+    {
+        using var pack = File.OpenRead(Path.Combine(directory, "ages-maku-advice.ordg"));
+        var dialogue = MakuAdvice.Read(pack);
+        foreach (var (x, y, facing, press) in new (int, int, byte, bool)[]
+        {
+            (80, 82, 0, true), (80, 66, 0, true), (72, 74, 0, true), (88, 74, 0, true),
+            (80, 74, 2, true), (80, 74, 0, false),
+        })
+            Equal(false, dialogue.TryOpen(MakuWalk.TreeRoom, MakuWarpPhase.Walking,
+                new((ushort)(x << 8), (ushort)(y << 8)), facing, press));
+        var center = new WalkingPosition(0x5000, 0x4a00);
+        Equal(false, dialogue.TryOpen(MakuWalk.TownRoom, MakuWarpPhase.Walking, center, 0, true));
+        Equal(false, dialogue.TryOpen(MakuWalk.TreeRoom, MakuWarpPhase.Entering, center, 0, true));
+        Equal<byte?>(null, dialogue.MapAdvice);
+        Equal(true, dialogue.TryOpen(MakuWalk.TreeRoom, MakuWarpPhase.Walking, center, 0, true));
+        Equal<byte?>((byte)3, dialogue.MapAdvice);
+        Equal(false, dialogue.TryOpen(MakuWalk.TreeRoom, MakuWarpPhase.Walking, center, 0, true));
+    }));
+    checks.Add(("Maku advice publishes the native textbox frames and stops on both page and close gates", () =>
+    {
+        using var pack = File.OpenRead(Path.Combine(directory, "ages-maku-advice.ordg"));
+        var dialogue = MakuAdvice.Read(pack);
+        using var pixels = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        for (var index = 0; index < dialogue.ImageCount; index++)
+            pixels.AppendData(dialogue.RenderRgb(index));
+        Equal("60c40119416a5bd78921b2e6afb316bc9979ccfe6d3e814fa4cdeb65e948c1f2",
+            Convert.ToHexString(pixels.GetHashAndReset()).ToLowerInvariant());
+
+        var center = new WalkingPosition(0x5000, 0x4a00);
+        for (var visit = 0; visit < 2; visit++)
+        {
+            Equal(true, dialogue.TryOpen(MakuWalk.TreeRoom, MakuWarpPhase.Walking, center, 0, true));
+            using var trace = new MemoryStream();
+            using var writer = new BinaryWriter(trace);
+            for (var tick = 0; tick < 428; tick++)
+            {
+                Equal(true, dialogue.IsOpen);
+                var index = dialogue.ImageIndex!.Value;
+                var gate = tick == 426 ? 2 : tick is 183 or 387 ? 1 : 0;
+                Equal(gate != 0, dialogue.AwaitsInput);
+                writer.Write((ushort)index);
+                writer.Write((byte)gate);
+                if (gate != 0)
+                {
+                    for (var wait = 0; wait < 32; wait++)
+                        dialogue.Tick(aOrBPressed: false, otherPressed: gate == 1);
+                    Equal<int?>(index, dialogue.ImageIndex);
+                    if (gate == 1)
+                    {
+                        dialogue.Tick(aOrBPressed: false, frameCounter: 16);
+                        var first = dialogue.ImageIndex;
+                        dialogue.Tick(aOrBPressed: false, frameCounter: 31);
+                        Equal(first, dialogue.ImageIndex);
+                        dialogue.Tick(aOrBPressed: false, frameCounter: 32);
+                        Equal(false, first == dialogue.ImageIndex);
+                    }
+                }
+                dialogue.Tick(aOrBPressed: gate == 1, otherPressed: gate == 2);
+            }
+            Equal(false, dialogue.IsOpen);
+            Equal<byte?>((byte)3, dialogue.MapAdvice);
+            CheckTrace(trace, "00fd816a37cccf310cbf0dab834cd8783e2c3ca95526248d05aa52673046141c");
+        }
+    }));
     checks.Add(("The Ages Link walking and wall-push frames match the original PPU", () =>
     {
         using var stream = File.OpenRead(Path.Combine(directory, "ages.orlw"));
