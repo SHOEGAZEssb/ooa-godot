@@ -156,6 +156,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public EncounterAftermath? Aftermath { get; private set; }
     public RoomDepartureDialogue? Departure { get; private set; }
     public EncounterOpening? Opening { get; private set; }
+    public EncounterObserver? Observer { get; private set; }
     public bool TransitionsLocked => Opening is not null || Departure?.BlocksTransitions == true;
     public byte PastTreeState { get; private set; }
     public byte PastAdviceText { get; private set; }
@@ -503,6 +504,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         BattleDialogue?.Tick(enemiesBeforeParts);
         if (Opening is { } openingScene)
             AdvanceOpening(openingScene);
+        if (Observer is { } observer)
+        {
+            observer.Tick(enemiesBeforeParts);
+            Position = observer.Separate(Position);
+        }
         if (roomNpcs is not null)
             foreach (var npc in roomNpcs(RoomGroup, Room))
                 Position = ContactGeometry.Separate(npc.Position, Position, npc.RadiusY + 6, npc.RadiusX + 6);
@@ -583,7 +589,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         var actor = recipe.Actors[2 - scene.Converted];
         Archers = [.. Archers, new CardinalArcher(actor, motion, (byte)scene.Converted)];
         if (scene.Handoff)
+        {
             StartEncounterDialogue(recipe, enableDialogue: true, enableAftermath: true);
+            if (recipe.Observer is { } observer)
+                Observer = new EncounterObserver(observer, scene.Recipe.Npc, scene.ObserverPoseAge);
+        }
     }
 
     private void TickOutdoorCombat(ReadOnlySpan<byte> collision)
@@ -918,6 +928,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         if (_warpTick < 0)
         {
             Room = _warp.Destination;
+            Observer = null;
             _visitTiles = null;
             TileSequence = null;
             if (!InDungeon)

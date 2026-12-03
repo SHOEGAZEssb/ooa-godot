@@ -789,5 +789,8 @@ handoff. ORRC checks 744 post-handoff gameplay updates and the
 preceding ORRI trace checks the opening. The shared gate now consumes
 the native two-axis shake random draws; the proof checks the room
 random stream through the last gate stage. Both story flags also
-carry through arrival in Lynna. Save-file persistence and the
-Sprout's full combat pose sequence are outside this proof.
+carry through arrival in Lynna. The Sprout remains a separate room
+actor after handoff. The source enemy-count cues drive her reaction
+timing, the shared contact geometry handles her solid body, and ORSP
+checks her own 744-update sprite and presence trace alongside ORRC.
+Save-file persistence is outside this proof.

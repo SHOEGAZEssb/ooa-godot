@@ -49,6 +49,7 @@ public sealed class EncounterOpening(EncounterOpeningRecipe recipe, WalkingPosit
     private ScriptedHop? _leftHop;
     public EncounterOpeningRecipe Recipe { get; } = recipe;
     public int State { get; private set; }
+    internal int ObserverPoseAge => _age - 1;
     public ushort? Text { get; private set; }
     public bool ReadyToApproach => State == 5;
     public bool LocksMovement => State != 5 && !Handoff;

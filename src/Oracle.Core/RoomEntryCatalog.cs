@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 29;
+    private const byte Version = 30;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -460,6 +460,9 @@ public sealed class RoomEntryCatalog
                 writer.Write(new[] { opening.ApproachRadiusY, opening.ApproachRadiusX, opening.ChallengeDelay,
                     opening.ConvertDelay, opening.HopPause });
             }
+            writer.Write(encounter.Observer.HasValue);
+            if (encounter.Observer is { } observer)
+                writer.Write(new[] { observer.RadiusY, observer.RadiusX, observer.ReactionWait, observer.RestWait });
         }
     }
 
@@ -787,7 +790,18 @@ public sealed class RoomEntryCatalog
                     jump, settings[5], first, second, approach, approachSettings[0], approachSettings[1],
                     challenge, approachSettings[2], approachSettings[3], approachSettings[4]);
             }
-            encounters[index] = new(row[0], row[1], actors, dialogue, aftermath, departure, opening);
+            var hasObserver = reader.ReadByte();
+            if (hasObserver > 1 || (hasObserver == 1 && opening is null))
+                throw new InvalidDataException("Invalid encounter NPC marker.");
+            EncounterObserverRecipe? observer = null;
+            if (hasObserver == 1)
+            {
+                var npc = reader.ReadBytes(4);
+                if (npc.Length != 4 || npc.Any(value => value == 0))
+                    throw new InvalidDataException("Invalid encounter NPC reaction record.");
+                observer = new(npc[0], npc[1], npc[2], npc[3]);
+            }
+            encounters[index] = new(row[0], row[1], actors, dialogue, aftermath, departure, opening, observer);
         }
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");

@@ -242,7 +242,8 @@ The torches are already lit. Cross the center stair and use the north
 steps to reach the past Maku Tree (`$0138`). Step off the landing before
 using the same doorway to return. The saved-state preview lets Link
 talk to the Maku Sprout and repeat her original line. The full rescue
-scene plays end to end in the rescue replay. The opening admits the
+scene plays end to end in the rescue replay, with the Sprout present
+through combat and reacting to the original enemy-count cues. The opening admits the
 unsaved Sprout, runs the original dialogue and Moblin hops, and
 hands off to live combat when Link approaches. A separate combat
 replay verifies the rest of the fight. It admits the

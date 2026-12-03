@@ -13,6 +13,7 @@ public sealed class EncounterDialogue(EncounterDialogueRecipe recipe)
 
     public ushort? Text { get; private set; }
     public bool Complete => _beat == Beat.Complete;
+    public bool IsVictoryLine => _beat == Beat.Finish;
 
     public void Tick(int enemies)
     {

@@ -81,6 +81,9 @@ public partial class MakuCrossingProbe : Node2D
     private RoomDepartureCapture? _departureReplay;
     private EncounterOpeningCapture? _openingReplay;
     private ContinuousRescueCapture? _continuousReplay;
+    private EncounterObserverCapture? _observerReplay;
+    private Texture2D[]? _observerPoses;
+    private bool _showcaseObserver;
     private bool PlayingContinuous => _openingReplay?.Complete == true && _continuousReplay is { Complete: false };
     private Texture2D[]? _openingPoses;
     private Texture2D? _openingPatch;
@@ -139,7 +142,8 @@ public partial class MakuCrossingProbe : Node2D
         RupeeRewardCapture? rewardArt = null, ConnectedRupeeReplay? connectedRupees = null, NorthSwitchReplay? northSwitch = null, StalfosCapture? stalfos = null, StalfosEastReplay? stalfosEast = null,
         GroundTreasureReplay? heartReplay = null, GroundTreasureArtwork? heartArt = null, NativeTextbox? heartText = null, TileWarpReplay? treeReplay = null, NpcDialogue? roomNpc = null, NpcIdleArtwork? npcArt = null, NpcTalkReplay? npcReplay = null, TileSequenceReplay? tileReplay = null, CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, int arrowScenario = -1, EncounterDialogueCapture? battleReplay = null,
         IReadOnlyDictionary<ushort, NativeTextbox>? battleText = null, EncounterAftermathCapture? aftermathReplay = null,
-        RoomDepartureCapture? departureReplay = null, EncounterOpeningCapture? openingReplay = null, ContinuousRescueCapture? continuousReplay = null)
+        RoomDepartureCapture? departureReplay = null, EncounterOpeningCapture? openingReplay = null, ContinuousRescueCapture? continuousReplay = null,
+        EncounterObserverCapture? observerReplay = null, bool showcaseObserver = false)
     {
         (_walk, _rooms, _replay) = (walk, rooms, replay);
         _advice = advice;
@@ -162,6 +166,11 @@ public partial class MakuCrossingProbe : Node2D
         (_battleReplay, _battleText, _aftermathReplay, _departureReplay) = (battleReplay, battleText, aftermathReplay, departureReplay);
         _openingReplay = openingReplay;
         _continuousReplay = continuousReplay;
+        _observerReplay = observerReplay;
+        _showcaseObserver = showcaseObserver;
+        if (observerReplay is not null)
+            _observerPoses = Enumerable.Range(0, EncounterObserverCapture.PoseCount)
+                .Select(pose => Texture(observerReplay.PosePixels(pose), EncounterObserverCapture.Size, Image.Format.Rgba8)).ToArray();
         if (openingReplay is not null)
         {
             _openingPatch = Texture(openingReplay.TilePatch.ToArray(), 16, Image.Format.Rgb8);
@@ -283,6 +292,13 @@ public partial class MakuCrossingProbe : Node2D
         {
             var directionPressed = Directions.Any(direction => Input.IsActionJustPressed(direction.Action));
             var battleText = ReferenceEquals(activeText, _activeBattleText);
+            if (battleText && _showcaseObserver && _walk.BattleDialogue?.IsVictoryLine == true && activeText.AwaitsInput)
+            {
+                GD.Print("NATIVE_RESCUE_SPROUT_ON_SCREEN");
+                QueueRedraw();
+                SetPhysicsProcess(false);
+                return;
+            }
             if (battleText && _stayOpen && _openingReplay is not null && _continuousReplay is null && _walk.Opening?.State == 8 && activeText.AwaitsInput)
             {
                 GD.Print("NATIVE_RESCUE_INTRO_ON_SCREEN");
@@ -586,6 +602,7 @@ public partial class MakuCrossingProbe : Node2D
                 else if (PlayingContinuous)
                 {
                     _continuousReplay!.VerifyTick(_walk);
+                    _observerReplay?.VerifyTick(_walk.Observer);
                     if (_continuousReplay.Complete)
                     {
                         if (_ticks != routeBudget)
@@ -1409,6 +1426,9 @@ public partial class MakuCrossingProbe : Node2D
                     DrawActor(openingArt[pose], sprite.Position, sprite.Z >> 8);
             }
         }
+        if (_walk.Opening is null && _walk.Observer is { } observer && _observerPoses is { } observerArt &&
+            observer.Position.Y <= _walk.Position.Y)
+            DrawActor(observerArt[observer.Pose], observer.Position);
         if (_archerPoses is { } archerArt)
             foreach (var actor in _walk.Archers)
             {
@@ -1455,6 +1475,9 @@ public partial class MakuCrossingProbe : Node2D
         }
         else
             DrawActor(link, _walk.Position);
+        if (_walk.Opening is null && _walk.Observer is { } foregroundObserver && _observerPoses is { } foregroundObserverArt &&
+            foregroundObserver.Position.Y > _walk.Position.Y)
+            DrawActor(foregroundObserverArt[foregroundObserver.Pose], foregroundObserver.Position);
         if (NpcVisible && _roomNpc is { } foregroundNpc && _npcArt is { } foregroundIdle && _npcPoses is { } foregroundPoses &&
             foregroundNpc.Placement.Y > (_walk.Position.Y >> 8))
             DrawActor(foregroundPoses[foregroundIdle.PoseAt(Math.Max(0, _npcAge - 2))], foregroundNpc.Placement.Position);

@@ -138,7 +138,8 @@ public partial class LayoutView : Node2D
                 return;
             }
 
-            var continuousRescue = args.Contains("--check-maku-rescue-continuous") || args.Contains("--replay-maku-rescue-continuous");
+            var showcaseObserver = args.Contains("--replay-maku-rescue-sprout");
+            var continuousRescue = showcaseObserver || args.Contains("--check-maku-rescue-continuous") || args.Contains("--replay-maku-rescue-continuous");
             var delayedIntro = args.Contains("--check-maku-rescue-intro-delayed");
             var rescueIntro = continuousRescue || delayedIntro || args.Contains("--check-maku-rescue-intro") || args.Contains("--replay-maku-rescue-intro");
             var rescueExit = continuousRescue || args.Contains("--check-maku-rescue-exit") || args.Contains("--replay-maku-rescue-exit");
@@ -222,6 +223,7 @@ public partial class LayoutView : Node2D
                 RoomDepartureCapture? departureReplay = null;
                 EncounterOpeningCapture? openingReplay = null;
                 ContinuousRescueCapture? continuousReplay = null;
+                EncounterObserverCapture? observerReplay = null;
                 Dictionary<ushort, NativeTextbox>? battleText = null;
                 StalfosEastReplay? stalfosEast = null;
                 GroundTreasureReplay? heartReplay = null;
@@ -331,6 +333,8 @@ public partial class LayoutView : Node2D
                             {
                                 using var continuityBytes = OpenPack("ages-rescue-continuous", "orrc");
                                 continuousReplay = ContinuousRescueCapture.Read(continuityBytes);
+                                using var observerBytes = OpenPack("ages-rescue-sprout", "orsp");
+                                observerReplay = EncounterObserverCapture.Read(observerBytes);
                             }
                         }
                         // Movement fixture begins after script conversion; it
@@ -527,8 +531,8 @@ public partial class LayoutView : Node2D
                     encounter: catalog.EncounterIn, archerContact: archer?.Body);
                 var title = NativeTextbox.Read(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
-                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, shutterTiles, pressureArt, revealPuffArt, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch") || args.Contains("--replay-maku-gel-sword") || args.Contains("--replay-maku-gel-clear") || args.Contains("--replay-maku-pressure-chest") || args.Contains("--replay-maku-chest-key") || args.Contains("--replay-maku-chest-return") || args.Contains("--replay-maku-key-door") || args.Contains("--replay-maku-west-stairs") || args.Contains("--replay-maku-connected-rupees") || args.Contains("--replay-maku-north-switch") || args.Contains("--replay-maku-stalfos") || args.Contains("--replay-maku-stalfos-east") || args.Contains("--replay-maku-heart-piece") || args.Contains("--replay-maku-past-tree") || args.Contains("--replay-maku-saved-sprout") || args.Contains("--replay-maku-south-gate") || args.Contains("--replay-maku-masked-moblin") || args.Contains("--replay-maku-moblin-sword") || args.Contains("--replay-maku-arrows") || args.Contains("--replay-maku-arrow-deflect") || args.Contains("--replay-maku-rescue-battle") || args.Contains("--replay-maku-rescue-gate") || args.Contains("--replay-maku-rescue-exit") || args.Contains("--replay-maku-rescue-intro") || args.Contains("--replay-maku-rescue-continuous"),
-                    chestText: chestText, chestArt: chestArt, chestReturn: chestReturn, keyDoor: keyDoor, westStairs: westStairs, stairTile: stairTile, rewardArt: rewardArt, connectedRupees: connectedRupees, northSwitch: northSwitch, stalfos: stalfos, stalfosEast: stalfosEast, heartReplay: heartReplay, heartArt: heartArt, heartText: heartText, treeReplay: treeReplay, roomNpc: roomNpc, npcArt: npcArt, npcReplay: npcReplay, tileReplay: tileReplay, archer: archer, arrows: arrows, arrowScenario: arrowScenario, battleReplay: rescueReplay, battleText: battleText, aftermathReplay: aftermathReplay, departureReplay: departureReplay, openingReplay: openingReplay, continuousReplay: continuousReplay);
+                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, shutterTiles, pressureArt, revealPuffArt, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch") || args.Contains("--replay-maku-gel-sword") || args.Contains("--replay-maku-gel-clear") || args.Contains("--replay-maku-pressure-chest") || args.Contains("--replay-maku-chest-key") || args.Contains("--replay-maku-chest-return") || args.Contains("--replay-maku-key-door") || args.Contains("--replay-maku-west-stairs") || args.Contains("--replay-maku-connected-rupees") || args.Contains("--replay-maku-north-switch") || args.Contains("--replay-maku-stalfos") || args.Contains("--replay-maku-stalfos-east") || args.Contains("--replay-maku-heart-piece") || args.Contains("--replay-maku-past-tree") || args.Contains("--replay-maku-saved-sprout") || args.Contains("--replay-maku-south-gate") || args.Contains("--replay-maku-masked-moblin") || args.Contains("--replay-maku-moblin-sword") || args.Contains("--replay-maku-arrows") || args.Contains("--replay-maku-arrow-deflect") || args.Contains("--replay-maku-rescue-battle") || args.Contains("--replay-maku-rescue-gate") || args.Contains("--replay-maku-rescue-exit") || args.Contains("--replay-maku-rescue-intro") || args.Contains("--replay-maku-rescue-continuous") || showcaseObserver,
+                    chestText: chestText, chestArt: chestArt, chestReturn: chestReturn, keyDoor: keyDoor, westStairs: westStairs, stairTile: stairTile, rewardArt: rewardArt, connectedRupees: connectedRupees, northSwitch: northSwitch, stalfos: stalfos, stalfosEast: stalfosEast, heartReplay: heartReplay, heartArt: heartArt, heartText: heartText, treeReplay: treeReplay, roomNpc: roomNpc, npcArt: npcArt, npcReplay: npcReplay, tileReplay: tileReplay, archer: archer, arrows: arrows, arrowScenario: arrowScenario, battleReplay: rescueReplay, battleText: battleText, aftermathReplay: aftermathReplay, departureReplay: departureReplay, openingReplay: openingReplay, continuousReplay: continuousReplay, observerReplay: observerReplay, showcaseObserver: showcaseObserver);
                 AddChild(probe);
                 return;
 

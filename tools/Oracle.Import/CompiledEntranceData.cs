@@ -140,7 +140,12 @@ internal static class CompiledEntranceData
                 jumpCode[14], (ushort)(openingCode[31] << 8 | openingCode[32]), (ushort)(openingCode[44] << 8 | openingCode[45]),
                 new((ushort)(sproutProducer[8] << 8), (ushort)(sproutProducer[7] << 8)),
                 challengeCode[9], challengeCode[10], (ushort)(challengeCode[27] << 8 | challengeCode[28]), 30, 40, 30);
-            var rescueEncounter = new ScriptedEncounter(1, 0x38, rescueActors, rescueDialogue, rescueAftermath, departure, opening);
+            var observerCode = rom.AsSpan(0x337b5, 33);
+            if (!observerCode.SequenceEqual(Convert.FromHexString(
+                    "8d0808d5c0cf09d70287d1cdce77c777be778f01f98f00f8d28f01f98f008d0808")))
+                throw new InvalidDataException("Ages: unexpected post-handoff Sprout reaction script.");
+            var observer = new EncounterObserverRecipe(observerCode[1], observerCode[2], 90, 60);
+            var rescueEncounter = new ScriptedEncounter(1, 0x38, rescueActors, rescueDialogue, rescueAftermath, departure, opening, observer);
 
             // The dungeon00Layout column (pinned $01:4fce) admits the
             // four rooms of the rescued route, sharing one tileset.

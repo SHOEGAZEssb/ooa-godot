@@ -847,7 +847,7 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
                 read("wNumEnemies") != 2 or read("wDisabledObjects") != 0 or position() != bytes.fromhex("be493e28")):
             raise RuntimeError(f"The original unsaved rescue opening changed: {events}.")
         if continuous:
-            continuous_rescue(pressure_proof)
+            continuous_rescue(pressure_proof, capture_sprite)
             return
         if delayed:
             # Keep the canonical pose IDs if the delayed route sees the
@@ -883,7 +883,7 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         temporary.write_bytes(b"ORRI\x03" + bytes((len(poses),)) + frames.to_bytes(2, "little") + tile_patch + artwork + trace)
         temporary.replace(target)
 
-    def continuous_rescue(pressure_proof):
+    def continuous_rescue(pressure_proof, capture_sprite):
         fight = (
             (0x40,7), (0x10,2), (0x40,1), (0x10,3), (0x40,1), (0x10,3), (0x40,1), (0x10,3),
             (0x40,1), (0x10,2), (0x40,1), (0x10,3), (0x40,1), (0x10,3), (0x40,1), (0x10,23),
@@ -901,6 +901,32 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         events = []
         globals_at = labels["wGlobalFlags"][1]
 
+        sprout_trace = bytearray()
+        sprout_poses = []
+        sprout_art_codes = {}
+        last_sprout = None
+
+        def sample_sprout(tick):
+            nonlocal last_sprout
+            inside_tree = (read("wActiveGroup"), read("wActiveRoom")) == (1, 0x38)
+            slot = next((p for p in range(0xd240,0xe000,0x100) if memory[1,p] and memory[1,p+1] == 0x88), None) if inside_tree else None
+            raw = bytes(memory[1,slot:slot+0x40]) if slot is not None else bytes(0x40)
+            pose = 0xff
+            if raw[0x1a] & 0x80:
+                marker = raw[0x1c:0x20]
+                if marker not in sprout_art_codes:
+                    pixels = capture_sprite(slot)
+                    if pixels not in sprout_poses:
+                        sprout_poses.append(pixels)
+                    sprout_art_codes[marker] = sprout_poses.index(pixels)
+                pose = sprout_art_codes[marker]
+            sprout_trace.extend(bytes((int(bool(raw[0])), pose, raw[0x26], raw[0x27])) +
+                                raw[8:9] + raw[10:16])
+            state = (int(bool(raw[0])), pose, raw[0x26], raw[0x27], raw[0x18:0x1a].hex())
+            if last_sprout is None or state[0] != last_sprout[0] or state[-1] != last_sprout[-1]:
+                print("Rescue Sprout state", tick, state, flush=True)
+            last_sprout = state
+
         def sample(key, phase, tick):
             link = bytes(memory[1, LINK:LINK+64])
             group, room = read("wActiveGroup"), read("wActiveRoom")
@@ -915,6 +941,7 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
                                 read("wDisableScreenTransitions"), room_flag, read("wMakuTreeState"),
                                 read("wMakuMapTextPast"), story_flags)) + text.to_bytes(2, "little") +
                          bytes(memory[0xff94:0xff96]))
+            sample_sprout(tick)
             for slot in (0xd080, 0xd180):
                 raw = bytes(memory[1,slot:slot+0x40])
                 trace.extend(bytes((int(bool(raw[0])), raw[0x29], raw[0x2d], raw[0x2b], raw[0x2c])) + raw[10:14])
@@ -963,6 +990,18 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         if digest != "83e9c68b022b74b1d5613e08da7d4d256f483374a4f7213ecba41f8cb64a1e4c":
             raise RuntimeError(f"The original continuous rescue trace changed: {digest}.")
         print("Native continuous rescue SHA-256:", digest, len(trace)//45)
+        sprout_art = b"".join(sprout_poses)
+        sprout_art_digest = sha256(sprout_art).hexdigest()
+        sprout_trace_digest = sha256(sprout_trace).hexdigest()
+        if (sprout_art_digest, sprout_trace_digest) != (
+                "70c5dd43696476e7f8ed4ae818fe31c26a4381a9a9347c01bb26bf6c2881db23",
+                "c738b606966222e7d10dca14a597eb6243a30ac6ed0f26b1b7e663f928cb9d5a"):
+            raise RuntimeError(f"The original Sprout reaction changed: {sprout_art_digest}, {sprout_trace_digest}.")
+        print("Native rescue Sprout:", len(sprout_poses), sprout_art_digest, "trace", sprout_trace_digest)
+        target = pressure_proof.with_name("ages-rescue-sprout.orsp")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(b"ORSP\x01" + bytes((len(sprout_poses),)) + sprout_art + sprout_trace)
+        temporary.replace(target)
         target = pressure_proof.with_name("ages-rescue-continuous.orrc")
         temporary = target.with_suffix(".tmp")
         temporary.write_bytes(b"ORRC\x01" + trace)
