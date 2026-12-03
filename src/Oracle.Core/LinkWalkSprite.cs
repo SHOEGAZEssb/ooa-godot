@@ -145,6 +145,17 @@ public sealed class LinkWalkPose(LinkWalkSprite sprite, int direction)
         _remaining = sprite.Duration(0);
     }
 
+    public void SetFacing(int direction) => Direction = direction;
+
+    internal static int FacingFromAngle(int previous, byte angle)
+    {
+        if ((angle & 0x80) != 0)
+            return previous;
+        var octant = (angle & 0x1c) >> 2;
+        var facing = octant >> 1;
+        return (octant & 1) == 0 || ((facing - previous + 1) & 2) != 0 ? facing : previous;
+    }
+
     /// <summary>Update before the frame's draw, using the same game angle as ground movement.</summary>
     public void Tick(byte angle, bool scrolling, DPad buttons = DPad.None, byte adjacentWalls = 0)
     {
@@ -167,10 +178,7 @@ public sealed class LinkWalkPose(LinkWalkSprite sprite, int direction)
                 _remaining = sprite.Duration(Frame);
             }
 
-            var octant = (angle & 0x1c) >> 2;
-            var facing = octant >> 1;
-            if ((octant & 1) == 0 || ((facing - Direction + 1) & 2) != 0)
-                Direction = facing;
+            Direction = FacingFromAngle(Direction, angle);
         }
 
         // The native frame loader reads the pre-move probe mask but the new

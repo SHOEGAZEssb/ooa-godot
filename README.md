@@ -128,11 +128,15 @@ Warp pits, recovery palette flashing, the game-over scene, movable blocks,
 items and non-spring gameplay are not implemented here. The south room
 shows the Darknut spawning, patrolling and chasing Link. Movement and
 animation are verified against the ROM under a fixed room seed. The body
-and sword can damage and knock back Link. Link's attacks, shields, items,
-and enemy defeat are not implemented yet.
+and sword can damage and knock back Link. Tap Z (or controller A) to
+perform Link’s level-one sword swing in the preview. Swing input, motion
+lock and animation are verified; hits on enemies, the hold/charge/spin
+path, shields, other items and enemy defeat are not implemented.
 
 ```sh
 python3 tools/capture_link_walk.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --trace
 python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
 python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --trace far
 python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --trace near
@@ -141,7 +145,7 @@ python3 tests/trace_temple_crossing.py /path/to/seasons.gbc
 python3 tests/trace_temple_crossing.py /path/to/seasons.gbc --south
 python3 tests/trace_temple_terrain.py /path/to/seasons.gbc
 python3 tests/trace_temple_terrain.py /path/to/seasons.gbc --stairs
-dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --temple-crossing --link-walk --temple-pit --temple-stairs --temple-enemy
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --temple-crossing --link-walk --temple-pit --temple-stairs --temple-enemy --link-swing
 godot --headless --path src/Oracle.Godot -- --game=seasons --check-temple-crossing
 godot --headless --path src/Oracle.Godot -- --game=seasons --check-temple-south
 godot --path src/Oracle.Godot -- --game=seasons --temple-crossing

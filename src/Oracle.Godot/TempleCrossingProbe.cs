@@ -17,6 +17,7 @@ public partial class TempleCrossingProbe : Node2D
     private LinkWalkPose _pose = null!;
     private Texture2D[,] _poses = null!;
     private Texture2D[] _pitPoses = null!;
+    private Texture2D[,] _swordPoses = null!;
     private TempleEnemyPreview _actors = null!;
     private Texture2D[,] _darknutPoses = null!;
     private DarknutPatrol? _darknut;
@@ -26,13 +27,23 @@ public partial class TempleCrossingProbe : Node2D
     private bool _check;
     private bool _southReplay;
     private int _ticks;
-    private int _entranceFacing = 1;
 
     internal void Initialize(TempleWalk walk, IReadOnlyDictionary<byte, Texture2D> backgrounds,
-        LinkWalkSprite sprite, TempleEnemyPreview actors, RoomCollision southCollision, bool replay, bool check, bool southReplay)
+        LinkWalkSprite sprite, LinkSwordArtwork sword, TempleEnemyPreview actors, RoomCollision southCollision,
+        bool replay, bool check, bool southReplay)
     {
         (_walk, _backgrounds, _replay, _check, _southReplay) = (walk, backgrounds, replay, check, southReplay);
         _actors = actors;
+        if (!InputMap.HasAction("sword_tap"))
+        {
+            InputMap.AddAction("sword_tap");
+            InputMap.ActionAddEvent("sword_tap", new InputEventKey { PhysicalKeycode = Key.Z });
+            InputMap.ActionAddEvent("sword_tap", new InputEventJoypadButton { ButtonIndex = JoyButton.A });
+        }
+        _swordPoses = new Texture2D[4, 4];
+        for (var direction = 0; direction < 4; direction++)
+        for (var phase = 0; phase < 4; phase++)
+            _swordPoses[direction, phase] = PoseTexture(sword.RenderRgba(direction, phase), LinkSwordArtwork.Size);
         _southCollision = southCollision;
         _darknutPoses = new Texture2D[4, 2];
         for (var direction = 0; direction < 4; direction++)
@@ -95,11 +106,15 @@ public partial class TempleCrossingProbe : Node2D
         var previousPitPhase = _walk.Pit.Phase;
         var wasPushing = _pose.Pushing;
         var wasOnStairs = _walk.OnStairs;
-        _walk.Tick(buttons);
+        var wasSwinging = _walk.Sword.Active;
+        _walk.Tick(buttons, Input.IsActionPressed("sword_tap"));
+        if (!wasSwinging && _walk.Sword.Active)
+            GD.Print($"TEMPLE_SWING facing={_walk.Facing} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4}");
         if (_walk.Pit.Phase == PitPhase.Recovering)
-            _pose.Reset(_entranceFacing);
+            _pose.Reset(_walk.Facing);
         else
-            _pose.Tick(_walk.PoseAngle, _walk.ControlsLocked, buttons, _walk.AdjacentWalls);
+            _pose.Tick(_walk.PoseAngle, _walk.ControlsLocked, _walk.Sword.Active ? DPad.None : buttons, _walk.AdjacentWalls);
+        _pose.SetFacing(_walk.Facing);
         if (!wasScrolling && _walk.Scrolling is { } departure)
             GD.Print($"TEMPLE_DEPART room=$00{_walk.Room:x2} edge={departure}");
         if (_walk.Pit.Phase != previousPitPhase)
@@ -110,7 +125,6 @@ public partial class TempleCrossingProbe : Node2D
             GD.Print($"TEMPLE_PUSH pushing={_pose.Pushing} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4}");
         if (_walk.CompletedCrossings != crossings)
         {
-            _entranceFacing = _pose.Direction;
             GD.Print($"TEMPLE_ARRIVAL room=$00{_walk.Room:x2} crossings={_walk.CompletedCrossings}");
         }
         TickRoomActor();
@@ -186,7 +200,9 @@ public partial class TempleCrossingProbe : Node2D
         var pixel = new Vector2(_walk.WorldX, _walk.WorldY) - camera;
         var sprite = _walk.Pit.Phase == PitPhase.Falling ? _pitPoses[_walk.Pit.FallFrame]
             : _poses[(_pose.Pushing ? 4 : 0) + _pose.Direction, _pose.Frame];
-        if (_walk.Pit.Phase != PitPhase.Hidden)
+        if (_walk.Sword.Active)
+            DrawClippedSprite(_swordPoses[_walk.Facing, _walk.Sword.Phase], pixel, LinkSwordArtwork.Anchor, viewport);
+        else if (_walk.Pit.Phase != PitPhase.Hidden)
             DrawClippedSprite(sprite, pixel, LinkWalkSprite.Anchor, viewport);
 
         var label = _walk.Scrolling is { } direction ? $"Crossing {direction.ToString().ToLowerInvariant()}"
@@ -194,11 +210,12 @@ public partial class TempleCrossingProbe : Node2D
             : _walk.Pit.Phase is PitPhase.Hidden or PitPhase.Recovering ? "Returning to the room entrance"
             : _walk.Vitality.Health == 0 ? "Out of health • restart this preview"
             : _walk.Vitality.Knockback > 0 ? "Hit by the Darknut"
+            : _walk.Sword.Active ? "Level-one sword swing"
             : _pose.Pushing ? "Pushing against the wall"
             : _walk.OnStairs ? "Walking on the stairs"
             : _darknut is { State: 9 or 10 } ? "Darknut • pursuing Link"
             : _darknut is not null ? "Darknut • patrolling"
-            : _walk.CompletedCrossings == 0 ? "Arrow keys / D-pad • east or down the stairs"
+            : _walk.CompletedCrossings == 0 ? "Arrow keys / D-pad • Z to swing"
             : $"Crossings: {_walk.CompletedCrossings} • x=${_walk.Position.X:x4}, y=${_walk.Position.Y:x4}";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"Seasons • Temple Remains • $00{_walk.Room:x2}", fontSize: 12);
         DrawString(ThemeDB.FallbackFont, new Vector2(0, height + 15), label, fontSize: 10);

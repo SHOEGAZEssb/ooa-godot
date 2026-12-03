@@ -2,9 +2,9 @@ using Oracle.Core;
 using System.Security.Cryptography;
 
 var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
-if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs" or "--temple-enemy")))
+if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs" or "--temple-enemy" or "--link-swing")))
 {
-    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs] [--temple-enemy]");
+    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs] [--temple-enemy] [--link-swing]");
     return 2;
 }
 
@@ -865,6 +865,51 @@ if (flags.Contains("--temple-enemy"))
     }));
 }
 
+if (flags.Contains("--link-swing"))
+{
+    checks.Add(("All 16 Seasons Link-and-sword poses match the original PPU", () =>
+    {
+        using var pack = File.OpenRead(Path.Combine(args[0], "seasons-link-swing.orsw"));
+        var artwork = LinkSwordArtwork.Read(pack);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        for (var direction = 0; direction < 4; direction++)
+        for (var phase = 0; phase < 4; phase++)
+            hash.AppendData(artwork.RenderRgba(direction, phase));
+        Equal("2203DEDCFAF72922B30C1880F6410C3144AF3771920738BD77F7210012FE0237",
+            Convert.ToHexString(hash.GetHashAndReset()));
+    }));
+    checks.Add(("Link’s sword taps, redirect, motion lock and recovery match 46 native ticks", () =>
+    {
+        var walk = LoadTempleWithTerrain(args[0], initialPosition: new WalkingPosition(0x6800, 0x3800));
+        using var trace = new MemoryStream();
+        using var writer = new BinaryWriter(trace);
+        for (var tick = 0; tick < 46; tick++)
+        {
+            var buttons = tick == 0 ? DPad.Down : tick < 23 ? DPad.Up : DPad.Right;
+            walk.Tick(buttons, swordHeld: tick is 0 or 5 or 23);
+            writer.Write(walk.Position.Y);
+            writer.Write(walk.Position.X);
+            writer.Write((byte)walk.Facing);
+            writer.Write(walk.Sword.Active ? (byte)walk.Sword.Phase : (byte)0xff);
+            writer.Write((byte)walk.Sword.TicksRemaining);
+            writer.Write((byte)(walk.Sword.Active ? 1 : 0));
+        }
+        CheckTrace(trace, "7f7421ac432cb30c0b08f0eda80917e5981ca2de91529c9a3e80d4d7a7c16bff");
+    }));
+    checks.Add(("Holding the preview swing button does not create repeated taps", () =>
+    {
+        var walk = LoadTempleWithTerrain(args[0], initialPosition: new WalkingPosition(0x6800, 0x3800));
+        for (var tick = 0; tick < 35; tick++)
+        {
+            walk.Tick(DPad.None, swordHeld: true);
+            Equal(tick < 17, walk.Sword.Active);
+        }
+        walk.Tick(DPad.None);
+        walk.Tick(DPad.None, swordHeld: true);
+        Equal(true, walk.Sword.Active);
+    }));
+}
+
 var failures = 0;
 foreach (var (name, check) in checks)
 {
@@ -883,7 +928,7 @@ foreach (var (name, check) in checks)
 Console.WriteLine($"{checks.Count - failures}/{checks.Count} checks passed");
 return failures == 0 ? 0 : 1;
 
-static TempleWalk LoadTempleWithTerrain(string directory, bool includeSouth = false)
+static TempleWalk LoadTempleWithTerrain(string directory, bool includeSouth = false, WalkingPosition? initialPosition = null)
 {
     var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(directory, "seasons.orad")), Game.Seasons);
     using var walking = File.OpenRead(Path.Combine(directory, "seasons.orwk"));
@@ -902,7 +947,7 @@ static TempleWalk LoadTempleWithTerrain(string directory, bool includeSouth = fa
         RoomTerrain.Read(westTerrain, Game.Seasons, start),
         RoomTerrain.Read(eastTerrain, Game.Seasons, destination),
         southCollision is null ? null : RoomCollision.Read(southCollision, Game.Seasons, southern),
-        southTerrain is null ? null : RoomTerrain.Read(southTerrain, Game.Seasons, southern));
+        southTerrain is null ? null : RoomTerrain.Read(southTerrain, Game.Seasons, southern), initialPosition: initialPosition);
 }
 
 static void CheckPack(byte[] bytes, Game game, int count, string sha256)

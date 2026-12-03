@@ -15,6 +15,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
     private WalkingPosition _scrollStart;
     private int _scrollTick;
     private byte _destination;
+    private int _entranceFacing = 1;
 
     /// <summary>The room whose local coordinates are current until the scroll completes.</summary>
     public byte Room { get; private set; } = initialRoom;
@@ -22,6 +23,8 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
     public ScreenEdge? Scrolling => _scroll;
     public TemplePit Pit { get; } = new(initialPosition ?? Start);
     public LinkVitality Vitality { get; } = new();
+    public LinkSwordSwing Sword { get; } = new();
+    public int Facing { get; private set; } = 1;
     public byte PoseAngle { get; private set; } = 0xff;
     public bool ControlsLocked { get; private set; }
     public bool OnStairs { get; private set; }
@@ -59,12 +62,15 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
     }
 
     /// <summary>Advance one simulation tick. Scroll consumes ticks rather than the held input.</summary>
-    public void Tick(DPad buttons)
+    public void Tick(DPad buttons, bool swordHeld = false)
     {
         PoseAngle = AngleFor(buttons);
         ControlsLocked = _scroll is not null || Pit.Phase != PitPhase.None;
         OnStairs = false;
         Vitality.BeginTick(applyQueuedDamage: !ControlsLocked);
+        var canSwing = !ControlsLocked && Vitality.Knockback == 0 && Vitality.Health > 0;
+        if (Sword.Tick(swordHeld, canSwing))
+            Facing = LinkWalkPose.FacingFromAngle(Facing, PoseAngle);
         if (_scroll is { } direction)
         {
             _frame = TempleScroll.AtTick(_scrollStart, ++_scrollTick, direction);
@@ -74,6 +80,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
                 Room = _destination;
                 _scroll = null;
                 CompletedCrossings++;
+                _entranceFacing = Facing;
                 Pit.RememberEntrance(Position);
             }
 
@@ -83,6 +90,8 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
         if (ControlsLocked)
         {
             Position = Pit.AdvanceRecovery(Position, Vitality);
+            if (Pit.Phase == PitPhase.Recovering)
+                Facing = _entranceFacing;
             return;
         }
 
@@ -110,7 +119,9 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
         }
 
         var angle = PoseAngle;
-        if ((angle & 0x80) != 0 || Pit.TicksOverPit >= 16)
+        if (!Sword.Active)
+            Facing = LinkWalkPose.FacingFromAngle(Facing, angle);
+        if (Sword.Active || (angle & 0x80) != 0 || Pit.TicksOverPit >= 16)
             return;
 
         var moved = walking.StepOnTerrain(Position, angle, AdjacentWalls, surface);

@@ -208,3 +208,18 @@ health, brief protection, knockback angle, timer and 8.8 coordinates. The
 Godot contact setup places Link in the isolated lower corridor, not at a
 new travel entrance. Shields, player attacks, palette flashing, sound,
 and enemy defeat are still outside this slice.
+
+
+## Basic sword swing
+
+The L1 tap fixture sets the native inventory and feeds A-button presses
+through the original object and item passes. The parent sword selects
+four motion-locked phases lasting three, three, eight and three ticks.
+A new press can restart the swing in a different facing; otherwise Link
+resumes movement on the tick the swing ends. The 46-tick fixture compares
+direction, movement, restart and release against the original routines.
+
+`ORSW` contains the 16 native composite body-and-sword poses with a
+transparent mask, with no extracted data tracked in Git. Godot maps the
+preview's Z key and controller A to the same basic tap. Charging, held
+poses, the weapon hitbox and damage to other actors are separate work.
