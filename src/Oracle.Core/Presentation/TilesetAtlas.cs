@@ -1,0 +1,50 @@
+namespace Oracle.Core;
+
+/// <summary>Reusable metatile artwork independently loaded from a native CGB tileset.</summary>
+public sealed class TilesetAtlas
+{
+    private const int MapBytes = 256 * 8;
+    private const int PatternBytes = CgbTileRaster.BankSize * 2;
+    private const int PaletteBytes = 64;
+    private readonly byte[] _bytes;
+
+    private TilesetAtlas(byte[] bytes) => _bytes = bytes;
+
+    /// <summary>Identify the base artwork without including a logical or physical room.</summary>
+    public static string Key(TilesetFields fields) => Convert.ToHexString(Signature(fields)).ToLowerInvariant();
+
+    private static byte[] Signature(TilesetFields fields)
+        => [fields.Flags, fields.UniqueGraphics, fields.Graphics, fields.Palette, fields.Mapping, fields.Animation];
+
+    public static TilesetAtlas Read(Stream source, Game game, TilesetFields fields)
+    {
+        using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
+        if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORTA"u8) || reader.ReadByte() != 1 ||
+            reader.ReadByte() != (byte)game || !reader.ReadBytes(6).AsSpan().SequenceEqual(Signature(fields)))
+            throw new InvalidDataException("This atlas does not match the selected tileset.");
+        var payloadLength = MapBytes + PatternBytes + PaletteBytes;
+        var bytes = reader.ReadBytes(payloadLength);
+        if (bytes.Length != payloadLength || source.ReadByte() != -1)
+            throw new InvalidDataException("Incorrect tileset atlas length.");
+        return new(bytes);
+    }
+
+    /// <summary>Compose one imported layout with optional native room-tile substitutions.</summary>
+    public byte[] RenderRgb(RoomLayout layout, IReadOnlyDictionary<int, byte>? replacements = null)
+    {
+        var width = layout.Width * 16;
+        var pixels = new byte[width * layout.Height * 16 * 3];
+        var patterns = _bytes.AsSpan(MapBytes, PatternBytes);
+        var palettes = _bytes.AsSpan(MapBytes + PatternBytes, PaletteBytes);
+        for (var y = 0; y < layout.Height; y++)
+        for (var x = 0; x < layout.Width; x++)
+        {
+            var id = replacements?.GetValueOrDefault(y * 16 + x, layout.TileAt(x, y)) ?? layout.TileAt(x, y);
+            var map = id * 8;
+            for (var quadrant = 0; quadrant < 4; quadrant++)
+                CgbTileRaster.Draw(patterns, palettes, _bytes[map + quadrant], _bytes[map + 4 + quadrant], pixels, width,
+                    x * 16 + (quadrant & 1) * 8, y * 16 + (quadrant >> 1) * 8);
+        }
+        return pixels;
+    }
+}

@@ -506,6 +506,21 @@ dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --roo
 
 This inspector shows the selected metatile layout, not a fully playable room.
 
+With a captured tileset atlas, the same inspector assembles actual
+background pixels from metatile IDs instead of loading a room image.
+Capture each needed base tileset once, using a representative room:
+
+```sh
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 0014 0404
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0402 0409
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0015 --atlas
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --tileset-atlas
+```
+
+The atlas from Seasons room `0014` also renders `0015` and `0024`
+without separate room bitmaps. Room-specific graphics and animations
+remain separate from base tileset composition.
+
 The common dungeon key-drop and chest-reveal scripts are compiled from the
 original ROMs into the shared scene interpreter. They use the room object
 catalog for where they run, not room-specific classes. To verify their

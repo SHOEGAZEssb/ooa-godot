@@ -12,6 +12,7 @@ public partial class LayoutView : Node2D
     private ImageTexture? _background;
     private LayoutAddress _address;
     private LayoutAddress? _logicalAddress;
+    private bool _assembledBackground;
     private Game _game;
 
     public override void _Ready()
@@ -702,6 +703,9 @@ public partial class LayoutView : Node2D
             var pack = LayoutPack.Read(layoutBytes, _game);
             var entry = Option(args, "--entry=");
             var logical = Option(args, "--logical-room=");
+            var assembled = args.Contains("--atlas");
+            if (assembled && logical is null)
+                throw new ArgumentException("A tileset atlas requires --logical-room.");
             var physical = Option(args, "--room=");
             if ((entry is not null ? 1 : 0) + (logical is not null ? 1 : 0) + (physical is not null ? 1 : 0) > 1)
                 throw new ArgumentException("Choose only one of --entry, --logical-room, or --room.");
@@ -720,6 +724,19 @@ public partial class LayoutView : Node2D
                         : tilesets.SeasonsRoom(_address.Group, _address.Index, ParseSeason(Option(args, "--season=")));
                     _address = selection.Layout;
                     GD.Print($"LOGICAL_ROOM_OK {_game} {logical} layout={_address} mapping=${selection.Tileset.Mapping:x2}");
+                    if (assembled)
+                    {
+                        var layout = pack.Get(_address);
+                        var key = TilesetAtlas.Key(selection.Tileset);
+                        using var atlasBytes = OpenPack($"{gameName}-atlas-{key}", "orta");
+                        var atlas = TilesetAtlas.Read(atlasBytes, _game, selection.Tileset);
+                        var pixels = atlas.RenderRgb(layout);
+                        using var image = Image.CreateFromData(layout.Width * 16, layout.Height * 16, false, Image.Format.Rgb8, pixels);
+                        _background = ImageTexture.CreateFromImage(image);
+                        _assembledBackground = true;
+                        TextureFilter = TextureFilterEnum.Nearest;
+                        GD.Print($"TILESET_ATLAS_OK {_game} layout={_address} key={key} {Convert.ToHexString(SHA256.HashData(pixels)).ToLowerInvariant()}");
+                    }
                 }
             }
             else
@@ -791,7 +808,7 @@ public partial class LayoutView : Node2D
         if (_layout is not { } layout)
             return;
 
-        var title = _background is null ? "metatile IDs" : "static background";
+        var title = _background is null ? "metatile IDs" : _assembledBackground ? "tileset atlas" : "static background";
         var address = _logicalAddress is { } logical ? $"{logical} → {_address}" : _address.ToString();
         DrawString(ThemeDB.FallbackFont, new Vector2(8, 16), $"{_game} {address} • {title}", fontSize: 12);
         if (_background is not null)
