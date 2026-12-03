@@ -1,14 +1,17 @@
 namespace Oracle.Core;
 
-public enum MakuWarpPhase : byte { Walking, Leaving, Entering }
+public enum MakuWarpPhase : byte { Walking, Leaving, Entering, Scrolling }
 
 /// <summary>Ordinary ground walking and the rescued Ages Maku route's verified warps.</summary>
 public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomCollision lynna,
-    RoomTerrain? townTerrain = null, RoomCollision? path = null)
+    RoomTerrain? townTerrain = null, RoomCollision? path = null, RoomCollision? northPath = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
     public const byte PathRoom = 0x04;
+    public const byte NorthPathRoom = 0x03;
+
+    public static bool IsPathRoom(byte room) => room is PathRoom or NorthPathRoom;
 
     private const byte TownDoor = 0x21;
     private const int ExitFrames = 16;
@@ -18,6 +21,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
     private Warp _warp;
     private int _warpTick;
     private bool _enteredTownDoor;
+    private WalkingPosition _scrollStart;
+    private ScreenEdge _scrollDirection;
+    private byte _scrollDestination;
+    private byte _vramOriginY;
+    private int _scrollTick;
 
     public byte Room { get; private set; } = TreeRoom;
     public WalkingPosition Position { get; private set; } = new(0x5000, 0x6800);
@@ -28,11 +36,18 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
     public bool OnStairs { get; private set; }
     public MakuWarpPhase Phase { get; private set; }
     public int CompletedWarps { get; private set; }
+    public int CompletedScrolls { get; private set; }
+    public byte? ScrollingTo => Phase == MakuWarpPhase.Scrolling ? _scrollDestination : null;
     public WalkingPosition? Respawn { get; private set; }
 
     /// <summary>Advance one gameplay frame, with automatic input during native warp movement.</summary>
     public void Tick(DPad input)
     {
+        if (Phase == MakuWarpPhase.Scrolling)
+        {
+            AdvanceScroll();
+            return;
+        }
         if (Phase != MakuWarpPhase.Walking)
         {
             AdvanceWarp();
@@ -41,13 +56,18 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
 
         Angle = walking.AngleFor(input);
         Facing = (byte)LinkWalkPose.FacingFromAngle(Facing, Angle);
-        if (Room == PathRoom)
+        if (IsPathRoom(Room))
         {
-            var step = MakuPathWalk.Move(walking, path!.Tiles, Position, Angle, out var walls);
+            var roomCollision = Room == PathRoom ? path! : northPath!;
+            var step = MakuPathWalk.Move(walking, roomCollision.Tiles, Position, Angle, out var walls);
             AdjacentWalls = walls;
             Position = step.Position;
             Camera = FollowPathCamera();
-            if (step.Request == ScreenEdge.Down && Position.X < 0x8000)
+            if (Room == PathRoom && step.Request == ScreenEdge.Up && northPath is not null)
+                BeginScroll(NorthPathRoom, ScreenEdge.Up, northPath);
+            else if (Room == NorthPathRoom && step.Request == ScreenEdge.Down)
+                BeginScroll(PathRoom, ScreenEdge.Down, path!);
+            else if (Room == PathRoom && step.Request == ScreenEdge.Down && Position.X < 0x8000)
                 BeginWarp(new(TownRoom, 16, new(0x1800, 0x2800), WalkIn: false));
             return;
         }
@@ -95,6 +115,34 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
 
     private RoomCamera FollowPathCamera() => Camera.Follow(Position, MakuPathWalk.Width, MakuPathWalk.Height);
 
+    private void BeginScroll(byte destination, ScreenEdge direction, RoomCollision collision)
+    {
+        var landing = DungeonScroll.AtTick(Position, DungeonScroll.Duration, direction);
+        if (!GroundWalking.IsOrdinaryGround(landing.Position, collision.Tiles))
+            return;
+
+        _scrollStart = Position;
+        _scrollDirection = direction;
+        _scrollDestination = destination;
+        _scrollTick = 0;
+        Phase = MakuWarpPhase.Scrolling;
+    }
+
+    private void AdvanceScroll()
+    {
+        var frame = DungeonScroll.AtTick(_scrollStart, ++_scrollTick, _scrollDirection, _vramOriginY);
+        Position = frame.Position;
+        Camera = frame.Camera;
+        if (!frame.IsComplete)
+            return;
+
+        _vramOriginY = frame.VramOriginY;
+        Room = _scrollDestination;
+        Respawn = Position;
+        Phase = MakuWarpPhase.Walking;
+        CompletedScrolls++;
+    }
+
     private void BeginWarp(Warp warp)
     {
         _warp = warp;
@@ -123,6 +171,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
         if (_warpTick < 0)
         {
             Room = _warp.Destination;
+            _vramOriginY = 0;
             Position = _warp.Entrance;
             Camera = Room == PathRoom ? RoomCamera.CenterAt(Position, MakuPathWalk.Width, MakuPathWalk.Height) : default;
             AdjacentWalls = 0;

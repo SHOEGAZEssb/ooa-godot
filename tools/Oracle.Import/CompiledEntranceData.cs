@@ -31,6 +31,12 @@ internal static class CompiledEntranceData
                 !rom.AsSpan(0x12f6b, 3).SequenceEqual(new byte[] { 0x48, 0x21, 1 }))
                 throw new InvalidDataException("Ages: unexpected Maku Path doorway records.");
 
+            // The dungeon map (dungeon00Layout, $01:4fce) admits $0403
+            // north of $0404; both use the same tileset assignment.
+            if (rom[0x4fce + 0x1b] != 3 || rom[0x4fce + 0x23] != 4 ||
+                Assigned(4, 3) != Assigned(4, 4))
+                throw new InvalidDataException("Ages: unexpected Maku Path dungeon neighbors.");
+
             // getAdjustedRoomGroup sets bit 1 for the layout-swap room flag.
             // checkMakuTreeSaved adds two to the selected tileset byte.
             var normal = Assigned(0, 0x38);

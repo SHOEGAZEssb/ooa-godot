@@ -48,6 +48,13 @@ public sealed class RoomEntryCatalog
         return new RoomEntry(new LayoutAddress(tileset.LayoutGroup, 4), tileset, 6);
     }
 
+    /// <summary>Resolve the next Maku Path room north of the large entrance.</summary>
+    public RoomEntry MakuPathNorth()
+    {
+        var entry = MakuPath();
+        return new RoomEntry(new LayoutAddress(entry.Layout.Group, 3), entry.Tileset, 7);
+    }
+
     /// <summary>Resolve the first Temple Remains screen at logical address $0014.</summary>
     public RoomEntry TempleRemains(Season season, bool lava)
     {

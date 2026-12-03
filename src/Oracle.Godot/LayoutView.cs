@@ -46,9 +46,11 @@ public partial class LayoutView : Node2D
                 return;
             }
 
-            var checkMaku = args.Contains("--check-maku-crossing");
-            var checkDoorway = args.Contains("--check-maku-doorway");
-            if (checkMaku || checkDoorway || args.Contains("--maku-crossing"))
+            var makuReplay = args.Contains("--check-maku-dungeon") ? MakuReplay.Dungeon
+                : args.Contains("--check-maku-doorway") ? MakuReplay.Doorway
+                : args.Contains("--check-maku-crossing") ? MakuReplay.Tree
+                : MakuReplay.None;
+            if (makuReplay != MakuReplay.None || args.Contains("--maku-crossing"))
             {
                 if (_game != Game.Ages)
                     throw new ArgumentException("The rescued Maku passage is available in Ages only.");
@@ -57,11 +59,13 @@ public partial class LayoutView : Node2D
                 var tree = catalog.MakuPassage(MakuWalk.TreeRoom);
                 var lynna = catalog.MakuPassage(MakuWalk.TownRoom);
                 var path = catalog.MakuPath();
+                var upperPath = catalog.MakuPathNorth();
                 using var walking = OpenPack(gameName, "orwk");
                 using var treeCollision = OpenPack($"ages-collision-{tree.Variant}", "orcl");
                 using var lynnaCollision = OpenPack($"ages-collision-{lynna.Variant}", "orcl");
                 using var townTerrain = OpenPack($"ages-terrain-{lynna.Variant}", "ortr");
                 using var pathCollision = OpenPack($"ages-collision-{path.Variant}", "orcl");
+                using var upperCollision = OpenPack($"ages-collision-{upperPath.Variant}", "orcl");
                 using var sprite = OpenPack(gameName, "orlw");
                 var story = Option(args, "--maku-state=") switch
                 {
@@ -72,7 +76,7 @@ public partial class LayoutView : Node2D
                 using var makuArtwork = OpenPack("ages-maku-tree", "ormk");
                 var walk = new MakuWalk(GroundWalking.Read(walking, _game), RoomCollision.Read(treeCollision, _game, tree),
                     RoomCollision.Read(lynnaCollision, _game, lynna), RoomTerrain.Read(townTerrain, _game, lynna),
-                    RoomCollision.Read(pathCollision, _game, path));
+                    RoomCollision.Read(pathCollision, _game, path), RoomCollision.Read(upperCollision, _game, upperPath));
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 MakuAdvice? advice = null;
                 if (story == 4)
@@ -81,8 +85,8 @@ public partial class LayoutView : Node2D
                     advice = MakuAdvice.Read(adviceBytes);
                 }
                 probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), LoadBackground(gameName, tree),
-                    LoadBackground(gameName, lynna), LoadBackground(gameName, path), MakuTreeArtwork.Read(makuArtwork, story),
-                    advice, checkMaku || checkDoorway, checkDoorway);
+                    LoadBackground(gameName, lynna), LoadBackground(gameName, path), LoadBackground(gameName, upperPath),
+                    MakuTreeArtwork.Read(makuArtwork, story), advice, makuReplay);
                 AddChild(probe);
                 return;
             }

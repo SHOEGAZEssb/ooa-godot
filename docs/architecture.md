@@ -328,3 +328,21 @@ The 840-case native grid tests its exact aperture in both flag states.
 The 321-tick Godot replay covers the three rooms and both legs
 of the doorway. It excludes the original palette and tile-upload
 scheduling during loading. Dungeon actors remain unimplemented.
+
+
+### First large-room scroll
+
+The Maku Path's original dungeon map chooses room `$0403` north of
+`$0404`, not an overworld-coordinate offset. The pinned records share a
+tileset, but the importer captures each room's full background and
+collision separately. The adjacent textures draw 176 pixels apart.
+
+Each direction has four setup ticks, 32 motion ticks and eight finishing
+ticks. The camera moves four pixels per motion tick while Link moves
+half a pixel. At completion Link's local origin moves by 176 pixels,
+and the hardware tilemap's retained origin wraps modulo 256. The tests
+match both 44-tick traces including Link's 8.8 coordinates, the camera,
+the scroll registers and control handoff. The connected Godot replay
+approaches from the Maku Tree and re-enters the dungeon entrance from the
+north. Drawn tilemaps are still static captures: the full native
+per-row graphics upload pipeline and dungeon actors are not ported.

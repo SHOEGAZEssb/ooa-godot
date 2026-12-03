@@ -16,7 +16,7 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols, connected=False, door_grid=False):
+def trace(rom, symbols, connected=False, door_grid=False, scroll=False):
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
     labels.update({name: (0, int(address, 16))
@@ -162,6 +162,45 @@ def trace(rom, symbols, connected=False, door_grid=False):
         run("resetCamera")
         print("Settled-camera origin:", camera().hex())
 
+        if scroll:
+            run("findActiveRoomInDungeonLayout")
+            if read("wDungeonMapPosition") != 0x23:
+                raise RuntimeError("The ROM did not locate the dungeon entrance.")
+            for buttons, source, destination in ((0x40, 4, 3), (0x80, 3, 4)):
+                approach = bytearray()
+                for tick in range(1, 200):
+                    walking(buttons)
+                    if read("wScrollMode") & 4:
+                        approach.extend(position() + camera())
+                        break
+                    run("updateCamera")
+                    approach.extend(position() + camera())
+                else:
+                    raise RuntimeError(f"No native large exit from {source:02x} {position().hex()}")
+                print(f"Approach {source:02x}: {tick} ticks pos={position().hex()} cam={camera().hex()} SHA={sha256(approach).hexdigest()}")
+                run("getNextActiveRoom", "loadScreenMusic", "loadTilesetData")
+                if read("wActiveRoom") != destination:
+                    raise RuntimeError(f"Native next room {read('wActiveRoom'):02x} is unexpected")
+                write("wLoadingRoom", read("wActiveRoom"))
+                write("wScrollMode", 8)
+                run("loadTilesetAndRoomLayout", "loadRoomCollisions", "generateVramTilesWithRoomChanges")
+                collision = labels["wRoomCollisions"][1]
+                print("Collision digest", sha256(bytes(memory[collision:collision+192])).hexdigest())
+                scroll = bytearray()
+                for tick in range(1,110):
+                    transition = read("wScreenTransitionState")
+                    memory[0xffa3] = 0  # isolated calls omit native queue interrupts
+                    run(f"screenTransitionState{transition}")
+                    after = read("wScreenTransitionState")
+                    row = position()+camera()+bytes((read("wGfxRegs2.SCY"),read("wGfxRegs2.SCX"),after,read("wScrollMode")))
+                    scroll.extend(row)
+                    if after == 2:
+                        break
+                else:
+                    raise RuntimeError("Large scroll did not settle.")
+                print(f"Scroll {source:02x}→{destination:02x}: {tick} ticks final={row.hex()} SHA={sha256(scroll).hexdigest()}")
+            return
+
         if connected:
             print("Walk-in position and camera SHA-256:", sha256(entry_camera).hexdigest())
             approach = bytearray()
@@ -237,6 +276,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--connected", action="store_true", help="trace the complete route from the town stairs and back")
     mode.add_argument("--door-grid", action="store_true", help="verify the native door aperture and suppression")
+    mode.add_argument("--scroll", action="store_true", help="trace the large-room north/south scrolls")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -247,7 +287,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols, args.connected, args.door_grid)
+        trace(rom, symbols, args.connected, args.door_grid, args.scroll)
 
 
 if __name__ == "__main__":

@@ -124,6 +124,7 @@ python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/o
 godot --path src/Oracle.Godot -- --game=ages --maku-crossing
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-crossing
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-doorway
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-dungeon
 python3 tests/trace_maku_warp.py /path/to/ages.gbc
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --maku-crossing
 ```
@@ -131,8 +132,9 @@ dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/o
 Walk south from the Maku Tree into Lynna City. From the city arrival, go
 down the central stairs, loop left around the cliff, then walk north into
 its west door to enter Maku Path. Walk south from inside to return to the
-city door; step away before re-entering. These are native warps, not
-ordinary scrolling. The rescued route includes the
+city door; step away before re-entering. Walk north inside the Maku Path
+to scroll into the next dungeon room, then south to return. The town
+door is a warp; the two dungeon rooms use ordinary scrolling. The rescued route includes the
 open barriers, automatic exit and entry walking, and original arrival
 positions. The visible Maku Tree and its flower initialize on entry and
 animate at their native idle timing. The default is story state 4. Walk up to the tree and press Z or controller A
@@ -150,13 +152,14 @@ godot --path src/Oracle.Godot -- --game=ages --maku-path
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-path
 python3 tests/trace_maku_path.py /path/to/ages.gbc --connected
 python3 tests/trace_maku_path.py /path/to/ages.gbc --door-grid
+python3 tests/trace_maku_path.py /path/to/ages.gbc --scroll
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --maku-path
 ```
 
 This start places Link just inside the original Lynna City doorway, in
 room `$0404`. Explore the 240×176 room through the original 160×128 field.
 The same room is connected to the city in `--maku-crossing`.
-Objects, further rooms and dungeon state are outside this slice.
+Only the connected route continues into the northern room. Objects and dungeon state are outside this slice.
 
 ### Walk through three spring Temple Remains rooms
 

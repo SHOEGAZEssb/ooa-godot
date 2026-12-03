@@ -207,6 +207,102 @@ if (flags.Contains("--maku-path"))
             route.Tick(DPad.Up);
         Equal(MakuWarpPhase.Leaving, route.Phase);
     }));
+    checks.Add(("The next large Maku Path room matches the native loader and all four PPU viewports", () =>
+    {
+        var north = catalog.MakuPathNorth();
+        CheckEntry(north, new(4, 3), "2008006040200410");
+        using var collision = File.OpenRead(Path.Combine(directory, "ages-collision-7.orcl"));
+        using var background = File.OpenRead(Path.Combine(directory, "ages-bg-7.orbg"));
+        var rgb = RoomBackground.Read(background, Game.Ages, north).RenderRgb();
+        Equal("ca35194608fbe730fec92ea8c8ed8b771d7f1a486042382d27fc3878295db01e",
+            Convert.ToHexString(SHA256.HashData(rgb)).ToLowerInvariant());
+        Equal("e46d31381d618d44b0fe74951713bf43ba2d9486cf6719820d1ade42cd7d51da",
+            Convert.ToHexString(SHA256.HashData(RoomCollision.Read(collision, Game.Ages, north).Tiles)).ToLowerInvariant());
+    }));
+    checks.Add(("Both large-room dungeon scrolls match native camera registers and 8.8 coordinates", () =>
+    {
+        byte vramOriginY = 0;
+        foreach (var (position, direction, digest) in new[]
+        {
+            (new WalkingPosition(0x7800, 0x0600), ScreenEdge.Up,
+                "3bb4ff0746e3dd4372c950e07a79a0c75702837ba123677761b7130f16032ffc"),
+            (new WalkingPosition(0x7800, 0xa900), ScreenEdge.Down,
+                "1eadbeac9acf61dd507d125bd18c63d908edc4c7a5542c2355272efd5fe7b13b"),
+        })
+        {
+            using var trace = new MemoryStream();
+            using var writer = new BinaryWriter(trace);
+            for (var tick = 1; tick <= DungeonScroll.Duration; tick++)
+            {
+                var frame = DungeonScroll.AtTick(position, tick, direction, vramOriginY);
+                writer.Write(frame.Position.Y);
+                writer.Write(frame.Position.X);
+                writer.Write(unchecked((byte)frame.Camera.X));
+                writer.Write(unchecked((byte)frame.Camera.Y));
+                writer.Write(frame.Scy);
+                writer.Write(unchecked((byte)frame.Camera.X));
+                writer.Write(frame.State);
+                writer.Write(frame.ScrollMode);
+                if (frame.IsComplete)
+                    vramOriginY = frame.VramOriginY;
+            }
+            CheckTrace(trace, digest);
+        }
+    }));
+    checks.Add(("Link can walk north into the next Maku Path room and back south", () =>
+    {
+        RoomCollision CollisionFor(RoomEntry room)
+        {
+            using var pack = File.OpenRead(Path.Combine(directory, $"ages-collision-{room.Variant}.orcl"));
+            return RoomCollision.Read(pack, Game.Ages, room);
+        }
+
+        var town = catalog.MakuPassage(MakuWalk.TownRoom);
+        using var terrain = File.OpenRead(Path.Combine(directory, $"ages-terrain-{town.Variant}.ortr"));
+        using var walking = File.OpenRead(Path.Combine(directory, "ages.orwk"));
+        var route = new MakuWalk(GroundWalking.Read(walking, Game.Ages),
+            CollisionFor(catalog.MakuPassage(MakuWalk.TreeRoom)), CollisionFor(town),
+            RoomTerrain.Read(terrain, Game.Ages, town), CollisionFor(entry), CollisionFor(catalog.MakuPathNorth()));
+        foreach (var (button, duration) in new[]
+        {
+            (DPad.Down, 64), (DPad.Down, 90), (DPad.Left, 56), (DPad.Up, 42), (DPad.None, 30)
+        })
+        for (var tick = 0; tick < duration; tick++)
+            route.Tick(button);
+
+        void Approach(DPad button, int ticks, string hash)
+        {
+            using var trace = new MemoryStream();
+            using var writer = new BinaryWriter(trace);
+            for (var tick = 0; tick < ticks; tick++)
+            {
+                route.Tick(button);
+                writer.Write(route.Position.Y);
+                writer.Write(route.Position.X);
+                writer.Write((byte)route.Camera.X);
+                writer.Write((byte)route.Camera.Y);
+            }
+            Equal(MakuWarpPhase.Scrolling, route.Phase);
+            CheckTrace(trace, hash);
+        }
+
+        Approach(DPad.Up, 144, "a50ade26f9d9faa91b00bd165de28bd9798a5315e79241dd2d6f0ab8ec60df97");
+        Equal<byte?>(MakuWalk.NorthPathRoom, route.ScrollingTo);
+        for (var tick = 0; tick < DungeonScroll.Duration; tick++)
+            route.Tick(DPad.Down);
+        Equal(MakuWalk.NorthPathRoom, route.Room);
+        Equal(new WalkingPosition(0x7800, 0xa600), route.Position);
+        Equal(new RoomCamera(40, 48), route.Camera);
+
+        Approach(DPad.Down, 4, "05ef5066de4beb75ede67a2429702dd8fec96c06f8f6e17bc1f89054cdd40b92");
+        Equal<byte?>(MakuWalk.PathRoom, route.ScrollingTo);
+        for (var tick = 0; tick < DungeonScroll.Duration; tick++)
+            route.Tick(DPad.Up);
+        Equal(MakuWalk.PathRoom, route.Room);
+        Equal(new WalkingPosition(0x7800, 0x0900), route.Position);
+        Equal(new RoomCamera(40, 0), route.Camera);
+        Equal(2, route.CompletedScrolls);
+    }));
 }
 
 if (flags.Contains("--maku-crossing"))
