@@ -32,6 +32,9 @@ def capture(rom, symbols, scene):
         "rescue-thanks": (0x38, 1, 9, 0xd3, None),
         "rescue-farewell": (0x38, 1, 9, 0xd6, None),
         "rescue-departure": (0x38, 1, 9, 0xd4, None),
+        "rescue-opening-taunt": (0x38, 1, 0x16, 0x02, None),
+        "rescue-opening-plea": (0x38, 1, 9, 0xd0, None),
+        "rescue-opening-challenge": (0x38, 1, 0x16, 0x03, None),
     }[scene]
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
@@ -374,7 +377,7 @@ def capture(rom, symbols, scene):
         elif scene == "saved-sprout":
             reward = saved_sprout_interaction()
         elif scene.startswith("rescue-"):
-            run(("showText", 0x0500 | text_low))
+            run(("showText", (text_high - 4) << 8 | text_low))
         elif scene in ("title", "past-title"):
             snapshot = BytesIO()
             emulator.save_state(snapshot)
@@ -488,6 +491,7 @@ def main():
     parser.add_argument("--rescue-battle-only", action="store_true")
     parser.add_argument("--rescue-gate-only", action="store_true")
     parser.add_argument("--rescue-exit-only", action="store_true")
+    parser.add_argument("--rescue-intro-only", action="store_true")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -503,7 +507,12 @@ def main():
                             ("rupees", "ages-maku-rupee"), ("small-key", "ages-small-key"), ("heart-piece", "ages-heart-piece"), ("saved-sprout", "ages-saved-sprout"),
                             ("rescue-warning", "ages-rescue-warning"), ("rescue-clear", "ages-rescue-clear"),
                             ("rescue-thanks", "ages-rescue-thanks"), ("rescue-farewell", "ages-rescue-farewell"),
-                            ("rescue-departure", "ages-rescue-departure")):
+                            ("rescue-departure", "ages-rescue-departure"),
+                            ("rescue-opening-taunt", "ages-rescue-opening-taunt"),
+                            ("rescue-opening-plea", "ages-rescue-opening-plea"),
+                            ("rescue-opening-challenge", "ages-rescue-opening-challenge")):
+            if args.rescue_intro_only and not scene.startswith("rescue-opening-"):
+                continue
             if args.rescue_exit_only and scene != "rescue-departure":
                 continue
             if args.rescue_gate_only and scene not in ("rescue-thanks", "rescue-farewell"):

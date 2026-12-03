@@ -742,6 +742,8 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         handoff(7, 0x1d, 1, 0x38, 4, 1, 2, 0x52, "be583e28", False)
         if masked_moblin:
             snapshot = state_snapshot()
+            rescue_opening(pressure_proof, capture_sprite)
+            restore(snapshot)
             masked_moblin_route(pressure_proof, capture_sprite)
             restore(snapshot)
         if south_gate:
@@ -766,6 +768,89 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         temporary.write_bytes(b"ORPT\x01" + records)
         temporary.replace(target)
 
+
+    def rescue_opening(pressure_proof, capture_sprite):
+        # The connected approach is reused, then the native loader admits
+        # the same Sprout object in its unsaved story state.
+        write("wMakuTreeState", 1)
+        globals_at = labels["wGlobalFlags"][1]
+        memory[globals_at + 2] &= ~4
+        write("wcc05", 3)
+        write("wScrollMode", 1)
+        run("setObjectsEnabledTo2", "clearObjectsWithEnabled2", "initializeRoom")
+        write("wScrollMode", 1)
+        scene = 0xcfc0
+        layout = labels["wRoomLayout"][1]
+        collision = labels["wRoomCollisions"][1]
+        trace = bytearray()
+        poses = []
+        pose_indices = {}
+        events = []
+        tile_patch = None
+        for tick in range(1, 382):
+            if read("wTextIsActive"):
+                write("wTextIsActive", 0)
+            memory[0xffa3] = 0
+            write("hVBlankFunctionQueueTail", 0)
+            key = 0x40 if memory[scene] == 5 else 0
+            write("wKeysPressed", key)
+            write("wFrameCounter", tick & 255)
+            # Each caller shares the actual object state. Run the calls
+            # separately to keep the harness out of the enlarged scene stack.
+            for routine in ("updateSpecialObjects", "updateItems", "setEnemyTargetToLinkPosition", "updateEnemies",
+                            "updateInteractions", "updateParts", "loadLinkAndCompanionAnimationFrame", "updateChangedTileQueue",
+                            "updateItemsPost", "checkEnemyAndPartCollisionsIfTextInactive", "updateCamera"):
+                run(routine)
+            if read("hVBlankFunctionQueueTail"):
+                run("runVBlankFunctions")
+            if tick == 66:
+                snapshot = state_snapshot()
+                palette = labels["w2TilesetBgPalettes"][1]
+                memory[0xff68] = 0x80
+                for value in memory[2, palette:palette+64]:
+                    memory[0xff69] = value
+                memory[0xff42], memory[0xff43], memory[0xff40] = 0, 0, 0x81
+                emulator.tick(3, True)
+                tile_patch = emulator.screen.ndarray[80:96, 32:48, :3].tobytes()
+                restore(snapshot)
+            text = (read("wTextIndexH") - 4) * 256 + read("wTextIndexL") if read("wTextIsActive") else 0
+            if text:
+                events.append((tick, text))
+            trace.extend(bytes((key,)) + position() + bytes((memory[1, LINK+8], memory[scene],
+                         int(bool(read("wDisabledObjects"))), read("wDisableScreenTransitions"),
+                         read("wNumEnemies"), memory[layout+0x52], memory[collision+0x52])) + text.to_bytes(2, "little"))
+            for obj, subtype in ((0x88, 1), (0x96, 0), (0x96, 1), (5, 0)):
+                slot = next((p for p in range(0xd240,0xe000,0x100) if memory[1,p] and
+                             memory[1,p+1] == obj and memory[1,p+2] == subtype), None)
+                raw = bytes(memory[1,slot:slot+0x40]) if slot is not None else bytes(0x40)
+                pose = 0xff
+                if raw[0x1a] & 0x80:
+                    marker = (obj, *raw[0x1c:0x20])
+                    if marker not in pose_indices:
+                        image = capture_sprite(slot)
+                        if image not in poses:
+                            poses.append(image)
+                        pose_indices[marker] = poses.index(image)
+                    pose = pose_indices[marker]
+                trace.extend(bytes((int(bool(raw[0])), raw[8])) + raw[10:16] + bytes((pose,)))
+        if events != [(125, 0x1202), (215, 0x05d0), (337, 0x1203)] or (
+                read("wNumEnemies") != 2 or read("wDisabledObjects") != 0 or position() != bytes.fromhex("be493e28")):
+            raise RuntimeError(f"The original unsaved rescue opening changed: {events}.")
+        artwork = b"".join(poses)
+        trace_digest, art_digest = sha256(trace).hexdigest(), sha256(artwork).hexdigest()
+        if (trace_digest != "be01203d40771e92fcf9be88a17dfb84b1dae762948487fa320cac795d5361ae" or
+                art_digest != "d23d90f2337370e1bed21999fb46900892d4214ae3a697f9b5ebb41454d4af7c"):
+            raise RuntimeError(f"The original rescue opening trace or artwork changed: {trace_digest}, {art_digest}.")
+        print("Native rescue opening SHA-256:", trace_digest)
+        print("Native opening artwork:", len(poses), art_digest)
+        tile_digest = sha256(tile_patch).hexdigest()
+        if tile_digest != "7f21b78432f7a0745d7adeaa3e2641af54f6ce36ad2dd811ae3ed05893a4f1b8":
+            raise RuntimeError(f"The original rescue opening tile patch changed: {tile_digest}.")
+        print("Native opening tile patch:", tile_digest)
+        target = pressure_proof.with_name("ages-rescue-opening.orri")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(b"ORRI\x02" + bytes((len(poses),)) + tile_patch + artwork + trace)
+        temporary.replace(target)
 
     def masked_moblin_route(pressure_proof, capture_sprite):
         # The real script converts the two placed cutscene objects at

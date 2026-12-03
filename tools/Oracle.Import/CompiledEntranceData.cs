@@ -124,7 +124,17 @@ internal static class CompiledEntranceData
                 throw new InvalidDataException("Ages: unexpected rescue departure script or bounds check.");
             var departure = new RoomDepartureRecipe((ushort)(departureScript[11] << 8 | departureScript[12]),
                 departureProbe[9], departureProbe[2], departureProbe[11], departureProbe[4]);
-            var rescueEncounter = new ScriptedEncounter(1, 0x38, rescueActors, rescueDialogue, rescueAftermath, departure);
+            var openingCode = rom.AsSpan(0x56be7, 46);
+            var sproutProducer = rom.AsSpan(0x337aa, 15);
+            var jumpCode = rom.AsSpan(0x55191, 15);
+            if (!openingCode.SequenceEqual(Convert.FromHexString("bde0b20c9191cc01e0846bf88405005828f1e752f991c0cf01d5c0cf02f6981202f691c0cf03d5c0cf04f69805d0")) ||
+                !sproutProducer.SequenceEqual(Convert.FromHexString("b512d177846b0440508f028d0808d5")) ||
+                !jumpCode.SequenceEqual(Convert.FromHexString("622e5436002336fe3e53c3980c0e30")))
+                throw new InvalidDataException("Ages: unexpected rescue opening or jump script.");
+            var opening = new EncounterOpeningRecipe(new(0x5000, 0x2800), new((ushort)(openingCode[16] << 8), (ushort)(openingCode[15] << 8)),
+                60, 4, openingCode[19], openingCode[20], 0, unchecked((short)(jumpCode[7] << 8 | jumpCode[4])),
+                jumpCode[14], (ushort)(openingCode[31] << 8 | openingCode[32]), (ushort)(openingCode[44] << 8 | openingCode[45]));
+            var rescueEncounter = new ScriptedEncounter(1, 0x38, rescueActors, rescueDialogue, rescueAftermath, departure, opening);
 
             // The dungeon00Layout column (pinned $01:4fce) admits the
             // four rooms of the rescued route, sharing one tileset.

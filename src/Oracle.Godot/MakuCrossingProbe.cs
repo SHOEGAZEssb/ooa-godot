@@ -71,7 +71,7 @@ public partial class MakuCrossingProbe : Node2D
     private Texture2D[]? _archerPoses;
     private ushort _archerSeed;
     private int _archerFrames;
-    private bool PlayingArcherRoute => _treeReplay?.AtFirstDestination == true && _archerCapture is not null && _archerFrames < ArcherDuration;
+    private bool PlayingArcherRoute => _treeReplay?.AtFirstDestination == true && _archerCapture is not null && _openingReplay is null && _archerFrames < ArcherDuration;
     private bool ArcherSword => _replay == MakuReplay.PastMoblinSword;
     private EnemyArrowCapture? _arrows;
     private Texture2D[]? _arrowPoses;
@@ -79,12 +79,16 @@ public partial class MakuCrossingProbe : Node2D
     private EncounterDialogueCapture? _battleReplay;
     private EncounterAftermathCapture? _aftermathReplay;
     private RoomDepartureCapture? _departureReplay;
+    private EncounterOpeningCapture? _openingReplay;
+    private Texture2D[]? _openingPoses;
+    private Texture2D? _openingPatch;
+    private bool PlayingOpening => _treeReplay?.AtFirstDestination == true && _openingReplay is { Complete: false };
     private bool PlayingDeparture => _departureReplay is { Complete: false } && _aftermathReplay?.Complete == true;
     private IReadOnlyDictionary<ushort, NativeTextbox>? _battleText;
     private NativeTextbox? _activeBattleText;
     private byte ArcherInput => _battleReplay?.Input(_archerFrames) ?? (_arrowScenario >= 0 ? _arrows!.Input(_arrowScenario, _archerFrames) :
         ArcherSword ? _archerCapture!.SwordInput(_archerFrames) : (byte)0);
-    private int ArcherDuration => _battleReplay is not null ? EncounterDialogueCapture.FightFrames : _arrowScenario >= 0 ? EnemyArrowCapture.Frames : ArcherSword ? CardinalArcherCapture.SwordFrames : CardinalArcherCapture.Frames;
+    private int ArcherDuration => _openingReplay is not null ? EncounterOpeningCapture.Frames : _battleReplay is not null ? EncounterDialogueCapture.FightFrames : _arrowScenario >= 0 ? EnemyArrowCapture.Frames : ArcherSword ? CardinalArcherCapture.SwordFrames : CardinalArcherCapture.Frames;
     private TileSequenceReplay? _tileReplay;
     private Texture2D[][]? _tileReplayArt;
     private bool PlayingTileSequence => _replay == MakuReplay.PastSouthGate && _treeReplay?.AtFirstDestination == true && _tileReplay is not null;
@@ -133,7 +137,7 @@ public partial class MakuCrossingProbe : Node2D
         RupeeRewardCapture? rewardArt = null, ConnectedRupeeReplay? connectedRupees = null, NorthSwitchReplay? northSwitch = null, StalfosCapture? stalfos = null, StalfosEastReplay? stalfosEast = null,
         GroundTreasureReplay? heartReplay = null, GroundTreasureArtwork? heartArt = null, NativeTextbox? heartText = null, TileWarpReplay? treeReplay = null, NpcDialogue? roomNpc = null, NpcIdleArtwork? npcArt = null, NpcTalkReplay? npcReplay = null, TileSequenceReplay? tileReplay = null, CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, int arrowScenario = -1, EncounterDialogueCapture? battleReplay = null,
         IReadOnlyDictionary<ushort, NativeTextbox>? battleText = null, EncounterAftermathCapture? aftermathReplay = null,
-        RoomDepartureCapture? departureReplay = null)
+        RoomDepartureCapture? departureReplay = null, EncounterOpeningCapture? openingReplay = null)
     {
         (_walk, _rooms, _replay) = (walk, rooms, replay);
         _advice = advice;
@@ -154,6 +158,13 @@ public partial class MakuCrossingProbe : Node2D
         _arrows = arrows;
         _arrowScenario = arrowScenario;
         (_battleReplay, _battleText, _aftermathReplay, _departureReplay) = (battleReplay, battleText, aftermathReplay, departureReplay);
+        _openingReplay = openingReplay;
+        if (openingReplay is not null)
+        {
+            _openingPatch = Texture(openingReplay.TilePatch.ToArray(), 16, Image.Format.Rgb8);
+            _openingPoses = Enumerable.Range(0, openingReplay.PoseCount)
+                .Select(pose => Texture(openingReplay.Pose(pose).ToArray(), EncounterOpeningCapture.Size, Image.Format.Rgba8)).ToArray();
+        }
         _arrowPoses = arrows is null ? null : Enumerable.Range(0, EnemyArrowCapture.PoseCount)
             .Select(pose => Texture(arrows.PosePixels(pose), EnemyArrowCapture.Size, Image.Format.Rgba8)).ToArray();
 
@@ -269,6 +280,13 @@ public partial class MakuCrossingProbe : Node2D
         {
             var directionPressed = Directions.Any(direction => Input.IsActionJustPressed(direction.Action));
             var battleText = ReferenceEquals(activeText, _activeBattleText);
+            if (battleText && _stayOpen && _openingReplay is not null && _walk.Opening?.State == 2 && activeText.AwaitsInput)
+            {
+                GD.Print("NATIVE_RESCUE_INTRO_ON_SCREEN");
+                QueueRedraw();
+                SetPhysicsProcess(false);
+                return;
+            }
             if (battleText && _stayOpen && _departureReplay is not null && _walk.Departure?.Text is not null && activeText.AwaitsInput)
             {
                 GD.Print("NATIVE_RESCUE_EXIT_ON_SCREEN");
@@ -407,6 +425,7 @@ public partial class MakuCrossingProbe : Node2D
             var next = (_walk.Phase, _walk.Room) switch
             {
                 (not MakuWarpPhase.Walking, _) => DPad.None,
+                _ when PlayingOpening => _openingReplay!.Direction,
                 _ when PlayingArcherRoute => (DPad)(ArcherInput & 0xf0),
                 _ when PlayingDeparture => _departureReplay!.Direction,
                 _ when PlayingTileSequence => _tileReplay!.Direction,
@@ -506,6 +525,12 @@ public partial class MakuCrossingProbe : Node2D
         if (_replay == MakuReplay.PastKeeseSword && !_testedSword &&
             _walk.FlyingEnemies?.Actors[0].State == 8)
             swing = _testedSword = true;
+        if (PlayingOpening && _walk.Opening is null && !_walk.TryStartOpening(storyState: 1, alreadySaved: false))
+        {
+            GD.PushError("Could not start the unsaved Sprout opening.");
+            GetTree().Quit(1);
+            return;
+        }
         if (PlayingArcherRoute && _archerFrames == 0)
         {
             _archerSeed = _walk.RoomRandomState;
@@ -538,7 +563,18 @@ public partial class MakuCrossingProbe : Node2D
         {
             try
             {
-                if (PlayingArcherRoute)
+                if (PlayingOpening)
+                {
+                    _openingReplay!.VerifyTick(_walk);
+                    if (_openingReplay.Complete)
+                    {
+                        if (_ticks != routeBudget || _walk.Opening?.ReadyToApproach != true)
+                            throw new InvalidDataException("The native opening did not release movement and allow the approach on time.");
+                        GD.Print($"NATIVE_RESCUE_INTRO_OK tick={_ticks}");
+                        GetTree().Quit();
+                    }
+                }
+                else if (PlayingArcherRoute)
                 {
                     if (_battleReplay is not null)
                         _battleReplay.VerifyFight(_archerFrames, _walk);
@@ -1333,6 +1369,21 @@ public partial class MakuCrossingProbe : Node2D
             }
 
             void Patch(int index, int tile) => DrawMetatilePatch(patches[index], tile, Vector2.Zero);
+        }
+        if (_walk.Opening is { } opening && _openingPoses is { } openingArt)
+        {
+            if (opening.PatchPublished && _openingPatch is { } patch)
+                DrawMetatilePatch(patch, opening.Recipe.Tile, Vector2.Zero);
+            DrawCutscene(opening.Npc);
+            DrawCutscene(opening.RightActor);
+            DrawCutscene(opening.LeftActor);
+            DrawCutscene(opening.Effect);
+
+            void DrawCutscene(CutsceneSprite sprite)
+            {
+                if (sprite.Pose is { } pose)
+                    DrawActor(openingArt[pose], sprite.Position, sprite.Z >> 8);
+            }
         }
         if (_archerPoses is { } archerArt)
             foreach (var actor in _walk.Archers)

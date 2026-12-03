@@ -760,3 +760,15 @@ room loader then take Link into past Lynna Village. The ORRE proof
 covers all 112 gameplay updates from the aftermath to arrival, including
 the locked approach, textbox request, and the original walk-off and
 walk-in.
+
+
+### Unsaved encounter opening
+
+The opening fixture starts after the original staircase arrival.
+The unsaved story state admits the Sprout and both Moblin actors.
+The encounter opening composes the shared reveal puff, room tile
+publication, native fixed-point hop, and native textbox system.
+The proof checks 248 gameplay updates through both scripted hops,
+the first two original lines, and the first player step after the
+movement lock lifts. The later approach trigger and transition from
+cutscene actors to live enemies are not yet connected.

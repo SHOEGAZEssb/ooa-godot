@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 26;
+    private const byte Version = 27;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -440,6 +440,19 @@ public sealed class RoomEntryCatalog
                 writer.Write(departure.Text);
                 writer.Write(new[] { departure.Left, departure.Top, departure.Width, departure.Height });
             }
+            writer.Write(encounter.Opening is not null);
+            if (encounter.Opening is { } opening)
+            {
+                writer.Write(opening.Npc.X);
+                writer.Write(opening.Npc.Y);
+                writer.Write(opening.Puff.X);
+                writer.Write(opening.Puff.Y);
+                writer.Write(new[] { opening.PuffDelay, opening.PatchDelay, opening.Tile, opening.Replacement,
+                    opening.Collision, opening.Gravity });
+                writer.Write(opening.JumpVelocity);
+                writer.Write(opening.FirstLine);
+                writer.Write(opening.SecondLine);
+            }
         }
     }
 
@@ -740,7 +753,24 @@ public sealed class RoomEntryCatalog
                     throw new InvalidDataException("Invalid departure dialogue bounds.");
                 departure = new(text, bounds[0], bounds[1], bounds[2], bounds[3]);
             }
-            encounters[index] = new(row[0], row[1], actors, dialogue, aftermath, departure);
+            var hasOpening = reader.ReadByte();
+            if (hasOpening > 1)
+                throw new InvalidDataException("Invalid encounter opening marker.");
+            EncounterOpeningRecipe? opening = null;
+            if (hasOpening == 1)
+            {
+                var npc = new WalkingPosition(reader.ReadUInt16(), reader.ReadUInt16());
+                var puff = new WalkingPosition(reader.ReadUInt16(), reader.ReadUInt16());
+                var settings = reader.ReadBytes(6);
+                if (settings.Length != 6 || settings[0] == 0 || settings[1] == 0 || settings[5] == 0)
+                    throw new InvalidDataException("Invalid encounter opening timing.");
+                var jump = reader.ReadInt16();
+                if (jump >= 0)
+                    throw new InvalidDataException("An encounter hop must begin upward.");
+                opening = new(npc, puff, settings[0], settings[1], settings[2], settings[3], settings[4],
+                    jump, settings[5], reader.ReadUInt16(), reader.ReadUInt16());
+            }
+            encounters[index] = new(row[0], row[1], actors, dialogue, aftermath, departure, opening);
         }
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");

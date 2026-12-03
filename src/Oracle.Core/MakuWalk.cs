@@ -147,14 +147,17 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public EncounterDialogue? BattleDialogue { get; private set; }
     public EncounterAftermath? Aftermath { get; private set; }
     public RoomDepartureDialogue? Departure { get; private set; }
-    public bool TransitionsLocked => Departure?.BlocksTransitions == true;
+    public EncounterOpening? Opening { get; private set; }
+    public bool TransitionsLocked => Opening is not null || Departure?.BlocksTransitions == true;
     public byte PastTreeState { get; private set; }
     public byte PastAdviceText { get; private set; }
-    public ushort? EncounterText => BattleDialogue?.Text ?? Aftermath?.Text ?? Departure?.Text;
+    public ushort? EncounterText => Opening?.Text ?? BattleDialogue?.Text ?? Aftermath?.Text ?? Departure?.Text;
 
     public void CloseEncounterText()
     {
-        if (BattleDialogue?.Text is not null)
+        if (Opening?.Text is not null)
+            Opening.CloseText();
+        else if (BattleDialogue?.Text is not null)
             BattleDialogue.CloseText();
         else if (Aftermath?.Text is not null)
             Aftermath.CloseText();
@@ -163,6 +166,20 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     }
 
     public int ActiveArchers => Archers.Count(actor => actor.Defeat.CountsAsEnemy);
+
+    public bool TryStartOpening(byte storyState, bool alreadySaved)
+    {
+        if (alreadySaved || storyState is not (1 or 2) ||
+            Phase != MakuWarpPhase.Walking || Opening is not null || Archers.Count != 0 ||
+            encounter?.Invoke(RoomGroup, Room) is not { Opening: { } recipe, Actors: [var right, var left] } ||
+            CollisionForCurrentRoom() is not { } collision)
+            return false;
+        PastTreeState = storyState;
+        _visitTiles ??= new RoomTileState(collision);
+        Opening = new EncounterOpening(recipe, right.Position, left.Position);
+        Restrictions = LinkRestrictions.Movement | LinkRestrictions.Sword;
+        return true;
+    }
 
     public bool TryStartEncounter(bool enableDialogue = true, bool enableAftermath = true)
     {
@@ -218,6 +235,16 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         }
         if (RoomTreasure?.TextRequested == true || EncounterText is not null)
             return;
+        if (Opening is { ReadyToApproach: false } intro)
+        {
+            var wasPatched = intro.PatchPublished;
+            intro.Tick();
+            if (!wasPatched && intro.PatchPublished)
+                _visitTiles!.Replace(intro.Recipe.Tile, intro.Recipe.Replacement, intro.Recipe.Collision);
+            Restrictions = intro.ReadyToApproach ? LinkRestrictions.None : LinkRestrictions.Movement | LinkRestrictions.Sword;
+            Angle = 0xff;
+            return;
+        }
         if (Chest is { BlocksControl: true } opening)
         {
             Angle = 0xff;
@@ -796,6 +823,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         BattleDialogue = null;
         Aftermath = null;
         Departure = null;
+        Opening = null;
         _projectiles.Clear();
         PendingActors = [];
         _blockGate = null;
