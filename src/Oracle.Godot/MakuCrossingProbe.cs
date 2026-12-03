@@ -86,6 +86,7 @@ public partial class MakuCrossingProbe : Node2D
     private Texture2D[]? _observerPoses;
     private bool _showcaseObserver;
     private bool _showcaseFarewell;
+    private bool _showcaseGate;
     private RoomRevisitCapture? _revisitReplay;
     private bool PlayingRevisit => _continuousReplay?.Complete == true && _revisitReplay is { Complete: false };
     private bool PlayingContinuous => _openingReplay?.Complete == true && _continuousReplay is { Complete: false };
@@ -147,7 +148,7 @@ public partial class MakuCrossingProbe : Node2D
         GroundTreasureReplay? heartReplay = null, GroundTreasureArtwork? heartArt = null, NativeTextbox? heartText = null, TileWarpReplay? treeReplay = null, NpcDialogue? roomNpc = null, NpcIdleArtwork? npcArt = null, NpcTalkReplay? npcReplay = null, TileSequenceReplay? tileReplay = null, CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, int arrowScenario = -1, EncounterDialogueCapture? battleReplay = null,
         IReadOnlyDictionary<ushort, NativeTextbox>? battleText = null, EncounterAftermathCapture? aftermathReplay = null,
         RoomDepartureCapture? departureReplay = null, EncounterOpeningCapture? openingCapture = null, bool playableRescue = false, ContinuousRescueCapture? continuousReplay = null,
-        RoomRevisitCapture? revisitReplay = null, EncounterObserverCapture? observerReplay = null, bool showcaseObserver = false, bool showcaseFarewell = false)
+        RoomRevisitCapture? revisitReplay = null, EncounterObserverCapture? observerReplay = null, bool showcaseObserver = false, bool showcaseFarewell = false, bool showcaseGate = false)
     {
         (_walk, _rooms, _replay) = (walk, rooms, replay);
         _advice = advice;
@@ -175,6 +176,7 @@ public partial class MakuCrossingProbe : Node2D
         _observerReplay = observerReplay;
         _showcaseObserver = showcaseObserver;
         _showcaseFarewell = showcaseFarewell;
+        _showcaseGate = showcaseGate;
         if (observerReplay is not null)
             _observerPoses = Enumerable.Range(0, EncounterObserverCapture.PoseCount)
                 .Select(pose => Texture(observerReplay.PosePixels(pose), EncounterObserverCapture.Size, Image.Format.Rgba8)).ToArray();
@@ -660,6 +662,13 @@ public partial class MakuCrossingProbe : Node2D
                 {
                     _continuousReplay!.VerifyTick(_walk);
                     _observerReplay?.VerifyTick(_walk.Observer);
+                    if (_showcaseGate && _walk.TileSequence?.Complete == true && _walk.Aftermath is { Complete: false } &&
+                        _walk.Observer is not null && _observerPoses is not null)
+                    {
+                        GD.Print("NATIVE_RESCUE_GATE_ON_SCREEN");
+                        QueueRedraw();
+                        SetPhysicsProcess(false);
+                    }
                     if (_continuousReplay.Complete)
                     {
                         if (_ticks != expectedTicks + ContinuousRescueCapture.Frames)
@@ -1580,6 +1589,7 @@ public partial class MakuCrossingProbe : Node2D
             MakuWarpPhase.Scrolling => "Crossing the dungeon room",
             _ when tree && _advice is not null => "Z to talk • South to Lynna City",
             _ when _walk.TileSequence is { Complete: false } => "The southern gate opens",
+            _ when _walk.TileSequence is { Complete: true } && tree && _walk.IsPast => "The southern gate is open",
             _ when _continuousReplay?.Complete == true => "Arrived in past Lynna Village",
             _ when _battleReplay is not null => "Rescue battle dialogue",
             _ when _arrowScenario == 2 => "Enemy arrow deflection",
@@ -1588,7 +1598,7 @@ public partial class MakuCrossingProbe : Node2D
             _ when _playableRescue && _walk.Opening is not null => "Maku Sprout rescue",
             _ when _playableRescue && _walk.ActiveArchers > 0 => "Z: Sword • Defeat the Moblins",
             _ when _playableRescue && tree => "Head south to Lynna Village",
-            _ when _walk.Archers.Count != 0 => "Masked Moblin movement preview",
+            _ when _walk.ActiveArchers != 0 => "Masked Moblin movement preview",
             _ when tree && _walk.IsPast => "The stair leads back to Maku Road",
             _ when tree => "Walk south to Lynna City",
             _ when _walk.IsPast && _walk.Room == MakuWalk.PastPathRoom => "North: Maku Road • South: Lynna Village",

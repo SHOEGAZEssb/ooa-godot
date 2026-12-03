@@ -79,7 +79,7 @@ internal static class CompiledEntranceData
             var adviceText = (ushort)(0x0500 | adviceState[1]);
             var presentAdvice = new NpcTalkPlacement(0, presentTree[0], presentTreeObjects[3], presentTreeObjects[4],
                 adviceMode[5], adviceMode[6], adviceText, Script: new SceneProgram(
-                    new(SceneOp.PublishMapAdvice, Value: adviceState[1]), new(SceneOp.ShowText, Value: adviceText), new(SceneOp.End)));
+                    new(SceneOp.ApplyEffect, Value: adviceState[1], Effect: SceneEffect.SetPresentMapAdvice), new(SceneOp.ShowText, Value: adviceText), new(SceneOp.End)));
 
             // The saved Sprout enters the ordinary animation/radii/dialogue script
             // after the rescue predicate has already been satisfied.
@@ -152,9 +152,30 @@ internal static class CompiledEntranceData
             for (var index = 0; index < waypoints.Length; index++)
                 waypoints[index] = new(rescuePath[index * 2] == 1, rescuePath[index * 2 + 1]);
             // Compact waits and dispatch yields still elapse when sound is absent.
-            var rescueAftermath = new EncounterAftermathRecipe(30, 3 * (20 + 1) + 30, waypoints, 30 + 1,
-                (ushort)(rescueEnd[26] << 8 | rescueEnd[27]), 30, rescueEnd[35], 40,
-                (ushort)(rescueEnd[45] << 8 | rescueEnd[46]), rescueEnd[43], rescueEnd[52]);
+            var rescueAftermath = new EncounterAftermathRecipe(waypoints, new SceneProgram(
+                new(SceneOp.AwaitSignal, Signal: SceneSignal.EncounterFinished),
+                new(SceneOp.WaitFrames, Value: 29),
+                new(SceneOp.ApplyEffect, Value: 1, Effect: SceneEffect.SetControlLock),
+                new(SceneOp.Yield),
+                new(SceneOp.WaitFrames, Value: 3 * (20 + 1) + 30),
+                new(SceneOp.WalkAxisPath),
+                new(SceneOp.ApplyEffect, Effect: SceneEffect.RestoreActorMovement),
+                new(SceneOp.Yield),
+                new(SceneOp.WaitFrames, Value: 30),
+                new(SceneOp.ShowText, Value: (ushort)(rescueEnd[26] << 8 | rescueEnd[27])),
+                new(SceneOp.WaitFrames, Value: 30),
+                new(SceneOp.ApplyEffect, Effect: SceneEffect.StartRoomTileSequence),
+                new(SceneOp.Yield),
+                new(SceneOp.AwaitRoomFlags, Value: rescueEnd[35]),
+                new(SceneOp.WaitFrames, Value: 39),
+                new(SceneOp.ApplyEffect, Value: rescueEnd[43], Effect: SceneEffect.SetStoryFlag),
+                new(SceneOp.ShowText, Value: (ushort)(rescueEnd[45] << 8 | rescueEnd[46])),
+                new(SceneOp.ApplyEffect, Value: rescueEnd[46], Effect: SceneEffect.SetPastMapAdvice),
+                new(SceneOp.ApplyEffect, Value: rescueEnd[52], Effect: SceneEffect.SetStoryFlag),
+                new(SceneOp.ApplyEffect, Effect: SceneEffect.AdvancePastStoryStage),
+                new(SceneOp.Yield),
+                new(SceneOp.ApplyEffect, Effect: SceneEffect.SetControlLock),
+                new(SceneOp.End)), rescueEnd[52]);
             var departureScript = rom.AsSpan(0x56c8c, 18);
             var departureProbe = rom.AsSpan(0x56ba4, 13);
             if (!departureScript.SequenceEqual(Convert.FromHexString("f0e0956bc7dbcd808c6c9805d49191cc0000")) ||

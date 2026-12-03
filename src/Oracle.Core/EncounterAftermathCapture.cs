@@ -28,8 +28,8 @@ public sealed class EncounterAftermathCapture
         var row = _data.AsSpan(5 + _step++ * RowBytes, RowBytes);
         var position = new WalkingPosition(BinaryPrimitives.ReadUInt16LittleEndian(row[2..]),
             BinaryPrimitives.ReadUInt16LittleEndian(row));
-        var scripted = walk.Aftermath?.ScriptedWalkActive == true ? 8 : 0;
-        var locked = walk.Aftermath?.LocksControl == true ? 1 : 0;
+        var scripted = walk.ScriptedWalkActive ? 8 : 0;
+        var locked = walk.SceneControlLocked ? 1 : 0;
         var gate = walk.TileSequence is { Complete: false } ? 1 : 0;
         var text = walk.EncounterText is { } line ? (byte)line : 0;
         if (walk.Position != position || scripted != row[4] || walk.Facing != row[5] ||

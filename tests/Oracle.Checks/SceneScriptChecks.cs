@@ -57,6 +57,35 @@ internal static class SceneScriptChecks
         branching.Tick(SceneSignal.None, inside, enemyCount: 0);
         Require(branching.Text == text, "A branch must not resample the count after it is taken.");
 
+        var effects = new List<(SceneEffect Effect, byte Value)>();
+        var moves = 0;
+        var gateScene = new SceneScript(new SceneProgram(
+            new(SceneOp.ApplyEffect, Value: 1, Effect: SceneEffect.SetControlLock),
+            new(SceneOp.WalkAxisPath),
+            new(SceneOp.ApplyEffect, Effect: SceneEffect.StartRoomTileSequence),
+            new(SceneOp.Yield),
+            new(SceneOp.AwaitRoomFlags, Value: 0x80),
+            new(SceneOp.ShowText, Value: text),
+            new(SceneOp.ApplyEffect, Effect: SceneEffect.SetControlLock),
+            new(SceneOp.End)),
+            (effect, value) => effects.Add((effect, value)),
+            slot => slot == 0 && ++moves == 2);
+        gateScene.Tick(SceneSignal.None, inside);
+        gateScene.Tick(SceneSignal.None, inside);
+        Require(moves == 2 && effects.SequenceEqual([(SceneEffect.SetControlLock, (byte)1)]),
+            "One movement update per gameplay tick must precede the gate effect.");
+        gateScene.Tick(SceneSignal.None, inside);
+        gateScene.Tick(SceneSignal.None, inside, roomFlags: 0x40);
+        gateScene.Tick(SceneSignal.None, inside, roomFlags: 0x80);
+        Require(effects.SequenceEqual([(SceneEffect.SetControlLock, (byte)1), (SceneEffect.StartRoomTileSequence, (byte)0)]) &&
+            gateScene.Text is null, "Room effects run once and the matching flag consumes its update.");
+        gateScene.Tick(SceneSignal.None, inside);
+        Require(gateScene.Text == text && !gateScene.Complete, "The scene must show text before unlocking.");
+        gateScene.CloseText();
+        gateScene.Tick(SceneSignal.None, inside);
+        Require(gateScene.Complete && effects.Last() == (SceneEffect.SetControlLock, (byte)0),
+            "Unlock and End must run on the next gameplay update after the text closes.");
+
         static void Reject(params SceneInstruction[] commands)
         {
             try { _ = new SceneProgram(commands); }

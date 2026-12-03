@@ -328,6 +328,7 @@ godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-batt
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --south-gate
 python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --rescue-gate-only
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-gate
+godot --path src/Oracle.Godot -- --game=ages --replay-maku-rescue-gate  # full rescue, held as the gate opens
 python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --rescue-exit-only
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-exit
 godot --path src/Oracle.Godot -- --game=ages --replay-maku-rescue-exit  # full rescue, held on the farewell

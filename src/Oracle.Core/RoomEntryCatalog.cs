@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 34;
+    private const byte Version = 35;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -425,12 +425,8 @@ public sealed class RoomEntryCatalog
             writer.Write(encounter.Aftermath is not null);
             if (encounter.Aftermath is { } aftermath)
             {
-                writer.Write(new[] { aftermath.WaitBeforeLock, aftermath.WaitBeforePath,
-                    aftermath.WaitAfterPath, aftermath.WaitBeforeGate, aftermath.GateFlag, aftermath.WaitAfterGate });
-                writer.Write(aftermath.ThanksText);
-                writer.Write(aftermath.FarewellText);
-                writer.Write(aftermath.AdviceFlag);
                 writer.Write(aftermath.SavedFlag);
+                aftermath.Program.Write(writer);
                 writer.Write(checked((byte)aftermath.Path.Length));
                 foreach (var waypoint in aftermath.Path)
                 {
@@ -738,13 +734,10 @@ public sealed class RoomEntryCatalog
             EncounterAftermathRecipe? aftermath = null;
             if (hasAftermath == 1)
             {
-                var timers = reader.ReadBytes(6);
-                if (timers.Length != 6 || timers.Contains((byte)0))
-                    throw new InvalidDataException("Invalid encounter aftermath timing.");
-                var thanks = reader.ReadUInt16();
-                var farewell = reader.ReadUInt16();
-                var adviceFlag = reader.ReadByte();
                 var savedFlag = reader.ReadByte();
+                var program = SceneProgram.Read(reader);
+                if (program.TextIds.Count() != 2)
+                    throw new InvalidDataException("Invalid aftermath dialogue.");
                 var pathCount = reader.ReadByte();
                 if (pathCount is 0 or > 16)
                     throw new InvalidDataException("Invalid cutscene path length.");
@@ -756,7 +749,7 @@ public sealed class RoomEntryCatalog
                         throw new InvalidDataException("Invalid cutscene path axis.");
                     path[step] = new(axis == 1, reader.ReadByte());
                 }
-                aftermath = new(timers[0], timers[1], path, timers[2], thanks, timers[3], timers[4], timers[5], farewell, adviceFlag, savedFlag);
+                aftermath = new(path, program, savedFlag);
             }
             var hasDeparture = reader.ReadByte();
             if (hasDeparture > 1 || (hasDeparture == 1 && aftermath is null))

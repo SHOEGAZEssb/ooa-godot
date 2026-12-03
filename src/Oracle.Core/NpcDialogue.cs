@@ -46,12 +46,19 @@ public sealed class NpcDialogue(NpcTalkPlacement placement, NativeTextbox box)
             return false;
         if (Placement.Script is { } program)
         {
-            _conversation = new SceneScript(program, value => MapAdvice = value);
+            _conversation = new SceneScript(program, PublishEffect);
             _conversation.Tick(SceneSignal.None, position);
             if (_conversation.Text != Placement.Text)
                 throw new InvalidDataException("The NPC script did not open its imported text.");
         }
         Box.Open();
         return true;
+    }
+
+    private void PublishEffect(SceneEffect effect, byte value)
+    {
+        if (effect != SceneEffect.SetPresentMapAdvice)
+            throw new InvalidDataException("This NPC dialogue does not support the requested script effect.");
+        MapAdvice = value;
     }
 }

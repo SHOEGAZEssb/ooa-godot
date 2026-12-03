@@ -160,7 +160,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public SceneScript? BattleDialogue { get; private set; }
     private ushort? _battleVictoryText;
     public bool IsBattleVictoryLine => BattleDialogue?.Text is { } line && line == _battleVictoryText;
-    public EncounterAftermath? Aftermath { get; private set; }
+    public SceneScript? Aftermath { get; private set; }
+    private AxisWaypoint[]? _scenePath;
+    private ScriptedAxisWalk? _scriptedPath;
+    public bool ScriptedWalkActive => _scriptedPath is not null;
+    public bool SceneControlLocked { get; private set; }
     public SceneScript? Departure { get; private set; }
     public EncounterOpening? Opening { get; private set; }
     public EncounterObserver? Observer { get; private set; }
@@ -214,7 +218,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         var dialogue = enableDialogue ? recipe.Dialogue : null;
         BattleDialogue = dialogue is null ? null : new SceneScript(dialogue.Program);
         _battleVictoryText = dialogue?.ClearedText;
-        Aftermath = enableDialogue && enableAftermath && recipe.Aftermath is { } aftermath ? new EncounterAftermath(aftermath) : null;
+        var aftermath = enableDialogue && enableAftermath ? recipe.Aftermath : null;
+        _scenePath = aftermath?.Path;
+        Aftermath = aftermath is null ? null : new SceneScript(aftermath.Program, ApplySceneEffect, AdvanceScenePath);
         Departure = Aftermath is not null && recipe.Departure is { } departure ? new SceneScript(departure) : null;
     }
 
@@ -524,30 +530,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                     Position = ContactGeometry.Separate(npc.Position, Position, npc.RadiusY + 6, npc.RadiusX + 6);
 
         AdvanceTileSequence();
-        if (Aftermath is { Complete: false } aftermath)
-        {
-            var position = Position;
-            var facing = Facing;
-            var angle = Angle;
-            var alreadyPublished = aftermath.StoryPublished;
-            var wasLocked = aftermath.LocksControl;
-            aftermath.Tick(BattleDialogue?.Complete == true, RoomFlags, ref position, ref facing, ref angle);
-            (Position, Facing, Angle) = (position, facing, angle);
-            Restrictions = aftermath.LocksControl ? LinkRestrictions.Movement | LinkRestrictions.Sword : LinkRestrictions.None;
-            if (!wasLocked && aftermath.LocksControl)
-                Vitality.ProtectDuringSceneLock();
-            if (aftermath.FarewellStarted && aftermath.AdviceFlag != 0)
-                _storyFlags.Add(aftermath.AdviceFlag);
-            if (aftermath.GateRequested && !TryStartTileSequence())
-                throw new InvalidOperationException("The scripted gate could not start.");
-            if (!alreadyPublished && aftermath.StoryPublished)
-            {
-                PastTreeState++;
-                PastAdviceText = aftermath.PastAdvice;
-                if (aftermath.SavedFlag != 0)
-                    _storyFlags.Add(aftermath.SavedFlag);
-            }
-        }
+        Aftermath?.Tick(BattleDialogue?.Complete == true ? SceneSignal.EncounterFinished : SceneSignal.None,
+            Position, roomFlags: RoomFlags);
         Departure?.Tick(Aftermath?.Complete == true ? SceneSignal.EncounterFinished : SceneSignal.None, Position);
         // A position warp can trigger even when no direction is held.
         ClearWarpSuppression();
@@ -574,6 +558,49 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             else if (!IsPast && (Room, edge.Request) == (TownRoom, ScreenEdge.Up))
                 BeginWarp(new(TreeRoom, 0, new(0x5000, 0x8000)));
         }
+    }
+
+    private void ApplySceneEffect(SceneEffect effect, byte value)
+    {
+        switch (effect)
+        {
+            case SceneEffect.SetControlLock:
+                var locked = value != 0;
+                if (locked && !SceneControlLocked)
+                    Vitality.ProtectDuringSceneLock();
+                SceneControlLocked = locked;
+                Restrictions = locked ? LinkRestrictions.Movement | LinkRestrictions.Sword : LinkRestrictions.None;
+                break;
+            case SceneEffect.RestoreActorMovement:
+                _scriptedPath = null;
+                break;
+            case SceneEffect.StartRoomTileSequence:
+                if (!TryStartTileSequence())
+                    throw new InvalidOperationException("The requested room tile sequence could not start.");
+                break;
+            case SceneEffect.SetStoryFlag:
+                _storyFlags.Add(value);
+                break;
+            case SceneEffect.SetPastMapAdvice:
+                PastAdviceText = value;
+                break;
+            case SceneEffect.AdvancePastStoryStage:
+                PastTreeState++;
+                break;
+            default:
+                throw new InvalidOperationException($"Unsupported outdoor scene effect {effect}.");
+        }
+    }
+
+    private bool AdvanceScenePath(byte index)
+    {
+        if (index != 0 || _scenePath is null)
+            throw new InvalidOperationException("The scene requested an unavailable movement preset.");
+        _scriptedPath ??= new ScriptedAxisWalk(_scenePath);
+        var facing = Facing;
+        Position = _scriptedPath.Tick(Position, ref facing, out var angle);
+        (Facing, Angle) = (facing, angle);
+        return _scriptedPath.Complete;
     }
 
     private void AdvanceOpening(EncounterOpening scene)
@@ -913,6 +940,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         BattleDialogue = null;
         _battleVictoryText = null;
         Aftermath = null;
+        _scenePath = null;
+        _scriptedPath = null;
+        SceneControlLocked = false;
         Departure = null;
         Opening = null;
         _projectiles.Clear();

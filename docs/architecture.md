@@ -54,7 +54,11 @@ Battle dialogue also runs as instructions. The battle engine supplies the
 enemy count from before the defeat particles update, as in the original.
 The script branches on that sample, yields before the selected target, and
 handles both the last-enemy warning and an immediate two-enemy clear. The
-intro and closing movement still use their existing controllers.
+closing program uses typed host effects to lock control, start a room tile
+sequence, and publish story flags; its movement step calls the existing
+axis walker instead of changing positions in the interpreter. Explicit
+yields keep the native gate and dialogue timing. The opening still uses
+its existing controller.
 
 A floor block is a shared actor. The room supplies its source tile, allowed
 direction, and replacement tiles. `PushBlock` owns the pressure gate,
