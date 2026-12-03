@@ -17,7 +17,7 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False, connected_reward=False, north_switch=False):
+def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False, connected_reward=False, north_switch=False, stalfos=False):
     past_gel_clear = past_gel_clear or chest_return is not None
     past_east = past_east or past_gel_sword or past_gel_clear
     past = past_doorway or past_interior or past_east
@@ -269,7 +269,7 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             restore(snapshot)
             return pixels
 
-        def key_sprite(slot):
+        def sprite_pixels(slot):
             snapshot = state_snapshot()
             oam = labels["wOam"][1]
             for obj in range(0xd000, 0xe000, 0x40):
@@ -301,7 +301,7 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             restore(snapshot)
             if not any(rgba) or rgba[:4] != bytes(4) or not any(
                     rgba[i+3] and any(rgba[i:i+3]) for i in range(0, len(rgba), 4)):
-                raise RuntimeError("The original key door sprite did not rasterize with its palette.")
+                raise RuntimeError("The original actor sprite did not rasterize with its palette.")
             return rgba
 
         proof.clear()
@@ -316,7 +316,7 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
                            if memory[1, slot] and memory[1, slot+1] == 0x17 and memory[1, slot+4]), None)
             height = memory[1, sprite+15] if sprite else 0
             if sprite is not None and "key" not in pixels:
-                pixels["key"] = key_sprite(sprite)
+                pixels["key"] = sprite_pixels(sprite)
             if not memory[collision+tile] and room not in pixels:
                 pixels[room] = patch(tile)
             return bytes((room,)) + position() + camera() + bytes((read("wNumEnemies"), memory[layout+tile],
@@ -516,6 +516,68 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         temporary = target.with_suffix(".tmp")
         temporary.write_bytes(b"ORNS\x01" + switch_pixels + north_walk + north_scroll +
                               bytes(n for pair in gates for n in pair))
+        temporary.replace(target)
+        if not stalfos:
+            return
+
+        slots = [slot for slot in range(0xd080,0xe000,0x100) if memory[1,slot] and memory[1,slot+1] == 0x31]
+        start = state_snapshot()
+        poses = {}
+        traces = bytearray()
+        native_seed = int.from_bytes(bytes(memory[0xff94:0xff96]), "little")
+        # Compare the source arrival stream and the connected build's
+        # recorded stream. Setting it here does not affect the game runtime.
+        for seed in (native_seed, 0x99b3):
+            restore(start)
+            memory[0xff94:0xff96] = list(seed.to_bytes(2, "little"))
+            trace = bytearray()
+            for tick in range(1,257):
+                unpause_presentation()
+                write("wKeysPressed", 0)
+                write("wFrameCounter", tick & 255)
+                run("updateSpecialObjects", "setEnemyTargetToLinkPosition", "updateEnemies",
+                    "updateInteractions", "updateParts", "loadLinkAndCompanionAnimationFrame")
+                trace.extend(memory[0xff94:0xff96])
+                for actor in slots:
+                    raw = bytes(memory[1,actor:actor+0x40])
+                    pose = raw[0x1e]
+                    if pose not in poses:
+                        poses[pose] = sprite_pixels(actor)
+                    trace.extend(raw[4:5] + raw[6:7] + raw[9:10] + raw[10:14] + bytes((list(poses).index(pose),raw[0x20])))
+            print(f"Native Stalfos movement seed ${seed:04x}: {sha256(trace).hexdigest()}")
+            traces.extend(seed.to_bytes(2, "little") + trace)
+        if len(poses) != 2 or native_seed != 0xc27e:
+            raise RuntimeError(f"Original Stalfos pose or initial RNG changed: {len(poses)} poses, ${native_seed:04x}.")
+        artwork = b"".join(poses.values())
+        print("Native Stalfos OBJ SHA-256:", sha256(artwork).hexdigest())
+        contacts = bytearray()
+        for x in (0x72, 0x74):
+            restore(start)
+            run("updateEnemies")
+            memory[1, LINK+10:LINK+14] = [0, 0x68, 0, x]
+            memory[1, LINK+8] = 3
+            memory[1, LINK+0x24] = 0x80
+            write("wLinkHealth", 12)
+            hit = bytearray()
+            for tick in range(18):
+                unpause_presentation()
+                write("wKeysPressed", 0)
+                write("wFrameCounter", tick)
+                run("updateSpecialObjects", "setEnemyTargetToLinkPosition", "updateEnemies",
+                    "updateInteractions", "updateParts", "loadLinkAndCompanionAnimationFrame",
+                    "checkEnemyAndPartCollisionsIfTextInactive")
+                link = bytes(memory[1, LINK:LINK+0x40])
+                hit.extend(link[10:14] + bytes((read("wLinkHealth"), link[0x25])) + link[0x2b:0x2e])
+            print(f"Native Stalfos body contact at x=${x:02x}: {sha256(hit).hexdigest()}, first {hit[:9].hex()}")
+            contacts.extend(hit)
+        restore(start)
+        run("updateEnemies")
+        radii_and_damage = bytes(memory[1, slots[0]+0x26:slots[0]+0x29])
+        if radii_and_damage != bytes((6,6,0xfc)) or contacts[5] != 0xfc or contacts[18*9+5] != 0:
+            raise RuntimeError("The original Stalfos contact profile changed.")
+        target = pressure_proof.with_name("ages-stalfos.orst")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(b"ORST\x02" + artwork + traces + radii_and_damage + contacts)
         temporary.replace(target)
 
     def east_route():
@@ -953,7 +1015,10 @@ def main():
     parser.add_argument("--west-stairs", action="store_true", help="also trace the staircase puzzle reached from the key door")
     parser.add_argument("--connected-reward", action="store_true", help="also trace the side-room pickup and return")
     parser.add_argument("--north-switch", action="store_true", help="also trace the north chamber entrance after the reward return")
+    parser.add_argument("--stalfos", action="store_true", help="also trace ordinary Stalfos movement and sprite frames")
     args = parser.parse_args()
+    if args.stalfos:
+        args.north_switch = True
     if args.north_switch:
         args.connected_reward = True
     if args.connected_reward:
@@ -971,7 +1036,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs, args.connected_reward, args.north_switch)
+        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs, args.connected_reward, args.north_switch, args.stalfos)
 
 
 if __name__ == "__main__":

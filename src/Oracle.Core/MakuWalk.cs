@@ -15,7 +15,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     Func<byte, byte, ChestPlacement?>? chests = null, byte dungeonIndex = 0,
     IReadOnlyDictionary<byte, SmallKeyDoorPlacement[]>? keyDoors = null,
     IReadOnlyDictionary<byte, EntryShutterPlacement[]>? entryShutters = null, Func<byte, StairPuzzleSetup?>? stairPuzzles = null,
-    SideRoomPassage? sidePassage = null, Func<byte, IEnumerable<PositionedEnemyPlacement>>? positionedEnemies = null)
+    SideRoomPassage? sidePassage = null, Func<byte, IEnumerable<PositionedEnemyPlacement>>? positionedEnemies = null,
+    BodyContact? stalfosContact = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -89,6 +90,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     // Retain original slots for actors not yet supported so enemy shutters
     // never report an unimplemented encounter as cleared.
     public IReadOnlyList<PositionedEnemyPlacement> PendingActors { get; private set; } = [];
+    public IReadOnlyList<Stalfos> Stalfos { get; private set; } = [];
+    public ushort RoomRandomState => _enemyRandom.State;
     public byte DefeatedEnemySlots => _rememberedEnemies.DefeatedSlots(Room);
     public int CountedGels => Gels.Count(gel => gel.Defeat.CountsAsEnemy);
     public bool IsPast { get; } = past;
@@ -256,7 +259,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 floorSwitch.Observe(Position, radiusY: 6, radiusX: 6, grounded: blockGround?.Pit.ControlsLocked != true);
             }
             if (EnemyShutters is { } gateSet)
-                Respawn = gateSet.Tick(Position, Respawn, CountedGels + (FlyingEnemies?.EnemyCount ?? 0) + PendingActors.Count);
+                Respawn = gateSet.Tick(Position, Respawn, CountedGels + (FlyingEnemies?.EnemyCount ?? 0) + PendingActors.Count + Stalfos.Count);
             if (FlyingEnemies is { } flock)
             {
                 flock.Tick();
@@ -267,6 +270,12 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                     flock.TryContact(profile, Vitality, Position);
                 }
             }
+            foreach (var stalfos in Stalfos)
+                stalfos.Tick(_enemyRandom, Position, groundCollision);
+            if (stalfosContact is { } body)
+                foreach (var stalfos in Stalfos)
+                    if (stalfos.TryContact(body, Vitality, Position))
+                        break;
             Restrictions = LinkRestrictions.None;
             foreach (var gel in Gels)
                 Restrictions |= gel.Tick(_enemyRandom, Position, groundCollision, FrameCounter, newButtons, requestedAngle);
@@ -555,7 +564,10 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
     private void AdmitEnemies()
     {
-        PendingActors = positionedEnemies?.Invoke(Room).ToArray() ?? [];
+        var placements = positionedEnemies?.Invoke(Room).ToArray() ?? [];
+        Stalfos = actorMotion is null ? [] : placements.Where(placement => placement is { Enemy: 0x31, Subtype: 0 })
+            .Select(placement => new Stalfos(placement, actorMotion)).ToArray();
+        PendingActors = placements.Where(placement => !Stalfos.Any(actor => actor.Placement == placement)).ToArray();
         FlyingEnemies = null;
         Gels = [];
         Restrictions = LinkRestrictions.None;
@@ -576,6 +588,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private void BeginWarp(Warp warp)
     {
         Chest = null;
+        Stalfos = [];
+        PendingActors = [];
         KeyDoors = null;
         EnteredShutter = null;
         _visitTiles = null;

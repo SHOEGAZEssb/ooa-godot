@@ -25,7 +25,7 @@ internal sealed class NorthSwitchReplay(byte[] frames, byte[] scroll, byte[] arr
                 var gates = walk.EnemyShutters;
                 if (walk.Room != 6 || gates?.MetatileAt(0xa7) != arrival[0] || gates?.Collisions[0xa7] != arrival[1] ||
                     gates?.MetatileAt(0x8e) != arrival[2] || gates?.Collisions[0x8e] != arrival[3] ||
-                    !walk.PendingActors.SequenceEqual([new(6, 0, 0x31, 0, 0x68, 0x68), new(6, 0, 0x31, 0, 0x68, 0x98)]))
+                    !walk.Stalfos.Select(actor => actor.Placement).SequenceEqual([new(6, 0, 0x31, 0, 0x68, 0x68), new(6, 0, 0x31, 0, 0x68, 0x98)]))
                     throw new InvalidDataException("The north room did not admit its native shutter and actor placements.");
             }
             return;

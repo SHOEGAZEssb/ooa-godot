@@ -376,10 +376,17 @@ button pixels are identical to the chest-room capture.
 
 The 44-update north scroll settles at `($78,$a6)` in `$0406`. Its
 original background, south entrance substitution, east shutter, and
-two fixed-position Stalfos records are imported separately. The room
-does not count the unimplemented Stalfos encounter as cleared. Stalfos
-movement, combat, and the destination's block gate are not part of this
-slice.
+two fixed-position Stalfos records are imported separately.
+
+Ordinary Stalfos use the shared fixed-point actor motion but reflect
+from walls and holes before moving. Their movement interval, heading
+selection, and two native CGB poses match 256 updates at each of two
+seeds. The fixture records both the original arrival seed and the
+connected build's current seed, then samples the ROM with each. The
+build does not reset its RNG for this room. Their body collision uses
+the same hitbox and Link recoil systems as Keese; original hit and
+boundary-miss traces cover eighteen updates each. Sword damage,
+enemy defeat, and the destination's block gate remain separate.
 
 
 
