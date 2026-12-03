@@ -2,9 +2,9 @@ using Oracle.Core;
 using System.Security.Cryptography;
 
 var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
-if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs" or "--temple-enemy" or "--link-swing" or "--maku-crossing")))
+if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs" or "--temple-enemy" or "--link-swing" or "--maku-crossing" or "--maku-path")))
 {
-    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs] [--temple-enemy] [--link-swing] [--maku-crossing]");
+    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs] [--temple-enemy] [--link-swing] [--maku-crossing] [--maku-path]");
     return 2;
 }
 
@@ -53,6 +53,66 @@ var checks = new List<(string Name, Action Run)>
         Reject<ArgumentOutOfRangeException>(() => Parse(ages, Game.Ages).Get(new(6, 0)));
     }),
 };
+
+if (flags.Contains("--maku-path"))
+{
+    var directory = args[0];
+    var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(directory, "ages.orad")), Game.Ages);
+    var entry = catalog.MakuPath();
+
+    checks.Add(("The entire large Ages Maku Path background matches overlapping native PPU views", () =>
+    {
+        CheckEntry(entry, new(4, 4), "2008006040200410");
+        var data = File.ReadAllBytes(Path.Combine(directory, "ages-bg-6.orbg"));
+        using var pack = new MemoryStream(data);
+        var room = RoomBackground.Read(pack, Game.Ages, entry);
+        Equal(240, room.PixelWidth);
+        Equal(176, room.PixelHeight);
+        Equal("ece8319984fe53b1a7d8448237afaad2383d9e93a08cb26010a980c7a1b9418e",
+            Convert.ToHexString(SHA256.HashData(room.RenderRgb())).ToLowerInvariant());
+        var wrongExtent = (byte[])data.Clone();
+        wrongExtent[12] = 20;
+        Reject<InvalidDataException>(() => RoomBackground.Read(new MemoryStream(wrongExtent), Game.Ages, entry));
+        Reject<InvalidDataException>(() => RoomBackground.Read(new MemoryStream(data[..^1]), Game.Ages, entry));
+    }));
+    checks.Add(("Maku Path walking and camera match a 151-tick native route from the original entrance", () =>
+    {
+        using var collPack = File.OpenRead(Path.Combine(directory, "ages-collision-6.orcl"));
+        var room = RoomCollision.Read(collPack, Game.Ages, entry);
+        Equal("89c6cb5b01b6bca0915f4a6a20f543002f9e8386de14dad166e0a64d7b1eff61",
+            Convert.ToHexString(SHA256.HashData(room.Tiles)).ToLowerInvariant());
+        using var walkPack = File.OpenRead(Path.Combine(directory, "ages.orwk"));
+        var walk = new MakuPathWalk(GroundWalking.Read(walkPack, Game.Ages), room);
+        Equal(new WalkingPosition(0x7800, 0x9500), walk.Position);
+        Equal(new RoomCamera(40, 48), walk.Camera);
+        using var trace = new MemoryStream();
+        using var writer = new BinaryWriter(trace);
+        foreach (var (buttons, count) in new[] { (DPad.Up, 54), (DPad.Left, 32), (DPad.Right, 23), (DPad.Up, 42) })
+        for (var tick = 0; tick < count; tick++)
+        {
+            walk.Tick(buttons);
+            writer.Write(walk.Position.Y);
+            writer.Write(walk.Position.X);
+            writer.Write((byte)walk.Camera.X);
+            writer.Write((byte)walk.Camera.Y);
+        }
+        CheckTrace(trace, "b67705e98d65afac343d111000549b6d6f314d6b23e6f51a405fa1e828654806");
+    }));
+    checks.Add(("Large-room camera eases one pixel per axis and stops at both native edges", () =>
+    {
+        var camera = new RoomCamera(0, 0);
+        using var trace = new MemoryStream();
+        using var writer = new BinaryWriter(trace);
+        foreach (var (x, y, duration) in new[] { (235, 169, 90), (6, 6, 82), (124, 101, 48) })
+        for (var tick = 0; tick < duration; tick++)
+        {
+            camera = camera.Follow(new WalkingPosition((ushort)(x << 8), (ushort)(y << 8)), 240, 176);
+            writer.Write((byte)camera.X);
+            writer.Write((byte)camera.Y);
+        }
+        CheckTrace(trace, "b699d74cf4d247b49d95e95bef7d68a421be540ba7485c9102926f4c31d764b2");
+    }));
+}
 
 if (flags.Contains("--maku-crossing"))
 {

@@ -23,13 +23,20 @@ internal static class CompiledEntranceData
                 !rom.AsSpan(0x12f6b + 6 * 3, 6).SequenceEqual(new byte[] { 0x48, 0xff, 0xf3, 0x38, 0xff, 0x93 }))
                 throw new InvalidDataException("Ages: unexpected Maku passage edge-warp records.");
 
+            // Lynna City's left door reaches large room $4:04, entering from the bottom.
+            // warpSource7706 ($04:7706) and group4WarpDestTable ($04:72dd).
+            if (!rom.AsSpan(0x13706, 4).SequenceEqual(new byte[] { 0, 0x21, 0, 0x44 }) ||
+                !rom.AsSpan(0x132dd, 3).SequenceEqual(new byte[] { 4, 0xff, 0x93 }))
+                throw new InvalidDataException("Ages: unexpected Maku Path doorway records.");
+
             // getAdjustedRoomGroup sets bit 1 for the layout-swap room flag.
             // checkMakuTreeSaved adds two to the selected tileset byte.
             var normal = Assigned(0, 0x38);
             var swapped = Assigned(2, 0x38);
             return new RoomEntryCatalog(game, [],
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
-                 AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48))]);
+                 AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
+                 AgesTileset(Assigned(4, 4))]);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.

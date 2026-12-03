@@ -57,10 +57,10 @@ write existing application save locations during development.
 
 ## Representative room admission
 
-The version 2 `ORAD` pack covers representative logical entrances: Ages
+The version 3 `ORAD` pack covers representative logical entrances: Ages
 `$0038` (Maku Tree rescue/layout-swap) and Seasons `$0014` (first Temple
 Remains screen, four seasons, with/without lava), plus the Ages Lynna City
-neighbor and Seasons spring destinations. The adapter still accepts
+neighbor, the first Maku Path interior, and Seasons spring destinations. The adapter still accepts
 physical layouts directly. The new logical path selects the physical layout
 and exposes the eight resolved tileset fields; it does not draw that tileset
 or apply persistent mutations to the selected room.
@@ -302,3 +302,21 @@ This is one complete repeatable dialogue fixture at normal reveal speed,
 not a shared text decoder or a port of the advice script engine. Text-speed
 settings, reveal acceleration, sound and the remaining story states are
 not yet supported.
+
+
+## Ages: first large Maku Path room
+
+The original Lynna City left entrance at tile `$21` resolves to
+group 4 warp selector 0, room `$0404`. The native harness walks into
+the door, checks the instant source transition, and follows 29 destination
+updates to centered arrival at `($78,$95)`. The standalone Godot
+preview starts there rather than connecting the door prematurely.
+
+The large version 2 `ORBG` capture stores 30×22 hardware tiles without the
+32-tile ROM row padding; version 1 small rooms are unchanged. Four
+overlapping native PPU viewports agree across all shared pixels and cover
+the full 240×176 image. The indoor camera follows one pixel per axis per
+update, clamped to `[0,80] × [0,48]` for the 160×128 viewport. Tests compare
+151 native walking/camera updates and a separate 220-update easing trace.
+The live door handoff, warp camera timing and dungeon actors are not yet
+implemented.

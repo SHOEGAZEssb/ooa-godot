@@ -137,6 +137,22 @@ until the box closes. Use `--maku-state=7` for the frowning idle sequence
 without dialogue. This preview does not support faster text reveal, other
 NPC conversations, or saving the map hint.
 
+### Walk inside the Ages Maku Path
+
+After regenerating the compiled data, backgrounds and Ages Link sprite:
+
+```sh
+godot --path src/Oracle.Godot -- --game=ages --maku-path
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-path
+python3 tests/trace_maku_path.py /path/to/ages.gbc
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --maku-path
+```
+
+This start places Link just inside the original Lynna City doorway, in
+room `$0404`. Explore the 240×176 room through the original 160×128 field.
+The doorway itself isn't wired into the town preview yet. Objects, further
+rooms and dungeon state are outside this slice.
+
 ### Walk through three spring Temple Remains rooms
 
 Generate the background/collision captures and the Seasons Link walk pack.

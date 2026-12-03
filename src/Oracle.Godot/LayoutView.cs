@@ -29,6 +29,23 @@ public partial class LayoutView : Node2D
                 return;
             }
 
+            var checkPath = args.Contains("--check-maku-path");
+            if (checkPath || args.Contains("--maku-path"))
+            {
+                if (_game != Game.Ages)
+                    throw new ArgumentException("The Maku Path is available in Ages only.");
+                using var admissionBytes = OpenPack(gameName, "orad");
+                var pathEntry = RoomEntryCatalog.Read(admissionBytes, _game).MakuPath();
+                using var walking = OpenPack(gameName, "orwk");
+                using var collision = OpenPack($"ages-collision-{pathEntry.Variant}", "orcl");
+                using var sprite = OpenPack(gameName, "orlw");
+                var walk = new MakuPathWalk(GroundWalking.Read(walking, _game), RoomCollision.Read(collision, _game, pathEntry));
+                var probe = new MakuPathProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
+                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), LoadBackground(gameName, pathEntry), checkPath);
+                AddChild(probe);
+                return;
+            }
+
             var checkMaku = args.Contains("--check-maku-crossing");
             if (checkMaku || args.Contains("--maku-crossing"))
             {
@@ -224,8 +241,9 @@ public partial class LayoutView : Node2D
     private ImageTexture LoadBackground(string gameName, RoomEntry entry)
     {
         using var capture = OpenPack($"{gameName}-bg-{entry.Variant}", "orbg");
-        var pixels = RoomBackground.Read(capture, _game, entry).RenderRgb();
-        using var image = Image.CreateFromData(RoomBackground.Width, RoomBackground.Height, false, Image.Format.Rgb8, pixels);
+        var background = RoomBackground.Read(capture, _game, entry);
+        var pixels = background.RenderRgb();
+        using var image = Image.CreateFromData(background.PixelWidth, background.PixelHeight, false, Image.Format.Rgb8, pixels);
         GD.Print($"BG_OK {_game} {entry.Layout} {Convert.ToHexString(SHA256.HashData(pixels)).ToLowerInvariant()}");
         return ImageTexture.CreateFromImage(image);
     }

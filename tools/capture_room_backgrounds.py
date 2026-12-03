@@ -16,9 +16,11 @@ PINS = {
 }
 
 
-def capture(rom, symbols, game, variant, room=None):
+def capture(rom, symbols, game, variant, room=None, group=0):
     _, game_id, default_room, _ = PINS[game]
     room = default_room if room is None else room
+    large = group >= (4 if game == "ages" else 5)
+    columns, rows = (30, 22) if large else (20, 16)
     labels = dict((name, (int(bank, 16), int(address, 16)))
                   for bank, address, name in re.findall(
                       r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M))
@@ -42,8 +44,11 @@ def capture(rom, symbols, game, variant, room=None):
         # The normal game initializes shared palette 0 before loading a room.
         target = address("loadPaletteHeader")
         program.extend((0x3e, 0x0f, 0xcd, target & 255, target >> 8))
-    for routine in ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGraphics",
-                    "loadTilesetAndRoomLayout", "loadRoomCollisions", "generateVramTilesWithRoomChanges"):
+    routines = ["loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGraphics"]
+    if large:
+        routines.append("loadDungeonLayout")
+    routines += ["loadTilesetAndRoomLayout", "loadRoomCollisions", "generateVramTilesWithRoomChanges"]
+    for routine in routines:
         target = address(routine)
         program.extend((0xcd, target & 255, target >> 8))
     program.extend((0x18, 0xfe))   # jr to itself, preserving the completed state
@@ -54,7 +59,7 @@ def capture(rom, symbols, game, variant, room=None):
 
     def start(_):
         memory[address("wRoomStateModifier")] = season
-        memory[address("wActiveGroup")] = 0
+        memory[address("wActiveGroup")] = group
         memory[address("wActiveRoom")] = room
         memory[address("wLoadedTilesetLayout")] = 0xff
         if game == "ages":
@@ -75,8 +80,8 @@ def capture(rom, symbols, game, variant, room=None):
         bank, start_address = labels[name]
         return bytes(memory[bank, start_address:start_address + length])
 
-    def left_20_by_16(rows):
-        return b"".join(rows[y * 32:y * 32 + 20] for y in range(16))
+    def compact(tilemap):
+        return b"".join(tilemap[y * 32:y * 32 + columns] for y in range(rows))
 
     try:
         emulator.set_emulation_speed(0)
@@ -90,8 +95,8 @@ def capture(rom, symbols, game, variant, room=None):
 
         # Bank 3 tilemaps include the native room-specific overrides. Bank 2 is
         # the palette before presentation fades. Capture both CGB tile banks.
-        tiles = read_label("w3VramTiles", 0x200)
-        attributes = read_label("w3VramAttributes", 0x200)
+        tiles = read_label("w3VramTiles", 32 * rows)
+        attributes = read_label("w3VramAttributes", 32 * rows)
         palette = read_label("w2TilesetBgPalettes", 64)
         graphics = b"".join(bytes(memory[bank, 0x8800:0x9800]) for bank in (0, 1))
         if not any(graphics) or not any(palette):
@@ -126,21 +131,39 @@ def capture(rom, symbols, game, variant, room=None):
         _, layout = labels["wRoomLayout"]
         terrain = bytes(types[tile] for tile in memory[layout:layout + 192])
         terrain = b"ORTR" + header[4:] + terrain
-        pack = header + left_20_by_16(tiles) + left_20_by_16(attributes) + graphics + palette
+        background_header = header if not large else header[:4] + bytes((2,)) + header[5:] + bytes((columns, rows))
+        pack = background_header + compact(tiles) + compact(attributes) + graphics + palette
 
         # Independently ask the emulator PPU for RGB pixels, rather than
         # calculating the expected reference with the C# rendering algorithm.
-        memory[0, 0x9800:0x9a00] = list(tiles)
-        memory[1, 0x9800:0x9a00] = list(attributes)
+        memory[0, 0x9800:0x9800 + len(tiles)] = list(tiles)
+        memory[1, 0x9800:0x9800 + len(attributes)] = list(attributes)
         memory[0xff68] = 0x80     # BG palette index, auto-increment
         for byte in palette:
             memory[0xff69] = byte
-        memory[0xff42] = 0        # SCY, SCX
-        memory[0xff43] = 0
         memory[0xff40] = 0x81    # LCD on, signed BG tile mode, sprites/windows off
-        emulator.tick(3, True)
-        rgb = emulator.screen.ndarray[:128, :160, :3].tobytes()
-        return pack, sha256(rgb).hexdigest(), collisions, terrain
+        width, height = columns * 8, rows * 8
+        screen = bytearray(width * height * 3)
+        seen = set()
+        for y in sorted({0, height - 128}):
+            for x in sorted({0, width - 160}):
+                memory[0xff42] = y
+                memory[0xff43] = x
+                emulator.tick(3, True)
+                view = emulator.screen.ndarray[:128, :160, :3].tobytes()
+                for row in range(128):
+                    at = ((y + row) * width + x) * 3
+                    pixels = view[row * 480:(row + 1) * 480]
+                    for column in range(160):
+                        pixel = at + column * 3
+                        expected = pixels[column * 3:column * 3 + 3]
+                        if pixel in seen and screen[pixel:pixel + 3] != expected:
+                            raise RuntimeError("The original PPU views disagree in their overlap.")
+                        screen[pixel:pixel + 3] = expected
+                        seen.add(pixel)
+        if len(seen) != width * height:
+            raise RuntimeError("The PPU views did not cover the full background.")
+        return pack, sha256(screen).hexdigest(), collisions, terrain
     finally:
         emulator.stop(save=False)
 
@@ -172,9 +195,9 @@ def main():
                 captures[f"{game}-collision-{variant}.orcl"] = collisions, sha256(collisions[12:]).hexdigest()
                 captures[f"{game}-terrain-{variant}.ortr"] = terrain, sha256(terrain[12:]).hexdigest()
 
-            extra = ((4, 0x38), (5, 0x48)) if game == "ages" else ((8, 0x15), (9, 0x24))
-            for variant, room in extra:
-                background, digest, collisions, terrain = capture(rom, symbols, game, variant, room)
+            extra = ((4, 0x38, 0), (5, 0x48, 0), (6, 0x04, 4)) if game == "ages" else ((8, 0x15, 0), (9, 0x24, 0))
+            for variant, room, group in extra:
+                background, digest, collisions, terrain = capture(rom, symbols, game, variant, room, group)
                 captures[f"{game}-bg-{variant}.orbg"] = background, digest
                 captures[f"{game}-collision-{variant}.orcl"] = collisions, sha256(collisions[12:]).hexdigest()
                 captures[f"{game}-terrain-{variant}.ortr"] = terrain, sha256(terrain[12:]).hexdigest()
