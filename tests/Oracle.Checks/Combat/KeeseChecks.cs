@@ -120,6 +120,25 @@ internal static class KeeseChecks
             proof.Verify(frame, flock, random);
         }
 
+        var memory = new RoomEnemyMemory();
+        memory.Enter(entry.Layout.Index);
+        memory.Defeat(entry.Layout.Index, 3);
+        using var nativeOrder = new MemoryStream();
+        var remembered = memory.Enter(entry.Layout.Index);
+        nativeOrder.WriteByte(remembered);
+        WritePlacements(remembered);
+        for (byte roomId = 0x10; roomId < 0x18; roomId++)
+            memory.Enter(roomId);
+        WritePlacements(memory.Enter(entry.Layout.Index));
+        Require(nativeOrder.ToArray().SequenceEqual(proof.RoomMemoryTrace), "The fixed Keese roster differs from native re-entry and eviction.");
+
+        void WritePlacements(byte defeated)
+        {
+            var state = RoomEnemyActors.Admit(new(4, entry.Layout.Index), source, motion, room, random, defeated: defeated);
+            foreach (var actor in state.Keese!.Actors)
+                nativeOrder.Write([actor.RoomSlot, (byte)(actor.Position.X >> 8), (byte)(actor.Position.Y >> 8)]);
+        }
+
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
     }
 

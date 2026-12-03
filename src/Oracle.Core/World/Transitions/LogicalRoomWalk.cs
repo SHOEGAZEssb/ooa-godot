@@ -15,7 +15,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private Transition? _transition;
     private int _scrollTick;
     private int _frame;
-    private Func<LogicalRoomGround, ScreenEdge?, RoomEnemyActors>? _admitEnemies;
+    private Func<LogicalRoomGround, ScreenEdge?, byte, RoomEnemyActors>? _admitEnemies;
+    private readonly RoomEnemyMemory _enemyMemory = new();
     private BodyContact _enemyBody;
     private LinkSwordArtwork? _swordArtwork;
 
@@ -32,14 +33,21 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public LinkSwordSwing Sword { get; } = new();
     public int Facing { get; private set; } = 2;
     public int Frame => _frame;
+    public byte DefeatedSlots => _enemyMemory.DefeatedSlots(Room.Address.Index);
     public RoomEnemyActors? Enemies { get; private set; }
 
     /// <summary>Attach the room's supported enemies and the native body-contact profile.</summary>
-    public void EnableEnemies(Func<LogicalRoomGround, ScreenEdge?, RoomEnemyActors> factory, BodyContact body,
+    public void EnableEnemies(Func<LogicalRoomGround, ScreenEdge?, byte, RoomEnemyActors> factory, BodyContact body,
         ScreenEdge? incoming = null)
     {
         (_admitEnemies, _enemyBody) = (factory, body);
-        Enemies = factory(Room, incoming);
+        EnterEnemies(incoming);
+    }
+
+    private void EnterEnemies(ScreenEdge? incoming)
+    {
+        if (_admitEnemies is { } factory)
+            Enemies = factory(Room, incoming, _enemyMemory.Enter(Room.Address.Index));
     }
 
     public void EnableSword(LinkSwordArtwork artwork, int initialFacing = 2)
@@ -67,7 +75,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             {
                 Room = active.Destination;
                 _transition = null;
-                Enemies = _admitEnemies?.Invoke(Room, active.Direction);
+                EnterEnemies(active.Direction);
             }
             return;
         }
@@ -96,6 +104,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private void TickEnemies(int frame)
     {
         Enemies?.Tick(frame);
+        Enemies?.RememberDefeats(_enemyMemory, Room.Address.Index);
         if (Sword.Active && _swordArtwork is { } artwork)
             Enemies?.TrySword(artwork.BladeAt(Position, Facing, Sword.Phase), Position, _enemyBody);
         Enemies?.TryContact(_enemyBody, Vitality, Position);

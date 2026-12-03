@@ -13,7 +13,7 @@ public sealed class RoomEnemyActors
     public int? EnemyCount => HasUnsupportedEnemies ? null : Keese?.EnemyCount ?? 0;
 
     public static RoomEnemyActors Admit(LayoutAddress room, IEnumerable<RoomObjectRecord> objects, ActorMotion motion,
-        RoomCollision collision, OracleRandom random, ScreenEdge? incomingDirection = null)
+        RoomCollision collision, OracleRandom random, ScreenEdge? incomingDirection = null, byte defeated = 0)
     {
         var fixedKeese = new List<PositionedEnemyPlacement>();
         RandomEnemyRule? randomKeese = null;
@@ -34,8 +34,8 @@ public sealed class RoomEnemyActors
         if (unknown || fixedKeese.Count > 8 || fixedKeese.Count != 0 && randomKeese is not null)
             return new(null, hasUnsupportedEnemies: true);
         if (randomKeese is { } rule && incomingDirection is { } edge)
-            return new(new KeeseFlock(motion, collision, random, edge, rule), hasUnsupportedEnemies: false);
-        return new(fixedKeese.Count == 0 ? null : new KeeseFlock(motion, collision, random, fixedKeese),
+            return new(new KeeseFlock(motion, collision, random, edge, rule, defeated), hasUnsupportedEnemies: false);
+        return new(fixedKeese.Count == 0 ? null : new KeeseFlock(motion, collision, random, fixedKeese, defeated),
             hasUnsupportedEnemies: false);
     }
 
@@ -44,6 +44,8 @@ public sealed class RoomEnemyActors
 
     public bool TryContact(BodyContact profile, LinkVitality link, WalkingPosition position)
         => Keese?.TryContact(profile, link, position) ?? false;
+
+    internal void RememberDefeats(RoomEnemyMemory memory, byte room) => Keese?.RememberDefeats(memory, room);
 
     /// <summary>Advance admitted actors once in native producer order.</summary>
     public void Tick(int frame) => Keese?.Tick(frame);

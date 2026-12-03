@@ -23,14 +23,15 @@ public sealed class KeeseFlock
     {
         (_room, _random, _motion) = (room, random, motion);
         var actors = new List<Keese>();
-        byte slot = 0;
+        var ordinal = 0;
         foreach (var placement in placements)
         {
-            if (placement is not { Flags: 0, Enemy: 0x32, Subtype: 0 } || slot >= 8)
+            if (placement is not { Flags: 0, Enemy: 0x32, Subtype: 0 } || ordinal >= 8)
                 throw new NotSupportedException("This flying actor profile requires ordinary positioned Keese.");
-            if ((defeated & (1 << slot)) == 0)
+            // Native remembered slots are 1–7. The eighth is untracked.
+            var slot = ++ordinal <= 7 ? (byte)ordinal : (byte)0;
+            if (slot == 0 || (defeated & (1 << slot)) == 0)
                 actors.Add(new Keese(placement.Position, motion, slot));
-            slot++;
         }
         Actors = actors;
     }
@@ -54,6 +55,12 @@ public sealed class KeeseFlock
             if (actor.CanContact && profile.Hit(actor.Position, target, _motion.ContactAngles) is { } hit)
                 return link.QueueHit(hit);
         return false;
+    }
+
+    internal void RememberDefeats(RoomEnemyMemory memory, byte room)
+    {
+        foreach (var actor in Actors)
+            actor.Defeat.Remember(memory, room);
     }
 
     public void Tick() => Tick(_frame++);

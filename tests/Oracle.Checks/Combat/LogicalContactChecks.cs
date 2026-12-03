@@ -47,8 +47,8 @@ internal static class LogicalContactChecks
                 var records = isolated
                     ? source.Where(record => record.Kind == RoomObjectKind.FixedEnemy).Skip(2).Take(1).ToArray()
                     : source;
-                walk.EnableEnemies((ground, incoming) => RoomEnemyActors.Admit(ground.Address, records,
-                    motion, ground.Collision, new OracleRandom(0x715a), incoming), body, ScreenEdge.Up);
+                walk.EnableEnemies((ground, incoming, defeated) => RoomEnemyActors.Admit(ground.Address, records,
+                    motion, ground.Collision, new OracleRandom(0x715a), incoming, defeated), body, ScreenEdge.Up);
                 // The native proof starts its first contact pass with an initialized flock.
                 walk.Enemies!.Tick(0);
                 using var data = new MemoryStream();
@@ -81,8 +81,8 @@ internal static class LogicalContactChecks
                 ? objects.Select(4, roomId).Where(record => record.Kind == RoomObjectKind.FixedEnemy).Skip(2).Take(1).ToArray()
                 : objects.Select(4, roomId).Where(record => record.Kind == RoomObjectKind.RandomEnemy)
                     .Select(record => record with { Flags = (byte)((record.Flags & 0x1f) | 0x20) }).ToArray();
-            fight.EnableEnemies((ground, incoming) => RoomEnemyActors.Admit(ground.Address, single,
-                motion, ground.Collision, new OracleRandom(0x715a), incoming), body, ScreenEdge.Up);
+            fight.EnableEnemies((ground, incoming, defeated) => RoomEnemyActors.Admit(ground.Address, single,
+                motion, ground.Collision, new OracleRandom(0x715a), incoming, defeated), body, ScreenEdge.Up);
             fight.Enemies!.Tick(0);
             using var swordBytes = Open("-link-swing.orsw");
             fight.EnableSword(LinkSwordArtwork.Read(swordBytes, game), initialFacing: 0);
@@ -101,6 +101,8 @@ internal static class LogicalContactChecks
                 if (!row.SequenceEqual(actual))
                     throw new InvalidDataException($"{game} shared sword defeat at {tick}: native {Convert.ToHexString(row)}, rewrite {Convert.ToHexString(actual)}.");
             }
+            if (fight.DefeatedSlots != 2)
+                throw new InvalidDataException("A verified sword defeat did not enter the logical room's remembered slot.");
         }
     }
 }

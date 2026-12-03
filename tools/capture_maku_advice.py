@@ -376,8 +376,30 @@ def capture(rom, symbols, scene, return_only=False):
         if len(smoke_poses) != 7 or memory[labels["wNumEnemies"][1]] != 0:
             raise RuntimeError("The original sword fixture didn't produce the full enemy defeat.")
         print("Native Seasons Keese defeat:", sha256(defeat).hexdigest())
-        return (b"ORFK\x03" + seed + bytes((len(slots),)) + struct.pack("<H", len(trace) // (2 + 9 * len(slots))) +
-                art + trace + profile + contact + defeat)
+        # Re-run native admission with the actual defeated-room list intact.
+        # Save enabled slot bits and locations to prove the skipped ordinal.
+        def reload_positions():
+            memory[1, 0xd080:0xe000] = [0] * (0xe000 - 0xd080)
+            run(("initializeRoom", 0))
+            return bytes(value for slot in range(0xd080, 0xe000, 0x100)
+                         if memory[1, slot] and memory[1, slot + 1] == 0x32
+                         for value in (memory[1, slot] >> 4 & 7, memory[1, slot + 13], memory[1, slot + 11]))
+
+        tail = labels["wEnemiesKilledList"][1]
+        remembered = next(memory[address + 1] for address in range(tail, tail + 16, 2) if memory[address] == 4)
+        after_defeat = reload_positions()
+        for room in range(0x10, 0x18):
+            write("wActiveRoom", room)
+            run(("addRoomToEnemiesKilledList", 0))
+        write("wActiveRoom", 4)
+        after_eviction = reload_positions()
+        if remembered != 8 or after_defeat != bytes((1,72,8,2,88,8,4,88,24)) or \
+                after_eviction != bytes((1,72,8,2,88,8,3,72,24,4,88,24)):
+            raise RuntimeError(f"Original Keese memory changed: {remembered:02x} {after_defeat.hex()} {after_eviction.hex()}")
+        memory_proof = bytes((remembered,)) + after_defeat + after_eviction
+        print("Native Seasons kept/evicted Keese:", memory_proof.hex())
+        return (b"ORFK\x04" + seed + bytes((len(slots),)) + struct.pack("<H", len(trace) // (2 + 9 * len(slots))) +
+                art + trace + profile + contact + defeat + memory_proof)
 
 
     def sword_return_presentation():

@@ -127,7 +127,7 @@ if (flags.Contains("--room-objects"))
     checks.Add(("All logical room object lists import with native state and pointer filtering", () => RoomObjectChecks.Verify(args[0])));
 
 if (flags.Contains("--fixed-keese"))
-    checks.Add(("Four fixed Keese use shared flight and native slot order", () => KeeseChecks.VerifyFixed(args[0])));
+    checks.Add(("Four fixed Keese match flight, slot order, and room re-entry", () => KeeseChecks.VerifyFixed(args[0])));
 
 if (flags.Contains("--maku-bracelet"))
     checks.Add(("Ages Power Bracelet matches original lift, drop, throw and impact traces", () => BraceletChecks.Verify(args[0])));

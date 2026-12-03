@@ -5,6 +5,7 @@ public sealed class Keese(WalkingPosition spawn, ActorMotion flight, byte roomSl
 {
     private int _speed;
     private readonly EnemyDamageResponse _hurt = new(1, roomSlot);
+    public byte RoomSlot => roomSlot;
     public int Health => _hurt.Health;
     public int Protection => _hurt.Protection;
     public int KnockbackAngle => _hurt.KnockbackAngle;

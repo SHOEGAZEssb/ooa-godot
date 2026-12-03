@@ -54,10 +54,10 @@ public partial class LogicalRoomWalkPreview : Node2D
             using var image = Image.CreateFromData(KeeseArtwork.Size, KeeseArtwork.Size, false, Image.Format.Rgba8, pixels);
             return (Texture2D)ImageTexture.CreateFromImage(image);
         }).ToArray();
-        _walk.EnableEnemies((room, incoming) =>
+        _walk.EnableEnemies((room, incoming, defeated) =>
         {
             var enemies = RoomEnemyActors.Admit(room.Address, objects.Select(room.Address.Group, room.Address.Index, mode),
-                motion, room.Collision, _roomRandom, incoming);
+                motion, room.Collision, _roomRandom, incoming, defeated);
             if (enemies.Keese is { } flock)
                 GD.Print($"LOGICAL_ROOM_KEESE {_game} {room.Address} count={flock.Actors.Count}");
             return enemies;
