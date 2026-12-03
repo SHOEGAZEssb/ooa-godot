@@ -29,6 +29,26 @@ public partial class LayoutView : Node2D
                 return;
             }
 
+            var checkPush = args.Contains("--check-maku-push");
+            if (checkPush || args.Contains("--maku-push"))
+            {
+                if (_game != Game.Ages)
+                    throw new ArgumentException("The Maku Road pushblock fixture is available in Ages only.");
+                using var admissionBytes = OpenPack(gameName, "orad");
+                var catalog = RoomEntryCatalog.Read(admissionBytes, _game);
+                var pushRoom = catalog.MakuPushRoom();
+                using var walking = OpenPack(gameName, "orwk");
+                using var collision = OpenPack($"ages-collision-{pushRoom.Variant}", "orcl");
+                using var sprite = OpenPack(gameName, "orlw");
+                using var capture = OpenPack("ages-maku-push", "orpb");
+                var walk = new MakuPushWalk(GroundWalking.Read(walking, _game), RoomCollision.Read(collision, _game, pushRoom));
+                var probe = new MakuPushProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
+                probe.Initialize(walk, MakuPushCapture.Read(capture), LinkWalkSprite.Read(sprite, _game),
+                    LoadBackground(gameName, pushRoom), LoadBackground(gameName, catalog.MakuRupeeRoom()), checkPush);
+                AddChild(probe);
+                return;
+            }
+
             var checkRupee = args.Contains("--check-maku-rupee");
             if (checkRupee || args.Contains("--maku-rupee"))
             {

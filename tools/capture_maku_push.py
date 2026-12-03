@@ -1,0 +1,234 @@
+"""Capture the native Maku Road pushblock and staircase with its original input loop."""
+
+import argparse
+from io import BytesIO
+from hashlib import md5, sha256
+from importlib.metadata import version
+from pathlib import Path
+import re
+import tempfile
+
+from pyboy import PyBoy
+
+ROM_MD5 = "c4639cc61c049e5a085526bb6cac03bb"
+PROGRAM, LINK, BLOCK = 0xc2c0, 0xd000, 0xd140
+HUD, ANCHOR, SIZE = 16, 12, 24
+MASK = bytes((248, 0, 248))
+
+
+def capture(rom, symbols):
+    labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
+        r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
+    labels.update({name: (1, int(address, 16))
+                   for address, name in re.findall(r"^0000([0-9a-f]{4}) (\S+)$", symbols, re.M)})
+    emulator = PyBoy(str(rom), window="null", cgb=True,
+                     sound_emulated=False, log_level="ERROR")
+    memory = emulator.memory
+
+    def write(name, value):
+        memory[labels[name][1]] = value
+
+    def read(name):
+        return memory[labels[name][1]]
+
+    def block(name, length):
+        bank, start = labels[name]
+        return bytes(memory[bank, start:start + length])
+
+    def set_link(field, value):
+        memory[1, labels["w1Link." + field][1]] = value
+
+    def run(*routines, boot=False):
+        code = [0xf3, 0x31, 0x10, 0xc1, 0xaf, 0xe0, 0x40, 0x3e, 1, 0xe0, 0x70]
+        for routine, arg in routines:
+            bank, address = labels[routine]
+            code.extend((0x3e, bank or 1, 0xe0, 0x97, 0xea, 0, 0x20, 0x3e, arg, 0x16, 0xd0,
+                         0xcd, address & 255, address >> 8))
+        code.extend((0x18, 0xfe))
+        memory[PROGRAM:PROGRAM + len(code)] = code
+        if boot:
+            def start(_):
+                write("wLinkObjectIndex", 0xd0)
+                write("wcc05", 1)
+                write("wActiveGroup", 4)
+                write("wActiveRoom", 9)
+                write("wMakuTreeState", 4)
+                write("wLoadedTilesetLayout", 0xff)
+                memory[labels["wGlobalFlags"][1] + 2] = 4
+                memory[labels["wGroup1RoomFlags"][1] + 0x48] = 1
+                emulator.register_file.PC = PROGRAM
+            emulator.hook_register(0, 0x100, start, None)
+        else:
+            emulator.register_file.PC = PROGRAM
+        for _ in range(120):
+            emulator.tick(1, False)
+            if emulator.register_file.PC == PROGRAM + len(code) - 2:
+                return
+        raise RuntimeError(f"Native stairs call did not return: {routines}")
+
+    def color_palette(index_register, bytes_):
+        memory[index_register] = 0x80
+        for value in bytes_:
+            memory[index_register + 1] = value
+
+    def raster(top, left, height, width, lcdc, camera_x=0):
+        memory[0xff42] = 0
+        memory[0xff43] = camera_x
+        memory[0xff40] = lcdc
+        emulator.tick(3, True)
+        return emulator.screen.ndarray[top:top + height, left:left + width, :3].tobytes()
+
+    def tile_patch(index):
+        for bank, name in ((0, "w3VramTiles"), (1, "w3VramAttributes")):
+            memory[bank, 0x9800:0x9ac0] = list(block(name, 704))
+        color_palette(0xff68, block("w2TilesetBgPalettes", 64))
+        x, y = (index & 15) * 16, (index >> 4) * 16
+        return raster(y, x - 80, 16, 16, 0x81, camera_x=80)
+
+    def picture(x, y):
+        # The block and later smoke use actual OBJ data; hide Link only.
+        oam = labels["wOam"][1]
+        visible = memory[1, LINK + 0x24]
+        memory[1, LINK + 0x24] = 0
+        write("hOamTail", 0)
+        write("hCameraX", 80)
+        write("hCameraY", 0)
+        memory[oam:oam + 160] = [0] * 160
+        run(("drawAllSpritesUnconditionally", 0))
+        memory[1, LINK + 0x24] = visible
+        if not read("hOamTail"):
+            raise RuntimeError("The native pushblock or staircase smoke emitted no OAM.")
+        memory[0, 0x97f0:0x9800] = [0] * 16
+        memory[0, 0x9800:0x9c00] = [0x7f] * 1024
+        memory[1, 0x9800:0x9c00] = [0] * 1024
+        color_palette(0xff68, (0x1f, 0x7c))
+        color_palette(0xff6a, block("w2TilesetSprPalettes", 64))
+        memory[0xfe00:0xfea0] = list(memory[oam:oam + 160])
+        rgb = raster(y + HUD - ANCHOR, x - 80 - ANCHOR, SIZE, SIZE, 0x87)
+        rgba = b"".join(bytes(4) if rgb[i:i + 3] == MASK else rgb[i:i + 3] + b"\xff"
+                        for i in range(0, len(rgb), 3))
+        if not any(rgba) or rgba[:4] != bytes(4):
+            raise RuntimeError("Native block or puff pixels were not separated from the mask.")
+        write("hCameraX", 0)
+        return rgba
+
+    def descend():
+        if (read("wWarpDestGroup"), read("wWarpDestRoom"), read("wWarpTransition")) != (6, 0, 2):
+            raise RuntimeError("The original stairs did not request the side-view reward room.")
+        memory[1, LINK + 4] = 0x0a
+        memory[1, LINK + 5:LINK + 7] = [0, 0]
+        run(("linkState0a", 0))
+        if not read("wWarpTransition2"):
+            raise RuntimeError("The native stairs did not hand off in one source update.")
+        run(("applyWarpDest", 0), ("loadScreenMusicAndSetRoomPack", 0), ("loadTilesetData", 0),
+            ("loadTilesetAndRoomLayout", 0), ("loadRoomCollisions", 0),
+            ("initializeRoomBoundaryAndLoadAnimations", 0), ("initializeRoom", 0), ("setEnteredWarpPosition", 0))
+        if read("wWarpTransition") != 0xf3:
+            raise RuntimeError("The native reward entrance selected incorrect flags.")
+        write("wWarpTransition2", 0)
+        write("wLinkForceState", 0)
+        write("wScrollMode", 1)
+        memory[1, LINK + 4] = 0x0a
+        memory[1, LINK + 5:LINK + 7] = [0, 0]
+        run(("linkState0a", 0))
+        if memory[1, LINK + 4] == 0x0a:
+            raise RuntimeError("The native reward entrance did not settle in one update.")
+        return (bytes((read("wActiveGroup"), read("wActiveRoom"))) +
+                bytes(memory[1, LINK + 10:LINK + 14]) + bytes((memory[1, LINK + 8],)))
+
+    try:
+        emulator.set_emulation_speed(0)
+        run(("loadCommonGraphics", 0), ("loadPaletteHeader", 0x0f), ("loadScreenMusicAndSetRoomPack", 0),
+            ("loadTilesetData", 0), ("loadTilesetGraphics", 0), ("loadDungeonLayout", 0),
+            ("loadTilesetAndRoomLayout", 0), ("loadRoomCollisions", 0), ("generateVramTilesWithRoomChanges", 0),
+            ("initializeRoomBoundaryAndLoadAnimations", 0), ("initializeRoom", 0), boot=True)
+        for field, value in (("enabled", 1), ("state", 1), ("direction", 1), ("yh", 0x28), ("xh", 0x96),
+                             ("collisionType", 0xc1), ("visible", 0x80),
+                             ("collisionRadiusY", 6), ("collisionRadiusX", 6)):
+            set_link(field, value)
+        memory[1, LINK + 0x29] = 1
+        write("wDisabledObjects", 0)
+        write("wLinkHealth", 12)
+        write("wLinkMaxHealth", 12)
+        write("wActiveRing", 0xff)
+        write("wScrollMode", 1)
+        run(("specialObjectSetOamVariables", 0), ("animateLinkStanding", 0))
+        if read("wDungeonIndex") != 13:
+            raise RuntimeError("The pushblock fixture did not load the native past dungeon.")
+
+        start = BytesIO()
+        emulator.save_state(start)
+        rooms, artwork, captured = [], [], []
+        arrival = None
+        inputs = (
+            (0,) * 4 + (0x10,) * 86 + (0,) + (0x40,) * 15,
+            (0,) * 4 + (0x10,) * 20 + (0,) * 3 + (0x10,) * 88,
+            (0,) * 100,
+        )
+        indices = (0x2a, 0x2b, 0x1a)
+        layout, collision = labels["wRoomLayout"][1], labels["wRoomCollisions"][1]
+        for scenario, keys in enumerate(inputs):
+            start.seek(0)
+            emulator.load_state(start)
+            trace = bytearray()
+            for tick, key in enumerate(keys):
+                write("wFrameCounter", tick)
+                write("wKeysPressed", key)
+                run(("updateSpecialObjects", 0), ("updateEnemies", 0), ("updateInteractions", 0),
+                    ("updateParts", 0), ("loadLinkAndCompanionAnimationFrame", 0), ("updateChangedTileQueue", 0),
+                    ("func_60e9", 0))
+                block_xy = bytes(memory[1, BLOCK + 10:BLOCK + 14])
+                puff = any(memory[1, slot] == 0x81 and memory[1, slot + 1] == 5
+                           for slot in range(0xd240, 0xe000, 0x100))
+                trace.extend(bytes((key,)) + bytes(memory[1, LINK + 10:LINK + 14]) + block_xy +
+                             bytes(memory[layout + i] for i in indices) +
+                             bytes(memory[collision + i] for i in indices) +
+                             bytes((read("wNumEnemies"), memory[labels["wGroup4RoomFlags"][1] + 9],
+                                    int(puff), int(read("wScrollMode") == 0))))
+                if scenario == 0:
+                    if tick in (30, 61, 79):
+                        rooms.append(tile_patch(indices[len(rooms)]))
+                        if tick == 30:
+                            artwork.append(picture(0xa8, 0x26))
+                    if puff:
+                        artwork.append(picture(0xa8, 0x18))
+            captured.append(bytes((len(keys),)) + trace)
+            if scenario == 0:
+                arrival = descend()
+        if len(rooms) != 3 or len(artwork) != 20:
+            raise RuntimeError(f"Native room patch or smoke duration changed: {len(rooms)}, {len(artwork)}.")
+        image = b"".join(rooms + artwork)
+        trace = b"".join(captured)
+        print("Native pushblock PPU SHA-256:", sha256(image).hexdigest())
+        print("Native pushblock trace SHA-256:", sha256(trace).hexdigest())
+        if arrival is None:
+            raise RuntimeError("Missing native descent arrival.")
+        print("Native stair arrival:", arrival.hex())
+        return b"ORPB" + bytes((1, 4, 9, len(inputs))) + image + trace + arrival
+    finally:
+        emulator.stop(save=False)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("ages", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    if version("pyboy") != "2.9.0":
+        raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
+    source = args.ages.read_bytes()
+    if len(source) != 0x100000 or md5(source, usedforsecurity=False).hexdigest() != ROM_MD5:
+        raise ValueError("Ages ROM does not match the pinned build.")
+    symbols = args.ages.with_suffix(".sym").read_text(encoding="utf-8")
+    with tempfile.TemporaryDirectory() as work:
+        rom = Path(work) / "ages.gbc"
+        rom.write_bytes(source)
+        pack = capture(rom, symbols)
+    args.output.mkdir(parents=True, exist_ok=True)
+    temporary = args.output / "ages-maku-push.tmp"
+    temporary.write_bytes(pack)
+    temporary.replace(args.output / "ages-maku-push.orpb")
+
+
+if __name__ == "__main__":
+    main()

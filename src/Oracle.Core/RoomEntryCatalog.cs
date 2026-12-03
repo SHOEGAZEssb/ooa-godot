@@ -6,7 +6,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 4;
+    private const byte Version = 5;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
 
@@ -58,6 +58,14 @@ public sealed class RoomEntryCatalog
         RequireGame(Game.Ages);
         var tileset = _choices[6];
         return new RoomEntry(new LayoutAddress(tileset.LayoutGroup, 5), tileset, 10);
+    }
+
+    /// <summary>Resolve the original pushblock stairs chamber in past Maku Road.</summary>
+    public RoomEntry MakuPushRoom()
+    {
+        RequireGame(Game.Ages);
+        var tileset = _choices[7];
+        return new RoomEntry(new LayoutAddress(tileset.LayoutGroup, 9), tileset, 11);
     }
 
     /// <summary>Resolve the first Temple Remains screen at logical address $0014.</summary>
@@ -124,7 +132,7 @@ public sealed class RoomEntryCatalog
 
     private static (int Offsets, int Choices) Shape(Game game) => game switch
     {
-        Game.Ages => (0, 7),
+        Game.Ages => (0, 8),
         Game.Seasons => (4, 8),
         _ => throw new ArgumentOutOfRangeException(nameof(game)),
     };

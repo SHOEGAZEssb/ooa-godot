@@ -195,7 +195,7 @@ def main():
                 captures[f"{game}-collision-{variant}.orcl"] = collisions, sha256(collisions[12:]).hexdigest()
                 captures[f"{game}-terrain-{variant}.ortr"] = terrain, sha256(terrain[12:]).hexdigest()
 
-            extra = ((4, 0x38, 0), (5, 0x48, 0), (6, 0x04, 4), (7, 0x03, 4), (8, 0x02, 4), (9, 0x01, 4), (10, 0x05, 4)) if game == "ages" else ((8, 0x15, 0), (9, 0x24, 0))
+            extra = ((4, 0x38, 0), (5, 0x48, 0), (6, 0x04, 4), (7, 0x03, 4), (8, 0x02, 4), (9, 0x01, 4), (10, 0x05, 6), (11, 0x09, 4)) if game == "ages" else ((8, 0x15, 0), (9, 0x24, 0))
             for variant, room, group in extra:
                 background, digest, collisions, terrain = capture(rom, symbols, game, variant, room, group)
                 captures[f"{game}-bg-{variant}.orbg"] = background, digest
