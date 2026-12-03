@@ -22,7 +22,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     Func<byte, byte, IEnumerable<TileWarpPlacement>>? tileWarps = null,
     Func<byte, byte, IEnumerable<NpcTalkPlacement>>? roomNpcs = null, Func<byte, byte, TimedTileRecipe?>? tileSequences = null,
     Func<byte, byte, IEnumerable<VerticalEdgeWarpPlacement>>? edgeWarps = null,
-    Func<byte, byte, ScriptedEncounter?>? encounter = null, BodyContact? archerContact = null, byte? encounterStoryState = null)
+    Func<byte, byte, ScriptedEncounter?>? encounter = null, BodyContact? archerContact = null, byte? encounterStoryState = null, IEnumerable<byte>? initialStoryFlags = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -92,8 +92,13 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public TimedTileSequence? TileSequence { get; private set; }
     private readonly RoomScreenShake _screenShake = new();
     public (int X, int Y) ScreenShakeOffset => _screenShake.Offset;
-    private readonly HashSet<byte> _storyFlags = [];
+    private readonly HashSet<byte> _storyFlags = new(initialStoryFlags ?? []);
     public bool HasStoryFlag(byte flag) => _storyFlags.Contains(flag);
+
+    public bool IsNpcPresent(NpcTalkPlacement npc)
+        => npc.Group == RoomGroup && npc.Room == Room &&
+            (npc.RequiredStoryFlag == 0 || HasStoryFlag(npc.RequiredStoryFlag)) &&
+            Observer?.Position != npc.Position;
     public byte RoomFlags => _roomFlags.GetValueOrDefault((RoomGroup, Room));
 
     public bool TryStartTileSequence()
@@ -511,7 +516,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         }
         if (roomNpcs is not null)
             foreach (var npc in roomNpcs(RoomGroup, Room))
-                Position = ContactGeometry.Separate(npc.Position, Position, npc.RadiusY + 6, npc.RadiusX + 6);
+                if (IsNpcPresent(npc))
+                    Position = ContactGeometry.Separate(npc.Position, Position, npc.RadiusY + 6, npc.RadiusX + 6);
 
         AdvanceTileSequence();
         if (Aftermath is { Complete: false } aftermath)
@@ -650,7 +656,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         foreach (var row in edgeWarps(RoomGroup, Room))
         {
             if (row.Edge != edge || (RoomFlags & row.RequiredRoomFlag) != row.RequiredRoomFlag ||
-                row.DestinationRoom != TownRoom || row.DestinationGroup != (IsPast ? 1 : 0))
+                row.DestinationGroup != (IsPast ? 1 : 0) ||
+                !(row.DestinationRoom == TownRoom || row.DestinationRoom == TreeRoom && tree is not null))
                 continue;
             BeginWarp(new(row.DestinationRoom, (byte)((int)edge << 3), row.LandAt(Position)));
             return true;

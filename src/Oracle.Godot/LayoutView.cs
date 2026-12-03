@@ -140,7 +140,9 @@ public partial class LayoutView : Node2D
 
             var playableRescue = args.Contains("--maku-rescue");
             var showcaseObserver = args.Contains("--replay-maku-rescue-sprout");
-            var continuousRescue = showcaseObserver || args.Contains("--check-maku-rescue-continuous") || args.Contains("--replay-maku-rescue-continuous");
+            var showcaseRevisit = args.Contains("--replay-maku-rescue-revisit");
+            var rescueRevisit = showcaseRevisit || args.Contains("--check-maku-rescue-revisit");
+            var continuousRescue = rescueRevisit || showcaseObserver || args.Contains("--check-maku-rescue-continuous") || args.Contains("--replay-maku-rescue-continuous");
             var delayedIntro = args.Contains("--check-maku-rescue-intro-delayed");
             var rescueIntro = continuousRescue || delayedIntro || args.Contains("--check-maku-rescue-intro") || args.Contains("--replay-maku-rescue-intro");
             var rescueExit = continuousRescue || args.Contains("--check-maku-rescue-exit") || args.Contains("--replay-maku-rescue-exit");
@@ -226,6 +228,7 @@ public partial class LayoutView : Node2D
                 RoomDepartureCapture? departureReplay = null;
                 EncounterOpeningCapture? openingCapture = null;
                 ContinuousRescueCapture? continuousReplay = null;
+                RoomRevisitCapture? revisitReplay = null;
                 EncounterObserverCapture? observerReplay = null;
                 Dictionary<ushort, NativeTextbox>? battleText = null;
                 StalfosEastReplay? stalfosEast = null;
@@ -260,7 +263,7 @@ public partial class LayoutView : Node2D
                         using var routeBytes = OpenPack("ages-past-tree-route", "orpt");
                         treeReplay = TileWarpReplay.Read(routeBytes);
                     }
-                    if (!playableRescue && Godot.FileAccess.FileExists("res://assets/oracle/ages-saved-sprout.orna") &&
+                    if (Godot.FileAccess.FileExists("res://assets/oracle/ages-saved-sprout.orna") &&
                         Godot.FileAccess.FileExists("res://assets/oracle/ages-saved-sprout.ordg"))
                     {
                         var placement = catalog.NpcTalkIn(1, MakuWalk.TreeRoom).Single();
@@ -269,6 +272,8 @@ public partial class LayoutView : Node2D
                         npcArt = NpcIdleArtwork.Read(actorBytes, placement);
                         roomNpc = new(placement, NativeTextbox.Read(talkBytes, expectedIndex: (byte)placement.Text));
                     }
+                    if ((playableRescue || rescueRevisit) && roomNpc is null)
+                        throw new IOException("Generate the original saved Sprout animation and textbox first.");
                     if (playableRescue || makuReplay is MakuReplay.PastMoblin or MakuReplay.PastMoblinSword)
                     {
                         using var actorBytes = OpenPack("ages-masked-moblin", "ormb");
@@ -336,6 +341,11 @@ public partial class LayoutView : Node2D
                             {
                                 using var continuityBytes = OpenPack("ages-rescue-continuous", "orrc");
                                 continuousReplay = ContinuousRescueCapture.Read(continuityBytes);
+                                if (rescueRevisit)
+                                {
+                                    using var revisitBytes = OpenPack("ages-rescue-revisit", "orrv");
+                                    revisitReplay = RoomRevisitCapture.Read(revisitBytes);
+                                }
                             }
                             if (playableRescue || continuousRescue)
                             {
@@ -343,10 +353,9 @@ public partial class LayoutView : Node2D
                                 observerReplay = EncounterObserverCapture.Read(observerBytes);
                             }
                         }
-                        // Neither the rescue nor the isolated combat fixtures
-                        // should also spawn the already-rescued NPC.
-                        roomNpc = null;
-                        npcArt = null;
+                        // The isolated combat fixtures do not populate the ordinary NPCs.
+                        if (!playableRescue && !continuousRescue)
+                            (roomNpc, npcArt) = (null, null);
                     }
                     if (makuReplay == MakuReplay.PastSprout)
                     {
@@ -534,14 +543,16 @@ public partial class LayoutView : Node2D
                     enemyShutters: enemyShutters, dropProbability: catalog.EnemyDropProbability, pressureReveals: pressureReveals,
                     chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0, keyDoors: keyDoors, entryShutters: entryShutters, stairPuzzles: catalog.StairPuzzleIn, sidePassage: sidePassage, positionedEnemies: catalog.PositionedEnemiesIn, stalfosContact: stalfos?.Contact, blockGates: catalog.BlockGateIn, groundTreasures: heartText is null ? null : catalog.GroundTreasureIn,
                     dungeonTerrain: dungeonTerrain, treeTerrain: treeTerrain, tileWarps: catalog.TileWarpsIn, roomNpcs: roomNpc is null ? null : catalog.NpcTalkIn, tileSequences: catalog.TileSequenceIn, edgeWarps: catalog.EdgeWarpsIn,
-                    encounter: catalog.EncounterIn, archerContact: archer?.Body, encounterStoryState: playableRescue ? (byte)1 : null);
+                    encounter: catalog.EncounterIn, archerContact: archer?.Body, encounterStoryState: playableRescue ? (byte)1 : null,
+                    initialStoryFlags: !playableRescue && !continuousRescue && roomNpc is { Placement.RequiredStoryFlag: not 0 } savedNpc
+                        ? [savedNpc.Placement.RequiredStoryFlag] : null);
                 if (playableRescue)
                     walk.StartAtTileArrival(catalog.TileWarpsIn(4, 7)
                         .Single(warp => warp.DestinationGroup == 1 && warp.DestinationRoom == MakuWalk.TreeRoom));
                 var title = NativeTextbox.Read(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
-                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, shutterTiles, pressureArt, revealPuffArt, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch") || args.Contains("--replay-maku-gel-sword") || args.Contains("--replay-maku-gel-clear") || args.Contains("--replay-maku-pressure-chest") || args.Contains("--replay-maku-chest-key") || args.Contains("--replay-maku-chest-return") || args.Contains("--replay-maku-key-door") || args.Contains("--replay-maku-west-stairs") || args.Contains("--replay-maku-connected-rupees") || args.Contains("--replay-maku-north-switch") || args.Contains("--replay-maku-stalfos") || args.Contains("--replay-maku-stalfos-east") || args.Contains("--replay-maku-heart-piece") || args.Contains("--replay-maku-past-tree") || args.Contains("--replay-maku-saved-sprout") || args.Contains("--replay-maku-south-gate") || args.Contains("--replay-maku-masked-moblin") || args.Contains("--replay-maku-moblin-sword") || args.Contains("--replay-maku-arrows") || args.Contains("--replay-maku-arrow-deflect") || args.Contains("--replay-maku-rescue-battle") || args.Contains("--replay-maku-rescue-gate") || args.Contains("--replay-maku-rescue-exit") || args.Contains("--replay-maku-rescue-intro") || args.Contains("--replay-maku-rescue-continuous") || showcaseObserver,
-                    chestText: chestText, chestArt: chestArt, chestReturn: chestReturn, keyDoor: keyDoor, westStairs: westStairs, stairTile: stairTile, rewardArt: rewardArt, connectedRupees: connectedRupees, northSwitch: northSwitch, stalfos: stalfos, stalfosEast: stalfosEast, heartReplay: heartReplay, heartArt: heartArt, heartText: heartText, treeReplay: treeReplay, roomNpc: roomNpc, npcArt: npcArt, npcReplay: npcReplay, tileReplay: tileReplay, archer: archer, arrows: arrows, arrowScenario: arrowScenario, battleReplay: rescueReplay, battleText: battleText, aftermathReplay: aftermathReplay, departureReplay: departureReplay, openingCapture: openingCapture, playableRescue: playableRescue, continuousReplay: continuousReplay, observerReplay: observerReplay, showcaseObserver: showcaseObserver);
+                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, shutterTiles, pressureArt, revealPuffArt, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch") || args.Contains("--replay-maku-gel-sword") || args.Contains("--replay-maku-gel-clear") || args.Contains("--replay-maku-pressure-chest") || args.Contains("--replay-maku-chest-key") || args.Contains("--replay-maku-chest-return") || args.Contains("--replay-maku-key-door") || args.Contains("--replay-maku-west-stairs") || args.Contains("--replay-maku-connected-rupees") || args.Contains("--replay-maku-north-switch") || args.Contains("--replay-maku-stalfos") || args.Contains("--replay-maku-stalfos-east") || args.Contains("--replay-maku-heart-piece") || args.Contains("--replay-maku-past-tree") || args.Contains("--replay-maku-saved-sprout") || args.Contains("--replay-maku-south-gate") || args.Contains("--replay-maku-masked-moblin") || args.Contains("--replay-maku-moblin-sword") || args.Contains("--replay-maku-arrows") || args.Contains("--replay-maku-arrow-deflect") || args.Contains("--replay-maku-rescue-battle") || args.Contains("--replay-maku-rescue-gate") || args.Contains("--replay-maku-rescue-exit") || args.Contains("--replay-maku-rescue-intro") || args.Contains("--replay-maku-rescue-continuous") || showcaseObserver || showcaseRevisit,
+                    chestText: chestText, chestArt: chestArt, chestReturn: chestReturn, keyDoor: keyDoor, westStairs: westStairs, stairTile: stairTile, rewardArt: rewardArt, connectedRupees: connectedRupees, northSwitch: northSwitch, stalfos: stalfos, stalfosEast: stalfosEast, heartReplay: heartReplay, heartArt: heartArt, heartText: heartText, treeReplay: treeReplay, roomNpc: roomNpc, npcArt: npcArt, npcReplay: npcReplay, tileReplay: tileReplay, archer: archer, arrows: arrows, arrowScenario: arrowScenario, battleReplay: rescueReplay, battleText: battleText, aftermathReplay: aftermathReplay, departureReplay: departureReplay, openingCapture: openingCapture, playableRescue: playableRescue, continuousReplay: continuousReplay, revisitReplay: revisitReplay, observerReplay: observerReplay, showcaseObserver: showcaseObserver);
                 AddChild(probe);
                 return;
 

@@ -67,11 +67,14 @@ internal static class CompiledEntranceData
             // after the rescue predicate has already been satisfied.
             var pastTreeObjects = rom.AsSpan(0x49f89, 10);
             var savedSproutScript = rom.AsSpan(0x337d1, 11);
+            var savedSproutFlag = rom.AsSpan(0x337aa, 2);
             if (!pastTreeObjects.SequenceEqual(new byte[] { 0xf2, 0x88, 0, 0x28, 0x50, 0x6b, 0x15, 0x40, 0x84, 0xff }) ||
+                !savedSproutFlag.SequenceEqual(new byte[] { 0xb5, 0x12 }) ||
                 !savedSproutScript.SequenceEqual(new byte[] { 0x8f, 0, 0x8d, 8, 8, 0x9b, 0x9e, 0x98, 0xd5, 0x77, 0xd7 }))
                 throw new InvalidDataException("Ages: unexpected saved Sprout NPC placement or script.");
             var savedSprout = new NpcTalkPlacement(1, pastTree[0], pastTreeObjects[3], pastTreeObjects[4],
-                savedSproutScript[3], savedSproutScript[4], (ushort)(0x0500 | savedSproutScript[8]));
+                savedSproutScript[3], savedSproutScript[4], (ushort)(0x0500 | savedSproutScript[8]),
+                RequiredStoryFlag: savedSproutFlag[1]);
 
             // The shared gate routine's two interleave stages use variant-specific
             // subtile data; straight publication reuses the same replacement rows.
@@ -85,6 +88,13 @@ internal static class CompiledEntranceData
                 throw new InvalidDataException("Ages: unexpected southern past edge warp.");
             var southExit = new VerticalEdgeWarpPlacement(1, southEdge[1], ScreenEdge.Down, 1, southDest[0],
                 0x50, 0xf0, gateSequence.CompletionFlag);
+            var northEdge = rom.AsSpan(0x1373e, 8);
+            var northDest = rom.AsSpan(0x1305e, 3);
+            if (!northEdge.SequenceEqual(new byte[] { 1, 0x48, 4, 0x13, 2, 0x48, 4, 0x13 }) ||
+                !northDest.SequenceEqual(new byte[] { 0x38, 0xff, 0x93 }))
+                throw new InvalidDataException("Ages: unexpected northern past edge warp.");
+            var northReturn = new VerticalEdgeWarpPlacement(1, northEdge[1], ScreenEdge.Up, 1, northDest[0],
+                0x50, 0x80, 0);
 
             // The rescue scene replaces both placed actors with an ordinary enemy
             // of the type copied by the native object conversion helper.
@@ -336,7 +346,7 @@ internal static class CompiledEntranceData
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests, keyDoorTiles, [westStairs], positioned, [boneGate], [groundHeart], positionWarps, [savedSprout], [gateSequence], [southExit], [rescueEncounter]);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests, keyDoorTiles, [westStairs], positioned, [boneGate], [groundHeart], positionWarps, [savedSprout], [gateSequence], [southExit, northReturn], [rescueEncounter]);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.

@@ -334,6 +334,7 @@ python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/o
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-intro
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-intro-delayed
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-continuous
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-revisit
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-moblin-sword
 python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --heart-piece-only
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --heart-piece
@@ -354,7 +355,9 @@ room. Use the arrow keys or D-pad to move, Z to swing the supplied L1 sword,
 and Z or X to advance dialogue (controller A or B). After the opening lines,
 walk up to trigger the challenge. The preview does not feed replay input or
 write a save. The separate `--check-maku-rescue-continuous` still verifies the
-complete route against the ROM.
+complete route against the ROM. After arriving in past Lynna Village,
+head back north through the opened gate. The Sprout then has her ordinary
+repeatable conversation. This state lasts for the session, not across launches.
 
 ### Play the Maku Road reward round trip
 

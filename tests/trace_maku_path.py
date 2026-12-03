@@ -1006,6 +1006,74 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         temporary = target.with_suffix(".tmp")
         temporary.write_bytes(b"ORRC\x01" + trace)
         temporary.replace(target)
+        rescue_revisit(pressure_proof)
+
+    def rescue_revisit(pressure_proof):
+        rows = bytearray()
+
+        def sample(key, phase):
+            room = read("wActiveRoom")
+            flag = memory[labels["wGroup1RoomFlags"][1] + room]
+            text = (read("wTextIndexH") - 4) * 256 + read("wTextIndexL") if read("wTextIsActive") else 0
+            rows.extend(bytes((key, read("wActiveGroup"), room, phase)) + position() + camera() +
+                        bytes((memory[1, LINK+8], flag, read("wNumEnemies"))) + text.to_bytes(2, "little"))
+            return text
+
+        for tick in range(1, 25):
+            walking_and_warp(0x40)
+            triggered = not read("wScrollMode")
+            sample(0x40, int(triggered))
+            if triggered:
+                break
+        else:
+            raise RuntimeError(f"No native northern edge warp at {position().hex()}.")
+        if (read("wWarpTransition"), read("wWarpDestGroup"), read("wWarpDestRoom")) != (0x13,1,4):
+            raise RuntimeError("The northern warp selected another room.")
+        memory[1, LINK+4:LINK+7] = [0x0a,0,0]
+        for offset in range(1,18):
+            write("hActiveObjectType", 0)
+            run("linkState0a", "updateCamera")
+            ready = bool(read("wWarpTransition2"))
+            sample(0, 2 if ready else 1)
+        run("applyWarpDest", *LOAD_ROOM, "setEnteredWarpPosition", "resetCamera")
+        layout, collision = labels["wRoomLayout"][1], labels["wRoomCollisions"][1]
+        if (read("wActiveGroup"), read("wActiveRoom"), read("wWarpTransition")) != (1, 0x38, 0x93):
+            raise RuntimeError("The original return did not load the past Tree.")
+        if bytes(memory[layout+0x73:layout+0x77]) != bytes((0xf9,))*4 or any(memory[collision+0x73:collision+0x77]):
+            raise RuntimeError("The original return did not restore the four open gate tiles.")
+        write("wcc05", 3)
+        run("setObjectsEnabledTo2", "clearObjectsWithEnabled2", "initializeRoom")
+        write("wWarpTransition2", 0)
+        write("wLinkForceState", 0)
+        write("wScreenTransitionState", 2)
+        write("wScrollMode", 1)
+        memory[1, LINK+4:LINK+7] = [0x0a,0,0]
+        for offset in range(1,30):
+            write("hActiveObjectType", 0)
+            run("linkState0a", "updateCamera")
+            ready = memory[1, LINK+4] != 0x0a
+            sample(0, 0 if ready else 2)
+        if position() != bytes.fromhex("66652550") or read("wNumEnemies"):
+            raise RuntimeError("The original return walk-in or saved NPC admission changed.")
+        inputs = [0]*2 + [0x40]*60 + [1]
+        for tick, key in enumerate(inputs, 1):
+            memory[0xffa3] = 0
+            write("hVBlankFunctionQueueTail", 0)
+            write("wKeysPressed", key)
+            write("wFrameCounter", tick)
+            run("updateSpecialObjects", "updateInteractions", "loadLinkAndCompanionAnimationFrame", "updateCamera", "func_60e9")
+            text = sample(key, 0)
+            if text != (0x05d5 if tick == len(inputs) else 0):
+                raise RuntimeError(f"Native saved conversation differs at revisit input {tick}: {text:04x}.")
+        digest = sha256(rows).hexdigest()
+        if digest != "043940364f14290c928ad725016511e70450b00e72273473e330db5c1dfd3454":
+            raise RuntimeError(f"Native revisit trace changed: {digest}.")
+        print("Native rescue revisit SHA-256:", digest, len(rows)//15)
+        target = pressure_proof.with_name("ages-rescue-revisit.orrv")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(b"ORRV\x01" + rows)
+        temporary.replace(target)
+
 
     def masked_moblin_route(pressure_proof, capture_sprite):
         # The real script converts the two placed cutscene objects at

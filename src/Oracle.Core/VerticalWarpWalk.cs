@@ -17,7 +17,7 @@ internal static class VerticalWarpWalk
     }
 }
 
-/// <summary>Source-backed vertical edge departure gated by a room flag.</summary>
+/// <summary>Source-backed vertical edge departure with an optional room flag.</summary>
 public readonly record struct VerticalEdgeWarpPlacement(byte SourceGroup, byte SourceRoom, ScreenEdge Edge,
     byte DestinationGroup, byte DestinationRoom, byte StartX, byte StartY, byte RequiredRoomFlag)
 {

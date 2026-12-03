@@ -1,7 +1,7 @@
 namespace Oracle.Core;
 
 /// <summary>A sourced standing NPC placement and its ordinary A-button response.</summary>
-public readonly record struct NpcTalkPlacement(byte Group, byte Room, byte Y, byte X, byte RadiusY, byte RadiusX, ushort Text)
+public readonly record struct NpcTalkPlacement(byte Group, byte Room, byte Y, byte X, byte RadiusY, byte RadiusX, ushort Text, byte RequiredStoryFlag = 0)
 {
     public WalkingPosition Position => new((ushort)(X << 8), (ushort)(Y << 8));
 

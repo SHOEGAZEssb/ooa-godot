@@ -85,6 +85,8 @@ public partial class MakuCrossingProbe : Node2D
     private EncounterObserverCapture? _observerReplay;
     private Texture2D[]? _observerPoses;
     private bool _showcaseObserver;
+    private RoomRevisitCapture? _revisitReplay;
+    private bool PlayingRevisit => _continuousReplay?.Complete == true && _revisitReplay is { Complete: false };
     private bool PlayingContinuous => _openingReplay?.Complete == true && _continuousReplay is { Complete: false };
     private Texture2D[]? _openingPoses;
     private Texture2D? _openingPatch;
@@ -105,7 +107,7 @@ public partial class MakuCrossingProbe : Node2D
     private int _npcAge;
     private int _npcConversations;
     private bool PlayingNpcRoute => _treeReplay?.AtFirstDestination == true && _npcReplay is not null;
-    private bool NpcVisible => _roomNpc?.Placement is { } npc && _walk.RoomGroup == npc.Group && _walk.Room == npc.Room;
+    private bool NpcVisible => _roomNpc?.Placement is { } npc && _walk.IsNpcPresent(npc);
     private GroundTreasureArtwork? _heartArt;
     private NativeTextbox? _heartText;
     private int _heartGatesSeen;
@@ -144,7 +146,7 @@ public partial class MakuCrossingProbe : Node2D
         GroundTreasureReplay? heartReplay = null, GroundTreasureArtwork? heartArt = null, NativeTextbox? heartText = null, TileWarpReplay? treeReplay = null, NpcDialogue? roomNpc = null, NpcIdleArtwork? npcArt = null, NpcTalkReplay? npcReplay = null, TileSequenceReplay? tileReplay = null, CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, int arrowScenario = -1, EncounterDialogueCapture? battleReplay = null,
         IReadOnlyDictionary<ushort, NativeTextbox>? battleText = null, EncounterAftermathCapture? aftermathReplay = null,
         RoomDepartureCapture? departureReplay = null, EncounterOpeningCapture? openingCapture = null, bool playableRescue = false, ContinuousRescueCapture? continuousReplay = null,
-        EncounterObserverCapture? observerReplay = null, bool showcaseObserver = false)
+        RoomRevisitCapture? revisitReplay = null, EncounterObserverCapture? observerReplay = null, bool showcaseObserver = false)
     {
         (_walk, _rooms, _replay) = (walk, rooms, replay);
         _advice = advice;
@@ -168,6 +170,7 @@ public partial class MakuCrossingProbe : Node2D
         _playableRescue = playableRescue;
         _openingReplay = playableRescue ? null : openingCapture;
         _continuousReplay = continuousReplay;
+        _revisitReplay = revisitReplay;
         _observerReplay = observerReplay;
         _showcaseObserver = showcaseObserver;
         if (observerReplay is not null)
@@ -254,6 +257,21 @@ public partial class MakuCrossingProbe : Node2D
         }
     }
 
+    private void VerifyRevisit(ushort text)
+    {
+        var gate = _walk.TileSequence;
+        _revisitReplay!.VerifyTick(_walk, text, gate?.Recipe.CompletionFlag ?? 0);
+        if (_walk.Room != MakuWalk.TreeRoom)
+            return;
+        if (_walk.Observer is not null || !NpcVisible || gate?.Complete != true)
+            throw new InvalidDataException("The revisited room did not restore its open gate and ordinary NPC.");
+        var finalTiles = gate.Recipe.Stages.SelectMany(stage => stage.Tiles)
+            .Where(tile => tile.InterleaveTile is null).GroupBy(tile => tile.Tile).Select(group => group.Last());
+        if (finalTiles.Any(tile => _walk.FloorMetatile(tile.Tile, (byte)(tile.Replacement ^ 0xff)) != tile.Replacement ||
+                                   _walk.MetatileCollision(tile.Tile) != tile.Collision))
+            throw new InvalidDataException("The revisited gate did not restore its final metatiles and collision.");
+    }
+
     private static Texture2D Texture(byte[] pixels, int size, Image.Format format)
     {
         using var image = Image.CreateFromData(size, size, false, format, pixels);
@@ -325,6 +343,13 @@ public partial class MakuCrossingProbe : Node2D
             var chestText = ReferenceEquals(activeText, _chestText);
             var heartText = ReferenceEquals(activeText, _heartText);
             var npcText = ReferenceEquals(activeText, _roomNpc?.Box);
+            if (npcText && _revisitReplay?.Complete == true && _stayOpen && activeText.AwaitsInput)
+            {
+                GD.Print("NATIVE_RESCUE_REVISIT_ON_SCREEN");
+                QueueRedraw();
+                SetPhysicsProcess(false);
+                return;
+            }
             if (npcText && _replay == MakuReplay.PastSprout && _stayOpen && activeText.AwaitsInput)
             {
                 GD.Print("NATIVE_SAVED_SPROUT_ON_SCREEN");
@@ -367,6 +392,11 @@ public partial class MakuCrossingProbe : Node2D
                         GD.Print($"NATIVE_RESCUE_BATTLE_OK tick={_ticks}");
                         GetTree().Quit();
                     }
+                }
+                if (npcText && _revisitReplay?.Complete == true)
+                {
+                    GD.Print($"NATIVE_RESCUE_REVISIT_OK tick={_ticks} talks={_npcConversations}");
+                    GetTree().Quit();
                 }
                 if (npcText && _replay == MakuReplay.PastSprout && _npcConversations == 2 && _npcReplay?.Complete == true)
                 {
@@ -433,7 +463,7 @@ public partial class MakuCrossingProbe : Node2D
         };
         var checking = _replay != MakuReplay.None;
         var aftermathBudget = expectedTicks + (_aftermathReplay is not null ? EncounterAftermathCapture.Frames : 0);
-        var routeBudget = _continuousReplay is not null ? expectedTicks + ContinuousRescueCapture.Frames :
+        var routeBudget = _continuousReplay is not null ? expectedTicks + ContinuousRescueCapture.Frames + (_revisitReplay is null ? 0 : RoomRevisitCapture.Frames) :
             aftermathBudget + (_departureReplay is not null ? RoomDepartureCapture.Frames : 0);
         if (checking && (++_ticks > routeBudget || Math.Abs(delta - 1.0 / 60) > 0.000001))
         {
@@ -448,6 +478,7 @@ public partial class MakuCrossingProbe : Node2D
             {
                 (not MakuWarpPhase.Walking, _) => DPad.None,
                 _ when PlayingOpening => _openingReplay!.Direction,
+                _ when PlayingRevisit => _revisitReplay!.Direction,
                 _ when PlayingContinuous => (DPad)(_continuousReplay!.Input & 0xf0),
                 _ when PlayingArcherRoute => (DPad)(ArcherInput & 0xf0),
                 _ when PlayingDeparture => _departureReplay!.Direction,
@@ -497,8 +528,8 @@ public partial class MakuCrossingProbe : Node2D
             if (Input.IsActionPressed(action))
                 buttons |= button;
 
-        var automatedTalk = PlayingNpcRoute && _npcReplay!.Confirm;
-        var talked = _roomNpc?.TryOpen(_walk.RoomGroup, _walk.Room,
+        var automatedTalk = (PlayingNpcRoute && _npcReplay!.Confirm) || (PlayingRevisit && _revisitReplay!.Confirm);
+        var talked = NpcVisible && _roomNpc?.TryOpen(_walk.RoomGroup, _walk.Room,
             _walk.Phase == MakuWarpPhase.Walking && _walk.Vitality.Knockback == 0,
             _walk.Position, _walk.Facing, a || automatedTalk) == true;
         if (PlayingNpcRoute && !_npcReplay!.Complete && talked)
@@ -516,6 +547,21 @@ public partial class MakuCrossingProbe : Node2D
         }
         if (talked)
         {
+            if (PlayingRevisit)
+            {
+                try
+                {
+                    VerifyRevisit(_roomNpc!.Placement.Text);
+                    if (!_revisitReplay!.Complete || _ticks != routeBudget)
+                        throw new InvalidDataException("The saved conversation started outside the original revisit window.");
+                }
+                catch (InvalidDataException error)
+                {
+                    GD.PushError(error.Message);
+                    GetTree().Quit(1);
+                    return;
+                }
+            }
             _npcConversations++;
             QueueRedraw();
             return;
@@ -607,15 +653,20 @@ public partial class MakuCrossingProbe : Node2D
                     _observerReplay?.VerifyTick(_walk.Observer);
                     if (_continuousReplay.Complete)
                     {
-                        if (_ticks != routeBudget)
+                        if (_ticks != expectedTicks + ContinuousRescueCapture.Frames)
                             throw new InvalidDataException("The continuous rescue finished outside the native update budget.");
                         GD.Print($"NATIVE_RESCUE_CONTINUOUS_OK tick={_ticks} room={_walk.RoomGroup:x2}{_walk.Room:x2}");
-                        if (_stayOpen)
-                            SetPhysicsProcess(false);
-                        else
-                            GetTree().Quit();
+                        if (_revisitReplay is null)
+                        {
+                            if (_stayOpen)
+                                SetPhysicsProcess(false);
+                            else
+                                GetTree().Quit();
+                        }
                     }
                 }
+                else if (PlayingRevisit)
+                    VerifyRevisit(0);
                 else if (PlayingArcherRoute)
                 {
                     if (_battleReplay is not null)
