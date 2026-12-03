@@ -205,6 +205,20 @@ ground impact, and Link regaining movement. Throw and dry debris sprites
 come from the original CGB renderer. Other lift targets, item interactions,
 pit effects, sound and persistence across rooms are outside this fixture.
 
+### Enter past Maku Road from Lynna Village
+
+The Ages preview starts near the real village doorway in the rescued story
+state. Walk up to enter room `$040d`, dismiss the original Maku Road
+title with Z or X, and walk south to return. The path farther into the
+past dungeon is not yet connected here. Generate the room, Link, and
+textbox packs described above, then run:
+
+```sh
+godot --path src/Oracle.Godot -- --game=ages --maku-past-road
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-past-road
+python3 tests/trace_maku_path.py /path/to/ages.gbc --past-doorway
+```
+
 ### Play the Maku Road reward round trip
 
 The Ages development fixture starts in the past Maku Road puzzle room

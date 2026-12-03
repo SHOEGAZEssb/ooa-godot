@@ -80,7 +80,7 @@ write existing application save locations during development.
 
 ## Representative room admission
 
-The version 3 `ORAD` pack covers representative logical entrances: Ages
+The version 6 `ORAD` pack covers representative logical entrances: Ages
 `$0038` (Maku Tree rescue/layout-swap) and Seasons `$0014` (first Temple
 Remains screen, four seasons, with/without lava), plus the Ages Lynna City
 neighbor, the first Maku Path interior, and Seasons spring destinations. The adapter still accepts
@@ -189,6 +189,19 @@ warp tile. The same Y+5 terrain sample selects the native half-speed movement
 table while preserving normal directional probes. A 191-tick native trace
 covers approach, descent, idle on flat ground, and ascent; its 62 stair ticks
 use the slower table. Warp stairs and ladders are separate behaviors.
+
+
+## Present and past Maku Road doorway
+
+Lynna Village's rescued-story map is logical `$0148` with physical layout
+`$0348`. Its door opens room `$040d`, rather than the present city door's
+`$0404`. Both sides of the past door are verified against original compiled
+warp records. Both eras use the same partial-door aperture, entered-tile
+latch, walk-in/out clock, movement, camera, and title playback. The past
+title is native text `$020d`; its independent capture matches the present
+title's artwork and timing. The 74-tick route proof starts below the
+village door, not at a new story or map entrance. It walks into the
+original room and returns to `($18,$28)` facing down.
 
 
 ## Dry side-view movement

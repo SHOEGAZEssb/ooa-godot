@@ -136,63 +136,80 @@ public partial class LayoutView : Node2D
                 return;
             }
 
-            var makuReplay = args.Contains("--check-maku-road-exit") ? MakuReplay.RoadExit
+            var makuReplay = args.Contains("--check-maku-past-road") ? MakuReplay.PastDoorway
+                : args.Contains("--check-maku-road-exit") ? MakuReplay.RoadExit
                 : args.Contains("--replay-maku-road") ? MakuReplay.RoadNorth
                 : args.Contains("--check-maku-road") ? MakuReplay.Road
                 : args.Contains("--check-maku-dungeon") ? MakuReplay.Dungeon
                 : args.Contains("--check-maku-doorway") ? MakuReplay.Doorway
                 : args.Contains("--check-maku-crossing") ? MakuReplay.Tree
                 : MakuReplay.None;
-            if (makuReplay != MakuReplay.None || args.Contains("--maku-crossing"))
+            var pastRoad = makuReplay == MakuReplay.PastDoorway || args.Contains("--maku-past-road");
+            if (makuReplay != MakuReplay.None || args.Contains("--maku-crossing") || pastRoad)
             {
                 if (_game != Game.Ages)
-                    throw new ArgumentException("The rescued Maku passage is available in Ages only.");
+                    throw new ArgumentException("The Maku Road passage is available in Ages only.");
                 using var admissionBytes = OpenPack(gameName, "orad");
                 var catalog = RoomEntryCatalog.Read(admissionBytes, _game);
-                var tree = catalog.MakuPassage(MakuWalk.TreeRoom);
-                var lynna = catalog.MakuPassage(MakuWalk.TownRoom);
+                var lynna = pastRoad ? catalog.PastMakuGate(inside: false) : catalog.MakuPassage(MakuWalk.TownRoom);
                 var road = new Dictionary<byte, RoomCollision>();
-                var rooms = new Dictionary<byte, Texture2D>
+                var rooms = new Dictionary<byte, Texture2D> { [MakuWalk.TownRoom] = LoadBackground(gameName, lynna) };
+                RoomCollision? treeCollision = null;
+                RoomTerrain? northStairs = null;
+                MakuTreeArtwork? artwork = null;
+                MakuAdvice? advice = null;
+                if (pastRoad)
+                    AddDungeon(MakuWalk.PastPathRoom, catalog.PastMakuGate(inside: true));
+                else
                 {
-                    [MakuWalk.TreeRoom] = LoadBackground(gameName, tree),
-                    [MakuWalk.TownRoom] = LoadBackground(gameName, lynna),
-                };
-                for (var room = MakuWalk.PathTopRoom; room <= MakuWalk.PathRoom; room++)
-                {
-                    var path = catalog.MakuPath(room);
-                    using var collision = OpenPack($"ages-collision-{path.Variant}", "orcl");
-                    road.Add(room, RoomCollision.Read(collision, _game, path));
-                    rooms.Add(room, LoadBackground(gameName, path));
+                    var tree = catalog.MakuPassage(MakuWalk.TreeRoom);
+                    rooms.Add(MakuWalk.TreeRoom, LoadBackground(gameName, tree));
+                    treeCollision = LoadCollision(tree);
+                    for (var room = MakuWalk.PathTopRoom; room <= MakuWalk.PathRoom; room++)
+                        AddDungeon(room, catalog.MakuPath(room));
+                    northStairs = LoadTerrain(catalog.MakuPath(MakuWalk.PathTopRoom));
+                    var story = Option(args, "--maku-state=") switch
+                    {
+                        null or "4" => (byte)4,
+                        "7" => (byte)7,
+                        _ => throw new ArgumentException("Choose Maku Tree state 4 or 7."),
+                    };
+                    using var makuArtwork = OpenPack("ages-maku-tree", "ormk");
+                    artwork = MakuTreeArtwork.Read(makuArtwork, story);
+                    if (story == 4)
+                    {
+                        using var adviceBytes = OpenPack("ages-maku-advice", "ordg");
+                        advice = MakuAdvice.Read(adviceBytes);
+                    }
                 }
                 using var walking = OpenPack(gameName, "orwk");
-                using var treeCollision = OpenPack($"ages-collision-{tree.Variant}", "orcl");
-                using var lynnaCollision = OpenPack($"ages-collision-{lynna.Variant}", "orcl");
-                using var townTerrain = OpenPack($"ages-terrain-{lynna.Variant}", "ortr");
-                var topRoom = catalog.MakuPath(MakuWalk.PathTopRoom);
-                using var northStairs = OpenPack($"ages-terrain-{topRoom.Variant}", "ortr");
                 using var sprite = OpenPack(gameName, "orlw");
-                var story = Option(args, "--maku-state=") switch
-                {
-                    null or "4" => (byte)4,
-                    "7" => (byte)7,
-                    _ => throw new ArgumentException("Choose Maku Tree state 4 or 7."),
-                };
-                using var makuArtwork = OpenPack("ages-maku-tree", "ormk");
-                var walk = new MakuWalk(GroundWalking.Read(walking, _game), RoomCollision.Read(treeCollision, _game, tree),
-                    RoomCollision.Read(lynnaCollision, _game, lynna), RoomTerrain.Read(townTerrain, _game, lynna), road, RoomTerrain.Read(northStairs, _game, topRoom));
+                using var titleBytes = OpenPack(pastRoad ? "ages-maku-past-title" : "ages-maku-title", "ordg");
+                var walk = new MakuWalk(GroundWalking.Read(walking, _game), treeCollision,
+                    LoadCollision(lynna), LoadTerrain(lynna), road, northStairs, past: pastRoad);
+                var title = NativeTextbox.Read(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
-                MakuAdvice? advice = null;
-                if (story == 4)
-                {
-                    using var adviceBytes = OpenPack("ages-maku-advice", "ordg");
-                    advice = MakuAdvice.Read(adviceBytes);
-                }
-                using var titleBytes = OpenPack("ages-maku-title", "ordg");
-                var title = NativeTextbox.Read(titleBytes, expectedIndex: 0);
-                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms,
-                    MakuTreeArtwork.Read(makuArtwork, story), advice, title, makuReplay);
+                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay);
                 AddChild(probe);
                 return;
+
+                RoomCollision LoadCollision(RoomEntry entry)
+                {
+                    using var collision = OpenPack($"ages-collision-{entry.Variant}", "orcl");
+                    return RoomCollision.Read(collision, _game, entry);
+                }
+
+                RoomTerrain LoadTerrain(RoomEntry entry)
+                {
+                    using var terrain = OpenPack($"ages-terrain-{entry.Variant}", "ortr");
+                    return RoomTerrain.Read(terrain, _game, entry);
+                }
+
+                void AddDungeon(byte room, RoomEntry entry)
+                {
+                    road.Add(room, LoadCollision(entry));
+                    rooms.Add(room, LoadBackground(gameName, entry));
+                }
             }
 
             var checkCrossing = args.Any(arg => arg is "--check-temple-crossing" or "--check-temple-south");

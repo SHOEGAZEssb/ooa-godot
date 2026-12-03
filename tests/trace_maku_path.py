@@ -17,7 +17,7 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False):
+def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False):
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
     labels.update({name: (0, int(address, 16))
@@ -46,6 +46,7 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         memory[BASE:BASE + len(code)] = code
         if boot:
             def start(_):
+                write("wActiveGroup", 1 if past_doorway else 0)
                 write("wActiveRoom", 0x48)
                 write("wLinkObjectIndex", 0xd0)
                 write("wEnteredWarpPosition", 0xff)
@@ -201,6 +202,8 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             print(f"Native doorway grid: {len(probes)} cases SHA-256={sha256(probes).hexdigest()}")
             return
 
+        if past_doorway:
+            memory[1, LINK + 10:LINK + 14] = [0, 0x30, 0, 0x18]
         approach = bytearray()
         if connected:
             # From the genuine southbound arrival from the Maku Tree, take
@@ -224,9 +227,9 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             else:
                 raise RuntimeError("The native left door in Lynna City did not trigger.")
         print(f"Lynna doorway: {len(approach) // 5} ticks, Link={position().hex()}, SHA-256={sha256(approach).hexdigest()}")
-        if (read("wWarpDestGroup"), read("wWarpDestRoom"), read("wWarpTransition")) != (4, 0, 4):
+        if (read("wWarpDestGroup"), read("wWarpDestRoom"), read("wWarpTransition")) != (4, 1 if past_doorway else 0, 4):
             raise RuntimeError("The original door selected an unexpected warp.")
-        print("Door request: group=4 index=0 source transition=4")
+        print(f"Door request: group=4 index={1 if past_doorway else 0} source transition=4")
 
         memory[1, LINK + 4] = 0x0a
         run("linkState0a")
@@ -236,7 +239,7 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             "loadTilesetAndRoomLayout", "loadRoomCollisions", "generateVramTilesWithRoomChanges",
             "initializeRoomBoundaryAndLoadAnimations")
         selected = (read("wActiveGroup"), read("wActiveRoom"), read("wWarpTransition"))
-        if selected != (4, 4, 0x93):
+        if selected != (4, 0x0d if past_doorway else 4, 0x93):
             raise RuntimeError(f"The native doorway selected an invalid destination: {selected}.")
         collisions = labels["wRoomCollisions"][1]
         print("Collision SHA-256:", sha256(bytes(memory[collisions:collisions + 192])).hexdigest())
@@ -266,6 +269,39 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         print(f"Maku Path arrival: {tick} ticks, Link={position().hex()}, SHA-256={sha256(entering).hexdigest()}")
         run("resetCamera")
         print("Settled-camera origin:", camera().hex())
+
+        if past_doorway:
+            arm_room()
+            source_walk = bytearray()
+            for updates in range(1, 80):
+                source_walk.extend(walking_and_warp(0x80))
+                if not read("wScrollMode"):
+                    break
+            if (read("wWarpDestGroup"), read("wWarpDestRoom"), read("wWarpTransition")) != (1, 0, 0x53):
+                raise RuntimeError("The past entrance did not select the original Lynna Village return.")
+            print(f"Native return approach: {updates} ticks, Link={position().hex()}, SHA-256={sha256(source_walk).hexdigest()}")
+            memory[1, LINK + 4] = 0x0a
+            memory[1, LINK + 5:LINK + 7] = [0, 0]
+            write("wWarpTransition2", 0)
+            leaving = bytearray()
+            for updates in range(1, 80):
+                run("linkState0a")
+                leaving.extend(position())
+                if read("wWarpTransition2"):
+                    break
+            print(f"Native return walk-off: {updates} ticks, Link={position().hex()}, SHA-256={sha256(leaving).hexdigest()}")
+            run("applyWarpDest", *LOAD_ROOM, "setEnteredWarpPosition")
+            if (read("wActiveGroup"), read("wActiveRoom"), read("wWarpTransition"),
+                    read("wEnteredWarpPosition")) != (1, 0x48, 0x81, 0x21):
+                raise RuntimeError("The original past doorway did not load Lynna Village and suppress its door.")
+            memory[1, LINK + 4] = 0x0a
+            memory[1, LINK + 5:LINK + 7] = [0, 0]
+            write("wScrollMode", 1)
+            run("linkState0a")
+            if (position() != bytes.fromhex("00280018") or memory[1, LINK + 8] != 2 or memory[1, LINK + 4] != 1):
+                raise RuntimeError("The past return coordinate, facing or final Link state changed.")
+            print("Native Lynna Village arrival: $18,$28 facing down")
+            return
 
         if scroll or road or road_exit:
             run("findActiveRoomInDungeonLayout")
@@ -409,6 +445,7 @@ def main():
     mode.add_argument("--scroll", action="store_true", help="trace the large-room north/south scrolls")
     mode.add_argument("--road", action="store_true", help="trace the complete northern Maku Road round trip")
     mode.add_argument("--road-exit", action="store_true", help="trace Maku Road stairs and the northern door loop")
+    mode.add_argument("--past-doorway", action="store_true", help="trace the original Lynna Village doorway round trip")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -419,7 +456,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit)
+        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway)
 
 
 if __name__ == "__main__":

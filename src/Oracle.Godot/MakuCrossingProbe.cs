@@ -3,7 +3,7 @@ using Oracle.Core;
 
 namespace Oracle.Desktop;
 
-internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth, RoadExit }
+internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth, RoadExit, PastDoorway }
 
 /// <summary>Playable rescued Maku Tree passage and an input-driven round-trip check.</summary>
 public partial class MakuCrossingProbe : Node2D
@@ -18,7 +18,7 @@ public partial class MakuCrossingProbe : Node2D
     private LinkWalkPose _pose = null!;
     private Texture2D[,] _poses = null!;
     private IReadOnlyDictionary<byte, Texture2D> _rooms = null!;
-    private MakuTreeArtwork.MakuTreeActor _actor = null!;
+    private MakuTreeArtwork.MakuTreeActor? _actor;
     private MakuAdvice? _advice;
     private NativeTextbox _dungeonTitle = null!;
     private readonly Dictionary<(NativeTextbox, int), Texture2D> _textImages = new();
@@ -34,21 +34,24 @@ public partial class MakuCrossingProbe : Node2D
     private int _treeDoorTicks;
 
     internal void Initialize(MakuWalk walk, LinkWalkSprite sprite, IReadOnlyDictionary<byte, Texture2D> rooms,
-        MakuTreeArtwork art, MakuAdvice? advice, NativeTextbox dungeonTitle, MakuReplay replay)
+        MakuTreeArtwork? art, MakuAdvice? advice, NativeTextbox dungeonTitle, MakuReplay replay)
     {
         (_walk, _rooms, _replay) = (walk, rooms, replay);
         _advice = advice;
         _dungeonTitle = dungeonTitle;
         Bind("advice_talk", Key.Z, JoyButton.A);
         Bind("advice_back", Key.X, JoyButton.B);
-        _actor = art.CreateActor();
-        _actor.Tick(walk.Room);
-        _expressions = new Texture2D[art.PoseCount];
-        for (var index = 0; index < _expressions.Length; index++)
+        if (art is not null)
         {
-            using var image = Image.CreateFromData(MakuTreeArtwork.Width, MakuTreeArtwork.Height, false,
-                Image.Format.Rgba8, art.RenderRgba(index).ToArray());
-            _expressions[index] = ImageTexture.CreateFromImage(image);
+            _actor = art.CreateActor();
+            _actor.Tick(walk.Room);
+            _expressions = new Texture2D[art.PoseCount];
+            for (var index = 0; index < _expressions.Length; index++)
+            {
+                using var image = Image.CreateFromData(MakuTreeArtwork.Width, MakuTreeArtwork.Height, false,
+                    Image.Format.Rgba8, art.RenderRgba(index).ToArray());
+                _expressions[index] = ImageTexture.CreateFromImage(image);
+            }
         }
         _pose = new LinkWalkPose(sprite, walk.Facing);
         _poses = new Texture2D[8, sprite.FrameCount];
@@ -87,7 +90,7 @@ public partial class MakuCrossingProbe : Node2D
                 GD.Print($"{log} waiting");
             if (!activeText.IsOpen)
                 GD.Print($"{log} closed");
-            _actor.Tick(_walk.Room);
+            _actor?.Tick(_walk.Room);
             QueueRedraw();
             return;
         }
@@ -99,6 +102,7 @@ public partial class MakuCrossingProbe : Node2D
             MakuReplay.Road => 1402,
             MakuReplay.RoadNorth => 912,
             MakuReplay.RoadExit => 1115,
+            MakuReplay.PastDoorway => 74,
             _ => 518,
         };
         var checking = _replay != MakuReplay.None;
@@ -114,6 +118,7 @@ public partial class MakuCrossingProbe : Node2D
             var next = (_walk.Phase, _walk.Room) switch
             {
                 (not MakuWarpPhase.Walking, _) => DPad.None,
+                _ when _replay == MakuReplay.PastDoorway => _walk.InDungeon ? DPad.Down : DPad.Up,
                 _ when _replay == MakuReplay.RoadExit && _walk.CompletedWarps >= 3 => ExitInput(),
                 (_, MakuWalk.PathTopRoom) when _replay == MakuReplay.RoadExit => DPad.Up,
                 (_, var room) when (_replay is MakuReplay.Road or MakuReplay.RoadNorth or MakuReplay.RoadExit) &&
@@ -139,7 +144,7 @@ public partial class MakuCrossingProbe : Node2D
         if (_advice is { } advice && advice.TryOpen(_walk.Room, _walk.Phase, _walk.Position, _walk.Facing, a))
         {
             GD.Print($"MAKU_ADVICE opened map=${advice.MapAdvice:x2} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4}");
-            _actor.Tick(_walk.Room);
+            _actor?.Tick(_walk.Room);
             QueueRedraw();
             return;
         }
@@ -148,7 +153,7 @@ public partial class MakuCrossingProbe : Node2D
         var previousRoom = _walk.Room;
         var previousDungeonEntries = _walk.DungeonEntries;
         var previousScrolls = _walk.CompletedScrolls;
-        var wasVisible = _actor.IsVisible;
+        var wasVisible = _actor?.IsVisible == true;
         _walk.Tick(buttons);
         if (_walk.CompletedScrolls != previousScrolls)
             _roadTicks = 0;
@@ -157,14 +162,14 @@ public partial class MakuCrossingProbe : Node2D
             _dungeonTitle.Open();
             GD.Print($"MAKU_TITLE opened x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4}");
         }
-        _actor.Tick(_walk.Room);
-        if (_actor.IsVisible != wasVisible)
+        _actor?.Tick(_walk.Room);
+        if (_actor is not null && _actor.IsVisible != wasVisible)
         {
             _sawFlowerEntering |= _actor.IsVisible && _walk.Phase == MakuWarpPhase.Entering && _actor.Pose == 0;
             _sawFlowerUnloaded |= !_actor.IsVisible;
             GD.Print($"MAKU_FLOWER visible={_actor.IsVisible} phase={_walk.Phase} room=$00{_walk.Room:x2}");
         }
-        var group = MakuWalk.IsPathRoom(_walk.Room) ? 4 : 0;
+        var group = _walk.RoomGroup;
         if (previousRoom != _walk.Room || previousPhase != _walk.Phase && _walk.Phase != MakuWarpPhase.Entering)
             GD.Print($"MAKU_WARP phase={_walk.Phase} room=${group:x2}{_walk.Room:x2} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4}");
         _pose.Tick(_walk.Angle, scrolling: _walk.Phase == MakuWarpPhase.Scrolling, _walk.Phase == MakuWarpPhase.Walking ? buttons : DPad.None, _walk.AdjacentWalls);
@@ -173,6 +178,23 @@ public partial class MakuCrossingProbe : Node2D
 
         if (!checking)
             return;
+
+        if (_replay == MakuReplay.PastDoorway)
+        {
+            if (_walk.CompletedWarps != 2)
+                return;
+            if (_ticks != expectedTicks || _walk.Room != MakuWalk.TownRoom ||
+                _walk.Position != new WalkingPosition(0x1800, 0x2800) || _walk.Facing != 2 ||
+                _walk.DungeonCheckpoint != new WalkingPosition(0x7800, 0x9500))
+            {
+                GD.PushError($"Lynna Village return differed at tick {_ticks}.");
+                GetTree().Quit(1);
+                return;
+            }
+            GD.Print($"MAKU_PAST_DOOR_OK Ages $0148 → $040d → $0148 ticks={_ticks}");
+            GetTree().Quit();
+            return;
+        }
 
         if (_replay == MakuReplay.RoadExit)
         {
@@ -245,7 +267,7 @@ public partial class MakuCrossingProbe : Node2D
         }
 
         if (_ticks != 116 || _walk.Room != MakuWalk.TreeRoom || _walk.Respawn != new WalkingPosition(0x5000, 0x6500) ||
-            !_sawFlowerEntering || !_sawFlowerUnloaded || !_actor.IsVisible)
+            !_sawFlowerEntering || !_sawFlowerUnloaded || _actor?.IsVisible != true)
         {
             GD.PushError("The Ages round trip did not match the arrival or Maku flower lifecycle.");
             GetTree().Quit(1);
@@ -275,14 +297,14 @@ public partial class MakuCrossingProbe : Node2D
         const int width = RoomBackground.Width;
         const int height = RoomBackground.Height;
         var tree = _walk.Room == MakuWalk.TreeRoom;
-        var path = MakuWalk.IsPathRoom(_walk.Room);
+        var path = _walk.InDungeon;
         var viewport = new Rect2(0, 0, width, height);
         var camera = new Vector2(_walk.Camera.X, _walk.Camera.Y);
         DrawRoom(_walk.Room, Vector2.Zero, viewport, camera);
         if (_walk.ScrollingTo is { } destination)
             DrawRoom(destination, new Vector2(0, destination < _walk.Room ? -MakuPathWalk.Height : MakuPathWalk.Height),
                 viewport, camera);
-        if (_actor.Pose is { } expression)
+        if (_actor?.Pose is { } expression)
             DrawTexture(_expressions[expression], new Vector2(MakuTreeArtwork.Left, MakuTreeArtwork.Top));
         var y = _walk.Position.Y >> 8;
         if (y >= 0xf0)
@@ -296,8 +318,8 @@ public partial class MakuCrossingProbe : Node2D
         var text = OpenTextbox;
         if (text?.ImageIndex is { } textIndex)
             DrawTexture(TextImage(text, textIndex), new Vector2(text.Left, text.Top));
-        var title = tree ? "Maku Tree" : path ? "Maku Road" : "Lynna City";
-        DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"Ages • {title} • ${(path ? 4 : 0):x2}{_walk.Room:x2}", fontSize: 12);
+        var title = tree ? "Maku Tree" : path ? "Maku Road" : _walk.IsPast ? "Lynna Village" : "Lynna City";
+        DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"Ages • {title} • ${_walk.RoomGroup:x2}{_walk.Room:x2}", fontSize: 12);
         var label = text is not null ?
             (text.AwaitsInput ? "Z / X to continue" : " ") : _walk.Phase switch
         {
@@ -306,6 +328,7 @@ public partial class MakuCrossingProbe : Node2D
             MakuWarpPhase.Scrolling => "Crossing the dungeon room",
             _ when tree && _advice is not null => "Z to talk • South to Lynna City",
             _ when tree => "Walk south to Lynna City",
+            _ when _walk.IsPast => path ? "South: Lynna Village" : "North: Maku Road entrance",
             _ when _walk.Room == MakuWalk.PathTopRoom => "North: Maku Tree • South: Maku Road",
             _ when _walk.Room == MakuWalk.PathRoom => "North: Maku Road • South: Lynna City",
             _ when path => "North / south: Maku Road",

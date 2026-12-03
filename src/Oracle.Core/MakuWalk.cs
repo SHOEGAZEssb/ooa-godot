@@ -2,13 +2,15 @@ namespace Oracle.Core;
 
 public enum MakuWarpPhase : byte { Walking, Leaving, Entering, Scrolling }
 
-/// <summary>Ordinary ground walking and the rescued Ages Maku route's verified warps.</summary>
-public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomCollision lynna,
-    RoomTerrain? townTerrain = null, IReadOnlyDictionary<byte, RoomCollision>? road = null, RoomTerrain? northStairs = null)
+/// <summary>Ground walking and shared warps for both Ages Maku Road entrances.</summary>
+public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCollision lynna,
+    RoomTerrain? townTerrain = null, IReadOnlyDictionary<byte, RoomCollision>? road = null, RoomTerrain? northStairs = null,
+    bool past = false)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
     public const byte PathRoom = 0x04;
+    public const byte PastPathRoom = 0x0d;
     public const byte NorthPathRoom = 0x03;
 
     public const byte PathTopRoom = 0x01;
@@ -31,8 +33,12 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
     private byte _vramOriginY;
     private int _scrollTick;
 
-    public byte Room { get; private set; } = TreeRoom;
-    public WalkingPosition Position { get; private set; } = new(0x5000, 0x6800);
+    public bool IsPast { get; } = past;
+    public byte DungeonEntryRoom => IsPast ? PastPathRoom : PathRoom;
+    public bool InDungeon => road?.ContainsKey(Room) == true;
+    public byte RoomGroup => InDungeon ? (byte)4 : IsPast ? (byte)1 : (byte)0;
+    public byte Room { get; private set; } = past ? TownRoom : TreeRoom;
+    public WalkingPosition Position { get; private set; } = past ? new(0x1800, 0x3000) : new(0x5000, 0x6800);
     public RoomCamera Camera { get; private set; }
     public byte Facing { get; private set; } = 2;
     public byte Angle { get; private set; } = 0xff;
@@ -62,7 +68,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
 
         Angle = walking.AngleFor(input);
         Facing = (byte)LinkWalkPose.FacingFromAngle(Facing, Angle);
-        if (IsPathRoom(Room))
+        if (InDungeon)
         {
             var roomCollision = road![Room];
             var roadTerrain = Room == PathTopRoom ? northStairs : null;
@@ -82,16 +88,16 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
             {
                 var northbound = step.Request == ScreenEdge.Up;
                 var neighbor = (byte)(Room + (northbound ? -1 : 1));
-                if (IsPathRoom(neighbor) && road.TryGetValue(neighbor, out var destination))
+                if (road.TryGetValue(neighbor, out var destination))
                     BeginScroll(neighbor, step.Request.Value, destination);
-                else if (!northbound && Room == PathRoom && Position.X < 0x8000)
+                else if (!northbound && Room == DungeonEntryRoom && Position.X < 0x8000)
                     BeginWarp(new(TownRoom, 16, new(0x1800, 0x2800), WalkIn: false, SuppressDoor: TownDoor));
             }
             return;
         }
 
         var terrain = Room == TownRoom ? townTerrain : null;
-        var collision = (Room == TreeRoom ? tree : lynna).Tiles;
+        var collision = (Room == TreeRoom ? tree! : lynna).Tiles;
         AdjacentWalls = walking.ScanWalls(Position, collision);
         var surface = terrain?.At(RoomTerrain.TileUnder(Position)) ?? LinkTerrain.Normal;
         OnStairs = surface == LinkTerrain.Stairs;
@@ -111,11 +117,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
             return;
         }
 
-        if (Room == TownRoom && road?.ContainsKey(PathRoom) == true)
+        if (Room == TownRoom && road?.ContainsKey(DungeonEntryRoom) == true)
         {
             if (TownDoorAccepts(Position, _enteredDoor == TownDoor))
             {
-                BeginWarp(new(PathRoom, 0, new(0x7800, 0xb000), Instant: true));
+                BeginWarp(new(DungeonEntryRoom, 0, new(0x7800, 0xb000), Instant: true));
                 return;
             }
         }
@@ -124,7 +130,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
         {
             if ((Room, edge.Request) == (TreeRoom, ScreenEdge.Down))
                 BeginWarp(new(TownRoom, 16, new(0x5000, 0xf000)));
-            else if ((Room, edge.Request) == (TownRoom, ScreenEdge.Up))
+            else if (!IsPast && (Room, edge.Request) == (TownRoom, ScreenEdge.Up))
                 BeginWarp(new(TreeRoom, 0, new(0x5000, 0x8000)));
         }
     }
@@ -224,7 +230,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
             Room = _warp.Destination;
             _vramOriginY = 0;
             Position = _warp.Entrance;
-            Camera = IsPathRoom(Room) ? RoomCamera.CenterAt(Position, MakuPathWalk.Width, MakuPathWalk.Height) : default;
+            Camera = InDungeon ? RoomCamera.CenterAt(Position, MakuPathWalk.Width, MakuPathWalk.Height) : default;
             AdjacentWalls = 0;
             _warpTick = 0;
             _enteredDoor = _warp.SuppressDoor;
@@ -246,7 +252,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
         Phase = MakuWarpPhase.Walking;
         Respawn = Position;
         CompletedWarps++;
-        if (Room == PathRoom)
+        if (Room == DungeonEntryRoom)
         {
             DungeonEntries++;
             DungeonCheckpoint = Position;

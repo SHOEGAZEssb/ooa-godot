@@ -67,6 +67,15 @@ internal static class CompiledEntranceData
                 !rom.AsSpan(0x1350e, 3).SequenceEqual(new byte[] { 5, 2, 0xf3 }))
                 throw new InvalidDataException("Ages: unexpected Maku Road reward chamber warp records.");
 
+            // Past Lynna Village uses the same native door and walk-in modes
+            // as its present counterpart, but the original tables select $040d.
+            if (!rom.AsSpan(0x13726, 4).SequenceEqual(new byte[] { 0, 0x48, 1, 0x44 }) ||
+                !rom.AsSpan(0x132e0, 3).SequenceEqual(new byte[] { 0x0d, 0xff, 0x93 }) ||
+                !rom.AsSpan(0x13aea, 4).SequenceEqual(new byte[] { 4, 0x0d, 0, 0x13 }) ||
+                !rom.AsSpan(0x13052, 3).SequenceEqual(new byte[] { 0x48, 0x21, 1 }) ||
+                rom[0x5031] != MakuWalk.PastPathRoom)
+                throw new InvalidDataException("Ages: unexpected past Maku Road doorway records.");
+
             // getAdjustedRoomGroup sets bit 1 for the layout-swap room flag.
             // checkMakuTreeSaved adds two to the selected tileset byte.
             var normal = Assigned(0, 0x38);
@@ -74,7 +83,8 @@ internal static class CompiledEntranceData
             return new RoomEntryCatalog(game, [],
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
-                 AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9))]);
+                 AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))]);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.

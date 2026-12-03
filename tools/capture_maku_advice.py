@@ -22,6 +22,7 @@ def capture(rom, symbols, scene):
     room, group, text_high, text_low, expected_top = {
         "advice": (0x38, 0, 9, 3, 80),
         "title": (4, 4, 6, 0, 8),
+        "past-title": (0x0d, 4, 6, 0x0d, 8),
         "rupees": (5, 4, 4, 5, 79),
     }[scene]
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
@@ -200,7 +201,7 @@ def capture(rom, symbols, scene):
         reward = None
         if scene == "rupees":
             reward = reward_interaction()
-        elif scene == "title":
+        elif scene in ("title", "past-title"):
             snapshot = BytesIO()
             emulator.save_state(snapshot)
             if title_interaction(8) is not None:
@@ -210,7 +211,7 @@ def capture(rom, symbols, scene):
             if title_interaction(2) != 0x95:
                 raise RuntimeError("The entrance title did not trigger at its native walk-in point.")
             respawn = labels["wDeathRespawnBuffer"][1]
-            if bytes(memory[respawn:respawn + 6]) != bytes((4, 4, 0, 0, 0x95, 0x78)):
+            if bytes(memory[respawn:respawn + 6]) != bytes((4, room, 0, 0, 0x95, 0x78)):
                 raise RuntimeError("The dungeon title did not set the native death respawn.")
             for slot in range(0xd240, 0xe000, 0x100):
                 if memory[1, slot] and bytes(memory[1, slot + 1:slot + 3]) == bytes((0x12, 0)):
@@ -308,7 +309,7 @@ def main():
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
         args.output.mkdir(parents=True, exist_ok=True)
-        for scene, name in (("advice", "ages-maku-advice"), ("title", "ages-maku-title"),
+        for scene, name in (("advice", "ages-maku-advice"), ("title", "ages-maku-title"), ("past-title", "ages-maku-past-title"),
                             ("rupees", "ages-maku-rupee")):
             box, reward = capture(rom, symbols, scene)
             outputs = [("ordg", box)]
