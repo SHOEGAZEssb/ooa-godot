@@ -136,7 +136,8 @@ public partial class LayoutView : Node2D
                 return;
             }
 
-            var makuReplay = args.Contains("--check-maku-keese-contact") ? MakuReplay.PastKeeseContact
+            var makuReplay = args.Contains("--check-maku-keese-sword") ? MakuReplay.PastKeeseSword
+                : args.Contains("--check-maku-keese-contact") ? MakuReplay.PastKeeseContact
                 : args.Contains("--check-maku-keese") ? MakuReplay.PastKeese
                 : args.Contains("--check-maku-past-shutter") ? MakuReplay.PastShutter
                 : args.Contains("--check-maku-past-interior") ? MakuReplay.PastInterior
@@ -148,7 +149,8 @@ public partial class LayoutView : Node2D
                 : args.Contains("--check-maku-doorway") ? MakuReplay.Doorway
                 : args.Contains("--check-maku-crossing") ? MakuReplay.Tree
                 : MakuReplay.None;
-            var pastRoad = makuReplay is MakuReplay.PastDoorway or MakuReplay.PastInterior or MakuReplay.PastShutter or MakuReplay.PastKeese or MakuReplay.PastKeeseContact || args.Contains("--maku-past-road");
+            var swordPreview = makuReplay == MakuReplay.PastKeeseSword || args.Contains("--maku-keese-sword");
+            var pastRoad = swordPreview || makuReplay is MakuReplay.PastDoorway or MakuReplay.PastInterior or MakuReplay.PastShutter or MakuReplay.PastKeese or MakuReplay.PastKeeseContact || args.Contains("--maku-past-road");
             if (makuReplay != MakuReplay.None || args.Contains("--maku-crossing") || pastRoad)
             {
                 if (_game != Game.Ages)
@@ -166,6 +168,8 @@ public partial class LayoutView : Node2D
                 ShutterCapture? shutter = null;
                 KeeseArtwork? keese = null;
                 FlyingMotion? flight = null;
+                LinkSwordArtwork? sword = null;
+                DeathPuffArtwork? puff = null;
                 var flyingEnemies = new Dictionary<byte, RandomEnemyRule>();
                 if (pastRoad)
                 {
@@ -180,6 +184,13 @@ public partial class LayoutView : Node2D
                     using var keeseBytes = OpenPack("ages-keese", "orke");
                     flight = FlyingMotion.Read(flightBytes, _game);
                     keese = KeeseArtwork.Read(keeseBytes);
+                    if (swordPreview)
+                    {
+                        using var swordBytes = OpenPack("ages-link-swing", "orsw");
+                        using var puffBytes = OpenPack("ages-enemy-defeat", "ordp");
+                        sword = LinkSwordArtwork.Read(swordBytes, Game.Ages);
+                        puff = DeathPuffArtwork.Read(puffBytes, Game.Ages);
+                    }
                     var rule = catalog.BlockShutterFor(interior.Layout.Index)
                         ?? throw new InvalidDataException("Missing the native block/shutter setup.");
                     shutters.Add(rule.Room, (LoadTerrain(interior), rule));
@@ -213,10 +224,10 @@ public partial class LayoutView : Node2D
                 using var titleBytes = OpenPack(pastRoad ? "ages-maku-past-title" : "ages-maku-title", "ordg");
                 var walk = new MakuWalk(GroundWalking.Read(walking, _game), treeCollision,
                     LoadCollision(lynna), LoadTerrain(lynna), road, northStairs, past: pastRoad, floor: catalog.MakuRoadFloor(pastRoad),
-                    shutters: shutters, flyingEnemies: flyingEnemies, flight: flight, flyingContact: keese?.Contact);
+                    shutters: shutters, flyingEnemies: flyingEnemies, flight: flight, flyingContact: keese?.Contact, sword: sword);
                 var title = NativeTextbox.Read(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
-                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese);
+                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff);
                 AddChild(probe);
                 return;
 

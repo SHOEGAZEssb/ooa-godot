@@ -213,8 +213,7 @@ title with Z or X, and walk south to return. Walk north to reach the first
 interior room `$040c` and turn around to scroll back. Or push the block
 north, walk around it, and take the open shutter into `$040a`. Three
 Keese spawn and fly using the original room rules. Touching a Keese
-damages and knocks back Link. Sword hits and the west key door are not
-part of this preview. Generate the room, Link, and
+damages and knocks back Link. The west key door is not part of this preview. Generate the room, Link, and
 textbox packs described above, plus the pushblock and Keese captures:
 
 ```sh
@@ -227,6 +226,20 @@ godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-keese
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-keese-contact
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-doorway
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-interior
+```
+
+### Test the Ages sword against Keese
+
+`--maku-keese-sword` equips the L1 sword for testing, not as a story
+reward. It follows the same route into `$040a`. In that room, tap Z
+to swing. Ordinary Keese take the hit, recoil and turn into the original
+defeat puff. The headless check moves Link near an admitted Keese to
+isolate the hit. It does not award drops or unlock the west door.
+
+```sh
+python3 tools/capture_link_swing.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --game ages
+godot --path src/Oracle.Godot -- --game=ages --maku-keese-sword
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-keese-sword
 ```
 
 ### Play the Maku Road reward round trip

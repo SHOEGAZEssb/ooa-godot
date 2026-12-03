@@ -23,13 +23,22 @@ public sealed class KeeseFlock
     }
 
     public IReadOnlyList<Keese> Actors { get; }
+    public int EnemyCount => Actors.Count(enemy => enemy.Defeat.Age < EnemyDefeatPuff.Duration);
+
+    public bool TrySword(SwordBlade blade, WalkingPosition link, BodyContact body)
+    {
+        var hit = false;
+        foreach (var actor in Actors)
+            hit |= actor.TrySword(blade, link, body);
+        return hit;
+    }
 
     public bool TryContact(BodyContact profile, LinkVitality link, WalkingPosition target)
     {
         if (!link.CanBeHit)
             return false;
         foreach (var actor in Actors)
-            if (actor.State != 0 && profile.Hit(actor.Position, target, _motion.ContactAngles) is { } hit)
+            if (actor.CanContact && profile.Hit(actor.Position, target, _motion.ContactAngles) is { } hit)
                 return link.QueueHit(hit);
         return false;
     }

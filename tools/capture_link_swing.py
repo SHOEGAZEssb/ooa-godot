@@ -1,4 +1,4 @@
-"""Trace and capture the native level-one Seasons sword swing."""
+"""Trace and capture the native level-one sword swing in either game."""
 
 import argparse
 from hashlib import md5, sha256
@@ -8,7 +8,7 @@ import tempfile
 
 from pyboy import PyBoy
 
-ROM_MD5 = "d109f98637a19c57af16c5e5396a8d51"
+ROM_MD5 = {"ages": "c4639cc61c049e5a085526bb6cac03bb", "seasons": "d109f98637a19c57af16c5e5396a8d51"}
 PROGRAM = 0xc2c0
 LINK = 0xd000
 SIZE = 48
@@ -20,7 +20,7 @@ PUFF_SIZE = 32
 PUFF_ANCHOR = 16
 
 
-def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, defeat=False):
+def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, defeat=False, game="seasons"):
     labels = {}
     for line in symbols.splitlines():
         fields = line.split()
@@ -56,7 +56,12 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
         memory[PROGRAM:PROGRAM + len(code)] = code
         if boot:
             def start(_):
-                write("wActiveRoom", 0x24 if duel else 0x14)
+                if game == "ages":
+                    write("wActiveGroup", 4)
+                    write("wActiveRoom", 0x0a)
+                    write("wLoadedTilesetLayout", 0xff)
+                else:
+                    write("wActiveRoom", 0x24 if duel else 0x14)
                 write("wLinkObjectIndex", 0xd0)
                 emulator.register_file.PC = PROGRAM
             emulator.hook_register(0, 0x100, start, None)
@@ -98,9 +103,10 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
 
     try:
         emulator.set_emulation_speed(0)
-        run(("loadPaletteHeader", 9),
+        dungeon = (("loadDungeonLayout", 0),) if game == "ages" else ()
+        run(("loadPaletteHeader", 0x0f if game == "ages" else 9),
             ("loadScreenMusicAndSetRoomPack", 0), ("loadTilesetData", 0), ("loadTilesetGraphics", 0),
-            ("loadTilesetAndRoomLayout", 0), ("loadRoomCollisions", 0), ("generateVramTilesWithRoomChanges", 0),
+            *dungeon, ("loadTilesetAndRoomLayout", 0), ("loadRoomCollisions", 0), ("generateVramTilesWithRoomChanges", 0),
             ("initializeRoomBoundaryAndLoadAnimations", 0), ("specialObjectSetOamVariables", 0), boot=True)
         for field, value in (("enabled", 1), ("state", 1), ("direction", facing), ("visible", 0xc1),
                              ("collisionType", 0x80), ("collisionRadiusY", 6), ("collisionRadiusX", 6),
@@ -226,7 +232,8 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("seasons", type=Path)
+    parser.add_argument("rom", type=Path)
+    parser.add_argument("--game", choices=("ages", "seasons"), default="seasons")
     parser.add_argument("output", type=Path)
     parser.add_argument("--trace", action="store_true", help="print the press, redirect, and recovery trace")
     parser.add_argument("--duel", choices=("front", "rear", "miss"))
@@ -235,12 +242,14 @@ def main():
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
-    data = args.seasons.read_bytes()
-    if len(data) != 0x100000 or md5(data, usedforsecurity=False).hexdigest() != ROM_MD5:
-        raise ValueError("Seasons ROM does not match the pinned build.")
-    symbols = args.seasons.with_suffix(".sym").read_text(encoding="utf-8")
+    if args.game == "ages" and (args.defeat or args.duel):
+        parser.error("The Darknut fixtures require Seasons.")
+    data = args.rom.read_bytes()
+    if len(data) != 0x100000 or md5(data, usedforsecurity=False).hexdigest() != ROM_MD5[args.game]:
+        raise ValueError(f"{args.game} ROM does not match the pinned build.")
+    symbols = args.rom.with_suffix(".sym").read_text(encoding="utf-8")
     with tempfile.TemporaryDirectory() as work:
-        rom = Path(work) / "seasons.gbc"
+        rom = Path(work) / f"{args.game}.gbc"
         rom.write_bytes(data)
         if args.defeat:
             capture(rom, symbols, 1, [1] + [0] * 40, render=True, duel="rear", defeat=True)
@@ -250,7 +259,7 @@ def main():
             return
         if args.trace:
             inputs = [0x81] + [0x40] * 4 + [0x41] + [0x40] * 17 + [0x11] + [0x10] * 22
-            _, trace = capture(rom, symbols, 1, inputs)
+            _, trace = capture(rom, symbols, 1, inputs, game=args.game)
             print(f"Native sword input: {len(inputs)} ticks SHA-256 {sha256(trace).hexdigest()}")
             for start in range(0, len(trace), 8):
                 print(f"{start // 8:02d}", trace[start:start + 8].hex())
@@ -259,20 +268,22 @@ def main():
         all_poses = bytearray()
         hitboxes = bytearray()
         for direction in range(4):
-            poses, _ = capture(rom, symbols, direction, [1] + [0] * 20, render=True)
+            poses, _ = capture(rom, symbols, direction, [1] + [0] * 20, render=True, game=args.game)
             durations = bytes(duration for duration, _, _ in poses)
             if durations != bytes((3, 3, 8, 3)):
                 raise RuntimeError(f"Unexpected native swing phase durations: {durations.hex()}")
             all_poses.extend(b"".join(pixels for _, _, pixels in poses))
             hitboxes.extend(b"".join(box for _, box, _ in poses))
-        death_puff = capture(rom, symbols, 1, [1] + [0] * 40, duel="rear", defeat=True)
         args.output.mkdir(parents=True, exist_ok=True)
-        death_temporary = args.output / "seasons-temple-defeat.tmp"
-        death_temporary.write_bytes(b"ORDP" + bytes((1, 2)) + death_puff)
-        death_temporary.replace(args.output / "seasons-temple-defeat.ordp")
-        temporary = args.output / "seasons-link-swing.tmp"
-        temporary.write_bytes(b"ORSW" + bytes((2, 2)) + durations + hitboxes + all_poses)
-        temporary.replace(args.output / "seasons-link-swing.orsw")
+        if args.game == "seasons":
+            death_puff = capture(rom, symbols, 1, [1] + [0] * 40, duel="rear", defeat=True)
+            death_temporary = args.output / "seasons-temple-defeat.tmp"
+            death_temporary.write_bytes(b"ORDP" + bytes((1, 2)) + death_puff)
+            death_temporary.replace(args.output / "seasons-temple-defeat.ordp")
+        game_id = 1 if args.game == "ages" else 2
+        temporary = args.output / f"{args.game}-link-swing.tmp"
+        temporary.write_bytes(b"ORSW" + bytes((2, game_id)) + durations + hitboxes + all_poses)
+        temporary.replace(args.output / f"{args.game}-link-swing.orsw")
         print(f"Native swing PPU RGBA SHA-256: {sha256(all_poses).hexdigest()}")
 
 

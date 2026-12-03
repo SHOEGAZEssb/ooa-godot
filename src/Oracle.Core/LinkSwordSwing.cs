@@ -10,7 +10,8 @@ public sealed class LinkSwordSwing
     public int Phase { get; private set; }
     public int TicksRemaining { get; private set; }
 
-    internal bool Tick(bool held, bool available)
+    /// <summary>Advance the tap latch and report when a new swing starts.</summary>
+    public bool Tick(bool held, bool available)
     {
         var pressed = held && !_wasHeld;
         _wasHeld = held;
@@ -46,17 +47,17 @@ public sealed class LinkSwordArtwork
 
     private LinkSwordArtwork(byte[] poses, byte[] hitboxes) => (_poses, _hitboxes) = (poses, hitboxes);
 
-    public static LinkSwordArtwork Read(Stream source)
+    public static LinkSwordArtwork Read(Stream source, Game game = Game.Seasons)
     {
         using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
-        if (!reader.ReadBytes(6).AsSpan().SequenceEqual("ORSW\x02\x02"u8) ||
+        if (!reader.ReadBytes(5).AsSpan().SequenceEqual("ORSW\x02"u8) || reader.ReadByte() != (byte)game ||
             !reader.ReadBytes(4).AsSpan().SequenceEqual(LinkSwordSwing.Durations))
-            throw new InvalidDataException("Invalid Seasons sword swing capture header.");
+            throw new InvalidDataException("Invalid sword swing capture header.");
 
         var hitboxes = reader.ReadBytes(16 * 5);
         var poses = reader.ReadBytes(16 * FrameSize);
         if (hitboxes.Length != 16 * 5 || poses.Length != 16 * FrameSize || source.ReadByte() != -1)
-            throw new InvalidDataException("Invalid Seasons sword swing capture size.");
+            throw new InvalidDataException("Invalid sword swing capture size.");
         return new LinkSwordArtwork(poses, hitboxes);
     }
 

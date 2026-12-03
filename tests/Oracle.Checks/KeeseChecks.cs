@@ -77,6 +77,60 @@ internal static class KeeseChecks
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
     }
 
+    internal static void VerifySword(string directory)
+    {
+        using var entryPack = Open("ages.orad");
+        var catalog = RoomEntryCatalog.Read(entryPack, Game.Ages);
+        var room = catalog.PastMakuInterior(0x0a);
+        var rule = catalog.RandomEnemiesIn(room.Layout.Index).Single();
+        using var collisionPack = Open($"ages-collision-{room.Variant}.orcl");
+        using var motionPack = Open("ages.orfl");
+        using var keesePack = Open("ages-keese.orke");
+        using var swordPack = Open("ages-link-swing.orsw");
+        using var smokePack = Open("ages-enemy-defeat.ordp");
+        var proof = KeeseArtwork.Read(keesePack);
+        var sword = LinkSwordArtwork.Read(swordPack, Game.Ages);
+        var smoke = DeathPuffArtwork.Read(smokePack, Game.Ages);
+        using var swordPixels = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        for (var direction = 0; direction < 4; direction++)
+        for (var phase = 0; phase < 4; phase++)
+            swordPixels.AppendData(sword.RenderRgba(direction, phase));
+        Require(Convert.ToHexString(swordPixels.GetHashAndReset()).ToLowerInvariant() ==
+            "2203dedcfaf72922b30c1880f6410c3144af3771920738bd77f7210012fe0237", "Wrong original Ages sword pixels.");
+        using var puffPixels = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        for (var frame = 0; frame < DeathPuffArtwork.FrameCount; frame++)
+        for (var palette = 0; palette < 2; palette++)
+            puffPixels.AppendData(smoke.RenderRgba(frame, palette));
+        Require(Convert.ToHexString(puffPixels.GetHashAndReset()).ToLowerInvariant() ==
+            "b3e28e3e1d88e157057d030ab18f7000cf01f090b58a8e0cc6c1a01688315eb9", "Wrong original Ages smoke pixels.");
+        Require(Hash(proof.DefeatTrace) == "e04cacc629b4d053c91fc0a4a12f701fca2592a61b1b9f959ddcb8799f489c01",
+            "Wrong original sword defeat proof.");
+        var flock = new KeeseFlock(FlyingMotion.Read(motionPack, Game.Ages),
+            RoomCollision.Read(collisionPack, Game.Ages, room), new OracleRandom(0x715a), ScreenEdge.Up,
+            rule with { Flags = 0x24 }); // isolate the first naturally placed actor
+        var actor = flock.Actors.Single();
+        flock.Tick();
+        var link = new WalkingPosition(0x8880, 0x5880);
+        var timer = new LinkSwordSwing();
+        for (var tick = 0; tick < 60; tick++)
+        {
+            timer.Tick(held: tick == 0, available: true);
+            flock.Tick();
+            if (timer.Active)
+                flock.TrySword(sword.BladeAt(link, 0, timer.Phase), link, proof.Contact);
+
+            var (x, y) = actor.Visible ? actor.Position : default;
+            ReadOnlySpan<byte> actual = [(byte)(actor.Visible ? 1 : 0), (byte)y, (byte)(y >> 8), (byte)x, (byte)(x >> 8),
+                (byte)actor.Health, (byte)(actor.Visible ? actor.Protection : 0), (byte)(actor.Visible ? actor.KnockbackAngle : 0),
+                (byte)actor.KnockbackTicks, (byte)flock.EnemyCount, (byte)(actor.Defeat.Frame ?? 0xff)];
+            var expected = proof.DefeatTrace.AsSpan(tick * 11, 11);
+            Require(actual.SequenceEqual(expected),
+                $"Keese sword defeat at tick {tick}: native {Convert.ToHexString(expected)}, rewrite {Convert.ToHexString(actual)}.");
+        }
+
+        Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
+    }
+
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
     private static void Require(bool matches, string problem)
     {

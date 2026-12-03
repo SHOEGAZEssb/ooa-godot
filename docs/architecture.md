@@ -232,8 +232,16 @@ dimensions and damage response, half-open hitboxes and angle selection
 shared with the Darknut, and the same Link vitality and recoil. An
 18-update hit and an 18-update boundary miss match the original.
 The contact replay places Link beside an admitted Keese to isolate the
-hit; it is not an alternate map entrance. Sword hits, actual death
-handling, and the west key door remain separate.
+hit; it is not an alternate map entrance. Link's death handling and
+the west key door remain separate.
+
+The L1 sword test equips Link explicitly. It uses the same tap and blade
+geometry as Seasons with separately captured Ages artwork. Keese recoil
+ignores floor solidity, unlike the Darknut's ground recoil; both use
+`EnemyDefeatPuff` for the shared 19-update death part. A 60-update
+native comparison covers the hit, recoil, smoke, and delayed count
+decrement. The actual sword acquisition, random drops, and persistent
+defeat flags are outside this fixture.
 
 
 ## Dry side-view movement

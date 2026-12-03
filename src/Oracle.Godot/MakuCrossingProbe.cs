@@ -3,7 +3,7 @@ using Oracle.Core;
 
 namespace Oracle.Desktop;
 
-internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth, RoadExit, PastDoorway, PastInterior, PastShutter, PastKeese, PastKeeseContact }
+internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth, RoadExit, PastDoorway, PastInterior, PastShutter, PastKeese, PastKeeseContact, PastKeeseSword }
 
 /// <summary>Playable rescued Maku Tree passage and an input-driven round-trip check.</summary>
 public partial class MakuCrossingProbe : Node2D
@@ -37,9 +37,12 @@ public partial class MakuCrossingProbe : Node2D
     private Texture2D? _shutterBlock;
     private int _shutterTicks;
     private Texture2D[]? _keesePoses;
+    private Texture2D[,]? _swordPoses;
+    private Texture2D[,]? _puffPoses;
+    private bool _testedSword;
 
     internal void Initialize(MakuWalk walk, LinkWalkSprite sprite, IReadOnlyDictionary<byte, Texture2D> rooms,
-        MakuTreeArtwork? art, MakuAdvice? advice, NativeTextbox dungeonTitle, MakuReplay replay, ShutterCapture? shutter = null, KeeseArtwork? keese = null)
+        MakuTreeArtwork? art, MakuAdvice? advice, NativeTextbox dungeonTitle, MakuReplay replay, ShutterCapture? shutter = null, KeeseArtwork? keese = null, LinkSwordArtwork? sword = null, DeathPuffArtwork? puff = null)
     {
         (_walk, _rooms, _replay) = (walk, rooms, replay);
         _advice = advice;
@@ -47,6 +50,17 @@ public partial class MakuCrossingProbe : Node2D
         _shutter = shutter;
         if (keese is not null)
             _keesePoses = keese.Poses.Select(pixels => Texture(pixels, KeeseArtwork.Size, Image.Format.Rgba8)).ToArray();
+        if (sword is not null && puff is not null)
+        {
+            _swordPoses = new Texture2D[4, 4];
+            for (var direction = 0; direction < 4; direction++)
+            for (var phase = 0; phase < 4; phase++)
+                _swordPoses[direction, phase] = Texture(sword.RenderRgba(direction, phase), LinkSwordArtwork.Size, Image.Format.Rgba8);
+            _puffPoses = new Texture2D[DeathPuffArtwork.FrameCount, 2];
+            for (var frame = 0; frame < DeathPuffArtwork.FrameCount; frame++)
+            for (var palette = 0; palette < 2; palette++)
+                _puffPoses[frame, palette] = Texture(puff.RenderRgba(frame, palette), DeathPuffArtwork.Size, Image.Format.Rgba8);
+        }
         if (shutter is not null)
         {
             _shutterPatches = shutter.Patches.Select(pixels => Texture(pixels, 16, Image.Format.Rgb8)).ToArray();
@@ -126,6 +140,7 @@ public partial class MakuCrossingProbe : Node2D
             MakuReplay.PastShutter => 517,
             MakuReplay.PastKeese => 613,
             MakuReplay.PastKeeseContact => 547,
+            MakuReplay.PastKeeseSword => 572,
             _ => 518,
         };
         var checking = _replay != MakuReplay.None;
@@ -141,10 +156,10 @@ public partial class MakuCrossingProbe : Node2D
             var next = (_walk.Phase, _walk.Room) switch
             {
                 (not MakuWarpPhase.Walking, _) => DPad.None,
-                _ when (_replay is MakuReplay.PastKeese or MakuReplay.PastKeeseContact) && _walk.FlyingEnemies is not null => DPad.None,
-                _ when (_replay is MakuReplay.PastShutter or MakuReplay.PastKeese or MakuReplay.PastKeeseContact) && _walk.Shutter is not null =>
+                _ when (_replay is MakuReplay.PastKeese or MakuReplay.PastKeeseContact or MakuReplay.PastKeeseSword) && _walk.FlyingEnemies is not null => DPad.None,
+                _ when (_replay is MakuReplay.PastShutter or MakuReplay.PastKeese or MakuReplay.PastKeeseContact or MakuReplay.PastKeeseSword) && _walk.Shutter is not null =>
                     (DPad)_shutter!.Trace[_shutterTicks++ * ShutterCapture.RecordSize],
-                _ when _replay is MakuReplay.PastShutter or MakuReplay.PastKeese or MakuReplay.PastKeeseContact => DPad.Up,
+                _ when _replay is MakuReplay.PastShutter or MakuReplay.PastKeese or MakuReplay.PastKeeseContact or MakuReplay.PastKeeseSword => DPad.Up,
                 _ when _replay == MakuReplay.PastDoorway => _walk.InDungeon ? DPad.Down : DPad.Up,
                 _ when _replay == MakuReplay.PastInterior => _walk.CompletedScrolls == 0 ? DPad.Up : DPad.Down,
                 _ when _replay == MakuReplay.RoadExit && _walk.CompletedWarps >= 3 => ExitInput(),
@@ -185,12 +200,21 @@ public partial class MakuCrossingProbe : Node2D
         var previousHealth = _walk.Vitality.Health;
         var doorWasOpen = _walk.Shutter?.DoorPassable == true;
         var wasVisible = _actor?.IsVisible == true;
-        _walk.Tick(buttons);
+        var beforeDefeated = _walk.FlyingEnemies?.Actors.Count(actor => actor.Health == 0) ?? 0;
+        var swing = Input.IsActionPressed("advice_talk");
+        if (_replay == MakuReplay.PastKeeseSword && !_testedSword &&
+            _walk.FlyingEnemies?.Actors[0].State == 8)
+            swing = _testedSword = true;
+        _walk.Tick(buttons, swing);
+        if (_walk.FlyingEnemies?.Actors.Count(actor => actor.Health == 0) > beforeDefeated)
+            GD.Print("KEESE_SWORD hit");
         if (_walk.FlyingEnemies is { } flying && !ReferenceEquals(flying, previousFlock))
         {
             GD.Print($"KEESE admitted count={flying.Actors.Count}");
             if (_replay == MakuReplay.PastKeeseContact)
                 _walk.SetPreviewPosition(new WalkingPosition(0x9080, 0x4880), facing: 3);
+            else if (_replay == MakuReplay.PastKeeseSword)
+                _walk.SetPreviewPosition(new WalkingPosition(0x8880, 0x5880), facing: 0);
         }
         if (_walk.Vitality.Health != previousHealth)
             GD.Print($"KEESE_CONTACT health={_walk.Vitality.Health}");
@@ -219,6 +243,21 @@ public partial class MakuCrossingProbe : Node2D
 
         if (!checking)
             return;
+
+        if (_replay == MakuReplay.PastKeeseSword)
+        {
+            if (_ticks < expectedTicks)
+                return;
+            if (!_testedSword || _walk.FlyingEnemies?.EnemyCount != 2 || _walk.Vitality.Health != 12)
+            {
+                GD.PushError("The Ages sword setup did not finish one Keese.");
+                GetTree().Quit(1);
+                return;
+            }
+            GD.Print($"MAKU_KEESE_SWORD_OK Ages $040a enemies=2 ticks={_ticks}");
+            GetTree().Quit();
+            return;
+        }
 
         if (_replay == MakuReplay.PastKeeseContact)
         {
@@ -431,22 +470,27 @@ public partial class MakuCrossingProbe : Node2D
         if (_walk.FlyingEnemies is { } flock && _keesePoses is { } batArt)
             foreach (var bat in flock.Actors)
             {
-                var at = new Vector2(bat.Position.X >> 8, bat.Position.Y >> 8) - camera - Vector2.One * 12;
-                var region = new Rect2(at, new Vector2(KeeseArtwork.Size, KeeseArtwork.Size)).Intersection(viewport);
-                if (region.HasArea())
-                    DrawTextureRectRegion(batArt[bat.Pose], region, new Rect2(region.Position - at, region.Size));
+                if (bat.Visible)
+                    DrawActor(batArt[bat.Pose], bat.Position);
+                else if (bat.Defeat.Frame is { } frame && _puffPoses is { } puffs)
+                    DrawActor(puffs[frame, bat.Defeat.Palette(_walk.FrameCounter)], bat.Position);
             }
         if (_actor?.Pose is { } expression)
             DrawTexture(_expressions[expression], new Vector2(MakuTreeArtwork.Left, MakuTreeArtwork.Top));
-        var y = _walk.Position.Y >> 8;
-        if (y >= 0xf0)
-            y -= 256;
-        var pixel = new Vector2(_walk.Position.X >> 8, y) - camera;
-        var area = new Rect2(pixel - Vector2.One * LinkWalkSprite.Anchor, Vector2.One * LinkWalkSprite.Size);
-        var visible = area.Intersection(viewport);
-        if (visible.HasArea())
-            DrawTextureRectRegion(_poses[(_pose.Pushing ? 4 : 0) + _pose.Direction, _pose.Frame], visible,
-                new Rect2(visible.Position - area.Position, visible.Size));
+        var link = _walk.Sword.Active && _swordPoses is { } swords ? swords[_walk.Facing, _walk.Sword.Phase]
+            : _poses[(_pose.Pushing ? 4 : 0) + _pose.Direction, _pose.Frame];
+        DrawActor(link, _walk.Position);
+
+        void DrawActor(Texture2D texture, WalkingPosition position)
+        {
+            var y = position.Y >> 8;
+            if (y >= 0xf0)
+                y -= 256;
+            var at = new Vector2(position.X >> 8, y) - camera - texture.GetSize() / 2;
+            var region = new Rect2(at, texture.GetSize()).Intersection(viewport);
+            if (region.HasArea())
+                DrawTextureRectRegion(texture, region, new Rect2(region.Position - at, region.Size));
+        }
         var text = OpenTextbox;
         if (text?.ImageIndex is { } textIndex)
             DrawTexture(TextImage(text, textIndex), new Vector2(text.Left, text.Top));
@@ -463,6 +507,7 @@ public partial class MakuCrossingProbe : Node2D
             _ when _walk.IsPast && _walk.Room == MakuWalk.PastPathRoom => "North: Maku Road • South: Lynna Village",
             _ when _walk.Shutter is { DoorPassable: true } => "North shutter open • Walk around the block",
             _ when _walk.Shutter is not null => "Push the block north to open the shutter",
+            _ when _walk.FlyingEnemies is { } group && _swordPoses is not null => $"Keese: {group.EnemyCount} • Z: Sword",
             _ when _walk.FlyingEnemies is not null => $"Keese • Health {_walk.Vitality.Health}/12",
             _ when _walk.IsPast && path => "South: Maku Road entrance",
             _ when _walk.IsPast => "North: Maku Road entrance",

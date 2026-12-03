@@ -34,22 +34,10 @@ public sealed class DarknutPatrol
     public int KnockbackAngle { get; private set; }
     public bool Defeated => Health == 0;
     public bool Removed => PuffAge >= 0;
-    public int PuffAge { get; private set; } = -1;
-    public int? PuffFrame => PuffAge switch
-    {
-        < 0 or >= 19 => null,
-        0 => 0,
-        < 3 => 1,
-        < 5 => 2,
-        < 9 => 3,
-        < 13 => 4,
-        < 17 => 5,
-        _ => 6,
-    };
-
-    // The part starts with palette bit zero and toggles on even native ticks.
-    public int PuffPalette(int frameCounter)
-        => ((frameCounter / 2) - ((frameCounter - PuffAge - 1) / 2)) & 1;
+    private readonly EnemyDefeatPuff _defeat = new();
+    public int PuffAge => _defeat.Age;
+    public int? PuffFrame => _defeat.Frame;
+    public int PuffPalette(int frameCounter) => _defeat.Palette(frameCounter);
 
     public LinkHit? ContactWith(WalkingPosition link, SwordImpact outgoing = SwordImpact.None) => State == 0 || Defeated ? null
         : _motion.ContactHit(Position, Angle, Frame, link, outgoing);
@@ -113,7 +101,7 @@ public sealed class DarknutPatrol
     {
         if (!Defeated || _justStruck || KnockbackTicks > 0)
             return false;
-        PuffAge = Math.Min(19, PuffAge + 1);
+        _defeat.Advance();
         return true;
     }
 

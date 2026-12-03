@@ -7,7 +7,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     RoomTerrain? townTerrain = null, IReadOnlyDictionary<byte, RoomCollision>? road = null, RoomTerrain? northStairs = null,
     bool past = false, DungeonFloor? floor = null, IReadOnlyDictionary<byte, (RoomTerrain Terrain, BlockShutterRule Rule)>? shutters = null,
     IReadOnlyDictionary<byte, RandomEnemyRule>? flyingEnemies = null, FlyingMotion? flight = null, ushort seed = 0x715a,
-    BodyContact? flyingContact = null)
+    BodyContact? flyingContact = null, LinkSwordArtwork? sword = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -36,6 +36,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private int _scrollTick;
 
     private readonly OracleRandom _enemyRandom = new(seed);
+    public LinkSwordSwing Sword { get; } = new();
+    public int FrameCounter { get; private set; }
     public LinkVitality Vitality { get; } = new();
     public BlockShutter? Shutter { get; private set; }
     public KeeseFlock? FlyingEnemies { get; private set; }
@@ -60,8 +62,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public WalkingPosition? Respawn { get; private set; }
 
     /// <summary>Advance one gameplay frame, with automatic input during native warp movement.</summary>
-    public void Tick(DPad input)
+    public void Tick(DPad input, bool swordHeld = false)
     {
+        FrameCounter++;
         Vitality.BeginTick(applyQueuedDamage: Phase == MakuWarpPhase.Walking);
         if (Vitality.Health == 0)
         {
@@ -80,8 +83,13 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         }
 
         var previousFacing = Facing;
+        var requestedAngle = walking.AngleFor(input);
+        var startedSwing = Sword.Tick(swordHeld, sword is not null && FlyingEnemies is not null && Vitality.Knockback == 0);
+        if (!Sword.Active || startedSwing)
+            Facing = (byte)LinkWalkPose.FacingFromAngle(Facing, requestedAngle);
+        if (Sword.Active)
+            input = DPad.None;
         Angle = walking.AngleFor(input);
-        Facing = (byte)LinkWalkPose.FacingFromAngle(Facing, Angle);
         if (InDungeon)
         {
             var roomCollision = road![Room];
@@ -119,7 +127,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             {
                 flock.Tick();
                 if (flyingContact is { } profile)
+                {
+                    if (Sword.Active && sword is not null)
+                        flock.TrySword(sword.BladeAt(Position, Facing, Sword.Phase), Position, profile);
                     flock.TryContact(profile, Vitality, Position);
+                }
             }
             Camera = FollowPathCamera();
             ClearDoorSuppression();

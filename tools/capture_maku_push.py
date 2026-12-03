@@ -89,7 +89,7 @@ def capture(rom, symbols, room=9, verify_reward_route=False):
         x, y = (index & 15) * 16, (index >> 4) * 16
         return raster(y, x - 80, 16, 16, 0x81, camera_x=80)
 
-    def picture(x, y):
+    def picture(x, y, size=SIZE, anchor=ANCHOR):
         # The block and later smoke use actual OBJ data; hide Link only.
         oam = labels["wOam"][1]
         visible = memory[1, LINK + 0x24]
@@ -108,7 +108,7 @@ def capture(rom, symbols, room=9, verify_reward_route=False):
         color_palette(0xff68, (0x1f, 0x7c))
         color_palette(0xff6a, block("w2TilesetSprPalettes", 64))
         memory[0xfe00:0xfea0] = list(memory[oam:oam + 160])
-        rgb = raster(y + HUD - ANCHOR, x - 80 - ANCHOR, SIZE, SIZE, 0x87)
+        rgb = raster(y + HUD - anchor, x - 80 - anchor, size, size, 0x87)
         rgba = b"".join(bytes(4) if rgb[i:i + 3] == MASK else rgb[i:i + 3] + b"\xff"
                         for i in range(0, len(rgb), 3))
         if not any(rgba) or rgba[:4] != bytes(4):
@@ -275,6 +275,51 @@ def capture(rom, symbols, room=9, verify_reward_route=False):
                 print("Native Keese contact", name, "SHA-256:", digest)
             snapshot.seek(0)
             emulator.load_state(snapshot)
+            # Isolated L1 tap against an actual ordinary Keese. Start one
+            # tile below it without changing native contact or item routines.
+            control(0, 0)
+            for other in slots[1:]:
+                memory[1, other] = 0
+            write("wNumEnemies", 1)
+            write("wSwordLevel", 1)
+            write("wInventoryA", 5)
+            memory[1, LINK+10:LINK+14] = [0x80, 0x58, 0x80, 0x88]
+            set_link("direction", 0)
+            set_link("health", 1)
+            set_link("collisionType", 0x80)
+            defeat, smoke_poses, frames = bytearray(), {}, {}
+            for tick in range(60):
+                write("wFrameCounter", tick)
+                write("wKeysPressed", int(tick == 0))
+                run(("updateSpecialObjects", 0), ("updateItems", 0), ("setEnemyTargetToLinkPosition", 0),
+                    ("updateEnemies", 0), ("updateParts", 0), ("loadLinkAndCompanionAnimationFrame", 0),
+                    ("updateItemsPost", 0), ("checkEnemyAndPartCollisionsIfTextInactive", 0))
+                actor = bytes(memory[1, slots[0]:slots[0]+0x40])
+                part = next((address for address in range(0xd0c0,0xe000,0x100)
+                             if memory[1,address] and memory[1,address+1] == 2), None)
+                frame = 0xff
+                if part is not None:
+                    pointer = bytes(memory[1,part+0x22:part+0x24])
+                    frame = frames.setdefault(pointer, len(frames))
+                    if (frame, 0) not in smoke_poses:
+                        saved_flags = memory[1,part+0x1c]
+                        visible = memory[1, LINK + 0x1a]
+                        memory[1, LINK + 0x1a] = 0
+                        for palette in range(2):
+                            memory[1,part+0x1c] = (saved_flags & 0xfe) | palette
+                            smoke_poses[frame, palette] = picture(memory[1,part+13], memory[1,part+11], 32, 16)
+                        memory[1,part+0x1c] = saved_flags
+                        memory[1, LINK + 0x1a] = visible
+                defeat.extend(bytes((int(actor[0] != 0),)) + actor[10:14] +
+                              bytes((actor[0x29], actor[0x2b], actor[0x2c], actor[0x2d],
+                                     read("wNumEnemies"), frame)))
+            if len(frames) != 7:
+                raise RuntimeError(f"The native Keese defeat emitted {len(frames)} smoke frames.")
+            puff = b"".join(smoke_poses[frame, palette] for frame in range(7) for palette in range(2))
+            print("Native Keese sword defeat SHA-256:", sha256(defeat).hexdigest())
+            print("Native Ages death puff SHA-256:", sha256(puff).hexdigest())
+            snapshot.seek(0)
+            emulator.load_state(snapshot)
             artwork, trace = [], bytearray()
             hit = None
             bank, address = labels["applyDamageToLink@damageTypeTable"]
@@ -298,7 +343,8 @@ def capture(rom, symbols, room=9, verify_reward_route=False):
                         memory[1, slot+0x1a] = previous
             print("Native Keese trace SHA-256:", sha256(trace).hexdigest())
             print("Native Keese art SHA-256:", sha256(b"".join(artwork)).hexdigest())
-            return b"ORKE" + bytes((2, 4, room)) + hit + b"".join(artwork) + trace
+            return (b"ORKE" + bytes((3, 4, room)) + hit + b"".join(artwork) + trace + defeat,
+                    b"ORDP" + bytes((1, 1)) + puff)
 
         if room == 0x0c:
             indices = (0x47, 0x37, 7)
@@ -419,10 +465,10 @@ def main():
         pack = capture(rom, symbols, verify_reward_route=args.verify_reward_route)
         north = capture(rom, symbols, room=8)
         shutter = capture(rom, symbols, room=0x0c)
-        keese = capture(rom, symbols, room=0x0a)
+        keese, puff = capture(rom, symbols, room=0x0a)
     args.output.mkdir(parents=True, exist_ok=True)
     for name, content in (("ages-maku-push.orpb", pack), ("ages-maku-push-north.ornp", north),
-                          ("ages-maku-shutter.orgw", shutter), ("ages-keese.orke", keese)):
+                          ("ages-maku-shutter.orgw", shutter), ("ages-keese.orke", keese), ("ages-enemy-defeat.ordp", puff)):
         target = args.output / name
         temporary = target.with_suffix(".tmp")
         temporary.write_bytes(content)
