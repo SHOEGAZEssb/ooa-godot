@@ -174,6 +174,7 @@ equipment or give the bracelet to Link in the connected route.
 python3 tools/capture_maku_bracelet.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
 godot --path src/Oracle.Godot -- --game=ages --maku-bracelet
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-bracelet
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-bracelet-throw
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --maku-bracelet
 ```
 
@@ -183,8 +184,12 @@ the stone is overhead, walk with the arrow keys. The state and collision
 traces cover the north-facing grab, interruption, cancellation, release
 during the hoist, and walking back onto the modified tile. The floor patch,
 Link's lift, and carried stone art come from the original CGB renderer.
-Other sides, tiles, throws, and persistence across room loads are outside
-this fixture.
+Release Z once the stone is held. Tap Z alone to drop it at Link's feet,
+or tap Z with an arrow held to throw it. Native traces verify the four
+flight directions, release while facing either side, hitting a dry wall,
+ground impact, and Link regaining movement. Throw and dry debris sprites
+come from the original CGB renderer. Other lift targets, item interactions,
+pit effects, sound and persistence across rooms are outside this fixture.
 
 ### Walk through three spring Temple Remains rooms
 

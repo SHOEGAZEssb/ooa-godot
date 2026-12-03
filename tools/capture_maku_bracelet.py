@@ -85,7 +85,7 @@ def capture(rom, symbols):
         color_palette(0xff68, block("w2TilesetBgPalettes", 64))
         return raster(48, 112, 16, 16, 0x81)
 
-    def pose(x, y):
+    def pose(x, y, actor=None):
         # Use the hardware sprite renderer. Isolate the two actors against a
         # transparent color and retain original OBJ priority and flip bits.
         oam = labels["wOam"][1]
@@ -95,6 +95,11 @@ def capture(rom, symbols):
         memory[oam:oam + 160] = [0] * 160
         run(("drawAllSpritesUnconditionally", 0))
         sprites = list(memory[oam:oam + 160])
+        if actor is not None:
+            for i in range(0, read("hOamTail"), 4):
+                link = sprites[i + 2] in (0x70, 0x72)
+                if link != (actor == "link"):
+                    sprites[i:i + 4] = [0] * 4
         memory[0, 0x97f0:0x9800] = [0] * 16
         memory[0, 0x9800:0x9c00] = [0x7f] * 1024
         memory[1, 0x9800:0x9c00] = [0] * 1024
@@ -112,14 +117,88 @@ def capture(rom, symbols):
         write("wKeysPressed", keys)
         write("wKeysJustPressed", keys & ~previous)
         run(("updateSpecialObjects", 0), ("updateItems", 0))
+        run(("updateInteractions", 0))
         if read("wLinkGrabState") & 0x80:
             run(("updateGrabbedObjectPosition", 0))
         run(("loadLinkAndCompanionAnimationFrame", 0), ("updateItemsPost", 0),
             ("updateChangedTileQueue", 0))
 
+    def throws(boot_state):
+        # The isolated room has flat flight paths and one solid wall in range.
+        # Move through ordinary inputs before launch, without seeding item RAM.
+        cases = (
+            (0, 41, 0, 45, 0),      # no D-pad: drop
+            (0x10, 41, 0, 45, 0),   # east
+            (0x40, 41, 0, 45, 0),   # north
+            (0x80, 41, 0, 45, 0),   # south
+            (0x20, 28, 0, 36, 0),   # west: collision with the solid wall
+            (0x20, 28, 0x10, 40, 0),  # west while previously facing east
+            (0, 28, 0x10, 40, 0),   # east-facing drop
+            (0, 28, 0x20, 40, 0),   # west-facing drop
+            (0x10, 28, 0x20, 40, 0),  # east while previously facing west
+            (0x10, 41, 0, 45, 16),  # keep moving through release and recovery
+        )
+        boot_state.seek(0)
+        emulator.load_state(boot_state)
+        metatiles = block("wRoomLayout", 192)
+        samples, throw_link, debris = [], {}, []
+        flight_stone = None
+        for direction, stop, approach, toss, hold_direction in cases:
+            boot_state.seek(0)
+            emulator.load_state(boot_state)
+            data = bytearray()
+            previous = 0
+            started = False
+            for tick in range(toss + 49):
+                if tick < 4:
+                    keys = 1
+                elif tick < stop:
+                    keys = 0x81
+                elif tick < toss - 2:
+                    keys = approach
+                elif tick == toss:
+                    keys = 1 | direction
+                else:
+                    keys = direction if toss < tick < toss + hold_direction else 0
+                step(keys, previous)
+                previous = keys
+                link = bytes(memory[1, LINK:LINK + 0x40])
+                parent = block("w1ParentItem2", 0x40)
+                item = block("w1ReservedItemC", 0x40)
+                impact = bytes(memory[1, 0xd240:0xd280])
+                throwing = parent[4] == 4
+                flying = item[4] == 3 and item[0] != 0
+                breaking = list(impact[1:3]) == [6, 0] and impact[0] != 0
+                data.extend(bytes((keys, link[8], int(throwing))) + link[10:14] +
+                            bytes((int(flying),)) + (item[10:16] if flying else bytes(6)) +
+                            bytes((int(breaking),)) + (bytes((impact[13], impact[11])) if breaking else bytes(2)))
+                if tick == toss and not (throwing and flying):
+                    raise RuntimeError("The original Power Bracelet did not release its stone.")
+                if tick == toss and flight_stone is None:
+                    flight_stone = pose(item[13], item[11] + int.from_bytes(item[15:16], signed=True),
+                                        actor="other")
+                if tick == toss:
+                    started = link[8] not in throw_link
+                    if started:
+                        throw_link[link[8]] = []
+                if throwing and started:
+                    throw_link[link[8]].append(pose(link[13], link[11], actor="link"))
+                if breaking and direction == 0 and stop == 41:
+                    debris.append(pose(impact[13], impact[11], actor="other"))
+            if len(data) // 17 != toss + 49:
+                raise RuntimeError("Invalid native throw sample size.")
+            samples.append(bytes(data))
+        if flight_stone is None or [len(throw_link.get(i, [])) for i in range(4)] != [9] * 4 or len(debris) != 17:
+            raise RuntimeError(f"Native throw picture lengths differ: {list(map(len, throw_link.values()))}, {len(debris)}.")
+        pixels = flight_stone + b"".join(frame for direction in range(4) for frame in throw_link[direction]) + b"".join(debris)
+        trace = b"".join(bytes((len(data) // 17,)) + data for data in samples)
+        print("Native throw state SHA-256:", sha256(trace).hexdigest())
+        print("Native throw picture SHA-256:", sha256(pixels).hexdigest())
+        return b"ORBT" + bytes((1, 4, 3, SIZE, ANCHOR, len(samples))) + metatiles + pixels + trace
+
     try:
         emulator.set_emulation_speed(0)
-        run(("loadPaletteHeader", 0x0f), ("loadScreenMusicAndSetRoomPack", 0),
+        run(("loadCommonGraphics", 0), ("loadPaletteHeader", 0x0f), ("loadScreenMusicAndSetRoomPack", 0),
             ("loadTilesetData", 0), ("loadTilesetGraphics", 0), ("loadDungeonLayout", 0),
             ("loadTilesetAndRoomLayout", 0), ("loadRoomCollisions", 0), ("generateVramTilesWithRoomChanges", 0),
             ("initializeRoomBoundaryAndLoadAnimations", 0), ("initializeRoom", 0), boot=True)
@@ -179,6 +258,9 @@ def capture(rom, symbols):
                 durations.append(duration)
                 run(("updateGrabbedObjectPosition", 0), ("loadLinkAndCompanionAnimationFrame", 0))
                 carry.append(pose(x, y))
+                expected_z = -14 if direction & 1 and len(durations) % 2 == 1 else -13
+                if block("w1ReservedItemC", 16)[15] != expected_z & 0xff:
+                    raise RuntimeError("The original carry height did not follow its walk frame.")
                 for _ in range(duration):
                     run(("animateLinkWalking", 0))
             if durations != [2] + [6] * 12:
@@ -208,7 +290,7 @@ def capture(rom, symbols):
         print("Native replacement RGB SHA-256:", sha256(floor).hexdigest())
         print("Native lift pose SHA-256:", sha256(b"".join(poses + carry)).hexdigest())
         return (b"ORBR" + bytes((1, 4, 3, STONE, SIZE, ANCHOR, len(poses), len(carry), len(scenarios)))
-                + floor + b"".join(poses + carry) + traces)
+                + floor + b"".join(poses + carry) + traces), throws(boot_state)
     finally:
         emulator.stop(save=False)
 
@@ -227,11 +309,13 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        pack = capture(rom, symbols)
+        lift, throw = capture(rom, symbols)
     args.output.mkdir(parents=True, exist_ok=True)
-    temporary = args.output / "ages-maku-bracelet.tmp"
-    temporary.write_bytes(pack)
-    temporary.replace(args.output / "ages-maku-bracelet.orbr")
+    for name, pack in (("ages-maku-bracelet.orbr", lift), ("ages-maku-bracelet-throw.orbt", throw)):
+        target = args.output / name
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(pack)
+        temporary.replace(target)
 
 
 if __name__ == "__main__":

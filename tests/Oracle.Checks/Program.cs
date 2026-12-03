@@ -55,7 +55,7 @@ var checks = new List<(string Name, Action Run)>
 };
 
 if (flags.Contains("--maku-bracelet"))
-    checks.Add(("Ages Power Bracelet matches six original lift and ground input traces", () => BraceletChecks.Verify(args[0])));
+    checks.Add(("Ages Power Bracelet matches original lift, drop, throw and impact traces", () => BraceletChecks.Verify(args[0])));
 
 if (flags.Contains("--maku-path"))
 {
