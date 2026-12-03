@@ -19,7 +19,7 @@ public sealed class KeeseFlock
     }
 
     public IReadOnlyList<Keese> Actors { get; }
-    public int EnemyCount => Actors.Count(enemy => enemy.Defeat.Age < EnemyDefeatPuff.Duration);
+    public int EnemyCount => Actors.Count(enemy => enemy.Defeat.CountsAsEnemy);
 
     public bool TrySword(SwordBlade blade, WalkingPosition link, BodyContact body)
     {

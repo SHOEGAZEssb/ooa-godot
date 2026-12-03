@@ -136,7 +136,8 @@ public partial class LayoutView : Node2D
                 return;
             }
 
-            var makuReplay = args.Contains("--check-maku-gel-latch") || args.Contains("--replay-maku-gel-latch") ? MakuReplay.PastGelLatch
+            var makuReplay = args.Contains("--check-maku-gel-sword") || args.Contains("--replay-maku-gel-sword") ? MakuReplay.PastGelSword
+                : args.Contains("--check-maku-gel-latch") || args.Contains("--replay-maku-gel-latch") ? MakuReplay.PastGelLatch
                 : args.Contains("--check-maku-gels") || args.Contains("--replay-maku-gels") ? MakuReplay.PastGel
                 : args.Contains("--check-maku-east") || args.Contains("--replay-maku-east") ? MakuReplay.PastEast
                 : args.Contains("--check-maku-keese-sword") ? MakuReplay.PastKeeseSword
@@ -152,8 +153,9 @@ public partial class LayoutView : Node2D
                 : args.Contains("--check-maku-doorway") ? MakuReplay.Doorway
                 : args.Contains("--check-maku-crossing") ? MakuReplay.Tree
                 : MakuReplay.None;
-            var swordPreview = makuReplay == MakuReplay.PastKeeseSword || args.Contains("--maku-keese-sword");
-            var pastRoad = swordPreview || makuReplay is MakuReplay.PastDoorway or MakuReplay.PastInterior or MakuReplay.PastShutter or MakuReplay.PastKeese or MakuReplay.PastKeeseContact or MakuReplay.PastEast or MakuReplay.PastGel or MakuReplay.PastGelLatch || args.Contains("--maku-past-road");
+            var swordPreview = makuReplay is MakuReplay.PastKeeseSword or MakuReplay.PastGelSword ||
+                args.Contains("--maku-sword") || args.Contains("--maku-keese-sword");
+            var pastRoad = swordPreview || MakuCrossingProbe.IsPastReplay(makuReplay) || args.Contains("--maku-past-road");
             if (makuReplay != MakuReplay.None || args.Contains("--maku-crossing") || pastRoad)
             {
                 if (_game != Game.Ages)
@@ -250,7 +252,7 @@ public partial class LayoutView : Node2D
                     floorBlocks: floorBlocks, canSpawnOnTile: (room, tile) => catalog.CanSpawnOnDungeonTile(tile, roomLayouts[room], road[room]));
                 var title = NativeTextbox.Read(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
-                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch"));
+                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch") || args.Contains("--replay-maku-gel-sword"));
                 AddChild(probe);
                 return;
 

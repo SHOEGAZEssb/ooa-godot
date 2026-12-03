@@ -120,6 +120,61 @@ internal static class GelChecks
         }
     }
 
+    internal static void VerifySword(string directory)
+    {
+        Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
+        using var entryPack = Open("ages.orad");
+        var room = RoomEntryCatalog.Read(entryPack, Game.Ages).PastMakuInterior(0x0b);
+        using var collisionPack = Open($"ages-collision-{room.Variant}.orcl");
+        var collision = RoomCollision.Read(collisionPack, Game.Ages, room);
+        using var artwork = Open("ages-gels.orge");
+        var proof = GelArtwork.Read(artwork);
+        using var motionPack = Open("ages.orfl");
+        using var swordPack = Open("ages-link-swing.orsw");
+        var sword = LinkSwordArtwork.Read(swordPack, Game.Ages);
+        var motion = ActorMotion.Read(motionPack, Game.Ages);
+        Require(Hash(proof.DefeatTrace) == "b45a9110561f3b6c4939f8b2b8afc3cc6036149d6c23cb94c846db7d777647ec",
+            "The original Gel sword capture differs.");
+
+        var gel = new Gel(new WalkingPosition(0x8800, 0x4800), motion);
+        var link = new WalkingPosition(0x8880, 0x5880);
+        var random = new OracleRandom(0x7318);
+        var swing = new LinkSwordSwing();
+        gel.Tick(random, link, collision.Tiles);
+        random.Next();
+        random.Next();
+        Span<byte> actual = stackalloc byte[GelArtwork.DefeatSampleSize];
+        for (var tick = 0; tick < GelArtwork.DefeatFrames; tick++)
+        {
+            swing.Tick(held: tick == 0, available: true);
+            gel.Tick(random, link, collision.Tiles);
+            if (swing.Active)
+                gel.TrySword(sword.BladeAt(link, 0, swing.Phase));
+            actual.Clear();
+            if (gel.Visible)
+            {
+                actual[0] = 1;
+                BinaryPrimitives.WriteUInt16LittleEndian(actual[1..], gel.Position.Y);
+                BinaryPrimitives.WriteUInt16LittleEndian(actual[3..], gel.Position.X);
+                actual[5] = (byte)gel.Phase;
+                actual[6] = (byte)gel.Timer;
+                actual[7] = (byte)gel.Health;
+                actual[8] = (byte)gel.Protection;
+            }
+            actual[10] = gel.Defeat.CountsAsEnemy ? (byte)1 : (byte)0;
+            actual[11] = (byte)(gel.Defeat.Frame ?? 0xff);
+            if (gel.Defeat.Frame is not null)
+            {
+                actual[12] = (byte)gel.Defeat.Palette(tick);
+                BinaryPrimitives.WriteUInt16LittleEndian(actual[13..], gel.Position.Y);
+                BinaryPrimitives.WriteUInt16LittleEndian(actual[15..], gel.Position.X);
+            }
+            var expected = proof.DefeatTrace.AsSpan(tick * actual.Length, actual.Length);
+            Require(actual.SequenceEqual(expected),
+                $"Gel sword defeat at tick {tick + 1}: {Convert.ToHexString(actual)} vs native {Convert.ToHexString(expected)}.");
+        }
+    }
+
     private static string Hash(ReadOnlySpan<byte> data) => Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
 
     private static void Require(bool matches, string problem)

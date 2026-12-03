@@ -78,6 +78,7 @@ if (flags.Contains("--maku-road"))
     checks.Add(("Native Keese placement and 650 updates share one room RNG", () => KeeseChecks.Verify(args[0])));
     checks.Add(("Native Gel admission and pursuit share room RNG and actor movement", () => GelChecks.Verify(args[0])));
     checks.Add(("Gel body latch, button release and control gates match native traces", () => GelChecks.VerifyAttachment(args[0])));
+    checks.Add(("Gel sword defeat shares the Ages sword and enemy smoke timing", () => GelChecks.VerifySword(args[0])));
     checks.Add(("Ages sword, Keese recoil and smoke use shared native action and defeat state", () => KeeseChecks.VerifySword(args[0])));
     checks.Add(("The Maku Road north staircase and both doorways match the original route", () => MakuRoadChecks.Verify(args[0], northDoor: true)));
 }

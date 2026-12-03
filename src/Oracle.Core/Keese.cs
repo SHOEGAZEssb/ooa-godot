@@ -15,11 +15,10 @@ public sealed class Keese(WalkingPosition spawn, ActorMotion flight)
 
     internal bool TrySword(SwordBlade blade, WalkingPosition link, BodyContact body)
     {
-        if (!CanContact || blade.Damage == 0 || !ContactGeometry.Overlaps(Position, blade.Center,
-            body.RadiusY + blade.RadiusY, body.RadiusX + blade.RadiusX))
+        if (!CanContact || !blade.HitsActor(Position, body.RadiusY, body.RadiusX))
             return false;
 
-        Health = Math.Max(0, Health - (256 - blade.Damage));
+        Health = Math.Max(0, Health - blade.HealthDamage);
         Protection = 16;
         KnockbackTicks = 8;
         KnockbackAngle = ContactGeometry.AngleToward(Position, link, flight.ContactAngles) ^ 16;

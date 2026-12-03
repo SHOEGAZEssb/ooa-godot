@@ -320,12 +320,43 @@ def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False):
                     latch.extend(raw[10:16] + raw[0x14:0x16] + bytes((raw[4], raw[6], raw[7], raw[9],
                                  pose, raw[0x20], int(bool(raw[0x24] & 128)), raw[0x1a] & 7)))
                     latch.extend(memory[0xff94:0xff96])
+            contact_start.seek(0)
+            emulator.load_state(contact_start)
+            for other in slots[1:]:
+                memory[1, other] = 0
+            write("wNumEnemies", 1)
+            write("wInventoryA", 5)
+            write("wSwordLevel", 1)
+            memory[1, LINK+10:LINK+14] = [0x80, 0x58, 0x80, 0x88]
+            set_link("direction", 0)
+            set_link("collisionType", 0x80)
+            defeat, smoke_frames = bytearray(), {}
+            for tick in range(60):
+                write("wFrameCounter", tick)
+                write("wKeysPressed", int(tick == 0))
+                run(("updateSpecialObjects", 0), ("updateItems", 0), ("setEnemyTargetToLinkPosition", 0),
+                    ("updateEnemies", 0), ("updateParts", 0), ("loadLinkAndCompanionAnimationFrame", 0),
+                    ("updateItemsPost", 0), ("checkEnemyAndPartCollisionsIfTextInactive", 0))
+                actor = bytes(memory[1, slots[0]:slots[0]+0x40])
+                part = next((address for address in range(0xd0c0,0xe000,0x100)
+                             if memory[1,address] and memory[1,address+1] == 2), None)
+                defeat.extend(bytes((int(actor[0] != 0),)) + actor[10:14] +
+                              bytes((actor[4], actor[6], actor[0x29], actor[0x2b], actor[0x2d], read("wNumEnemies"))))
+                if part is None:
+                    defeat.extend(bytes((0xff, 0, 0, 0, 0, 0)))
+                else:
+                    pointer = bytes(memory[1,part+0x22:part+0x24])
+                    frame = smoke_frames.setdefault(pointer, len(smoke_frames))
+                    defeat.extend(bytes((frame, memory[1,part+0x1c] & 1)) + bytes(memory[1,part+10:part+14]))
+            if len(smoke_frames) != 7:
+                raise RuntimeError("The original Gel defeat did not produce its full smoke sequence.")
+            print("Native Gel defeat SHA-256:", sha256(defeat).hexdigest())
             if [len(art.get(i, {})) for i in (0, 2, 4)] != [2, 2, 4]:
                 raise RuntimeError("The original Gel did not exercise the eight expected art poses.")
             pixels = b"".join(pixel for i in (0, 2, 4) for pixel in art[i].values())
             print("Native Gel latch SHA-256:", sha256(latch).hexdigest())
             print("Native Gel art SHA-256:", sha256(pixels).hexdigest())
-            return b"ORGE" + bytes((2, 8)) + pixels + trace + latch
+            return b"ORGE" + bytes((3, 8)) + pixels + trace + latch + defeat
 
         if room == 0x0a:
             slots = [slot for slot in range(0xd080, 0xe000, 0x100)

@@ -219,8 +219,8 @@ and reach the east opening to enter `$040b` through the native west-shutter
 entrance. Three Gels now appear, inch toward Link and hop using the
 original movement and animation. On contact a Gel latches onto Link
 without damage, slows him down, and releases sooner when you tap buttons.
-Combat and the room’s shutter scripts are not implemented yet, nor is
-the locked west door from `$040a`.
+The room’s shutter scripts are not implemented yet, nor is the locked
+west door from `$040a`.
 Generate the room, Link, and textbox packs described above, plus the
 pushblock and Keese captures:
 
@@ -241,18 +241,22 @@ python3 tests/trace_maku_path.py /path/to/ages.gbc --past-east
 python3 tools/capture_maku_push.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --verify-east-route
 ```
 
-### Test the Ages sword against Keese
+### Test the Ages sword against Keese and Gels
 
-`--maku-keese-sword` equips the L1 sword for testing, not as a story
+`--maku-sword` equips the L1 sword for testing, not as a story
 reward. It follows the same route into `$040a`. In that room, tap Z
 to swing. Ordinary Keese take the hit, recoil and turn into the original
 defeat puff. The headless check moves Link near an admitted Keese to
-isolate the hit. It does not award drops or unlock the west door.
+isolate the hit. The ordinary L1 swing also defeats grounded Gels in `$040b`
+when they are not attached to Link. This does not award drops or unlock
+the west door.
 
 ```sh
 python3 tools/capture_link_swing.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --game ages
-godot --path src/Oracle.Godot -- --game=ages --maku-keese-sword
+godot --path src/Oracle.Godot -- --game=ages --maku-sword
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-keese-sword
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-gel-sword
+python3 tests/trace_maku_path.py /path/to/ages.gbc --past-gel-sword
 ```
 
 ### Play the Maku Road reward round trip

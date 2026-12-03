@@ -47,6 +47,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public PushBlockGround? FloorBlocks { get; private set; }
     public KeeseFlock? FlyingEnemies { get; private set; }
     public IReadOnlyList<Gel> Gels { get; private set; } = [];
+    public int CountedGels => Gels.Count(gel => gel.Defeat.CountsAsEnemy);
     public bool IsPast { get; } = past;
     public byte DungeonEntryRoom => IsPast ? PastPathRoom : PathRoom;
     public bool InDungeon => road?.ContainsKey(Room) == true;
@@ -93,7 +94,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
         var previousFacing = Facing;
         var requestedAngle = walking.AngleFor(input);
-        var startedSwing = Sword.Tick(swordHeld, sword is not null && FlyingEnemies is not null && Vitality.Knockback == 0 &&
+        var startedSwing = Sword.Tick(swordHeld, sword is not null && (FlyingEnemies is not null || Gels.Count != 0) && Vitality.Knockback == 0 &&
             (Restrictions & LinkRestrictions.Sword) == 0);
         if (!Sword.Active || startedSwing)
             Facing = (byte)LinkWalkPose.FacingFromAngle(Facing, requestedAngle);
@@ -165,7 +166,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             foreach (var gel in Gels)
                 Restrictions |= gel.Tick(_enemyRandom, Position, groundCollision, FrameCounter, newButtons, requestedAngle);
             foreach (var gel in Gels)
+            {
+                if (Sword.Active && sword is not null)
+                    gel.TrySword(sword.BladeAt(Position, Facing, Sword.Phase));
                 gel.TryAttach(Position);
+            }
             Camera = FollowPathCamera();
             ClearDoorSuppression();
             if (roadTerrain is not null && NorthDoorAccepts(Position, _enteredDoor == NorthDoor))

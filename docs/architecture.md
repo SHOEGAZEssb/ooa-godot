@@ -269,7 +269,11 @@ The attached Gel publishes shared control restrictions for the next Link
 update and preserves its fractional position under Link. The attachment
 animation, moving every other update, accelerated release on newly pressed
 buttons, and hop-off all match native hit, boundary-miss and button-pulse
-traces. Gel sword defeat and enemy-gated shutters are still pending.
+traces. A Gel takes sword damage through the shared blade overlap. Unlike
+Keese, it does not recoil. It advances one final AI update before the
+shared defeat puff takes over, and remains in the room enemy count until
+that part ends. Original isolated and connected sword tests verify both
+paths. Enemy-gated shutters and story equipment are still pending.
 
 
 ## Dry side-view movement

@@ -11,6 +11,12 @@ public sealed class Gel(WalkingPosition spawn, ActorMotion motion)
     public int Timer { get; private set; }
     public short Z { get; private set; }
     public short VelocityZ { get; private set; }
+    private const int BodyRadius = 2;
+    private bool _justStruck;
+    public int Health { get; private set; } = 1;
+    public int Protection { get; private set; }
+    public EnemyDefeatPuff Defeat { get; } = new();
+    public bool Visible => Phase != GelPhase.Entering && Defeat.Age < 0;
     public int LatchTimer { get; private set; }
     public bool CanAttach { get; private set; } = true;
     public bool DrawAboveLink { get; private set; }
@@ -22,11 +28,22 @@ public sealed class Gel(WalkingPosition spawn, ActorMotion motion)
     public int Pose => Animation + AnimationAge / PoseDuration;
     public int PoseRemaining => PoseDuration - AnimationAge % PoseDuration;
 
+    public bool TrySword(SwordBlade blade)
+    {
+        if (Health == 0 || !Visible || Phase == GelPhase.Attached || Z < 0 ||
+            !blade.HitsActor(Position, BodyRadius, BodyRadius))
+            return false;
+        Health = Math.Max(0, Health - blade.HealthDamage);
+        Protection = 32;
+        _justStruck = true;
+        return true;
+    }
+
     /// <summary>Queue an original body attachment without touching Link's health.</summary>
     public bool TryAttach(WalkingPosition link)
     {
-        const int combinedRadius = 2 + 6;
-        if (!CanAttach || Phase == GelPhase.Entering || Z < 0 ||
+        const int combinedRadius = BodyRadius + 6;
+        if (Health == 0 || !CanAttach || !Visible || Z < 0 ||
             !ContactGeometry.Overlaps(Position, link, combinedRadius, combinedRadius))
             return false;
         CanAttach = false;
@@ -39,6 +56,14 @@ public sealed class Gel(WalkingPosition spawn, ActorMotion motion)
     public LinkRestrictions Tick(OracleRandom random, WalkingPosition target, ReadOnlySpan<byte> collisions,
         int frame = 0, bool newButtons = false, byte linkAngle = 0xff)
     {
+        if (Health == 0 && !_justStruck)
+        {
+            Defeat.Advance();
+            return LinkRestrictions.None;
+        }
+        // The native hit event gets one final AI update; Gel has no recoil.
+        _justStruck = false;
+        Protection = Math.Max(0, Protection - 1);
         if (_pendingAttachment)
         {
             _pendingAttachment = false;

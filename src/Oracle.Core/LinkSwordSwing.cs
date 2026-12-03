@@ -74,7 +74,13 @@ public sealed class LinkSwordArtwork
 }
 
 
-public readonly record struct SwordBlade(WalkingPosition Center, byte RadiusY, byte RadiusX, byte Damage);
+public readonly record struct SwordBlade(WalkingPosition Center, byte RadiusY, byte RadiusX, byte Damage)
+{
+    internal bool HitsActor(WalkingPosition position, int radiusY, int radiusX)
+        => Damage != 0 && ContactGeometry.Overlaps(position, Center, RadiusY + radiusY, RadiusX + radiusX);
+
+    internal int HealthDamage => Damage == 0 ? 0 : 256 - Damage;
+}
 
 [Flags]
 public enum SwordImpact { None = 0, Hit = 1, Clash = 2 }

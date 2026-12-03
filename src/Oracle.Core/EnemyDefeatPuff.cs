@@ -5,6 +5,7 @@ public sealed class EnemyDefeatPuff
 {
     public const int Duration = 19;
     public int Age { get; private set; } = -1;
+    public bool CountsAsEnemy => Age < Duration;
     public int? Frame => Age switch
     {
         < 0 or >= Duration => null,
