@@ -17,6 +17,8 @@ public partial class TempleCrossingProbe : Node2D
     private LinkWalkPose _pose = null!;
     private Texture2D[,] _poses = null!;
     private Texture2D[] _pitPoses = null!;
+    private TempleEnemyPreview _actors = null!;
+    private Texture2D _darknut = null!;
     private bool _replay;
     private bool _check;
     private bool _southReplay;
@@ -24,9 +26,11 @@ public partial class TempleCrossingProbe : Node2D
     private int _entranceFacing = 1;
 
     internal void Initialize(TempleWalk walk, IReadOnlyDictionary<byte, Texture2D> backgrounds,
-        LinkWalkSprite sprite, bool replay, bool check, bool southReplay)
+        LinkWalkSprite sprite, TempleEnemyPreview actors, bool replay, bool check, bool southReplay)
     {
         (_walk, _backgrounds, _replay, _check, _southReplay) = (walk, backgrounds, replay, check, southReplay);
+        _actors = actors;
+        _darknut = PoseTexture(actors.RenderRgba(), TempleEnemyPreview.Size);
         _pose = new LinkWalkPose(sprite, direction: 1);
         _poses = new Texture2D[8, sprite.FrameCount];
         for (var sequence = 0; sequence < 8; sequence++)
@@ -38,9 +42,9 @@ public partial class TempleCrossingProbe : Node2D
             _pitPoses[frame] = PoseTexture(sprite.RenderFallRgba(frame));
     }
 
-    private static Texture2D PoseTexture(byte[] pixels)
+    private static Texture2D PoseTexture(byte[] pixels, int size = LinkWalkSprite.Size)
     {
-        using var image = Image.CreateFromData(LinkWalkSprite.Size, LinkWalkSprite.Size,
+        using var image = Image.CreateFromData(size, size,
             false, Image.Format.Rgba8, pixels);
         return ImageTexture.CreateFromImage(image);
     }
@@ -101,6 +105,8 @@ public partial class TempleCrossingProbe : Node2D
         {
             _entranceFacing = _pose.Direction;
             GD.Print($"TEMPLE_ARRIVAL room=$00{_walk.Room:x2} crossings={_walk.CompletedCrossings}");
+            if (_actors.VisibleIn(_walk.Room, Season.Spring, scrolling: false) is { } actor)
+                GD.Print($"TEMPLE_ACTOR room=$00{_walk.Room:x2} id=${actor.Id:x2} slot={actor.Slot} x=${actor.X:x2} y=${actor.Y:x2}");
         }
         QueueRedraw();
 
@@ -137,13 +143,19 @@ public partial class TempleCrossingProbe : Node2D
                 DrawTextureRectRegion(texture, clipped, new Rect2(clipped.Position - roomRect.Position, clipped.Size));
         }
 
+        var actor = _actors.VisibleIn(_walk.Room, Season.Spring, _walk.Scrolling.HasValue);
+        if (actor is { } enemy)
+        {
+            var (x, y) = TempleWalk.Origin(_walk.Room);
+            DrawClippedSprite(_darknut, new Vector2(x + enemy.X, y + enemy.Y) - camera,
+                TempleEnemyPreview.Anchor, viewport);
+        }
+
         var pixel = new Vector2(_walk.WorldX, _walk.WorldY) - camera;
         var sprite = _walk.Pit.Phase == PitPhase.Falling ? _pitPoses[_walk.Pit.FallFrame]
             : _poses[(_pose.Pushing ? 4 : 0) + _pose.Direction, _pose.Frame];
-        var spriteRect = new Rect2(pixel - Vector2.One * LinkWalkSprite.Anchor, sprite.GetSize());
-        var visible = spriteRect.Intersection(viewport);
-        if (_walk.Pit.Phase != PitPhase.Hidden && visible.HasArea())
-            DrawTextureRectRegion(sprite, visible, new Rect2(visible.Position - spriteRect.Position, visible.Size));
+        if (_walk.Pit.Phase != PitPhase.Hidden)
+            DrawClippedSprite(sprite, pixel, LinkWalkSprite.Anchor, viewport);
 
         var label = _walk.Scrolling is { } direction ? $"Crossing {direction.ToString().ToLowerInvariant()}"
             : _walk.Pit.Phase is PitPhase.BeginFall or PitPhase.Falling ? "Falling into the pit"
@@ -151,9 +163,18 @@ public partial class TempleCrossingProbe : Node2D
             : _walk.Pit.Health == 0 ? "Out of health • restart this preview"
             : _pose.Pushing ? "Pushing against the wall"
             : _walk.OnStairs ? "Walking on the stairs"
+            : actor is not null ? "Darknut • native spawn preview"
             : _walk.CompletedCrossings == 0 ? "Arrow keys / D-pad • east or down the stairs"
             : $"Crossings: {_walk.CompletedCrossings} • x=${_walk.Position.X:x4}, y=${_walk.Position.Y:x4}";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"Seasons • Temple Remains • $00{_walk.Room:x2}", fontSize: 12);
         DrawString(ThemeDB.FallbackFont, new Vector2(0, height + 15), label, fontSize: 10);
+    }
+
+    private void DrawClippedSprite(Texture2D sprite, Vector2 pixel, int anchor, Rect2 viewport)
+    {
+        var spriteRect = new Rect2(pixel - Vector2.One * anchor, sprite.GetSize());
+        var visible = spriteRect.Intersection(viewport);
+        if (visible.HasArea())
+            DrawTextureRectRegion(sprite, visible, new Rect2(visible.Position - spriteRect.Position, visible.Size));
     }
 }

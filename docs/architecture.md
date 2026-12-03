@@ -173,3 +173,17 @@ two finishing updates. The original advances Link by $60 in 8.8 coordinates
 on each horizontal movement update and $80 vertically. The vertical trace
 includes the hardware SCY offset for the 16-pixel HUD. Input is locked until
 the destination position becomes room-local.
+
+
+## First room actor
+
+For south Temple Remains, `capture_temple_enemy.py` runs the original room
+and object loaders with four season settings, checking the same enemy
+slots on a fresh parse. It then initializes the admitted Darknut and sword
+part and captures their combined original CGB pixels against a mask color.
+The generated `ORDE` pack contains the admitted spawn record for each
+season and one shared pose, with no compiled game data tracked in Git.
+
+The playable spring preview displays this pose in the settled south room.
+It does not yet execute the enemy AI, simulate its sword, draw enemy OAM
+during scrolling, or model persistent defeated enemies.

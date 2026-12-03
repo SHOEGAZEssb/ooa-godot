@@ -125,15 +125,18 @@ escape the pull. A fall damages Link and returns him to the room entrance. The s
 the west room can be climbed in both directions. Link slows on the steps
 and stays in the same room.
 Warp pits, recovery palette flashing, the game-over scene, movable blocks,
-items, other actors and non-spring variants are not implemented here.
+items and non-spring gameplay are not implemented here. The south room
+shows the Darknut's native starting position and body-and-sword pose. This
+is a spawn preview only; enemy AI, damage and combat are not implemented.
 
 ```sh
 python3 tools/capture_link_walk.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
 python3 tests/trace_temple_crossing.py /path/to/seasons.gbc
 python3 tests/trace_temple_crossing.py /path/to/seasons.gbc --south
 python3 tests/trace_temple_terrain.py /path/to/seasons.gbc
 python3 tests/trace_temple_terrain.py /path/to/seasons.gbc --stairs
-dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --temple-crossing --link-walk --temple-pit --temple-stairs
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --temple-crossing --link-walk --temple-pit --temple-stairs --temple-enemy
 godot --headless --path src/Oracle.Godot -- --game=seasons --check-temple-crossing
 godot --headless --path src/Oracle.Godot -- --game=seasons --check-temple-south
 godot --path src/Oracle.Godot -- --game=seasons --temple-crossing

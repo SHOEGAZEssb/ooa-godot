@@ -2,9 +2,9 @@ using Oracle.Core;
 using System.Security.Cryptography;
 
 var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
-if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs")))
+if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs" or "--temple-enemy")))
 {
-    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs]");
+    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs] [--temple-enemy]");
     return 2;
 }
 
@@ -713,6 +713,65 @@ if (flags.Contains("--temple-crossing"))
         walk.Tick(DPad.Up);
         Equal(new WalkingPosition(0x6880, 0x7500), walk.Position);
         Equal(2, walk.CompletedCrossings);
+    }));
+}
+
+if (flags.Contains("--temple-enemy"))
+{
+    var captured = File.ReadAllBytes(Path.Combine(args[0], "seasons-temple-darknut.orde"));
+    checks.Add(("Native Darknut slot, initial body and sword, and winter exclusion match", () =>
+    {
+        using var pack = new MemoryStream(captured, writable: false);
+        var actors = TempleEnemyPreview.Read(pack);
+        var expected = new DarknutSpawn(1, 0x48, 1, 0x18, 0x68, 0, 8);
+        foreach (var season in new[] { Season.Spring, Season.Summer, Season.Autumn })
+            Equal<DarknutSpawn?>(expected, actors.VisibleIn(TempleWalk.SouthRoom, season, scrolling: false));
+        Equal<DarknutSpawn?>(null, actors.VisibleIn(TempleWalk.SouthRoom, Season.Winter, scrolling: false));
+        Equal("EE189E60AC3348A8C1A7EFD2A7ECF427652AC966082E57163895777865AA1516",
+            Convert.ToHexString(SHA256.HashData(actors.RenderRgba())));
+    }));
+
+    checks.Add(("Only the southern room shows the Darknut and re-entering restores it", () =>
+    {
+        using var pack = new MemoryStream(captured, writable: false);
+        var actors = TempleEnemyPreview.Read(pack);
+        var walk = LoadTempleWithTerrain(args[0], includeSouth: true);
+        DarknutSpawn? Visible() => actors.VisibleIn(walk.Room, Season.Spring, walk.Scrolling.HasValue);
+        Equal<DarknutSpawn?>(null, Visible());
+        for (var tick = 0; tick < 46; tick++)
+            walk.Tick(DPad.Left);
+        for (var tick = 0; tick < 81; tick++)
+            walk.Tick(DPad.Down);
+        Equal<ScreenEdge?>(ScreenEdge.Down, walk.Scrolling);
+        Equal<DarknutSpawn?>(null, Visible());
+        for (var tick = 0; tick < 39; tick++)
+            walk.Tick(DPad.None);
+        var firstArrival = Visible();
+        Equal<DarknutSpawn?>(new DarknutSpawn(1, 0x48, 1, 0x18, 0x68, 0, 8), firstArrival);
+        for (var tick = 0; tick < 4; tick++)
+            walk.Tick(DPad.Up);
+        Equal<ScreenEdge?>(ScreenEdge.Up, walk.Scrolling);
+        Equal<DarknutSpawn?>(null, Visible());
+        for (var tick = 0; tick < 39; tick++)
+            walk.Tick(DPad.None);
+        Equal<DarknutSpawn?>(null, Visible());
+        for (var tick = 0; tick < 4; tick++)
+            walk.Tick(DPad.Down);
+        Equal<ScreenEdge?>(ScreenEdge.Down, walk.Scrolling);
+        for (var tick = 0; tick < 39; tick++)
+            walk.Tick(DPad.None);
+        Equal(firstArrival, Visible());
+    }));
+
+    checks.Add(("Darknut capture rejects another room and malformed bytes", () =>
+    {
+        var wrongRoom = (byte[])captured.Clone();
+        wrongRoom[6] = 0x15;
+        foreach (var bytes in new[] { wrongRoom, captured[..^1], [.. captured, (byte)0] })
+        {
+            using var stream = new MemoryStream(bytes, writable: false);
+            Reject<InvalidDataException>(() => TempleEnemyPreview.Read(stream));
+        }
     }));
 }
 

@@ -55,13 +55,14 @@ public partial class LayoutView : Node2D
                     RoomTerrain.Read(startTerrain, _game, start), RoomTerrain.Read(destinationTerrain, _game, destination),
                     RoomCollision.Read(southCollision, _game, south), RoomTerrain.Read(southTerrain, _game, south));
                 using var spriteBytes = OpenPack(gameName, "orlw");
+                using var enemyBytes = OpenPack("seasons-temple-darknut", "orde");
                 var backgrounds = new Dictionary<byte, Texture2D>
                 {
                     [TempleWalk.WestRoom] = LoadBackground(gameName, start),
                     [TempleWalk.EastRoom] = LoadBackground(gameName, destination),
                     [TempleWalk.SouthRoom] = LoadBackground(gameName, south),
                 };
-                crossing.Initialize(walk, backgrounds, LinkWalkSprite.Read(spriteBytes),
+                crossing.Initialize(walk, backgrounds, LinkWalkSprite.Read(spriteBytes), TempleEnemyPreview.Read(enemyBytes),
                     checkCrossing || replayCrossing, checkCrossing,
                     args.Any(arg => arg is "--check-temple-south" or "--replay-temple-south"));
                 AddChild(crossing);
