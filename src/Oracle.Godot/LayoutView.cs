@@ -29,7 +29,9 @@ public partial class LayoutView : Node2D
                 return;
             }
 
-            if (args.Contains("--temple-crossing") || args.Contains("--replay-temple-crossing") || args.Contains("--check-temple-crossing"))
+            var checkCrossing = args.Any(arg => arg is "--check-temple-crossing" or "--check-temple-south");
+            var replayCrossing = args.Any(arg => arg is "--replay-temple-crossing" or "--replay-temple-south");
+            if (args.Contains("--temple-crossing") || checkCrossing || replayCrossing)
             {
                 if (_game != Game.Seasons || args.Any(arg => arg.StartsWith("--entry=", StringComparison.Ordinal) ||
                         arg.StartsWith("--room=", StringComparison.Ordinal) || arg.StartsWith("--season=", StringComparison.Ordinal) || arg == "--lava"))
@@ -39,19 +41,29 @@ public partial class LayoutView : Node2D
                 var catalog = RoomEntryCatalog.Read(admission, _game);
                 var start = catalog.TempleRemains(Season.Spring, lava: false);
                 var destination = catalog.TempleRemainsEast();
+                var south = catalog.TempleRemainsSouth();
                 using var walkBytes = OpenPack(gameName, "orwk");
                 using var startBytes = OpenPack($"{gameName}-collision-{start.Variant}", "orcl");
                 using var destinationBytes = OpenPack($"{gameName}-collision-{destination.Variant}", "orcl");
                 using var startTerrain = OpenPack($"seasons-terrain-{start.Variant}", "ortr");
                 using var destinationTerrain = OpenPack($"seasons-terrain-{destination.Variant}", "ortr");
+                using var southCollision = OpenPack($"seasons-collision-{south.Variant}", "orcl");
+                using var southTerrain = OpenPack($"seasons-terrain-{south.Variant}", "ortr");
                 var crossing = new TempleCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 var walk = new TempleWalk(GroundWalking.Read(walkBytes, _game),
                     RoomCollision.Read(startBytes, _game, start), RoomCollision.Read(destinationBytes, _game, destination),
-                    RoomTerrain.Read(startTerrain, _game, start), RoomTerrain.Read(destinationTerrain, _game, destination));
+                    RoomTerrain.Read(startTerrain, _game, start), RoomTerrain.Read(destinationTerrain, _game, destination),
+                    RoomCollision.Read(southCollision, _game, south), RoomTerrain.Read(southTerrain, _game, south));
                 using var spriteBytes = OpenPack(gameName, "orlw");
-                var check = args.Contains("--check-temple-crossing");
-                crossing.Initialize(walk, LoadBackground(gameName, start), LoadBackground(gameName, destination),
-                    LinkWalkSprite.Read(spriteBytes), check || args.Contains("--replay-temple-crossing"), check);
+                var backgrounds = new Dictionary<byte, Texture2D>
+                {
+                    [TempleWalk.WestRoom] = LoadBackground(gameName, start),
+                    [TempleWalk.EastRoom] = LoadBackground(gameName, destination),
+                    [TempleWalk.SouthRoom] = LoadBackground(gameName, south),
+                };
+                crossing.Initialize(walk, backgrounds, LinkWalkSprite.Read(spriteBytes),
+                    checkCrossing || replayCrossing, checkCrossing,
+                    args.Any(arg => arg is "--check-temple-south" or "--replay-temple-south"));
                 AddChild(crossing);
                 return;
             }

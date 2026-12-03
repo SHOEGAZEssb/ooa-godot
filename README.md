@@ -112,11 +112,12 @@ The ROM matrix covers small and large edges, corners, input, delays,
 lockouts, knockback and the Ages outdoor map limits on dry ground.
 Forced transitions, water/ledge rules and scrolling remain separate work.
 
-### Walk between the two spring Temple Remains rooms
+### Walk through three spring Temple Remains rooms
 
 Generate the background/collision captures and the Seasons Link walk pack.
-In the preview, hold right to leave Seasons room `$0014`, then hold left in
-`$0015` to return. Arrow keys and the controller D-pad are supported. The
+From Seasons room `$0014`, hold Right to reach `$0015`, then Left to return.
+To reach `$0024`, walk left to the staircase and continue Down across the
+screen edge. Up returns to `$0014`. Arrow keys and the controller D-pad work. The
 preview shows native ordinary Link idle, walking and wall-pushing poses.
 Hold Up from the initial position to push against the north wall. Keep holding
 Right after the crossing to enter an ordinary pit, or turn back quickly to
@@ -129,18 +130,20 @@ items, other actors and non-spring variants are not implemented here.
 ```sh
 python3 tools/capture_link_walk.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
 python3 tests/trace_temple_crossing.py /path/to/seasons.gbc
+python3 tests/trace_temple_crossing.py /path/to/seasons.gbc --south
 python3 tests/trace_temple_terrain.py /path/to/seasons.gbc
 python3 tests/trace_temple_terrain.py /path/to/seasons.gbc --stairs
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --temple-crossing --link-walk --temple-pit --temple-stairs
 godot --headless --path src/Oracle.Godot -- --game=seasons --check-temple-crossing
+godot --headless --path src/Oracle.Godot -- --game=seasons --check-temple-south
 godot --path src/Oracle.Godot -- --game=seasons --temple-crossing
 ```
 
-Use `--replay-temple-crossing` instead to watch the 103-tick round trip driven
-by the same input path. Native tests exercise both walking approaches and
-47 scroll updates each way. They do not execute the full cutscene/object pass,
-or compare live palette transitions.
+Use `--replay-temple-crossing` or `--replay-temple-south` to watch the east
+and south round trips driven by the same input path. Native tests exercise
+both approaches, 47 horizontal updates each way, and 39 vertical updates
+each way. They do not compare live palette transitions or the full object pass.
 
 Sprite checks compare 104 poses against the native PPU, plus facing and
 movement traces, single- versus paired-wall probes, release and diagonal
-sliding. Only the two-room spring preview uses these sprites.
+sliding. Only the three-room spring preview uses these sprites.

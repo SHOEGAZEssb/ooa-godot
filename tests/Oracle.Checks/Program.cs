@@ -632,6 +632,90 @@ if (flags.Contains("--temple-crossing"))
     }));
 }
 
+if (flags.Contains("--temple-crossing"))
+{
+    checks.Add(("Seasons: southern destination pack matches the original room loader", () =>
+    {
+        var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(args[0], "seasons.orad")), Game.Seasons);
+        var destination = catalog.TempleRemainsSouth();
+        Equal(new LayoutAddress(0, 0x24), destination.Layout);
+        Equal(catalog.TempleRemains(Season.Spring, false).Tileset, destination.Tileset);
+        using var graphics = File.OpenRead(Path.Combine(args[0], "seasons-bg-9.orbg"));
+        using var collision = File.OpenRead(Path.Combine(args[0], "seasons-collision-9.orcl"));
+        var image = RoomBackground.Read(graphics, Game.Seasons, destination).RenderRgb();
+        var room = RoomCollision.Read(collision, Game.Seasons, destination);
+        Equal("2F07B155F77A907B9FDD621EFCCDD73AE39B56AD4248A56A75B478533868ECC6",
+            Convert.ToHexString(SHA256.HashData(image)));
+        Equal("AB8A282CA2C73AD388DAB53FF59E44B43E9798D64AD56E36B56B65115FE33E7F",
+            Convert.ToHexString(SHA256.HashData(room.Tiles)));
+        Equal(true, GroundWalking.IsOrdinaryGround(new(0x6880, 0x0900), room.Tiles));
+    }));
+
+    checks.Add(("Seasons: both 39-tick vertical scrolls match native camera and position", () =>
+    {
+        foreach (var direction in new[] { ScreenEdge.Down, ScreenEdge.Up })
+        {
+            var down = direction == ScreenEdge.Down;
+            var start = new WalkingPosition(0x6880, down ? (ushort)0x7900 : (ushort)0x0600);
+            using var trace = new MemoryStream();
+            using var writer = new BinaryWriter(trace);
+            var duration = TempleScroll.DurationFor(direction);
+            Equal(39, duration);
+            for (var tick = 1; tick <= duration; tick++)
+            {
+                var frame = TempleScroll.AtTick(start, tick, direction);
+                writer.Write(unchecked((byte)(frame.CameraY - 16))); // SCY includes the native HUD offset.
+                writer.Write(frame.Position.Y);
+                writer.Write(frame.Position.X);
+                writer.Write(frame.State);
+                writer.Write(frame.ScrollMode);
+                Equal(tick == duration, frame.IsComplete);
+            }
+            CheckTrace(trace, down
+                ? "c8d4636136bae7174eb7ad7c1160204cc2177f0226ccd44cd162ab20b1f359af"
+                : "07cd60edd5308cfa01a1d72da50cb4609d578f060aecf898ea9d8e99c99fad95");
+        }
+    }));
+
+    checks.Add(("Seasons: actual staircase route crosses south and returns to the west room", () =>
+    {
+        var walk = LoadTempleWithTerrain(args[0], includeSouth: true);
+        for (var tick = 0; tick < 46; tick++)
+            walk.Tick(DPad.Left);
+        for (var tick = 0; tick < 78; tick++)
+            walk.Tick(DPad.Down);
+        Equal(new WalkingPosition(0x6880, 0x7700), walk.Position);
+
+        foreach (var direction in new[] { ScreenEdge.Down, ScreenEdge.Up })
+        {
+            var down = direction == ScreenEdge.Down;
+            using var approach = new MemoryStream();
+            using var writer = new BinaryWriter(approach);
+            for (var tick = 0; tick < (down ? 3 : 4); tick++)
+            {
+                walk.Tick(down ? DPad.Down : DPad.Up);
+                writer.Write(walk.Position.Y);
+                writer.Write(walk.Position.X);
+                writer.Write(walk.Scrolling is null ? (byte)1 : (byte)4);
+            }
+            CheckTrace(approach, down
+                ? "39938c4e2f589211331d3ec2e4e5453e97a4a66424a0071d0bfbff63ceee820d"
+                : "be31968058165738d82fb83a7e5c27f95e2d9fd7f89304bddcfa70f96ed57cd0");
+            Equal<ScreenEdge?>(direction, walk.Scrolling);
+            for (var tick = 0; tick < 39; tick++)
+                walk.Tick(tick % 2 == 0 ? DPad.Left : DPad.Right);
+            Equal(down ? TempleWalk.SouthRoom : TempleWalk.WestRoom, walk.Room);
+            Equal<ScreenEdge?>(null, walk.Scrolling);
+            Equal(new WalkingPosition(0x6880, down ? (ushort)0x0900 : (ushort)0x7600), walk.Position);
+            Equal(down ? 128 : 0, walk.CameraY);
+        }
+
+        walk.Tick(DPad.Up);
+        Equal(new WalkingPosition(0x6880, 0x7500), walk.Position);
+        Equal(2, walk.CompletedCrossings);
+    }));
+}
+
 var failures = 0;
 foreach (var (name, check) in checks)
 {
@@ -650,7 +734,7 @@ foreach (var (name, check) in checks)
 Console.WriteLine($"{checks.Count - failures}/{checks.Count} checks passed");
 return failures == 0 ? 0 : 1;
 
-static TempleWalk LoadTempleWithTerrain(string directory)
+static TempleWalk LoadTempleWithTerrain(string directory, bool includeSouth = false)
 {
     var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(directory, "seasons.orad")), Game.Seasons);
     using var walking = File.OpenRead(Path.Combine(directory, "seasons.orwk"));
@@ -660,11 +744,16 @@ static TempleWalk LoadTempleWithTerrain(string directory)
     using var eastTerrain = File.OpenRead(Path.Combine(directory, "seasons-terrain-8.ortr"));
     var start = catalog.TempleRemains(Season.Spring, lava: false);
     var destination = catalog.TempleRemainsEast();
+    var southern = catalog.TempleRemainsSouth();
+    using var southCollision = includeSouth ? File.OpenRead(Path.Combine(directory, "seasons-collision-9.orcl")) : null;
+    using var southTerrain = includeSouth ? File.OpenRead(Path.Combine(directory, "seasons-terrain-9.ortr")) : null;
     return new TempleWalk(GroundWalking.Read(walking, Game.Seasons),
         RoomCollision.Read(west, Game.Seasons, start),
         RoomCollision.Read(east, Game.Seasons, destination),
         RoomTerrain.Read(westTerrain, Game.Seasons, start),
-        RoomTerrain.Read(eastTerrain, Game.Seasons, destination));
+        RoomTerrain.Read(eastTerrain, Game.Seasons, destination),
+        southCollision is null ? null : RoomCollision.Read(southCollision, Game.Seasons, southern),
+        southTerrain is null ? null : RoomTerrain.Read(southTerrain, Game.Seasons, southern));
 }
 
 static void CheckPack(byte[] bytes, Game game, int count, string sha256)

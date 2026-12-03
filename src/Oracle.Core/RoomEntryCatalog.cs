@@ -50,6 +50,13 @@ public sealed class RoomEntryCatalog
         return new RoomEntry(new LayoutAddress(entry.Layout.Group, 0x15), entry.Tileset, 8);
     }
 
+    /// <summary>Resolve the verified spring destination below default Temple Remains.</summary>
+    public RoomEntry TempleRemainsSouth()
+    {
+        var entry = TempleRemains(Season.Spring, lava: false);
+        return new RoomEntry(new LayoutAddress(entry.Layout.Group, 0x24), entry.Tileset, 9);
+    }
+
     public void Write(Stream destination)
     {
         using var writer = new BinaryWriter(destination, Encoding.UTF8, leaveOpen: true);

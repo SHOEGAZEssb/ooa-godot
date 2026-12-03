@@ -158,3 +158,18 @@ warp tile. The same Y+5 terrain sample selects the native half-speed movement
 table while preserving normal directional probes. A 191-tick native trace
 covers approach, descent, idle on flat ground, and ascent; its 62 stair ticks
 use the slower table. Warp stairs and ladders are separate behaviors.
+
+
+## Small-room scrolling
+
+The spring Temple Remains preview admits only the verified east and south
+neighbors of `$0014`, and the corresponding returns. The renderer clips
+the admitted rooms' backgrounds against the shared camera rectangle; only
+the two rooms on the active scroll axis overlap it. The original loader
+resolved each destination and supplied the background and collision captures.
+
+Both axes use five setup updates, four screen pixels per camera update, and
+two finishing updates. The original advances Link by $60 in 8.8 coordinates
+on each horizontal movement update and $80 vertically. The vertical trace
+includes the hardware SCY offset for the 16-pixel HUD. Input is locked until
+the destination position becomes room-local.

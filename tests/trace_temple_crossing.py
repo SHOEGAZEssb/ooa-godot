@@ -1,4 +1,4 @@
-"""Trace the native Seasons round trip between spring rooms $14 and $15."""
+"""Trace the native Seasons round trip between spring Temple Remains crossroads."""
 
 import argparse
 from hashlib import md5, sha256
@@ -12,7 +12,7 @@ from pyboy import PyBoy
 from trace_ground_walking import BASE, LINK, PINS
 
 
-def trace(rom, symbols):
+def trace(rom, symbols, south=False):
     labels = {name: int(address, 16) for address, name in re.findall(
         r"^[0-9a-f]{2}:([0-9a-f]{4}) (\S+)$", symbols, re.M)}
     emulator = PyBoy(str(rom), window="null", cgb=True,
@@ -76,7 +76,21 @@ def trace(rom, symbols):
         memory[1, LINK + 10:LINK + 14] = [0x80, 0x38, 0x80, 0x96]
         write("wScreenTransitionState", 2)
         write("wScrollMode", 1)
-        for buttons, source, destination, direction in ((0x10, 0x14, 0x15, 1), (0x20, 0x15, 0x14, 3)):
+        if south:
+            # Follow the same stair approach the player takes in Godot.
+            memory[1, LINK + 4] = 1  # normal state
+            write("wActiveRing", 0xff)
+            write("wLinkHealth", 12)
+            write("wLinkMaxHealth", 12)
+            run("resetCamera")
+            for buttons, ticks in ((0x20, 46), (0x80, 78)):
+                for _ in range(ticks):
+                    write("wKeysPressed", buttons)
+                    run("walking_bank", "updateSpecialObjects")
+            print("Stair approach exit position", bytes(memory[1, LINK + 10:LINK + 14]).hex())
+        route = (((0x80, 0x14, 0x24, 2), (0x40, 0x24, 0x14, 0)) if south else
+                 ((0x10, 0x14, 0x15, 1), (0x20, 0x15, 0x14, 3)))
+        for buttons, source, destination, direction in route:
             approach = bytearray()
             for step in range(1, 12):
                 write("wKeysPressed", buttons)
@@ -108,7 +122,7 @@ def trace(rom, symbols):
                 memory[0xffa3] = 0  # hVBlankFunctionQueueTail
                 run(f"screenTransitionState{state}")
                 state = read("wScreenTransitionState")
-                scroll = read("wGfxRegs2.SCX")
+                scroll = read("wGfxRegs2.SCY" if south else "wGfxRegs2.SCX")
                 position = bytes(memory[1, LINK + 10:LINK + 14])
                 records.extend(bytes((scroll,)) + position + bytes((state, read("wScrollMode"))))
                 if state == 2:
@@ -124,7 +138,9 @@ def trace(rom, symbols):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("seasons", type=Path)
-    source = parser.parse_args().seasons
+    parser.add_argument("--south", action="store_true")
+    args = parser.parse_args()
+    source = args.seasons
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
     data = source.read_bytes()
@@ -134,7 +150,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "seasons.gbc"
         rom.write_bytes(data)
-        trace(rom, symbols)
+        trace(rom, symbols, args.south)
 
 
 if __name__ == "__main__":

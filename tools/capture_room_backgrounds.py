@@ -30,7 +30,7 @@ def capture(rom, symbols, game, variant, room=None):
     # Unlike the cutscene forceLoadRoom wrapper, a normal transition prepares
     # collisions before applying room-specific graphics/collision changes.
     base = 0xc2c0
-    season = 0 if game == "ages" else variant & 3
+    season = 0 if game == "ages" or variant >= 8 else variant & 3
     program = [
         0xf3,                    # di
         0x31, 0x10, 0xc1,        # ld sp,wMainStackTop
@@ -166,10 +166,11 @@ def main():
                 captures[f"{game}-terrain-{variant}.ortr"] = terrain, sha256(terrain[12:]).hexdigest()
 
             if game == "seasons":
-                background, digest, collisions, terrain = capture(rom, symbols, game, variant=8, room=0x15)
-                captures["seasons-bg-8.orbg"] = background, digest
-                captures["seasons-collision-8.orcl"] = collisions, sha256(collisions[12:]).hexdigest()
-                captures["seasons-terrain-8.ortr"] = terrain, sha256(terrain[12:]).hexdigest()
+                for variant, room in ((8, 0x15), (9, 0x24)):
+                    background, digest, collisions, terrain = capture(rom, symbols, game, variant, room)
+                    captures[f"seasons-bg-{variant}.orbg"] = background, digest
+                    captures[f"seasons-collision-{variant}.orcl"] = collisions, sha256(collisions[12:]).hexdigest()
+                    captures[f"seasons-terrain-{variant}.ortr"] = terrain, sha256(terrain[12:]).hexdigest()
 
     args.output.mkdir(parents=True, exist_ok=True)
     for name, (payload, digest) in captures.items():

@@ -1,16 +1,19 @@
 namespace Oracle.Core;
 
-/// <summary>Ordinary ground movement and both horizontal crossings for the spring temple pair.</summary>
+/// <summary>Ordinary movement and verified neighboring screens of spring Temple Remains.</summary>
 public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCollision east,
-    RoomTerrain? westTerrain = null, RoomTerrain? eastTerrain = null)
+    RoomTerrain? westTerrain = null, RoomTerrain? eastTerrain = null,
+    RoomCollision? south = null, RoomTerrain? southTerrain = null)
 {
     public const byte WestRoom = 0x14;
     public const byte EastRoom = 0x15;
+    public const byte SouthRoom = 0x24;
     private static readonly WalkingPosition Start = new(0x9680, 0x3880);
     private TempleScrollFrame _frame;
     private ScreenEdge? _scroll;
     private WalkingPosition _scrollStart;
     private int _scrollTick;
+    private byte _destination;
 
     /// <summary>The room whose local coordinates are current until the scroll completes.</summary>
     public byte Room { get; private set; } = WestRoom;
@@ -23,12 +26,26 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
     public byte AdjacentWalls { get; private set; }
     public byte AngleFor(DPad buttons) => walking.AngleFor(buttons);
     public int CompletedCrossings { get; private set; }
-    public int CameraX => _scroll is null ? RoomOrigin : _frame.CameraX;
-    public int WorldX => _scroll == ScreenEdge.Left
-        ? RoomOrigin + (unchecked((short)Position.X) >> 8)
-        : RoomOrigin + (Position.X >> 8);
+    public int CameraX => _scroll is null ? Origin(Room).X : _frame.CameraX;
+    public int CameraY => _scroll is null ? Origin(Room).Y : _frame.CameraY;
+    public int WorldX => Origin(Room).X + (unchecked((short)Position.X) >> 8);
+    public int WorldY => Origin(Room).Y + (unchecked((short)Position.Y) >> 8);
 
-    private int RoomOrigin => Room == WestRoom ? 0 : RoomBackground.Width;
+    public static (int X, int Y) Origin(byte room) => room switch
+    {
+        WestRoom => (0, 0),
+        EastRoom => (RoomBackground.Width, 0),
+        SouthRoom => (0, RoomBackground.Height),
+        _ => throw new ArgumentOutOfRangeException(nameof(room)),
+    };
+
+    private (RoomCollision? Collision, RoomTerrain? Terrain) RoomData(byte room) => room switch
+    {
+        WestRoom => (west, westTerrain),
+        EastRoom => (east, eastTerrain),
+        SouthRoom => (south, southTerrain),
+        _ => (null, null),
+    };
 
     /// <summary>Advance one simulation tick. Scroll consumes ticks rather than the held input.</summary>
     public void Tick(DPad buttons)
@@ -42,7 +59,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
             Position = _frame.Position;
             if (_frame.IsComplete)
             {
-                Room = Room == WestRoom ? EastRoom : WestRoom;
+                Room = _destination;
                 _scroll = null;
                 CompletedCrossings++;
                 Pit.RememberEntrance(Position);
@@ -57,7 +74,8 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
             return;
         }
 
-        var terrain = Room == WestRoom ? westTerrain : eastTerrain;
+        var (roomCollision, terrain) = RoomData(Room);
+        var collision = (roomCollision ?? throw new InvalidOperationException("The active room needs collisions.")).Tiles;
         var tile = RoomTerrain.TileUnder(Position);
         var surface = terrain?.At(tile) ?? LinkTerrain.Normal;
         OnStairs = surface == LinkTerrain.Stairs;
@@ -66,7 +84,6 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
         else
             Pit.LeavePit();
 
-        var collision = (Room == WestRoom ? west : east).Tiles;
         AdjacentWalls = walking.ScanWalls(Position, collision);
         var angle = PoseAngle;
         if ((angle & 0x80) != 0 || Pit.TicksOverPit >= 16)
@@ -81,12 +98,22 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
             return;
 
         Position = edge.Position;
-        if (edge.Request != (Room == WestRoom ? ScreenEdge.Right : ScreenEdge.Left))
+        if (edge.Request is not { } request)
             return;
 
-        var request = edge.Request.Value;
-        var destination = (Room == WestRoom ? east : west).Tiles;
-        var landing = TempleScroll.AtTick(Position, TempleScroll.Duration, request).Position;
+        var destinationRoom = (Room, request) switch
+        {
+            (WestRoom, ScreenEdge.Right) => EastRoom,
+            (EastRoom, ScreenEdge.Left) => WestRoom,
+            (WestRoom, ScreenEdge.Down) => SouthRoom,
+            (SouthRoom, ScreenEdge.Up) => WestRoom,
+            _ => (byte)0,
+        };
+        if (RoomData(destinationRoom).Collision is not { } destinationData)
+            return;
+
+        var destination = destinationData.Tiles;
+        var landing = TempleScroll.AtTick(Position, TempleScroll.DurationFor(request), request).Position;
         if (!GroundWalking.IsOrdinaryGround(landing, destination))
             return;
 
@@ -95,6 +122,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
         if (walking.BlocksProbe(destination[(y & 0xf0) | (x >> 4)], x, y))
             return;
 
+        _destination = destinationRoom;
         _scroll = request;
         _scrollTick = 0;
         _scrollStart = Position;
