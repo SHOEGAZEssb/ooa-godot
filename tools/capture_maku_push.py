@@ -256,6 +256,25 @@ def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False):
                 raise RuntimeError(f"Native Gel placement changed: {positions}.")
             if bytes(memory[0xff94:0xff96]) != bytes.fromhex("1873"):
                 raise RuntimeError("The Gel shuffle did not advance to the original RNG state.")
+            def trace_pose(slot, raw, animation, art):
+                address = raw[0x1e:0x20]
+                poses = art.setdefault(animation, {})
+                if address not in poses:
+                    saved = BytesIO()
+                    emulator.save_state(saved)
+                    for other in slots:
+                        if other != slot:
+                            memory[1, other+0x1a] = 0
+                    memory[1, slot+11] = 0x48
+                    memory[1, slot+13] = 0x78
+                    memory[1, slot+14:slot+16] = [0, 0]
+                    poses[address] = picture(0x78, 0x48, hide_link_sprite=True)
+                    saved.seek(0)
+                    emulator.load_state(saved)
+                return animation + list(poses).index(address)
+
+            stable = BytesIO()
+            emulator.save_state(stable)
             trace, art = bytearray(), {}
             for tick in range(512):
                 write("wFrameCounter", tick & 255)
@@ -264,29 +283,49 @@ def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False):
                 for slot in slots:
                     raw = bytes(memory[1, slot:slot+48])
                     animation = 2 if raw[4] == 10 else 0
-                    address = raw[0x1e:0x20]
-                    poses = art.setdefault(animation, {})
-                    if address not in poses:
-                        saved = BytesIO()
-                        emulator.save_state(saved)
-                        for other in slots:
-                            if other != slot:
-                                memory[1, other+0x1a] = 0
-                        memory[1, slot+11] = 0x48
-                        memory[1, slot+13] = 0x78
-                        memory[1, slot+14:slot+16] = [0, 0]
-                        poses[address] = picture(0x78, 0x48, hide_link_sprite=True)
-                        saved.seek(0)
-                        emulator.load_state(saved)
+                    pose = trace_pose(slot, raw, animation, art)
                     trace.extend(raw[10:16] + raw[0x14:0x16] + raw[4:5] + raw[6:7] + raw[9:10])
-                    trace.extend((animation + list(poses).index(address), raw[0x20]))
+                    trace.extend((pose, raw[0x20]))
             print("Native Gel motion SHA-256:", sha256(trace).hexdigest())
-            print("Native Gel art poses:", {k: len(v) for k,v in art.items()})
-            if len(art.get(0, {})) != 2 or len(art.get(2, {})) != 2:
-                raise RuntimeError("The original Gel did not exercise the four expected art poses.")
-            pixels = b"".join(list(art[0].values()) + list(art[2].values()))
+            print("Native Gel motion art SHA-256:", sha256(b"".join(list(art[0].values()) + list(art[2].values()))).hexdigest())
+
+            stable.seek(0)
+            emulator.load_state(stable)
+            run(("setEnemyTargetToLinkPosition", 0), ("updateEnemies", 0))
+            contact_start = BytesIO()
+            emulator.save_state(contact_start)
+            latch = bytearray()
+            for scenario in ("hit", "miss", "pulse"):
+                contact_start.seek(0)
+                emulator.load_state(contact_start)
+                for other in slots[1:]:
+                    memory[1, other] = 0
+                first = slots[0]
+                memory[1, LINK+10:LINK+14] = [0x80, 0x48, 0x80, 0x90 if scenario == "miss" else 0x8f]
+                set_link("collisionType", 0x80)
+                write("wScreenTransitionState", 2)
+                for tick in range(1, 161):
+                    key = (0x10 if 4 < tick < 26 else 0) | int(scenario == "pulse" and tick > 4 and tick % 2 == 0)
+                    write("wKeysPressed", key)
+                    write("wFrameCounter", tick)
+                    run(("updateSpecialObjects", 0), ("setEnemyTargetToLinkPosition", 0), ("updateEnemies", 0),
+                        ("updateInteractions", 0), ("updateChangedTileQueue", 0), ("screenTransitionState2", 0),
+                        ("updateCamera", 0), ("checkEnemyAndPartCollisionsIfTextInactive", 0))
+                    raw = bytes(memory[1, first:first+48])
+                    animation = 4 if raw[4] == 13 else 2 if raw[4] == 10 else 0
+                    pose = trace_pose(first, raw, animation, art)
+                    gates = int(bool(read("wLinkImmobilized") & 32)) | (int(bool(read("wccd8") & 32)) << 1)
+                    latch.extend(bytes((key,)) + bytes(memory[1, LINK+10:LINK+14]) +
+                                 bytes((read("wLinkHealth"), memory[1, LINK+9], gates)))
+                    latch.extend(raw[10:16] + raw[0x14:0x16] + bytes((raw[4], raw[6], raw[7], raw[9],
+                                 pose, raw[0x20], int(bool(raw[0x24] & 128)), raw[0x1a] & 7)))
+                    latch.extend(memory[0xff94:0xff96])
+            if [len(art.get(i, {})) for i in (0, 2, 4)] != [2, 2, 4]:
+                raise RuntimeError("The original Gel did not exercise the eight expected art poses.")
+            pixels = b"".join(pixel for i in (0, 2, 4) for pixel in art[i].values())
+            print("Native Gel latch SHA-256:", sha256(latch).hexdigest())
             print("Native Gel art SHA-256:", sha256(pixels).hexdigest())
-            return b"ORGE" + bytes((1, 4)) + pixels + trace
+            return b"ORGE" + bytes((2, 8)) + pixels + trace + latch
 
         if room == 0x0a:
             slots = [slot for slot in range(0xd080, 0xe000, 0x100)

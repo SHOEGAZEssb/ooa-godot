@@ -38,6 +38,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private int _scrollTick;
 
     private readonly OracleRandom _enemyRandom = new(seed);
+    private byte _previousButtons;
+    public LinkRestrictions Restrictions { get; private set; }
     public LinkSwordSwing Sword { get; } = new();
     public int FrameCounter { get; private set; }
     public LinkVitality Vitality { get; } = new();
@@ -66,9 +68,12 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public WalkingPosition? Respawn { get; private set; }
 
     /// <summary>Advance one gameplay frame, with automatic input during native warp movement.</summary>
-    public void Tick(DPad input, bool swordHeld = false)
+    public void Tick(DPad input, bool swordHeld = false, bool secondaryHeld = false)
     {
         FrameCounter++;
+        var buttons = (byte)((byte)input | (swordHeld ? 1 : 0) | (secondaryHeld ? 2 : 0));
+        var newButtons = (buttons & ~_previousButtons) != 0;
+        _previousButtons = buttons;
         Vitality.BeginTick(applyQueuedDamage: Phase == MakuWarpPhase.Walking && FloorBlocks?.Pit.ControlsLocked != true);
         if (Vitality.Health == 0)
         {
@@ -88,12 +93,15 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
         var previousFacing = Facing;
         var requestedAngle = walking.AngleFor(input);
-        var startedSwing = Sword.Tick(swordHeld, sword is not null && FlyingEnemies is not null && Vitality.Knockback == 0);
+        var startedSwing = Sword.Tick(swordHeld, sword is not null && FlyingEnemies is not null && Vitality.Knockback == 0 &&
+            (Restrictions & LinkRestrictions.Sword) == 0);
         if (!Sword.Active || startedSwing)
             Facing = (byte)LinkWalkPose.FacingFromAngle(Facing, requestedAngle);
         if (Sword.Active)
             input = DPad.None;
         Angle = walking.AngleFor(input);
+        var canMove = (Restrictions & LinkRestrictions.Movement) == 0;
+        var movementAngle = canMove ? Angle : (byte)0xff;
         if (InDungeon)
         {
             var roomCollision = road![Room];
@@ -117,7 +125,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 (Angle, Facing) = (0xff, previousFacing);
             else if (Shutter is { } shutter)
             {
-                shutter.Tick(input);
+                shutter.Tick(canMove ? input : DPad.None);
                 Position = shutter.Movement.Position;
                 Angle = shutter.Movement.Angle;
                 Facing = (byte)shutter.Movement.Facing;
@@ -128,7 +136,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             {
                 blockGround.Position = Position;
                 blockGround.Facing = Facing;
-                blockGround.Tick(input, advanceVitality: false);
+                blockGround.Tick(canMove ? input : DPad.None, advanceVitality: false);
                 Position = blockGround.Position;
                 Angle = blockGround.Angle;
                 Facing = (byte)blockGround.Facing;
@@ -138,7 +146,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             else
             {
                 OnStairs = roadTerrain?.At(RoomTerrain.TileUnder(Position)) == LinkTerrain.Stairs;
-                var step = walking.MoveInRoom(Room, large: true, outdoors: false, roomCollision.Tiles, Position, Angle, out var walls, roadTerrain);
+                var step = walking.MoveInRoom(Room, large: true, outdoors: false, roomCollision.Tiles, Position, movementAngle, out var walls, roadTerrain);
                 AdjacentWalls = walls;
                 Position = step.Position;
                 request = step.Request;
@@ -153,8 +161,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                     flock.TryContact(profile, Vitality, Position);
                 }
             }
+            Restrictions = LinkRestrictions.None;
             foreach (var gel in Gels)
-                gel.Tick(_enemyRandom, Position, groundCollision);
+                Restrictions |= gel.Tick(_enemyRandom, Position, groundCollision, FrameCounter, newButtons, requestedAngle);
+            foreach (var gel in Gels)
+                gel.TryAttach(Position);
             Camera = FollowPathCamera();
             ClearDoorSuppression();
             if (roadTerrain is not null && NorthDoorAccepts(Position, _enteredDoor == NorthDoor))
@@ -296,6 +307,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     {
         FlyingEnemies = null;
         Gels = [];
+        Restrictions = LinkRestrictions.None;
         if (actorMotion is null || randomEnemies?.TryGetValue(Room, out var rule) != true)
             return;
 

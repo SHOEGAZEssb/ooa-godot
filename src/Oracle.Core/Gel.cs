@@ -1,8 +1,8 @@
 namespace Oracle.Core;
 
-public enum GelPhase : byte { Entering, Idle = 8, Inching, Crouching, Hopping }
+public enum GelPhase : byte { Entering, Idle = 8, Inching, Crouching, Hopping, Attached = 13 }
 
-/// <summary>Ordinary Gels wait, inch toward the enemy target, or wind up and hop.</summary>
+/// <summary>Ordinary Gels pursue Link, attach on contact, and hop away when shaken loose.</summary>
 public sealed class Gel(WalkingPosition spawn, ActorMotion motion)
 {
     public WalkingPosition Position { get; private set; } = spawn;
@@ -11,20 +11,50 @@ public sealed class Gel(WalkingPosition spawn, ActorMotion motion)
     public int Timer { get; private set; }
     public short Z { get; private set; }
     public short VelocityZ { get; private set; }
+    public int LatchTimer { get; private set; }
+    public bool CanAttach { get; private set; } = true;
+    public bool DrawAboveLink { get; private set; }
+    private bool _pendingAttachment;
     private int Animation { get; set; }
     private int AnimationAge { get; set; }
-    private int PoseDuration => Animation == 2 ? 4 : 8;
-    public int Pose => Animation + (AnimationAge / PoseDuration & 1);
+    private int PoseDuration => Animation == 0 ? 8 : 4;
+    private int PoseCount => Animation == 4 ? 4 : 2;
+    public int Pose => Animation + AnimationAge / PoseDuration;
     public int PoseRemaining => PoseDuration - AnimationAge % PoseDuration;
 
-    public void Tick(OracleRandom random, WalkingPosition target, ReadOnlySpan<byte> collisions)
+    /// <summary>Queue an original body attachment without touching Link's health.</summary>
+    public bool TryAttach(WalkingPosition link)
     {
+        const int combinedRadius = 2 + 6;
+        if (!CanAttach || Phase == GelPhase.Entering || Z < 0 ||
+            !ContactGeometry.Overlaps(Position, link, combinedRadius, combinedRadius))
+            return false;
+        CanAttach = false;
+        Timer = 96; // Native contact writes the actor counter before the latch update.
+        _pendingAttachment = true;
+        return true;
+    }
+
+    /// <summary>Advance the actor and publish any control restrictions for the next update.</summary>
+    public LinkRestrictions Tick(OracleRandom random, WalkingPosition target, ReadOnlySpan<byte> collisions,
+        int frame = 0, bool newButtons = false, byte linkAngle = 0xff)
+    {
+        if (_pendingAttachment)
+        {
+            _pendingAttachment = false;
+            Phase = GelPhase.Attached;
+            LatchTimer = 120;
+            (Animation, AnimationAge) = (4, 0);
+            DrawAboveLink = false;
+            return LinkRestrictions.None;
+        }
+        var restrictions = LinkRestrictions.None;
         switch (Phase)
         {
             case GelPhase.Entering:
                 random.Next(); // The native actor initializer allocates a per-object seed.
                 Idle();
-                return;
+                return LinkRestrictions.None;
             case GelPhase.Idle:
                 if (--Timer != 0)
                     break;
@@ -32,7 +62,7 @@ public sealed class Gel(WalkingPosition spawn, ActorMotion motion)
                 {
                     (Phase, Timer) = (GelPhase.Crouching, 48);
                     (Animation, AnimationAge) = (2, 0);
-                    return;
+                    return LinkRestrictions.None;
                 }
                 (Phase, Timer) = (GelPhase.Inching, 8);
                 AimAt(target);
@@ -45,11 +75,8 @@ public sealed class Gel(WalkingPosition spawn, ActorMotion motion)
             case GelPhase.Crouching:
                 if (--Timer != 0)
                     break;
-                Phase = GelPhase.Hopping;
-                VelocityZ = -0x200;
-                (Animation, AnimationAge) = (0, 0);
-                AimAt(target);
-                return;
+                BeginHop(ContactGeometry.AngleToward(Position, target, motion.ContactAngles));
+                return LinkRestrictions.None;
             case GelPhase.Hopping:
                 Position = motion.StepOnGround(Position, Angle, hopping: true, collisions);
                 Z = (short)(Z + VelocityZ);
@@ -59,10 +86,38 @@ public sealed class Gel(WalkingPosition spawn, ActorMotion motion)
                 {
                     Z = 0;
                     Idle();
+                    CanAttach = true;
                 }
-                return;
+                return LinkRestrictions.None;
+            case GelPhase.Attached:
+                Position = new((ushort)((target.X & 0xff00) | (Position.X & 255)),
+                    (ushort)((target.Y & 0xff00) | (Position.Y & 255)));
+                if (LatchTimer == 0 || --LatchTimer == 0)
+                {
+                    LatchTimer = 0;
+                    BeginHop((linkAngle & 0x80) != 0 ? (byte)(random.Next().Output & 31) : (byte)(linkAngle ^ 16));
+                    DrawAboveLink = false;
+                    return LinkRestrictions.None;
+                }
+                if (newButtons)
+                    LatchTimer = LatchTimer < 3 ? 1 : LatchTimer - 3;
+                if ((LatchTimer & 3) == 0)
+                    DrawAboveLink = !DrawAboveLink;
+                restrictions = LinkRestrictions.Sword;
+                if ((frame & 1) != 0)
+                    restrictions |= LinkRestrictions.Movement;
+                break;
         }
-        AnimationAge = (AnimationAge + 1) % (2 * PoseDuration);
+        AnimationAge = (AnimationAge + 1) % (PoseCount * PoseDuration);
+        return restrictions;
+    }
+
+    private void BeginHop(byte angle)
+    {
+        Phase = GelPhase.Hopping;
+        VelocityZ = -0x200;
+        Angle = angle;
+        (Animation, AnimationAge) = (0, 0);
     }
 
     private void Idle() => (Phase, Timer) = (GelPhase.Idle, 16);

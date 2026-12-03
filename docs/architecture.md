@@ -263,8 +263,13 @@ filter. `ActorMotion` shares the side-profile probe table and fixed-point
 velocities between flight and ground actors. Gels use ground collision
 when inching and can cross holes during a hop. Their wait, inch, crouch,
 hop and landing states match 512 updates per actor in a stationary
-target fixture, including all four captured CGB poses. Their attachment
-and combat states are not implemented yet.
+target fixture, including the four captured movement poses. On contact,
+the Gel uses the shared half-open hitbox geometry without dealing damage.
+The attached Gel publishes shared control restrictions for the next Link
+update and preserves its fractional position under Link. The attachment
+animation, moving every other update, accelerated release on newly pressed
+buttons, and hop-off all match native hit, boundary-miss and button-pulse
+traces. Gel sword defeat and enemy-gated shutters are still pending.
 
 
 ## Dry side-view movement
