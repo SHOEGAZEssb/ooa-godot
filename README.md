@@ -223,7 +223,9 @@ Defeat all three Gels with the test sword to reopen the shutters and take
 the north exit into `$0408`. The locked west door from `$040a` is not
 implemented yet. In `$0408`, move the blocks and follow the floor around
 the pits to the pressure switch.
-Stepping on it reveals the chest; opening it is outside this preview.
+Stepping on it reveals the chest. Face it from below and press Z (A)
+to open it and collect the Small Key. The key is counted for this
+dungeon only. Spending it at the west door is not implemented yet.
 Generate the room, Link, and textbox packs described above, plus the
 pushblock and Keese captures:
 
@@ -262,6 +264,7 @@ godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-gel-sword
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-gel-sword
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-gel-clear
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-pressure-chest
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-chest-key
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-gel-clear
 ```
 

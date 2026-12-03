@@ -77,6 +77,7 @@ if (flags.Contains("--maku-road"))
     checks.Add(("The shared block trigger and north shutter match the original 250 updates", () => MakuShutterChecks.Verify(args[0])));
     checks.Add(("The shared enemy shutters match the original entry, close and reopening", () => EnemyShutterChecks.Verify(args[0])));
     checks.Add(("The original pressure button, three blocks and chest reveal match native updates", () => PressureRevealChecks.Verify(args[0])));
+    checks.Add(("Native chest opening, dungeon key and textbox share their original timing", () => TreasureChestChecks.Verify(args[0])));
     checks.Add(("Native Keese placement and 650 updates share one room RNG", () => KeeseChecks.Verify(args[0])));
     checks.Add(("Native Gel admission and pursuit share room RNG and actor movement", () => GelChecks.Verify(args[0])));
     checks.Add(("Gel body latch, button release and control gates match native traces", () => GelChecks.VerifyAttachment(args[0])));

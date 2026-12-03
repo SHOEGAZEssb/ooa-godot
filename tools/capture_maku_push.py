@@ -600,10 +600,28 @@ def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False, 
                     emulator.load_state(saved)
             if len(puff) != 19 or len(tiles) != 2 or read("wLinkHealth") != 12:
                 raise RuntimeError(f"Native pressure chest differs: tiles={len(tiles)}, puff={len(puff)}.")
+            approach = ((0x10,80),(0x80,85),(0x10,12),(0x80,48),(0x20,32),(0x40,19),
+                        (0x20,144),(0x40,46),(0x20,16),(0x40,32),(0x10,16),(0x40,32),
+                        (0x10,32),(0x80,48),(0x10,48),(0x20,16),(0x80,32),(0x10,16),
+                        (0x40,14),(1,1),(0,33))
+            chest_route = bytearray()
+            key_index = labels["wDungeonSmallKeys"][1] + read("wDungeonIndex")
+            slot = labels["w1ReservedInteraction0"][1]
+            for tick, key in enumerate((key for key, length in approach for _ in range(length)), 577):
+                memory[0xffa3] = 0
+                control(tick & 255, key)
+                run(("screenTransitionState2", 0), ("updateCamera", 0))
+                item_y = bytes(memory[1, slot+10:slot+12]) if memory[1, slot+5] else bytes(2)
+                chest_route.extend(bytes((key,)) + bytes(memory[1,LINK+10:LINK+14]) + item_y +
+                                   bytes((memory[layout+0x57], memory[key_index], bool(read("wTextIsActive")))))
+            if (tick != 1378 or chest_route[-10:] != bytes.fromhex("00006200780048f00101") or
+                    (read("wTextIndexH"), read("wTextIndexL")) != (4, 0x1a)):
+                raise RuntimeError(f"Native chest award proof ended unexpectedly at {tick}: {chest_route[-10:].hex()}.")
+            print("Native chest approach and opening SHA-256:", sha256(chest_route).hexdigest())
             art = b"".join(tiles)
             print("Native pressure chest route SHA-256:", sha256(trace).hexdigest())
             print("Native pressure chest art SHA-256:", sha256(art).hexdigest())
-            return b"ORPC\x02" + art + trace, b"".join(puff)
+            return b"ORPC\x03" + art + trace + chest_route, b"".join(puff)
 
         if room == 8:
             # Exercise the same native motion in a second room and on a

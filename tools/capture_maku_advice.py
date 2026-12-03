@@ -1,4 +1,4 @@
-"""Capture Maku Tree advice and Maku Road title and reward from the original Ages ROM."""
+"""Capture Maku Tree advice and Maku Road title and item text from the original Ages ROM."""
 
 import argparse
 from hashlib import md5, sha256
@@ -24,6 +24,7 @@ def capture(rom, symbols, scene):
         "title": (4, 4, 6, 0, 8),
         "past-title": (0x0d, 4, 6, 0x0d, 8),
         "rupees": (5, 4, 4, 5, 79),
+        "small-key": (8, 4, 4, 0x1a, 78),
     }[scene]
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
@@ -47,7 +48,7 @@ def capture(rom, symbols, scene):
         if boot:
             def start(_):
                 write("wLinkObjectIndex", 0xd0)
-                write("wcc05", 1)  # admit the dynamic room objects
+                write("wcc05", 3 if scene == "small-key" else 1)  # admit the dynamic room objects
                 write("wActiveGroup", group)
                 write("wActiveRoom", room)
                 write("wMakuTreeState", 4)
@@ -110,7 +111,7 @@ def capture(rom, symbols, scene):
                 return y
         return None
 
-    def reward_picture():
+    def reward_picture(x=0x88, y=0x48):
         # The room's actual producer has already loaded the collectible.
         # Publish only its native OAM over a transparent CGB mask.
         visible, oam = 0xd024, labels["wOam"][1]
@@ -140,14 +141,13 @@ def capture(rom, symbols, scene):
         memory[0xff43] = 0
         memory[0xff40] = 0x87
         emulator.tick(3, True)
-        top, left = 0x48 + 16 - 12, 0x88 - 12
+        top, left = y + 16 - 12, x - 12
         rgb = emulator.screen.ndarray[top:top + 24, left:left + 24, :3].tobytes()
         rgba = b"".join(bytes(4) if rgb[i:i + 3] == mask else rgb[i:i + 3] + b"\xff"
                         for i in range(0, len(rgb), 3))
         if not any(rgba) or rgba[:4] != bytes(4):
             raise RuntimeError("The spawned Rupees did not rasterize on a transparent mask.")
-        print("Native 30-Rupee PPU SHA-256:", sha256(rgba).hexdigest())
-        return b"ORRP" + bytes((1, 4, 5, 0x88, 0x48, 30)) + rgba
+        return rgba
 
     def reward_interaction():
         def defer_thread(_):
@@ -186,7 +186,7 @@ def capture(rom, symbols, scene):
             trace.extend(bytes((key,)) + bytes(memory[1, LINK + 10:LINK + 14]) +
                          bytes((scripted, reward, memory[cash], memory[flags], text)))
             if tick == 2:
-                art = reward_picture()
+                art = b"ORRP" + bytes((1, 4, 5, 0x88, 0x48, 30)) + reward_picture()
                 run(("resetCamera", 0))
             if tick == 22 and (not text or memory[cash] != 0x30 or memory[flags] & 0x20 == 0):
                 raise RuntimeError("The native ground reward did not give 30 Rupees and set the room flag.")
@@ -195,12 +195,66 @@ def capture(rom, symbols, scene):
         print("Native reward route SHA-256:", sha256(trace).hexdigest())
         return art + trace
 
+    def chest_interaction():
+        room_layout = labels["wRoomLayout"][1]
+        chest = 0x57
+        memory[1, LINK] = 1
+        memory[1, LINK + 8] = 0
+        memory[1, LINK + 11] = 0x62
+        memory[1, LINK + 13] = 0x78
+        memory[1, LINK + 0x26:LINK + 0x28] = [6, 6]
+        write("wDungeonIndex", 13)
+        write("wScrollMode", 0)
+        # The pressure-switch route independently proves the reveal. For
+        # the isolated item fixture begin on the resulting native tile.
+        memory[room_layout + chest] = 0xf1
+        memory[labels["wRoomCollisions"][1] + chest] = 15
+        write("wGameKeysJustPressed", 1)
+        run(("specialObjectUpdateAdjacentWallsBitset", 0), ("interactWithTileBeforeLink", 0))
+        slot = labels["w1ReservedInteraction0"][1]
+        keys = labels["wDungeonSmallKeys"][1] + 13
+        if memory[room_layout + chest] != 0xf0 or bytes(memory[1, slot:slot + 4]) != b"\x81\x60\x30\x03":
+            raise RuntimeError(f"Native chest did not spawn its small key: {memory[room_layout + chest]:02x}, " +
+                               bytes(memory[1, slot:slot + 4]).hex())
+        run(("updateInteractions", 0))
+        for tick in range(1, 34):
+            write("wPaletteThread_mode", 0)
+            write("wKeysPressed", 0)
+            write("wFrameCounter", tick)
+            run(("updateSpecialObjects", 0), ("updateInteractions", 0))
+            expected_y = 0x5000 - (tick - 1) * 0x40
+            y = int.from_bytes(bytes(memory[1, slot + 10:slot + 12]), "little")
+            if y != expected_y or memory[keys] != int(tick == 33):
+                raise RuntimeError(f"Native chest small key differs on tick {tick}: y={y:#x}, keys={memory[keys]}, slot={bytes(memory[1, slot:slot+48]).hex()}.")
+        run(("updateChangedTileQueue", 0))
+        checkpoint = BytesIO()
+        emulator.save_state(checkpoint)
+        for bank, name in ((0, "w3VramTiles"), (1, "w3VramAttributes")):
+            address = labels[name][1]
+            memory[bank, 0x9800:0x9ac0] = list(memory[3, address:address + 704])
+        address = labels["w2TilesetBgPalettes"][1]
+        memory[0xff68] = 0x80
+        for color in memory[2, address:address + 64]:
+            memory[0xff69] = color
+        memory[0xff42] = 0
+        memory[0xff43] = 0x50
+        memory[0xff40] = 0x81
+        emulator.tick(3, True)
+        tile = emulator.screen.ndarray[0x50:0x60, 0x20:0x30, :3].tobytes()
+        key = reward_picture(0x78, 0x48)
+        checkpoint.seek(0)
+        emulator.load_state(checkpoint)
+        print("Native chest tile/key sprite SHA-256:", sha256(tile + key).hexdigest())
+        return b"ORCT\x01" + tile + key
+
     try:
         emulator.set_emulation_speed(0)
         load()
         reward = None
         if scene == "rupees":
             reward = reward_interaction()
+        elif scene == "small-key":
+            reward = chest_interaction()
         elif scene in ("title", "past-title"):
             snapshot = BytesIO()
             emulator.save_state(snapshot)
@@ -239,7 +293,7 @@ def capture(rom, symbols, scene):
         camera_x = memory[labels["hCameraX"][1]]
         camera_y = memory[labels["hCameraY"][1]]
         top = (((address - 0x9800) // 32) * 8 - camera_y) & 255
-        if top != expected_top:
+        if expected_top is not None and top != expected_top:
             raise RuntimeError(f"The native textbox began at unexpected field pixel {top}.")
 
         # Sample settled VRAM publications. A dry run with immediate page
@@ -247,9 +301,17 @@ def capture(rom, symbols, scene):
         # records tell the runtime where the native sequence pauses.
         frames = []
         timeline = []
-        for tick in range(500):
+        def at_stop(state):
+            # The original explicit \stop command pauses after the last
+            # character in state 4/10, rather than entering the normal gate 5.
+            flags = memory[7, labels["w7d0c1"][1]]
+            column = memory[7, labels["w7NextTextColumnToDisplay"][1]]
+            line = labels["w7LineTextBuffer"][1]
+            return state in (4, 10) and flags & 3 == 2 and (column == 16 or memory[7, line + column] == 0)
+
+        for tick in range(1000):
             before = memory[7, state_address]
-            write("wKeysJustPressed", 1 if before in (5, 15) else 0)
+            write("wKeysJustPressed", 1 if before in (5, 15) or at_stop(before) else 0)
             if before == 16:
                 # The full wrapper resumes the emulator's thread scheduler
                 # on close. This fixture owns the caller's stack.
@@ -263,7 +325,7 @@ def capture(rom, symbols, scene):
             if pixels not in frames:
                 frames.append(pixels)
             index = frames.index(pixels)
-            gate = 1 if state == 5 else 2 if state == 15 else 0
+            gate = 1 if state == 5 or at_stop(state) else 2 if state == 15 else 0
             arrow = 0xffff
             if gate == 1:
                 checkpoint = BytesIO()
@@ -298,6 +360,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ages", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--small-key-only", action="store_true")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -310,11 +373,13 @@ def main():
         rom.write_bytes(source)
         args.output.mkdir(parents=True, exist_ok=True)
         for scene, name in (("advice", "ages-maku-advice"), ("title", "ages-maku-title"), ("past-title", "ages-maku-past-title"),
-                            ("rupees", "ages-maku-rupee")):
+                            ("rupees", "ages-maku-rupee"), ("small-key", "ages-small-key")):
+            if args.small_key_only and scene != "small-key":
+                continue
             box, reward = capture(rom, symbols, scene)
             outputs = [("ordg", box)]
             if reward is not None:
-                outputs.append(("orrp", reward))
+                outputs.append(("orct" if scene == "small-key" else "orrp", reward))
             for extension, pack in outputs:
                 temporary = args.output / (name + ".tmp")
                 temporary.write_bytes(pack)

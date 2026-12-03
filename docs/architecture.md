@@ -290,8 +290,24 @@ then shows a puff and publishes the chest tile and collision. The stair
 and chest scripts use one shared puff: their 19 CGB frames are
 byte-identical when Link is hidden during capture. Tests compare all 576
 native updates on the three-block route, including the switch at update
-543 and the chest's appearance at 562. The falling-block effect, chest
-opening and key award are not in this slice.
+543 and the chest's appearance at 562. The falling-block effect is
+outside this slice.
+
+`TreasureChest` handles the ordinary A-button probe and item rise.
+The native chest table supplies the coordinate and treasure variant;
+the award callback updates shared per-dungeon `DungeonKeys`. Room code
+does not decide how to open a chest, or when to award the item. The
+textbox uses the same `NativeTextbox` as title and Rupee text, including
+the original explicit `stop` gate. The open tile and key sprite use
+native CGB captures.
+
+After walking around the puzzle blocks, a new A press from below opens
+tile `$57` at room tick 1345. At tick 1378 the key count increases and
+the textbox opens. The Godot replay compares all 802 approach and award
+samples after the reveal fixture and dismisses all three textbox gates.
+Open chests are remembered within the running session. Other treasure
+awards, wrong-side text, key spending, and save serialization remain
+outside this slice.
 
 
 ## Dry side-view movement

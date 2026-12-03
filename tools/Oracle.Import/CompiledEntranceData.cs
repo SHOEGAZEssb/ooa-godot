@@ -177,11 +177,12 @@ internal static class CompiledEntranceData
             var button = new PressureSwitchPlacement(revealObjects[8], (byte)(revealObjects[7] & 7), 0x0d,
                 NativeButtonRadius, NativeButtonRadius);
             var chest = new TriggeredTilePlacement(chestCoordinate, revealScript[4], revealScript[10], 15, 15);
+            var chests = ReadAgesChests(rom);
             return new RoomEntryCatalog(game, [],
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)]);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.
@@ -216,5 +217,33 @@ internal static class CompiledEntranceData
             var fields = TilesetFields.Decode(rom.AsSpan(offset, 8));
             return fields with { UniqueGraphics = (byte)(fields.UniqueGraphics | (assignment & 0x80)) };
         }
+    }
+    private static Dictionary<ushort, ChestPlacement> ReadAgesChests(ReadOnlySpan<byte> rom)
+    {
+        var bank = rom.Slice(0x16 * 0x4000, 0x4000);
+        const int groupTable = 0x5108 - 0x4000;
+        const int treasureTable = 0x5332 - 0x4000;
+        var chests = new Dictionary<ushort, ChestPlacement>();
+        for (var group = 0; group < 8; group++)
+        {
+            var at = BinaryPrimitives.ReadUInt16LittleEndian(bank[(groupTable + group * 2)..]) - 0x4000;
+            while (at < treasureTable && bank[at] != 0xff)
+            {
+                var row = bank.Slice(at, 4);
+                var descriptor = bank.Slice(treasureTable + row[2] * 4, 4);
+                if ((descriptor[0] & 0x80) != 0)
+                {
+                    var variants = BinaryPrimitives.ReadUInt16LittleEndian(descriptor[1..]) - 0x4000;
+                    descriptor = bank.Slice(variants + row[3] * 4, 4);
+                }
+                var address = (ushort)((group << 8) | row[1]);
+                // getChestData uses the first row for a room, even where layouts differ.
+                chests.TryAdd(address, new ChestPlacement(row[0], row[2], row[3], descriptor[0], descriptor[2], descriptor[3]));
+                at += 4;
+            }
+            if (at >= treasureTable)
+                throw new InvalidDataException("Ages: missing chest table terminator.");
+        }
+        return chests;
     }
 }

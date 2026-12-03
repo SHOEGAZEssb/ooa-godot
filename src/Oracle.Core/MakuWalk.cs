@@ -11,7 +11,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     IReadOnlyDictionary<byte, (RoomTerrain Terrain, BlockPushRule[] Rules)>? floorBlocks = null,
     Func<byte, int, bool>? canSpawnOnTile = null,
     IReadOnlyDictionary<byte, ShutterPlacement[]>? enemyShutters = null, Func<byte, ulong?>? dropProbability = null,
-    IReadOnlyDictionary<byte, PressureRevealRule>? pressureReveals = null)
+    IReadOnlyDictionary<byte, PressureRevealRule>? pressureReveals = null,
+    Func<byte, byte, ChestPlacement?>? chests = null, byte dungeonIndex = 0)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -41,6 +42,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
     private readonly OracleRandom _enemyRandom = new(seed);
     private byte _previousButtons;
+    private RoomTileState? _visitTiles;
+    private readonly HashSet<(byte Group, byte Room)> _openedChests = [];
+    public TreasureChest? Chest { get; private set; }
+    public DungeonKeys Keys { get; } = new();
+    public byte SmallKeys => Keys.Count(dungeonIndex);
     public LinkRestrictions Restrictions { get; private set; }
     public LinkSwordSwing Sword { get; } = new();
     public int FrameCounter { get; private set; }
@@ -79,8 +85,15 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     {
         FrameCounter++;
         var buttons = (byte)((byte)input | (swordHeld ? 1 : 0) | (secondaryHeld ? 2 : 0));
-        var newButtons = (buttons & ~_previousButtons) != 0;
+        var pressed = buttons & ~_previousButtons;
+        var newButtons = pressed != 0;
         _previousButtons = buttons;
+        if (Chest is { BlocksControl: true } opening)
+        {
+            Angle = 0xff;
+            opening.Tick();
+            return;
+        }
         Vitality.BeginTick(applyQueuedDamage: Phase == MakuWarpPhase.Walking && FloorBlocks?.Pit.ControlsLocked != true);
         if (Vitality.Health == 0)
         {
@@ -95,6 +108,16 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         if (Phase != MakuWarpPhase.Walking)
         {
             AdvanceWarp();
+            return;
+        }
+
+        if ((pressed & 1) != 0 && InDungeon && Chest is { } chest &&
+            _visitTiles is { } chestTiles && FloorBlocks?.Pit.ControlsLocked != true &&
+            Vitality.Knockback == 0 && Restrictions == LinkRestrictions.None &&
+            chest.TryOpen(Position, Facing, walking.ScanWalls(Position, chestTiles.Collisions), aPressed: true))
+        {
+            _openedChests.Add((RoomGroup, Room));
+            Angle = 0xff;
             return;
         }
 
@@ -118,8 +141,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             var roadTerrain = Room == PathTopRoom ? northStairs : null;
             ScreenEdge? request = null;
             var blockGround = FloorBlocks;
-            var groundCollision = blockGround is not null ? blockGround.Collisions
-                : EnemyShutters is { } gates ? gates.Collisions : roomCollision.Tiles;
+            var groundCollision = _visitTiles is { } roomTiles ? roomTiles.Collisions : roomCollision.Tiles;
             var recoiling = false;
             if (Vitality.Knockback > 0)
             {
@@ -329,6 +351,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         EnemyShutters = ScrollingShutters;
         ScrollingShutters = null;
         var tileState = EnemyShutters?.Tiles ?? new RoomTileState(road![Room]);
+        _visitTiles = tileState;
         FloorBlocks = Shutter is null && floorBlocks?.TryGetValue(Room, out var blocks) == true
             ? new PushBlockGround(walking, tileState, Room, Position, Facing, blocks.Rules, blocks.Terrain, Vitality) : null;
         FloorSwitch = null;
@@ -337,6 +360,16 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         {
             FloorSwitch = new PressureSwitch(tileState, pressure.Switch);
             FloorReveal = new TriggeredTileReveal(tileState, pressure.Reveal);
+        }
+        Chest = null;
+        if (chests?.Invoke(RoomGroup, Room) is { CanAwardDungeonKey: true } placement)
+        {
+            Chest = new TreasureChest(tileState, placement, _ => Keys.Grant(dungeonIndex));
+            if (_openedChests.Contains((RoomGroup, Room)))
+            {
+                Chest.RestoreOpenTile();
+                FloorReveal = null;
+            }
         }
         AdmitEnemies();
         Respawn = Position;
@@ -364,6 +397,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
     private void BeginWarp(Warp warp)
     {
+        Chest = null;
+        _visitTiles = null;
         _warp = warp;
         _warpTick = -1;
         Phase = MakuWarpPhase.Leaving;

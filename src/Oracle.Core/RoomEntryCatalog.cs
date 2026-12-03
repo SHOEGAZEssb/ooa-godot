@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 13;
+    private const byte Version = 14;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -19,11 +19,13 @@ public sealed class RoomEntryCatalog
     private readonly Dictionary<byte, ulong> _dropProbabilities;
     private readonly Dictionary<byte, PressureRevealRule> _pressureReveals;
 
+    private readonly Dictionary<ushort, ChestPlacement> _chests;
+
     public RoomEntryCatalog(Game game, ReadOnlySpan<byte> offsets, IEnumerable<TilesetFields> choices,
         ReadOnlySpan<byte> makuFloors = default, IEnumerable<BlockShutterRule>? blockShutters = null,
         IEnumerable<RandomEnemyRule>? randomEnemies = null, IEnumerable<FloorBlockTile>? floorBlockTiles = null, ReadOnlySpan<byte> blockedDungeonSpawnTiles = default,
         IEnumerable<ShutterPlacement>? enemyShutters = null, IReadOnlyDictionary<byte, ulong>? dropProbabilities = null,
-        IEnumerable<PressureRevealRule>? pressureReveals = null)
+        IEnumerable<PressureRevealRule>? pressureReveals = null, IReadOnlyDictionary<ushort, ChestPlacement>? chests = null)
     {
         Game = game;
         var (offsetCount, choiceCount) = Shape(game);
@@ -37,6 +39,7 @@ public sealed class RoomEntryCatalog
         _enemyShutters = enemyShutters?.ToArray() ?? [];
         _dropProbabilities = dropProbabilities?.ToDictionary() ?? [];
         _pressureReveals = (pressureReveals ?? []).ToDictionary(rule => rule.Room);
+        _chests = chests?.ToDictionary() ?? [];
         if (_offsets.Length != offsetCount || _choices.Length != choiceCount ||
             _makuFloors.Length != FloorBytes(game) || _choices.Any(x => x.LayoutGroup >= LayoutPack.GroupCount(game)))
             throw new InvalidDataException($"{game}: invalid entrance catalog dimensions or layout group.");
@@ -50,6 +53,9 @@ public sealed class RoomEntryCatalog
 
     public PressureRevealRule? PressureRevealIn(byte room)
         => _pressureReveals.TryGetValue(room, out var setup) ? setup : null;
+
+    public ChestPlacement? ChestIn(byte group, byte room)
+        => _chests.TryGetValue((ushort)((group << 8) | room), out var chest) ? chest : null;
 
     public ulong? EnemyDropProbability(byte enemy)
         => _dropProbabilities.TryGetValue(enemy, out var probability) ? probability : null;
@@ -248,6 +254,17 @@ public sealed class RoomEntryCatalog
             writer.Write(rule.Reveal.Collision);
             writer.Write(rule.Reveal.Wait);
         }
+        writer.Write(checked((ushort)_chests.Count));
+        foreach (var (room, chest) in _chests.OrderBy(entry => entry.Key))
+        {
+            writer.Write(room);
+            writer.Write(chest.Tile);
+            writer.Write(chest.Treasure);
+            writer.Write(chest.Subtype);
+            writer.Write(chest.Presentation);
+            writer.Write(chest.Text);
+            writer.Write(chest.Graphics);
+        }
     }
 
     public static RoomEntryCatalog Read(Stream source, Game expectedGame)
@@ -340,10 +357,23 @@ public sealed class RoomEntryCatalog
             reveals[index] = new(values[0], new(values[1], values[2], values[3], values[4], values[5]),
                 new(values[6], values[7], values[8], values[9], values[10]));
         }
+        var chestHeader = reader.ReadBytes(2);
+        if (chestHeader.Length != 2)
+            throw new InvalidDataException("Missing chest table count.");
+        var chestCount = BinaryPrimitives.ReadUInt16LittleEndian(chestHeader);
+        var chests = new Dictionary<ushort, ChestPlacement>(chestCount);
+        for (var index = 0; index < chestCount; index++)
+        {
+            var values = reader.ReadBytes(8);
+            if (values.Length != 8 || values[1] > 7 || values[2] >= 0xb0 || (values[2] & 15) == 15 ||
+                !chests.TryAdd(BinaryPrimitives.ReadUInt16LittleEndian(values),
+                    new ChestPlacement(values[2], values[3], values[4], values[5], values[6], values[7])))
+                throw new InvalidDataException("Invalid chest row.");
+        }
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
 
-        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities, reveals);
+        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities, reveals, chests);
     }
 
     private void RequireGame(Game expected)
