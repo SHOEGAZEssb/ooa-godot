@@ -1411,6 +1411,7 @@ if (flags.Contains("--temple-enemy"))
 
 if (flags.Contains("--link-swing"))
 {
+    checks.Add(("A sword grant occupies native B first and only uses its equipped button", ItemInventoryChecks.Verify));
     checks.Add(("All 16 Seasons Link-and-sword poses match the original PPU", () =>
     {
         using var pack = File.OpenRead(Path.Combine(args[0], "seasons-link-swing.orsw"));

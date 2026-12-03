@@ -350,7 +350,25 @@ def capture(rom, symbols, scene, return_only=False):
             raise RuntimeError("The original incoming white fade changed.")
         data = bytes((len(poses),))+picture_index+b"".join(poses)+counters+out+incoming
         print("Native scripted sword return:", sha256(data).hexdigest(), "poses", len(poses), "fade", len(out),len(incoming))
-        return b"ORSR\x01"+data
+
+        # Complete native entrance initialization without changing the inventory.
+        for _ in range(3):
+            run(("cutscene00", 0))
+        slot_a, slot_b, level = (memory[labels[key][1]] for key in ("wInventoryA","wInventoryB","wSwordLevel"))
+        if (slot_a, slot_b, level) != (0, 5, 1):
+            raise RuntimeError("The sword did not equip in the original empty B slot.")
+        equipment = bytearray((slot_a, slot_b, level))
+        parent = labels["w1ParentItem2"][1]
+        for tick, key in enumerate([0x80]*3 + [1,0,2] + [0]*22):
+            write("wFrameCounter", tick)
+            write("wKeysPressed", key)
+            run(("updateSpecialObjects", 0), ("updateItems", 0), ("loadLinkAndCompanionAnimationFrame", 0), ("updateItemsPost", 0))
+            active = bool(memory[1,parent] and memory[1,parent+1] == 5)
+            if active != (5 <= tick < 22):
+                raise RuntimeError(f"Native equipped sword activation changed at update {tick+1}.")
+            equipment.extend(bytes((key,)) + bytes(memory[1,LINK+10:LINK+14]) + bytes((memory[1,LINK+8], int(active))))
+        print("Native equipped sword after return:", sha256(equipment).hexdigest())
+        return b"ORSR\x01"+data, b"OREQ\x01"+equipment
 
     def first_sword_interaction():
         defer_text_thread()
@@ -651,8 +669,8 @@ def main():
         args.output.mkdir(parents=True, exist_ok=True)
         if args.first_sword_only:
             box, reward = capture(rom, symbols, "first-sword")
-            _, presentation = capture(rom, symbols, "first-sword", return_only=True)
-            for extension, pack in (("ordg", box), ("orsf", reward), ("orsr", presentation)):
+            _, (presentation, equipment) = capture(rom, symbols, "first-sword", return_only=True)
+            for extension, pack in (("ordg", box), ("orsf", reward), ("orsr", presentation), ("oreq", equipment)):
                 path = args.output / ("seasons-first-sword." + extension)
                 temporary = path.with_suffix(".tmp")
                 temporary.write_bytes(pack)

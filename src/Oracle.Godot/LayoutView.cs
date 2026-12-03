@@ -23,7 +23,8 @@ public partial class LayoutView : Node2D
             var checkSwordChest = args.Contains("--check-first-sword");
             var replaySwordChest = args.Contains("--replay-first-sword");
             var replaySwordReturn = args.Contains("--replay-first-sword-return");
-            if (checkSwordChest || replaySwordChest || replaySwordReturn || args.Contains("--first-sword"))
+            var replaySwordEquip = args.Contains("--replay-first-sword-equipped");
+            if (checkSwordChest || replaySwordChest || replaySwordReturn || replaySwordEquip || args.Contains("--first-sword"))
             {
                 if (_game != Game.Seasons)
                     throw new ArgumentException("The first-sword chamber preview is Seasons only.");
@@ -42,6 +43,8 @@ public partial class LayoutView : Node2D
                 using var destinationCollision = OpenPack($"{gameName}-collision-{destination.Variant}", "orcl");
                 using var destinationTerrain = OpenPack($"{gameName}-terrain-{destination.Variant}", "ortr");
                 using var returnProof = OpenPack("seasons-first-sword", "orsr");
+                using var equipmentProof = OpenPack("seasons-first-sword", "oreq");
+                using var swordArtwork = OpenPack("seasons-link-swing", "orsw");
                 var node = new ScriptedChestPreview { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 node.Initialize(_game, room, GroundWalking.Read(walkBytes, _game), RoomCollision.Read(collisionBytes, _game, room),
                     RoomTerrain.Read(terrainBytes, _game, room), LayoutPack.Read(swordLayoutBytes, _game).Get(room.Layout), recipe,
@@ -49,7 +52,8 @@ public partial class LayoutView : Node2D
                     LoadBackground(gameName, room), "Hero's Cave • First sword", checkSwordChest, replaySwordChest, replaySwordReturn,
                     destination, RoomCollision.Read(destinationCollision, _game, destination),
                     RoomTerrain.Read(destinationTerrain, _game, destination), LoadBackground(gameName, destination),
-                    TreasureReturnCapture.Read(returnProof));
+                    TreasureReturnCapture.Read(returnProof), EquipReturnCapture.Read(equipmentProof),
+                    LinkSwordArtwork.Read(swordArtwork, _game), replaySwordEquip);
                 AddChild(node);
                 return;
             }

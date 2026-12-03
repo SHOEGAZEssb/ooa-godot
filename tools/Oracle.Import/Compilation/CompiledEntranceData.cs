@@ -465,7 +465,7 @@ internal static class CompiledEntranceData
         if (returnTiles is not { LayoutGroup: 3, Mapping: 0x13, Graphics: 0x43, Palette: 0x13 })
             throw new InvalidDataException("Seasons: unexpected first-sword arrival room.");
         var swordEvent = new ScriptedChestRecipe((byte)((swordActor[3] & 0xf0) | (swordActor[4] >> 4)),
-            swordActor[4], swordActor[3], (byte)(swordRise[26] - 1), 0x40, new SceneProgram(
+            swordActor[4], swordActor[3], (byte)(swordRise[26] - 1), 0x40, swordGrant[12], new SceneProgram(
                 new(SceneOp.RequireSignal, Signal: SceneSignal.ChestOpened),
                 new(SceneOp.ApplyEffect, Value: 1, Effect: SceneEffect.SetControlLock),
                 new(SceneOp.ApplyEffect, Value: 1, Effect: SceneEffect.SetTreasureVisible),

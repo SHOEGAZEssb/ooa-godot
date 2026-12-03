@@ -34,6 +34,11 @@ public partial class ScriptedChestPreview : Node2D
     private bool _showcaseReturn;
     private TreasureReturnCapture _returnProof = null!;
     private Texture2D[] _presentation = [];
+    private readonly ItemInventory _inventory = new();
+    private readonly LinkSwordSwing _sword = new();
+    private Texture2D[,] _swordPoses = null!;
+    private EquipReturnCapture _equipmentProof = null!;
+    private bool _showcaseEquip;
     private Texture2D[,] _link = null!;
     private LinkWalkPose _pose = null!;
     private readonly Dictionary<int, Texture2D> _text = [];
@@ -47,12 +52,13 @@ public partial class ScriptedChestPreview : Node2D
         ScriptedChestRecipe recipe, ScriptedChestCapture capture, NativeTextbox box, LinkWalkSprite link,
         Texture2D background, string title, bool check, bool showcase, bool showcaseReturn,
         RoomEntry destination, RoomCollision destinationCollision, RoomTerrain destinationTerrain, Texture2D destinationBackground,
-        TreasureReturnCapture returnProof)
+        TreasureReturnCapture returnProof, EquipReturnCapture equipmentProof, LinkSwordArtwork sword, bool showcaseEquip)
     {
         (_game, _entry, _walking, _terrain, _box, _background, _showcase, _tile) =
             (game, entry, walking, terrain, box, background, showcase, recipe.Tile);
         _title = title;
-        _capture = check || showcase || showcaseReturn ? capture : null;
+        (_equipmentProof, _showcaseEquip) = (equipmentProof, showcaseEquip);
+        _capture = check || showcase || showcaseReturn || showcaseEquip ? capture : null;
         (_destination, _destinationCollision, _destinationTerrain, _destinationBackground, _landing, _returnProof, _showcaseReturn) =
             (destination, destinationCollision, destinationTerrain, destinationBackground, recipe.Return, returnProof, showcaseReturn);
         _presentation = Enumerable.Range(0, returnProof.PoseCount)
@@ -64,7 +70,7 @@ public partial class ScriptedChestPreview : Node2D
         AddChild(_fadeOverlay);
         _tiles = new RoomTileState(collision);
         _tiles.Replace(recipe.Tile, layout.TileAt(recipe.Tile & 15, recipe.Tile >> 4), collision.Tiles[recipe.Tile]);
-        _chest = new ScriptedChestAcquisition(_tiles, recipe);
+        _chest = new ScriptedChestAcquisition(_tiles, recipe, _inventory);
         _position = new WalkingPosition(0x7800, (ushort)(_capture is null ? 0x5800 : 0x3200));
         _camera = RoomCamera.CenterAt(_position, background.GetWidth(), background.GetHeight());
         _open = Texture(capture.OpenTile, 16, 16, Image.Format.Rgb8);
@@ -74,6 +80,11 @@ public partial class ScriptedChestPreview : Node2D
         for (var direction = 0; direction < 4; direction++)
         for (var frame = 0; frame < link.FrameCount; frame++)
             _link[direction, frame] = Texture(link.RenderRgba(direction, frame), LinkWalkSprite.Size, LinkWalkSprite.Size, Image.Format.Rgba8);
+        _swordPoses = new Texture2D[4, 4];
+        for (var direction = 0; direction < 4; direction++)
+        for (var phase = 0; phase < 4; phase++)
+            _swordPoses[direction, phase] = Texture(sword.RenderRgba(direction, phase),
+                LinkSwordArtwork.Size, LinkSwordArtwork.Size, Image.Format.Rgba8);
         Bind("chest_confirm", Key.Z, JoyButton.A);
         Bind("chest_back", Key.X, JoyButton.B);
     }
@@ -101,6 +112,10 @@ public partial class ScriptedChestPreview : Node2D
     {
         _frames++;
         var confirm = Input.IsActionJustPressed("chest_confirm");
+        var heldItems = (Input.IsActionPressed("chest_confirm") ? ItemButtons.A : ItemButtons.None) |
+            (Input.IsActionPressed("chest_back") ? ItemButtons.B : ItemButtons.None);
+        if (!_returned || !_fade.Complete)
+            _sword.Tick(_inventory.IsHeld(InventoryItem.Sword, heldItems), available: false);
         if (_box.IsOpen)
         {
             if (_showcase && _box.AwaitsInput)
@@ -143,17 +158,38 @@ public partial class ScriptedChestPreview : Node2D
             proof.VerifyTick(_chest);
         if (_chest.Text is not null)
             _box.Open();
-        if ((_returned || !_chest.BlocksControl) && _capture is null)
+        if (_returned || !_chest.BlocksControl && _capture is null)
         {
             var buttons = DPad.None;
-            foreach (var (action, mask) in Directions)
-                if (Input.IsActionPressed(action))
-                    buttons |= mask;
-            var angle = _walking.AngleFor(buttons);
+            if (_capture is not null && _returned)
+                (buttons, heldItems) = (_equipmentProof.Direction, _equipmentProof.Buttons);
+            else
+                foreach (var (action, mask) in Directions)
+                    if (Input.IsActionPressed(action))
+                        buttons |= mask;
+            var started = _sword.Tick(_inventory.IsHeld(InventoryItem.Sword, heldItems),
+                available: _returned && _inventory.Level(InventoryItem.Sword) != 0);
+            var angle = _sword.Active && !started ? (byte)0xff : _walking.AngleFor(buttons);
             if ((angle & 0x80) == 0)
                 _position = _walking.MoveInRoom(_entry.Layout.Index, large: !_returned, outdoors: _returned,
                     _tiles.Collisions, _position, angle, out walls, _terrain).Position;
             _pose.Tick(angle, false, buttons, walls);
+            if (started)
+                GD.Print($"EQUIPPED_SWORD_SWING x={_position.X:x4} y={_position.Y:x4}");
+            if (_capture is not null && _returned)
+            {
+                _equipmentProof.Verify(_inventory, _position, _pose.Direction, _sword.Active);
+                if (_showcaseEquip && _sword.Active && _sword.Phase == 2)
+                {
+                    GD.Print("NATIVE_EQUIPPED_SWORD_ON_SCREEN");
+                    SetPhysicsProcess(false);
+                }
+                else if (_equipmentProof.Complete)
+                {
+                    GD.Print("NATIVE_EQUIPPED_SWORD_OK slot=B level=1");
+                    GetTree().Quit();
+                }
+            }
         }
         _camera = _camera.Follow(_position, _background.GetWidth(), _background.GetHeight());
         QueueRedraw();
@@ -183,8 +219,6 @@ public partial class ScriptedChestPreview : Node2D
         GD.Print($"NATIVE_SCRIPTED_RETURN_OK room={_entry.Layout.Index:x2} fade={_fadeFrame} flags={_chest.RoomFlags:x2}");
         if (_showcaseReturn)
             SetPhysicsProcess(false);
-        else
-            GetTree().Quit();
     }
 
     public override void _Draw()
@@ -198,6 +232,8 @@ public partial class ScriptedChestPreview : Node2D
             Clip(_treasure, Pixel(_chest.TreasurePosition) + new Vector2(-12, 4));
         if (!_returned && _chest.PresentationAge is int age)
             Clip(_presentation[_returnProof.PoseAt(age)], Pixel(_position) + new Vector2(-32, -16));
+        else if (_sword.Active)
+            Clip(_swordPoses[_pose.Direction, _sword.Phase], Pixel(_position) - Vector2.One * LinkSwordArtwork.Anchor);
         else
             Clip(_link[_pose.Direction, _pose.Frame], Pixel(_position) - Vector2.One * (LinkWalkSprite.Size / 2));
         if (_box.ImageIndex is { } index)
@@ -208,7 +244,7 @@ public partial class ScriptedChestPreview : Node2D
         }
         var location = _returned ? "Holodrum • Cave exit" : _title;
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} • {location}", fontSize: 12);
-        var label = _returned ? "Wooden Sword retained • Arrow keys to move" :
+        var label = _returned ? "Wooden Sword on B • X to swing" :
             _box.AwaitsInput ? "Z / X to continue" : _box.IsOpen || _chest.PresentationAge is not null ? " " :
             "Arrow keys / D-pad • Z to open the chest";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, screen.Size.Y + 15), label, fontSize: 10);

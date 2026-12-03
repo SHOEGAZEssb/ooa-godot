@@ -1,7 +1,7 @@
 namespace Oracle.Core;
 
 /// <summary>A chest's room tile, original rising actor, and source-backed event instructions.</summary>
-public sealed record ScriptedChestRecipe(byte Tile, byte X, byte Y, byte RiseUpdates, byte Speed, SceneProgram Program, DirectRoomLanding Return)
+public sealed record ScriptedChestRecipe(byte Tile, byte X, byte Y, byte RiseUpdates, byte Speed, byte GrantLevel, SceneProgram Program, DirectRoomLanding Return)
 {
     public ushort Text => Program.TextIds.Single();
 }
@@ -12,11 +12,13 @@ public sealed class ScriptedChestAcquisition
     private readonly ScriptedChestRecipe _recipe;
     private readonly RoomTileState _tiles;
     private readonly SceneScript _script;
+    private readonly ItemInventory _inventory;
     private int _riseUpdates;
 
-    public ScriptedChestAcquisition(RoomTileState tiles, ScriptedChestRecipe recipe)
+    public ScriptedChestAcquisition(RoomTileState tiles, ScriptedChestRecipe recipe, ItemInventory inventory)
     {
         _tiles = tiles;
+        _inventory = inventory;
         _recipe = recipe;
         TreasurePosition = new((ushort)(recipe.X << 8), (ushort)(recipe.Y << 8));
         _script = new SceneScript(recipe.Program, ApplyEffect, AdvanceMotion);
@@ -57,7 +59,10 @@ public sealed class ScriptedChestAcquisition
         {
             case SceneEffect.SetControlLock: BlocksControl = value != 0; break;
             case SceneEffect.SetTreasureVisible: Visible = value != 0; break;
-            case SceneEffect.GrantTreasure: GrantedTreasure = value; break;
+            case SceneEffect.GrantTreasure:
+                _inventory.Grant((InventoryItem)value, _recipe.GrantLevel);
+                GrantedTreasure = value;
+                break;
             case SceneEffect.StartTreasurePresentation: PresentationAge = 0; break;
             case SceneEffect.SetRoomFlag: RoomFlags |= value; break;
             case SceneEffect.RequestRoomWarp: WarpRequested = true; break;
