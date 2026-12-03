@@ -9,7 +9,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     IReadOnlyDictionary<byte, RandomEnemyRule>? randomEnemies = null, ActorMotion? actorMotion = null, ushort seed = 0x715a,
     BodyContact? flyingContact = null, LinkSwordArtwork? sword = null,
     IReadOnlyDictionary<byte, (RoomTerrain Terrain, BlockPushRule[] Rules)>? floorBlocks = null,
-    Func<byte, int, bool>? canSpawnOnTile = null)
+    Func<byte, int, bool>? canSpawnOnTile = null,
+    IReadOnlyDictionary<byte, ShutterPlacement[]>? enemyShutters = null, Func<byte, ulong?>? dropProbability = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -44,6 +45,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public int FrameCounter { get; private set; }
     public LinkVitality Vitality { get; } = new();
     public BlockShutter? Shutter { get; private set; }
+    public EnemyGateShutters? EnemyShutters { get; private set; }
+    public EnemyGateShutters? ScrollingShutters { get; private set; }
     public PushBlockGround? FloorBlocks { get; private set; }
     public KeeseFlock? FlyingEnemies { get; private set; }
     public IReadOnlyList<Gel> Gels { get; private set; } = [];
@@ -94,8 +97,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
         var previousFacing = Facing;
         var requestedAngle = walking.AngleFor(input);
+        var wasSwinging = Sword.Active;
         var startedSwing = Sword.Tick(swordHeld, sword is not null && (FlyingEnemies is not null || Gels.Count != 0) && Vitality.Knockback == 0 &&
             (Restrictions & LinkRestrictions.Sword) == 0);
+        if (startedSwing && !wasSwinging)
+            _enemyRandom.Next(); // The native weapon item draws its initial slash-sound variation.
         if (!Sword.Active || startedSwing)
             Facing = (byte)LinkWalkPose.FacingFromAngle(Facing, requestedAngle);
         if (Sword.Active)
@@ -109,7 +115,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             var roadTerrain = Room == PathTopRoom ? northStairs : null;
             ScreenEdge? request = null;
             var blockGround = FloorBlocks;
-            var groundCollision = blockGround is null ? roomCollision.Tiles : blockGround.Collisions;
+            var groundCollision = blockGround is not null ? blockGround.Collisions
+                : EnemyShutters is { } gates ? gates.Collisions : roomCollision.Tiles;
             var recoiling = false;
             if (Vitality.Knockback > 0)
             {
@@ -147,11 +154,13 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             else
             {
                 OnStairs = roadTerrain?.At(RoomTerrain.TileUnder(Position)) == LinkTerrain.Stairs;
-                var step = walking.MoveInRoom(Room, large: true, outdoors: false, roomCollision.Tiles, Position, movementAngle, out var walls, roadTerrain);
+                var step = walking.MoveInRoom(Room, large: true, outdoors: false, groundCollision, Position, movementAngle, out var walls, roadTerrain);
                 AdjacentWalls = walls;
                 Position = step.Position;
                 request = step.Request;
             }
+            if (EnemyShutters is { } gateSet)
+                Respawn = gateSet.Tick(Position, Respawn, CountedGels + (FlyingEnemies?.EnemyCount ?? 0));
             if (FlyingEnemies is { } flock)
             {
                 flock.Tick();
@@ -171,6 +180,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                     gel.TrySword(sword.BladeAt(Position, Facing, Sword.Phase));
                 gel.TryAttach(Position);
             }
+            foreach (var gel in Gels)
+                gel.Defeat.ConsumeDropRoll(_enemyRandom, dropProbability?.Invoke(0x43));
+            if (FlyingEnemies is { } flying)
+                foreach (var keese in flying.Actors)
+                    keese.Defeat.ConsumeDropRoll(_enemyRandom, dropProbability?.Invoke(0x32));
             Camera = FollowPathCamera();
             ClearDoorSuppression();
             if (roadTerrain is not null && NorthDoorAccepts(Position, _enteredDoor == NorthDoor))
@@ -278,8 +292,12 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private void BeginScroll(byte destination, ScreenEdge direction, RoomCollision collision)
     {
         var landing = DungeonScroll.AtTick(Position, DungeonScroll.DurationFor(direction), direction);
-        if (!GroundWalking.IsOrdinaryGround(landing.Position, collision.Tiles))
+        var gates = enemyShutters?.TryGetValue(destination, out var placements) == true
+            ? new EnemyGateShutters(collision, placements, direction, landing.Position) : null;
+        if (!GroundWalking.IsOrdinaryGround(landing.Position, gates is null ? collision.Tiles : gates.Collisions))
             return;
+
+        ScrollingShutters = gates;
 
         _scrollStart = Position;
         _scrollDirection = direction;
@@ -300,8 +318,10 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         Room = _scrollDestination;
         Shutter = shutters?.TryGetValue(Room, out var setup) == true
             ? new BlockShutter(walking, road![Room], setup.Terrain, Position, Facing, setup.Rule) : null;
+        EnemyShutters = ScrollingShutters;
+        ScrollingShutters = null;
         FloorBlocks = Shutter is null && floorBlocks?.TryGetValue(Room, out var blocks) == true
-            ? new PushBlockGround(walking, new RoomTileState(road![Room]), Room, Position, Facing, blocks.Rules, blocks.Terrain, Vitality) : null;
+            ? new PushBlockGround(walking, EnemyShutters?.Tiles ?? new RoomTileState(road![Room]), Room, Position, Facing, blocks.Rules, blocks.Terrain, Vitality) : null;
         AdmitEnemies();
         Respawn = Position;
         Phase = MakuWarpPhase.Walking;

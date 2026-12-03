@@ -1,23 +1,66 @@
 namespace Oracle.Core;
 
-/// <summary>Open a north shutter after the enemy gate clears, publishing art before passability.</summary>
-internal sealed class DungeonShutter(RoomTileState tiles, int tile, byte openMetatile)
+/// <summary>One shutter's tile and native proximity rule.</summary>
+public readonly record struct ShutterPlacement(byte Room, byte Tile, ScreenEdge Edge, byte Closed, byte Open,
+    byte RadiusY, byte RadiusX)
 {
-    private const int DrawOpenAt = 11;
-    private const int ClearCollisionAt = 17;
-    private int _openUpdates = -1;
+    internal WalkingPosition Center => new((ushort)(((Tile & 15) * 16 + 8) << 8), (ushort)(((Tile >> 4) * 16 + 8) << 8));
 
-    public bool ShowingOpen => _openUpdates >= DrawOpenAt;
-    public bool Passable => _openUpdates >= ClearCollisionAt;
-
-    public void Tick(bool enemiesCleared)
+    internal WalkingPosition InteriorCheckpoint
     {
-        if (!enemiesCleared || Passable)
+        get
+        {
+            var tile = Tile + (Edge switch
+            {
+                ScreenEdge.Up => 16,
+                ScreenEdge.Right => -1,
+                ScreenEdge.Down => -16,
+                ScreenEdge.Left => 1,
+                _ => throw new ArgumentOutOfRangeException(nameof(Edge)),
+            });
+            return new((ushort)(((tile & 15) * 16 + 8) << 8), (ushort)(((tile >> 4) * 16 + 8) << 8));
+        }
+    }
+
+    internal bool Touches(WalkingPosition link)
+        => ContactGeometry.Overlaps(link, Center, RadiusY + 6, RadiusX + 6);
+}
+
+/// <summary>Shared shutter transitions; art changes before collision on opening.</summary>
+internal sealed class DungeonShutter(RoomTileState tiles, int tile, byte closedMetatile, byte openMetatile)
+{
+    private const int CollisionDelay = 6;
+    private int _updatesLeft;
+    private bool _targetOpen;
+
+    public bool ShowingOpen => tiles.MetatileOr(tile, Passable ? openMetatile : closedMetatile) == openMetatile;
+    public bool Passable => (tiles.Collisions[tile] & 15) == 0;
+    public bool IsMoving => _updatesLeft > 0;
+
+    public void StartOpen(int delay)
+    {
+        if (Passable || IsMoving)
             return;
-        _openUpdates++;
-        if (_openUpdates == DrawOpenAt)
+        _targetOpen = true;
+        _updatesLeft = delay + CollisionDelay;
+    }
+
+    public void StartClose()
+    {
+        if (!Passable || IsMoving)
+            return;
+        _targetOpen = false;
+        _updatesLeft = 3 + CollisionDelay;
+    }
+
+    public void Tick()
+    {
+        if (_updatesLeft == 0)
+            return;
+        _updatesLeft--;
+        if (_targetOpen && _updatesLeft == CollisionDelay)
             tiles.Replace(tile, openMetatile, tiles.Collisions[tile]);
-        else if (_openUpdates == ClearCollisionAt)
-            tiles.Replace(tile, openMetatile, 0);
+        else if (_updatesLeft == 0)
+            tiles.Replace(tile, _targetOpen ? openMetatile : closedMetatile, _targetOpen ? (byte)0 : (byte)15);
     }
 }

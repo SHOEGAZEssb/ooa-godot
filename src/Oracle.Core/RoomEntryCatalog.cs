@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 
 namespace Oracle.Core;
@@ -6,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 11;
+    private const byte Version = 12;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -14,10 +15,13 @@ public sealed class RoomEntryCatalog
     private readonly RandomEnemyRule[] _randomEnemies;
     private readonly Dictionary<byte, FloorBlockTile> _floorBlockTiles;
     private readonly byte[] _blockedDungeonSpawnTiles;
+    private readonly ShutterPlacement[] _enemyShutters;
+    private readonly Dictionary<byte, ulong> _dropProbabilities;
 
     public RoomEntryCatalog(Game game, ReadOnlySpan<byte> offsets, IEnumerable<TilesetFields> choices,
         ReadOnlySpan<byte> makuFloors = default, IEnumerable<BlockShutterRule>? blockShutters = null,
-        IEnumerable<RandomEnemyRule>? randomEnemies = null, IEnumerable<FloorBlockTile>? floorBlockTiles = null, ReadOnlySpan<byte> blockedDungeonSpawnTiles = default)
+        IEnumerable<RandomEnemyRule>? randomEnemies = null, IEnumerable<FloorBlockTile>? floorBlockTiles = null, ReadOnlySpan<byte> blockedDungeonSpawnTiles = default,
+        IEnumerable<ShutterPlacement>? enemyShutters = null, IReadOnlyDictionary<byte, ulong>? dropProbabilities = null)
     {
         Game = game;
         var (offsetCount, choiceCount) = Shape(game);
@@ -28,6 +32,8 @@ public sealed class RoomEntryCatalog
         _randomEnemies = randomEnemies?.ToArray() ?? [];
         _floorBlockTiles = (floorBlockTiles ?? []).ToDictionary(tile => tile.Metatile);
         _blockedDungeonSpawnTiles = blockedDungeonSpawnTiles.ToArray();
+        _enemyShutters = enemyShutters?.ToArray() ?? [];
+        _dropProbabilities = dropProbabilities?.ToDictionary() ?? [];
         if (_offsets.Length != offsetCount || _choices.Length != choiceCount ||
             _makuFloors.Length != FloorBytes(game) || _choices.Any(x => x.LayoutGroup >= LayoutPack.GroupCount(game)))
             throw new InvalidDataException($"{game}: invalid entrance catalog dimensions or layout group.");
@@ -38,6 +44,13 @@ public sealed class RoomEntryCatalog
     /// <summary>Find the imported setup for a floor-block-controlled shutter.</summary>
     public BlockShutterRule? BlockShutterFor(byte room)
         => _blockShutters.TryGetValue(room, out var setup) ? setup : null;
+
+    public ulong? EnemyDropProbability(byte enemy)
+        => _dropProbabilities.TryGetValue(enemy, out var probability) ? probability : null;
+
+    /// <summary>Get enemy-controlled shutter objects from the original room object order.</summary>
+    public IEnumerable<ShutterPlacement> EnemyShuttersIn(byte room)
+        => _enemyShutters.Where(rule => rule.Room == room);
 
     /// <summary>Read the native random-enemy setups for a room, in object order.</summary>
     public IEnumerable<RandomEnemyRule> RandomEnemiesIn(byte room)
@@ -102,6 +115,7 @@ public sealed class RoomEntryCatalog
         0x0c => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, room), Variant = 14 },
         0x0a => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, room), Variant = 15 },
         0x0b => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, room), Variant = 16 },
+        0x08 => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, room), Variant = 17 },
         _ => throw new ArgumentOutOfRangeException(nameof(room)),
     };
 
@@ -196,6 +210,23 @@ public sealed class RoomEntryCatalog
         }
         writer.Write(checked((byte)_blockedDungeonSpawnTiles.Length));
         writer.Write(_blockedDungeonSpawnTiles);
+        writer.Write(checked((byte)_enemyShutters.Length));
+        foreach (var rule in _enemyShutters)
+        {
+            writer.Write(rule.Room);
+            writer.Write(rule.Tile);
+            writer.Write((byte)rule.Edge);
+            writer.Write(rule.Closed);
+            writer.Write(rule.Open);
+            writer.Write(rule.RadiusY);
+            writer.Write(rule.RadiusX);
+        }
+        writer.Write(checked((byte)_dropProbabilities.Count));
+        foreach (var (enemy, probability) in _dropProbabilities.OrderBy(entry => entry.Key))
+        {
+            writer.Write(enemy);
+            writer.Write(probability);
+        }
     }
 
     public static RoomEntryCatalog Read(Stream source, Game expectedGame)
@@ -252,10 +283,32 @@ public sealed class RoomEntryCatalog
         if (blockedCount < 0)
             throw new InvalidDataException("Missing enemy spawn surface filter.");
         var blocked = reader.ReadBytes(blockedCount);
-        if (blocked.Length != blockedCount || source.ReadByte() != -1)
+        var shutterCount = source.ReadByte();
+        if (blocked.Length != blockedCount || shutterCount < 0)
+            throw new InvalidDataException("Missing enemy shutter records.");
+        var enemyShutters = new ShutterPlacement[shutterCount];
+        for (var index = 0; index < shutterCount; index++)
+        {
+            var values = reader.ReadBytes(7);
+            if (values.Length != 7 || values[1] >= 176 || (values[1] & 15) == 15 || values[2] > 3 ||
+                values[5] == 0 || values[6] == 0)
+                throw new InvalidDataException("Invalid enemy shutter record.");
+            enemyShutters[index] = new(values[0], values[1], (ScreenEdge)values[2], values[3], values[4], values[5], values[6]);
+        }
+        var probabilityCount = source.ReadByte();
+        if (probabilityCount < 0)
+            throw new InvalidDataException("Missing enemy drop probabilities.");
+        var probabilities = new Dictionary<byte, ulong>(probabilityCount);
+        for (var index = 0; index < probabilityCount; index++)
+        {
+            var values = reader.ReadBytes(9);
+            if (values.Length != 9 || !probabilities.TryAdd(values[0], BinaryPrimitives.ReadUInt64LittleEndian(values.AsSpan(1))))
+                throw new InvalidDataException("Truncated or repeated enemy drop probability.");
+        }
+        if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
 
-        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked);
+        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities);
     }
 
     private void RequireGame(Game expected)

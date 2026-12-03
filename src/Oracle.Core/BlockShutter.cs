@@ -28,7 +28,7 @@ public sealed class BlockShutter
     {
         Rule = rule;
         _tiles = new RoomTileState(room);
-        _shutter = new DungeonShutter(_tiles, rule.DoorTile, rule.OpenDoor);
+        _shutter = new DungeonShutter(_tiles, rule.DoorTile, rule.ClosedDoor, rule.OpenDoor);
         Movement = new PushBlockGround(walking, _tiles, rule.Room, entry, facing, rule.Push, terrain);
     }
 
@@ -46,6 +46,8 @@ public sealed class BlockShutter
     {
         Movement.Tick(input);
         _trigger.Observe(Movement.HasMoved);
-        _shutter.Tick(EnemyGate == 0);
+        _shutter.Tick();
+        if (EnemyGate == 0)
+            _shutter.StartOpen(delay: 11);
     }
 }

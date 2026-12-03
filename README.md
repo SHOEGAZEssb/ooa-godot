@@ -219,8 +219,9 @@ and reach the east opening to enter `$040b` through the native west-shutter
 entrance. Three Gels now appear, inch toward Link and hop using the
 original movement and animation. On contact a Gel latches onto Link
 without damage, slows him down, and releases sooner when you tap buttons.
-The room’s shutter scripts are not implemented yet, nor is the locked
-west door from `$040a`.
+Defeat all three Gels with the test sword to reopen the shutters and take
+the north exit into `$0408`. The locked west door from `$040a` and the
+button-and-chest puzzle in the next room are not implemented yet.
 Generate the room, Link, and textbox packs described above, plus the
 pushblock and Keese captures:
 
@@ -257,6 +258,8 @@ godot --path src/Oracle.Godot -- --game=ages --maku-sword
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-keese-sword
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-gel-sword
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-gel-sword
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-gel-clear
+python3 tests/trace_maku_path.py /path/to/ages.gbc --past-gel-clear
 ```
 
 ### Play the Maku Road reward round trip

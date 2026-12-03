@@ -5,6 +5,7 @@ public sealed class EnemyDefeatPuff
 {
     public const int Duration = 19;
     public int Age { get; private set; } = -1;
+    public bool FinishedThisUpdate { get; private set; }
     public bool CountsAsEnemy => Age < Duration;
     public int? Frame => Age switch
     {
@@ -22,5 +23,19 @@ public sealed class EnemyDefeatPuff
     public int Palette(int frameCounter)
         => ((frameCounter / 2) - ((frameCounter - Age - 1) / 2)) & 1;
 
-    internal void Advance() => Age = Math.Min(Duration, Age + 1);
+    internal void Advance()
+    {
+        FinishedThisUpdate = Age == Duration - 1;
+        Age = Math.Min(Duration, Age + 1);
+    }
+
+    /// <summary>Advance the native drop-selection RNG even when item spawning is not available.</summary>
+    internal void ConsumeDropRoll(OracleRandom random, ulong? probability)
+    {
+        if (!FinishedThisUpdate || probability is not { } allowed)
+            return;
+        var index = random.Next().Output & 63;
+        if (((allowed >> index) & 1) != 0)
+            random.Next();
+    }
 }

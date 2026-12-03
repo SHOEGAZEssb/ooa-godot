@@ -74,10 +74,11 @@ internal static class CompiledEntranceData
                 !rom.AsSpan(0x13aea, 4).SequenceEqual(new byte[] { 4, 0x0d, 0, 0x13 }) ||
                 !rom.AsSpan(0x13052, 3).SequenceEqual(new byte[] { 0x48, 0x21, 1 }) ||
                 rom[0x5031] != MakuWalk.PastPathRoom ||
-                rom[0x5029] != 0x0c || rom[0x5021] != 0x0a || rom[0x5022] != 0x0b ||
+                rom[0x5029] != 0x0c || rom[0x5021] != 0x0a || rom[0x5022] != 0x0b || rom[0x501a] != 0x08 ||
                 Assigned(4, 0x0c) != Assigned(4, MakuWalk.PastPathRoom) ||
                 Assigned(4, 0x0a) != Assigned(4, MakuWalk.PastPathRoom) ||
-                Assigned(4, 0x0b) != Assigned(4, MakuWalk.PastPathRoom))
+                Assigned(4, 0x0b) != Assigned(4, MakuWalk.PastPathRoom) ||
+                Assigned(4, 0x08) != Assigned(4, MakuWalk.PastPathRoom))
                 throw new InvalidDataException("Ages: unexpected past Maku Road doorway records.");
 
             // getAdjustedRoomGroup sets bit 1 for the layout-swap room flag.
@@ -135,11 +136,40 @@ internal static class CompiledEntranceData
                     throw new InvalidDataException("Ages: invalid enemy spawn filter entry.");
                 blocked[index] = entry[0];
             }
+            // Room objects reference the common enemy gate by direction; read both original controllers.
+            var gelObjects = rom.AsSpan(0x4a582, 13);
+            if (!gelObjects.SequenceEqual(new byte[] { 0xf2, 0x1e, 8, 7, 0, 0x1e, 0x0b, 0x50, 0, 0xf3, 0x6b, 0x47, 0xff }))
+                throw new InvalidDataException("Ages: unexpected enemy-gated door objects.");
+            var enemyShutters = new ShutterPlacement[2];
+            for (var index = 0; index < enemyShutters.Length; index++)
+            {
+                var subtype = gelObjects[2 + 4 * index];
+                var edge = (ScreenEdge)(subtype - 8);
+                var doorTile = gelObjects[3 + 4 * index];
+                var palette = rom.AsSpan(0x20828 + (subtype - 8) * 2, 2);
+                var script = rom.AsSpan(0x306fe + (subtype - 8) * 10, 5);
+                if (palette[0] != 0xa0 || palette[1] != 0x78 + (int)edge ||
+                    script[0] != 0x8d || script[3] != 0x89 || script[4] != 0x10 + (int)edge * 2)
+                    throw new InvalidDataException("Ages: unexpected directional shutter tile replacements.");
+                enemyShutters[index] = new(0x0b, doorTile, edge, palette[1], palette[0], script[1], script[2]);
+            }
+            // The death part rolls 0..63 against this ROM bitfield, then rolls a set entry on success.
+            const int dropBank = 0x3e * 0x4000;
+            var probabilities = new Dictionary<byte, ulong>();
+            foreach (var kind in new[] { randomEnemy.Enemy, gels.Enemy })
+            {
+                var descriptor = rom[dropBank + 0x4a46 + kind];
+                if (descriptor == 0xff)
+                    continue;
+                var entryOffset = dropBank + 0x47fe + 2 * (descriptor >> 5);
+                var pointer = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(entryOffset, 2));
+                probabilities.Add(kind, BinaryPrimitives.ReadUInt64LittleEndian(rom.AsSpan(dropBank + pointer, 8)));
+            }
             return new RoomEntryCatalog(game, [],
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.

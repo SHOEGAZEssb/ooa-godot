@@ -273,7 +273,15 @@ traces. A Gel takes sword damage through the shared blade overlap. Unlike
 Keese, it does not recoil. It advances one final AI update before the
 shared defeat puff takes over, and remains in the room enemy count until
 that part ends. Original isolated and connected sword tests verify both
-paths. Enemy-gated shutters and story equipment are still pending.
+paths. Dungeon shutters in both rooms use the same art and collision transition
+engine. The imported enemy controllers in `$040b` wait for Link to leave
+the entry tile, update his local checkpoint, and shut until all three
+Gels are gone, including their smoke. The full route matches the 282
+original enemy, tile, collision, position and checkpoint updates, followed
+by a 44-update scroll to `$0408`. Ordinary sword sound and defeat drop
+selection consume the original RNG draws, and the low sword height can
+catch a Gel near landing. Item spawning, hardware-interleaved shutter
+pixels, story equipment and the next button-and-chest puzzle remain separate.
 
 
 ## Dry side-view movement

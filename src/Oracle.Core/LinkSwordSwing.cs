@@ -76,8 +76,10 @@ public sealed class LinkSwordArtwork
 
 public readonly record struct SwordBlade(WalkingPosition Center, byte RadiusY, byte RadiusX, byte Damage)
 {
-    internal bool HitsActor(WalkingPosition position, int radiusY, int radiusX)
-        => Damage != 0 && ContactGeometry.Overlaps(position, Center, RadiusY + radiusY, RadiusX + radiusX);
+    internal bool HitsActor(WalkingPosition position, int radiusY, int radiusX, int actorHeight = 0)
+        // The native grounded weapon item sits two pixels above Link's height.
+        => Damage != 0 && ContactGeometry.OverlapsHeight(actorHeight, -2) &&
+            ContactGeometry.Overlaps(position, Center, RadiusY + radiusY, RadiusX + radiusX);
 
     internal int HealthDamage => Damage == 0 ? 0 : 256 - Damage;
 }

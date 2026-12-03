@@ -17,8 +17,8 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False):
-    past_east = past_east or past_gel_sword
+def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False):
+    past_east = past_east or past_gel_sword or past_gel_clear
     past = past_doorway or past_interior or past_east
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
@@ -190,31 +190,70 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
                 read("wLinkHealth") != 12 or (memory[layout+0x50], memory[collision+0x50], memory[layout+7]) != (0xa0, 0, 0x78)):
             raise RuntimeError(f"Native east handoff differs: {ticks} updates, {digest}.")
         print(f"Native east scroll: {ticks} ticks, Link={position().hex()}, camera={camera().hex()}, SHA={digest}")
-        if past_gel_sword:
+        if past_gel_sword or past_gel_clear:
             write("wcc05", 3)
+            run("clearEnemies")  # outgoing actors are removed by the scroll handoff
             write("wScrollMode", 8)
             run("initializeRoom")
             write("wScrollMode", 1)
             write("wInventoryA", 5)
             write("wSwordLevel", 1)
-            for tick in range(1, 73):
+            route_trace = bytearray()
+            last = 282 if past_gel_clear else 72
+            for tick in range(1, last + 1):
                 memory[0xffa3] = 0  # isolated calls omit native queue interrupts
                 # Palette rendering is outside the post-arrival gameplay trace.
                 if read("wPaletteThread_mode") > 0x0e:
                     write("wPaletteThread_mode", 0)
-                key = 0x10 if tick <= 44 else int(tick == 45)
+                if tick <= 44 or past_gel_clear and (73 <= tick <= 102 or 135 <= tick <= 154 or 189 <= tick <= 205):
+                    key = 0x10
+                elif past_gel_clear and tick >= 206:
+                    key = 0x40
+                else:
+                    key = int(tick == 45 or past_gel_clear and tick in (103, 155))
                 write("wKeysPressed", key)
-                write("wFrameCounter", tick)
+                write("wFrameCounter", tick & 255)
                 run("updateSpecialObjects", "updateItems", "setEnemyTargetToLinkPosition", "updateEnemies",
                     "updateInteractions", "updateParts", "loadLinkAndCompanionAnimationFrame", "updateChangedTileQueue",
                     "updateItemsPost", "checkEnemyAndPartCollisionsIfTextInactive", "screenTransitionState2", "updateCamera")
                 count = read("wNumEnemies")
-                if count != (2 if tick == 72 else 3) or read("wLinkHealth") != 12:
+                requested = bool(read("wScrollMode") & 4)
+                route_trace.extend(position() + bytes((count, memory[layout+0x50], memory[collision+0x50],
+                    memory[layout+7], memory[collision+7], read("wLinkLocalRespawnX"), read("wLinkLocalRespawnY"),
+                    int(requested), read("wLinkHealth"))))
+                if read("wLinkHealth") != 12 or requested != (past_gel_clear and tick == last):
                     raise RuntimeError(f"Native Gel defeat route diverged on update {tick}.")
-            if position() != bytes.fromhex("00520035"):
-                raise RuntimeError("The sword stopped Link at a different native position.")
-            print("Native Gel defeat: 44 updates walking, sword tap, enemy count reaches two at update 72.")
+                if tick == 72 and (count != 2 or position() != bytes.fromhex("00520035")):
+                    raise RuntimeError("The sword stopped Link at a different native position.")
+            if not past_gel_clear:
+                print("Native Gel defeat: 44 updates walking, sword tap, enemy count reaches two at update 72.")
+                return
 
+            route_digest = sha256(route_trace).hexdigest()
+            if route_digest != "a9da3cb42cf658125f511628b18ec34832c89d51f720e78a4599cef014899ce0":
+                raise RuntimeError(f"Native Gel gate trace differs: {route_digest}.")
+            print(f"Native all-clear route: {last} updates, SHA={route_digest}")
+            run("getNextActiveRoom", "loadScreenMusic", "loadTilesetData")
+            if read("wActiveRoom") != 8 or position() != bytes.fromhex("00060078"):
+                raise RuntimeError("Native clear route did not select the original north room.")
+            write("wLoadingRoom", 8)
+            write("wScrollMode", 8)
+            run("loadTilesetAndRoomLayout", "loadRoomCollisions", "generateVramTilesWithRoomChanges")
+            north_trace = bytearray()
+            for tick in range(1, 45):
+                memory[0xffa3] = 0
+                if read("wPaletteThread_mode") > 0x0e:
+                    write("wPaletteThread_mode", 0)
+                run(f"screenTransitionState{read('wScreenTransitionState')}")
+                state = read("wScreenTransitionState")
+                north_trace.extend(position() + camera() +
+                    bytes((read("wGfxRegs2.SCY"), state, read("wScrollMode"))))
+                if (state == 2) != (tick == 44):
+                    raise RuntimeError("Native north scroll duration changed.")
+            native = sha256(north_trace).hexdigest()
+            if native != "57d3e95b0feabf5fd25bde370f3c8db9db1ed0e22b4adf7eb2a513dcb6f5c5cf":
+                raise RuntimeError(f"Native north scroll differs: {native}.")
+            print(f"Native north scroll: 44 updates, Link={position().hex()}, camera={camera().hex()}, SHA={native}")
 
     def northern_door():
         arm_room()
@@ -531,6 +570,7 @@ def main():
     mode.add_argument("--past-interior", action="store_true", help="trace the first two past Maku Road scrolls")
     mode.add_argument("--past-east", action="store_true", help="trace the original connected east scroll")
     mode.add_argument("--past-gel-sword", action="store_true", help="trace the connected native Gel sword route")
+    mode.add_argument("--past-gel-clear", action="store_true", help="trace all enemy shutters and the original north scroll")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -541,7 +581,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword)
+        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear)
 
 
 if __name__ == "__main__":

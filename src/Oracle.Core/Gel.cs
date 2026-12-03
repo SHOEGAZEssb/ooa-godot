@@ -30,8 +30,8 @@ public sealed class Gel(WalkingPosition spawn, ActorMotion motion)
 
     public bool TrySword(SwordBlade blade)
     {
-        if (Health == 0 || !Visible || Phase == GelPhase.Attached || Z < 0 ||
-            !blade.HitsActor(Position, BodyRadius, BodyRadius))
+        if (Health == 0 || !Visible || Phase == GelPhase.Attached || !CanAttach ||
+            !blade.HitsActor(Position, BodyRadius, BodyRadius, Z >> 8))
             return false;
         Health = Math.Max(0, Health - blade.HealthDamage);
         Protection = 32;
@@ -43,7 +43,7 @@ public sealed class Gel(WalkingPosition spawn, ActorMotion motion)
     public bool TryAttach(WalkingPosition link)
     {
         const int combinedRadius = BodyRadius + 6;
-        if (Health == 0 || !CanAttach || !Visible || Z < 0 ||
+        if (Health == 0 || !CanAttach || !Visible || !ContactGeometry.OverlapsHeight(Z >> 8, 0) ||
             !ContactGeometry.Overlaps(Position, link, combinedRadius, combinedRadius))
             return false;
         CanAttach = false;

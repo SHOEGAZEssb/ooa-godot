@@ -16,7 +16,7 @@ HUD, ANCHOR, SIZE = 16, 12, 24
 MASK = bytes((248, 0, 248))
 
 
-def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False):
+def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False, capture_doors=False):
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
     labels.update({name: (1, int(address, 16))
@@ -91,7 +91,8 @@ def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False):
             memory[bank, 0x9800:0x9ac0] = list(block(name, 704))
         color_palette(0xff68, block("w2TilesetBgPalettes", 64))
         x, y = (index & 15) * 16, (index >> 4) * 16
-        return raster(y, x - 80, 16, 16, 0x81, camera_x=80)
+        camera_x = min(80, x)
+        return raster(y, x - camera_x, 16, 16, 0x81, camera_x=camera_x)
 
     def picture(x, y, size=SIZE, anchor=ANCHOR, camera_y=0, hide_link_sprite=False):
         # The block and later smoke use actual OBJ data; hide Link only.
@@ -249,6 +250,50 @@ def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False):
                 run(("func_60e9", 0))
 
         if room == 0x0b:
+            if capture_doors:
+                layout, collision = labels["wRoomLayout"][1], labels["wRoomCollisions"][1]
+                write("wScreenTransitionState", 2)
+                run(("resetCamera", 0))
+                patches = {}
+                def capture_tile(tile):
+                    value = memory[layout + tile]
+                    saved = BytesIO()
+                    emulator.save_state(saved)
+                    run(("generateVramTilesWithRoomChanges", 0))
+                    pixels = tile_patch(tile)
+                    saved.seek(0)
+                    emulator.load_state(saved)
+                    if value in patches and patches[value] != pixels:
+                        raise RuntimeError(f"Native shutter tile {value:02x} inconsistent after reuse.")
+                    patches[value] = pixels
+
+                capture_tile(0x07)
+                capture_tile(0x50)
+                for tick in range(1, 58):
+                    memory[0xffa3] = 0
+                    if read("wPaletteThread_mode") > 0x0e:
+                        write("wPaletteThread_mode", 0)
+                    if tick == 40:
+                        write("wNumEnemies", 0)
+                        for slot in range(0xd080, 0xe000, 0x100):
+                            if memory[1, slot+1] == 0x43:
+                                memory[1, slot] = 0
+                    control(tick, 0x10 if tick <= 31 else 0)
+                    run(("screenTransitionState2", 0), ("updateCamera", 0))
+                    if tick == 25:
+                        if (memory[layout+0x50], memory[collision+0x50]) != (0x7b, 15):
+                            raise RuntimeError("The original west shutter did not close.")
+                        capture_tile(0x50)
+                    if tick == 51:
+                        if any(memory[layout+i] != 0xa0 or memory[collision+i] != 15 for i in (0x07,0x50)):
+                            raise RuntimeError("The original shutter art did not change ahead of solidity.")
+                if any(memory[collision+i] != 0 for i in (0x07,0x50)):
+                    raise RuntimeError("The original doors did not clear solidity after opening.")
+                capture_tile(0x07)
+                packed = b"".join(bytes((tile,)) + pixels for tile, pixels in sorted(patches.items()))
+                print("Native dungeon shutter tiles SHA-256:", sha256(packed).hexdigest())
+                return b"ORSH" + bytes((1, len(patches))) + packed
+
             slots = [slot for slot in range(0xd080, 0xe000, 0x100)
                      if memory[1, slot] and memory[1, slot+1] == 0x43]
             positions = [(memory[1, slot+13], memory[1, slot+11]) for slot in slots]
@@ -618,6 +663,7 @@ def main():
         shutter = capture(rom, symbols, room=0x0c)
         keese, puff = capture(rom, symbols, room=0x0a)
         gels = capture(rom, symbols, room=0x0b)
+        doors = capture(rom, symbols, room=0x0b, capture_doors=True)
         if args.verify_east_route:
             east_art = capture(rom, symbols, room=0x0a, verify_east=True)
             shared_art = shutter[8:8+2*16*16*3] + shutter[8+3*16*16*3:8+3*16*16*3+SIZE*SIZE*4]
@@ -626,7 +672,7 @@ def main():
             print("Native east floor block shares both metatile patches and moving OBJ pixels.")
     args.output.mkdir(parents=True, exist_ok=True)
     for name, content in (("ages-maku-push.orpb", pack), ("ages-maku-push-north.ornp", north),
-                          ("ages-maku-shutter.orgw", shutter), ("ages-keese.orke", keese), ("ages-enemy-defeat.ordp", puff), ("ages-gels.orge", gels)):
+                          ("ages-maku-shutter.orgw", shutter), ("ages-keese.orke", keese), ("ages-enemy-defeat.ordp", puff), ("ages-gels.orge", gels), ("ages-dungeon-shutters.orsh", doors)):
         target = args.output / name
         temporary = target.with_suffix(".tmp")
         temporary.write_bytes(content)

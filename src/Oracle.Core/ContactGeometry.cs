@@ -7,6 +7,9 @@ internal static class ContactGeometry
         => unchecked((byte)((target.Y >> 8) - (source.Y >> 8) + radiusY)) < radiusY * 2 &&
            unchecked((byte)((target.X >> 8) - (source.X >> 8) + radiusX)) < radiusX * 2;
 
+    internal static bool OverlapsHeight(int actorHeight, int otherHeight)
+        => unchecked((byte)(actorHeight - otherHeight + 7)) < 14;
+
     internal static byte AngleToward(WalkingPosition position, WalkingPosition target, ReadOnlySpan<byte> table)
     {
         var y = (target.Y >> 8) - (position.Y >> 8);
