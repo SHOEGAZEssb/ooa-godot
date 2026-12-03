@@ -25,6 +25,19 @@ not playable. Expanding compact source arrays to the machine's live
 16-byte-stride small-room state is a future simulation responsibility.
 Neither runtime nor test invents a fallback for a missing group or pack.
 
+## Where source lives
+
+- `src/Oracle.Core` groups shared code by mechanic: world and transitions,
+  movement, combat, puzzles, items, scripting, dialogue and presentation.
+- `Routes` holds the preview route assemblers. They compose the shared
+  systems; a new room should not introduce a second copy of a mechanic.
+- `Reference` holds readers for ROM evidence where a capture is separate
+  from the rules it proves. Replays consume the evidence; gameplay does not.
+- Godot keeps the layout scene entry point at the project root and groups
+  reusable rendering, development previews and replay drivers separately.
+  The importer separates its source readers from compilation, and the
+  console checks follow the system under test.
+
 ## Shared mechanics and room rules
 
 The ROM is the behavioral reference, not the software architecture. Capture
