@@ -519,10 +519,20 @@ dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --til
 
 The atlas capture also saves reusable collision and terrain properties.
 Run the generic movement preview in any supported base room with both
-files present; it does not yet execute room events or exits:
+files present. The preview scrolls through ordinary edges between loaded
+group-0 rooms of the same tileset; authored and special exits wait for
+their own handlers. It does not yet execute room events:
 
 ```sh
-godot --path src/Oracle.Godot -- --game=seasons --logical-room=0015 --play-room
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0015 --play-room --spawn-tile=30
+```
+
+In that preview, hold Left from the selected start tile to scroll to the
+adjacent room. To check the native map grid and the shared scroll traces:
+
+```sh
+python3 tools/verify_overworld_edges.py /path/to/ages.gbc /path/to/seasons.gbc
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --logical-scroll
 ```
 
 The atlas from Seasons room `0014` also renders `0015` and `0024`

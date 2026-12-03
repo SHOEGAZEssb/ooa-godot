@@ -2,9 +2,9 @@ using Oracle.Core;
 using System.Security.Cryptography;
 
 var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
-if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs" or "--temple-enemy" or "--link-swing" or "--maku-crossing" or "--maku-path" or "--maku-bracelet" or "--maku-road" or "--maku-rupee" or "--maku-push" or "--stalfos" or "--fixed-keese" or "--room-objects" or "--chest-catalog" or "--warp-catalog" or "--dungeon-scripts" or "--room-admission" or "--tileset-atlas")))
+if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs" or "--temple-enemy" or "--link-swing" or "--maku-crossing" or "--maku-path" or "--maku-bracelet" or "--maku-road" or "--maku-rupee" or "--maku-push" or "--stalfos" or "--fixed-keese" or "--room-objects" or "--chest-catalog" or "--warp-catalog" or "--dungeon-scripts" or "--room-admission" or "--tileset-atlas" or "--logical-scroll")))
 {
-    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs] [--temple-enemy] [--link-swing] [--maku-crossing] [--maku-path] [--maku-bracelet] [--maku-road] [--maku-rupee] [--maku-push] [--stalfos] [--fixed-keese] [--room-objects] [--chest-catalog] [--warp-catalog] [--dungeon-scripts] [--room-admission] [--tileset-atlas]");
+    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs] [--temple-enemy] [--link-swing] [--maku-crossing] [--maku-path] [--maku-bracelet] [--maku-road] [--maku-rupee] [--maku-push] [--stalfos] [--fixed-keese] [--room-objects] [--chest-catalog] [--warp-catalog] [--dungeon-scripts] [--room-admission] [--tileset-atlas] [--logical-scroll]");
     return 2;
 }
 
@@ -101,6 +101,9 @@ if (flags.Contains("--maku-road"))
     checks.Add(("Ages sword, Keese recoil and smoke use shared native action and defeat state", () => KeeseChecks.VerifySword(args[0])));
     checks.Add(("The Maku Road north staircase and both doorways match the original route", () => MakuRoadChecks.Verify(args[0], northDoor: true)));
 }
+
+if (flags.Contains("--logical-scroll"))
+    checks.Add(("Catalog-built rooms match the native bidirectional small-room scrolls", () => LogicalRoomScrollChecks.Verify(args[0])));
 
 if (flags.Contains("--tileset-atlas"))
     checks.Add(("Reusable tileset atlases reproduce native room pixels", () => TilesetAtlasChecks.Verify(args[0])));
@@ -1134,18 +1137,18 @@ if (flags.Contains("--temple-crossing"))
         {
             var right = direction == ScreenEdge.Right;
             var start = new WalkingPosition(right ? (ushort)0x9a80 : (ushort)0x0680, 0x3880);
-            Equal(new TempleScrollFrame(right ? (byte)0 : (byte)160, start, 3, 8), TempleScroll.AtTick(start, 0, direction));
+            Equal(new SmallRoomScrollFrame(right ? (byte)0 : (byte)160, start, 3, 8), SmallRoomScroll.AtTick(start, 0, direction));
             using var trace = new MemoryStream();
             using var writer = new BinaryWriter(trace);
-            for (var tick = 1; tick <= TempleScroll.Duration; tick++)
+            for (var tick = 1; tick <= SmallRoomScroll.Duration; tick++)
             {
-                var frame = TempleScroll.AtTick(start, tick, direction);
+                var frame = SmallRoomScroll.AtTick(start, tick, direction);
                 writer.Write(frame.CameraX);
                 writer.Write(frame.Position.Y);
                 writer.Write(frame.Position.X);
                 writer.Write(frame.State);
                 writer.Write(frame.ScrollMode);
-                Equal(tick == TempleScroll.Duration, frame.IsComplete);
+                Equal(tick == SmallRoomScroll.Duration, frame.IsComplete);
             }
 
             CheckTrace(trace, right
@@ -1181,7 +1184,7 @@ if (flags.Contains("--temple-crossing"))
                 ? "a47a5ea63b937d39266be85e384b048e3f4d92fc78249641c00b0689aaefdc02"
                 : "7b8a7ba45252bba1d31597a5bd07ed2c503806a12ea733d9cd7de68b30e29e05");
             Equal<ScreenEdge?>(direction, simulation.Scrolling);
-            for (var tick = 0; tick < TempleScroll.Duration; tick++)
+            for (var tick = 0; tick < SmallRoomScroll.Duration; tick++)
             {
                 Equal(right ? TempleWalk.WestRoom : TempleWalk.EastRoom, simulation.Room);
                 simulation.Tick(tick % 2 == 0 ? DPad.Up : DPad.Down);
@@ -1224,11 +1227,11 @@ if (flags.Contains("--temple-crossing"))
             var start = new WalkingPosition(0x6880, down ? (ushort)0x7900 : (ushort)0x0600);
             using var trace = new MemoryStream();
             using var writer = new BinaryWriter(trace);
-            var duration = TempleScroll.DurationFor(direction);
+            var duration = SmallRoomScroll.DurationFor(direction);
             Equal(39, duration);
             for (var tick = 1; tick <= duration; tick++)
             {
-                var frame = TempleScroll.AtTick(start, tick, direction);
+                var frame = SmallRoomScroll.AtTick(start, tick, direction);
                 writer.Write(unchecked((byte)(frame.CameraY - 16))); // SCY includes the native HUD offset.
                 writer.Write(frame.Position.Y);
                 writer.Write(frame.Position.X);

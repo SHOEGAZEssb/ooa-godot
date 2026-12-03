@@ -3,7 +3,9 @@ using Oracle.Core;
 
 namespace Oracle.Desktop;
 
-/// <summary>Movement probe assembled from a logical layout, atlas, and metatile properties.</summary>
+internal sealed record LogicalRoomVisual(LogicalRoomGround Ground, RoomLayout Layout, Texture2D Background);
+
+/// <summary>Movement and scroll probe assembled from logical layouts, atlases, and metatile properties.</summary>
 public partial class LogicalRoomWalkPreview : Node2D
 {
     private static readonly (StringName Action, DPad Button)[] Directions =
@@ -12,31 +14,20 @@ public partial class LogicalRoomWalkPreview : Node2D
     ];
 
     private Game _game;
-    private LayoutAddress _logical;
-    private bool _outdoors;
-    private GroundWalking _walking = null!;
-    private RoomCollision _collision = null!;
-    private RoomTerrain _terrain = null!;
-    private WalkingPosition _position;
+    private LogicalRoomWalk _walk = null!;
+    private Func<LayoutAddress, LogicalRoomVisual?> _admit = null!;
     private RoomCamera _camera;
     private LinkWalkPose _pose = null!;
     private Texture2D[,] _link = null!;
-    private Texture2D _background = null!;
     private bool _moved;
 
-    internal void Initialize(Game game, LayoutAddress logical, RoomTilesetSelection selection, RoomLayout layout,
-        Texture2D background, MetatileProperties tiles, GroundWalking walking, LinkWalkSprite link)
+    internal void Initialize(Game game, LogicalRoomVisual initial, Func<LayoutAddress, LogicalRoomVisual?> admit,
+        GroundWalking walking, OverworldEdges edges, WarpCatalog warps, LinkWalkSprite link, byte? spawnTile)
     {
-        if ((selection.Tileset.Flags & 0x20) != 0 || (game == Game.Ages && (selection.Tileset.Flags & 0x40) != 0))
-            throw new InvalidOperationException("This ground-walking preview does not run sidescrolling or underwater rooms.");
-        var large = logical.Group >= 4;
-        if (layout.IsLarge != large)
-            throw new InvalidOperationException("This preview requires a layout matching the native logical room size.");
-        (_game, _logical, _walking, _background) = (game, logical, walking, background);
-        _outdoors = (selection.Tileset.Flags & 1) != 0;
-        (_collision, _terrain) = tiles.Compose(layout, large);
-        _position = FindStart(layout);
-        _camera = RoomCamera.CenterAt(_position, _background.GetWidth(), _background.GetHeight());
+        (_game, _admit) = (game, admit);
+        var position = spawnTile is byte tile ? PositionAt(initial, tile) : FindStart(initial);
+        _walk = new(walking, edges, warps, address => admit(address)?.Ground, initial.Ground, position);
+        _camera = RoomCamera.CenterAt(position, initial.Background.GetWidth(), initial.Background.GetHeight());
         _link = new Texture2D[4, link.FrameCount];
         for (var direction = 0; direction < 4; direction++)
         for (var frame = 0; frame < link.FrameCount; frame++)
@@ -46,21 +37,29 @@ public partial class LogicalRoomWalkPreview : Node2D
             _link[direction, frame] = ImageTexture.CreateFromImage(image);
         }
         _pose = new LinkWalkPose(link, 2);
-        GD.Print($"LOGICAL_ROOM_WALK_OK {game} {logical} x={_position.X:x4} y={_position.Y:x4}");
+        GD.Print($"LOGICAL_ROOM_WALK_OK {game} {initial.Ground.Address} x={position.X:x4} y={position.Y:x4}");
     }
 
-    private WalkingPosition FindStart(RoomLayout layout)
+    private static WalkingPosition PositionAt(LogicalRoomVisual room, byte tile)
     {
-        var centerX = layout.Width / 2;
-        var centerY = layout.Height / 2;
+        if ((tile & 15) >= room.Layout.Width || (tile >> 4) >= room.Layout.Height ||
+            room.Ground.Collision.Tiles[tile] != 0 || room.Ground.Terrain.Types[tile] != 0)
+            throw new ArgumentException("The selected start tile must be ordinary walkable ground.");
+        return new((ushort)(((tile & 15) * 16 + 8) << 8), (ushort)(((tile >> 4) * 16 + 8) << 8));
+    }
+
+    private static WalkingPosition FindStart(LogicalRoomVisual room)
+    {
+        var centerX = room.Layout.Width / 2;
+        var centerY = room.Layout.Height / 2;
         var best = int.MaxValue;
         var start = default(WalkingPosition);
-        for (var y = 1; y < layout.Height - 1; y++)
-        for (var x = 1; x < layout.Width - 1; x++)
+        for (var y = 1; y < room.Layout.Height - 1; y++)
+        for (var x = 1; x < room.Layout.Width - 1; x++)
         {
             var tile = y * 16 + x;
             var distance = Math.Abs(centerX - x) + Math.Abs(centerY - y);
-            if (distance >= best || _collision.Tiles[tile] != 0 || _terrain.Types[tile] != 0)
+            if (distance >= best || room.Ground.Collision.Tiles[tile] != 0 || room.Ground.Terrain.Types[tile] != 0)
                 continue;
             best = distance;
             start = new((ushort)((x * 16 + 8) << 8), (ushort)((y * 16 + 8) << 8));
@@ -74,34 +73,61 @@ public partial class LogicalRoomWalkPreview : Node2D
         foreach (var (action, mask) in Directions)
             if (Input.IsActionPressed(action))
                 buttons |= mask;
-        var angle = _walking.AngleFor(buttons);
-        var move = _walking.MoveInRoom(_logical.Index, _logical.Group >= 4, _outdoors, _collision.Tiles,
-            _position, angle, out var walls, _terrain);
-        if (move.Request is null && move.Position != _position)
+        var room = _walk.Room.Address;
+        var position = _walk.Position;
+        var alreadyScrolling = _walk.Scrolling is not null;
+        _walk.Tick(buttons);
+        if (!alreadyScrolling && _walk.Scrolling is { } direction)
+            GD.Print($"LOGICAL_ROOM_SCROLL {_game} {room} → {_walk.Destination} {direction}");
+        if (room != _walk.Room.Address)
+            GD.Print($"LOGICAL_ROOM_ARRIVED {_game} {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
+        if (!_moved && _walk.Position != position)
         {
-            _position = move.Position;
-            if (!_moved)
-            {
-                _moved = true;
-                GD.Print($"LOGICAL_ROOM_MOVE_OK {_game} {_logical} x={_position.X:x4} y={_position.Y:x4}");
-            }
+            _moved = true;
+            GD.Print($"LOGICAL_ROOM_MOVE_OK {_game} {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
         }
-        _pose.Tick(angle, false, buttons, walls);
-        _camera = _camera.Follow(_position, _background.GetWidth(), _background.GetHeight());
+
+        _pose.Tick(_walk.PoseAngle, alreadyScrolling, buttons, _walk.AdjacentWalls);
+        if (_walk.Scrolling is null && _admit(_walk.Room.Address) is { } current)
+            _camera = _camera.Follow(_walk.Position, current.Background.GetWidth(), current.Background.GetHeight());
         QueueRedraw();
     }
 
     public override void _Draw()
     {
+        if (_walk is null || _admit(_walk.Room.Address) is not { } current)
+            return;
         var view = new Rect2(0, 0, RoomBackground.Width, RoomBackground.Height);
         var camera = new Vector2(_camera.X, _camera.Y);
-        DrawTextureRectRegion(_background, view, new Rect2(camera, view.Size));
+        var sourceOrigin = Vector2.Zero;
+        if (_walk.Scrolling is { } scroll && _walk.Destination is { } destination && _admit(destination) is { } target)
+        {
+            var offset = scroll switch
+            {
+                ScreenEdge.Up => new Vector2(0, -RoomBackground.Height),
+                ScreenEdge.Right => new Vector2(RoomBackground.Width, 0),
+                ScreenEdge.Down => new Vector2(0, RoomBackground.Height),
+                ScreenEdge.Left => new Vector2(-RoomBackground.Width, 0),
+                _ => Vector2.Zero,
+            };
+            sourceOrigin = new(-Math.Min(0, offset.X), -Math.Min(0, offset.Y));
+            camera = new(_walk.ScrollFrame.CameraX, _walk.ScrollFrame.CameraY);
+            DrawClipped(target.Background, sourceOrigin + offset - camera);
+        }
+
+        DrawClipped(current.Background, sourceOrigin - camera);
         var sprite = _link[_pose.Direction, _pose.Frame];
-        var at = new Vector2(_position.X >> 8, _position.Y >> 8) - camera - sprite.GetSize() / 2;
-        var clip = view.Intersection(new Rect2(at, sprite.GetSize()));
-        if (clip.HasArea())
-            DrawTextureRectRegion(sprite, clip, new Rect2(clip.Position - at, clip.Size));
-        DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_logical} • shared room walk", fontSize: 12);
+        var (x, y) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
+        var position = new Vector2(x, y);
+        DrawClipped(sprite, sourceOrigin + position - camera - sprite.GetSize() / 2);
+        DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
         DrawString(ThemeDB.FallbackFont, new Vector2(0, view.Size.Y + 15), "Arrow keys / D-pad • movement preview", fontSize: 10);
+
+        void DrawClipped(Texture2D texture, Vector2 at)
+        {
+            var clip = view.Intersection(new Rect2(at, texture.GetSize()));
+            if (clip.HasArea())
+                DrawTextureRectRegion(texture, clip, new Rect2(clip.Position - at, clip.Size));
+        }
     }
 }

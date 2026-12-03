@@ -10,7 +10,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
     public const byte EastRoom = 0x15;
     public const byte SouthRoom = 0x24;
     private static readonly WalkingPosition Start = new(0x9680, 0x3880);
-    private TempleScrollFrame _frame;
+    private SmallRoomScrollFrame _frame;
     private ScreenEdge? _scroll;
     private WalkingPosition _scrollStart;
     private int _scrollTick;
@@ -35,8 +35,8 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
     public int CompletedCrossings { get; private set; }
     public int CameraX => _scroll is null ? Origin(Room).X : _frame.CameraX;
     public int CameraY => _scroll is null ? Origin(Room).Y : _frame.CameraY;
-    public int WorldX => Origin(Room).X + (unchecked((short)Position.X) >> 8);
-    public int WorldY => Origin(Room).Y + (unchecked((short)Position.Y) >> 8);
+    public int WorldX => Origin(Room).X + SmallRoomScroll.PixelPosition(Position, _scroll).X;
+    public int WorldY => Origin(Room).Y + SmallRoomScroll.PixelPosition(Position, _scroll).Y;
 
     public static (int X, int Y) Origin(byte room) => room switch
     {
@@ -100,7 +100,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
             Facing = LinkWalkPose.FacingFromAngle(Facing, PoseAngle);
         if (_scroll is { } direction)
         {
-            _frame = TempleScroll.AtTick(_scrollStart, ++_scrollTick, direction);
+            _frame = SmallRoomScroll.AtTick(_scrollStart, ++_scrollTick, direction);
             Position = _frame.Position;
             if (_frame.IsComplete)
             {
@@ -167,7 +167,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
             return;
 
         var destination = destinationData.Tiles;
-        var landing = TempleScroll.AtTick(Position, TempleScroll.DurationFor(request), request).Position;
+        var landing = SmallRoomScroll.AtTick(Position, SmallRoomScroll.DurationFor(request), request).Position;
         if (!GroundWalking.IsOrdinaryGround(landing, destination))
             return;
 
@@ -180,6 +180,6 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
         _scroll = request;
         _scrollTick = 0;
         _scrollStart = Position;
-        _frame = TempleScroll.AtTick(_scrollStart, 0, request);
+        _frame = SmallRoomScroll.AtTick(_scrollStart, 0, request);
     }
 }

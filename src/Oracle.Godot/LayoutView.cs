@@ -705,6 +705,14 @@ public partial class LayoutView : Node2D
             var logical = Option(args, "--logical-room=");
             var walkLogical = args.Contains("--play-room");
             var assembled = walkLogical || args.Contains("--atlas");
+            byte? spawnTile = null;
+            if (Option(args, "--spawn-tile=") is { } tile)
+            {
+                if (!walkLogical || tile.Length != 2 || !byte.TryParse(tile, NumberStyles.AllowHexSpecifier,
+                        CultureInfo.InvariantCulture, out var value))
+                    throw new ArgumentException("Use --spawn-tile=YX (hex) with --play-room.");
+                spawnTile = value;
+            }
             if (assembled && logical is null)
                 throw new ArgumentException("A tileset atlas or playable room requires --logical-room.");
             var physical = Option(args, "--room=");
@@ -725,6 +733,25 @@ public partial class LayoutView : Node2D
                         : tilesets.SeasonsRoom(_address.Group, _address.Index, ParseSeason(Option(args, "--season=")));
                     _address = selection.Layout;
                     GD.Print($"LOGICAL_ROOM_OK {_game} {logical} layout={_address} mapping=${selection.Tileset.Mapping:x2}");
+                    if (walkLogical)
+                    {
+                        using var walk = OpenPack(gameName, "orwk");
+                        using var link = OpenPack(gameName, "orlw");
+                        using var warps = OpenPack(gameName, "orwp");
+                        using var edges = OpenPack(gameName, "orst");
+                        var assets = new LogicalRoomAssets(_game, pack, tilesets,
+                            (name, extension) => TryOpenPack($"{gameName}-{name}", extension),
+                            ParseSeason(Option(args, "--season=")), args.Contains("--layout-swap"), _logicalAddress.Value);
+                        var initial = assets.Admit(_logicalAddress.Value)
+                            ?? throw new InvalidOperationException("The selected room is unsupported or lacks its native atlas and property packs.");
+                        var play = new LogicalRoomWalkPreview { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
+                        play.Initialize(_game, initial, assets.Admit, GroundWalking.Read(walk, _game),
+                            OverworldEdges.Read(edges, _game), WarpCatalog.Read(warps, _game), LinkWalkSprite.Read(link, _game), spawnTile);
+                        AddChild(play);
+                        if (args.Contains("--check"))
+                            GetTree().Quit();
+                        return;
+                    }
                     if (assembled)
                     {
                         var layout = pack.Get(_address);
@@ -737,19 +764,6 @@ public partial class LayoutView : Node2D
                         _assembledBackground = true;
                         TextureFilter = TextureFilterEnum.Nearest;
                         GD.Print($"TILESET_ATLAS_OK {_game} layout={_address} key={key} {Convert.ToHexString(SHA256.HashData(pixels)).ToLowerInvariant()}");
-                        if (walkLogical)
-                        {
-                            using var properties = OpenPack($"{gameName}-metatiles-{MetatileProperties.Key(selection)}", "ormt");
-                            using var walk = OpenPack(gameName, "orwk");
-                            using var link = OpenPack(gameName, "orlw");
-                            var play = new LogicalRoomWalkPreview { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
-                            play.Initialize(_game, _logicalAddress!.Value, selection, layout, _background,
-                                MetatileProperties.Read(properties, _game, selection), GroundWalking.Read(walk, _game), LinkWalkSprite.Read(link, _game));
-                            AddChild(play);
-                            if (args.Contains("--check"))
-                                GetTree().Quit();
-                            return;
-                        }
                     }
                 }
             }
@@ -852,12 +866,16 @@ public partial class LayoutView : Node2D
     }
 
     private static MemoryStream OpenPack(string name, string extension)
+        => TryOpenPack(name, extension) ?? throw new IOException($"Could not open res://assets/oracle/{name}.{extension}. Run the source importer first.");
+
+    private static MemoryStream? TryOpenPack(string name, string extension)
     {
         var path = $"res://assets/oracle/{name}.{extension}";
+        if (!Godot.FileAccess.FileExists(path))
+            return null;
         using var file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Read);
         if (file is null)
-            throw new IOException($"Could not open {path}. Run the source importer first.");
-
+            throw new IOException($"Could not read {path}.");
         return new MemoryStream(file.GetBuffer((long)file.GetLength()), writable: false);
     }
 
