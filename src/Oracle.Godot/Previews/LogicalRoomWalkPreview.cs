@@ -58,6 +58,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         GD.Print($"LOGICAL_ROOM_WALK_OK {game} {initial.Ground.Address} x={position.X:x4} y={position.Y:x4}");
     }
 
+    internal void EnableDungeonFloors(DungeonLayoutCatalog floors) => _walk.EnableDungeonFloors(floors);
+
     internal void EnableTileDoorways(WarpSurfaces surfaces)
         => _walk.EnableTileDoorways(surfaces, room =>
         {
@@ -239,7 +241,9 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (room != _walk.Room.Address)
         {
             GD.Print($"LOGICAL_ROOM_ARRIVED {_game} {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
-            if (enteringDoorway && _admit(_walk.Room.Address) is { } entered)
+            if (alreadyScrolling && _walk.LargeScrollFrame is { IsComplete: true } landing)
+                _camera = landing.Camera;
+            else if (enteringDoorway && _admit(_walk.Room.Address) is { } entered)
                 _camera = RoomCamera.CenterAt(_walk.Position, entered.Background.GetWidth(), entered.Background.GetHeight());
         }
         if (_walk.TileRevision != _tileRevision || room != _walk.Room.Address)
@@ -279,16 +283,23 @@ public partial class LogicalRoomWalkPreview : Node2D
         var sourceOrigin = Vector2.Zero;
         if (_walk.Scrolling is { } scroll && _walk.Destination is { } destination && _admit(destination) is { } target)
         {
+            var width = current.Background.GetWidth();
+            var height = current.Background.GetHeight();
             var offset = scroll switch
             {
-                ScreenEdge.Up => new Vector2(0, -RoomBackground.Height),
-                ScreenEdge.Right => new Vector2(RoomBackground.Width, 0),
-                ScreenEdge.Down => new Vector2(0, RoomBackground.Height),
-                ScreenEdge.Left => new Vector2(-RoomBackground.Width, 0),
+                ScreenEdge.Up => new Vector2(0, -height),
+                ScreenEdge.Right => new Vector2(width, 0),
+                ScreenEdge.Down => new Vector2(0, height),
+                ScreenEdge.Left => new Vector2(-width, 0),
                 _ => Vector2.Zero,
             };
-            sourceOrigin = new(-Math.Min(0, offset.X), -Math.Min(0, offset.Y));
-            camera = new(_walk.ScrollFrame.CameraX, _walk.ScrollFrame.CameraY);
+            if (_walk.LargeScrollFrame is { } large)
+                camera = new(large.Camera.X, large.Camera.Y);
+            else
+            {
+                sourceOrigin = new(-Math.Min(0, offset.X), -Math.Min(0, offset.Y));
+                camera = new(_walk.ScrollFrame.CameraX, _walk.ScrollFrame.CameraY);
+            }
             DrawClipped(target.Background, sourceOrigin + offset - camera);
         }
 

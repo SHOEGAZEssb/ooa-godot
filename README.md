@@ -583,6 +583,25 @@ The atlas from Seasons room `0014` also renders `0015` and `0024`
 without separate room bitmaps. Room-specific graphics and animations
 remain separate from base tileset composition.
 
+Inside dungeons, the same room runner uses the imported 8×8 floor
+grids, not consecutive room numbers. It handles ordinary same-floor,
+same-tileset scrolls. These fixtures exercise both axes and both return
+directions:
+
+```sh
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0402 0403
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 056f 0570
+python3 tools/verify_dungeon_layouts.py /path/to/ages.gbc /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tools/verify_dungeon_scrolls.py /path/to/ages.gbc /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0402 --play-room --spawn-tile=97
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=056f --play-room --spawn-tile=6d
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --logical-dungeon-scroll
+```
+
+Hold Down then Up in Ages, or Right then Left in Seasons. This covers
+scrolling, not every room interaction. Ambiguous floor positions,
+special map scripts, and mixed-tileset transitions are still excluded.
+
 The common dungeon key-drop and chest-reveal scripts are compiled from the
 original ROMs into the shared scene interpreter. They use the room object
 catalog for where they run, not room-specific classes. To verify their

@@ -14,6 +14,9 @@ public sealed class DungeonFloor
         _rooms = rooms.ToArray();
     }
 
+    public ReadOnlySpan<byte> Rooms => _rooms;
+    internal int Occurrences(byte room) => Rooms.Count(room);
+
     /// <summary>Resolve a room's neighbor by floor position, not by room number.</summary>
     public byte? Neighbor(byte room, ScreenEdge direction)
     {

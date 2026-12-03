@@ -19,7 +19,8 @@ try
         var rom = PinnedRom.Read(args[index + 2], game);
         var warps = CompiledWarps.Import(rom, game);
         var tilesets = CompiledRoomTilesets.Import(rom, game);
-        return (game, Entrance: CompiledEntranceData.Import(rom, game, warps, tilesets), Warps: warps, MapEdges: CompiledMapTransitions.Import(rom, game), Tilesets: tilesets, WarpSurfaces: CompiledWarpSurfaces.Import(rom, game), Scripts: CompiledDungeonScripts.Import(rom, game), Objects: CompiledRoomObjects.Import(rom, game),
+        var dungeonLayouts = CompiledDungeonLayouts.Import(rom, game);
+        return (game, Entrance: CompiledEntranceData.Import(rom, game, warps, tilesets, dungeonLayouts), Warps: warps, MapEdges: CompiledMapTransitions.Import(rom, game), Tilesets: tilesets, DungeonLayouts: dungeonLayouts, WarpSurfaces: CompiledWarpSurfaces.Import(rom, game), Scripts: CompiledDungeonScripts.Import(rom, game), Objects: CompiledRoomObjects.Import(rom, game),
             Surfaces: CompiledEnemySpawnSurfaces.Import(rom, game), Walking: CompiledWalkingData.Import(rom, game), Actors: CompiledWalkingData.ImportActorMotion(rom, game));
     }).ToArray();
     Directory.CreateDirectory(destination);
@@ -30,7 +31,7 @@ try
         Console.WriteLine($"{pack.Game}: {pack.Count} physical layouts -> {path}");
     }
 
-    foreach (var (game, entrance, warps, mapEdges, tilesets, warpSurfaces, scripts, objects, surfaces, walking, actors) in native)
+    foreach (var (game, entrance, warps, mapEdges, tilesets, dungeonLayouts, warpSurfaces, scripts, objects, surfaces, walking, actors) in native)
     {
         var path = Path.Combine(destination, game.ToString().ToLowerInvariant());
         WriteAtomically(path + ".orad", entrance.Write);
@@ -39,6 +40,7 @@ try
         WriteAtomically(path + ".orws", warpSurfaces.Write);
         WriteAtomically(path + ".orst", mapEdges.Write);
         WriteAtomically(path + ".orat", tilesets.Write);
+        WriteAtomically(path + ".ordl", dungeonLayouts.Write);
         WriteAtomically(path + ".orsc", scripts.Write);
         WriteAtomically(path + ".orsp", surfaces.Write);
         WriteAtomically(path + ".orwk", stream => stream.Write(walking));

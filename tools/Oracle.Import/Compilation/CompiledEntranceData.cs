@@ -5,7 +5,8 @@ namespace Oracle.Import;
 
 internal static class CompiledEntranceData
 {
-    internal static RoomEntryCatalog Import(byte[] rom, Game game, WarpCatalog warps, RoomTilesetCatalog roomTilesets)
+    internal static RoomEntryCatalog Import(byte[] rom, Game game, WarpCatalog warps, RoomTilesetCatalog roomTilesets,
+        DungeonLayoutCatalog dungeonLayouts)
     {
         var treasureData = new CompiledTreasureData(rom, game);
         var chests = treasureData.ReadChests();
@@ -254,8 +255,10 @@ internal static class CompiledEntranceData
             var normal = Assigned(0, 0x38);
             var swapped = Assigned(2, 0x38);
             var floors = new byte[2 * DungeonFloor.CellCount];
-            rom.AsSpan(0x4fce, DungeonFloor.CellCount).CopyTo(floors);
-            rom.AsSpan(0x500e, DungeonFloor.CellCount).CopyTo(floors.AsSpan(DungeonFloor.CellCount));
+            var presentMaku = dungeonLayouts.Floor(0x09, 0) ?? throw new InvalidDataException("Ages: missing present Maku Road floor.");
+            var pastMaku = dungeonLayouts.Floor(0x0d, 0) ?? throw new InvalidDataException("Ages: missing past Maku Road floor.");
+            presentMaku.Rooms.CopyTo(floors);
+            pastMaku.Rooms.CopyTo(floors.AsSpan(DungeonFloor.CellCount));
             // The original room's trigger supplies the block coordinate;
             // its shutter interaction supplies the door tile. Read the
             // block's direction and replacements from the original tables.

@@ -753,6 +753,9 @@ public partial class LayoutView : Node2D
                         var play = new LogicalRoomWalkPreview { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                         play.Initialize(_game, initial, assets.Admit, GroundWalking.Read(walk, _game),
                             OverworldEdges.Read(edges, _game), WarpCatalog.Read(warps, _game), LinkWalkSprite.Read(link, _game), spawnTile);
+                        using var dungeonFloors = TryOpenPack(gameName, "ordl");
+                        if (dungeonFloors is not null)
+                            play.EnableDungeonFloors(DungeonLayoutCatalog.Read(dungeonFloors, _game));
                         using var warpTiles = TryOpenPack(gameName, "orws");
                         if (warpTiles is not null)
                             play.EnableTileDoorways(WarpSurfaces.Read(warpTiles, _game));
