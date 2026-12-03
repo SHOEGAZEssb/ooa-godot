@@ -1,0 +1,78 @@
+using Oracle.Core;
+using System.Security.Cryptography;
+
+internal static class LogicalContactChecks
+{
+    internal static void Verify(string directory)
+    {
+        VerifyGame(Game.Seasons, roomId: 4, isolated: true);
+        VerifyGame(Game.Ages, roomId: 0x0a, isolated: false);
+
+        void VerifyGame(Game game, byte roomId, bool isolated)
+        {
+            var name = game.ToString().ToLowerInvariant();
+            Stream Open(string suffix) => File.OpenRead(Path.Combine(directory, name + suffix));
+            var roomAddress = new LayoutAddress(4, roomId);
+            using var tilesetBytes = Open(".orat");
+            var tilesets = RoomTilesetCatalog.Read(tilesetBytes, game);
+            var selection = game == Game.Seasons ? tilesets.SeasonsRoom(4, roomId, Season.Spring) : tilesets.AgesRoom(4, roomId);
+            using var layoutBytes = Open(".orly");
+            var layout = LayoutPack.Read(layoutBytes, game).Get(selection.Layout);
+            using var propertyBytes = Open($"-metatiles-{MetatileProperties.Key(selection)}.ormt");
+            var (collision, terrain) = MetatileProperties.Read(propertyBytes, game, selection).Compose(layout, true);
+            using var walkBytes = Open(".orwk");
+            var walking = GroundWalking.Read(walkBytes, game);
+            using var actorBytes = Open(".orfl");
+            var motion = ActorMotion.Read(actorBytes, game);
+            using var objectBytes = Open(".orob");
+            var objects = RoomObjectCatalog.Read(objectBytes, game);
+            using var edgeBytes = Open(".orst");
+            var edges = OverworldEdges.Read(edgeBytes, game);
+            using var warpBytes = Open(".orwp");
+            var warps = WarpCatalog.Read(warpBytes, game);
+            using var keese = Open(game == Game.Seasons ? "-first-sword.orfk" : "-keese.orke");
+            var seasons = game == Game.Seasons ? FixedKeeseCapture.Read(keese) : null;
+            var body = seasons?.Contact ?? KeeseArtwork.Read(keese).Contact;
+            if (body != new BodyContact(4, 6, 0xfc, 0x22, 0x0f))
+                throw new InvalidDataException("Unexpected original Keese body collision response.");
+
+            var room = new LogicalRoomGround(roomAddress, selection.Tileset, collision, terrain);
+            for (var trial = 0; trial < 2; trial++)
+            {
+                var x = (game == Game.Seasons ? 0x5080 : 0x9080) + trial * 0x400;
+                var y = game == Game.Seasons ? 0x1880 : 0x4880;
+                var walk = new LogicalRoomWalk(walking, edges, warps, _ => null, room, new((ushort)x, (ushort)y));
+                var source = objects.Select(4, roomId).ToArray();
+                var records = isolated
+                    ? source.Where(record => record.Kind == RoomObjectKind.FixedEnemy).Skip(2).Take(1).ToArray()
+                    : source;
+                walk.EnableEnemies((ground, incoming) => RoomEnemyActors.Admit(ground.Address, records,
+                    motion, ground.Collision, new OracleRandom(0x715a), incoming), body, ScreenEdge.Up);
+                // The native proof starts its first contact pass with an initialized flock.
+                walk.Enemies!.Tick(0);
+                using var data = new MemoryStream();
+                using var writer = new BinaryWriter(data);
+                for (var tick = 0; tick < 18; tick++)
+                {
+                    walk.Tick(DPad.None);
+                    writer.Write(walk.Position.Y);
+                    writer.Write(walk.Position.X);
+                    writer.Write((byte)walk.Vitality.Health);
+                    writer.Write(walk.Vitality.PendingDamage);
+                    writer.Write((byte)walk.Vitality.Invulnerability);
+                    writer.Write(walk.Vitality.KnockbackAngle);
+                    writer.Write((byte)walk.Vitality.Knockback);
+                }
+
+                var actual = data.ToArray();
+                var hash = Convert.ToHexString(SHA256.HashData(actual)).ToLowerInvariant();
+                var matches = seasons is not null
+                    ? seasons.ContactTrace.AsSpan(trial * 18 * 9, 18 * 9).SequenceEqual(actual)
+                    : hash == (trial == 0 ? "5f97941797306d4868ae201dd7b6ca40611a38e382fa38fa0d481f190b844f35"
+                        : "d502bfcbf1f27d95b5d2e889895ac3b80085e2ee60347ff8a464318c2234bad9");
+                if (!matches)
+                    throw new InvalidDataException($"{game} Keese contact trial {trial} diverged: {hash}.");
+            }
+        }
+    }
+}

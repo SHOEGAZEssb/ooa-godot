@@ -755,9 +755,13 @@ public partial class LayoutView : Node2D
                             using var objects = OpenPack(gameName, "orob");
                             using var motion = OpenPack(gameName, "orfl");
                             using var keese = _game == Game.Ages ? OpenPack("ages-keese", "orke") : OpenPack("seasons-first-sword", "orfk");
-                            var poses = _game == Game.Ages ? KeeseArtwork.Read(keese).Poses : FixedKeeseCapture.Read(keese).Poses;
+                            var (poses, body) = _game == Game.Ages
+                                ? AgesActors(KeeseArtwork.Read(keese)) : SeasonsActors(FixedKeeseCapture.Read(keese));
                             var mode = _game == Game.Ages ? (byte)0 : (byte)ParseSeason(Option(args, "--season="));
-                            play.EnableImportedActors(RoomObjectCatalog.Read(objects, _game), ActorMotion.Read(motion, _game), poses, mode);
+                            play.EnableImportedActors(RoomObjectCatalog.Read(objects, _game), ActorMotion.Read(motion, _game), poses, body, mode);
+
+                            static (byte[][], BodyContact) AgesActors(KeeseArtwork capture) => (capture.Poses, capture.Contact);
+                            static (byte[][], BodyContact) SeasonsActors(FixedKeeseCapture capture) => (capture.Poses, capture.Contact);
                         }
                         AddChild(play);
                         if (args.Contains("--check"))

@@ -539,7 +539,10 @@ godot --path src/Oracle.Godot -- --game=ages --logical-room=040a --play-room --r
 ```
 
 This preview uses the existing Keese proof packs for sprite artwork;
-unsupported mixed encounters and combat are not enabled.
+unsupported mixed encounters are not enabled. Supported Keese collisions
+can damage and recoil Link. To start next to a Keese in the Seasons test
+room, use `--spawn-tile=15`. Sword combat and death/restart are not part
+of this preview.
 
 In that preview, hold Left from the selected start tile to scroll to the
 adjacent room. To check the native map grid and the shared scroll traces:

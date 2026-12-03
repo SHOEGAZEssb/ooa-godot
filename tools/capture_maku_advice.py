@@ -286,6 +286,7 @@ def capture(rom, symbols, scene, return_only=False):
         seed = bytes((0x5a, 0x71))
         memory[rng:rng + 2] = seed
         trace, poses = bytearray(), []
+        contact_start = BytesIO()
         for tick in range(400):
             write("wFrameCounter", tick & 255)
             run(("updateEnemies", 0))
@@ -294,6 +295,8 @@ def capture(rom, symbols, scene, return_only=False):
                 trace.extend(memory[1, slot + 10:slot + 14])
                 trace.extend(memory[1, slot + i] for i in (4, 6, 9))
                 trace.extend(({0xdf: 0, 0x03: 1}[memory[1, slot + 0x1e]], memory[1, slot + 0x20]))
+            if tick == 0:
+                emulator.save_state(contact_start)
             if tick in (0, 32):
                 snapshot = BytesIO()
                 emulator.save_state(snapshot)
@@ -304,7 +307,41 @@ def capture(rom, symbols, scene, return_only=False):
                 emulator.load_state(snapshot)
         art = b"".join(poses)
         print("Native fixed Keese:", sha256(trace).hexdigest(), sha256(art).hexdigest())
-        return b"ORFK\x01" + seed + bytes((len(slots),)) + struct.pack("<H", len(trace) // (2 + 9 * len(slots))) + art + trace
+        # Prove body contact with one naturally placed, resting actor. Keep
+        # Link just inside/outside the native horizontal contact boundary.
+        bank, response = labels["applyDamageToLink@damageTypeTable"]
+        profile = bytes(memory[1, slots[2] + 0x26:slots[2] + 0x29]) + bytes(memory[bank, response + 5:response + 7])
+        contact = bytearray()
+        for x in (0x50, 0x54):
+            contact_start.seek(0)
+            emulator.load_state(contact_start)
+            for slot in slots:
+                if slot != slots[2]:
+                    memory[1, slot:slot + 0x40] = [0] * 0x40
+            write("wNumEnemies", 1)
+            write("wLinkHealth", 12)
+            write("wLinkMaxHealth", 12)
+            write("wActiveRing", 0xff)
+            write("wLinkObjectIndex", LINK >> 8)
+            memory[1, LINK] = 1
+            memory[1, LINK+4:LINK+6] = [1, 0]
+            memory[1, LINK+8] = 3
+            memory[1, LINK+10:LINK+14] = [0x80, 0x18, 0x80, x]
+            memory[1, LINK+0x24] = 0x80
+            memory[1, LINK+0x26:LINK+0x28] = [6, 6]
+            for tick in range(18):
+                write("wFrameCounter", tick)
+                write("wKeysPressed", 0)
+                run(("updateSpecialObjects", 0), ("updateEnemies", 0), ("updateInteractions", 0),
+                    ("updateParts", 0), ("loadLinkAndCompanionAnimationFrame", 0),
+                    ("updateChangedTileQueue", 0), ("checkEnemyAndPartCollisionsIfTextInactive", 0))
+                link = bytes(memory[1, LINK:LINK+0x40])
+                contact.extend(link[10:14] + bytes((memory[labels["wLinkHealth"][1]], link[0x25])) + link[0x2b:0x2e])
+        print("Native Seasons Keese contact:", profile.hex(), sha256(contact).hexdigest(),
+              "hit", contact[:9].hex(), "miss", contact[18*9:19*9].hex())
+        return (b"ORFK\x02" + seed + bytes((len(slots),)) + struct.pack("<H", len(trace) // (2 + 9 * len(slots))) +
+                art + trace + profile + contact)
+
 
     def sword_return_presentation():
         # This runs from the original awarded sword, after the real textbox pack

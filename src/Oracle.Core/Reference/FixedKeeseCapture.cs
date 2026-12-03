@@ -1,12 +1,12 @@
 namespace Oracle.Core;
 
 /// <summary>Native fixed-position Keese poses and a deterministic room trace.</summary>
-public sealed record FixedKeeseCapture(ushort Seed, int Count, int Frames, byte[][] Poses, byte[] Trace)
+public sealed record FixedKeeseCapture(ushort Seed, int Count, int Frames, byte[][] Poses, byte[] Trace, BodyContact Contact, byte[] ContactTrace)
 {
     public static FixedKeeseCapture Read(Stream source)
     {
         using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
-        if (!ReadBytes(5).AsSpan().SequenceEqual("ORFK\u0001"u8))
+        if (!ReadBytes(5).AsSpan().SequenceEqual("ORFK\u0002"u8))
             throw new InvalidDataException("Invalid fixed Keese capture.");
         var seed = reader.ReadUInt16();
         var count = reader.ReadByte();
@@ -16,9 +16,12 @@ public sealed record FixedKeeseCapture(ushort Seed, int Count, int Frames, byte[
         const int rgbaBytes = KeeseArtwork.Size * KeeseArtwork.Size * 4;
         var poses = new[] { ReadBytes(rgbaBytes), ReadBytes(rgbaBytes) };
         var trace = ReadBytes(frames * (2 + 9 * count));
+        var profile = ReadBytes(5);
+        var contact = new BodyContact(profile[0], profile[1], profile[2], profile[3], profile[4]);
+        var contactTrace = ReadBytes(2 * 18 * 9);
         if (source.ReadByte() != -1)
             throw new InvalidDataException("Unexpected fixed Keese capture data.");
-        return new(seed, count, frames, poses, trace);
+        return new(seed, count, frames, poses, trace, contact, contactTrace);
 
         byte[] ReadBytes(int size)
         {

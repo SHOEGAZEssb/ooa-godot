@@ -20,13 +20,9 @@ public partial class LogicalRoomWalkPreview : Node2D
     private LinkWalkPose _pose = null!;
     private Texture2D[,] _link = null!;
     private bool _moved;
-    private RoomObjectCatalog? _objects;
-    private ActorMotion? _actors;
     private readonly OracleRandom _roomRandom = new(0x715a);
     private Texture2D[] _keesePoses = [];
-    private RoomEnemyActors? _enemies;
-    private int _frame;
-    private byte _objectMode;
+
 
     internal void Initialize(Game game, LogicalRoomVisual initial, Func<LayoutAddress, LogicalRoomVisual?> admit,
         GroundWalking walking, OverworldEdges edges, WarpCatalog warps, LinkWalkSprite link, byte? spawnTile)
@@ -47,26 +43,21 @@ public partial class LogicalRoomWalkPreview : Node2D
         GD.Print($"LOGICAL_ROOM_WALK_OK {game} {initial.Ground.Address} x={position.X:x4} y={position.Y:x4}");
     }
 
-    internal void EnableImportedActors(RoomObjectCatalog objects, ActorMotion motion, byte[][] poses, byte mode)
+    internal void EnableImportedActors(RoomObjectCatalog objects, ActorMotion motion, byte[][] poses, BodyContact body, byte mode)
     {
-        (_objects, _actors, _objectMode) = (objects, motion, mode);
         _keesePoses = poses.Select(pixels =>
         {
             using var image = Image.CreateFromData(KeeseArtwork.Size, KeeseArtwork.Size, false, Image.Format.Rgba8, pixels);
             return (Texture2D)ImageTexture.CreateFromImage(image);
         }).ToArray();
-        EnterActors(ScreenEdge.Up); // preview starts as if arriving from the south
-    }
-
-    private void EnterActors(ScreenEdge? incoming)
-    {
-        if (_objects is null || _actors is null)
-            return;
-        var room = _walk.Room;
-        _enemies = RoomEnemyActors.Admit(room.Address, _objects.Select(room.Address.Group, room.Address.Index, _objectMode),
-            _actors, room.Collision, _roomRandom, incoming);
-        if (_enemies.Keese is { } flock)
-            GD.Print($"LOGICAL_ROOM_KEESE {_game} {room.Address} count={flock.Actors.Count}");
+        _walk.EnableEnemies((room, incoming) =>
+        {
+            var enemies = RoomEnemyActors.Admit(room.Address, objects.Select(room.Address.Group, room.Address.Index, mode),
+                motion, room.Collision, _roomRandom, incoming);
+            if (enemies.Keese is { } flock)
+                GD.Print($"LOGICAL_ROOM_KEESE {_game} {room.Address} count={flock.Actors.Count}");
+            return enemies;
+        }, body, ScreenEdge.Up); // preview starts as if arriving from the south
     }
 
     private static WalkingPosition PositionAt(LogicalRoomVisual room, byte tile)
@@ -104,6 +95,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                 buttons |= mask;
         var room = _walk.Room.Address;
         var position = _walk.Position;
+        var health = _walk.Vitality.Health;
         var incoming = _walk.Scrolling;
         var alreadyScrolling = incoming is not null;
         _walk.Tick(buttons);
@@ -112,11 +104,10 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (room != _walk.Room.Address)
         {
             GD.Print($"LOGICAL_ROOM_ARRIVED {_game} {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
-            EnterActors(incoming);
+
         }
-        if (!alreadyScrolling && _walk.Scrolling is null)
-            _enemies?.Tick(_frame);
-        _frame++;
+        if (_walk.Vitality.Health != health)
+            GD.Print($"LOGICAL_ROOM_CONTACT {_game} health={_walk.Vitality.Health} recoil={_walk.Vitality.Knockback}");
         if (!_moved && _walk.Position != position)
         {
             _moved = true;
@@ -152,7 +143,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         }
 
         DrawClipped(current.Background, sourceOrigin - camera);
-        if (_walk.Scrolling is null && _enemies?.Keese is { } flock)
+        if (_walk.Scrolling is null && _walk.Enemies?.Keese is { } flock)
             foreach (var actor in flock.Actors)
                 if (actor.Visible)
                 {
@@ -166,7 +157,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var position = new Vector2(x, y);
         DrawClipped(sprite, sourceOrigin + position - camera - sprite.GetSize() / 2);
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
-        var label = _enemies?.Keese is not null ? "Arrow keys / D-pad • native Keese flight" : "Arrow keys / D-pad • movement preview";
+        var label = _walk.Enemies?.Keese is not null ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/12" : "Arrow keys / D-pad • movement preview";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, view.Size.Y + 15), label, fontSize: 10);
 
         void DrawClipped(Texture2D texture, Vector2 at)

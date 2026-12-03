@@ -39,6 +39,9 @@ public sealed class RoomEnemyActors
             hasUnsupportedEnemies: false);
     }
 
+    public bool TryContact(BodyContact profile, LinkVitality link, WalkingPosition position)
+        => Keese?.TryContact(profile, link, position) ?? false;
+
     /// <summary>Advance admitted actors once in native producer order.</summary>
     public void Tick(int frame) => Keese?.Tick(frame);
 }

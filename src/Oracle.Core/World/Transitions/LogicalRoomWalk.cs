@@ -14,6 +14,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private sealed record Transition(ScreenEdge Direction, LogicalRoomGround Destination, WalkingPosition Start);
     private Transition? _transition;
     private int _scrollTick;
+    private int _frame;
+    private Func<LogicalRoomGround, ScreenEdge?, RoomEnemyActors>? _admitEnemies;
+    private BodyContact _enemyBody;
 
     public LogicalRoomGround Room { get; private set; } = initial;
     public WalkingPosition Position { get; private set; } = start;
@@ -23,9 +26,22 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public LayoutAddress? Destination => _transition?.Destination.Address;
     public SmallRoomScrollFrame ScrollFrame { get; private set; }
 
+    public LinkVitality Vitality { get; } = new();
+    public RoomEnemyActors? Enemies { get; private set; }
+
+    /// <summary>Attach the room's supported enemies and the native body-contact profile.</summary>
+    public void EnableEnemies(Func<LogicalRoomGround, ScreenEdge?, RoomEnemyActors> factory, BodyContact body,
+        ScreenEdge? incoming = null)
+    {
+        (_admitEnemies, _enemyBody) = (factory, body);
+        Enemies = factory(Room, incoming);
+    }
+
     public void Tick(DPad buttons)
     {
         PoseAngle = walking.AngleFor(buttons);
+        var frame = _frame++;
+        Vitality.BeginTick(applyQueuedDamage: _transition is null);
         if (_transition is { } active)
         {
             ScrollFrame = SmallRoomScroll.AtTick(active.Start, ++_scrollTick, active.Direction);
@@ -34,10 +50,38 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             {
                 Room = active.Destination;
                 _transition = null;
+                Enemies = _admitEnemies?.Invoke(Room, active.Direction);
             }
             return;
         }
 
+        if (Vitality.Knockback != 0)
+        {
+            AdjacentWalls = walking.ScanWalls(Position, Room.Collision.Tiles);
+            Position = Vitality.ApplyRoomKnockback(warps.Game, Room.Address.Index, Room.Large, Room.Outdoors,
+                walking, Position, AdjacentWalls);
+            if (Vitality.Knockback != 0)
+            {
+                PoseAngle = 0xff;
+                TickEnemies(frame);
+                return;
+            }
+        }
+
+        if (Vitality.Health > 0)
+            MoveOnGround();
+        if (_transition is null)
+            TickEnemies(frame);
+    }
+
+    private void TickEnemies(int frame)
+    {
+        Enemies?.Tick(frame);
+        Enemies?.TryContact(_enemyBody, Vitality, Position);
+    }
+
+    private void MoveOnGround()
+    {
         var move = walking.MoveInRoom(Room.Address.Index, Room.Large, Room.Outdoors, Room.Collision.Tiles,
             Position, PoseAngle, out var walls, Room.Terrain);
         Position = move.Position;
