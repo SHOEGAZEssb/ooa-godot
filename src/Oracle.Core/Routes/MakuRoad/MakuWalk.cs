@@ -22,7 +22,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     Func<byte, byte, IEnumerable<TileWarpPlacement>>? tileWarps = null,
     Func<byte, byte, IEnumerable<NpcTalkPlacement>>? roomNpcs = null, Func<byte, byte, TimedTileRecipe?>? tileSequences = null,
     Func<byte, byte, IEnumerable<VerticalEdgeWarpPlacement>>? edgeWarps = null,
-    Func<byte, byte, ScriptedEncounter?>? encounter = null, BodyContact? archerContact = null, byte? encounterStoryState = null, IEnumerable<byte>? initialStoryFlags = null)
+    Func<byte, byte, ScriptedEncounter?>? encounter = null, BodyContact? archerContact = null, byte? encounterStoryState = null, IEnumerable<byte>? initialStoryFlags = null,
+    Func<byte, DungeonScriptActor?>? stairScripts = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -868,7 +869,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         if (stairPuzzles?.Invoke(Room) is { } stairPuzzle)
         {
             FloorSwitch = new PressureSwitch(tileState, stairPuzzle.Switch);
-            StairReveal = new BlockStairReveal(tileState, stairPuzzle.Stairs, _solvedStairs.Contains(Room));
+            if (stairScripts?.Invoke(Room) is { } script)
+                StairReveal = new BlockStairReveal(tileState, stairPuzzle.Stairs, script, _solvedStairs.Contains(Room));
             TriggerShutters = new TriggerShutters(tileState, stairPuzzle.Shutters);
         }
         if (pressureReveals?.TryGetValue(Room, out var pressure) == true)

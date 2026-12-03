@@ -8,36 +8,42 @@ public readonly record struct BlockStairRule(byte Room, byte Block, byte Stair, 
 
 public sealed record StairPuzzleSetup(BlockStairRule Stairs, PressureSwitchPlacement Switch, TriggerShutterPlacement[] Shutters);
 
-/// <summary>Connect the original pseudo-enemy block detector to a timed staircase reveal.</summary>
+/// <summary>Adapt a legacy floor host to the shared interpreter and the native pseudo-enemy trigger.</summary>
 public sealed class BlockStairReveal
 {
-    private const int SolvedAt = 32;
-    private const int PuffAt = SolvedAt + 2;
+    private const byte SolvedFlag = 0x80;
     private readonly PushBlockTrigger _trigger = new();
-    private readonly RoomTileState tiles;
-    private readonly BlockStairRule rule;
+    private readonly RoomRewardScripts _script;
+    private readonly RoomTileState _tiles;
+    private byte _flags;
     public bool Restored { get; }
 
-    public BlockStairReveal(RoomTileState tiles, BlockStairRule rule, bool restored = false)
+    public BlockStairReveal(RoomTileState tiles, BlockStairRule rule, DungeonScriptActor actor, bool restored = false)
     {
-        this.tiles = tiles;
-        this.rule = rule;
-        Restored = restored;
+        if (actor.Tile != rule.Stair)
+            throw new InvalidDataException("The native script doesn't belong to the revealed stair.");
+        (_tiles, Rule, Restored) = (tiles, rule, restored);
+        _script = new([actor], tiles, tile => tile == rule.RevealedTile
+            ? (byte)0 : throw new InvalidDataException("The stair script wrote an unexpected metatile."));
         if (restored)
-            tiles.Replace(rule.Stair, rule.RevealedTile, 0);
+        {
+            _flags = SolvedFlag;
+            _script.Restore(_flags);
+        }
     }
-    public BlockStairRule Rule => rule;
-    public bool Solved => Restored || _trigger.SincePush >= SolvedAt;
-    public bool Visible => Restored || _trigger.SincePush >= PuffAt + rule.PuffWait;
-    public int? PuffFrame => RoomRevealPuff.FrameAt(_trigger.SincePush - PuffAt);
+
+    public BlockStairRule Rule { get; }
+    public bool Solved => (_flags & SolvedFlag) != 0;
+    public bool Visible => _script.PersistentTileVisible(_flags);
+    public int? PuffFrame => _script.Puffs.Select(puff => (int?)puff.Frame).FirstOrDefault();
     public byte EnemyCount => _trigger.EnemyCount;
-    public WalkingPosition Position => rule.Center;
-    public byte SourceTile(byte original) => tiles.MetatileOr(rule.Block, _trigger.SourceTile(original));
+    public WalkingPosition Position => Rule.Center;
+    public byte SourceTile(byte original) => _tiles.MetatileOr(Rule.Block, _trigger.SourceTile(original));
 
     public void Tick(bool moved)
     {
         _trigger.Observe(moved);
-        if (_trigger.SincePush == PuffAt + rule.PuffWait)
-            tiles.Replace(rule.Stair, rule.RevealedTile, 0);
+        _script.Tick(_trigger.EnemyCount, _flags);
+        _flags |= _script.FlagsSetThisTick;
     }
 }

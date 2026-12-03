@@ -34,10 +34,10 @@ internal static class MakuShutterChecks
         var layout = LayoutPack.Read(layouts, game).Get(entry.Layout);
         var address = new LayoutAddress(4, entry.Layout.Index);
         var records = objects.Select(address.Group, address.Index).ToArray();
-        var binding = objects.InitialBlockShutterTrigger(address, layout);
+        var binding = objects.InitialFloorBlockTrigger(address, layout);
         Require(binding is { Placement.Tile: 0x47, Placement.ReleaseThreshold: 1 } &&
             doors.In(address, records).Single().Tile == rule.DoorTile &&
-            objects.InitialBlockShutterTrigger(new(4, 6), layout) is null,
+            objects.InitialFloorBlockTrigger(new(4, 6), layout) is null,
             "The native block and shutter records did not resolve through the shared admission.");
         var walking = GroundWalking.Read(walkingPack, game);
         var collision = RoomCollision.Read(collisionPack, game, entry);

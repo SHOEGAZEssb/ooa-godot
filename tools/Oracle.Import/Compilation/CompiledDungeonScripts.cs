@@ -13,11 +13,14 @@ internal static class CompiledDungeonScripts
             Game.Seasons => (0x0b, 0x466c, 0x4672),
             _ => throw new ArgumentOutOfRangeException(nameof(game)),
         };
-        return new(game, new Dictionary<byte, SceneProgram>
+        var programs = new Dictionary<RoomScriptKey, SceneProgram>
         {
-            [1] = Decode(rom, bank, drop),
-            [2] = Decode(rom, bank, reveal),
-        });
+            [new(0x12, 1)] = Decode(rom, bank, drop),
+            [new(0x12, 2)] = Decode(rom, bank, reveal),
+        };
+        if (game == Game.Ages)
+            programs.Add(new(0x20, 1), Decode(rom, bank, 0x4b78));
+        return new(game, programs);
     }
 
     private static SceneProgram Decode(byte[] rom, int bank, int address)
@@ -51,8 +54,14 @@ internal static class CompiledDungeonScripts
                 case 0x8d:
                     Apply(RoomSceneEffect.SetCollisionRadii, (ushort)((Read() << 8) | Read()));
                     break;
+                case 0xb1:
+                    Apply(RoomSceneEffect.OrRoomFlags, Read(), yield: true);
+                    break;
                 case 0xcd:
                     program.Add(new(SceneOp.EndIfRoomFlags, Value: 0x20));
+                    break;
+                case 0xcf:
+                    program.Add(new(SceneOp.EndIfRoomFlags, Value: 0x80));
                     break;
                 case 0xd2:
                     program.Add(new(SceneOp.AwaitEnemyCount, Value: 0));

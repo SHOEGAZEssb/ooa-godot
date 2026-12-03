@@ -113,7 +113,10 @@ public partial class LayoutView : Node2D
                 var ground = new LogicalRoomGround(passage.Source, pushRoom.Tileset, puzzleCollision, puzzleTerrain);
                 var blocks = catalog.FloorBlocksIn(layout).ToArray();
                 var drawDestination = blocks.Single(block => block.Source == rule.Block).DestinationFor(ScreenEdge.Right);
-                var walk = new StairPuzzleWalk(ground, layout, motion, blocks, rule, passage,
+                var staircaseScripts = LoadStairScripts(gameName);
+                var walk = new StairPuzzleWalk(ground, layout, motion, blocks, rule,
+                    () => staircaseScripts(pushRoom.Layout.Index)
+                        ?? throw new InvalidDataException("Rebuild the room script pack to load the native staircase script."), passage,
                     pitStart ? new(0x9880, 0x8280) : new(0x9600, 0x2800), (int)ScreenEdge.Right, roomFlags: 0x10);
                 var probe = new MakuPushProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 var pushCapture = MakuPushCapture.Read(capture);
@@ -632,7 +635,8 @@ public partial class LayoutView : Node2D
                     dungeonTerrain: dungeonTerrain, treeTerrain: treeTerrain, tileWarps: catalog.TileWarpsIn, roomNpcs: roomNpc is null ? null : catalog.NpcTalkIn, tileSequences: catalog.TileSequenceIn, edgeWarps: catalog.EdgeWarpsIn,
                     encounter: catalog.EncounterIn, archerContact: archer?.Body, encounterStoryState: playableRescue ? (byte)1 : null,
                     initialStoryFlags: !playableRescue && !continuousRescue && roomNpc is { Placement.RequiredStoryFlag: not 0 } savedNpc
-                        ? [savedNpc.Placement.RequiredStoryFlag] : null);
+                        ? [savedNpc.Placement.RequiredStoryFlag] : null,
+                    stairScripts: pastRoad ? LoadStairScripts(gameName) : null);
                 if (playableRescue)
                     walk.StartAtTileArrival(catalog.TileWarpsIn(4, 7)
                         .Single(warp => warp.DestinationGroup == 1 && warp.DestinationRoom == MakuWalk.TreeRoom));
@@ -793,6 +797,8 @@ public partial class LayoutView : Node2D
                             play.EnableDungeonFloors(DungeonLayoutCatalog.Read(dungeonFloors, _game));
                         using var roomCatalog = TryOpenPack(gameName, "orad");
                         using var objectPack = TryOpenPack(gameName, "orob");
+                        using var scriptPack = actors ? OpenPack(gameName, "orsc") : null;
+                        var dungeonScripts = scriptPack is null ? null : DungeonScriptCatalog.Read(scriptPack, _game);
                         var entries = roomCatalog is null ? null : RoomEntryCatalog.Read(roomCatalog, _game);
                         var roomObjects = objectPack is null ? null : RoomObjectCatalog.Read(objectPack, _game);
                         var mode = _game == Game.Ages ? (byte)0 : (byte)ParseSeason(Option(args, "--season="));
@@ -802,9 +808,10 @@ public partial class LayoutView : Node2D
                             if (roomObjects is not null)
                             {
                                 using var blockPack = _game == Game.Ages ? TryOpenPack("ages-maku-push", "orpb") : null;
-                                var pixels = blockPack is null ? null : MakuPushCapture.Read(blockPack).ActorsRgba[0];
-                                var artTileset = pixels is null ? null : TilesetAtlas.Key(entries.MakuPushRoom().Tileset);
-                                play.EnableFloorBlocks(entries, roomObjects, mode, artTileset, pixels);
+                                var art = blockPack is null ? null : MakuPushCapture.Read(blockPack);
+                                var artTileset = art is null ? null : TilesetAtlas.Key(entries.MakuPushRoom().Tileset);
+                                play.EnableFloorBlocks(entries, roomObjects, mode, dungeonScripts, artTileset,
+                                    art?.ActorsRgba[0], art?.RevealPuffRgba);
                             }
                         }
                         if (fixtureKey)
@@ -817,7 +824,6 @@ public partial class LayoutView : Node2D
                             if (entries is null || roomObjects is null)
                                 throw new InvalidDataException("Room actors require the native room and object packs.");
                             using var motion = OpenPack(gameName, "orfl");
-                            using var scripts = OpenPack(gameName, "orsc");
                             using var surfaces = TryOpenPack(gameName, "orsp");
                             using var stalfosArt = TryOpenPack($"{gameName}-stalfos", "orsa");
                             using var keese = _game == Game.Ages ? OpenPack("ages-keese", "orke") : OpenPack("seasons-first-sword", "orfk");
@@ -828,7 +834,7 @@ public partial class LayoutView : Node2D
                             if (enemyDoors is not null)
                                 play.EnableDungeonDoors(entries, EnemyShutterRules.Read(enemyDoors), roomObjects, mode);
                             play.EnableImportedActors(roomObjects, ActorMotion.Read(motion, _game), poses, body, mode,
-                                DungeonScriptCatalog.Read(scripts, _game), surfaces is null ? null : EnemySpawnSurfaces.Read(surfaces, _game),
+                                dungeonScripts!, surfaces is null ? null : EnemySpawnSurfaces.Read(surfaces, _game),
                                 stalfosArt is null ? null : StalfosArtwork.Read(stalfosArt),
                                 Option(args, "--fixture-defeated=") is { } mask ? Convert.ToByte(mask, 16) : (byte)0,
                                 gelArt is null ? null : GelArtwork.Read(gelArt), entries.EnemyDropProbability(0x43));
@@ -1002,6 +1008,15 @@ public partial class LayoutView : Node2D
         "seasons" => Game.Seasons,
         _ => throw new ArgumentException($"Unsupported game: {name}."),
     };
+    private Func<byte, DungeonScriptActor?> LoadStairScripts(string gameName)
+    {
+        using var scripts = OpenPack(gameName, "orsc");
+        using var objects = OpenPack(gameName, "orob");
+        var catalog = DungeonScriptCatalog.Read(scripts, _game);
+        var records = RoomObjectCatalog.Read(objects, _game);
+        return room => catalog.Admit(records.Select(4, room)).SingleOrDefault(actor => actor.Interaction == 0x20 && actor.Subtype == 1);
+    }
+
     private SideViewStairLink LoadSideViewStairLink(string gameName, LayoutAddress source, TilesetFields tileset,
         BlockStairRule stair, LayoutAddress expectedDestination)
     {

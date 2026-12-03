@@ -1,29 +1,35 @@
 namespace Oracle.Core;
 
-/// <summary>Compiled shared dungeon scripts indexed by their native interaction subtype.</summary>
-public sealed class DungeonScriptCatalog(Game game, IReadOnlyDictionary<byte, SceneProgram> programs)
+/// <summary>Native interaction table entry that selects one compiled room script.</summary>
+public readonly record struct RoomScriptKey(byte Interaction, byte Subtype);
+
+/// <summary>Compiled shared dungeon scripts indexed by their native interaction and subtype.</summary>
+public sealed class DungeonScriptCatalog(Game game, IReadOnlyDictionary<RoomScriptKey, SceneProgram> programs)
 {
-    private readonly Dictionary<byte, SceneProgram> _programs = programs.ToDictionary();
+    private readonly Dictionary<RoomScriptKey, SceneProgram> _programs = programs.ToDictionary();
+
+    public bool Supports(RoomScriptKey key) => _programs.ContainsKey(key);
 
     /// <summary>Admit the supported dungeon producers in the room's native object order.</summary>
     public IEnumerable<DungeonScriptActor> Admit(IEnumerable<RoomObjectRecord> objects)
     {
         foreach (var record in objects)
-            if (record.Kind == RoomObjectKind.PositionedInteraction && record.Id == 0x12 &&
-                _programs.TryGetValue(record.Subtype, out var program))
-                yield return new(record.Subtype, record.X, record.Y, program);
+            if (record.Kind == RoomObjectKind.PositionedInteraction &&
+                _programs.TryGetValue(new(record.Id, record.Subtype), out var program))
+                yield return new(record.Id, record.Subtype, record.X, record.Y, program);
     }
 
     public void Write(Stream destination)
     {
         using var writer = new BinaryWriter(destination, System.Text.Encoding.UTF8, leaveOpen: true);
         writer.Write("ORSC"u8);
-        writer.Write((byte)1);
+        writer.Write((byte)2);
         writer.Write((byte)game);
         writer.Write(checked((byte)_programs.Count));
-        foreach (var (subtype, program) in _programs.OrderBy(entry => entry.Key))
+        foreach (var (key, program) in _programs.OrderBy(entry => entry.Key.Interaction).ThenBy(entry => entry.Key.Subtype))
         {
-            writer.Write(subtype);
+            writer.Write(key.Interaction);
+            writer.Write(key.Subtype);
             program.Write(writer);
         }
     }
@@ -33,15 +39,20 @@ public sealed class DungeonScriptCatalog(Game game, IReadOnlyDictionary<byte, Sc
         using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
         try
         {
-            if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORSC"u8) || reader.ReadByte() != 1 || reader.ReadByte() != (byte)game)
+            var header = reader.ReadBytes(4);
+            var version = reader.ReadByte();
+            if (!header.AsSpan().SequenceEqual("ORSC"u8) || version is not (1 or 2) || reader.ReadByte() != (byte)game)
                 throw new InvalidDataException("Invalid shared dungeon script header.");
             var count = reader.ReadByte();
             if (count is 0 or > 16)
                 throw new InvalidDataException("Invalid number of dungeon scripts.");
-            var programs = new Dictionary<byte, SceneProgram>();
+            var programs = new Dictionary<RoomScriptKey, SceneProgram>();
             for (var index = 0; index < count; index++)
-                if (!programs.TryAdd(reader.ReadByte(), SceneProgram.Read(reader)))
-                    throw new InvalidDataException("Duplicate shared dungeon script subtype.");
+            {
+                var interaction = version == 1 ? (byte)0x12 : reader.ReadByte();
+                if (!programs.TryAdd(new(interaction, reader.ReadByte()), SceneProgram.Read(reader)))
+                    throw new InvalidDataException("Duplicate shared dungeon script key.");
+            }
             if (source.ReadByte() != -1)
                 throw new InvalidDataException("Unexpected end of shared dungeon script data.");
             return new(game, programs);
@@ -59,7 +70,9 @@ public readonly record struct DungeonScriptOutput(RoomSceneEffect Effect, ushort
 public sealed class DungeonScriptActor
 {
     private readonly SceneScript _script;
+    private readonly SceneProgram _program;
     private readonly List<DungeonScriptOutput> _outputs = [];
+    public byte Interaction { get; }
     public byte Subtype { get; }
     public byte X { get; }
     public byte Y { get; }
@@ -69,19 +82,23 @@ public sealed class DungeonScriptActor
     public byte RadiusX { get; private set; }
     public bool Complete => _script.Complete;
 
-    internal DungeonScriptActor(byte subtype, byte x, byte y, SceneProgram program)
+    internal DungeonScriptActor(byte interaction, byte subtype, byte x, byte y, SceneProgram program)
     {
+        Interaction = interaction;
         Subtype = subtype;
         X = x;
         Y = y;
+        _program = program;
         _script = new(program, applyRoomEffect: ApplyEffect);
     }
+
+    internal byte? PersistentTile(byte roomFlags) => _program.PersistentRoomTile(roomFlags);
 
     /// <summary>Advance this object's script; an unknown enemy count cannot satisfy a clear check.</summary>
     public IReadOnlyList<DungeonScriptOutput> Tick(int? enemyCount, byte roomFlags, bool roomReady = true, bool scriptPaused = false)
     {
         _outputs.Clear();
-        if (Complete || (Subtype == 1 && !roomReady))
+        if (Complete || ((Interaction == 0x20 || Subtype == 1) && !roomReady))
             return _outputs;
         if (State == 0)
             State = 1;

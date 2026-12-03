@@ -60,14 +60,20 @@ public sealed class RoomObjectCatalog
             .Where(IsBlockTrigger)
             .Select(record => new BlockGatePlacement(room.Index, (byte)((record.Y & 0xf0) | (record.X >> 4)), record.Subtype));
 
-    /// <summary>Bind the ordinary zero-real-enemy case where one trigger runs before its combat shutters.</summary>
-    public FloorBlockTriggerBinding? InitialBlockShutterTrigger(LayoutAddress room, RoomLayout layout, byte mode = 0)
+    /// <summary>Bind one trigger before supported consumers in an ordinary room with no other enemies.</summary>
+    public FloorBlockTriggerBinding? InitialFloorBlockTrigger(LayoutAddress room, RoomLayout layout, byte mode = 0,
+        DungeonScriptCatalog? scripts = null)
     {
+        if (Game != Game.Ages || room.Group is not (4 or 5) || !layout.IsLarge)
+            return null;
         var records = Select(room.Group, room.Index, mode).ToArray();
         var triggerIndex = Array.FindIndex(records, IsBlockTrigger);
         var shutterIndex = Array.FindIndex(records, row => row is
             { Kind: RoomObjectKind.PositionedInteraction, Id: 0x1e, Subtype: >= 8 and <= 11, X: 0, Y: < 0xb0 });
-        if (triggerIndex < 0 || shutterIndex <= triggerIndex || records.Count(IsBlockTrigger) != 1 ||
+        var stairIndex = scripts?.Supports(new(0x20, 1)) == true ? Array.FindIndex(records, row => row is
+            { Kind: RoomObjectKind.PositionedInteraction, Id: 0x20, Subtype: 1 }) : -1;
+        if (triggerIndex < 0 || shutterIndex <= triggerIndex && stairIndex <= triggerIndex ||
+            shutterIndex >= 0 && shutterIndex < triggerIndex || records.Count(IsBlockTrigger) != 1 ||
             records.Any(row => row.Kind is RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or
                 RoomObjectKind.ParameterizedEnemy or RoomObjectKind.ItemDrop))
             return null;
@@ -76,7 +82,9 @@ public sealed class RoomObjectCatalog
         var x = trigger.X >> 4;
         var y = trigger.Y >> 4;
         return trigger.Subtype == 1 && x < layout.Width && y < layout.Height
-            ? new(new(room.Index, (byte)(y * layout.Stride + x), trigger.Subtype), layout.TileAt(x, y)) : null;
+            ? new(new(room.Index, (byte)(y * layout.Stride + x), trigger.Subtype), layout.TileAt(x, y),
+                shutterIndex > triggerIndex ? FloorBlockTriggerTarget.EnemyShutter : FloorBlockTriggerTarget.RoomScript)
+            : null;
     }
 
     private static bool IsBlockTrigger(RoomObjectRecord record)

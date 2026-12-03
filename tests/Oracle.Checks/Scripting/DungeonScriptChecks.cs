@@ -20,7 +20,8 @@ internal static class DungeonScriptChecks
             for (byte group = 0; group < 8; group++)
             for (var room = 0; room < 256; room++)
                 foreach (var actor in catalog.Admit(world.Records(group, (byte)room).ToArray()))
-                    counts[actor.Subtype]++;
+                    if (actor.Interaction == 0x12)
+                        counts[actor.Subtype]++;
             Require(counts[1] == keyCount && counts[2] == revealCount, $"{game}: shared script placement inventory differs.");
 
             using var admissions = File.OpenRead(Path.Combine(directory, name + ".orat"));

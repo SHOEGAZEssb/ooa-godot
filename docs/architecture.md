@@ -99,8 +99,9 @@ in the room objects keeps its tile out of the free-push path unless its
 room loads the matching controller. The ordinary one-trigger room with
 no other enemies uses the same block-trigger state in the generic engine
 and story walkthrough. It opens the combat shutter only after the
-block's native delay. Mixed producers and the separate staircase scripts
-are not admitted by this controller.
+block's native delay. Mixed producers are not admitted by this
+controller. Ordinary one-trigger stair puzzles can use the same
+pseudo-enemy count as input to the shared script interpreter.
 
 `StairPuzzleWalk` receives the room's layout, block and trigger records rather
 than naming a particular room. `SideViewStairLink` resolves the descent and
@@ -112,6 +113,13 @@ walker also matches the north-moving block in `$0408` and the
 all-direction block on the eastward route from `$040a`. These are dry,
 standard-weight floor blocks, not proof of every special block, hazard,
 or weight variant.
+
+The room script pack indexes programs by original interaction and subtype.
+The common interpreter runs the native staircase script: wait on admission,
+await zero enemies, set the persistent room bit, spawn the puff, then write
+the metatile. Both the story stair adapter and generic room use those
+opcodes. The generic walker can reveal and restore the tile; its separate
+side-view transition is not connected here.
 
 The logical room walker uses the same ordinary small-key door controller as
 the story route. It discovers Ages lock and entry-shutter placements from the

@@ -41,10 +41,12 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private Func<LogicalRoomGround, FloorBlockAdmission?>? _admitFloorBlocks;
     private FloorBlockSet? _floorBlocks;
     private FloorBlockTrigger? _floorTrigger;
+    private bool _hasNativeFloorTrigger;
     private Func<LogicalRoomGround, RoomTileState, RoomRewardScripts>? _admitRewards;
     private RoomRewardScripts? _rewards;
     private Func<LogicalRoomGround, RoomChestAdmission?>? _admitChest;
     private readonly HashSet<LayoutAddress> _openedChests = [];
+    private readonly Dictionary<LayoutAddress, byte> _scriptFlags = [];
     private bool _aHeld;
     private int _floorEntranceFacing;
     private byte _queuedClash;
@@ -67,6 +69,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public SmallKeyDoors? KeyDoors { get; private set; }
     public EnemyGateShutters? EnemyGates { get; private set; }
     public byte CollectedRoomFlags => _openedChests.Contains(Room.Address) ? (byte)0x20 : (byte)0;
+    public byte RoomFlags => (byte)(_scriptFlags.GetValueOrDefault(Room.Address) | CollectedRoomFlags);
     public LinkSwordSwing Sword { get; } = new();
     public int Facing { get; private set; } = 2;
     public int Frame => _frame;
@@ -80,13 +83,16 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public LinkRestrictions Restrictions => Enemies?.Restrictions ?? LinkRestrictions.None;
     public MovingFloorBlock? MovingBlock => _floorBlocks?.Moving;
     public bool HasFloorTrigger => _floorTrigger is not null;
-    public int? RoomEnemyCount => _partialEnemyCount && _floorTrigger is null ? null
+    public FloorBlockTriggerTarget? FloorTriggerTarget => _floorTrigger?.Target;
+    public int? RoomEnemyCount => (_partialEnemyCount || _hasNativeFloorTrigger) && _floorTrigger is null ? null
         : Enemies?.EnemyCount + (_floorTrigger?.EnemyCount ?? 0);
     public ReadOnlySpan<byte> Collisions => _tiles.Collisions;
     public int TileRevision => _tiles.Revision;
     public IReadOnlyDictionary<int, byte> ChangedTiles => _tiles.ChangedTiles;
     public IReadOnlyDictionary<int, byte>? DestinationTileChanges => _transition?.Doors?.Tiles.ChangedTiles;
     public IReadOnlyList<RoomRewardCue> RewardCues { get; private set; } = [];
+    public IEnumerable<RoomPuff> RewardPuffs => _rewards?.Puffs ?? [];
+    public bool PersistentRevealVisible => _rewards?.PersistentTileVisible(RoomFlags) == true;
 
     /// <summary>Enable ordinary connected dungeon floors from the ROM's map layout.</summary>
     public void EnableDungeonFloors(DungeonLayoutCatalog floors)
@@ -141,11 +147,16 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     {
         _floorBlocks = null;
         _floorTrigger = null;
+        _hasNativeFloorTrigger = false;
         if (!Room.Large || Room.Outdoors || _admitFloorBlocks?.Invoke(Room) is not { Rules.Count: > 0 } setup)
             return;
         var trigger = setup.Trigger;
         var held = setup.HeldTiles;
-        if (EnemyGates is null || trigger is { } recipe && !setup.Rules.Any(rule => rule.Source == recipe.Placement.Tile))
+        _hasNativeFloorTrigger = held is { Count: > 0 } || trigger is not null;
+        if (trigger is { } recipe &&
+            (!setup.Rules.Any(rule => rule.Source == recipe.Placement.Tile) ||
+                recipe.Target == FloorBlockTriggerTarget.EnemyShutter && EnemyGates is null ||
+                recipe.Target == FloorBlockTriggerTarget.RoomScript && _admitRewards is null))
             trigger = null;
         if (trigger is { } actual && held is not null)
             held = held.Where(tile => tile != actual.Placement.Tile).ToHashSet();
@@ -167,7 +178,14 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public void EnableRewards(Func<LogicalRoomGround, RoomTileState, RoomRewardScripts> factory)
     {
         _admitRewards = factory;
-        _rewards = factory(Room, _tiles);
+        EnterRewards();
+        EnterFloorBlocks();
+    }
+
+    private void EnterRewards()
+    {
+        _rewards = _admitRewards?.Invoke(Room, _tiles);
+        _rewards?.Restore(RoomFlags);
     }
 
     /// <summary>Resolve ordinary chest placements without giving unknown treasures a fallback.</summary>
@@ -449,7 +467,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         Room = destination;
         BindDoors(staged ?? PrepareDoors(destination, new RoomTileState(destination.Collision), null, Position));
         EnterFloorBlocks();
-        _rewards = _admitRewards?.Invoke(destination, _tiles);
+        EnterRewards();
         EnterChest();
         EnterEnemies(incoming);
     }
@@ -506,7 +524,11 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         Enemies?.RememberDefeats(_enemyMemory, Room.Address.Index);
         // Original interaction updates run after the enemies and before fresh hit events.
         if (_rewards is { } rewards)
-            RewardCues = rewards.Tick(RoomEnemyCount, CollectedRoomFlags);
+        {
+            RewardCues = rewards.Tick(RoomEnemyCount, RoomFlags);
+            if (rewards.FlagsSetThisTick != 0)
+                _scriptFlags[Room.Address] = (byte)(_scriptFlags.GetValueOrDefault(Room.Address) | rewards.FlagsSetThisTick);
+        }
         if (Sword.Active && _swordArtwork is { } artwork)
             Enemies?.TrySword(artwork.BladeAt(Position, Facing, Sword.Phase), Position, _enemyBody);
         Enemies?.TryContact(_enemyBody, Vitality, Position);

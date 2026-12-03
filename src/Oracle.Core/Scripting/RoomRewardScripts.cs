@@ -2,31 +2,73 @@ namespace Oracle.Core;
 
 /// <summary>A room script's one-shot effect at the original interaction position.</summary>
 public readonly record struct RoomRewardCue(RoomSceneEffect Effect, ushort Value, byte Y, byte X);
+public readonly record struct RoomPuff(byte Y, byte X, int Frame);
 
 /// <summary>Runs a room visit's imported reward scripts in native object order.</summary>
-public sealed class RoomRewardScripts(DungeonScriptCatalog catalog, IEnumerable<RoomObjectRecord> objects,
-    RoomTileState tiles, MetatileProperties metatiles)
+public sealed class RoomRewardScripts
 {
-    private readonly DungeonScriptActor[] _actors = catalog.Admit(objects).ToArray();
+    private readonly RoomTileState _tiles;
+    private readonly Func<byte, byte> _collisionFor;
+    private readonly DungeonScriptActor[] _actors;
+
+    public RoomRewardScripts(DungeonScriptCatalog catalog, IEnumerable<RoomObjectRecord> objects,
+        RoomTileState tiles, MetatileProperties metatiles) : this(catalog.Admit(objects), tiles, metatiles.CollisionFor) { }
+
+    internal RoomRewardScripts(IEnumerable<DungeonScriptActor> actors, RoomTileState tiles, Func<byte, byte> collisionFor)
+        => (_actors, _tiles, _collisionFor) = (actors.ToArray(), tiles, collisionFor);
     private readonly List<RoomRewardCue> _cues = [];
+    private readonly List<(byte Y, byte X, int Begins)> _puffs = [];
+    private int _tick;
 
     public IReadOnlyList<DungeonScriptActor> Actors => _actors;
+    public byte FlagsSetThisTick { get; private set; }
+
+    internal bool PersistentTileVisible(byte flags)
+        => _actors.Any(actor => actor.PersistentTile(flags) is { } tile &&
+            _tiles.ChangedTiles.TryGetValue(actor.Tile, out var current) && current == tile);
+
+    public IEnumerable<RoomPuff> Puffs
+    {
+        get
+        {
+            foreach (var puff in _puffs)
+                if (RoomRevealPuff.FrameAt(_tick - puff.Begins) is { } frame)
+                    yield return new(puff.Y, puff.X, frame);
+        }
+    }
+
+    /// <summary>Reapply persistent room edits without replaying presentation effects.</summary>
+    internal void Restore(byte flags)
+    {
+        foreach (var actor in _actors)
+            if (actor.PersistentTile(flags) is { } metatile)
+                _tiles.Replace(actor.Tile, metatile, _collisionFor(metatile));
+    }
 
     /// <summary>Apply tile writes to this visit and report its remaining one-shot effects.</summary>
     public IReadOnlyList<RoomRewardCue> Tick(int? enemyCount, byte roomFlags, bool roomReady = true, bool scriptPaused = false)
     {
         _cues.Clear();
+        FlagsSetThisTick = 0;
+        _tick++;
+        _puffs.RemoveAll(puff => _tick - puff.Begins >= RoomRevealPuff.Duration);
         foreach (var actor in _actors)
         {
-            foreach (var output in actor.Tick(enemyCount, roomFlags, roomReady, scriptPaused))
+            foreach (var output in actor.Tick(enemyCount, (byte)(roomFlags | FlagsSetThisTick), roomReady, scriptPaused))
             {
                 if (output.Effect == RoomSceneEffect.SetTile)
                 {
                     var metatile = (byte)output.Value;
-                    tiles.Replace(actor.Tile, metatile, metatiles.CollisionFor(metatile));
+                    _tiles.Replace(actor.Tile, metatile, _collisionFor(metatile));
                 }
+                else if (output.Effect == RoomSceneEffect.OrRoomFlags)
+                    FlagsSetThisTick |= (byte)output.Value;
                 else
+                {
+                    if (output.Effect == RoomSceneEffect.SpawnPuff)
+                        _puffs.Add((actor.Y, actor.X, _tick + 1));
                     _cues.Add(new(output.Effect, output.Value, actor.Y, actor.X));
+                }
             }
         }
         return _cues;

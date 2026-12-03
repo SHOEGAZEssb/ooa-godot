@@ -13,12 +13,14 @@ public sealed class StairPuzzleWalk
     private readonly RoomTileState _tiles;
     private readonly PushBlockGround _ground;
     private readonly BlockStairReveal _reveal;
+    private readonly Func<DungeonScriptActor> _newStairScript;
     private readonly byte _initialFlags;
     private int _handoffUpdates;
     private bool _onEnteredStair;
 
     public StairPuzzleWalk(LogicalRoomGround room, RoomLayout layout, GroundWalking walking, IReadOnlyList<BlockPushRule> blocks,
-        BlockStairRule stair, SideViewStairLink passage, WalkingPosition position, int facing, byte roomFlags = 0,
+        BlockStairRule stair, Func<DungeonScriptActor> newStairScript, SideViewStairLink passage, WalkingPosition position,
+        int facing, byte roomFlags = 0,
         bool enteredOnStair = false, LinkVitality? vitality = null)
     {
         if (!layout.IsLarge || stair.Room != room.Address.Index || passage.Source != room.Address ||
@@ -29,7 +31,8 @@ public sealed class StairPuzzleWalk
             (room, layout, walking, blocks, passage, roomFlags, enteredOnStair);
         Camera = RoomCamera.CenterAt(position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
         _tiles = new RoomTileState(room.Collision);
-        _reveal = new BlockStairReveal(_tiles, stair, (roomFlags & SolvedFlag) != 0);
+        _newStairScript = newStairScript;
+        _reveal = new BlockStairReveal(_tiles, stair, newStairScript(), (roomFlags & SolvedFlag) != 0);
         _ground = new PushBlockGround(walking, _tiles, room.Address.Index, position, facing, blocks, room.Terrain, vitality);
     }
 
@@ -63,7 +66,7 @@ public sealed class StairPuzzleWalk
     private byte InitialMetatile(int tile) => _layout.TileAt(tile & 15, tile >> 4);
 
     internal StairPuzzleWalk Return(DirectRoomLanding landing)
-        => new(_room, _layout, _walking, _blocks, _reveal.Rule, Passage, landing.Position, landing.Facing,
+        => new(_room, _layout, _walking, _blocks, _reveal.Rule, _newStairScript, Passage, landing.Position, landing.Facing,
             RoomFlags, enteredOnStair: true, vitality: Vitality);
 
     /// <summary>Advance Link and the floor blocks, then let the room script and stair consume their results.</summary>

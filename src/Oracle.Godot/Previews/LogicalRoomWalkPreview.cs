@@ -27,6 +27,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private Texture2D[] _stalfosPoses = [];
     private Texture2D[] _gelPoses = [];
     private Texture2D? _movingBlockArt;
+    private Texture2D[] _revealPuffPoses = [];
     private string? _blockArtTileset;
     private readonly Dictionary<(TilesetAtlas Atlas, byte Tile), Texture2D> _blockMetatiles = [];
     private Texture2D? _changedBackground, _scrollBackground;
@@ -85,8 +86,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         });
     }
 
-    internal void EnableFloorBlocks(RoomEntryCatalog rooms, RoomObjectCatalog objects, byte mode,
-        string? artTileset, byte[]? pixels)
+    internal void EnableFloorBlocks(RoomEntryCatalog rooms, RoomObjectCatalog objects, byte mode, DungeonScriptCatalog? scripts,
+        string? artTileset, byte[]? pixels, IEnumerable<byte[]>? puffs)
     {
         _blockArtTileset = artTileset;
         if (pixels is not null)
@@ -94,13 +95,18 @@ public partial class LogicalRoomWalkPreview : Node2D
             using var image = Image.CreateFromData(MakuPushCapture.ActorSize, MakuPushCapture.ActorSize, false, Image.Format.Rgba8, pixels);
             _movingBlockArt = ImageTexture.CreateFromImage(image);
         }
+        _revealPuffPoses = puffs?.Select(frame =>
+        {
+            using var image = Image.CreateFromData(RoomRevealPuff.Size, RoomRevealPuff.Size, false, Image.Format.Rgba8, frame);
+            return (Texture2D)ImageTexture.CreateFromImage(image);
+        }).ToArray() ?? [];
         _walk.EnableFloorBlocks(room =>
         {
             if (_admit(room.Address) is not { } visual)
                 return null;
             var heldTiles = objects.BlockGatesIn(room.Address, mode).Select(gate => (int)gate.Tile).ToHashSet();
             return new(rooms.FloorBlocksIn(visual.Layout).ToArray(), heldTiles,
-                objects.InitialBlockShutterTrigger(room.Address, visual.Layout, mode));
+                objects.InitialFloorBlockTrigger(room.Address, visual.Layout, mode, scripts));
         });
     }
 
@@ -260,6 +266,9 @@ public partial class LogicalRoomWalkPreview : Node2D
         var enteringDoorway = _walk.DoorwayActive;
         var priorPit = _walk.Pit?.Phase;
         var block = _walk.MovingBlock;
+        var flags = _walk.RoomFlags;
+        var puffWasVisible = _walk.RewardPuffs.Any();
+        var revealWasVisible = _walk.PersistentRevealVisible;
         var gatesWereOpen = _walk.EnemyGates?.AllPassable == true;
         var latched = _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true;
         var alreadyScrolling = incoming is not null;
@@ -282,7 +291,13 @@ public partial class LogicalRoomWalkPreview : Node2D
         var wasOpen = _walk.Chest?.IsOpen ?? false;
         var keys = _walk.DungeonItems.Keys.Count(_walk.Room.DungeonIndex);
         _walk.Tick(buttons, items, textClosed);
-        if (_walk.HasFloorTrigger && !gatesWereOpen && _walk.EnemyGates?.AllPassable == true)
+        if (_walk.Room.Address == room && flags != _walk.RoomFlags)
+            GD.Print($"LOGICAL_ROOM_SCRIPT_FLAGS {_game} {room} flags={_walk.RoomFlags:x2}");
+        if (!puffWasVisible && _walk.RewardPuffs.Any())
+            GD.Print($"LOGICAL_ROOM_REVEAL_PUFF {_game} {room}");
+        if (!revealWasVisible && _walk.PersistentRevealVisible)
+            GD.Print($"LOGICAL_ROOM_PERSISTENT_REVEAL {_game} {room}");
+        if (_walk.FloorTriggerTarget == FloorBlockTriggerTarget.EnemyShutter && !gatesWereOpen && _walk.EnemyGates?.AllPassable == true)
             GD.Print($"LOGICAL_ROOM_BLOCK_GATE_OPEN {_game} {room}");
         if (block is null && _walk.MovingBlock is { } sliding)
             GD.Print($"LOGICAL_ROOM_BLOCK_MOVING {_game} {room} tile={sliding.Source:x2}");
@@ -445,6 +460,12 @@ public partial class LogicalRoomWalkPreview : Node2D
             var (blockArt, anchor) = BlockTexture(current, block.Source);
             DrawClipped(blockArt, sourceOrigin + point - camera - anchor);
         }
+        if (_revealPuffPoses.Length != 0 && TilesetAtlas.Key(current.Ground.Tileset) == _blockArtTileset)
+            foreach (var puff in _walk.RewardPuffs)
+            {
+                var texture = _revealPuffPoses[puff.Frame];
+                DrawClipped(texture, sourceOrigin + new Vector2(puff.X, puff.Y) - camera - texture.GetSize() / 2);
+            }
         DrawGels(aboveLink: false);
         var sprite = _walk.Chest is { TextRequested: true, Placement.SpawnMode: 6 } && _holdPose is not null ? _holdPose
             : _walk.Sword.Active && _swordPoses is { } swords ? swords[_walk.Facing, _walk.Sword.Phase]
@@ -478,7 +499,10 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
-            : _walk.HasFloorTrigger ? (_walk.EnemyGates?.AllPassable == true ? "Shutter open" : "Push the block to open the shutter")
+            : _walk.FloorTriggerTarget == FloorBlockTriggerTarget.RoomScript
+                ? (_walk.PersistentRevealVisible ? "Stairs revealed" : "Push the block to reveal the stairs")
+            : _walk.FloorTriggerTarget == FloorBlockTriggerTarget.EnemyShutter
+                ? (_walk.EnemyGates?.AllPassable == true ? "Shutter open" : "Push the block to open the shutter")
             : _walk.Chest is not null ? "Arrow keys / D-pad · Z: open chest"
             : _walk.KeyDoors is not null ? $"Arrow keys / D-pad • Small keys: {_walk.DungeonItems.Keys.Count(current.Dungeon)}"
             : _walk.Enemies?.EnemyCount is > 0 ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/12" : "Arrow keys / D-pad • movement preview";

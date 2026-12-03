@@ -97,8 +97,13 @@ internal static class MakuPushChecks
             ?? throw new InvalidDataException("Missing native passage.");
         if (passage.ReturnAt(0x28) is not { Tile: 0x1a, Facing: 1 } || passage.ReturnAt(0x88) is not null)
             throw new InvalidDataException("The native exit is confined to the up-left quadrant.");
+        using var scriptsPack = Open("ages.orsc");
+        using var objectsPack = Open("ages.orob");
+        var scripts = DungeonScriptCatalog.Read(scriptsPack, Game.Ages);
+        var objects = RoomObjectCatalog.Read(objectsPack, Game.Ages);
         var room = new LogicalRoomGround(passage.Source, entry.Tileset, collision, terrain);
-        return (new(room, layout, walking, entries.FloorBlocksIn(layout).ToArray(), rule, passage,
+        return (new(room, layout, walking, entries.FloorBlocksIn(layout).ToArray(), rule,
+            () => scripts.Admit(objects.Select(passage.Source.Group, passage.Source.Index)).Single(), passage,
             start ?? new(0x9600, 0x2800), (int)ScreenEdge.Right, roomFlags: 0x10), collision);
 
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));

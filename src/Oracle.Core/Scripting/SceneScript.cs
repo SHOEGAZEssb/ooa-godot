@@ -17,7 +17,7 @@ public enum SceneEffect : byte
 
 public enum RoomSceneEffect : byte
 {
-    SetCollisionRadii, SpawnTreasure, PlaySound, SpawnPuff, SetTile, IncrementState,
+    SetCollisionRadii, SpawnTreasure, PlaySound, SpawnPuff, SetTile, IncrementState, OrRoomFlags,
 }
 
 public readonly record struct SceneBounds(byte Left, byte Top, byte Width, byte Height)
@@ -42,6 +42,16 @@ public sealed class SceneProgram
     internal bool IsImmediateConversation(ushort text)
         => _instructions.Length >= 2 && _instructions[^2] is { Op: SceneOp.ShowText } show && show.Value == text &&
             _instructions[..^2].All(command => command is { Op: SceneOp.ApplyEffect, Effect: SceneEffect.SetPresentMapAdvice });
+
+    internal byte? PersistentRoomTile(byte roomFlags)
+    {
+        if (_instructions[0] is not { Op: SceneOp.EndIfRoomFlags } guard || (roomFlags & guard.Value) == 0 ||
+            !_instructions.Any(step => step.Op == SceneOp.ApplyRoomEffect && step.RoomEffect == RoomSceneEffect.OrRoomFlags &&
+                step.Value == guard.Value) ||
+            _instructions[^2] is not { Op: SceneOp.ApplyRoomEffect, RoomEffect: RoomSceneEffect.SetTile } tile)
+            return null;
+        return (byte)tile.Value;
+    }
 
     public SceneProgram(params SceneInstruction[] instructions)
     {
@@ -72,6 +82,7 @@ public sealed class SceneProgram
         {
             RoomSceneEffect.SetCollisionRadii or RoomSceneEffect.SpawnTreasure => command.Value != 0,
             RoomSceneEffect.PlaySound or RoomSceneEffect.SetTile => command.Value <= byte.MaxValue,
+            RoomSceneEffect.OrRoomFlags => command.Value is > 0 and <= byte.MaxValue,
             RoomSceneEffect.SpawnPuff or RoomSceneEffect.IncrementState => command.Value == 0,
             _ => false,
         },
