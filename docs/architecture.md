@@ -210,9 +210,13 @@ The same dungeon scroll engine resolves both era layouts through
 `DungeonFloor`, imported directly as the original 8×8 rooms rather than
 assuming consecutive room IDs. Past rooms `$040d` and `$040c` share the
 same 44-tick vertical scroll and preserve camera/VRAM origin and entrance
-title state on return. The floor bytes also resolve `$040c` north to
-`$040a` and `$040a` west to `$0409`; those links are not yet admitted by
-this preview. Topology does not bypass room collisions or closed shutters.
+title state on return. Topology does not bypass room collisions or closed
+shutters. In `$040c`, the north-only floor block uses the same motion and
+30-update enemy-gate trigger as the stairs puzzle. The shutter draws the
+open tile first, then clears its collision six updates later. The native
+250-tick proof also needs the detour around the settled block; the 517-tick
+Godot replay goes from Lynna Village into `$040a`. That room's enemies
+and the west link to `$0409` are not yet in this preview.
 
 
 ## Dry side-view movement

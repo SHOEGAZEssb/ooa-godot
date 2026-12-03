@@ -215,7 +215,7 @@ def capture(rom, symbols, room=9, verify_reward_route=False):
             ("loadTilesetData", 0), ("loadTilesetGraphics", 0), ("loadDungeonLayout", 0),
             ("loadTilesetAndRoomLayout", 0), ("loadRoomCollisions", 0), ("generateVramTilesWithRoomChanges", 0),
             ("initializeRoomBoundaryAndLoadAnimations", 0), ("initializeRoom", 0), boot=True)
-        facing, x, y = (1, 0x96, 0x28) if room == 9 else (0, 0xb8, 0x58)
+        facing, x, y = {9: (1, 0x96, 0x28), 8: (0, 0xb8, 0x58), 0x0c: (0, 0x78, 0xa6)}[room]
         for field, value in (("enabled", 1), ("state", 1), ("direction", facing), ("yh", y), ("xh", x),
                              ("collisionType", 0xc1), ("visible", 0x80),
                              ("collisionRadiusY", 6), ("collisionRadiusX", 6)):
@@ -237,6 +237,33 @@ def capture(rom, symbols, room=9, verify_reward_route=False):
                 ("updateParts", 0), ("loadLinkAndCompanionAnimationFrame", 0), ("updateChangedTileQueue", 0))
             if check_warp:
                 run(("func_60e9", 0))
+
+        if room == 0x0c:
+            indices = (0x47, 0x37, 7)
+            layout, collision = labels["wRoomLayout"][1], labels["wRoomCollisions"][1]
+            write("wScreenTransitionState", 2)
+            steps = (0x40,)*155 + (0x20,)*17 + (0x40,)*36 + (0x10,)*17 + (0x40,)*25
+            raw, patches, sprite = bytearray(), [], None
+            for tick, key in enumerate(steps, 1):
+                control(tick, key)
+                run(("screenTransitionState2", 0), ("updateCamera", 0))
+                requested = bool(read("wScrollMode") & 4)
+                raw.extend(bytes((key,)) + bytes(memory[1, LINK+10:LINK+14]) +
+                           bytes(memory[layout+i] for i in indices) +
+                           bytes((memory[collision+indices[-1]], read("wNumEnemies"), int(requested))))
+                if requested != (tick == len(steps)):
+                    raise RuntimeError(f"Native north shutter crossing differs at tick {tick}.")
+                if tick == 105:
+                    patches.append(tile_patch(indices[0]))
+                    sprite = picture(0x78, memory[1, BLOCK+11])
+                elif tick in (136, 152):
+                    patches.append(tile_patch(indices[len(patches)]))
+            run(("getNextActiveRoom", 0))
+            if read("wActiveRoom") != 0x0a or sprite is None or len(patches) != 3:
+                raise RuntimeError("The original shutter did not open to the next room.")
+            print("Native shutter trace SHA-256:", sha256(raw).hexdigest())
+            print("Native shutter art SHA-256:", sha256(b"".join(patches) + sprite).hexdigest())
+            return b"ORGW" + bytes((1, 4, room, len(steps))) + b"".join(patches) + sprite + raw
 
         if room == 8:
             # Exercise the same native motion in a second room and on a
@@ -329,8 +356,10 @@ def main():
         rom.write_bytes(source)
         pack = capture(rom, symbols, verify_reward_route=args.verify_reward_route)
         north = capture(rom, symbols, room=8)
+        shutter = capture(rom, symbols, room=0x0c)
     args.output.mkdir(parents=True, exist_ok=True)
-    for name, content in (("ages-maku-push.orpb", pack), ("ages-maku-push-north.ornp", north)):
+    for name, content in (("ages-maku-push.orpb", pack), ("ages-maku-push-north.ornp", north),
+                          ("ages-maku-shutter.orgw", shutter)):
         target = args.output / name
         temporary = target.with_suffix(".tmp")
         temporary.write_bytes(content)

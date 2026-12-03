@@ -74,7 +74,9 @@ internal static class CompiledEntranceData
                 !rom.AsSpan(0x13aea, 4).SequenceEqual(new byte[] { 4, 0x0d, 0, 0x13 }) ||
                 !rom.AsSpan(0x13052, 3).SequenceEqual(new byte[] { 0x48, 0x21, 1 }) ||
                 rom[0x5031] != MakuWalk.PastPathRoom ||
-                rom[0x5029] != 0x0c || Assigned(4, 0x0c) != Assigned(4, MakuWalk.PastPathRoom))
+                rom[0x5029] != MakuShutterRoom.Room || rom[0x5021] != 0x0a ||
+                Assigned(4, MakuShutterRoom.Room) != Assigned(4, MakuWalk.PastPathRoom) ||
+                Assigned(4, 0x0a) != Assigned(4, MakuWalk.PastPathRoom))
                 throw new InvalidDataException("Ages: unexpected past Maku Road doorway records.");
 
             // getAdjustedRoomGroup sets bit 1 for the layout-swap room flag.

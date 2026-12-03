@@ -136,7 +136,8 @@ public partial class LayoutView : Node2D
                 return;
             }
 
-            var makuReplay = args.Contains("--check-maku-past-interior") ? MakuReplay.PastInterior
+            var makuReplay = args.Contains("--check-maku-past-shutter") ? MakuReplay.PastShutter
+                : args.Contains("--check-maku-past-interior") ? MakuReplay.PastInterior
                 : args.Contains("--check-maku-past-road") ? MakuReplay.PastDoorway
                 : args.Contains("--check-maku-road-exit") ? MakuReplay.RoadExit
                 : args.Contains("--replay-maku-road") ? MakuReplay.RoadNorth
@@ -145,7 +146,7 @@ public partial class LayoutView : Node2D
                 : args.Contains("--check-maku-doorway") ? MakuReplay.Doorway
                 : args.Contains("--check-maku-crossing") ? MakuReplay.Tree
                 : MakuReplay.None;
-            var pastRoad = makuReplay is MakuReplay.PastDoorway or MakuReplay.PastInterior || args.Contains("--maku-past-road");
+            var pastRoad = makuReplay is MakuReplay.PastDoorway or MakuReplay.PastInterior or MakuReplay.PastShutter || args.Contains("--maku-past-road");
             if (makuReplay != MakuReplay.None || args.Contains("--maku-crossing") || pastRoad)
             {
                 if (_game != Game.Ages)
@@ -159,10 +160,17 @@ public partial class LayoutView : Node2D
                 RoomTerrain? northStairs = null;
                 MakuTreeArtwork? artwork = null;
                 MakuAdvice? advice = null;
+                RoomTerrain? shutterTerrain = null;
+                ShutterCapture? shutter = null;
                 if (pastRoad)
                 {
                     AddDungeon(MakuWalk.PastPathRoom, catalog.PastMakuGate(inside: true));
-                    AddDungeon(0x0c, catalog.PastMakuInterior());
+                    var interior = catalog.PastMakuInterior();
+                    AddDungeon(MakuShutterRoom.Room, interior);
+                    AddDungeon(0x0a, catalog.PastMakuInterior(0x0a));
+                    shutterTerrain = LoadTerrain(interior);
+                    using var shutterBytes = OpenPack("ages-maku-shutter", "orgw");
+                    shutter = ShutterCapture.Read(shutterBytes);
                 }
                 else
                 {
@@ -190,10 +198,11 @@ public partial class LayoutView : Node2D
                 using var sprite = OpenPack(gameName, "orlw");
                 using var titleBytes = OpenPack(pastRoad ? "ages-maku-past-title" : "ages-maku-title", "ordg");
                 var walk = new MakuWalk(GroundWalking.Read(walking, _game), treeCollision,
-                    LoadCollision(lynna), LoadTerrain(lynna), road, northStairs, past: pastRoad, floor: catalog.MakuRoadFloor(pastRoad));
+                    LoadCollision(lynna), LoadTerrain(lynna), road, northStairs, past: pastRoad, floor: catalog.MakuRoadFloor(pastRoad),
+                    shutterTerrain: shutterTerrain);
                 var title = NativeTextbox.Read(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
-                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay);
+                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter);
                 AddChild(probe);
                 return;
 

@@ -64,9 +64,13 @@ public sealed class RoomEntryCatalog
             inside ? MakuWalk.PastPathRoom : MakuWalk.TownRoom), tileset, inside ? (byte)13 : (byte)12);
     }
 
-    /// <summary>The first interior room north of the past entrance.</summary>
-    public RoomEntry PastMakuInterior()
-        => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, 0x0c), Variant = 14 };
+    /// <summary>Resolve a supported room immediately beyond the past entrance.</summary>
+    public RoomEntry PastMakuInterior(byte room = MakuShutterRoom.Room) => room switch
+    {
+        MakuShutterRoom.Room => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, room), Variant = 14 },
+        0x0a => PastMakuGate(inside: true) with { Layout = new LayoutAddress(4, room), Variant = 15 },
+        _ => throw new ArgumentOutOfRangeException(nameof(room)),
+    };
 
     /// <summary>Resolve the present or past Maku Road floor graph.</summary>
     public DungeonFloor MakuRoadFloor(bool past = false)

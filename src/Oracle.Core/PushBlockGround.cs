@@ -14,6 +14,7 @@ public sealed class PushBlockGround(
     public int Facing { get; internal set; } = facing;
     public byte Angle { get; internal set; } = 0xff;
     public byte Walls { get; private set; }
+    public ScreenEdge? EdgeRequest { get; private set; }
     public bool HasMoved => _block.HasMoved;
     public bool BlockPlaced => _block.Settled;
     public WalkingPosition? BlockSprite => _block.Sprite;
@@ -21,6 +22,7 @@ public sealed class PushBlockGround(
     /// <summary>Advance the controlled actor and block in one fixed update.</summary>
     public void Tick(DPad input)
     {
+        EdgeRequest = null;
         Vitality.BeginTick(applyQueuedDamage: !Pit.ControlsLocked);
         if (Pit.ControlsLocked)
         {
@@ -39,8 +41,9 @@ public sealed class PushBlockGround(
         Walls = walking.ScanWalls(position, room.Collisions);
         var moved = Pit.CanSteer
             ? walking.MoveFromFloor(roomIndex, large: true, outdoors: false,
-                room.Collisions, position, Angle, Walls, surface, terrain, allowPits: true).Position
-            : position;
-        Position = _block.Tick(position, moved, input, Angle, Facing, Walls);
+                room.Collisions, position, Angle, Walls, surface, terrain, allowPits: true)
+            : new BoundaryFrame(position, 0, null);
+        EdgeRequest = moved.Request;
+        Position = _block.Tick(position, moved.Position, input, Angle, Facing, Walls);
     }
 }
