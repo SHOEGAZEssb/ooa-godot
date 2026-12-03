@@ -4,6 +4,16 @@ namespace Oracle.Import;
 
 internal static class CompiledRoomObjects
 {
+    private static void ValidateAgesTreasureProducer(byte[] rom)
+    {
+        // The common floor-heart spawner passes its treasure ID/subtype directly to createTreasure.
+        var heartSpawner = rom.AsSpan(0x434b5, 20);
+        if (!heartSpawner.SequenceEqual(new byte[] { 0xcd, 0x7d, 0x19, 0xe6, 0x20, 0xc2, 0x05, 0x3b, 1, 0, 0x2b,
+                0xcd, 0xd4, 0x27, 0xcd, 0x42, 0x22, 0xc3, 0x05, 0x3b }) ||
+            !new CompiledTreasureData(rom, Game.Ages).ReadDescriptor(heartSpawner[10], heartSpawner[9]).SequenceEqual(new byte[] { 0x0a, 1, 0x17, 0x3a }))
+            throw new InvalidDataException("Ages: unexpected floor heart treasure producer.");
+    }
+
     internal static RoomObjectCatalog Import(byte[] rom, Game game)
     {
         var (pointerBank, pointerTable, objectBank) = game switch
@@ -12,6 +22,8 @@ internal static class CompiledRoomObjects
             Game.Seasons => (0x11, 0x5b3b, 0x11),
             _ => throw new ArgumentOutOfRangeException(nameof(game)),
         };
+        if (game == Game.Ages)
+            ValidateAgesTreasureProducer(rom);
         var rooms = new RoomObjectRecord[RoomObjectCatalog.RoomCount][];
         for (var group = 0; group < 8; group++)
         {

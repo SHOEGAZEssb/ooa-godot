@@ -55,6 +55,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private Func<LogicalRoomGround, RoomTileState, RoomRewardScripts>? _admitRewards;
     private RoomRewardScripts? _rewards;
     private Func<LogicalRoomGround, RoomChestAdmission?>? _admitChest;
+    private Func<LogicalRoomGround, GroundTreasurePlacement?>? _admitTreasure;
     private readonly HashSet<LayoutAddress> _openedChests = [];
     private readonly Dictionary<LayoutAddress, byte> _roomFlags = [];
     private bool _aHeld;
@@ -81,6 +82,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public ItemInventory Inventory { get; } = new();
     public DungeonInventory DungeonItems { get; } = new();
     public TreasureChest? Chest { get; private set; }
+    public GroundTreasure? RoomTreasure { get; private set; }
+    public int HeartPieces { get; private set; }
     public SmallKeyDoors? KeyDoors { get; private set; }
     public EnemyGateShutters? EnemyGates { get; private set; }
     public byte CollectedRoomFlags => _openedChests.Contains(Room.Address) ? (byte)0x20 : (byte)0;
@@ -233,6 +236,17 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             Chest.RestoreOpenTile();
     }
 
+    /// <summary>Admit supported fixed-position ground treasures from the room's object stream.</summary>
+    public void EnableGroundTreasures(Func<LogicalRoomGround, GroundTreasurePlacement?> factory)
+    {
+        _admitTreasure = factory;
+        EnterGroundTreasure();
+    }
+
+    private void EnterGroundTreasure() => RoomTreasure = _admitTreasure?.Invoke(Room) is { Kind: 0x2b, Subtype: 0 } pickup
+        ? new(pickup.Position, RoomFlags, () => HeartPieces++)
+        : null;
+
     /// <summary>Attach the room's supported enemies and the native body-contact profile.</summary>
     public void EnableEnemies(Func<LogicalRoomGround, ScreenEdge?, byte, RoomEnemyActors> factory, BodyContact body,
         ScreenEdge? incoming = null)
@@ -293,14 +307,14 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         (_swordArtwork, Facing) = (artwork, initialFacing);
     }
 
-    public void Tick(DPad buttons, ItemButtons items = ItemButtons.None, bool chestTextClosed = false)
-        => TickCore(buttons, items, chestTextClosed, directSword: null);
+    public void Tick(DPad buttons, ItemButtons items = ItemButtons.None, bool itemTextClosed = false)
+        => TickCore(buttons, items, itemTextClosed, directSword: null);
 
     /// <summary>Advance a fixture that supplies the equipped weapon input directly.</summary>
     public void Tick(DPad buttons, bool swordHeld)
-        => TickCore(buttons, ItemButtons.None, chestTextClosed: false, directSword: swordHeld);
+        => TickCore(buttons, ItemButtons.None, itemTextClosed: false, directSword: swordHeld);
 
-    private void TickCore(DPad buttons, ItemButtons items, bool chestTextClosed, bool? directSword)
+    private void TickCore(DPad buttons, ItemButtons items, bool itemTextClosed, bool? directSword)
     {
         RewardCues = [];
         var requestedAngle = PoseAngle = AngleFor(buttons);
@@ -309,7 +323,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         var newButtons = pressed != 0;
         _previousButtons = held;
         ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
-            SideViewReward?.Text.IsOpen == true || !InSideView && Pit?.ControlsLocked == true;
+            SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         var frame = _frame++;
         var aHeld = (items & ItemButtons.A) != 0;
@@ -326,8 +340,16 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         {
             PoseAngle = 0xff;
             activeChest.Tick();
-            if (chestTextClosed)
+            if (itemTextClosed)
                 activeChest.CloseText();
+            return;
+        }
+
+        if (RoomTreasure is { TextRequested: true } pickup)
+        {
+            PoseAngle = 0xff;
+            if (itemTextClosed)
+                pickup.CloseText();
             return;
         }
 
@@ -473,6 +495,16 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         if (_transition is null && !DoorwayActive)
         {
             TickEnemies(frame, newButtons, requestedAngle);
+            if (RoomTreasure is { } treasure && Pit?.ControlsLocked != true && Vitality.Knockback == 0)
+            {
+                treasure.Tick(Position);
+                if (treasure.TextRequested)
+                {
+                    ControlsLocked = true;
+                    StoreRoomFlags(GroundTreasure.ItemObtained);
+                    return;
+                }
+            }
             TryStartSideViewStair();
         }
     }
@@ -513,7 +545,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             _floorTrigger = null;
             _hasNativeFloorTrigger = false;
             _partialEnemyCount = false;
-            (Enemies, KeyDoors, EnemyGates, Chest) = (null, null, null, null);
+            (Enemies, KeyDoors, EnemyGates, Chest, RoomTreasure) = (null, null, null, null, null);
         }
         else if (_sideVisit.Tick(buttons, confirm, directionPressed, _frame) is { } landing)
         {
@@ -566,6 +598,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         EnterFloorBlocks();
         EnterRewards();
         EnterChest();
+        EnterGroundTreasure();
         EnterEnemies(incoming);
     }
 

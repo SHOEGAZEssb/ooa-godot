@@ -653,7 +653,7 @@ public partial class LayoutView : Node2D
                     floorBlocks: floorBlocks, canSpawnOnTile: (room, tile) => catalog.CanSpawnOnDungeonTile(tile, roomLayouts[room], road[room]),
                     enemyShutters: enemyShutters, dropProbability: catalog.EnemyDropProbability, triggerRewards: triggerRewards,
                     chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0, keyDoors: keyDoors, entryShutters: entryShutters, stairPuzzles: catalog.StairPuzzleIn, sidePassage: sidePassage, positionedEnemies: catalog.PositionedEnemiesIn, stalfosContact: stalfos?.Contact, blockGates: room => roomLayouts.TryGetValue(room, out var layout)
-                        ? pastObjects?.InitialFloorBlockTrigger(new(4, room), layout) : null, groundTreasures: heartText is null ? null : catalog.GroundTreasureIn,
+                        ? pastObjects?.InitialFloorBlockTrigger(new(4, room), layout) : null, groundTreasures: heartText is null ? null : (group, room) => pastObjects?.FixedHeartPiece(new(group, room)),
                     dungeonTerrain: dungeonTerrain, treeTerrain: treeTerrain, tileWarps: catalog.TileWarpsIn, roomNpcs: roomNpc is null ? null : catalog.NpcTalkIn, tileSequences: catalog.TileSequenceIn, edgeWarps: catalog.EdgeWarpsIn,
                     encounter: catalog.EncounterIn, archerContact: archer?.Body, encounterStoryState: playableRescue ? (byte)1 : null,
                     initialStoryFlags: !playableRescue && !continuousRescue && roomNpc is { Placement.RequiredStoryFlag: not 0 } savedNpc
@@ -877,6 +877,14 @@ public partial class LayoutView : Node2D
                                     using var artResource = TryOpenPack("ages-maku-rupee", "orrp");
                                     return artResource is null ? null : RupeeRewardCapture.Read(artResource).Picture;
                                 });
+                            if (_game == Game.Ages)
+                            {
+                                using var groundArt = TryOpenPack("ages-heart-piece", "orhp");
+                                using var groundText = TryOpenPack("ages-heart-piece", "ordg");
+                                if (groundArt is not null && groundText is not null)
+                                    play.EnableImportedGroundTreasure(roomObjects, mode, GroundTreasureArtwork.Read(groundArt),
+                                        NativeTextbox.Read(groundText, expectedIndex: 0x17));
+                            }
                             using var holdPose = TryOpenPack($"{gameName}-link-hold-two-hands", "orlp");
                             play.EnableImportedChests(entries, text =>
                             {

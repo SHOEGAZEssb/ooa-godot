@@ -47,6 +47,25 @@ public sealed class RoomObjectCatalog
             (row.Event == RoomObjectEvent.Any || row.Event == activeEvent) && (includePointers || !row.FromPointer));
     }
 
+    /// <summary>Resolve the native one-time heart-piece producer in an Ages room.</summary>
+    public GroundTreasurePlacement? FixedHeartPiece(LayoutAddress address, byte mode = 0, bool afterEvent = false)
+    {
+        if (Game != Game.Ages)
+            return null;
+
+        GroundTreasurePlacement? pickup = null;
+        foreach (var actor in Select(address.Group, address.Index, mode, afterEvent))
+        {
+            if (actor is not { Kind: RoomObjectKind.PositionedInteraction, Id: 0xdc, Subtype: 7 })
+                continue;
+            // Do not race multiple producers against the same room item flag.
+            if (pickup is not null)
+                return null;
+            pickup = new(address.Group, address.Index, actor.Y, actor.X, 0x2b, 0);
+        }
+        return pickup;
+    }
+
     /// <summary>Return ordinary fixed placements of a given native enemy type.</summary>
     public IEnumerable<PositionedEnemyPlacement> FixedEnemies(byte group, byte room, byte enemy, byte subtype,
         byte mode = 0, bool afterEvent = false)

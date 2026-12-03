@@ -74,7 +74,6 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public byte MetatileCollision(byte tile) => _visitTiles is { } visit ? visit.Collisions[tile] : (byte)0xff;
     public byte UnlockedEdges(byte room) => _unlocks?.Edges(room) ?? 0;
     private readonly HashSet<(byte Group, byte Room)> _openedChests = [];
-    private readonly HashSet<(byte Group, byte Room)> _gatheredTreasures = [];
     public GroundTreasure? RoomTreasure { get; private set; }
     public int HeartPieces { get; private set; }
     public TreasureChest? Chest { get; private set; }
@@ -462,7 +461,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 treasure.Tick(Position);
                 if (treasure.TextRequested)
                 {
-                    _gatheredTreasures.Add((RoomGroup, Room));
+                    _roomFlags[(RoomGroup, Room)] = (byte)(RoomFlags | GroundTreasure.ItemObtained);
                     return; // Native camera stops on the pickup/text request.
                 }
             }
@@ -865,7 +864,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         }
         RoomTreasure = groundTreasures?.Invoke(RoomGroup, Room) is { Kind: 0x2b, Subtype: 0 } pickup
             ? new GroundTreasure(pickup.Position,
-                _gatheredTreasures.Contains((RoomGroup, Room)) ? GroundTreasure.ItemObtained : (byte)0, () => HeartPieces++)
+                (byte)(RoomFlags & GroundTreasure.ItemObtained), () => HeartPieces++)
             : null;
         Chest = null;
         if (chests?.Invoke(RoomGroup, Room) is { CanAwardDungeonKey: true } placement)

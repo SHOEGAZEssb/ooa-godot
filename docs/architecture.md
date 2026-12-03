@@ -758,8 +758,10 @@ progression or a port of the torch interaction in the next room.
 
 The Piece of Heart in `$0406` and the side-view 30 Rupee reward share
 the ordinary ground treasure contact, collection flag, and presentation
-request. The fixed hall placement is imported from its original room
-object and the common treasure descriptor. Its optional branch after
+request. Both the shared room loader and the connected story route
+read positions of Ages interaction $dc subtype $07 from OROB. The importer
+validates that the original producer grants treasure $2b subtype $00;
+there is no separate hall placement in ORAD. The optional branch after
 Stalfos combat matches 387 in-room updates, including the half-open hit
 boundary and the camera freeze on award. The held Link and heart sprites
 are native captures; the shared textbox retains the timed heart meter

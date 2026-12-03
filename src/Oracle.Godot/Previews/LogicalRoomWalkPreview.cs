@@ -32,8 +32,10 @@ public partial class LogicalRoomWalkPreview : Node2D
     private readonly Dictionary<(TilesetAtlas Atlas, byte Tile), Texture2D> _blockMetatiles = [];
     private Texture2D? _changedBackground, _scrollBackground;
     private readonly Dictionary<ushort, NativeTextbox?> _chestText = [];
-    private readonly Dictionary<(NativeTextbox, int), Texture2D> _chestTextImages = [];
-    private NativeTextbox? _activeChestText;
+    private readonly Dictionary<(NativeTextbox, int), Texture2D> _itemTextImages = [];
+    private NativeTextbox? _activeItemText;
+    private NativeTextbox? _groundTreasureText;
+    private GroundTreasureArtwork? _groundTreasureArt;
     private RewardRoomArtwork? _sideRewardArt;
     private Texture2D? _holdPose;
     private readonly Dictionary<byte, Texture2D?> _treasureArt = [];
@@ -185,6 +187,12 @@ public partial class LogicalRoomWalkPreview : Node2D
         });
     }
 
+    internal void EnableImportedGroundTreasure(RoomObjectCatalog objects, byte mode, GroundTreasureArtwork artwork, NativeTextbox text)
+    {
+        (_groundTreasureArt, _groundTreasureText) = (artwork, text);
+        _walk.EnableGroundTreasures(room => objects.FixedHeartPiece(room.Address, mode));
+    }
+
     internal void EnableImportedChests(RoomEntryCatalog rooms, Func<ushort, NativeTextbox?> loadText, Func<byte, byte[]?> loadArt, byte[]? heldPose)
     {
         if (heldPose is not null)
@@ -300,15 +308,19 @@ public partial class LogicalRoomWalkPreview : Node2D
         var items = (Input.IsActionPressed(ItemA) ? ItemButtons.A : ItemButtons.None)
             | (Input.IsActionPressed(ItemB) ? ItemButtons.B : ItemButtons.None);
         var textClosed = false;
-        if (_activeChestText is { } box)
+        if (_activeItemText is { } box)
         {
+            var wasAwaitingInput = box.AwaitsInput;
             box.Tick(Input.IsActionJustPressed(ItemA) || Input.IsActionJustPressed(ItemB),
                 Directions.Any(entry => Input.IsActionJustPressed(entry.Action)), _walk.Frame);
+            if (!wasAwaitingInput && box.AwaitsInput && _walk.RoomTreasure?.TextRequested == true)
+                GD.Print($"LOGICAL_ROOM_GROUND_TREASURE_WAITING {_game} {room} pieces={_walk.HeartPieces}");
             textClosed = !box.IsOpen;
             if (textClosed)
             {
-                GD.Print($"LOGICAL_ROOM_CHEST_TEXT_CLOSED {_game} {room}");
-                _activeChestText = null;
+                var kind = _walk.RoomTreasure?.TextRequested == true ? "GROUND_TREASURE" : "CHEST";
+                GD.Print($"LOGICAL_ROOM_{kind}_TEXT_CLOSED {_game} {room}");
+                _activeItemText = null;
             }
         }
         var wasOpen = _walk.Chest?.IsOpen ?? false;
@@ -330,10 +342,17 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_BLOCK_SETTLED {_game} {room}");
         if (!wasOpen && _walk.Chest is { IsOpen: true } opened && room == _walk.Room.Address)
             GD.Print($"LOGICAL_ROOM_CHEST_OPEN {_game} {room} treasure=${opened.Placement.Treasure:x2}");
-        if (!textClosed && _activeChestText is null && _walk.Chest is { TextRequested: true } chest &&
+        if (!textClosed && _activeItemText is null && _walk.RoomTreasure?.TextRequested == true &&
+            _groundTreasureText is { } groundBox)
+        {
+            _activeItemText = groundBox;
+            groundBox.Open();
+            GD.Print($"LOGICAL_ROOM_GROUND_TREASURE_TEXT {_game} {room} pieces={_walk.HeartPieces}");
+        }
+        if (!textClosed && _activeItemText is null && _walk.Chest is { TextRequested: true } chest &&
             _chestText.GetValueOrDefault(chest.Placement.TextId) is { } newBox)
         {
-            _activeChestText = newBox;
+            _activeItemText = newBox;
             newBox.Open();
             GD.Print($"LOGICAL_ROOM_CHEST_TEXT {_game} {room} text=${chest.Placement.TextId:x4} map={_walk.DungeonItems.HasMap(_admit(room)!.Dungeon)}");
         }
@@ -498,7 +517,9 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_walk.SideViewReward is { } sideReward && _sideRewardArt is { } rewardArt)
             rewardArt.DrawReward(this, sideReward.Walk.Reward, view, camera);
         DrawGels(aboveLink: false);
-        var sprite = _walk.Chest is { TextRequested: true, Placement.SpawnMode: 6 } && _holdPose is not null ? _holdPose
+        var holdingGroundTreasure = _walk.RoomTreasure?.TextRequested == true;
+        var sprite = holdingGroundTreasure && _groundTreasureArt is { } groundSprite ? groundSprite.Holding
+            : _walk.Chest is { TextRequested: true, Placement.SpawnMode: 6 } && _holdPose is not null ? _holdPose
             : _walk.Sword.Active && _swordPoses is { } swords ? swords[_walk.Facing, _walk.Sword.Phase]
                 : _link[_pose.Direction, _pose.Frame];
         var (x, y) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
@@ -508,16 +529,25 @@ public partial class LogicalRoomWalkPreview : Node2D
         else if (_walk.InSideView || _walk.Pit?.Phase != PitPhase.Hidden)
             DrawClipped(sprite, sourceOrigin + position - camera - sprite.GetSize() / 2);
         DrawGels(aboveLink: true);
+        if (_walk.Scrolling is null && _groundTreasureArt is { } treasureArt && _walk.RoomTreasure is { } groundTreasure)
+        {
+            if (holdingGroundTreasure)
+                DrawClipped(treasureArt.Item, sourceOrigin + position + new Vector2(treasureArt.HeldX, treasureArt.HeldY)
+                    - camera - treasureArt.Item.GetSize() / 2);
+            else if (groundTreasure.Visible)
+                DrawClipped(treasureArt.Item, sourceOrigin + new Vector2(groundTreasure.Position.X >> 8, groundTreasure.Position.Y >> 8)
+                    - camera - treasureArt.Item.GetSize() / 2);
+        }
         if (_walk.Chest is { DisplayPosition: { } held } chest &&
             _treasureArt.GetValueOrDefault(chest.Placement.Graphics) is { } art)
             DrawClipped(art, new Vector2(held.X >> 8, held.Y >> 8) - camera - art.GetSize() / 2);
-        if (_activeChestText is { ImageIndex: int index } text)
+        if (_activeItemText is { ImageIndex: int index } text)
         {
-            if (!_chestTextImages.TryGetValue((text, index), out var texture))
+            if (!_itemTextImages.TryGetValue((text, index), out var texture))
             {
                 using var image = Image.CreateFromData(NativeTextbox.Width, NativeTextbox.Height, false,
                     Image.Format.Rgb8, text.RenderRgb(index).ToArray());
-                _chestTextImages.Add((text, index), texture = ImageTexture.CreateFromImage(image));
+                _itemTextImages.Add((text, index), texture = ImageTexture.CreateFromImage(image));
             }
             // The original chooses the opposite portion of the screen
             // from Link, then aligns the textbox to the background grid.
@@ -528,7 +558,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_walk.SideViewReward is not null)
             _sideRewardArt?.DrawText(this);
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
-        var label = _activeChestText is not null ? "Z / X: continue"
+        var label = _activeItemText is not null ? "Z / X: continue"
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"

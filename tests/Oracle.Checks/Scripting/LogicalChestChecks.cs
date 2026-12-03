@@ -84,7 +84,7 @@ internal static class LogicalChestChecks
             updates++;
         }
         Require(updates == 695, $"Native four-page map text did not finish in its recorded duration: {updates}.");
-        runner.Tick(DPad.None, chestTextClosed: true);
+        runner.Tick(DPad.None, itemTextClosed: true);
         Require(runner.Chest is { BlocksControl: false, TextRequested: false }, "Text closure did not release chest control.");
         runner.EnableChests(FindChest);
         runner.Tick(DPad.None, ItemButtons.A);
