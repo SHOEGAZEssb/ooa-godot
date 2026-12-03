@@ -41,6 +41,21 @@ internal static class SceneScriptChecks
         Reject(new SceneInstruction(SceneOp.AwaitSignal), new SceneInstruction(SceneOp.End));
         Reject(new SceneInstruction(SceneOp.AwaitOutside, Bounds: new(250, 0, 8, 8)), new SceneInstruction(SceneOp.End));
         Reject(new SceneInstruction((SceneOp)255), new SceneInstruction(SceneOp.End));
+        Reject(new SceneInstruction(SceneOp.BranchOnEnemyCount, Target: 2), new SceneInstruction(SceneOp.End));
+        Reject(new SceneInstruction(SceneOp.Jump, Target: 2), new SceneInstruction(SceneOp.End));
+
+        var branching = new SceneScript(new SceneProgram(
+            new(SceneOp.BranchOnEnemyCount, Value: 1, Target: 2),
+            new(SceneOp.Jump, Target: 0),
+            new(SceneOp.ShowText, Value: text),
+            new(SceneOp.End)));
+        for (var tick = 0; tick < 10; tick++)
+            branching.Tick(SceneSignal.None, inside, enemyCount: 2);
+        Require(branching.Text is null, "A waiting branch must yield even when it jumps to itself.");
+        branching.Tick(SceneSignal.None, inside, enemyCount: 1);
+        Require(branching.Text is null, "Taking an enemy-count branch must yield before its target.");
+        branching.Tick(SceneSignal.None, inside, enemyCount: 0);
+        Require(branching.Text == text, "A branch must not resample the count after it is taken.");
 
         static void Reject(params SceneInstruction[] commands)
         {

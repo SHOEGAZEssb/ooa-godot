@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 33;
+    private const byte Version = 34;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -415,13 +415,12 @@ public sealed class RoomEntryCatalog
             writer.Write(new byte[] { encounter.Group, encounter.Room, checked((byte)encounter.Actors.Length) });
             foreach (var actor in encounter.Actors)
                 writer.Write(new byte[] { actor.Flags, actor.Enemy, actor.Subtype, actor.Y, actor.X });
-            writer.Write(encounter.Dialogue.HasValue);
+            writer.Write(encounter.Dialogue is not null);
             if (encounter.Dialogue is { } dialogue)
             {
                 writer.Write(dialogue.LastEnemyText);
-                writer.Write(dialogue.LastEnemyDelay);
                 writer.Write(dialogue.ClearedText);
-                writer.Write(dialogue.ClearedDelayAfterLastEnemyText);
+                dialogue.Program.Write(writer);
             }
             writer.Write(encounter.Aftermath is not null);
             if (encounter.Aftermath is { } aftermath)
@@ -728,9 +727,11 @@ public sealed class RoomEntryCatalog
             EncounterDialogueRecipe? dialogue = reader.ReadByte() switch
             {
                 0 => null,
-                1 => new(reader.ReadUInt16(), reader.ReadByte(), reader.ReadUInt16(), reader.ReadByte()),
+                1 => new(reader.ReadUInt16(), reader.ReadUInt16(), SceneProgram.Read(reader)),
                 _ => throw new InvalidDataException("Invalid encounter dialogue marker.")
             };
+            if (dialogue is not null && !dialogue.Program.TextIds.SequenceEqual([dialogue.LastEnemyText, dialogue.ClearedText]))
+                throw new InvalidDataException("Invalid encounter warning or victory text.");
             var hasAftermath = reader.ReadByte();
             if (hasAftermath > 1)
                 throw new InvalidDataException("Invalid encounter aftermath marker.");

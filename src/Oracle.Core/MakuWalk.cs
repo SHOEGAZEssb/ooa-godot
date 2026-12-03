@@ -157,7 +157,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private readonly RoomProjectiles _projectiles = new();
     public IEnumerable<EnemyArrow> EnemyArrows => _projectiles.Arrows;
 
-    public EncounterDialogue? BattleDialogue { get; private set; }
+    public SceneScript? BattleDialogue { get; private set; }
+    private ushort? _battleVictoryText;
+    public bool IsBattleVictoryLine => BattleDialogue?.Text is { } line && line == _battleVictoryText;
     public EncounterAftermath? Aftermath { get; private set; }
     public SceneScript? Departure { get; private set; }
     public EncounterOpening? Opening { get; private set; }
@@ -209,7 +211,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
     private void StartEncounterDialogue(ScriptedEncounter recipe, bool enableDialogue, bool enableAftermath)
     {
-        BattleDialogue = enableDialogue && recipe.Dialogue is { } dialogue ? new EncounterDialogue(dialogue) : null;
+        var dialogue = enableDialogue ? recipe.Dialogue : null;
+        BattleDialogue = dialogue is null ? null : new SceneScript(dialogue.Program);
+        _battleVictoryText = dialogue?.ClearedText;
         Aftermath = enableDialogue && enableAftermath && recipe.Aftermath is { } aftermath ? new EncounterAftermath(aftermath) : null;
         Departure = Aftermath is not null && recipe.Departure is { } departure ? new SceneScript(departure) : null;
     }
@@ -506,7 +510,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         // The script sees the count before this update's defeat parts finish.
         var enemiesBeforeParts = BattleDialogue is not null ? ActiveArchers : 0;
         TickOutdoorCombat(collision);
-        BattleDialogue?.Tick(enemiesBeforeParts);
+        BattleDialogue?.Tick(SceneSignal.None, Position, enemiesBeforeParts);
         if (Opening is { } openingScene)
             AdvanceOpening(openingScene);
         if (Observer is { } observer)
@@ -907,6 +911,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         Stalfos = [];
         Archers = [];
         BattleDialogue = null;
+        _battleVictoryText = null;
         Aftermath = null;
         Departure = null;
         Opening = null;

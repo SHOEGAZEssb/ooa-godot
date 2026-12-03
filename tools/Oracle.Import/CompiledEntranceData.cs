@@ -130,8 +130,18 @@ internal static class CompiledEntranceData
             if (!rescueBattle[..12].SequenceEqual(new byte[] { 0x87, 0xd1, 0xcd, 0x4b, 0x6c, 0x45, 0x6c, 0x3c, 0x6c, 0xf5, 0x98, 0x05 }) ||
                 !rescueBattle[13..17].SequenceEqual(new byte[] { 0xd2, 0xf5, 0x98, 0x05 }))
                 throw new InvalidDataException("Ages: unexpected rescue battle script.");
-            var rescueDialogue = new EncounterDialogueRecipe((ushort)(rescueBattle[11] << 8 | rescueBattle[12]), 20,
-                (ushort)(rescueBattle[16] << 8 | rescueBattle[17]), 20);
+            var warning = (ushort)(rescueBattle[11] << 8 | rescueBattle[12]);
+            var cleared = (ushort)(rescueBattle[16] << 8 | rescueBattle[17]);
+            var rescueDialogue = new EncounterDialogueRecipe(warning, cleared, new SceneProgram(
+                new(SceneOp.BranchOnEnemyCount, Value: 0, Target: 7),
+                new(SceneOp.BranchOnEnemyCount, Value: 1, Target: 3),
+                new(SceneOp.Jump, Target: 0),
+                new(SceneOp.WaitFrames, Value: 20),
+                new(SceneOp.ShowText, Value: warning),
+                new(SceneOp.AwaitEnemyCount, Value: 0),
+                new(SceneOp.WaitFrames, Value: 20),
+                new(SceneOp.ShowText, Value: cleared),
+                new(SceneOp.End)));
             var rescueEnd = rom.AsSpan(0x56c4e, 62);
             var rescuePath = rom.AsSpan(0x1b775, 7);
             if (!rescueEnd.SequenceEqual(Convert.FromHexString(

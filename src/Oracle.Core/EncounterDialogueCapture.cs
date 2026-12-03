@@ -27,13 +27,13 @@ public sealed class EncounterDialogueCapture
     {
         for (var scenario = 0; scenario < CaseCount; scenario++)
         {
-            var script = new EncounterDialogue(recipe);
+            var script = new SceneScript(recipe.Program);
             for (var frame = 0; frame < CaseFrames; frame++)
             {
                 var row = _data.AsSpan(5 + (scenario * CaseFrames + frame) * 3, 3);
                 if (row[1] != 0)
                     script.CloseText();
-                script.Tick(row[0]);
+                script.Tick(SceneSignal.None, default, row[0]);
                 var expected = TextId(row[2]);
                 if (script.Text != expected)
                     throw new InvalidDataException($"Native dialogue scenario {scenario} update {frame + 1}: text {script.Text:x4}/{expected:x4}.");

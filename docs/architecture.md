@@ -50,6 +50,12 @@ textbox can still wait for a page turn, and the original talk action can
 start the same program again after it closes. The map hint is an explicit
 effect delivered to the host, not a generic write to emulated memory.
 
+Battle dialogue also runs as instructions. The battle engine supplies the
+enemy count from before the defeat particles update, as in the original.
+The script branches on that sample, yields before the selected target, and
+handles both the last-enemy warning and an immediate two-enemy clear. The
+intro and closing movement still use their existing controllers.
+
 A floor block is a shared actor. The room supplies its source tile, allowed
 direction, and replacement tiles. `PushBlock` owns the pressure gate,
 8.8 slide, and response to contact with the moving actor. It publishes metatile

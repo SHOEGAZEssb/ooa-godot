@@ -3,7 +3,7 @@ namespace Oracle.Core;
 [Flags]
 public enum SceneSignal : byte { None = 0, EncounterFinished = 1 }
 
-public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, PublishMapAdvice }
+public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, PublishMapAdvice, BranchOnEnemyCount, Jump, AwaitEnemyCount }
 
 public readonly record struct SceneBounds(byte Left, byte Top, byte Width, byte Height)
 {
@@ -15,7 +15,7 @@ public readonly record struct SceneBounds(byte Left, byte Top, byte Width, byte 
 }
 
 public readonly record struct SceneInstruction(SceneOp Op, SceneSignal Signal = SceneSignal.None,
-    SceneBounds Bounds = default, ushort Value = 0);
+    SceneBounds Bounds = default, ushort Value = 0, byte Target = 0);
 
 /// <summary>Validated instructions separate from the systems that implement their effects.</summary>
 public sealed class SceneProgram
@@ -31,17 +31,19 @@ public sealed class SceneProgram
     public SceneProgram(params SceneInstruction[] instructions)
     {
         if (instructions.Length is 0 or > 64 || instructions[^1].Op != SceneOp.End ||
-            instructions[..^1].Any(command => command.Op == SceneOp.End) || instructions.Any(command => !Valid(command)))
+            instructions[..^1].Any(command => command.Op == SceneOp.End) || instructions.Any(command => !Valid(command, instructions.Length)))
             throw new InvalidDataException("Invalid event script program.");
         _instructions = [.. instructions];
     }
 
-    private static bool Valid(SceneInstruction command) => command.Op switch
+    private static bool Valid(SceneInstruction command, int length) => command.Op switch
     {
         SceneOp.AwaitSignal => command.Signal is SceneSignal.EncounterFinished,
         SceneOp.AwaitOutside => command.Bounds.IsValid,
         SceneOp.WaitFrames or SceneOp.ShowText => command.Value != 0,
-        SceneOp.PublishMapAdvice => command.Value <= byte.MaxValue,
+        SceneOp.PublishMapAdvice or SceneOp.AwaitEnemyCount => command.Value <= byte.MaxValue,
+        SceneOp.BranchOnEnemyCount => command.Value <= byte.MaxValue && command.Target < length,
+        SceneOp.Jump => command.Target < length,
         SceneOp.End => true,
         _ => false,
     };
@@ -61,8 +63,15 @@ public sealed class SceneProgram
                     var bounds = instruction.Bounds;
                     writer.Write(new[] { bounds.Left, bounds.Top, bounds.Width, bounds.Height });
                     break;
-                case SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.PublishMapAdvice:
+                case SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.PublishMapAdvice or SceneOp.AwaitEnemyCount:
                     writer.Write(instruction.Value);
+                    break;
+                case SceneOp.BranchOnEnemyCount:
+                    writer.Write((byte)instruction.Value);
+                    writer.Write(instruction.Target);
+                    break;
+                case SceneOp.Jump:
+                    writer.Write(instruction.Target);
                     break;
             }
         }
@@ -81,7 +90,9 @@ public sealed class SceneProgram
             {
                 SceneOp.AwaitSignal => new(op, Signal: (SceneSignal)reader.ReadByte()),
                 SceneOp.AwaitOutside => new(op, Bounds: new(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte())),
-                SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.PublishMapAdvice => new(op, Value: reader.ReadUInt16()),
+                SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.PublishMapAdvice or SceneOp.AwaitEnemyCount => new(op, Value: reader.ReadUInt16()),
+                SceneOp.BranchOnEnemyCount => new(op, Value: reader.ReadByte(), Target: reader.ReadByte()),
+                SceneOp.Jump => new(op, Target: reader.ReadByte()),
                 SceneOp.End => new(op),
                 _ => throw new InvalidDataException($"Unsupported event script opcode {(byte)op}."),
             };
@@ -98,35 +109,49 @@ public sealed class SceneScript(SceneProgram program, Action<byte>? publishMapAd
     public ushort? Text { get; private set; }
     public bool Complete { get; private set; }
 
-    public void Tick(SceneSignal signals, WalkingPosition position)
+    public void Tick(SceneSignal signals, WalkingPosition position, int enemyCount = -1)
     {
         if (Complete || Text is not null)
             return;
 
-        // A map update and its following showtext run in the same native update.
-        while (program[_instruction] is { Op: SceneOp.PublishMapAdvice } effect)
+        while (true)
         {
-            if (publishMapAdvice is null)
-                throw new InvalidOperationException("The event host does not support map advice.");
-            publishMapAdvice((byte)effect.Value);
-            _instruction++;
-        }
-        var command = program[_instruction];
-        switch (command.Op)
-        {
-            case SceneOp.AwaitSignal when (signals & command.Signal) == command.Signal:
-            case SceneOp.AwaitOutside when !command.Bounds.Contains(position):
-            case SceneOp.WaitFrames when ++_elapsed >= command.Value:
-                _instruction++;
-                _elapsed = 0;
-                break;
-            case SceneOp.ShowText:
-                Text = command.Value;
-                _instruction++;
-                break;
-            case SceneOp.End:
-                Complete = true;
-                break;
+            var command = program[_instruction];
+            switch (command.Op)
+            {
+                case SceneOp.PublishMapAdvice:
+                    if (publishMapAdvice is null)
+                        throw new InvalidOperationException("The event host does not support map advice.");
+                    publishMapAdvice((byte)command.Value);
+                    _instruction++;
+                    continue;
+                case SceneOp.BranchOnEnemyCount:
+                    if (enemyCount == command.Value)
+                    {
+                        _instruction = command.Target;
+                        return;
+                    }
+                    _instruction++;
+                    continue;
+                case SceneOp.Jump:
+                    _instruction = command.Target;
+                    break;
+                case SceneOp.AwaitSignal when (signals & command.Signal) == command.Signal:
+                case SceneOp.AwaitOutside when !command.Bounds.Contains(position):
+                case SceneOp.AwaitEnemyCount when enemyCount == command.Value:
+                case SceneOp.WaitFrames when ++_elapsed >= command.Value:
+                    _instruction++;
+                    _elapsed = 0;
+                    break;
+                case SceneOp.ShowText:
+                    Text = command.Value;
+                    _instruction++;
+                    break;
+                case SceneOp.End:
+                    Complete = true;
+                    break;
+            }
+            return;
         }
     }
 
