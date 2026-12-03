@@ -29,6 +29,28 @@ public partial class LayoutView : Node2D
                 return;
             }
 
+            var checkMaku = args.Contains("--check-maku-crossing");
+            if (checkMaku || args.Contains("--maku-crossing"))
+            {
+                if (_game != Game.Ages)
+                    throw new ArgumentException("The rescued Maku passage is available in Ages only.");
+                using var admissionBytes = OpenPack(gameName, "orad");
+                var catalog = RoomEntryCatalog.Read(admissionBytes, _game);
+                var tree = catalog.MakuPassage(MakuWalk.TreeRoom);
+                var lynna = catalog.MakuPassage(MakuWalk.TownRoom);
+                using var walking = OpenPack(gameName, "orwk");
+                using var treeCollision = OpenPack($"ages-collision-{tree.Variant}", "orcl");
+                using var lynnaCollision = OpenPack($"ages-collision-{lynna.Variant}", "orcl");
+                using var sprite = OpenPack(gameName, "orlw");
+                var walk = new MakuWalk(GroundWalking.Read(walking, _game), RoomCollision.Read(treeCollision, _game, tree),
+                    RoomCollision.Read(lynnaCollision, _game, lynna));
+                var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
+                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), LoadBackground(gameName, tree),
+                    LoadBackground(gameName, lynna), checkMaku);
+                AddChild(probe);
+                return;
+            }
+
             var checkCrossing = args.Any(arg => arg is "--check-temple-crossing" or "--check-temple-south");
             var replayCrossing = args.Any(arg => arg is "--replay-temple-crossing" or "--replay-temple-south");
             var frontDuel = args.Contains("--temple-duel-front");

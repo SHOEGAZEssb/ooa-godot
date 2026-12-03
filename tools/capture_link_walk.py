@@ -1,4 +1,4 @@
-"""Generate ordinary Link walking and wall-pushing poses with the original Seasons sprite routines."""
+"""Generate ordinary Link walking and wall-pushing poses with the original Ages or Seasons sprite routines."""
 
 import argparse
 from hashlib import md5, sha256
@@ -9,7 +9,10 @@ import tempfile
 
 from pyboy import PyBoy
 
-ROM_MD5 = "d109f98637a19c57af16c5e5396a8d51"
+GAMES = {
+    "ages": ("c4639cc61c049e5a085526bb6cac03bb", 1, 0x38),
+    "seasons": ("d109f98637a19c57af16c5e5396a8d51", 2, 0x14),
+}
 PROGRAM = 0xc2c0
 LINK = 0xd000
 CENTER = 64
@@ -22,7 +25,8 @@ INPUT_TRACE = ((0xff, 3), (8, 86), (12, 4), (16, 7), (20, 6), (0xff, 2),
                (24, 9), (28, 5), (0, 4), (4, 7), (None, 47), (0xff, 1))
 
 
-def capture(rom, symbols):
+def capture(rom, symbols, game):
+    _, game_id, room = GAMES[game]
     labels = {name: (int(bank, 16), int(address, 16))
               for bank, address, name in re.findall(
                   r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
@@ -55,7 +59,7 @@ def capture(rom, symbols):
         memory[PROGRAM:PROGRAM + len(code)] = code
         if boot:
             def start(_):
-                write("wActiveRoom", 0x14)
+                write("wActiveRoom", room)
                 write("wLinkObjectIndex", 0xd0)
                 emulator.register_file.PC = PROGRAM
             emulator.hook_register(0, 0x100, start, None)
@@ -159,55 +163,57 @@ def capture(rom, symbols):
                 frames.append((seen[pointer], direction_frames))
             print(f"Native {'push' if pushing else 'walk'} PPU RGBA SHA-256: {reference.hexdigest()}")
 
-        write("wForceLinkPushAnimation", 0)
-        set_link("direction", 1)
-        run(("animateLinkStanding", 0))
-        motion = bytearray()
-        for angle, ticks in INPUT_TRACE:
-            for _ in range(ticks):
-                if angle is None:
-                    write("wScrollMode", 8)
-                    run(("linkState01", 0))
-                else:
-                    write("wScrollMode", 1)
-                    write("wLinkAngle", angle)
-                    run(("animateLinkStanding" if angle == 0xff else "animateLinkWalking", 0),
-                        ("updateLinkDirectionFromAngle", 0))
-                motion.extend((read_link("direction")[0], seen[read_link("animPointer", 2)]))
-        print(f"Native facing/animation: {len(motion) // 2} ticks, SHA-256: {sha256(motion).hexdigest()}")
-        # Start from the Godot preview spawn and walk up towards the north wall.
-        set_link("direction", 1)
-        set_link("state", 1)
-        set_link("health", 12)
-        write("wLinkHealth", 12)
-        write("wLinkMaxHealth", 12)
-        for field, value in (("y", 0x80), ("yh", 0x38), ("x", 0x80), ("xh", 0x96)):
-            set_link(field, value)
-        write("wScrollMode", 1)
-        run(("animateLinkStanding", 0))
-        motion = bytearray()
-        for buttons, ticks in ((0x40, 35), (0, 3), (0x60, 12), (0x40, 15), (0x80, 8)):
-            for _ in range(ticks):
-                write("wKeysPressed", buttons)
-                run(("updateSpecialObjects", 0), ("loadLinkAndCompanionAnimationFrame", 0))
-                values = read_link("y", 4) + read_link("adjacentWallsBitset") + bytes((
-                    read_link("direction")[0], seen[read_link("animPointer", 2)],
-                    memory[labels["wLinkPushingDirection"][1]]))
-                motion.extend(values)
-        print(f"Native wall input: {len(motion) // 8} ticks, SHA-256: {sha256(motion).hexdigest()}")
-        # Check both probes separately, both together, and unrelated wall
-        # bits for every possible held-key combination in each facing.
-        probes = bytearray()
-        for direction, (first, second) in enumerate(((0x80, 0x40), (1, 2), (0x10, 0x20), (4, 8))):
-            set_link("direction", direction)
-            for mask in (0, first, second, first | second, 0xff):
-                set_link("adjacentWallsBitset", mask)
-                for keys in range(16):
-                    write("wGameKeysPressed", keys << 4)
-                    run(("loadLinkAndCompanionAnimationFrame", 0))
-                    probes.append(memory[labels["wLinkPushingDirection"][1]])
-        print(f"Native push selection: {len(probes)} cases, SHA-256: {sha256(probes).hexdigest()}")
+        if game == "seasons":
+            write("wForceLinkPushAnimation", 0)
+            set_link("direction", 1)
+            run(("animateLinkStanding", 0))
+            motion = bytearray()
+            for angle, ticks in INPUT_TRACE:
+                for _ in range(ticks):
+                    if angle is None:
+                        write("wScrollMode", 8)
+                        run(("linkState01", 0))
+                    else:
+                        write("wScrollMode", 1)
+                        write("wLinkAngle", angle)
+                        run(("animateLinkStanding" if angle == 0xff else "animateLinkWalking", 0),
+                            ("updateLinkDirectionFromAngle", 0))
+                    motion.extend((read_link("direction")[0], seen[read_link("animPointer", 2)]))
+            print(f"Native facing/animation: {len(motion) // 2} ticks, SHA-256: {sha256(motion).hexdigest()}")
+            # Start from the Godot preview spawn and walk up towards the north wall.
+            set_link("direction", 1)
+            set_link("state", 1)
+            set_link("health", 12)
+            write("wLinkHealth", 12)
+            write("wLinkMaxHealth", 12)
+            for field, value in (("y", 0x80), ("yh", 0x38), ("x", 0x80), ("xh", 0x96)):
+                set_link(field, value)
+            write("wScrollMode", 1)
+            run(("animateLinkStanding", 0))
+            motion = bytearray()
+            for buttons, ticks in ((0x40, 35), (0, 3), (0x60, 12), (0x40, 15), (0x80, 8)):
+                for _ in range(ticks):
+                    write("wKeysPressed", buttons)
+                    run(("updateSpecialObjects", 0), ("loadLinkAndCompanionAnimationFrame", 0))
+                    values = read_link("y", 4) + read_link("adjacentWallsBitset") + bytes((
+                        read_link("direction")[0], seen[read_link("animPointer", 2)],
+                        memory[labels["wLinkPushingDirection"][1]]))
+                    motion.extend(values)
+            print(f"Native wall input: {len(motion) // 8} ticks, SHA-256: {sha256(motion).hexdigest()}")
+            # Check both probes separately, both together, and unrelated wall
+            # bits for every possible held-key combination in each facing.
+            probes = bytearray()
+            for direction, (first, second) in enumerate(((0x80, 0x40), (1, 2), (0x10, 0x20), (4, 8))):
+                set_link("direction", direction)
+                for mask in (0, first, second, first | second, 0xff):
+                    set_link("adjacentWallsBitset", mask)
+                    for keys in range(16):
+                        write("wGameKeysPressed", keys << 4)
+                        run(("loadLinkAndCompanionAnimationFrame", 0))
+                        probes.append(memory[labels["wLinkPushingDirection"][1]])
+            print(f"Native push selection: {len(probes)} cases, SHA-256: {sha256(probes).hexdigest()}")
         # Collect the three visible frames of the ordinary pit fall.
+        write("wForceLinkPushAnimation", 0)
         set_link("direction", 1)
         set_link("yh", CENTER)
         set_link("xh", CENTER)
@@ -225,7 +231,7 @@ def capture(rom, symbols):
             raise RuntimeError("The native fall did not reach its terminal frame.")
         print(f"Native pit-fall PPU RGBA SHA-256: {reference.hexdigest()}")
 
-        return b"ORLW" + bytes((3, 2)) + palette + b"".join(
+        return b"ORLW" + bytes((3, game_id)) + palette + b"".join(
             bytes((len(poses), loop)) + b"".join(poses) for loop, poses in frames) + b"".join(falling)
     finally:
         emulator.stop(save=False)
@@ -233,21 +239,22 @@ def capture(rom, symbols):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("seasons", type=Path)
+    parser.add_argument("rom", type=Path)
+    parser.add_argument("--game", choices=GAMES, default="seasons")
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
-    data = args.seasons.read_bytes()
-    if len(data) != 0x100000 or md5(data, usedforsecurity=False).hexdigest() != ROM_MD5:
-        raise ValueError("Seasons ROM does not match the pinned build.")
-    symbols = args.seasons.with_suffix(".sym").read_text(encoding="utf-8")
+    data = args.rom.read_bytes()
+    if len(data) != 0x100000 or md5(data, usedforsecurity=False).hexdigest() != GAMES[args.game][0]:
+        raise ValueError(f"{args.game} ROM does not match the pinned build.")
+    symbols = args.rom.with_suffix(".sym").read_text(encoding="utf-8")
     with tempfile.TemporaryDirectory() as work:
-        rom = Path(work) / "seasons.gbc"
+        rom = Path(work) / (args.game + ".gbc")
         rom.write_bytes(data)
-        pack = capture(rom, symbols)
+        pack = capture(rom, symbols, args.game)
     args.output.mkdir(parents=True, exist_ok=True)
-    name = "seasons.orlw"
+    name = args.game + ".orlw"
     temporary = args.output / (name + ".tmp")
     temporary.write_bytes(pack)
     temporary.replace(args.output / name)

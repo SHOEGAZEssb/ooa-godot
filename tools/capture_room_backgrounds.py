@@ -38,6 +38,10 @@ def capture(rom, symbols, game, variant, room=None):
         0x3e, 1, 0xe0, 0x97,     # ld a,1; ldh [hRomBank],a
         0xea, 0, 0x20,           # ld [$2000],a
     ]
+    if game == "ages" and variant >= 4:
+        # The normal game initializes shared palette 0 before loading a room.
+        target = address("loadPaletteHeader")
+        program.extend((0x3e, 0x0f, 0xcd, target & 255, target >> 8))
     for routine in ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGraphics",
                     "loadTilesetAndRoomLayout", "loadRoomCollisions", "generateVramTilesWithRoomChanges"):
         target = address(routine)
@@ -52,11 +56,14 @@ def capture(rom, symbols, game, variant, room=None):
         memory[address("wRoomStateModifier")] = season
         memory[address("wActiveGroup")] = 0
         memory[address("wActiveRoom")] = room
+        memory[address("wLoadedTilesetLayout")] = 0xff
         if game == "ages":
             # Room flag bit 0 for the corresponding past Maku room means saved.
-            if variant & 1:
+            if variant & 1 or variant >= 4:
                 memory[address("wGroup1RoomFlags") + 0x48] = 1
-            if variant & 2:
+            if variant >= 4:
+                memory[address("wGlobalFlags") + 2] = 0x04  # GLOBALFLAG_MAKU_TREE_SAVED
+            elif variant & 2:
                 memory[address("wGroup0RoomFlags") + room] = 1
         elif variant & 4:
             # GLOBALFLAG_TEMPLE_REMAINS_FILLED_WITH_LAVA = $15.
@@ -165,12 +172,12 @@ def main():
                 captures[f"{game}-collision-{variant}.orcl"] = collisions, sha256(collisions[12:]).hexdigest()
                 captures[f"{game}-terrain-{variant}.ortr"] = terrain, sha256(terrain[12:]).hexdigest()
 
-            if game == "seasons":
-                for variant, room in ((8, 0x15), (9, 0x24)):
-                    background, digest, collisions, terrain = capture(rom, symbols, game, variant, room)
-                    captures[f"seasons-bg-{variant}.orbg"] = background, digest
-                    captures[f"seasons-collision-{variant}.orcl"] = collisions, sha256(collisions[12:]).hexdigest()
-                    captures[f"seasons-terrain-{variant}.ortr"] = terrain, sha256(terrain[12:]).hexdigest()
+            extra = ((4, 0x38), (5, 0x48)) if game == "ages" else ((8, 0x15), (9, 0x24))
+            for variant, room in extra:
+                background, digest, collisions, terrain = capture(rom, symbols, game, variant, room)
+                captures[f"{game}-bg-{variant}.orbg"] = background, digest
+                captures[f"{game}-collision-{variant}.orcl"] = collisions, sha256(collisions[12:]).hexdigest()
+                captures[f"{game}-terrain-{variant}.ortr"] = terrain, sha256(terrain[12:]).hexdigest()
 
     args.output.mkdir(parents=True, exist_ok=True)
     for name, (payload, digest) in captures.items():

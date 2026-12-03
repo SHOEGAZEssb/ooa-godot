@@ -2,9 +2,9 @@ using Oracle.Core;
 using System.Security.Cryptography;
 
 var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
-if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs" or "--temple-enemy" or "--link-swing")))
+if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs" or "--temple-enemy" or "--link-swing" or "--maku-crossing")))
 {
-    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs] [--temple-enemy] [--link-swing]");
+    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs] [--temple-enemy] [--link-swing] [--maku-crossing]");
     return 2;
 }
 
@@ -53,6 +53,75 @@ var checks = new List<(string Name, Action Run)>
         Reject<ArgumentOutOfRangeException>(() => Parse(ages, Game.Ages).Get(new(6, 0)));
     }),
 };
+
+if (flags.Contains("--maku-crossing"))
+{
+    var directory = args[0];
+    var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(directory, "ages.orad")), Game.Ages);
+    var tree = catalog.MakuPassage(MakuWalk.TreeRoom);
+    var town = catalog.MakuPassage(MakuWalk.TownRoom);
+    RoomCollision Collisions(RoomEntry entry)
+    {
+        using var pack = File.OpenRead(Path.Combine(directory, $"ages-collision-{entry.Variant}.orcl"));
+        return RoomCollision.Read(pack, Game.Ages, entry);
+    }
+
+    checks.Add(("Rescued Ages Maku passage and Lynna City match the original backgrounds and collisions", () =>
+    {
+        foreach (var (entry, rgb, collisions) in new[]
+        {
+            (tree, "0726e187665f1b340b7044ef4dfd33dec468b4640f01466eb01f6ba27e5c638f",
+                "93458c80e69da35920bc94e43c43ba5af729fc5b9556a57d714c5a7bf4f096a5"),
+            (town, "b1607c2545e56d366330dee76c3f2c14650f2ea5c8dc6e43f852a89aa38b992e",
+                "5e6f69c18af3a44e1a1a6a76c9709c553dfa54eacc8a84f78b9d9affd899b180"),
+        })
+        {
+            using var background = File.OpenRead(Path.Combine(directory, $"ages-bg-{entry.Variant}.orbg"));
+            Equal(rgb, Convert.ToHexString(SHA256.HashData(RoomBackground.Read(background, Game.Ages, entry).RenderRgb())).ToLowerInvariant());
+            Equal(collisions, Convert.ToHexString(SHA256.HashData(Collisions(entry).Tiles)).ToLowerInvariant());
+        }
+    }));
+    checks.Add(("Ages Maku–Lynna round trip matches 116 native positions, phases and respawn points", () =>
+    {
+        using var data = File.OpenRead(Path.Combine(directory, "ages.orwk"));
+        var route = new MakuWalk(GroundWalking.Read(data, Game.Ages), Collisions(tree), Collisions(town));
+        using var trace = new MemoryStream();
+        using var writer = new BinaryWriter(trace);
+        for (var tick = 0; tick < 116; tick++)
+        {
+            var wasWarping = route.Phase != MakuWarpPhase.Walking;
+            // Deliberately hold the wrong button during automatic entry and exit.
+            var down = (route.Room == MakuWalk.TreeRoom) != wasWarping;
+            route.Tick(down ? DPad.Down : DPad.Up);
+            writer.Write(route.Position.Y);
+            writer.Write(route.Position.X);
+            writer.Write(route.Room);
+            writer.Write((byte)route.Phase);
+            if (tick == 63)
+                Equal<WalkingPosition?>(new WalkingPosition(0x5000, 0x0b00), route.Respawn);
+        }
+        CheckTrace(trace, "4e1270238396be7459d7f359276186fa68402ad493de97716c5b3c9cbf2af63f");
+        Equal(2, route.CompletedWarps);
+        Equal<WalkingPosition?>(new WalkingPosition(0x5000, 0x6500), route.Respawn);
+    }));
+    checks.Add(("The Ages Link walking and wall-push frames match the original PPU", () =>
+    {
+        using var stream = File.OpenRead(Path.Combine(directory, "ages.orlw"));
+        var sprite = LinkWalkSprite.Read(stream, Game.Ages);
+        foreach (var (pushing, digest) in new[]
+        {
+            (false, "b51f8a22345f1717b27c27694baf30f7e96be31f46835fee91a9bc0e2ad0993d"),
+            (true, "a66520879fce5a2719a0723d0df48381f6930ba39e12a2f8da7b5ff857115754"),
+        })
+        {
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            for (var direction = 0; direction < 4; direction++)
+            for (var frame = 0; frame < sprite.FrameCount; frame++)
+                hash.AppendData(sprite.RenderRgba(direction, frame, pushing));
+            Equal(digest, Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant());
+        }
+    }));
+}
 
 if (flags.Contains("--link-walk"))
 {

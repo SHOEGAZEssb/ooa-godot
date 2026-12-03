@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 
 namespace Oracle.Core;
 
-/// <summary>Walk and wall-push poses of unencumbered Seasons Link, captured from the native OAM and VRAM.</summary>
+/// <summary>Walk and wall-push poses of unencumbered Link, captured from the native OAM and VRAM.</summary>
 public sealed class LinkWalkSprite
 {
     public const int Size = 24;
@@ -17,14 +17,14 @@ public sealed class LinkWalkSprite
     private LinkWalkSprite(byte[][][] poses, int loopStart, byte[] palette, byte[][] falling)
         => (_poses, _loopStart, _palette, _falling) = (poses, loopStart, palette, falling);
 
-    public static LinkWalkSprite Read(Stream source)
+    public static LinkWalkSprite Read(Stream source, Game game = Game.Seasons)
     {
         using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
         try
         {
             if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORLW"u8) ||
-                reader.ReadByte() != 3 || reader.ReadByte() != (byte)Game.Seasons)
-                throw new InvalidDataException("Not a Seasons Link walk capture.");
+                reader.ReadByte() != 3 || reader.ReadByte() != (byte)game)
+                throw new InvalidDataException($"Not a {game} Link walk capture.");
 
             var palette = reader.ReadBytes(8);
             var poses = new byte[8][][];

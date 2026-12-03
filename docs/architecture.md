@@ -57,9 +57,10 @@ write existing application save locations during development.
 
 ## Representative room admission
 
-The optional version 1 `ORAD` pack covers two logical entrances only: Ages
+The version 2 `ORAD` pack covers representative logical entrances: Ages
 `$0038` (Maku Tree rescue/layout-swap) and Seasons `$0014` (first Temple
-Remains screen, four seasons, with/without lava). The adapter still accepts
+Remains screen, four seasons, with/without lava), plus the Ages Lynna City
+neighbor and Seasons spring destinations. The adapter still accepts
 physical layouts directly. The new logical path selects the physical layout
 and exposes the eight resolved tileset fields; it does not draw that tileset
 or apply persistent mutations to the selected room.
@@ -75,8 +76,8 @@ that a combination is reachable in ordinary play.
 
 ## Static room backgrounds
 
-The optional capture tool runs the pinned ROM's `forceLoadRoom` in PyBoy
-from a controlled state. The original room loader produces tiles, attributes,
+The optional capture tool runs the pinned ROM's normal room-load routines in
+PyBoy from a controlled state. The original room loader produces tiles, attributes,
 graphics, and palettes, including room-specific changes and the initialized
 animation frame. The tool writes only generated data; the ROM remains unmodified
 and no retail save is read or written.
@@ -253,3 +254,22 @@ exercise eviction through normal travel. The nearby `$59` actor waits
 for a tile at its position to change; it is not the Darknut’s drop.
 Random drop selection, kill counters, death audio and other enemy types
 are not ported.
+
+
+## Ages: rescued Maku Tree passage
+
+The main branch's Maku flower regression exercises the north edge of
+Lynna City and observes entry, arrival and re-entry. This slice ports
+the route itself. Native group 0 edge sources `$06`/`$07` select
+`$00:48`/`$00:38`, regardless of the incoming horizontal half. The
+importer verifies those records in the pinned ROM. The past room bit
+selects the rescued Maku Tree layout, while the separate save flag opens
+the barriers in the present screens. The Lynna City capture initializes
+the native shared palette before loading its tileset.
+
+The PyBoy trace compares approaches, source walk-off (17 logic ticks),
+destination walk-on (29), and both settled positions/respawn coordinates.
+The Godot round trip reproduces 116 traced logic ticks and draws Link
+from the Ages capture. Backgrounds are single frames from the native
+loader. The fixture does not yet cover the room object's flower, NPCs,
+dialogue, HUD, fade or palette scheduling.

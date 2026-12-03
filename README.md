@@ -112,6 +112,24 @@ The ROM matrix covers small and large edges, corners, input, delays,
 lockouts, knockback and the Ages outdoor map limits on dry ground.
 Forced transitions, water/ledge rules and scrolling remain separate work.
 
+### Walk between the Ages Maku Tree and Lynna City
+
+After generating the compiled data and room backgrounds above, capture the
+Ages Link sprite and start the rescued passage:
+
+```sh
+python3 tools/capture_link_walk.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --game ages
+godot --path src/Oracle.Godot -- --game=ages --maku-crossing
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-crossing
+python3 tests/trace_maku_warp.py /path/to/ages.gbc
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --maku-crossing
+```
+
+Walk south from the Maku Tree and north from Lynna City. These are native
+screen-edge warps, not ordinary scrolling. The rescued route includes the
+open barriers, automatic exit and entry walking, and original arrival
+positions. NPCs, dialogue and live palette updates are not part of this preview.
+
 ### Walk through three spring Temple Remains rooms
 
 Generate the background/collision captures and the Seasons Link walk pack.

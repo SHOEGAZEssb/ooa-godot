@@ -16,13 +16,20 @@ internal static class CompiledEntranceData
 
         if (game == Game.Ages)
         {
+            // Both vertical screen halves use the same leave-screen warp.
+            // Pinned symbols: group0WarpSources ($04:75ae), group0WarpDestTable ($04:6f6b).
+            if (!rom.AsSpan(0x135ae, 16).SequenceEqual(
+                new byte[] { 4, 0x38, 6, 3, 8, 0x38, 6, 3, 1, 0x48, 7, 3, 2, 0x48, 7, 3 }) ||
+                !rom.AsSpan(0x12f6b + 6 * 3, 6).SequenceEqual(new byte[] { 0x48, 0xff, 0xf3, 0x38, 0xff, 0x93 }))
+                throw new InvalidDataException("Ages: unexpected Maku passage edge-warp records.");
+
             // getAdjustedRoomGroup sets bit 1 for the layout-swap room flag.
             // checkMakuTreeSaved adds two to the selected tileset byte.
             var normal = Assigned(0, 0x38);
             var swapped = Assigned(2, 0x38);
             return new RoomEntryCatalog(game, [],
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
-                 AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2)))]);
+                 AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48))]);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.

@@ -6,7 +6,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 1;
+    private const byte Version = 2;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
 
@@ -30,6 +30,15 @@ public sealed class RoomEntryCatalog
         var choice = (swapLayoutGroup ? 2 : 0) + (rescued ? 1 : 0);
         return new RoomEntry(new LayoutAddress(_choices[choice].LayoutGroup, 0x38), _choices[choice], (byte)choice);
     }
+
+    /// <summary>Resolve the rescued route, including the opened barrier in each room capture.</summary>
+    public RoomEntry MakuPassage(byte room) => room switch
+    {
+        MakuWalk.TreeRoom => MakuTree(rescued: true) with { Variant = 4 },
+        MakuWalk.TownRoom when Game == Game.Ages => new(new LayoutAddress(_choices[4].LayoutGroup, room), _choices[4], 5),
+        MakuWalk.TownRoom => throw new InvalidOperationException("The Maku passage is only available in Ages."),
+        _ => throw new ArgumentOutOfRangeException(nameof(room)),
+    };
 
     /// <summary>Resolve the first Temple Remains screen at logical address $0014.</summary>
     public RoomEntry TempleRemains(Season season, bool lava)
@@ -95,7 +104,7 @@ public sealed class RoomEntryCatalog
 
     private static (int Offsets, int Choices) Shape(Game game) => game switch
     {
-        Game.Ages => (0, 4),
+        Game.Ages => (0, 5),
         Game.Seasons => (4, 8),
         _ => throw new ArgumentOutOfRangeException(nameof(game)),
     };
