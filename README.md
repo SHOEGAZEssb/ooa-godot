@@ -330,6 +330,7 @@ python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/o
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-gate
 python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --rescue-exit-only
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-exit
+godot --path src/Oracle.Godot -- --game=ages --replay-maku-rescue-exit  # full rescue, held on the farewell
 python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --rescue-intro-only
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-intro
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-intro-delayed

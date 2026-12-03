@@ -85,6 +85,7 @@ public partial class MakuCrossingProbe : Node2D
     private EncounterObserverCapture? _observerReplay;
     private Texture2D[]? _observerPoses;
     private bool _showcaseObserver;
+    private bool _showcaseFarewell;
     private RoomRevisitCapture? _revisitReplay;
     private bool PlayingRevisit => _continuousReplay?.Complete == true && _revisitReplay is { Complete: false };
     private bool PlayingContinuous => _openingReplay?.Complete == true && _continuousReplay is { Complete: false };
@@ -146,7 +147,7 @@ public partial class MakuCrossingProbe : Node2D
         GroundTreasureReplay? heartReplay = null, GroundTreasureArtwork? heartArt = null, NativeTextbox? heartText = null, TileWarpReplay? treeReplay = null, NpcDialogue? roomNpc = null, NpcIdleArtwork? npcArt = null, NpcTalkReplay? npcReplay = null, TileSequenceReplay? tileReplay = null, CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, int arrowScenario = -1, EncounterDialogueCapture? battleReplay = null,
         IReadOnlyDictionary<ushort, NativeTextbox>? battleText = null, EncounterAftermathCapture? aftermathReplay = null,
         RoomDepartureCapture? departureReplay = null, EncounterOpeningCapture? openingCapture = null, bool playableRescue = false, ContinuousRescueCapture? continuousReplay = null,
-        RoomRevisitCapture? revisitReplay = null, EncounterObserverCapture? observerReplay = null, bool showcaseObserver = false)
+        RoomRevisitCapture? revisitReplay = null, EncounterObserverCapture? observerReplay = null, bool showcaseObserver = false, bool showcaseFarewell = false)
     {
         (_walk, _rooms, _replay) = (walk, rooms, replay);
         _advice = advice;
@@ -173,6 +174,7 @@ public partial class MakuCrossingProbe : Node2D
         _revisitReplay = revisitReplay;
         _observerReplay = observerReplay;
         _showcaseObserver = showcaseObserver;
+        _showcaseFarewell = showcaseFarewell;
         if (observerReplay is not null)
             _observerPoses = Enumerable.Range(0, EncounterObserverCapture.PoseCount)
                 .Select(pose => Texture(observerReplay.PosePixels(pose), EncounterObserverCapture.Size, Image.Format.Rgba8)).ToArray();
@@ -326,8 +328,14 @@ public partial class MakuCrossingProbe : Node2D
                 SetPhysicsProcess(false);
                 return;
             }
-            if (battleText && _stayOpen && _departureReplay is not null && _continuousReplay is null && _walk.Departure?.Text is not null && activeText.AwaitsInput)
+            if (battleText && _showcaseFarewell && _walk.Departure?.Text is not null && activeText.AwaitsInput)
             {
+                if (_walk.Observer is null || _observerPoses is null)
+                {
+                    GD.PushError("The complete farewell should retain the original Sprout actor.");
+                    GetTree().Quit(1);
+                    return;
+                }
                 GD.Print("NATIVE_RESCUE_EXIT_ON_SCREEN");
                 QueueRedraw();
                 SetPhysicsProcess(false);
