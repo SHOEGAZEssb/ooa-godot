@@ -320,7 +320,8 @@ public partial class LayoutView : Node2D
                                         departureReplay = RoomDepartureCapture.Read(departureBytes);
                                     }
                                     using var goodbyeBytes = OpenPack("ages-rescue-departure", "ordg");
-                                    battleText[departure.Text] = NativeTextbox.Read(goodbyeBytes, (byte)departure.Text);
+                                    var line = departure.TextIds.Single();
+                                    battleText[line] = NativeTextbox.Read(goodbyeBytes, (byte)line);
                                 }
                             }
                         }

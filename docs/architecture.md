@@ -34,6 +34,15 @@ If the ROM shares a system, share it here too. Give differences an explicit
 data or policy boundary and keep original room traces as regression tests.
 Unique room interactions should compose those systems rather than copy them.
 
+The first `SceneScript` program runs the rescue’s departure dialogue. The
+importer verifies the original branch and bounds, then records typed wait,
+position, text, and end instructions. The interpreter owns sequencing and
+one program counter per instance; existing textboxes, movement and warps
+still own their own behavior. Each blocking instruction yields on the
+gameplay update loop, so an input gate or a branch cannot collapse two
+native beats into one. This is a small supported instruction set, not yet
+a general interpreter for every ROM opcode.
+
 A floor block is a shared actor. The room supplies its source tile, allowed
 direction, and replacement tiles. `PushBlock` owns the pressure gate,
 8.8 slide, and response to contact with the moving actor. It publishes metatile

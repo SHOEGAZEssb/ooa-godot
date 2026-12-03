@@ -132,8 +132,13 @@ internal static class CompiledEntranceData
             if (!departureScript.SequenceEqual(Convert.FromHexString("f0e0956bc7dbcd808c6c9805d49191cc0000")) ||
                 !departureProbe.SequenceEqual(Convert.FromHexString("2ad622fe54d02c7ed614fe84c9")))
                 throw new InvalidDataException("Ages: unexpected rescue departure script or bounds check.");
-            var departure = new RoomDepartureRecipe((ushort)(departureScript[11] << 8 | departureScript[12]),
-                departureProbe[9], departureProbe[2], departureProbe[11], departureProbe[4]);
+            // The final script loop waits for Link to leave the approach rectangle,
+            // shows the farewell, then releases the host's transition interlock.
+            var departure = new SceneProgram(
+                new(SceneOp.AwaitSignal, Signal: SceneSignal.EncounterFinished),
+                new(SceneOp.AwaitOutside, Bounds: new(departureProbe[9], departureProbe[2], departureProbe[11], departureProbe[4])),
+                new(SceneOp.ShowText, Value: (ushort)(departureScript[11] << 8 | departureScript[12])),
+                new(SceneOp.End));
             var openingCode = rom.AsSpan(0x56be7, 46);
             var sproutProducer = rom.AsSpan(0x337aa, 15);
             var jumpCode = rom.AsSpan(0x55191, 15);

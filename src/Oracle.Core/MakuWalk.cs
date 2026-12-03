@@ -159,10 +159,10 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
     public EncounterDialogue? BattleDialogue { get; private set; }
     public EncounterAftermath? Aftermath { get; private set; }
-    public RoomDepartureDialogue? Departure { get; private set; }
+    public SceneScript? Departure { get; private set; }
     public EncounterOpening? Opening { get; private set; }
     public EncounterObserver? Observer { get; private set; }
-    public bool TransitionsLocked => Opening is not null || Departure?.BlocksTransitions == true;
+    public bool TransitionsLocked => Opening is not null || Departure is { Complete: false };
     public byte PastTreeState { get; private set; }
     public byte PastAdviceText { get; private set; }
     public ushort? EncounterText => Opening?.Text ?? BattleDialogue?.Text ?? Aftermath?.Text ?? Departure?.Text;
@@ -211,7 +211,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     {
         BattleDialogue = enableDialogue && recipe.Dialogue is { } dialogue ? new EncounterDialogue(dialogue) : null;
         Aftermath = enableDialogue && enableAftermath && recipe.Aftermath is { } aftermath ? new EncounterAftermath(aftermath) : null;
-        Departure = Aftermath is not null && recipe.Departure is { } departure ? new RoomDepartureDialogue(departure) : null;
+        Departure = Aftermath is not null && recipe.Departure is { } departure ? new SceneScript(departure) : null;
     }
 
     public ushort RoomRandomState => _enemyRandom.State;
@@ -544,7 +544,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                     _storyFlags.Add(aftermath.SavedFlag);
             }
         }
-        Departure?.Tick(Aftermath?.Complete == true, Position);
+        Departure?.Tick(Aftermath?.Complete == true ? SceneSignal.EncounterFinished : SceneSignal.None, Position);
         // A position warp can trigger even when no direction is held.
         ClearWarpSuppression();
         if (TransitionsLocked)
