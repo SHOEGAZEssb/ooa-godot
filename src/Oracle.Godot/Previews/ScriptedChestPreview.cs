@@ -3,6 +3,9 @@ using Oracle.Core;
 
 namespace Oracle.Desktop;
 
+internal sealed record DoorwayPreviewSetup(RoomEntry Entry, RoomCollision Collision, RoomTerrain Terrain, Texture2D Background,
+    DoorwayPlacement Placement, DoorwayCapture Proof, ActorMotion Motion, PositionedEnemyPlacement[] Enemies, FixedKeeseCapture Keese);
+
 /// <summary>Development viewport for a source-backed scripted chest.</summary>
 public partial class ScriptedChestPreview : Node2D
 {
@@ -47,6 +50,13 @@ public partial class ScriptedChestPreview : Node2D
     private RoomDoorway _doorway = null!;
     private int _doorwayFacing;
     private bool _showcaseEntrance;
+    private bool _showcaseKeese;
+    private KeeseFlock _entranceKeese = null!;
+    private OracleRandom _entranceRandom = null!;
+    private FixedKeeseCapture _keeseProof = null!;
+    private Texture2D[] _keesePoses = [];
+    private int _keeseFrame;
+    private int _afterEntry;
     private Texture2D[,] _link = null!;
     private LinkWalkPose _pose = null!;
     private readonly Dictionary<int, Texture2D> _text = [];
@@ -61,17 +71,21 @@ public partial class ScriptedChestPreview : Node2D
         Texture2D background, string title, bool check, bool showcase, bool showcaseReturn,
         RoomEntry destination, RoomCollision destinationCollision, RoomTerrain destinationTerrain, Texture2D destinationBackground,
         TreasureReturnCapture returnProof, EquipReturnCapture equipmentProof, LinkSwordArtwork sword, bool showcaseEquip,
-        RoomEntry caveEntrance, RoomCollision entranceCollision, RoomTerrain entranceTerrain,
-        Texture2D entranceBackground, DoorwayPlacement doorway, DoorwayCapture doorwayProof, bool showcaseEntrance)
+        DoorwayPreviewSetup entrance, bool showcaseEntrance, bool showcaseKeese)
     {
         (_game, _entry, _walking, _terrain, _box, _background, _showcase, _tile) =
             (game, entry, walking, terrain, box, background, showcase, recipe.Tile);
         _title = title;
         (_equipmentProof, _showcaseEquip) = (equipmentProof, showcaseEquip);
         (_caveEntrance, _entranceCollision, _entranceTerrain, _entranceBackground, _doorwayProof, _doorwayFacing, _showcaseEntrance) =
-            (caveEntrance, entranceCollision, entranceTerrain, entranceBackground, doorwayProof, doorway.Facing, showcaseEntrance);
-        _doorway = new RoomDoorway(doorway, suppressed: true);
-        _capture = check || showcase || showcaseReturn || showcaseEquip || showcaseEntrance ? capture : null;
+            (entrance.Entry, entrance.Collision, entrance.Terrain, entrance.Background, entrance.Proof, entrance.Placement.Facing, showcaseEntrance);
+        _showcaseKeese = showcaseKeese;
+        _doorway = new RoomDoorway(entrance.Placement, suppressed: true);
+        _keeseProof = entrance.Keese;
+        _entranceRandom = new OracleRandom(entrance.Keese.Seed);
+        _entranceKeese = new KeeseFlock(entrance.Motion, entrance.Collision, _entranceRandom, entrance.Enemies);
+        _keesePoses = entrance.Keese.Poses.Select(pixels => Texture(pixels, KeeseArtwork.Size, KeeseArtwork.Size, Image.Format.Rgba8)).ToArray();
+        _capture = check || showcase || showcaseReturn || showcaseEquip || showcaseEntrance || showcaseKeese ? capture : null;
         (_destination, _destinationCollision, _destinationTerrain, _destinationBackground, _landing, _returnProof, _showcaseReturn) =
             (destination, destinationCollision, destinationTerrain, destinationBackground, recipe.Return, returnProof, showcaseReturn);
         _presentation = Enumerable.Range(0, returnProof.PoseCount)
@@ -180,8 +194,10 @@ public partial class ScriptedChestPreview : Node2D
         if (_returned || !_chest.BlocksControl && _capture is null)
         {
             var buttons = DPad.None;
-            var checkingEntrance = _capture is not null && _returned && _equipmentProof.Complete;
-            if (checkingEntrance)
+            var checkingEntrance = _capture is not null && _returned && _equipmentProof.Complete && !_doorwayProof.Complete;
+            if (_doorway.Loaded && _capture is not null)
+                buttons = _afterEntry < 106 ? DPad.Up : DPad.None;
+            else if (checkingEntrance)
                 (buttons, heldItems) = (_doorwayProof.Input, ItemButtons.None);
             else if (_capture is not null && _returned)
                 (buttons, heldItems) = (_equipmentProof.Direction, _equipmentProof.Buttons);
@@ -202,7 +218,7 @@ public partial class ScriptedChestPreview : Node2D
                 _doorway.TryRequest(_position, _tiles.Collisions);
             if (checkingEntrance)
                 _doorwayProof.Verify(_entry.Layout.Index, _position, _pose.Direction, _doorway.BlocksControl);
-            else if (_capture is not null && _returned)
+            else if (_capture is not null && _returned && !_doorway.Loaded)
             {
                 _equipmentProof.Verify(_inventory, _position, _pose.Direction, _sword.Active);
                 if (_showcaseEquip && _sword.Active && _sword.Phase == 2)
@@ -217,7 +233,30 @@ public partial class ScriptedChestPreview : Node2D
             }
         }
         _camera = _camera.Follow(_position, _background.GetWidth(), _background.GetHeight());
+        if (_doorway.Loaded)
+        {
+            AdvanceKeese();
+            _afterEntry++;
+            if (_showcaseKeese && _keeseFrame == 216)
+            {
+                GD.Print($"NATIVE_FIXED_KEESE_ON_SCREEN x={_position.X:x4} y={_position.Y:x4}");
+                SetPhysicsProcess(false);
+            }
+            else if (_capture is not null && _keeseFrame == _keeseProof.Frames)
+            {
+                GD.Print($"NATIVE_FIXED_KEESE_OK actors={_entranceKeese.Actors.Count} updates={_keeseFrame}");
+                GetTree().Quit();
+            }
+        }
         QueueRedraw();
+    }
+
+    private void AdvanceKeese()
+    {
+        _entranceKeese.Tick(_keeseFrame);
+        if (_capture is not null && _keeseFrame < _keeseProof.Frames)
+            _keeseProof.Verify(_keeseFrame, _entranceKeese, _entranceRandom);
+        _keeseFrame++;
     }
 
     private void AdvanceDoorway()
@@ -234,6 +273,8 @@ public partial class ScriptedChestPreview : Node2D
         else if (_doorway.Loaded)
             _pose.Tick(_doorway.BlocksControl ? (byte)(_doorwayFacing << 3) : (byte)0xff, scrolling: false);
         _camera = _camera.Follow(_position, _background.GetWidth(), _background.GetHeight());
+        if (_doorway.Loaded)
+            AdvanceKeese();
         QueueRedraw();
         if (_capture is null)
             return;
@@ -245,8 +286,6 @@ public partial class ScriptedChestPreview : Node2D
         GD.Print("NATIVE_CAVE_ENTRY_OK room=0404 x=7800 y=9500 slot=B");
         if (_showcaseEntrance)
             SetPhysicsProcess(false);
-        else
-            GetTree().Quit();
     }
 
     private void AdvanceFade()
@@ -290,6 +329,10 @@ public partial class ScriptedChestPreview : Node2D
             Clip(_swordPoses[_pose.Direction, _sword.Phase], Pixel(_position) - Vector2.One * LinkSwordArtwork.Anchor);
         else
             Clip(_link[_pose.Direction, _pose.Frame], Pixel(_position) - Vector2.One * (LinkWalkSprite.Size / 2));
+        if (_doorway.Loaded)
+            foreach (var actor in _entranceKeese.Actors)
+                if (actor.Visible)
+                    Clip(_keesePoses[actor.Pose], Pixel(actor.Position) - Vector2.One * (KeeseArtwork.Size / 2));
         if (_box.ImageIndex is { } index)
         {
             if (!_text.TryGetValue(index, out var panel))
@@ -298,7 +341,7 @@ public partial class ScriptedChestPreview : Node2D
         }
         var location = _doorway.Loaded ? "Hero's Cave • Entrance room" : _returned ? "Holodrum • Cave exit" : _title;
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} • {location}", fontSize: 12);
-        var label = _doorway.Loaded ? "Entrance preview • Wooden Sword retained" : _returned ? "Wooden Sword on B • X to swing" :
+        var label = _doorway.Loaded ? "Four Keese • Wooden Sword on B" : _returned ? "Wooden Sword on B • X to swing" :
             _box.AwaitsInput ? "Z / X to continue" : _box.IsOpen || _chest.PresentationAge is not null ? " " :
             "Arrow keys / D-pad • Z to open the chest";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, screen.Size.Y + 15), label, fontSize: 10);

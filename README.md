@@ -491,6 +491,7 @@ python3 tools/capture_room_backgrounds.py /path/to/ages.gbc /path/to/seasons.gbc
 python3 tools/capture_maku_advice.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --first-sword-only
 godot --path src/Oracle.Godot -- --game=seasons --first-sword
 godot --headless --path src/Oracle.Godot -- --game=seasons --check-first-sword
+godot --path src/Oracle.Godot -- --game=seasons --replay-first-sword-keese
 ```
 
 Walk north with the arrow keys and press Z to open the chest. The preview
@@ -498,6 +499,9 @@ matches the original rise, sword award, spin sequence, and return to
 winter Holodrum. The sword equips to B when both slots are empty: press
 X (controller B) to swing after returning. Walk down off the doorway,
 then north to re-enter the native Hero's Cave entrance room. The
-entrance's enemy and puzzle routes are not part of this preview. The
-sword and room flag stay in the preview session;
-they are not written to a save file.
+entrance loads four fixed Keese from the shared object catalog and runs
+the same flight system used by Ages. The development replay checks 400 seeded enemy updates from the
+original game and uses its two sprite poses. The dungeon title, enemy
+combat in this room and the connected puzzle route are not part of this
+preview. The sword and room flag stay in the preview session; they are
+not written to a save file.

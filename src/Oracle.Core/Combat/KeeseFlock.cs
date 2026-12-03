@@ -18,6 +18,23 @@ public sealed class KeeseFlock
             .Select(spawn => new Keese(spawn.Position, motion, spawn.Slot)).ToArray();
     }
 
+    public KeeseFlock(ActorMotion motion, RoomCollision room, OracleRandom random,
+        IEnumerable<PositionedEnemyPlacement> placements, byte defeated = 0)
+    {
+        (_room, _random, _motion) = (room, random, motion);
+        var actors = new List<Keese>();
+        byte slot = 0;
+        foreach (var placement in placements)
+        {
+            if (placement is not { Flags: 0, Enemy: 0x32, Subtype: 0 } || slot >= 8)
+                throw new NotSupportedException("This flying actor profile requires ordinary positioned Keese.");
+            if ((defeated & (1 << slot)) == 0)
+                actors.Add(new Keese(placement.Position, motion, slot));
+            slot++;
+        }
+        Actors = actors;
+    }
+
     public IReadOnlyList<Keese> Actors { get; }
     public int EnemyCount => Actors.Count(enemy => enemy.Defeat.CountsAsEnemy);
 
@@ -39,10 +56,12 @@ public sealed class KeeseFlock
         return false;
     }
 
-    public void Tick()
+    public void Tick() => Tick(_frame++);
+
+    /// <summary>Advance using the current game frame, which can continue while actors are paused.</summary>
+    public void Tick(int frame)
     {
         foreach (var actor in Actors)
-            actor.Tick(_random, _frame, _room.Tiles);
-        _frame++;
+            actor.Tick(_random, frame, _room.Tiles);
     }
 }

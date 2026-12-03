@@ -24,6 +24,7 @@ def capture(rom, symbols, scene, return_only=False):
         "advice": (0x38, 0, 9, 3, 80),
         "first-sword": (6, 4, 4, 0x1c, None),
         "title": (4, 4, 6, 0, 8),
+        "cave-keese": (4, 4, 0, 0, None),
         "past-title": (0x0d, 4, 6, 0x0d, 8),
         "rupees": (5, 4, 4, 5, 79),
         "small-key": (8, 4, 4, 0x1a, 78),
@@ -65,14 +66,14 @@ def capture(rom, symbols, scene, return_only=False):
             def start(_):
                 write("wLinkObjectIndex", 0xd0)
                 # Select the dynamic object-loading path.
-                if scene == "first-sword":
+                if scene in ("first-sword", "cave-keese"):
                     write("wLoadedObjectGfxIndex", 3)
                 else:
                     write("wcc05", 3 if scene in ("small-key", "heart-piece", "saved-sprout") else 1)
                 write("wActiveGroup", group)
                 write("wActiveRoom", room)
                 write("wLoadedTilesetLayout", 0xff)
-                if scene != "first-sword":
+                if scene not in ("first-sword", "cave-keese"):
                     write("wMakuTreeState", 1 if scene == "saved-sprout" else 4)
                     globals_at = labels["wGlobalFlags"][1]
                     memory[globals_at + 1] = 0x10  # Maku Tree disappeared
@@ -270,6 +271,40 @@ def capture(rom, symbols, scene, return_only=False):
         emulator.load_state(checkpoint)
         print("Native chest tile/key sprite SHA-256:", sha256(tile + key).hexdigest())
         return b"ORCT\x01" + tile + key
+
+    def fixed_keese():
+        # Isolate ordinary enemy updates after the native room loader, with
+        # a non-zero fixed seed to exercise independent flight and rebounds.
+        slots = [slot for slot in range(0xd080, 0xe000, 0x100)
+                 if memory[1, slot] and memory[1, slot + 1] == 0x32]
+        if [(memory[1, slot + 13], memory[1, slot + 11]) for slot in slots] != [(72, 8), (88, 8), (72, 24), (88, 24)]:
+            raise RuntimeError("The fixed Keese stream did not load in native object order.")
+        write("wScrollMode", 1)
+        write("wPaletteThread_mode", 0)
+        run(("loadCommonGraphics", 0))
+        rng = labels["hRng1"][1]
+        seed = bytes((0x5a, 0x71))
+        memory[rng:rng + 2] = seed
+        trace, poses = bytearray(), []
+        for tick in range(400):
+            write("wFrameCounter", tick & 255)
+            run(("updateEnemies", 0))
+            trace.extend(memory[rng:rng + 2])
+            for slot in slots:
+                trace.extend(memory[1, slot + 10:slot + 14])
+                trace.extend(memory[1, slot + i] for i in (4, 6, 9))
+                trace.extend(({0xdf: 0, 0x03: 1}[memory[1, slot + 0x1e]], memory[1, slot + 0x20]))
+            if tick in (0, 32):
+                snapshot = BytesIO()
+                emulator.save_state(snapshot)
+                for other in slots[1:]:
+                    memory[1, other + 0x1a] = 0
+                poses.append(reward_picture(memory[1, slots[0] + 13], memory[1, slots[0] + 11], visible=LINK+0x1a))
+                snapshot.seek(0)
+                emulator.load_state(snapshot)
+        art = b"".join(poses)
+        print("Native fixed Keese:", sha256(trace).hexdigest(), sha256(art).hexdigest())
+        return b"ORFK\x01" + seed + bytes((len(slots),)) + struct.pack("<H", len(trace) // (2 + 9 * len(slots))) + art + trace
 
     def sword_return_presentation():
         # This runs from the original awarded sword, after the real textbox pack
@@ -572,6 +607,8 @@ def capture(rom, symbols, scene, return_only=False):
         emulator.set_emulation_speed(0)
         load()
         reward = None
+        if scene == "cave-keese":
+            return None, fixed_keese()
         if scene == "rupees":
             reward = reward_interaction()
         elif scene == "first-sword":
@@ -716,7 +753,9 @@ def main():
         if args.first_sword_only:
             box, reward = capture(rom, symbols, "first-sword")
             _, (presentation, equipment, entry) = capture(rom, symbols, "first-sword", return_only=True)
-            for extension, pack in (("ordg", box), ("orsf", reward), ("orsr", presentation), ("oreq", equipment), ("orde", entry)):
+            _, keese = capture(rom, symbols, "cave-keese")
+            for extension, pack in (("ordg", box), ("orsf", reward), ("orsr", presentation), ("oreq", equipment),
+                                    ("orde", entry), ("orfk", keese)):
                 path = args.output / ("seasons-first-sword." + extension)
                 temporary = path.with_suffix(".tmp")
                 temporary.write_bytes(pack)

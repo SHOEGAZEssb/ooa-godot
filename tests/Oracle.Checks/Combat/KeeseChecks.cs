@@ -77,6 +77,37 @@ internal static class KeeseChecks
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
     }
 
+    internal static void VerifyFixed(string directory)
+    {
+        using var catalogBytes = Open("seasons.orad");
+        var catalog = RoomEntryCatalog.Read(catalogBytes, Game.Seasons);
+        var entry = catalog.FirstSwordEntranceRoom();
+        using var objectBytes = Open("seasons.orob");
+        var placements = RoomObjectCatalog.Read(objectBytes, Game.Seasons).FixedEnemies(4, entry.Layout.Index, 0x32, 0).ToArray();
+        WalkingPosition[] spawns = [new(0x4800, 0x0800), new(0x5800, 0x0800), new(0x4800, 0x1800), new(0x5800, 0x1800)];
+        Require(placements.Select(actor => actor.Position).SequenceEqual(spawns), "Native fixed Keese positions differ.");
+        using var collisions = Open($"seasons-collision-{entry.Variant}.orcl");
+        using var flying = Open("seasons.orfl");
+        using var capture = Open("seasons-first-sword.orfk");
+        var proof = FixedKeeseCapture.Read(capture);
+        Require(proof.Frames == 400 && Hash(proof.Trace) == "0ac1bbcdb207121001e3e737db14b64e4475d109d6fda0b7a87fc70abd7404db",
+            "Wrong original fixed Keese trace.");
+        Require(Hash(proof.Poses.SelectMany(pose => pose).ToArray()) ==
+            "f281a69f439508fad10c131a6b7efac4e3a52615a4bf253c67f4f9820fdcb1f6", "Wrong original Seasons Keese poses.");
+        var motion = ActorMotion.Read(flying, Game.Seasons);
+        var room = RoomCollision.Read(collisions, Game.Seasons, entry);
+        var random = new OracleRandom(proof.Seed);
+        var flock = new KeeseFlock(motion, room, random, placements);
+        Require(random.State == proof.Seed, "Fixed enemies must not shuffle spawn positions.");
+        for (var frame = 0; frame < proof.Frames; frame++)
+        {
+            flock.Tick(frame);
+            proof.Verify(frame, flock, random);
+        }
+
+        Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
+    }
+
     internal static void VerifySword(string directory)
     {
         using var entryPack = Open("ages.orad");
