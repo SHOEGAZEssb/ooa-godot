@@ -112,6 +112,101 @@ if (flags.Contains("--maku-path"))
         }
         CheckTrace(trace, "b699d74cf4d247b49d95e95bef7d68a421be540ba7485c9102926f4c31d764b2");
     }));
+    checks.Add(("Lynna City's left door accepts exactly the native partially solid tile probe", () =>
+    {
+        using var trace = new MemoryStream();
+        using var writer = new BinaryWriter(trace);
+        foreach (var justEntered in new[] { false, true })
+        for (var y = 26; y <= 46; y++)
+        for (var x = 14; x <= 33; x++)
+        {
+            var position = new WalkingPosition((ushort)(x << 8), (ushort)(y << 8));
+            writer.Write(MakuWalk.TownDoorAccepts(position, justEntered));
+        }
+        CheckTrace(trace, "0fa7ab3c4ca9cda8cf6c3964061e97f2304d6e186aac260f3419ce8cd8cdb0ea");
+    }));
+    checks.Add(("The playable Maku route connects both doorway directions without immediately rewarping", () =>
+    {
+        RoomCollision CollisionFor(RoomEntry room)
+        {
+            using var pack = File.OpenRead(Path.Combine(directory, $"ages-collision-{room.Variant}.orcl"));
+            return RoomCollision.Read(pack, Game.Ages, room);
+        }
+
+        var town = catalog.MakuPassage(MakuWalk.TownRoom);
+        using var terrain = File.OpenRead(Path.Combine(directory, $"ages-terrain-{town.Variant}.ortr"));
+        using var walking = File.OpenRead(Path.Combine(directory, "ages.orwk"));
+        var route = new MakuWalk(GroundWalking.Read(walking, Game.Ages),
+            CollisionFor(catalog.MakuPassage(MakuWalk.TreeRoom)), CollisionFor(town),
+            RoomTerrain.Read(terrain, Game.Ages, town), CollisionFor(entry));
+        for (var tick = 0; tick < 64; tick++)
+            route.Tick(DPad.Down);
+
+        Equal(MakuWalk.TownRoom, route.Room);
+        Equal(new WalkingPosition(0x5000, 0x0b00), route.Position);
+        using var trace = new MemoryStream();
+        using var writer = new BinaryWriter(trace);
+        void Record(bool camera, bool approach = false)
+        {
+            writer.Write(route.Position.Y);
+            writer.Write(route.Position.X);
+            if (camera)
+            {
+                writer.Write((byte)route.Camera.X);
+                writer.Write((byte)route.Camera.Y);
+            }
+            if (approach)
+                writer.Write(route.Phase == MakuWarpPhase.Walking ? (byte)1 : (byte)0);
+        }
+
+        foreach (var (buttons, count) in new[] { (DPad.Down, 90), (DPad.Left, 56), (DPad.Up, 42) })
+        for (var tick = 0; tick < count; tick++)
+        {
+            route.Tick(buttons);
+            Record(camera: false, approach: true);
+        }
+        CheckTrace(trace, "f60d2719de5eb3aa28c07c0ddd77b8bbbe8cf99ac43911711d20e899e20bfc1b");
+
+        Equal(MakuWarpPhase.Leaving, route.Phase);
+        route.Tick(DPad.Down); // instant native source handoff
+        Equal(MakuWalk.TownRoom, route.Room);
+        trace.SetLength(0);
+        for (var tick = 0; tick < 29; tick++)
+        {
+            route.Tick(DPad.Down); // input is ignored during auto-entry
+            Record(camera: true);
+        }
+        CheckTrace(trace, "9ed78a9ba2bd23a3bee9b1cea0015c0e74cce3ce500f4eb82042b93ad2afcaf9");
+        Equal(MakuWalk.PathRoom, route.Room);
+        Equal<WalkingPosition?>(new WalkingPosition(0x7800, 0x9500), route.Respawn);
+
+        trace.SetLength(0);
+        for (var tick = 0; tick < 21; tick++)
+        {
+            route.Tick(DPad.Down);
+            Record(camera: true, approach: true);
+        }
+        CheckTrace(trace, "d4dd28e2c6010dd373ada5509890c1c97020f8e07bcf8735620f5e83ad3ad101");
+        trace.SetLength(0);
+        for (var tick = 0; tick < 17; tick++)
+        {
+            route.Tick(DPad.Up);
+            Record(camera: true);
+        }
+        CheckTrace(trace, "8a76f4824d266cb71342abf0b801adddc627ce0c93969117db5f83f8482a5ae2");
+        route.Tick(DPad.None);
+        Equal(MakuWalk.TownRoom, route.Room);
+        Equal((byte)2, route.Facing);
+        Equal<WalkingPosition?>(new WalkingPosition(0x1800, 0x2800), route.Respawn);
+        for (var tick = 0; tick < 20; tick++)
+            route.Tick(DPad.None);
+        Equal(MakuWarpPhase.Walking, route.Phase);
+        for (var tick = 0; tick < 6; tick++)
+            route.Tick(DPad.Down);
+        for (var tick = 0; tick < 3; tick++)
+            route.Tick(DPad.Up);
+        Equal(MakuWarpPhase.Leaving, route.Phase);
+    }));
 }
 
 if (flags.Contains("--maku-crossing"))

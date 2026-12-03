@@ -112,7 +112,7 @@ The ROM matrix covers small and large edges, corners, input, delays,
 lockouts, knockback and the Ages outdoor map limits on dry ground.
 Forced transitions, water/ledge rules and scrolling remain separate work.
 
-### Walk between the Ages Maku Tree and Lynna City
+### Walk from the Ages Maku Tree into the Maku Path
 
 After generating the compiled data and room backgrounds above, capture the
 Ages Link sprite and start the rescued passage:
@@ -123,12 +123,16 @@ python3 tools/capture_maku_tree.py /path/to/ages.gbc src/Oracle.Godot/assets/ora
 python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
 godot --path src/Oracle.Godot -- --game=ages --maku-crossing
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-crossing
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-doorway
 python3 tests/trace_maku_warp.py /path/to/ages.gbc
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --maku-crossing
 ```
 
-Walk south from the Maku Tree and north from Lynna City. These are native
-screen-edge warps, not ordinary scrolling. The rescued route includes the
+Walk south from the Maku Tree into Lynna City. From the city arrival, go
+down the central stairs, loop left around the cliff, then walk north into
+its west door to enter Maku Path. Walk south from inside to return to the
+city door; step away before re-entering. These are native warps, not
+ordinary scrolling. The rescued route includes the
 open barriers, automatic exit and entry walking, and original arrival
 positions. The visible Maku Tree and its flower initialize on entry and
 animate at their native idle timing. The default is story state 4. Walk up to the tree and press Z or controller A
@@ -144,14 +148,15 @@ After regenerating the compiled data, backgrounds and Ages Link sprite:
 ```sh
 godot --path src/Oracle.Godot -- --game=ages --maku-path
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-path
-python3 tests/trace_maku_path.py /path/to/ages.gbc
+python3 tests/trace_maku_path.py /path/to/ages.gbc --connected
+python3 tests/trace_maku_path.py /path/to/ages.gbc --door-grid
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --maku-path
 ```
 
 This start places Link just inside the original Lynna City doorway, in
 room `$0404`. Explore the 240×176 room through the original 160×128 field.
-The doorway itself isn't wired into the town preview yet. Objects, further
-rooms and dungeon state are outside this slice.
+The same room is connected to the city in `--maku-crossing`.
+Objects, further rooms and dungeon state are outside this slice.
 
 ### Walk through three spring Temple Remains rooms
 

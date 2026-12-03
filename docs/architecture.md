@@ -310,7 +310,7 @@ The original Lynna City left entrance at tile `$21` resolves to
 group 4 warp selector 0, room `$0404`. The native harness walks into
 the door, checks the instant source transition, and follows 29 destination
 updates to centered arrival at `($78,$95)`. The standalone Godot
-preview starts there rather than connecting the door prematurely.
+preview starts there; the main Ages route connects it to the city.
 
 The large version 2 `ORBG` capture stores 30×22 hardware tiles without the
 32-tile ROM row padding; version 1 small rooms are unchanged. Four
@@ -318,5 +318,13 @@ overlapping native PPU viewports agree across all shared pixels and cover
 the full 240×176 image. The indoor camera follows one pixel per axis per
 update, clamped to `[0,80] × [0,48]` for the 160×128 viewport. Tests compare
 151 native walking/camera updates and a separate 220-update easing trace.
-The live door handoff, warp camera timing and dungeon actors are not yet
-implemented.
+The connected route also verifies the 188-tick city approach across the
+ordinary stairs, the automatic walk-in with its settled camera, the
+21-tick interior approach and 17-tick walk-off. The west door is a
+position warp on its partially solid tile; the return is an edge warp
+that admits Link at `($18,$28)` facing south. The native entered-tile
+flag prevents reopening the doorway until Link leaves that tile.
+The 840-case native grid tests its exact aperture in both flag states.
+The 321-tick Godot replay covers the three rooms and both legs
+of the doorway. It excludes the original palette and tile-upload
+scheduling during loading. Dungeon actors remain unimplemented.

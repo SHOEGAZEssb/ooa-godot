@@ -2,26 +2,35 @@ namespace Oracle.Core;
 
 public enum MakuWarpPhase : byte { Walking, Leaving, Entering }
 
-/// <summary>Ordinary ground walking and the rescued Maku Tree's vertical edge warps.</summary>
-public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomCollision lynna)
+/// <summary>Ordinary ground walking and the rescued Ages Maku route's verified warps.</summary>
+public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomCollision lynna,
+    RoomTerrain? townTerrain = null, RoomCollision? path = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
+    public const byte PathRoom = 0x04;
+
+    private const byte TownDoor = 0x21;
     private const int ExitFrames = 16;
     private const int EntryFrames = 28;
-    private const ushort CenterX = 0x5000;
+    private readonly record struct Warp(byte Destination, byte Angle, WalkingPosition Entrance,
+        bool Instant = false, bool WalkIn = true);
+    private Warp _warp;
     private int _warpTick;
+    private bool _enteredTownDoor;
 
     public byte Room { get; private set; } = TreeRoom;
-    public WalkingPosition Position { get; private set; } = new(CenterX, 0x6800);
+    public WalkingPosition Position { get; private set; } = new(0x5000, 0x6800);
+    public RoomCamera Camera { get; private set; }
     public byte Facing { get; private set; } = 2;
     public byte Angle { get; private set; } = 0xff;
     public byte AdjacentWalls { get; private set; }
+    public bool OnStairs { get; private set; }
     public MakuWarpPhase Phase { get; private set; }
     public int CompletedWarps { get; private set; }
     public WalkingPosition? Respawn { get; private set; }
 
-    /// <summary>Advance one gameplay frame, with automatic input during the edge warp.</summary>
+    /// <summary>Advance one gameplay frame, with automatic input during native warp movement.</summary>
     public void Tick(DPad input)
     {
         if (Phase != MakuWarpPhase.Walking)
@@ -31,52 +40,98 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
         }
 
         Angle = walking.AngleFor(input);
+        Facing = (byte)LinkWalkPose.FacingFromAngle(Facing, Angle);
+        if (Room == PathRoom)
+        {
+            var step = MakuPathWalk.Move(walking, path!.Tiles, Position, Angle, out var walls);
+            AdjacentWalls = walls;
+            Position = step.Position;
+            Camera = FollowPathCamera();
+            if (step.Request == ScreenEdge.Down && Position.X < 0x8000)
+                BeginWarp(new(TownRoom, 16, new(0x1800, 0x2800), WalkIn: false));
+            return;
+        }
+
+        var terrain = Room == TownRoom ? townTerrain : null;
         var collision = (Room == TreeRoom ? tree : lynna).Tiles;
         AdjacentWalls = walking.ScanWalls(Position, collision);
-        Facing = (byte)LinkWalkPose.FacingFromAngle(Facing, Angle);
-        if ((Angle & 0x80) != 0)
-            return;
-
-        var moved = walking.StepWithMask(Position, Angle, AdjacentWalls);
+        var surface = terrain?.At(RoomTerrain.TileUnder(Position)) ?? LinkTerrain.Normal;
+        OnStairs = surface == LinkTerrain.Stairs;
+        var moved = walking.StepOnTerrain(Position, Angle, AdjacentWalls, surface);
         var edge = RoomBoundary.Check(Game.Ages, Room, large: false, outdoors: true, moved.Position, Angle, delay: 0);
-        if (!GroundWalking.IsOrdinaryGround(edge.Position, collision))
-            return;
+        var walkable = GroundWalking.IsOrdinaryGround(edge.Position, collision) ||
+            terrain?.At(RoomTerrain.TileAt(edge.Position)) == LinkTerrain.Stairs;
+        if (walkable)
+            Position = edge.Position;
 
-        Position = edge.Position;
-        if ((Room, edge.Request) is (TreeRoom, ScreenEdge.Down) or (TownRoom, ScreenEdge.Up))
+        // A position warp can trigger even when no direction is held.
+        if (Room == TownRoom && path is not null)
         {
-            Phase = MakuWarpPhase.Leaving;
-            _warpTick = -1;
+            if (RoomTerrain.TileAt(Position, yOffset: 4) != TownDoor)
+                _enteredTownDoor = false;
+            if (TownDoorAccepts(Position, _enteredTownDoor))
+            {
+                BeginWarp(new(PathRoom, 0, new(0x7800, 0xb000), Instant: true));
+                return;
+            }
         }
+
+        if (walkable)
+        {
+            if ((Room, edge.Request) == (TreeRoom, ScreenEdge.Down))
+                BeginWarp(new(TownRoom, 16, new(0x5000, 0xf000)));
+            else if ((Room, edge.Request) == (TownRoom, ScreenEdge.Up))
+                BeginWarp(new(TreeRoom, 0, new(0x5000, 0x8000)));
+        }
+    }
+
+    /// <summary>Native single-tile warp probe for Lynna City's partially solid left doorway.</summary>
+    public static bool TownDoorAccepts(WalkingPosition position, bool justEntered)
+    {
+        var y = position.Y >> 8;
+        return !justEntered && RoomTerrain.TileAt(position, yOffset: 4) == TownDoor
+            && ((y + 2) & 15) is >= 4 and <= 13;
+    }
+
+    private RoomCamera FollowPathCamera() => Camera.Follow(Position, MakuPathWalk.Width, MakuPathWalk.Height);
+
+    private void BeginWarp(Warp warp)
+    {
+        _warp = warp;
+        _warpTick = -1;
+        Phase = MakuWarpPhase.Leaving;
+        OnStairs = false;
     }
 
     private void AdvanceWarp()
     {
-        Angle = Room == TreeRoom
-            ? Phase == MakuWarpPhase.Leaving ? (byte)16 : (byte)0
-            : Phase == MakuWarpPhase.Leaving ? (byte)0 : (byte)16;
+        Angle = _warp.Angle;
         Facing = (byte)(Angle >> 3);
         if (Phase == MakuWarpPhase.Leaving)
         {
-            if (++_warpTick == 0)
-                return;
-            if (_warpTick < ExitFrames)
-                WalkOnePixel();
-            else
+            _warpTick++;
+            if (_warp.Instant || _warpTick >= ExitFrames)
             {
                 Phase = MakuWarpPhase.Entering;
                 _warpTick = -1;
             }
+            else if (_warpTick > 0)
+                WalkOnePixel();
             return;
         }
 
-        // The first entry update places Link offscreen, centered at X=$50.
         if (_warpTick < 0)
         {
-            Room = Room == TreeRoom ? TownRoom : TreeRoom;
-            Position = new(CenterX, Room == TownRoom ? (ushort)0xf000 : (ushort)0x8000);
+            Room = _warp.Destination;
+            Position = _warp.Entrance;
+            Camera = Room == PathRoom ? RoomCamera.CenterAt(Position, MakuPathWalk.Width, MakuPathWalk.Height) : default;
             AdjacentWalls = 0;
             _warpTick = 0;
+            if (!_warp.WalkIn)
+            {
+                _enteredTownDoor = true;
+                CompleteWarp();
+            }
             return;
         }
         if (++_warpTick < EntryFrames)
@@ -85,6 +140,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision tree, RoomColl
             return;
         }
 
+        CompleteWarp();
+    }
+
+    private void CompleteWarp()
+    {
         Phase = MakuWarpPhase.Walking;
         Respawn = Position;
         CompletedWarps++;

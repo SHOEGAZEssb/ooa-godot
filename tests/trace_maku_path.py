@@ -16,7 +16,7 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols):
+def trace(rom, symbols, connected=False, door_grid=False):
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
     labels.update({name: (0, int(address, 16))
@@ -80,16 +80,45 @@ def trace(rom, symbols):
         memory[1, LINK + 10:LINK + 14] = [0, 0x36, 0, 0x18]
         write("wScreenTransitionState", 2)
         write("wScrollMode", 1)
+        if door_grid:
+            probes = bytearray()
+            for entered in (0xff, 0x21):
+                for y in range(26, 47):
+                    for x in range(14, 34):
+                        write("wEnteredWarpPosition", entered)
+                        write("wScrollMode", 1)
+                        write("wMenuDisabled", 0)
+                        write("wLinkForceState", 0)
+                        memory[1, LINK + 11] = y
+                        memory[1, LINK + 13] = x
+                        run("func_60e9")
+                        probes.append(not read("wScrollMode"))
+            print(f"Native doorway grid: {len(probes)} cases SHA-256={sha256(probes).hexdigest()}")
+            return
+
         approach = bytearray()
-        for tick in range(1, 25):
-            walking(0x40)
-            run("func_60e9")
-            approach.extend(position() + bytes((read("wScrollMode"),)))
-            if not read("wScrollMode"):
-                break
+        if connected:
+            # From the genuine southbound arrival from the Maku Tree, take
+            # the town stairs, then loop around to the left-hand doorway.
+            memory[1, LINK + 10:LINK + 14] = [0, 0x0b, 0, 0x50]
+            write("wLinkHealth", 12)
+            write("wLinkMaxHealth", 12)
+            write("wActiveRing", 0xff)
+            for button, count in ((0x80, 90), (0x20, 56), (0x40, 42)):
+                for _ in range(count):
+                    write("wKeysPressed", button)
+                    run("updateSpecialObjects", "screenTransitionState2", "func_60e9")
+                    approach.extend(position() + bytes((read("wScrollMode"),)))
         else:
-            raise RuntimeError("The native left door in Lynna City did not trigger.")
-        print(f"Lynna doorway: {tick} ticks, Link={position().hex()}, SHA-256={sha256(approach).hexdigest()}")
+            for tick in range(1, 25):
+                walking(0x40)
+                run("func_60e9")
+                approach.extend(position() + bytes((read("wScrollMode"),)))
+                if not read("wScrollMode"):
+                    break
+            else:
+                raise RuntimeError("The native left door in Lynna City did not trigger.")
+        print(f"Lynna doorway: {len(approach) // 5} ticks, Link={position().hex()}, SHA-256={sha256(approach).hexdigest()}")
         if (read("wWarpDestGroup"), read("wWarpDestRoom"), read("wWarpTransition")) != (4, 0, 4):
             raise RuntimeError("The original door selected an unexpected warp.")
         print("Door request: group=4 index=0 source transition=4")
@@ -114,9 +143,17 @@ def trace(rom, symbols):
         memory[1, LINK + 5:LINK + 7] = [0, 0]
         memory[1, LINK + 10] = memory[1, LINK + 12] = 0
         entering = bytearray()
+        entry_camera = bytearray()
         for tick in range(1, 40):
             run("linkState0a")
             entering.extend(position())
+            if tick == 1:
+                # The native preparation pass centers on the already
+                # initialized entry position. Isolate that from the fade.
+                run("resetCamera")
+            else:
+                run("updateCamera")
+            entry_camera.extend(position() + camera())
             if memory[1, LINK + 4] != 0x0a:
                 break
         else:
@@ -124,6 +161,49 @@ def trace(rom, symbols):
         print(f"Maku Path arrival: {tick} ticks, Link={position().hex()}, SHA-256={sha256(entering).hexdigest()}")
         run("resetCamera")
         print("Settled-camera origin:", camera().hex())
+
+        if connected:
+            print("Walk-in position and camera SHA-256:", sha256(entry_camera).hexdigest())
+            approach = bytearray()
+            for tick in range(1, 38):
+                walking(0x80)
+                run("func_60e9", "updateCameraPosition")
+                approach.extend(position() + camera() + bytes((read("wScrollMode"),)))
+                if not (read("wScrollMode") & 0x7f):
+                    break
+            else:
+                raise RuntimeError("The native Path exit did not trigger.")
+            if (read("wWarpDestGroup"), read("wWarpDestRoom"), read("wWarpTransition")) != (0, 0, 0x53):
+                raise RuntimeError("The Path exit selected a different native warp.")
+            print(f"Path exit approach: {tick} ticks, SHA-256={sha256(approach).hexdigest()}")
+            memory[1, LINK + 4] = 0x0a
+            memory[1, LINK + 5:LINK + 7] = [0, 0]
+            exiting = bytearray()
+            for tick in range(1, 30):
+                run("linkState0a", "updateCameraPosition")
+                exiting.extend(position() + camera())
+                if read("wWarpTransition2"):
+                    break
+            else:
+                raise RuntimeError("The Path exit did not hand off.")
+            print(f"Path walk-off: {tick} ticks, SHA-256={sha256(exiting).hexdigest()}")
+            run("applyWarpDest", *LOAD_ROOM, "setEnteredWarpPosition")
+            if (read("wActiveGroup"), read("wActiveRoom"), read("wWarpTransition")) != (0, 0x48, 0x81):
+                raise RuntimeError("The native Path exit did not return to Lynna City.")
+            write("wWarpTransition2", 0)
+            write("wLinkForceState", 0)
+            write("wScreenTransitionState", 2)
+            write("wScrollMode", 1)
+            memory[1, LINK + 4] = 0x0a
+            memory[1, LINK + 5:LINK + 7] = [0, 0]
+            run("linkState0a", "resetCamera")
+            print("Lynna return", position().hex(), memory[1, LINK + 8], camera().hex())
+            if read("wEnteredWarpPosition") != 0x21:
+                raise RuntimeError("The native exit did not suppress the doorway on arrival.")
+            run("func_60e9")
+            if not read("wScrollMode"):
+                raise RuntimeError("The native doorway retriggered too early.")
+            return
 
         # Independent native motion and camera trace from the original entrance.
         route = bytearray()
@@ -154,6 +234,9 @@ def trace(rom, symbols):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ages", type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--connected", action="store_true", help="trace the complete route from the town stairs and back")
+    mode.add_argument("--door-grid", action="store_true", help="verify the native door aperture and suppression")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -164,7 +247,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols)
+        trace(rom, symbols, args.connected, args.door_grid)
 
 
 if __name__ == "__main__":

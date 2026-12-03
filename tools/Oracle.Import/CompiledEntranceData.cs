@@ -26,7 +26,9 @@ internal static class CompiledEntranceData
             // Lynna City's left door reaches large room $4:04, entering from the bottom.
             // warpSource7706 ($04:7706) and group4WarpDestTable ($04:72dd).
             if (!rom.AsSpan(0x13706, 4).SequenceEqual(new byte[] { 0, 0x21, 0, 0x44 }) ||
-                !rom.AsSpan(0x132dd, 3).SequenceEqual(new byte[] { 4, 0xff, 0x93 }))
+                !rom.AsSpan(0x132dd, 3).SequenceEqual(new byte[] { 4, 0xff, 0x93 }) ||
+                !rom.AsSpan(0x13ace + 6 * 4, 4).SequenceEqual(new byte[] { 4, 4, 0, 3 }) ||
+                !rom.AsSpan(0x12f6b, 3).SequenceEqual(new byte[] { 0x48, 0x21, 1 }))
                 throw new InvalidDataException("Ages: unexpected Maku Path doorway records.");
 
             // getAdjustedRoomGroup sets bit 1 for the layout-swap room flag.
