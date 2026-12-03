@@ -61,7 +61,10 @@ if (flags.Contains("--maku-push"))
 }
 
 if (flags.Contains("--maku-rupee"))
+{
     checks.Add(("The Ages 30-Rupee room script, pickup, flag, and text match the original", () => MakuRupeeChecks.Verify(args[0])));
+    checks.Add(("Shared side-view walking, ladders and falling match 745 original updates", () => MakuRupeeChecks.VerifyLadders(args[0])));
+}
 
 if (flags.Contains("--maku-road"))
 {

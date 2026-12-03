@@ -16,7 +16,10 @@ internal static class MakuRupeeChecks
         var background = RoomBackground.Read(backgroundPack, Game.Ages, entry);
         var capture = RupeeRewardCapture.Read(rewardPack);
         var dialogue = NativeTextbox.Read(dialoguePack, expectedIndex: 5);
-        var walk = new MakuRupeeWalk(GroundWalking.Read(walkPack, Game.Ages), room, capture);
+        using var terrainPack = Open("ages-terrain-10.ortr");
+        var walking = GroundWalking.Read(walkPack, Game.Ages);
+        var terrain = RoomTerrain.Read(terrainPack, Game.Ages, entry);
+        var walk = new MakuRupeeWalk(walking, room, terrain, capture);
         Require(Hash(background.RenderRgb()) == "bde51d68981161b549b2aaddab954692ec667b16721da86b9bcd3c486e537aa5",
             "The original reward room PPU pixels differ.");
         Require(Hash(room.Tiles) == "def8724cb5ff2accdd41ba67a87384d5a7163bfb675cd70f5010f3898293c43d",
@@ -69,6 +72,57 @@ internal static class MakuRupeeChecks
         Require(!dialogue.IsOpen, "The last Rupee page did not close.");
 
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
+    }
+
+    internal static void VerifyLadders(string directory)
+    {
+        using var entryPack = Open("ages.orad");
+        var entry = RoomEntryCatalog.Read(entryPack, Game.Ages).MakuRupeeRoom();
+        using var collisionPack = Open($"ages-collision-{entry.Variant}.orcl");
+        using var terrainPack = Open($"ages-terrain-{entry.Variant}.ortr");
+        using var walkPack = Open("ages.orwk");
+        using var rewardPack = Open("ages-maku-rupee.orrp");
+        var collision = RoomCollision.Read(collisionPack, Game.Ages, entry);
+        var terrain = RoomTerrain.Read(terrainPack, Game.Ages, entry);
+        var walking = GroundWalking.Read(walkPack, Game.Ages);
+        var capture = RupeeRewardCapture.Read(rewardPack);
+        var walk = new MakuRupeeWalk(walking, collision, terrain, capture, fromStair: true);
+
+        using var route = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        Run(walk, route, (DPad.Down, 113), (DPad.Right, 64), (DPad.Up, 48), (DPad.Right, 20));
+        Require(walk.Position == new WalkingPosition(0x7c00, 0x4900) &&
+            walk.Reward.RoomFlags == 0x20 && walk.Reward.Rupees == 30 && walk.Reward.TextRequested,
+            "The original ladder approach did not admit the shared reward without the fixture's test flag.");
+        walk.Reward.CloseText();
+        Run(walk, route, (DPad.Left, 20), (DPad.Down, 48), (DPad.Left, 64), (DPad.Up, 115));
+        Require(walk.Position == new WalkingPosition(0x2800, 0x0600) &&
+            Convert.ToHexString(route.GetHashAndReset()).ToLowerInvariant() ==
+            "c2d572808059d516bdbfffdb092867f2a0863e2ed822fd86a358c64d91aabbbd",
+            "The 492-update movement trace from the stairs to the reward and back differs.");
+
+        using var fall = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var walkOff = new MakuRupeeWalk(walking, collision, terrain, capture, fromStair: true);
+        Run(walkOff, fall, (DPad.Down, 113), (DPad.Right, 64), (DPad.Up, 16), (DPad.Left, 20), (DPad.None, 40));
+        Require(walkOff.Position == new WalkingPosition(0x5000, 0x79e0) && !walkOff.Movement.Airborne &&
+            Convert.ToHexString(fall.GetHashAndReset()).ToLowerInvariant() ==
+            "64131bc16120fdd19bcc94a189adf6acc8dc86f68acee67d0262623d2237da5d",
+            "The 253-update ladder release and fractional landing trace differs.");
+
+        Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
+
+        static void Run(MakuRupeeWalk walk, IncrementalHash hash, params (DPad Buttons, int Ticks)[] input)
+        {
+            foreach (var (buttons, ticks) in input)
+            for (var tick = 0; tick < ticks; tick++)
+            {
+                walk.Tick(buttons);
+                var (x, y) = walk.Position;
+                var motion = walk.Movement;
+                hash.AppendData([(byte)buttons, (byte)y, (byte)(y >> 8), (byte)x, (byte)(x >> 8),
+                    motion.CenterTile, motion.LowerTile, motion.Walls, motion.Angle, (byte)motion.Facing,
+                    (byte)(motion.Climbing ? 1 : 0), (byte)(motion.Airborne ? 2 : 0)]);
+            }
+        }
     }
 
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();

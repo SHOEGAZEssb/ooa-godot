@@ -13,7 +13,9 @@ public sealed class RoomTerrain
     internal static int TileAt(WalkingPosition position, int yOffset = 0)
         => (((position.Y >> 8) + yOffset) & 0xf0) | (position.X >> 12);
 
-    internal LinkTerrain At(int tile) => (uint)tile < 192 ? (LinkTerrain)_capture[12 + tile] : LinkTerrain.Normal;
+    internal LinkTerrain At(int tile) => (LinkTerrain)TypeAt(tile);
+
+    internal byte TypeAt(int tile) => (uint)tile < 192 ? _capture[12 + tile] : (byte)0;
 
     public static RoomTerrain Read(Stream source, Game game, RoomEntry entry)
     {

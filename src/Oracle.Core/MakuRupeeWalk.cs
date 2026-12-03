@@ -1,45 +1,48 @@
 namespace Oracle.Core;
 
-/// <summary>Grounded walking segment of the original sidescrolling Maku Road reward chamber.</summary>
-public sealed class MakuRupeeWalk(GroundWalking walking, RoomCollision room, RupeeRewardCapture capture)
+/// <summary>Composes the Maku Road reward interaction with ordinary side-view movement.</summary>
+public sealed class MakuRupeeWalk
 {
-    private static readonly WalkingPosition Arrival = new(0x6800, 0x4900);
-    public WalkingPosition Position { get; private set; } = Arrival;
-    public RoomCamera Camera { get; private set; } = RoomCamera.CenterAt(Arrival, MakuPathWalk.Width, MakuPathWalk.Height);
-    public byte Angle { get; private set; } = 0xff;
-    public GroundRupeeReward Reward { get; } = new(capture.Treasure, capture.Amount, initialFlags: 0x10);
+    private static readonly WalkingPosition GroundTestStart = new(0x6800, 0x4900);
+    private static readonly WalkingPosition StairLanding = new(0x2800, 0x0800);
+    private readonly GroundWalking _walking;
+    private readonly RoomCollision _room;
+    private readonly RoomTerrain _terrain;
+    private readonly WalkingPosition _start;
+    private readonly int _facing;
 
-    /// <summary>Advance the floor approach and its original-order room reward.</summary>
+    public MakuRupeeWalk(GroundWalking walking, RoomCollision room, RoomTerrain terrain,
+        RupeeRewardCapture capture, bool fromStair = false)
+    {
+        (_walking, _room, _terrain) = (walking, room, terrain);
+        (_start, _facing) = fromStair ? (StairLanding, 2) : (GroundTestStart, 1);
+        Movement = new(walking, room, terrain, _start, _facing);
+        Camera = RoomCamera.CenterAt(_start, MakuPathWalk.Width, MakuPathWalk.Height);
+        Reward = new(capture.Treasure, capture.Amount, initialFlags: fromStair ? (byte)0 : (byte)0x10);
+    }
+
+    public SideViewWalking Movement { get; private set; }
+    public WalkingPosition Position => Movement.Position;
+    public RoomCamera Camera { get; private set; }
+    public byte Angle => Reward.TextRequested ? (byte)0xff : Movement.Angle;
+    public GroundRupeeReward Reward { get; }
+
+    /// <summary>Move before testing the room reward, and pause movement while its text is open.</summary>
     public void Tick(DPad input)
     {
-        Angle = 0xff;
         if (!Reward.TextRequested)
         {
-            // This fixture plays the dry horizontal approach only. Other
-            // sidescrolling movement modes are not implemented here.
-            var horizontal = input & (DPad.Left | DPad.Right);
-            Angle = walking.AngleFor(horizontal);
-            var delta = Angle switch { 8 => 1, 24 => -1, _ => 0 };
-            if (delta != 0)
-            {
-                var x = Position.X >> 8;
-                var y = Position.Y >> 8;
-                var front = x + delta * 6;
-                if (front is >= 0 and < MakuPathWalk.Width &&
-                    !walking.BlocksProbe(room.Tiles[(y & 0xf0) | (front >> 4)], front, y))
-                    Position = Position with { X = (ushort)(Position.X + delta * 256) };
-            }
+            Movement.Tick(input);
             Camera = Camera.Follow(Position, MakuPathWalk.Width, MakuPathWalk.Height);
         }
         Reward.Tick(Position);
     }
 
-    /// <summary>Move back to the fixture entrance without resetting the wallet or room flag.</summary>
+    /// <summary>Move back to the test entrance without resetting the wallet or room flag.</summary>
     public void Reload()
     {
-        Position = Arrival;
-        Camera = RoomCamera.CenterAt(Arrival, MakuPathWalk.Width, MakuPathWalk.Height);
-        Angle = 0xff;
+        Movement = new(_walking, _room, _terrain, _start, _facing);
+        Camera = RoomCamera.CenterAt(Position, MakuPathWalk.Width, MakuPathWalk.Height);
         Reward.Reload();
     }
 }

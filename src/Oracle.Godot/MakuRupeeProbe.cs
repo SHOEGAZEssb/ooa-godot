@@ -17,17 +17,19 @@ public partial class MakuRupeeProbe : Node2D
     private static readonly StringName Confirm = "maku_reward_confirm";
     private static readonly StringName Back = "maku_reward_back";
     private static readonly StringName ReloadRoom = "maku_reward_reload";
+    private bool _fromStair;
     private int _frame;
     private int _pickupTick;
     private int _modalTick;
     private int _reloadTick;
 
     internal void Initialize(MakuRupeeWalk walk, LinkWalkSprite link, RupeeRewardCapture capture,
-        NativeTextbox text, Texture2D background, bool check)
+        NativeTextbox text, Texture2D background, bool check, bool fromStair)
     {
         (_walk, _text, _background) = (walk, text, background);
+        _fromStair = fromStair;
         _native = check ? capture.Trace : null;
-        _pose = new LinkWalkPose(link, direction: 1);
+        _pose = new LinkWalkPose(link, direction: walk.Movement.Facing);
         _link = new Texture2D[4, link.FrameCount];
         for (var direction = 0; direction < 4; direction++)
         for (var frame = 0; frame < link.FrameCount; frame++)
@@ -80,10 +82,19 @@ public partial class MakuRupeeProbe : Node2D
         if (Input.IsActionPressed("ui_left"))
             buttons |= DPad.Left;
 
+        if (_fromStair && Input.IsActionPressed("ui_up"))
+            buttons |= DPad.Up;
+        if (_fromStair && Input.IsActionPressed("ui_down"))
+            buttons |= DPad.Down;
+
         var wasOpen = _text.IsOpen;
+        var wasClimbing = _walk.Movement.Climbing;
         _walk.Tick(buttons);
+        if (_fromStair && wasClimbing != _walk.Movement.Climbing && _walk.Movement.Climbing)
+            GD.Print($"SIDE_VIEW climbing x=${_walk.Position.X:X4} y=${_walk.Position.Y:X4}");
         var reward = _walk.Reward;
         _pose.Tick(_walk.Angle, scrolling: wasOpen);
+        _pose.SetFacing(_walk.Movement.Facing);
         if (!wasOpen && reward.TextRequested)
         {
             _text.Open();
@@ -162,7 +173,7 @@ public partial class MakuRupeeProbe : Node2D
     private void Reload()
     {
         _walk.Reload();
-        _pose.Reset(direction: 1);
+        _pose.Reset(direction: _walk.Movement.Facing);
         _modalTick = 0;
         GD.Print($"MAKU_RUPEE reloaded wallet={_walk.Reward.Rupees}");
     }
@@ -191,9 +202,11 @@ public partial class MakuRupeeProbe : Node2D
             DrawTexture(_pages[image]!, new Vector2(_text.Left, _text.Top));
         }
 
-        DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), "Ages • Maku Road Rupee room • $0405", fontSize: 10);
+        var room = _fromStair ? "$0605" : "$0405";
+        DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"Ages • Maku Road Rupee room • {room}", fontSize: 10);
         var hint = _text.IsOpen ? (_text.AwaitsInput ? "Z / X to continue" : "")
-            : "Left / right to walk • R to reload";
+            : _fromStair && _walk.Movement.Climbing ? "Climbing • Up / Down"
+            : _fromStair ? "Arrows to walk and climb • R to reload" : "Left / right to walk • R to reload";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, 143), hint, fontSize: 10);
         DrawString(ThemeDB.FallbackFont, new Vector2(0, 157), $"Wallet: {_walk.Reward.Rupees} Rupees", fontSize: 10);
 

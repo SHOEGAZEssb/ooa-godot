@@ -1,4 +1,4 @@
-"""Trace ordinary pits in Ages and Seasons, or spring Temple Remains stairs."""
+"""Trace ordinary pits, stairs, and genuine dry side-view room movement."""
 
 import argparse
 from hashlib import md5, sha256
@@ -10,7 +10,7 @@ from pyboy import PyBoy
 from trace_ground_walking import BASE, LINK, PINS
 
 
-def trace(rom, symbols, game, stairs=False):
+def trace(rom, symbols, game, stairs=False, sideview=None):
     ages = game == "ages"
     labels = {}
     for line in symbols.splitlines():
@@ -51,9 +51,9 @@ def trace(rom, symbols, game, stairs=False):
         if boot:
             def start(_):
                 if ages:
-                    write("wActiveGroup", 4)
+                    write("wActiveGroup", 6 if sideview else 4)
                     write("wLoadedTilesetLayout", 0xff)
-                write("wActiveRoom", 9 if ages else (0x14 if stairs else 0x15))
+                write("wActiveRoom", (5 if sideview else 9) if ages else (0x14 if stairs else 0x15))
                 write("wLinkObjectIndex", 0xd0)
                 emulator.register_file.PC = BASE
             emulator.hook_register(0, 0x100, start, None)
@@ -67,7 +67,7 @@ def trace(rom, symbols, game, stairs=False):
 
     try:
         emulator.set_emulation_speed(0)
-        dungeon = ("loadDungeonLayout",) if ages else ()
+        dungeon = ("loadDungeonLayout",) if ages and not sideview else ()
         run("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGraphics", *dungeon,
             "loadTilesetAndRoomLayout", "loadRoomCollisions", "generateVramTilesWithRoomChanges",
             "initializeRoomBoundaryAndLoadAnimations", "specialObjectSetOamVariables", boot=True)
@@ -81,6 +81,28 @@ def trace(rom, symbols, game, stairs=False):
         write("wLinkHealth", 12)
         write("wLinkMaxHealth", 12)
         run("updateLinkLocalRespawnPosition", "animateLinkStanding")
+
+        if sideview:
+            # Use the verified entrance coordinates, with no reward actors or text.
+            memory[1, LINK + 10:LINK + 14] = [0, 0x08, 0, 0x28]
+            memory[1, labels["w1Link.direction"][1]] = 2
+            route = ((0x80, 113), (0x10, 64))
+            if sideview == "route":
+                route += ((0x40, 48), (0x10, 20), (0x20, 20), (0x80, 48), (0x20, 64), (0x40, 115))
+            else:
+                route += ((0x40, 16), (0x20, 20), (0, 40))
+            records = bytearray()
+            for buttons, duration in route:
+                for _ in range(duration):
+                    write("wKeysPressed", buttons)
+                    run("updateSpecialObjects", "loadLinkAndCompanionAnimationFrame")
+                    records.append(buttons)
+                    records.extend(memory[1, LINK + 10:LINK + 14])
+                    records.extend((read("wActiveTileType"), read("wLastActiveTileType"),
+                                    link("adjacentWallsBitset"), link("angle"), link("direction"),
+                                    read("wLinkClimbingVine"), read("wLinkInAir")))
+            print(f"Native side-view {sideview}: {len(records)//12} ticks, SHA-256: {sha256(records).hexdigest()}")
+            return
 
         records = bytearray()
         tick = 0
@@ -122,10 +144,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rom", type=Path)
     parser.add_argument("--game", choices=("ages", "seasons"), default="seasons")
-    parser.add_argument("--stairs", action="store_true")
+    fixture = parser.add_mutually_exclusive_group()
+    fixture.add_argument("--stairs", action="store_true")
+    fixture.add_argument("--sideview", choices=("route", "fall"))
     args = parser.parse_args()
     if args.stairs and args.game != "seasons":
         parser.error("--stairs is a Seasons fixture")
+    if args.sideview and args.game != "ages":
+        parser.error("--sideview is an Ages fixture")
     data = args.rom.read_bytes()
     if len(data) != 0x100000 or md5(data, usedforsecurity=False).hexdigest() != PINS[args.game]:
         raise ValueError(f"{args.game} ROM does not match the pinned build.")
@@ -133,7 +159,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / f"{args.game}.gbc"
         rom.write_bytes(data)
-        trace(rom, symbols, args.game, args.stairs)
+        trace(rom, symbols, args.game, args.stairs, args.sideview)
 
 
 if __name__ == "__main__":

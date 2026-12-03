@@ -30,8 +30,9 @@ Neither runtime nor test invents a fallback for a missing group or pack.
 The ROM is the behavioral reference, not the software architecture. Capture
 fixtures name the room or scenario they prove. Runtime mechanics take data and
 inputs, and do not branch on fixture names or depend on captured timelines.
-When a second room exercises a mechanic, give its differences an explicit
-data or policy boundary. Keep native traces as regression tests for both uses.
+If the ROM shares a system, share it here too. Give differences an explicit
+data or policy boundary and keep original room traces as regression tests.
+Unique room interactions should compose those systems rather than copy them.
 
 A floor block is a shared actor. The room supplies its source tile, allowed
 direction, and replacement tiles. `PushBlock` owns the pressure gate,
@@ -188,6 +189,22 @@ warp tile. The same Y+5 terrain sample selects the native half-speed movement
 table while preserving normal directional probes. A 191-tick native trace
 covers approach, descent, idle on flat ground, and ascent; its 62 stair ticks
 use the slower table. Warp stairs and ladders are separate behaviors.
+
+
+## Dry side-view movement
+
+`SideViewWalking` shares fixed-point steps and wall probes with ordinary
+top-down movement. It reads the center and eight-pixel-below terrain from
+`RoomTerrain` and owns ladder contact, the platform lip, and gravity.
+Room code owns warps, textbox timing, camera, and rewards separately.
+
+Both the isolated Rupee approach and the start at the genuine `$0605`
+landing use the same movement and reward code. Independent native traces
+verify 492 movement updates through the two ladders, pickup and climb back,
+and 253 updates for walking off a ladder and falling with horizontal
+momentum. The preview starts in the reward chamber; it does not yet execute
+the return warp or use the native ladder sprite animation. Water, ice, jumps
+and hazard responses are separate from this dry movement slice.
 
 
 ## Small-room scrolling

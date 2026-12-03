@@ -53,7 +53,8 @@ public partial class LayoutView : Node2D
             }
 
             var checkRupee = args.Contains("--check-maku-rupee");
-            if (checkRupee || args.Contains("--maku-rupee"))
+            var checkLadderStart = args.Contains("--maku-reward-ladders");
+            if (checkRupee || args.Contains("--maku-rupee") || checkLadderStart)
             {
                 if (_game != Game.Ages)
                     throw new ArgumentException("The Maku Road reward fixture is available in Ages only.");
@@ -65,11 +66,13 @@ public partial class LayoutView : Node2D
                 using var rewardBytes = OpenPack("ages-maku-rupee", "orrp");
                 using var textBytes = OpenPack("ages-maku-rupee", "ordg");
                 var capture = RupeeRewardCapture.Read(rewardBytes);
+                using var terrain = OpenPack($"ages-terrain-{rewardRoom.Variant}", "ortr");
                 var walk = new MakuRupeeWalk(GroundWalking.Read(walking, _game),
-                    RoomCollision.Read(collision, _game, rewardRoom), capture);
+                    RoomCollision.Read(collision, _game, rewardRoom), RoomTerrain.Read(terrain, _game, rewardRoom),
+                    capture, fromStair: checkLadderStart);
                 var probe = new MakuRupeeProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), capture,
-                    NativeTextbox.Read(textBytes, expectedIndex: 5), LoadBackground(gameName, rewardRoom), checkRupee);
+                    NativeTextbox.Read(textBytes, expectedIndex: 5), LoadBackground(gameName, rewardRoom), checkRupee, checkLadderStart);
                 AddChild(probe);
                 return;
             }
