@@ -34,6 +34,25 @@ internal static class TilesetAtlasChecks
                 var layout = map.Get(selected.Layout);
                 using var captureBytes = Open($"bg-{capture}.orbg");
                 var reference = RoomBackground.Read(captureBytes, game, origin).RenderRgb();
+                using var propertyBytes = Open($"metatiles-{MetatileProperties.Key(selected)}.ormt");
+                var metatiles = MetatileProperties.Read(propertyBytes, game, selected);
+                var (collision, terrain) = metatiles.Compose(layout, group >= 4);
+                using var collisionBytes = Open($"collision-{capture}.orcl");
+                var expectedCollision = RoomCollision.Read(collisionBytes, game, origin);
+                using var terrainBytes = Open($"terrain-{capture}.ortr");
+                var expectedTerrain = RoomTerrain.Read(terrainBytes, game, origin);
+                for (var y = 0; y < layout.Height; y++)
+                for (var x = 0; x < layout.Width; x++)
+                {
+                    var cell = y * 16 + x;
+                    if (collision.Tiles[cell] != expectedCollision.Tiles[cell] || terrain.Types[cell] != expectedTerrain.Types[cell])
+                        throw new InvalidDataException($"{game} {selected.Layout}: collision or terrain differs at {x},{y}.");
+                }
+                for (var y = 0; y < layout.Height; y++)
+                    if (collision.Tiles[y * 16 + layout.Width] != 0xff)
+                        throw new InvalidDataException("Room has no solid right border.");
+                if (!collision.Tiles.Slice(layout.Height * 16, 16).SequenceEqual(expectedCollision.Tiles.Slice(layout.Height * 16, 16)))
+                    throw new InvalidDataException("Room bottom sentinel differs from the original.");
                 var assembled = atlas.RenderRgb(layout);
                 if (!reference.SequenceEqual(assembled))
                 {

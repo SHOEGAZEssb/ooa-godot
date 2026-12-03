@@ -34,15 +34,38 @@ def capture(game, source, group, room, season, output):
             raise RuntimeError("The original tileset loader returned an empty atlas.")
         pack = b"ORTA" + bytes((1, 1 if game == "ages" else 2)) + key + mapping + patterns + palettes
         output.mkdir(parents=True, exist_ok=True)
-        path = output / f"{game}-atlas-{key.hex()}.orta"
-        if path.exists():
-            if path.read_bytes() != pack:
-                raise RuntimeError(f"Different graphics share atlas key {key.hex()}; keep the room-specific override separate.")
+        atlas = output / f"{game}-atlas-{key.hex()}.orta"
+        store(atlas, pack)
+        print(f"{game} ${group:02x}{room:02x} → {atlas.name} {sha256(pack).hexdigest()}")
+
+        collision_index = native.read("wActiveCollisions")
+        terrain = bytearray(256)
+        bank, index_table = native.labels["tileTypesTable"]
+        pointer = native.memory[bank, index_table + collision_index * 2]
+        pointer |= native.memory[bank, index_table + collision_index * 2 + 1] << 8
+        for offset in range(256):
+            tile, kind = native.memory[bank, pointer + 2 * offset:pointer + 2 * offset + 2]
+            if tile == 0:
+                break
+            terrain[tile] = kind
         else:
-            temp = path.with_suffix(".tmp")
-            temp.write_bytes(pack)
-            temp.replace(path)
-        print(f"{game} ${group:02x}{room:02x} → {path.name} {sha256(pack).hexdigest()}")
+            raise RuntimeError("The native tile-type table did not terminate.")
+        mapping_index = native.read("wTilesetLayout")
+        properties = (b"ORMT" + bytes((1, 1 if game == "ages" else 2, mapping_index, collision_index))
+                      + read_block("w3TileCollisions", 256) + terrain)
+        path = output / f"{game}-metatiles-{mapping_index:02x}{collision_index:02x}.ormt"
+        store(path, properties)
+        print(f"{game} ${group:02x}{room:02x} → {path.name} {sha256(properties).hexdigest()}")
+
+
+def store(path, payload):
+    if path.exists():
+        if path.read_bytes() != payload:
+            raise RuntimeError(f"Different source data shares {path.name}; keep the override separate.")
+        return
+    temp = path.with_suffix(".tmp")
+    temp.write_bytes(payload)
+    temp.replace(path)
 
 
 if __name__ == "__main__":

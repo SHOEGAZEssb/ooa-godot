@@ -703,9 +703,10 @@ public partial class LayoutView : Node2D
             var pack = LayoutPack.Read(layoutBytes, _game);
             var entry = Option(args, "--entry=");
             var logical = Option(args, "--logical-room=");
-            var assembled = args.Contains("--atlas");
+            var walkLogical = args.Contains("--play-room");
+            var assembled = walkLogical || args.Contains("--atlas");
             if (assembled && logical is null)
-                throw new ArgumentException("A tileset atlas requires --logical-room.");
+                throw new ArgumentException("A tileset atlas or playable room requires --logical-room.");
             var physical = Option(args, "--room=");
             if ((entry is not null ? 1 : 0) + (logical is not null ? 1 : 0) + (physical is not null ? 1 : 0) > 1)
                 throw new ArgumentException("Choose only one of --entry, --logical-room, or --room.");
@@ -736,6 +737,19 @@ public partial class LayoutView : Node2D
                         _assembledBackground = true;
                         TextureFilter = TextureFilterEnum.Nearest;
                         GD.Print($"TILESET_ATLAS_OK {_game} layout={_address} key={key} {Convert.ToHexString(SHA256.HashData(pixels)).ToLowerInvariant()}");
+                        if (walkLogical)
+                        {
+                            using var properties = OpenPack($"{gameName}-metatiles-{MetatileProperties.Key(selection)}", "ormt");
+                            using var walk = OpenPack(gameName, "orwk");
+                            using var link = OpenPack(gameName, "orlw");
+                            var play = new LogicalRoomWalkPreview { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
+                            play.Initialize(_game, _logicalAddress!.Value, selection, layout, _background,
+                                MetatileProperties.Read(properties, _game, selection), GroundWalking.Read(walk, _game), LinkWalkSprite.Read(link, _game));
+                            AddChild(play);
+                            if (args.Contains("--check"))
+                                GetTree().Quit();
+                            return;
+                        }
                     }
                 }
             }

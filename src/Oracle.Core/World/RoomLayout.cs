@@ -35,5 +35,7 @@ public sealed class RoomLayout
         return _tiles[y * Stride + x];
     }
 
+    internal byte TileAtStored(int x, int y) => _tiles[y * Stride + x];
+
     internal void WriteStorage(BinaryWriter writer) => writer.Write(_tiles);
 }

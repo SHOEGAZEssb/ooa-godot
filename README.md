@@ -517,6 +517,14 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0015 --atlas
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --tileset-atlas
 ```
 
+The atlas capture also saves reusable collision and terrain properties.
+Run the generic movement preview in any supported base room with both
+files present; it does not yet execute room events or exits:
+
+```sh
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0015 --play-room
+```
+
 The atlas from Seasons room `0014` also renders `0015` and `0024`
 without separate room bitmaps. Room-specific graphics and animations
 remain separate from base tileset composition.

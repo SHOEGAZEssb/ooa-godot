@@ -3,12 +3,19 @@ namespace Oracle.Core;
 /// <summary>Native collision bytes after loading one logical entrance variant.</summary>
 public sealed class RoomCollision
 {
-    private readonly byte[] _capture;
+    private readonly byte[] _tiles;
 
-    private RoomCollision(byte[] capture) => _capture = capture;
+    private RoomCollision(byte[] tiles) => _tiles = tiles;
+
+    internal static RoomCollision FromTiles(byte[] tiles)
+    {
+        if (tiles.Length != 192)
+            throw new ArgumentException("Expected 192 native room cells.", nameof(tiles));
+        return new(tiles);
+    }
 
     /// <summary>Native 16×12 buffer with a 16-byte row stride, including border sentinels.</summary>
-    public ReadOnlySpan<byte> Tiles => _capture.AsSpan(12);
+    public ReadOnlySpan<byte> Tiles => _tiles;
 
     internal static bool BlocksProbe(byte collision, int x, int y, ReadOnlySpan<byte> stripes)
     {
@@ -43,6 +50,6 @@ public sealed class RoomCollision
             bytes[10] != entry.Tileset.Graphics || bytes[11] != entry.Tileset.Palette)
             throw new InvalidDataException($"Room collision data does not match {game} {entry.Layout}, variant {entry.Variant}.");
 
-        return new RoomCollision(bytes);
+        return new RoomCollision(bytes[12..]);
     }
 }
