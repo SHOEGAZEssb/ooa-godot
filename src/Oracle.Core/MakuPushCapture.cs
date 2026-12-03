@@ -8,7 +8,7 @@ public readonly record struct MakuPushSample(DPad Keys, WalkingPosition Link, Wa
 public sealed class MakuPushCapture
 {
     public const int PatchSize = 16;
-    public const int ActorSize = 24;
+    public const int ActorSize = RoomRevealPuff.Size;
     private const int ActorBytes = ActorSize * ActorSize * 4;
 
     private MakuPushCapture(byte[][] patches, byte[][] actors, MakuPushSample[][] traces,
@@ -18,6 +18,7 @@ public sealed class MakuPushCapture
 
     public byte[][] PatchesRgb { get; }
     public byte[][] ActorsRgba { get; }
+    public IEnumerable<byte[]> RevealPuffRgba => ActorsRgba.Skip(1);
     public IReadOnlyList<MakuPushSample[]> Traces { get; }
     public ushort ArrivalRoom { get; }
     public WalkingPosition ArrivalPosition { get; }
@@ -36,7 +37,7 @@ public sealed class MakuPushCapture
             if (count is 0 or > 16)
                 throw new InvalidDataException("Invalid Maku Road trace count.");
             var patches = ReadImages(3, PatchSize * PatchSize * 3);
-            var actors = ReadImages(1 + MakuPushWalk.PuffTicks, ActorBytes);
+            var actors = ReadImages(1 + RoomRevealPuff.Duration, ActorBytes);
             var traces = new MakuPushSample[count][];
             for (var index = 0; index < count; index++)
             {

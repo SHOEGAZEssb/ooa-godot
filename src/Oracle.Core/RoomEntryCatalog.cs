@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 12;
+    private const byte Version = 13;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -17,11 +17,13 @@ public sealed class RoomEntryCatalog
     private readonly byte[] _blockedDungeonSpawnTiles;
     private readonly ShutterPlacement[] _enemyShutters;
     private readonly Dictionary<byte, ulong> _dropProbabilities;
+    private readonly Dictionary<byte, PressureRevealRule> _pressureReveals;
 
     public RoomEntryCatalog(Game game, ReadOnlySpan<byte> offsets, IEnumerable<TilesetFields> choices,
         ReadOnlySpan<byte> makuFloors = default, IEnumerable<BlockShutterRule>? blockShutters = null,
         IEnumerable<RandomEnemyRule>? randomEnemies = null, IEnumerable<FloorBlockTile>? floorBlockTiles = null, ReadOnlySpan<byte> blockedDungeonSpawnTiles = default,
-        IEnumerable<ShutterPlacement>? enemyShutters = null, IReadOnlyDictionary<byte, ulong>? dropProbabilities = null)
+        IEnumerable<ShutterPlacement>? enemyShutters = null, IReadOnlyDictionary<byte, ulong>? dropProbabilities = null,
+        IEnumerable<PressureRevealRule>? pressureReveals = null)
     {
         Game = game;
         var (offsetCount, choiceCount) = Shape(game);
@@ -34,6 +36,7 @@ public sealed class RoomEntryCatalog
         _blockedDungeonSpawnTiles = blockedDungeonSpawnTiles.ToArray();
         _enemyShutters = enemyShutters?.ToArray() ?? [];
         _dropProbabilities = dropProbabilities?.ToDictionary() ?? [];
+        _pressureReveals = (pressureReveals ?? []).ToDictionary(rule => rule.Room);
         if (_offsets.Length != offsetCount || _choices.Length != choiceCount ||
             _makuFloors.Length != FloorBytes(game) || _choices.Any(x => x.LayoutGroup >= LayoutPack.GroupCount(game)))
             throw new InvalidDataException($"{game}: invalid entrance catalog dimensions or layout group.");
@@ -44,6 +47,9 @@ public sealed class RoomEntryCatalog
     /// <summary>Find the imported setup for a floor-block-controlled shutter.</summary>
     public BlockShutterRule? BlockShutterFor(byte room)
         => _blockShutters.TryGetValue(room, out var setup) ? setup : null;
+
+    public PressureRevealRule? PressureRevealIn(byte room)
+        => _pressureReveals.TryGetValue(room, out var setup) ? setup : null;
 
     public ulong? EnemyDropProbability(byte enemy)
         => _dropProbabilities.TryGetValue(enemy, out var probability) ? probability : null;
@@ -227,6 +233,21 @@ public sealed class RoomEntryCatalog
             writer.Write(enemy);
             writer.Write(probability);
         }
+        writer.Write(checked((byte)_pressureReveals.Count));
+        foreach (var rule in _pressureReveals.Values)
+        {
+            writer.Write(rule.Room);
+            writer.Write(rule.Switch.Tile);
+            writer.Write(rule.Switch.Bit);
+            writer.Write(rule.Switch.PressedTile);
+            writer.Write(rule.Switch.RadiusY);
+            writer.Write(rule.Switch.RadiusX);
+            writer.Write(rule.Reveal.Tile);
+            writer.Write(rule.Reveal.Trigger);
+            writer.Write(rule.Reveal.RevealTile);
+            writer.Write(rule.Reveal.Collision);
+            writer.Write(rule.Reveal.Wait);
+        }
     }
 
     public static RoomEntryCatalog Read(Stream source, Game expectedGame)
@@ -305,10 +326,24 @@ public sealed class RoomEntryCatalog
             if (values.Length != 9 || !probabilities.TryAdd(values[0], BinaryPrimitives.ReadUInt64LittleEndian(values.AsSpan(1))))
                 throw new InvalidDataException("Truncated or repeated enemy drop probability.");
         }
+        var revealCount = source.ReadByte();
+        if (revealCount < 0)
+            throw new InvalidDataException("Missing pressure-reveal records.");
+        var reveals = new PressureRevealRule[revealCount];
+        for (var index = 0; index < revealCount; index++)
+        {
+            var values = reader.ReadBytes(11);
+            if (values.Length != 11 || values[1] >= 176 || (values[1] & 15) == 15 || values[2] > 7 ||
+                values[4] == 0 || values[5] == 0 || values[6] >= 176 || (values[6] & 15) == 15 ||
+                values[7] != 1 << values[2] || values[9] > 15 || values[10] == 0)
+                throw new InvalidDataException("Invalid pressure-reveal record.");
+            reveals[index] = new(values[0], new(values[1], values[2], values[3], values[4], values[5]),
+                new(values[6], values[7], values[8], values[9], values[10]));
+        }
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
 
-        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities);
+        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities, reveals);
     }
 
     private void RequireGame(Game expected)

@@ -16,7 +16,7 @@ HUD, ANCHOR, SIZE = 16, 12, 24
 MASK = bytes((248, 0, 248))
 
 
-def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False, capture_doors=False):
+def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False, capture_doors=False, capture_button=False):
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
     labels.update({name: (1, int(address, 16))
@@ -227,6 +227,8 @@ def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False, 
             ("initializeRoomBoundaryAndLoadAnimations", 0), ("initializeRoom", 0), boot=True)
         facing, x, y = {9: (1, 0x96, 0x28), 8: (0, 0xb8, 0x58), 0x0c: (0, 0x78, 0xa6),
                         0x0a: (0, 0x78, 0xa6), 0x0b: (1, 0x09, 0x52)}[room]
+        if capture_button:
+            facing, x, y = 0, 0x78, 0xa6
         for field, value in (("enabled", 1), ("state", 1), ("direction", facing), ("yh", y), ("xh", x),
                              ("collisionType", 0xc1), ("visible", 0x80),
                              ("collisionRadiusY", 6), ("collisionRadiusX", 6)):
@@ -568,6 +570,41 @@ def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False, 
             print("Native shutter art SHA-256:", sha256(b"".join(patches) + sprite).hexdigest())
             return b"ORGW" + bytes((1, 4, room, len(steps))) + b"".join(patches) + sprite + raw
 
+        if room == 8 and capture_button:
+            layout, collision = labels["wRoomLayout"][1], labels["wRoomCollisions"][1]
+            write("wScreenTransitionState", 2)
+            run(("resetCamera", 0))
+            indices = (0x87, 0x77, 0x4b, 0x3b, 0x4c, 0x4d, 0x17, 0x57)
+            inputs = ((0x40,64),(0x10,64),(0x80,20),(0x10,32),(0x40,48),(0x20,32),
+                      (0x40,100),(0x10,60),(0x40,46),(0x20,80),(0,30))
+            trace, tiles, puff = bytearray(), [], []
+            for tick, key in enumerate((key for key, length in inputs for _ in range(length)), 1):
+                memory[0xffa3] = 0
+                control(tick & 255, key)
+                run(("screenTransitionState2", 0), ("updateCamera", 0))
+                block_xy = (bytes(memory[1, BLOCK+10:BLOCK+14])
+                         if memory[1,BLOCK] and memory[1,BLOCK+1] == 0x14 else bytes(4))
+                has_puff = any(memory[1, slot] == 0x81 and memory[1,slot+1] == 5
+                              for slot in range(0xd040,0xe000,0x100))
+                trace.extend(bytes((key,)) + bytes(memory[1,LINK+10:LINK+14]) + block_xy +
+                             bytes(memory[layout+i] for i in indices) + bytes(memory[collision+i] for i in indices) +
+                             bytes((read("wActiveTriggers"),int(has_puff),read("wLinkHealth"))))
+                if tick in (543,562) or has_puff:
+                    saved = BytesIO()
+                    emulator.save_state(saved)
+                    if tick in (543,562):
+                        tiles.append(tile_patch(0x17 if tick == 543 else 0x57))
+                    if has_puff:
+                        puff.append(picture(0x78, 0x58, hide_link_sprite=True))
+                    saved.seek(0)
+                    emulator.load_state(saved)
+            if len(puff) != 19 or len(tiles) != 2 or read("wLinkHealth") != 12:
+                raise RuntimeError(f"Native pressure chest differs: tiles={len(tiles)}, puff={len(puff)}.")
+            art = b"".join(tiles)
+            print("Native pressure chest route SHA-256:", sha256(trace).hexdigest())
+            print("Native pressure chest art SHA-256:", sha256(art).hexdigest())
+            return b"ORPC\x02" + art + trace, b"".join(puff)
+
         if room == 8:
             # Exercise the same native motion in a second room and on a
             # different axis, without relying on the staircase script.
@@ -622,7 +659,7 @@ def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False, 
                         if tick == 30:
                             artwork.append(picture(0xa8, 0x26))
                     if puff:
-                        artwork.append(picture(0xa8, 0x18))
+                        artwork.append(picture(0xa8, 0x18, hide_link_sprite=True))
             captured.append(bytes((len(keys),)) + trace)
             if scenario == 0:
                 arrival = descend()
@@ -660,6 +697,11 @@ def main():
         rom.write_bytes(source)
         pack = capture(rom, symbols, verify_reward_route=args.verify_reward_route)
         north = capture(rom, symbols, room=8)
+        button, chest_puff = capture(rom, symbols, room=8, capture_button=True)
+        stair_puff_start = 8 + 3*16*16*3 + SIZE*SIZE*4
+        if chest_puff != pack[stair_puff_start:stair_puff_start+len(chest_puff)]:
+            raise RuntimeError("The original chest and stair reveal puffs differ.")
+        print("Native shared reveal puff SHA-256:", sha256(chest_puff).hexdigest())
         shutter = capture(rom, symbols, room=0x0c)
         keese, puff = capture(rom, symbols, room=0x0a)
         gels = capture(rom, symbols, room=0x0b)
@@ -672,7 +714,7 @@ def main():
             print("Native east floor block shares both metatile patches and moving OBJ pixels.")
     args.output.mkdir(parents=True, exist_ok=True)
     for name, content in (("ages-maku-push.orpb", pack), ("ages-maku-push-north.ornp", north),
-                          ("ages-maku-shutter.orgw", shutter), ("ages-keese.orke", keese), ("ages-enemy-defeat.ordp", puff), ("ages-gels.orge", gels), ("ages-dungeon-shutters.orsh", doors)):
+                          ("ages-maku-shutter.orgw", shutter), ("ages-keese.orke", keese), ("ages-enemy-defeat.ordp", puff), ("ages-gels.orge", gels), ("ages-dungeon-shutters.orsh", doors), ("ages-pressure-chest.orpc", button)):
         target = args.output / name
         temporary = target.with_suffix(".tmp")
         temporary.write_bytes(content)

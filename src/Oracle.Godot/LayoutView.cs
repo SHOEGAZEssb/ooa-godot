@@ -136,7 +136,8 @@ public partial class LayoutView : Node2D
                 return;
             }
 
-            var makuReplay = args.Contains("--check-maku-gel-clear") || args.Contains("--replay-maku-gel-clear") ? MakuReplay.PastGelClear
+            var makuReplay = args.Contains("--check-maku-pressure-chest") || args.Contains("--replay-maku-pressure-chest") ? MakuReplay.PastPressureReveal
+                : args.Contains("--check-maku-gel-clear") || args.Contains("--replay-maku-gel-clear") ? MakuReplay.PastGelClear
                 : args.Contains("--check-maku-gel-sword") || args.Contains("--replay-maku-gel-sword") ? MakuReplay.PastGelSword
                 : args.Contains("--check-maku-gel-latch") || args.Contains("--replay-maku-gel-latch") ? MakuReplay.PastGelLatch
                 : args.Contains("--check-maku-gels") || args.Contains("--replay-maku-gels") ? MakuReplay.PastGel
@@ -154,7 +155,7 @@ public partial class LayoutView : Node2D
                 : args.Contains("--check-maku-doorway") ? MakuReplay.Doorway
                 : args.Contains("--check-maku-crossing") ? MakuReplay.Tree
                 : MakuReplay.None;
-            var swordPreview = makuReplay is MakuReplay.PastKeeseSword or MakuReplay.PastGelSword or MakuReplay.PastGelClear ||
+            var swordPreview = makuReplay is MakuReplay.PastKeeseSword or MakuReplay.PastGelSword or MakuReplay.PastGelClear or MakuReplay.PastPressureReveal ||
                 args.Contains("--maku-sword") || args.Contains("--maku-keese-sword");
             var pastRoad = swordPreview || MakuCrossingProbe.IsPastReplay(makuReplay) || args.Contains("--maku-past-road");
             if (makuReplay != MakuReplay.None || args.Contains("--maku-crossing") || pastRoad)
@@ -172,6 +173,9 @@ public partial class LayoutView : Node2D
                 MakuAdvice? advice = null;
                 var shutters = new Dictionary<byte, (RoomTerrain, BlockShutterRule)>();
                 ShutterCapture? shutter = null;
+                PressureRevealArtwork? pressureArt = null;
+                IEnumerable<byte[]>? revealPuffArt = null;
+                var pressureReveals = new Dictionary<byte, PressureRevealRule>();
                 IReadOnlyDictionary<byte, byte[]>? shutterTiles = null;
                 var floorBlocks = new Dictionary<byte, (RoomTerrain, BlockPushRule[])>();
                 KeeseArtwork? keese = null;
@@ -199,6 +203,8 @@ public partial class LayoutView : Node2D
                     {
                         var roomLayout = layout.Get(admittedRoom.Layout);
                         roomLayouts.Add(admittedRoom.Layout.Index, roomLayout);
+                        if (catalog.PressureRevealIn(admittedRoom.Layout.Index) is { } pressure)
+                            pressureReveals.Add(pressure.Room, pressure);
                         var doors = catalog.EnemyShuttersIn(admittedRoom.Layout.Index).ToArray();
                         if (doors.Length != 0)
                             enemyShutters.Add(admittedRoom.Layout.Index, doors);
@@ -230,6 +236,10 @@ public partial class LayoutView : Node2D
                     shutter = ShutterCapture.Read(shutterBytes);
                     using var doorBytes = OpenPack("ages-dungeon-shutters", "orsh");
                     shutterTiles = ShutterArtwork.Read(doorBytes);
+                    using var pressureBytes = OpenPack("ages-pressure-chest", "orpc");
+                    pressureArt = PressureRevealArtwork.Read(pressureBytes);
+                    using var stairArtBytes = OpenPack("ages-maku-push", "orpb");
+                    revealPuffArt = MakuPushCapture.Read(stairArtBytes).RevealPuffRgba;
                 }
                 else
                 {
@@ -260,10 +270,10 @@ public partial class LayoutView : Node2D
                     LoadCollision(lynna), LoadTerrain(lynna), road, northStairs, past: pastRoad, floor: catalog.MakuRoadFloor(pastRoad),
                     shutters: shutters, randomEnemies: randomEnemies, actorMotion: actorMotion, flyingContact: keese?.Contact, sword: sword,
                     floorBlocks: floorBlocks, canSpawnOnTile: (room, tile) => catalog.CanSpawnOnDungeonTile(tile, roomLayouts[room], road[room]),
-                    enemyShutters: enemyShutters, dropProbability: catalog.EnemyDropProbability);
+                    enemyShutters: enemyShutters, dropProbability: catalog.EnemyDropProbability, pressureReveals: pressureReveals);
                 var title = NativeTextbox.Read(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
-                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, shutterTiles, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch") || args.Contains("--replay-maku-gel-sword") || args.Contains("--replay-maku-gel-clear"));
+                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, shutterTiles, pressureArt, revealPuffArt, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch") || args.Contains("--replay-maku-gel-sword") || args.Contains("--replay-maku-gel-clear") || args.Contains("--replay-maku-pressure-chest"));
                 AddChild(probe);
                 return;
 

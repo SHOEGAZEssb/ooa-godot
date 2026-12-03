@@ -254,7 +254,7 @@ updates. It uses the same block actor and ROM-captured art as the
 vertical scrolling share position and camera math with the small-room
 scroll engine. The original east crossing takes 56 updates and lands at
 `($09,$52)` in `$040b`. The entered west shutter is already substituted
-by the original room loader. Register-level horizontal tile streaming and later shutter behavior are
+by the original room loader. Register-level horizontal tile streaming is
 outside this proof.
 
 Gels in `$040b` use the same shuffled room admission and shared RNG as
@@ -273,15 +273,25 @@ traces. A Gel takes sword damage through the shared blade overlap. Unlike
 Keese, it does not recoil. It advances one final AI update before the
 shared defeat puff takes over, and remains in the room enemy count until
 that part ends. Original isolated and connected sword tests verify both
-paths. Dungeon shutters in both rooms use the same art and collision transition
-engine. The imported enemy controllers in `$040b` wait for Link to leave
+paths. Dungeon shutters in both rooms use the same art and collision
+transition engine. The imported enemy controllers in `$040b` wait for Link to leave
 the entry tile, update his local checkpoint, and shut until all three
 Gels are gone, including their smoke. The full route matches the 282
 original enemy, tile, collision, position and checkpoint updates, followed
 by a 44-update scroll to `$0408`. Ordinary sword sound and defeat drop
 selection consume the original RNG draws, and the low sword height can
-catch a Gel near landing. Item spawning, hardware-interleaved shutter
-pixels, story equipment and the next button-and-chest puzzle remain separate.
+catch a Gel near landing. Item drops, hardware-interleaved shutter
+pixels, and story equipment remain separate.
+
+In `$0408`, the generic pushblock stops leaving a solid floor tile when
+its destination is a pit. The imported pressure switch latches its
+trigger bit. The reveal script observes that bit on the next update,
+then shows a puff and publishes the chest tile and collision. The stair
+and chest scripts use one shared puff: their 19 CGB frames are
+byte-identical when Link is hidden during capture. Tests compare all 576
+native updates on the three-block route, including the switch at update
+543 and the chest's appearance at 562. The falling-block effect, chest
+opening and key award are not in this slice.
 
 
 ## Dry side-view movement

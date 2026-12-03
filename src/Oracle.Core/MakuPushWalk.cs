@@ -9,7 +9,6 @@ public sealed class MakuPushWalk
     private const int MarkRoomSolvedAt = 32;
     private const int FirstPuffAt = 34;
     private const int PublishStairsAt = 49;
-    public const int PuffTicks = 19;
     private static readonly WalkingPosition Arrival = new(0x9600, 0x2800);
 
     private readonly RoomTileState _tiles;
@@ -42,7 +41,7 @@ public sealed class MakuPushWalk
     public bool SourceFloored => _ground.HasMoved;
     public bool BlockPlaced => _ground.BlockPlaced;
     public bool StairsVisible => _stairsAlreadyOpen || _trigger.SincePush >= PublishStairsAt;
-    public int? PuffFrame => _trigger.SincePush is >= FirstPuffAt and < FirstPuffAt + PuffTicks ? _trigger.SincePush - FirstPuffAt : null;
+    public int? PuffFrame => RoomRevealPuff.FrameAt(_trigger.SincePush - FirstPuffAt);
     public byte RoomFlags => _stairsAlreadyOpen || _trigger.SincePush >= MarkRoomSolvedAt ? (byte)0x90 : (byte)0x10;
     public byte EnemyGate => _trigger.EnemyCount;
     public byte SourceMetatile => _tiles.MetatileOr(SourceTile, _trigger.SourceTile(0x19));

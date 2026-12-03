@@ -220,8 +220,10 @@ entrance. Three Gels now appear, inch toward Link and hop using the
 original movement and animation. On contact a Gel latches onto Link
 without damage, slows him down, and releases sooner when you tap buttons.
 Defeat all three Gels with the test sword to reopen the shutters and take
-the north exit into `$0408`. The locked west door from `$040a` and the
-button-and-chest puzzle in the next room are not implemented yet.
+the north exit into `$0408`. The locked west door from `$040a` is not
+implemented yet. In `$0408`, move the blocks and follow the floor around
+the pits to the pressure switch.
+Stepping on it reveals the chest; opening it is outside this preview.
 Generate the room, Link, and textbox packs described above, plus the
 pushblock and Keese captures:
 
@@ -259,6 +261,7 @@ godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-keese-sword
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-gel-sword
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-gel-sword
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-gel-clear
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-pressure-chest
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-gel-clear
 ```
 

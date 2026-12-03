@@ -5,7 +5,7 @@ public sealed class PushBlockGround(
     GroundWalking walking, RoomTileState room, byte roomIndex, WalkingPosition start, int facing, IReadOnlyList<BlockPushRule> rules,
     RoomTerrain? terrain = null, LinkVitality? vitality = null)
 {
-    private readonly PushBlock[] _blocks = rules.Select(rule => new PushBlock(rule, room)).ToArray();
+    private readonly PushBlock[] _blocks = rules.Select(rule => new PushBlock(rule, room, terrain)).ToArray();
 
     public PushBlockGround(GroundWalking walking, RoomTileState room, byte roomIndex, WalkingPosition start, int facing,
         BlockPushRule rule, RoomTerrain? terrain = null)

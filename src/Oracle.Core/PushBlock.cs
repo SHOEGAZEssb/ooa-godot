@@ -29,7 +29,7 @@ public readonly record struct BlockPushRule(int Source, DPad Allowed, byte Floor
 }
 
 /// <summary>A one-tile floor block with original ground push timing, independent of room scripts.</summary>
-internal sealed class PushBlock(BlockPushRule rule, RoomTileState room)
+internal sealed class PushBlock(BlockPushRule rule, RoomTileState room, RoomTerrain? terrain)
 {
     private const int HoldUpdates = 20;
     private const int SlideUpdates = 32;
@@ -85,7 +85,12 @@ internal sealed class PushBlock(BlockPushRule rule, RoomTileState room)
         ++_slid;
         var separated = SeparateLink(moved, AtStep(_slid));
         if (Settled)
-            room.Replace(rule.DestinationFor(_travel), rule.Settled, 15);
+        {
+            var destination = rule.DestinationFor(_travel);
+            // The original moving actor disappears into a pit instead of leaving a solid tile.
+            if (terrain?.At(destination) != LinkTerrain.Pit)
+                room.Replace(destination, rule.Settled, 15);
+        }
         return separated;
     }
 

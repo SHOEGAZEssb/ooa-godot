@@ -165,11 +165,23 @@ internal static class CompiledEntranceData
                 var pointer = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(entryOffset, 2));
                 probabilities.Add(kind, BinaryPrimitives.ReadUInt64LittleEndian(rom.AsSpan(dropBank + pointer, 8)));
             }
+            // The two native producers live in the room's object list; the
+            // common dungeon script determines the reveal tile and wait.
+            var revealObjects = rom.AsSpan(0x4a557, 10);
+            var revealScript = rom.AsSpan(0x30b6c, 13);
+            if (!revealObjects.SequenceEqual(new byte[] { 0xf2, 0x20, 0, 0x58, 0x78, 0xf8, 9, 0, 0x17, 0xff }) ||
+                !revealScript.SequenceEqual(new byte[] { 0xcd, 0xd5, 0xa0, 0xcc, 1, 0xe3, 0x4d, 0xe2, 0xf4, 0xe8, 0xf1, 0, 0xcf }))
+                throw new InvalidDataException("Ages: unexpected pressure-reveal producers.");
+            var chestCoordinate = (byte)((revealObjects[3] & 0xf0) | (revealObjects[4] >> 4));
+            const byte NativeButtonRadius = 2;
+            var button = new PressureSwitchPlacement(revealObjects[8], (byte)(revealObjects[7] & 7), 0x0d,
+                NativeButtonRadius, NativeButtonRadius);
+            var chest = new TriggeredTilePlacement(chestCoordinate, revealScript[4], revealScript[10], 15, 15);
             return new RoomEntryCatalog(game, [],
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)]);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.

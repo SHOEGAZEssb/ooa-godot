@@ -21,7 +21,7 @@ internal static class MakuPushChecks
         foreach (var frame in capture.PatchesRgb.Concat(capture.ActorsRgba))
             art.AppendData(frame);
         if (Convert.ToHexString(art.GetHashAndReset()).ToLowerInvariant() !=
-            "d68e9d1ba5fb08996ba44d38d87cde5be83b9cc9588543b1bc16f82925b0c6ef")
+            "e1d8d6e2457ebc55dca27b3ff8ea56a515cd7283f78bf8a7995effc18fa4cf29")
             throw new InvalidDataException("Original pushblock/stair pixels differ.");
         for (var scenario = 0; scenario < capture.Traces.Count; scenario++)
         {

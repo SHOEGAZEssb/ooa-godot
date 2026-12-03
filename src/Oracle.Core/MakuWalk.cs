@@ -10,7 +10,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     BodyContact? flyingContact = null, LinkSwordArtwork? sword = null,
     IReadOnlyDictionary<byte, (RoomTerrain Terrain, BlockPushRule[] Rules)>? floorBlocks = null,
     Func<byte, int, bool>? canSpawnOnTile = null,
-    IReadOnlyDictionary<byte, ShutterPlacement[]>? enemyShutters = null, Func<byte, ulong?>? dropProbability = null)
+    IReadOnlyDictionary<byte, ShutterPlacement[]>? enemyShutters = null, Func<byte, ulong?>? dropProbability = null,
+    IReadOnlyDictionary<byte, PressureRevealRule>? pressureReveals = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -45,6 +46,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public int FrameCounter { get; private set; }
     public LinkVitality Vitality { get; } = new();
     public BlockShutter? Shutter { get; private set; }
+    public PressureSwitch? FloorSwitch { get; private set; }
+    public TriggeredTileReveal? FloorReveal { get; private set; }
     public EnemyGateShutters? EnemyShutters { get; private set; }
     public EnemyGateShutters? ScrollingShutters { get; private set; }
     public PushBlockGround? FloorBlocks { get; private set; }
@@ -158,6 +161,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 AdjacentWalls = walls;
                 Position = step.Position;
                 request = step.Request;
+            }
+            if (FloorSwitch is { } floorSwitch)
+            {
+                FloorReveal?.Tick(floorSwitch.Trigger);
+                floorSwitch.Observe(Position, radiusY: 6, radiusX: 6, grounded: blockGround?.Pit.ControlsLocked != true);
             }
             if (EnemyShutters is { } gateSet)
                 Respawn = gateSet.Tick(Position, Respawn, CountedGels + (FlyingEnemies?.EnemyCount ?? 0));
@@ -320,8 +328,16 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             ? new BlockShutter(walking, road![Room], setup.Terrain, Position, Facing, setup.Rule) : null;
         EnemyShutters = ScrollingShutters;
         ScrollingShutters = null;
+        var tileState = EnemyShutters?.Tiles ?? new RoomTileState(road![Room]);
         FloorBlocks = Shutter is null && floorBlocks?.TryGetValue(Room, out var blocks) == true
-            ? new PushBlockGround(walking, EnemyShutters?.Tiles ?? new RoomTileState(road![Room]), Room, Position, Facing, blocks.Rules, blocks.Terrain, Vitality) : null;
+            ? new PushBlockGround(walking, tileState, Room, Position, Facing, blocks.Rules, blocks.Terrain, Vitality) : null;
+        FloorSwitch = null;
+        FloorReveal = null;
+        if (pressureReveals?.TryGetValue(Room, out var pressure) == true)
+        {
+            FloorSwitch = new PressureSwitch(tileState, pressure.Switch);
+            FloorReveal = new TriggeredTileReveal(tileState, pressure.Reveal);
+        }
         AdmitEnemies();
         Respawn = Position;
         Phase = MakuWarpPhase.Walking;
