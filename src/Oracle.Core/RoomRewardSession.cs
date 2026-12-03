@@ -1,9 +1,9 @@
 namespace Oracle.Core;
 
 /// <summary>Advance a room reward and its textbox in the same fixed tick order.</summary>
-public sealed class RoomRewardSession(MakuRupeeWalk walk, NativeTextbox text)
+public sealed class RoomRewardSession(SideRoomRewardWalk walk, NativeTextbox text)
 {
-    public MakuRupeeWalk Walk { get; } = walk;
+    public SideRoomRewardWalk Walk { get; } = walk;
     public NativeTextbox Text { get; } = text;
     public int TextTicks { get; private set; }
 

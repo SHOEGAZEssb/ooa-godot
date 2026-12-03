@@ -6,7 +6,7 @@ namespace Oracle.Desktop;
 /// <summary>Playable, grounded pickup proof for the source room script in Ages $0405.</summary>
 public partial class MakuRupeeProbe : Node2D
 {
-    private MakuRupeeWalk _walk = null!;
+    private SideRoomRewardWalk _walk = null!;
     private LinkWalkPose _pose = null!;
     private RoomRewardSession _session = null!;
     private NativeTextbox _text => _session.Text;
@@ -23,7 +23,7 @@ public partial class MakuRupeeProbe : Node2D
     private int _modalTick;
     private int _reloadTick;
 
-    internal void Initialize(MakuRupeeWalk walk, LinkWalkSprite link, RupeeRewardCapture capture,
+    internal void Initialize(SideRoomRewardWalk walk, LinkWalkSprite link, RupeeRewardCapture capture,
         NativeTextbox text, Texture2D background, bool check, bool fromStair)
     {
         (_walk, _background) = (walk, background);

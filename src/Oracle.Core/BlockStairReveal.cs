@@ -9,14 +9,26 @@ public readonly record struct BlockStairRule(byte Room, byte Block, byte Stair, 
 public sealed record StairPuzzleSetup(BlockStairRule Stairs, PressureSwitchPlacement Switch, TriggerShutterPlacement[] Shutters);
 
 /// <summary>Connect the original pseudo-enemy block detector to a timed staircase reveal.</summary>
-public sealed class BlockStairReveal(RoomTileState tiles, BlockStairRule rule)
+public sealed class BlockStairReveal
 {
     private const int SolvedAt = 32;
     private const int PuffAt = SolvedAt + 2;
     private readonly PushBlockTrigger _trigger = new();
+    private readonly RoomTileState tiles;
+    private readonly BlockStairRule rule;
+    public bool Restored { get; }
+
+    public BlockStairReveal(RoomTileState tiles, BlockStairRule rule, bool restored = false)
+    {
+        this.tiles = tiles;
+        this.rule = rule;
+        Restored = restored;
+        if (restored)
+            tiles.Replace(rule.Stair, rule.RevealedTile, 0);
+    }
     public BlockStairRule Rule => rule;
-    public bool Solved => _trigger.SincePush >= SolvedAt;
-    public bool Visible => _trigger.SincePush >= PuffAt + rule.PuffWait;
+    public bool Solved => Restored || _trigger.SincePush >= SolvedAt;
+    public bool Visible => Restored || _trigger.SincePush >= PuffAt + rule.PuffWait;
     public int? PuffFrame => RoomRevealPuff.FrameAt(_trigger.SincePush - PuffAt);
     public byte EnemyCount => _trigger.EnemyCount;
     public WalkingPosition Position => rule.Center;

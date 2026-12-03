@@ -19,7 +19,7 @@ internal static class MakuRupeeChecks
         using var terrainPack = Open("ages-terrain-10.ortr");
         var walking = GroundWalking.Read(walkPack, Game.Ages);
         var terrain = RoomTerrain.Read(terrainPack, Game.Ages, entry);
-        var walk = new MakuRupeeWalk(walking, room, terrain, capture);
+        var walk = new SideRoomRewardWalk(walking, room, terrain, new(0x6800, 0x4900), 1, capture.CreateReward(0x10));
         Require(Hash(background.RenderRgb()) == "bde51d68981161b549b2aaddab954692ec667b16721da86b9bcd3c486e537aa5",
             "The original reward room PPU pixels differ.");
         Require(Hash(room.Tiles) == "def8724cb5ff2accdd41ba67a87384d5a7163bfb675cd70f5010f3898293c43d",
@@ -86,7 +86,7 @@ internal static class MakuRupeeChecks
         var terrain = RoomTerrain.Read(terrainPack, Game.Ages, entry);
         var walking = GroundWalking.Read(walkPack, Game.Ages);
         var capture = RupeeRewardCapture.Read(rewardPack);
-        var walk = new MakuRupeeWalk(walking, collision, terrain, capture, fromStair: true);
+        var walk = new SideRoomRewardWalk(walking, collision, terrain, new(0x2800, 0x0800), 2, capture.CreateReward());
 
         using var route = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         Run(walk, route, (DPad.Down, 113), (DPad.Right, 64), (DPad.Up, 48), (DPad.Right, 20));
@@ -101,7 +101,7 @@ internal static class MakuRupeeChecks
             "The 492-update movement trace from the stairs to the reward and back differs.");
 
         using var fall = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var walkOff = new MakuRupeeWalk(walking, collision, terrain, capture, fromStair: true);
+        var walkOff = new SideRoomRewardWalk(walking, collision, terrain, new(0x2800, 0x0800), 2, capture.CreateReward());
         Run(walkOff, fall, (DPad.Down, 113), (DPad.Right, 64), (DPad.Up, 16), (DPad.Left, 20), (DPad.None, 40));
         Require(walkOff.Position == new WalkingPosition(0x5000, 0x79e0) && !walkOff.Movement.Airborne &&
             Convert.ToHexString(fall.GetHashAndReset()).ToLowerInvariant() ==
@@ -110,7 +110,7 @@ internal static class MakuRupeeChecks
 
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
 
-        static void Run(MakuRupeeWalk walk, IncrementalHash hash, params (DPad Buttons, int Ticks)[] input)
+        static void Run(SideRoomRewardWalk walk, IncrementalHash hash, params (DPad Buttons, int Ticks)[] input)
         {
             foreach (var (buttons, ticks) in input)
             for (var tick = 0; tick < ticks; tick++)

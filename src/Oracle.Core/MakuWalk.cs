@@ -14,7 +14,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     IReadOnlyDictionary<byte, PressureRevealRule>? pressureReveals = null,
     Func<byte, byte, ChestPlacement?>? chests = null, byte dungeonIndex = 0,
     IReadOnlyDictionary<byte, SmallKeyDoorPlacement[]>? keyDoors = null,
-    IReadOnlyDictionary<byte, EntryShutterPlacement[]>? entryShutters = null, Func<byte, StairPuzzleSetup?>? stairPuzzles = null)
+    IReadOnlyDictionary<byte, EntryShutterPlacement[]>? entryShutters = null, Func<byte, StairPuzzleSetup?>? stairPuzzles = null,
+    SideRoomPassage? sidePassage = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -46,6 +47,18 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private readonly RoomEnemyMemory _rememberedEnemies = new();
     private byte _previousButtons;
     private RoomTileState? _visitTiles, _scrollTiles;
+    private readonly HashSet<byte> _solvedStairs = [];
+    private readonly SideRoomExit _sideExit = new();
+    private int _descent;
+    private WalkingPosition _stairReturn;
+    private bool _suppressStair;
+    public bool InSideRoom { get; private set; }
+    public byte SideRoom => sidePassage?.DestinationRoom ?? 0;
+    public bool Descending => _descent != 0;
+    public int ReturnedFromSideRoom { get; private set; }
+    public RoomRewardSession? SideReward => sidePassage?.Reward;
+    public int Rupees => SideReward?.Walk.Reward.Rupees ?? 0;
+    public byte VisibleRoom => InSideRoom ? SideRoom : Room;
     private readonly DungeonUnlocks? _unlocks = floor is null ? null : new DungeonUnlocks(floor);
     public SmallKeyDoors? KeyDoors { get; private set; }
     public SmallKeyDoors? ScrollingKeyDoors { get; private set; }
@@ -78,7 +91,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public bool IsPast { get; } = past;
     public byte DungeonEntryRoom => IsPast ? PastPathRoom : PathRoom;
     public bool InDungeon => road?.ContainsKey(Room) == true;
-    public byte RoomGroup => InDungeon ? (byte)4 : IsPast ? (byte)1 : (byte)0;
+    public byte RoomGroup => InSideRoom ? (byte)6 : InDungeon ? (byte)4 : IsPast ? (byte)1 : (byte)0;
     public byte Room { get; private set; } = past ? TownRoom : TreeRoom;
     public WalkingPosition Position { get; private set; } = past ? new(0x1800, 0x3000) : new(0x5000, 0x6800);
     public RoomCamera Camera { get; private set; }
@@ -103,6 +116,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         var pressed = buttons & ~_previousButtons;
         var newButtons = pressed != 0;
         _previousButtons = buttons;
+        if (InSideRoom || Descending)
+        {
+            TickSideRoom(input, (pressed & 3) != 0, (pressed & 0xf0) != 0);
+            return;
+        }
         if (Chest is { BlocksControl: true } opening)
         {
             Angle = 0xff;
@@ -211,7 +229,24 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 Respawn = checkpoint;
             }
             if (StairReveal is { } stairs && blockGround is not null)
-                stairs.Tick(blockGround.HasMovedFrom(stairs.Rule.Block));
+            {
+                if (!stairs.Restored)
+                {
+                    stairs.Tick(blockGround.HasMovedFrom(stairs.Rule.Block));
+                    if (stairs.Solved)
+                        _solvedStairs.Add(Room);
+                }
+                if (!StairAperture.IsOver(Position, stairs.Rule.Stair))
+                    _suppressStair = false;
+                if (sidePassage?.SourceRoom == Room && stairs.Visible && !_suppressStair &&
+                    StairAperture.Accepts(Position, stairs.Rule.Stair))
+                {
+                    _descent = 1;
+                    _stairReturn = stairs.Position;
+                    UpdatePathView();
+                    return;
+                }
+            }
             if (FloorSwitch is { } floorSwitch)
             {
                 FloorReveal?.Tick(floorSwitch.Trigger);
@@ -249,8 +284,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                     keese.Defeat.Remember(_rememberedEnemies, Room);
                     keese.Defeat.ConsumeDropRoll(_enemyRandom, dropProbability?.Invoke(0x32));
                 }
-            Camera = FollowPathCamera();
-            ClearDoorSuppression();
+            UpdatePathView();
             if (roadTerrain is not null && NorthDoorAccepts(Position, _enteredDoor == NorthDoor))
             {
                 BeginWarp(DoorWarp(TreeRoom, new(0x2800, 0x5800), TreeDoor));
@@ -351,6 +385,76 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             _enteredDoor = null;
     }
 
+    private void UpdatePathView()
+    {
+        Camera = FollowPathCamera();
+        ClearDoorSuppression();
+    }
+
+    /// <summary>Continue the chamber textbox without giving movement another gameplay sample.</summary>
+    public void TickSideText(bool confirm, bool directionPressed)
+    {
+        if (InSideRoom && SideReward?.Text.IsOpen == true)
+        {
+            FrameCounter++;
+            TickSideRoom(DPad.None, confirm, directionPressed);
+        }
+    }
+
+    private void TickSideRoom(DPad input, bool confirm, bool directionPressed)
+    {
+        var reward = sidePassage!.Reward;
+        if (Descending)
+        {
+            Angle = 0xff;
+            if (++_descent == 3)
+            {
+                _descent = 0;
+                InSideRoom = true;
+                reward.Walk.Reload();
+                SyncSideRoom();
+            }
+            return;
+        }
+
+        if (_sideExit.Active)
+        {
+            if (_sideExit.Advance())
+            {
+                InSideRoom = false;
+                ReturnedFromSideRoom++;
+                Position = _stairReturn;
+                _vramOriginY = 0;
+                Facing = 1;
+                Angle = 0xff;
+                Camera = RoomCamera.CenterAt(Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
+                EnteredShutter = null;
+                KeyDoors = null;
+                ResetFloor(new RoomTileState(road![Room]));
+                _suppressStair = true;
+                Respawn = Position;
+            }
+            else
+                Position = _sideExit.Position;
+            return;
+        }
+        var wasOpen = reward.Text.IsOpen;
+        reward.Tick(input, confirm, directionPressed, FrameCounter);
+        if (!wasOpen && !reward.Text.IsOpen)
+            _sideExit.Observe(reward.Walk.Movement, Game.Ages, SideRoom, large: true);
+        SyncSideRoom();
+    }
+
+    private void SyncSideRoom()
+    {
+        var chamber = sidePassage!.Reward.Walk;
+        Position = _sideExit.Active ? _sideExit.Position : chamber.Position;
+        Camera = chamber.Camera;
+        Facing = _sideExit.Active ? (byte)0 : (byte)chamber.Movement.Facing;
+        Angle = _sideExit.Active ? (byte)0 : chamber.Angle;
+        AdjacentWalls = 0;
+    }
+
     private RoomCamera FollowPathCamera() => Camera.Follow(Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
 
     private void BeginScroll(byte destination, ScreenEdge direction, RoomCollision collision)
@@ -407,6 +511,15 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         ScrollingEntryShutter = null;
         var tileState = _scrollTiles!;
         _scrollTiles = null;
+        ResetFloor(tileState);
+        AdmitEnemies();
+        Respawn = Position;
+        Phase = MakuWarpPhase.Walking;
+        CompletedScrolls++;
+    }
+
+    private void ResetFloor(RoomTileState tileState)
+    {
         _visitTiles = tileState;
         FloorBlocks = Shutter is null && floorBlocks?.TryGetValue(Room, out var blocks) == true
             ? new PushBlockGround(walking, tileState, Room, Position, Facing, blocks.Rules, blocks.Terrain, Vitality) : null;
@@ -417,7 +530,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         if (stairPuzzles?.Invoke(Room) is { } stairPuzzle)
         {
             FloorSwitch = new PressureSwitch(tileState, stairPuzzle.Switch);
-            StairReveal = new BlockStairReveal(tileState, stairPuzzle.Stairs);
+            StairReveal = new BlockStairReveal(tileState, stairPuzzle.Stairs, _solvedStairs.Contains(Room));
             TriggerShutters = new TriggerShutters(tileState, stairPuzzle.Shutters);
         }
         if (pressureReveals?.TryGetValue(Room, out var pressure) == true)
@@ -435,10 +548,6 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 FloorReveal = null;
             }
         }
-        AdmitEnemies();
-        Respawn = Position;
-        Phase = MakuWarpPhase.Walking;
-        CompletedScrolls++;
     }
 
     private void AdmitEnemies()

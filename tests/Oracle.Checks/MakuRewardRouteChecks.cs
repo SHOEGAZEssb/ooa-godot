@@ -14,8 +14,8 @@ internal static class MakuRewardRouteChecks
         var push = MakuPushCapture.Read(pushPack);
         var puzzle = ReadRoom(entries.MakuPushRoom());
         var chamber = ReadRoom(entries.MakuRupeeRoom());
-        var reward = new MakuRupeeWalk(walking, chamber.Collision, chamber.Terrain,
-            RupeeRewardCapture.Read(rewardPack), fromStair: true);
+        var reward = new SideRoomRewardWalk(walking, chamber.Collision, chamber.Terrain,
+            new(0x2800, 0x0800), 2, RupeeRewardCapture.Read(rewardPack).CreateReward());
         var text = NativeTextbox.Read(textPack, expectedIndex: 5);
         var route = new MakuRewardRoute(walking, puzzle.Collision, puzzle.Terrain,
             new MakuPushWalk(walking, puzzle.Collision, puzzle.Terrain), new RoomRewardSession(reward, text));

@@ -229,8 +229,9 @@ dungeon only. Retrace the passage south and west: the Gels stay defeated
 during this return, and their west shutter opens. Push against the locked
 west door in `$040a` to spend the key and enter `$0409` through its
 east shutter. From that entrance, three ordinary block pushes clear the
-maze and reveal the staircase. The connected preview ends there; the
-separate preview below can descend and collect the Rupees.
+maze and reveal the staircase. Take it down to the side-view chamber,
+collect the 30 Rupees, and climb back to the same staircase. The stair
+remains open, placed blocks reset, and the Rupees stay in the wallet.
 Generate the room, Link, and textbox packs described above, plus the
 pushblock and Keese captures:
 
@@ -276,6 +277,8 @@ python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracl
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-key-door
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --west-stairs
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-west-stairs
+python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --connected-reward
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-connected-rupees
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-gel-clear
 ```
 

@@ -51,7 +51,8 @@ public partial class LayoutView : Node2D
                     pitStart ? new WalkingPosition(0x9880, 0x8280) : null);
                 var rewardRoom = catalog.MakuRupeeRoom();
                 var probe = new MakuPushProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
-                probe.Initialize(walk, MakuPushCapture.Read(capture), LinkWalkSprite.Read(sprite, _game),
+                var pushCapture = MakuPushCapture.Read(capture);
+                probe.Initialize(walk, pushCapture, LinkWalkSprite.Read(sprite, _game),
                     LoadBackground(gameName, pushRoom), LoadBackground(gameName, rewardRoom), checkPush || checkRewardRoute, pitStart);
                 if (!checkPush && !pitStart)
                 {
@@ -61,8 +62,8 @@ public partial class LayoutView : Node2D
                     using var textBytes = OpenPack("ages-maku-rupee", "ordg");
                     var item = RupeeRewardCapture.Read(itemBytes);
                     var text = NativeTextbox.Read(textBytes, expectedIndex: 5);
-                    var chamber = new MakuRupeeWalk(motion, RoomCollision.Read(rewardCollision, _game, rewardRoom),
-                        RoomTerrain.Read(rewardTerrain, _game, rewardRoom), item, fromStair: true);
+                    var chamber = new SideRoomRewardWalk(motion, RoomCollision.Read(rewardCollision, _game, rewardRoom),
+                        RoomTerrain.Read(rewardTerrain, _game, rewardRoom), pushCapture.ArrivalPosition, pushCapture.ArrivalFacing, item.CreateReward());
                     probe.Connect(new MakuRewardRoute(motion, puzzleCollision, puzzleTerrain,
                         walk, new RoomRewardSession(chamber, text)), item, checkRewardRoute);
                 }
@@ -85,9 +86,10 @@ public partial class LayoutView : Node2D
                 using var textBytes = OpenPack("ages-maku-rupee", "ordg");
                 var capture = RupeeRewardCapture.Read(rewardBytes);
                 using var terrain = OpenPack($"ages-terrain-{rewardRoom.Variant}", "ortr");
-                var walk = new MakuRupeeWalk(GroundWalking.Read(walking, _game),
+                var walk = new SideRoomRewardWalk(GroundWalking.Read(walking, _game),
                     RoomCollision.Read(collision, _game, rewardRoom), RoomTerrain.Read(terrain, _game, rewardRoom),
-                    capture, fromStair: checkLadderStart);
+                    checkLadderStart ? new(0x2800, 0x0800) : new(0x6800, 0x4900),
+                    checkLadderStart ? 2 : 1, capture.CreateReward(checkLadderStart ? (byte)0 : (byte)0x10));
                 var probe = new MakuRupeeProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), capture,
                     NativeTextbox.Read(textBytes, expectedIndex: 5), LoadBackground(gameName, rewardRoom), checkRupee, checkLadderStart);
@@ -136,7 +138,8 @@ public partial class LayoutView : Node2D
                 return;
             }
 
-            var makuReplay = args.Contains("--check-maku-west-stairs") || args.Contains("--replay-maku-west-stairs") ? MakuReplay.PastWestStairs
+            var makuReplay = args.Contains("--check-maku-connected-rupees") || args.Contains("--replay-maku-connected-rupees") ? MakuReplay.PastConnectedRupees
+                : args.Contains("--check-maku-west-stairs") || args.Contains("--replay-maku-west-stairs") ? MakuReplay.PastWestStairs
                 : args.Contains("--check-maku-key-door") || args.Contains("--replay-maku-key-door") ? MakuReplay.PastKeyDoor
                 : args.Contains("--check-maku-chest-return") || args.Contains("--replay-maku-chest-return") ? MakuReplay.PastChestReturn
                 : args.Contains("--check-maku-chest-key") || args.Contains("--replay-maku-chest-key") ? MakuReplay.PastChestKey
@@ -159,7 +162,7 @@ public partial class LayoutView : Node2D
                 : args.Contains("--check-maku-doorway") ? MakuReplay.Doorway
                 : args.Contains("--check-maku-crossing") ? MakuReplay.Tree
                 : MakuReplay.None;
-            var swordPreview = makuReplay is MakuReplay.PastKeeseSword or MakuReplay.PastGelSword or MakuReplay.PastGelClear or MakuReplay.PastPressureReveal or MakuReplay.PastChestKey or MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs ||
+            var swordPreview = makuReplay is MakuReplay.PastKeeseSword or MakuReplay.PastGelSword or MakuReplay.PastGelClear or MakuReplay.PastPressureReveal or MakuReplay.PastChestKey or MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees ||
                 args.Contains("--maku-sword") || args.Contains("--maku-keese-sword");
             var pastRoad = swordPreview || MakuCrossingProbe.IsPastReplay(makuReplay) || args.Contains("--maku-past-road");
             if (makuReplay != MakuReplay.None || args.Contains("--maku-crossing") || pastRoad)
@@ -170,6 +173,8 @@ public partial class LayoutView : Node2D
                 var catalog = RoomEntryCatalog.Read(admissionBytes, _game);
                 var lynna = pastRoad ? catalog.PastMakuGate(inside: false) : catalog.MakuPassage(MakuWalk.TownRoom);
                 var road = new Dictionary<byte, RoomCollision>();
+                using var walkingPack = OpenPack(gameName, "orwk");
+                var movement = GroundWalking.Read(walkingPack, _game);
                 var rooms = new Dictionary<byte, Texture2D> { [MakuWalk.TownRoom] = LoadBackground(gameName, lynna) };
                 RoomCollision? treeCollision = null;
                 RoomTerrain? northStairs = null;
@@ -183,6 +188,9 @@ public partial class LayoutView : Node2D
                 ChestReturnReplay? chestReturn = null;
                 KeyDoorReplay? keyDoor = null;
                 WestStairReplay? westStairs = null;
+                ConnectedRupeeReplay? connectedRupees = null;
+                RupeeRewardCapture? rewardArt = null;
+                SideRoomPassage? sidePassage = null;
                 byte[]? stairTile = null;
                 IEnumerable<byte[]>? revealPuffArt = null;
                 var pressureReveals = new Dictionary<byte, PressureRevealRule>();
@@ -272,9 +280,9 @@ public partial class LayoutView : Node2D
                         using var keyDoorBytes = OpenPack("ages-key-door", "orkd");
                         keyDoor = KeyDoorReplay.Read(keyDoorBytes, shutterTiles[0xa0]);
                     }
-                    if (makuReplay is (MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs) && keyDoor is null)
+                    if (makuReplay is (MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees) && keyDoor is null)
                         throw new IOException("Generate the original key-door replay pack first.");
-                    if (makuReplay is MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs)
+                    if (makuReplay is MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees)
                     {
                         using var returnBytes = OpenPack("ages-chest-return", "orcr");
                         chestReturn = ChestReturnReplay.Read(returnBytes);
@@ -283,7 +291,24 @@ public partial class LayoutView : Node2D
                     var stairArtwork = MakuPushCapture.Read(stairArtBytes);
                     revealPuffArt = stairArtwork.RevealPuffRgba;
                     stairTile = stairArtwork.PatchesRgb[2];
-                    if (makuReplay == MakuReplay.PastWestStairs)
+                    if (makuReplay is MakuReplay.None or MakuReplay.PastConnectedRupees)
+                    {
+                        var rewardRoom = catalog.MakuRupeeRoom();
+                        using var itemBytes = OpenPack("ages-maku-rupee", "orrp");
+                        using var rewardBoxBytes = OpenPack("ages-maku-rupee", "ordg");
+                        rewardArt = RupeeRewardCapture.Read(itemBytes);
+                        var rewardText = NativeTextbox.Read(rewardBoxBytes, expectedIndex: 5);
+                        var chamber = new SideRoomRewardWalk(movement, LoadCollision(rewardRoom),
+                            LoadTerrain(rewardRoom), stairArtwork.ArrivalPosition, stairArtwork.ArrivalFacing, rewardArt.CreateReward());
+                        sidePassage = new(west.Layout.Index, rewardRoom.Layout.Index, new RoomRewardSession(chamber, rewardText));
+                        rooms.Add(rewardRoom.Layout.Index, LoadBackground(gameName, rewardRoom));
+                        if (makuReplay == MakuReplay.PastConnectedRupees)
+                        {
+                            using var connectedBytes = OpenPack("ages-connected-rupees", "orrr");
+                            connectedRupees = ConnectedRupeeReplay.Read(connectedBytes);
+                        }
+                    }
+                    if (makuReplay is MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees)
                     {
                         using var westBytes = OpenPack("ages-west-stairs", "orws");
                         westStairs = WestStairReplay.Read(westBytes);
@@ -311,19 +336,18 @@ public partial class LayoutView : Node2D
                         advice = MakuAdvice.Read(adviceBytes);
                     }
                 }
-                using var walking = OpenPack(gameName, "orwk");
                 using var sprite = OpenPack(gameName, "orlw");
                 using var titleBytes = OpenPack(pastRoad ? "ages-maku-past-title" : "ages-maku-title", "ordg");
-                var walk = new MakuWalk(GroundWalking.Read(walking, _game), treeCollision,
+                var walk = new MakuWalk(movement, treeCollision,
                     LoadCollision(lynna), LoadTerrain(lynna), road, northStairs, past: pastRoad, floor: catalog.MakuRoadFloor(pastRoad),
                     shutters: shutters, randomEnemies: randomEnemies, actorMotion: actorMotion, flyingContact: keese?.Contact, sword: sword,
                     floorBlocks: floorBlocks, canSpawnOnTile: (room, tile) => catalog.CanSpawnOnDungeonTile(tile, roomLayouts[room], road[room]),
                     enemyShutters: enemyShutters, dropProbability: catalog.EnemyDropProbability, pressureReveals: pressureReveals,
-                    chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0, keyDoors: keyDoors, entryShutters: entryShutters, stairPuzzles: catalog.StairPuzzleIn);
+                    chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0, keyDoors: keyDoors, entryShutters: entryShutters, stairPuzzles: catalog.StairPuzzleIn, sidePassage: sidePassage);
                 var title = NativeTextbox.Read(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
-                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, shutterTiles, pressureArt, revealPuffArt, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch") || args.Contains("--replay-maku-gel-sword") || args.Contains("--replay-maku-gel-clear") || args.Contains("--replay-maku-pressure-chest") || args.Contains("--replay-maku-chest-key") || args.Contains("--replay-maku-chest-return") || args.Contains("--replay-maku-key-door") || args.Contains("--replay-maku-west-stairs"),
-                    chestText: chestText, chestArt: chestArt, chestReturn: chestReturn, keyDoor: keyDoor, westStairs: westStairs, stairTile: stairTile);
+                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, shutterTiles, pressureArt, revealPuffArt, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch") || args.Contains("--replay-maku-gel-sword") || args.Contains("--replay-maku-gel-clear") || args.Contains("--replay-maku-pressure-chest") || args.Contains("--replay-maku-chest-key") || args.Contains("--replay-maku-chest-return") || args.Contains("--replay-maku-key-door") || args.Contains("--replay-maku-west-stairs") || args.Contains("--replay-maku-connected-rupees"),
+                    chestText: chestText, chestArt: chestArt, chestReturn: chestReturn, keyDoor: keyDoor, westStairs: westStairs, stairTile: stairTile, rewardArt: rewardArt, connectedRupees: connectedRupees);
                 AddChild(probe);
                 return;
 

@@ -68,22 +68,11 @@ public sealed class MakuPushWalk
         _ground.Tick(input);
         if (!_stairsAlreadyOpen)
             _reveal.Tick(_ground.HasMoved);
-        if (!OnStairTile(Position))
+        if (!StairAperture.IsOver(Position, StairTile))
             _onEnteredStair = false;
-        if (StairsVisible && !_onEnteredStair && OnStairEntrance(Position))
+        if (StairsVisible && !_onEnteredStair && StairAperture.Accepts(Position, StairTile))
             DescentRequested = true;
         Camera = Camera.Follow(Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
-    }
-
-    private static bool OnStairTile(WalkingPosition position)
-        => RoomTerrain.TileAt(position, yOffset: 4) == StairTile;
-
-    private static bool OnStairEntrance(WalkingPosition position)
-    {
-        var y = (position.Y >> 8) + 4;
-        var x = position.X >> 8;
-        return OnStairTile(position) &&
-            (y & 15) is >= 4 and <= 13 && (x & 15) is >= 4 and <= 13;
     }
 
 }

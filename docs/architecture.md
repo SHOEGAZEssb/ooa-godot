@@ -352,8 +352,19 @@ The connected Godot replay follows actual entry at `($e7,$52)`. It
 pushes `$38` east, `$28` north, then the puzzle block `$2a` east;
 the original gate drops at 334 and the stair tile appears at 353. All
 353 samples compare the moving block, each relevant tile and collision,
-Link and camera, checkpoint, and reveal. Connected descent and
-room-revisit persistence are not yet wired to this replay.
+Link and camera, checkpoint, and reveal.
+
+The connected descent uses the same stair aperture and side-room exit
+as the isolated tests. The reward walk takes its starting position,
+facing, and reward as data; it no longer assumes Maku Road or a test
+spawn. On pickup, the native text pauses the camera in the frame it
+opens. The ladder return uses the original 17 source updates plus one
+arrival update. The top-down session keeps its keys and wallet, restores
+the solved stair, resets temporary block movement, and suppresses descent
+until Link steps off the landing. The connected playback compares 526
+original approach, traversal, pickup, and return samples; the separate
+native text pack verifies the input gates. No save-file persistence is
+implied.
 
 
 ## Dry side-view movement

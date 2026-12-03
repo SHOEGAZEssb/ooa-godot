@@ -17,7 +17,7 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False):
+def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False, connected_reward=False):
     past_gel_clear = past_gel_clear or chest_return is not None
     past_east = past_east or past_gel_sword or past_gel_clear
     past = past_doorway or past_interior or past_east
@@ -361,6 +361,99 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         target = pressure_proof.with_name("ages-west-stairs.orws")
         temporary = target.with_suffix(".tmp")
         temporary.write_bytes(b"ORWS\x01" + stairs_trace)
+        temporary.replace(target)
+        if not connected_reward:
+            return
+
+        rewards = bytearray()
+        chamber_flags = labels["wGroup4RoomFlags"][1] + 5
+
+        def reward_sample(key):
+            return bytes((key, read("wActiveGroup"), read("wActiveRoom"))) + position() + camera() + bytes((
+                memory[1, LINK+8], read("wNumRupees"), memory[chamber_flags],
+                bool(read("wTextIsActive")), memory[flags+9] & 0x80))
+
+        for index, key in enumerate([0x20]*3 + [0x40]*9, 354):
+            step(key, index)
+            run("func_60e9")
+            rewards.extend(reward_sample(key))
+            if bool(read("wScrollMode")) == (index == 365):
+                raise RuntimeError(f"Native connected descent trigger differs at tick {index}.")
+        if (read("wWarpDestGroup"), read("wWarpDestRoom"), read("wWarpTransition")) != (6, 0, 2):
+            raise RuntimeError("The original stairs selected a different destination.")
+
+        def begin_link_warp():
+            memory[1, LINK+4:LINK+7] = [0x0a, 0, 0]
+
+        def enter_destination(large=False):
+            run("applyWarpDest", "loadScreenMusicAndSetRoomPack", "loadTilesetData",
+                *(("loadDungeonLayout",) if large else ()), "loadTilesetAndRoomLayout", "loadRoomCollisions",
+                "initializeRoomBoundaryAndLoadAnimations", "initializeRoom", "setEnteredWarpPosition")
+            write("wWarpTransition2", 0)
+            write("wLinkForceState", 0)
+            write("wScrollMode", 1)
+            write("wPaletteThread_mode", 0)
+            begin_link_warp()
+            run("linkState0a", "resetCamera")
+
+        begin_link_warp()
+        run("linkState0a")
+        if not read("wWarpTransition2"):
+            raise RuntimeError("Original stair exit did not hand off in one update.")
+        rewards.extend(reward_sample(0))
+        enter_destination()
+        if (read("wActiveGroup"), read("wActiveRoom"), position()) != (6, 5, bytes.fromhex("00080028")):
+            raise RuntimeError("The native connected reward landing differs.")
+        rewards.extend(reward_sample(0))
+
+        def defer_text_thread(_):
+            registers = emulator.register_file
+            sp = registers.SP
+            registers.PC = memory[sp] | (memory[sp+1] << 8)
+            registers.SP = sp+2
+
+        emulator.hook_register(*labels["threadRestart"], defer_text_thread, None)
+        write("wDisabledObjects", 0)
+        write("wDisableLinkCollisionsAndMenu", 0)
+        for tick, key in enumerate([0x80]*113 + [0x10]*64 + [0x40]*48 + [0x10]*20, 1):
+            step(key, tick)
+            rewards.extend(reward_sample(key))
+            if bool(read("wTextIsActive")) != (tick == 245):
+                raise RuntimeError(f"Connected native Rupee collection differs at update {tick}.")
+        if (read("wNumRupees"), memory[chamber_flags], read("wTextIndexH"), read("wTextIndexL")) != (0x30, 0x20, 4, 5):
+            raise RuntimeError("The side-room original did not award thirty Rupees.")
+
+        write("wTextIsActive", 0)
+        write("wTextboxFlags", 0)
+        write("wScreenTransitionState", 2)
+        for tick, key in enumerate([0x20]*20 + [0x80]*48 + [0x20]*64 + [0x40]*116, 1):
+            step(key, tick)
+            run("func_60e9")
+            rewards.extend(reward_sample(key))
+            if bool(read("wScrollMode")) == (tick == 248):
+                raise RuntimeError(f"Connected north ladder exit differs at update {tick}.")
+        if (read("wWarpDestGroup"), read("wWarpDestRoom"), read("wWarpTransition")) != (4, 8, 0x33):
+            raise RuntimeError("The native north exit did not select the original puzzle room.")
+        begin_link_warp()
+        for tick in range(1,18):
+            run("linkState0a")
+            rewards.extend(reward_sample(0))
+            if bool(read("wWarpTransition2")) != (tick == 17):
+                raise RuntimeError("The original reward room exit walk differs.")
+        enter_destination(large=True)
+        if (read("wActiveGroup"), read("wActiveRoom"), position()) != (4, 9, bytes.fromhex("001800a8")) or \
+                tuple(memory[layout+i] for i in (0x1a,0x2a,0x2b)) != (0x45,0x19,0xa2):
+            raise RuntimeError("The original puzzle return did not reset the block and retain the stairs.")
+        rewards.extend(reward_sample(0))
+        step(0, 1)
+        run("func_60e9")
+        if not read("wScrollMode") or position() != bytes.fromhex("001800a8"):
+            raise RuntimeError("The original return landing retriggered the stairs.")
+        rewards.extend(reward_sample(0))
+        print("Native connected reward SHA-256:", sha256(rewards).hexdigest())
+        target = pressure_proof.with_name("ages-connected-rupees.orrr")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(b"ORRR\x01" + rewards)
         temporary.replace(target)
 
     def east_route():
@@ -796,7 +889,10 @@ def main():
     mode.add_argument("--past-chest-return", type=Path, metavar="PRESSURE_PACK", help="generate the native chest return trace beside its pressure proof")
     parser.add_argument("--key-door", action="store_true", help="also verify west small-key door after the return route")
     parser.add_argument("--west-stairs", action="store_true", help="also trace the staircase puzzle reached from the key door")
+    parser.add_argument("--connected-reward", action="store_true", help="also trace the side-room pickup and return")
     args = parser.parse_args()
+    if args.connected_reward:
+        args.west_stairs = True
     if args.west_stairs:
         args.key_door = True
     if args.key_door and args.past_chest_return is None:
@@ -810,7 +906,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs)
+        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs, args.connected_reward)
 
 
 if __name__ == "__main__":

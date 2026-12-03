@@ -16,6 +16,8 @@ public sealed class RupeeRewardCapture
     private RupeeRewardCapture(WalkingPosition treasure, byte amount, byte[] picture, RupeeRewardSample[] trace)
         => (Treasure, Amount, Picture, Trace) = (treasure, amount, picture, trace);
 
+    public GroundRupeeReward CreateReward(byte flags = 0) => new(Treasure, Amount, flags);
+
     /// <summary>Read the native pickup fixture and reject a pack from a different room.</summary>
     public static RupeeRewardCapture Read(Stream source)
     {

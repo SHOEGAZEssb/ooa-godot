@@ -1,24 +1,22 @@
 namespace Oracle.Core;
 
-/// <summary>Composes the Maku Road reward interaction with ordinary side-view movement.</summary>
-public sealed class MakuRupeeWalk
+/// <summary>Composes a floor reward with ordinary side-view movement and a persistent room visit.</summary>
+public sealed class SideRoomRewardWalk
 {
-    private static readonly WalkingPosition GroundTestStart = new(0x6800, 0x4900);
-    private static readonly WalkingPosition StairLanding = new(0x2800, 0x0800);
     private readonly GroundWalking _walking;
     private readonly RoomCollision _room;
     private readonly RoomTerrain _terrain;
     private readonly WalkingPosition _start;
     private readonly int _facing;
 
-    public MakuRupeeWalk(GroundWalking walking, RoomCollision room, RoomTerrain terrain,
-        RupeeRewardCapture capture, bool fromStair = false)
+    public SideRoomRewardWalk(GroundWalking walking, RoomCollision room, RoomTerrain terrain,
+        WalkingPosition start, int facing, GroundRupeeReward reward)
     {
         (_walking, _room, _terrain) = (walking, room, terrain);
-        (_start, _facing) = fromStair ? (StairLanding, 2) : (GroundTestStart, 1);
+        (_start, _facing) = (start, facing);
         Movement = new(walking, room, terrain, _start, _facing);
         Camera = RoomCamera.CenterAt(_start, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
-        Reward = new(capture.Treasure, capture.Amount, initialFlags: fromStair ? (byte)0 : (byte)0x10);
+        Reward = reward;
     }
 
     public SideViewWalking Movement { get; private set; }
@@ -30,12 +28,12 @@ public sealed class MakuRupeeWalk
     /// <summary>Move before testing the room reward, and pause movement while its text is open.</summary>
     public void Tick(DPad input)
     {
-        if (!Reward.TextRequested)
-        {
+        var moving = !Reward.TextRequested;
+        if (moving)
             Movement.Tick(input);
-            Camera = Camera.Follow(Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
-        }
         Reward.Tick(Position);
+        if (moving && !Reward.TextRequested)
+            Camera = Camera.Follow(Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
     }
 
     /// <summary>Move back to the test entrance without resetting the wallet or room flag.</summary>
