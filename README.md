@@ -596,7 +596,27 @@ dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --dun
 ```
 
 The shared warp catalog resolves explicit tile and vertical-edge requests
-before a transition chooses how to move Link. The Maku Road and Hero's Cave
+before a transition chooses how to move Link. The generic room runner
+can use an ordinary, instant tile warp into the native bottom walk-in.
+When both rooms' atlases and metatile data are available, the same code
+handles the Ages $008d and winter Seasons $00d4 entries:
+
+```sh
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 008d 0424
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --season 3 00d4 0404
+python3 tools/verify_warp_surfaces.py /path/to/ages.gbc /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tools/verify_instant_doorways.py /path/to/ages.gbc /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
+godot --path src/Oracle.Godot -- --game=seasons --season=winter --logical-room=00d4 --play-room --spawn-tile=64
+godot --path src/Oracle.Godot -- --game=ages --logical-room=008d --play-room --spawn-tile=36
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --logical-doorway
+```
+
+Hold Up to enter. The regression also uses the existing Seasons
+`seasons-first-sword.orde` capture. Returning by a different native
+transition, implicit stairs, faded warps, and special entrances such as
+the chimney are not part of this generic executor yet.
+
+The Maku Road and Hero's Cave
 previews now use the imported destinations. To rerun both ROMs' warp
 lookups and arrival checks:
 

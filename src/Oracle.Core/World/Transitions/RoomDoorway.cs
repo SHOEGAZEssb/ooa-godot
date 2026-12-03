@@ -26,9 +26,12 @@ public sealed class RoomDoorway(DoorwayPlacement placement, bool suppressed)
             suppressed = false;
         if (!TileWarpPlacement.Accepts(position, placement.SourceTile, collision[placement.SourceTile] != 0, suppressed))
             return false;
-        _updates = 0;
+        Begin();
         return true;
     }
+
+    // The catalog executor has already checked the full native trigger geometry.
+    internal void Begin() => _updates = 0;
 
     public WalkingPosition Tick(WalkingPosition position)
     {
@@ -36,7 +39,8 @@ public sealed class RoomDoorway(DoorwayPlacement placement, bool suppressed)
             return position;
         return ++_updates switch
         {
-            HandoffUpdates => placement.Arrival,
+            HandoffUpdates => new((ushort)(placement.Arrival.X | (position.X & 255)),
+                (ushort)(placement.Arrival.Y | (position.Y & 255))),
             > HandoffUpdates and < TotalUpdates => VerticalWarpWalk.Step(position, placement.Angle),
             _ => position,
         };

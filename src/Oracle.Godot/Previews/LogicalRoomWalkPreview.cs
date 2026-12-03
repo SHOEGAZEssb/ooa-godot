@@ -58,6 +58,13 @@ public partial class LogicalRoomWalkPreview : Node2D
         GD.Print($"LOGICAL_ROOM_WALK_OK {game} {initial.Ground.Address} x={position.X:x4} y={position.Y:x4}");
     }
 
+    internal void EnableTileDoorways(WarpSurfaces surfaces)
+        => _walk.EnableTileDoorways(surfaces, room =>
+        {
+            var visual = _admit(room.Address);
+            return visual is null ? null : new(visual.Layout, visual.CollisionIndex);
+        });
+
     internal void EnableImportedActors(RoomObjectCatalog objects, ActorMotion motion, byte[][] poses, BodyContact body, byte mode,
         DungeonScriptCatalog scripts, EnemySpawnSurfaces? surfaces, StalfosArtwork? stalfos, byte initialDefeatFixture = 0)
     {
@@ -189,6 +196,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var position = _walk.Position;
         var health = _walk.Vitality.Health;
         var incoming = _walk.Scrolling;
+        var enteringDoorway = _walk.EnteringDoorway;
         var alreadyScrolling = incoming is not null;
         var alive = _walk.Enemies?.Keese?.Actors.Count(actor => actor.Health > 0);
         var count = _walk.Enemies?.EnemyCount;
@@ -222,12 +230,17 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_SWORD_HIT {_game} {room}");
         if (_walk.Enemies?.EnemyCount is int after && count is int before && after < before && room == _walk.Room.Address)
             GD.Print($"LOGICAL_ROOM_ENEMY_DEFEATED {_game} {room} count={after}");
+        if (!enteringDoorway && _walk.EnteringDoorway)
+            GD.Print($"LOGICAL_ROOM_DOORWAY {_game} {room} to {_walk.Destination}");
+        if (enteringDoorway && !_walk.EnteringDoorway)
+            GD.Print($"LOGICAL_ROOM_WALK_IN_OK {_game} {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
         if (!alreadyScrolling && _walk.Scrolling is { } direction)
             GD.Print($"LOGICAL_ROOM_SCROLL {_game} {room} → {_walk.Destination} {direction}");
         if (room != _walk.Room.Address)
         {
             GD.Print($"LOGICAL_ROOM_ARRIVED {_game} {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
-
+            if (_walk.EnteringDoorway && _admit(_walk.Room.Address) is { } entered)
+                _camera = RoomCamera.CenterAt(_walk.Position, entered.Background.GetWidth(), entered.Background.GetHeight());
         }
         if (_walk.TileRevision != _tileRevision || room != _walk.Room.Address)
         {

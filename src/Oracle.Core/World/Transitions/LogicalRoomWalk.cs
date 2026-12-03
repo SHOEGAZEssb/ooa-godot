@@ -13,6 +13,11 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
 {
     private sealed record Transition(ScreenEdge Direction, LogicalRoomGround Destination, WalkingPosition Start);
     private Transition? _transition;
+    private RoomDoorway? _doorway;
+    private LogicalRoomGround? _doorwayTarget;
+    private Func<LogicalRoomGround, RoomWarpTiles?>? _warpGround;
+    private WarpSurfaces? _warpSurfaces;
+    private byte? _enteredWarpTile;
     private int _scrollTick;
     private int _frame;
     private Func<LogicalRoomGround, ScreenEdge?, byte, RoomEnemyActors>? _admitEnemies;
@@ -31,7 +36,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public byte PoseAngle { get; private set; } = 0xff;
     public byte AdjacentWalls { get; private set; }
     public ScreenEdge? Scrolling => _transition?.Direction;
-    public LayoutAddress? Destination => _transition?.Destination.Address;
+    public LayoutAddress? Destination => _transition?.Destination.Address ?? _doorwayTarget?.Address;
+    public bool EnteringDoorway => _doorway?.BlocksControl ?? false;
     public SmallRoomScrollFrame ScrollFrame { get; private set; }
 
     public LinkVitality Vitality { get; } = new();
@@ -47,6 +53,15 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public int TileRevision => _tiles.Revision;
     public IReadOnlyDictionary<int, byte> ChangedTiles => _tiles.ChangedTiles;
     public IReadOnlyList<RoomRewardCue> RewardCues { get; private set; } = [];
+
+    /// <summary>Enable supported native tile warps wherever the room catalogs can admit their destination.</summary>
+    public void EnableTileDoorways(WarpSurfaces surfaces, Func<LogicalRoomGround, RoomWarpTiles?> lookup)
+    {
+        if (surfaces.Game != warps.Game)
+            throw new ArgumentException("The tile warp data belongs to a different game.", nameof(surfaces));
+        (_warpSurfaces, _warpGround) = (surfaces, lookup);
+        _enteredWarpTile = (byte)RoomTerrain.TileAt(Position, yOffset: 4);
+    }
 
     /// <summary>Bind the rewards supplied by each room's imported native scripts.</summary>
     public void EnableRewards(Func<LogicalRoomGround, RoomTileState, RoomRewardScripts> factory)
@@ -113,6 +128,29 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             return;
         }
 
+        if (_doorway is { } doorway)
+        {
+            var loaded = doorway.Loaded;
+            Position = doorway.Tick(Position);
+            PoseAngle = doorway.Loaded && doorway.BlocksControl ? (byte)0 : (byte)0xff;
+            if (!loaded && doorway.Loaded)
+            {
+                Enter(_doorwayTarget!, ScreenEdge.Up);
+                // Kind 3 position $ff initializes outside the room; the
+                // original saved entered-position is the disabled sentinel.
+                _enteredWarpTile = null;
+                Facing = 0;
+            }
+            if (doorway.Loaded)
+                Enemies?.Tick(frame, Position);
+            if (!doorway.BlocksControl)
+            {
+                _doorway = null;
+                _doorwayTarget = null;
+            }
+            return;
+        }
+
         Vitality.BeginTick(applyQueuedDamage: _transition is null);
         var swordAvailable = _swordArtwork is not null && Inventory.Level(InventoryItem.Sword) == 1 &&
             Vitality.Health > 0 && _transition is null;
@@ -125,12 +163,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             Position = ScrollFrame.Position;
             if (ScrollFrame.IsComplete)
             {
-                Room = active.Destination;
                 _transition = null;
-                _tiles = new RoomTileState(Room.Collision);
-                _rewards = _admitRewards?.Invoke(Room, _tiles);
-                EnterChest();
-                EnterEnemies(active.Direction);
+                _enteredWarpTile = null;
+                Enter(active.Destination, active.Direction);
             }
             return;
         }
@@ -160,8 +195,30 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         }
         if (Vitality.Health > 0)
             MoveOnGround();
-        if (_transition is null)
+        if (_transition is null && _doorway is null)
             TickEnemies(frame);
+    }
+
+    private void Enter(LogicalRoomGround destination, ScreenEdge incoming)
+    {
+        Room = destination;
+        _tiles = new RoomTileState(destination.Collision);
+        _rewards = _admitRewards?.Invoke(destination, _tiles);
+        EnterChest();
+        EnterEnemies(incoming);
+    }
+
+    private bool TryStartDoorway()
+    {
+        if (_warpSurfaces is not { } surfaces || _warpGround?.Invoke(Room) is not { } ground ||
+            TileDoorways.Find(Room.Address, ground, _tiles, Position, surfaces, warps, ref _enteredWarpTile) is not { } plan ||
+            admit(plan.Address) is not { } target)
+            return false;
+
+        _doorwayTarget = target;
+        _doorway = new(plan.Placement, suppressed: false);
+        _doorway.Begin();
+        return true;
     }
 
     private void TickEnemies(int frame)
@@ -182,6 +239,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             Position, PoseAngle, out var walls, Room.Terrain);
         Position = move.Position;
         AdjacentWalls = walls;
+        if (TryStartDoorway())
+            return;
         if (move.Request is not { } direction || Room.Large || !Room.Outdoors ||
             edges.Neighbor(Room.Address, direction, (byte)(Position.X >> 8), warps) is not { } target ||
             admit(target) is not { } proposed || proposed.Large || !proposed.Outdoors || proposed.Tileset != Room.Tileset)
