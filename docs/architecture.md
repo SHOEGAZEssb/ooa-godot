@@ -110,7 +110,13 @@ layout, stages the receiving opening before a same-floor scroll, and preserves
 directional unlock flags against the session's dungeon inventory. The native
 west doorway proves the pressure latch, key spend, delayed passability and
 receiving shutter; a return trip tests restoration without a second key.
-Special shutter controllers and ambiguous dungeon-floor aliases are separate.
+Ordinary Ages enemy-count shutters also use the shared room engine. The
+importer reads the four directional controller templates. The room's
+native interaction records provide each door's position and direction.
+Both story and generic room modes use the same controller. It waits until
+Link clears the entrance, then counts enemies through the end of their
+defeat puffs. Unknown producers never count as a cleared room. Other
+shutter subtypes and ambiguous floor aliases are separate.
 
 ## Evidence and future implementation
 

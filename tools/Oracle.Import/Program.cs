@@ -21,7 +21,7 @@ try
         var tilesets = CompiledRoomTilesets.Import(rom, game);
         var dungeonLayouts = CompiledDungeonLayouts.Import(rom, game);
         return (game, Entrance: CompiledEntranceData.Import(rom, game, warps, tilesets, dungeonLayouts), Warps: warps, MapEdges: CompiledMapTransitions.Import(rom, game), Tilesets: tilesets, DungeonLayouts: dungeonLayouts, WarpSurfaces: CompiledWarpSurfaces.Import(rom, game), Scripts: CompiledDungeonScripts.Import(rom, game), Objects: CompiledRoomObjects.Import(rom, game),
-            Surfaces: CompiledEnemySpawnSurfaces.Import(rom, game), Walking: CompiledWalkingData.Import(rom, game), Actors: CompiledWalkingData.ImportActorMotion(rom, game));
+            Surfaces: CompiledEnemySpawnSurfaces.Import(rom, game), EnemyDoors: game == Game.Ages ? CompiledEnemyShutterRules.ImportAges(rom) : null, Walking: CompiledWalkingData.Import(rom, game), Actors: CompiledWalkingData.ImportActorMotion(rom, game));
     }).ToArray();
     Directory.CreateDirectory(destination);
     foreach (var pack in packs)
@@ -31,7 +31,7 @@ try
         Console.WriteLine($"{pack.Game}: {pack.Count} physical layouts -> {path}");
     }
 
-    foreach (var (game, entrance, warps, mapEdges, tilesets, dungeonLayouts, warpSurfaces, scripts, objects, surfaces, walking, actors) in native)
+    foreach (var (game, entrance, warps, mapEdges, tilesets, dungeonLayouts, warpSurfaces, scripts, objects, surfaces, enemyDoors, walking, actors) in native)
     {
         var path = Path.Combine(destination, game.ToString().ToLowerInvariant());
         WriteAtomically(path + ".orad", entrance.Write);
@@ -43,6 +43,8 @@ try
         WriteAtomically(path + ".ordl", dungeonLayouts.Write);
         WriteAtomically(path + ".orsc", scripts.Write);
         WriteAtomically(path + ".orsp", surfaces.Write);
+        if (enemyDoors is not null)
+            WriteAtomically(path + ".ores", enemyDoors.Write);
         WriteAtomically(path + ".orwk", stream => stream.Write(walking));
         WriteAtomically(path + ".orfl", stream => stream.Write(actors));
         Console.WriteLine($"{game}: room objects, room admission and walking tables -> {path}.*");

@@ -68,9 +68,19 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     internal void EnableDungeonFloors(DungeonLayoutCatalog floors) => _walk.EnableDungeonFloors(floors);
 
-    internal void EnableDungeonDoors(RoomEntryCatalog rooms)
-        => _walk.EnableDungeonDoors(room => _admit(room.Address) is not { } visual ? null : new(
-            rooms.SmallKeyDoorsIn(visual.Layout).ToArray(), rooms.EntryShuttersIn(visual.Layout).ToArray()));
+    internal void EnableDungeonDoors(RoomEntryCatalog rooms, EnemyShutterRules? enemyDoors = null,
+        RoomObjectCatalog? objects = null, byte mode = 0)
+    {
+        _walk.EnableDungeonDoors(room =>
+        {
+            if (_admit(room.Address) is not { } visual)
+                return null;
+            var records = objects?.Select(room.Address.Group, room.Address.Index, mode).ToArray() ?? [];
+            return new(rooms.SmallKeyDoorsIn(visual.Layout).ToArray(), rooms.EntryShuttersIn(visual.Layout).ToArray(),
+                enemyDoors?.In(room.Address, records).ToArray(),
+                EnemyCountIsPartial: records.Any(actor => actor is { Kind: RoomObjectKind.PositionedInteraction, Id: 0x13 }));
+        });
+    }
 
     internal void GrantFixtureKey()
     {

@@ -456,6 +456,10 @@ public partial class LayoutView : Node2D
                     var layout = LayoutPack.Read(roadLayoutBytes, _game);
                     var eastOfStalfos = catalog.PastMakuInterior(7);
                     AddDungeon(eastOfStalfos.Layout.Index, eastOfStalfos);
+                    using var doorTemplateBytes = TryOpenPack(gameName, "ores");
+                    using var doorObjectBytes = doorTemplateBytes is null ? null : OpenPack(gameName, "orob");
+                    var doorTemplates = doorTemplateBytes is null ? null : EnemyShutterRules.Read(doorTemplateBytes);
+                    var doorObjects = doorObjectBytes is null ? null : RoomObjectCatalog.Read(doorObjectBytes, _game);
                     foreach (var admittedRoom in new[] { interior, keeseRoom, east, north, west, stalfosRoom, eastOfStalfos })
                     {
                         var roomLayout = layout.Get(admittedRoom.Layout);
@@ -468,13 +472,16 @@ public partial class LayoutView : Node2D
                         var locks = catalog.SmallKeyDoorsIn(roomLayout).ToArray();
                         if (locks.Length != 0)
                             keyDoors.Add(admittedRoom.Layout.Index, locks);
-                        var doors = catalog.EnemyShuttersIn(admittedRoom.Layout.Index).ToArray();
-                        if (doors.Length != 0)
-                            enemyShutters.Add(admittedRoom.Layout.Index, doors);
                         foreach (var enemy in catalog.RandomEnemiesIn(admittedRoom.Layout.Index))
                             randomEnemies.Add(enemy.Room, enemy);
                         if (catalog.BlockShutterFor(admittedRoom.Layout.Index) is not null)
                             continue;
+                        var roomAddress = new LayoutAddress(4, admittedRoom.Layout.Index);
+                        var doors = doorTemplates is not null && doorObjects is not null
+                            ? doorTemplates.In(roomAddress, doorObjects.Select(roomAddress.Group, roomAddress.Index)).ToArray()
+                            : catalog.EnemyShuttersIn(roomAddress.Index).ToArray();
+                        if (doors.Length != 0)
+                            enemyShutters.Add(roomAddress.Index, doors);
                         var rules = catalog.FloorBlocksIn(roomLayout).ToArray();
                         if (rules.Length > 0)
                             floorBlocks.Add(admittedRoom.Layout.Index, (LoadTerrain(admittedRoom), rules));
@@ -806,7 +813,11 @@ public partial class LayoutView : Node2D
                             var (poses, body) = _game == Game.Ages
                                 ? AgesActors(KeeseArtwork.Read(keese)) : SeasonsActors(FixedKeeseCapture.Read(keese));
                             var mode = _game == Game.Ages ? (byte)0 : (byte)ParseSeason(Option(args, "--season="));
-                            play.EnableImportedActors(RoomObjectCatalog.Read(objects, _game), ActorMotion.Read(motion, _game), poses, body, mode,
+                            var roomObjects = RoomObjectCatalog.Read(objects, _game);
+                            using var enemyDoors = _game == Game.Ages ? TryOpenPack(gameName, "ores") : null;
+                            if (enemyDoors is not null)
+                                play.EnableDungeonDoors(entries, EnemyShutterRules.Read(enemyDoors), roomObjects, mode);
+                            play.EnableImportedActors(roomObjects, ActorMotion.Read(motion, _game), poses, body, mode,
                                 DungeonScriptCatalog.Read(scripts, _game), surfaces is null ? null : EnemySpawnSurfaces.Read(surfaces, _game),
                                 stalfosArt is null ? null : StalfosArtwork.Read(stalfosArt),
                                 Option(args, "--fixture-defeated=") is { } mask ? Convert.ToByte(mask, 16) : (byte)0,

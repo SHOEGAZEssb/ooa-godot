@@ -9,7 +9,9 @@ public readonly record struct SmallKeyDoorPlacement(byte Tile, DungeonDoorTile K
 }
 
 /// <summary>Imported native door records for one admitted dungeon room.</summary>
-public sealed record DungeonDoorSetup(IReadOnlyList<SmallKeyDoorPlacement> KeyDoors, IReadOnlyList<EntryShutterPlacement> EntryShutters);
+public sealed record DungeonDoorSetup(IReadOnlyList<SmallKeyDoorPlacement> KeyDoors,
+    IReadOnlyList<EntryShutterPlacement> EntryShutters, IReadOnlyList<ShutterPlacement>? EnemyGates = null,
+    bool EnemyCountIsPartial = false);
 
 /// <summary>Persistent directional flags for ordinary key doors, kept on both sides of the dungeon floor edge.</summary>
 public sealed class DungeonUnlocks(Func<byte, ScreenEdge, byte?> neighbor)
