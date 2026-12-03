@@ -17,7 +17,8 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False):
+def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None):
+    past_gel_clear = past_gel_clear or chest_return is not None
     past_east = past_east or past_gel_sword or past_gel_clear
     past = past_doorway or past_interior or past_east
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
@@ -143,6 +144,98 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         arm_room()
         return position() + camera() + bytes((memory[1, LINK + 8], read("wEnteredWarpPosition")))
 
+    def chest_return_route(pressure_proof):
+        pack = pressure_proof.read_bytes()
+        if len(pack) != 5 + 2 * 16 * 16 * 3 + 576 * 28 + 802 * 10 or pack[:5] != b"ORPC\x03":
+            raise ValueError("Invalid native pressure and chest trace.")
+        layout, collision = labels["wRoomLayout"][1], labels["wRoomCollisions"][1]
+        key_at = labels["wDungeonSmallKeys"][1] + read("wDungeonIndex")
+
+        def unpause_presentation():
+            memory[0xffa3] = 0  # isolated calls omit native queue interrupts
+            if read("wPaletteThread_mode") > 0x0e:
+                write("wPaletteThread_mode", 0)
+
+        def admit_room():
+            write("wcc05", 3)
+            write("wScrollMode", 8)
+            run("setObjectsEnabledTo2", "clearObjectsWithEnabled2", "initializeRoom")
+            write("wPaletteThread_mode", 0)
+            write("wScrollMode", 1)
+
+        def step(key, tick):
+            unpause_presentation()
+            write("wKeysPressed", key)
+            write("wFrameCounter", tick & 255)
+            run("updateSpecialObjects", "updateEnemies", "updateInteractions", "updateParts",
+                "loadLinkAndCompanionAnimationFrame", "updateChangedTileQueue", "screenTransitionState2", "updateCamera")
+
+        admit_room()
+        start = 5 + 2 * 16 * 16 * 3
+        gauge = pack[start:start + 576 * 28:28] + pack[start + 576 * 28::10]
+        for tick, key in enumerate(gauge, 1):
+            step(key, tick)
+        if (position() != bytes.fromhex("00620078") or not read("wTextIsActive") or memory[key_at] != 1):
+            raise RuntimeError("The original chest return fixture did not acquire the key.")
+        # The separate textbox hardware fixture verifies the input gates.
+        # Resume at the original cleanup update after the text thread closes.
+        write("wTextIsActive", 0)
+        run("updateInteractions")
+        proof = bytearray()
+        scroll_frames = bytearray()
+
+        def sample(key, slot_mask=0):
+            room = read("wActiveRoom")
+            north, west = (memory[layout+7], memory[layout+0x50]) if room == 0x0b else (0, 0)
+            north_col, west_col = (memory[collision+7], memory[collision+0x50]) if room == 0x0b else (0, 0)
+            return bytes((key, room)) + position() + camera() + bytes((read("wNumEnemies"), north, north_col, west,
+                  west_col, read("wLinkHealth"), memory[key_at], slot_mask))
+
+        def walk_and_scroll(sequence, room, destination, duration, digest, expected_arrival, expected_mask, actors):
+            keys = [key for key, length in sequence for _ in range(length)]
+            for index, key in enumerate(keys, 1):
+                step(key, index + 1378)
+                proof.extend(sample(key))
+                if bool(read("wScrollMode") & 4) != (index == len(keys)):
+                    raise RuntimeError(f"Native return {room:02x} route diverged on tick {index}.")
+            run("getNextActiveRoom", "loadScreenMusic", "loadTilesetData")
+            if read("wActiveRoom") != destination:
+                raise RuntimeError("Native return selected a different destination.")
+            write("wLoadingRoom", destination)
+            write("wScrollMode", 8)
+            run("loadTilesetAndRoomLayout", "loadRoomCollisions", "generateVramTilesWithRoomChanges")
+            raw = bytearray()
+            for tick in range(1, duration+1):
+                unpause_presentation()
+                run(f"screenTransitionState{read('wScreenTransitionState')}")
+                raw.extend(position() + camera() +
+                           bytes((read("wGfxRegs2.SCY"), read("wScreenTransitionState"), read("wScrollMode"))))
+                if (read("wScreenTransitionState") == 2) != (tick == duration):
+                    raise RuntimeError("Native return scroll duration changed.")
+            if position() != bytes.fromhex(expected_arrival) or sha256(raw).hexdigest() != digest:
+                raise RuntimeError(f"Native return scroll {room:02x} to {destination:02x} changed: {sha256(raw).hexdigest()}.")
+            scroll_frames.extend(raw)
+            admit_room()
+            mask = read("wEnemyPlacement.killedEnemiesBitset")
+            if mask != expected_mask or read("wNumEnemies") != actors or read("wLinkHealth") != 12 or memory[key_at] != 1:
+                raise RuntimeError(f"Unexpected native return admission: {mask:02x} mask, {read('wNumEnemies')} enemies.")
+            proof.extend(sample(0, mask))
+            print(f"Native return {room:02x}->{destination:02x}: {len(keys)} walk + {duration} scroll; "
+                  f"landing {position().hex()}, {actors} enemies, remembered mask {mask:02x}.")
+
+        walk_and_scroll(((0x20,16),(0x40,31),(0x20,32),(0x40,48),(0x20,32),(0x80,32),
+                         (0x20,16),(0x80,32),(0x10,16),(0x80,48),(0x10,80),(0x80,39)),
+                        8, 0x0b, 44, "8a4b4383dfe067615b57b3c87a5ba6895f1493f3584144629f963b9b42d229b8",
+                        "00090078", 14, 0)
+        walk_and_scroll(((0x80,73),(0x20,115)), 0x0b, 0x0a, 56,
+                        "c5a16acdc8d543b4ca1894470a182523408fe846fc6b07e639ec0c9f05a6e17a",
+                        "005200e7", 0, 3)
+        print("Native return SHA-256:", sha256(proof).hexdigest())
+        return_pack = pressure_proof.with_name("ages-chest-return.orcr")
+        temporary = return_pack.with_suffix(".tmp")
+        temporary.write_bytes(b"ORCR\x02" + scroll_frames + proof)
+        temporary.replace(return_pack)
+
     def east_route():
         def walk_leg(steps, arrival, collision_type, object_table_size):
             memory[1, LINK+0x26:LINK+0x28] = [6, 6]
@@ -254,6 +347,8 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             if native != "57d3e95b0feabf5fd25bde370f3c8db9db1ed0e22b4adf7eb2a513dcb6f5c5cf":
                 raise RuntimeError(f"Native north scroll differs: {native}.")
             print(f"Native north scroll: 44 updates, Link={position().hex()}, camera={camera().hex()}, SHA={native}")
+            if chest_return is not None:
+                chest_return_route(chest_return)
 
     def northern_door():
         arm_room()
@@ -571,6 +666,7 @@ def main():
     mode.add_argument("--past-east", action="store_true", help="trace the original connected east scroll")
     mode.add_argument("--past-gel-sword", action="store_true", help="trace the connected native Gel sword route")
     mode.add_argument("--past-gel-clear", action="store_true", help="trace all enemy shutters and the original north scroll")
+    mode.add_argument("--past-chest-return", type=Path, metavar="PRESSURE_PACK", help="generate the native chest return trace beside its pressure proof")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -581,7 +677,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear)
+        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return)
 
 
 if __name__ == "__main__":

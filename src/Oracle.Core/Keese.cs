@@ -1,7 +1,7 @@
 namespace Oracle.Core;
 
 /// <summary>A common Keese's rest, flight and deceleration; the room owns actor order and RNG.</summary>
-public sealed class Keese(WalkingPosition spawn, ActorMotion flight)
+public sealed class Keese(WalkingPosition spawn, ActorMotion flight, byte roomSlot = 0)
 {
     private int _speed;
     private bool _justStruck;
@@ -9,7 +9,7 @@ public sealed class Keese(WalkingPosition spawn, ActorMotion flight)
     public int Protection { get; private set; }
     public int KnockbackAngle { get; private set; }
     public int KnockbackTicks { get; private set; }
-    public EnemyDefeatPuff Defeat { get; } = new();
+    public EnemyDefeatPuff Defeat { get; } = new(roomSlot);
     public bool CanContact => State != 0 && Health > 0;
     public bool Visible => State != 0 && Defeat.Age < 0;
 

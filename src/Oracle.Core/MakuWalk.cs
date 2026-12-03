@@ -41,6 +41,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private int _scrollTick;
 
     private readonly OracleRandom _enemyRandom = new(seed);
+    private readonly RoomEnemyMemory _rememberedEnemies = new();
     private byte _previousButtons;
     private RoomTileState? _visitTiles;
     private readonly HashSet<(byte Group, byte Room)> _openedChests = [];
@@ -59,6 +60,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public PushBlockGround? FloorBlocks { get; private set; }
     public KeeseFlock? FlyingEnemies { get; private set; }
     public IReadOnlyList<Gel> Gels { get; private set; } = [];
+    public byte DefeatedEnemySlots => _rememberedEnemies.DefeatedSlots(Room);
     public int CountedGels => Gels.Count(gel => gel.Defeat.CountsAsEnemy);
     public bool IsPast { get; } = past;
     public byte DungeonEntryRoom => IsPast ? PastPathRoom : PathRoom;
@@ -211,10 +213,16 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 gel.TryAttach(Position);
             }
             foreach (var gel in Gels)
+            {
+                gel.Defeat.Remember(_rememberedEnemies, Room);
                 gel.Defeat.ConsumeDropRoll(_enemyRandom, dropProbability?.Invoke(0x43));
+            }
             if (FlyingEnemies is { } flying)
                 foreach (var keese in flying.Actors)
+                {
+                    keese.Defeat.Remember(_rememberedEnemies, Room);
                     keese.Defeat.ConsumeDropRoll(_enemyRandom, dropProbability?.Invoke(0x32));
+                }
             Camera = FollowPathCamera();
             ClearDoorSuppression();
             if (roadTerrain is not null && NorthDoorAccepts(Position, _enteredDoor == NorthDoor))
@@ -382,16 +390,17 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         FlyingEnemies = null;
         Gels = [];
         Restrictions = LinkRestrictions.None;
+        var defeated = _rememberedEnemies.Enter(Room);
         if (actorMotion is null || randomEnemies?.TryGetValue(Room, out var rule) != true)
             return;
 
         if (rule is { Enemy: 0x32, Subtype: 0 })
-            FlyingEnemies = new KeeseFlock(actorMotion, road![Room], _enemyRandom, _scrollDirection, rule);
+            FlyingEnemies = new KeeseFlock(actorMotion, road![Room], _enemyRandom, _scrollDirection, rule, defeated);
         else if (rule is { Enemy: 0x43, Subtype: 0 } && canSpawnOnTile is not null)
         {
-            var positions = new RandomEnemyPlacement(_enemyRandom).PlaceGroup(rule, _scrollDirection, large: true,
-                tile => canSpawnOnTile(Room, tile));
-            Gels = positions.Select(position => new Gel(position, actorMotion)).ToArray();
+            var positions = new RandomEnemyPlacement(_enemyRandom).PlaceGroupWithSlots(rule, _scrollDirection, large: true,
+                tile => canSpawnOnTile(Room, tile), defeated);
+            Gels = positions.Select(spawn => new Gel(spawn.Position, actorMotion, spawn.Slot)).ToArray();
         }
     }
 
@@ -425,6 +434,10 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         if (_warpTick < 0)
         {
             Room = _warp.Destination;
+            if (!InDungeon)
+                _rememberedEnemies.Clear();
+            else
+                _rememberedEnemies.Enter(Room);
             _vramOriginY = 0;
             Position = _warp.Entrance;
             Camera = InDungeon ? RoomCamera.CenterAt(Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight) : default;

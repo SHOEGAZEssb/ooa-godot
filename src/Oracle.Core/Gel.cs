@@ -3,7 +3,7 @@ namespace Oracle.Core;
 public enum GelPhase : byte { Entering, Idle = 8, Inching, Crouching, Hopping, Attached = 13 }
 
 /// <summary>Ordinary Gels pursue Link, attach on contact, and hop away when shaken loose.</summary>
-public sealed class Gel(WalkingPosition spawn, ActorMotion motion)
+public sealed class Gel(WalkingPosition spawn, ActorMotion motion, byte roomSlot = 0)
 {
     public WalkingPosition Position { get; private set; } = spawn;
     public GelPhase Phase { get; private set; }
@@ -15,7 +15,7 @@ public sealed class Gel(WalkingPosition spawn, ActorMotion motion)
     private bool _justStruck;
     public int Health { get; private set; } = 1;
     public int Protection { get; private set; }
-    public EnemyDefeatPuff Defeat { get; } = new();
+    public EnemyDefeatPuff Defeat { get; } = new(roomSlot);
     public bool Visible => Phase != GelPhase.Entering && Defeat.Age < 0;
     public int LatchTimer { get; private set; }
     public bool CanAttach { get; private set; } = true;

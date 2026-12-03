@@ -1,7 +1,7 @@
 namespace Oracle.Core;
 
 /// <summary>Ordinary native enemy defeat part timing, shared by enemy types.</summary>
-public sealed class EnemyDefeatPuff
+public sealed class EnemyDefeatPuff(byte roomSlot = 0)
 {
     public const int Duration = 19;
     public int Age { get; private set; } = -1;
@@ -27,6 +27,12 @@ public sealed class EnemyDefeatPuff
     {
         FinishedThisUpdate = Age == Duration - 1;
         Age = Math.Min(Duration, Age + 1);
+    }
+
+    internal void Remember(RoomEnemyMemory memory, byte room)
+    {
+        if (Age == 0)
+            memory.Defeat(room, roomSlot);
     }
 
     /// <summary>Advance the native drop-selection RNG even when item spawning is not available.</summary>

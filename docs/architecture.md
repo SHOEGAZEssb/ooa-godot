@@ -310,6 +310,24 @@ awards, wrong-side text, key spending, and save serialization remain
 outside this slice.
 
 
+### Returning through cleared rooms
+
+`RoomEnemyMemory` follows the native eight-room ring. Its keys are the
+low room byte, visits don't refresh insertion age, and the original
+slots 1–7 are marked when defeated actors spawn smoke, not when first
+hit. Random placement skips remembered slots before sampling tiles.
+Enemies flagged as unremembered do not occupy a memory slot. This
+changes admission, not the Gel or Keese's movement.
+
+The connected chest return walks 422 updates through the pressure room
+and scrolls south for 44. The Gel room loads with mask `$0e` and zero
+Gels; the usual shutter controllers reopen the west door. After another
+188 walking updates and a 56-update west scroll, all three undefeated
+Keese still spawn. The Godot replay compares Link, camera, shutter
+tiles and collision, enemy counts, and the retained key against the
+native path. The locked west key door in `$040a` remains closed.
+
+
 ## Dry side-view movement
 
 `SideViewWalking` shares fixed-point steps and wall probes with ordinary

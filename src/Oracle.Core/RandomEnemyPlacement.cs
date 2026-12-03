@@ -8,13 +8,24 @@ public sealed class RandomEnemyPlacement(OracleRandom random)
     private byte _cursor;
 
     public WalkingPosition[] PlaceGroup(RandomEnemyRule rule, ScreenEdge direction, bool large, Func<byte, bool>? tileAllowed = null)
+        => PlaceGroupWithSlots(rule, direction, large, tileAllowed).Select(spawn => spawn.Position).ToArray();
+
+    /// <summary>Skip defeated ordinals before attempting placement, just as the object loader does.</summary>
+    public (WalkingPosition Position, byte Slot)[] PlaceGroupWithSlots(RandomEnemyRule rule, ScreenEdge direction,
+        bool large, Func<byte, bool>? tileAllowed = null, byte defeated = 0, int precedingRemembered = 0)
     {
         if (!rule.CanSpawnOnSolids && tileAllowed is null)
             throw new ArgumentNullException(nameof(tileAllowed), "Solid-aware placement needs the room's surface filter.");
-        var positions = new List<WalkingPosition>(rule.Count);
+        var positions = new List<(WalkingPosition, byte)>(rule.Count);
         for (var index = 0; index < rule.Count; index++)
+        {
+            var ordinal = precedingRemembered + index + 1;
+            var slot = rule.RemembersDefeat && ordinal <= 7 ? (byte)ordinal : (byte)0;
+            if (slot != 0 && (defeated & (1 << slot)) != 0)
+                continue;
             if (PlaceOnScroll(direction, large, rule.CanSpawnOnSolids ? null : tileAllowed) is { } position)
-                positions.Add(position);
+                positions.Add((position, slot));
+        }
         return positions.ToArray();
     }
 

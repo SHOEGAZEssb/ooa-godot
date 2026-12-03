@@ -76,6 +76,7 @@ if (flags.Contains("--maku-road"))
     checks.Add(("The past floor map drives both original 44-tick interior scrolls", () => PastMakuDoorChecks.VerifyInterior(args[0])));
     checks.Add(("The shared block trigger and north shutter match the original 250 updates", () => MakuShutterChecks.Verify(args[0])));
     checks.Add(("The shared enemy shutters match the original entry, close and reopening", () => EnemyShutterChecks.Verify(args[0])));
+    checks.Add(("Room defeat memory preserves slots and evicts old rooms in native order", RoomEnemyMemoryChecks.Verify));
     checks.Add(("The original pressure button, three blocks and chest reveal match native updates", () => PressureRevealChecks.Verify(args[0])));
     checks.Add(("Native chest opening, dungeon key and textbox share their original timing", () => TreasureChestChecks.Verify(args[0])));
     checks.Add(("Native Keese placement and 650 updates share one room RNG", () => KeeseChecks.Verify(args[0])));
