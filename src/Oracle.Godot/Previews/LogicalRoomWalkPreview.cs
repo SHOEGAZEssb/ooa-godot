@@ -25,7 +25,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private readonly OracleRandom _roomRandom = new(0x715a);
     private Texture2D[] _keesePoses = [];
     private Texture2D[] _stalfosPoses = [];
-    private Texture2D? _changedBackground;
+    private Texture2D? _changedBackground, _scrollBackground;
     private readonly Dictionary<ushort, NativeTextbox?> _chestText = [];
     private readonly Dictionary<(NativeTextbox, int), Texture2D> _chestTextImages = [];
     private NativeTextbox? _activeChestText;
@@ -66,6 +66,17 @@ public partial class LogicalRoomWalkPreview : Node2D
     }
 
     internal void EnableDungeonFloors(DungeonLayoutCatalog floors) => _walk.EnableDungeonFloors(floors);
+
+    internal void EnableDungeonDoors(RoomEntryCatalog rooms)
+        => _walk.EnableDungeonDoors(room => _admit(room.Address) is not { } visual ? null : new(
+            rooms.SmallKeyDoorsIn(visual.Layout).ToArray(), rooms.EntryShuttersIn(visual.Layout).ToArray()));
+
+    internal void GrantFixtureKey()
+    {
+        if (_walk.Room.DungeonIndex == 0xff)
+            throw new ArgumentException("The fixture key requires a dungeon room.");
+        _walk.DungeonItems.Keys.Grant(_walk.Room.DungeonIndex);
+    }
 
     internal void EnableTileDoorways(WarpSurfaces surfaces)
         => _walk.EnableTileDoorways(surfaces, room =>
@@ -225,6 +236,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             }
         }
         var wasOpen = _walk.Chest?.IsOpen ?? false;
+        var keys = _walk.DungeonItems.Keys.Count(_walk.Room.DungeonIndex);
         _walk.Tick(buttons, items, textClosed);
         if (!wasOpen && _walk.Chest is { IsOpen: true } opened && room == _walk.Room.Address)
             GD.Print($"LOGICAL_ROOM_CHEST_OPEN {_game} {room} treasure=${opened.Placement.Treasure:x2}");
@@ -244,10 +256,18 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_DOORWAY {_game} {room} to {_walk.Destination}");
         if (enteringDoorway && !_walk.DoorwayActive)
             GD.Print($"LOGICAL_ROOM_DOORWAY_OK {_game} {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
+        if (room == _walk.Room.Address && _walk.DungeonItems.Keys.Count(_walk.Room.DungeonIndex) < keys)
+            GD.Print($"LOGICAL_ROOM_KEY_SPENT {_game} {room}");
         if (!alreadyScrolling && _walk.Scrolling is { } direction)
+        {
             GD.Print($"LOGICAL_ROOM_SCROLL {_game} {room} → {_walk.Destination} {direction}");
+            if (_walk.Destination is { } to && _admit(to) is { } target &&
+                _walk.DestinationTileChanges is { Count: > 0 } changes)
+                _scrollBackground = RenderBackground(target, changes);
+        }
         if (room != _walk.Room.Address)
         {
+            _scrollBackground = null;
             GD.Print($"LOGICAL_ROOM_ARRIVED {_game} {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
             if (alreadyScrolling && _walk.LargeScrollFrame is { IsComplete: true } landing)
                 _camera = landing.Camera;
@@ -260,10 +280,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             _changedBackground = null;
             if (_walk.ChangedTiles.Count != 0 && _admit(_walk.Room.Address) is { } visual)
             {
-                var pixels = visual.Atlas.RenderRgb(visual.Layout, _walk.ChangedTiles);
-                using var image = Image.CreateFromData(visual.Layout.Width * 16, visual.Layout.Height * 16,
-                    false, Image.Format.Rgb8, pixels);
-                _changedBackground = ImageTexture.CreateFromImage(image);
+                _changedBackground = RenderBackground(visual, _walk.ChangedTiles);
                 GD.Print($"LOGICAL_ROOM_SCRIPT_TILES {_game} {_walk.Room.Address} count={_walk.ChangedTiles.Count}");
             }
         }
@@ -285,6 +302,13 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_walk.Scrolling is null && _admit(_walk.Room.Address) is { } current)
             _camera = _camera.Follow(_walk.Position, current.Background.GetWidth(), current.Background.GetHeight());
         QueueRedraw();
+    }
+
+    private static Texture2D RenderBackground(LogicalRoomVisual visual, IReadOnlyDictionary<int, byte> changes)
+    {
+        var pixels = visual.Atlas.RenderRgb(visual.Layout, changes);
+        using var image = Image.CreateFromData(visual.Layout.Width * 16, visual.Layout.Height * 16, false, Image.Format.Rgb8, pixels);
+        return ImageTexture.CreateFromImage(image);
     }
 
     public override void _Draw()
@@ -313,7 +337,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                 sourceOrigin = new(-Math.Min(0, offset.X), -Math.Min(0, offset.Y));
                 camera = new(_walk.ScrollFrame.CameraX, _walk.ScrollFrame.CameraY);
             }
-            DrawClipped(target.Background, sourceOrigin + offset - camera);
+            DrawClipped(_scrollBackground ?? target.Background, sourceOrigin + offset - camera);
         }
 
         DrawClipped(_changedBackground ?? current.Background, sourceOrigin - camera);
@@ -379,6 +403,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var label = _activeChestText is not null ? "Z / X: continue"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
             : _walk.Chest is not null ? "Arrow keys / D-pad · Z: open chest"
+            : _walk.KeyDoors is not null ? $"Arrow keys / D-pad • Small keys: {_walk.DungeonItems.Keys.Count(current.Dungeon)}"
             : _walk.Enemies?.EnemyCount is > 0 ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/12" : "Arrow keys / D-pad • movement preview";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, view.Size.Y + 15), label, fontSize: 10);
 

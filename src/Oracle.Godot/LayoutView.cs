@@ -732,6 +732,9 @@ public partial class LayoutView : Node2D
             var assembled = walkLogical || args.Contains("--atlas");
             var actors = args.Contains("--room-actors");
             var fixtureSword = args.Contains("--fixture-sword");
+            var fixtureKey = args.Contains("--fixture-key");
+            if (fixtureKey && !walkLogical)
+                throw new ArgumentException("Use --fixture-key with --play-room.");
             if (fixtureSword && !actors)
                 throw new ArgumentException("Use --fixture-sword with --room-actors.");
             if (actors && !walkLogical)
@@ -781,6 +784,11 @@ public partial class LayoutView : Node2D
                         using var dungeonFloors = TryOpenPack(gameName, "ordl");
                         if (dungeonFloors is not null)
                             play.EnableDungeonFloors(DungeonLayoutCatalog.Read(dungeonFloors, _game));
+                        using var roomCatalog = TryOpenPack(gameName, "orad");
+                        if (roomCatalog is not null)
+                            play.EnableDungeonDoors(RoomEntryCatalog.Read(roomCatalog, _game));
+                        if (fixtureKey)
+                            play.GrantFixtureKey();
                         using var warpTiles = TryOpenPack(gameName, "orws");
                         if (warpTiles is not null)
                             play.EnableTileDoorways(WarpSurfaces.Read(warpTiles, _game));

@@ -104,6 +104,14 @@ north-moving block in `$0408`; the latter never invokes the staircase
 script. These are dry, standard-weight floor blocks, not proof of every
 special block, hazard, or weight variant.
 
+The logical room walker uses the same ordinary small-key door controller as
+the story route. It discovers Ages lock and entry-shutter placements from the
+layout, stages the receiving opening before a same-floor scroll, and preserves
+directional unlock flags against the session's dungeon inventory. The native
+west doorway proves the pressure latch, key spend, delayed passability and
+receiving shutter; a return trip tests restoration without a second key.
+Special shutter controllers and ambiguous dungeon-floor aliases are separate.
+
 ## Evidence and future implementation
 
 The independent comparison in `tests/verify_layouts_from_rom.py` follows

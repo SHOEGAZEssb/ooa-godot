@@ -8,11 +8,13 @@ public sealed record LogicalRoomGround(LayoutAddress Address, TilesetFields Tile
     public byte DungeonIndex { get; init; } = 0xff;
 }
 
-/// <summary>Ordinary ground movement and same-tileset scrolls between admitted overworld rooms.</summary>
+/// <summary>Ordinary ground movement and same-tileset scrolls between admitted rooms.</summary>
 public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges, WarpCatalog warps,
     Func<LayoutAddress, LogicalRoomGround?> admit, LogicalRoomGround initial, WalkingPosition start)
 {
-    private sealed record Transition(ScreenEdge Direction, LogicalRoomGround Destination, WalkingPosition Start);
+    private sealed record Transition(ScreenEdge Direction, LogicalRoomGround Destination, WalkingPosition Start,
+        DoorVisit? Doors);
+    private sealed record DoorVisit(RoomTileState Tiles, SmallKeyDoors? Keys);
     private sealed record EdgeDeparture(LogicalRoomGround Destination, DirectRoomLanding Landing, WalkingPosition Start);
     private EdgeDeparture? _edgeDeparture;
     private int _edgeDepartureTick;
@@ -24,6 +26,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private byte? _enteredWarpTile;
     private int _scrollTick;
     private DungeonLayoutCatalog? _dungeons;
+    private readonly Dictionary<byte, DungeonUnlocks> _doorMemory = [];
+    private Func<LogicalRoomGround, DungeonDoorSetup?>? _doorSetup;
     private byte _dungeonVramOriginY;
     private int _frame;
     private Func<LogicalRoomGround, ScreenEdge?, byte, RoomEnemyActors>? _admitEnemies;
@@ -54,6 +58,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public ItemInventory Inventory { get; } = new();
     public DungeonInventory DungeonItems { get; } = new();
     public TreasureChest? Chest { get; private set; }
+    public SmallKeyDoors? KeyDoors { get; private set; }
     public byte CollectedRoomFlags => _openedChests.Contains(Room.Address) ? (byte)0x20 : (byte)0;
     public LinkSwordSwing Sword { get; } = new();
     public int Facing { get; private set; } = 2;
@@ -67,6 +72,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public RoomEnemyActors? Enemies { get; private set; }
     public int TileRevision => _tiles.Revision;
     public IReadOnlyDictionary<int, byte> ChangedTiles => _tiles.ChangedTiles;
+    public IReadOnlyDictionary<int, byte>? DestinationTileChanges => _transition?.Doors?.Tiles.ChangedTiles;
     public IReadOnlyList<RoomRewardCue> RewardCues { get; private set; } = [];
 
     /// <summary>Enable ordinary connected dungeon floors from the ROM's map layout.</summary>
@@ -75,6 +81,34 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         if (floors.Game != warps.Game)
             throw new ArgumentException("The dungeon floors belong to a different game.", nameof(floors));
         _dungeons = floors;
+    }
+
+    /// <summary>Use the room layout's native key doors and ordinary entry shutters.</summary>
+    public void EnableDungeonDoors(Func<LogicalRoomGround, DungeonDoorSetup?> setup)
+    {
+        _doorSetup = setup;
+        KeyDoors = PrepareDoors(Room, _tiles, null, Position);
+    }
+
+    private SmallKeyDoors? PrepareDoors(LogicalRoomGround room, RoomTileState tiles, ScreenEdge? travel, WalkingPosition landing)
+    {
+        if (room.Outdoors || !room.Large || room.DungeonIndex == 0xff || _doorSetup?.Invoke(room) is not { } setup)
+            return null;
+
+        SmallKeyDoors? doors = null;
+        if (setup.KeyDoors.Count != 0)
+        {
+            if (!_doorMemory.TryGetValue(room.DungeonIndex, out var memory))
+            {
+                memory = new((index, direction) => _dungeons?.Neighbor(
+                    new(room.Address.Group, index), room.DungeonIndex, direction)?.Index);
+                _doorMemory.Add(room.DungeonIndex, memory);
+            }
+            doors = new(tiles, room.Address.Index, room.DungeonIndex, setup.KeyDoors, memory, DungeonItems.Keys);
+        }
+        if (travel is { } incoming)
+            EntryShutterPlacement.OpenOnArrival(tiles, setup.EntryShutters, incoming, landing);
+        return doors;
     }
 
     /// <summary>Enable supported native tile warps wherever the room catalogs can admit their destination.</summary>
@@ -279,6 +313,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         if (Pit?.ControlsLocked == true)
         {
             Position = Pit.AdvanceRecovery(Position, Vitality);
+            TickKeyDoors(Position, 0xff);
             if (Pit.Phase == PitPhase.Recovering)
                 Facing = _floorEntranceFacing;
             return;
@@ -304,6 +339,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
                 ControlsLocked = true;
                 if (directSword is null)
                     PoseAngle = 0xff;
+                TickKeyDoors(Position, 0xff);
                 TickEnemies(frame);
                 return;
             }
@@ -324,6 +360,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         if (Vitality.Health > 0 && (directSword is null || !Sword.Active) && Pit?.CanSteer != false &&
             (surface is null || (PoseAngle & 0x80) == 0))
             MoveOnGround(surface);
+        else
+            TickKeyDoors(Position, 0xff);
         if (_transition is null && !DoorwayActive)
             TickEnemies(frame);
     }
@@ -332,7 +370,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     {
         _transition = null;
         _enteredWarpTile = null;
-        Enter(active.Destination, active.Direction, keepVramOrigin);
+        Enter(active.Destination, active.Direction, keepVramOrigin, active.Doors);
         CompletedCrossings++;
         _queuedClash = 0;
         RememberFloorEntrance();
@@ -344,7 +382,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         Pit?.RememberEntrance(Position);
     }
 
-    private void Enter(LogicalRoomGround destination, ScreenEdge incoming, bool keepVramOrigin = false)
+    private void Enter(LogicalRoomGround destination, ScreenEdge incoming, bool keepVramOrigin = false, DoorVisit? staged = null)
     {
         if (!keepVramOrigin)
         {
@@ -352,7 +390,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             LargeScrollFrame = null;
         }
         Room = destination;
-        _tiles = new RoomTileState(destination.Collision);
+        _tiles = staged?.Tiles ?? new RoomTileState(destination.Collision);
+        KeyDoors = staged is not null ? staged.Keys : PrepareDoors(destination, _tiles, null, Position);
         _rewards = _admitRewards?.Invoke(destination, _tiles);
         EnterChest();
         EnterEnemies(incoming);
@@ -405,8 +444,12 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         Enemies?.TryContact(_enemyBody, Vitality, Position);
     }
 
+    private void TickKeyDoors(WalkingPosition before, byte angle)
+        => KeyDoors?.Tick(before, Position, angle, (byte)Facing, AdjacentWalls, reservedFree: true);
+
     private void MoveOnGround(LinkTerrain? surface)
     {
+        var before = Position;
         var walls = AdjacentWalls;
         var move = surface is { } floor
             ? walking.MoveFromFloor(Room.Address.Index, Room.Large, Room.Outdoors, _tiles.Collisions,
@@ -415,6 +458,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
                 Position, PoseAngle, out walls, Room.Terrain);
         Position = move.Position;
         AdjacentWalls = walls;
+        TickKeyDoors(before, PoseAngle);
         if (TryStartDoorway())
             return;
         if (move.Request is not { } direction || TryStartEdgeDeparture(direction))
@@ -429,14 +473,17 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         var landing = Room.Large
             ? DungeonScroll.AtTick(Position, DungeonScroll.DurationFor(direction), direction, _dungeonVramOriginY).Position
             : SmallRoomScroll.AtTick(Position, SmallRoomScroll.DurationFor(direction), direction).Position;
-        if (!GroundWalking.IsOrdinaryGround(landing, proposed.Collision.Tiles))
+        var stagedTiles = Room.Large && _doorSetup is not null ? new RoomTileState(proposed.Collision) : null;
+        var stagedDoors = stagedTiles is null ? null : new DoorVisit(stagedTiles, PrepareDoors(proposed, stagedTiles, direction, landing));
+        var collision = stagedTiles is null ? proposed.Collision.Tiles : stagedTiles.Collisions;
+        if (!GroundWalking.IsOrdinaryGround(landing, collision))
             return;
         var x = landing.X >> 8;
         var y = landing.Y >> 8;
-        if (walking.BlocksProbe(proposed.Collision.Tiles[(y & 0xf0) | (x >> 4)], x, y))
+        if (walking.BlocksProbe(collision[(y & 0xf0) | (x >> 4)], x, y))
             return;
 
-        _transition = new(direction, proposed, Position);
+        _transition = new(direction, proposed, Position, stagedDoors);
         _scrollTick = 0;
         if (Room.Large)
             LargeScrollFrame = DungeonScroll.AtTick(Position, 0, direction, _dungeonVramOriginY);

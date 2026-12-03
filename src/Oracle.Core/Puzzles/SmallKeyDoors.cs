@@ -8,10 +8,15 @@ public readonly record struct SmallKeyDoorPlacement(byte Tile, DungeonDoorTile K
     internal WalkingPosition Center => new((ushort)(((Tile & 15) * 16 + 8) << 8), (ushort)(((Tile >> 4) * 16 + 8) << 8));
 }
 
+/// <summary>Imported native door records for one admitted dungeon room.</summary>
+public sealed record DungeonDoorSetup(IReadOnlyList<SmallKeyDoorPlacement> KeyDoors, IReadOnlyList<EntryShutterPlacement> EntryShutters);
+
 /// <summary>Persistent directional flags for ordinary key doors, kept on both sides of the dungeon floor edge.</summary>
-public sealed class DungeonUnlocks(DungeonFloor floor)
+public sealed class DungeonUnlocks(Func<byte, ScreenEdge, byte?> neighbor)
 {
     private readonly Dictionary<byte, byte> _rooms = [];
+
+    public DungeonUnlocks(DungeonFloor floor) : this(floor.Neighbor) { }
 
     public byte Edges(byte room) => _rooms.GetValueOrDefault(room);
     public bool IsOpen(byte room, ScreenEdge edge) => (Edges(room) & (1 << (int)edge)) != 0;
@@ -19,8 +24,8 @@ public sealed class DungeonUnlocks(DungeonFloor floor)
     public void Unlock(byte room, ScreenEdge edge)
     {
         _rooms[room] = (byte)(Edges(room) | (1 << (int)edge));
-        if (floor.Neighbor(room, edge) is { } neighbor)
-            _rooms[neighbor] = (byte)(Edges(neighbor) | (1 << ((int)edge ^ 2)));
+        if (neighbor(room, edge) is { } next)
+            _rooms[next] = (byte)(Edges(next) | (1 << ((int)edge ^ 2)));
     }
 }
 

@@ -31,6 +31,20 @@ public readonly record struct EntryShutterPlacement(byte Tile, ScreenEdge Edge, 
 {
     internal static bool Matches(byte tile, ScreenEdge edge, ScreenEdge fromTravel, WalkingPosition landing)
         => edge == (ScreenEdge)((int)fromTravel ^ 2) && RoomTerrain.TileAt(landing) == tile;
+
+    internal static EntryShutterPlacement? OpenOnArrival(RoomTileState tiles, IEnumerable<EntryShutterPlacement> entries,
+        ScreenEdge travel, WalkingPosition landing)
+    {
+        foreach (var entry in entries)
+        {
+            if (!Matches(entry.Tile, entry.Edge, travel, landing))
+                continue;
+            tiles.Replace(entry.Tile, entry.Open, 0);
+            return entry;
+        }
+
+        return null;
+    }
 }
 
 /// <summary>Shared shutter transitions; art changes before collision on opening.</summary>

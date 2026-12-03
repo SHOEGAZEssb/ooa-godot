@@ -812,23 +812,14 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             ? new EnemyGateShutters(tiles, placements, direction, landing.Position) : null;
         var locks = _unlocks is not null && keyDoors?.TryGetValue(destination, out var locked) == true
             ? new SmallKeyDoors(tiles, destination, dungeonIndex, locked, _unlocks, Keys) : null;
-        EntryShutterPlacement? entered = null;
-        if (entryShutters?.TryGetValue(destination, out var entries) == true)
-            foreach (var entry in entries)
-            {
-                if (!EntryShutterPlacement.Matches(entry.Tile, entry.Edge, direction, landing.Position))
-                    continue;
-                tiles.Replace(entry.Tile, entry.Open, 0);
-                if (gates is null)
-                    entered = entry;
-                break;
-            }
+        var opened = entryShutters?.TryGetValue(destination, out var entries) == true
+            ? EntryShutterPlacement.OpenOnArrival(tiles, entries, direction, landing.Position) : null;
         if (!GroundWalking.IsOrdinaryGround(landing.Position, tiles.Collisions))
             return;
 
         ScrollingShutters = gates;
         ScrollingKeyDoors = locks;
-        ScrollingEntryShutter = entered;
+        ScrollingEntryShutter = gates is null ? opened : null;
         _scrollTiles = tiles;
 
         _scrollStart = Position;
