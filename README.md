@@ -247,8 +247,8 @@ two Masked Moblins at their source positions, shows their original
 movement, and proves one sword defeat. Shared enemy arrows are active
 in that encounter; separate checks cover sidestepping, taking a hit,
 and deflecting an arrow with the sword. The rescue battle replay
-also triggers the original warning after the first real defeat. A
-post-battle replay runs the original southern
+also fights both enemies and triggers the original warning and victory
+lines. A separate post-battle replay runs the original southern
 gate and walks back into past Lynna Village.
 Before leaving `$0406`, take the optional Piece of Heart from the
 northwest alcove; its pickup, held pose, and native textbox are playable.

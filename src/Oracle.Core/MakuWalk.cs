@@ -417,12 +417,13 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         AdjacentWalls = walking.ScanWalls(Position, collision);
         var surface = terrain?.At(RoomTerrain.TileUnder(Position)) ?? LinkTerrain.Normal;
         OnStairs = surface == LinkTerrain.Stairs;
+        if (Vitality.Knockback > 0)
+            Position = Vitality.ApplyRoomKnockback(Game.Ages, Room, large: false, outdoors: true, walking, Position, AdjacentWalls);
         var recoilingOutside = Vitality.Knockback > 0;
-        var moved = recoilingOutside
-            ? Vitality.ApplyRoomKnockback(Game.Ages, Room, large: false, outdoors: true, walking, Position, AdjacentWalls)
-            : walking.StepOnTerrain(Position, Angle, AdjacentWalls, surface).Position;
         if (recoilingOutside)
             (Angle, Facing) = (0xff, previousFacing);
+        // Link can move on the same update as the last recoil step.
+        var moved = recoilingOutside ? Position : walking.StepOnTerrain(Position, movementAngle, AdjacentWalls, surface).Position;
         var edge = RoomBoundary.Check(Game.Ages, Room, large: false, outdoors: true, moved, Angle, delay: 0);
         var walkable = recoilingOutside || GroundWalking.IsOrdinaryGround(edge.Position, collision) ||
             terrain?.At(RoomTerrain.TileAt(edge.Position)) == LinkTerrain.Stairs;

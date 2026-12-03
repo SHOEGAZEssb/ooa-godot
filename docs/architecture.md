@@ -741,6 +741,9 @@ textbox drawing, or the gate.
 
 The ORBD proof runs the original controller on three enemy-count inputs:
 separate kills, simultaneous kills, and the second kill during the
-warning delay. The connected replay takes the actual stairs, defeats a
-Moblin, and opens and closes the original warning. The second defeat and
-the opening and closing choreography are not yet part of that replay.
+warning delay. The connected replay takes the actual stairs, defeats both Moblins, and
+opens and closes the original warning and victory lines. The 243-update
+proof includes both native damage and recoil reactions, the last recoil
+update accepting movement, and the enemy counts dropping after the smoke
+effects. The opening and post-battle choreography are not yet part of
+that replay.

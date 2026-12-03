@@ -265,7 +265,7 @@ public partial class MakuCrossingProbe : Node2D
         {
             var directionPressed = Directions.Any(direction => Input.IsActionJustPressed(direction.Action));
             var battleText = ReferenceEquals(activeText, _activeBattleText);
-            if (battleText && _stayOpen && activeText.AwaitsInput)
+            if (battleText && _stayOpen && _archerFrames == ArcherDuration && activeText.AwaitsInput)
             {
                 GD.Print("NATIVE_RESCUE_BATTLE_ON_SCREEN");
                 QueueRedraw();
@@ -312,7 +312,7 @@ public partial class MakuCrossingProbe : Node2D
                 {
                     _walk.BattleDialogue?.CloseText();
                     _activeBattleText = null;
-                    if (_battleReplay is not null)
+                    if (_battleReplay is not null && _walk.BattleDialogue?.Complete == true)
                     {
                         GD.Print($"NATIVE_RESCUE_BATTLE_OK tick={_ticks}");
                         GetTree().Quit();
