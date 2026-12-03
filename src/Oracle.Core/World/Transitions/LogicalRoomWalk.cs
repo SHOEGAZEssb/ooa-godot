@@ -109,6 +109,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public IReadOnlyDictionary<int, byte>? DestinationTileChanges => _transition?.Doors?.Tiles.ChangedTiles;
     public IReadOnlyList<RoomRewardCue> RewardCues { get; private set; } = [];
     public IEnumerable<RoomPuff> RewardPuffs => _rewards?.Puffs ?? [];
+    public bool RoomScriptChestVisible => _rewards?.HasRevealedChest == true;
     public bool PersistentRevealVisible => _rewards?.PersistentTileVisible(RoomFlags) == true;
 
     /// <summary>Enable ordinary connected dungeon floors from the ROM's map layout.</summary>
@@ -626,6 +627,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         {
             RewardCues = rewards.Tick(RoomEnemyCount, RoomFlags);
             StoreRoomFlags(rewards.FlagsSetThisTick);
+            // Interactions see the previous trigger byte; floor parts update afterward.
+            rewards.ObserveFloorButtons(Position, grounded: Pit?.ControlsLocked != true);
         }
         if (Sword.Active && _swordArtwork is { } artwork)
             Enemies?.TrySword(artwork.BladeAt(Position, Facing, Sword.Phase), Position, _enemyBody);

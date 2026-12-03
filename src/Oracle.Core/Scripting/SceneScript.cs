@@ -7,7 +7,7 @@ public enum SceneSignal : byte
     PlayerApproached = 8, BothActorsReady = 16, ChestOpened = 32,
 }
 
-public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, ApplyEffect, BranchOnEnemyCount, Jump, AwaitEnemyCount, AwaitRoomFlags, WalkAxisPath, Yield, RequireSignal, AdvanceTreasureMotion, EndIfRoomFlags, ApplyRoomEffect }
+public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, ApplyEffect, BranchOnEnemyCount, Jump, AwaitEnemyCount, AwaitRoomFlags, WalkAxisPath, Yield, RequireSignal, AdvanceTreasureMotion, EndIfRoomFlags, ApplyRoomEffect, AwaitTriggerValue }
 
 public enum SceneEffect : byte
 {
@@ -48,6 +48,8 @@ public sealed class SceneProgram
          { Op: SceneOp.ApplyRoomEffect, RoomEffect: RoomSceneEffect.SpawnTreasure } spawn,
          { Op: SceneOp.Yield }, { Op: SceneOp.End }] ? spawn.Value : null;
 
+    internal bool ReadsRoomTriggers => _instructions.Any(step => step.Op == SceneOp.AwaitTriggerValue);
+
     internal byte? PersistentRoomTile(byte roomFlags)
     {
         if (_instructions[0] is not { Op: SceneOp.EndIfRoomFlags } guard || (roomFlags & guard.Value) == 0 ||
@@ -73,7 +75,7 @@ public sealed class SceneProgram
                 SceneSignal.PlayerApproached | SceneSignal.BothActorsReady | SceneSignal.ChestOpened)) == 0,
         SceneOp.AwaitOutside => command.Bounds.IsValid,
         SceneOp.WaitFrames or SceneOp.ShowText => command.Value != 0,
-        SceneOp.AwaitEnemyCount or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion => command.Value <= byte.MaxValue,
+        SceneOp.AwaitEnemyCount or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue => command.Value <= byte.MaxValue,
         SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags => command.Value is > 0 and <= byte.MaxValue,
         SceneOp.ApplyEffect => command.Effect switch
         {
@@ -112,7 +114,7 @@ public sealed class SceneProgram
                     var bounds = instruction.Bounds;
                     writer.Write(new[] { bounds.Left, bounds.Top, bounds.Width, bounds.Height });
                     break;
-                case SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion:
+                case SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue:
                     writer.Write(instruction.Value);
                     break;
                 case SceneOp.ApplyEffect:
@@ -156,7 +158,7 @@ public sealed class SceneProgram
             {
                 SceneOp.AwaitSignal or SceneOp.RequireSignal => new(op, Signal: (SceneSignal)reader.ReadByte()),
                 SceneOp.AwaitOutside => new(op, Bounds: new(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte())),
-                SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion
+                SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue
                     => new(op, Value: reader.ReadUInt16()),
                 SceneOp.ApplyEffect => ReadEffect(reader),
                 SceneOp.ApplyRoomEffect => ReadRoomEffect(reader),
@@ -191,7 +193,7 @@ public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>?
     public ushort? Text { get; private set; }
     public bool Complete { get; private set; }
 
-    public void Tick(SceneSignal signals, WalkingPosition position, int enemyCount = -1, byte roomFlags = 0)
+    public void Tick(SceneSignal signals, WalkingPosition position, int enemyCount = -1, byte roomFlags = 0, byte? activeTriggers = null)
     {
         if (Complete || Text is not null)
             return;
@@ -233,6 +235,7 @@ public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>?
                     _instruction = command.Target;
                     break;
                 case SceneOp.RequireSignal when (signals & command.Signal) == command.Signal:
+                case SceneOp.AwaitTriggerValue when activeTriggers == command.Value:
                     _instruction++;
                     continue;
                 case SceneOp.AwaitSignal when (signals & command.Signal) == command.Signal:

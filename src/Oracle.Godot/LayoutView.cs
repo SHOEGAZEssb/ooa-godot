@@ -320,7 +320,7 @@ public partial class LayoutView : Node2D
                 SideRoomPassage? sidePassage = null;
                 byte[]? stairTile = null;
                 IEnumerable<byte[]>? revealPuffArt = null;
-                var pressureReveals = new Dictionary<byte, PressureRevealRule>();
+                Func<byte, RoomTileState, RoomRewardScripts?>? triggerRewards = null;
                 IReadOnlyDictionary<byte, byte[]>? shutterTiles = null;
                 var floorBlocks = new Dictionary<byte, (RoomTerrain, BlockPushRule[])>();
                 KeeseArtwork? keese = null;
@@ -468,12 +468,26 @@ public partial class LayoutView : Node2D
                     using var doorObjectBytes = OpenPack(gameName, "orob");
                     var doorTemplates = doorTemplateBytes is null ? null : EnemyShutterRules.Read(doorTemplateBytes);
                     pastObjects = RoomObjectCatalog.Read(doorObjectBytes, _game);
+                    using var triggerScriptBytes = OpenPack(gameName, "orsc");
+                    using var triggerTilesetBytes = OpenPack(gameName, "orat");
+                    var triggerScripts = DungeonScriptCatalog.Read(triggerScriptBytes, _game);
+                    var triggerTilesets = RoomTilesetCatalog.Read(triggerTilesetBytes, _game);
+                    triggerRewards = (room, tiles) =>
+                    {
+                        var selected = triggerTilesets.AgesRoom(4, room);
+                        var objects = pastObjects.Select(4, room).ToArray();
+                        if (!objects.Any(record => record is { Kind: RoomObjectKind.TilePart, Id: 0x09 }) ||
+                            !objects.Any(record => record is { Kind: RoomObjectKind.PositionedInteraction } &&
+                                triggerScripts.Supports(new(record.Id, record.Subtype, selected.DungeonIndex))))
+                            return null;
+                        using var data = OpenPack($"ages-metatiles-{MetatileProperties.Key(selected)}", "ormt");
+                        return RoomRewardScripts.AdmitTriggerRewards(triggerScripts, objects, tiles,
+                            MetatileProperties.Read(data, _game, selected), selected.DungeonIndex);
+                    };
                     foreach (var admittedRoom in new[] { interior, keeseRoom, east, north, west, stalfosRoom, eastOfStalfos })
                     {
                         var roomLayout = layout.Get(admittedRoom.Layout);
                         roomLayouts.Add(admittedRoom.Layout.Index, roomLayout);
-                        if (catalog.PressureRevealIn(admittedRoom.Layout.Index) is { } pressure)
-                            pressureReveals.Add(pressure.Room, pressure);
                         var entrances = catalog.EntryShuttersIn(roomLayout).ToArray();
                         if (entrances.Length != 0)
                             entryShutters.Add(admittedRoom.Layout.Index, entrances);
@@ -637,7 +651,7 @@ public partial class LayoutView : Node2D
                     LoadCollision(lynna), LoadTerrain(lynna), road, past: pastRoad, floor: catalog.MakuRoadFloor(pastRoad),
                     shutters: shutters, randomEnemies: randomEnemies, actorMotion: actorMotion, flyingContact: keese?.Contact, sword: sword,
                     floorBlocks: floorBlocks, canSpawnOnTile: (room, tile) => catalog.CanSpawnOnDungeonTile(tile, roomLayouts[room], road[room]),
-                    enemyShutters: enemyShutters, dropProbability: catalog.EnemyDropProbability, pressureReveals: pressureReveals,
+                    enemyShutters: enemyShutters, dropProbability: catalog.EnemyDropProbability, triggerRewards: triggerRewards,
                     chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0, keyDoors: keyDoors, entryShutters: entryShutters, stairPuzzles: catalog.StairPuzzleIn, sidePassage: sidePassage, positionedEnemies: catalog.PositionedEnemiesIn, stalfosContact: stalfos?.Contact, blockGates: room => roomLayouts.TryGetValue(room, out var layout)
                         ? pastObjects?.InitialFloorBlockTrigger(new(4, room), layout) : null, groundTreasures: heartText is null ? null : catalog.GroundTreasureIn,
                     dungeonTerrain: dungeonTerrain, treeTerrain: treeTerrain, tileWarps: catalog.TileWarpsIn, roomNpcs: roomNpc is null ? null : catalog.NpcTalkIn, tileSequences: catalog.TileSequenceIn, edgeWarps: catalog.EdgeWarpsIn,

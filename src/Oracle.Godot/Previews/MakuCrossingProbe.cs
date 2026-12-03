@@ -502,7 +502,7 @@ public partial class MakuCrossingProbe : Node2D
                 _ when _stairReplay?.Complete == true && _rupeeReplay is not null => _rupeeReplay.Input,
                 _ when _returning && _keyDoorReplay?.Complete == true && _stairReplay is not null => _stairReplay.Input,
                 _ when _returning => _returnReplay!.Complete ? DPad.Left : _returnReplay.Input,
-                _ when PlaysPressureRoom && _walk.FloorReveal is not null => PressureRoomInput(++_pressureTicks),
+                _ when PlaysPressureRoom && _walk.TriggerRewards is not null => PressureRoomInput(++_pressureTicks),
                 _ when ClearsGelRoom && _walk.Gels.Count != 0
                     => GelClearInput(++_gelFightTicks),
                 _ when _replay == MakuReplay.PastGelSword && _walk.Gels.Count != 0
@@ -1072,17 +1072,16 @@ public partial class MakuCrossingProbe : Node2D
             var trace = _pressureCapture!.Trace.AsSpan((_pressureTicks - 1) * PressureRevealArtwork.RecordSize,
                 PressureRevealArtwork.RecordSize);
             var (x, y) = _walk.Position;
-            var button = _walk.FloorSwitch;
-            var reveal = _walk.FloorReveal;
+            var reveal = _walk.TriggerRewards;
             if (trace[1] != (byte)y || trace[2] != y >> 8 || trace[3] != (byte)x || trace[4] != x >> 8 ||
-                trace[25] != button?.Trigger || trace[26] != (reveal?.PuffFrame is null ? 0 : 1) ||
+                trace[25] != reveal?.ActiveTriggers || trace[26] != (reveal?.Puffs.Any() == true ? 1 : 0) ||
                 trace[27] != _walk.Vitality.Health)
             {
                 GD.PushError($"The connected pressure reveal trace differed at update {_pressureTicks}: Link {_walk.Position}.");
                 GetTree().Quit(1);
                 return;
             }
-            if (_replay == MakuReplay.PastPressureReveal && _ticks == expectedTicks && reveal?.Revealed == true)
+            if (_replay == MakuReplay.PastPressureReveal && _ticks == expectedTicks && reveal?.HasRevealedChest == true)
             {
                 GD.Print($"MAKU_PRESSURE_CHEST_OK Ages $0408 ticks={_ticks} pressure-room ticks={_pressureTicks}");
                 if (_stayOpen)
@@ -1423,12 +1422,17 @@ public partial class MakuCrossingProbe : Node2D
         }
         if (_walk.FloorSwitch is { Pressed: true } button && _pressedSwitchTile is { } pressed)
             DrawMetatilePatch(pressed, button.Tile, Vector2.Zero);
-        if (_walk.FloorReveal is { } reveal)
+        if (_walk.TriggerRewards is { } reveal)
         {
-            if (reveal.Revealed && _revealedTile is { } chest)
-                DrawMetatilePatch(chest, reveal.Tile, Vector2.Zero);
-            if (reveal.PuffFrame is { } frame && _revealPuff is { } revealPuff)
-                DrawActor(revealPuff[frame], reveal.Position);
+            if (_revealedTile is { } chest)
+                foreach (var tile in reveal.RevealedChestTiles)
+                    DrawMetatilePatch(chest, tile, Vector2.Zero);
+            if (_pressedSwitchTile is { } buttonTexture)
+                foreach (var switchActor in reveal.Buttons.Where(button => button.Pressed))
+                    DrawMetatilePatch(buttonTexture, switchActor.Tile, Vector2.Zero);
+            if (_revealPuff is { } revealPuff)
+                foreach (var puff in reveal.Puffs)
+                    DrawActor(revealPuff[puff.Frame], new((ushort)(puff.X << 8), (ushort)(puff.Y << 8)));
         }
 
         if (_walk.Chest is { IsOpen: true } opened && _openChestTile is { } openTile)
@@ -1609,7 +1613,7 @@ public partial class MakuCrossingProbe : Node2D
             _ when _walk.FlyingEnemies is not null => $"Keese • Health {_walk.Vitality.Health}/12",
             _ when _returning && _walk.EnemyShutters?.AllPassable == true && _walk.Gels.Count == 0 => "Gel room clear • Small Key retained",
             _ when _walk.Gels.Any(gel => gel.Phase == GelPhase.Attached) => "Gel attached • Tap buttons to shake it off",
-            _ when _walk.FloorReveal?.Revealed == true => "Pressure switch pressed • Chest revealed",
+            _ when _walk.TriggerRewards?.HasRevealedChest == true => "Pressure switch pressed • Chest revealed",
             _ when _walk.EnemyShutters?.AllPassable == true => "Shutters open • North to the next room",
             _ when _walk.Gels.Count != 0 => $"Gels: {_walk.CountedGels}" + (_swordPoses is null ? "" : " • Z: Sword"),
             _ when _walk.TriggerShutters is not null && _walk.FloorSwitch?.Pressed == true => "Floor switch pressed • North shutter open",

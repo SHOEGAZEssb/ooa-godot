@@ -10,9 +10,6 @@ internal static class PressureRevealChecks
         using var entryPack = Open("ages.orad");
         var entries = RoomEntryCatalog.Read(entryPack, Game.Ages);
         var room = entries.PastMakuInterior(8);
-        var rule = entries.PressureRevealIn(8) ?? throw new InvalidDataException("The switch/chest record is absent.");
-        Require(rule is { Room: 8, Switch: { Tile: 0x17, PressedTile: 0x0d }, Reveal: { Tile: 0x57, RevealTile: 0xf1 } },
-            "Original pressure switch and chest layout differs.");
         using var layouts = Open("ages.orly");
         var layout = LayoutPack.Read(layouts, Game.Ages).Get(room.Layout);
         using var collisions = Open($"ages-collision-{room.Variant}.orcl");
@@ -32,16 +29,25 @@ internal static class PressureRevealChecks
         var ground = new PushBlockGround(GroundWalking.Read(walking, Game.Ages), state, 8,
             new WalkingPosition(0x7800, 0xa600), 0, entries.FloorBlocksIn(layout).ToArray(),
             RoomTerrain.Read(terrain, Game.Ages, room));
-        var button = new PressureSwitch(state, rule.Switch);
-        var chest = new TriggeredTileReveal(state, rule.Reveal);
+        using var scripts = Open("ages.orsc");
+        using var objects = Open("ages.orob");
+        using var admission = Open("ages.orat");
+        var selected = RoomTilesetCatalog.Read(admission, Game.Ages).AgesRoom(4, 8);
+        using var properties = Open($"ages-metatiles-{MetatileProperties.Key(selected)}.ormt");
+        var metatiles = MetatileProperties.Read(properties, Game.Ages, selected);
+        var actors = RoomObjectCatalog.Read(objects, Game.Ages).Select(4, 8);
+        var catalog = DungeonScriptCatalog.Read(scripts, Game.Ages);
+        var roomScripts = new RoomRewardScripts(catalog, actors, state, metatiles, dungeon: 0);
+        Require(roomScripts.Actors.Any(actor => actor is { Interaction: 0x20, Subtype: 0, Tile: 0x57 }),
+            "The original button script did not bind through the common room catalog.");
         Span<byte> actual = stackalloc byte[PressureRevealArtwork.RecordSize];
         ReadOnlySpan<byte> indices = [0x87, 0x77, 0x4b, 0x3b, 0x4c, 0x4d, 0x17, 0x57];
         for (var tick = 0; tick < PressureRevealArtwork.Frames; tick++)
         {
             var native = proof.Trace.AsSpan(tick * actual.Length, actual.Length);
             ground.Tick((DPad)native[0]);
-            chest.Tick(button.Trigger);
-            button.Observe(ground.Position, 6, 6, grounded: !ground.Pit.ControlsLocked);
+            roomScripts.Tick(null, 0);
+            roomScripts.ObserveFloorButtons(ground.Position, grounded: !ground.Pit.ControlsLocked);
             actual[0] = native[0];
             BinaryPrimitives.WriteUInt16LittleEndian(actual[1..], ground.Position.Y);
             BinaryPrimitives.WriteUInt16LittleEndian(actual[3..], ground.Position.X);
@@ -54,13 +60,29 @@ internal static class PressureRevealChecks
                 actual[9 + index] = state.MetatileOr(cell, layout.TileAt(cell & 15, cell >> 4));
                 actual[17 + index] = state.Collisions[cell];
             }
-            actual[25] = button.Trigger;
-            actual[26] = (byte)(chest.PuffFrame is not null ? 1 : 0);
+            actual[25] = roomScripts.ActiveTriggers ?? 0;
+            actual[26] = (byte)(roomScripts.Puffs.Any() ? 1 : 0);
             actual[27] = (byte)ground.Vitality.Health;
             Require(actual.SequenceEqual(native),
                 $"Pressure reveal update {tick + 1}: {Convert.ToHexString(actual)} vs native {Convert.ToHexString(native)}.");
         }
-        Require(button.Pressed && chest.Revealed, "The original puzzle did not reveal its chest.");
+        Require(roomScripts.ActiveTriggers == 1 && state.ChangedTiles.GetValueOrDefault(0x57) == TreasureChest.ClosedMetatile, "The original puzzle did not reveal its chest.");
+
+        var (logicalCollision, logicalTerrain) = metatiles.Compose(layout, largeLogicalGroup: true);
+        using var genericMovement = Open("ages.orwk");
+        using var edges = Open("ages.orst");
+        using var warps = Open("ages.orwp");
+        var roomGround = new LogicalRoomGround(new(4, 8), selected.Tileset, logicalCollision, logicalTerrain);
+        var walk = new LogicalRoomWalk(GroundWalking.Read(genericMovement, Game.Ages), OverworldEdges.Read(edges, Game.Ages),
+            WarpCatalog.Read(warps, Game.Ages), _ => null, roomGround, new(0x7800, 0x1800));
+        walk.EnableRewards((_, tiles) => new(catalog, actors, tiles, metatiles, selected.DungeonIndex));
+        Require(!walk.ChangedTiles.ContainsKey(0x57) && !walk.RewardPuffs.Any(), "The generic room admitted a visible chest.");
+        for (var tick = 0; tick < 30; tick++)
+            walk.Tick(DPad.None);
+        Require(walk.ChangedTiles.GetValueOrDefault(0x17) == 0x0d &&
+            walk.ChangedTiles.GetValueOrDefault(0x57) == TreasureChest.ClosedMetatile &&
+            walk.ChangedTiles.GetValueOrDefault(0x57) == state.ChangedTiles[0x57],
+            "A generic room visit did not press and reveal using its imported placements.");
     }
 
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();

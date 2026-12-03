@@ -11,7 +11,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     IReadOnlyDictionary<byte, (RoomTerrain Terrain, BlockPushRule[] Rules)>? floorBlocks = null,
     Func<byte, int, bool>? canSpawnOnTile = null,
     IReadOnlyDictionary<byte, ShutterPlacement[]>? enemyShutters = null, Func<byte, ulong?>? dropProbability = null,
-    IReadOnlyDictionary<byte, PressureRevealRule>? pressureReveals = null,
+    Func<byte, RoomTileState, RoomRewardScripts?>? triggerRewards = null,
     Func<byte, byte, ChestPlacement?>? chests = null, byte dungeonIndex = 0,
     IReadOnlyDictionary<byte, SmallKeyDoorPlacement[]>? keyDoors = null,
     IReadOnlyDictionary<byte, EntryShutterPlacement[]>? entryShutters = null, Func<byte, StairPuzzleSetup?>? stairPuzzles = null,
@@ -142,7 +142,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public byte FloorMetatile(byte tile, byte initial)
         => _visitTiles?.MetatileOr(tile, initial) ?? initial;
     public PressureSwitch? FloorSwitch { get; private set; }
-    public TriggeredTileReveal? FloorReveal { get; private set; }
+    public RoomRewardScripts? TriggerRewards { get; private set; }
     public EnemyGateShutters? EnemyShutters { get; private set; }
     public EnemyGateShutters? ScrollingShutters { get; private set; }
     public PushBlockGround? FloorBlocks { get; private set; }
@@ -410,10 +410,12 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                     return;
                 }
             }
-            if (FloorSwitch is { } floorSwitch)
+            var grounded = blockGround?.Pit.ControlsLocked != true;
+            FloorSwitch?.Observe(Position, radiusY: 6, radiusX: 6, grounded);
+            if (TriggerRewards is { } rewards)
             {
-                FloorReveal?.Tick(floorSwitch.Trigger);
-                floorSwitch.Observe(Position, radiusY: 6, radiusX: 6, grounded: blockGround?.Pit.ControlsLocked != true);
+                rewards.Tick(null, _openedChests.Contains((RoomGroup, Room)) ? GroundTreasure.ItemObtained : (byte)0);
+                rewards.ObserveFloorButtons(Position, grounded);
             }
             if (_blockGate is { AfterShutters: false } earlyTrigger)
                 earlyTrigger.Tick(ActiveEnemies);
@@ -851,7 +853,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         _blockGate = FloorBlocks is { } floorGround && blockGates?.Invoke(Room) is { } gate
             ? new(gate, floorGround.Blocks, tileState) : null;
         FloorSwitch = null;
-        FloorReveal = null;
+        TriggerRewards = triggerRewards?.Invoke(Room, tileState);
         StairReveal = null;
         TriggerShutters = null;
         if (stairPuzzles?.Invoke(Room) is { } stairPuzzle)
@@ -860,11 +862,6 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             if (stairScripts?.Invoke(Room) is { } script)
                 StairReveal = new BlockStairReveal(tileState, stairPuzzle.Stairs, script, _solvedStairs.Contains(Room));
             TriggerShutters = new TriggerShutters(tileState, stairPuzzle.Shutters);
-        }
-        if (pressureReveals?.TryGetValue(Room, out var pressure) == true)
-        {
-            FloorSwitch = new PressureSwitch(tileState, pressure.Switch);
-            FloorReveal = new TriggeredTileReveal(tileState, pressure.Reveal);
         }
         RoomTreasure = groundTreasures?.Invoke(RoomGroup, Room) is { Kind: 0x2b, Subtype: 0 } pickup
             ? new GroundTreasure(pickup.Position,
@@ -877,7 +874,6 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             if (_openedChests.Contains((RoomGroup, Room)))
             {
                 Chest.RestoreOpenTile();
-                FloorReveal = null;
             }
         }
     }

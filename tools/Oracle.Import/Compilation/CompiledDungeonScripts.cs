@@ -22,10 +22,10 @@ internal static class CompiledDungeonScripts
         if (game == Game.Ages)
         {
             // Interaction $20 dispatches by native dungeon index before reading its subtype.
-            // Import only the three decoded native programs and their validated dispatch entries.
+            // Import only decoded native programs and their validated dispatch entries.
             foreach (var (dungeon, subtype, expected) in new (byte, byte, ushort)[]
             {
-                (0, 1, 0x4b78), (0, 2, 0x4b84), (13, 1, 0x4b78), (13, 2, 0x4b84), (2, 1, 0x4c0d),
+                (0, 0, 0x4b6c), (13, 0, 0x4b6c), (0, 1, 0x4b78), (0, 2, 0x4b84), (13, 1, 0x4b78), (13, 2, 0x4b84), (2, 1, 0x4c0d),
             })
             {
                 const int codeBank = (8 - 1) * 0x4000;
@@ -73,6 +73,9 @@ internal static class CompiledDungeonScripts
                 case 0xb1:
                     Apply(RoomSceneEffect.OrRoomFlags, Read(), yield: true);
                     break;
+                case 0xd5 when Read() == 0xa0 && Read() == 0xcc:
+                    program.Add(new(SceneOp.AwaitTriggerValue, Value: Read()));
+                    break;
                 case 0xcd:
                     program.Add(new(SceneOp.EndIfRoomFlags, Value: 0x20));
                     break;
@@ -95,6 +98,9 @@ internal static class CompiledDungeonScripts
                     Apply(RoomSceneEffect.SetTile, Read());
                     break;
                 case >= 0xf0 and <= 0xfc:
+                    // The trigger-driven reveal starts its delay on the update after creating the puff.
+                    if (program.Any(step => step.Op == SceneOp.AwaitTriggerValue))
+                        program.Add(new(SceneOp.Yield));
                     program.Add(new(SceneOp.WaitFrames, Value: delays[opcode - 0xf0]));
                     break;
                 default:

@@ -39,7 +39,7 @@ public sealed class DungeonScriptCatalog(Game game, IReadOnlyDictionary<RoomScri
     {
         using var writer = new BinaryWriter(destination, System.Text.Encoding.UTF8, leaveOpen: true);
         writer.Write("ORSC"u8);
-        writer.Write((byte)3);
+        writer.Write((byte)4);
         writer.Write((byte)game);
         writer.Write(checked((byte)_programs.Count));
         foreach (var (key, program) in _programs.OrderBy(entry => entry.Key.Interaction).ThenBy(entry => entry.Key.Dungeon).ThenBy(entry => entry.Key.Subtype))
@@ -58,7 +58,7 @@ public sealed class DungeonScriptCatalog(Game game, IReadOnlyDictionary<RoomScri
         {
             var header = reader.ReadBytes(4);
             var version = reader.ReadByte();
-            if (!header.AsSpan().SequenceEqual("ORSC"u8) || version is not (1 or 2 or 3) || reader.ReadByte() != (byte)game)
+            if (!header.AsSpan().SequenceEqual("ORSC"u8) || version is not (1 or 2 or 3 or 4) || reader.ReadByte() != (byte)game)
                 throw new InvalidDataException("Invalid shared dungeon script header.");
             var count = reader.ReadByte();
             if (count is 0 or > 64)
@@ -124,10 +124,11 @@ public sealed class DungeonScriptActor
     }
 
     internal ushort? ImmediateGroundTreasure => _program.ImmediateGroundTreasure;
+    internal bool ReadsRoomTriggers => _program.ReadsRoomTriggers;
     internal byte? PersistentTile(byte roomFlags) => _program.PersistentRoomTile(roomFlags);
 
     /// <summary>Advance this object's script; an unknown enemy count cannot satisfy a clear check.</summary>
-    public IReadOnlyList<DungeonScriptOutput> Tick(int? enemyCount, byte roomFlags, bool roomReady = true, bool scriptPaused = false)
+    public IReadOnlyList<DungeonScriptOutput> Tick(int? enemyCount, byte roomFlags, bool roomReady = true, bool scriptPaused = false, byte? activeTriggers = null)
     {
         _outputs.Clear();
         if (Complete || ((Interaction == 0x20 || Subtype == 1) && !roomReady))
@@ -135,7 +136,7 @@ public sealed class DungeonScriptActor
         if (State == 0)
             State = 1;
         if (!scriptPaused)
-            _script.Tick(SceneSignal.None, default, enemyCount ?? -1, roomFlags);
+            _script.Tick(SceneSignal.None, default, enemyCount ?? -1, roomFlags, activeTriggers);
         if (Complete)
             (State, RadiusY, RadiusX) = (0, 0, 0);
         return _outputs;

@@ -291,6 +291,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var flags = _walk.RoomFlags;
         var puffWasVisible = _walk.RewardPuffs.Any();
         var revealWasVisible = _walk.PersistentRevealVisible;
+        var chestWasVisible = _walk.RoomScriptChestVisible;
         var gatesWereOpen = _walk.EnemyGates?.AllPassable == true;
         var latched = _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true;
         var alreadyScrolling = incoming is not null;
@@ -319,6 +320,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_REVEAL_PUFF {_game} {room}");
         if (room == _walk.Room.Address && !revealWasVisible && _walk.PersistentRevealVisible)
             GD.Print($"LOGICAL_ROOM_PERSISTENT_REVEAL {_game} {room}");
+        if (room == _walk.Room.Address && !chestWasVisible && _walk.RoomScriptChestVisible)
+            GD.Print($"LOGICAL_ROOM_SCRIPT_CHEST_VISIBLE {_game} {room}");
         if (_walk.FloorTriggerTarget == FloorBlockTriggerTarget.EnemyShutter && !gatesWereOpen && _walk.EnemyGates?.AllPassable == true)
             GD.Print($"LOGICAL_ROOM_BLOCK_GATE_OPEN {_game} {room}");
         if (block is null && _walk.MovingBlock is { } sliding)

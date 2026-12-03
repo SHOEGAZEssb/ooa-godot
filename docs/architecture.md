@@ -397,9 +397,14 @@ catch a Gel near landing. Item drops, hardware-interleaved shutter
 pixels, and story equipment remain separate.
 
 In `$0408`, the generic pushblock stops leaving a solid floor tile when
-its destination is a pit. The imported pressure switch latches its
-trigger bit. The reveal script observes that bit on the next update,
-then shows a puff and publishes the chest tile and collision. The stair
+its destination is a pit. The shared room walker and the connected story
+route both bind latching button parts from OROB and the dungeon's native
+interaction $20 subtype 0 from ORSC. The script compares the exact trigger
+byte from the preceding floor-part update, then shows a puff and publishes
+the chest tile and collision. The previous room-specific entrance-pack
+recipe and its second reveal runner are no longer used. This currently
+covers latching buttons pressed by Link; hold-down buttons and other
+trigger producers are not inferred. The stair
 and chest scripts use one shared puff: their 19 CGB frames are
 byte-identical when Link is hidden during capture. Tests compare all 576
 native updates on the three-block route, including the switch at update

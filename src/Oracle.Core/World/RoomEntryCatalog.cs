@@ -18,7 +18,6 @@ public sealed class RoomEntryCatalog
     private readonly byte[] _blockedDungeonSpawnTiles;
     private readonly ShutterPlacement[] _enemyShutters;
     private readonly Dictionary<byte, ulong> _dropProbabilities;
-    private readonly Dictionary<byte, PressureRevealRule> _pressureReveals;
 
     private readonly Dictionary<ushort, ChestPlacement> _chests;
     private readonly Dictionary<byte, DungeonDoorTile> _keyDoorTiles;
@@ -36,7 +35,7 @@ public sealed class RoomEntryCatalog
         ReadOnlySpan<byte> makuFloors = default, IEnumerable<BlockShutterRule>? blockShutters = null,
         IEnumerable<RandomEnemyRule>? randomEnemies = null, IEnumerable<FloorBlockTile>? floorBlockTiles = null, ReadOnlySpan<byte> blockedDungeonSpawnTiles = default,
         IEnumerable<ShutterPlacement>? enemyShutters = null, IReadOnlyDictionary<byte, ulong>? dropProbabilities = null,
-        IEnumerable<PressureRevealRule>? pressureReveals = null, IReadOnlyDictionary<ushort, ChestPlacement>? chests = null, IEnumerable<DungeonDoorTile>? keyDoorTiles = null, IEnumerable<StairPuzzleSetup>? stairPuzzles = null, IEnumerable<PositionedEnemyPlacement>? positionedEnemies = null, IEnumerable<BlockGatePlacement>? blockGates = null, IEnumerable<GroundTreasurePlacement>? groundTreasures = null, IEnumerable<TileWarpPlacement>? tileWarps = null, IEnumerable<NpcTalkPlacement>? npcTalk = null, IEnumerable<TimedTileRecipe>? tileSequences = null, IEnumerable<VerticalEdgeWarpPlacement>? edgeWarps = null, IEnumerable<ScriptedEncounter>? encounters = null, ScriptedChestRecipe? scriptedChest = null, DoorwayPlacement? firstSwordEntrance = null)
+        IReadOnlyDictionary<ushort, ChestPlacement>? chests = null, IEnumerable<DungeonDoorTile>? keyDoorTiles = null, IEnumerable<StairPuzzleSetup>? stairPuzzles = null, IEnumerable<PositionedEnemyPlacement>? positionedEnemies = null, IEnumerable<BlockGatePlacement>? blockGates = null, IEnumerable<GroundTreasurePlacement>? groundTreasures = null, IEnumerable<TileWarpPlacement>? tileWarps = null, IEnumerable<NpcTalkPlacement>? npcTalk = null, IEnumerable<TimedTileRecipe>? tileSequences = null, IEnumerable<VerticalEdgeWarpPlacement>? edgeWarps = null, IEnumerable<ScriptedEncounter>? encounters = null, ScriptedChestRecipe? scriptedChest = null, DoorwayPlacement? firstSwordEntrance = null)
     {
         Game = game;
         var (offsetCount, choiceCount) = Shape(game);
@@ -50,7 +49,6 @@ public sealed class RoomEntryCatalog
         _blockedDungeonSpawnTiles = blockedDungeonSpawnTiles.ToArray();
         _enemyShutters = enemyShutters?.ToArray() ?? [];
         _dropProbabilities = dropProbabilities?.ToDictionary() ?? [];
-        _pressureReveals = (pressureReveals ?? []).ToDictionary(rule => rule.Room);
         _chests = chests?.ToDictionary() ?? [];
         var doors = (keyDoorTiles ?? []).ToArray();
         _keyDoorTiles = doors.Where(tile => !tile.OpensOnEntry).ToDictionary(tile => tile.Closed);
@@ -77,9 +75,6 @@ public sealed class RoomEntryCatalog
     /// <summary>Find the imported setup for a floor-block-controlled shutter.</summary>
     public BlockShutterRule? BlockShutterFor(byte room)
         => _blockShutters.TryGetValue(room, out var setup) ? setup : null;
-
-    public PressureRevealRule? PressureRevealIn(byte room)
-        => _pressureReveals.TryGetValue(room, out var setup) ? setup : null;
 
     public ChestPlacement? ChestIn(byte group, byte room)
         => _chests.TryGetValue((ushort)((group << 8) | room), out var chest) ? chest : null;
@@ -346,21 +341,7 @@ public sealed class RoomEntryCatalog
             writer.Write(enemy);
             writer.Write(probability);
         }
-        writer.Write(checked((byte)_pressureReveals.Count));
-        foreach (var rule in _pressureReveals.Values)
-        {
-            writer.Write(rule.Room);
-            writer.Write(rule.Switch.Tile);
-            writer.Write(rule.Switch.Bit);
-            writer.Write(rule.Switch.PressedTile);
-            writer.Write(rule.Switch.RadiusY);
-            writer.Write(rule.Switch.RadiusX);
-            writer.Write(rule.Reveal.Tile);
-            writer.Write(rule.Reveal.Trigger);
-            writer.Write(rule.Reveal.RevealTile);
-            writer.Write(rule.Reveal.Collision);
-            writer.Write(rule.Reveal.Wait);
-        }
+        writer.Write((byte)0); // legacy pressure-reveal rows; OROB and ORSC now supply the puzzle
         writer.Write(checked((ushort)_chests.Count));
         foreach (var (room, chest) in _chests.OrderBy(entry => entry.Key))
         {
@@ -568,20 +549,9 @@ public sealed class RoomEntryCatalog
             if (values.Length != 9 || !probabilities.TryAdd(values[0], BinaryPrimitives.ReadUInt64LittleEndian(values.AsSpan(1))))
                 throw new InvalidDataException("Truncated or repeated enemy drop probability.");
         }
-        var revealCount = source.ReadByte();
-        if (revealCount < 0)
-            throw new InvalidDataException("Missing pressure-reveal records.");
-        var reveals = new PressureRevealRule[revealCount];
-        for (var index = 0; index < revealCount; index++)
-        {
-            var values = reader.ReadBytes(11);
-            if (values.Length != 11 || values[1] >= 176 || (values[1] & 15) == 15 || values[2] > 7 ||
-                values[4] == 0 || values[5] == 0 || values[6] >= 176 || (values[6] & 15) == 15 ||
-                values[7] != 1 << values[2] || values[9] > 15 || values[10] == 0)
-                throw new InvalidDataException("Invalid pressure-reveal record.");
-            reveals[index] = new(values[0], new(values[1], values[2], values[3], values[4], values[5]),
-                new(values[6], values[7], values[8], values[9], values[10]));
-        }
+        var legacyRevealCount = reader.ReadByte();
+        if (reader.ReadBytes(legacyRevealCount * 11).Length != legacyRevealCount * 11)
+            throw new InvalidDataException("Truncated legacy pressure-reveal records.");
         var chestHeader = reader.ReadBytes(2);
         if (chestHeader.Length != 2)
             throw new InvalidDataException("Missing chest table count.");
@@ -852,7 +822,7 @@ public sealed class RoomEntryCatalog
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
 
-        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities, reveals, chests, keyDoorTiles, stairPuzzles, positioned, blockGates, groundTreasures, tileWarps, npcTalk, sequences, edgeWarps, encounters, scriptedChest, firstSwordEntrance);
+        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities, chests, keyDoorTiles, stairPuzzles, positioned, blockGates, groundTreasures, tileWarps, npcTalk, sequences, edgeWarps, encounters, scriptedChest, firstSwordEntrance);
     }
 
     private void RequireGame(Game expected)
