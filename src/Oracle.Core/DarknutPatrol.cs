@@ -6,6 +6,9 @@ public sealed class DarknutPatrol
     private readonly DarknutMotion _motion;
     private readonly RoomCollision _room;
     private ushort _rng;
+    private bool _justStruck;
+    private int _swordProtection;
+    private int? _queuedSwordAngle;
 
     internal DarknutPatrol(DarknutMotion motion, RoomCollision room, DarknutSpawn spawn, ushort seed)
     {
@@ -13,6 +16,7 @@ public sealed class DarknutPatrol
         _room = room;
         Position = new WalkingPosition((ushort)(spawn.X << 8), (ushort)(spawn.Y << 8));
         _rng = seed;
+        Health = motion.InitialHealth;
     }
 
     public WalkingPosition Position { get; private set; }
@@ -24,11 +28,104 @@ public sealed class DarknutPatrol
     public int Countdown { get; private set; }
     public int ChaseCooldown { get; private set; }
     public ushort RngState => _rng;
+    public int Health { get; private set; }
+    public int Protection { get; private set; }
+    public int KnockbackTicks { get; private set; }
+    public int KnockbackAngle { get; private set; }
+    public bool Defeated => Health == 0;
 
-    public LinkHit? ContactWith(WalkingPosition link) => State == 0 ? null
-        : _motion.ContactHit(Position, Angle, Frame, link);
+    public LinkHit? ContactWith(WalkingPosition link, SwordImpact outgoing = SwordImpact.None) => State == 0 || Defeated ? null
+        : _motion.ContactHit(Position, Angle, Frame, link, outgoing);
 
+    public SwordImpact ReceiveSword(SwordBlade blade, WalkingPosition link, out byte recoilTicks, out byte recoilAngle)
+    {
+        recoilTicks = 0;
+        recoilAngle = 0;
+        if (State == 0 || Defeated)
+            return SwordImpact.None;
+
+        var result = SwordImpact.None;
+        if (Protection == 0 && !_justStruck && KnockbackTicks == 0 &&
+            !_motion.Guards(Direction, _motion.AngleToward(Position, link)) &&
+            _motion.DamageFromSword(blade, Position) is var damage && damage != 0)
+        {
+            Health = Math.Max(0, Health - (256 - damage));
+            Protection = _motion.HurtProtection;
+            KnockbackTicks = _motion.HurtKnockback;
+            KnockbackAngle = _motion.AngleToward(Position, link) ^ 16;
+            _justStruck = true;
+            result |= SwordImpact.Hit;
+        }
+
+        if (_swordProtection == 0 && !Defeated &&
+            _motion.ClashAngle(Position, Angle, Frame, link, blade) is { } clash)
+        {
+            _swordProtection = _motion.ClashProtection;
+            _queuedSwordAngle = clash ^ 16;
+            recoilAngle = (byte)clash;
+            recoilTicks = _motion.LinkClashKnockback;
+            result |= SwordImpact.Clash;
+        }
+
+        return result;
+    }
+
+    /// <summary>Advance the enemy and then its sword part, in native order.</summary>
     public void Tick(WalkingPosition link)
+    {
+        if (Defeated)
+            return;
+        if (_justStruck || KnockbackTicks > 0)
+            Recoil();
+        else
+            TickMovement(link);
+
+        FinishTick();
+    }
+
+    /// <summary>Advance the damage response without autonomous movement, for collision fixtures.</summary>
+    public void TickRecoil()
+    {
+        if (Defeated)
+            return;
+        Recoil();
+        FinishTick();
+    }
+
+    private void FinishTick()
+    {
+        Protection = Decay(Protection);
+        _swordProtection = Decay(_swordProtection);
+        if (_queuedSwordAngle is { } angle)
+        {
+            if (Protection == 0)
+                Protection = _swordProtection;
+            KnockbackAngle = angle;
+            KnockbackTicks = _motion.ClashKnockback;
+            _queuedSwordAngle = null;
+        }
+    }
+
+    private static int Decay(int value) => value >= 128 ? (value + 1) & 255 : Math.Max(0, value - 1);
+
+    private void Recoil()
+    {
+        if (_justStruck)
+        {
+            _justStruck = false;
+            return;
+        }
+
+        if (KnockbackTicks == 0)
+            return;
+        KnockbackTicks--;
+        var moved = _motion.Move(Position, KnockbackAngle, chasing: false, _room.Tiles, recoiling: true);
+        Position = moved.Position;
+        if (!moved.Moved)
+            KnockbackTicks = 0;
+    }
+
+    private void TickMovement(WalkingPosition link)
     {
         switch (State)
         {

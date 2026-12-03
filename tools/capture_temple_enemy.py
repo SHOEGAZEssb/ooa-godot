@@ -187,7 +187,7 @@ def capture(rom, symbols, season, trace_target=None, contact_case=None):
                     raise RuntimeError("Unexpected native Darknut walk timing.")
                 for _ in range(duration):
                     run(("enemyAnimate", 0), slot_page=0xd0 + index)
-        return bytes((1, index, spawn[1], spawn[2], x, y, data[8], data[4])), b"".join(poses), data[0x26:0x29] + bytes((sword[0x28],))
+        return bytes((1, index, spawn[1], spawn[2], x, y, data[8], data[4])), b"".join(poses), data[0x26:0x29] + bytes((sword[0x28], data[0x29]))
 
     finally:
         emulator.stop(save=False)
@@ -251,9 +251,20 @@ def main():
         raise RuntimeError("Contact parameters differ across the admitted seasons.")
     tables += bytes_at(data, symbols, "partCode1d@table_524d", 16)
     tables += bytes_at(data, symbols, "partCode1d@table_525d", 4)
-    tables += hitboxes[0]
+    tables += hitboxes[0][:4]
     tables += bytes_at(data, symbols, "applyDamageToLink@damageTypeTable", 8)[5:7]
-    pack = b"ORDE" + bytes((3, 2, ROOM)) + b"".join(records) + tables + pictures[0]
+    tables += bytes_at(data, symbols, "swordEnemy_checkIgnoreCollision@angleBits", 16)
+    tables += bytes_at(data, symbols, "checkGivenCollision_allowHoles@specialCollisions", 16)
+    tables += bytes_at(data, symbols, "applyDamageToEnemyOrPart@damageTypeTable", 4)[1:3]
+    tables += bytes_at(data, symbols, "applyDamageToEnemyOrPart@damageTypeTable", 0x50)[0x4d:0x4f]
+    tables += bytes_at(data, symbols, "applyDamageToLink@damageTypeTable", 0x3c)[0x3a:0x3b]
+    tables += hitboxes[0][4:]
+    # The enemy's short knockbacks (including L1 hits and a sword clash) use speed $200.
+    start = 0xc09b - 0x50 + 0x50 * 16
+    for angle in range(32):
+        address = start + angle * 2
+        tables += data[address:address + 2] + data[address + 16:address + 18]
+    pack = b"ORDE" + bytes((4, 2, ROOM)) + b"".join(records) + tables + pictures[0]
     temporary = args.output / "seasons-temple-darknut.tmp"
     temporary.write_bytes(pack)
     temporary.replace(args.output / "seasons-temple-darknut.orde")

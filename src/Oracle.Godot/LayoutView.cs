@@ -31,7 +31,10 @@ public partial class LayoutView : Node2D
 
             var checkCrossing = args.Any(arg => arg is "--check-temple-crossing" or "--check-temple-south");
             var replayCrossing = args.Any(arg => arg is "--replay-temple-crossing" or "--replay-temple-south");
-            var contactPreview = args.Contains("--temple-contact-preview");
+            var frontDuel = args.Contains("--temple-duel-front");
+            var rearDuel = args.Contains("--temple-duel-rear");
+            var duel = frontDuel || rearDuel;
+            var contactPreview = duel || args.Contains("--temple-contact-preview");
             if (args.Contains("--temple-crossing") || checkCrossing || replayCrossing || contactPreview)
             {
                 if (_game != Game.Seasons || args.Any(arg => arg.StartsWith("--entry=", StringComparison.Ordinal) ||
@@ -57,7 +60,9 @@ public partial class LayoutView : Node2D
                     RoomTerrain.Read(startTerrain, _game, start), RoomTerrain.Read(destinationTerrain, _game, destination),
                     southernCollision, RoomTerrain.Read(southTerrain, _game, south),
                     initialRoom: contactPreview ? TempleWalk.SouthRoom : TempleWalk.WestRoom,
-                    initialPosition: contactPreview ? new WalkingPosition(0x4400, 0x6800) : null);
+                    initialPosition: contactPreview
+                        ? new WalkingPosition(frontDuel ? (ushort)0x5100 : rearDuel ? (ushort)0x2f00 : (ushort)0x4400, 0x6800)
+                        : null);
                 using var spriteBytes = OpenPack(gameName, "orlw");
                 using var swordBytes = OpenPack("seasons-link-swing", "orsw");
                 using var enemyBytes = OpenPack("seasons-temple-darknut", "orde");
@@ -70,7 +75,7 @@ public partial class LayoutView : Node2D
                 crossing.Initialize(walk, backgrounds, LinkWalkSprite.Read(spriteBytes), LinkSwordArtwork.Read(swordBytes),
                     TempleEnemyPreview.Read(enemyBytes),
                     southernCollision, checkCrossing || replayCrossing, checkCrossing,
-                    args.Any(arg => arg is "--check-temple-south" or "--replay-temple-south"));
+                    args.Any(arg => arg is "--check-temple-south" or "--replay-temple-south"), duel);
                 AddChild(crossing);
                 return;
             }

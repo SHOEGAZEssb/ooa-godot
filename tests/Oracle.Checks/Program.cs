@@ -896,6 +896,50 @@ if (flags.Contains("--link-swing"))
         }
         CheckTrace(trace, "7f7421ac432cb30c0b08f0eda80917e5981ca2de91529c9a3e80d4d7a7c16bff");
     }));
+    checks.Add(("Darknut guard clash and rear damage match native recoil and health", () =>
+    {
+        using var bladePack = File.OpenRead(Path.Combine(args[0], "seasons-link-swing.orsw"));
+        var artwork = LinkSwordArtwork.Read(bladePack);
+        using var enemyPack = File.OpenRead(Path.Combine(args[0], "seasons-temple-darknut.orde"));
+        var actors = TempleEnemyPreview.Read(enemyPack);
+        var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(args[0], "seasons.orad")), Game.Seasons);
+        using var collision = File.OpenRead(Path.Combine(args[0], "seasons-collision-9.orcl"));
+        var room = RoomCollision.Read(collision, Game.Seasons, catalog.TempleRemainsSouth());
+        var spawn = actors.VisibleIn(TempleWalk.SouthRoom, Season.Spring, scrolling: false)!.Value with { X = 0x40 };
+        foreach (var (front, expected) in new[]
+        {
+            (true, "b55bf849aae43b4833fb37a6dd25b8316336c396827f6d1b209a68067176ded5"),
+            (false, "81e31de20e797eed7a70be0d64c5981bad3f7c297277b37182d9871e43aec772"),
+        })
+        {
+            var walk = LoadTempleWithTerrain(args[0], includeSouth: true,
+                initialPosition: new WalkingPosition(front ? (ushort)0x5100 : (ushort)0x2f00, 0x6800),
+                initialRoom: TempleWalk.SouthRoom);
+            var actor = actors.CreatePatrol(spawn, room, seed: 8);
+            actor.Tick(walk.Position);
+            Equal(1, actor.Direction);
+            using var trace = new MemoryStream();
+            using var writer = new BinaryWriter(trace);
+            for (var tick = 0; tick < 16; tick++)
+            {
+                walk.Tick(tick == 0 ? (front ? DPad.Left : DPad.Right) : DPad.None, swordHeld: tick == 0);
+                walk.UpdateWeapon();
+                actor.TickRecoil();
+                walk.ResolveSword(artwork, actor);
+                writer.Write(walk.Position.Y);
+                writer.Write(walk.Position.X);
+                writer.Write(walk.Vitality.KnockbackAngle);
+                writer.Write((byte)walk.Vitality.Knockback);
+                writer.Write(actor.Position.Y);
+                writer.Write(actor.Position.X);
+                writer.Write((byte)actor.Health);
+                writer.Write((byte)actor.Protection);
+                writer.Write((byte)actor.KnockbackAngle);
+                writer.Write((byte)actor.KnockbackTicks);
+            }
+            CheckTrace(trace, expected);
+        }
+    }));
     checks.Add(("Holding the preview swing button does not create repeated taps", () =>
     {
         var walk = LoadTempleWithTerrain(args[0], initialPosition: new WalkingPosition(0x6800, 0x3800));
@@ -928,7 +972,8 @@ foreach (var (name, check) in checks)
 Console.WriteLine($"{checks.Count - failures}/{checks.Count} checks passed");
 return failures == 0 ? 0 : 1;
 
-static TempleWalk LoadTempleWithTerrain(string directory, bool includeSouth = false, WalkingPosition? initialPosition = null)
+static TempleWalk LoadTempleWithTerrain(string directory, bool includeSouth = false, WalkingPosition? initialPosition = null,
+    byte initialRoom = TempleWalk.WestRoom)
 {
     var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(directory, "seasons.orad")), Game.Seasons);
     using var walking = File.OpenRead(Path.Combine(directory, "seasons.orwk"));
@@ -947,7 +992,7 @@ static TempleWalk LoadTempleWithTerrain(string directory, bool includeSouth = fa
         RoomTerrain.Read(westTerrain, Game.Seasons, start),
         RoomTerrain.Read(eastTerrain, Game.Seasons, destination),
         southCollision is null ? null : RoomCollision.Read(southCollision, Game.Seasons, southern),
-        southTerrain is null ? null : RoomTerrain.Read(southTerrain, Game.Seasons, southern), initialPosition: initialPosition);
+        southTerrain is null ? null : RoomTerrain.Read(southTerrain, Game.Seasons, southern), initialPosition: initialPosition, initialRoom: initialRoom);
 }
 
 static void CheckPack(byte[] bytes, Game game, int count, string sha256)

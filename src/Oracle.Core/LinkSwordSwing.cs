@@ -42,21 +42,38 @@ public sealed class LinkSwordArtwork
     public const int Anchor = 24;
     private const int FrameSize = Size * Size * 4;
     private readonly byte[] _poses;
+    private readonly byte[] _hitboxes;
 
-    private LinkSwordArtwork(byte[] poses) => _poses = poses;
+    private LinkSwordArtwork(byte[] poses, byte[] hitboxes) => (_poses, _hitboxes) = (poses, hitboxes);
 
     public static LinkSwordArtwork Read(Stream source)
     {
         using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
-        if (!reader.ReadBytes(6).AsSpan().SequenceEqual("ORSW\x01\x02"u8) ||
+        if (!reader.ReadBytes(6).AsSpan().SequenceEqual("ORSW\x02\x02"u8) ||
             !reader.ReadBytes(4).AsSpan().SequenceEqual(LinkSwordSwing.Durations))
             throw new InvalidDataException("Invalid Seasons sword swing capture header.");
 
+        var hitboxes = reader.ReadBytes(16 * 5);
         var poses = reader.ReadBytes(16 * FrameSize);
-        if (poses.Length != 16 * FrameSize || source.ReadByte() != -1)
+        if (hitboxes.Length != 16 * 5 || poses.Length != 16 * FrameSize || source.ReadByte() != -1)
             throw new InvalidDataException("Invalid Seasons sword swing capture size.");
-        return new LinkSwordArtwork(poses);
+        return new LinkSwordArtwork(poses, hitboxes);
+    }
+
+    public SwordBlade BladeAt(WalkingPosition link, int direction, int phase)
+    {
+        var offset = (direction * 4 + phase) * 5;
+        var y = (link.Y >> 8) + unchecked((sbyte)_hitboxes[offset]);
+        var x = (link.X >> 8) + unchecked((sbyte)_hitboxes[offset + 1]);
+        var center = new WalkingPosition(unchecked((ushort)(x << 8)), unchecked((ushort)(y << 8)));
+        return new SwordBlade(center, _hitboxes[offset + 2], _hitboxes[offset + 3], _hitboxes[offset + 4]);
     }
 
     public byte[] RenderRgba(int direction, int phase) => _poses.AsSpan((direction * 4 + phase) * FrameSize, FrameSize).ToArray();
 }
+
+
+public readonly record struct SwordBlade(WalkingPosition Center, byte RadiusY, byte RadiusX, byte Damage);
+
+[Flags]
+public enum SwordImpact { None = 0, Hit = 1, Clash = 2 }

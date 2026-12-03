@@ -180,7 +180,7 @@ the destination position becomes room-local.
 `capture_temple_enemy.py` runs the original room object loader with all
 four season settings and verifies slot re-admission. It initializes the
 Darknut body and sword part and captures two frames per facing with the
-original CGB pixels. `ORDE` version 3 includes the captured spawn records,
+original CGB pixels. `ORDE` version 4 includes the captured spawn records,
 probe offsets, hole-blocking stripes, angle tables, velocities and eight
 render poses. No generated game data is tracked in Git.
 
@@ -219,7 +219,19 @@ A new press can restart the swing in a different facing; otherwise Link
 resumes movement on the tick the swing ends. The 46-tick fixture compares
 direction, movement, restart and release against the original routines.
 
-`ORSW` contains the 16 native composite body-and-sword poses with a
-transparent mask, with no extracted data tracked in Git. Godot maps the
-preview's Z key and controller A to the same basic tap. Charging, held
-poses, the weapon hitbox and damage to other actors are separate work.
+`ORSW` version 2 contains the 16 native composite body-and-sword poses
+and their native blade offsets, radii, and damage. No extracted data is
+tracked in Git. Godot maps Z and controller A to the same tap. Charged
+swings, held poses, and damage rules for other actors remain separate.
+
+## Darknut sword duel
+
+Each tick advances Link, applies any recoil waiting on his weapon,
+updates the enemy body and sword part, and then resolves contacts. The
+Darknut body can block based on its facing. Its sword can clash even
+after a successful body hit, so the two results are not mutually
+exclusive. The actor reads native guard-angle masks, damage protection
+timings, and short recoil speed. The front and rear corridor fixtures
+match 32 original ticks of health and both positions and recoil
+counters. Full death effects and persistence on room re-entry are not
+yet implemented.

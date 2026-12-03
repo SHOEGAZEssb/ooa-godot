@@ -16,6 +16,8 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
     private int _scrollTick;
     private byte _destination;
     private int _entranceFacing = 1;
+    private byte _queuedClash;
+    private byte _queuedClashAngle;
 
     /// <summary>The room whose local coordinates are current until the scroll completes.</summary>
     public byte Room { get; private set; } = initialRoom;
@@ -52,13 +54,38 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
         _ => (null, null),
     };
 
-    public DarknutContact? ApplyEnemyContact(DarknutPatrol darknut)
+    public DarknutContact? ApplyEnemyContact(DarknutPatrol darknut, SwordImpact outgoing = SwordImpact.None)
     {
         if (Scrolling is not null || Pit.Phase != PitPhase.None || !Vitality.CanBeHit ||
-            darknut.ContactWith(Position) is not { } hit)
+            darknut.ContactWith(Position, outgoing) is not { } hit)
             return null;
 
         return Vitality.QueueHit(hit) ? hit.Source : null;
+    }
+
+    public SwordImpact ResolveSword(LinkSwordArtwork artwork, DarknutPatrol darknut)
+    {
+        if (!Sword.Active || Scrolling is not null || Pit.Phase != PitPhase.None)
+            return SwordImpact.None;
+
+        var impact = darknut.ReceiveSword(artwork.BladeAt(Position, Facing, Sword.Phase), Position,
+            out var recoilTicks, out var recoilAngle);
+        if (recoilTicks != 0)
+        {
+            _queuedClash = recoilTicks;
+            _queuedClashAngle = recoilAngle;
+        }
+
+        return impact;
+    }
+
+    public void UpdateWeapon()
+    {
+        if (_queuedClash != 0)
+        {
+            Vitality.ApplyWeaponRecoil(_queuedClashAngle, _queuedClash);
+            _queuedClash = 0;
+        }
     }
 
     /// <summary>Advance one simulation tick. Scroll consumes ticks rather than the held input.</summary>
@@ -68,7 +95,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
         ControlsLocked = _scroll is not null || Pit.Phase != PitPhase.None;
         OnStairs = false;
         Vitality.BeginTick(applyQueuedDamage: !ControlsLocked);
-        var canSwing = !ControlsLocked && Vitality.Knockback == 0 && Vitality.Health > 0;
+        var canSwing = !ControlsLocked && (Vitality.Knockback == 0 || Sword.Active) && Vitality.Health > 0;
         if (Sword.Tick(swordHeld, canSwing))
             Facing = LinkWalkPose.FacingFromAngle(Facing, PoseAngle);
         if (_scroll is { } direction)
@@ -81,6 +108,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
                 _scroll = null;
                 CompletedCrossings++;
                 _entranceFacing = Facing;
+                _queuedClash = 0;
                 Pit.RememberEntrance(Position);
             }
 

@@ -28,6 +28,12 @@ public sealed class LinkVitality
         return true;
     }
 
+    public void ApplyWeaponRecoil(byte direction, byte ticks)
+    {
+        Knockback = Math.Max(Knockback, ticks);
+        KnockbackAngle = direction;
+    }
+
     public void BeginTick(bool applyQueuedDamage = true)
     {
         if (applyQueuedDamage && PendingDamage != 0)
