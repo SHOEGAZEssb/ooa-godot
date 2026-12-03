@@ -8,12 +8,13 @@ public sealed class FlyingMotion
     private const int Angles = 32;
     private const int ProbeBytes = 64;
     private readonly byte[] _tables;
+    internal ReadOnlySpan<byte> ContactAngles => _tables.AsSpan(6 + ProbeBytes + 4 * Angles * 4, 64);
 
     private FlyingMotion(byte[] tables) => _tables = tables;
 
     public static FlyingMotion Read(Stream source, Game game)
     {
-        var data = new byte[6 + ProbeBytes + 4 * Angles * 4];
+        var data = new byte[6 + ProbeBytes + 4 * Angles * 4 + 64];
         try
         {
             source.ReadExactly(data);
@@ -24,7 +25,7 @@ public sealed class FlyingMotion
         }
 
         if (source.ReadByte() != -1 || !data.AsSpan(0, 4).SequenceEqual("ORFL"u8) ||
-            data[4] != 1 || data[5] != (byte)game)
+            data[4] != 2 || data[5] != (byte)game)
             throw new InvalidDataException("Invalid flying actor table header.");
         return new FlyingMotion(data);
     }

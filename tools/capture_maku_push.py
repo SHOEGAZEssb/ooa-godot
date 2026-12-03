@@ -249,13 +249,46 @@ def capture(rom, symbols, room=9, verify_reward_route=False):
             positions = [(memory[1, slot+13], memory[1, slot+11]) for slot in slots]
             if positions != [(0x88, 0x48), (0x18, 0x28), (0x48, 0x68)]:
                 raise RuntimeError(f"Native Keese placement changed: {positions}.")
+            snapshot = BytesIO()
+            emulator.save_state(snapshot)
+            for x, name, digest in (
+                    (0x90, "hit", "5f97941797306d4868ae201dd7b6ca40611a38e382fa38fa0d481f190b844f35"),
+                    (0x94, "miss", "d502bfcbf1f27d95b5d2e889895ac3b80085e2ee60347ff8a464318c2234bad9")):
+                snapshot.seek(0)
+                emulator.load_state(snapshot)
+                control(0, 0)
+                for other in slots[1:]:
+                    memory[1, other] = 0
+                write("wNumEnemies", 1)
+                memory[1, LINK+10:LINK+14] = [0x80, 0x48, 0x80, x]
+                set_link("direction", 3)
+                set_link("health", 1)
+                set_link("collisionType", 0x80)
+                contact = bytearray()
+                for tick in range(18):
+                    control(tick, 0)
+                    run(("checkEnemyAndPartCollisionsIfTextInactive", 0))
+                    link = bytes(memory[1, LINK:LINK+0x40])
+                    contact.extend(link[10:14] + bytes((read("wLinkHealth"), link[0x25])) + link[0x2b:0x2e])
+                if sha256(contact).hexdigest() != digest:
+                    raise RuntimeError(f"Native Keese {name} contact trace changed: {sha256(contact).hexdigest()}.")
+                print("Native Keese contact", name, "SHA-256:", digest)
+            snapshot.seek(0)
+            emulator.load_state(snapshot)
             artwork, trace = [], bytearray()
+            hit = None
+            bank, address = labels["applyDamageToLink@damageTypeTable"]
+            response = bytes(memory[bank, address + 5:address + 7])
             for tick in range(650):
                 control(tick & 255, 0)
                 trace.extend((memory[0xff94], memory[0xff95]))
                 for slot in slots:
                     trace.extend(memory[1, slot+10:slot+14])
                     trace.extend(memory[1, slot+i] for i in (4, 6, 9, 0x1e, 0x20))
+                if tick == 0:
+                    hit = bytes(memory[1, slots[0]+0x26:slots[0]+0x29]) + response
+                    if hit != bytes((4, 6, 0xfc, 0x22, 0x0f)):
+                        raise RuntimeError(f"Native Keese contact rule differed: {hit.hex()}.")
                 if tick in (0, 32):
                     visibility = [memory[1, slot+0x1a] for slot in slots[1:]]
                     for slot in slots[1:]:
@@ -265,7 +298,7 @@ def capture(rom, symbols, room=9, verify_reward_route=False):
                         memory[1, slot+0x1a] = previous
             print("Native Keese trace SHA-256:", sha256(trace).hexdigest())
             print("Native Keese art SHA-256:", sha256(b"".join(artwork)).hexdigest())
-            return b"ORKE" + bytes((1, 4, room)) + b"".join(artwork) + trace
+            return b"ORKE" + bytes((2, 4, room)) + hit + b"".join(artwork) + trace
 
         if room == 0x0c:
             indices = (0x47, 0x37, 7)

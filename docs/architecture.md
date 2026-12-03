@@ -227,8 +227,13 @@ drives their shuffled placement and flight in slot order. The exact RNG
 primitive is also used by the Darknut. Tests compare all three actors
 over 650 updates: seeded admission, 8.8 coordinates, flight angle,
 timers, rest/deceleration, boundary reflection, and sprite poses.
-The preview uses a known seed and does not yet resolve Keese contact,
-combat, or the west key door.
+The preview uses a known seed. Keese contact uses the imported body
+dimensions and damage response, half-open hitboxes and angle selection
+shared with the Darknut, and the same Link vitality and recoil. An
+18-update hit and an 18-update boundary miss match the original.
+The contact replay places Link beside an admitted Keese to isolate the
+hit; it is not an alternate map entrance. Sword hits, actual death
+handling, and the west key door remain separate.
 
 
 ## Dry side-view movement

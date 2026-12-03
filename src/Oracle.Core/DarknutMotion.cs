@@ -27,26 +27,14 @@ internal sealed class DarknutMotion(byte[] tables)
         (tables[Guard + facing * 4 + (incoming >> 3)] & (1 << (incoming & 7))) != 0;
 
     internal byte DamageFromSword(SwordBlade blade, WalkingPosition position) =>
-        Overlaps(position, blade.Center, tables[Contact + 20] + blade.RadiusY, tables[Contact + 21] + blade.RadiusX)
+        ContactGeometry.Overlaps(position, blade.Center, tables[Contact + 20] + blade.RadiusY, tables[Contact + 21] + blade.RadiusX)
             ? blade.Damage : (byte)0;
 
 
     internal int Animation(int angle) => tables[AnimationAngles + angle];
 
     internal int AngleToward(WalkingPosition position, WalkingPosition target)
-    {
-        var y = (target.Y >> 8) - (position.Y >> 8);
-        var x = (target.X >> 8) - (position.X >> 8);
-        var ay = Math.Abs(y);
-        var ax = Math.Abs(x);
-        var octant = (y > 0 ? 4 : 0) | (x > 0 ? 2 : 0) | (ax < ay ? 1 : 0);
-        var minor = Math.Min(ax, ay);
-        var increment = Math.Max(ax, ay) / 8 * 2;
-        var index = 0;
-        while (index < 4 && increment * (index + 1) < minor)
-            index++;
-        return tables[TargetAngles + octant * 8 + index];
-    }
+        => ContactGeometry.AngleToward(position, target, tables.AsSpan(TargetAngles, 64));
 
     internal int Walls(WalkingPosition position, int angle, ReadOnlySpan<byte> collision, bool recoiling = false)
     {
@@ -85,12 +73,12 @@ internal sealed class DarknutMotion(byte[] tables)
     internal LinkHit? ContactHit(WalkingPosition body, int angle, int frame, WalkingPosition link, SwordImpact outgoing)
     {
         const int linkRadius = 6;
-        if ((outgoing & SwordImpact.Hit) == 0 && Overlaps(body, link, tables[Contact + 20] + linkRadius, tables[Contact + 21] + linkRadius))
-            return CreateHit(body, link, tables[Contact + 22], DarknutContact.Body);
+        if ((outgoing & SwordImpact.Hit) == 0 && ContactGeometry.Overlaps(body, link, tables[Contact + 20] + linkRadius, tables[Contact + 21] + linkRadius))
+            return CreateHit(body, link, tables[Contact + 22], EnemyContact.Body);
 
         var sword = SwordAt(body, angle, frame);
-        if ((outgoing & SwordImpact.Clash) == 0 && Overlaps(sword.Center, link, sword.Y + linkRadius, sword.X + linkRadius))
-            return CreateHit(sword.Center, link, tables[Contact + 23], DarknutContact.Sword);
+        if ((outgoing & SwordImpact.Clash) == 0 && ContactGeometry.Overlaps(sword.Center, link, sword.Y + linkRadius, sword.X + linkRadius))
+            return CreateHit(sword.Center, link, tables[Contact + 23], EnemyContact.Sword);
 
         return null;
     }
@@ -109,17 +97,12 @@ internal sealed class DarknutMotion(byte[] tables)
     internal int? ClashAngle(WalkingPosition position, int angle, int frame, WalkingPosition link, SwordBlade blade)
     {
         var sword = SwordAt(position, angle, frame);
-        return Overlaps(sword.Center, blade.Center, sword.Y + blade.RadiusY, sword.X + blade.RadiusX)
+        return ContactGeometry.Overlaps(sword.Center, blade.Center, sword.Y + blade.RadiusY, sword.X + blade.RadiusX)
             ? AngleToward(sword.Center, link) : null;
     }
 
-    private LinkHit CreateHit(WalkingPosition attacker, WalkingPosition link, byte damage, DarknutContact contact)
+    private LinkHit CreateHit(WalkingPosition attacker, WalkingPosition link, byte damage, EnemyContact contact)
         => new(damage, (byte)AngleToward(attacker, link), tables[Contact + 24], tables[Contact + 25], contact);
-
-    private static bool Overlaps(WalkingPosition source, WalkingPosition target, int radiusY, int radiusX)
-        // The native unsigned compare accepts -radius and rejects +radius.
-        => unchecked((byte)((target.Y >> 8) - (source.Y >> 8) + radiusY)) < radiusY * 2 &&
-           unchecked((byte)((target.X >> 8) - (source.X >> 8) + radiusX)) < radiusX * 2;
 
     internal (WalkingPosition Position, bool Moved) Move(WalkingPosition position, int angle, bool chasing,
         ReadOnlySpan<byte> collision, bool recoiling = false)

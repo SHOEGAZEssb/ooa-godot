@@ -1,10 +1,10 @@
 namespace Oracle.Core;
 
-public enum DarknutContact : byte { Body, Sword }
+public enum EnemyContact : byte { Body, Sword }
 
 /// <summary>Values queued by the enemy/body or sword collision pass after movement.</summary>
 public readonly record struct LinkHit(byte RawDamage, byte Direction, byte Invulnerability,
-    byte Knockback, DarknutContact Source);
+    byte Knockback, EnemyContact Source);
 
 /// <summary>Health, queued collision damage, and Link's protection and knockback clocks.</summary>
 public sealed class LinkVitality
@@ -53,6 +53,14 @@ public sealed class LinkVitality
             return position;
         Knockback--;
         return walking.StepKnockback(position, KnockbackAngle, adjacentWalls).Position;
+    }
+
+    /// <summary>Advance recoil and clamp Link within the active room.</summary>
+    public WalkingPosition ApplyRoomKnockback(Game game, byte room, bool large, bool outdoors,
+        GroundWalking walking, WalkingPosition position, byte adjacentWalls)
+    {
+        var pushed = ApplyKnockback(walking, position, adjacentWalls);
+        return RoomBoundary.Check(game, room, large, outdoors, pushed, 0xff, delay: 0, knockback: true).Position;
     }
 
     internal void TakePitDamage()

@@ -43,6 +43,37 @@ internal static class KeeseChecks
             }
             Require(random.State == (expected[0] | expected[1] << 8), $"Keese RNG differs at tick {tick}.");
         }
+        CheckContact(0x9080, "5f97941797306d4868ae201dd7b6ca40611a38e382fa38fa0d481f190b844f35");
+        CheckContact(0x9480, "d502bfcbf1f27d95b5d2e889895ac3b80085e2ee60347ff8a464318c2234bad9");
+
+        void CheckContact(ushort startX, string digest)
+        {
+            using var bytes = new MemoryStream();
+            using var trace = new BinaryWriter(bytes);
+            using var walkPack = Open("ages.orwk");
+            var walking = GroundWalking.Read(walkPack, Game.Ages);
+            var position = new WalkingPosition(startX, 0x4880);
+            var vitality = new LinkVitality();
+            var encounter = new KeeseFlock(motion, room, new OracleRandom(0x715a), ScreenEdge.Up, rule);
+            encounter.Tick();
+            for (var tick = 0; tick < 18; tick++)
+            {
+                vitality.BeginTick();
+                if (vitality.Knockback != 0)
+                    position = vitality.ApplyRoomKnockback(Game.Ages, 0x0a, large: true, outdoors: false,
+                        walking, position, walking.ScanWalls(position, room.Tiles));
+                encounter.Tick();
+                encounter.TryContact(proof.Contact, vitality, position);
+                trace.Write(position.Y);
+                trace.Write(position.X);
+                trace.Write((byte)vitality.Health);
+                trace.Write(vitality.PendingDamage);
+                trace.Write((byte)vitality.Invulnerability);
+                trace.Write(vitality.KnockbackAngle);
+                trace.Write((byte)vitality.Knockback);
+            }
+            Require(Hash(bytes.ToArray()) == digest, $"Keese contact trace differs for x={startX:x4}.");
+        }
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
     }
 

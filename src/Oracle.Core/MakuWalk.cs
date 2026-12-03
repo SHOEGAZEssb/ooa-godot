@@ -6,7 +6,8 @@ public enum MakuWarpPhase : byte { Walking, Leaving, Entering, Scrolling }
 public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCollision lynna,
     RoomTerrain? townTerrain = null, IReadOnlyDictionary<byte, RoomCollision>? road = null, RoomTerrain? northStairs = null,
     bool past = false, DungeonFloor? floor = null, IReadOnlyDictionary<byte, (RoomTerrain Terrain, BlockShutterRule Rule)>? shutters = null,
-    IReadOnlyDictionary<byte, RandomEnemyRule>? flyingEnemies = null, FlyingMotion? flight = null, ushort seed = 0x715a)
+    IReadOnlyDictionary<byte, RandomEnemyRule>? flyingEnemies = null, FlyingMotion? flight = null, ushort seed = 0x715a,
+    BodyContact? flyingContact = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -35,6 +36,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private int _scrollTick;
 
     private readonly OracleRandom _enemyRandom = new(seed);
+    public LinkVitality Vitality { get; } = new();
     public BlockShutter? Shutter { get; private set; }
     public KeeseFlock? FlyingEnemies { get; private set; }
     public bool IsPast { get; } = past;
@@ -60,6 +62,12 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     /// <summary>Advance one gameplay frame, with automatic input during native warp movement.</summary>
     public void Tick(DPad input)
     {
+        Vitality.BeginTick(applyQueuedDamage: Phase == MakuWarpPhase.Walking);
+        if (Vitality.Health == 0)
+        {
+            Angle = 0xff;
+            return;
+        }
         if (Phase == MakuWarpPhase.Scrolling)
         {
             AdvanceScroll();
@@ -71,14 +79,26 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             return;
         }
 
+        var previousFacing = Facing;
         Angle = walking.AngleFor(input);
         Facing = (byte)LinkWalkPose.FacingFromAngle(Facing, Angle);
         if (InDungeon)
         {
             var roomCollision = road![Room];
             var roadTerrain = Room == PathTopRoom ? northStairs : null;
-            ScreenEdge? request;
-            if (Shutter is { } shutter)
+            ScreenEdge? request = null;
+            var recoiling = false;
+            if (Vitality.Knockback > 0)
+            {
+                AdjacentWalls = walking.ScanWalls(Position, roomCollision.Tiles);
+                Position = Vitality.ApplyRoomKnockback(Game.Ages, Room, large: true, outdoors: false,
+                    walking, Position, AdjacentWalls);
+                recoiling = Vitality.Knockback != 0;
+            }
+
+            if (recoiling)
+                (Angle, Facing) = (0xff, previousFacing);
+            else if (Shutter is { } shutter)
             {
                 shutter.Tick(input);
                 Position = shutter.Movement.Position;
@@ -95,7 +115,12 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 Position = step.Position;
                 request = step.Request;
             }
-            FlyingEnemies?.Tick();
+            if (FlyingEnemies is { } flock)
+            {
+                flock.Tick();
+                if (flyingContact is { } profile)
+                    flock.TryContact(profile, Vitality, Position);
+            }
             Camera = FollowPathCamera();
             ClearDoorSuppression();
             if (roadTerrain is not null && NorthDoorAccepts(Position, _enteredDoor == NorthDoor))
@@ -153,6 +178,13 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             else if (!IsPast && (Room, edge.Request) == (TownRoom, ScreenEdge.Up))
                 BeginWarp(new(TreeRoom, 0, new(0x5000, 0x8000)));
         }
+    }
+
+    public void SetPreviewPosition(WalkingPosition position, byte facing)
+    {
+        Position = position;
+        Facing = facing;
+        Camera = InDungeon ? RoomCamera.CenterAt(position, MakuPathWalk.Width, MakuPathWalk.Height) : default;
     }
 
     /// <summary>Native single-tile warp probe for Lynna City's partially solid left doorway.</summary>

@@ -54,7 +54,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
         _ => (null, null),
     };
 
-    public DarknutContact? ApplyEnemyContact(DarknutPatrol darknut, SwordImpact outgoing = SwordImpact.None)
+    public EnemyContact? ApplyEnemyContact(DarknutPatrol darknut, SwordImpact outgoing = SwordImpact.None)
     {
         if (Scrolling is not null || Pit.ControlsLocked || !Vitality.CanBeHit ||
             darknut.ContactWith(Position, outgoing) is not { } hit)
@@ -133,9 +133,8 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
         AdjacentWalls = walking.ScanWalls(Position, collision);
         if (Vitality.Knockback > 0)
         {
-            var pushed = Vitality.ApplyKnockback(walking, Position, AdjacentWalls);
-            Position = RoomBoundary.Check(Game.Seasons, Room, large: false, outdoors: true,
-                pushed, 0xff, delay: 0, knockback: true).Position;
+            Position = Vitality.ApplyRoomKnockback(Game.Seasons, Room, large: false, outdoors: true,
+                walking, Position, AdjacentWalls);
             if (Vitality.Knockback != 0)
             {
                 ControlsLocked = true;

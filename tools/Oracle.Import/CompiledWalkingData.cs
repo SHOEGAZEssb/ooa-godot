@@ -38,12 +38,13 @@ internal static class CompiledWalkingData
     {
         using var pack = new MemoryStream();
         pack.Write("ORFL"u8);
-        pack.WriteByte(1);
+        pack.WriteByte(2);
         pack.WriteByte((byte)game);
         // Shared side-view enemy shape, used by native flying boundary reflection.
         pack.Write(rom.AsSpan(0x3425e, 64));
         foreach (var speed in new byte[] { 5, 10, 20, 30 })
             WriteOffsets(pack, rom, speed);
+        pack.Write(rom.AsSpan(game == Game.Ages ? 0x1f05 : 0x1ec3, 64));
         return pack.ToArray();
     }
 

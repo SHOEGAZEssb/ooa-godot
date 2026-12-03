@@ -136,7 +136,8 @@ public partial class LayoutView : Node2D
                 return;
             }
 
-            var makuReplay = args.Contains("--check-maku-keese") ? MakuReplay.PastKeese
+            var makuReplay = args.Contains("--check-maku-keese-contact") ? MakuReplay.PastKeeseContact
+                : args.Contains("--check-maku-keese") ? MakuReplay.PastKeese
                 : args.Contains("--check-maku-past-shutter") ? MakuReplay.PastShutter
                 : args.Contains("--check-maku-past-interior") ? MakuReplay.PastInterior
                 : args.Contains("--check-maku-past-road") ? MakuReplay.PastDoorway
@@ -147,7 +148,7 @@ public partial class LayoutView : Node2D
                 : args.Contains("--check-maku-doorway") ? MakuReplay.Doorway
                 : args.Contains("--check-maku-crossing") ? MakuReplay.Tree
                 : MakuReplay.None;
-            var pastRoad = makuReplay is MakuReplay.PastDoorway or MakuReplay.PastInterior or MakuReplay.PastShutter or MakuReplay.PastKeese || args.Contains("--maku-past-road");
+            var pastRoad = makuReplay is MakuReplay.PastDoorway or MakuReplay.PastInterior or MakuReplay.PastShutter or MakuReplay.PastKeese or MakuReplay.PastKeeseContact || args.Contains("--maku-past-road");
             if (makuReplay != MakuReplay.None || args.Contains("--maku-crossing") || pastRoad)
             {
                 if (_game != Game.Ages)
@@ -212,7 +213,7 @@ public partial class LayoutView : Node2D
                 using var titleBytes = OpenPack(pastRoad ? "ages-maku-past-title" : "ages-maku-title", "ordg");
                 var walk = new MakuWalk(GroundWalking.Read(walking, _game), treeCollision,
                     LoadCollision(lynna), LoadTerrain(lynna), road, northStairs, past: pastRoad, floor: catalog.MakuRoadFloor(pastRoad),
-                    shutters: shutters, flyingEnemies: flyingEnemies, flight: flight);
+                    shutters: shutters, flyingEnemies: flyingEnemies, flight: flight, flyingContact: keese?.Contact);
                 var title = NativeTextbox.Read(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese);
