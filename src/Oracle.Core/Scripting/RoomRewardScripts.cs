@@ -27,6 +27,15 @@ public sealed class RoomRewardScripts
         => _actors.Any(actor => actor.PersistentTile(flags) is { } tile &&
             _tiles.ChangedTiles.TryGetValue(actor.Tile, out var current) && current == tile);
 
+    internal byte? PersistentTileAt(byte index, byte flags)
+    {
+        foreach (var actor in _actors)
+            if (actor.Tile == index && actor.PersistentTile(flags) is { } tile &&
+                _tiles.ChangedTiles.TryGetValue(index, out var current) && current == tile)
+                return tile;
+        return null;
+    }
+
     public IEnumerable<RoomPuff> Puffs
     {
         get

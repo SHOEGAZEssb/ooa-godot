@@ -44,14 +44,18 @@ public partial class LogicalRoomWalkPreview : Node2D
 
 
     internal void Initialize(Game game, LogicalRoomVisual initial, Func<LayoutAddress, LogicalRoomVisual?> admit,
-        GroundWalking walking, OverworldEdges edges, WarpCatalog warps, LinkWalkSprite link, byte? spawnTile)
+        GroundWalking walking, OverworldEdges edges, WarpCatalog warps, LinkWalkSprite link, byte? spawnTile,
+        Func<LayoutAddress, LogicalRoomVisual?>? admitSideView = null)
     {
-        (_game, _admit) = (game, admit);
+        _game = game;
+        _admit = address => admit(address) ?? admitSideView?.Invoke(address);
         Bind(ItemA, Key.Z, JoyButton.A);
         Bind(ItemB, Key.X, JoyButton.B);
         var position = spawnTile is byte tile ? PositionAt(initial, tile) : FindStart(initial);
         _walk = new(walking, edges, warps, address => admit(address)?.Ground, initial.Ground, position);
         _walk.EnableGroundEffects();
+        if (admitSideView is not null)
+            _walk.EnableSideViewStairs(address => admitSideView(address)?.Ground);
         _pitPoses = Enumerable.Range(0, 3).Select(frame =>
         {
             using var image = Image.CreateFromData(LinkWalkSprite.Size, LinkWalkSprite.Size, false, Image.Format.Rgba8, link.RenderFallRgba(frame));
@@ -264,6 +268,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         var health = _walk.Vitality.Health;
         var incoming = _walk.Scrolling;
         var enteringDoorway = _walk.DoorwayActive;
+        var wasSideView = _walk.InSideView;
+        var wasEnteringSideView = _walk.EnteringSideView;
         var priorPit = _walk.Pit?.Phase;
         var block = _walk.MovingBlock;
         var flags = _walk.RoomFlags;
@@ -295,7 +301,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_SCRIPT_FLAGS {_game} {room} flags={_walk.RoomFlags:x2}");
         if (!puffWasVisible && _walk.RewardPuffs.Any())
             GD.Print($"LOGICAL_ROOM_REVEAL_PUFF {_game} {room}");
-        if (!revealWasVisible && _walk.PersistentRevealVisible)
+        if (room == _walk.Room.Address && !revealWasVisible && _walk.PersistentRevealVisible)
             GD.Print($"LOGICAL_ROOM_PERSISTENT_REVEAL {_game} {room}");
         if (_walk.FloorTriggerTarget == FloorBlockTriggerTarget.EnemyShutter && !gatesWereOpen && _walk.EnemyGates?.AllPassable == true)
             GD.Print($"LOGICAL_ROOM_BLOCK_GATE_OPEN {_game} {room}");
@@ -319,6 +325,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_SWORD_HIT {_game} {room}");
         if (_walk.Enemies?.EnemyCount is int after && count is int before && after < before && room == _walk.Room.Address)
             GD.Print($"LOGICAL_ROOM_ENEMY_DEFEATED {_game} {room} count={after}");
+        if (!wasEnteringSideView && _walk.EnteringSideView)
+            GD.Print($"LOGICAL_ROOM_STAIRS_DESCENT {_game} {room}");
         if (!enteringDoorway && _walk.DoorwayActive)
             GD.Print($"LOGICAL_ROOM_DOORWAY {_game} {room} to {_walk.Destination}");
         if (enteringDoorway && !_walk.DoorwayActive)
@@ -338,7 +346,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_ARRIVED {_game} {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
             if (alreadyScrolling && _walk.LargeScrollFrame is { IsComplete: true } landing)
                 _camera = landing.Camera;
-            else if (enteringDoorway && _admit(_walk.Room.Address) is { } entered)
+            else if ((enteringDoorway || wasSideView != _walk.InSideView) && _admit(_walk.Room.Address) is { } entered)
                 _camera = RoomCamera.CenterAt(_walk.Position, entered.Background.GetWidth(), entered.Background.GetHeight());
         }
         if (_walk.TileRevision != _tileRevision || room != _walk.Room.Address)
@@ -361,7 +369,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_MOVE_OK {_game} {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
         }
 
-        if (_walk.Pit?.Phase == PitPhase.Recovering)
+        if (!_walk.InSideView && _walk.Pit?.Phase == PitPhase.Recovering)
             _pose.Reset(_walk.Facing);
         else
             _pose.Tick(_walk.PoseAngle, alreadyScrolling || _walk.Pit?.ControlsLocked == true, buttons, _walk.AdjacentWalls);
@@ -471,10 +479,10 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.Sword.Active && _swordPoses is { } swords ? swords[_walk.Facing, _walk.Sword.Phase]
                 : _link[_pose.Direction, _pose.Frame];
         var (x, y) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
-        var position = new Vector2(x, y);
-        if (_walk.Pit is { Phase: PitPhase.Falling } falling)
+        var position = new Vector2(x, _walk.LeavingSideView && y >= 0xf0 ? y - 256 : y);
+        if (!_walk.InSideView && _walk.Pit is { Phase: PitPhase.Falling } falling)
             DrawClipped(_pitPoses[falling.FallFrame], sourceOrigin + position - camera - sprite.GetSize() / 2);
-        else if (_walk.Pit?.Phase != PitPhase.Hidden)
+        else if (_walk.InSideView || _walk.Pit?.Phase != PitPhase.Hidden)
             DrawClipped(sprite, sourceOrigin + position - camera - sprite.GetSize() / 2);
         DrawGels(aboveLink: true);
         if (_walk.Chest is { DisplayPosition: { } held } chest &&
@@ -499,6 +507,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
+            : _walk.InSideView ? "Arrow keys / D-pad • Side-view ladders"
             : _walk.FloorTriggerTarget == FloorBlockTriggerTarget.RoomScript
                 ? (_walk.PersistentRevealVisible ? "Stairs revealed" : "Push the block to reveal the stairs")
             : _walk.FloorTriggerTarget == FloorBlockTriggerTarget.EnemyShutter

@@ -118,8 +118,11 @@ The room script pack indexes programs by original interaction and subtype.
 The common interpreter runs the native staircase script: wait on admission,
 await zero enemies, set the persistent room bit, spawn the puff, then write
 the metatile. Both the story stair adapter and generic room use those
-opcodes. The generic walker can reveal and restore the tile; its separate
-side-view transition is not connected here.
+opcodes. The generic walker can reveal and restore the tile, descend
+into the side-view chamber, and climb back out using the reciprocal
+native warp. On the way back the floor block reloads, the stair stays
+revealed and the entered-warp latch prevents immediate re-entry.
+The treasure and dialogue are still hosted by the story route.
 
 The logical room walker uses the same ordinary small-key door controller as
 the story route. It discovers Ages lock and entry-shutter placements from the

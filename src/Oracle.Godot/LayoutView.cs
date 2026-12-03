@@ -791,7 +791,7 @@ public partial class LayoutView : Node2D
                             ?? throw new InvalidOperationException("The selected room is unsupported or lacks its native atlas and property packs.");
                         var play = new LogicalRoomWalkPreview { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                         play.Initialize(_game, initial, assets.Admit, GroundWalking.Read(walk, _game),
-                            OverworldEdges.Read(edges, _game), WarpCatalog.Read(warps, _game), LinkWalkSprite.Read(link, _game), spawnTile);
+                            OverworldEdges.Read(edges, _game), WarpCatalog.Read(warps, _game), LinkWalkSprite.Read(link, _game), spawnTile, assets.AdmitSideView);
                         using var dungeonFloors = TryOpenPack(gameName, "ordl");
                         if (dungeonFloors is not null)
                             play.EnableDungeonFloors(DungeonLayoutCatalog.Read(dungeonFloors, _game));

@@ -527,6 +527,19 @@ python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.G
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --bulk-atlas
 ```
 
+The connected stair preview also needs the native side-view atlas and property
+pack. Capture its currently verified tileset and start the source room with
+actors (the room script produces the stair):
+
+```bash
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0605
+/path/to/godot --path src/Oracle.Godot -- --game=ages --logical-room=0409 --play-room --room-actors --spawn-tile=29
+```
+
+This preview supports the descent and reciprocal ladder exit. The bulk
+base atlas currently excludes side-view variants; additional side-view
+graphics may need distinct signatures before bulk capture.
+
 This covers 2,096 Ages and 7,072 Seasons base room variants admitted by
 the top-down preview. Generated packs stay local. The loader still
 defers side-view layouts, unsupported underwater scenes, and dynamic

@@ -5,6 +5,7 @@ public sealed record LogicalRoomGround(LayoutAddress Address, TilesetFields Tile
 {
     public bool Large => Address.Group >= 4;
     public bool Outdoors => (Tileset.Flags & 1) != 0;
+    public bool SideView => (Tileset.Flags & 0x20) != 0;
     public byte DungeonIndex { get; init; } = 0xff;
 }
 
@@ -17,6 +18,13 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private sealed record DoorVisit(RoomTileState Tiles, SmallKeyDoors? Keys, EnemyGateShutters? Gates, bool PartialCount);
     private bool _partialEnemyCount;
     private WalkingPosition _checkpoint = start;
+    private sealed record SideEntry(LogicalRoomGround Source, LogicalRoomGround Destination, SideViewStairLink Link);
+    private SideEntry? _sideEntry;
+    private SideViewVisit? _sideVisit;
+    private Func<LayoutAddress, LogicalRoomGround?>? _admitSideView;
+    private byte? _enteredSideStair;
+    private int _sideHandoffUpdates;
+
     private sealed record EdgeDeparture(LogicalRoomGround Destination, DirectRoomLanding Landing, WalkingPosition Start);
     private EdgeDeparture? _edgeDeparture;
     private int _edgeDepartureTick;
@@ -59,6 +67,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public ScreenEdge? Scrolling => _transition?.Direction;
     public LayoutAddress? Destination => _transition?.Destination.Address ?? _doorwayTarget?.Address ?? _edgeDeparture?.Destination.Address;
     public bool DoorwayActive => _doorway is not null || _edgeDeparture is not null;
+    public bool EnteringSideView => _sideEntry is not null && _sideVisit is null;
+    public bool InSideView => _sideVisit is not null;
+    public bool LeavingSideView => _sideVisit?.Departing == true;
     public SmallRoomScrollFrame ScrollFrame { get; private set; }
     public DungeonScrollFrame? LargeScrollFrame { get; private set; }
 
@@ -174,6 +185,10 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         _enteredWarpTile = (byte)RoomTerrain.TileAt(Position, yOffset: 4);
     }
 
+    /// <summary>Admit correctly composed side-view rooms for supported reciprocal stair warps.</summary>
+    public void EnableSideViewStairs(Func<LayoutAddress, LogicalRoomGround?> admission)
+        => _admitSideView = admission;
+
     /// <summary>Bind the rewards supplied by each room's imported native scripts.</summary>
     public void EnableRewards(Func<LogicalRoomGround, RoomTileState, RoomRewardScripts> factory)
     {
@@ -281,12 +296,19 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         var held = (byte)((byte)buttons | (byte)items | (directSword == true ? 1 : 0));
         var newButtons = (held & ~_previousButtons) != 0;
         _previousButtons = held;
-        ControlsLocked = _transition is not null || DoorwayActive || Pit?.ControlsLocked == true;
+        ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
+            !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         var frame = _frame++;
         var aHeld = (items & ItemButtons.A) != 0;
         var aPressed = aHeld && !_aHeld;
         _aHeld = aHeld;
+        if (_sideEntry is not null)
+        {
+            TickSideView(buttons);
+            return;
+        }
+
         // The text host reports closure after advancing the original textbox.
         if (Chest is { BlocksControl: true } activeChest)
         {
@@ -437,7 +459,68 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             TickKeyDoors(Position, 0xff);
         }
         if (_transition is null && !DoorwayActive)
+        {
             TickEnemies(frame, newButtons, requestedAngle);
+            TryStartSideViewStair();
+        }
+    }
+
+    private void TryStartSideViewStair()
+    {
+        if (Pit?.ControlsLocked == true || Vitality.Knockback != 0 || _admitSideView is not { } admission ||
+            _warpSurfaces is not { } surfaces || _warpGround?.Invoke(Room) is not { } ground)
+            return;
+        if (_enteredSideStair is { } landed)
+        {
+            if (StairAperture.IsOver(Position, landed))
+                return;
+            _enteredSideStair = null;
+        }
+        var tile = (byte)RoomTerrain.TileAt(Position, yOffset: 4);
+        if (!StairAperture.Accepts(Position, tile) || _rewards?.PersistentTileAt(tile, RoomFlags) is not { } metatile ||
+            SideViewStairLink.Find(warps, surfaces, Room.Address, tile, metatile, ground.CollisionIndex) is not { } link ||
+            admission(link.Destination) is not { SideView: true, Large: true } target)
+            return;
+        _sideEntry = new(Room, target, link);
+        _sideHandoffUpdates = 0;
+    }
+
+    private void TickSideView(DPad buttons)
+    {
+        var entry = _sideEntry!;
+        if (_sideVisit is null)
+        {
+            PoseAngle = 0xff;
+            if (++_sideHandoffUpdates != 2)
+                return;
+            _sideVisit = new(walking, entry.Destination, entry.Link);
+            Room = entry.Destination;
+            _tiles = new(Room.Collision);
+            _rewards = null;
+            _floorBlocks = null;
+            _floorTrigger = null;
+            _hasNativeFloorTrigger = false;
+            _partialEnemyCount = false;
+            (Enemies, KeyDoors, EnemyGates, Chest) = (null, null, null, null);
+        }
+        else if (_sideVisit.Tick(buttons) is { } landing)
+        {
+            _sideEntry = null;
+            _sideVisit = null;
+            Position = landing.Position;
+            Facing = landing.Facing;
+            PoseAngle = 0xff;
+            AdjacentWalls = 0;
+            _enteredSideStair = entry.Link.SourceTile;
+            Enter(entry.Source, ScreenEdge.Down);
+            RememberFloorEntrance();
+            return;
+        }
+
+        Position = _sideVisit.Position;
+        Facing = _sideVisit.Facing;
+        PoseAngle = _sideVisit.Angle;
+        AdjacentWalls = _sideVisit.Movement.Walls;
     }
 
     private void FinishScroll(Transition active, bool keepVramOrigin = false)
