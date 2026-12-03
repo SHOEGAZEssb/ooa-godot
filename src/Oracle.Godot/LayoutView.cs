@@ -45,9 +45,10 @@ public partial class LayoutView : Node2D
                 var crossing = new TempleCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 var walk = new TempleWalk(GroundWalking.Read(walkBytes, _game),
                     RoomCollision.Read(startBytes, _game, start), RoomCollision.Read(destinationBytes, _game, destination));
+                using var spriteBytes = OpenPack(gameName, "orlw");
                 var check = args.Contains("--check-temple-crossing");
                 crossing.Initialize(walk, LoadBackground(gameName, start), LoadBackground(gameName, destination),
-                    check || args.Contains("--replay-temple-crossing"), check);
+                    LinkWalkSprite.Read(spriteBytes), check || args.Contains("--replay-temple-crossing"), check);
                 AddChild(crossing);
                 return;
             }

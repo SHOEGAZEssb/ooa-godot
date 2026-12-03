@@ -2,9 +2,9 @@ using Oracle.Core;
 using System.Security.Cryptography;
 
 var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
-if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing")))
+if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk")))
 {
-    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing]");
+    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk]");
     return 2;
 }
 
@@ -53,6 +53,55 @@ var checks = new List<(string Name, Action Run)>
         Reject<ArgumentOutOfRangeException>(() => Parse(ages, Game.Ages).Get(new(6, 0)));
     }),
 };
+
+if (flags.Contains("--link-walk"))
+{
+    var capture = File.ReadAllBytes(Path.Combine(args[0], "seasons.orlw"));
+    checks.Add(("All 52 Seasons walking poses match native PPU pixels and transparency", () =>
+    {
+        using var stream = new MemoryStream(capture, writable: false);
+        var sprite = LinkWalkSprite.Read(stream);
+        Equal(13, sprite.FrameCount);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        for (var direction = 0; direction < 4; direction++)
+        for (var frame = 0; frame < sprite.FrameCount; frame++)
+            hash.AppendData(sprite.RenderRgba(direction, frame));
+        Equal("b51f8a22345f1717b27c27694baf30f7e96be31f46835fee91a9bc0e2ad0993d",
+            Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant());
+    }));
+    checks.Add(("Native facing, animation loops, stops and scroll freeze match over 181 ticks", () =>
+    {
+        using var stream = new MemoryStream(capture, writable: false);
+        var pose = new LinkWalkPose(LinkWalkSprite.Read(stream), direction: 1);
+        (byte? Angle, int Ticks)[] input =
+        [
+            (0xff, 3), (8, 86), (12, 4), (16, 7), (20, 6), (0xff, 2),
+            (24, 9), (28, 5), (0, 4), (4, 7), (null, 47), (0xff, 1),
+        ];
+        var actual = new List<byte>();
+        foreach (var (angle, ticks) in input)
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            pose.Tick(angle ?? 0xff, scrolling: !angle.HasValue);
+            actual.Add((byte)pose.Direction);
+            actual.Add((byte)pose.Frame);
+        }
+        Equal("9f2bca4a2d323469d2cc56a820a4377088ff10b77b772c3bd67475f68bc25a7b",
+            Convert.ToHexString(SHA256.HashData(actual.ToArray())).ToLowerInvariant());
+    }));
+    checks.Add(("Link walk rejects wrong identity, invalid OAM and malformed length", () =>
+    {
+        var wrongGame = (byte[])capture.Clone();
+        wrongGame[5] = (byte)Game.Ages;
+        var badOam = (byte[])capture.Clone();
+        badOam[19] = 0x80; // first hardware sprite points outside the captured tile range
+        foreach (var bytes in new[] { wrongGame, badOam, capture[..^1], [.. capture, (byte)0] })
+        {
+            using var stream = new MemoryStream(bytes, writable: false);
+            Reject<InvalidDataException>(() => LinkWalkSprite.Read(stream));
+        }
+    }));
+}
 
 if (flags.Contains("--entrances") || flags.Contains("--backgrounds"))
 {

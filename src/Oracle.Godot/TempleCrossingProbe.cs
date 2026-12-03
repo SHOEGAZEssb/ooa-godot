@@ -15,12 +15,25 @@ public partial class TempleCrossingProbe : Node2D
     private TempleWalk _walk = null!;
     private Texture2D _left = null!;
     private Texture2D _right = null!;
+    private LinkWalkPose _pose = null!;
+    private Texture2D[,] _poses = null!;
     private bool _replay;
     private bool _check;
     private int _ticks;
 
-    internal void Initialize(TempleWalk walk, Texture2D left, Texture2D right, bool replay, bool check)
-        => (_walk, _left, _right, _replay, _check) = (walk, left, right, replay, check);
+    internal void Initialize(TempleWalk walk, Texture2D left, Texture2D right, LinkWalkSprite sprite, bool replay, bool check)
+    {
+        (_walk, _left, _right, _replay, _check) = (walk, left, right, replay, check);
+        _pose = new LinkWalkPose(sprite, direction: 1);
+        _poses = new Texture2D[4, sprite.FrameCount];
+        for (var direction = 0; direction < 4; direction++)
+        for (var frame = 0; frame < sprite.FrameCount; frame++)
+        {
+            using var image = Image.CreateFromData(LinkWalkSprite.Size, LinkWalkSprite.Size,
+                false, Image.Format.Rgba8, sprite.RenderRgba(direction, frame));
+            _poses[direction, frame] = ImageTexture.CreateFromImage(image);
+        }
+    }
 
     public override void _PhysicsProcess(double delta)
     {
@@ -50,6 +63,7 @@ public partial class TempleCrossingProbe : Node2D
                 buttons |= button;
 
         var crossings = _walk.CompletedCrossings;
+        _pose.Tick(_walk.AngleFor(buttons), _walk.Scrolling is not null);
         _walk.Tick(buttons);
         if (_walk.CompletedCrossings != crossings)
             GD.Print($"TEMPLE_ARRIVAL room=$00{_walk.Room:x2} crossings={_walk.CompletedCrossings}");
@@ -58,14 +72,15 @@ public partial class TempleCrossingProbe : Node2D
         if (!_replay || _walk.CompletedCrossings != 2)
             return;
 
-        if (_ticks != 103 || _walk.Room != TempleWalk.WestRoom || _walk.Position != new WalkingPosition(0x9780, 0x3880))
+        if (_ticks != 103 || _walk.Room != TempleWalk.WestRoom || _walk.Position != new WalkingPosition(0x9780, 0x3880) ||
+            _pose.Direction != 3 || _pose.Frame != 2)
         {
-            GD.PushError("The round trip did not finish at the native arrival position.");
+            GD.PushError("The round trip did not finish at the expected arrival position and pose.");
             GetTree().Quit(1);
             return;
         }
 
-        GD.Print($"ROUND_TRIP_OK Seasons $0014 → $0015 → $0014 ticks={_ticks} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4}");
+        GD.Print($"ROUND_TRIP_OK Seasons $0014 → $0015 → $0014 ticks={_ticks} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4} link={_pose.Direction}:{_pose.Frame}");
         if (_check)
             GetTree().Quit();
     }
@@ -83,8 +98,11 @@ public partial class TempleCrossingProbe : Node2D
                 new Rect2(0, 0, scroll, height));
 
         var pixel = new Vector2(_walk.WorldX - scroll, _walk.Position.Y >> 8);
-        DrawCircle(pixel, 3, Colors.Black);
-        DrawCircle(pixel, 2, Colors.Gold);
+        var sprite = _poses[_pose.Direction, _pose.Frame];
+        var spriteRect = new Rect2(pixel - Vector2.One * LinkWalkSprite.Anchor, sprite.GetSize());
+        var visible = spriteRect.Intersection(new Rect2(0, 0, width, height));
+        if (visible.HasArea())
+            DrawTextureRectRegion(sprite, visible, new Rect2(visible.Position - spriteRect.Position, visible.Size));
 
         var label = _walk.Scrolling is { } direction ? $"Crossing {direction.ToString().ToLowerInvariant()}"
             : _walk.CompletedCrossings == 0 ? "Arrow keys / D-pad • cross the east edge"

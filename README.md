@@ -114,15 +114,16 @@ Forced transitions, water/ledge rules and scrolling remain separate work.
 
 ### Walk between the two spring Temple Remains rooms
 
-Regenerate the optional background/collision captures for the destination.
+Generate the background/collision captures and the Seasons Link walk pack.
 In the preview, hold right to leave Seasons room `$0014`, then hold left in
-`$0015` to return. Arrow keys and the controller D-pad are supported. The marker
-stands in for Link. Other exits, special terrain, actors and non-spring variants
-are not implemented here.
+`$0015` to return. Arrow keys and the controller D-pad are supported. The preview shows native ordinary Link idle and walk poses. Other exits,
+special terrain, pushing, items, other actors and non-spring variants are not
+implemented here.
 
 ```sh
+python3 tools/capture_link_walk.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
 python3 tests/trace_temple_crossing.py /path/to/seasons.gbc
-dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --temple-crossing
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --temple-crossing --link-walk
 godot --headless --path src/Oracle.Godot -- --game=seasons --check-temple-crossing
 godot --path src/Oracle.Godot -- --game=seasons --temple-crossing
 ```
@@ -131,3 +132,7 @@ Use `--replay-temple-crossing` instead to watch the 103-tick round trip driven
 by the same input path. Native tests exercise both walking approaches and
 47 scroll updates each way. They do not execute the full cutscene/object pass,
 or compare live palette transitions.
+
+The sprite checks compare 52 poses against the native PPU and 181 facing,
+walking, idle and scrolling ticks against the original routines. Only the
+two-room spring preview uses the new sprite.

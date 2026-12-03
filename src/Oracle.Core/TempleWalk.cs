@@ -14,6 +14,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
     public byte Room { get; private set; } = WestRoom;
     public WalkingPosition Position { get; private set; } = new(0x9680, 0x3880);
     public ScreenEdge? Scrolling => _scroll;
+    public byte AngleFor(DPad buttons) => walking.AngleFor(buttons);
     public int CompletedCrossings { get; private set; }
     public int CameraX => _scroll is null ? RoomOrigin : _frame.CameraX;
     public int WorldX => _scroll == ScreenEdge.Left
@@ -39,7 +40,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
             return;
         }
 
-        var angle = walking.AngleFor(buttons);
+        var angle = AngleFor(buttons);
         if ((angle & 0x80) != 0)
             return;
 
