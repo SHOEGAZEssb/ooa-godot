@@ -73,6 +73,19 @@ internal static class CompiledEntranceData
             var savedSprout = new NpcTalkPlacement(1, pastTree[0], pastTreeObjects[3], pastTreeObjects[4],
                 savedSproutScript[3], savedSproutScript[4], (ushort)(0x0500 | savedSproutScript[8]));
 
+            // The shared gate routine's two interleave stages use variant-specific
+            // subtile data; straight publication reuses the same replacement rows.
+            var gateSequence = ReadAgesGateSequence(rom, 1, 0x38, past: true);
+
+            var southEdge = rom.AsSpan(0x13736, 8);
+            var southDest = rom.AsSpan(0x1305b, 3);
+            // Both native bottom halves use the same enter-from-top warp.
+            if (!southEdge.SequenceEqual(new byte[] { 4, 0x38, 3, 0x13, 8, 0x38, 3, 0x13 }) ||
+                !southDest.SequenceEqual(new byte[] { 0x48, 0xff, 0xf3 }))
+                throw new InvalidDataException("Ages: unexpected southern past edge warp.");
+            var southExit = new VerticalEdgeWarpPlacement(1, southEdge[1], ScreenEdge.Down, 1, southDest[0],
+                0x50, 0xf0, gateSequence.CompletionFlag);
+
             // The dungeon00Layout column (pinned $01:4fce) admits the
             // four rooms of the rescued route, sharing one tileset.
             var roadAssignment = Assigned(4, MakuWalk.PathRoom);
@@ -262,7 +275,7 @@ internal static class CompiledEntranceData
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests, keyDoorTiles, [westStairs], positioned, [boneGate], [groundHeart], positionWarps, [savedSprout]);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests, keyDoorTiles, [westStairs], positioned, [boneGate], [groundHeart], positionWarps, [savedSprout], [gateSequence], [southExit]);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.
@@ -298,6 +311,40 @@ internal static class CompiledEntranceData
             return fields with { UniqueGraphics = (byte)(fields.UniqueGraphics | (assignment & 0x80)) };
         }
     }
+    private static TimedTileRecipe ReadAgesGateSequence(byte[] rom, byte group, byte room, bool past)
+    {
+        const int routineBase = 0x0a * 0x4000;
+        const int first = routineBase + 0x1f90, firstPast = routineBase + 0x1f99, outer = routineBase + 0x1fa2;
+        const int firstPuff = routineBase + 0x1fab;
+        var wait = rom[routineBase + 0x1f1d];
+        var solved = rom.AsSpan(0x12665, 14);
+        if (wait != 30 || solved[9] != 0x3e || solved[10] != 0xf9)
+            throw new InvalidDataException("Ages: unexpected staged gate timer or saved tile replacement.");
+
+        var stages = new TimedTileStage[4];
+        for (var stage = 0; stage < stages.Length; stage++)
+        {
+            var table = stage < 2 ? (stage == 0 && past ? firstPast : first) : outer;
+            var count = rom[table];
+            var puffAt = firstPuff + stage * 9;
+            if (count != 2 || rom[puffAt] != 4)
+                throw new InvalidDataException("Ages: unexpected staged gate counts.");
+            var tiles = new TimedTileChange[count];
+            var puffs = new WalkingPosition[4];
+            for (var index = 0; index < tiles.Length; index++)
+            {
+                var row = table + 1 + index * 4;
+                if (rom[row+1] != solved[10] || rom[row+3] != (index == 0 ? 3 : 1))
+                    throw new InvalidDataException("Ages: unexpected staged gate metatile or orientation.");
+                tiles[index] = new(rom[row], rom[row+1], 0, (stage & 1) == 0 ? rom[row+2] : null, rom[row+3]);
+            }
+            for (var index = 0; index < puffs.Length; index++)
+                puffs[index] = new((ushort)(rom[puffAt + 2 + index * 2] << 8), (ushort)(rom[puffAt + 1 + index * 2] << 8));
+            stages[stage] = new(stage == stages.Length - 1 ? (byte)0 : wait, tiles, puffs);
+        }
+        return new(group, room, 0x80, stages);
+    }
+
     private static DungeonDoorTile[] ReadAgesDoorTiles(ReadOnlySpan<byte> rom)
     {
         // Read ordinary key-door dispatch rows and their shared controller replacements.

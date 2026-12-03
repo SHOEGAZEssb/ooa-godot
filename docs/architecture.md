@@ -680,3 +680,20 @@ pixel overlap without changing fractional coordinates. NPC art and text
 are native captures; ordinary modal dialogue still uses the shared native
 textbox. The past preview deliberately configures the saved dialogue
 state. It does not simulate the earlier Moblin rescue or open the story gate.
+
+
+### Timed gates and conditional south exit
+
+A sourced timed tile sequence distinguishes interleaved artwork from
+metatile and collision writes. The past Tree gate publishes four
+visual stages over 91 updates; the middle tiles become passable on
+update 31, the outer tiles on 91. Each stage uses the same native reveal
+puff already shared by stairs and chests. The final stage marks the
+room flag; loading a completed state restores the logical open tiles
+without replaying the animation.
+
+The post-battle probe explicitly starts the same gate interaction the
+rescue script would allocate. After it opens, the source edge record
+admits past Lynna Village using the existing vertical walk-off and walk-in
+clock; the probe verifies 120 native updates after the gate. The rescue
+battle and preceding/following cutscene dialogue remain separate work.

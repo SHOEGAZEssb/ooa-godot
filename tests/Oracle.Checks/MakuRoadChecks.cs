@@ -3,6 +3,32 @@ using Oracle.Core;
 
 internal static class MakuRoadChecks
 {
+    internal static void VerifySouthGate(string directory)
+    {
+        using var entryPack = File.OpenRead(Path.Combine(directory, "ages.orad"));
+        using var collisionPack = File.OpenRead(Path.Combine(directory, "ages-collision-20.orcl"));
+        var catalog = RoomEntryCatalog.Read(entryPack, Game.Ages);
+        var collision = RoomCollision.Read(collisionPack, Game.Ages, catalog.PastMakuTree());
+        var recipe = catalog.TileSequenceIn(1, 0x38) ?? throw new InvalidDataException("Missing the native gate recipe.");
+        var tiles = new RoomTileState(collision);
+        var gate = new TimedTileSequence(recipe, tiles);
+        for (var tick = 1; tick <= 110; tick++)
+        {
+            gate.Tick();
+            var stage = Math.Min(3, (tick-1) / 30);
+            if (gate.Stage != stage || (stage < 3 && gate.Complete) ||
+                ((tiles.Collisions[0x74] == 0) != (tick >= 31)) ||
+                ((tiles.Collisions[0x73] == 0) != (tick >= 91)) ||
+                (gate.Puffs.Count != 0) != (tick <= 109 && ((tick-1) % 30) < 19))
+                throw new InvalidDataException($"Native gate timing changed at update {tick}.");
+        }
+        var reentry = new RoomTileState(collision);
+        var restored = TimedTileSequence.RestoreCompleted(recipe, reentry);
+        if (!restored.Complete || restored.Puffs.Count != 0 || !reentry.Collisions[0x73..0x77].SequenceEqual(new byte[4]) ||
+            !catalog.EdgeWarpsIn(1, 0x38).SequenceEqual([new(1, 0x38, ScreenEdge.Down, 1, 0x48, 0x50, 0xf0, 0x80)]))
+            throw new InvalidDataException("The saved gate must reload open, with the original past Lynna exit.");
+    }
+
     internal static void VerifyPastTree(string directory)
     {
         using var entryPack = File.OpenRead(Path.Combine(directory, "ages.orad"));

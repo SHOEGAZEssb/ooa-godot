@@ -16,3 +16,11 @@ internal static class VerticalWarpWalk
         return start with { Y = unchecked((ushort)(start.Y + steps * Delta(angle))) };
     }
 }
+
+/// <summary>Source-backed vertical edge departure gated by a room flag.</summary>
+public readonly record struct VerticalEdgeWarpPlacement(byte SourceGroup, byte SourceRoom, ScreenEdge Edge,
+    byte DestinationGroup, byte DestinationRoom, byte StartX, byte StartY, byte RequiredRoomFlag)
+{
+    internal WalkingPosition LandAt(WalkingPosition source)
+        => new((ushort)((StartX << 8) | (source.X & 255)), (ushort)((StartY << 8) | (source.Y & 255)));
+}

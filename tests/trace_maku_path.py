@@ -17,7 +17,7 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False, connected_reward=False, north_switch=False, stalfos=False, stalfos_sword=False, heart_piece=False, past_tree=False, saved_sprout=False):
+def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False, connected_reward=False, north_switch=False, stalfos=False, stalfos_sword=False, heart_piece=False, past_tree=False, saved_sprout=False, south_gate=False):
     past_gel_clear = past_gel_clear or chest_return is not None
     past_east = past_east or past_gel_sword or past_gel_clear
     past = past_doorway or past_interior or past_east
@@ -582,12 +582,12 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
 
         if stalfos_sword:
             restore(start)
-            stalfos_combat(slots, layout, collision, pressure_proof)
+            stalfos_combat(slots, layout, collision, pressure_proof, capture_sprite=sprite_pixels)
             if heart_piece:
                 restore(start)
                 stalfos_combat(slots, layout, collision, pressure_proof, collect_heart=True)
 
-    def stalfos_combat(slots, layout, collision, pressure_proof, collect_heart=False):
+    def stalfos_combat(slots, layout, collision, pressure_proof, collect_heart=False, capture_sprite=None):
         # The previous parts trace the real arrival. Here we explicitly equip
         # L1 and use the measured connected engine's arrival stream.
         if position() != bytes.fromhex("00a60078") or memory[1, LINK+8] != 0:
@@ -680,9 +680,9 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         temporary.write_bytes(b"ORSE\x01" + records + east)
         temporary.replace(target)
         if past_tree:
-            past_tree_route(pressure_proof)
+            past_tree_route(pressure_proof, capture_sprite)
 
-    def past_tree_route(pressure_proof):
+    def past_tree_route(pressure_proof, capture_sprite):
         write("wcc05", 3)
         write("wScrollMode", 8)
         run("setObjectsEnabledTo2", "clearObjectsWithEnabled2", "initializeRoom")
@@ -740,6 +740,10 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
 
         walk([0x10]*111 + [0x40]*126, True)
         handoff(7, 0x1d, 1, 0x38, 4, 1, 2, 0x52, "be583e28", False)
+        if south_gate:
+            snapshot = state_snapshot()
+            gate_opening(pressure_proof, capture_sprite)
+            restore(snapshot)
         if saved_sprout:
             snapshot = state_snapshot()
             saved_sprout_route(pressure_proof)
@@ -758,6 +762,124 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         temporary.write_bytes(b"ORPT\x01" + records)
         temporary.replace(target)
 
+
+    def gate_opening(pressure_proof, capture_sprite):
+        # The rescue script allocates this shared gate interaction after the
+        # battle. This proof deliberately isolates that one post-battle action.
+        run("clearDynamicInteractions", "clearReservedInteraction0", "clearReservedInteraction1",
+            ("loadPaletteHeader", 0x0f), "loadCommonGraphics")
+        # The full standard room loader clears the circular tilemap origin
+        # and drains prior publications before the new room's first update.
+        for name in ("wScreenOffsetX", "wScreenOffsetY", "wChangedTileQueueHead", "wChangedTileQueueTail"):
+            write(name, 0)
+        memory[1, 0xd240:0xd243] = [1, 0x76, 1]
+        tiles = (0x73, 0x74, 0x75, 0x76)
+        layout = labels["wRoomLayout"][1]
+        collision = labels["wRoomCollisions"][1]
+        flag = labels["wGroup1RoomFlags"][1]+0x38
+        palette = labels["w2TilesetBgPalettes"][1]
+        for bank, name in ((0, "w3VramTiles"), (1, "w3VramAttributes")):
+            address = labels[name][1]
+            memory[bank, 0x9800:0x9a00] = list(memory[3, address:address+512])
+
+        def picture():
+            snapshot = state_snapshot()
+            memory[0xff68] = 0x80
+            for value in memory[2, palette:palette+64]:
+                memory[0xff69] = value
+            memory[0xff42], memory[0xff43], memory[0xff40] = 0, 0, 0x81
+            emulator.tick(3, True)
+            pixels = emulator.screen.ndarray
+            result = b"".join(pixels[112:128, (tile & 15)*16:(tile & 15)*16+16, :3].tobytes() for tile in tiles)
+            restore(snapshot)
+            return result
+
+        tile_frames = [picture()]
+        puff_frames = []
+        records = bytearray()
+        for tick in range(1, 111):
+            memory[0xffa3] = 0
+            write("hVBlankFunctionQueueTail", 0)
+            write("wFrameCounter", tick & 255)
+            run("updateInteractions", "updateChangedTileQueue")
+            if read("hVBlankFunctionQueueTail"):
+                run("runVBlankFunctions")
+            if tick in (1, 31, 61, 91):
+                tile_frames.append(picture())
+            puffs = [slot for slot in range(0xd240,0xe000,0x100) if memory[1,slot] and memory[1,slot+1] == 5]
+            if tick <= 19 and puffs:
+                puff_frames.append(capture_sprite(puffs[0]))
+            records.extend(bytes(memory[layout+tile] for tile in tiles) + bytes(memory[collision+tile] for tile in tiles) +
+                           bytes((memory[flag] & 0x80, len(puffs))) +
+                           b"".join(bytes((memory[1,slot+11], memory[1,slot+13])) for slot in puffs) +
+                           bytes(8 - len(puffs)*2))
+        patches = b"".join(tile_frames[1:])
+        if len(set(tile_frames)) != 5 or memory[flag] & 0x80 == 0:
+            raise RuntimeError(f"The original gate did not publish four visual stages and its flag: {[sha256(f).hexdigest()[:10] for f in tile_frames]}, {memory[flag]:x}.")
+        hashes = (sha256(records).hexdigest(), sha256(patches).hexdigest(), sha256(b"".join(puff_frames)).hexdigest())
+        if hashes != ("cef06f45573375ed2f56736426c4c2e8246e13ddf5f1778180df09f28b924aa3",
+                      "3e5ba008657bb5bcb0b20b28efad6b7a01a2d1f5af2a7107c7e22e5dfa1a0839",
+                      "520e4d56180c2d3c903e5ee4849e66f1da3122bcb869876d00d9806bc87f4f40"):
+            raise RuntimeError(f"Native gate proof changed: {hashes}.")
+        print("Native southern gate:", hashes[0], "PPU stages:", hashes[1], "puffs:", len(puff_frames), hashes[2])
+        walk = gate_exit_route()
+        target = pressure_proof.with_name("ages-south-gate.orgt")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(b"ORGT\x02" + patches + bytes((len(puff_frames),)) + b"".join(puff_frames) + records + walk)
+        temporary.replace(target)
+
+    def gate_exit_route():
+        # This is the completed-gate state, not the rescue script or its
+        # final dialogue. The original source re-enables transitions after it.
+        write("wDisableScreenTransitions", 0)
+        write("wDisabledObjects", 0)
+        write("wDisableLinkCollisionsAndMenu", 0)
+        write("wMenuDisabled", 0)
+        trace = bytearray()
+
+        def sample(key, phase):
+            trace.extend(bytes((key, read("wActiveGroup"), read("wActiveRoom"))) + position() + camera() +
+                         bytes((memory[1, LINK+8], phase)))
+
+        for tick, key in enumerate([0x10]*40 + [0x80]*34, 1):
+            write("wKeysPressed", key)
+            run("updateSpecialObjects", "screenTransitionState2", "updateCamera", "func_60e9")
+            triggered = not read("wScrollMode")
+            sample(key, int(triggered))
+            if triggered != (tick == 74):
+                raise RuntimeError(f"Native gate exit trigger changed at update {tick}.")
+        if (read("wWarpTransition"), read("wWarpDestGroup"), read("wWarpDestRoom")) != (0x53, 1, 3):
+            raise RuntimeError("The completed gate selected a different south exit.")
+        memory[1, LINK+4:LINK+7] = [0x0a,0,0]
+        for tick in range(1,18):
+            write("hActiveObjectType", 0)
+            run("linkState0a", "updateCamera")
+            ready = bool(read("wWarpTransition2"))
+            sample(0, 2 if ready else 1)
+            if ready != (tick == 17):
+                raise RuntimeError("Native southern edge walk-off changed length.")
+        run("applyWarpDest", *LOAD_ROOM, "setEnteredWarpPosition", "resetCamera")
+        if (read("wActiveGroup"), read("wActiveRoom"), read("wWarpTransition")) != (1, 0x48, 0xf3):
+            raise RuntimeError("The native exit did not admit past Lynna Village.")
+        write("wWarpTransition2", 0)
+        write("wLinkForceState", 0)
+        write("wScreenTransitionState", 2)
+        write("wScrollMode", 1)
+        memory[1, LINK+4:LINK+7] = [0x0a,0,0]
+        for tick in range(1,30):
+            write("hActiveObjectType", 0)
+            run("linkState0a", "updateCamera")
+            ready = memory[1, LINK+4] != 0x0a
+            sample(0, 0 if ready else 2)
+            if ready != (tick == 29):
+                raise RuntimeError("Native past Lynna walk-in changed length.")
+        if position() != bytes.fromhex("be0b3e50"):
+            raise RuntimeError("Unexpected native past Lynna arrival.")
+        digest = sha256(trace).hexdigest()
+        if digest != "23955e9e296c8cdcda34353032e27bd3d5c2fc648d1625f6759bbf615edfbe72":
+            raise RuntimeError(f"Native past Lynna exit changed: {digest}.")
+        print("Native south exit:", len(trace) // 11, digest)
+        return trace
 
     def saved_sprout_route(pressure_proof):
         # The connected walking fixture already has the rescue flag set.
@@ -1245,7 +1367,10 @@ def main():
     parser.add_argument("--heart-piece", action="store_true", help="trace the connected fixed treasure pickup after the Stalfos")
     parser.add_argument("--past-tree", action="store_true", help="trace the connected stair warp to the past Tree and back")
     parser.add_argument("--saved-sprout", action="store_true", help="trace A-button approach to the already rescued Sprout")
+    parser.add_argument("--south-gate", action="store_true", help="trace the native post-battle gate interaction at the past Tree")
     args = parser.parse_args()
+    if args.south_gate:
+        args.past_tree = True
     if args.saved_sprout:
         args.past_tree = True
     if args.past_tree:
@@ -1273,7 +1398,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs, args.connected_reward, args.north_switch, args.stalfos, args.stalfos_sword, args.heart_piece, args.past_tree, args.saved_sprout)
+        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs, args.connected_reward, args.north_switch, args.stalfos, args.stalfos_sword, args.heart_piece, args.past_tree, args.saved_sprout, args.south_gate)
 
 
 if __name__ == "__main__":

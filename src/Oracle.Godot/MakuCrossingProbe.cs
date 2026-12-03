@@ -4,7 +4,7 @@ using Oracle.Core;
 
 namespace Oracle.Desktop;
 
-internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth, RoadExit, PastDoorway, PastInterior, PastShutter, PastKeese, PastKeeseContact, PastKeeseSword, PastEast, PastGel, PastGelLatch, PastGelSword, PastGelClear, PastPressureReveal, PastChestKey, PastChestReturn, PastKeyDoor, PastWestStairs, PastConnectedRupees, PastNorthSwitch, PastStalfos, PastStalfosEast, PastHeartPiece, PastTree, PastSprout }
+internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth, RoadExit, PastDoorway, PastInterior, PastShutter, PastKeese, PastKeeseContact, PastKeeseSword, PastEast, PastGel, PastGelLatch, PastGelSword, PastGelClear, PastPressureReveal, PastChestKey, PastChestReturn, PastKeyDoor, PastWestStairs, PastConnectedRupees, PastNorthSwitch, PastStalfos, PastStalfosEast, PastHeartPiece, PastTree, PastSprout, PastSouthGate }
 
 /// <summary>Playable rescued Maku Tree passage and an input-driven round-trip check.</summary>
 public partial class MakuCrossingProbe : Node2D
@@ -66,6 +66,9 @@ public partial class MakuCrossingProbe : Node2D
     private StalfosEastReplay? _stalfosEast;
     private GroundTreasureReplay? _heartReplay;
     private TileWarpReplay? _treeReplay;
+    private TileSequenceReplay? _tileReplay;
+    private Texture2D[][]? _tileReplayArt;
+    private bool PlayingTileSequence => _treeReplay?.AtFirstDestination == true && _tileReplay is not null;
     private NpcDialogue? _roomNpc;
     private NpcIdleArtwork? _npcArt;
     private Texture2D[]? _npcPoses;
@@ -86,7 +89,7 @@ public partial class MakuCrossingProbe : Node2D
     private Texture2D? _keySprite;
     private bool _returning;
     private Texture2D? _openChestTile, _chestTreasure;
-    private bool PlaysPressureRoom => _replay is MakuReplay.PastPressureReveal or MakuReplay.PastChestKey or MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece or MakuReplay.PastTree or MakuReplay.PastSprout;
+    private bool PlaysPressureRoom => _replay is MakuReplay.PastPressureReveal or MakuReplay.PastChestKey or MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece or MakuReplay.PastTree or MakuReplay.PastSprout or MakuReplay.PastSouthGate;
     private const int ChestAwardTick = PressureRevealArtwork.Frames + PressureRevealArtwork.ChestFrames;
 
     private byte ChestInput => _pressureTicks > PressureRevealArtwork.Frames
@@ -109,7 +112,7 @@ public partial class MakuCrossingProbe : Node2D
         NativeTextbox? chestText = null, ChestArtwork? chestArt = null, ChestReturnReplay? chestReturn = null,
         KeyDoorReplay? keyDoor = null, WestStairReplay? westStairs = null, byte[]? stairTile = null,
         RupeeRewardCapture? rewardArt = null, ConnectedRupeeReplay? connectedRupees = null, NorthSwitchReplay? northSwitch = null, StalfosCapture? stalfos = null, StalfosEastReplay? stalfosEast = null,
-        GroundTreasureReplay? heartReplay = null, GroundTreasureArtwork? heartArt = null, NativeTextbox? heartText = null, TileWarpReplay? treeReplay = null, NpcDialogue? roomNpc = null, NpcIdleArtwork? npcArt = null, NpcTalkReplay? npcReplay = null)
+        GroundTreasureReplay? heartReplay = null, GroundTreasureArtwork? heartArt = null, NativeTextbox? heartText = null, TileWarpReplay? treeReplay = null, NpcDialogue? roomNpc = null, NpcIdleArtwork? npcArt = null, NpcTalkReplay? npcReplay = null, TileSequenceReplay? tileReplay = null)
     {
         (_walk, _rooms, _replay) = (walk, rooms, replay);
         _advice = advice;
@@ -126,6 +129,8 @@ public partial class MakuCrossingProbe : Node2D
         _stalfosCapture = stalfos;
         _stalfosEast = stalfosEast;
         _treeReplay = treeReplay;
+        _tileReplay = tileReplay;
+        _tileReplayArt = tileReplay?.Art.Select(stage => stage.Select(pixels => Texture(pixels, 16, Image.Format.Rgb8)).ToArray()).ToArray();
         (_roomNpc, _npcArt, _npcReplay) = (roomNpc, npcArt, npcReplay);
         _npcPoses = npcArt?.Poses.Select(pixels => Texture(pixels, NpcIdleArtwork.Size, Image.Format.Rgba8)).ToArray();
         (_heartReplay, _heartArt, _heartText) = (heartReplay, heartArt, heartText);
@@ -227,7 +232,7 @@ public partial class MakuCrossingProbe : Node2D
                 return;
             }
             var directionPressed = Directions.Any(direction => Input.IsActionJustPressed(direction.Action));
-            _walk.TickSideText(a || b || (_replay is (MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece or MakuReplay.PastTree or MakuReplay.PastSprout) && rewardText.AwaitsInput), directionPressed);
+            _walk.TickSideText(a || b || (_replay is (MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece or MakuReplay.PastTree or MakuReplay.PastSprout or MakuReplay.PastSouthGate) && rewardText.AwaitsInput), directionPressed);
             QueueRedraw();
             return;
         }
@@ -289,7 +294,7 @@ public partial class MakuCrossingProbe : Node2D
                     _walk.Chest?.CloseText();
                     if (_replay == MakuReplay.PastChestKey)
                         GetTree().Quit();
-                    _returning = _replay is MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece or MakuReplay.PastTree or MakuReplay.PastSprout;
+                    _returning = _replay is MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece or MakuReplay.PastTree or MakuReplay.PastSprout or MakuReplay.PastSouthGate;
                 }
             }
             _actor?.Tick(_walk.Room);
@@ -324,6 +329,7 @@ public partial class MakuCrossingProbe : Node2D
             MakuReplay.PastWestStairs => chestReturnTicks + KeyDoorReplay.Duration + WestStairReplay.Duration,
             MakuReplay.PastConnectedRupees => chestReturnTicks + KeyDoorReplay.Duration + WestStairReplay.Duration + ConnectedRupeeReplay.Duration,
             MakuReplay.PastNorthSwitch => chestReturnTicks + KeyDoorReplay.Duration + WestStairReplay.Duration + ConnectedRupeeReplay.Duration + NorthSwitchReplay.Duration,
+            MakuReplay.PastSouthGate => chestReturnTicks + KeyDoorReplay.Duration + WestStairReplay.Duration + ConnectedRupeeReplay.Duration + NorthSwitchReplay.Duration + StalfosEastReplay.Duration + TileWarpReplay.FirstDestination + TileSequenceReplay.TotalFrames,
             MakuReplay.PastSprout => chestReturnTicks + KeyDoorReplay.Duration + WestStairReplay.Duration + ConnectedRupeeReplay.Duration + NorthSwitchReplay.Duration + StalfosEastReplay.Duration + TileWarpReplay.FirstDestination + _npcReplay!.Duration,
             MakuReplay.PastTree => chestReturnTicks + KeyDoorReplay.Duration + WestStairReplay.Duration + ConnectedRupeeReplay.Duration + NorthSwitchReplay.Duration + StalfosEastReplay.Duration + TileWarpReplay.Frames,
             MakuReplay.PastHeartPiece => chestReturnTicks + KeyDoorReplay.Duration + WestStairReplay.Duration + ConnectedRupeeReplay.Duration + NorthSwitchReplay.Duration + GroundTreasureReplay.CombatPrefix + GroundTreasureReplay.WalkFrames,
@@ -344,6 +350,7 @@ public partial class MakuCrossingProbe : Node2D
             var next = (_walk.Phase, _walk.Room) switch
             {
                 (not MakuWarpPhase.Walking, _) => DPad.None,
+                _ when PlayingTileSequence => _tileReplay!.Direction,
                 _ when PlayingNpcRoute => _npcReplay!.Direction,
                 _ when _stalfosEast?.Complete == true && _treeReplay is { } tree => tree.Input,
                 _ when PlayingHeartRoute => _heartReplay!.Input,
@@ -432,13 +439,19 @@ public partial class MakuCrossingProbe : Node2D
         var beforeDefeated = _walk.FlyingEnemies?.Actors.Count(actor => actor.Health == 0) ?? 0;
         var swing = Input.IsActionPressed("advice_talk") ||
             (!PlayingHeartRoute && _northReplay?.Complete == true && _stalfosEast is { } fight && (fight.Buttons & 1) != 0) ||
-            (!_returning && _replay is (MakuReplay.PastChestKey or MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece or MakuReplay.PastTree or MakuReplay.PastSprout) && (ChestInput & 1) != 0) ||
+            (!_returning && _replay is (MakuReplay.PastChestKey or MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece or MakuReplay.PastTree or MakuReplay.PastSprout or MakuReplay.PastSouthGate) && (ChestInput & 1) != 0) ||
             (_replay == MakuReplay.PastGelLatch && !_stayOpen && _latchedGel is not null && (_ticks & 1) == 0) ||
             (_replay == MakuReplay.PastGelSword && _gelFightTicks == 45) ||
             (!_returning && ClearsGelRoom && _walk.Phase == MakuWarpPhase.Walking && _gelFightTicks is 45 or 103 or 155);
         if (_replay == MakuReplay.PastKeeseSword && !_testedSword &&
             _walk.FlyingEnemies?.Actors[0].State == 8)
             swing = _testedSword = true;
+        if (PlayingTileSequence && _tileReplay!.Step == 0 && !_walk.TryStartTileSequence())
+        {
+            GD.PushError("Could not start the native post-battle tile sequence fixture.");
+            GetTree().Quit(1);
+            return;
+        }
         _walk.Tick(buttons, swing, Input.IsActionPressed("advice_back"));
         if (_walk.RoomTreasure?.TextRequested == true && _heartText is { IsOpen: false } heartBox)
             heartBox.Open();
@@ -448,7 +461,23 @@ public partial class MakuCrossingProbe : Node2D
         {
             try
             {
-                if (PlayingNpcRoute)
+                if (PlayingTileSequence)
+                {
+                    _tileReplay!.VerifyTick(_walk);
+                    if (_stayOpen && _tileReplay.Step == 63)
+                    {
+                        GD.Print("NATIVE_SOUTH_GATE_ON_SCREEN");
+                        SetPhysicsProcess(false);
+                    }
+                    if (_tileReplay.Complete)
+                    {
+                        if (_ticks != expectedTicks)
+                            throw new InvalidDataException("The gate interaction used an unexpected number of updates.");
+                        GD.Print($"NATIVE_SOUTH_GATE_OK tick={_ticks} room=${_walk.RoomGroup:x2}{_walk.Room:x2}");
+                        GetTree().Quit();
+                    }
+                }
+                else if (PlayingNpcRoute)
                 {
                     if (!_npcReplay!.Complete)
                         _npcReplay.VerifyTick(_walk, opened: false);
@@ -556,7 +585,7 @@ public partial class MakuCrossingProbe : Node2D
                             GetTree().Quit();
                     }
                 }
-                else if (_returnReplay!.Complete && _replay is (MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece or MakuReplay.PastTree or MakuReplay.PastSprout))
+                else if (_returnReplay!.Complete && _replay is (MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece or MakuReplay.PastTree or MakuReplay.PastSprout or MakuReplay.PastSouthGate))
                 {
                     _keyDoorReplay!.VerifyTick(_walk, previousPhase);
                     if (_replay == MakuReplay.PastKeyDoor && _stayOpen && _walk.KeyDoors?.KeySprite is { Height: -8 } &&
@@ -1129,6 +1158,15 @@ public partial class MakuCrossingProbe : Node2D
                 DrawActor(puff[frame], stairs.Position);
         }
 
+        if (_walk.TileSequence is { Stage: >= 0 } sequence && _tileReplayArt is { } stageArt && _tileReplay is { } timed)
+        {
+            for (var index = 0; index < timed.Tiles.Length; index++)
+                DrawMetatilePatch(stageArt[sequence.Stage][index], timed.Tiles[index], Vector2.Zero);
+            if (sequence.PuffFrame is { } puffFrame && _revealPuff is { } smoke)
+                foreach (var origin in sequence.Puffs)
+                    DrawActor(smoke[puffFrame], origin);
+        }
+
         void DrawMetatilePatch(Texture2D texture, int index, Vector2 offset)
         {
             var at = new Vector2((index & 15) * 16, (index >> 4) * 16) + offset - camera;
@@ -1234,6 +1272,7 @@ public partial class MakuCrossingProbe : Node2D
             MakuWarpPhase.Entering => $"Entering {title}",
             MakuWarpPhase.Scrolling => "Crossing the dungeon room",
             _ when tree && _advice is not null => "Z to talk • South to Lynna City",
+            _ when _walk.TileSequence is { Complete: false } => "The southern gate opens",
             _ when tree && _walk.IsPast => "The stair leads back to Maku Road",
             _ when tree => "Walk south to Lynna City",
             _ when _walk.IsPast && _walk.Room == MakuWalk.PastPathRoom => "North: Maku Road • South: Lynna Village",
