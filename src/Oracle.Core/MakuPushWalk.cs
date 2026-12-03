@@ -19,16 +19,20 @@ public sealed class MakuPushWalk
     private int _sincePush = -1;
     private int _handoffUpdates;
 
-    public MakuPushWalk(GroundWalking walking, RoomCollision room)
+    public MakuPushWalk(GroundWalking walking, RoomCollision room, RoomTerrain terrain, WalkingPosition? start = null)
     {
+        var position = start ?? Arrival;
+        Camera = RoomCamera.CenterAt(position, MakuPathWalk.Width, MakuPathWalk.Height);
         _tiles = new RoomTileState(room);
-        _ground = new PushBlockGround(walking, _tiles, roomIndex: 9, Arrival, facing: 1,
-            new BlockPushRule(SourceTile, ScreenEdge.Right, Floor: 0xa0, Settled: 0x1d));
+        _ground = new PushBlockGround(walking, _tiles, roomIndex: 9, position, facing: 1,
+            new BlockPushRule(SourceTile, ScreenEdge.Right, Floor: 0xa0, Settled: 0x1d), terrain);
     }
 
+    public OrdinaryPit Pit => _ground.Pit;
+    public LinkVitality Vitality => _ground.Vitality;
     public WalkingPosition Position => _ground.Position;
     public WalkingPosition? BlockPosition => _ground.BlockSprite;
-    public RoomCamera Camera { get; private set; } = RoomCamera.CenterAt(Arrival, MakuPathWalk.Width, MakuPathWalk.Height);
+    public RoomCamera Camera { get; private set; }
     public byte Angle => _ground.Angle;
     public byte AdjacentWalls => _ground.Walls;
     public bool SourceFloored => _ground.HasMoved;

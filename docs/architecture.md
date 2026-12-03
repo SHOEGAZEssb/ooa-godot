@@ -167,11 +167,18 @@ header is the same as the background and collision captures. Collision
 probes still use the wall map; Link samples terrain five pixels below his
 origin. Movement uses the native pit-speed table only during the pull.
 
-The spring Temple Remains preview lets Link steer briefly during the pull,
-centers the fall, and uses the last room entrance for the return. The ROM
-trace checks 166 ticks including damage, the control lock, and backing out
-during a second approach. CGB recovery palette flashing and warp pits are
-outside this slice.
+The shared `OrdinaryPit` samples the supplied room terrain, applies the
+pull, and controls when steering stops and resumes. It centers the fall,
+returns Link to the supplied local respawn point, and applies damage through
+`LinkVitality`. `GroundWalking` handles both directional probes and the pit
+speed table. Rooms own their entrances, cameras, objects, and transitions;
+the pit code does not know which scene or game is running.
+
+Independent ROM traces cover 166 ticks in Seasons Temple Remains `$0015`
+and 153 in Ages Maku Road `$0409`, including damage, control lock, and backing
+out on a second approach. Maku Road uses the same pit behavior during ordinary
+play in its pushblock fixture. `--maku-pit` is a convenient test spawn in the
+same room, not an actual entrance. Warp pits and palette flashing are separate.
 
 
 ## Ordinary stairs

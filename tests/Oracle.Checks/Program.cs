@@ -665,6 +665,7 @@ if (flags.Contains("--link-walk"))
 
 if (flags.Contains("--temple-pit"))
 {
+    checks.Add(("The same ordinary pit engine matches 153 native ticks in Ages Maku Road", () => MakuPushChecks.VerifyPit(args[0])));
     checks.Add(("Native Seasons pit-fall poses match PPU pixel output", () =>
     {
         using var pack = File.OpenRead(Path.Combine(args[0], "seasons.orlw"));

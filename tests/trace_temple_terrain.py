@@ -1,4 +1,4 @@
-"""Trace ordinary pits and walking stairs in spring Temple Remains."""
+"""Trace ordinary pits in Ages and Seasons, or spring Temple Remains stairs."""
 
 import argparse
 from hashlib import md5, sha256
@@ -10,7 +10,8 @@ from pyboy import PyBoy
 from trace_ground_walking import BASE, LINK, PINS
 
 
-def trace(rom, symbols, stairs=False):
+def trace(rom, symbols, game, stairs=False):
+    ages = game == "ages"
     labels = {}
     for line in symbols.splitlines():
         fields = line.split()
@@ -49,7 +50,10 @@ def trace(rom, symbols, stairs=False):
         memory[BASE:BASE + len(code)] = code
         if boot:
             def start(_):
-                write("wActiveRoom", 0x14 if stairs else 0x15)
+                if ages:
+                    write("wActiveGroup", 4)
+                    write("wLoadedTilesetLayout", 0xff)
+                write("wActiveRoom", 9 if ages else (0x14 if stairs else 0x15))
                 write("wLinkObjectIndex", 0xd0)
                 emulator.register_file.PC = BASE
             emulator.hook_register(0, 0x100, start, None)
@@ -63,13 +67,15 @@ def trace(rom, symbols, stairs=False):
 
     try:
         emulator.set_emulation_speed(0)
-        run("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGraphics",
+        dungeon = ("loadDungeonLayout",) if ages else ()
+        run("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGraphics", *dungeon,
             "loadTilesetAndRoomLayout", "loadRoomCollisions", "generateVramTilesWithRoomChanges",
             "initializeRoomBoundaryAndLoadAnimations", "specialObjectSetOamVariables", boot=True)
         for field, value in (("enabled", 1), ("state", 1), ("direction", 1), ("visible", 0x80)):
             memory[1, labels["w1Link." + field][1]] = value
-        # The measured eastward room transition lands at these exact 8.8 coordinates.
-        memory[1, LINK + 10:LINK + 14] = [0x80, 0x38, 0x80, 0x96 if stairs else 0x09]
+        # Isolated Ages fixture near ordinary pits; Seasons uses the measured entrance.
+        y, x = (0x82, 0x98) if ages else (0x38, 0x96 if stairs else 0x09)
+        memory[1, LINK + 10:LINK + 14] = [0x80, y, 0x80, x]
         write("wScrollMode", 1)
         write("wActiveRing", 0xff)
         write("wLinkHealth", 12)
@@ -79,7 +85,7 @@ def trace(rom, symbols, stairs=False):
         records = bytearray()
         tick = 0
         route = (((0x20, 46), (0x80, 71), (0, 3), (0x40, 71)) if stairs else
-                 ((0x10, 26), (0, 95), (0x10, 25), (0x20, 12), (0, 8)))
+                 ((0x10, 26), (0, 95), (0x10, 12 if ages else 25), (0x20, 12), (0, 8)))
         stair_count = 0
         for buttons, duration in route:
             for _ in range(duration):
@@ -114,17 +120,20 @@ def trace(rom, symbols, stairs=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("seasons", type=Path)
+    parser.add_argument("rom", type=Path)
+    parser.add_argument("--game", choices=("ages", "seasons"), default="seasons")
     parser.add_argument("--stairs", action="store_true")
     args = parser.parse_args()
-    data = args.seasons.read_bytes()
-    if len(data) != 0x100000 or md5(data, usedforsecurity=False).hexdigest() != PINS["seasons"]:
-        raise ValueError("Seasons ROM does not match the pinned build.")
-    symbols = args.seasons.with_suffix(".sym").read_text(encoding="utf-8")
+    if args.stairs and args.game != "seasons":
+        parser.error("--stairs is a Seasons fixture")
+    data = args.rom.read_bytes()
+    if len(data) != 0x100000 or md5(data, usedforsecurity=False).hexdigest() != PINS[args.game]:
+        raise ValueError(f"{args.game} ROM does not match the pinned build.")
+    symbols = args.rom.with_suffix(".sym").read_text(encoding="utf-8")
     with tempfile.TemporaryDirectory() as work:
-        rom = Path(work) / "seasons.gbc"
+        rom = Path(work) / f"{args.game}.gbc"
         rom.write_bytes(data)
-        trace(rom, symbols, args.stairs)
+        trace(rom, symbols, args.game, args.stairs)
 
 
 if __name__ == "__main__":

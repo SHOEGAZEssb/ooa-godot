@@ -20,13 +20,18 @@ public partial class MakuPushProbe : Node2D
     private Texture2D[] _patches = null!;
     private Texture2D[] _actors = null!;
     private Texture2D[,] _link = null!;
+    private Texture2D[] _pitPoses = null!;
+    private bool _pitStart;
     private MakuPushSample[]? _replay;
     private int _tick;
 
     internal void Initialize(MakuPushWalk walk, MakuPushCapture capture, LinkWalkSprite link,
-        Texture2D puzzle, Texture2D entrance, bool check)
+        Texture2D puzzle, Texture2D entrance, bool check, bool pitStart)
     {
         (_walk, _capture, _puzzle, _entrance) = (walk, capture, puzzle, entrance);
+        _pitStart = pitStart;
+        _pitPoses = Enumerable.Range(0, 3)
+            .Select(frame => Texture(link.RenderFallRgba(frame), LinkWalkSprite.Size, Image.Format.Rgba8)).ToArray();
         _replay = check ? capture.Traces[0] : null;
         _pose = new LinkWalkPose(link, direction: 1);
         _patches = capture.PatchesRgb.Select(bytes => Texture(bytes, MakuPushCapture.PatchSize, Image.Format.Rgb8)).ToArray();
@@ -70,7 +75,10 @@ public partial class MakuPushProbe : Node2D
         var wasMoving = _walk.BlockPosition is not null;
         var hadStairs = _walk.StairsVisible;
         var hadArrived = _walk.InRewardRoom;
+        var previousPitPhase = _walk.Pit.Phase;
         _walk.Tick(buttons);
+        if (_walk.Pit.Phase != previousPitPhase)
+            GD.Print($"MAKU_PIT phase={_walk.Pit.Phase} x=${_walk.Position.X:X4} y=${_walk.Position.Y:X4} health={_walk.Vitality.Health}");
         _pose.Tick(_walk.Angle, scrolling: false, buttons, _walk.InRewardRoom ? (byte)0 : _walk.AdjacentWalls);
         _pose.SetFacing(_walk.Facing);
         if (!wasMoving && _walk.BlockPosition is not null)
@@ -132,10 +140,17 @@ public partial class MakuPushProbe : Node2D
             if (_walk.PuffFrame is { } puff)
                 DrawSprite(_actors[1 + puff], new(0xa800, 0x1800), MakuPushCapture.ActorSize / 2);
         }
-        DrawSprite(_link[(_pose.Pushing ? 4 : 0) + _pose.Direction, _pose.Frame], _walk.Position, LinkWalkSprite.Anchor);
+        if (_walk.Pit.Phase != PitPhase.Hidden)
+        {
+            var link = _walk.Pit.Phase == PitPhase.Falling ? _pitPoses[_walk.Pit.FallFrame]
+                : _link[(_pose.Pushing ? 4 : 0) + _pose.Direction, _pose.Frame];
+            DrawSprite(link, _walk.Position, LinkWalkSprite.Anchor);
+        }
 
-        var label = _walk.InRewardRoom ? "Ages • Reward chamber entrance • $0605" : "Ages • Maku Road pushblock • $0409";
+        var label = _walk.InRewardRoom ? "Ages • Reward chamber entrance • $0605" : "Ages • Maku Road • $0409";
         var hint = _walk.InRewardRoom ? "Descended to the original landing"
+            : _walk.Pit.ControlsLocked ? $"Ordinary pit • {_walk.Pit.Phase} • health {_walk.Vitality.Health}/12"
+            : _pitStart ? $"Ordinary pits • health {_walk.Vitality.Health}/12"
             : _walk.StairsVisible ? "Stairs open • walk north onto them"
             : _walk.SourceFloored ? "Block moved • wait for the stairs"
             : "Hold Right against the block";

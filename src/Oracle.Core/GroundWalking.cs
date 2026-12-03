@@ -80,9 +80,16 @@ public sealed class GroundWalking
     {
         walls = ScanWalls(position, collision);
         var surface = terrain?.At(RoomTerrain.TileUnder(position)) ?? LinkTerrain.Normal;
+        return MoveFromFloor(room, large, outdoors, collision, position, angle, walls, surface, terrain);
+    }
+
+    internal BoundaryFrame MoveFromFloor(byte room, bool large, bool outdoors, ReadOnlySpan<byte> collision,
+        WalkingPosition position, byte angle, byte walls, LinkTerrain surface, RoomTerrain? terrain, bool allowPits = false)
+    {
         var moved = StepOnTerrain(position, angle, walls, surface);
         var edge = RoomBoundary.Check(_game, room, large, outdoors, moved.Position, angle, delay: 0);
         return IsOrdinaryGround(edge.Position, collision) ||
+            (allowPits && terrain?.At(RoomTerrain.TileUnder(edge.Position)) == LinkTerrain.Pit) ||
             terrain?.At(RoomTerrain.TileAt(edge.Position)) == LinkTerrain.Stairs
             ? edge : new BoundaryFrame(position, 0, null);
     }

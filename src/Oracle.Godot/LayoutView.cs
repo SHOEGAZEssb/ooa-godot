@@ -30,7 +30,8 @@ public partial class LayoutView : Node2D
             }
 
             var checkPush = args.Contains("--check-maku-push");
-            if (checkPush || args.Contains("--maku-push"))
+            var pitStart = args.Contains("--maku-pit");
+            if (checkPush || args.Contains("--maku-push") || pitStart)
             {
                 if (_game != Game.Ages)
                     throw new ArgumentException("The Maku Road pushblock fixture is available in Ages only.");
@@ -41,10 +42,12 @@ public partial class LayoutView : Node2D
                 using var collision = OpenPack($"ages-collision-{pushRoom.Variant}", "orcl");
                 using var sprite = OpenPack(gameName, "orlw");
                 using var capture = OpenPack("ages-maku-push", "orpb");
-                var walk = new MakuPushWalk(GroundWalking.Read(walking, _game), RoomCollision.Read(collision, _game, pushRoom));
+                using var terrain = OpenPack($"ages-terrain-{pushRoom.Variant}", "ortr");
+                var walk = new MakuPushWalk(GroundWalking.Read(walking, _game), RoomCollision.Read(collision, _game, pushRoom),
+                    RoomTerrain.Read(terrain, _game, pushRoom), pitStart ? new WalkingPosition(0x9880, 0x8280) : null);
                 var probe = new MakuPushProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 probe.Initialize(walk, MakuPushCapture.Read(capture), LinkWalkSprite.Read(sprite, _game),
-                    LoadBackground(gameName, pushRoom), LoadBackground(gameName, catalog.MakuRupeeRoom()), checkPush);
+                    LoadBackground(gameName, pushRoom), LoadBackground(gameName, catalog.MakuRupeeRoom()), checkPush, pitStart);
                 AddChild(probe);
                 return;
             }

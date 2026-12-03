@@ -1,7 +1,7 @@
 namespace Oracle.Core;
 
-/// <summary>Seasons ordinary pit timing; warp holes and other hazard types are separate.</summary>
-public sealed class TemplePit(WalkingPosition entrance)
+/// <summary>Ordinary top-down pit pull, fall, and local recovery. Warp pits are separate.</summary>
+public sealed class OrdinaryPit(WalkingPosition entrance)
 {
     private int _previousTile = -1;
     private WalkingPosition _respawn = OnWholePixels(entrance);
@@ -11,6 +11,8 @@ public sealed class TemplePit(WalkingPosition entrance)
     public int TicksOverPit { get; private set; }
     public int FallFrame => _elapsed switch { < 16 => 0, < 26 => 1, _ => 2 };
     public PitPhase Phase { get; private set; }
+    public bool ControlsLocked => Phase != PitPhase.None;
+    internal bool CanSteer => TicksOverPit < 16;
 
     private static WalkingPosition OnWholePixels(WalkingPosition position)
         => new((ushort)(position.X & 0xff00), (ushort)(position.Y & 0xff00));
@@ -21,13 +23,24 @@ public sealed class TemplePit(WalkingPosition entrance)
         LeavePit();
     }
 
-    internal void LeavePit()
+    internal LinkTerrain SampleFloor(ref WalkingPosition position, RoomTerrain? terrain)
+    {
+        var tile = RoomTerrain.TileUnder(position);
+        var surface = terrain?.At(tile) ?? LinkTerrain.Normal;
+        if (surface == LinkTerrain.Pit)
+            position = Pull(position, tile);
+        else
+            LeavePit();
+        return surface;
+    }
+
+    private void LeavePit()
     {
         TicksOverPit = 0;
         _previousTile = -1;
     }
 
-    internal WalkingPosition Pull(WalkingPosition position, int tile)
+    private WalkingPosition Pull(WalkingPosition position, int tile)
     {
         TicksOverPit = _previousTile < 0 ? 1 : _previousTile != tile ? 14 : TicksOverPit + 1;
         _previousTile = tile;

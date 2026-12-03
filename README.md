@@ -216,6 +216,7 @@ implemented in this fixture.
 ```sh
 python3 tools/capture_maku_push.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
 godot --path src/Oracle.Godot -- --game=ages --maku-push
+godot --path src/Oracle.Godot -- --game=ages --maku-pit  # start near the ordinary pits in the same room
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-push
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --maku-push
 ```
@@ -284,6 +285,7 @@ python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/asse
 python3 tests/trace_temple_crossing.py /path/to/seasons.gbc
 python3 tests/trace_temple_crossing.py /path/to/seasons.gbc --south
 python3 tests/trace_temple_terrain.py /path/to/seasons.gbc
+python3 tests/trace_temple_terrain.py /path/to/ages.gbc --game ages
 python3 tests/trace_temple_terrain.py /path/to/seasons.gbc --stairs
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --temple-crossing --link-walk --temple-pit --temple-stairs --temple-enemy --link-swing
 godot --headless --path src/Oracle.Godot -- --game=seasons --check-temple-crossing

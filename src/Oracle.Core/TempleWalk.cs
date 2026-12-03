@@ -23,7 +23,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
     public byte Room { get; private set; } = initialRoom;
     public WalkingPosition Position { get; private set; } = initialPosition ?? Start;
     public ScreenEdge? Scrolling => _scroll;
-    public TemplePit Pit { get; } = new(initialPosition ?? Start);
+    public OrdinaryPit Pit { get; } = new(initialPosition ?? Start);
     public LinkVitality Vitality { get; } = new();
     public LinkSwordSwing Sword { get; } = new();
     public int Facing { get; private set; } = 1;
@@ -56,7 +56,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
 
     public DarknutContact? ApplyEnemyContact(DarknutPatrol darknut, SwordImpact outgoing = SwordImpact.None)
     {
-        if (Scrolling is not null || Pit.Phase != PitPhase.None || !Vitality.CanBeHit ||
+        if (Scrolling is not null || Pit.ControlsLocked || !Vitality.CanBeHit ||
             darknut.ContactWith(Position, outgoing) is not { } hit)
             return null;
 
@@ -65,7 +65,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
 
     public SwordImpact ResolveSword(LinkSwordArtwork artwork, DarknutPatrol darknut)
     {
-        if (!Sword.Active || Scrolling is not null || Pit.Phase != PitPhase.None)
+        if (!Sword.Active || Scrolling is not null || Pit.ControlsLocked)
             return SwordImpact.None;
 
         var impact = darknut.ReceiveSword(artwork.BladeAt(Position, Facing, Sword.Phase), Position,
@@ -92,7 +92,7 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
     public void Tick(DPad buttons, bool swordHeld = false)
     {
         PoseAngle = AngleFor(buttons);
-        ControlsLocked = _scroll is not null || Pit.Phase != PitPhase.None;
+        ControlsLocked = _scroll is not null || Pit.ControlsLocked;
         OnStairs = false;
         Vitality.BeginTick(applyQueuedDamage: !ControlsLocked);
         var canSwing = !ControlsLocked && (Vitality.Knockback == 0 || Sword.Active) && Vitality.Health > 0;
@@ -125,13 +125,10 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
 
         var (roomCollision, terrain) = RoomData(Room);
         var collision = (roomCollision ?? throw new InvalidOperationException("The active room needs collisions.")).Tiles;
-        var tile = RoomTerrain.TileUnder(Position);
-        var surface = terrain?.At(tile) ?? LinkTerrain.Normal;
+        var position = Position;
+        var surface = Pit.SampleFloor(ref position, terrain);
+        Position = position;
         OnStairs = surface == LinkTerrain.Stairs;
-        if (surface == LinkTerrain.Pit)
-            Position = Pit.Pull(Position, tile);
-        else
-            Pit.LeavePit();
 
         AdjacentWalls = walking.ScanWalls(Position, collision);
         if (Vitality.Knockback > 0)
@@ -149,16 +146,11 @@ public sealed class TempleWalk(GroundWalking walking, RoomCollision west, RoomCo
         var angle = PoseAngle;
         if (!Sword.Active)
             Facing = LinkWalkPose.FacingFromAngle(Facing, angle);
-        if (Sword.Active || (angle & 0x80) != 0 || Pit.TicksOverPit >= 16)
+        if (Sword.Active || (angle & 0x80) != 0 || !Pit.CanSteer)
             return;
 
-        var moved = walking.StepOnTerrain(Position, angle, AdjacentWalls, surface);
-        var edge = RoomBoundary.Check(Game.Seasons, Room, large: false, outdoors: true, moved.Position, angle, delay: 0);
-        // The feet switch speed before the center clears the stair tile.
-        if (!GroundWalking.IsOrdinaryGround(edge.Position, collision) &&
-            terrain?.At(RoomTerrain.TileUnder(edge.Position)) != LinkTerrain.Pit &&
-            terrain?.At(RoomTerrain.TileAt(edge.Position)) != LinkTerrain.Stairs)
-            return;
+        var edge = walking.MoveFromFloor(Room, large: false, outdoors: true,
+            collision, Position, angle, AdjacentWalls, surface, terrain, allowPits: true);
 
         Position = edge.Position;
         if (edge.Request is not { } request)

@@ -10,6 +10,8 @@ internal static class MakuPushChecks
         using var collisionPack = Open("ages-collision-11.orcl");
         using var walkPack = Open("ages.orwk");
         using var raw = Open("ages-maku-push.orpb");
+        using var terrainPack = Open("ages-terrain-11.ortr");
+        var terrain = RoomTerrain.Read(terrainPack, Game.Ages, entry);
         var room = RoomCollision.Read(collisionPack, Game.Ages, entry);
         var walking = GroundWalking.Read(walkPack, Game.Ages);
         var capture = MakuPushCapture.Read(raw);
@@ -23,7 +25,7 @@ internal static class MakuPushChecks
             throw new InvalidDataException("Original pushblock/stair pixels differ.");
         for (var scenario = 0; scenario < capture.Traces.Count; scenario++)
         {
-            var walk = new MakuPushWalk(walking, room);
+            var walk = new MakuPushWalk(walking, room, terrain);
             var samples = capture.Traces[scenario];
             for (var tick = 0; tick < samples.Length; tick++)
             {
@@ -52,6 +54,37 @@ internal static class MakuPushChecks
             if (room.Tiles[MakuPushWalk.SourceTile] != 15 || room.Tiles[MakuPushWalk.DestinationTile] != 0)
                 throw new InvalidOperationException("The push mutated the immutable entrance collision.");
         }
+        Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
+    }
+
+    internal static void VerifyPit(string directory)
+    {
+        using var entryPack = Open("ages.orad");
+        var entry = RoomEntryCatalog.Read(entryPack, Game.Ages).MakuPushRoom();
+        using var collisionPack = Open($"ages-collision-{entry.Variant}.orcl");
+        using var terrainPack = Open($"ages-terrain-{entry.Variant}.ortr");
+        using var walkingPack = Open("ages.orwk");
+        var walk = new MakuPushWalk(GroundWalking.Read(walkingPack, Game.Ages),
+            RoomCollision.Read(collisionPack, Game.Ages, entry), RoomTerrain.Read(terrainPack, Game.Ages, entry),
+            new WalkingPosition(0x9880, 0x8280));
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        (DPad Buttons, int Ticks)[] input =
+        [
+            (DPad.Right, 26), (DPad.None, 95), (DPad.Right, 12), (DPad.Left, 12), (DPad.None, 8),
+        ];
+        foreach (var (buttons, ticks) in input)
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            walk.Tick(buttons);
+            var (x, y) = walk.Position;
+            var pit = walk.Pit;
+            hash.AppendData([(byte)y, (byte)(y >> 8), (byte)x, (byte)(x >> 8), (byte)pit.Phase,
+                (byte)pit.TicksOverPit, (byte)(pit.Phase == PitPhase.Falling ? pit.FallFrame : 0), (byte)walk.Vitality.Health]);
+        }
+        var actual = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+        if (actual != "c8db7d20d030ff78d895ecf82a7f0e7a09fcfcaf0a3927e20ebc93dedc233ac4")
+            throw new InvalidOperationException($"Ages ordinary pit trace differs: {actual}.");
+
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
     }
 
