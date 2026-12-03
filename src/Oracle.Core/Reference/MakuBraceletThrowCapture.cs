@@ -7,14 +7,14 @@ public readonly record struct BraceletThrowSample(byte Keys, byte Facing, bool T
 public sealed class MakuBraceletThrowCapture
 {
     internal const int RoomBytes = 192;
-    public const int ThrowFrames = 9;
-    public const int DebrisFrames = 17;
+    public const int ThrowFrames = BraceletLift.ThrowFrames;
+    public const int DebrisFrames = StoneFlight.DebrisFrames;
     private const int PoseBytes = MakuBraceletCapture.PoseSize * MakuBraceletCapture.PoseSize * 4;
 
     private MakuBraceletThrowCapture(byte[] metatiles, byte[][] art, BraceletThrowSample[][] traces)
         => (Metatiles, PosesRgba, Traces) = (metatiles, art, traces);
 
-    internal ReadOnlyMemory<byte> Metatiles { get; }
+    public ReadOnlyMemory<byte> Metatiles { get; }
     public byte[][] PosesRgba { get; }
     public IReadOnlyList<BraceletThrowSample[]> Traces { get; }
 

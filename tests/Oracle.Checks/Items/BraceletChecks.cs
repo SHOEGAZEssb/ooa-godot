@@ -31,7 +31,7 @@ internal static class BraceletChecks
         var scenario = 0;
         foreach (var samples in capture.Traces)
         {
-            var lift = new MakuBraceletLift(walking, room, link, throwCapture);
+            var lift = new BraceletLift(walking, room, link, throwCapture.Metatiles, entry.Layout.Index, MakuBraceletCapture.Start, capture.Placement);
             writer.Write((byte)samples.Length);
             for (var tick = 0; tick < samples.Length; tick++)
             {
@@ -48,19 +48,19 @@ internal static class BraceletChecks
                 writer.Write(sample.Y);
                 writer.Write(sample.StoneHeight);
             }
-            Require(room.Tiles[MakuBraceletLift.StoneIndex] == 15, "A lifted stone mutated its imported collision snapshot.");
+            Require(room.Tiles[capture.Placement.Tile] == 15, "A lifted stone mutated its imported collision snapshot.");
             scenario++;
         }
         Require(Hash(trace.ToArray()) == "4e1368e05ae02325e339d2b5203b3aa9d66156de7a74493d034f68738c39672b",
             "Wrong native bracelet input traces.");
 
-        VerifyThrows(walking, room, link, throwCapture);
+        VerifyThrows(walking, room, link, throwCapture, entry.Layout.Index, capture.Placement);
 
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
     }
 
     private static void VerifyThrows(GroundWalking walking, RoomCollision room, LinkWalkSprite link,
-        MakuBraceletThrowCapture capture)
+        MakuBraceletThrowCapture capture, byte roomIndex, LiftableStonePlacement stone)
     {
         Require(capture.Traces.Count == 10, "Missing a native throw scenario.");
         using var art = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -74,7 +74,7 @@ internal static class BraceletChecks
         using var writer = new BinaryWriter(trace);
         foreach (var samples in capture.Traces)
         {
-            var lift = new MakuBraceletLift(walking, room, link, capture);
+            var lift = new BraceletLift(walking, room, link, capture.Metatiles, roomIndex, MakuBraceletCapture.Start, stone);
             writer.Write((byte)samples.Length);
             for (var tick = 0; tick < samples.Length; tick++)
             {

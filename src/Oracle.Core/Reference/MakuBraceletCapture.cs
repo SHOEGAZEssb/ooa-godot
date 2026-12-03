@@ -6,6 +6,8 @@ public readonly record struct BraceletSample(byte Keys, BraceletStage Stage, byt
 /// <summary>Native PPU images and independent item traces for the $0403 fixture.</summary>
 public sealed class MakuBraceletCapture
 {
+    public const byte StoneTile = 0x37;
+    public static WalkingPosition Start => new(0x7800, 0x4200);
     public const int PoseSize = 40;
     public const int Anchor = 20;
     public const int FloorSize = 16;
@@ -15,6 +17,16 @@ public sealed class MakuBraceletCapture
 
     private MakuBraceletCapture(byte[] floor, byte[][] poses, BraceletSample[][] traces)
         => (FloorRgb, PosesRgba, Traces) = (floor, poses, traces);
+
+    public LiftableStonePlacement Placement
+    {
+        get
+        {
+            var initial = Traces[0][0];
+            var lifted = Traces.SelectMany(trace => trace).First(sample => sample.Stage == BraceletStage.Lifting && sample.Collision == 0);
+            return new(StoneTile, initial.Tile, initial.Collision, lifted.Tile);
+        }
+    }
 
     public byte[] FloorRgb { get; }
     public byte[][] PosesRgba { get; }
@@ -27,7 +39,7 @@ public sealed class MakuBraceletCapture
         {
             if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORBR"u8) ||
                 reader.ReadByte() != 1 || reader.ReadByte() != 4 || reader.ReadByte() != 3 ||
-                reader.ReadByte() != MakuBraceletLift.StoneIndex ||
+                reader.ReadByte() != StoneTile ||
                 reader.ReadByte() != PoseSize || reader.ReadByte() != Anchor ||
                 reader.ReadByte() != LiftFrames || reader.ReadByte() != 4 * CarryFrames)
                 throw new InvalidDataException("Invalid Maku Road bracelet capture header.");

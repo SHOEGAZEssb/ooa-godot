@@ -20,6 +20,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private RoomCamera _camera;
     private LinkWalkPose _pose = null!;
     private Texture2D[,] _link = null!;
+    private Texture2D[] _pitPoses = [];
     private bool _moved;
     private readonly OracleRandom _roomRandom = new(0x715a);
     private Texture2D[] _keesePoses = [];
@@ -45,6 +46,12 @@ public partial class LogicalRoomWalkPreview : Node2D
         Bind(ItemB, Key.X, JoyButton.B);
         var position = spawnTile is byte tile ? PositionAt(initial, tile) : FindStart(initial);
         _walk = new(walking, edges, warps, address => admit(address)?.Ground, initial.Ground, position);
+        _walk.EnableGroundEffects();
+        _pitPoses = Enumerable.Range(0, 3).Select(frame =>
+        {
+            using var image = Image.CreateFromData(LinkWalkSprite.Size, LinkWalkSprite.Size, false, Image.Format.Rgba8, link.RenderFallRgba(frame));
+            return (Texture2D)ImageTexture.CreateFromImage(image);
+        }).ToArray();
         _camera = RoomCamera.CenterAt(position, initial.Background.GetWidth(), initial.Background.GetHeight());
         _link = new Texture2D[4, link.FrameCount];
         for (var direction = 0; direction < 4; direction++)
@@ -199,6 +206,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var health = _walk.Vitality.Health;
         var incoming = _walk.Scrolling;
         var enteringDoorway = _walk.DoorwayActive;
+        var priorPit = _walk.Pit?.Phase;
         var alreadyScrolling = incoming is not null;
         var alive = _walk.Enemies?.Keese?.Actors.Count(actor => actor.Health > 0);
         var count = _walk.Enemies?.EnemyCount;
@@ -259,6 +267,8 @@ public partial class LogicalRoomWalkPreview : Node2D
                 GD.Print($"LOGICAL_ROOM_SCRIPT_TILES {_game} {_walk.Room.Address} count={_walk.ChangedTiles.Count}");
             }
         }
+        if (_walk.Pit is { } pit && pit.Phase != priorPit)
+            GD.Print($"LOGICAL_ROOM_PIT {_game} {room} phase={pit.Phase} health={_walk.Vitality.Health}");
         if (_walk.Vitality.Health != health)
             GD.Print($"LOGICAL_ROOM_CONTACT {_game} health={_walk.Vitality.Health} recoil={_walk.Vitality.Knockback}");
         if (!_moved && _walk.Position != position)
@@ -267,7 +277,10 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_MOVE_OK {_game} {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
         }
 
-        _pose.Tick(_walk.PoseAngle, alreadyScrolling, buttons, _walk.AdjacentWalls);
+        if (_walk.Pit?.Phase == PitPhase.Recovering)
+            _pose.Reset(_walk.Facing);
+        else
+            _pose.Tick(_walk.PoseAngle, alreadyScrolling || _walk.Pit?.ControlsLocked == true, buttons, _walk.AdjacentWalls);
         _pose.SetFacing(_walk.Facing);
         if (_walk.Scrolling is null && _admit(_walk.Room.Address) is { } current)
             _camera = _camera.Follow(_walk.Position, current.Background.GetWidth(), current.Background.GetHeight());
@@ -341,7 +354,10 @@ public partial class LogicalRoomWalkPreview : Node2D
                 : _link[_pose.Direction, _pose.Frame];
         var (x, y) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
         var position = new Vector2(x, y);
-        DrawClipped(sprite, sourceOrigin + position - camera - sprite.GetSize() / 2);
+        if (_walk.Pit is { Phase: PitPhase.Falling } falling)
+            DrawClipped(_pitPoses[falling.FallFrame], sourceOrigin + position - camera - sprite.GetSize() / 2);
+        else if (_walk.Pit?.Phase != PitPhase.Hidden)
+            DrawClipped(sprite, sourceOrigin + position - camera - sprite.GetSize() / 2);
         if (_walk.Chest is { DisplayPosition: { } held } chest &&
             _treasureArt.GetValueOrDefault(chest.Placement.Graphics) is { } art)
             DrawClipped(art, new Vector2(held.X >> 8, held.Y >> 8) - camera - art.GetSize() / 2);

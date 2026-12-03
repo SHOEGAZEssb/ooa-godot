@@ -168,10 +168,12 @@ public partial class LayoutView : Node2D
                 using var throwBytes = OpenPack("ages-maku-bracelet-throw", "orbt");
                 var throwCapture = MakuBraceletThrowCapture.Read(throwBytes);
                 var link = LinkWalkSprite.Read(sprite, _game);
-                var lift = new MakuBraceletLift(GroundWalking.Read(walking, _game),
-                    RoomCollision.Read(collision, _game, braceletRoom), link, throwCapture);
+                var braceletCapture = MakuBraceletCapture.Read(capture);
+                var lift = new BraceletLift(GroundWalking.Read(walking, _game),
+                    RoomCollision.Read(collision, _game, braceletRoom), link, throwCapture.Metatiles,
+                    braceletRoom.Layout.Index, MakuBraceletCapture.Start, braceletCapture.Placement);
                 var probe = new MakuBraceletProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
-                probe.Initialize(lift, link, MakuBraceletCapture.Read(capture), throwCapture,
+                probe.Initialize(lift, link, braceletCapture, throwCapture,
                     LoadBackground(gameName, braceletRoom), checkBracelet, checkThrow);
                 AddChild(probe);
                 return;
@@ -187,7 +189,13 @@ public partial class LayoutView : Node2D
                 using var walking = OpenPack(gameName, "orwk");
                 using var collision = OpenPack($"ages-collision-{pathEntry.Variant}", "orcl");
                 using var sprite = OpenPack(gameName, "orlw");
-                var walk = new MakuPathWalk(GroundWalking.Read(walking, _game), RoomCollision.Read(collision, _game, pathEntry));
+                using var edges = OpenPack(gameName, "orst");
+                using var warps = OpenPack(gameName, "orwp");
+                using var terrain = OpenPack($"ages-terrain-{pathEntry.Variant}", "ortr");
+                var ground = new LogicalRoomGround(pathEntry.Layout, pathEntry.Tileset,
+                    RoomCollision.Read(collision, _game, pathEntry), RoomTerrain.Read(terrain, _game, pathEntry));
+                var walk = new LogicalRoomWalk(GroundWalking.Read(walking, _game), OverworldEdges.Read(edges, _game),
+                    WarpCatalog.Read(warps, _game), _ => null, ground, new(0x7800, 0x9500));
                 var probe = new MakuPathProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), LoadBackground(gameName, pathEntry), checkPath);
                 AddChild(probe);
@@ -663,11 +671,16 @@ public partial class LayoutView : Node2D
                 using var southTerrain = OpenPack($"seasons-terrain-{south.Variant}", "ortr");
                 var crossing = new TempleCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 var southernCollision = RoomCollision.Read(southCollision, _game, south);
-                var walk = new TempleWalk(GroundWalking.Read(walkBytes, _game),
-                    RoomCollision.Read(startBytes, _game, start), RoomCollision.Read(destinationBytes, _game, destination),
-                    RoomTerrain.Read(startTerrain, _game, start), RoomTerrain.Read(destinationTerrain, _game, destination),
-                    southernCollision, RoomTerrain.Read(southTerrain, _game, south),
-                    initialRoom: contactPreview ? TempleWalk.SouthRoom : TempleWalk.WestRoom,
+                using var roomEdges = OpenPack(gameName, "orst");
+                using var roomWarps = OpenPack(gameName, "orwp");
+                var walk = new TempleRemainsFixture(GroundWalking.Read(walkBytes, _game),
+                    OverworldEdges.Read(roomEdges, _game), WarpCatalog.Read(roomWarps, _game),
+                    new(start.Layout, start.Tileset, RoomCollision.Read(startBytes, _game, start),
+                        RoomTerrain.Read(startTerrain, _game, start)),
+                    new(destination.Layout, destination.Tileset, RoomCollision.Read(destinationBytes, _game, destination),
+                        RoomTerrain.Read(destinationTerrain, _game, destination)),
+                    new(south.Layout, south.Tileset, southernCollision, RoomTerrain.Read(southTerrain, _game, south)),
+                    initialRoom: contactPreview ? TempleRemainsFixture.SouthRoom : TempleRemainsFixture.WestRoom,
                     initialPosition: contactPreview
                         ? new WalkingPosition(frontDuel ? (ushort)0x5100 : rearDuel ? (ushort)0x2f00 : (ushort)0x4400, 0x6800)
                         : null);
@@ -677,12 +690,12 @@ public partial class LayoutView : Node2D
                 using var deathBytes = OpenPack("seasons-temple-defeat", "ordp");
                 var backgrounds = new Dictionary<byte, Texture2D>
                 {
-                    [TempleWalk.WestRoom] = LoadBackground(gameName, start),
-                    [TempleWalk.EastRoom] = LoadBackground(gameName, destination),
-                    [TempleWalk.SouthRoom] = LoadBackground(gameName, south),
+                    [TempleRemainsFixture.WestRoom] = LoadBackground(gameName, start),
+                    [TempleRemainsFixture.EastRoom] = LoadBackground(gameName, destination),
+                    [TempleRemainsFixture.SouthRoom] = LoadBackground(gameName, south),
                 };
                 crossing.Initialize(walk, backgrounds, LinkWalkSprite.Read(spriteBytes), LinkSwordArtwork.Read(swordBytes),
-                    TempleEnemyPreview.Read(enemyBytes), DeathPuffArtwork.Read(deathBytes),
+                    DarknutCapture.Read(enemyBytes, TempleRemainsFixture.SouthRoom), DeathPuffArtwork.Read(deathBytes),
                     southernCollision, checkCrossing || replayCrossing, checkCrossing,
                     args.Any(arg => arg is "--check-temple-south" or "--replay-temple-south"), duel, defeat);
                 AddChild(crossing);

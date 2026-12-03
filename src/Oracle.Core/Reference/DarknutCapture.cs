@@ -1,10 +1,10 @@
 namespace Oracle.Core;
 
-/// <summary>One initialized actor from the original spring route's southern room object list.</summary>
+/// <summary>One initialized Darknut from an original room object list.</summary>
 public readonly record struct DarknutSpawn(byte Slot, byte Id, byte SubId, byte X, byte Y, byte Direction, byte State, byte Placement);
 
 /// <summary>Native admission and captured body-and-sword poses with the original movement tables.</summary>
-public sealed class TempleEnemyPreview
+public sealed class DarknutCapture
 {
     public const int Size = 32;
     public const int Anchor = 16;
@@ -13,12 +13,14 @@ public sealed class TempleEnemyPreview
     private readonly byte[] _poses;
     internal DarknutMotion Motion { get; }
 
-    private TempleEnemyPreview(DarknutSpawn?[] seasons, byte[] poses, DarknutMotion motion)
-        => (_seasons, _poses, Motion) = (seasons, poses, motion);
+    private DarknutCapture(byte sourceRoom, DarknutSpawn?[] seasons, byte[] poses, DarknutMotion motion)
+        => (SourceRoom, _seasons, _poses, Motion) = (sourceRoom, seasons, poses, motion);
 
-    /// <summary>The supported object belongs to the settled southern room only.</summary>
+    public byte SourceRoom { get; }
+
+    /// <summary>The captured actor is only available in its recorded room and season.</summary>
     public DarknutSpawn? VisibleIn(byte room, Season season, bool scrolling)
-        => !scrolling && room == TempleWalk.SouthRoom ? _seasons[(int)season] : null;
+        => !scrolling && room == SourceRoom ? _seasons[(int)season] : null;
 
     public byte[] RenderRgba(int direction = 0, int frame = 0)
         => _poses.AsSpan((direction * 2 + frame) * Size * Size * 4, Size * Size * 4).ToArray();
@@ -30,14 +32,14 @@ public sealed class TempleEnemyPreview
     public DarknutPatrol CreateDefeatFixture(DarknutSpawn spawn, RoomCollision room)
         => new(Motion, room, spawn with { X = 0x40 }, 8, startingHealth: 1);
 
-    public static TempleEnemyPreview Read(Stream source)
+    public static DarknutCapture Read(Stream source, byte expectedRoom)
     {
         using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
         try
         {
             if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORDE"u8) || reader.ReadByte() != 5 ||
-                reader.ReadByte() != (byte)Game.Seasons || reader.ReadByte() != TempleWalk.SouthRoom)
-                throw new InvalidDataException("Not a southern Temple Remains enemy capture.");
+                reader.ReadByte() != (byte)Game.Seasons || reader.ReadByte() != expectedRoom)
+                throw new InvalidDataException("Invalid Darknut capture header or source room.");
 
             var seasons = new DarknutSpawn?[4];
             for (var season = 0; season < seasons.Length; season++)
@@ -61,7 +63,7 @@ public sealed class TempleEnemyPreview
             var poses = reader.ReadBytes(spriteBytes);
             if (tables.Length != DarknutMotion.ByteCount || poses.Length != spriteBytes || source.ReadByte() != -1)
                 throw new InvalidDataException("Invalid Darknut capture length.");
-            return new TempleEnemyPreview(seasons, poses, new DarknutMotion(tables));
+            return new DarknutCapture(expectedRoom, seasons, poses, new DarknutMotion(tables));
         }
         catch (EndOfStreamException error)
         {

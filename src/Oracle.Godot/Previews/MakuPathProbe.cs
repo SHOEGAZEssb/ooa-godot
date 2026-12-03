@@ -12,18 +12,20 @@ public partial class MakuPathProbe : Node2D
         ("ui_up", DPad.Up), ("ui_down", DPad.Down),
     ];
 
-    private MakuPathWalk _walk = null!;
+    private LogicalRoomWalk _walk = null!;
     private LinkWalkPose _pose = null!;
     private Texture2D[,] _poses = null!;
     private Texture2D _background = null!;
     private int _ticks;
+    private RoomCamera _camera;
     private bool _check;
     private bool _cameraMoved;
 
-    internal void Initialize(MakuPathWalk walk, LinkWalkSprite sprite, Texture2D background, bool check)
+    internal void Initialize(LogicalRoomWalk walk, LinkWalkSprite sprite, Texture2D background, bool check)
     {
         (_walk, _background, _check) = (walk, background, check);
         _pose = new LinkWalkPose(sprite, direction: 0);
+        _camera = RoomCamera.CenterAt(walk.Position, background.GetWidth(), background.GetHeight());
         _poses = new Texture2D[8, sprite.FrameCount];
         for (var sequence = 0; sequence < 8; sequence++)
         for (var frame = 0; frame < sprite.FrameCount; frame++)
@@ -64,20 +66,21 @@ public partial class MakuPathProbe : Node2D
             if (Input.IsActionPressed(action))
                 buttons |= button;
 
-        var before = _walk.Camera;
+        var before = _camera;
         _walk.Tick(buttons);
-        _pose.Tick(_walk.Angle, scrolling: false, buttons, _walk.AdjacentWalls);
-        if (!_cameraMoved && _walk.Camera != before)
+        _camera = _camera.Follow(_walk.Position, _background.GetWidth(), _background.GetHeight());
+        _pose.Tick(_walk.PoseAngle, scrolling: false, buttons, _walk.AdjacentWalls);
+        if (!_cameraMoved && _camera != before)
         {
             _cameraMoved = true;
-            GD.Print($"MAKU_PATH_CAMERA x={_walk.Camera.X} y={_walk.Camera.Y}");
+            GD.Print($"MAKU_PATH_CAMERA x={_camera.X} y={_camera.Y}");
         }
         QueueRedraw();
 
         if (!_check || _ticks < 151)
             return;
 
-        if (_walk.Position != new WalkingPosition(0x7000, 0x3600) || _walk.Camera != new RoomCamera(32, 0))
+        if (_walk.Position != new WalkingPosition(0x7000, 0x3600) || _camera != new RoomCamera(32, 0))
         {
             GD.PushError("The Maku Path walk did not finish at its native position and camera.");
             GetTree().Quit(1);
@@ -91,7 +94,7 @@ public partial class MakuPathProbe : Node2D
     public override void _Draw()
     {
         var viewport = new Rect2(0, 0, RoomBackground.Width, RoomBackground.Height);
-        var camera = new Vector2(_walk.Camera.X, _walk.Camera.Y);
+        var camera = new Vector2(_camera.X, _camera.Y);
         DrawTextureRectRegion(_background, viewport, new Rect2(camera, viewport.Size));
         var player = new Vector2(_walk.Position.X >> 8, _walk.Position.Y >> 8) - camera;
         var sprite = new Rect2(player - Vector2.One * LinkWalkSprite.Anchor, Vector2.One * LinkWalkSprite.Size);

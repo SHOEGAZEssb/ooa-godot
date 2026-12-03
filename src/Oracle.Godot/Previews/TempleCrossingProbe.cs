@@ -12,7 +12,7 @@ public partial class TempleCrossingProbe : Node2D
         ("ui_up", DPad.Up), ("ui_down", DPad.Down),
     ];
 
-    private TempleWalk _walk = null!;
+    private TempleRemainsFixture _walk = null!;
     private IReadOnlyDictionary<byte, Texture2D> _backgrounds = null!;
     private LinkWalkPose _pose = null!;
     private Texture2D[,] _poses = null!;
@@ -26,7 +26,7 @@ public partial class TempleCrossingProbe : Node2D
     private Texture2D[,] _puffPoses = null!;
     private SwordImpact _lastImpact;
     private int _impactTicks;
-    private TempleEnemyPreview _actors = null!;
+    private DarknutCapture _actors = null!;
     private Texture2D[,] _darknutPoses = null!;
     private DarknutPatrol? _darknut;
     private RoomCollision _southCollision = null!;
@@ -36,8 +36,8 @@ public partial class TempleCrossingProbe : Node2D
     private bool _southReplay;
     private int _ticks;
 
-    internal void Initialize(TempleWalk walk, IReadOnlyDictionary<byte, Texture2D> backgrounds,
-        LinkWalkSprite sprite, LinkSwordArtwork sword, TempleEnemyPreview actors, DeathPuffArtwork puff, RoomCollision southCollision,
+    internal void Initialize(TempleRemainsFixture walk, IReadOnlyDictionary<byte, Texture2D> backgrounds,
+        LinkWalkSprite sprite, LinkSwordArtwork sword, DarknutCapture actors, DeathPuffArtwork puff, RoomCollision southCollision,
         bool replay, bool check, bool southReplay, bool duelFixture, bool defeatFixture)
     {
         (_walk, _backgrounds, _replay, _check, _southReplay) = (walk, backgrounds, replay, check, southReplay);
@@ -63,7 +63,7 @@ public partial class TempleCrossingProbe : Node2D
         _darknutPoses = new Texture2D[4, 2];
         for (var direction = 0; direction < 4; direction++)
         for (var frame = 0; frame < 2; frame++)
-            _darknutPoses[direction, frame] = PoseTexture(actors.RenderRgba(direction, frame), TempleEnemyPreview.Size);
+            _darknutPoses[direction, frame] = PoseTexture(actors.RenderRgba(direction, frame), DarknutCapture.Size);
         _pose = new LinkWalkPose(sprite, direction: 1);
         _poses = new Texture2D[8, sprite.FrameCount];
         for (var sequence = 0; sequence < 8; sequence++)
@@ -99,9 +99,9 @@ public partial class TempleCrossingProbe : Node2D
             var next = (_walk.Scrolling.HasValue, _southReplay, _walk.Room) switch
             {
                 (true, _, _) => DPad.None,
-                (false, true, TempleWalk.WestRoom) => _ticks <= 46 ? DPad.Left : DPad.Down,
+                (false, true, TempleRemainsFixture.WestRoom) => _ticks <= 46 ? DPad.Left : DPad.Down,
                 (false, true, _) => DPad.Up,
-                (false, false, TempleWalk.WestRoom) => DPad.Right,
+                (false, false, TempleRemainsFixture.WestRoom) => DPad.Right,
                 _ => DPad.Left,
             };
             foreach (var (action, button) in Directions)
@@ -162,7 +162,7 @@ public partial class TempleCrossingProbe : Node2D
             return;
 
         var expectedPosition = _southReplay ? new WalkingPosition(0x6880, 0x7600) : new WalkingPosition(0x9780, 0x3880);
-        if (_ticks != expectedTicks || _walk.Room != TempleWalk.WestRoom || _walk.Position != expectedPosition ||
+        if (_ticks != expectedTicks || _walk.Room != TempleRemainsFixture.WestRoom || _walk.Position != expectedPosition ||
             (_southReplay ? _pose.Direction != 0 : _pose.Direction != 3 || _pose.Frame != 2))
         {
             GD.PushError("The round trip did not finish at the expected arrival position and pose.");
@@ -170,7 +170,7 @@ public partial class TempleCrossingProbe : Node2D
             return;
         }
 
-        var middleRoom = _southReplay ? TempleWalk.SouthRoom : TempleWalk.EastRoom;
+        var middleRoom = _southReplay ? TempleRemainsFixture.SouthRoom : TempleRemainsFixture.EastRoom;
         GD.Print($"ROUND_TRIP_OK Seasons $0014 → $00{middleRoom:x2} → $0014 ticks={_ticks} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4} link={_pose.Direction}:{_pose.Frame}");
         if (_check)
             GetTree().Quit();
@@ -224,7 +224,7 @@ public partial class TempleCrossingProbe : Node2D
         var viewport = new Rect2(0, 0, width, height);
         foreach (var (room, texture) in _backgrounds)
         {
-            var (x, y) = TempleWalk.Origin(room);
+            var (x, y) = TempleRemainsFixture.Origin(room);
             var roomRect = new Rect2(new Vector2(x, y) - camera, viewport.Size);
             var clipped = viewport.Intersection(roomRect);
             if (clipped.HasArea())
@@ -233,12 +233,12 @@ public partial class TempleCrossingProbe : Node2D
 
         if (_darknut is { } enemy && (!enemy.Removed || enemy.PuffFrame.HasValue))
         {
-            var (x, y) = TempleWalk.Origin(_walk.Room);
+            var (x, y) = TempleRemainsFixture.Origin(_walk.Room);
             var (enemyX, enemyY) = enemy.Position;
             var texture = enemy.PuffFrame is { } frame ? _puffPoses[frame, enemy.PuffPalette(_frameCounter)]
                 : _darknutPoses[enemy.Direction, enemy.Frame];
             DrawClippedSprite(texture, new Vector2(x + (enemyX >> 8), y + (enemyY >> 8)) - camera,
-                TempleEnemyPreview.Anchor, viewport);
+                DarknutCapture.Anchor, viewport);
         }
 
         var pixel = new Vector2(_walk.WorldX, _walk.WorldY) - camera;

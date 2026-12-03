@@ -536,7 +536,9 @@ room can be composed, not that every area interaction is implemented.
 Run the generic movement preview in any supported base room with both
 files present. The preview scrolls through ordinary edges between loaded
 group-0 rooms of the same tileset; authored and special exits wait for
-their own handlers. It does not yet execute room events:
+their own handlers. Ordinary pits and stairs use the same movement
+engine as the native Temple Remains fixtures. Room actors and scripts
+can be enabled separately:
 
 ```sh
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0015 --play-room --spawn-tile=30

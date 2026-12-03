@@ -36,6 +36,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private Func<LogicalRoomGround, RoomChestAdmission?>? _admitChest;
     private readonly HashSet<LayoutAddress> _openedChests = [];
     private bool _aHeld;
+    private int _floorEntranceFacing;
+    private byte _queuedClash;
+    private byte _queuedClashAngle;
 
     public LogicalRoomGround Room { get; private set; } = initial;
     public WalkingPosition Position { get; private set; } = start;
@@ -55,6 +58,11 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public LinkSwordSwing Sword { get; } = new();
     public int Facing { get; private set; } = 2;
     public int Frame => _frame;
+    public OrdinaryPit? Pit { get; private set; }
+    public bool ControlsLocked { get; private set; }
+    public bool OnStairs { get; private set; }
+    public int CompletedCrossings { get; private set; }
+    public byte AngleFor(DPad buttons) => walking.AngleFor(buttons);
     public byte DefeatedSlots => _enemyMemory.DefeatedSlots(Room.Address.Index);
     public RoomEnemyActors? Enemies { get; private set; }
     public int TileRevision => _tiles.Revision;
@@ -118,6 +126,45 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             Enemies = factory(Room, incoming, _enemyMemory.Enter(Room.Address.Index));
     }
 
+    /// <summary>Enable native ground pits, recoil recovery and stairs for an admitted room.</summary>
+    public void EnableGroundEffects(int initialFacing = 2)
+    {
+        if ((uint)initialFacing > 3)
+            throw new ArgumentOutOfRangeException(nameof(initialFacing));
+        Pit = new OrdinaryPit(Position);
+        _floorEntranceFacing = Facing = initialFacing;
+    }
+
+    public EnemyContact? ApplyEnemyContact(DarknutPatrol darknut, SwordImpact outgoing = SwordImpact.None)
+    {
+        if (Scrolling is not null || DoorwayActive || Pit?.ControlsLocked == true || !Vitality.CanBeHit ||
+            darknut.ContactWith(Position, outgoing) is not { } hit)
+            return null;
+        return Vitality.QueueHit(hit) ? hit.Source : null;
+    }
+
+    public SwordImpact ResolveSword(LinkSwordArtwork artwork, DarknutPatrol darknut)
+    {
+        if (!Sword.Active || Scrolling is not null || DoorwayActive || Pit?.ControlsLocked == true)
+            return SwordImpact.None;
+        var impact = darknut.ReceiveSword(artwork.BladeAt(Position, Facing, Sword.Phase), Position,
+            out var recoilTicks, out var recoilAngle);
+        if (recoilTicks != 0)
+        {
+            _queuedClash = recoilTicks;
+            _queuedClashAngle = recoilAngle;
+        }
+        return impact;
+    }
+
+    public void UpdateWeapon()
+    {
+        if (_queuedClash == 0)
+            return;
+        Vitality.ApplyWeaponRecoil(_queuedClashAngle, _queuedClash);
+        _queuedClash = 0;
+    }
+
     public void EnableSword(LinkSwordArtwork artwork, int initialFacing = 2)
     {
         if ((uint)initialFacing > 3)
@@ -126,9 +173,18 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     }
 
     public void Tick(DPad buttons, ItemButtons items = ItemButtons.None, bool chestTextClosed = false)
+        => TickCore(buttons, items, chestTextClosed, directSword: null);
+
+    /// <summary>Advance a fixture that supplies the equipped weapon input directly.</summary>
+    public void Tick(DPad buttons, bool swordHeld)
+        => TickCore(buttons, ItemButtons.None, chestTextClosed: false, directSword: swordHeld);
+
+    private void TickCore(DPad buttons, ItemButtons items, bool chestTextClosed, bool? directSword)
     {
         RewardCues = [];
-        PoseAngle = walking.AngleFor(buttons);
+        PoseAngle = AngleFor(buttons);
+        ControlsLocked = _transition is not null || DoorwayActive || Pit?.ControlsLocked == true;
+        OnStairs = false;
         var frame = _frame++;
         var aHeld = (items & ItemButtons.A) != 0;
         var aPressed = aHeld && !_aHeld;
@@ -162,6 +218,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             {
                 _doorway = null;
                 _doorwayTarget = null;
+                RememberFloorEntrance();
             }
             return;
         }
@@ -182,15 +239,18 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
                 Enter(departure.Destination, ScreenEdge.Down);
                 _enteredWarpTile = departure.Landing.Tile;
                 _edgeDeparture = null;
+                RememberFloorEntrance();
             }
             return;
         }
 
-        Vitality.BeginTick(applyQueuedDamage: _transition is null);
-        var swordAvailable = _swordArtwork is not null && Inventory.Level(InventoryItem.Sword) == 1 &&
-            Vitality.Health > 0 && _transition is null;
-        var started = Sword.Tick(Inventory.IsHeld(InventoryItem.Sword, items), swordAvailable, Vitality.Knockback == 0);
-        if (_transition is null && (started || !Sword.Active) && Vitality.Knockback == 0)
+        Vitality.BeginTick(applyQueuedDamage: !ControlsLocked);
+        var swordAvailable = !ControlsLocked && Vitality.Health > 0;
+        var started = directSword is bool swordHeld
+            ? Sword.Tick(swordHeld, swordAvailable && (Vitality.Knockback == 0 || Sword.Active))
+            : Sword.Tick(Inventory.IsHeld(InventoryItem.Sword, items),
+                swordAvailable && _swordArtwork is not null && Inventory.Level(InventoryItem.Sword) == 1, Vitality.Knockback == 0);
+        if (started || directSword is null && !Sword.Active && _transition is null && Vitality.Knockback == 0)
             Facing = LinkWalkPose.FacingFromAngle(Facing, PoseAngle);
         if (_transition is { } active)
         {
@@ -216,6 +276,24 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             return;
         }
 
+        if (Pit?.ControlsLocked == true)
+        {
+            Position = Pit.AdvanceRecovery(Position, Vitality);
+            if (Pit.Phase == PitPhase.Recovering)
+                Facing = _floorEntranceFacing;
+            return;
+        }
+
+        LinkTerrain? surface = null;
+        if (Pit is { } pit)
+        {
+            var position = Position;
+            surface = pit.SampleFloor(ref position, Room.Terrain);
+            Position = position;
+            OnStairs = surface == LinkTerrain.Stairs;
+            AdjacentWalls = walking.ScanWalls(Position, _tiles.Collisions);
+        }
+
         if (Vitality.Knockback != 0)
         {
             AdjacentWalls = walking.ScanWalls(Position, _tiles.Collisions);
@@ -223,13 +301,17 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
                 walking, Position, AdjacentWalls);
             if (Vitality.Knockback != 0)
             {
-                PoseAngle = 0xff;
+                ControlsLocked = true;
+                if (directSword is null)
+                    PoseAngle = 0xff;
                 TickEnemies(frame);
                 return;
             }
         }
 
-        if (Sword.Active && !started)
+        if (directSword is not null && !Sword.Active)
+            Facing = LinkWalkPose.FacingFromAngle(Facing, PoseAngle);
+        if (directSword is null && Sword.Active && !started)
             PoseAngle = 0xff;
         if (aPressed && !Sword.Active && Vitality.Health > 0 && Chest is { } chest &&
             chest.TryOpen(Position, (byte)Facing, walking.ScanWalls(Position, _tiles.Collisions), aPressed))
@@ -239,8 +321,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             PoseAngle = 0xff;
             return;
         }
-        if (Vitality.Health > 0)
-            MoveOnGround();
+        if (Vitality.Health > 0 && (directSword is null || !Sword.Active) && Pit?.CanSteer != false &&
+            (surface is null || (PoseAngle & 0x80) == 0))
+            MoveOnGround(surface);
         if (_transition is null && !DoorwayActive)
             TickEnemies(frame);
     }
@@ -250,6 +333,15 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         _transition = null;
         _enteredWarpTile = null;
         Enter(active.Destination, active.Direction, keepVramOrigin);
+        CompletedCrossings++;
+        _queuedClash = 0;
+        RememberFloorEntrance();
+    }
+
+    private void RememberFloorEntrance()
+    {
+        _floorEntranceFacing = Facing;
+        Pit?.RememberEntrance(Position);
     }
 
     private void Enter(LogicalRoomGround destination, ScreenEdge incoming, bool keepVramOrigin = false)
@@ -313,10 +405,14 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         Enemies?.TryContact(_enemyBody, Vitality, Position);
     }
 
-    private void MoveOnGround()
+    private void MoveOnGround(LinkTerrain? surface)
     {
-        var move = walking.MoveInRoom(Room.Address.Index, Room.Large, Room.Outdoors, _tiles.Collisions,
-            Position, PoseAngle, out var walls, Room.Terrain);
+        var walls = AdjacentWalls;
+        var move = surface is { } floor
+            ? walking.MoveFromFloor(Room.Address.Index, Room.Large, Room.Outdoors, _tiles.Collisions,
+                Position, PoseAngle, walls, floor, Room.Terrain, allowPits: true)
+            : walking.MoveInRoom(Room.Address.Index, Room.Large, Room.Outdoors, _tiles.Collisions,
+                Position, PoseAngle, out walls, Room.Terrain);
         Position = move.Position;
         AdjacentWalls = walls;
         if (TryStartDoorway())

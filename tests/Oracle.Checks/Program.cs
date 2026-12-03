@@ -170,19 +170,26 @@ if (flags.Contains("--maku-path"))
         Equal("89c6cb5b01b6bca0915f4a6a20f543002f9e8386de14dad166e0a64d7b1eff61",
             Convert.ToHexString(SHA256.HashData(room.Tiles)).ToLowerInvariant());
         using var walkPack = File.OpenRead(Path.Combine(directory, "ages.orwk"));
-        var walk = new MakuPathWalk(GroundWalking.Read(walkPack, Game.Ages), room);
+        using var edgePack = File.OpenRead(Path.Combine(directory, "ages.orst"));
+        using var warpPack = File.OpenRead(Path.Combine(directory, "ages.orwp"));
+        using var terrainPack = File.OpenRead(Path.Combine(directory, "ages-terrain-6.ortr"));
+        var ground = new LogicalRoomGround(entry.Layout, entry.Tileset, room, RoomTerrain.Read(terrainPack, Game.Ages, entry));
+        var walk = new LogicalRoomWalk(GroundWalking.Read(walkPack, Game.Ages), OverworldEdges.Read(edgePack, Game.Ages),
+            WarpCatalog.Read(warpPack, Game.Ages), _ => null, ground, new(0x7800, 0x9500));
+        var camera = RoomCamera.CenterAt(walk.Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
         Equal(new WalkingPosition(0x7800, 0x9500), walk.Position);
-        Equal(new RoomCamera(40, 48), walk.Camera);
+        Equal(new RoomCamera(40, 48), camera);
         using var trace = new MemoryStream();
         using var writer = new BinaryWriter(trace);
         foreach (var (buttons, count) in new[] { (DPad.Up, 54), (DPad.Left, 32), (DPad.Right, 23), (DPad.Up, 42) })
         for (var tick = 0; tick < count; tick++)
         {
             walk.Tick(buttons);
+            camera = camera.Follow(walk.Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
             writer.Write(walk.Position.Y);
             writer.Write(walk.Position.X);
-            writer.Write((byte)walk.Camera.X);
-            writer.Write((byte)walk.Camera.Y);
+            writer.Write((byte)camera.X);
+            writer.Write((byte)camera.Y);
         }
         CheckTrace(trace, "b67705e98d65afac343d111000549b6d6f314d6b23e6f51a405fa1e828654806");
     }));
@@ -699,14 +706,7 @@ if (flags.Contains("--link-walk"))
     {
         using var stream = new MemoryStream(capture, writable: false);
         var pose = new LinkWalkPose(LinkWalkSprite.Read(stream), direction: 1);
-        var directory = args[0];
-        var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(directory, "seasons.orad")), Game.Seasons);
-        using var walking = File.OpenRead(Path.Combine(directory, "seasons.orwk"));
-        using var west = File.OpenRead(Path.Combine(directory, "seasons-collision-0.orcl"));
-        using var east = File.OpenRead(Path.Combine(directory, "seasons-collision-8.orcl"));
-        var walk = new TempleWalk(GroundWalking.Read(walking, Game.Seasons),
-            RoomCollision.Read(west, Game.Seasons, catalog.TempleRemains(Season.Spring, lava: false)),
-            RoomCollision.Read(east, Game.Seasons, catalog.TempleRemainsEast()));
+        var walk = LoadTempleWithTerrain(args[0]);
         (DPad Buttons, int Ticks)[] input =
         [
             (DPad.Up, 35), (DPad.None, 3), (DPad.Up | DPad.Left, 12), (DPad.Up, 15), (DPad.Down, 8),
@@ -757,7 +757,7 @@ if (flags.Contains("--temple-pit"))
         var walk = LoadTempleWithTerrain(args[0]);
         for (var tick = 0; tick < 52; tick++)
             walk.Tick(DPad.Right);
-        Equal(TempleWalk.EastRoom, walk.Room);
+        Equal(TempleRemainsFixture.EastRoom, walk.Room);
         Equal(new WalkingPosition(0x0980, 0x3880), walk.Position);
         var actual = new List<byte>();
         (DPad Buttons, int Ticks)[] input =
@@ -800,7 +800,7 @@ if (flags.Contains("--temple-stairs"))
                 stairTicks++;
         }
         Equal(62, stairTicks);
-        Equal(TempleWalk.WestRoom, walk.Room);
+        Equal(TempleRemainsFixture.WestRoom, walk.Room);
         Equal("30d545f89f85385d5b48d5dbd0a2ec754203907bc8d1bae385a9cbd0af718750",
             Convert.ToHexString(SHA256.HashData(actual.ToArray())).ToLowerInvariant());
     }));
@@ -1172,13 +1172,7 @@ if (flags.Contains("--temple-crossing"))
 
     checks.Add(("Seasons: held input follows the native approaches and control resumes after each scroll", () =>
     {
-        var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(args[0], "seasons.orad")), Game.Seasons);
-        using var pack = File.OpenRead(Path.Combine(args[0], "seasons.orwk"));
-        using var west = File.OpenRead(Path.Combine(args[0], "seasons-collision-0.orcl"));
-        using var east = File.OpenRead(Path.Combine(args[0], "seasons-collision-8.orcl"));
-        var simulation = new TempleWalk(GroundWalking.Read(pack, Game.Seasons),
-            RoomCollision.Read(west, Game.Seasons, catalog.TempleRemains(Season.Spring, false)),
-            RoomCollision.Read(east, Game.Seasons, catalog.TempleRemainsEast()));
+        var simulation = LoadTempleWithTerrain(args[0]);
 
         foreach (var direction in new[] { ScreenEdge.Right, ScreenEdge.Left })
         {
@@ -1199,10 +1193,10 @@ if (flags.Contains("--temple-crossing"))
             Equal<ScreenEdge?>(direction, simulation.Scrolling);
             for (var tick = 0; tick < SmallRoomScroll.Duration; tick++)
             {
-                Equal(right ? TempleWalk.WestRoom : TempleWalk.EastRoom, simulation.Room);
+                Equal(right ? TempleRemainsFixture.WestRoom : TempleRemainsFixture.EastRoom, simulation.Room);
                 simulation.Tick(tick % 2 == 0 ? DPad.Up : DPad.Down);
             }
-            Equal(right ? TempleWalk.EastRoom : TempleWalk.WestRoom, simulation.Room);
+            Equal(right ? TempleRemainsFixture.EastRoom : TempleRemainsFixture.WestRoom, simulation.Room);
             Equal<ScreenEdge?>(null, simulation.Scrolling);
             Equal(new WalkingPosition(right ? (ushort)0x0980 : (ushort)0x9780, 0x3880), simulation.Position);
         }
@@ -1285,7 +1279,7 @@ if (flags.Contains("--temple-crossing"))
             Equal<ScreenEdge?>(direction, walk.Scrolling);
             for (var tick = 0; tick < 39; tick++)
                 walk.Tick(tick % 2 == 0 ? DPad.Left : DPad.Right);
-            Equal(down ? TempleWalk.SouthRoom : TempleWalk.WestRoom, walk.Room);
+            Equal(down ? TempleRemainsFixture.SouthRoom : TempleRemainsFixture.WestRoom, walk.Room);
             Equal<ScreenEdge?>(null, walk.Scrolling);
             Equal(new WalkingPosition(0x6880, down ? (ushort)0x0900 : (ushort)0x7600), walk.Position);
             Equal(down ? 128 : 0, walk.CameraY);
@@ -1303,11 +1297,11 @@ if (flags.Contains("--temple-enemy"))
     checks.Add(("Native Darknut slot, initial body and sword, and winter exclusion match", () =>
     {
         using var pack = new MemoryStream(captured, writable: false);
-        var actors = TempleEnemyPreview.Read(pack);
+        var actors = DarknutCapture.Read(pack, TempleRemainsFixture.SouthRoom);
         var expected = new DarknutSpawn(1, 0x48, 1, 0x18, 0x68, 0, 8, 2);
         foreach (var season in new[] { Season.Spring, Season.Summer, Season.Autumn })
-            Equal<DarknutSpawn?>(expected, actors.VisibleIn(TempleWalk.SouthRoom, season, scrolling: false));
-        Equal<DarknutSpawn?>(null, actors.VisibleIn(TempleWalk.SouthRoom, Season.Winter, scrolling: false));
+            Equal<DarknutSpawn?>(expected, actors.VisibleIn(TempleRemainsFixture.SouthRoom, season, scrolling: false));
+        Equal<DarknutSpawn?>(null, actors.VisibleIn(TempleRemainsFixture.SouthRoom, Season.Winter, scrolling: false));
         Equal("EE189E60AC3348A8C1A7EFD2A7ECF427652AC966082E57163895777865AA1516",
             Convert.ToHexString(SHA256.HashData(actors.RenderRgba())));
     }));
@@ -1315,7 +1309,7 @@ if (flags.Contains("--temple-enemy"))
     checks.Add(("Only the southern room shows the Darknut and re-entering restores it", () =>
     {
         using var pack = new MemoryStream(captured, writable: false);
-        var actors = TempleEnemyPreview.Read(pack);
+        var actors = DarknutCapture.Read(pack, TempleRemainsFixture.SouthRoom);
         var walk = LoadTempleWithTerrain(args[0], includeSouth: true);
         DarknutSpawn? Visible() => actors.VisibleIn(walk.Room, Season.Spring, walk.Scrolling.HasValue);
         Equal<DarknutSpawn?>(null, Visible());
@@ -1347,7 +1341,7 @@ if (flags.Contains("--temple-enemy"))
     checks.Add(("All eight Darknut body-and-sword frames match native PPU output", () =>
     {
         using var pack = new MemoryStream(captured, writable: false);
-        var actors = TempleEnemyPreview.Read(pack);
+        var actors = DarknutCapture.Read(pack, TempleRemainsFixture.SouthRoom);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         for (var direction = 0; direction < 4; direction++)
         for (var pose = 0; pose < 2; pose++)
@@ -1359,8 +1353,8 @@ if (flags.Contains("--temple-enemy"))
     checks.Add(("Darknut patrol and pursuit match native position, pose, timers and RNG", () =>
     {
         using var pack = new MemoryStream(captured, writable: false);
-        var actors = TempleEnemyPreview.Read(pack);
-        var spawn = actors.VisibleIn(TempleWalk.SouthRoom, Season.Spring, scrolling: false)!.Value;
+        var actors = DarknutCapture.Read(pack, TempleRemainsFixture.SouthRoom);
+        var spawn = actors.VisibleIn(TempleRemainsFixture.SouthRoom, Season.Spring, scrolling: false)!.Value;
         var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(args[0], "seasons.orad")), Game.Seasons);
         using var collision = File.OpenRead(Path.Combine(args[0], "seasons-collision-9.orcl"));
         var room = RoomCollision.Read(collision, Game.Seasons, catalog.TempleRemainsSouth());
@@ -1394,8 +1388,8 @@ if (flags.Contains("--temple-enemy"))
     checks.Add(("Darknut body, sword, overlap priority and miss match 200 native ticks", () =>
     {
         using var pack = new MemoryStream(captured, writable: false);
-        var actors = TempleEnemyPreview.Read(pack);
-        var spawn = actors.VisibleIn(TempleWalk.SouthRoom, Season.Spring, scrolling: false)!.Value;
+        var actors = DarknutCapture.Read(pack, TempleRemainsFixture.SouthRoom);
+        var spawn = actors.VisibleIn(TempleRemainsFixture.SouthRoom, Season.Spring, scrolling: false)!.Value;
         var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(args[0], "seasons.orad")), Game.Seasons);
         using var collision = File.OpenRead(Path.Combine(args[0], "seasons-collision-9.orcl"));
         using var walking = File.OpenRead(Path.Combine(args[0], "seasons.orwk"));
@@ -1441,7 +1435,7 @@ if (flags.Contains("--temple-enemy"))
         foreach (var bytes in new[] { wrongRoom, captured[..^1], [.. captured, (byte)0] })
         {
             using var stream = new MemoryStream(bytes, writable: false);
-            Reject<InvalidDataException>(() => TempleEnemyPreview.Read(stream));
+            Reject<InvalidDataException>(() => DarknutCapture.Read(stream, TempleRemainsFixture.SouthRoom));
         }
     }));
 }
@@ -1483,11 +1477,11 @@ if (flags.Contains("--link-swing"))
         using var bladePack = File.OpenRead(Path.Combine(args[0], "seasons-link-swing.orsw"));
         var artwork = LinkSwordArtwork.Read(bladePack);
         using var enemyPack = File.OpenRead(Path.Combine(args[0], "seasons-temple-darknut.orde"));
-        var actors = TempleEnemyPreview.Read(enemyPack);
+        var actors = DarknutCapture.Read(enemyPack, TempleRemainsFixture.SouthRoom);
         var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(args[0], "seasons.orad")), Game.Seasons);
         using var collision = File.OpenRead(Path.Combine(args[0], "seasons-collision-9.orcl"));
         var room = RoomCollision.Read(collision, Game.Seasons, catalog.TempleRemainsSouth());
-        var spawn = actors.VisibleIn(TempleWalk.SouthRoom, Season.Spring, scrolling: false)!.Value with { X = 0x40 };
+        var spawn = actors.VisibleIn(TempleRemainsFixture.SouthRoom, Season.Spring, scrolling: false)!.Value with { X = 0x40 };
         foreach (var (front, expected) in new[]
         {
             (true, "b55bf849aae43b4833fb37a6dd25b8316336c396827f6d1b209a68067176ded5"),
@@ -1496,7 +1490,7 @@ if (flags.Contains("--link-swing"))
         {
             var walk = LoadTempleWithTerrain(args[0], includeSouth: true,
                 initialPosition: new WalkingPosition(front ? (ushort)0x5100 : (ushort)0x2f00, 0x6800),
-                initialRoom: TempleWalk.SouthRoom);
+                initialRoom: TempleRemainsFixture.SouthRoom);
             var actor = actors.CreatePatrol(spawn, room, seed: 8);
             actor.Tick(walk.Position);
             Equal(1, actor.Direction);
@@ -1527,13 +1521,13 @@ if (flags.Contains("--link-swing"))
         using var bladePack = File.OpenRead(Path.Combine(args[0], "seasons-link-swing.orsw"));
         var artwork = LinkSwordArtwork.Read(bladePack);
         using var enemyPack = File.OpenRead(Path.Combine(args[0], "seasons-temple-darknut.orde"));
-        var actors = TempleEnemyPreview.Read(enemyPack);
+        var actors = DarknutCapture.Read(enemyPack, TempleRemainsFixture.SouthRoom);
         var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(args[0], "seasons.orad")), Game.Seasons);
         using var collision = File.OpenRead(Path.Combine(args[0], "seasons-collision-9.orcl"));
         var room = RoomCollision.Read(collision, Game.Seasons, catalog.TempleRemainsSouth());
-        var spawn = actors.VisibleIn(TempleWalk.SouthRoom, Season.Spring, scrolling: false)!.Value;
+        var spawn = actors.VisibleIn(TempleRemainsFixture.SouthRoom, Season.Spring, scrolling: false)!.Value;
         var walk = LoadTempleWithTerrain(args[0], includeSouth: true, initialPosition: new WalkingPosition(0x2f00, 0x6800),
-            initialRoom: TempleWalk.SouthRoom);
+            initialRoom: TempleRemainsFixture.SouthRoom);
         var actor = actors.CreateDefeatFixture(spawn, room);
         actor.Tick(walk.Position);
         var history = new RoomKillHistory();
@@ -1566,7 +1560,7 @@ if (flags.Contains("--link-swing"))
         foreach (var next in new byte[] { 0x14, 0x24, 0x14, 0x15, 0x25, 0x34, 0x35, 0x36, 0x37, 0x38, 0x24 })
         {
             history.Visit(next);
-            if (next == TempleWalk.SouthRoom)
+            if (next == TempleRemainsFixture.SouthRoom)
                 writer.Write(!history.WasKilled(next, spawn.Placement));
         }
         CheckTrace(trace, "774377b03fe7f3d873958e4040ea7adcbbd39bf5ac63eee27450b6eab29a039c");
@@ -1614,8 +1608,8 @@ foreach (var (name, check) in checks)
 Console.WriteLine($"{checks.Count - failures}/{checks.Count} checks passed");
 return failures == 0 ? 0 : 1;
 
-static TempleWalk LoadTempleWithTerrain(string directory, bool includeSouth = false, WalkingPosition? initialPosition = null,
-    byte initialRoom = TempleWalk.WestRoom)
+static TempleRemainsFixture LoadTempleWithTerrain(string directory, bool includeSouth = false, WalkingPosition? initialPosition = null,
+    byte initialRoom = TempleRemainsFixture.WestRoom)
 {
     var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(directory, "seasons.orad")), Game.Seasons);
     using var walking = File.OpenRead(Path.Combine(directory, "seasons.orwk"));
@@ -1628,13 +1622,15 @@ static TempleWalk LoadTempleWithTerrain(string directory, bool includeSouth = fa
     var southern = catalog.TempleRemainsSouth();
     using var southCollision = includeSouth ? File.OpenRead(Path.Combine(directory, "seasons-collision-9.orcl")) : null;
     using var southTerrain = includeSouth ? File.OpenRead(Path.Combine(directory, "seasons-terrain-9.ortr")) : null;
-    return new TempleWalk(GroundWalking.Read(walking, Game.Seasons),
-        RoomCollision.Read(west, Game.Seasons, start),
-        RoomCollision.Read(east, Game.Seasons, destination),
-        RoomTerrain.Read(westTerrain, Game.Seasons, start),
-        RoomTerrain.Read(eastTerrain, Game.Seasons, destination),
-        southCollision is null ? null : RoomCollision.Read(southCollision, Game.Seasons, southern),
-        southTerrain is null ? null : RoomTerrain.Read(southTerrain, Game.Seasons, southern), initialPosition: initialPosition, initialRoom: initialRoom);
+    using var edges = File.OpenRead(Path.Combine(directory, "seasons.orst"));
+    using var warps = File.OpenRead(Path.Combine(directory, "seasons.orwp"));
+    return new TempleRemainsFixture(GroundWalking.Read(walking, Game.Seasons),
+        OverworldEdges.Read(edges, Game.Seasons), WarpCatalog.Read(warps, Game.Seasons),
+        new(start.Layout, start.Tileset, RoomCollision.Read(west, Game.Seasons, start), RoomTerrain.Read(westTerrain, Game.Seasons, start)),
+        new(destination.Layout, destination.Tileset, RoomCollision.Read(east, Game.Seasons, destination), RoomTerrain.Read(eastTerrain, Game.Seasons, destination)),
+        southCollision is null || southTerrain is null ? null : new(southern.Layout, southern.Tileset,
+            RoomCollision.Read(southCollision, Game.Seasons, southern), RoomTerrain.Read(southTerrain, Game.Seasons, southern)),
+        initialPosition: initialPosition, initialRoom: initialRoom);
 }
 
 static void CheckPack(byte[] bytes, Game game, int count, string sha256)

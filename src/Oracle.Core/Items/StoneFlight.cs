@@ -5,6 +5,7 @@ public readonly record struct StoneFlightFrame(WalkingPosition Position, short Z
 /// <summary>Ages ordinary weight-zero stone flight with native 8.8 coordinates.</summary>
 internal sealed class StoneFlight
 {
+    internal const int DebrisFrames = 17;
     private const int Unit = 256;
     private const int Speed = 0x180;
     private const int Gravity = 0x1c;
@@ -31,7 +32,7 @@ internal sealed class StoneFlight
 
     public void Tick(ReadOnlySpan<byte> collision, ReadOnlySpan<byte> metatiles)
     {
-        if (Debris is not null && ++DebrisAge == MakuBraceletThrowCapture.DebrisFrames)
+        if (Debris is not null && ++DebrisAge == DebrisFrames)
             Debris = null;
         if (Airborne is not { } frame)
             return;
@@ -59,7 +60,7 @@ internal sealed class StoneFlight
         var z = (short)(frame.Z + _verticalSpeed);
         if (z >= 0)
         {
-            // The fixture only draws dry impact debris. A pit landing does
+            // Only dry landings produce this debris effect. A pit landing does
             // not create the dry effect.
             var tile = TileAt(position.X >> 8, ((position.Y >> 8) + 5) & 255);
             if ((uint)tile < metatiles.Length && metatiles[tile] is >= 0xf3 and <= 0xf7 or >= 0x48 and <= 0x4b)

@@ -12,7 +12,7 @@ public partial class MakuBraceletProbe : Node2D
         ("ui_up", DPad.Up), ("ui_down", DPad.Down),
     ];
 
-    private MakuBraceletLift _lift = null!;
+    private BraceletLift _lift = null!;
     private Texture2D[,] _walk = null!;
     private Texture2D[] _bracelet = null!;
     private Texture2D[] _throw = null!;
@@ -22,7 +22,7 @@ public partial class MakuBraceletProbe : Node2D
     private BraceletThrowSample[]? _throwReplay;
     private int _tick;
 
-    internal void Initialize(MakuBraceletLift lift, LinkWalkSprite link,
+    internal void Initialize(BraceletLift lift, LinkWalkSprite link,
         MakuBraceletCapture capture, MakuBraceletThrowCapture throwCapture, Texture2D background, bool check, bool checkThrow)
     {
         (_lift, _background) = (lift, background);
@@ -132,7 +132,7 @@ public partial class MakuBraceletProbe : Node2D
         var camera = new Vector2(_lift.Camera.X, _lift.Camera.Y);
         DrawTextureRectRegion(_background, viewport, new Rect2(camera, viewport.Size));
         if (_lift.StoneRemoved)
-            DrawClipped(_floor, new Vector2(MakuBraceletLift.StoneX, MakuBraceletLift.StoneY) - camera, viewport);
+            DrawClipped(_floor, new Vector2((_lift.StoneTile & 15) * 16, _lift.StoneTile & 0xf0) - camera, viewport);
 
         var player = new Vector2(_lift.Position.X >> 8, _lift.Position.Y >> 8) - camera;
         if (_lift.ThrowFrame is { } throwFrame)

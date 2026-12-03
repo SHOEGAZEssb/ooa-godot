@@ -8,18 +8,18 @@ public enum BraceletStage : byte
     Carrying = 0x83,
 }
 
-/// <summary>Dry-ground Power Bracelet fixture for the central stone in Ages $0403.</summary>
-public sealed class MakuBraceletLift
+/// <summary>A floor object's original tile, collision, and replacement on lift.</summary>
+public readonly record struct LiftableStonePlacement(byte Tile, byte Metatile, byte Collision, byte Replacement);
+
+/// <summary>Native Ages Power Bracelet lift, carry and throw for a stone in a large, dry top-down room.</summary>
+public sealed class BraceletLift
 {
-    public const int StoneIndex = 0x37;
-    public const int StoneX = (StoneIndex & 15) * 16;
-    public const int StoneY = (StoneIndex >> 4) * 16;
-    private const byte StoneTile = 0x15;
-    private const byte ClearedTile = 0x4c;
     private const int PullDuration = 11;
     private const int LiftDuration = 13;
-    private static readonly WalkingPosition Arrival = new(0x7800, 0x4200);
+    public const int ThrowFrames = 9;
 
+    private readonly byte _roomIndex;
+    private readonly LiftableStonePlacement _stone;
     private readonly GroundWalking _walking;
     private readonly RoomTileState _collision;
     private readonly ReadOnlyMemory<byte> _metatiles;
@@ -30,8 +30,8 @@ public sealed class MakuBraceletLift
     private int _pullTicks;
     private int _liftTicks;
 
-    public WalkingPosition Position { get; private set; } = Arrival;
-    public RoomCamera Camera { get; private set; } = RoomCamera.CenterAt(Arrival, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
+    public WalkingPosition Position { get; private set; }
+    public RoomCamera Camera { get; private set; }
     public BraceletStage Stage { get; private set; }
     public byte Angle { get; private set; } = 0xff;
     public byte AdjacentWalls { get; private set; }
@@ -43,9 +43,10 @@ public sealed class MakuBraceletLift
     public (byte X, byte Y)? Debris => _flight?.Debris;
     public int DebrisFrame => _flight?.DebrisAge ?? 0;
 
+    public byte StoneTile => _stone.Tile;
     public bool StoneRemoved => StoneCollision == 0;
-    public byte CurrentTile => _collision.MetatileOr(StoneIndex, StoneTile);
-    public byte StoneCollision => _collision.Collisions[StoneIndex];
+    public byte CurrentTile => _collision.MetatileOr(_stone.Tile, _stone.Metatile);
+    public byte StoneCollision => _collision.Collisions[_stone.Tile];
     public int LiftPose => Stage switch
     {
         BraceletStage.Grabbing => _pullTicks == 0 ? 0 : _pullTicks + 2,
@@ -61,14 +62,20 @@ public sealed class MakuBraceletLift
         _ => 0,
     };
 
-    public MakuBraceletLift(GroundWalking walking, RoomCollision room, LinkWalkSprite link, MakuBraceletThrowCapture throwCapture)
+    public BraceletLift(GroundWalking walking, RoomCollision room, LinkWalkSprite link,
+        ReadOnlyMemory<byte> metatiles, byte roomIndex, WalkingPosition start, LiftableStonePlacement stone)
     {
-        if (room.Tiles[StoneIndex] != 15)
-            throw new ArgumentException("The Power Bracelet fixture requires the native central stone.", nameof(room));
+        if (metatiles.Length != room.Tiles.Length || stone.Tile >= room.Tiles.Length ||
+            stone.Collision == 0 || room.Tiles[stone.Tile] != stone.Collision || metatiles.Span[stone.Tile] != stone.Metatile)
+            throw new ArgumentException("The liftable object does not match the room's original tile and collision data.", nameof(stone));
         _walking = walking;
         _walkPose = new LinkWalkPose(link, direction: 0);
-        _metatiles = throwCapture.Metatiles;
+        _metatiles = metatiles;
         _collision = new RoomTileState(room);
+        _roomIndex = roomIndex;
+        _stone = stone;
+        Position = start;
+        Camera = RoomCamera.CenterAt(start, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
     }
 
     /// <summary>Advance the button edge, native pull and hoist clocks, then ground movement.</summary>
@@ -86,7 +93,7 @@ public sealed class MakuBraceletLift
             case BraceletStage.Free:
                 if (ThrowFrame is { } throwing)
                 {
-                    if (throwing + 1 < MakuBraceletThrowCapture.ThrowFrames)
+                    if (throwing + 1 < ThrowFrames)
                     {
                         ThrowFrame = throwing + 1;
                         break;
@@ -108,7 +115,7 @@ public sealed class MakuBraceletLift
                     _pullTicks = 0;
                 else if (++_pullTicks == PullDuration)
                 {
-                    _collision.Replace(StoneIndex, ClearedTile, 0);
+                    _collision.Replace(_stone.Tile, _stone.Replacement, 0);
                     _liftTicks = 0;
                     Stage = BraceletStage.Lifting;
                 }
@@ -145,13 +152,13 @@ public sealed class MakuBraceletLift
         if (StoneRemoved || Facing != 0 || (AdjacentWalls & 0xc0) != 0xc0)
             return false;
         var y = (Position.Y >> 8) - 5;
-        return ((y & 0xf0) | (Position.X >> 12)) == StoneIndex;
+        return ((y & 0xf0) | (Position.X >> 12)) == _stone.Tile;
     }
 
     private void Walk()
     {
         var moved = _walking.StepWithMask(Position, Angle, AdjacentWalls);
-        var edge = RoomBoundary.Check(Game.Ages, MakuWalk.NorthPathRoom, large: true, outdoors: false,
+        var edge = RoomBoundary.Check(Game.Ages, _roomIndex, large: true, outdoors: false,
             moved.Position, Angle, delay: 0);
         if (GroundWalking.IsOrdinaryGround(edge.Position, _collision.Collisions))
             Position = edge.Position;
