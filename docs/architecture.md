@@ -745,5 +745,11 @@ warning delay. The connected replay takes the actual stairs, defeats both Moblin
 opens and closes the original warning and victory lines. The 243-update
 proof includes both native damage and recoil reactions, the last recoil
 update accepting movement, and the enemy counts dropping after the smoke
-effects. The opening and post-battle choreography are not yet part of
-that replay.
+effects. The connected aftermath adds 324 original gameplay updates from
+victory to the return of movement. The shared aftermath controller locks
+input, follows the native axis waypoints without discarding fractional
+position, requests the two native textboxes and existing timed gate,
+and publishes the story index and map-advice result. The opening
+choreography, broader saved-world effects, and final departure dialogue
+are not in this replay. The development textbox fixture leaves the player
+name token blank.

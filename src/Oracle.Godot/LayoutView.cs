@@ -138,7 +138,8 @@ public partial class LayoutView : Node2D
                 return;
             }
 
-            var rescueBattle = args.Contains("--check-maku-rescue-battle") || args.Contains("--replay-maku-rescue-battle");
+            var rescueGate = args.Contains("--check-maku-rescue-gate") || args.Contains("--replay-maku-rescue-gate");
+            var rescueBattle = rescueGate || args.Contains("--check-maku-rescue-battle") || args.Contains("--replay-maku-rescue-battle");
             var arrowScenario = args.Contains("--check-maku-arrow-hit") ? 1 :
                 args.Contains("--check-maku-arrow-deflect") || args.Contains("--replay-maku-arrow-deflect") ? 2 :
                 args.Contains("--check-maku-arrows") || args.Contains("--replay-maku-arrows") ? 0 : -1;
@@ -213,6 +214,7 @@ public partial class LayoutView : Node2D
                 CardinalArcherCapture? archer = null;
                 EnemyArrowCapture? arrows = null;
                 EncounterDialogueCapture? rescueReplay = null;
+                EncounterAftermathCapture? aftermathReplay = null;
                 Dictionary<ushort, NativeTextbox>? battleText = null;
                 StalfosEastReplay? stalfosEast = null;
                 GroundTreasureReplay? heartReplay = null;
@@ -275,6 +277,17 @@ public partial class LayoutView : Node2D
                                 [dialogue.LastEnemyText] = NativeTextbox.Read(warningBytes, (byte)dialogue.LastEnemyText),
                                 [dialogue.ClearedText] = NativeTextbox.Read(clearBytes, (byte)dialogue.ClearedText)
                             };
+                            if (rescueGate)
+                            {
+                                var aftermath = catalog.EncounterIn(1, MakuWalk.TreeRoom)?.Aftermath
+                                    ?? throw new InvalidDataException("Missing rescue aftermath recipe.");
+                                using var aftermathBytes = OpenPack("ages-rescue-gate", "orrg");
+                                using var thanksBytes = OpenPack("ages-rescue-thanks", "ordg");
+                                using var farewellBytes = OpenPack("ages-rescue-farewell", "ordg");
+                                aftermathReplay = EncounterAftermathCapture.Read(aftermathBytes);
+                                battleText[aftermath.ThanksText] = NativeTextbox.Read(thanksBytes, (byte)aftermath.ThanksText);
+                                battleText[aftermath.FarewellText] = NativeTextbox.Read(farewellBytes, (byte)aftermath.FarewellText);
+                            }
                         }
                         // Movement fixture begins after script conversion; it
                         // does not run the rescue scene or its other actors.
@@ -374,7 +387,7 @@ public partial class LayoutView : Node2D
                     using var stairArtBytes = OpenPack("ages-maku-push", "orpb");
                     var stairArtwork = MakuPushCapture.Read(stairArtBytes);
                     revealPuffArt = stairArtwork.RevealPuffRgba;
-                    if (makuReplay == MakuReplay.PastSouthGate)
+                    if (makuReplay == MakuReplay.PastSouthGate || rescueGate)
                     {
                         using var tileBytes = OpenPack("ages-south-gate", "orgt");
                         var recipe = catalog.TileSequenceIn(1, MakuWalk.TreeRoom)
@@ -470,8 +483,8 @@ public partial class LayoutView : Node2D
                     encounter: catalog.EncounterIn, archerContact: archer?.Body);
                 var title = NativeTextbox.Read(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
-                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, shutterTiles, pressureArt, revealPuffArt, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch") || args.Contains("--replay-maku-gel-sword") || args.Contains("--replay-maku-gel-clear") || args.Contains("--replay-maku-pressure-chest") || args.Contains("--replay-maku-chest-key") || args.Contains("--replay-maku-chest-return") || args.Contains("--replay-maku-key-door") || args.Contains("--replay-maku-west-stairs") || args.Contains("--replay-maku-connected-rupees") || args.Contains("--replay-maku-north-switch") || args.Contains("--replay-maku-stalfos") || args.Contains("--replay-maku-stalfos-east") || args.Contains("--replay-maku-heart-piece") || args.Contains("--replay-maku-past-tree") || args.Contains("--replay-maku-saved-sprout") || args.Contains("--replay-maku-south-gate") || args.Contains("--replay-maku-masked-moblin") || args.Contains("--replay-maku-moblin-sword") || args.Contains("--replay-maku-arrows") || args.Contains("--replay-maku-arrow-deflect") || args.Contains("--replay-maku-rescue-battle"),
-                    chestText: chestText, chestArt: chestArt, chestReturn: chestReturn, keyDoor: keyDoor, westStairs: westStairs, stairTile: stairTile, rewardArt: rewardArt, connectedRupees: connectedRupees, northSwitch: northSwitch, stalfos: stalfos, stalfosEast: stalfosEast, heartReplay: heartReplay, heartArt: heartArt, heartText: heartText, treeReplay: treeReplay, roomNpc: roomNpc, npcArt: npcArt, npcReplay: npcReplay, tileReplay: tileReplay, archer: archer, arrows: arrows, arrowScenario: arrowScenario, battleReplay: rescueReplay, battleText: battleText);
+                probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, shutterTiles, pressureArt, revealPuffArt, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch") || args.Contains("--replay-maku-gel-sword") || args.Contains("--replay-maku-gel-clear") || args.Contains("--replay-maku-pressure-chest") || args.Contains("--replay-maku-chest-key") || args.Contains("--replay-maku-chest-return") || args.Contains("--replay-maku-key-door") || args.Contains("--replay-maku-west-stairs") || args.Contains("--replay-maku-connected-rupees") || args.Contains("--replay-maku-north-switch") || args.Contains("--replay-maku-stalfos") || args.Contains("--replay-maku-stalfos-east") || args.Contains("--replay-maku-heart-piece") || args.Contains("--replay-maku-past-tree") || args.Contains("--replay-maku-saved-sprout") || args.Contains("--replay-maku-south-gate") || args.Contains("--replay-maku-masked-moblin") || args.Contains("--replay-maku-moblin-sword") || args.Contains("--replay-maku-arrows") || args.Contains("--replay-maku-arrow-deflect") || args.Contains("--replay-maku-rescue-battle") || args.Contains("--replay-maku-rescue-gate"),
+                    chestText: chestText, chestArt: chestArt, chestReturn: chestReturn, keyDoor: keyDoor, westStairs: westStairs, stairTile: stairTile, rewardArt: rewardArt, connectedRupees: connectedRupees, northSwitch: northSwitch, stalfos: stalfos, stalfosEast: stalfosEast, heartReplay: heartReplay, heartArt: heartArt, heartText: heartText, treeReplay: treeReplay, roomNpc: roomNpc, npcArt: npcArt, npcReplay: npcReplay, tileReplay: tileReplay, archer: archer, arrows: arrows, arrowScenario: arrowScenario, battleReplay: rescueReplay, battleText: battleText, aftermathReplay: aftermathReplay);
                 AddChild(probe);
                 return;
 

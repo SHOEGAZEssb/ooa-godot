@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 24;
+    private const byte Version = 25;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -420,6 +420,20 @@ public sealed class RoomEntryCatalog
                 writer.Write(dialogue.ClearedText);
                 writer.Write(dialogue.ClearedDelayAfterLastEnemyText);
             }
+            writer.Write(encounter.Aftermath is not null);
+            if (encounter.Aftermath is { } aftermath)
+            {
+                writer.Write(new[] { aftermath.WaitBeforeLock, aftermath.WaitBeforePath,
+                    aftermath.WaitAfterPath, aftermath.WaitBeforeGate, aftermath.GateFlag, aftermath.WaitAfterGate });
+                writer.Write(aftermath.ThanksText);
+                writer.Write(aftermath.FarewellText);
+                writer.Write(checked((byte)aftermath.Path.Length));
+                foreach (var waypoint in aftermath.Path)
+                {
+                    writer.Write(waypoint.Horizontal);
+                    writer.Write(waypoint.Target);
+                }
+            }
         }
     }
 
@@ -683,7 +697,31 @@ public sealed class RoomEntryCatalog
                 1 => new(reader.ReadUInt16(), reader.ReadByte(), reader.ReadUInt16(), reader.ReadByte()),
                 _ => throw new InvalidDataException("Invalid encounter dialogue marker.")
             };
-            encounters[index] = new(row[0], row[1], actors, dialogue);
+            var hasAftermath = reader.ReadByte();
+            if (hasAftermath > 1)
+                throw new InvalidDataException("Invalid encounter aftermath marker.");
+            EncounterAftermathRecipe? aftermath = null;
+            if (hasAftermath == 1)
+            {
+                var timers = reader.ReadBytes(6);
+                if (timers.Length != 6 || timers.Contains((byte)0))
+                    throw new InvalidDataException("Invalid encounter aftermath timing.");
+                var thanks = reader.ReadUInt16();
+                var farewell = reader.ReadUInt16();
+                var pathCount = reader.ReadByte();
+                if (pathCount is 0 or > 16)
+                    throw new InvalidDataException("Invalid cutscene path length.");
+                var path = new AxisWaypoint[pathCount];
+                for (var step = 0; step < pathCount; step++)
+                {
+                    var axis = reader.ReadByte();
+                    if (axis > 1)
+                        throw new InvalidDataException("Invalid cutscene path axis.");
+                    path[step] = new(axis == 1, reader.ReadByte());
+                }
+                aftermath = new(timers[0], timers[1], path, timers[2], thanks, timers[3], timers[4], timers[5], farewell);
+            }
+            encounters[index] = new(row[0], row[1], actors, dialogue, aftermath);
         }
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");

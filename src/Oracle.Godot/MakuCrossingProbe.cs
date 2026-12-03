@@ -71,12 +71,13 @@ public partial class MakuCrossingProbe : Node2D
     private Texture2D[]? _archerPoses;
     private ushort _archerSeed;
     private int _archerFrames;
-    private bool PlayingArcherRoute => _treeReplay?.AtFirstDestination == true && _archerCapture is not null;
+    private bool PlayingArcherRoute => _treeReplay?.AtFirstDestination == true && _archerCapture is not null && _archerFrames < ArcherDuration;
     private bool ArcherSword => _replay == MakuReplay.PastMoblinSword;
     private EnemyArrowCapture? _arrows;
     private Texture2D[]? _arrowPoses;
     private int _arrowScenario = -1;
     private EncounterDialogueCapture? _battleReplay;
+    private EncounterAftermathCapture? _aftermathReplay;
     private IReadOnlyDictionary<ushort, NativeTextbox>? _battleText;
     private NativeTextbox? _activeBattleText;
     private byte ArcherInput => _battleReplay?.Input(_archerFrames) ?? (_arrowScenario >= 0 ? _arrows!.Input(_arrowScenario, _archerFrames) :
@@ -84,7 +85,7 @@ public partial class MakuCrossingProbe : Node2D
     private int ArcherDuration => _battleReplay is not null ? EncounterDialogueCapture.FightFrames : _arrowScenario >= 0 ? EnemyArrowCapture.Frames : ArcherSword ? CardinalArcherCapture.SwordFrames : CardinalArcherCapture.Frames;
     private TileSequenceReplay? _tileReplay;
     private Texture2D[][]? _tileReplayArt;
-    private bool PlayingTileSequence => _treeReplay?.AtFirstDestination == true && _tileReplay is not null;
+    private bool PlayingTileSequence => _replay == MakuReplay.PastSouthGate && _treeReplay?.AtFirstDestination == true && _tileReplay is not null;
     private NpcDialogue? _roomNpc;
     private NpcIdleArtwork? _npcArt;
     private Texture2D[]? _npcPoses;
@@ -129,7 +130,7 @@ public partial class MakuCrossingProbe : Node2D
         KeyDoorReplay? keyDoor = null, WestStairReplay? westStairs = null, byte[]? stairTile = null,
         RupeeRewardCapture? rewardArt = null, ConnectedRupeeReplay? connectedRupees = null, NorthSwitchReplay? northSwitch = null, StalfosCapture? stalfos = null, StalfosEastReplay? stalfosEast = null,
         GroundTreasureReplay? heartReplay = null, GroundTreasureArtwork? heartArt = null, NativeTextbox? heartText = null, TileWarpReplay? treeReplay = null, NpcDialogue? roomNpc = null, NpcIdleArtwork? npcArt = null, NpcTalkReplay? npcReplay = null, TileSequenceReplay? tileReplay = null, CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, int arrowScenario = -1, EncounterDialogueCapture? battleReplay = null,
-        IReadOnlyDictionary<ushort, NativeTextbox>? battleText = null)
+        IReadOnlyDictionary<ushort, NativeTextbox>? battleText = null, EncounterAftermathCapture? aftermathReplay = null)
     {
         (_walk, _rooms, _replay) = (walk, rooms, replay);
         _advice = advice;
@@ -149,7 +150,7 @@ public partial class MakuCrossingProbe : Node2D
         _archerCapture = archer;
         _arrows = arrows;
         _arrowScenario = arrowScenario;
-        (_battleReplay, _battleText) = (battleReplay, battleText);
+        (_battleReplay, _battleText, _aftermathReplay) = (battleReplay, battleText, aftermathReplay);
         _arrowPoses = arrows is null ? null : Enumerable.Range(0, EnemyArrowCapture.PoseCount)
             .Select(pose => Texture(arrows.PosePixels(pose), EnemyArrowCapture.Size, Image.Format.Rgba8)).ToArray();
 
@@ -265,7 +266,7 @@ public partial class MakuCrossingProbe : Node2D
         {
             var directionPressed = Directions.Any(direction => Input.IsActionJustPressed(direction.Action));
             var battleText = ReferenceEquals(activeText, _activeBattleText);
-            if (battleText && _stayOpen && _archerFrames == ArcherDuration && activeText.AwaitsInput)
+            if (battleText && _stayOpen && _aftermathReplay is null && _archerFrames == ArcherDuration && activeText.AwaitsInput)
             {
                 GD.Print("NATIVE_RESCUE_BATTLE_ON_SCREEN");
                 QueueRedraw();
@@ -310,9 +311,9 @@ public partial class MakuCrossingProbe : Node2D
                 GD.Print($"{log} closed");
                 if (battleText)
                 {
-                    _walk.BattleDialogue?.CloseText();
+                    _walk.CloseEncounterText();
                     _activeBattleText = null;
-                    if (_battleReplay is not null && _walk.BattleDialogue?.Complete == true)
+                    if (_battleReplay is not null && _aftermathReplay is null && _walk.BattleDialogue?.Complete == true)
                     {
                         GD.Print($"NATIVE_RESCUE_BATTLE_OK tick={_ticks}");
                         GetTree().Quit();
@@ -382,9 +383,10 @@ public partial class MakuCrossingProbe : Node2D
             _ => 518,
         };
         var checking = _replay != MakuReplay.None;
-        if (checking && (++_ticks > expectedTicks || Math.Abs(delta - 1.0 / 60) > 0.000001))
+        var routeBudget = expectedTicks + (_aftermathReplay is not null ? EncounterAftermathCapture.Frames : 0);
+        if (checking && (++_ticks > routeBudget || Math.Abs(delta - 1.0 / 60) > 0.000001))
         {
-            GD.PushError($"The Ages route did not finish in {expectedTicks} ticks at 60 Hz.");
+            GD.PushError($"The Ages route did not finish in {routeBudget} ticks at 60 Hz.");
             GetTree().Quit(1);
             return;
         }
@@ -497,7 +499,7 @@ public partial class MakuCrossingProbe : Node2D
             _archerSeed = _walk.RoomRandomState;
             if (_arrowScenario > 0)
                 _walk.SetPreviewPosition(new(0x7a00, 0x5800), _walk.Facing);
-            if (!_walk.TryStartEncounter(enableDialogue: _battleReplay is not null))
+            if (!_walk.TryStartEncounter(enableDialogue: _battleReplay is not null, enableAftermath: _aftermathReplay is not null))
             {
                 GD.PushError("Could not start the native archer encounter fixture.");
                 GetTree().Quit(1);
@@ -511,7 +513,7 @@ public partial class MakuCrossingProbe : Node2D
             return;
         }
         _walk.Tick(buttons, swing, Input.IsActionPressed("advice_back"));
-        if (_walk.BattleDialogue?.Text is { } line && _battleText?.TryGetValue(line, out var battleBox) == true && _activeBattleText is null)
+        if (_walk.EncounterText is { } line && _battleText?.TryGetValue(line, out var battleBox) == true && _activeBattleText is null)
         {
             _activeBattleText = battleBox;
             battleBox.Open();
@@ -551,6 +553,22 @@ public partial class MakuCrossingProbe : Node2D
                             GD.Print(_arrowScenario >= 0 ? $"NATIVE_ENEMY_ARROW_OK tick={_ticks} scenario={_arrowScenario}" : $"NATIVE_MASKED_MOBLIN_OK tick={_ticks} seed=${_archerSeed:x4}");
                             GetTree().Quit();
                         }
+                    }
+                }
+                else if (_aftermathReplay is { Complete: false } aftermath && _archerFrames == ArcherDuration)
+                {
+                    aftermath.VerifyTick(_walk);
+                    if (_stayOpen && _walk.TileSequence is { Stage: 2, Age: 1 })
+                    {
+                        GD.Print("NATIVE_RESCUE_GATE_ON_SCREEN");
+                        SetPhysicsProcess(false);
+                    }
+                    if (aftermath.Complete)
+                    {
+                        if (_ticks != routeBudget)
+                            throw new InvalidDataException("The aftermath replay finished outside the native update budget.");
+                        GD.Print($"NATIVE_RESCUE_GATE_OK tick={_ticks} story={_walk.PastTreeState}");
+                        GetTree().Quit();
                     }
                 }
                 else if (PlayingTileSequence)
@@ -1375,11 +1393,11 @@ public partial class MakuCrossingProbe : Node2D
             MakuWarpPhase.Entering => $"Entering {title}",
             MakuWarpPhase.Scrolling => "Crossing the dungeon room",
             _ when tree && _advice is not null => "Z to talk • South to Lynna City",
+            _ when _walk.TileSequence is { Complete: false } => "The southern gate opens",
             _ when _battleReplay is not null => "Rescue battle dialogue",
             _ when _arrowScenario == 2 => "Enemy arrow deflection",
             _ when _arrowScenario >= 0 => "Enemy arrow flight",
             _ when _walk.Archers.Count != 0 => "Masked Moblin movement preview",
-            _ when _walk.TileSequence is { Complete: false } => "The southern gate opens",
             _ when tree && _walk.IsPast => "The stair leads back to Maku Road",
             _ when tree => "Walk south to Lynna City",
             _ when _walk.IsPast && _walk.Room == MakuWalk.PastPathRoom => "North: Maku Road • South: Lynna Village",

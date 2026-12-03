@@ -145,9 +145,22 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public IEnumerable<EnemyArrow> EnemyArrows => _projectiles.Arrows;
 
     public EncounterDialogue? BattleDialogue { get; private set; }
+    public EncounterAftermath? Aftermath { get; private set; }
+    public byte PastTreeState { get; private set; }
+    public byte PastAdviceText { get; private set; }
+    public ushort? EncounterText => BattleDialogue?.Text ?? Aftermath?.Text;
+
+    public void CloseEncounterText()
+    {
+        if (BattleDialogue?.Text is not null)
+            BattleDialogue.CloseText();
+        else if (Aftermath?.Text is not null)
+            Aftermath.CloseText();
+    }
+
     public int ActiveArchers => Archers.Count(actor => actor.Defeat.CountsAsEnemy);
 
-    public bool TryStartEncounter(bool enableDialogue = true)
+    public bool TryStartEncounter(bool enableDialogue = true, bool enableAftermath = true)
     {
         if (Phase != MakuWarpPhase.Walking || Archers.Count != 0 || actorMotion is null ||
             encounter?.Invoke(RoomGroup, Room) is not { } recipe ||
@@ -155,6 +168,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             return false;
         Archers = recipe.Actors.Select((actor, index) => new CardinalArcher(actor, actorMotion, (byte)(index + 1))).ToArray();
         BattleDialogue = enableDialogue && recipe.Dialogue is { } dialogue ? new EncounterDialogue(dialogue) : null;
+        Aftermath = enableDialogue && enableAftermath && recipe.Aftermath is { } aftermath ? new EncounterAftermath(aftermath) : null;
         return Archers.Count != 0;
     }
 
@@ -197,7 +211,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             TickSideRoom(input, (pressed & 3) != 0, (pressed & 0xf0) != 0);
             return;
         }
-        if (RoomTreasure?.TextRequested == true || BattleDialogue?.Text is not null)
+        if (RoomTreasure?.TextRequested == true || EncounterText is not null)
             return;
         if (Chest is { BlocksControl: true } opening)
         {
@@ -240,7 +254,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             (Restrictions & LinkRestrictions.Sword) == 0, canStart: Vitality.Knockback == 0);
         if (startedSwing && !wasSwinging)
             _enemyRandom.Next(); // The native weapon item draws its initial slash-sound variation.
-        if (!Sword.Active || startedSwing)
+        if ((!Sword.Active || startedSwing) && (Restrictions & LinkRestrictions.Movement) == 0)
             Facing = (byte)LinkWalkPose.FacingFromAngle(Facing, requestedAngle);
         if (Sword.Active)
             input = DPad.None;
@@ -424,7 +438,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             (Angle, Facing) = (0xff, previousFacing);
         // Link can move on the same update as the last recoil step.
         var moved = recoilingOutside ? Position : walking.StepOnTerrain(Position, movementAngle, AdjacentWalls, surface).Position;
-        var edge = RoomBoundary.Check(Game.Ages, Room, large: false, outdoors: true, moved, Angle, delay: 0);
+        var edge = RoomBoundary.Check(Game.Ages, Room, large: false, outdoors: true, moved,
+            recoilingOutside ? (byte)0xff : movementAngle, delay: 0);
         var walkable = recoilingOutside || GroundWalking.IsOrdinaryGround(edge.Position, collision) ||
             terrain?.At(RoomTerrain.TileAt(edge.Position)) == LinkTerrain.Stairs;
         if (walkable)
@@ -438,8 +453,29 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 Position = ContactGeometry.Separate(npc.Position, Position, npc.RadiusY + 6, npc.RadiusX + 6);
 
         AdvanceTileSequence();
+        if (Aftermath is { Complete: false } aftermath)
+        {
+            var position = Position;
+            var facing = Facing;
+            var angle = Angle;
+            var alreadyPublished = aftermath.StoryPublished;
+            aftermath.Tick(BattleDialogue?.Complete == true, RoomFlags, ref position, ref facing, ref angle);
+            (Position, Facing, Angle) = (position, facing, angle);
+            Restrictions = aftermath.LocksControl ? LinkRestrictions.Movement | LinkRestrictions.Sword : LinkRestrictions.None;
+            if (aftermath.GateRequested && !TryStartTileSequence())
+                throw new InvalidOperationException("The scripted gate could not start.");
+            if (!alreadyPublished && aftermath.StoryPublished)
+            {
+                PastTreeState++;
+                PastAdviceText = aftermath.PastAdvice;
+            }
+        }
         // A position warp can trigger even when no direction is held.
         ClearWarpSuppression();
+        // The release of movement is separate from the departure dialogue,
+        // which will explicitly re-enable room transitions.
+        if (Aftermath is not null)
+            return;
         if (TryPositionWarp(collision))
             return;
 
@@ -754,6 +790,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         Stalfos = [];
         Archers = [];
         BattleDialogue = null;
+        Aftermath = null;
         _projectiles.Clear();
         PendingActors = [];
         _blockGate = null;

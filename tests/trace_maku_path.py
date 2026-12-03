@@ -946,6 +946,40 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         temporary.write_bytes(b"ORMB\x03" + poses + contact + bytes((2,)) + traces + contacts + sword_trace)
         temporary.replace(target)
 
+        # Continue from the second actual defeat, pausing gameplay while
+        # each independently captured native textbox is visible.
+        room_flags = labels["wGroup1RoomFlags"][1] + 0x38
+        end_trace = bytearray()
+        end_events = []
+        for tick in range(244, 568):
+            if read("wTextIsActive"):
+                write("wTextIsActive", 0)
+            memory[0xffa3] = 0
+            write("wKeysPressed", 0)
+            write("wFrameCounter", tick & 255)
+            run("updateSpecialObjects", "updateItems", "setEnemyTargetToLinkPosition", "updateEnemies",
+                "updateInteractions", "updateParts", "loadLinkAndCompanionAnimationFrame", "updateItemsPost",
+                "checkEnemyAndPartCollisionsIfTextInactive", "updateCamera")
+            gate = next((slot for slot in range(0xd240,0xe000,0x100)
+                         if memory[1,slot] and memory[1,slot+1] == 0x76), None)
+            text = read("wTextIndexL") if read("wTextIsActive") else 0
+            if text:
+                end_events.append((tick, text))
+            end_trace.extend(position() + bytes((memory[1,LINK+1], memory[1,LINK+8],
+                             int(bool(read("wDisabledObjects"))), int(gate is not None),
+                             memory[room_flags], text, read("wMakuTreeState"),
+                             read("wMakuMapTextPast"))))
+        if end_events != [(403, 0xd3), (565, 0xd6)] or end_trace[-6:] != bytes((0, 0, 0x80, 0, 1, 0xd6)):
+            raise RuntimeError(f"The original victory-to-gate sequence changed: {end_events}, {end_trace[-12:].hex()}.")
+        digest = sha256(end_trace).hexdigest()
+        if digest != "3de1fef2d16c4bab55267911ab72d53c3409313ed16630031bd552c137ce94f4":
+            raise RuntimeError(f"The original victory-to-gate trace changed: {digest}.")
+        print("Native victory-to-gate SHA-256:", digest)
+        target = pressure_proof.with_name("ages-rescue-gate.orrg")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(b"ORRG\x01" + end_trace)
+        temporary.replace(target)
+
         arrow_digests = (
             "682e75e02cd052e19268fed8e6cbf6502c0963acec6cbb20187219f0d9cd16f2",
             "156d8a56652e2e9e3f442d72ac77c93ce9b93dcd20ab985a93800865aab55366",

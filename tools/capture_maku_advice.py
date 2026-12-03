@@ -29,6 +29,8 @@ def capture(rom, symbols, scene):
         "saved-sprout": (0x38, 1, 9, 0xd5, None),
         "rescue-warning": (0x38, 1, 9, 0xd1, None),
         "rescue-clear": (0x38, 1, 9, 0xd2, None),
+        "rescue-thanks": (0x38, 1, 9, 0xd3, None),
+        "rescue-farewell": (0x38, 1, 9, 0xd6, None),
     }[scene]
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
@@ -370,7 +372,7 @@ def capture(rom, symbols, scene):
             reward = heart_piece_interaction()
         elif scene == "saved-sprout":
             reward = saved_sprout_interaction()
-        elif scene in ("rescue-warning", "rescue-clear"):
+        elif scene.startswith("rescue-"):
             run(("showText", 0x0500 | text_low))
         elif scene in ("title", "past-title"):
             snapshot = BytesIO()
@@ -428,7 +430,7 @@ def capture(rom, symbols, scene):
             timed = flags & 0x20 or memory[7, labels["w7d0ea"][1]]
             return not timed and state in (2, 4, 10) and flags & 3 == 2 and (column == 16 or memory[7, line + column] == 0)
 
-        for tick in range(1000):
+        for tick in range(4096):
             before = memory[7, state_address]
             write("wKeysJustPressed", 1 if before in (5, 15) or at_stop(before) else 0)
             if before == 16:
@@ -483,6 +485,7 @@ def main():
     parser.add_argument("--heart-piece-only", action="store_true")
     parser.add_argument("--saved-sprout-only", action="store_true")
     parser.add_argument("--rescue-battle-only", action="store_true")
+    parser.add_argument("--rescue-gate-only", action="store_true")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -496,7 +499,10 @@ def main():
         args.output.mkdir(parents=True, exist_ok=True)
         for scene, name in (("advice", "ages-maku-advice"), ("title", "ages-maku-title"), ("past-title", "ages-maku-past-title"),
                             ("rupees", "ages-maku-rupee"), ("small-key", "ages-small-key"), ("heart-piece", "ages-heart-piece"), ("saved-sprout", "ages-saved-sprout"),
-                            ("rescue-warning", "ages-rescue-warning"), ("rescue-clear", "ages-rescue-clear")):
+                            ("rescue-warning", "ages-rescue-warning"), ("rescue-clear", "ages-rescue-clear"),
+                            ("rescue-thanks", "ages-rescue-thanks"), ("rescue-farewell", "ages-rescue-farewell")):
+            if args.rescue_gate_only and scene not in ("rescue-thanks", "rescue-farewell"):
+                continue
             if args.rescue_battle_only and scene not in ("rescue-warning", "rescue-clear"):
                 continue
             if (args.small_key_only and scene != "small-key") or (args.heart_piece_only and scene != "heart-piece") or (args.saved_sprout_only and scene != "saved-sprout"):

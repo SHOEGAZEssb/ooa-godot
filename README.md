@@ -248,8 +248,9 @@ movement, and proves one sword defeat. Shared enemy arrows are active
 in that encounter; separate checks cover sidestepping, taking a hit,
 and deflecting an arrow with the sword. The rescue battle replay
 also fights both enemies and triggers the original warning and victory
-lines. A separate post-battle replay runs the original southern
-gate and walks back into past Lynna Village.
+lines. The connected rescue-gate replay follows the victory through the
+scripted walk, original thank-you dialogue, gate opening, and return of
+movement. A separate exit replay walks back into past Lynna Village.
 Before leaving `$0406`, take the optional Piece of Heart from the
 northwest alcove; its pickup, held pose, and native textbox are playable.
 Generate the room, Link, and textbox packs described above, plus the
@@ -319,6 +320,9 @@ godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-arrow-hit
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-arrow-deflect
 python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --rescue-battle-only
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-battle
+python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --south-gate
+python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --rescue-gate-only
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-gate
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-moblin-sword
 python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --heart-piece-only
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --heart-piece

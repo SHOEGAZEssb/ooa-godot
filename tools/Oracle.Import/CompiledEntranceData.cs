@@ -104,7 +104,20 @@ internal static class CompiledEntranceData
                 throw new InvalidDataException("Ages: unexpected rescue battle script.");
             var rescueDialogue = new EncounterDialogueRecipe((ushort)(rescueBattle[11] << 8 | rescueBattle[12]), 20,
                 (ushort)(rescueBattle[16] << 8 | rescueBattle[17]), 20);
-            var rescueEncounter = new ScriptedEncounter(1, 0x38, rescueActors, rescueDialogue);
+            var rescueEnd = rom.AsSpan(0x56c4e, 62);
+            var rescuePath = rom.AsSpan(0x1b775, 7);
+            if (!rescueEnd.SequenceEqual(Convert.FromHexString(
+                    "f6bde0b20cf5e3c8f5e3c8f5e3c8f6e1b16b00f0d501d000f69805d3f68476010000b080776cf06c70f7b63f9805d691e7c6d6b612e0533ee08a6be4ffbe")) ||
+                !rescuePath.SequenceEqual(new byte[] { 0, 0x38, 1, 0x50, 0, 0x38, 0xff }))
+                throw new InvalidDataException("Ages: unexpected post-battle rescue script or walking preset.");
+            var waypoints = new AxisWaypoint[3];
+            for (var index = 0; index < waypoints.Length; index++)
+                waypoints[index] = new(rescuePath[index * 2] == 1, rescuePath[index * 2 + 1]);
+            // Compact waits and dispatch yields still elapse when sound is absent.
+            var rescueAftermath = new EncounterAftermathRecipe(30, 3 * (20 + 1) + 30, waypoints, 30 + 1,
+                (ushort)(rescueEnd[26] << 8 | rescueEnd[27]), 30, rescueEnd[35], 40,
+                (ushort)(rescueEnd[45] << 8 | rescueEnd[46]));
+            var rescueEncounter = new ScriptedEncounter(1, 0x38, rescueActors, rescueDialogue, rescueAftermath);
 
             // The dungeon00Layout column (pinned $01:4fce) admits the
             // four rooms of the rescued route, sharing one tileset.

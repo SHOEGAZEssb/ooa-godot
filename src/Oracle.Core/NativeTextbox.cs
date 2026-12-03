@@ -77,7 +77,7 @@ public sealed class NativeTextbox
 
             var ticks = header.ReadUInt16();
             var images = header.ReadUInt16();
-            if (ticks is 0 or > 2048 || images is 0 or > 256)
+            if (ticks is 0 or > 4096 || images is 0 or > 512)
                 throw new InvalidDataException("Invalid textbox capture size.");
 
             using var expanded = new ZLibStream(source, CompressionMode.Decompress, leaveOpen: true);
