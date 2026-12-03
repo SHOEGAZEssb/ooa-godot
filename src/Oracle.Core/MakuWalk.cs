@@ -21,7 +21,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     IReadOnlyDictionary<byte, RoomTerrain>? dungeonTerrain = null, RoomTerrain? treeTerrain = null,
     Func<byte, byte, IEnumerable<TileWarpPlacement>>? tileWarps = null,
     Func<byte, byte, IEnumerable<NpcTalkPlacement>>? roomNpcs = null, Func<byte, byte, TimedTileRecipe?>? tileSequences = null,
-    Func<byte, byte, IEnumerable<VerticalEdgeWarpPlacement>>? edgeWarps = null)
+    Func<byte, byte, IEnumerable<VerticalEdgeWarpPlacement>>? edgeWarps = null,
+    Func<byte, byte, ScriptedEncounter?>? encounter = null, BodyContact? archerContact = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -139,6 +140,17 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     // never report an unimplemented encounter as cleared.
     public IReadOnlyList<PositionedEnemyPlacement> PendingActors { get; private set; } = [];
     public IReadOnlyList<Stalfos> Stalfos { get; private set; } = [];
+    public IReadOnlyList<CardinalArcher> Archers { get; private set; } = [];
+    public bool TryStartEncounter()
+    {
+        if (Phase != MakuWarpPhase.Walking || Archers.Count != 0 || actorMotion is null ||
+            encounter?.Invoke(RoomGroup, Room) is not { } recipe ||
+            recipe.Actors.Any(actor => actor is not { Enemy: 0x20, Subtype: 0 }))
+            return false;
+        Archers = recipe.Actors.Select((actor, index) => new CardinalArcher(actor, actorMotion, (byte)(index + 1))).ToArray();
+        return Archers.Count != 0;
+    }
+
     public ushort RoomRandomState => _enemyRandom.State;
     public byte DefeatedEnemySlots => _rememberedEnemies.DefeatedSlots(Room);
     private int ActiveEnemies => CountedGels + (FlyingEnemies?.EnemyCount ?? 0) + PendingActors.Count + Stalfos.Count(actor => actor.Defeat.CountsAsEnemy);
@@ -217,7 +229,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         var requestedAngle = walking.AngleFor(input);
         var wasSwinging = Sword.Active;
         var startedSwing = Sword.Tick(swordHeld,
-            sword is not null && (FlyingEnemies is not null || Gels.Count != 0 || Stalfos.Count != 0) &&
+            sword is not null && (FlyingEnemies is not null || Gels.Count != 0 || Stalfos.Count != 0 || Archers.Count != 0) &&
             (Restrictions & LinkRestrictions.Sword) == 0, canStart: Vitality.Knockback == 0);
         if (startedSwing && !wasSwinging)
             _enemyRandom.Next(); // The native weapon item draws its initial slash-sound variation.
@@ -398,12 +410,18 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         AdjacentWalls = walking.ScanWalls(Position, collision);
         var surface = terrain?.At(RoomTerrain.TileUnder(Position)) ?? LinkTerrain.Normal;
         OnStairs = surface == LinkTerrain.Stairs;
-        var moved = walking.StepOnTerrain(Position, Angle, AdjacentWalls, surface);
-        var edge = RoomBoundary.Check(Game.Ages, Room, large: false, outdoors: true, moved.Position, Angle, delay: 0);
-        var walkable = GroundWalking.IsOrdinaryGround(edge.Position, collision) ||
+        var recoilingOutside = Vitality.Knockback > 0;
+        var moved = recoilingOutside
+            ? Vitality.ApplyRoomKnockback(Game.Ages, Room, large: false, outdoors: true, walking, Position, AdjacentWalls)
+            : walking.StepOnTerrain(Position, Angle, AdjacentWalls, surface).Position;
+        if (recoilingOutside)
+            (Angle, Facing) = (0xff, previousFacing);
+        var edge = RoomBoundary.Check(Game.Ages, Room, large: false, outdoors: true, moved, Angle, delay: 0);
+        var walkable = recoilingOutside || GroundWalking.IsOrdinaryGround(edge.Position, collision) ||
             terrain?.At(RoomTerrain.TileAt(edge.Position)) == LinkTerrain.Stairs;
         if (walkable)
             Position = edge.Position;
+        TickArchers(collision);
         if (roomNpcs is not null)
             foreach (var npc in roomNpcs(RoomGroup, Room))
                 Position = ContactGeometry.Separate(npc.Position, Position, npc.RadiusY + 6, npc.RadiusX + 6);
@@ -432,6 +450,28 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             else if (!IsPast && (Room, edge.Request) == (TownRoom, ScreenEdge.Up))
                 BeginWarp(new(TreeRoom, 0, new(0x5000, 0x8000)));
         }
+    }
+
+    private void TickArchers(ReadOnlySpan<byte> collision)
+    {
+        if (Archers.Count == 0)
+            return;
+        foreach (var actor in Archers)
+            actor.Tick(_enemyRandom, Position, collision);
+        if (archerContact is { } profile)
+        {
+            if (Sword.Active && sword is not null)
+            {
+                var blade = sword.BladeAt(Position, Facing, Sword.Phase);
+                foreach (var actor in Archers)
+                    actor.TrySword(blade, Position, profile);
+            }
+            foreach (var actor in Archers)
+                if (actor.TryContact(profile, Vitality, Position))
+                    break;
+        }
+        foreach (var actor in Archers)
+            actor.Defeat.ConsumeDropRoll(_enemyRandom, dropProbability?.Invoke(actor.Placement.Enemy));
     }
 
     public void SetPreviewPosition(WalkingPosition position, byte facing)
@@ -697,6 +737,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         Chest = null;
         RoomTreasure = null;
         Stalfos = [];
+        Archers = [];
         PendingActors = [];
         _blockGate = null;
         _blockGatePlacement = null;

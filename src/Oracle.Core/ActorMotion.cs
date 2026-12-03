@@ -50,6 +50,10 @@ public sealed class ActorMotion
         => StepWithWalls(position, angle, hopping ? 5 : 1, collision,
             holesAreWalls: !hopping, out _); // Native speed $100 or $40.
 
+    /// <summary>Ordinary native $80 ground movement, treating holes as walls.</summary>
+    internal WalkingPosition WalkUntilBlocked(WalkingPosition position, int angle, ReadOnlySpan<byte> collision, out bool progressed)
+        => StepWithWalls(position, angle, 2, collision, holesAreWalls: true, out progressed);
+
     internal WalkingPosition RecoilOnGround(WalkingPosition position, int angle,
         ReadOnlySpan<byte> collision, out bool progressed)
         => StepWithWalls(position, angle, 4, collision, holesAreWalls: false, out progressed);

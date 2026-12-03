@@ -86,6 +86,18 @@ internal static class CompiledEntranceData
             var southExit = new VerticalEdgeWarpPlacement(1, southEdge[1], ScreenEdge.Down, 1, southDest[0],
                 0x50, 0xf0, gateSequence.CompletionFlag);
 
+            // The rescue scene replaces both placed actors with an ordinary enemy
+            // of the type copied by the native object conversion helper.
+            var rescueCast = rom.AsSpan(0x4b8a9, 10);
+            var spawnEnemy = rom.AsSpan(0x57592, 9);
+            if (!rescueCast.SequenceEqual(new byte[] { 0xf2, 0x96, 0, 0x30, 0x68, 0x96, 1, 0x30, 0x38, 0xff }) ||
+                spawnEnemy[4] != 0x36 || spawnEnemy[5] != 0x20)
+                throw new InvalidDataException("Ages: unexpected rescue actor conversion.");
+            var rescueActors = new PositionedEnemyPlacement[2];
+            for (var index = 0; index < rescueActors.Length; index++)
+                rescueActors[index] = new(0x38, 0, spawnEnemy[5], 0, rescueCast[3 + index * 4], rescueCast[4 + index * 4]);
+            var rescueEncounter = new ScriptedEncounter(1, 0x38, rescueActors);
+
             // The dungeon00Layout column (pinned $01:4fce) admits the
             // four rooms of the rescued route, sharing one tileset.
             var roadAssignment = Assigned(4, MakuWalk.PathRoom);
@@ -228,7 +240,7 @@ internal static class CompiledEntranceData
             // The death part rolls 0..63 against this ROM bitfield, then rolls a set entry on success.
             const int dropBank = 0x3e * 0x4000;
             var probabilities = new Dictionary<byte, ulong>();
-            foreach (var kind in positioned.Select(actor => actor.Enemy).Append(randomEnemy.Enemy).Append(gels.Enemy).Distinct())
+            foreach (var kind in positioned.Select(actor => actor.Enemy).Append(randomEnemy.Enemy).Append(gels.Enemy).Append(spawnEnemy[5]).Distinct())
             {
                 var descriptor = rom[dropBank + 0x4a46 + kind];
                 if (descriptor == 0xff)
@@ -275,7 +287,7 @@ internal static class CompiledEntranceData
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests, keyDoorTiles, [westStairs], positioned, [boneGate], [groundHeart], positionWarps, [savedSprout], [gateSequence], [southExit]);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests, keyDoorTiles, [westStairs], positioned, [boneGate], [groundHeart], positionWarps, [savedSprout], [gateSequence], [southExit], [rescueEncounter]);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.

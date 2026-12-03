@@ -697,3 +697,18 @@ rescue script would allocate. After it opens, the source edge record
 admits past Lynna Village using the existing vertical walk-off and walk-in
 clock; the probe verifies 120 native updates after the gate. The rescue
 battle and preceding/following cutscene dialogue remain separate work.
+
+
+### Cardinal archer movement and combat
+
+The Masked Moblin uses the shared native four-probe ground motion,
+body contact, sword damage, ground recoil, and defeat puff. The
+cardinal patrol follows the original walk and eight-update pause;
+turns keep or restart the directional animation as the ROM does.
+The importer reads the two cutscene placements and the enemy-conversion
+helper rather than treating them as permanent room spawns.
+
+The native proofs cover 320 movement updates in each of two encounter
+streams and one 64-update sword defeat starting from the actual Tree
+arrival. The actor can request an arrow, but that projectile and the
+surrounding rescue script are not yet part of the encounter preview.

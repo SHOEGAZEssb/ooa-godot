@@ -17,7 +17,7 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False, connected_reward=False, north_switch=False, stalfos=False, stalfos_sword=False, heart_piece=False, past_tree=False, saved_sprout=False, south_gate=False):
+def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False, connected_reward=False, north_switch=False, stalfos=False, stalfos_sword=False, heart_piece=False, past_tree=False, saved_sprout=False, south_gate=False, masked_moblin=False):
     past_gel_clear = past_gel_clear or chest_return is not None
     past_east = past_east or past_gel_sword or past_gel_clear
     past = past_doorway or past_interior or past_east
@@ -42,9 +42,9 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
                 _, address = labels["wLinkAngle"]
                 code.extend((0xfa, address & 255, address >> 8, 0xea, 9, 0xd0))
             else:
-                name, argument = routine if isinstance(routine, tuple) else (routine, None)
+                name, argument, *page = routine if isinstance(routine, tuple) else (routine, None)
                 bank, address = labels[name]
-                code.extend((0x3e, bank or 1, 0xe0, 0x97, 0xea, 0, 0x20, 0x16, 0xd0))
+                code.extend((0x3e, bank or 1, 0xe0, 0x97, 0xea, 0, 0x20, 0x16, page[0] if page else 0xd0))
                 if argument is not None:
                     code.extend((0x3e, argument))
                 code.extend((0xcd, address & 255, address >> 8))
@@ -740,6 +740,10 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
 
         walk([0x10]*111 + [0x40]*126, True)
         handoff(7, 0x1d, 1, 0x38, 4, 1, 2, 0x52, "be583e28", False)
+        if masked_moblin:
+            snapshot = state_snapshot()
+            masked_moblin_route(pressure_proof, capture_sprite)
+            restore(snapshot)
         if south_gate:
             snapshot = state_snapshot()
             gate_opening(pressure_proof, capture_sprite)
@@ -762,6 +766,105 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         temporary.write_bytes(b"ORPT\x01" + records)
         temporary.replace(target)
 
+
+    def masked_moblin_route(pressure_proof, capture_sprite):
+        # The real script converts the two placed cutscene objects at
+        # shared state $09. Call that original conversion in isolation.
+        run("clearDynamicInteractions", "clearReservedInteraction0", "clearReservedInteraction1")
+        write("hActiveObjectType", 0x40)
+        memory[1, 0xd24a:0xd24e] = [0,0x30,0,0x68]
+        memory[1, 0xd34a:0xd34e] = [0,0x30,0,0x38]
+        run(("moblin_spawnEnemyHere", None, 0xd2), ("moblin_spawnEnemyHere", None, 0xd3))
+        slots = [slot for slot in range(0xd080,0xe000,0x100) if memory[1,slot] and memory[1,slot+1] == 0x20]
+        if len(slots) != 2 or read("wNumEnemies") != 2:
+            raise RuntimeError("The original scene did not convert its two Masked Moblins.")
+        seed = int.from_bytes(bytes(memory[0xff94:0xff96]), "little")
+        start = state_snapshot()
+        art = {}
+        traces = bytearray()
+
+        def advance(key, tick, contact=False):
+            memory[0xffa3] = 0
+            write("wFrameCounter", tick & 255)
+            write("wKeysPressed", key)
+            run("updateSpecialObjects", "setEnemyTargetToLinkPosition", "updateEnemies",
+                "updateParts", "loadLinkAndCompanionAnimationFrame")
+            if contact:
+                run("checkEnemyAndPartCollisionsIfTextInactive")
+
+        # Also compare the connected rewrite's naturally observed encounter
+        # stream. Only this ROM fixture is seeded; runtime never resets it.
+        for selected in (seed, 0x4f3a):
+            restore(start)
+            memory[0xff94:0xff96] = list(selected.to_bytes(2, "little"))
+            trace = bytearray()
+            for tick in range(1, 321):
+                advance(0, tick)
+                trace.extend(memory[0xff94:0xff96])
+                for slot in slots:
+                    raw = bytes(memory[1, slot:slot+0x40])
+                    pose = raw[0x21] & 1
+                    index = raw[8]*2 + pose
+                    if index not in art:
+                        art[index] = capture_sprite(slot)
+                    trace.extend(raw[10:14] + bytes((raw[4], raw[6], raw[9], pose, raw[0x20], raw[0x30])))
+            print(f"Native Masked Moblin movement seed ${selected:04x}:", sha256(trace).hexdigest())
+            traces.extend(selected.to_bytes(2, "little") + trace)
+        if set(art) != set(range(8)):
+            raise RuntimeError("Native Masked Moblin proof did not see both poses in all four directions.")
+        poses = b"".join(art[index] for index in range(8))
+        restore(start)
+        advance(0, 1)
+        contact = bytes(memory[1,slots[0]+0x26:slots[0]+0x29])
+        if contact != bytes((6,6,0xfc)):
+            raise RuntimeError("The native Masked Moblin body profile changed.")
+        contacts = bytearray()
+        for x in (0x73, 0x74):
+            restore(start)
+            memory[1, LINK+10:LINK+14] = [0,0x30,0,x]
+            memory[1, LINK+8] = 3
+            memory[1, LINK+0x24] = 0x80
+            memory[1, LINK+0x25] = 0
+            memory[1, LINK+0x2b:LINK+0x2e] = [0,0,0]
+            write("wDisableLinkCollisionsAndMenu", 0)
+            write("wLinkHealth", 12)
+            hit = bytearray()
+            for tick in range(18):
+                advance(0, tick, contact=True)
+                link = bytes(memory[1, LINK:LINK+0x40])
+                hit.extend(link[10:14] + bytes((read("wLinkHealth"), link[0x25])) + link[0x2b:0x2e])
+            print(f"Native Masked Moblin contact x=${x:02x}:", sha256(hit).hexdigest(), hit[:9].hex())
+            contacts.extend(hit)
+        restore(start)
+        memory[0xff94:0xff96] = [0x3a,0x4f]
+        write("wInventoryA", 5)
+        write("wSwordLevel", 1)
+        sword_trace = bytearray()
+        for tick, key in enumerate([0x40]*27 + [1] + [0]*36, 1):
+            memory[0xffa3] = 0
+            write("wKeysPressed", key)
+            write("wFrameCounter", tick & 255)
+            run("updateSpecialObjects", "updateItems", "setEnemyTargetToLinkPosition", "updateEnemies",
+                "updateInteractions", "updateParts", "loadLinkAndCompanionAnimationFrame", "updateItemsPost",
+                "checkEnemyAndPartCollisionsIfTextInactive", "updateCamera")
+            smoke = any(memory[1,i] and memory[1,i+1] == 2 for i in range(0xd0c0,0xe000,0x100))
+            sword_trace.extend(bytes((key,)) + position() + camera() + bytes((read("wLinkHealth"), read("wNumEnemies"), int(smoke))))
+            for slot in slots:
+                raw = bytes(memory[1, slot:slot+0x40])
+                sword_trace.extend(bytes((int(bool(raw[0])), raw[0x29], raw[0x2d], raw[0x2b], raw[0x2c])) + raw[10:14])
+        if read("wNumEnemies") != 1 or memory[1,slots[1]] != 0:
+            raise RuntimeError("The original Masked Moblin fight did not finish its first defeat.")
+        sword_digest = sha256(sword_trace).hexdigest()
+        art_digest = sha256(poses).hexdigest()
+        if sword_digest != "340140e5b17385c7e9f4664d35f2f4273f0b2ed6291615d20904265431babb18" or (
+                art_digest != "870df42506aecfb5ba9bd0b0df370b73a16e39db62b016c6b394eaad966fee47"):
+            raise RuntimeError(f"Native Masked Moblin combat or art changed: {sword_digest}, {art_digest}.")
+        print("Native Masked Moblin sword and defeat:", sword_digest)
+        print("Native Masked Moblin poses:", art_digest)
+        target = pressure_proof.with_name("ages-masked-moblin.ormb")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(b"ORMB\x03" + poses + contact + bytes((2,)) + traces + contacts + sword_trace)
+        temporary.replace(target)
 
     def gate_opening(pressure_proof, capture_sprite):
         # The rescue script allocates this shared gate interaction after the
@@ -1368,7 +1471,10 @@ def main():
     parser.add_argument("--past-tree", action="store_true", help="trace the connected stair warp to the past Tree and back")
     parser.add_argument("--saved-sprout", action="store_true", help="trace A-button approach to the already rescued Sprout")
     parser.add_argument("--south-gate", action="store_true", help="trace the native post-battle gate interaction at the past Tree")
+    parser.add_argument("--masked-moblin", action="store_true", help="trace the ordinary converted Masked Moblin actors")
     args = parser.parse_args()
+    if args.masked_moblin:
+        args.past_tree = True
     if args.south_gate:
         args.past_tree = True
     if args.saved_sprout:
@@ -1398,7 +1504,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs, args.connected_reward, args.north_switch, args.stalfos, args.stalfos_sword, args.heart_piece, args.past_tree, args.saved_sprout, args.south_gate)
+        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs, args.connected_reward, args.north_switch, args.stalfos, args.stalfos_sword, args.heart_piece, args.past_tree, args.saved_sprout, args.south_gate, args.masked_moblin)
 
 
 if __name__ == "__main__":
