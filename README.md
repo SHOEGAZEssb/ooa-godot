@@ -241,12 +241,14 @@ open the east shutter and walk into the torch room at `$0407`.
 The torches are already lit. Cross the center stair and use the north
 steps to reach the past Maku Tree (`$0138`). Step off the landing before
 using the same doorway to return. The saved-state preview lets Link
-talk to the Maku Sprout and repeat her original line. The rescue
-encounter is not yet implemented. An isolated combat replay admits the
+talk to the Maku Sprout and repeat her original line. The full rescue
+scene is not yet implemented. An isolated combat replay admits the
 two Masked Moblins at their source positions, shows their original
 movement, and proves one sword defeat. Shared enemy arrows are active
 in that encounter; separate checks cover sidestepping, taking a hit,
-and deflecting an arrow with the sword. A post-battle replay runs the original southern
+and deflecting an arrow with the sword. The rescue battle replay
+also triggers the original warning after the first real defeat. A
+post-battle replay runs the original southern
 gate and walks back into past Lynna Village.
 Before leaving `$0406`, take the optional Piece of Heart from the
 northwest alcove; its pickup, held pose, and native textbox are playable.
@@ -315,6 +317,8 @@ godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-masked-mobl
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-arrows
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-arrow-hit
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-arrow-deflect
+python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --rescue-battle-only
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-battle
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-moblin-sword
 python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --heart-piece-only
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --heart-piece

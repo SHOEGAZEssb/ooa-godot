@@ -728,3 +728,19 @@ sidestep from the Tree entrance, a direct hit, and a sword collision.
 The latter two start from explicit test positions. The deflection run
 also verifies a second simultaneous arrow from the other archer.
 Shield contact and the distinct subtype 1 startup are not covered.
+
+
+### Enemy-count dialogue
+
+The encounter catalog imports the rescue battle's dialogue identifiers
+and delays from the original controller. The shared encounter dialogue
+clock can warn when one actor remains or go straight to the clear line
+when both are gone. It listens to the native defeat-part count rather
+than counting visible sprites. It does not own actor placement, combat,
+textbox drawing, or the gate.
+
+The ORBD proof runs the original controller on three enemy-count inputs:
+separate kills, simultaneous kills, and the second kill during the
+warning delay. The connected replay takes the actual stairs, defeats a
+Moblin, and opens and closes the original warning. The second defeat and
+the opening and closing choreography are not yet part of that replay.

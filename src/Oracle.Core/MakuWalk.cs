@@ -144,13 +144,17 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private readonly RoomProjectiles _projectiles = new();
     public IEnumerable<EnemyArrow> EnemyArrows => _projectiles.Arrows;
 
-    public bool TryStartEncounter()
+    public EncounterDialogue? BattleDialogue { get; private set; }
+    public int ActiveArchers => Archers.Count(actor => actor.Defeat.CountsAsEnemy);
+
+    public bool TryStartEncounter(bool enableDialogue = true)
     {
         if (Phase != MakuWarpPhase.Walking || Archers.Count != 0 || actorMotion is null ||
             encounter?.Invoke(RoomGroup, Room) is not { } recipe ||
             recipe.Actors.Any(actor => actor is not { Enemy: 0x20, Subtype: 0 }))
             return false;
         Archers = recipe.Actors.Select((actor, index) => new CardinalArcher(actor, actorMotion, (byte)(index + 1))).ToArray();
+        BattleDialogue = enableDialogue && recipe.Dialogue is { } dialogue ? new EncounterDialogue(dialogue) : null;
         return Archers.Count != 0;
     }
 
@@ -193,7 +197,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             TickSideRoom(input, (pressed & 3) != 0, (pressed & 0xf0) != 0);
             return;
         }
-        if (RoomTreasure?.TextRequested == true)
+        if (RoomTreasure?.TextRequested == true || BattleDialogue?.Text is not null)
             return;
         if (Chest is { BlocksControl: true } opening)
         {
@@ -424,7 +428,10 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             terrain?.At(RoomTerrain.TileAt(edge.Position)) == LinkTerrain.Stairs;
         if (walkable)
             Position = edge.Position;
+        // The script sees the count before this update's defeat parts finish.
+        var enemiesBeforeParts = BattleDialogue is not null ? ActiveArchers : 0;
         TickOutdoorCombat(collision);
+        BattleDialogue?.Tick(enemiesBeforeParts);
         if (roomNpcs is not null)
             foreach (var npc in roomNpcs(RoomGroup, Room))
                 Position = ContactGeometry.Separate(npc.Position, Position, npc.RadiusY + 6, npc.RadiusX + 6);
@@ -745,6 +752,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         RoomTreasure = null;
         Stalfos = [];
         Archers = [];
+        BattleDialogue = null;
         _projectiles.Clear();
         PendingActors = [];
         _blockGate = null;

@@ -24,6 +24,7 @@ public partial class MakuCrossingProbe : Node2D
     private NativeTextbox _dungeonTitle = null!;
     private readonly Dictionary<(NativeTextbox, int), Texture2D> _textImages = new();
     private NativeTextbox? OpenTextbox => _dungeonTitle.IsOpen ? _dungeonTitle
+        : _activeBattleText is { IsOpen: true } battle ? battle
         : _roomNpc?.Box is { IsOpen: true } npc ? npc
         : _heartText is { IsOpen: true } heart ? heart : _chestText is { IsOpen: true } chest ? chest : _advice?.Box is { IsOpen: true } advice ? advice : null;
     private Texture2D[] _expressions = null!;
@@ -75,9 +76,12 @@ public partial class MakuCrossingProbe : Node2D
     private EnemyArrowCapture? _arrows;
     private Texture2D[]? _arrowPoses;
     private int _arrowScenario = -1;
-    private byte ArcherInput => _arrowScenario >= 0 ? _arrows!.Input(_arrowScenario, _archerFrames) :
-        ArcherSword ? _archerCapture!.SwordInput(_archerFrames) : (byte)0;
-    private int ArcherDuration => _arrowScenario >= 0 ? EnemyArrowCapture.Frames : ArcherSword ? CardinalArcherCapture.SwordFrames : CardinalArcherCapture.Frames;
+    private EncounterDialogueCapture? _battleReplay;
+    private IReadOnlyDictionary<ushort, NativeTextbox>? _battleText;
+    private NativeTextbox? _activeBattleText;
+    private byte ArcherInput => _battleReplay?.Input(_archerFrames) ?? (_arrowScenario >= 0 ? _arrows!.Input(_arrowScenario, _archerFrames) :
+        ArcherSword ? _archerCapture!.SwordInput(_archerFrames) : (byte)0);
+    private int ArcherDuration => _battleReplay is not null ? EncounterDialogueCapture.FightFrames : _arrowScenario >= 0 ? EnemyArrowCapture.Frames : ArcherSword ? CardinalArcherCapture.SwordFrames : CardinalArcherCapture.Frames;
     private TileSequenceReplay? _tileReplay;
     private Texture2D[][]? _tileReplayArt;
     private bool PlayingTileSequence => _treeReplay?.AtFirstDestination == true && _tileReplay is not null;
@@ -124,7 +128,8 @@ public partial class MakuCrossingProbe : Node2D
         NativeTextbox? chestText = null, ChestArtwork? chestArt = null, ChestReturnReplay? chestReturn = null,
         KeyDoorReplay? keyDoor = null, WestStairReplay? westStairs = null, byte[]? stairTile = null,
         RupeeRewardCapture? rewardArt = null, ConnectedRupeeReplay? connectedRupees = null, NorthSwitchReplay? northSwitch = null, StalfosCapture? stalfos = null, StalfosEastReplay? stalfosEast = null,
-        GroundTreasureReplay? heartReplay = null, GroundTreasureArtwork? heartArt = null, NativeTextbox? heartText = null, TileWarpReplay? treeReplay = null, NpcDialogue? roomNpc = null, NpcIdleArtwork? npcArt = null, NpcTalkReplay? npcReplay = null, TileSequenceReplay? tileReplay = null, CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, int arrowScenario = -1)
+        GroundTreasureReplay? heartReplay = null, GroundTreasureArtwork? heartArt = null, NativeTextbox? heartText = null, TileWarpReplay? treeReplay = null, NpcDialogue? roomNpc = null, NpcIdleArtwork? npcArt = null, NpcTalkReplay? npcReplay = null, TileSequenceReplay? tileReplay = null, CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, int arrowScenario = -1, EncounterDialogueCapture? battleReplay = null,
+        IReadOnlyDictionary<ushort, NativeTextbox>? battleText = null)
     {
         (_walk, _rooms, _replay) = (walk, rooms, replay);
         _advice = advice;
@@ -144,6 +149,7 @@ public partial class MakuCrossingProbe : Node2D
         _archerCapture = archer;
         _arrows = arrows;
         _arrowScenario = arrowScenario;
+        (_battleReplay, _battleText) = (battleReplay, battleText);
         _arrowPoses = arrows is null ? null : Enumerable.Range(0, EnemyArrowCapture.PoseCount)
             .Select(pose => Texture(arrows.PosePixels(pose), EnemyArrowCapture.Size, Image.Format.Rgba8)).ToArray();
 
@@ -258,6 +264,14 @@ public partial class MakuCrossingProbe : Node2D
         if (OpenTextbox is { } activeText)
         {
             var directionPressed = Directions.Any(direction => Input.IsActionJustPressed(direction.Action));
+            var battleText = ReferenceEquals(activeText, _activeBattleText);
+            if (battleText && _stayOpen && activeText.AwaitsInput)
+            {
+                GD.Print("NATIVE_RESCUE_BATTLE_ON_SCREEN");
+                QueueRedraw();
+                SetPhysicsProcess(false);
+                return;
+            }
             var chestText = ReferenceEquals(activeText, _chestText);
             var heartText = ReferenceEquals(activeText, _heartText);
             var npcText = ReferenceEquals(activeText, _roomNpc?.Box);
@@ -283,7 +297,7 @@ public partial class MakuCrossingProbe : Node2D
             }
             var wasWaiting = activeText.AwaitsInput;
             var automatedPress = _replay != MakuReplay.None && wasWaiting;
-            var log = heartText ? "HEART_PIECE_TEXT" : chestText ? "CHEST_KEY_TEXT" : ReferenceEquals(activeText, _dungeonTitle) ? "MAKU_TITLE" : "MAKU_ADVICE";
+            var log = battleText ? "RESCUE_BATTLE_TEXT" : heartText ? "HEART_PIECE_TEXT" : chestText ? "CHEST_KEY_TEXT" : ReferenceEquals(activeText, _dungeonTitle) ? "MAKU_TITLE" : "MAKU_ADVICE";
             activeText.Tick(a || b || automatedPress, directionPressed, _frameCounter);
             if (!wasWaiting && activeText.AwaitsInput)
             {
@@ -294,6 +308,16 @@ public partial class MakuCrossingProbe : Node2D
             if (!activeText.IsOpen)
             {
                 GD.Print($"{log} closed");
+                if (battleText)
+                {
+                    _walk.BattleDialogue?.CloseText();
+                    _activeBattleText = null;
+                    if (_battleReplay is not null)
+                    {
+                        GD.Print($"NATIVE_RESCUE_BATTLE_OK tick={_ticks}");
+                        GetTree().Quit();
+                    }
+                }
                 if (npcText && _replay == MakuReplay.PastSprout && _npcConversations == 2 && _npcReplay?.Complete == true)
                 {
                     GD.Print($"NATIVE_SAVED_SPROUT_OK tick={_ticks} talks={_npcConversations}");
@@ -473,7 +497,7 @@ public partial class MakuCrossingProbe : Node2D
             _archerSeed = _walk.RoomRandomState;
             if (_arrowScenario > 0)
                 _walk.SetPreviewPosition(new(0x7a00, 0x5800), _walk.Facing);
-            if (!_walk.TryStartEncounter())
+            if (!_walk.TryStartEncounter(enableDialogue: _battleReplay is not null))
             {
                 GD.PushError("Could not start the native archer encounter fixture.");
                 GetTree().Quit(1);
@@ -487,6 +511,11 @@ public partial class MakuCrossingProbe : Node2D
             return;
         }
         _walk.Tick(buttons, swing, Input.IsActionPressed("advice_back"));
+        if (_walk.BattleDialogue?.Text is { } line && _battleText?.TryGetValue(line, out var battleBox) == true && _activeBattleText is null)
+        {
+            _activeBattleText = battleBox;
+            battleBox.Open();
+        }
         if (_walk.RoomTreasure?.TextRequested == true && _heartText is { IsOpen: false } heartBox)
             heartBox.Open();
         if (_walk.Chest?.TextRequested == true && _chestText is { IsOpen: false } box)
@@ -497,14 +526,16 @@ public partial class MakuCrossingProbe : Node2D
             {
                 if (PlayingArcherRoute)
                 {
-                    if (_arrowScenario >= 0)
+                    if (_battleReplay is not null)
+                        _battleReplay.VerifyFight(_archerFrames, _walk);
+                    else if (_arrowScenario >= 0)
                         _arrows!.Verify(_arrowScenario, _archerFrames, _walk.Position, _walk.Vitality.Health, _walk.EnemyArrows);
                     else if (ArcherSword)
                         _archerCapture!.VerifySword(_archerFrames, _walk);
                     else
                         _archerCapture!.Verify(_archerSeed, _archerFrames, _walk.RoomRandomState, _walk.Archers);
                     _archerFrames++;
-                    if (_stayOpen && _archerFrames == (_arrowScenario == 2 ? 55 : _arrowScenario == 0 ? 56 : ArcherSword ? 31 : 22))
+                    if (_battleReplay is null && _stayOpen && _archerFrames == (_arrowScenario == 2 ? 55 : _arrowScenario == 0 ? 56 : ArcherSword ? 31 : 22))
                     {
                         GD.Print("NATIVE_MASKED_MOBLIN_ON_SCREEN");
                         SetPhysicsProcess(false);
@@ -513,8 +544,13 @@ public partial class MakuCrossingProbe : Node2D
                     {
                         if (_ticks != expectedTicks)
                             throw new InvalidDataException("The archer movement replay used an unexpected number of updates.");
-                        GD.Print(_arrowScenario >= 0 ? $"NATIVE_ENEMY_ARROW_OK tick={_ticks} scenario={_arrowScenario}" : $"NATIVE_MASKED_MOBLIN_OK tick={_ticks} seed=${_archerSeed:x4}");
-                        GetTree().Quit();
+                        if (_battleReplay is not null && _activeBattleText?.IsOpen != true)
+                            throw new InvalidDataException("The verified rescue line did not open.");
+                        if (_battleReplay is null)
+                        {
+                            GD.Print(_arrowScenario >= 0 ? $"NATIVE_ENEMY_ARROW_OK tick={_ticks} scenario={_arrowScenario}" : $"NATIVE_MASKED_MOBLIN_OK tick={_ticks} seed=${_archerSeed:x4}");
+                            GetTree().Quit();
+                        }
                     }
                 }
                 else if (PlayingTileSequence)
@@ -1339,6 +1375,7 @@ public partial class MakuCrossingProbe : Node2D
             MakuWarpPhase.Entering => $"Entering {title}",
             MakuWarpPhase.Scrolling => "Crossing the dungeon room",
             _ when tree && _advice is not null => "Z to talk • South to Lynna City",
+            _ when _battleReplay is not null => "Rescue battle dialogue",
             _ when _arrowScenario == 2 => "Enemy arrow deflection",
             _ when _arrowScenario >= 0 => "Enemy arrow flight",
             _ when _walk.Archers.Count != 0 => "Masked Moblin movement preview",

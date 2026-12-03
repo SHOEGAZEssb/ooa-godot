@@ -27,6 +27,8 @@ def capture(rom, symbols, scene):
         "small-key": (8, 4, 4, 0x1a, 78),
         "heart-piece": (6, 4, 4, 0x17, None),
         "saved-sprout": (0x38, 1, 9, 0xd5, None),
+        "rescue-warning": (0x38, 1, 9, 0xd1, None),
+        "rescue-clear": (0x38, 1, 9, 0xd2, None),
     }[scene]
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
@@ -43,8 +45,12 @@ def capture(rom, symbols, scene):
         code = [0xf3, 0x31, 0x10, 0xc1, 0xaf, 0xe0, 0x40, 0x3e, 1, 0xe0, 0x70]
         for routine, arg in routines:
             bank, address = labels[routine]
-            code.extend((0x3e, bank or 1, 0xe0, 0x97, 0xea, 0, 0x20, 0x3e, arg, 0x16, 0xd0,
-                         0xcd, address & 255, address >> 8))
+            code.extend((0x3e, bank or 1, 0xe0, 0x97, 0xea, 0, 0x20, 0x16, 0xd0))
+            if routine == "showText":
+                code.extend((0x01, arg & 255, arg >> 8))
+            else:
+                code.extend((0x3e, arg))
+            code.extend((0xcd, address & 255, address >> 8))
         code.extend((0x18, 0xfe))
         memory[PROGRAM:PROGRAM + len(code)] = code
         if boot:
@@ -364,6 +370,8 @@ def capture(rom, symbols, scene):
             reward = heart_piece_interaction()
         elif scene == "saved-sprout":
             reward = saved_sprout_interaction()
+        elif scene in ("rescue-warning", "rescue-clear"):
+            run(("showText", 0x0500 | text_low))
         elif scene in ("title", "past-title"):
             snapshot = BytesIO()
             emulator.save_state(snapshot)
@@ -474,6 +482,7 @@ def main():
     parser.add_argument("--small-key-only", action="store_true")
     parser.add_argument("--heart-piece-only", action="store_true")
     parser.add_argument("--saved-sprout-only", action="store_true")
+    parser.add_argument("--rescue-battle-only", action="store_true")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -486,7 +495,10 @@ def main():
         rom.write_bytes(source)
         args.output.mkdir(parents=True, exist_ok=True)
         for scene, name in (("advice", "ages-maku-advice"), ("title", "ages-maku-title"), ("past-title", "ages-maku-past-title"),
-                            ("rupees", "ages-maku-rupee"), ("small-key", "ages-small-key"), ("heart-piece", "ages-heart-piece"), ("saved-sprout", "ages-saved-sprout")):
+                            ("rupees", "ages-maku-rupee"), ("small-key", "ages-small-key"), ("heart-piece", "ages-heart-piece"), ("saved-sprout", "ages-saved-sprout"),
+                            ("rescue-warning", "ages-rescue-warning"), ("rescue-clear", "ages-rescue-clear")):
+            if args.rescue_battle_only and scene not in ("rescue-warning", "rescue-clear"):
+                continue
             if (args.small_key_only and scene != "small-key") or (args.heart_piece_only and scene != "heart-piece") or (args.saved_sprout_only and scene != "saved-sprout"):
                 continue
             box, reward = capture(rom, symbols, scene)

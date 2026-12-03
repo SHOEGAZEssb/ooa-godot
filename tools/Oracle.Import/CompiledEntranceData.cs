@@ -96,7 +96,15 @@ internal static class CompiledEntranceData
             var rescueActors = new PositionedEnemyPlacement[2];
             for (var index = 0; index < rescueActors.Length; index++)
                 rescueActors[index] = new(0x38, 0, spawnEnemy[5], 0, rescueCast[3 + index * 4], rescueCast[4 + index * 4]);
-            var rescueEncounter = new ScriptedEncounter(1, 0x38, rescueActors);
+            var rescueBattle = rom.AsSpan(0x56c3c, 19);
+            // Verify the wNumEnemies jump table, compact wait-20, showtext,
+            // checknoenemies, and the second wait-20 before the clear line.
+            if (!rescueBattle[..12].SequenceEqual(new byte[] { 0x87, 0xd1, 0xcd, 0x4b, 0x6c, 0x45, 0x6c, 0x3c, 0x6c, 0xf5, 0x98, 0x05 }) ||
+                !rescueBattle[13..17].SequenceEqual(new byte[] { 0xd2, 0xf5, 0x98, 0x05 }))
+                throw new InvalidDataException("Ages: unexpected rescue battle script.");
+            var rescueDialogue = new EncounterDialogueRecipe((ushort)(rescueBattle[11] << 8 | rescueBattle[12]), 20,
+                (ushort)(rescueBattle[16] << 8 | rescueBattle[17]), 20);
+            var rescueEncounter = new ScriptedEncounter(1, 0x38, rescueActors, rescueDialogue);
 
             // The dungeon00Layout column (pinned $01:4fce) admits the
             // four rooms of the rescued route, sharing one tileset.

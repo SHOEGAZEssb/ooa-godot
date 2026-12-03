@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 23;
+    private const byte Version = 24;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -412,6 +412,14 @@ public sealed class RoomEntryCatalog
             writer.Write(new byte[] { encounter.Group, encounter.Room, checked((byte)encounter.Actors.Length) });
             foreach (var actor in encounter.Actors)
                 writer.Write(new byte[] { actor.Flags, actor.Enemy, actor.Subtype, actor.Y, actor.X });
+            writer.Write(encounter.Dialogue.HasValue);
+            if (encounter.Dialogue is { } dialogue)
+            {
+                writer.Write(dialogue.LastEnemyText);
+                writer.Write(dialogue.LastEnemyDelay);
+                writer.Write(dialogue.ClearedText);
+                writer.Write(dialogue.ClearedDelayAfterLastEnemyText);
+            }
         }
     }
 
@@ -669,7 +677,13 @@ public sealed class RoomEntryCatalog
                     throw new InvalidDataException("Invalid scripted enemy placement.");
                 actors[slot] = new(row[1], cell[0], cell[1], cell[2], cell[3], cell[4]);
             }
-            encounters[index] = new(row[0], row[1], actors);
+            EncounterDialogueRecipe? dialogue = reader.ReadByte() switch
+            {
+                0 => null,
+                1 => new(reader.ReadUInt16(), reader.ReadByte(), reader.ReadUInt16(), reader.ReadByte()),
+                _ => throw new InvalidDataException("Invalid encounter dialogue marker.")
+            };
+            encounters[index] = new(row[0], row[1], actors, dialogue);
         }
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");

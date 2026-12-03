@@ -835,18 +835,67 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
                 hit.extend(link[10:14] + bytes((read("wLinkHealth"), link[0x25])) + link[0x2b:0x2e])
             print(f"Native Masked Moblin contact x=${x:02x}:", sha256(hit).hexdigest(), hit[:9].hex())
             contacts.extend(hit)
+        # Begin the original script at its battle loop. The opening
+        # choreography is intentionally outside this fixture.
+        controller = 0xd440
+        # Far scripts execute from the native script buffer, with their ROM
+        # address retained so in-script jumps resolve back into the buffer.
+        bank, script = labels["interaction6b_subid04Script"]
+        buffer = labels["wBigBuffer"][1]
+        battle_ptr = buffer + labels["interaction6b_subid04Script@twoEnemies"][1] - script
+
+        def install_battle_controller():
+            memory[buffer:buffer+256] = list(memory[bank, script:script+256])
+            write("hScriptAddressL", script & 255)
+            write("hScriptAddressH", script >> 8)
+            memory[1, controller:controller+5] = [1, 0x6b, 4, 0, 1]
+            memory[1, controller+0x18:controller+0x1a] = list(battle_ptr.to_bytes(2, "little"))
+
+        def battle_text():
+            if not read("wTextIsActive"):
+                return 0
+            low = read("wTextIndexL")
+            if read("wTextIndexH") != 9 or low not in (0xd1, 0xd2):
+                raise RuntimeError(f"The original battle script selected unexpected text {read('wTextIndexH'):02x}{low:02x}.")
+            return low
+
+        controller_trace = bytearray()
+        for first_count_at, zero_at in ((5, 65), (None, 5), (5, 12)):
+            restore(start)
+            install_battle_controller()
+            held = 0
+            for tick in range(1, 101):
+                # Isolate count and text-close inputs; script timing is native.
+                remaining = 0 if tick >= zero_at else 1 if first_count_at and tick >= first_count_at else 2
+                write("wNumEnemies", remaining)
+                closed = held == 4
+                if closed:
+                    write("wTextIsActive", 0)
+                write("hActiveObjectType", 0x40)
+                write("hActiveObject", controller >> 8)
+                run(("interaction6b_subid04", None, controller >> 8))
+                text = battle_text()
+                controller_trace.extend((remaining, int(closed), text))
+                held = 0 if not text else held + 1
+
         restore(start)
         memory[0xff94:0xff96] = [0x3a,0x4f]
         write("wInventoryA", 5)
         write("wSwordLevel", 1)
+        install_battle_controller()
         sword_trace = bytearray()
-        for tick, key in enumerate([0x40]*27 + [1] + [0]*36, 1):
+        connected_battle = bytearray()
+        for tick, key in enumerate([0x40]*27 + [1] + [0]*54, 1):
             memory[0xffa3] = 0
             write("wKeysPressed", key)
             write("wFrameCounter", tick & 255)
             run("updateSpecialObjects", "updateItems", "setEnemyTargetToLinkPosition", "updateEnemies",
                 "updateInteractions", "updateParts", "loadLinkAndCompanionAnimationFrame", "updateItemsPost",
                 "checkEnemyAndPartCollisionsIfTextInactive", "updateCamera")
+            connected_battle.extend(bytes((key,)) + position() + camera() +
+                                    bytes((read("wLinkHealth"), read("wNumEnemies"), battle_text())))
+            if tick > 64:
+                continue
             smoke = any(memory[1,i] and memory[1,i+1] == 2 for i in range(0xd0c0,0xe000,0x100))
             sword_trace.extend(bytes((key,)) + position() + camera() + bytes((read("wLinkHealth"), read("wNumEnemies"), int(smoke))))
             for slot in slots:
@@ -861,6 +910,19 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             raise RuntimeError(f"Native Masked Moblin combat or art changed: {sword_digest}, {art_digest}.")
         print("Native Masked Moblin sword and defeat:", sword_digest)
         print("Native Masked Moblin poses:", art_digest)
+        if connected_battle[-1] != 0xd1 or any(connected_battle[9:-1:10]):
+            raise RuntimeError("The live battle did not open the first rescue line at update 82.")
+        controller_digest = sha256(controller_trace).hexdigest()
+        connected_digest = sha256(connected_battle).hexdigest()
+        if (controller_digest != "b137ec7a371dd86bf448eafbf76a4640513b05b8efbb2745a5bc41f493915d05" or
+                connected_digest != "cc7192851c8c15ae1469870c23ab5eb5283706e1544b643e8503bc51b645c061"):
+            raise RuntimeError(f"Native rescue dialogue changed: {controller_digest}, {connected_digest}.")
+        print("Native encounter dialogue inputs:", controller_digest)
+        print("Native encounter dialogue from stair arrival:", connected_digest)
+        target = pressure_proof.with_name("ages-rescue-battle.orbd")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(b"ORBD\x01" + controller_trace + connected_battle)
+        temporary.replace(target)
         target = pressure_proof.with_name("ages-masked-moblin.ormb")
         temporary = target.with_suffix(".tmp")
         temporary.write_bytes(b"ORMB\x03" + poses + contact + bytes((2,)) + traces + contacts + sword_trace)
