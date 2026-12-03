@@ -94,8 +94,11 @@ and collision edits through `RoomTileState`, the same room-local state used
 by the bracelet fixture. `PushBlockGround` composes that actor with shared
 `GroundWalking`. It knows neither the staircase flag nor a warp destination.
 
-`MakuPushWalk` supplies the placement and owns the separate staircase script,
-smoke, and room handoff. Godot only draws these results. The native traces
+`StairPuzzleWalk` receives the room's layout, block and trigger records rather
+than naming a particular room. `SideViewStairLink` resolves the descent and
+reciprocal exit from the warp tables. `SideRoomRewardRoute` composes that
+passage with side-view movement and reward persistence. Godot's named
+fixture selects the scenario and draws native artwork. The native traces
 verify the right-moving block and stairs in `$0409` plus an independent
 north-moving block in `$0408`; the latter never invokes the staircase
 script. These are dry, standard-weight floor blocks, not proof of every

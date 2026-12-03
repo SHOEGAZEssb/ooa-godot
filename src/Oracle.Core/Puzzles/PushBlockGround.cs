@@ -22,6 +22,7 @@ public sealed class PushBlockGround(
     public ScreenEdge? EdgeRequest { get; private set; }
     internal int? LockedBlock { get; set; }
     public bool HasMovedFrom(int source) => _blocks.Any(block => block.Source == source && block.HasMoved);
+    internal bool SettledFrom(int source) => _blocks.Any(block => block.Source == source && block.Settled);
     public bool HasMoved => _blocks.Length == 1 && _blocks[0].HasMoved;
     public bool BlockPlaced => _blocks.Length == 1 && _blocks[0].Settled;
     public WalkingPosition? BlockSprite => _blocks.FirstOrDefault(block => block.Sprite is not null)?.Sprite;

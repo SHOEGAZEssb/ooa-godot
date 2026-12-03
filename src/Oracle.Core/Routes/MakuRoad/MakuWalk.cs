@@ -57,10 +57,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private readonly HashSet<byte> _solvedStairs = [];
     private readonly SideRoomExit _sideExit = new();
     private int _descent;
-    private WalkingPosition _stairReturn;
     private bool _suppressStair;
     public bool InSideRoom { get; private set; }
-    public byte SideRoom => sidePassage?.DestinationRoom ?? 0;
+    public byte SideRoom => sidePassage?.Link.Destination.Index ?? 0;
     public bool Descending => _descent != 0;
     public int ReturnedFromSideRoom { get; private set; }
     public RoomRewardSession? SideReward => sidePassage?.Reward;
@@ -400,11 +399,11 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 }
                 if (!StairAperture.IsOver(Position, stairs.Rule.Stair))
                     _suppressStair = false;
-                if (sidePassage?.SourceRoom == Room && stairs.Visible && !_suppressStair &&
+                if (sidePassage?.Link is { } passage && passage.Source == new LayoutAddress(RoomGroup, Room) &&
+                    passage.SourceTile == stairs.Rule.Stair && stairs.Visible && !_suppressStair &&
                     StairAperture.Accepts(Position, stairs.Rule.Stair))
                 {
                     _descent = 1;
-                    _stairReturn = stairs.Position;
                     UpdatePathView();
                     return;
                 }
@@ -767,13 +766,13 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
         if (_sideExit.Active)
         {
-            if (_sideExit.Advance())
+            if (_sideExit.Advance() is { } landing)
             {
                 InSideRoom = false;
                 ReturnedFromSideRoom++;
-                Position = _stairReturn;
+                Position = landing.Position;
                 _vramOriginY = 0;
-                Facing = 1;
+                Facing = landing.Facing;
                 Angle = 0xff;
                 Camera = RoomCamera.CenterAt(Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
                 EnteredShutter = null;
@@ -789,7 +788,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         var wasOpen = reward.Text.IsOpen;
         reward.Tick(input, confirm, directionPressed, FrameCounter);
         if (!wasOpen && !reward.Text.IsOpen)
-            _sideExit.Observe(reward.Walk.Movement, Game.Ages, SideRoom, large: true);
+            _sideExit.Observe(reward.Walk.Movement, sidePassage.Link);
         SyncSideRoom();
     }
 

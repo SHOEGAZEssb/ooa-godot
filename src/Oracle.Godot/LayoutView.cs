@@ -103,12 +103,21 @@ public partial class LayoutView : Node2D
                 var motion = GroundWalking.Read(walking, _game);
                 var puzzleCollision = RoomCollision.Read(collision, _game, pushRoom);
                 var puzzleTerrain = RoomTerrain.Read(terrain, _game, pushRoom);
-                var walk = new MakuPushWalk(motion, puzzleCollision, puzzleTerrain,
-                    pitStart ? new WalkingPosition(0x9880, 0x8280) : null);
+                using var layouts = OpenPack(gameName, "orly");
+                var layout = LayoutPack.Read(layouts, _game).Get(pushRoom.Layout);
+                var rule = catalog.StairPuzzleIn(pushRoom.Layout.Index)?.Stairs
+                    ?? throw new InvalidDataException("Missing the native block and stair triggers.");
                 var rewardRoom = catalog.MakuRupeeRoom();
+                var passage = LoadSideViewStairLink(gameName, new(4, pushRoom.Layout.Index), pushRoom.Tileset, rule,
+                    new(6, rewardRoom.Layout.Index));
+                var ground = new LogicalRoomGround(passage.Source, pushRoom.Tileset, puzzleCollision, puzzleTerrain);
+                var blocks = catalog.FloorBlocksIn(layout).ToArray();
+                var drawDestination = blocks.Single(block => block.Source == rule.Block).DestinationFor(ScreenEdge.Right);
+                var walk = new StairPuzzleWalk(ground, layout, motion, blocks, rule, passage,
+                    pitStart ? new(0x9880, 0x8280) : new(0x9600, 0x2800), (int)ScreenEdge.Right, roomFlags: 0x10);
                 var probe = new MakuPushProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 var pushCapture = MakuPushCapture.Read(capture);
-                probe.Initialize(walk, pushCapture, LinkWalkSprite.Read(sprite, _game),
+                probe.Initialize(walk, drawDestination, pushCapture, LinkWalkSprite.Read(sprite, _game),
                     LoadBackground(gameName, pushRoom), LoadBackground(gameName, rewardRoom), checkPush || checkRewardRoute, pitStart);
                 if (!checkPush && !pitStart)
                 {
@@ -119,9 +128,8 @@ public partial class LayoutView : Node2D
                     var item = RupeeRewardCapture.Read(itemBytes);
                     var text = NativeTextbox.Read(textBytes, expectedIndex: 5);
                     var chamber = new SideRoomRewardWalk(motion, RoomCollision.Read(rewardCollision, _game, rewardRoom),
-                        RoomTerrain.Read(rewardTerrain, _game, rewardRoom), pushCapture.ArrivalPosition, pushCapture.ArrivalFacing, item.CreateReward());
-                    probe.Connect(new MakuRewardRoute(motion, puzzleCollision, puzzleTerrain,
-                        walk, new RoomRewardSession(chamber, text)), item, checkRewardRoute);
+                        RoomTerrain.Read(rewardTerrain, _game, rewardRoom), passage.Entrance.Position, passage.Entrance.Facing, item.CreateReward());
+                    probe.Connect(new SideRoomRewardRoute(walk, new RoomRewardSession(chamber, text)), item, checkRewardRoute);
                 }
                 AddChild(probe);
                 return;
@@ -532,9 +540,13 @@ public partial class LayoutView : Node2D
                         using var rewardBoxBytes = OpenPack("ages-maku-rupee", "ordg");
                         rewardArt = RupeeRewardCapture.Read(itemBytes);
                         var rewardText = NativeTextbox.Read(rewardBoxBytes, expectedIndex: 5);
+                        var stairRule = catalog.StairPuzzleIn(west.Layout.Index)?.Stairs
+                            ?? throw new InvalidDataException("Missing the native block and stair triggers.");
+                        var passage = LoadSideViewStairLink(gameName, new(4, west.Layout.Index), west.Tileset, stairRule,
+                            new(6, rewardRoom.Layout.Index));
                         var chamber = new SideRoomRewardWalk(movement, LoadCollision(rewardRoom),
-                            LoadTerrain(rewardRoom), stairArtwork.ArrivalPosition, stairArtwork.ArrivalFacing, rewardArt.CreateReward());
-                        sidePassage = new(west.Layout.Index, rewardRoom.Layout.Index, new RoomRewardSession(chamber, rewardText));
+                            LoadTerrain(rewardRoom), passage.Entrance.Position, passage.Entrance.Facing, rewardArt.CreateReward());
+                        sidePassage = new(passage, new RoomRewardSession(chamber, rewardText));
                         rooms.Add(rewardRoom.Layout.Index, LoadBackground(gameName, rewardRoom));
                         if (makuReplay is MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece or MakuReplay.PastTree or MakuReplay.PastSprout or MakuReplay.PastSouthGate or MakuReplay.PastMoblin or MakuReplay.PastMoblinSword)
                         {
@@ -958,4 +970,16 @@ public partial class LayoutView : Node2D
         "seasons" => Game.Seasons,
         _ => throw new ArgumentException($"Unsupported game: {name}."),
     };
+    private SideViewStairLink LoadSideViewStairLink(string gameName, LayoutAddress source, TilesetFields tileset,
+        BlockStairRule stair, LayoutAddress expectedDestination)
+    {
+        using var warps = OpenPack(gameName, "orwp");
+        using var surfaces = OpenPack(gameName, "orws");
+        var link = SideViewStairLink.Find(WarpCatalog.Read(warps, _game), WarpSurfaces.Read(surfaces, _game),
+            source, stair.Stair, stair.RevealedTile, (byte)((tileset.DungeonAndCollision >> 4) & 7));
+        if (link is null || link.Destination != expectedDestination)
+            throw new InvalidDataException("Missing the native stair passage and its reciprocal exit.");
+        return link;
+    }
+
 }

@@ -5,14 +5,8 @@ internal static class MakuPushChecks
 {
     internal static void Verify(string directory)
     {
-        using var entryPack = Open("ages.orad");
-        var entry = RoomEntryCatalog.Read(entryPack, Game.Ages).MakuPushRoom();
-        using var collisionPack = Open("ages-collision-11.orcl");
         using var walkPack = Open("ages.orwk");
         using var raw = Open("ages-maku-push.orpb");
-        using var terrainPack = Open("ages-terrain-11.ortr");
-        var terrain = RoomTerrain.Read(terrainPack, Game.Ages, entry);
-        var room = RoomCollision.Read(collisionPack, Game.Ages, entry);
         var walking = GroundWalking.Read(walkPack, Game.Ages);
         var capture = MakuPushCapture.Read(raw);
         if (capture.Traces.Count != 3)
@@ -25,16 +19,17 @@ internal static class MakuPushChecks
             throw new InvalidDataException("Original pushblock/stair pixels differ.");
         for (var scenario = 0; scenario < capture.Traces.Count; scenario++)
         {
-            var walk = new MakuPushWalk(walking, room, terrain);
+            var (walk, room) = LoadPuzzle(directory, walking);
+            const int NativeBlockDestination = 0x2b;
             var samples = capture.Traces[scenario];
             for (var tick = 0; tick < samples.Length; tick++)
             {
                 var expected = samples[tick];
                 walk.Tick(expected.Keys);
                 var actual = new MakuPushSample(expected.Keys, walk.Position, walk.BlockPosition,
-                    walk.SourceMetatile, walk.DestinationMetatile, walk.StairMetatile,
-                    walk.Collisions[MakuPushWalk.SourceTile], walk.Collisions[MakuPushWalk.DestinationTile],
-                    walk.Collisions[MakuPushWalk.StairTile], walk.EnemyGate, walk.RoomFlags,
+                    walk.SourceMetatile, walk.MetatileAt(NativeBlockDestination), walk.StairMetatile,
+                    walk.Collisions[walk.SourceTile], walk.Collisions[NativeBlockDestination],
+                    walk.Collisions[walk.StairTile], walk.EnemyGate, walk.RoomFlags,
                     walk.PuffFrame is not null, walk.DescentRequested);
                 if (actual != expected)
                     throw new InvalidOperationException($"Push trace {scenario} tick {tick}: expected {expected}, got {actual}.");
@@ -51,7 +46,7 @@ internal static class MakuPushChecks
                     throw new InvalidOperationException("The reward entrance differs from the native descent.");
             }
 
-            if (room.Tiles[MakuPushWalk.SourceTile] != 15 || room.Tiles[MakuPushWalk.DestinationTile] != 0)
+            if (room.Tiles[walk.SourceTile] != 15 || room.Tiles[NativeBlockDestination] != 0)
                 throw new InvalidOperationException("The push mutated the immutable entrance collision.");
         }
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
@@ -59,14 +54,8 @@ internal static class MakuPushChecks
 
     internal static void VerifyPit(string directory)
     {
-        using var entryPack = Open("ages.orad");
-        var entry = RoomEntryCatalog.Read(entryPack, Game.Ages).MakuPushRoom();
-        using var collisionPack = Open($"ages-collision-{entry.Variant}.orcl");
-        using var terrainPack = Open($"ages-terrain-{entry.Variant}.ortr");
         using var walkingPack = Open("ages.orwk");
-        var walk = new MakuPushWalk(GroundWalking.Read(walkingPack, Game.Ages),
-            RoomCollision.Read(collisionPack, Game.Ages, entry), RoomTerrain.Read(terrainPack, Game.Ages, entry),
-            new WalkingPosition(0x9880, 0x8280));
+        var (walk, _) = LoadPuzzle(directory, GroundWalking.Read(walkingPack, Game.Ages), new(0x9880, 0x8280));
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         (DPad Buttons, int Ticks)[] input =
         [
@@ -84,6 +73,33 @@ internal static class MakuPushChecks
         var actual = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
         if (actual != "c8db7d20d030ff78d895ecf82a7f0e7a09fcfcaf0a3927e20ebc93dedc233ac4")
             throw new InvalidOperationException($"Ages ordinary pit trace differs: {actual}.");
+
+        Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
+    }
+
+    internal static (StairPuzzleWalk Walk, RoomCollision Collision) LoadPuzzle(string directory, GroundWalking walking,
+        WalkingPosition? start = null)
+    {
+        using var entryPack = Open("ages.orad");
+        using var layouts = Open("ages.orly");
+        using var warpPack = Open("ages.orwp");
+        using var surfacePack = Open("ages.orws");
+        var entries = RoomEntryCatalog.Read(entryPack, Game.Ages);
+        var entry = entries.MakuPushRoom();
+        var layout = LayoutPack.Read(layouts, Game.Ages).Get(entry.Layout);
+        using var collisionPack = Open($"ages-collision-{entry.Variant}.orcl");
+        using var terrainPack = Open($"ages-terrain-{entry.Variant}.ortr");
+        var collision = RoomCollision.Read(collisionPack, Game.Ages, entry);
+        var terrain = RoomTerrain.Read(terrainPack, Game.Ages, entry);
+        var rule = entries.StairPuzzleIn(entry.Layout.Index)?.Stairs ?? throw new InvalidDataException("Missing native puzzle.");
+        var passage = SideViewStairLink.Find(WarpCatalog.Read(warpPack, Game.Ages), WarpSurfaces.Read(surfacePack, Game.Ages),
+            new(4, entry.Layout.Index), rule.Stair, rule.RevealedTile, (byte)(entry.Tileset.DungeonAndCollision >> 4))
+            ?? throw new InvalidDataException("Missing native passage.");
+        if (passage.ReturnAt(0x28) is not { Tile: 0x1a, Facing: 1 } || passage.ReturnAt(0x88) is not null)
+            throw new InvalidDataException("The native exit is confined to the up-left quadrant.");
+        var room = new LogicalRoomGround(passage.Source, entry.Tileset, collision, terrain);
+        return (new(room, layout, walking, entries.FloorBlocksIn(layout).ToArray(), rule, passage,
+            start ?? new(0x9600, 0x2800), (int)ScreenEdge.Right, roomFlags: 0x10), collision);
 
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
     }

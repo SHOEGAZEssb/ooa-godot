@@ -12,7 +12,8 @@ public partial class MakuPushProbe : Node2D
         ("ui_up", DPad.Up), ("ui_down", DPad.Down),
     ];
 
-    private MakuPushWalk _walk = null!;
+    private StairPuzzleWalk _walk = null!;
+    private int _drawDestination;
     private MakuPushCapture _capture = null!;
     private LinkWalkPose _pose = null!;
     private Texture2D _puzzle = null!;
@@ -25,7 +26,7 @@ public partial class MakuPushProbe : Node2D
     private MakuPushSample[]? _replay;
     private int _tick;
     private int _frame;
-    private MakuRewardRoute? _route;
+    private SideRoomRewardRoute? _route;
     private RewardRoomArtwork? _rewardArt;
     private static readonly DPad[] RewardReplay = Expand(
         (DPad.Down, 113), (DPad.Right, 64), (DPad.Up, 48), (DPad.Right, 20),
@@ -36,7 +37,7 @@ public partial class MakuPushProbe : Node2D
     private static DPad[] Expand(params (DPad Buttons, int Ticks)[] input)
         => input.SelectMany(part => Enumerable.Repeat(part.Buttons, part.Ticks)).ToArray();
 
-    internal void Connect(MakuRewardRoute route, RupeeRewardCapture item, bool checkRoute)
+    internal void Connect(SideRoomRewardRoute route, RupeeRewardCapture item, bool checkRoute)
     {
         _route = route;
         _checkRoute = checkRoute;
@@ -45,10 +46,11 @@ public partial class MakuPushProbe : Node2D
         MakuRupeeProbe.Bind(MakuRupeeProbe.Back, Key.X);
     }
 
-    internal void Initialize(MakuPushWalk walk, MakuPushCapture capture, LinkWalkSprite link,
+    internal void Initialize(StairPuzzleWalk walk, int drawDestination, MakuPushCapture capture, LinkWalkSprite link,
         Texture2D puzzle, Texture2D entrance, bool check, bool pitStart)
     {
         (_walk, _capture, _puzzle, _entrance) = (walk, capture, puzzle, entrance);
+        _drawDestination = drawDestination;
         _pitStart = pitStart;
         _pitPoses = Enumerable.Range(0, 3)
             .Select(frame => Texture(link.RenderFallRgba(frame), LinkWalkSprite.Size, Image.Format.Rgba8)).ToArray();
@@ -200,15 +202,15 @@ public partial class MakuPushProbe : Node2D
         if (!_walk.InRewardRoom)
         {
             if (_walk.SourceFloored)
-                DrawPatch(0, MakuPushWalk.SourceTile);
+                DrawPatch(0, _walk.SourceTile);
             if (_walk.BlockPlaced)
-                DrawPatch(1, MakuPushWalk.DestinationTile);
+                DrawPatch(1, _drawDestination);
             if (_walk.StairsVisible)
-                DrawPatch(2, MakuPushWalk.StairTile);
+                DrawPatch(2, _walk.StairTile);
             if (_walk.BlockPosition is { } block)
                 DrawSprite(_actors[0], block, MakuPushCapture.ActorSize / 2);
             if (_walk.PuffFrame is { } puff)
-                DrawSprite(_actors[1 + puff], new(0xa800, 0x1800), MakuPushCapture.ActorSize / 2);
+                DrawSprite(_actors[1 + puff], _walk.StairPosition, MakuPushCapture.ActorSize / 2);
         }
         if (chamber is not null)
             _rewardArt!.DrawReward(this, chamber.Reward, viewport, camera);

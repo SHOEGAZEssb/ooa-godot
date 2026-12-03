@@ -12,13 +12,12 @@ internal static class MakuRewardRouteChecks
         using var textPack = Open("ages-maku-rupee.ordg");
         var walking = GroundWalking.Read(walkingPack, Game.Ages);
         var push = MakuPushCapture.Read(pushPack);
-        var puzzle = ReadRoom(entries.MakuPushRoom());
+        var (puzzle, _) = MakuPushChecks.LoadPuzzle(directory, walking);
         var chamber = ReadRoom(entries.MakuRupeeRoom());
         var reward = new SideRoomRewardWalk(walking, chamber.Collision, chamber.Terrain,
-            new(0x2800, 0x0800), 2, RupeeRewardCapture.Read(rewardPack).CreateReward());
+            puzzle.Passage.Entrance.Position, puzzle.Passage.Entrance.Facing, RupeeRewardCapture.Read(rewardPack).CreateReward());
         var text = NativeTextbox.Read(textPack, expectedIndex: 5);
-        var route = new MakuRewardRoute(walking, puzzle.Collision, puzzle.Terrain,
-            new MakuPushWalk(walking, puzzle.Collision, puzzle.Terrain), new RoomRewardSession(reward, text));
+        var route = new SideRoomRewardRoute(puzzle, new RoomRewardSession(reward, text));
 
         var frame = 0;
         foreach (var sample in push.Traces[0])
@@ -70,7 +69,7 @@ internal static class MakuRewardRouteChecks
             route.Position == new WalkingPosition(0xa800, 0x1800) && route.Puzzle.Facing == 1,
             "The connected route did not return to the native stair coordinate and facing.");
         Require(route.Puzzle.StairMetatile == 0x45 && route.Puzzle.RoomFlags == 0x90 &&
-            route.Puzzle.SourceMetatile == 0x19 && route.Puzzle.DestinationMetatile == 0xa2 &&
+            route.Puzzle.SourceMetatile == 0x19 && route.Puzzle.MetatileAt(0x2b) == 0xa2 &&
             !route.Puzzle.SourceFloored && !route.Puzzle.BlockPlaced && reward.Reward.Rupees == 30,
             "Room reload reset persistent progress or retained a transient block position.");
         Step(DPad.None, 1);
