@@ -4,7 +4,7 @@ using Oracle.Core;
 namespace Oracle.Desktop;
 
 internal sealed record LogicalRoomVisual(LogicalRoomGround Ground, RoomLayout Layout, Texture2D Background,
-    TilesetAtlas Atlas, MetatileProperties Metatiles, byte CollisionIndex);
+    TilesetAtlas Atlas, MetatileProperties Metatiles, byte CollisionIndex, byte Dungeon);
 
 /// <summary>Movement and scroll probe assembled from logical layouts, atlases, and metatile properties.</summary>
 public partial class LogicalRoomWalkPreview : Node2D
@@ -25,6 +25,11 @@ public partial class LogicalRoomWalkPreview : Node2D
     private Texture2D[] _keesePoses = [];
     private Texture2D[] _stalfosPoses = [];
     private Texture2D? _changedBackground;
+    private readonly Dictionary<ushort, NativeTextbox?> _chestText = [];
+    private readonly Dictionary<(NativeTextbox, int), Texture2D> _chestTextImages = [];
+    private NativeTextbox? _activeChestText;
+    private Texture2D? _holdPose;
+    private readonly Dictionary<byte, Texture2D?> _treasureArt = [];
     private int _tileRevision;
     private Texture2D[,]? _swordPoses;
     private Texture2D[,]? _smokePoses;
@@ -36,6 +41,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         GroundWalking walking, OverworldEdges edges, WarpCatalog warps, LinkWalkSprite link, byte? spawnTile)
     {
         (_game, _admit) = (game, admit);
+        Bind(ItemA, Key.Z, JoyButton.A);
+        Bind(ItemB, Key.X, JoyButton.B);
         var position = spawnTile is byte tile ? PositionAt(initial, tile) : FindStart(initial);
         _walk = new(walking, edges, warps, address => admit(address)?.Ground, initial.Ground, position);
         _camera = RoomCamera.CenterAt(position, initial.Background.GetWidth(), initial.Background.GetHeight());
@@ -52,7 +59,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     }
 
     internal void EnableImportedActors(RoomObjectCatalog objects, ActorMotion motion, byte[][] poses, BodyContact body, byte mode,
-        DungeonScriptCatalog scripts, EnemySpawnSurfaces? surfaces, StalfosArtwork? stalfos)
+        DungeonScriptCatalog scripts, EnemySpawnSurfaces? surfaces, StalfosArtwork? stalfos, byte initialDefeatFixture = 0)
     {
         _keesePoses = poses.Select(pixels =>
         {
@@ -64,9 +71,13 @@ public partial class LogicalRoomWalkPreview : Node2D
             using var image = Image.CreateFromData(StalfosArtwork.Size, StalfosArtwork.Size, false, Image.Format.Rgba8, pixels);
             return (Texture2D)ImageTexture.CreateFromImage(image);
         }).ToArray() ?? [];
+        var firstAdmission = true;
         _walk.EnableEnemies((room, incoming, defeated) =>
         {
             var visual = _admit(room.Address)!;
+            if (firstAdmission)
+                defeated |= initialDefeatFixture;
+            firstAdmission = false;
             var enemies = RoomEnemyActors.Admit(room.Address, objects.Select(room.Address.Group, room.Address.Index, mode),
                 motion, room.Collision, _roomRandom, incoming, defeated,
                 surfaces is null ? null : tile => surfaces.CanSpawn(visual.CollisionIndex,
@@ -81,13 +92,50 @@ public partial class LogicalRoomWalkPreview : Node2D
             tiles, _admit(room.Address)!.Metatiles));
     }
 
+    internal void EnableImportedChests(RoomEntryCatalog rooms, Func<ushort, NativeTextbox?> loadText, Func<byte, byte[]?> loadArt, byte[]? heldPose)
+    {
+        if (heldPose is not null)
+        {
+            using var image = Image.CreateFromData(HeldItemPose.Size, HeldItemPose.Size, false, Image.Format.Rgba8, heldPose);
+            _holdPose = ImageTexture.CreateFromImage(image);
+        }
+        _walk.EnableChests(room =>
+        {
+            if (rooms.ChestIn(room.Address.Group, room.Address.Index) is not { } placement ||
+                _admit(room.Address) is not { } visual)
+                return null;
+            if (!_chestText.TryGetValue(placement.TextId, out var text))
+                _chestText.Add(placement.TextId, text = loadText(placement.TextId));
+            if (text is null)
+                return null;
+            if (!_treasureArt.ContainsKey(placement.Graphics))
+            {
+                Texture2D? texture = null;
+                if (loadArt(placement.Graphics) is { } pixels)
+                {
+                    using var image = Image.CreateFromData(TreasureArtwork.Size, TreasureArtwork.Size, false, Image.Format.Rgba8, pixels);
+                    texture = ImageTexture.CreateFromImage(image);
+                }
+                _treasureArt.Add(placement.Graphics, texture);
+            }
+            return new(placement, visual.Layout.TileAt(placement.Tile & 15, placement.Tile >> 4), visual.Dungeon);
+        });
+    }
+
+    private static void Bind(StringName action, Key key, JoyButton joy)
+    {
+        if (InputMap.HasAction(action))
+            return;
+        InputMap.AddAction(action);
+        InputMap.ActionAddEvent(action, new InputEventKey { PhysicalKeycode = key });
+        InputMap.ActionAddEvent(action, new InputEventJoypadButton { ButtonIndex = joy });
+    }
+
     internal void EquipFixtureSword(LinkSwordArtwork sword, DeathPuffArtwork smoke)
     {
         _walk.EnableSword(sword, initialFacing: 0);
         _walk.Inventory.Grant(InventoryItem.Sword, 1);
         _pose.Reset(_walk.Facing);
-        Bind(ItemA, Key.Z, JoyButton.A);
-        Bind(ItemB, Key.X, JoyButton.B);
         _swordPoses = new Texture2D[4, 4];
         for (var direction = 0; direction < 4; direction++)
         for (var phase = 0; phase < 4; phase++)
@@ -96,15 +144,6 @@ public partial class LogicalRoomWalkPreview : Node2D
         for (var frame = 0; frame < DeathPuffArtwork.FrameCount; frame++)
         for (var palette = 0; palette < 2; palette++)
             _smokePoses[frame, palette] = Texture(smoke.RenderRgba(frame, palette), DeathPuffArtwork.Size);
-
-        static void Bind(StringName action, Key key, JoyButton joy)
-        {
-            if (InputMap.HasAction(action))
-                return;
-            InputMap.AddAction(action);
-            InputMap.ActionAddEvent(action, new InputEventKey { PhysicalKeycode = key });
-            InputMap.ActionAddEvent(action, new InputEventJoypadButton { ButtonIndex = joy });
-        }
 
         static Texture2D Texture(byte[] pixels, int size)
         {
@@ -153,10 +192,31 @@ public partial class LogicalRoomWalkPreview : Node2D
         var alreadyScrolling = incoming is not null;
         var alive = _walk.Enemies?.Keese?.Actors.Count(actor => actor.Health > 0);
         var count = _walk.Enemies?.EnemyCount;
-        var items = _swordPoses is null ? ItemButtons.None
-            : (Input.IsActionPressed(ItemA) ? ItemButtons.A : ItemButtons.None)
-                | (Input.IsActionPressed(ItemB) ? ItemButtons.B : ItemButtons.None);
-        _walk.Tick(buttons, items);
+        var items = (Input.IsActionPressed(ItemA) ? ItemButtons.A : ItemButtons.None)
+            | (Input.IsActionPressed(ItemB) ? ItemButtons.B : ItemButtons.None);
+        var textClosed = false;
+        if (_activeChestText is { } box)
+        {
+            box.Tick(Input.IsActionJustPressed(ItemA) || Input.IsActionJustPressed(ItemB),
+                Directions.Any(entry => Input.IsActionJustPressed(entry.Action)), _walk.Frame);
+            textClosed = !box.IsOpen;
+            if (textClosed)
+            {
+                GD.Print($"LOGICAL_ROOM_CHEST_TEXT_CLOSED {_game} {room}");
+                _activeChestText = null;
+            }
+        }
+        var wasOpen = _walk.Chest?.IsOpen ?? false;
+        _walk.Tick(buttons, items, textClosed);
+        if (!wasOpen && _walk.Chest is { IsOpen: true } opened && room == _walk.Room.Address)
+            GD.Print($"LOGICAL_ROOM_CHEST_OPEN {_game} {room} treasure=${opened.Placement.Treasure:x2}");
+        if (!textClosed && _activeChestText is null && _walk.Chest is { TextRequested: true } chest &&
+            _chestText.GetValueOrDefault(chest.Placement.TextId) is { } newBox)
+        {
+            _activeChestText = newBox;
+            newBox.Open();
+            GD.Print($"LOGICAL_ROOM_CHEST_TEXT {_game} {room} text=${chest.Placement.TextId:x4} map={_walk.DungeonItems.HasMap(_admit(room)!.Dungeon)}");
+        }
         if (alive is int healthy && _walk.Enemies?.Keese is { } flock &&
             flock.Actors.Count(actor => actor.Health > 0) < healthy && room == _walk.Room.Address)
             GD.Print($"LOGICAL_ROOM_SWORD_HIT {_game} {room}");
@@ -252,15 +312,37 @@ public partial class LogicalRoomWalkPreview : Node2D
                 }
             }
 
-        var sprite = _walk.Sword.Active && _swordPoses is { } swords ? swords[_walk.Facing, _walk.Sword.Phase]
-            : _link[_pose.Direction, _pose.Frame];
+        var sprite = _walk.Chest is { TextRequested: true, Placement.SpawnMode: 6 } && _holdPose is not null ? _holdPose
+            : _walk.Sword.Active && _swordPoses is { } swords ? swords[_walk.Facing, _walk.Sword.Phase]
+                : _link[_pose.Direction, _pose.Frame];
         var (x, y) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
         var position = new Vector2(x, y);
         DrawClipped(sprite, sourceOrigin + position - camera - sprite.GetSize() / 2);
+        if (_walk.Chest is { DisplayPosition: { } held } chest &&
+            _treasureArt.GetValueOrDefault(chest.Placement.Graphics) is { } art)
+            DrawClipped(art, new Vector2(held.X >> 8, held.Y >> 8) - camera - art.GetSize() / 2);
+        if (_activeChestText is { ImageIndex: int index } text)
+        {
+            if (!_chestTextImages.TryGetValue((text, index), out var texture))
+            {
+                using var image = Image.CreateFromData(NativeTextbox.Width, NativeTextbox.Height, false,
+                    Image.Format.Rgb8, text.RenderRgb(index).ToArray());
+                _chestTextImages.Add((text, index), texture = ImageTexture.CreateFromImage(image));
+            }
+            // The original chooses the opposite portion of the screen
+            // from Link, then aligns the textbox to the background grid.
+            var fieldY = (_walk.Position.Y >> 8) - _camera.Y;
+            var top = unchecked((byte)(fieldY - 16)) < 0x48 ? 80 : 8;
+            DrawClipped(texture, new Vector2(text.Left + GridOffset(_camera.X), top + GridOffset(_camera.Y)));
+        }
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
-        var label = _swordPoses is not null ? $"X: L1 demo sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
+        var label = _activeChestText is not null ? "Z / X: continue"
+            : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
+            : _walk.Chest is not null ? "Arrow keys / D-pad · Z: open chest"
             : _walk.Enemies?.EnemyCount is > 0 ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/12" : "Arrow keys / D-pad • movement preview";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, view.Size.Y + 15), label, fontSize: 10);
+
+        static int GridOffset(int camera) => ((camera + 4) & ~7) - camera;
 
         void DrawClipped(Texture2D texture, Vector2 at)
         {

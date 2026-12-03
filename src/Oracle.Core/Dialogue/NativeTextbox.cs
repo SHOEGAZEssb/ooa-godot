@@ -2,7 +2,7 @@ using System.IO.Compression;
 
 namespace Oracle.Core;
 
-/// <summary>Original publication frames for a sourced Ages textbox.</summary>
+/// <summary>Original publication frames for a sourced Oracle textbox.</summary>
 public sealed class NativeTextbox
 {
     public const int Width = 144;
@@ -68,12 +68,12 @@ public sealed class NativeTextbox
         {
             if (!header.ReadBytes(4).AsSpan().SequenceEqual("ORDG"u8) || header.ReadByte() != 2 ||
                 header.ReadByte() != 8)
-                throw new InvalidDataException("Not a native Ages textbox capture.");
+                throw new InvalidDataException("Not a native Oracle textbox capture.");
 
             var top = header.ReadByte();
             if (top + Height > RoomBackground.Height || header.ReadByte() != Width ||
                 header.ReadByte() != Height || header.ReadByte() != expectedIndex)
-                throw new InvalidDataException("Incorrect native Ages textbox identity or dimensions.");
+                throw new InvalidDataException("Incorrect native Oracle textbox identity or dimensions.");
 
             var ticks = header.ReadUInt16();
             var images = header.ReadUInt16();

@@ -1,0 +1,103 @@
+"""Capture treasure presentation straight from the original ROM."""
+import argparse
+from hashlib import sha256
+from io import BytesIO
+from pathlib import Path
+import struct
+import zlib
+
+from native_lookup import NativeLookup, PINS
+
+LEFT, WIDTH, HEIGHT = 8, 144, 40
+
+def capture_textbox(native, text):
+    memory, labels = native.memory, native.labels
+    native.run("resetCamera")
+    native.run("loadCommonGraphics")
+    native.run("initTextbox")
+
+    vram = labels["w7TextboxVramPos"][1]
+    state_address = labels["w7TextDisplayState"][1]
+    address = int.from_bytes(bytes(memory[7, vram:vram + 2]), "little")
+    camera_x = native.read("hCameraX")
+    camera_y = native.read("hCameraY")
+    top = (((address - 0x9800) // 32) * 8 - camera_y) & 255
+    if top + HEIGHT > 128:
+        raise RuntimeError(f"Native textbox rectangle lies outside the field: {top}")
+
+    def pixels():
+        bank, palette_at = labels["w2TilesetBgPalettes"]
+        memory[0xff68] = 0x80
+        for value in memory[bank, palette_at:palette_at + 64]:
+            memory[0xff69] = value
+        memory[0xff42] = camera_y
+        memory[0xff43] = camera_x
+        memory[0xff40] = 0x81
+        native.emulator.tick(3, True)
+        return native.emulator.screen.ndarray[top:top + HEIGHT, LEFT:LEFT + WIDTH, :3].tobytes()
+
+    def at_stop(state):
+        flags = memory[7, labels["w7d0c1"][1]]
+        column = memory[7, labels["w7NextTextColumnToDisplay"][1]]
+        line = labels["w7LineTextBuffer"][1]
+        timed = flags & 0x20 or memory[7, labels["w7d0ea"][1]]
+        return not timed and state in (2, 4, 10) and flags & 3 == 2 and (column == 16 or memory[7, line + column] == 0)
+
+    frames, timeline = [], []
+    def add_frame():
+        image = pixels()
+        if image not in frames:
+            frames.append(image)
+        return frames.index(image)
+
+    for _ in range(4096):
+        before = memory[7, state_address]
+        native.write("wKeysJustPressed", int(before in (5, 15) or at_stop(before)))
+        if before == 16:
+            native.run("updateTextbox@standardTextState10")
+            if native.read("wTextIsActive"):
+                raise RuntimeError("The original textbox did not close.")
+            break
+        native.run("updateTextbox")
+        state = memory[7, state_address]
+        image = add_frame()
+        gate = 1 if state == 5 or at_stop(state) else 2 if state == 15 else 0
+        arrow = 0xffff
+        if gate == 1:
+            checkpoint = BytesIO()
+            native.emulator.save_state(checkpoint)
+            native.write("wKeysJustPressed", 0)
+            native.write("wFrameCounter", 0)
+            native.run("updateTextbox")
+            native.run("updateTextbox")
+            arrow = add_frame()
+            checkpoint.seek(0)
+            native.emulator.load_state(checkpoint)
+        timeline.append((image, gate, arrow))
+    else:
+        raise RuntimeError("The original textbox did not finish in the capture budget.")
+    expanded = b"".join(struct.pack("<HBH", *row) for row in timeline) + b"".join(frames)
+    print(f"Native text ${text:04x}: {len(timeline)} updates, {len(frames)} images, SHA256={sha256(expanded).hexdigest()}")
+    return b"ORDG" + bytes((2, LEFT, top, WIDTH, HEIGHT, text & 255)) + struct.pack("<HH", len(timeline), len(frames)) + zlib.compress(expanded)
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("game", choices=tuple(PINS))
+    parser.add_argument("rom", type=Path)
+    parser.add_argument("text", type=lambda arg: int(arg, 16))
+    parser.add_argument("directory", type=Path)
+    args = parser.parse_args()
+    with NativeLookup(args.game, args.rom, PINS[args.game]) as native:
+        # Native showText takes the bank relative to the stored display index.
+        if not 0x0400 <= args.text <= 0x04ff:
+            parser.error("Expected a native item text ID in $0400–$04ff.")
+        native.run("getChestData")
+        native.run("loadPaletteHeader", argument=0x0f)
+        native.emulator.register_file.B = 0
+        native.emulator.register_file.C = args.text & 255
+        native.run("showText")
+        index = native.read("wTextIndexH") * 256 + native.read("wTextIndexL")
+        if index != args.text:
+            raise RuntimeError(f"The original rejected item text ${args.text:04x}: ${index:04x}.")
+        box = capture_textbox(native, args.text)
+        (args.directory / f"{args.game}-text-{args.text:04x}.ordg").write_bytes(box)

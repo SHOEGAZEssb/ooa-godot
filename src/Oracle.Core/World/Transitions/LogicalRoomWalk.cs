@@ -22,6 +22,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private RoomTileState _tiles = new(initial.Collision);
     private Func<LogicalRoomGround, RoomTileState, RoomRewardScripts>? _admitRewards;
     private RoomRewardScripts? _rewards;
+    private Func<LogicalRoomGround, RoomChestAdmission?>? _admitChest;
+    private readonly HashSet<LayoutAddress> _openedChests = [];
+    private bool _aHeld;
 
     public LogicalRoomGround Room { get; private set; } = initial;
     public WalkingPosition Position { get; private set; } = start;
@@ -33,6 +36,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
 
     public LinkVitality Vitality { get; } = new();
     public ItemInventory Inventory { get; } = new();
+    public DungeonInventory DungeonItems { get; } = new();
+    public TreasureChest? Chest { get; private set; }
+    public byte CollectedRoomFlags => _openedChests.Contains(Room.Address) ? (byte)0x20 : (byte)0;
     public LinkSwordSwing Sword { get; } = new();
     public int Facing { get; private set; } = 2;
     public int Frame => _frame;
@@ -47,6 +53,25 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     {
         _admitRewards = factory;
         _rewards = factory(Room, _tiles);
+    }
+
+    /// <summary>Resolve ordinary chest placements without giving unknown treasures a fallback.</summary>
+    public void EnableChests(Func<LogicalRoomGround, RoomChestAdmission?> factory)
+    {
+        _admitChest = factory;
+        EnterChest();
+    }
+
+    private void EnterChest()
+    {
+        Chest = null;
+        if (_admitChest?.Invoke(Room) is not { } entry ||
+            (!entry.Placement.CanAwardDungeonMap && !entry.Placement.CanAwardDungeonKey))
+            return;
+
+        Chest = new(_tiles, entry.Placement, placement => DungeonItems.TryGrant(entry.Dungeon, placement), entry.BaseMetatile);
+        if (_openedChests.Contains(Room.Address))
+            Chest.RestoreOpenTile();
     }
 
     /// <summary>Attach the room's supported enemies and the native body-contact profile.</summary>
@@ -70,11 +95,24 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         (_swordArtwork, Facing) = (artwork, initialFacing);
     }
 
-    public void Tick(DPad buttons, ItemButtons items = ItemButtons.None)
+    public void Tick(DPad buttons, ItemButtons items = ItemButtons.None, bool chestTextClosed = false)
     {
         RewardCues = [];
         PoseAngle = walking.AngleFor(buttons);
         var frame = _frame++;
+        var aHeld = (items & ItemButtons.A) != 0;
+        var aPressed = aHeld && !_aHeld;
+        _aHeld = aHeld;
+        // The text host reports closure after advancing the original textbox.
+        if (Chest is { BlocksControl: true } activeChest)
+        {
+            PoseAngle = 0xff;
+            activeChest.Tick();
+            if (chestTextClosed)
+                activeChest.CloseText();
+            return;
+        }
+
         Vitality.BeginTick(applyQueuedDamage: _transition is null);
         var swordAvailable = _swordArtwork is not null && Inventory.Level(InventoryItem.Sword) == 1 &&
             Vitality.Health > 0 && _transition is null;
@@ -91,6 +129,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
                 _transition = null;
                 _tiles = new RoomTileState(Room.Collision);
                 _rewards = _admitRewards?.Invoke(Room, _tiles);
+                EnterChest();
                 EnterEnemies(active.Direction);
             }
             return;
@@ -111,6 +150,14 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
 
         if (Sword.Active && !started)
             PoseAngle = 0xff;
+        if (aPressed && !Sword.Active && Vitality.Health > 0 && Chest is { } chest &&
+            chest.TryOpen(Position, (byte)Facing, walking.ScanWalls(Position, _tiles.Collisions), aPressed))
+        {
+            _openedChests.Add(Room.Address);
+            chest.Tick(); // Native interaction initialization runs on the opening update.
+            PoseAngle = 0xff;
+            return;
+        }
         if (Vitality.Health > 0)
             MoveOnGround();
         if (_transition is null)
@@ -122,9 +169,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         Enemies?.Tick(frame, Position);
         Enemies?.RememberDefeats(_enemyMemory, Room.Address.Index);
         // Original interaction updates run after the enemies and before fresh hit events.
-        // This preview does not open or collect rewards, so it has no acquired-item flags yet.
         if (_rewards is { } rewards)
-            RewardCues = rewards.Tick(Enemies?.EnemyCount, roomFlags: 0);
+            RewardCues = rewards.Tick(Enemies?.EnemyCount, CollectedRoomFlags);
         if (Sword.Active && _swordArtwork is { } artwork)
             Enemies?.TrySword(artwork.BladeAt(Position, Facing, Sword.Phase), Position, _enemyBody);
         Enemies?.TryContact(_enemyBody, Vitality, Position);

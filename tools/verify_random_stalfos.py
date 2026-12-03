@@ -1,12 +1,12 @@
 """Verify native room admission and capture ordinary Seasons Stalfos poses."""
 import argparse
 from hashlib import sha256
-from io import BytesIO
 from pathlib import Path
 
 from native_lookup import NativeLookup, PINS
+from native_sprite_capture import capture_sprite
 
-def probe(source, seed, direction, output=None):
+def probe(source, seed, direction, output=None, after_clear=None):
     with NativeLookup("seasons", source, PINS["seasons"]) as native:
         native.run("getChestData")
         for label, value in {
@@ -43,49 +43,6 @@ def probe(source, seed, direction, output=None):
         frames = bytearray()
         poses = {}
         native.run("loadCommonGraphics", argument=0)
-        def capture_pose(slot):
-            snapshot = BytesIO()
-            native.emulator.save_state(snapshot)
-            oam = native.labels["wOam"][1]
-            for obj in range(0xd000, 0xe000, 0x40):
-                if obj != slot:
-                    memory[1, obj] = 0
-            memory[1, slot+13] = 0x78
-            memory[1, slot+11] = 0x58
-            memory[1, slot+15] = 0
-            for label in ("hCameraX", "hCameraY", "hOamTail"):
-                native.write(label, 0)
-            memory[oam:oam+160] = [0]*160
-            native.run("loadPaletteHeader", argument=0x0f)
-            native.run("drawAllSpritesUnconditionally")
-            memory[0, 0x97f0:0x9800] = [0]*16
-            memory[0, 0x9800:0x9c00] = [0x7f]*1024
-            memory[1, 0x9800:0x9c00] = [0]*1024
-            memory[0xff68] = 0x80
-            memory[0xff69] = 0x1f
-            memory[0xff69] = 0x7c
-            memory[0xff6a] = 0x80
-            bank, address = native.labels["w2TilesetSprPalettes"]
-            for color in memory[bank, address:address+64]:
-                memory[0xff6b] = color
-            memory[0xfe00:0xfea0] = list(memory[oam:oam+160])
-            memory[0xff42], memory[0xff43], memory[0xff40] = 0, 0, 0x87
-            native.emulator.tick(3, True)
-            # Hardware Y includes the 16-pixel OAM bias.
-            rgb = native.emulator.screen.ndarray[:, :, :3]
-            mask = (rgb != (248, 0, 248)).any(axis=2)
-            ys, xs = mask.nonzero()
-            if not len(xs) or len(xs) > 400:
-                raise RuntimeError(f"Native Stalfos artwork mask was invalid ({len(xs)} pixels).")
-            cx, cy = 0x78, 0x68
-            pixels = rgb[cy-12:cy+12, cx-12:cx+12].tobytes()
-            if xs.min() < cx-12 or xs.max() >= cx+12 or ys.min() < cy-12 or ys.max() >= cy+12:
-                raise RuntimeError(f"Native Stalfos sprite outside crop: {xs.min()}, {ys.min()}, {xs.max()}, {ys.max()}")
-            rgba = b"".join(bytes(4) if pixels[i:i+3] == b"\xf8\0\xf8" else pixels[i:i+3]+b"\xff"
-                            for i in range(0, len(pixels), 3))
-            snapshot.seek(0)
-            native.emulator.load_state(snapshot)
-            return rgba
         for tick in range(96):
             native.write("wFrameCounter", tick)
             native.run("setEnemyTargetToLinkPosition")
@@ -98,7 +55,7 @@ def probe(source, seed, direction, output=None):
                 obj = rooms[0]
                 pose = memory[1, obj+0x1e]
                 if pose not in poses:
-                    poses[pose] = capture_pose(obj)
+                    poses[pose] = capture_sprite(native, obj)
         if output is not None:
             # One original body hit supplies the actual response bytes for
             # this species; art and mechanics remain independent of placement.
@@ -148,6 +105,8 @@ def probe(source, seed, direction, output=None):
             if clear is None or reveal is None or reveal - clear != 33 or tile != 0x57:
                 raise RuntimeError(f"Native defeat did not reveal its chest: {clear=}, {reveal=}")
             print(f"Native room clear-to-chest delay: {reveal-clear} updates (tile ${tile:02x})")
+            if after_clear is not None:
+                after_clear(native, tile)
 
 
 if __name__ == "__main__":

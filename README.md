@@ -549,14 +549,23 @@ defeats are not yet enabled.
 The same runner admits ordinary randomly placed Stalfos and runs the
 imported enemy-clear chest script. The Seasons `$0419` fixture starts
 with four enemies and reveals the chest 33 updates after the enemy
-count reaches zero. The preview does not open or award the chest yet:
+count reaches zero. With the generated item art and text, press Z
+(controller A) from below the chest to open it and award the dungeon
+map. The map is kept in the current room session; this is not the pause
+map screen or a save-file change:
 
 ```sh
 python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 0419
 python3 tools/verify_random_stalfos.py /path/to/seasons.gbc --art src/Oracle.Godot/assets/oracle/seasons-stalfos.orsa
+python3 tools/verify_room_map_chest.py /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/capture_treasure_presentation.py seasons /path/to/seasons.gbc 0418 src/Oracle.Godot/assets/oracle
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0419 --play-room --room-actors --fixture-sword
-dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --random-stalfos
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --random-stalfos --logical-chest
 ```
+
+For a chest-only input fixture, replace `--fixture-sword` with
+`--fixture-defeated=1e --spawn-tile=67`. That starts with the four
+tracked enemy slots already defeated instead of replaying the fight.
 
 The ROM importer writes the general enemy spawn exclusions as `.orsp`.
 Run `tools/verify_enemy_spawn_surfaces.py` with both ROM paths and the

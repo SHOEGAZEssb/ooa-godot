@@ -4,8 +4,15 @@ namespace Oracle.Core;
 public readonly record struct ChestPlacement(byte Tile, byte Treasure, byte Subtype, byte Presentation, byte Parameter, byte Text, byte Graphics)
 {
     public const byte SmallKey = 0x30;
-    public bool CanAwardDungeonKey => Treasure == SmallKey && ((Presentation >> 4) & 7) == 3;
+    public const byte DungeonMap = 0x33;
+    public int SpawnMode => (Presentation >> 4) & 7;
+    public bool CanAwardDungeonKey => Treasure == SmallKey && SpawnMode == 3;
+    public bool CanAwardDungeonMap => Treasure == DungeonMap && SpawnMode == 6;
+    public ushort TextId => (ushort)(0x0400 | Text);
 }
+
+/// <summary>Imported chest information and the tile visible before any room scripts run.</summary>
+public readonly record struct RoomChestAdmission(ChestPlacement Placement, byte BaseMetatile, byte Dungeon);
 
 /// <summary>Original room-tile probe used by Link's adjacent interactions.</summary>
 public static class AdjacentTile
@@ -24,10 +31,10 @@ public static class AdjacentTile
 /// <summary>Original interaction and tile publication, independent of how a chest rewards Link.</summary>
 public static class ChestContact
 {
-    public static bool TryOpen(RoomTileState tiles, byte tile, WalkingPosition position, byte facing, byte walls, bool aPressed)
+    public static bool TryOpen(RoomTileState tiles, byte tile, WalkingPosition position, byte facing, byte walls, bool aPressed, byte baseTile = 0)
     {
         if (!aPressed || facing != 0 || (walls & 0xc0) != 0xc0 || AdjacentTile.InFront(position, facing) != tile ||
-            tiles.MetatileOr(tile, 0) != TreasureChest.ClosedMetatile)
+            tiles.MetatileOr(tile, baseTile) != TreasureChest.ClosedMetatile)
             return false;
         OpenTile(tiles, tile);
         return true;
@@ -37,34 +44,38 @@ public static class ChestContact
 }
 
 /// <summary>Shared ordinary chest opening. The caller supplies the room tile map and treasure award handler.</summary>
-public sealed class TreasureChest(RoomTileState tiles, ChestPlacement placement, Action<ChestPlacement> award)
+public sealed class TreasureChest(RoomTileState tiles, ChestPlacement placement, Action<ChestPlacement> award, byte baseTile = 0)
 {
     public const byte ClosedMetatile = 0xf1;
     public const byte OpenMetatile = 0xf0;
 
     private int _age = -1;
+    private WalkingPosition _opener;
+    private int GrantUpdate => placement.SpawnMode == 6 ? 16 : 33;
     public ChestPlacement Placement => placement;
-    public bool IsOpen => tiles.MetatileOr(placement.Tile, 0) == OpenMetatile;
+    public bool IsOpen => tiles.MetatileOr(placement.Tile, baseTile) == OpenMetatile;
     public bool BlocksControl => _age >= 0;
-    public bool TextRequested => _age == 33;
+    public bool TextRequested => _age == GrantUpdate;
 
-    public WalkingPosition? DisplayPosition => _age < 1 ? null : new(
-        (ushort)(((placement.Tile & 15) * 16 + 8) << 8),
-        (ushort)(((placement.Tile & 0xf0) << 8) - (_age - 1) * 0x40));
+    public WalkingPosition? DisplayPosition => placement.SpawnMode == 6
+        ? TextRequested ? new((ushort)(_opener.X & 0xff00), (ushort)((_opener.Y & 0xff00) - 0x0e00)) : null
+        : _age < 1 ? null : new((ushort)(((placement.Tile & 15) * 16 + 8) << 8),
+            (ushort)(((placement.Tile & 0xf0) << 8) - (_age - 1) * 0x40));
 
     /// <summary>Open only a currently present, unopened chest with a new A press from below.</summary>
     public bool TryOpen(WalkingPosition position, byte facing, byte walls, bool aPressed)
     {
-        if (!ChestContact.TryOpen(tiles, placement.Tile, position, facing, walls, aPressed))
+        if (!ChestContact.TryOpen(tiles, placement.Tile, position, facing, walls, aPressed, baseTile))
             return false;
         _age = 0;
+        _opener = position;
         return true;
     }
 
-    /// <summary>Advance the native one-update initialization and 32-update rise, then award once.</summary>
+    /// <summary>Advance the native acquisition presentation and award once.</summary>
     public void Tick()
     {
-        if (_age is >= 0 and < 33 && ++_age == 33)
+        if (_age >= 0 && _age < GrantUpdate && ++_age == GrantUpdate)
             award(placement);
     }
 
