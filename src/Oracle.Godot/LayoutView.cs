@@ -11,6 +11,7 @@ public partial class LayoutView : Node2D
     private RoomLayout? _layout;
     private ImageTexture? _background;
     private LayoutAddress _address;
+    private LayoutAddress? _logicalAddress;
     private Game _game;
 
     public override void _Ready()
@@ -700,21 +701,29 @@ public partial class LayoutView : Node2D
             using var layoutBytes = OpenPack(gameName, "orly");
             var pack = LayoutPack.Read(layoutBytes, _game);
             var entry = Option(args, "--entry=");
+            var logical = Option(args, "--logical-room=");
+            var physical = Option(args, "--room=");
+            if ((entry is not null ? 1 : 0) + (logical is not null ? 1 : 0) + (physical is not null ? 1 : 0) > 1)
+                throw new ArgumentException("Choose only one of --entry, --logical-room, or --room.");
             if (entry is null)
             {
                 if (args.Contains("--background") || preview)
                     throw new ArgumentException("Background and walking previews require a supported --entry.");
-                var room = Option(args, "--room=") ?? "0000";
-                if (room.Length != 4 || !ushort.TryParse(room, NumberStyles.AllowHexSpecifier,
-                        CultureInfo.InvariantCulture, out var id))
-                    throw new ArgumentException("Expected --room=GGII in four hexadecimal digits.");
-                _address = new LayoutAddress((byte)(id >> 8), (byte)id);
+                _address = ParseRoom(logical ?? physical ?? "0000");
+                if (logical is not null)
+                {
+                    _logicalAddress = _address;
+                    using var tilesetBytes = OpenPack(gameName, "orat");
+                    var tilesets = RoomTilesetCatalog.Read(tilesetBytes, _game);
+                    var selection = _game == Game.Ages
+                        ? tilesets.AgesRoom(_address.Group, _address.Index, args.Contains("--layout-swap"))
+                        : tilesets.SeasonsRoom(_address.Group, _address.Index, ParseSeason(Option(args, "--season=")));
+                    _address = selection.Layout;
+                    GD.Print($"LOGICAL_ROOM_OK {_game} {logical} layout={_address} mapping=${selection.Tileset.Mapping:x2}");
+                }
             }
             else
             {
-                if (Option(args, "--room=") is not null)
-                    throw new ArgumentException("Choose --entry or --room, not both.");
-
                 using var admissionBytes = OpenPack(gameName, "orad");
                 var catalog = RoomEntryCatalog.Read(admissionBytes, _game);
                 var resolved = (_game, entry) switch
@@ -769,13 +778,22 @@ public partial class LayoutView : Node2D
         }
     }
 
+    private static LayoutAddress ParseRoom(string value)
+    {
+        if (value.Length != 4 || !ushort.TryParse(value, NumberStyles.AllowHexSpecifier,
+                CultureInfo.InvariantCulture, out var id))
+            throw new ArgumentException("Expected a four-digit hexadecimal room address, GGII.");
+        return new((byte)(id >> 8), (byte)id);
+    }
+
     public override void _Draw()
     {
         if (_layout is not { } layout)
             return;
 
         var title = _background is null ? "metatile IDs" : "static background";
-        DrawString(ThemeDB.FallbackFont, new Vector2(8, 16), $"{_game} {_address} • {title}", fontSize: 12);
+        var address = _logicalAddress is { } logical ? $"{logical} → {_address}" : _address.ToString();
+        DrawString(ThemeDB.FallbackFont, new Vector2(8, 16), $"{_game} {address} • {title}", fontSize: 12);
         if (_background is not null)
         {
             DrawTexture(_background, new Vector2(8, 24));

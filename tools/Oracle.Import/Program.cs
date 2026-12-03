@@ -18,7 +18,8 @@ try
     {
         var rom = PinnedRom.Read(args[index + 2], game);
         var warps = CompiledWarps.Import(rom, game);
-        return (game, Entrance: CompiledEntranceData.Import(rom, game, warps), Warps: warps, Scripts: CompiledDungeonScripts.Import(rom, game), Objects: CompiledRoomObjects.Import(rom, game),
+        var tilesets = CompiledRoomTilesets.Import(rom, game);
+        return (game, Entrance: CompiledEntranceData.Import(rom, game, warps, tilesets), Warps: warps, Tilesets: tilesets, Scripts: CompiledDungeonScripts.Import(rom, game), Objects: CompiledRoomObjects.Import(rom, game),
             Walking: CompiledWalkingData.Import(rom, game), Actors: CompiledWalkingData.ImportActorMotion(rom, game));
     }).ToArray();
     Directory.CreateDirectory(destination);
@@ -29,12 +30,13 @@ try
         Console.WriteLine($"{pack.Game}: {pack.Count} physical layouts -> {path}");
     }
 
-    foreach (var (game, entrance, warps, scripts, objects, walking, actors) in native)
+    foreach (var (game, entrance, warps, tilesets, scripts, objects, walking, actors) in native)
     {
         var path = Path.Combine(destination, game.ToString().ToLowerInvariant());
         WriteAtomically(path + ".orad", entrance.Write);
         WriteAtomically(path + ".orob", objects.Write);
         WriteAtomically(path + ".orwp", warps.Write);
+        WriteAtomically(path + ".orat", tilesets.Write);
         WriteAtomically(path + ".orsc", scripts.Write);
         WriteAtomically(path + ".orwk", stream => stream.Write(walking));
         WriteAtomically(path + ".orfl", stream => stream.Write(actors));

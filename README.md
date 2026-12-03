@@ -494,6 +494,18 @@ godot --headless --path src/Oracle.Godot -- --game=seasons --check-first-sword
 godot --path src/Oracle.Godot -- --game=seasons --replay-first-sword-keese
 ```
 
+To inspect a base logical room instead of choosing a physical layout index,
+use `--logical-room=GGII`. For example, Seasons room `0404` uses physical
+layout `0504`. Ages accepts `--layout-swap`; Seasons accepts `--season=`.
+
+```sh
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0404
+python3 tools/verify_room_admission.py /path/to/ages.gbc /path/to/seasons.gbc
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --room-admission
+```
+
+This inspector shows the selected metatile layout, not a fully playable room.
+
 The common dungeon key-drop and chest-reveal scripts are compiled from the
 original ROMs into the shared scene interpreter. They use the room object
 catalog for where they run, not room-specific classes. To verify their

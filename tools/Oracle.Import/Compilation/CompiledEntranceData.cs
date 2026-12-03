@@ -5,7 +5,7 @@ namespace Oracle.Import;
 
 internal static class CompiledEntranceData
 {
-    internal static RoomEntryCatalog Import(byte[] rom, Game game, WarpCatalog warps)
+    internal static RoomEntryCatalog Import(byte[] rom, Game game, WarpCatalog warps, RoomTilesetCatalog roomTilesets)
     {
         var treasureData = new CompiledTreasureData(rom, game);
         var chests = treasureData.ReadChests();
@@ -398,20 +398,14 @@ internal static class CompiledEntranceData
                  AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests, keyDoorTiles, [westStairs], positioned, [boneGate], [groundHeart], positionWarps, [savedSprout, presentAdvice], [gateSequence], [southExit, northReturn], [rescueEncounter]);
         }
 
-        // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.
-        var normalTemple = Assigned(0, 0x14);
-        if (Assigned(0, 0x15) != normalTemple)
+        // Ordinary admissions come from the bulk catalog; story-only overrides stay separate.
+        var normalTemple = Enumerable.Range(0, 4)
+            .Select(season => roomTilesets.SeasonsRoom(0, 0x14, (Season)season).Tileset).ToArray();
+        if (!normalTemple.SequenceEqual(Enumerable.Range(0, 4)
+                .Select(season => roomTilesets.SeasonsRoom(0, 0x15, (Season)season).Tileset)))
             throw new InvalidDataException("Temple Remains and the east room no longer share the pinned seasonal tileset.");
-        var record = tilesetData + (normalTemple & 0x7f) * 8;
-        if (rom[record] != 0xff)
-            throw new InvalidDataException("Seasons $0014 does not point to a seasonal tileset.");
-
-        var seasonal = Bank4Pointer(record + 1);
-        // Pinned symbols: templeRemainsSeasons (04:52fc), loadTilesetAndRoomLayout@seasonOffsets (00:3890).
-        var choices = Enumerable.Range(0, 4).Select(s => Fields(seasonal + s * 8, normalTemple))
-            .Concat(Enumerable.Range(0, 4).Select(s => Fields(0x112fc + s * 8, 0)));
-        var swordChamberAssignment = Assigned(4, 6);
-        var swordChamber = Fields(tilesetData + (swordChamberAssignment & 0x7f) * 8, swordChamberAssignment);
+        var choices = normalTemple.Concat(Enumerable.Range(0, 4).Select(s => Fields(0x112fc + s * 8, 0)));
+        var swordChamber = roomTilesets.SeasonsRoom(4, 6, Season.Spring).Tileset;
         if (swordChamber is not { LayoutGroup: 5, Mapping: 0x21, Graphics: 0x60, Palette: 0x40 })
             throw new InvalidDataException("Seasons: unexpected original first-sword chamber tileset.");
         // $11:70ef places the native chest actor. Its $0a:7b68/$7b86 code
@@ -427,9 +421,7 @@ internal static class CompiledEntranceData
         if (!swordReturn.SequenceEqual(Convert.FromHexString(
                 "faa0cbb7c0cd9b23cd391e1e463e5a12cdc63ac036602c36052c3603fa0bd02e4b222cfa0dd0773efbc3740ccd8723c0cd5619cbee21e47bcd70193eb4cd740cc3d93a80d4005483")))
             throw new InvalidDataException("Seasons: unexpected native sword return timing or destination.");
-        var returnAssignment = Assigned(0, swordReturn[^4]);
-        var returnRecord = tilesetData + (returnAssignment & 0x7f) * 8;
-        var returnTiles = Fields(rom[returnRecord] == 0xff ? Bank4Pointer(returnRecord + 1) + 3 * 8 : returnRecord, returnAssignment);
+        var returnTiles = roomTilesets.SeasonsRoom(0, swordReturn[^4], Season.Winter).Tileset;
         if (returnTiles is not { LayoutGroup: 3, Mapping: 0x13, Graphics: 0x43, Palette: 0x13 })
             throw new InvalidDataException("Seasons: unexpected first-sword arrival room.");
         if (!chests.TryGetValue(0x0406, out var swordChest))
@@ -461,8 +453,7 @@ internal static class CompiledEntranceData
                 Request: { Group: 4, Transition: 4 } } caveSource ||
             warps.Resolve(caveSource.Request) is not { Room: 4, Tile: 0xff, Kind: 3, Parameter: 9 } caveArrival)
             throw new InvalidDataException("Seasons: unexpected Hero's Cave position warp.");
-        var entranceAssignment = Assigned(caveSource.Request.Group, caveArrival.Room);
-        var entranceTiles = Fields(tilesetData + (entranceAssignment & 0x7f) * 8, entranceAssignment);
+        var entranceTiles = roomTilesets.SeasonsRoom(caveSource.Request.Group, caveArrival.Room, Season.Winter).Tileset;
         return new RoomEntryCatalog(game, rom.AsSpan(0x3890, 4), choices.Concat([swordChamber, returnTiles, entranceTiles]),
             chests: chests, scriptedChest: swordEvent, firstSwordEntrance: new(caveSource.Selector, 0x78, 0xb0, 0));
 
