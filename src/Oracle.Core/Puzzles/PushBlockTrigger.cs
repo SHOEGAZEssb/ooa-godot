@@ -29,7 +29,7 @@ public enum FloorBlockTriggerTarget : byte { EnemyShutter, RoomScript }
 
 /// <summary>One ordinary push trigger with its actual original layout metatile.</summary>
 public readonly record struct FloorBlockTriggerBinding(BlockGatePlacement Placement, byte InitialMetatile,
-    FloorBlockTriggerTarget Target = FloorBlockTriggerTarget.EnemyShutter);
+    FloorBlockTriggerTarget Target = FloorBlockTriggerTarget.EnemyShutter, bool AfterShutters = false);
 
 /// <summary>Bind the native pseudo-enemy's appearance and input lock to the shared floor collection.</summary>
 internal sealed class FloorBlockTrigger(FloorBlockTriggerBinding binding, FloorBlockSet blocks, RoomTileState tiles)
@@ -37,6 +37,7 @@ internal sealed class FloorBlockTrigger(FloorBlockTriggerBinding binding, FloorB
     private readonly PushBlockTrigger _trigger = new(binding.Placement.ReleaseThreshold);
     public byte EnemyCount => _trigger.EnemyCount;
     public FloorBlockTriggerTarget Target => binding.Target;
+    public bool AfterShutters => binding.AfterShutters;
 
     public void Tick(int? realEnemyCount)
     {

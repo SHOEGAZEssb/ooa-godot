@@ -82,6 +82,7 @@ if (flags.Contains("--random-stalfos"))
 if (flags.Contains("--stalfos"))
 {
     checks.Add(("Native Stalfos share grounded walking and Link contact recoil", () => StalfosChecks.Verify(args[0])));
+    checks.Add(("Native fixed enemies hold the shared block until their defeat effects finish", () => LogicalCombatBlockChecks.Verify(args[0])));
     checks.Add(("Fixed ground treasure keeps its collected flag across room reload", () => StalfosChecks.VerifyGroundTreasure(args[0])));
 }
 

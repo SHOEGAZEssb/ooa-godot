@@ -60,7 +60,7 @@ public sealed class RoomObjectCatalog
             .Where(IsBlockTrigger)
             .Select(record => new BlockGatePlacement(room.Index, (byte)((record.Y & 0xf0) | (record.X >> 4)), record.Subtype));
 
-    /// <summary>Bind one trigger before supported consumers in an ordinary room with no other enemies.</summary>
+    /// <summary>Bind one native trigger and preserve its order relative to supported consumers.</summary>
     public FloorBlockTriggerBinding? InitialFloorBlockTrigger(LayoutAddress room, RoomLayout layout, byte mode = 0,
         DungeonScriptCatalog? scripts = null, byte dungeon = 0xff)
     {
@@ -68,14 +68,13 @@ public sealed class RoomObjectCatalog
             return null;
         var records = Select(room.Group, room.Index, mode).ToArray();
         var triggerIndex = Array.FindIndex(records, IsBlockTrigger);
-        var shutterIndex = Array.FindIndex(records, row => row is
-            { Kind: RoomObjectKind.PositionedInteraction, Id: 0x1e, Subtype: >= 8 and <= 11, X: 0, Y: < 0xb0 });
+        var firstShutter = Array.FindIndex(records, IsEnemyShutter);
+        var lastShutter = Array.FindLastIndex(records, IsEnemyShutter);
         var stairIndex = scripts?.Supports(new(0x20, 1, dungeon)) == true ? Array.FindIndex(records, row => row is
             { Kind: RoomObjectKind.PositionedInteraction, Id: 0x20, Subtype: 1 }) : -1;
-        if (triggerIndex < 0 || shutterIndex <= triggerIndex && stairIndex <= triggerIndex ||
-            shutterIndex >= 0 && shutterIndex < triggerIndex || records.Count(IsBlockTrigger) != 1 ||
-            records.Any(row => row.Kind is RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or
-                RoomObjectKind.ParameterizedEnemy or RoomObjectKind.ItemDrop))
+        if (triggerIndex < 0 || firstShutter < 0 && stairIndex <= triggerIndex ||
+            firstShutter >= 0 && firstShutter < triggerIndex && lastShutter > triggerIndex ||
+            stairIndex >= 0 && stairIndex < triggerIndex || records.Count(IsBlockTrigger) != 1)
             return null;
 
         var trigger = records[triggerIndex];
@@ -83,9 +82,13 @@ public sealed class RoomObjectCatalog
         var y = trigger.Y >> 4;
         return trigger.Subtype == 1 && x < layout.Width && y < layout.Height
             ? new(new(room.Index, (byte)(y * layout.Stride + x), trigger.Subtype), layout.TileAt(x, y),
-                shutterIndex > triggerIndex ? FloorBlockTriggerTarget.EnemyShutter : FloorBlockTriggerTarget.RoomScript)
+                firstShutter >= 0 ? FloorBlockTriggerTarget.EnemyShutter : FloorBlockTriggerTarget.RoomScript,
+                AfterShutters: lastShutter >= 0 && lastShutter < triggerIndex)
             : null;
     }
+
+    private static bool IsEnemyShutter(RoomObjectRecord record)
+        => record is { Kind: RoomObjectKind.PositionedInteraction, Id: 0x1e, Subtype: >= 8 and <= 11, X: 0, Y: < 0xb0 };
 
     private static bool IsBlockTrigger(RoomObjectRecord record)
         => record is { Kind: RoomObjectKind.PositionedInteraction, Id: 0x13 };

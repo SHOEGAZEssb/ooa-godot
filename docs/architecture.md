@@ -99,8 +99,11 @@ in the room objects keeps its tile out of the free-push path unless its
 room loads the matching controller. The ordinary one-trigger room with
 no other enemies uses the same block-trigger state in the generic engine
 and story walkthrough. It opens the combat shutter only after the
-block's native delay. Mixed producers are not admitted by this
-controller. Ordinary one-trigger stair puzzles can use the same
+block's native delay. An ordinary block trigger may instead follow the
+enemy gates in native object order: it waits until both the real enemies
+and their counted defeat effects are gone before letting Link push.
+Unknown counts never release the block. Ordinary one-trigger stair
+puzzles can use the same
 pseudo-enemy count as input to the shared script interpreter.
 
 `StairPuzzleWalk` receives the room's layout, block and trigger records rather

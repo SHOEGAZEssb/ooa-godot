@@ -605,7 +605,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
 
     private void TickEnemies(int frame, bool pressed, byte angle)
     {
-        _floorTrigger?.Tick(Enemies?.EnemyCount);
+        if (_floorTrigger is { AfterShutters: false } earlyTrigger)
+            earlyTrigger.Tick(Enemies?.EnemyCount);
         if (EnemyGates is { } gates)
         {
             // Unknown producers still keep the native gate closed; never treat an incomplete count as cleared.
@@ -616,6 +617,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
                 Pit?.RememberEntrance(checkpoint);
             }
         }
+        if (_floorTrigger is { AfterShutters: true } lateTrigger)
+            lateTrigger.Tick(Enemies?.EnemyCount);
         Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle);
         Enemies?.RememberDefeats(_enemyMemory, Room.Address.Index);
         // Original interaction updates run after the enemies and before fresh hit events.

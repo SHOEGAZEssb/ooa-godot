@@ -327,6 +327,7 @@ public partial class LayoutView : Node2D
                 ActorMotion? actorMotion = null;
                 GelArtwork? gels = null;
                 var roomLayouts = new Dictionary<byte, RoomLayout>();
+                RoomObjectCatalog? pastObjects = null;
                 var enemyShutters = new Dictionary<byte, ShutterPlacement[]>();
                 var keyDoors = new Dictionary<byte, SmallKeyDoorPlacement[]>();
                 var entryShutters = new Dictionary<byte, EntryShutterPlacement[]>();
@@ -464,9 +465,9 @@ public partial class LayoutView : Node2D
                     var eastOfStalfos = catalog.PastMakuInterior(7);
                     AddDungeon(eastOfStalfos.Layout.Index, eastOfStalfos);
                     using var doorTemplateBytes = TryOpenPack(gameName, "ores");
-                    using var doorObjectBytes = doorTemplateBytes is null ? null : OpenPack(gameName, "orob");
+                    using var doorObjectBytes = OpenPack(gameName, "orob");
                     var doorTemplates = doorTemplateBytes is null ? null : EnemyShutterRules.Read(doorTemplateBytes);
-                    var doorObjects = doorObjectBytes is null ? null : RoomObjectCatalog.Read(doorObjectBytes, _game);
+                    pastObjects = RoomObjectCatalog.Read(doorObjectBytes, _game);
                     foreach (var admittedRoom in new[] { interior, keeseRoom, east, north, west, stalfosRoom, eastOfStalfos })
                     {
                         var roomLayout = layout.Get(admittedRoom.Layout);
@@ -484,8 +485,8 @@ public partial class LayoutView : Node2D
                         if (catalog.BlockShutterFor(admittedRoom.Layout.Index) is not null)
                             continue;
                         var roomAddress = new LayoutAddress(4, admittedRoom.Layout.Index);
-                        var doors = doorTemplates is not null && doorObjects is not null
-                            ? doorTemplates.In(roomAddress, doorObjects.Select(roomAddress.Group, roomAddress.Index)).ToArray()
+                        var doors = doorTemplates is not null
+                            ? doorTemplates.In(roomAddress, pastObjects.Select(roomAddress.Group, roomAddress.Index)).ToArray()
                             : catalog.EnemyShuttersIn(roomAddress.Index).ToArray();
                         if (doors.Length != 0)
                             enemyShutters.Add(roomAddress.Index, doors);
@@ -637,7 +638,8 @@ public partial class LayoutView : Node2D
                     shutters: shutters, randomEnemies: randomEnemies, actorMotion: actorMotion, flyingContact: keese?.Contact, sword: sword,
                     floorBlocks: floorBlocks, canSpawnOnTile: (room, tile) => catalog.CanSpawnOnDungeonTile(tile, roomLayouts[room], road[room]),
                     enemyShutters: enemyShutters, dropProbability: catalog.EnemyDropProbability, pressureReveals: pressureReveals,
-                    chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0, keyDoors: keyDoors, entryShutters: entryShutters, stairPuzzles: catalog.StairPuzzleIn, sidePassage: sidePassage, positionedEnemies: catalog.PositionedEnemiesIn, stalfosContact: stalfos?.Contact, blockGates: catalog.BlockGateIn, groundTreasures: heartText is null ? null : catalog.GroundTreasureIn,
+                    chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0, keyDoors: keyDoors, entryShutters: entryShutters, stairPuzzles: catalog.StairPuzzleIn, sidePassage: sidePassage, positionedEnemies: catalog.PositionedEnemiesIn, stalfosContact: stalfos?.Contact, blockGates: room => roomLayouts.TryGetValue(room, out var layout)
+                        ? pastObjects?.InitialFloorBlockTrigger(new(4, room), layout) : null, groundTreasures: heartText is null ? null : catalog.GroundTreasureIn,
                     dungeonTerrain: dungeonTerrain, treeTerrain: treeTerrain, tileWarps: catalog.TileWarpsIn, roomNpcs: roomNpc is null ? null : catalog.NpcTalkIn, tileSequences: catalog.TileSequenceIn, edgeWarps: catalog.EdgeWarpsIn,
                     encounter: catalog.EncounterIn, archerContact: archer?.Body, encounterStoryState: playableRescue ? (byte)1 : null,
                     initialStoryFlags: !playableRescue && !continuousRescue && roomNpc is { Placement.RequiredStoryFlag: not 0 } savedNpc

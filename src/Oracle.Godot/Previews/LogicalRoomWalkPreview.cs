@@ -534,7 +534,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.FloorTriggerTarget == FloorBlockTriggerTarget.RoomScript
                 ? (_walk.PersistentRevealVisible ? "Stairs revealed" : "Push the block to reveal the stairs")
             : _walk.FloorTriggerTarget == FloorBlockTriggerTarget.EnemyShutter
-                ? (_walk.EnemyGates?.AllPassable == true ? "Shutter open" : "Push the block to open the shutter")
+                ? (_walk.EnemyGates?.AllPassable == true ? "Shutter open"
+                    : _walk.Enemies?.EnemyCount is > 0 ? "Defeat the enemies before pushing the block" : "Push the block to open the shutter")
             : _walk.Chest is not null ? "Arrow keys / D-pad · Z: open chest"
             : _walk.KeyDoors is not null ? $"Arrow keys / D-pad • Small keys: {_walk.DungeonItems.Keys.Count(current.Dungeon)}"
             : _walk.Enemies?.EnemyCount is > 0 ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/12" : "Arrow keys / D-pad • movement preview";

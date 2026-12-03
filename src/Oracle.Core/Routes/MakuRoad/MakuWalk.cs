@@ -16,7 +16,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     IReadOnlyDictionary<byte, SmallKeyDoorPlacement[]>? keyDoors = null,
     IReadOnlyDictionary<byte, EntryShutterPlacement[]>? entryShutters = null, Func<byte, StairPuzzleSetup?>? stairPuzzles = null,
     SideRoomPassage? sidePassage = null, Func<byte, IEnumerable<PositionedEnemyPlacement>>? positionedEnemies = null,
-    BodyContact? stalfosContact = null, Func<byte, BlockGatePlacement?>? blockGates = null,
+    BodyContact? stalfosContact = null, Func<byte, FloorBlockTriggerBinding?>? blockGates = null,
     Func<byte, byte, GroundTreasurePlacement?>? groundTreasures = null,
     IReadOnlyDictionary<byte, RoomTerrain>? dungeonTerrain = null, RoomTerrain? treeTerrain = null,
     Func<byte, byte, IEnumerable<TileWarpPlacement>>? tileWarps = null,
@@ -138,10 +138,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         TileSequence = TimedTileSequence.RestoreCompleted(recipe, _visitTiles);
     }
 
-    private PushBlockTrigger? _blockGate;
-    private BlockGatePlacement? _blockGatePlacement;
+    private FloorBlockTrigger? _blockGate;
     public byte FloorMetatile(byte tile, byte initial)
-        => _visitTiles?.MetatileOr(tile, _blockGatePlacement?.Tile == tile ? _blockGate!.SourceTile(initial) : initial) ?? initial;
+        => _visitTiles?.MetatileOr(tile, initial) ?? initial;
     public PressureSwitch? FloorSwitch { get; private set; }
     public TriggeredTileReveal? FloorReveal { get; private set; }
     public EnemyGateShutters? EnemyShutters { get; private set; }
@@ -416,13 +415,12 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 FloorReveal?.Tick(floorSwitch.Trigger);
                 floorSwitch.Observe(Position, radiusY: 6, radiusX: 6, grounded: blockGround?.Pit.ControlsLocked != true);
             }
+            if (_blockGate is { AfterShutters: false } earlyTrigger)
+                earlyTrigger.Tick(ActiveEnemies);
             if (EnemyShutters is { } gateSet)
                 Respawn = gateSet.Tick(Position, Respawn, EnemyCount);
-            if (_blockGate is { } blockGate && _blockGatePlacement is { } placement && blockGround is not null)
-            {
-                blockGate.Observe(blockGround.HasMovedFrom(placement.Tile), ActiveEnemies);
-                blockGround.LockedBlock = blockGate.Locked ? placement.Tile : null;
-            }
+            if (_blockGate is { AfterShutters: true } lateTrigger)
+                lateTrigger.Tick(ActiveEnemies);
             if (FlyingEnemies is { } flock)
             {
                 flock.Tick();
@@ -850,8 +848,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         _visitTiles = tileState;
         FloorBlocks = Shutter is null && floorBlocks?.TryGetValue(Room, out var blocks) == true
             ? new PushBlockGround(walking, tileState, Room, Position, Facing, blocks.Rules, blocks.Terrain, Vitality) : null;
-        _blockGatePlacement = FloorBlocks is not null ? blockGates?.Invoke(Room) : null;
-        _blockGate = _blockGatePlacement is { } gate ? new PushBlockTrigger(gate.ReleaseThreshold) : null;
+        _blockGate = FloorBlocks is { } floorGround && blockGates?.Invoke(Room) is { } gate
+            ? new(gate, floorGround.Blocks, tileState) : null;
         FloorSwitch = null;
         FloorReveal = null;
         StairReveal = null;
@@ -926,7 +924,6 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         _screenShake.Clear();
         PendingActors = [];
         _blockGate = null;
-        _blockGatePlacement = null;
         KeyDoors = null;
         EnteredShutter = null;
         if (TileSequence is null)

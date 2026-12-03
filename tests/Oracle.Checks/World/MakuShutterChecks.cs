@@ -37,7 +37,7 @@ internal static class MakuShutterChecks
         var binding = objects.InitialFloorBlockTrigger(address, layout);
         Require(binding is { Placement.Tile: 0x47, Placement.ReleaseThreshold: 1 } &&
             doors.In(address, records).Single().Tile == rule.DoorTile &&
-            objects.InitialFloorBlockTrigger(new(4, 6), layout) is null,
+            binding is { AfterShutters: false },
             "The native block and shutter records did not resolve through the shared admission.");
         var walking = GroundWalking.Read(walkingPack, game);
         var collision = RoomCollision.Read(collisionPack, game, entry);
