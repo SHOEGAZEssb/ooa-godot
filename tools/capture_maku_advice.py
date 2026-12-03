@@ -26,6 +26,7 @@ def capture(rom, symbols, scene):
         "rupees": (5, 4, 4, 5, 79),
         "small-key": (8, 4, 4, 0x1a, 78),
         "heart-piece": (6, 4, 4, 0x17, None),
+        "saved-sprout": (0x38, 1, 9, 0xd5, None),
     }[scene]
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
@@ -49,10 +50,10 @@ def capture(rom, symbols, scene):
         if boot:
             def start(_):
                 write("wLinkObjectIndex", 0xd0)
-                write("wcc05", 3 if scene in ("small-key", "heart-piece") else 1)  # admit the dynamic room objects
+                write("wcc05", 3 if scene in ("small-key", "heart-piece", "saved-sprout") else 1)  # admit the dynamic room objects
                 write("wActiveGroup", group)
                 write("wActiveRoom", room)
-                write("wMakuTreeState", 4)
+                write("wMakuTreeState", 1 if scene == "saved-sprout" else 4)
                 write("wLoadedTilesetLayout", 0xff)
                 globals_at = labels["wGlobalFlags"][1]
                 memory[globals_at + 1] = 0x10  # Maku Tree disappeared
@@ -293,6 +294,64 @@ def capture(rom, symbols, scene):
         print("Native heart pickup art:", sha256(art + link).hexdigest(), "held", held_x, held_y)
         return b"ORHP\x01" + bytes((held_x - 0x53 & 255, held_y - 0x32 & 255)) + art + link
 
+    def saved_sprout_interaction():
+        defer_text_thread()
+        run(("loadCommonGraphics", 0))
+        memory[1, LINK] = 1
+        memory[1, LINK + 4] = 1
+        memory[1, LINK + 0x1a] = 0xc1
+        memory[1, LINK + 0x24] = 0x80
+        memory[1, LINK + 0x26:LINK + 0x28] = [6, 6]
+        write("wLinkHealth", 12)
+        write("wLinkMaxHealth", 12)
+        write("wActiveRing", 0xff)
+        write("wScrollMode", 1)
+        run(("specialObjectSetOamVariables", 0), ("animateLinkStanding", 0))
+        run(("updateInteractions", 0), ("updateInteractions", 0))
+        slot = next(i for i in range(0xd240,0xe000,0x100) if memory[1,i] and memory[1,i+1] == 0x88)
+        geometry = bytes(memory[1,slot+0x26:slot+0x28])
+        if memory[1,slot+2] != 1 or geometry != bytes((8, 8)):
+            raise RuntimeError("The rescued sprout did not admit its ordinary NPC script.")
+        x, y = memory[1,slot+13], memory[1,slot+11]
+        poses = []
+        states = {}
+        frames = bytearray()
+        hold = BytesIO()
+        emulator.save_state(hold)
+        for tick in range(180):
+            marker = bytes(memory[1,slot+0x1c:slot+0x21])
+            if marker in states:
+                loop = states[marker]
+                break
+            states[marker] = tick
+            checkpoint = BytesIO()
+            emulator.save_state(checkpoint)
+            sprite = reward_picture(x, y)
+            checkpoint.seek(0)
+            emulator.load_state(checkpoint)
+            if sprite not in poses:
+                poses.append(sprite)
+            frames.append(poses.index(sprite))
+            run(("updateInteractions", 0))
+        else:
+            raise RuntimeError("The native sprout idle animation did not loop.")
+        hold.seek(0)
+        emulator.load_state(hold)
+        grid = bytearray()
+        for facing, (dx, dy) in enumerate(((0,-10),(10,0),(0,10),(-10,0))):
+            for offset_y in range(-9, 10):
+                for offset_x in range(-9, 10):
+                    hold.seek(0)
+                    emulator.load_state(hold)
+                    grid.append(offer(x-dx+offset_x, y-dy+offset_y, facing, 1))
+        hold.seek(0)
+        emulator.load_state(hold)
+        if offer(x, y+10, 0, 0) or not offer(x, y+10, 0, 1):
+            raise RuntimeError("The original sprout did not use an A-button approach.")
+        print("Native sprout idle:", len(frames), len(poses), loop, sha256(b"".join(poses)).hexdigest())
+        print("Native sprout talk grid:", sha256(grid).hexdigest(), sum(grid))
+        return b"ORNA\x01" + bytes((x, y, *geometry, loop, len(frames), len(poses))) + frames + b"".join(poses) + grid
+
     try:
         emulator.set_emulation_speed(0)
         load()
@@ -303,6 +362,8 @@ def capture(rom, symbols, scene):
             reward = chest_interaction()
         elif scene == "heart-piece":
             reward = heart_piece_interaction()
+        elif scene == "saved-sprout":
+            reward = saved_sprout_interaction()
         elif scene in ("title", "past-title"):
             snapshot = BytesIO()
             emulator.save_state(snapshot)
@@ -412,6 +473,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--small-key-only", action="store_true")
     parser.add_argument("--heart-piece-only", action="store_true")
+    parser.add_argument("--saved-sprout-only", action="store_true")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -424,13 +486,13 @@ def main():
         rom.write_bytes(source)
         args.output.mkdir(parents=True, exist_ok=True)
         for scene, name in (("advice", "ages-maku-advice"), ("title", "ages-maku-title"), ("past-title", "ages-maku-past-title"),
-                            ("rupees", "ages-maku-rupee"), ("small-key", "ages-small-key"), ("heart-piece", "ages-heart-piece")):
-            if (args.small_key_only and scene != "small-key") or (args.heart_piece_only and scene != "heart-piece"):
+                            ("rupees", "ages-maku-rupee"), ("small-key", "ages-small-key"), ("heart-piece", "ages-heart-piece"), ("saved-sprout", "ages-saved-sprout")):
+            if (args.small_key_only and scene != "small-key") or (args.heart_piece_only and scene != "heart-piece") or (args.saved_sprout_only and scene != "saved-sprout"):
                 continue
             box, reward = capture(rom, symbols, scene)
             outputs = [("ordg", box)]
             if reward is not None:
-                outputs.append(({"small-key": "orct", "heart-piece": "orhp", "rupees": "orrp"}[scene], reward))
+                outputs.append(({"small-key": "orct", "heart-piece": "orhp", "rupees": "orrp", "saved-sprout": "orna"}[scene], reward))
             for extension, pack in outputs:
                 temporary = args.output / (name + ".tmp")
                 temporary.write_bytes(pack)

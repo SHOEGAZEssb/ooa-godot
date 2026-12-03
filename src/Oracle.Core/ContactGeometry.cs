@@ -10,6 +10,21 @@ internal static class ContactGeometry
     internal static bool OverlapsHeight(int actorHeight, int otherHeight)
         => unchecked((byte)(actorHeight - otherHeight + 7)) < 14;
 
+    /// <summary>Separate a ground actor along the lesser overlap; native ties separate horizontally.</summary>
+    internal static WalkingPosition Separate(WalkingPosition solid, WalkingPosition mover, int radiusY, int radiusX)
+    {
+        if (!Overlaps(solid, mover, radiusY, radiusX))
+            return mover;
+        var (x, y) = (solid.X >> 8, solid.Y >> 8);
+        var (dx, dy) = ((mover.X >> 8) - x, (mover.Y >> 8) - y);
+        var overlapX = radiusX - Math.Abs(dx);
+        var overlapY = radiusY - Math.Abs(dy);
+        // Only the integer component is corrected.
+        return overlapY < overlapX
+            ? mover with { Y = (ushort)(((y + (dy > 0 ? radiusY : -radiusY)) << 8) | (mover.Y & 255)) }
+            : mover with { X = (ushort)(((x + (dx > 0 ? radiusX : -radiusX)) << 8) | (mover.X & 255)) };
+    }
+
     internal static byte AngleToward(WalkingPosition position, WalkingPosition target, ReadOnlySpan<byte> table)
     {
         var y = (target.Y >> 8) - (position.Y >> 8);

@@ -6,8 +6,10 @@ namespace Oracle.Desktop;
 internal sealed class TileWarpReplay(byte[] frames)
 {
     internal const int Frames = 269;
+    internal const int FirstDestination = 239;
     private const int RecordSize = 12;
     private int _sample;
+    internal bool AtFirstDestination => _sample >= FirstDestination;
     internal bool Complete => _sample == Frames;
     internal DPad Input => Complete ? DPad.None : (DPad)frames[_sample * RecordSize];
 

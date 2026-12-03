@@ -664,3 +664,19 @@ its immediate source handoff, the native landing and facing, and the
 return after leaving the suppressed doorway. It verifies both logical
 warp modes, including the return's fade request, but excludes hardware
 fades and story actors from the movement-only sequence.
+
+
+### Ordinary NPC conversations and solid actors
+
+The present Tree and saved Sprout share the ordinary A-button probe:
+test a point ten pixels ahead of Link against the native strict-radius
+rectangle. The Sprout's source object supplies her position, and the
+saved branch of her original script supplies the radii and conversation.
+The native fixture verifies the probe in all four directions and matches
+the actual walking approach, two rejected presses, and repeat conversation.
+
+NPCs and moving blocks both resolve solid actor contact along the lesser
+pixel overlap without changing fractional coordinates. NPC art and text
+are native captures; ordinary modal dialogue still uses the shared native
+textbox. The past preview deliberately configures the saved dialogue
+state. It does not simulate the earlier Moblin rescue or open the story gate.

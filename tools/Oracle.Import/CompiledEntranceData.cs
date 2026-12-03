@@ -63,6 +63,16 @@ internal static class CompiledEntranceData
                 new(1, treeStair[1], pastTree[1], 4, dungeonStair[0], dungeonStair[1], facingOnStair[1]),
             };
 
+            // The saved Sprout enters the ordinary animation/radii/dialogue script
+            // after the rescue predicate has already been satisfied.
+            var pastTreeObjects = rom.AsSpan(0x49f89, 10);
+            var savedSproutScript = rom.AsSpan(0x337d1, 11);
+            if (!pastTreeObjects.SequenceEqual(new byte[] { 0xf2, 0x88, 0, 0x28, 0x50, 0x6b, 0x15, 0x40, 0x84, 0xff }) ||
+                !savedSproutScript.SequenceEqual(new byte[] { 0x8f, 0, 0x8d, 8, 8, 0x9b, 0x9e, 0x98, 0xd5, 0x77, 0xd7 }))
+                throw new InvalidDataException("Ages: unexpected saved Sprout NPC placement or script.");
+            var savedSprout = new NpcTalkPlacement(1, pastTree[0], pastTreeObjects[3], pastTreeObjects[4],
+                savedSproutScript[3], savedSproutScript[4], (ushort)(0x0500 | savedSproutScript[8]));
+
             // The dungeon00Layout column (pinned $01:4fce) admits the
             // four rooms of the rescued route, sharing one tileset.
             var roadAssignment = Assigned(4, MakuWalk.PathRoom);
@@ -252,7 +262,7 @@ internal static class CompiledEntranceData
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests, keyDoorTiles, [westStairs], positioned, [boneGate], [groundHeart], positionWarps);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, [new PressureRevealRule(8, button, chest)], chests, keyDoorTiles, [westStairs], positioned, [boneGate], [groundHeart], positionWarps, [savedSprout]);
         }
 
         // Seasons resolves the $ff seasonal pointer, except for the Temple lava override.

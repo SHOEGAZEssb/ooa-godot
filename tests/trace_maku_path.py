@@ -17,7 +17,7 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False, connected_reward=False, north_switch=False, stalfos=False, stalfos_sword=False, heart_piece=False, past_tree=False):
+def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False, connected_reward=False, north_switch=False, stalfos=False, stalfos_sword=False, heart_piece=False, past_tree=False, saved_sprout=False):
     past_gel_clear = past_gel_clear or chest_return is not None
     past_east = past_east or past_gel_sword or past_gel_clear
     past = past_doorway or past_interior or past_east
@@ -740,6 +740,10 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
 
         walk([0x10]*111 + [0x40]*126, True)
         handoff(7, 0x1d, 1, 0x38, 4, 1, 2, 0x52, "be583e28", False)
+        if saved_sprout:
+            snapshot = state_snapshot()
+            saved_sprout_route(pressure_proof)
+            restore(snapshot)
         # Keep the story actors out of this movement-only capture; the tile
         # warp and its suppression use the actual admitted room and collisions.
         walk([0]*3 + [0x40]*16 + [0x80]*8, True)
@@ -754,6 +758,52 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         temporary.write_bytes(b"ORPT\x01" + records)
         temporary.replace(target)
 
+
+    def saved_sprout_route(pressure_proof):
+        # The connected walking fixture already has the rescue flag set.
+        # Select the actual post-rescue state explicitly, not the rescue event.
+        write("wMakuTreeState", 1)
+        # An empty A slot isolates NPC admission from missed-press sword swings.
+        write("wInventoryA", 0)
+        write("wInventoryB", 0)
+        write("wcc05", 3)
+        run("setObjectsEnabledTo2", "clearObjectsWithEnabled2", "initializeRoom")
+        write("wScrollMode", 1)
+
+        records = bytearray()
+        # First A is out of range; the second is in range but facing away.
+        # Only the final A may open the actual NPC script's textbox.
+        inputs = [0]*2 + [1] + [0x10]*40 + [0x40]*39 + [0x80] + [1] + [0x40] + [1]
+        for tick, key in enumerate(inputs, 1):
+            memory[0xffa3] = 0
+            write("hVBlankFunctionQueueTail", 0)
+            write("wKeysPressed", key)
+            write("wFrameCounter", tick & 255)
+            run("updateSpecialObjects", "updateInteractions", "loadLinkAndCompanionAnimationFrame", "updateCamera", "func_60e9")
+            opened = bool(read("wTextIsActive"))
+            records.extend(bytes((key,)) + position() + camera() + bytes((memory[1, LINK+8], int(opened))))
+            if opened != (tick == len(inputs)):
+                raise RuntimeError(f"Native saved Sprout opens unexpectedly at update {tick}: {position().hex()}.")
+        if (read("wTextIndexH"), read("wTextIndexL")) != (9, 0xd5):
+            raise RuntimeError("The original saved Sprout selected the wrong conversation.")
+        # ORDG separately proves the original textbox close. Resume the
+        # producer with the text thread released and repeat the same A press.
+        write("wTextIsActive", 0)
+        for key in (0, 1):
+            write("wKeysPressed", key)
+            run("updateSpecialObjects", "updateInteractions")
+            opened = bool(read("wTextIsActive"))
+            records.extend(bytes((key,)) + position() + camera() + bytes((memory[1, LINK+8], int(opened))))
+            if opened != (key == 1) or (opened and read("wTextIndexL") != 0xd5):
+                raise RuntimeError("The original saved Sprout did not rearm the same conversation.")
+        digest = sha256(records).hexdigest()
+        if digest != "dbd3bf533e6ee1d7687d394575390b08b9e64ed8377f81fe6e720fc626a6faa0":
+            raise RuntimeError(f"Native saved Sprout approach changed: {digest}.")
+        print("Native saved Sprout approach and repeat:", len(records) // 9, digest)
+        target = pressure_proof.with_name("ages-saved-sprout-route.ornt")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(b"ORNT\x01" + records)
+        temporary.replace(target)
 
     def east_route():
         def walk_leg(steps, arrival, collision_type, object_table_size):
@@ -1194,7 +1244,10 @@ def main():
     parser.add_argument("--stalfos-sword", action="store_true", help="also trace connected Stalfos sword combat and the east exit")
     parser.add_argument("--heart-piece", action="store_true", help="trace the connected fixed treasure pickup after the Stalfos")
     parser.add_argument("--past-tree", action="store_true", help="trace the connected stair warp to the past Tree and back")
+    parser.add_argument("--saved-sprout", action="store_true", help="trace A-button approach to the already rescued Sprout")
     args = parser.parse_args()
+    if args.saved_sprout:
+        args.past_tree = True
     if args.past_tree:
         args.stalfos_sword = True
     if args.heart_piece:
@@ -1220,7 +1273,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs, args.connected_reward, args.north_switch, args.stalfos, args.stalfos_sword, args.heart_piece, args.past_tree)
+        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs, args.connected_reward, args.north_switch, args.stalfos, args.stalfos_sword, args.heart_piece, args.past_tree, args.saved_sprout)
 
 
 if __name__ == "__main__":

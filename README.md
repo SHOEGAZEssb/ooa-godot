@@ -240,8 +240,9 @@ When their smoke clears, the ordinary pushblock unlocks. Move it to
 open the east shutter and walk into the torch room at `$0407`.
 The torches are already lit. Cross the center stair and use the north
 steps to reach the past Maku Tree (`$0138`). Step off the landing before
-using the same doorway to return. The sprout's dialogue and rescue event
-are not yet implemented.
+using the same doorway to return. The saved-state preview lets Link
+talk to the Maku Sprout and repeat her original line. The rescue
+encounter and southern gate are not yet implemented.
 Before leaving `$0406`, take the optional Piece of Heart from the
 northwest alcove; its pickup, held pose, and native textbox are playable.
 Generate the room, Link, and textbox packs described above, plus the
@@ -299,6 +300,9 @@ python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracl
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-stalfos-east
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --past-tree
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-past-tree
+python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --saved-sprout-only
+python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --saved-sprout
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-saved-sprout
 python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --heart-piece-only
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --heart-piece
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-heart-piece

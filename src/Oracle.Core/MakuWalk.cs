@@ -19,7 +19,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     BodyContact? stalfosContact = null, Func<byte, BlockGatePlacement?>? blockGates = null,
     Func<byte, byte, GroundTreasurePlacement?>? groundTreasures = null,
     IReadOnlyDictionary<byte, RoomTerrain>? dungeonTerrain = null, RoomTerrain? treeTerrain = null,
-    Func<byte, byte, IEnumerable<TileWarpPlacement>>? tileWarps = null)
+    Func<byte, byte, IEnumerable<TileWarpPlacement>>? tileWarps = null,
+    Func<byte, byte, IEnumerable<NpcTalkPlacement>>? roomNpcs = null)
 {
     public const byte TreeRoom = 0x38;
     public const byte TownRoom = 0x48;
@@ -364,6 +365,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             terrain?.At(RoomTerrain.TileAt(edge.Position)) == LinkTerrain.Stairs;
         if (walkable)
             Position = edge.Position;
+        if (roomNpcs is not null)
+            foreach (var npc in roomNpcs(RoomGroup, Room))
+                Position = ContactGeometry.Separate(npc.Position, Position, npc.RadiusY + 6, npc.RadiusX + 6);
 
         // A position warp can trigger even when no direction is held.
         ClearWarpSuppression();

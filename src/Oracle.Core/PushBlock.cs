@@ -84,7 +84,7 @@ internal sealed class PushBlock(BlockPushRule rule, RoomTileState room, RoomTerr
         }
 
         ++_slid;
-        var separated = SeparateLink(moved, AtStep(_slid));
+        var separated = ContactGeometry.Separate(AtStep(_slid), moved, ActorSeparation, ActorSeparation);
         if (Settled)
         {
             var destination = rule.DestinationFor(_travel);
@@ -114,21 +114,4 @@ internal sealed class PushBlock(BlockPushRule rule, RoomTileState room, RoomTerr
         return new((ushort)x, (ushort)y);
     }
 
-    private static WalkingPosition SeparateLink(WalkingPosition link, WalkingPosition block)
-    {
-        var x = block.X >> 8;
-        var y = block.Y >> 8;
-        var dx = (link.X >> 8) - x;
-        var dy = (link.Y >> 8) - y;
-        var overlapX = ActorSeparation - Math.Abs(dx);
-        var overlapY = ActorSeparation - Math.Abs(dy);
-        if (overlapX <= 0 || overlapY <= 0)
-            return link;
-
-        // Push along the lesser overlap. Native collision writes only the
-        // integer coordinate, preserving the player's fractional byte.
-        return overlapY < overlapX
-            ? link with { Y = (ushort)(((y + (dy > 0 ? ActorSeparation : -ActorSeparation)) << 8) | (link.Y & 255)) }
-            : link with { X = (ushort)(((x + (dx > 0 ? ActorSeparation : -ActorSeparation)) << 8) | (link.X & 255)) };
-    }
 }

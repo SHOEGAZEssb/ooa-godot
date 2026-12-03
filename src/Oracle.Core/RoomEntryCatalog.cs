@@ -7,7 +7,7 @@ namespace Oracle.Core;
 public sealed class RoomEntryCatalog
 {
     private static readonly byte[] Magic = "ORAD"u8.ToArray();
-    private const byte Version = 20;
+    private const byte Version = 21;
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
@@ -27,12 +27,13 @@ public sealed class RoomEntryCatalog
     private readonly Dictionary<byte, BlockGatePlacement> _blockGates;
     private readonly Dictionary<ushort, GroundTreasurePlacement> _groundTreasures;
     private readonly TileWarpPlacement[] _tileWarps;
+    private readonly NpcTalkPlacement[] _npcTalk;
 
     public RoomEntryCatalog(Game game, ReadOnlySpan<byte> offsets, IEnumerable<TilesetFields> choices,
         ReadOnlySpan<byte> makuFloors = default, IEnumerable<BlockShutterRule>? blockShutters = null,
         IEnumerable<RandomEnemyRule>? randomEnemies = null, IEnumerable<FloorBlockTile>? floorBlockTiles = null, ReadOnlySpan<byte> blockedDungeonSpawnTiles = default,
         IEnumerable<ShutterPlacement>? enemyShutters = null, IReadOnlyDictionary<byte, ulong>? dropProbabilities = null,
-        IEnumerable<PressureRevealRule>? pressureReveals = null, IReadOnlyDictionary<ushort, ChestPlacement>? chests = null, IEnumerable<DungeonDoorTile>? keyDoorTiles = null, IEnumerable<StairPuzzleSetup>? stairPuzzles = null, IEnumerable<PositionedEnemyPlacement>? positionedEnemies = null, IEnumerable<BlockGatePlacement>? blockGates = null, IEnumerable<GroundTreasurePlacement>? groundTreasures = null, IEnumerable<TileWarpPlacement>? tileWarps = null)
+        IEnumerable<PressureRevealRule>? pressureReveals = null, IReadOnlyDictionary<ushort, ChestPlacement>? chests = null, IEnumerable<DungeonDoorTile>? keyDoorTiles = null, IEnumerable<StairPuzzleSetup>? stairPuzzles = null, IEnumerable<PositionedEnemyPlacement>? positionedEnemies = null, IEnumerable<BlockGatePlacement>? blockGates = null, IEnumerable<GroundTreasurePlacement>? groundTreasures = null, IEnumerable<TileWarpPlacement>? tileWarps = null, IEnumerable<NpcTalkPlacement>? npcTalk = null)
     {
         Game = game;
         var (offsetCount, choiceCount) = Shape(game);
@@ -51,6 +52,7 @@ public sealed class RoomEntryCatalog
         var doors = (keyDoorTiles ?? []).ToArray();
         _keyDoorTiles = doors.Where(tile => !tile.OpensOnEntry).ToDictionary(tile => tile.Closed);
         _entryShutterTiles = doors.Where(tile => tile.OpensOnEntry).ToDictionary(tile => tile.Closed);
+        _npcTalk = npcTalk?.ToArray() ?? [];
         _tileWarps = tileWarps?.ToArray() ?? [];
         _groundTreasures = (groundTreasures ?? []).ToDictionary(row => (ushort)((row.Group << 8) | row.Room));
         _blockGates = (blockGates ?? []).ToDictionary(gate => gate.Room);
@@ -111,6 +113,9 @@ public sealed class RoomEntryCatalog
                 if (_keyDoorTiles.TryGetValue(layout.TileAt(x, y), out var tile))
                     yield return new SmallKeyDoorPlacement(checked((byte)(y * layout.Stride + x)), tile);
     }
+
+    public IEnumerable<NpcTalkPlacement> NpcTalkIn(byte group, byte room)
+        => _npcTalk.Where(npc => npc.Group == group && npc.Room == room);
 
     public IEnumerable<TileWarpPlacement> TileWarpsIn(byte group, byte room)
         => _tileWarps.Where(row => row.SourceGroup == group && row.SourceRoom == room);
@@ -360,6 +365,12 @@ public sealed class RoomEntryCatalog
         foreach (var warp in _tileWarps)
             writer.Write(new byte[] { warp.SourceGroup, warp.SourceRoom, warp.SourceTile,
                 warp.DestinationGroup, warp.DestinationRoom, warp.DestinationTile, warp.ArrivalFacing });
+        writer.Write(checked((byte)_npcTalk.Length));
+        foreach (var npc in _npcTalk)
+        {
+            writer.Write(new byte[] { npc.Group, npc.Room, npc.Y, npc.X, npc.RadiusY, npc.RadiusX });
+            writer.Write(npc.Text);
+        }
     }
 
     public static RoomEntryCatalog Read(Stream source, Game expectedGame)
@@ -546,10 +557,22 @@ public sealed class RoomEntryCatalog
                 throw new InvalidDataException("Invalid position warp record.");
             tileWarps[index] = new(row[0], row[1], row[2], row[3], row[4], row[5], row[6]);
         }
+        var npcCount = source.ReadByte();
+        if (npcCount < 0)
+            throw new InvalidDataException("Missing ordinary NPC placements.");
+        var npcTalk = new NpcTalkPlacement[npcCount];
+        for (var index = 0; index < npcCount; index++)
+        {
+            var row = reader.ReadBytes(8);
+            if (row.Length != 8 || row[0] > 4 || row[2] >= 176 || row[3] >= 240 || row[4] is 0 or > 16 || row[5] is 0 or > 16)
+                throw new InvalidDataException("Invalid ordinary NPC placement.");
+            npcTalk[index] = new(row[0], row[1], row[2], row[3], row[4], row[5],
+                BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(6)));
+        }
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
 
-        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities, reveals, chests, keyDoorTiles, stairPuzzles, positioned, blockGates, groundTreasures, tileWarps);
+        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, enemies, floorBlocks, blocked, enemyShutters, probabilities, reveals, chests, keyDoorTiles, stairPuzzles, positioned, blockGates, groundTreasures, tileWarps, npcTalk);
     }
 
     private void RequireGame(Game expected)
