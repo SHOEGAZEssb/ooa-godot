@@ -534,23 +534,30 @@ internal static class OpeningStoryChecks
             for (var tick = 0; tick < 2000 && walk.PresentationText is not null; tick++)
                 walk.Tick(DPad.None, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
             var scrolls = new HashSet<int>();
+            var approachAudio = new List<byte>();
             for (var tick = 0; tick < 700; tick++)
             {
                 walk.Tick(DPad.None);
+                approachAudio.AddRange(walk.Audio.Effects.Where(command => command != 0x55));
                 if (walk.PanoramaFrame is { ShowIllustration: true, White: 0 } view)
                     scrolls.Add(view.X);
             }
             Check(scrolls.SetEquals(Enumerable.Range(0, 41)),
                 "the same stage host exposes all native Ages singing views without using room code");
             for (var tick = 0; tick < 140 && walk.PresentationText is null; tick++)
+            {
                 walk.Tick(DPad.Right);
+                approachAudio.AddRange(walk.Audio.Effects.Where(command => command != 0x55));
+            }
+            Check(approachAudio.SequenceEqual(new byte[] { 0x53 }), "the original post-song jump sounds once before the first dialogue");
             var positions = walk.PresentationActors.ToDictionary(actor => actor.Actor.Anchor);
             Check(walk.PresentationTextId == 0x2a00 && walk.ControlsLocked &&
                   walk.Position == new WalkingPosition(0x7800, 0x3000) &&
                   (positions[StageActor.Follower].Position.X >> 8, positions[StageActor.Follower].Position.Y >> 8) == (56, 104),
                 $"the shared motion host takes Link and Impa from the picture into the native dialogue: {walk.Position}.");
             var beat = song.Beats[0];
-            Check(beat.Duration == 101, "the native post-song actor cue has exactly 101 updates");
+            Check(beat.Duration == 101 && beat.Sounds.SequenceEqual(new[] { new RoomPresentation.StageSound(48, 0x53) }),
+                "the native 101-update post-song motion sounds its jump at update 48");
             using var track = new MemoryStream(808);
             using var data = new BinaryWriter(track);
             for (var age = 0; age < beat.Duration; age++)
@@ -914,17 +921,23 @@ internal static class OpeningStoryChecks
             foreach (var cell in new[] { 0x65, 0x75, 0x07, 0x08, 0x18, 0x78, 0x66, 0x67, 0x76, 0x77 })
                 Check(walk.ChangedTiles.ContainsKey(cell) && walk.Collisions[cell] == 0, $"original restored storm cell {cell:x2}");
 
+            var scatter = new (int Age, byte Command)[] { (1, 0xd2), (10, 0x73), (14, 0x73), (54, 0xd3),
+                (118, 0xd3), (182, 0xd3), (246, 0xd3), (310, 0xd3), (374, 0xd3), (438, 0xd3), (502, 0xd3), (566, 0xd3) };
             void AdvanceTheScene(ushort line, int expectedDelay, WalkingPosition player, WalkingPosition tornado, bool dinVisible)
             {
                 for (var tick = 0; tick < 2000 && walk.PresentationText is not null; tick++)
                     walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
                 Check(walk.PresentationText is null, "native text closes before the next scene motion");
                 var start = walk.Frame;
+                var sounds = new List<(int Age, byte Command)>();
                 while (walk.Frame - start <= expectedDelay + 8 && walk.PresentationText is null)
                 {
                     walk.Tick(DPad.Right);
                     Check(walk.ControlsLocked, "the native staged movement cannot be interrupted");
+                    sounds.AddRange(walk.Audio.Effects.Select(command => (walk.Frame - start - 1, command)));
                 }
+                Check(sounds.SequenceEqual(line == 0x0c09 ? scatter : new (int, byte)[] { (31, 0xd3), (95, 0xd3) }),
+                    $"native camp scene sound timing before {line:x4}: {string.Join(",", sounds)}");
 
                 var actors = walk.PresentationActors.ToDictionary(actor => actor.Actor.Anchor);
                 var playerPose = actors[StageActor.Player];
@@ -944,17 +957,24 @@ internal static class OpeningStoryChecks
                 walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
             Check(walk.PresentationText is null, "Din's last camp dialogue gates the castle cut");
             var departure = walk.Frame;
+            var departureAudio = new List<(int Age, byte Command)>();
             var backdropUpdates = new int[backdrops.Length];
             while (walk.Frame - departure < 1020 && walk.PresentationText is null)
             {
                 walk.Tick(DPad.Right);
                 Check(walk.ControlsLocked, "the native change of stage does not restore gameplay");
+                var age = walk.Frame - departure - 1;
+                if (age < presentation.Beats[7].Duration)
+                    departureAudio.AddRange(walk.Audio.Effects.Select(command => (age, command)));
                 if (walk.StageBackdropFrame is not { } shown || walk.PresentationText is not null)
                     continue;
                 var index = Array.IndexOf(backdrops, shown.Artwork);
                 Check(index >= 0 && shown.Cue == shown.Artwork.At(backdropUpdates[index]++),
                     "the stage interpreter advances source camera and palette at every update");
             }
+            Check(departureAudio.SequenceEqual(new (int, byte)[] { (30, 0x53), (48, 0xd3),
+                (112, 0xd3), (176, 0xd3), (240, 0xd3) }),
+                $"native camp scene sound timing before the castle: {string.Join(",", departureAudio)}");
             var inside = walk.PresentationActors.ToDictionary(actor => actor.Actor.Anchor);
             Check(walk.PresentationTextId == 0x1e00 && backdropUpdates.SequenceEqual(new[] { 417, 195, 0, 0, 0, 0, 0, 0, 0, 0 }) &&
                   walk.Frame - departure == 998 && walk.StageBackdropFrame is { Cue: { ScrollX: 48, ScrollY: 16 } } &&

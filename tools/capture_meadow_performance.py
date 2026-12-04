@@ -13,10 +13,11 @@ from capture_meadow_cutaways import capture_cutaways
 from capture_stage_background import pack_backdrop
 from native_lookup import NativeLookup, PINS
 from capture_scene_motion import KEEP_ANIMATION, frame_at, move_clip, sprite_pixels, timed_clip
-from native_startup import NativeStartup
+from capture_selector_audio import NativeAudioCapture
+from capture_stage_audio import StageAudioTrace, pack_stage_audio
 
 
-def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags):
+def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags, approach_audio):
     # Object $5d/00's approach gate, its last dialogue script, and the
     # panorama handler's original hold/skip length and scroll divider.
     bear = rom[0x26de6:0x26e01]
@@ -70,16 +71,23 @@ def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags)
     sections += bytes((1, bear[8], 0, 0x100 - bear[8], bear[14]))
     # Native cutscene 6 queues its transition cue at update 1, before the illustration is loaded.
     cue = b"ORPS" + bytes((1, 0x55))
-    compiled = header + pixels + bytes((len(program),)) + b"".join(program) + sections + cue
+    compiled = header + pixels + bytes((len(program),)) + b"".join(program) + sections + cue + pack_stage_audio(approach_audio)
     return b"ORCP\x08\x01" + zlib.compress(compiled, 9)
 
 
 
-def capture_approach(replay):
+def capture_approach(replay, *, include_audio=False):
     poses, paths = [[], []], [[], []]
+    audio = None
 
     def observe(native, ram):
-        if ram[0x2ef] != 6 or ram[0xc03] != 4 or ram[0xba0]:
+        nonlocal audio
+        active = ram[0x2ef] == 6 and ram[0xc03] == 4 and not ram[0xba0]
+        if include_audio:
+            if audio is None:
+                audio = StageAudioTrace(native, "ages")
+            audio.frame(ram, 0 if active else None, len(paths[0]))
+        if not active:
             return
         impa, = (i for i in range(0x1240, 0x1f41, 0x100) if ram[i] and ram[i + 1:i + 3] == b"\x31\x00")
         parts = native.state_sections("hram", "vram", "objp")
@@ -113,7 +121,12 @@ def capture_approach(replay):
     print(f"Ages: 101 post-song actor updates, SHA-256={hashlib.sha256(motion).hexdigest()}.")
     actors = [move_clip(timed_clip(anchor, x, y, poses[role]), paths[role])
               for role, (anchor, x, y) in enumerate(((0xffff, 96, 56), (0xfffd, 80, 56)))]
-    return panorama, actors
+    cues = audio.cues if audio else []
+    if include_audio:
+        if cues != [(0, 48, 0x53)]:
+            raise ValueError("The original post-song jump cue changed.")
+        print(f"Ages: original post-song sound cues {cues}.")
+    return panorama, actors, cues
 
 
 if __name__ == "__main__":
@@ -126,8 +139,8 @@ if __name__ == "__main__":
     if hashlib.md5(rom, usedforsecurity=False).hexdigest() != PINS["ages"]:
         raise ValueError("The ROM does not match the pinned Ages build.")
     args.assets.mkdir(parents=True, exist_ok=True)
-    with NativeStartup(args.gambatte, args.rom) as replay:
-        panorama, actors = capture_approach(replay)
+    with NativeAudioCapture(args.gambatte, args.rom) as replay:
+        panorama, actors, approach_audio = capture_approach(replay, include_audio=True)
         conflict = capture_conflict(replay)
         cuts, stage_casts = capture_cutaways(replay)
         end, room_flags = capture_ages_conclusion(replay)
@@ -135,6 +148,6 @@ if __name__ == "__main__":
     for line, y in texts:
         store_dialogue("ages", args.rom, args.assets, f"ages-text-{line:04x}", line, y)
     conclusion = [(cast, None) for cast in stage_casts] + [(cast, line) for _, cast, line, _ in end]
-    store(args.assets, "ages.orcp", compile_performance(rom, panorama, actors, conflict, conclusion, room_flags))
+    store(args.assets, "ages.orcp", compile_performance(rom, panorama, actors, conflict, conclusion, room_flags, approach_audio))
     for index, cut in enumerate([*cuts, *(cut for cut, _, _, _ in end)]):
         store(args.assets, f"ages-stage-0039-{index:02x}.orsb", pack_backdrop(*cut))

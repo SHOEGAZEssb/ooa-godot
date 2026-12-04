@@ -1,0 +1,33 @@
+"""Read native scene effects on the same updates as motion and palettes."""
+import struct
+
+from capture_selector_audio import QUEUE_TAIL
+
+FIRST_EFFECT = 0x4c
+CONTROL = 0xf0
+TEXT_EFFECTS = (0x66, 0x89)
+
+
+class StageAudioTrace:
+    def __init__(self, replay, game):
+        self.hram = replay.audio_ram[0xff80]
+        self.index = QUEUE_TAIL[game] - 0x180
+        self.previous = None
+        self.cues = []
+
+    def frame(self, ram, beat=None, age=0):
+        tail = self.hram[self.index]
+        prior, self.previous = self.previous, tail
+        if prior is None:
+            return
+        if not (0xa0 <= prior <= 0xaf and 0xa0 <= tail <= 0xaf):
+            raise ValueError("The native scene audio queue left its ring buffer.")
+        while prior != tail:
+            command = ram[prior]
+            if beat is not None and FIRST_EFFECT <= command < CONTROL and command not in TEXT_EFFECTS:
+                self.cues.append((beat, age, command))
+            prior = (prior + 1) & 0xaf
+
+
+def pack_stage_audio(cues):
+    return b"ORSA" + struct.pack("<H", len(cues)) + b"".join(struct.pack("<BHB", *cue) for cue in cues)

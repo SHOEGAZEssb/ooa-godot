@@ -13,12 +13,14 @@ from capture_onox_backdrops import record_crystal_reveal, record_gems, record_in
 from capture_temple_collapse import record_temple_collapse
 from capture_opening_conclusion import INTRO_DONE, capture_seasons_conclusion
 from native_lookup import NativeLookup, PINS
-from native_startup import NativeStartup
+from capture_selector_audio import NativeAudioCapture
+from capture_stage_audio import StageAudioTrace, pack_stage_audio
 from trace_camp_conversations import at_gate
 
 WAIT, TEXT, END, APPLY_ROOM, TRIGGER, PLAY = 2, 3, 4, 15, 16, 19
 PLACE, FACE, LIGHTNING, PALETTE, POSE, ANIMATE, FADE, ENTER = range(13, 21)
 ROOM_FLAGS, STORY_FLAG, SEASON = 6, 10, 22
+SCATTER_START_BEAT = 5
 
 
 def actor_clip(native, address, anchor, x, y, animation, player=False, advance=True):
@@ -120,18 +122,21 @@ def capture_storm_tiles(replay):
     raise RuntimeError("The original camp did not apply its storm tile changes.")
 
 
-def capture_scatter(replay):
+def capture_scatter(replay, *, include_audio=False):
     # Each beat begins after a native text box closes. Retain the native actors'
     # fractional coordinates and visible OAM, but not a frame of the room itself.
     phases = {8: 0, 9: 0, 11: 1, 13: 2, 14: 2, 15: 2}
     rows = [[[] for _ in range(9)] for _ in range(3)]
     frames = {6: [], 7: [], 8: []}
     prior = [(0, 0, False)] * 9
+    audio = StageAudioTrace(replay, "seasons") if include_audio else None
     for tick in range(4000):
         ram = replay.memory()
         if ram[0x2ef] == 7:
             break
         phase = phases.get(ram[0xc03]) if ram[0x2ef] == 6 else None
+        if audio is not None:
+            audio.frame(ram, phase, len(rows[phase][8]) if phase is not None else 0)
         if phase is not None:
             slots = {ram[i + 2]: i for i in range(0x1240, 0x1f41, 0x100) if ram[i] and ram[i + 1] == 0x4e}
             slots[8] = 0x1000
@@ -183,7 +188,10 @@ def capture_scatter(replay):
         motion = b"".join(struct.pack("<HHBHHB", *link[:3], *wind[:3])
                           for link, wind in zip(stage[8], stage[7]))
         print(f"Native stage motion {number + 1} SHA-256: {hashlib.sha256(motion).hexdigest()}")
-    return rows, frames
+    cues = audio.cues if audio else []
+    if include_audio:
+        print(f"Seasons: original scatter sounds {cues}.")
+    return rows, frames, cues
 
 
 def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets, held_actors, scatter, backdrop_casts, resumption):
@@ -223,7 +231,9 @@ def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets,
     tracks = [(first, dancing_link, dancing_din), (second, dancing_link, dancing_din),
               (still, still_link, still_din), (again, dancing_link, dancing_din), (1, *held_actors)]
     tracks = [(duration, *(move_clip(clip) for clip in clips)) for duration, *clips in tracks]
-    scatter_rows, native_poses = scatter
+    scatter_rows, native_poses, scatter_audio = scatter
+    assert len(tracks) == SCATTER_START_BEAT
+    audio = pack_stage_audio([(SCATTER_START_BEAT + beat, age, command) for beat, age, command in scatter_audio])
     actors = [*crowd, timed_clip(din_anchor, dx, dy, native_poses[6]),
               timed_clip(0xfffe, 24, 112, native_poses[7]), timed_clip(0xffff, lx, ly, native_poses[8])]
     sizes = {6: 32, 7: 48}
@@ -302,7 +312,7 @@ def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets,
         store_dialogue("seasons", rom, assets, f"seasons-text-{line:04x}", line, y)
     # The scene includes the native room-to-cutscene prelude (11 updates) before cutscene 6 queues its cue.
     cue = b"ORPS" + bytes((12, 0x55))
-    store(assets, "seasons.orcp", b"ORCP\x06\x02" + zlib.compress(header + pixels + content + cue, 9))
+    store(assets, "seasons.orcp", b"ORCP\x06\x02" + zlib.compress(header + pixels + content + cue + audio, 9))
 
 
 if __name__ == "__main__":
@@ -312,10 +322,10 @@ if __name__ == "__main__":
     parser.add_argument("--gambatte", type=Path, required=True)
     args = parser.parse_args()
     args.assets.mkdir(parents=True, exist_ok=True)
-    with NativeStartup(args.gambatte, args.rom) as replay:
+    with NativeAudioCapture(args.gambatte, args.rom) as replay:
         panorama = capture_dance(replay)
         storm_tiles, palettes, phase_offsets, held_actors = capture_storm_tiles(replay)
-        scatter = capture_scatter(replay)
+        scatter = capture_scatter(replay, include_audio=True)
         backdrops, actors_inside = record_intro(replay)
         gems, actors_gems = record_gems(replay)
         reveal, actors_reveal = record_crystal_reveal(replay)

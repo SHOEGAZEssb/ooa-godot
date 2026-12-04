@@ -211,6 +211,9 @@ public sealed partial class LogicalRoomWalk
             _stageAge++;
         else
             return true;
+        foreach (var cue in presentation.Beats[beat].Sounds)
+            if (cue.Age == _stageAge)
+                Audio.Submit(cue.Command);
         return false;
     }
 

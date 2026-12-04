@@ -69,7 +69,7 @@ public sealed class RoomPresentation
             var colors = version >= 8 && data.ReadBoolean() ? new ushort[duration] : [];
             for (var age = 0; age < colors.Length; age++)
                 colors[age] = data.ReadUInt16();
-            Beats[i] = new(duration, actors, colors);
+            Beats[i] = new(duration, actors, colors, []);
         }
         Strikes = new SceneStrike[data.ReadByte()];
         for (var i = 0; i < Strikes.Length; i++)
@@ -124,8 +124,39 @@ public sealed class RoomPresentation
                 throw new InvalidDataException("Invalid panorama sound cue.");
             trailer = data.BaseStream.ReadByte();
         }
+        else if (trailer != -1)
+            throw new InvalidDataException("Unexpected panorama payload.");
+
+        if (trailer == 'O' && data.ReadBytes(3).AsSpan().SequenceEqual("RSA"u8))
+        {
+            ReadStageSounds(data);
+            trailer = data.BaseStream.ReadByte();
+        }
         if (trailer != -1)
             throw new InvalidDataException("Unexpected stage payload.");
+    }
+
+    private void ReadStageSounds(BinaryReader data)
+    {
+        var count = data.ReadUInt16();
+        if (count > 2048)
+            throw new InvalidDataException("Too many stage audio cues.");
+        var sounds = Beats.Select(_ => new List<StageSound>()).ToArray();
+        var lastPosition = -1;
+        for (var index = 0; index < count; index++)
+        {
+            var beat = data.ReadByte();
+            var age = data.ReadUInt16();
+            var sound = data.ReadByte();
+            var position = beat << 16 | age;
+            if (position < lastPosition || beat >= Beats.Length || age >= Beats[beat].Duration ||
+                sound is < NativeSoundClip.FirstEffect or >= 0xf0)
+                throw new InvalidDataException("Invalid timed stage sound.");
+            sounds[beat].Add(new(age, sound));
+            lastPosition = position;
+        }
+        for (var beat = 0; beat < Beats.Length; beat++)
+            Beats[beat] = Beats[beat] with { Sounds = [.. sounds[beat]] };
     }
 
     public static RoomPresentation Read(Stream source, Game game)
@@ -143,7 +174,8 @@ public sealed class RoomPresentation
 
     public void CopyRgb(Span<byte> destination) => StartupClip.DecodeRgb565(_image, destination);
     internal readonly record struct StageTile(byte Cue, byte Cell, byte Metatile, byte Collision);
-    internal sealed record StageBeat(ushort Duration, StageActor[] Actors, ushort[] PaletteTrack);
+    internal readonly record struct StageSound(ushort Age, byte Command);
+    internal sealed record StageBeat(ushort Duration, StageActor[] Actors, ushort[] PaletteTrack, StageSound[] Sounds);
 }
 
 public readonly record struct PanoramaFrame(bool ShowIllustration, int X, float White);
