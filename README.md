@@ -26,7 +26,9 @@ any game-exclusive behavior or remaining coverage gaps.
 
 ## Build and run
 
-Install .NET 8 and Godot 4.7.1 **.NET**. Use a separate checkout of
+Install the [.NET 10 SDK (LTS)](https://dotnet.microsoft.com/download/dotnet/10.0)
+and Godot 4.7.1 **.NET**. Confirm that `dotnet --list-sdks` shows a 10.0 SDK.
+Use a separate checkout of
 [oracles-disasm](https://github.com/stewmath/oracles-disasm) at
 `842c5649b63f5b6fae8ffd55f80f45f86e9c10e7`.
 
