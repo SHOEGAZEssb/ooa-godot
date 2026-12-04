@@ -189,8 +189,13 @@ public partial class LogicalRoomWalkPreview : Node2D
     }
 
     internal void EnableFloorSwitches(RoomObjectCatalog objects, byte mode)
-        => _walk.EnableFloorSwitches((room, tiles) => RoomFloorSwitches.Admit(tiles,
-            objects.Select(room.Address.Group, room.Address.Index, mode)));
+        => _walk.EnableFloorSwitches((room, tiles) =>
+        {
+            if (_admit(room.Address) is not { Layout: var layout })
+                return null;
+            return RoomFloorSwitches.Admit(tiles, objects.Select(room.Address.Group, room.Address.Index, mode),
+                tile => (tile & 15) < layout.Width && (tile >> 4) < layout.Height ? layout.TileAt(tile & 15, tile >> 4) : (byte)0x0c);
+        });
 
     internal void EnableImportedGroundTreasure(RoomObjectCatalog objects, byte mode, GroundTreasureArtwork artwork, NativeTextbox text)
     {

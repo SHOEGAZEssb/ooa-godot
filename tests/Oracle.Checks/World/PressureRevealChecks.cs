@@ -96,8 +96,7 @@ internal static class PressureRevealChecks
         bank.Observe(new(0x7800, 0x1800), grounded: true);
         bank.Observe(new(0x8800, 0x1800), grounded: true);
         Require(bank.ActiveTriggers == 3 && bank.PressedTiles.SequenceEqual(new byte[] { 0x17, 0x18 }), "The shared trigger byte lost one of its latched bits.");
-        Require(RoomFloorSwitches.Admit(mixedState, [original, extra with { Subtype = 0x81 }]) is null,
-            "An unsupported hold-down button leaked a partial trigger byte.");
+
     }
 
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();

@@ -464,7 +464,14 @@ OROB interaction $1e subtypes $04–$07 and apply the shared direction
 rules imported in ORES v2. Each visit admits latching floor-button parts
 once and supplies the same preceding-update trigger byte to shutters and
 reward scripts. Floor parts do not depend on a reward script, and their
-placements do not live in the stair recipe.
+placements do not live in the stair recipe. Hold-down button variants
+use the same dispatcher. They release on the first update after Link
+steps off, or 28 updates after a covering room metatile is removed.
+Airborne Link cannot press the button. The original pressed tile is
+restored after cover leaves without drawing it over the occupant.
+Native tests compare 114 part updates per ROM and exercise the real
+Ages `$0422` switch and door. Seasons' alternate actor contact and
+unimplemented movable-object producers are outside this slice.
 
 The block-stair binding uses the ordered OROB trigger and the ORSC
 script's persistent tile effect, so it does not duplicate the block

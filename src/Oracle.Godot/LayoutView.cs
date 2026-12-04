@@ -668,7 +668,8 @@ public partial class LayoutView : Node2D
                     initialStoryFlags: !playableRescue && !continuousRescue && roomNpc is { Placement.RequiredStoryFlag: not 0 } savedNpc
                         ? [savedNpc.Placement.RequiredStoryFlag] : null,
                     triggerGates: triggerGates,
-                    floorSwitches: pastObjects is null ? null : (index, tiles) => RoomFloorSwitches.Admit(tiles, pastObjects.Select(4, index)));
+                    floorSwitches: pastObjects is null ? null : (index, tiles) => roomLayouts.TryGetValue(index, out var layout)
+                        ? RoomFloorSwitches.Admit(tiles, pastObjects.Select(4, index), tile => layout.TileAt(tile & 15, tile >> 4)) : null);
                 if (playableRescue)
                     walk.StartAtTileArrival(catalog.TileWarpsIn(4, 7)
                         .Single(warp => warp.DestinationGroup == 1 && warp.DestinationRoom == MakuWalk.TreeRoom));
