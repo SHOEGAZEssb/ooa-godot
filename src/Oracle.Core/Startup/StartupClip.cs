@@ -64,6 +64,28 @@ public sealed class StartupClip : IDisposable
         DecodeRgb565(_pixels, rgb);
     }
 
+    /// <summary>Apply a hardware white fade to original five-bit palette components.</summary>
+    public void CopyWhiteFadeRgb(Span<byte> rgb, int offset)
+    {
+        if (offset == 0)
+        {
+            CopyRgb(rgb);
+            return;
+        }
+        if (rgb.Length != Width * Height * 3 || offset is < 0 or > 31)
+            throw new ArgumentException("Expected a complete RGB frame and a five-bit white offset.");
+        for (int i = 0, j = 0; i < _pixels.Length; i += 2, j += 3)
+        {
+            var value = _pixels[i] | _pixels[i + 1] << 8;
+            var r = Math.Min(31, (value >> 11) + offset);
+            var g = Math.Min(31, ((value >> 6) & 31) + offset) << 1;
+            var b = Math.Min(31, (value & 31) + offset);
+            rgb[j] = (byte)((r << 3) | (r >> 2));
+            rgb[j + 1] = (byte)((g << 2) | (g >> 4));
+            rgb[j + 2] = (byte)((b << 3) | (b >> 2));
+        }
+    }
+
     /// <summary>Decode original full or partial RGB565 scanlines for display.</summary>
     public static void DecodeRgb565(ReadOnlySpan<byte> pixels, Span<byte> rgb)
     {

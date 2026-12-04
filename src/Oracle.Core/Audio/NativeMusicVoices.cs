@@ -16,7 +16,7 @@ public sealed class NativeMusicVoices
     private NativeMusicVoices(Track[] tracks, int loopStart, int samples)
         => (Tracks, LoopStart, Samples) = (tracks, loopStart, samples);
 
-    /// <summary>Read a score whose four stems share a sample count and a looping section.</summary>
+    /// <summary>Read a score whose four stems share a sample count and optional loop.</summary>
     public static NativeMusicVoices Read(Stream input, Game game, byte command)
     {
         using var reader = new BinaryReader(input, System.Text.Encoding.UTF8, leaveOpen: true);
@@ -26,8 +26,8 @@ public sealed class NativeMusicVoices
             throw new InvalidDataException("This music voice pack does not match the requested game and command.");
         var loop = reader.ReadInt32();
         var samples = reader.ReadInt32();
-        if (loop < 0 || samples <= loop || samples > 180 * NativeSoundClip.SampleRate)
-            throw new InvalidDataException("Invalid looping music bounds.");
+        if (loop < -1 || samples <= 0 || samples <= loop || samples > 180 * NativeSoundClip.SampleRate)
+            throw new InvalidDataException("Invalid music playback bounds.");
 
         var tracks = new Track[Count];
         for (var voice = 0; voice < Count; voice++)
@@ -68,7 +68,7 @@ public sealed class NativeMusicVoices
         var notes = Tracks[voice].NoteStarts;
         if (now >= before)
             return HasNoteBetween(before, now);
-        return HasNoteBetween(before, Samples - 1) || HasNoteBetween(LoopStart - 1, now);
+        return LoopStart >= 0 && (HasNoteBetween(before, Samples - 1) || HasNoteBetween(LoopStart - 1, now));
 
         bool HasNoteBetween(int after, int through)
         {

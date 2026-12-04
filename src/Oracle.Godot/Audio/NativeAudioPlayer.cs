@@ -19,6 +19,7 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
     private readonly AudioStreamPlayer _effects = new() { Bus = EffectsBus, Stream = new AudioStreamPolyphonic { Polyphony = 8 } };
     private readonly List<(int Bus, AudioEffectCapture Capture, string Name)> _verification = [];
     private byte _volume = byte.MaxValue;
+    private float _masterGain = 1f;
     private int _revision = -1;
     private int _mixedMusicRevision = -1;
     private NativeMusicVoices? _score;
@@ -85,6 +86,16 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
     }
 
     internal void PlayCue(byte command) => PlayEffect(command, textbox: false);
+
+    internal void SetMasterGain(float gain)
+    {
+        _masterGain = gain;
+        ApplyMusicGain();
+        _effects.VolumeLinear = gain;
+    }
+
+    private void ApplyMusicGain() =>
+        _music.VolumeLinear = _masterGain * (_volume switch { 0 => 0f, 1 => .25f, 2 => .5f, _ => 1f });
 
     internal void PlayTextboxCommand(byte command)
     {
@@ -215,7 +226,7 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
         {
             _volume = state.MusicVolume;
             // Original amplitude steps. PCM gains cannot reproduce per-channel integer quantization.
-            _music.VolumeLinear = _volume switch { 0 => 0f, 1 => .25f, 2 => .5f, _ => 1f };
+            ApplyMusicGain();
             if (verify)
                 GD.Print($"ORACLE_GAMEPLAY_MUSIC_VOLUME {game} level={_volume}");
         }

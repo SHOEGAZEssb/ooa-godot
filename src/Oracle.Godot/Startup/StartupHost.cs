@@ -53,10 +53,14 @@ internal sealed partial class StartupHost : Node2D
     public override void _Ready() => Transition(() =>
     {
         var attract = new StartupAttractView { TextureFilter = TextureFilterEnum.Nearest };
+        using var titlePack = _tryOpen($"{_gameName}-title", "orav");
+        var titleAudio = titlePack is null ? null : new NativeAudioPlayer(_game, new RoomAudio(),
+            OpenEffect, _verifyAudio,
+            _ => _tryOpen($"{_gameName}-title", "orav"), fallback: OpenSelectorEffect);
         attract.Initialize(_game,
             stage => new StartupClip(_open($"{_gameName}-startup-{(byte)stage}", "orsv"), _game, stage),
             stage => StartupAttractView.LoadSound(_open($"{_gameName}-startup-{(byte)stage}", "wav")),
-            OpenTitleConfirm());
+            titleAudio is null ? OpenTitleConfirm() : null, titleAudio);
         attract.FileSelectRequested += () => OpenFiles(attract);
         AddChild(attract);
     });

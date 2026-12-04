@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using Oracle.Core;
 
@@ -29,6 +30,29 @@ internal static class StartupAttractChecks
                 }
                 Check(Convert.ToHexStringLower(digest.GetHashAndReset()) == hashes[index], $"{stage} frame trace");
             }
+            using var separated = File.OpenRead(Path.Combine(directory, $"{name}-title.orav"));
+            var score = NativeMusicVoices.Read(separated, game, 1);
+            var original = File.ReadAllBytes(Path.Combine(directory, $"{name}-startup-2.wav"));
+            Check(score.LoopStart == -1 && score.Tracks.All(track => !track.Clip.Loops) &&
+                !score.HasNoteSince(0, score.Samples - 1, 0), "title score does not loop into itself");
+            var originalSamples = (original.Length - 44) / 4;
+            Check(original.AsSpan(36, 4).SequenceEqual("data"u8) &&
+                score.Samples - originalSamples is > 4300 and < 4500,
+                "title score includes a tail for a late Start press");
+            // Compare well past the setup and up to the final, separately faded
+            // portion; the original WAV already has its automatic fade baked in.
+            var unaffectedSamples = originalSamples - 550 * StartupAttract.TitleAutoFadeUpdates;
+            var voices = score.Tracks.Select(track => track.Clip.Pcm).ToArray();
+            var peak = 0;
+            for (var index = 0; index < unaffectedSamples * 4; index += 2)
+            {
+                var sum = 0;
+                foreach (var voice in voices)
+                    sum += BinaryPrimitives.ReadInt16LittleEndian(voice.AsSpan(index, 2));
+                peak = Math.Max(peak, Math.Abs(sum - BinaryPrimitives.ReadInt16LittleEndian(original.AsSpan(44 + index, 2))));
+            }
+            Check(peak <= 2, "the four title voices reproduce the original unpressed soundtrack");
+
             var flow = new StartupAttract(stage => lengths[(byte)stage], titleInputUpdate: 9);
             for (var tick = 1; tick <= lengths.Sum(); tick++)
             {
@@ -53,8 +77,34 @@ internal static class StartupAttractChecks
             for (var update = 0; update < StartupAttract.FileMenuHandoffUpdates; update++)
             {
                 var levels = update switch { < 6 => 7, < 14 => 6, < 22 => 5, < 30 => 4, _ => 3 };
-                Check(StartupAttract.FileMenuFadeAt(update) == (Math.Min(31, update + 1), levels),
+                Check(StartupAttract.FileMenuFadeAt(update) == (Math.Min(31, update), levels),
                     $"native title transition at update {update}");
+            }
+
+            using var titleClip = new StartupClip(File.OpenRead(Path.Combine(directory, $"{name}-startup-2.orsv")), game, StartupStage.Title);
+            // The original reference pressed Start at update 5200 on a cold boot.
+            while (titleClip.Position < 5199 - lengths[0] - lengths[1])
+                titleClip.Advance();
+            using var fadeDigest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var faded = new byte[StartupClip.Width * StartupClip.Height * 3];
+            for (var update = 0; update < StartupAttract.FileMenuHandoffUpdates; update++)
+            {
+                titleClip.CopyWhiteFadeRgb(faded, StartupAttract.FileMenuFadeAt(update).White);
+                fadeDigest.AppendData(faded);
+            }
+            Check(Convert.ToHexStringLower(fadeDigest.GetHashAndReset()) == (game == Game.Ages
+                ? "b6e246676529c1d5bb8d910c2ab33ce3b029cc85ff39eefe1a3b01e08893f359"
+                : "10a26b8a3043e108a18078397908355aab3bc925920674ca6ccd7a59bfcf4de0"),
+                "all 37 manual title fade frames match the original");
+
+            foreach (var accepted in new[] { true, false })
+            {
+                var late = new StartupAttract(stage => lengths[(byte)stage], titleInputUpdate: 9);
+                var target = lengths.Sum() - StartupAttract.TitleAutoFadeUpdates - (accepted ? 1 : 0);
+                for (var tick = 0; tick < target; tick++)
+                    late.Tick(false);
+                late.Tick(true);
+                Check(late.FileSelectRequested == accepted, "last admissible Start versus automatic title fade");
             }
 
             void Check(bool success, string field)

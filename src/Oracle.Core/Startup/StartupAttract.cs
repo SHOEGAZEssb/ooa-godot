@@ -5,12 +5,13 @@ public sealed class StartupAttract(Func<StartupStage, int> length, int titleInpu
 {
     public const double UpdatesPerSecond = 4194304.0 / 70224.0;
     public const int FileMenuHandoffUpdates = 37;
+    public const int TitleAutoFadeUpdates = 32;
 
     public static (int White, int MasterLevel) FileMenuFadeAt(int update)
     {
         if (update is < 0 or >= FileMenuHandoffUpdates)
             throw new ArgumentOutOfRangeException(nameof(update));
-        return (Math.Min(31, update + 1), 7 - Math.Max(0, (update + 2) / 8));
+        return (Math.Min(31, update), 7 - Math.Max(0, (update + 2) / 8));
     }
 
     private bool _startPreviouslyHeld;
@@ -33,7 +34,7 @@ public sealed class StartupAttract(Func<StartupStage, int> length, int titleInpu
             return;
         }
 
-        if (pressed && Stage == StartupStage.Title && Frame >= titleInputUpdate && Frame < length(StartupStage.Title) - 32)
+        if (pressed && Stage == StartupStage.Title && Frame >= titleInputUpdate && Frame < length(StartupStage.Title) - TitleAutoFadeUpdates)
         {
             FileSelectRequested = true;
             return;

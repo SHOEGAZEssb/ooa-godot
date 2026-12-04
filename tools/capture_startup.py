@@ -6,7 +6,10 @@ import struct
 import wave
 import zlib
 
-from native_lookup import PINS
+from capture_music_voices import HARDWARE_VOICES, NoteStarts, encode_voices, reconstruction_error, route_voice
+from capture_world_audio import save, state_key
+from capture_selector_audio import NativeAudioCapture
+from native_lookup import NativeLookup, PINS
 from native_startup import NativeStartup
 
 # First intro update, first title update, first reset after the title attract timer.
@@ -52,6 +55,59 @@ class ClipCapture:
         print(f"{name}: {self.frames} frames, {len(self.audio) // 4} stereo samples, video sha256={self.video_hash.hexdigest()}")
 
 
+TITLE_AUTO_FADE_UPDATES = 32
+TITLE_AUDIO_TAIL_UPDATES = 8
+
+
+def title_audio(core, rom, game, notes=None):
+    _, title, reset = BOUNDARIES[game]
+    fade = reset - TITLE_AUTO_FADE_UPDATES
+    pcm = bytearray()
+    prefix_bytes = None
+    with NativeAudioCapture(core, rom) as native:
+        for tick in range(1, reset + TITLE_AUDIO_TAIL_UPDATES):
+            if tick == fade - 1:
+                # The stock title will fade automatically. Delay only the
+                # capture's idle timer so a late Start has unfaded score data.
+                ram = native.audio_ram[0xc000]
+                if (ram[0xbb3], ram[0xbb4], ram[0x2e7]) != (2, 0, 1):
+                    raise ValueError(f"{game}: unexpected native title timer state.")
+                ram[0xbb3] = 64
+            if tick == fade:
+                prefix_bytes = len(pcm)
+            native.tick()
+            if tick < title:
+                continue
+            if notes is not None and native.read(0xc2e7) == 1:
+                notes.observe(native, len(pcm) // 4, state_key(native))
+            pcm.extend(native.audio)
+    return bytes(pcm), prefix_bytes
+
+
+def capture_title_voices(core, rom, game, original, directory):
+    lookup = NativeLookup(game, rom, PINS[game])
+    reference, prefix = title_audio(core, rom, game)
+    if not 0 < prefix < len(original) < len(reference) or reference[:prefix] != original[:prefix]:
+        raise ValueError(f"{game}: title score with tail does not match the unaffected original.")
+    notes = NoteStarts(lookup)
+    observed, observed_prefix = title_audio(core, rom, game, notes)
+    if len(observed) != len(reference) or observed_prefix != prefix:
+        raise ValueError(f"{game}: title note trace lost its native alignment.")
+    voices = []
+    for mask in HARDWARE_VOICES:
+        with route_voice(lookup, mask) as routed:
+            isolated, isolated_prefix = title_audio(core, routed, game)
+            if isolated_prefix != prefix:
+                raise ValueError(f"{game}: title voice lost its native alignment.")
+            voices.append(isolated)
+    peak, rms = reconstruction_error(reference, voices)
+    if peak > 8 or rms > 2:
+        raise ValueError(f"{game}: title voices differ from the original mix (peak {peak}, RMS {rms:.2f}).")
+    game_id = 1 if game == "ages" else 2
+    save(directory / f"{game}-title.orav", encode_voices(game_id, 1, -1, len(reference) // 4, voices, notes.positions))
+    print(f"{game}: separated original title score, reconstruction peak {peak}, RMS {rms:.2f}.")
+
+
 def capture(game, core, rom, directory):
     if md5(rom.read_bytes(), usedforsecurity=False).hexdigest() != PINS[game]:
         raise ValueError(f"{game}: ROM does not match the pinned build.")
@@ -85,6 +141,7 @@ def capture(game, core, rom, directory):
     directory.mkdir(parents=True, exist_ok=True)
     for index, clip in enumerate(clips):
         clip.write(directory, game, index)
+    capture_title_voices(core, rom, game, clips[2].audio, directory)
 
 
 if __name__ == "__main__":

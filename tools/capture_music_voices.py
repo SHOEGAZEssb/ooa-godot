@@ -35,6 +35,10 @@ class NoteStarts:
             self.previous[voice] = (bank, cursor)
             if previous == self.previous[voice] or ram[0x6d + slot] == 0:
                 continue
+            # A newly allocated channel can point at the first ROM bank byte
+            # before its first timed command has been consumed.
+            if previous is None and cursor == 0x4000:
+                continue
             # The address is immediately after the timed command and its
             # duration. Raw-frequency mode consumes one extra pitch byte.
             raw_pitch = slot < 6 and ram[0x39 + slot] != 0
