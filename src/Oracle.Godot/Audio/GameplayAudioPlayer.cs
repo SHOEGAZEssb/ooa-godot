@@ -5,13 +5,14 @@ namespace Oracle.Desktop;
 
 /// <summary>Mixes the runtime's native audio commands without depending on individual rooms or items.</summary>
 internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Func<byte, Stream?> open, bool verify,
-    Func<byte, Stream?>? openVoices = null) : Node
+    Func<byte, Stream?>? openVoices = null, Func<byte, Stream?>? openEffectMix = null) : Node
 {
     private static readonly int[] HardwareEffectChannels = [2, 3, 5, 7];
     private static readonly StringName MusicBus = "GameplayMusic";
     private static readonly StringName EffectsBus = "GameplayEffects";
     private sealed record Playback(AudioStreamWav Stream, NativeSoundClip.Voice? Effect);
     private readonly Dictionary<byte, Playback?> _clips = [];
+    private readonly Dictionary<byte, Playback[]?> _effectMixes = [];
     private readonly Dictionary<byte, long> _activeEffectVoices = [];
     private readonly EffectVoices _nativeVoices = new();
     private readonly AudioStreamPlayer _music = new() { Bus = MusicBus };
@@ -87,9 +88,19 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
 
     private void PlayEffect(byte command, bool textbox)
     {
-        if (command >= 0xf0 || _effects.GetStreamPlayback() is not AudioStreamPlaybackPolyphonic voices ||
-            Find(command) is not { } clip)
+        if (command >= 0xf0 || _effects.GetStreamPlayback() is not AudioStreamPlaybackPolyphonic voices)
             return;
+        if (FindEffectMix(command) is { } tracks)
+        {
+            foreach (var track in tracks)
+                PlayVoice(command, textbox, voices, track);
+        }
+        else if (Find(command) is { } clip)
+            PlayVoice(command, textbox, voices, clip);
+    }
+
+    private void PlayVoice(byte command, bool textbox, AudioStreamPlaybackPolyphonic voices, Playback clip)
+    {
         var update = Engine.GetPhysicsFrames();
         var origin = textbox ? "TEXTBOX_SOUND" : "SOUND";
         long previous = -1;
@@ -126,6 +137,15 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
         {
             GD.Print($"ORACLE_GAMEPLAY_{origin} {game} command=${command:x2} voice={id} retrigger={replaced} channel={clip.Effect?.Channel}");
         }
+    }
+
+    private Playback[]? FindEffectMix(byte command)
+    {
+        if (_effectMixes.TryGetValue(command, out var cached))
+            return cached;
+        using var pack = openEffectMix?.Invoke(command);
+        return _effectMixes[command] = pack is null ? null : NativeEffectMix.Read(pack, game, command)
+            .Select(clip => new Playback(CreateStream(clip), clip.EffectVoice)).ToArray();
     }
 
     public override void _Process(double delta)

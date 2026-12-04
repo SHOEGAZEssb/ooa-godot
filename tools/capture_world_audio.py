@@ -7,7 +7,7 @@ from pathlib import Path
 import struct
 import zlib
 
-from capture_selector_audio import enqueue
+from capture_selector_audio import NativeAudioCapture, enqueue
 from native_lookup import NativeLookup, PINS
 from native_startup import NativeStartup
 
@@ -84,18 +84,29 @@ def capture_song(native, command, observe=None):
     raise RuntimeError(f"Native score did not repeat for song ${command:02x}.")
 
 
-def effect_voice(lookup, command):
+def effect_channels(lookup, command):
     bank, table = lookup.labels["soundPointers"]
     base = (bank - 1) * 0x4000
     pointer, = struct.unpack_from("<H", lookup.rom, base + table + command * 3 + 1)
     if not 0x4000 <= pointer <= 0x7ffc:
         raise ValueError(f"Native sound ${command:02x} points outside the sound table bank.")
-    tag = lookup.rom[base + pointer]
-    channel = tag & 15
+    address = base + pointer
+    channels = []
+    for _ in range(9):
+        tag = lookup.rom[address]
+        if tag == 0xff:
+            return channels
+        channels.append((tag & 15, (tag >> 4) + 1))
+        address += 3
+    raise ValueError(f"Native sound ${command:02x} has no channel table terminator.")
+
+
+def effect_voice(lookup, command):
+    channels = effect_channels(lookup, command)
     # A mixed PCM asset cannot be partially preempted. Leave effects with
     # multiple native channels unchanged until we can play separate voices.
-    if channel in EFFECT_CHANNELS and lookup.rom[base + pointer + 3] == 0xff:
-        return channel, (tag >> 4) + 1
+    if len(channels) == 1 and channels[0][0] in EFFECT_CHANNELS:
+        return channels[0]
     return None
 
 
@@ -165,21 +176,27 @@ def build(game, rom, core, directory, songs, effects):
         songs = gameplay_music_commands(game, table, cues)
         effects = set(effects) | {cue for cue in cues if 0x4c <= cue < 0xf0}
     lookup = NativeLookup(game, rom, PINS[game])
-    with NativeStartup(core, rom) as native:
-        checkpoint = silent_checkpoint(native, game)
-        for command in sorted(set(songs) | set(effects)):
-            if not native.core.retro_unserialize(checkpoint, len(checkpoint)):
-                raise RuntimeError("Could not reset the idle audio driver.")
-            enqueue(native, game, command)
-            voice = b""
-            if command < 0x4c:
-                loop, frames, pcm = capture_song(native, command)
-            else:
-                loop = -1
-                frames, pcm, voice = capture_effect(native, command, effect_voice(lookup, command))
-            pack = struct.pack("<4sBBBii", b"ORAU", 2 if voice else 1, game_id, command, loop, frames) + voice
-            save(directory / f"{game}-sound-{command:02x}.orau", pack + zlib.compress(pcm, 6))
-            print(f"{game}: ${command:02x} {frames} samples, loop {loop}", flush=True)
+    def write_clip(command, loop, frames, pcm, voice=b""):
+        pack = struct.pack("<4sBBBii", b"ORAU", 2 if voice else 1, game_id, command, loop, frames) + voice
+        save(directory / f"{game}-sound-{command:02x}.orau", pack + zlib.compress(pcm, 6))
+        print(f"{game}: ${command:02x} {frames} samples, loop {loop}", flush=True)
+
+    if songs:
+        with NativeStartup(core, rom) as native:
+            checkpoint = silent_checkpoint(native, game)
+            for command in sorted(set(songs)):
+                if not native.core.retro_unserialize(checkpoint, len(checkpoint)):
+                    raise RuntimeError("Could not reset the idle audio driver.")
+                enqueue(native, game, command)
+                write_clip(command, *capture_song(native, command))
+
+    for command in sorted(set(effects)):
+        # Fresh native mixer state and no savestate reload: otherwise a fake
+        # click from the resampler reset is captured at the start of the clip.
+        with NativeAudioCapture(core, rom) as native:
+            native.warm_up(game)
+            native.post(game, command)
+            write_clip(command, -1, *capture_effect(native, command, effect_voice(lookup, command)))
 
 
 if __name__ == "__main__":

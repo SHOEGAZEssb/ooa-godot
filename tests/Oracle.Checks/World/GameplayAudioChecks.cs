@@ -89,6 +89,14 @@ internal static class GameplayAudioChecks
             }
 
             var text = Voice(0x66, new(2, 1, 4));
+            using (var source = File.OpenRead(Path.Combine(directory, name + "-sound-66.orau")))
+            {
+                var clip = NativeSoundClip.Read(source, game, 0x66);
+                var attack = 0;
+                for (var index = 0; index < 128; index += 2)
+                    attack = Math.Max(attack, Math.Abs((int)BinaryPrimitives.ReadInt16LittleEndian(clip.Pcm.AsSpan(index, 2))));
+                Check(attack < 1000, "textbox attack has no artificial resampler transient");
+            }
             var page = Voice(0x89, new(2, 5, 18));
             var sword = Voice(0x74, new(7, 1, 10));
             var explosion = Voice(0x6f, new(7, 11, 56));
@@ -105,6 +113,16 @@ internal static class GameplayAudioChecks
             Check(voices.CanStart(explosion, 3, out previous) && previous == 102, "explosion interrupts sword");
             voices.Start(explosion, 3, 103);
             Check(!voices.CanStart(sword, 4, out _), "explosion blocks weaker sword");
+
+            var fanfare = VerifyEffectMix(0x4c, [new(2, 8, 81), new(3, 8, 81), new(5, 8, 81), new(7, 8, 81)]);
+            var confirmation = VerifyEffectMix(0x55, [new(2, 1, 10), new(3, 1, 10)]);
+            var overlapping = new EffectVoices();
+            overlapping.Start(explosion, 0, 100);
+            Check(fanfare.Where(voice => overlapping.CanStart(voice, 1, out _)).Select(voice => voice.Channel)
+                .SequenceEqual(new byte[] { 2, 3, 5 }), "louder noise suppresses only the fanfare noise");
+            overlapping.Start(page, 0, 101);
+            Check(confirmation.Where(voice => overlapping.CanStart(voice, 1, out _)).Select(voice => voice.Channel)
+                .SequenceEqual(new byte[] { 3 }), "page blip suppresses only the confirmation's first square");
 
             VerifyMusicVoices(8);
             if (game == Game.Ages)
@@ -127,6 +145,26 @@ internal static class GameplayAudioChecks
             {
                 if (!success)
                     throw new InvalidDataException($"Native {game} gameplay audio mismatch: {detail}.");
+            }
+
+            NativeSoundClip.Voice[] VerifyEffectMix(byte command, NativeSoundClip.Voice[] expectedVoices)
+            {
+                using var mixed = File.OpenRead(Path.Combine(directory, $"{name}-sound-{command:x2}.orau"));
+                using var individual = File.OpenRead(Path.Combine(directory, $"{name}-effect-{command:x2}.orfx"));
+                var original = NativeSoundClip.Read(mixed, game, command);
+                var tracks = NativeEffectMix.Read(individual, game, command).OrderBy(clip => clip.EffectVoice!.Value.Channel).ToArray();
+                var actual = tracks.Select(clip => clip.EffectVoice!.Value).ToArray();
+                Check(actual.SequenceEqual(expectedVoices), $"native compound priorities for ${command:x2}");
+                Check(tracks.All(clip => clip.Samples == original.Samples), $"native compound length for ${command:x2}");
+                var peak = 0;
+                for (var index = 0; index < original.Pcm.Length; index += 2)
+                {
+                    var sum = tracks.Sum(clip => BinaryPrimitives.ReadInt16LittleEndian(clip.Pcm.AsSpan(index, 2)));
+                    var reference = BinaryPrimitives.ReadInt16LittleEndian(original.Pcm.AsSpan(index, 2));
+                    peak = Math.Max(peak, Math.Abs(sum - reference));
+                }
+                Check(peak <= 2, $"native compound PCM reconstruction for ${command:x2}");
+                return actual;
             }
 
             void VerifyMusicVoices(byte command)

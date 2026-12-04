@@ -17,6 +17,55 @@ QUEUE_TAIL = {"ages": 0x1B5, "seasons": 0x1B3}
 SOUNDS = {"move": 0x84, "confirm": 0x56}
 
 
+class MemoryDescriptor(c.Structure):
+    _fields_ = [("flags", c.c_uint64), ("pointer", c.c_void_p), ("offset", c.c_size_t),
+                ("start", c.c_size_t), ("select", c.c_size_t), ("disconnect", c.c_size_t),
+                ("length", c.c_size_t), ("space", c.c_char_p)]
+
+
+class MemoryMap(c.Structure):
+    _fields_ = [("descriptors", c.POINTER(MemoryDescriptor)), ("count", c.c_uint)]
+
+
+class NativeAudioCapture(NativeStartup):
+    """Post commands without reloading state and disturbing the resampler."""
+
+    def _environment(self, command, argument):
+        if command == (36 | 0x10000):  # SET_MEMORY_MAPS
+            mapping = c.cast(argument, c.POINTER(MemoryMap)).contents
+            self.audio_ram = {}
+            for descriptor in mapping.descriptors[:mapping.count]:
+                if (descriptor.start in (0xff80, 0xc000) and descriptor.pointer and
+                        descriptor.select == descriptor.disconnect == 0):
+                    self.audio_ram[descriptor.start] = (c.c_ubyte * descriptor.length).from_address(
+                        descriptor.pointer + descriptor.offset)
+            return True
+        return super()._environment(command, argument)
+
+    def post(self, game, *commands):
+        ram = getattr(self, "audio_ram", {})
+        hram, wram = ram.get(0xff80), ram.get(0xc000)
+        index = QUEUE_TAIL[game] - 0x180
+        if hram is None or wram is None or len(hram) <= index or len(wram) < 0xb0:
+            raise RuntimeError("The capture core did not expose HRAM and WRAM.")
+        tail = hram[index]
+        if hram[index - 1] != tail or not 0xa0 <= tail <= 0xaf or len(commands) >= 16:
+            raise RuntimeError("Expected an idle native audio command queue.")
+        for command in commands:
+            wram[tail] = command
+            tail = (tail + 1) & 0xaf
+        hram[index] = tail
+
+    def warm_up(self, game):
+        for tick in range(1, 5240):
+            self.tick(*("start",) if tick == 5200 else ())
+        self.post(game, 0xf0, 0xf1)
+        for _ in range(60):
+            self.tick()
+        if max(abs(sample) for sample, in struct.iter_unpack("<h", self.audio)) >= 8:
+            raise RuntimeError("The native music driver did not settle to silence.")
+
+
 def enqueue(native, game, *commands):
     size = native.core.retro_serialize_size()
     buffer = c.create_string_buffer(size)
