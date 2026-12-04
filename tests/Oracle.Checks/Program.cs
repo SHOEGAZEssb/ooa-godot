@@ -1299,6 +1299,7 @@ if (flags.Contains("--temple-crossing"))
 
 if (flags.Contains("--temple-enemy"))
 {
+    checks.Add(("The fixed Darknut pair shares native actor order and RNG", () => DarknutGroupChecks.Verify(args[0])));
     var captured = File.ReadAllBytes(Path.Combine(args[0], "seasons-temple-darknut.orde"));
     checks.Add(("Native Darknut slot, initial body and sword, and winter exclusion match", () =>
     {
@@ -1370,8 +1371,8 @@ if (flags.Contains("--temple-enemy"))
         var room = RoomCollision.Read(collision, Game.Seasons, catalog.TempleRemainsSouth());
         RoomEnemyActors Admit(Season season, byte defeated = 0) => RoomEnemyActors.Admit(address,
             objects.Select(address.Group, address.Index, (byte)season), motion, room, new OracleRandom(0x1234), defeated: defeated, darknut: actors);
-        Equal<DarknutPatrol?>(null, Admit(Season.Winter).Darknut);
-        Equal<DarknutPatrol?>(null, Admit(Season.Spring, defeated: 1 << 2).Darknut);
+        Equal<DarknutPatrol?>(null, Admit(Season.Winter).Darknuts.SingleOrDefault());
+        Equal<DarknutPatrol?>(null, Admit(Season.Spring, defeated: 1 << 2).Darknuts.SingleOrDefault());
         Equal<int?>(0, Admit(Season.Spring, defeated: 1 << 2).EnemyCount);
         foreach (var (target, digest) in new[]
         {
@@ -1380,7 +1381,7 @@ if (flags.Contains("--temple-enemy"))
         })
         {
             var visit = Admit(Season.Spring);
-            var patrol = visit.Darknut ?? throw new InvalidDataException("The native Darknut was not admitted from the room objects.");
+            var patrol = visit.Darknuts.SingleOrDefault() ?? throw new InvalidDataException("The native Darknut was not admitted from the room objects.");
             Equal(new WalkingPosition(0x1800, 0x6800), patrol.Position);
             Equal<int?>(1, visit.EnemyCount);
             using var trace = new MemoryStream();

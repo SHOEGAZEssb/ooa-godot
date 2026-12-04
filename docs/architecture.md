@@ -579,7 +579,12 @@ guard and hit model with the reference fixture. The supported encounter
 is one ordinary fixed Darknut preceded by the native item-drop producer;
 that record supplies allocation/RNG ordering, not a fully implemented
 breakable-tile item drop. Capture data supplies motion and art, never
-the generic room's placement or visibility.
+the generic room's placement or visibility. Ordinary fixed red Darknut
+groups share the same controller with subtype-specific health, cooldown,
+and independently captured native palette poses. The original pair in
+Seasons `$04cc` shares one RNG in native slot order, and its 384-frame
+motion trace covers both actors. Other mixed enemy families and
+simultaneous multi-enemy sword outcomes are not inferred.
 
 `capture_temple_enemy.py` runs the original room object loader with all
 four season settings and verifies slot re-admission. It initializes the

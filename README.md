@@ -445,6 +445,8 @@ python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets
 python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
 python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --trace far
 python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --trace near
+python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --pair-art
+python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --pair-trace
 python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --contact sword
 python3 tests/trace_temple_crossing.py /path/to/seasons.gbc
 python3 tests/trace_temple_crossing.py /path/to/seasons.gbc --south

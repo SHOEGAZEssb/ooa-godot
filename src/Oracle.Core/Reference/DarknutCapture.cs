@@ -32,6 +32,19 @@ public sealed class DarknutCapture
     public DarknutPatrol CreateDefeatFixture(DarknutSpawn spawn, RoomCollision room)
         => new(Motion, room, spawn with { X = 0x40 }, 8, startingHealth: 1);
 
+    /// <summary>Read the native rendered poses for an additional subtype, independent of placement.</summary>
+    public static byte[][] ReadVariantPoses(Stream source, byte subtype)
+    {
+        using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
+        if (!reader.ReadBytes(5).AsSpan().SequenceEqual("ORDV\x01"u8) || reader.ReadByte() != subtype)
+            throw new InvalidDataException("Invalid Darknut variant artwork.");
+        const int frameBytes = Size * Size * 4;
+        var frames = Enumerable.Range(0, 8).Select(_ => reader.ReadBytes(frameBytes)).ToArray();
+        if (frames.Any(frame => frame.Length != frameBytes) || source.ReadByte() != -1)
+            throw new InvalidDataException("Invalid Darknut variant frame data.");
+        return frames;
+    }
+
     public static DarknutCapture Read(Stream source, byte? expectedRoom = null)
     {
         using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);

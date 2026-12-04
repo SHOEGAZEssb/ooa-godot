@@ -19,7 +19,7 @@ ANCHOR = 16
 MASK = bytes((248, 0, 248))
 
 
-def capture(rom, symbols, season, trace_target=None, contact_case=None):
+def capture(rom, symbols, season, trace_target=None, contact_case=None, pair_trace=False, pair_art=False):
     labels = {}
     for line in symbols.splitlines():
         fields = line.split()
@@ -52,7 +52,8 @@ def capture(rom, symbols, season, trace_target=None, contact_case=None):
         memory[PROGRAM:PROGRAM + len(code)] = code
         if boot:
             def start(_):
-                write("wActiveRoom", ROOM)
+                write("wActiveGroup", 4 if pair_trace or pair_art else 0)
+                write("wActiveRoom", 0xcc if pair_trace or pair_art else ROOM)
                 write("wRoomStateModifier", season)
                 write("wLinkObjectIndex", 0xd0)
                 emulator.register_file.PC = PROGRAM
@@ -115,8 +116,43 @@ def capture(rom, symbols, season, trace_target=None, contact_case=None):
         if [item[:2] for item in reloaded] != [item[:2] for item in enemies]:
             raise RuntimeError(f"Native season {season} enemy slots changed after reloading the same room.")
         actors = [(index, data) for index, data in enemies if data[1] == DARKNUT]
+        if pair_trace:
+            expected = [(0, 0x78, 0x78), (0, 0xd8, 0x18)]
+            if [(actor[2], actor[13], actor[11]) for _, actor in actors] != expected:
+                raise RuntimeError("The original pair of fixed Darknuts did not load.")
+            write("wScrollMode", 1)
+            write("hRng1", 0x34)
+            write("hRng2", 0x12)
+            memory[1, 0xd00b] = 0x68
+            memory[1, 0xd00d] = 0x88
+            trace = bytearray()
+            for tick in range(1, 385):
+                write("wFrameCounter", tick & 0xff)
+                run(("setEnemyTargetToLinkPosition", 0), ("updateEnemies", 0), ("updateParts", 0))
+                row = b"".join(slot(index)[10:14] + bytes(slot(index)[offset] for offset in
+                    (4, 6, 7, 8, 9, 0x20, 0x21, 0x29)) for index, _ in actors)
+                rng = bytes((memory[labels["hRng1"][1]], memory[labels["hRng2"][1]]))
+                trace.extend(row + rng)
+                print(f"{tick:03d} {(row + rng).hex()}")
+            print(f"Native pair $04cc, 384 frames: {sha256(trace).hexdigest()}")
+            return b"", None, None
         if not actors:
             return bytes((0,)), None, None
+        if pair_art:
+            if len(actors) != 2 or any(actor[2] != 0 for _, actor in actors):
+                raise RuntimeError("The ROM did not load the expected red Darknut pair.")
+            run(("updateEnemies", 0), ("updateParts", 0))
+            keep = actors[0][0]
+            for other, _ in actors[1:]:
+                memory[1, SLOT_BASE + other * 0x100 + ENEMY] = 0
+            for index in range(16):
+                address = SLOT_BASE + index * 0x100 + 0xc0
+                if memory[1, address + 1] == 0x1d and memory[1, address + 0x17] != 0xd0 + keep:
+                    memory[1, address] = 0
+            enemy = SLOT_BASE + keep * 0x100 + ENEMY
+            memory[1, enemy + 0x0b] = 72
+            memory[1, enemy + 0x0d] = 80
+            actors = [(keep, slot(keep))]
         if len(actors) != 1:
             raise RuntimeError("The ROM did not load exactly one expected Darknut.")
         index, spawn = actors[0]
@@ -143,7 +179,8 @@ def capture(rom, symbols, season, trace_target=None, contact_case=None):
             print(f"Native trace {trace_target}: {sha256(trace).hexdigest()}")
             return b"", None, None
 
-        run(("updateEnemies", 0), ("updateParts", 0))
+        if not pair_art:
+            run(("updateEnemies", 0), ("updateParts", 0))
         if contact_case:
             # Keep the initialized body and sword still while the native
             # collision pass and Link response run on their normal ticks.
@@ -201,12 +238,23 @@ def bytes_at(data, symbols, label, size):
     return data[offset:offset + size]
 
 
+def write_red_art(output, poses):
+    output.mkdir(parents=True, exist_ok=True)
+    target = output / "seasons-darknut-red.ordv"
+    temporary = target.with_suffix(".tmp")
+    temporary.write_bytes(b"ORDV\x01\x00" + poses)
+    temporary.replace(target)
+    print(f"Native red Darknut poses: {sha256(poses).hexdigest()}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("seasons", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--trace", choices=("far", "near"))
     parser.add_argument("--contact", choices=("body", "sword", "overlap", "miss"))
+    parser.add_argument("--pair-trace", action="store_true", help="trace the original subtype-0 pair in Seasons $04cc")
+    parser.add_argument("--pair-art", action="store_true", help="capture all eight subtype-0 poses from Seasons $04cc")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -217,6 +265,13 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "seasons.gbc"
         rom.write_bytes(data)
+        if args.pair_trace:
+            capture(rom, symbols, 0, pair_trace=True)
+            return
+        if args.pair_art:
+            _, poses, _ = capture(rom, symbols, 0, pair_art=True)
+            write_red_art(args.output, poses)
+            return
         if args.contact:
             capture(rom, symbols, 0, contact_case=args.contact)
             return
@@ -233,6 +288,7 @@ def main():
                 pictures.append(rgba)
                 hitboxes.append(hitbox)
             print(f"Season {season}: {record.hex()}, pose SHA-256 {sha256(rgba or b'').hexdigest()}")
+        _, red_poses, _ = capture(rom, symbols, 0, pair_art=True)
     if not pictures or any(pose != pictures[0] for pose in pictures[1:]):
         raise RuntimeError("This capture format requires a shared initial pose.")
     args.output.mkdir(parents=True, exist_ok=True)
@@ -268,6 +324,7 @@ def main():
     temporary = args.output / "seasons-temple-darknut.tmp"
     temporary.write_bytes(pack)
     temporary.replace(args.output / "seasons-temple-darknut.orde")
+    write_red_art(args.output, red_poses)
 
 
 if __name__ == "__main__":

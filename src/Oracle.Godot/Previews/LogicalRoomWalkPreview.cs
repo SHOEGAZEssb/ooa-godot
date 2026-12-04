@@ -25,7 +25,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private readonly OracleRandom _roomRandom = new(0x715a);
     private Texture2D[] _keesePoses = [];
     private Texture2D[] _stalfosPoses = [];
-    private Texture2D[,]? _darknutPoses;
+    private readonly Dictionary<byte, Texture2D[,]> _darknutPoses = [];
     private Texture2D[] _gelPoses = [];
     private Texture2D? _movingBlockArt;
     private Texture2D[] _revealPuffPoses = [];
@@ -136,7 +136,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     internal void EnableImportedActors(RoomObjectCatalog objects, ActorMotion motion, byte[][] poses, BodyContact body, byte mode,
         DungeonScriptCatalog scripts, EnemySpawnSurfaces? surfaces, StalfosArtwork? stalfos, byte initialDefeatFixture = 0,
         GelArtwork? gels = null, ulong? gelDropProbability = null, ulong? stalfosDropProbability = null,
-        DarknutCapture? darknut = null)
+        DarknutCapture? darknut = null, byte[][]? redDarknut = null)
     {
         _keesePoses = poses.Select(pixels =>
         {
@@ -154,15 +154,21 @@ public partial class LogicalRoomWalkPreview : Node2D
             return (Texture2D)ImageTexture.CreateFromImage(image);
         }).ToArray() ?? [];
         if (darknut is not null)
+            LoadDarknutPoses(1, darknut.RenderRgba);
+        if (redDarknut is not null)
+            LoadDarknutPoses(0, (direction, frame) => redDarknut[direction * 2 + frame]);
+
+        void LoadDarknutPoses(byte subtype, Func<int, int, byte[]> source)
         {
-            _darknutPoses = new Texture2D[4, 2];
+            var posesForSubtype = new Texture2D[4, 2];
             for (var direction = 0; direction < 4; direction++)
             for (var frame = 0; frame < 2; frame++)
             {
                 using var image = Image.CreateFromData(DarknutCapture.Size, DarknutCapture.Size, false, Image.Format.Rgba8,
-                    darknut.RenderRgba(direction, frame));
-                _darknutPoses[direction, frame] = ImageTexture.CreateFromImage(image);
+                    source(direction, frame));
+                posesForSubtype[direction, frame] = ImageTexture.CreateFromImage(image);
             }
+            _darknutPoses.Add(subtype, posesForSubtype);
         }
         var firstAdmission = true;
         _walk.EnableEnemies((room, incoming, defeated) =>
@@ -174,9 +180,9 @@ public partial class LogicalRoomWalkPreview : Node2D
             var enemies = RoomEnemyActors.Admit(room.Address, objects.Select(room.Address.Group, room.Address.Index, mode),
                 motion, room.Collision, _roomRandom, incoming, defeated,
                 surfaces is null ? null : tile => surfaces.CanSpawn(visual.CollisionIndex,
-                    visual.Layout.TileAt(tile & 15, tile >> 4), room.Collision.Tiles[tile]), stalfos?.Contact, gelDropProbability, stalfosDropProbability, darknut);
-            if (enemies.Darknut is { } guard)
-                GD.Print($"LOGICAL_ROOM_DARKNUT {_game} {room.Address} x={guard.Position.X:x4} y={guard.Position.Y:x4}");
+                    visual.Layout.TileAt(tile & 15, tile >> 4), room.Collision.Tiles[tile]), stalfos?.Contact, gelDropProbability, stalfosDropProbability, darknut, hasRedDarknut: redDarknut is not null);
+            if (enemies.Darknuts.Count > 0)
+                GD.Print($"LOGICAL_ROOM_DARKNUT {_game} {room.Address} count={enemies.Darknuts.Count} subtype={enemies.Darknuts[0].Subtype}");
             if (enemies.Keese is { } flock)
                 GD.Print($"LOGICAL_ROOM_KEESE {_game} {room.Address} count={flock.Actors.Count}");
             if (enemies.Stalfos is { } group)
@@ -530,20 +536,21 @@ public partial class LogicalRoomWalkPreview : Node2D
                 }
             }
 
-        if (_walk.Scrolling is null && _walk.Enemies?.Darknut is { } darknut && _darknutPoses is { } darknutPoses)
-        {
-            var pixel = sourceOrigin + new Vector2(darknut.Position.X >> 8, darknut.Position.Y >> 8) - camera;
-            if (!darknut.Removed)
+        if (_walk.Scrolling is null && _walk.Enemies is { } roomEnemies)
+            foreach (var darknut in roomEnemies.Darknuts)
             {
-                var posed = darknutPoses[darknut.Direction, darknut.Frame];
-                DrawClipped(posed, pixel - posed.GetSize() / 2);
+                var pixel = sourceOrigin + new Vector2(darknut.Position.X >> 8, darknut.Position.Y >> 8) - camera;
+                if (!darknut.Removed && _darknutPoses.TryGetValue(darknut.Subtype, out var variants))
+                {
+                    var posed = variants[darknut.Direction, darknut.Frame];
+                    DrawClipped(posed, pixel - posed.GetSize() / 2);
+                }
+                else if (darknut.PuffFrame is int puffFrame && _smokePoses is { } smoke)
+                {
+                    var puff = smoke[puffFrame, darknut.PuffPalette(_walk.Frame - 1)];
+                    DrawClipped(puff, pixel - puff.GetSize() / 2);
+                }
             }
-            else if (darknut.PuffFrame is int puffFrame && _smokePoses is { } smoke)
-            {
-                var puff = smoke[puffFrame, darknut.PuffPalette(_walk.Frame - 1)];
-                DrawClipped(puff, pixel - puff.GetSize() / 2);
-            }
-        }
 
         if (_walk.MovingBlock is { } block)
         {
@@ -601,13 +608,14 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_walk.SideViewReward is not null)
             _sideRewardArt?.DrawText(this);
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
+        var activeDarknut = _walk.Enemies?.Darknuts.FirstOrDefault(enemy => !enemy.Removed);
         var label = _activeItemText is not null ? "Z / X: continue"
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
             : _walk.SideViewReward?.Text.IsOpen == true ? $"Z / X: continue • Rupees: {_walk.Rupees}"
             : _walk.InSideView ? $"Arrow keys / D-pad • Side-view ladders • Rupees: {_walk.Rupees}"
-            : _walk.Enemies?.Darknut is { Removed: false } activeDarknut ? (activeDarknut.State is 9 or 10 ? "Darknut • pursuing Link" : "Darknut • patrolling")
+            : activeDarknut is not null ? (activeDarknut.State is 9 or 10 ? "Darknut • pursuing Link" : "Darknut • patrolling")
             : _walk.TriggerGates?.AllPassable == true ? "Pressure switch pressed • Shutters open"
             : _walk.FloorTriggerTarget == FloorBlockTriggerTarget.RoomScript
                 ? (_walk.PersistentRevealVisible ? "Stairs revealed" : "Push the block to reveal the stairs")

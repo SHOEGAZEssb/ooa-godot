@@ -12,14 +12,20 @@ public sealed class DarknutPatrol
     private int? _queuedSwordAngle;
 
     internal DarknutPatrol(DarknutMotion motion, RoomCollision room, DarknutSpawn spawn, ushort seed, byte? startingHealth = null)
-        : this(motion, room, new((ushort)(spawn.X << 8), (ushort)(spawn.Y << 8)), new(seed), true, startingHealth) { }
+        : this(motion, room, new((ushort)(spawn.X << 8), (ushort)(spawn.Y << 8)), new(seed), true, spawn.SubId,
+            spawn.Placement, startingHealth) { }
 
     internal DarknutPatrol(DarknutMotion motion, RoomCollision room, WalkingPosition position, OracleRandom random,
-        bool hasLeadingDropProducer, byte? startingHealth = null)
+        bool hasLeadingDropProducer, byte subtype, byte roomSlot, byte? startingHealth = null)
     {
-        (_motion, _room, Position, _rng, _hasLeadingDropProducer) = (motion, room, position, random, hasLeadingDropProducer);
-        Health = startingHealth ?? motion.InitialHealth;
+        (_motion, _room, Position, _rng, _hasLeadingDropProducer, Subtype, RoomSlot) =
+            (motion, room, position, random, hasLeadingDropProducer, subtype, roomSlot);
+        Health = startingHealth ?? (subtype == 0 ? 6 : motion.InitialHealth);
     }
+
+    public byte Subtype { get; }
+    internal byte RoomSlot { get; }
+    private int InitialChaseCooldown => 20 - 4 * Subtype;
 
     public WalkingPosition Position { get; private set; }
     public int State { get; private set; }
@@ -79,14 +85,16 @@ public sealed class DarknutPatrol
     }
 
     /// <summary>Advance the enemy and then its sword part, in native order.</summary>
-    public void Tick(WalkingPosition link)
+    public void Tick(WalkingPosition link, ReadOnlySpan<byte> collision = default)
     {
         if (AdvanceDefeat())
             return;
+        if (collision.IsEmpty)
+            collision = _room.Tiles;
         if (_justStruck || KnockbackTicks > 0)
-            Recoil();
+            Recoil(collision);
         else
-            TickMovement(link);
+            TickMovement(link, collision);
 
         FinishTick();
     }
@@ -96,7 +104,7 @@ public sealed class DarknutPatrol
     {
         if (AdvanceDefeat())
             return;
-        Recoil();
+        Recoil(_room.Tiles);
         FinishTick();
     }
 
@@ -124,7 +132,7 @@ public sealed class DarknutPatrol
 
     private static int Decay(int value) => value >= 128 ? (value + 1) & 255 : Math.Max(0, value - 1);
 
-    private void Recoil()
+    private void Recoil(ReadOnlySpan<byte> collision)
     {
         if (_justStruck)
         {
@@ -135,13 +143,13 @@ public sealed class DarknutPatrol
         if (KnockbackTicks == 0)
             return;
         KnockbackTicks--;
-        var moved = _motion.Move(Position, KnockbackAngle, chasing: false, _room.Tiles, recoiling: true);
+        var moved = _motion.Move(Position, KnockbackAngle, chasing: false, collision, recoiling: true);
         Position = moved.Position;
         if (!moved.Moved)
             KnockbackTicks = 0;
     }
 
-    private void TickMovement(WalkingPosition link)
+    private void TickMovement(WalkingPosition link, ReadOnlySpan<byte> collision)
     {
         switch (State)
         {
@@ -155,10 +163,10 @@ public sealed class DarknutPatrol
                 FaceAngle();
                 State = 8;
                 Countdown = 1;
-                ChaseCooldown = 16;
+                ChaseCooldown = InitialChaseCooldown;
                 return;
             case 8:
-                Wander(link);
+                Wander(link, collision);
                 return;
             case 9:
                 if (--Countdown == 0)
@@ -168,12 +176,12 @@ public sealed class DarknutPatrol
                 }
                 return;
             case 10:
-                Chase(link);
+                Chase(link, collision);
                 return;
         }
     }
 
-    private void Wander(WalkingPosition link)
+    private void Wander(WalkingPosition link, ReadOnlySpan<byte> collision)
     {
         if (ChaseCooldown > 0)
             ChaseCooldown--;
@@ -198,11 +206,11 @@ public sealed class DarknutPatrol
             return;
         }
 
-        var moved = _motion.Move(Position, Angle, chasing: false, _room.Tiles);
+        var moved = _motion.Move(Position, Angle, chasing: false, collision);
         Position = moved.Position;
         if (!moved.Moved)
         {
-            var walls = _motion.Walls(Position, Angle, _room.Tiles);
+            var walls = _motion.Walls(Position, Angle, collision);
             if (walls != 0)
             {
                 Angle = ((walls & 3) != 0, (walls & 12) != 0) switch
@@ -219,14 +227,14 @@ public sealed class DarknutPatrol
         Animate();
     }
 
-    private void Chase(WalkingPosition link)
+    private void Chase(WalkingPosition link, ReadOnlySpan<byte> collision)
     {
         if (--Countdown == 0)
         {
             State = 8;
             Angle = (Angle + 4) & 24;
             FaceAngle();
-            ChaseCooldown = 16;
+            ChaseCooldown = InitialChaseCooldown;
             Animate();
             return;
         }
@@ -239,7 +247,7 @@ public sealed class DarknutPatrol
             FaceAngle();
         }
 
-        Position = _motion.Move(Position, Angle, chasing: true, _room.Tiles).Position;
+        Position = _motion.Move(Position, Angle, chasing: true, collision).Position;
         Animate();
         Animate();
     }
