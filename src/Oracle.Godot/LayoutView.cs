@@ -712,7 +712,16 @@ public partial class LayoutView : Node2D
             var rearDuel = args.Contains("--temple-duel-rear") || defeat;
             var duel = frontDuel || rearDuel;
             var contactPreview = duel || args.Contains("--temple-contact-preview");
-            if (args.Contains("--temple-crossing") || checkCrossing || replayCrossing || contactPreview)
+            var ordinaryTemplePreview = args.Contains("--temple-crossing") && !checkCrossing && !replayCrossing && !contactPreview;
+            if (ordinaryTemplePreview)
+            {
+                if (_game != Game.Seasons || args.Any(arg => arg.StartsWith("--entry=", StringComparison.Ordinal) ||
+                        arg.StartsWith("--room=", StringComparison.Ordinal) || arg.StartsWith("--logical-room=", StringComparison.Ordinal) ||
+                        arg.StartsWith("--season=", StringComparison.Ordinal) || arg.StartsWith("--spawn-tile=", StringComparison.Ordinal) || arg == "--lava"))
+                    throw new ArgumentException("The crossing starts in default spring Seasons Temple Remains.");
+                args = [.. args, "--logical-room=0014", "--play-room", "--room-actors", "--fixture-sword"];
+            }
+            if (checkCrossing || replayCrossing || contactPreview)
             {
                 if (_game != Game.Seasons || args.Any(arg => arg.StartsWith("--entry=", StringComparison.Ordinal) ||
                         arg.StartsWith("--room=", StringComparison.Ordinal) || arg.StartsWith("--season=", StringComparison.Ordinal) || arg == "--lava"))
@@ -878,7 +887,8 @@ public partial class LayoutView : Node2D
                         }
                         var play = new LogicalRoomWalkPreview { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                         play.Initialize(_game, initial, assets.Admit, GroundWalking.Read(walk, _game),
-                            OverworldEdges.Read(edges, _game), warpCatalog, LinkWalkSprite.Read(link, _game), spawnTile, assets.AdmitSideView, roomSeed, fixtureLanding);
+                            OverworldEdges.Read(edges, _game), warpCatalog, LinkWalkSprite.Read(link, _game), spawnTile, assets.AdmitSideView,
+                            roomSeed, fixtureLanding, fixtureStart: ordinaryTemplePreview ? (new WalkingPosition(0x9680, 0x3880), 1) : null);
                         using var dungeonFloors = TryOpenPack(gameName, "ordl");
                         if (dungeonFloors is not null)
                             play.EnableDungeonFloors(DungeonLayoutCatalog.Read(dungeonFloors, _game));
@@ -997,7 +1007,8 @@ public partial class LayoutView : Node2D
                         {
                             using var sword = OpenPack($"{gameName}-link-swing", "orsw");
                             using var smoke = OpenPack(_game == Game.Ages ? "ages-enemy-defeat" : "seasons-temple-defeat", "ordp");
-                            play.EquipFixtureSword(LinkSwordArtwork.Read(sword, _game), DeathPuffArtwork.Read(smoke, _game));
+                            play.EquipFixtureSword(LinkSwordArtwork.Read(sword, _game), DeathPuffArtwork.Read(smoke, _game),
+                                facing: ordinaryTemplePreview ? 1 : 0, swordShortcutOnA: ordinaryTemplePreview);
                             using var breakable = TryOpenPack(gameName, "orbk");
                             if (breakable is not null)
                                 play.EnableSwordTerrain(BreakableTiles.Read(breakable, _game));

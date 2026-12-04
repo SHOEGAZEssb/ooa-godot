@@ -48,6 +48,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private readonly Dictionary<byte, Texture2D?> _treasureArt = [];
     private int _tileRevision;
     private DirectRoomLanding? _fixtureLanding;
+    private bool _swordShortcutOnA;
     private Texture2D[,]? _swordPoses;
     private Texture2D[,]? _smokePoses;
     private Texture2D[]? _grassDebris, _seasonalGrassDebris;
@@ -58,7 +59,8 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     internal void Initialize(Game game, LogicalRoomVisual initial, Func<LayoutAddress, LogicalRoomVisual?> admit,
         GroundWalking walking, OverworldEdges edges, WarpCatalog warps, LinkWalkSprite link, byte? spawnTile,
-        Func<LayoutAddress, LogicalRoomVisual?>? admitSideView = null, ushort roomSeed = 0x715a, DirectRoomLanding? fixtureLanding = null)
+        Func<LayoutAddress, LogicalRoomVisual?>? admitSideView = null, ushort roomSeed = 0x715a, DirectRoomLanding? fixtureLanding = null,
+        (WalkingPosition Position, int Facing)? fixtureStart = null)
     {
         _game = game;
         _roomRandom = new(roomSeed);
@@ -66,8 +68,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         _admit = address => admit(address) ?? admitSideView?.Invoke(address);
         Bind(ItemA, Key.Z, JoyButton.A);
         Bind(ItemB, Key.X, JoyButton.B);
-        var position = fixtureLanding?.Position ?? (spawnTile is byte tile ? PositionAt(initial, tile) : FindStart(initial));
-        int facing = fixtureLanding?.Facing ?? 2;
+        var position = fixtureStart?.Position ?? fixtureLanding?.Position ?? (spawnTile is byte tile ? PositionAt(initial, tile) : FindStart(initial));
+        int facing = fixtureStart?.Facing ?? fixtureLanding?.Facing ?? 2;
         _walk = new(walking, edges, warps, address => admit(address)?.Ground, initial.Ground, position);
         _walk.EnableGroundEffects(facing);
         if (admitSideView is not null)
@@ -376,9 +378,10 @@ public partial class LogicalRoomWalkPreview : Node2D
             _grassDebris = poses;
     }
 
-    internal void EquipFixtureSword(LinkSwordArtwork sword, DeathPuffArtwork smoke)
+    internal void EquipFixtureSword(LinkSwordArtwork sword, DeathPuffArtwork smoke, int facing = 0, bool swordShortcutOnA = false)
     {
-        _walk.EnableSword(sword, initialFacing: 0);
+        _swordShortcutOnA = swordShortcutOnA;
+        _walk.EnableSword(sword, initialFacing: facing);
         _walk.Inventory.Grant(InventoryItem.Sword, 1);
         _pose.Reset(_walk.Facing);
         _swordPoses = new Texture2D[4, 4];
@@ -457,7 +460,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var alreadyScrolling = incoming is not null;
         var alive = _walk.Enemies?.Keese?.Actors.Count(actor => actor.Health > 0);
         var count = _walk.Enemies?.EnemyCount;
-        var items = (Input.IsActionPressed(ItemA) ? ItemButtons.A : ItemButtons.None)
+        var items = (Input.IsActionPressed(ItemA) ? (_swordShortcutOnA ? ItemButtons.B : ItemButtons.A) : ItemButtons.None)
             | (Input.IsActionPressed(ItemB) ? ItemButtons.B : ItemButtons.None);
         var textClosed = false;
         if (_activeItemText is { } box)
@@ -844,6 +847,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.Npcs.Count > 0 ? "Arrow keys / D-pad • Z: talk"
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"
+            : _swordShortcutOnA ? $"Arrow keys / D-pad • Z: sword • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
             : _walk.SideViewReward?.Text.IsOpen == true ? $"Z / X: continue • Rupees: {_walk.Rupees}"
             : _walk.InSideView && _walk.SideViewReward is null ? $"Arrow keys / D-pad • Side-view • health {_walk.Vitality.Health}/12"

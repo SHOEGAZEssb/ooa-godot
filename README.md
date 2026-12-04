@@ -558,6 +558,11 @@ godot --path src/Oracle.Godot -- --game=seasons --temple-duel-rear
 godot --path src/Oracle.Godot -- --game=seasons --temple-defeat
 ```
 
+The interactive `--temple-crossing` shortcut now opens the shared
+logical-room preview at the same spring entrance, with the original Z
+sword shortcut. The fixed native replay and duel checks remain
+diagnostics, separate from ordinary play.
+
 Use `--replay-temple-crossing` or `--replay-temple-south` to watch the east
 and south round trips driven by the same input path. Native tests exercise
 both approaches, 47 horizontal updates each way, and 39 vertical updates
