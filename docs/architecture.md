@@ -573,6 +573,14 @@ the destination position becomes room-local.
 
 ## Darknut in southern Temple Remains
 
+The generic Seasons room loader admits the Darknut from its OROB actor
+record and season mask. It shares the existing species movement, sword
+guard and hit model with the reference fixture. The supported encounter
+is one ordinary fixed Darknut preceded by the native item-drop producer;
+that record supplies allocation/RNG ordering, not a fully implemented
+breakable-tile item drop. Capture data supplies motion and art, never
+the generic room's placement or visibility.
+
 `capture_temple_enemy.py` runs the original room object loader with all
 four season settings and verifies slot re-admission. It initializes the
 Darknut body and sword part and captures two frames per facing with the

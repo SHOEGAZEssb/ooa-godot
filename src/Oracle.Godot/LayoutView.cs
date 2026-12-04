@@ -871,11 +871,13 @@ public partial class LayoutView : Node2D
                             using var enemyDoors = TryOpenPack(gameName, "ores");
                             if (enemyDoors is not null)
                                 play.EnableDungeonDoors(entries, DungeonShutterRules.Read(enemyDoors), roomObjects, mode);
+                            using var darknutArt = _game == Game.Seasons ? TryOpenPack("seasons-temple-darknut", "orde") : null;
+                            var darknut = darknutArt is null ? null : DarknutCapture.Read(darknutArt);
                             play.EnableImportedActors(roomObjects, ActorMotion.Read(motion, _game), poses, body, mode,
                                 dungeonScripts!, surfaces is null ? null : EnemySpawnSurfaces.Read(surfaces, _game),
                                 stalfosArtwork,
                                 Option(args, "--fixture-defeated=") is { } mask ? Convert.ToByte(mask, 16) : (byte)0,
-                                gelArt is null ? null : GelArtwork.Read(gelArt), entries.EnemyDropProbability(0x43), entries.EnemyDropProbability(0x31));
+                                gelArt is null ? null : GelArtwork.Read(gelArt), entries.EnemyDropProbability(0x43), entries.EnemyDropProbability(0x31), darknut);
                             using var rupeeCatalog = _game == Game.Ages ? TryOpenPack(gameName, "orur") : null;
                             if (rupeeCatalog is not null)
                                 play.EnableImportedSideRewards(roomObjects, dungeonScripts!, RupeeTreasureCatalog.Read(rupeeCatalog), mode, text =>

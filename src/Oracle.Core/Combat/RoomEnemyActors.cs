@@ -4,31 +4,39 @@ namespace Oracle.Core;
 public sealed class RoomEnemyActors
 {
     private RoomEnemyActors(KeeseFlock? keese = null, StalfosGroup? stalfos = null, GelGroup? gels = null,
-        ulong? gelDropProbability = null, bool hasUnsupportedEnemies = false)
-        => (Keese, Stalfos, Gels, _gelDropProbability, HasUnsupportedEnemies) =
-            (keese, stalfos, gels, gelDropProbability, hasUnsupportedEnemies);
+        ulong? gelDropProbability = null, bool hasUnsupportedEnemies = false,
+        DarknutPatrol? darknut = null, byte darknutSlot = 0)
+        => (Keese, Stalfos, Gels, _gelDropProbability, HasUnsupportedEnemies, Darknut, _darknutSlot) =
+            (keese, stalfos, gels, gelDropProbability, hasUnsupportedEnemies, darknut, darknutSlot);
 
     private readonly ulong? _gelDropProbability;
+    private readonly byte _darknutSlot;
 
     public KeeseFlock? Keese { get; }
     public StalfosGroup? Stalfos { get; }
     public GelGroup? Gels { get; }
+    public DarknutPatrol? Darknut { get; }
     public bool HasUnsupportedEnemies { get; }
     public LinkRestrictions Restrictions => Gels?.Restrictions ?? LinkRestrictions.None;
 
     /// <summary>Only publish a count when every native enemy producer can be represented.</summary>
-    public int? EnemyCount => HasUnsupportedEnemies ? null : Keese?.EnemyCount ?? Stalfos?.EnemyCount ?? Gels?.EnemyCount ?? 0;
+    public int? EnemyCount => HasUnsupportedEnemies ? null : Keese?.EnemyCount ?? Stalfos?.EnemyCount ?? Gels?.EnemyCount ?? (Darknut?.CountsAsEnemy == true ? 1 : 0);
 
     public static RoomEnemyActors Admit(LayoutAddress room, IEnumerable<RoomObjectRecord> objects, ActorMotion motion,
         RoomCollision collision, OracleRandom random, ScreenEdge? incomingDirection = null, byte defeated = 0,
         Func<byte, bool>? tileAllowed = null, BodyContact? stalfosBody = null, ulong? gelDropProbability = null,
-        ulong? stalfosDropProbability = null)
+        ulong? stalfosDropProbability = null, DarknutCapture? darknut = null)
     {
+        var records = objects.ToArray();
+        if (motion.Game == Game.Seasons && darknut is not null &&
+            TryAdmitDarknut(records, darknut, collision, random, defeated) is { } darknutRoom)
+            return darknutRoom;
+
         var fixedKeese = new List<PositionedEnemyPlacement>();
         var fixedStalfos = new List<PositionedEnemyPlacement>();
         RandomEnemyRule? randomGroup = null;
         var unknown = false;
-        foreach (var actor in objects)
+        foreach (var actor in records)
         {
             if (actor is { Kind: RoomObjectKind.FixedEnemy, Id: 0x32, Subtype: 0, Flags: 0 })
                 fixedKeese.Add(actor.FixedEnemyIn(room.Index));
@@ -66,6 +74,22 @@ public sealed class RoomEnemyActors
         return new(keese: fixedKeese.Count == 0 ? null : new KeeseFlock(motion, collision, random, fixedKeese, defeated));
     }
 
+    private static RoomEnemyActors? TryAdmitDarknut(RoomObjectRecord[] records, DarknutCapture capture,
+        RoomCollision collision, OracleRandom random, byte defeated)
+    {
+        var enemies = records.Where(actor => actor.Kind is RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or
+            RoomObjectKind.ParameterizedEnemy or RoomObjectKind.ItemDrop).ToArray();
+        if (enemies is not [{ Kind: RoomObjectKind.FixedEnemy, Id: 0x59, Subtype: 8, Flags: 0 },
+                { Kind: RoomObjectKind.FixedEnemy, Id: 0x48, Subtype: 1, Flags: 0 } darknut])
+            return null;
+        const byte slot = 2; // The original drop producer is allocated in slot one.
+        if ((defeated & (1 << slot)) != 0)
+            return new();
+        var position = new WalkingPosition((ushort)(darknut.X << 8), (ushort)(darknut.Y << 8));
+        return new(darknut: new(capture.Motion, collision, position, random, hasLeadingDropProducer: (defeated & 2) == 0),
+            darknutSlot: slot);
+    }
+
     public bool TrySword(SwordBlade blade, WalkingPosition position, BodyContact body)
         => Keese?.TrySword(blade, position, body) ?? Stalfos?.TrySword(blade, position) ?? Gels?.TrySword(blade) ?? false;
 
@@ -77,6 +101,8 @@ public sealed class RoomEnemyActors
         Keese?.RememberDefeats(memory, room);
         Stalfos?.RememberDefeats(memory, room);
         Gels?.RememberDefeats(memory, room, _gelDropProbability);
+        if (Darknut?.PuffAge == 0)
+            memory.Defeat(room, _darknutSlot);
     }
 
     internal void OnSwordStarted()
@@ -90,6 +116,7 @@ public sealed class RoomEnemyActors
         bool pressed = false, byte angle = 0xff)
     {
         Keese?.Tick(frame);
+        Darknut?.Tick(target);
         Stalfos?.Tick(target, collision);
         if (!collision.IsEmpty)
             Gels?.Tick(target, collision, frame + 1, pressed, angle);

@@ -666,6 +666,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             UpdateCheckpoint(triggerGates.Tick(Position, _checkpoint, FloorSwitches?.ActiveTriggers ?? 0));
         if (_floorTrigger is { AfterShutters: true } lateTrigger)
             lateTrigger.Tick(Enemies?.EnemyCount);
+        if (Enemies?.Darknut is not null)
+            UpdateWeapon();
         Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle);
         Enemies?.RememberDefeats(_enemyMemory, Room.Address.Index);
         // Original interaction updates run after the enemies and before fresh hit events.
@@ -676,9 +678,17 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         }
         // Interactions see the previous trigger byte; floor parts update afterward.
         FloorSwitches?.Observe(Position, grounded: Pit?.ControlsLocked != true);
-        if (Sword.Active && _swordArtwork is { } artwork)
-            Enemies?.TrySword(artwork.BladeAt(Position, Facing, Sword.Phase), Position, _enemyBody);
-        Enemies?.TryContact(_enemyBody, Vitality, Position);
+        if (Enemies?.Darknut is { } darknut)
+        {
+            var impact = _swordArtwork is { } darknutSword ? ResolveSword(darknutSword, darknut) : SwordImpact.None;
+            ApplyEnemyContact(darknut, impact);
+        }
+        else
+        {
+            if (Sword.Active && _swordArtwork is { } artwork)
+                Enemies?.TrySword(artwork.BladeAt(Position, Facing, Sword.Phase), Position, _enemyBody);
+            Enemies?.TryContact(_enemyBody, Vitality, Position);
+        }
     }
 
     private void UpdateCheckpoint(WalkingPosition? next)

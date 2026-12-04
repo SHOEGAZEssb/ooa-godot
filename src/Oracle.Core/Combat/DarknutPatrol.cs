@@ -6,16 +6,18 @@ public sealed class DarknutPatrol
     private readonly DarknutMotion _motion;
     private readonly RoomCollision _room;
     private readonly OracleRandom _rng;
+    private readonly bool _hasLeadingDropProducer;
     private bool _justStruck;
     private int _swordProtection;
     private int? _queuedSwordAngle;
 
     internal DarknutPatrol(DarknutMotion motion, RoomCollision room, DarknutSpawn spawn, ushort seed, byte? startingHealth = null)
+        : this(motion, room, new((ushort)(spawn.X << 8), (ushort)(spawn.Y << 8)), new(seed), true, startingHealth) { }
+
+    internal DarknutPatrol(DarknutMotion motion, RoomCollision room, WalkingPosition position, OracleRandom random,
+        bool hasLeadingDropProducer, byte? startingHealth = null)
     {
-        _motion = motion;
-        _room = room;
-        Position = new WalkingPosition((ushort)(spawn.X << 8), (ushort)(spawn.Y << 8));
-        _rng = new OracleRandom(seed);
+        (_motion, _room, Position, _rng, _hasLeadingDropProducer) = (motion, room, position, random, hasLeadingDropProducer);
         Health = startingHealth ?? motion.InitialHealth;
     }
 
@@ -34,6 +36,7 @@ public sealed class DarknutPatrol
     public int KnockbackAngle { get; private set; }
     public bool Defeated => Health == 0;
     public bool Removed => PuffAge >= 0;
+    public bool CountsAsEnemy => _defeat.CountsAsEnemy;
     private readonly EnemyDefeatPuff _defeat = new();
     public int PuffAge => _defeat.Age;
     public int? PuffFrame => _defeat.Frame;
@@ -145,7 +148,8 @@ public sealed class DarknutPatrol
             case 0:
                 // The room's item-drop producer and Darknut each draw once in
                 // enemyStandardUpdate before the Darknut chooses its heading.
-                _rng.Next();
+                if (_hasLeadingDropProducer)
+                    _rng.Next();
                 _rng.Next();
                 Angle = _rng.Next().Output & 0x18;
                 FaceAngle();

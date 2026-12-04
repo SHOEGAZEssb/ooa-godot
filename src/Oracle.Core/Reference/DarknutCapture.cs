@@ -32,14 +32,17 @@ public sealed class DarknutCapture
     public DarknutPatrol CreateDefeatFixture(DarknutSpawn spawn, RoomCollision room)
         => new(Motion, room, spawn with { X = 0x40 }, 8, startingHealth: 1);
 
-    public static DarknutCapture Read(Stream source, byte expectedRoom)
+    public static DarknutCapture Read(Stream source, byte? expectedRoom = null)
     {
         using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
         try
         {
             if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORDE"u8) || reader.ReadByte() != 5 ||
-                reader.ReadByte() != (byte)Game.Seasons || reader.ReadByte() != expectedRoom)
-                throw new InvalidDataException("Invalid Darknut capture header or source room.");
+                reader.ReadByte() != (byte)Game.Seasons)
+                throw new InvalidDataException("Invalid Darknut capture header.");
+            var sourceRoom = reader.ReadByte();
+            if (expectedRoom is byte room && sourceRoom != room)
+                throw new InvalidDataException("Invalid Darknut capture source room.");
 
             var seasons = new DarknutSpawn?[4];
             for (var season = 0; season < seasons.Length; season++)
@@ -63,7 +66,7 @@ public sealed class DarknutCapture
             var poses = reader.ReadBytes(spriteBytes);
             if (tables.Length != DarknutMotion.ByteCount || poses.Length != spriteBytes || source.ReadByte() != -1)
                 throw new InvalidDataException("Invalid Darknut capture length.");
-            return new DarknutCapture(expectedRoom, seasons, poses, new DarknutMotion(tables));
+            return new DarknutCapture(sourceRoom, seasons, poses, new DarknutMotion(tables));
         }
         catch (EndOfStreamException error)
         {

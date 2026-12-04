@@ -1356,26 +1356,38 @@ if (flags.Contains("--temple-enemy"))
             Convert.ToHexString(hash.GetHashAndReset()));
     }));
 
-    checks.Add(("Darknut patrol and pursuit match native position, pose, timers and RNG", () =>
+    checks.Add(("The generic Darknut matches native admission, patrol and pursuit", () =>
     {
         using var pack = new MemoryStream(captured, writable: false);
         var actors = DarknutCapture.Read(pack, TempleRemainsFixture.SouthRoom);
-        var spawn = actors.VisibleIn(TempleRemainsFixture.SouthRoom, Season.Spring, scrolling: false)!.Value;
+        var address = new LayoutAddress(0, TempleRemainsFixture.SouthRoom);
+        using var objectPack = File.OpenRead(Path.Combine(args[0], "seasons.orob"));
+        var objects = RoomObjectCatalog.Read(objectPack, Game.Seasons);
+        using var motionPack = File.OpenRead(Path.Combine(args[0], "seasons.orfl"));
+        var motion = ActorMotion.Read(motionPack, Game.Seasons);
         var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(args[0], "seasons.orad")), Game.Seasons);
         using var collision = File.OpenRead(Path.Combine(args[0], "seasons-collision-9.orcl"));
         var room = RoomCollision.Read(collision, Game.Seasons, catalog.TempleRemainsSouth());
+        RoomEnemyActors Admit(Season season, byte defeated = 0) => RoomEnemyActors.Admit(address,
+            objects.Select(address.Group, address.Index, (byte)season), motion, room, new OracleRandom(0x1234), defeated: defeated, darknut: actors);
+        Equal<DarknutPatrol?>(null, Admit(Season.Winter).Darknut);
+        Equal<DarknutPatrol?>(null, Admit(Season.Spring, defeated: 1 << 2).Darknut);
+        Equal<int?>(0, Admit(Season.Spring, defeated: 1 << 2).EnemyCount);
         foreach (var (target, digest) in new[]
         {
             (new WalkingPosition(0x6800, 0x0900), "fd776156d0239c062221624d3467438c3b13cca58656600821b0fbb7a30f3d4a"),
             (new WalkingPosition(0x3000, 0x6900), "6eb4c729e5c18d7c78178691d0a79bb0d16bf68045b18ad05a14084b42c976d8"),
         })
         {
-            var patrol = actors.CreatePatrol(spawn, room);
+            var visit = Admit(Season.Spring);
+            var patrol = visit.Darknut ?? throw new InvalidDataException("The native Darknut was not admitted from the room objects.");
+            Equal(new WalkingPosition(0x1800, 0x6800), patrol.Position);
+            Equal<int?>(1, visit.EnemyCount);
             using var trace = new MemoryStream();
             using var writer = new BinaryWriter(trace);
             for (var tick = 1; tick <= 384; tick++)
             {
-                patrol.Tick(target);
+                visit.Tick(tick, target);
                 writer.Write(patrol.Position.Y);
                 writer.Write(patrol.Position.X);
                 writer.Write((byte)patrol.State);
@@ -1389,6 +1401,38 @@ if (flags.Contains("--temple-enemy"))
             }
             CheckTrace(trace, digest);
         }
+    }));
+
+    checks.Add(("The shared room applies admitted Darknut contact once", () =>
+    {
+        const Game game = Game.Seasons;
+        var address = new LayoutAddress(0, TempleRemainsFixture.SouthRoom);
+        using var actorPack = new MemoryStream(captured, writable: false);
+        var darknut = DarknutCapture.Read(actorPack);
+        using var objects = File.OpenRead(Path.Combine(args[0], "seasons.orob"));
+        var catalog = RoomObjectCatalog.Read(objects, game);
+        var rows = catalog.Select(address.Group, address.Index, (byte)Season.Spring).ToArray();
+        using var tilesetPack = File.OpenRead(Path.Combine(args[0], "seasons.orat"));
+        var choice = RoomTilesetCatalog.Read(tilesetPack, game).SeasonsRoom(address.Group, address.Index, Season.Spring);
+        using var layouts = File.OpenRead(Path.Combine(args[0], "seasons.orly"));
+        var layout = LayoutPack.Read(layouts, game).Get(choice.Layout);
+        using var properties = File.OpenRead(Path.Combine(args[0], $"seasons-metatiles-{MetatileProperties.Key(choice)}.ormt"));
+        var (collision, terrain) = MetatileProperties.Read(properties, game, choice).Compose(layout, false);
+        using var walking = File.OpenRead(Path.Combine(args[0], "seasons.orwk"));
+        using var edges = File.OpenRead(Path.Combine(args[0], "seasons.orst"));
+        using var warps = File.OpenRead(Path.Combine(args[0], "seasons.orwp"));
+        using var motionPack = File.OpenRead(Path.Combine(args[0], "seasons.orfl"));
+        var motion = ActorMotion.Read(motionPack, game);
+        var ground = new LogicalRoomGround(address, choice.Tileset, collision, terrain);
+        var walk = new LogicalRoomWalk(GroundWalking.Read(walking, game), OverworldEdges.Read(edges, game), WarpCatalog.Read(warps, game),
+            _ => null, ground, new(0x1880, 0x6880));
+        walk.EnableEnemies((_, _, defeated) => RoomEnemyActors.Admit(address, rows, motion, collision, new OracleRandom(0),
+            defeated: defeated, darknut: darknut), default);
+        walk.Tick(DPad.None);
+        Equal(12, walk.Vitality.Health);
+        Equal((byte)0xf8, walk.Vitality.PendingDamage);
+        walk.Tick(DPad.None);
+        Equal(8, walk.Vitality.Health);
     }));
 
     checks.Add(("Darknut body, sword, overlap priority and miss match 200 native ticks", () =>
