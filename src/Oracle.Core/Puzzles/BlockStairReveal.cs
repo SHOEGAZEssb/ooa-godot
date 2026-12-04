@@ -1,10 +1,12 @@
 namespace Oracle.Core;
 
 /// <summary>Source-backed block detector and stair tile script data.</summary>
-public readonly record struct BlockStairRule(byte Room, byte Block, byte Stair, byte RevealedTile, byte PuffWait)
+public readonly record struct BlockStairRule(byte Room, byte Block, byte Stair, byte RevealedTile)
 {
     internal WalkingPosition Center => new((ushort)(((Stair & 15) * 16 + 8) << 8), (ushort)(((Stair >> 4) * 16 + 8) << 8));
 }
+
+public readonly record struct BlockStairAdmission(BlockStairRule Rule, DungeonScriptActor Script);
 
 /// <summary>Adapt a legacy floor host to the shared interpreter and the native pseudo-enemy trigger.</summary>
 public sealed class BlockStairReveal

@@ -14,7 +14,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     Func<byte, RoomTileState, RoomRewardScripts?>? triggerRewards = null,
     Func<byte, byte, ChestPlacement?>? chests = null, byte dungeonIndex = 0,
     IReadOnlyDictionary<byte, SmallKeyDoorPlacement[]>? keyDoors = null,
-    IReadOnlyDictionary<byte, EntryShutterPlacement[]>? entryShutters = null, Func<byte, BlockStairRule?>? stairRules = null,
+    IReadOnlyDictionary<byte, EntryShutterPlacement[]>? entryShutters = null, Func<byte, BlockStairAdmission?>? blockStairs = null,
     SideRoomPassage? sidePassage = null, Func<byte, IEnumerable<PositionedEnemyPlacement>>? positionedEnemies = null,
     BodyContact? stalfosContact = null, Func<byte, FloorBlockTriggerBinding?>? blockGates = null,
     Func<byte, byte, GroundTreasurePlacement?>? groundTreasures = null,
@@ -23,7 +23,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     Func<byte, byte, IEnumerable<NpcTalkPlacement>>? roomNpcs = null, Func<byte, byte, TimedTileRecipe?>? tileSequences = null,
     Func<byte, byte, IEnumerable<VerticalEdgeWarpPlacement>>? edgeWarps = null,
     Func<byte, byte, ScriptedEncounter?>? encounter = null, BodyContact? archerContact = null, byte? encounterStoryState = null, IEnumerable<byte>? initialStoryFlags = null,
-    Func<byte, DungeonScriptActor?>? stairScripts = null, Func<byte, TriggerShutterPlacement[]>? triggerGates = null,
+    Func<byte, TriggerShutterPlacement[]>? triggerGates = null,
     Func<byte, RoomTileState, RoomFloorSwitches?>? floorSwitches = null)
 {
     public const byte TreeRoom = 0x38;
@@ -853,8 +853,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         TriggerRewards = triggerRewards?.Invoke(Room, tileState);
         StairReveal = null;
         TriggerShutters = triggerGates?.Invoke(Room) is { Length: > 0 } gates ? new TriggerShutters(tileState, gates) : null;
-        if (stairRules?.Invoke(Room) is { } stair && stairScripts?.Invoke(Room) is { } script)
-            StairReveal = new BlockStairReveal(tileState, stair, script, _solvedStairs.Contains(Room));
+        if (blockStairs?.Invoke(Room) is { } puzzle)
+            StairReveal = new BlockStairReveal(tileState, puzzle.Rule, puzzle.Script, _solvedStairs.Contains(Room));
         RoomTreasure = groundTreasures?.Invoke(RoomGroup, Room) is { Kind: 0x2b, Subtype: 0 } pickup
             ? new GroundTreasure(pickup.Position,
                 (byte)(RoomFlags & GroundTreasure.ItemObtained), () => HeartPieces++)

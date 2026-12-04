@@ -7,9 +7,6 @@ internal static class TriggerShutterChecks
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
         using var entryPack = Open("ages.orad");
         var entries = RoomEntryCatalog.Read(entryPack, Game.Ages);
-        var puzzle = entries.StairRuleIn(9) ?? throw new InvalidDataException("Missing native puzzle setup.");
-        if (puzzle is not { Block: 0x2a, Stair: 0x1a, RevealedTile: 0x45 })
-            throw new InvalidDataException("Imported block, stair, and trigger records do not agree.");
         using var collisionPack = Open("ages-collision-11.orcl");
         var tiles = new RoomTileState(RoomCollision.Read(collisionPack, Game.Ages, entries.MakuPushRoom()));
         tiles.Replace(0x5e, 0xa0, 0); // native entry substitution

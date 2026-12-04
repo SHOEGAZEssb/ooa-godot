@@ -466,8 +466,11 @@ once and supplies the same preceding-update trigger byte to shutters and
 reward scripts. Floor parts do not depend on a reward script, and their
 placements do not live in the stair recipe.
 
-The west chamber imports the block detector, stairs, button, and both
-directional trigger shutters. The entry shutter's ordinary controller
+The block-stair binding uses the ordered OROB trigger and the ORSC
+script's persistent tile effect, so it does not duplicate the block
+coordinate, stair coordinate, metatile, or timer in the entrance pack.
+The isolated fixture and connected story route use that same binding.
+The entry shutter's ordinary controller
 waits until Link has cleared its proximity, updates his checkpoint at
 room tick 17, and closes at 26. The stair script and isolated fixture now
 share `BlockStairReveal`, the generic push detector, and the same puff

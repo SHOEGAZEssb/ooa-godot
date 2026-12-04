@@ -91,20 +91,28 @@ internal static class MakuPushChecks
         using var terrainPack = Open($"ages-terrain-{entry.Variant}.ortr");
         var collision = RoomCollision.Read(collisionPack, Game.Ages, entry);
         var terrain = RoomTerrain.Read(terrainPack, Game.Ages, entry);
-        var rule = entries.StairRuleIn(entry.Layout.Index) ?? throw new InvalidDataException("Missing native puzzle.");
+        using var scriptsPack = Open("ages.orsc");
+        using var objectsPack = Open("ages.orob");
+        using var selection = Open("ages.orat");
+        var scripts = DungeonScriptCatalog.Read(scriptsPack, Game.Ages);
+        var objects = RoomObjectCatalog.Read(objectsPack, Game.Ages);
+        var address = new LayoutAddress(4, entry.Layout.Index);
+        var dungeon = RoomTilesetCatalog.Read(selection, Game.Ages).AgesRoom(address.Group, address.Index).DungeonIndex;
+        var rule = BindStair().Rule;
+        if (rule is not { Block: 0x2a, Stair: 0x1a, RevealedTile: 0x45 })
+            throw new InvalidDataException("Imported block, stair, and trigger records do not agree.");
         var passage = SideViewStairLink.Find(WarpCatalog.Read(warpPack, Game.Ages), WarpSurfaces.Read(surfacePack, Game.Ages),
             new(4, entry.Layout.Index), rule.Stair, rule.RevealedTile, (byte)(entry.Tileset.DungeonAndCollision >> 4))
             ?? throw new InvalidDataException("Missing native passage.");
         if (passage.ReturnAt(0x28) is not { Tile: 0x1a, Facing: 1 } || passage.ReturnAt(0x88) is not null)
             throw new InvalidDataException("The native exit is confined to the up-left quadrant.");
-        using var scriptsPack = Open("ages.orsc");
-        using var objectsPack = Open("ages.orob");
-        var scripts = DungeonScriptCatalog.Read(scriptsPack, Game.Ages);
-        var objects = RoomObjectCatalog.Read(objectsPack, Game.Ages);
         var room = new LogicalRoomGround(passage.Source, entry.Tileset, collision, terrain);
         return (new(room, layout, walking, entries.FloorBlocksIn(layout).ToArray(), rule,
-            () => scripts.Admit(objects.Select(passage.Source.Group, passage.Source.Index), (byte)(entry.Tileset.DungeonAndCollision & 15)).Single(), passage,
+            () => BindStair().Script, passage,
             start ?? new(0x9600, 0x2800), (int)ScreenEdge.Right, roomFlags: 0x10), collision);
+
+        BlockStairAdmission BindStair() => objects.BlockStairIn(address, layout, scripts, dungeon)
+            ?? throw new InvalidDataException("Missing native stair puzzle binding.");
 
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
     }

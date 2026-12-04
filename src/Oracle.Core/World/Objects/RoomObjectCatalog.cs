@@ -106,6 +106,22 @@ public sealed class RoomObjectCatalog
             : null;
     }
 
+    /// <summary>Resolve the unique native trigger and persistent stair-writing script for a room visit.</summary>
+    public BlockStairAdmission? BlockStairIn(LayoutAddress room, RoomLayout layout, DungeonScriptCatalog scripts,
+        byte dungeon, byte mode = 0)
+    {
+        if (InitialFloorBlockTrigger(room, layout, mode, scripts, dungeon) is not
+            { Target: FloorBlockTriggerTarget.RoomScript } trigger)
+            return null;
+        var stairs = scripts.Admit(Select(room.Group, room.Index, mode), dungeon)
+            .Where(actor => actor is { Interaction: 0x20, Subtype: 1 })
+            .Take(2).ToArray();
+        if (stairs is not [var stair] || stair.PersistentTile(0x80) is not byte revealed ||
+            stair.X >> 4 >= layout.Width || stair.Y >> 4 >= layout.Height)
+            return null;
+        return new(new(room.Index, trigger.Placement.Tile, stair.Tile, revealed), stair);
+    }
+
     private static bool IsEnemyShutter(RoomObjectRecord record)
         => record is { Kind: RoomObjectKind.PositionedInteraction, Id: 0x1e, Subtype: >= 8 and <= 11, X: 0, Y: < 0xb0 };
 

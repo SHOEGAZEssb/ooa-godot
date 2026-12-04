@@ -354,18 +354,11 @@ internal static class CompiledEntranceData
                 probabilities.Add(kind, BinaryPrimitives.ReadUInt64LittleEndian(rom.AsSpan(dropBank + pointer, 8)));
             }
             var keyDoorTiles = ReadAgesDoorTiles(rom);
-            var westObjects = rom.AsSpan(0x4a561, 29);
-            var stairScript = rom.AsSpan(0x30b78, 12);
-            if (!westObjects.SequenceEqual(new byte[] { 0xf2, 0x1e, 4, 7, 0, 0x1e, 5, 0x5e, 0, 0x20, 3, 0x18, 0xa8,
-                    0x13, 1, 0x28, 0xa8, 0x20, 1, 0x18, 0xa8, 0xf8, 9, 0, 0x14, 0xf3, 0x68, 0x40, 0xff }))
-                throw new InvalidDataException("Ages: unexpected stair puzzle records.");
-            var westStairs = new BlockStairRule(9, (byte)((westObjects[15] & 0xf0) | (westObjects[16] >> 4)),
-                (byte)((westObjects[19] & 0xf0) | (westObjects[20] >> 4)), stairScript[10], 15);
             return new RoomEntryCatalog(game, [],
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, chests, keyDoorTiles, [westStairs], positioned, [boneGate], positionWarps, [savedSprout, presentAdvice], [gateSequence], [southExit, northReturn], [rescueEncounter]);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, chests, keyDoorTiles, positioned, [boneGate], positionWarps, [savedSprout, presentAdvice], [gateSequence], [southExit, northReturn], [rescueEncounter]);
         }
 
         // Ordinary admissions come from the bulk catalog; story-only overrides stay separate.

@@ -105,7 +105,8 @@ public partial class LayoutView : Node2D
                 var puzzleTerrain = RoomTerrain.Read(terrain, _game, pushRoom);
                 using var layouts = OpenPack(gameName, "orly");
                 var layout = LayoutPack.Read(layouts, _game).Get(pushRoom.Layout);
-                var rule = catalog.StairRuleIn(pushRoom.Layout.Index)
+                var blockStairs = LoadBlockStairs(gameName);
+                var rule = blockStairs(pushRoom.Layout.Index)?.Rule
                     ?? throw new InvalidDataException("Missing the native block and stair triggers.");
                 var rewardRoom = catalog.MakuRupeeRoom();
                 var passage = LoadSideViewStairLink(gameName, new(4, pushRoom.Layout.Index), pushRoom.Tileset, rule,
@@ -113,9 +114,8 @@ public partial class LayoutView : Node2D
                 var ground = new LogicalRoomGround(passage.Source, pushRoom.Tileset, puzzleCollision, puzzleTerrain);
                 var blocks = catalog.FloorBlocksIn(layout).ToArray();
                 var drawDestination = blocks.Single(block => block.Source == rule.Block).DestinationFor(ScreenEdge.Right);
-                var staircaseScripts = LoadStairScripts(gameName);
                 var walk = new StairPuzzleWalk(ground, layout, motion, blocks, rule,
-                    () => staircaseScripts(pushRoom.Layout.Index)
+                    () => blockStairs(pushRoom.Layout.Index)?.Script
                         ?? throw new InvalidDataException("Rebuild the room script pack to load the native staircase script."), passage,
                     pitStart ? new(0x9880, 0x8280) : new(0x9600, 0x2800), (int)ScreenEdge.Right, roomFlags: 0x10);
                 var probe = new MakuPushProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
@@ -321,6 +321,7 @@ public partial class LayoutView : Node2D
                 byte[]? stairTile = null;
                 IEnumerable<byte[]>? revealPuffArt = null;
                 Func<byte, RoomTileState, RoomRewardScripts?>? triggerRewards = null;
+                Func<byte, BlockStairAdmission?>? blockStairs = null;
                 Func<byte, TriggerShutterPlacement[]>? triggerGates = null;
                 IReadOnlyDictionary<byte, byte[]>? shutterTiles = null;
                 var floorBlocks = new Dictionary<byte, (RoomTerrain, BlockPushRule[])>();
@@ -475,6 +476,11 @@ public partial class LayoutView : Node2D
                     using var triggerTilesetBytes = OpenPack(gameName, "orat");
                     var triggerScripts = DungeonScriptCatalog.Read(triggerScriptBytes, _game);
                     var triggerTilesets = RoomTilesetCatalog.Read(triggerTilesetBytes, _game);
+                    blockStairs = room =>
+                    {
+                        var selected = triggerTilesets.AgesRoom(4, room);
+                        return pastObjects.BlockStairIn(new(4, room), layout.Get(selected.Layout), triggerScripts, selected.DungeonIndex);
+                    };
                     triggerRewards = (room, tiles) =>
                     {
                         var selected = triggerTilesets.AgesRoom(4, room);
@@ -571,7 +577,7 @@ public partial class LayoutView : Node2D
                         using var itemBytes = OpenPack("ages-maku-rupee", "orrp");
                         using var rewardBoxBytes = OpenPack("ages-maku-rupee", "ordg");
                         rewardArt = RupeeRewardCapture.Read(itemBytes);
-                        var stairRule = catalog.StairRuleIn(west.Layout.Index)
+                        var stairRule = blockStairs(west.Layout.Index)?.Rule
                             ?? throw new InvalidDataException("Missing the native block and stair triggers.");
                         var passage = LoadSideViewStairLink(gameName, new(4, west.Layout.Index), west.Tileset, stairRule,
                             new(6, rewardRoom.Layout.Index));
@@ -655,13 +661,13 @@ public partial class LayoutView : Node2D
                     shutters: shutters, randomEnemies: randomEnemies, actorMotion: actorMotion, flyingContact: keese?.Contact, sword: sword,
                     floorBlocks: floorBlocks, canSpawnOnTile: (room, tile) => catalog.CanSpawnOnDungeonTile(tile, roomLayouts[room], road[room]),
                     enemyShutters: enemyShutters, dropProbability: catalog.EnemyDropProbability, triggerRewards: triggerRewards,
-                    chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0, keyDoors: keyDoors, entryShutters: entryShutters, stairRules: catalog.StairRuleIn, sidePassage: sidePassage, positionedEnemies: catalog.PositionedEnemiesIn, stalfosContact: stalfos?.Contact, blockGates: room => roomLayouts.TryGetValue(room, out var layout)
+                    chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0, keyDoors: keyDoors, entryShutters: entryShutters, blockStairs: blockStairs, sidePassage: sidePassage, positionedEnemies: catalog.PositionedEnemiesIn, stalfosContact: stalfos?.Contact, blockGates: room => roomLayouts.TryGetValue(room, out var layout)
                         ? pastObjects?.InitialFloorBlockTrigger(new(4, room), layout) : null, groundTreasures: heartText is null ? null : (group, room) => pastObjects?.FixedHeartPiece(new(group, room)),
                     dungeonTerrain: dungeonTerrain, treeTerrain: treeTerrain, tileWarps: catalog.TileWarpsIn, roomNpcs: roomNpc is null ? null : catalog.NpcTalkIn, tileSequences: catalog.TileSequenceIn, edgeWarps: catalog.EdgeWarpsIn,
                     encounter: catalog.EncounterIn, archerContact: archer?.Body, encounterStoryState: playableRescue ? (byte)1 : null,
                     initialStoryFlags: !playableRescue && !continuousRescue && roomNpc is { Placement.RequiredStoryFlag: not 0 } savedNpc
                         ? [savedNpc.Placement.RequiredStoryFlag] : null,
-                    stairScripts: pastRoad ? LoadStairScripts(gameName) : null, triggerGates: triggerGates,
+                    triggerGates: triggerGates,
                     floorSwitches: pastObjects is null ? null : (index, tiles) => RoomFloorSwitches.Admit(tiles, pastObjects.Select(4, index)));
                 if (playableRescue)
                     walk.StartAtTileArrival(catalog.TileWarpsIn(4, 7)
@@ -1076,7 +1082,7 @@ public partial class LayoutView : Node2D
             ?? throw new InvalidDataException("The generated data did not supply the original Rupee producer.");
     }
 
-    private Func<byte, DungeonScriptActor?> LoadStairScripts(string gameName)
+    private Func<byte, BlockStairAdmission?> LoadBlockStairs(string gameName)
     {
         using var scripts = OpenPack(gameName, "orsc");
         using var objects = OpenPack(gameName, "orob");
@@ -1084,8 +1090,13 @@ public partial class LayoutView : Node2D
         var records = RoomObjectCatalog.Read(objects, _game);
         using var tilePack = OpenPack(gameName, "orat");
         var tilesets = RoomTilesetCatalog.Read(tilePack, _game);
-        return room => catalog.Admit(records.Select(4, room), tilesets.AgesRoom(4, room).DungeonIndex)
-            .SingleOrDefault(actor => actor.Interaction == 0x20 && actor.Subtype == 1);
+        using var layoutBytes = OpenPack(gameName, "orly");
+        var layouts = LayoutPack.Read(layoutBytes, _game);
+        return room =>
+        {
+            var selected = tilesets.AgesRoom(4, room);
+            return records.BlockStairIn(new(4, room), layouts.Get(selected.Layout), catalog, selected.DungeonIndex);
+        };
     }
 
     private SideViewStairLink LoadSideViewStairLink(string gameName, LayoutAddress source, TilesetFields tileset,

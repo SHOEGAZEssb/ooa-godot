@@ -31,6 +31,11 @@ internal static class LogicalStairScriptChecks
             "The original block trigger and its following script were not linked from native objects.");
         var stairs = scripts.Admit(records, selected.DungeonIndex).Single();
         Require(stairs is { Interaction: 0x20, Subtype: 1, Tile: 0x1a }, "The imported stair script did not retain its object position.");
+        Require(objects.BlockStairIn(address, layout, scripts, selected.DungeonIndex) is
+            { Rule: { Block: 0x2a, Stair: 0x1a, RevealedTile: 0x45 }, Script.Tile: 0x1a },
+            "The route adapter did not derive the native target tile and metatile from the same script.");
+        Require(objects.BlockStairIn(address, layout, scripts, 0xff) is null,
+            "An unrecognized dungeon must not infer the original stair behavior.");
 
         var walking = GroundWalking.Read(walkPack, game);
         var warps = WarpCatalog.Read(warpPack, game);
