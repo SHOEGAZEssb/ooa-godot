@@ -81,6 +81,7 @@ for game in ages seasons; do
   python3 tools/verify_overworld_map.py "$game" "$rom" --art-directory "$assets"
 done
 
+python3 tools/verify_statue_spin_puzzle.py "$disasm/seasons.gbc" --art-directory "$assets"
 python3 tools/verify_ages_depth.py "$disasm/ages.gbc" --art-directory "$assets"
 python3 tools/capture_maku_push.py "$disasm/ages.gbc" "$assets"
 python3 tools/capture_maku_advice.py "$disasm/seasons.gbc" "$assets" --first-sword-only

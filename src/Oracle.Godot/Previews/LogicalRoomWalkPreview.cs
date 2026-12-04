@@ -40,6 +40,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private Texture2D[] _gelPoses = [], _archerPoses = [], _arrowPoses = [];
     private Texture2D? _movingBlockArt;
     private Texture2D[] _revealPuffPoses = [];
+    private readonly Dictionary<string, Texture2D[]> _roomPuffArt = new();
     private string? _blockArtTileset;
     private readonly Dictionary<(string Tileset, byte Metatile), Texture2D> _movingMetatileArt = new();
     private readonly Dictionary<(TilesetAtlas Atlas, byte Tile), Texture2D> _blockMetatiles = [];
@@ -939,6 +940,28 @@ public partial class LogicalRoomWalkPreview : Node2D
         QueueRedraw();
     }
 
+    internal void LoadRoomPuffArt(Stream source)
+    {
+        using var pack = new BinaryReader(source);
+        if (!pack.ReadBytes(5).AsSpan().SequenceEqual("ORQA\x01"u8))
+            throw new InvalidDataException("Invalid room puff artwork.");
+        var key = pack.ReadBytes(6);
+        if (key.Length != 6)
+            throw new InvalidDataException("Missing room puff tileset.");
+        var poses = new Texture2D[RoomRevealPuff.Duration];
+        for (var index = 0; index < poses.Length; index++)
+        {
+            var size = RoomRevealPuff.Size;
+            var pixels = pack.ReadBytes(size * size * 4);
+            if (pixels.Length != size * size * 4)
+                throw new InvalidDataException("Truncated room puff pose.");
+            poses[index] = Texture(pixels, size);
+        }
+        if (source.ReadByte() != -1)
+            throw new InvalidDataException("Unexpected room puff artwork data.");
+        _roomPuffArt[Convert.ToHexString(key).ToLowerInvariant()] = poses;
+    }
+
     internal void LoadMovingMetatileArt(Stream source)
     {
         const int size = 24;
@@ -1125,10 +1148,12 @@ public partial class LogicalRoomWalkPreview : Node2D
             var (blockArt, anchor) = BlockTexture(current, block);
             DrawClipped(blockArt, sourceOrigin + point - camera - anchor);
         }
-        if (_revealPuffPoses.Length != 0 && TilesetAtlas.Key(current.Ground.Tileset) == _blockArtTileset)
+        var puffKey = TilesetAtlas.Key(current.Ground.Tileset);
+        var puffArt = _roomPuffArt.GetValueOrDefault(puffKey) ?? (puffKey == _blockArtTileset ? _revealPuffPoses : []);
+        if (puffArt.Length != 0)
             foreach (var puff in _walk.RewardPuffs)
             {
-                var texture = _revealPuffPoses[puff.Frame];
+                var texture = puffArt[puff.Frame];
                 DrawClipped(texture, sourceOrigin + new Vector2(puff.X, puff.Y) - camera - texture.GetSize() / 2);
             }
         if (_walk.SideViewReward is { } sideReward && _sideRewardArt is { } rewardArt)

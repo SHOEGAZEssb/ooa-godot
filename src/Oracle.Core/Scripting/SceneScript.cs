@@ -7,7 +7,7 @@ public enum SceneSignal : byte
     PlayerApproached = 8, BothActorsReady = 16, ChestOpened = 32, PushStarted = 64, PushLeft = 128,
 }
 
-public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, ApplyEffect, BranchOnEnemyCount, Jump, AwaitEnemyCount, AwaitRoomFlags, WalkAxisPath, Yield, RequireSignal, AdvanceTreasureMotion, EndIfRoomFlags, ApplyRoomEffect, AwaitTriggerValue, AwaitLitTorches, BranchOnRoomFlags, PlayPresentation, BranchOnSignal, ShowChoice, BranchOnChoice, RunService, BranchOnCondition }
+public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, ApplyEffect, BranchOnEnemyCount, Jump, AwaitEnemyCount, AwaitRoomFlags, WalkAxisPath, Yield, RequireSignal, AdvanceTreasureMotion, EndIfRoomFlags, ApplyRoomEffect, AwaitTriggerValue, AwaitLitTorches, BranchOnRoomFlags, PlayPresentation, BranchOnSignal, ShowChoice, BranchOnChoice, RunService, BranchOnCondition, AwaitDistinctSwordTiles }
 
 public enum SceneEffect : byte
 {
@@ -50,12 +50,21 @@ public sealed class SceneProgram
          { Op: SceneOp.ApplyRoomEffect, RoomEffect: RoomSceneEffect.SpawnTreasure } spawn,
          { Op: SceneOp.Yield }, { Op: SceneOp.End }] ? spawn.Value : null;
 
+    internal bool ReadsSwordTerrain => _instructions.Any(step => step.Op == SceneOp.AwaitDistinctSwordTiles);
+
     internal bool ReadsRoomTriggers => _instructions.Any(step => step.Op == SceneOp.AwaitTriggerValue);
 
     internal byte? PersistentRoomTile(byte roomFlags)
     {
-        if (_instructions[0] is not { Op: SceneOp.EndIfRoomFlags } guard || (roomFlags & guard.Value) == 0 ||
-            !_instructions.Any(step => step.Op == SceneOp.ApplyRoomEffect && step.RoomEffect == RoomSceneEffect.OrRoomFlags &&
+        if (_instructions[0] is not { Op: SceneOp.EndIfRoomFlags } guard || (roomFlags & guard.Value) == 0)
+            return null;
+        if (ReadsSwordTerrain)
+        {
+            // The collected-item flag, not the transient solve flag, restores this terrain.
+            var replacement = _instructions.LastOrDefault(step => step.Op == SceneOp.ApplyRoomEffect && step.RoomEffect == RoomSceneEffect.SetTile);
+            return replacement.Op == SceneOp.ApplyRoomEffect ? (byte)replacement.Value : null;
+        }
+        if (!_instructions.Any(step => step.Op == SceneOp.ApplyRoomEffect && step.RoomEffect == RoomSceneEffect.OrRoomFlags &&
                 step.Value == guard.Value) ||
             _instructions[^2] is not { Op: SceneOp.ApplyRoomEffect, RoomEffect: RoomSceneEffect.SetTile } tile)
             return null;
@@ -81,6 +90,7 @@ public sealed class SceneProgram
         SceneOp.BranchOnChoice or SceneOp.BranchOnCondition => command.Value <= byte.MaxValue && command.Target < length,
         SceneOp.RunService => command.Value <= byte.MaxValue,
         SceneOp.AwaitEnemyCount or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue => command.Value <= byte.MaxValue,
+        SceneOp.AwaitDistinctSwordTiles => command.Target is > 0 and <= 8 && (command.Value >> 8) != 0 && (byte)command.Value != 0,
         SceneOp.AwaitLitTorches => command.Value is > 0 and <= byte.MaxValue,
         SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags => command.Value is > 0 and <= byte.MaxValue,
         SceneOp.ApplyEffect => command.Effect switch
@@ -108,7 +118,8 @@ public sealed class SceneProgram
             RoomSceneEffect.SetControlLock => command.Value <= 1,
             RoomSceneEffect.OrRoomFlags or RoomSceneEffect.SetStoryFlag => command.Value is > 0 and <= byte.MaxValue,
             RoomSceneEffect.SetLayoutSwap or RoomSceneEffect.ClearLayoutSwap => command.Value < 0x0200,
-            RoomSceneEffect.SpawnPuff or RoomSceneEffect.IncrementState => command.Value == 0,
+            RoomSceneEffect.SpawnPuff => command.Value <= 1,
+            RoomSceneEffect.IncrementState => command.Value == 0,
             _ => false,
         },
         SceneOp.BranchOnRoomFlags => command.Value is > 0 and <= byte.MaxValue && command.Target < length,
@@ -140,6 +151,10 @@ public sealed class SceneProgram
                     break;
                 case SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.ShowChoice or SceneOp.RunService or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue or SceneOp.AwaitLitTorches or SceneOp.PlayPresentation:
                     writer.Write(instruction.Value);
+                    break;
+                case SceneOp.AwaitDistinctSwordTiles:
+                    writer.Write(instruction.Value);
+                    writer.Write(instruction.Target);
                     break;
                 case SceneOp.ApplyEffect:
                     writer.Write((byte)instruction.Effect);
@@ -185,6 +200,7 @@ public sealed class SceneProgram
                 SceneOp.AwaitOutside => new(op, Bounds: new(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte())),
                 SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.ShowChoice or SceneOp.RunService or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue or SceneOp.AwaitLitTorches or SceneOp.PlayPresentation
                     => new(op, Value: reader.ReadUInt16()),
+                SceneOp.AwaitDistinctSwordTiles => new(op, Value: reader.ReadUInt16(), Target: reader.ReadByte()),
                 SceneOp.ApplyEffect => ReadEffect(reader),
                 SceneOp.ApplyRoomEffect => ReadRoomEffect(reader),
                 SceneOp.BranchOnEnemyCount or SceneOp.BranchOnRoomFlags or SceneOp.BranchOnChoice or SceneOp.BranchOnCondition => new(op, Value: reader.ReadByte(), Target: reader.ReadByte()),
@@ -219,9 +235,11 @@ public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>?
     public ushort? Text { get; private set; }
     public ushort? Choice { get; private set; }
     private byte? _choice;
+    private HashSet<byte>? _hitTiles;
     public bool Complete { get; private set; }
 
-    public void Tick(SceneSignal signals, WalkingPosition position, int enemyCount = -1, byte roomFlags = 0, byte? activeTriggers = null, int? litTorches = null)
+    public void Tick(SceneSignal signals, WalkingPosition position, int enemyCount = -1, byte roomFlags = 0, byte? activeTriggers = null, int? litTorches = null,
+        SwordTerrainHit? terrainHit = null, bool swordSpinning = false)
     {
         if (Complete || Text is not null || Choice is not null)
             return;
@@ -283,6 +301,20 @@ public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>?
                 case SceneOp.Jump:
                     _instruction = command.Target;
                     break;
+                case SceneOp.AwaitDistinctSwordTiles:
+                    if (!swordSpinning)
+                        _hitTiles?.Clear();
+                    else if (terrainHit is { } hit &&
+                        (hit.Metatile == (byte)command.Value || hit.Metatile == (byte)(command.Value >> 8)))
+                    {
+                        (_hitTiles ??= []).Add(hit.Tile);
+                        if (_hitTiles.Count >= command.Target)
+                        {
+                            _instruction++;
+                            continue;
+                        }
+                    }
+                    return;
                 case SceneOp.RequireSignal when (signals & command.Signal) == command.Signal:
                 case SceneOp.AwaitTriggerValue when activeTriggers == command.Value:
                 case SceneOp.AwaitLitTorches when litTorches == command.Value:

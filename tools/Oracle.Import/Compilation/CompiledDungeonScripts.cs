@@ -36,14 +36,27 @@ internal static class CompiledDungeonScripts
                 programs.Add(new(0x20, subtype, dungeon), Decode(rom, bank, address));
             }
         }
+        if (game == Game.Seasons)
+        {
+            var handler = rom.AsSpan(0x2644e, 0x37);
+            var pair = handler.IndexOf(new byte[] { 0xcc, 0xfe, 0x2b, 0x28, 0x03, 0xfe, 0x2a });
+            var count = handler.IndexOf(new byte[] { 0x7d, 0xfe, 0x73, 0x30, 0x01 });
+            var dispatch = handler.IndexOf(new byte[] { 0x21, 0xf3, 0x66, 0xcd, 0xfe, 0x24 });
+            if (pair < 0 || count < 0 || dispatch < 0)
+                throw new InvalidDataException("Unexpected original statue-spin interaction.");
+            programs.Add(new(0x6b, 0x0e), Decode(rom, bank, 0x66f3,
+                new(SceneOp.EndIfRoomFlags, Value: 0x20),
+                new(SceneOp.AwaitDistinctSwordTiles, Value: (ushort)(handler[pair + 6] << 8 | handler[pair + 2]),
+                    Target: (byte)(handler[count + 2] - 0x6f))));
+        }
         CompiledTorchRevealScripts.Import(rom, game, programs);
         return new(game, programs);
     }
 
-    private static SceneProgram Decode(byte[] rom, int bank, int address)
+    private static SceneProgram Decode(byte[] rom, int bank, int address, params SceneInstruction[] initial)
     {
         ReadOnlySpan<byte> delays = [1, 4, 8, 10, 15, 20, 30, 40, 60, 90, 120, 180, 240];
-        var program = new List<SceneInstruction>();
+        var program = new List<SceneInstruction>(initial);
         byte Read()
         {
             if (address >= 0x8000)
@@ -71,6 +84,10 @@ internal static class CompiledDungeonScripts
                 case 0x8d:
                     Apply(RoomSceneEffect.SetCollisionRadii, (ushort)((Read() << 8) | Read()));
                     break;
+                case 0xbd:
+                case 0xbe:
+                    Apply(RoomSceneEffect.SetControlLock, (ushort)(opcode == 0xbd ? 1 : 0));
+                    break;
                 case 0xb1:
                     Apply(RoomSceneEffect.OrRoomFlags, Read(), yield: true);
                     break;
@@ -90,7 +107,8 @@ internal static class CompiledDungeonScripts
                     Apply(RoomSceneEffect.SpawnTreasure, (ushort)((Read() << 8) | Read()), yield: true);
                     break;
                 case 0xe2:
-                    Apply(RoomSceneEffect.SpawnPuff, yield: true);
+                    Apply(RoomSceneEffect.SpawnPuff,
+                        initial.Any(step => step.Op == SceneOp.AwaitDistinctSwordTiles) ? (ushort)1 : (ushort)0, yield: true);
                     break;
                 case 0xe3:
                     Apply(RoomSceneEffect.PlaySound, Read(), yield: true);

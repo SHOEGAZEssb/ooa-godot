@@ -17,7 +17,7 @@ public sealed class SwordTerrainCuts(BreakableTiles rules, RoomLayout layout, Me
         => (uint)facing < 4 && Probe(tiles, position, facing * 2, false, rollDrop, mature) is { Changed: true };
 
     internal SwordTerrainHit? Probe(RoomTileState tiles, WalkingPosition position, int direction, bool duringSpin,
-        Action<byte, WalkingPosition>? rollDrop = null, Action<int>? mature = null)
+        Action<byte, WalkingPosition>? rollDrop = null, Action<int>? mature = null, bool replace = true)
     {
         if ((uint)direction >= Offsets.Length)
             throw new ArgumentOutOfRangeException(nameof(direction));
@@ -30,7 +30,7 @@ public sealed class SwordTerrainCuts(BreakableTiles rules, RoomLayout layout, Me
         var cell = (byte)((y << 4) | x);
         var original = tiles.MetatileOr(cell, layout.TileAt(x, y));
         var hit = new SwordTerrainHit(cell, original, false, duringSpin);
-        if (rules.Find(collisionProfile, original, source: 1) is not { Effect: 0, Replacement: not 0 } cut ||
+        if (!replace || rules.Find(collisionProfile, original, source: 1) is not { Effect: 0, Replacement: not 0 } cut ||
             (cut.DropTable != 0 && rollDrop is null) || cut.Replacement == original ||
             properties.TerrainFor(original) != 0 || properties.TerrainFor(cut.Replacement) != 0)
             return hit;

@@ -32,6 +32,7 @@ public sealed class RoomRewardScripts
         _tiles.ChangedTiles.GetValueOrDefault(actor.Tile) == TreasureChest.ClosedMetatile).Select(actor => actor.Tile);
     public bool HasRevealedChest => RevealedChestTiles.Any();
     public byte FlagsSetThisTick { get; private set; }
+    public bool ControlsLocked { get; private set; }
 
     internal bool PersistentTileVisible(byte flags)
         => _actors.Any(actor => actor.PersistentTile(flags) is { } tile &&
@@ -65,7 +66,8 @@ public sealed class RoomRewardScripts
     }
 
     /// <summary>Apply tile writes to this visit and report its remaining one-shot effects.</summary>
-    public IReadOnlyList<RoomRewardCue> Tick(int? enemyCount, byte roomFlags, bool roomReady = true, bool scriptPaused = false, byte? activeTriggers = null, int? litTorches = null)
+    public IReadOnlyList<RoomRewardCue> Tick(int? enemyCount, byte roomFlags, bool roomReady = true, bool scriptPaused = false, byte? activeTriggers = null, int? litTorches = null,
+        SwordTerrainHit? terrainHit = null, bool swordSpinning = false)
     {
         _cues.Clear();
         FlagsSetThisTick = 0;
@@ -73,7 +75,7 @@ public sealed class RoomRewardScripts
         _puffs.RemoveAll(puff => _tick - puff.Begins >= RoomRevealPuff.Duration);
         foreach (var actor in _actors)
         {
-            foreach (var output in actor.Tick(enemyCount, (byte)(roomFlags | FlagsSetThisTick), roomReady, scriptPaused, activeTriggers, litTorches))
+            foreach (var output in actor.Tick(enemyCount, (byte)(roomFlags | FlagsSetThisTick), roomReady, scriptPaused, activeTriggers, litTorches, terrainHit, swordSpinning))
             {
                 if (output.Effect == RoomSceneEffect.SetTile)
                 {
@@ -82,10 +84,12 @@ public sealed class RoomRewardScripts
                 }
                 else if (output.Effect == RoomSceneEffect.OrRoomFlags)
                     FlagsSetThisTick |= (byte)output.Value;
+                else if (output.Effect == RoomSceneEffect.SetControlLock)
+                    ControlsLocked = output.Value != 0;
                 else
                 {
                     if (output.Effect == RoomSceneEffect.SpawnPuff)
-                        _puffs.Add((actor.Y, actor.X, _tick + 1));
+                        _puffs.Add((actor.Y, actor.X, _tick + (output.Value == 0 ? 1 : 0)));
                     _cues.Add(new(output.Effect, output.Value, actor.Y, actor.X));
                 }
             }

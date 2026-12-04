@@ -439,7 +439,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         _previousButtons = held;
         ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
             SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || ShopBlocksControl || RingCounter?.Active == true || TreasureSource?.Active == true || ActiveMinecart is not null || LavaPhase != LavaFallPhase.None ||
-            _npcVisit.HoldsControl || GashaTextActive || GashaHarvestLocks || SignText is not null || OwlText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
+            _npcVisit.HoldsControl || _rewards?.ControlsLocked == true || GashaTextActive || GashaHarvestLocks || SignText is not null || OwlText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         ConveyorSurface = 0;
         ConveyorMoved = false;
@@ -1155,8 +1155,15 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
 
     private void TickRoomRewardScripts()
     {
-        if (_rewards is { } rewards)
-            RewardCues = _progress.TickRewards(Room.Address, rewards, RoomEnemyCount, FloorSwitches?.ActiveTriggers, _roomTorches?.LitCount);
+        if (_rewards is not { } rewards)
+            return;
+        RewardCues = _progress.TickRewards(Room.Address, rewards, RoomEnemyCount, FloorSwitches?.ActiveTriggers, _roomTorches?.LitCount,
+            _lastSwordTerrainContact, Sword.SpinningTick >= 0);
+        if (rewards.ControlsLocked)
+        {
+            ControlsLocked = true;
+            Sword.Tick(false, available: false);
+        }
     }
 
     private void UpdateCheckpoint(WalkingPosition? next)

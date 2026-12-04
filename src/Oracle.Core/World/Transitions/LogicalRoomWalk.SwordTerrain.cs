@@ -5,6 +5,8 @@ public sealed partial class LogicalRoomWalk
     /// <summary>Tile contacted by the previous weapon update, before any replacement.</summary>
     public SwordTerrainHit? SwordTerrainContact { get; private set; }
 
+    private SwordTerrainHit? _lastSwordTerrainContact;
+
     private void TickSwordTerrain(int previousTapPhase, int previousSpinTick, WalkingPosition position)
     {
         if (Vitality.Knockback != 0 || Pit?.ControlsLocked == true)
@@ -23,12 +25,19 @@ public sealed partial class LogicalRoomWalk
                 duringSpin = true;
             }
         }
-        else if (Room.Outdoors && Sword.Active && Sword.Phase == SwordTerrainCuts.StrikePhase && previousTapPhase != Sword.Phase)
+        else if (Sword.Active && Sword.Phase == SwordTerrainCuts.StrikePhase && previousTapPhase != Sword.Phase)
             direction = Facing * 2;
 
         if (direction is int hit && _terrainCuts?.Invoke(Room) is { } terrain)
+        {
             SwordTerrainContact = terrain.Probe(_tiles, position, hit, duringSpin,
                 _loot.Enabled && _loot.HasRules && (warps.Game == Game.Ages || Room.Address.Group == 0)
-                    ? (selector, at) => _loot.RollTerrain(selector, at, _tiles, Room.Terrain) : null, _gashaGrowth.Mature);
+                    ? (selector, at) => _loot.RollTerrain(selector, at, _tiles, Room.Terrain) : null, _gashaGrowth.Mature,
+                replace: Room.Outdoors || previousSpinTick >= 0);
+            // Native interaction logic reads the last probe, including the opening tap
+            // until the first rotating probe arrives. Only a live spin can count it.
+            _lastSwordTerrainContact = SwordTerrainContact;
+        }
+
     }
 }

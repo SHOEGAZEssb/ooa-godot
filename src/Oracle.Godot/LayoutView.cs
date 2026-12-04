@@ -1621,6 +1621,9 @@ public partial class LayoutView : Node2D
                                 using var movingMetatile = TryOpenPack($"{gameName}-repeat-statue", "orqa");
                                 if (movingMetatile is not null)
                                     play.LoadMovingMetatileArt(movingMetatile);
+                                using var puzzlePuff = TryOpenPack($"{gameName}-statue-puff", "orqa");
+                                if (puzzlePuff is not null)
+                                    play.LoadRoomPuffArt(puzzlePuff);
                             }
                         }
                         if (fixtureKey)

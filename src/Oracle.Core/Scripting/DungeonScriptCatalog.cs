@@ -128,7 +128,8 @@ public sealed class DungeonScriptActor
     internal byte? PersistentTile(byte roomFlags) => _program.PersistentRoomTile(roomFlags);
 
     /// <summary>Advance this object's script; an unknown enemy count cannot satisfy a clear check.</summary>
-    public IReadOnlyList<DungeonScriptOutput> Tick(int? enemyCount, byte roomFlags, bool roomReady = true, bool scriptPaused = false, byte? activeTriggers = null, int? litTorches = null)
+    public IReadOnlyList<DungeonScriptOutput> Tick(int? enemyCount, byte roomFlags, bool roomReady = true, bool scriptPaused = false, byte? activeTriggers = null, int? litTorches = null,
+        SwordTerrainHit? terrainHit = null, bool swordSpinning = false)
     {
         _outputs.Clear();
         if (Complete || ((Interaction == 0x20 || Subtype == 1) && !roomReady))
@@ -136,7 +137,7 @@ public sealed class DungeonScriptActor
         if (State == 0)
             State = 1;
         if (!scriptPaused)
-            _script.Tick(SceneSignal.None, default, enemyCount ?? -1, roomFlags, activeTriggers, litTorches);
+            _script.Tick(SceneSignal.None, default, enemyCount ?? -1, roomFlags, activeTriggers, litTorches, terrainHit, swordSpinning);
         if (Complete)
             (State, RadiusY, RadiusX) = (0, 0, 0);
         return _outputs;
