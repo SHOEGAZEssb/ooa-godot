@@ -100,9 +100,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public BlockStairReveal? StairReveal { get; private set; }
     public TriggerShutters? TriggerShutters { get; private set; }
     public bool StairPuzzleSolved => StairReveal?.Solved == true;
-    public TimedTileSequence? TileSequence { get; private set; }
-    private readonly RoomScreenShake _screenShake = new();
-    public (int X, int Y) ScreenShakeOffset => _screenShake.Offset;
+    private readonly RoomTileSequenceVisit _tileSequenceVisit = new();
+    public TimedTileSequence? TileSequence => _tileSequenceVisit.Sequence;
+    public (int X, int Y) ScreenShakeOffset => _tileSequenceVisit.ShakeOffset;
     private readonly HashSet<byte> _storyFlags = new(initialStoryFlags ?? []);
     public bool HasStoryFlag(byte flag) => _storyFlags.Contains(flag);
 
@@ -120,35 +120,17 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             tileSequences?.Invoke(RoomGroup, Room) is not { } recipe || CollisionForCurrentRoom() is not { } collision)
             return false;
         _visitTiles ??= new RoomTileState(collision);
-        TileSequence = new TimedTileSequence(recipe, _visitTiles);
-        return true;
+        return _tileSequenceVisit.TryStart(recipe, _visitTiles);
     }
 
     private RoomCollision? CollisionForCurrentRoom()
         => InDungeon ? road![Room] : Room == TreeRoom ? tree : lynna;
 
-    private void AdvanceTileSequence()
-    {
-        if (TileSequence is not { } sequence)
-            return;
-        var completed = sequence.Complete;
-        var previousStage = sequence.Stage;
-        sequence.Tick();
-        if (sequence.Stage != previousStage)
-            _screenShake.Start(sequence.Recipe.ShakeUpdates);
-        _screenShake.Tick(_enemyRandom);
-        if (!completed && sequence.Complete)
-            _progress.Merge(Address, sequence.Recipe.CompletionFlag);
-    }
-
     private void RestoreTileSequence()
     {
-        TileSequence = null;
-        if (tileSequences?.Invoke(RoomGroup, Room) is not { } recipe ||
-            (RoomFlags & recipe.CompletionFlag) == 0 || CollisionForCurrentRoom() is not { } collision)
-            return;
-        _visitTiles ??= new RoomTileState(collision);
-        TileSequence = TimedTileSequence.RestoreCompleted(recipe, _visitTiles);
+        var collision = CollisionForCurrentRoom();
+        var recipe = collision is null ? null : tileSequences?.Invoke(RoomGroup, Room);
+        _tileSequenceVisit.Enter(recipe, _progress, () => _visitTiles ??= new RoomTileState(collision!));
     }
 
     private FloorBlockTrigger? _blockGate;
@@ -444,7 +426,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                     return; // Native camera stops on the pickup/text request.
                 }
             }
-            AdvanceTileSequence();
+            _tileSequenceVisit.Tick(_enemyRandom, _progress);
             UpdatePathView();
             if (TryPositionWarp(groundCollision))
                 return;
@@ -494,7 +476,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 if (IsNpcPresent(npc))
                     Position = ContactGeometry.Separate(npc.Position, Position, npc.RadiusY + 6, npc.RadiusX + 6);
 
-        AdvanceTileSequence();
+        _tileSequenceVisit.Tick(_enemyRandom, _progress);
         Aftermath?.Tick(BattleDialogue?.Complete == true ? SceneSignal.EncounterFinished : SceneSignal.None,
             Position, roomFlags: RoomFlags);
         Departure?.Tick(Aftermath?.Complete == true ? SceneSignal.EncounterFinished : SceneSignal.None, Position);
@@ -855,7 +837,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         Departure = null;
         Opening = null;
         _archery.Clear();
-        _screenShake.Clear();
+        _tileSequenceVisit.ClearShake();
         _blockGate = null;
         KeyDoors = null;
         EnteredShutter = null;
@@ -892,7 +874,6 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             Room = _warp.Destination;
             Observer = null;
             _visitTiles = null;
-            TileSequence = null;
             if (!InDungeon)
                 _rememberedEnemies.Clear();
             else

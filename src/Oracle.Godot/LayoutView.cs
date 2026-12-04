@@ -851,6 +851,7 @@ public partial class LayoutView : Node2D
                         if (entries is not null)
                         {
                             play.EnableDungeonDoors(entries);
+                            play.EnableTileSequences(entries);
                             if (roomObjects is not null)
                             {
                                 using var blockPack = TryOpenPack($"{gameName}-floor-parts", "orba");

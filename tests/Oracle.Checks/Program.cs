@@ -95,6 +95,7 @@ if (flags.Contains("--maku-road"))
     checks.Add(("The original past Maku Tree background and reciprocal stair records match", () => MakuRoadChecks.VerifyPastTree(args[0])));
     checks.Add(("Saved Sprout sprite, talk aperture and native textbox match", () => NpcDialogueChecks.VerifySavedSprout(args[0])));
     checks.Add(("The southern gate matches native tile timing and completed-state reload", () => MakuRoadChecks.VerifySouthGate(args[0])));
+    checks.Add(("The generic room runs and restores the original tile sequence and shake", () => RoomTileSequenceChecks.Verify(args[0])));
     checks.Add(("Native Masked Moblins match both patrol seeds and body contact", () => CardinalArcherChecks.Verify(args[0])));
     checks.Add(("All six Maku Road scrolls and detours match the original full northbound route", () => MakuRoadChecks.Verify(args[0])));
     checks.Add(("Lynna Village uses the shared Maku Road doorway and title engine", () => PastMakuDoorChecks.Verify(args[0])));

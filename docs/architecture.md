@@ -988,8 +988,11 @@ metatile and collision writes. The past Tree gate publishes four
 visual stages over 91 updates; the middle tiles become passable on
 update 31, the outer tiles on 91. Each stage uses the same native reveal
 puff already shared by stairs and chests. The final stage marks the
-room flag; loading a completed state restores the logical open tiles
-without replaying the animation.
+room flag. Both the story route and the logical room runner use
+`RoomTileSequenceVisit` to apply writes, draw shake values from the room RNG,
+and restore the logical open tiles without replaying the animation. The
+interpreter still decides when to start a sequence; merely admitting a room
+does not run its story event.
 
 The post-battle probe explicitly starts the same gate interaction the
 rescue script would allocate. After it opens, the source edge record

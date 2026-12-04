@@ -135,6 +135,9 @@ public partial class LogicalRoomWalkPreview : Node2D
         _walk.DungeonItems.Keys.Grant(_walk.Room.DungeonIndex);
     }
 
+    internal void EnableTileSequences(RoomEntryCatalog rooms)
+        => _walk.EnableTileSequences(room => rooms.TileSequenceIn(room.Group, room.Index), _roomRandom);
+
     internal void EnableTileDoorways(WarpSurfaces surfaces)
         => _walk.EnableTileDoorways(surfaces, room =>
         {
@@ -577,7 +580,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_walk is null || _admit(_walk.Room.Address) is not { } current)
             return;
         var view = new Rect2(0, 0, RoomBackground.Width, RoomBackground.Height);
-        var camera = new Vector2(_camera.X, _camera.Y);
+        var (shakeX, shakeY) = _walk.ScreenShakeOffset;
+        var camera = new Vector2(_camera.X + shakeX, _camera.Y + shakeY);
         var sourceOrigin = Vector2.Zero;
         if (_walk.Scrolling is { } scroll && _walk.Destination is { } destination && _admit(destination) is { } target)
         {

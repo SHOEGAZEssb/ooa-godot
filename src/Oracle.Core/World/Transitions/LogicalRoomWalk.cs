@@ -59,6 +59,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private Func<LogicalRoomGround, RoomChestAdmission?>? _admitChest;
     private Func<LogicalRoomGround, GroundTreasurePlacement?>? _admitTreasure;
     private readonly RoomProgress _progress = new();
+    private readonly RoomTileSequenceVisit _tileSequenceVisit = new();
+    private Func<LayoutAddress, TimedTileRecipe?>? _tileSequences;
+    private OracleRandom? _tileSequenceRandom;
     private bool _aHeld;
     private int _floorEntranceFacing;
     private readonly RoomWeaponContact _weaponContact = new();
@@ -112,6 +115,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public IReadOnlyList<GrassDebris> TileDebris => _tiles.CutGrass;
     /// <summary>The supported native item parts still active in the room.</summary>
     public IEnumerable<GroundItemDrop> GroundDrops => _loot.Active;
+    public TimedTileSequence? TileSequence => _tileSequenceVisit.Sequence;
+    public (int X, int Y) ScreenShakeOffset => _tileSequenceVisit.ShakeOffset;
     public IReadOnlyDictionary<int, byte> ChangedTiles => _tiles.ChangedTiles;
     public IReadOnlyDictionary<int, byte>? DestinationTileChanges => _transition?.Doors?.Tiles.ChangedTiles;
     public IReadOnlyList<RoomRewardCue> RewardCues { get; private set; } = [];
@@ -183,6 +188,25 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         if (trigger is { } bound)
             _floorTrigger = new(bound, _floorBlocks, _tiles);
     }
+
+    /// <summary>Use imported room sequences and the same random stream as room objects.</summary>
+    public void EnableTileSequences(Func<LayoutAddress, TimedTileRecipe?> lookup, OracleRandom random)
+    {
+        (_tileSequences, _tileSequenceRandom) = (lookup, random);
+        RestoreTileSequence();
+    }
+
+    /// <summary>Start the imported sequence when a story or room script requests it.</summary>
+    public bool TryStartTileSequence()
+        => !Room.SideView && _transition is null && !DoorwayActive && !EnteringSideView &&
+            CurrentTileRecipe() is { } recipe && _tileSequenceVisit.TryStart(recipe, _tiles);
+
+    private TimedTileRecipe? CurrentTileRecipe()
+        => _tileSequences?.Invoke(Room.Address) is { } recipe &&
+            recipe.Group == Room.Address.Group && recipe.Room == Room.Address.Index ? recipe : null;
+
+    private void RestoreTileSequence()
+        => _tileSequenceVisit.Enter(CurrentTileRecipe(), _progress, () => _tiles);
 
     /// <summary>Enable supported native tile warps wherever the room catalogs can admit their destination.</summary>
     public void EnableTileDoorways(WarpSurfaces surfaces, Func<LogicalRoomGround, RoomWarpTiles?> lookup)
@@ -509,6 +533,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
                     return;
                 }
             }
+            if (_tileSequenceRandom is { } random)
+                _tileSequenceVisit.Tick(random, _progress);
             TryStartSideViewStair();
         }
     }
@@ -544,6 +570,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             Room = entry.Destination;
             _sideVisit = new(walking, Room, entry.Link, _admitSideViewReward?.Invoke(Room), RoomFlags, _wallet);
             _tiles = new(Room.Collision);
+            _tileSequenceVisit.Enter(null, _progress, () => _tiles);
             _loot.Reset();
             _rewards = null;
             FloorSwitches = null;
@@ -602,6 +629,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         Room = destination;
         _loot.Reset();
         BindDoors(staged ?? PrepareDoors(destination, new RoomTileState(destination.Collision), null, Position));
+        RestoreTileSequence();
         EnterFloorBlocks();
         FloorSwitches = _admitFloorSwitches?.Invoke(Room, _tiles);
         EnterRewards();
