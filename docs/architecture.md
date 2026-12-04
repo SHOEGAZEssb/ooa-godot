@@ -599,8 +599,17 @@ update before its first visible frame. Eight poses run for four updates
 each; the last pose is held for the terminal update and disappears on
 update 41. The `ORDB` capture contains original grass OBJ pixels for Ages
 and each Seasons season. Cut audio, indoors, and other tools remain
-separate. Plain cuts do not roll random drops; an imported fixed drop
-producer can still respond to the changed tile.
+separate. An imported fixed drop producer can also respond to a changed
+tile independently of the terrain's random drop selector.
+
+`ORIR` imports the enemy and terrain drop descriptors, eight native
+probability masks, item sets, and the Seasons Subrosia remap. A native
+matrix checks the selected item and final RNG state for 73,216 rolls
+across both games. Ages `$0006` exercises both a successful random heart
+and a miss. The random heart allocates on the strike update and begins
+bouncing on the next part update. Other item outcomes are not rendered
+or granted by this slice, and enemy death drops are not wired into
+this allocator.
 
 ## Darknut in southern Temple Remains
 

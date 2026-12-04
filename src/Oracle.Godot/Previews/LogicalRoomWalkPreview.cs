@@ -22,7 +22,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private Texture2D[,] _link = null!;
     private Texture2D[] _pitPoses = [];
     private bool _moved;
-    private readonly OracleRandom _roomRandom = new(0x715a);
+    private OracleRandom _roomRandom = null!;
     private Texture2D[] _keesePoses = [];
     private Texture2D[] _stalfosPoses = [];
     private readonly Dictionary<byte, Texture2D[,]> _darknutPoses = [];
@@ -51,9 +51,10 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     internal void Initialize(Game game, LogicalRoomVisual initial, Func<LayoutAddress, LogicalRoomVisual?> admit,
         GroundWalking walking, OverworldEdges edges, WarpCatalog warps, LinkWalkSprite link, byte? spawnTile,
-        Func<LayoutAddress, LogicalRoomVisual?>? admitSideView = null)
+        Func<LayoutAddress, LogicalRoomVisual?>? admitSideView = null, ushort roomSeed = 0x715a)
     {
         _game = game;
+        _roomRandom = new(roomSeed);
         _admit = address => admit(address) ?? admitSideView?.Invoke(address);
         Bind(ItemA, Key.Z, JoyButton.A);
         Bind(ItemB, Key.X, JoyButton.B);
@@ -274,6 +275,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             ? new(rules, visual.Layout, visual.Metatiles, visual.CollisionIndex)
             : null);
     }
+
+    internal void EnableTerrainDropRules(ItemDropRules rules) => _walk.EnableTerrainDropRules(rules, _roomRandom);
 
     internal void EnableGroundHeartDrops(byte[] pixels)
     {

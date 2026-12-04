@@ -5,8 +5,9 @@ public sealed class SwordTerrainCuts(BreakableTiles rules, RoomLayout layout, Me
 {
     internal const int StrikePhase = 2;
 
-    /// <summary>Apply a verified plain cut without inventing drops, flags, or dynamic replacement rules.</summary>
-    public bool TryCut(RoomTileState tiles, WalkingPosition position, int facing)
+    /// <summary>Apply an ordinary explicit replacement and request the native terrain roll if needed.</summary>
+    public bool TryCut(RoomTileState tiles, WalkingPosition position, int facing,
+        Action<byte, WalkingPosition>? rollDrop = null)
     {
         var x = (int)(position.X >> 8);
         var y = (int)(position.Y >> 8);
@@ -25,12 +26,16 @@ public sealed class SwordTerrainCuts(BreakableTiles rules, RoomLayout layout, Me
             return false;
         var cell = (y << 4) | x;
         var initial = tiles.MetatileOr(cell, layout.TileAt(x, y));
-        if (rules.Find(collisionProfile, initial, source: 1) is not { DropTable: 0, Effect: 0, Replacement: not 0 } cut ||
-            cut.Replacement == initial || properties.TerrainFor(initial) != 0 || properties.TerrainFor(cut.Replacement) != 0)
+        if (rules.Find(collisionProfile, initial, source: 1) is not { Effect: 0, Replacement: not 0 } cut ||
+            (cut.DropTable != 0 && rollDrop is null) || cut.Replacement == initial ||
+            properties.TerrainFor(initial) != 0 || properties.TerrainFor(cut.Replacement) != 0)
             return false;
 
         tiles.Replace(cell, cut.Replacement, properties.CollisionFor(cut.Replacement));
-        tiles.EmitGrassDebris(cell);
+        var center = RoomTileState.CellCenter(cell);
+        if (cut.DropTable != 0)
+            rollDrop!(cut.DropTable, center);
+        tiles.EmitGrassDebris(center);
         return true;
     }
 }

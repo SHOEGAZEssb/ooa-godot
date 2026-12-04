@@ -776,6 +776,12 @@ public partial class LayoutView : Node2D
                 throw new ArgumentException("Use --fixture-sword with --room-actors.");
             if (actors && !walkLogical)
                 throw new ArgumentException("Use --room-actors with --play-room.");
+            ushort roomSeed = 0x715a;
+            if (Option(args, "--fixture-drop-seed=") is { } seed)
+            {
+                if (!fixtureSword || !ushort.TryParse(seed, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out roomSeed))
+                    throw new ArgumentException("Use --fixture-drop-seed=XXXX (hex) with --fixture-sword.");
+            }
             byte? spawnTile = null;
             if (Option(args, "--spawn-tile=") is { } tile)
             {
@@ -817,7 +823,7 @@ public partial class LayoutView : Node2D
                             ?? throw new InvalidOperationException("The selected room is unsupported or lacks its native atlas and property packs.");
                         var play = new LogicalRoomWalkPreview { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                         play.Initialize(_game, initial, assets.Admit, GroundWalking.Read(walk, _game),
-                            OverworldEdges.Read(edges, _game), WarpCatalog.Read(warps, _game), LinkWalkSprite.Read(link, _game), spawnTile, assets.AdmitSideView);
+                            OverworldEdges.Read(edges, _game), WarpCatalog.Read(warps, _game), LinkWalkSprite.Read(link, _game), spawnTile, assets.AdmitSideView, roomSeed);
                         using var dungeonFloors = TryOpenPack(gameName, "ordl");
                         if (dungeonFloors is not null)
                             play.EnableDungeonFloors(DungeonLayoutCatalog.Read(dungeonFloors, _game));
@@ -921,6 +927,9 @@ public partial class LayoutView : Node2D
                             using var breakable = TryOpenPack(gameName, "orbk");
                             if (breakable is not null)
                                 play.EnableSwordTerrain(BreakableTiles.Read(breakable, _game));
+                            using var dropRules = TryOpenPack(gameName, "orir");
+                            if (dropRules is not null)
+                                play.EnableTerrainDropRules(ItemDropRules.Read(dropRules, _game));
                             var debrisSeason = _game == Game.Ages ? Season.Spring : ParseSeason(Option(args, "--season="));
                             var greenDebrisName = _game == Game.Ages ? "ages-cut-grass" : "seasons-cut-grass-spring";
                             using var greenDebris = TryOpenPack(greenDebrisName, "ordb");

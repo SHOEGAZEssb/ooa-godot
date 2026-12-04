@@ -15,12 +15,10 @@ public sealed class RoomTileState(RoomCollision source)
     public IReadOnlyDictionary<int, byte> ChangedTiles => _changes;
     public byte MetatileOr(int tile, byte initial) => _changes.GetValueOrDefault(tile, initial);
 
-    internal void EmitGrassDebris(int cell)
-    {
-        var x = (ushort)(((cell & 15) * 16 + 8) << 8);
-        var y = (ushort)(((cell >> 4) * 16 + 8) << 8);
-        _grassDebris.Add(new(new(x, y)));
-    }
+    internal static WalkingPosition CellCenter(int cell)
+        => new((ushort)(((cell & 15) * 16 + 8) << 8), (ushort)(((cell >> 4) * 16 + 8) << 8));
+
+    internal void EmitGrassDebris(WalkingPosition center) => _grassDebris.Add(new(center));
 
     internal void TickDebris()
     {

@@ -49,6 +49,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private byte _previousButtons;
     private LinkSwordArtwork? _swordArtwork;
     private Func<LogicalRoomGround, SwordTerrainCuts?>? _terrainCuts;
+    private Action<byte, WalkingPosition>? _rollTerrainDrop;
     private readonly RoomGroundDrops _groundDrops = new();
     private bool _allowGroundHearts;
     private RoomTileState _tiles = new(initial.Collision);
@@ -325,6 +326,19 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     /// <summary>Allow native heart producers to allocate an ordinary item part on dry outdoor ground.</summary>
     public void EnableGroundHeartDrops() => _allowGroundHearts = true;
 
+    /// <summary>Use the shared room RNG and native item selector for ordinary terrain cuts.</summary>
+    public void EnableTerrainDropRules(ItemDropRules rules, OracleRandom random)
+    {
+        _rollTerrainDrop = (selector, position) =>
+        {
+            // Basic drops are eligible; inventory- and region-specific items are not connected here.
+            var result = rules.RollTerrain(selector, random, item => item is <= 3 or 0x0f);
+            if (result == GroundItemDrop.Heart)
+                TryAllocateGroundDrop(new(result.Value, position));
+        };
+    }
+
+
 
     public void EnableSword(LinkSwordArtwork artwork, int initialFacing = 2)
     {
@@ -525,7 +539,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             TickEnemies(frame, newButtons, requestedAngle);
             if (Room.Outdoors && Sword.Active && Sword.Phase == SwordTerrainCuts.StrikePhase &&
                 priorSwordPhase != Sword.Phase && Vitality.Knockback == 0 && Pit?.ControlsLocked != true)
-                _terrainCuts?.Invoke(Room)?.TryCut(_tiles, Position, Facing);
+                _terrainCuts?.Invoke(Room)?.TryCut(_tiles, Position, Facing,
+                    _allowGroundHearts && (warps.Game == Game.Ages || Room.Address.Group == 0) ? _rollTerrainDrop : null);
             if (RoomTreasure is { } treasure && Pit?.ControlsLocked != true && Vitality.Knockback == 0)
             {
                 treasure.Tick(Position);

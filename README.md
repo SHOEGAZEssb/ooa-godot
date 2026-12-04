@@ -294,6 +294,8 @@ python3 tools/capture_link_swing.py /path/to/ages.gbc src/Oracle.Godot/assets/or
 python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --heart-art
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0063 --play-room --room-actors --fixture-sword --spawn-tile=47
 godot --path src/Oracle.Godot -- --game=seasons --season=autumn --logical-room=001d --play-room --room-actors --fixture-sword --spawn-tile=56
+# Fixed seed for the native random-heart hit. Face right and press X.
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0006 --play-room --room-actors --fixture-sword --fixture-drop-seed=011a --spawn-tile=22
 ```
 
 ### Test the Ages sword against Keese and Gels
