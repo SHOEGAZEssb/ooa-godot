@@ -59,6 +59,7 @@ if (flags.Contains("--maku-push"))
     checks.Add(("The original Maku Road pushblock controls its stairs at the native ticks", () => MakuPushChecks.Verify(args[0])));
     checks.Add(("Native trigger shutters share entry clearance, checkpoint and button state", () => TriggerShutterChecks.Verify(args[0])));
     checks.Add(("Native hold-down buttons match player, airborne and object occupancy", () => HoldDownButtonChecks.Verify(args[0])));
+    checks.Add(("Ages and Seasons share the native shutter activation timing", () => CrossGameShutterChecks.Verify(args[0])));
     checks.Add(("One pushblock engine matches the separate northbound block in Ages $0408", () => MakuPushChecks.VerifyNorth(args[0])));
     checks.Add(("The shared room matches native stairs, pickup, dialogue and return", () => LogicalStairScriptChecks.Verify(args[0])));
     checks.Add(("The connected Maku Road stairs, reward, textbox and return match the original", () => MakuRewardRouteChecks.Verify(args[0])));

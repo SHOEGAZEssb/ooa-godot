@@ -461,7 +461,12 @@ door graphics are separate.
 
 Both room runtimes resolve trigger-controlled shutter placements from
 OROB interaction $1e subtypes $04–$07 and apply the shared direction
-rules imported in ORES v2. Each visit admits latching floor-button parts
+rules imported in ORES v2. Both ROMs supply their native indexed script
+pointers; Seasons uses the same controller, not an Ages table copied
+into a new pack. Seven starting phases in each ROM compare 420 updates
+of opener art, collision, reclosure and reopening. The generic room
+loader also exercises the actual Seasons `$047d` switch and shutter.
+Each visit admits latching floor-button parts
 once and supplies the same preceding-update trigger byte to shutters and
 reward scripts. Floor parts do not depend on a reward script, and their
 placements do not live in the stair recipe. Hold-down button variants

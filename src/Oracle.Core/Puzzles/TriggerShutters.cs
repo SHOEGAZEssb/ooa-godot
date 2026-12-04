@@ -11,11 +11,13 @@ public sealed class TriggerShutters
         public DungeonShutter Movement { get; } = new(tiles, placement.Door.Tile, placement.Door.Closed, placement.Door.Open);
         public bool Ready { get; set; }
         public bool Cleared { get; set; }
+        public bool EnteredOpen { get; set; } = (tiles.Collisions[placement.Door.Tile] & 15) == 0;
+        public int FirstTriggerPoll { get; set; }
     }
 
     private readonly Gate[] _gates;
     private readonly RoomTileState _tiles;
-    private bool _initialized;
+    private int _updates;
 
     public TriggerShutters(RoomTileState tiles, IEnumerable<TriggerShutterPlacement> placements)
     {
@@ -37,16 +39,17 @@ public sealed class TriggerShutters
 
     public WalkingPosition? Tick(WalkingPosition link, WalkingPosition? respawn, byte triggers)
     {
-        if (!_initialized)
-        {
-            _initialized = true;
+        var update = _updates++;
+        if (update == 0)
             return respawn;
-        }
 
         foreach (var gate in _gates)
         {
             var rule = gate.Placement.Door;
+            var wasMoving = gate.Movement.IsMoving;
             gate.Movement.Tick();
+            if (wasMoving)
+                continue;
             if (!gate.Ready)
             {
                 if (!gate.Cleared)
@@ -55,13 +58,21 @@ public sealed class TriggerShutters
                     continue;
                 }
                 gate.Ready = true;
+                // The native prelude and return from the clearance routine run before the first active poll.
+                if (!gate.EnteredOpen)
+                    gate.FirstTriggerPoll = Math.Max(rule.Edge == ScreenEdge.Left ? 4 : 5, update + 2);
                 if (respawn is { } point && RoomTerrain.TileAt(point) == rule.Tile)
                     respawn = rule.InteriorCheckpoint;
             }
+            if (update < gate.FirstTriggerPoll)
+                continue;
             if ((triggers & (1 << gate.Placement.TriggerBit)) != 0)
                 gate.Movement.StartOpen(delay: 3);
-            else
-                gate.Movement.StartClose();
+            else if (gate.Movement.Passable)
+            {
+                gate.Movement.StartClose(delay: gate.EnteredOpen ? 3 : 2);
+                gate.EnteredOpen = false;
+            }
         }
         return respawn;
     }

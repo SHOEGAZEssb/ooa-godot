@@ -868,7 +868,7 @@ public partial class LayoutView : Node2D
                             using var gelArt = _game == Game.Ages ? TryOpenPack("ages-gels", "orge") : null;
                             var (poses, body) = _game == Game.Ages
                                 ? AgesActors(KeeseArtwork.Read(keese)) : SeasonsActors(FixedKeeseCapture.Read(keese));
-                            using var enemyDoors = _game == Game.Ages ? TryOpenPack(gameName, "ores") : null;
+                            using var enemyDoors = TryOpenPack(gameName, "ores");
                             if (enemyDoors is not null)
                                 play.EnableDungeonDoors(entries, DungeonShutterRules.Read(enemyDoors), roomObjects, mode);
                             play.EnableImportedActors(roomObjects, ActorMotion.Read(motion, _game), poses, body, mode,

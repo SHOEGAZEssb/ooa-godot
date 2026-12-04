@@ -66,12 +66,12 @@ internal sealed class DungeonShutter(RoomTileState tiles, int tile, byte closedM
         _updatesLeft = delay + CollisionDelay;
     }
 
-    public void StartClose()
+    public void StartClose(int delay = 3)
     {
         if (!Passable || IsMoving)
             return;
         _targetOpen = false;
-        _updatesLeft = 3 + CollisionDelay;
+        _updatesLeft = delay + CollisionDelay;
     }
 
     public void Tick()
