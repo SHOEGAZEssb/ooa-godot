@@ -61,9 +61,12 @@ public sealed class ActorMotion
 
     private WalkingPosition StepWithWalls(WalkingPosition position, int angle, int speed,
         ReadOnlySpan<byte> collision, bool holesAreWalls, out bool progressed)
+        => StepWithWalls(position, angle, Step(position, angle, speed), collision, holesAreWalls, out progressed);
+
+    internal WalkingPosition StepWithWalls(WalkingPosition position, int angle, WalkingPosition moved,
+        ReadOnlySpan<byte> collision, bool holesAreWalls, out bool progressed)
     {
         var walls = Scan(position, angle, collision, boundariesOnly: false, holesAreWalls);
-        var moved = Step(position, angle, speed);
         var (x, y) = (position.X, position.Y);
         var (dx, dy) = ((short)(moved.X - x), (short)(moved.Y - y));
         progressed = false;
@@ -150,6 +153,9 @@ public sealed class ActorMotion
         var walls = Scan(moved, angle, collision, boundariesOnly: true, holesAreWalls: false);
         return (moved, Reflect(angle, walls));
     }
+
+    internal int ReflectBoundary(WalkingPosition position, int angle, ReadOnlySpan<byte> collision)
+        => Reflect(angle, Scan(position, angle, collision, boundariesOnly: true, holesAreWalls: false));
 
     private static int Reflect(int angle, int walls) => ((walls & 3) != 0, (walls & 12) != 0) switch
         {

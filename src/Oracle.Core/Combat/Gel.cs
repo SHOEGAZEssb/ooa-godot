@@ -104,12 +104,9 @@ public sealed class Gel(WalkingPosition spawn, ActorMotion motion, byte roomSlot
                 return LinkRestrictions.None;
             case GelPhase.Hopping:
                 Position = motion.StepOnGround(Position, Angle, hopping: true, collisions);
-                Z = (short)(Z + VelocityZ);
-                if (Z < 0)
-                    VelocityZ += 0x28;
-                else
+                (Z, VelocityZ) = ObjectElevation.Advance(Z, VelocityZ, 0x28);
+                if (Z == 0)
                 {
-                    Z = 0;
                     Idle();
                     CanAttach = true;
                 }

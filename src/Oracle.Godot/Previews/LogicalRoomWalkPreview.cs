@@ -23,6 +23,8 @@ public partial class LogicalRoomWalkPreview : Node2D
     private Texture2D[] _pitPoses = [];
     private bool _moved;
     private bool _pauseOnFirstArrow;
+    private bool _pauseOnTektiteLeap;
+    private Texture2D[] _tektitePoses = [];
     private bool _replayPartOverlap;
     private OracleRandom _roomRandom = null!;
     private Texture2D[] _keesePoses = [];
@@ -144,7 +146,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DungeonScriptCatalog scripts, EnemySpawnSurfaces? surfaces, StalfosArtwork? stalfos, byte initialDefeatFixture = 0,
         GelArtwork? gels = null, ItemDropRules? itemDrops = null,
         DarknutCapture? darknut = null, byte[][]? redDarknut = null,
-        CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, SwordMoblinResources? swordMoblin = null)
+        CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, SwordMoblinResources? swordMoblin = null, TektiteResources? tektite = null)
     {
         _keesePoses = poses.Select(pixels =>
         {
@@ -168,6 +170,9 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (swordMoblin is not null)
             _swordMoblinPoses = Enumerable.Range(0, 8).Select(pose =>
                 SpriteTexture(swordMoblin.Pose(pose / 2, pose % 2), SwordMoblinResources.Size)).ToArray();
+        if (tektite is not null)
+            _tektitePoses = Enumerable.Range(0, 4).Select(pose =>
+                SpriteTexture(tektite.Pose(pose / 2, (pose & 1) != 0), TektiteResources.Size)).ToArray();
         static Texture2D SpriteTexture(byte[] pixels, int size)
         {
             using var image = Image.CreateFromData(size, size, false, Image.Format.Rgba8, pixels);
@@ -201,11 +206,13 @@ public partial class LogicalRoomWalkPreview : Node2D
                 motion, room.Collision, _roomRandom, incoming, defeated,
                 surfaces is null ? null : tile => surfaces.CanSpawn(visual.CollisionIndex,
                     visual.Layout, room.Collision, tile), stalfos?.Contact, itemDrops, darknut, hasRedDarknut: redDarknut is not null,
-                metatileAt: tile => _walk.ChangedTiles.TryGetValue(tile, out var changed) ? changed : visual.Layout.TileAt(tile & 15, tile >> 4), archerBody: archer?.Body, swordMoblin: swordMoblin);
+                metatileAt: tile => _walk.ChangedTiles.TryGetValue(tile, out var changed) ? changed : visual.Layout.TileAt(tile & 15, tile >> 4), archerBody: archer?.Body, swordMoblin: swordMoblin, tektite: tektite);
             if (enemies.TileDropProducers.Count > 0)
                 GD.Print($"LOGICAL_ROOM_DROP_PRODUCERS {_game} {room.Address} count={enemies.TileDropProducers.Count}");
             if (enemies.Archers.Count > 0)
                 GD.Print($"LOGICAL_ROOM_ARCHERS {_game} {room.Address} count={enemies.Archers.Count}");
+            if (enemies.Tektites.Count != 0)
+                GD.Print($"LOGICAL_ROOM_TEKTITES {_game} {room.Address} count={enemies.Tektites.Count}");
             if (enemies.SwordMoblins.Count > 0)
                 GD.Print($"LOGICAL_ROOM_SWORD_MOBLIN {_game} {room.Address} count={enemies.SwordMoblins.Count}");
             if (enemies.Darknuts.Count > 0)
@@ -370,6 +377,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     }
 
     internal void PauseOnFirstArrow() => _pauseOnFirstArrow = true;
+    internal void PauseOnTektiteLeap() => _pauseOnTektiteLeap = true;
     internal void ReplayPartOverlap() => _replayPartOverlap = true;
 
     public override void _PhysicsProcess(double delta)
@@ -425,6 +433,13 @@ public partial class LogicalRoomWalkPreview : Node2D
             _walk.GroundDrops.FirstOrDefault(drop => drop.Visible) is { } activeDrop)
         {
             GD.Print($"LOGICAL_ROOM_SHARED_PARTS {_game} {_walk.Room.Address} arrow={flyingArrow.Slot} item={activeDrop.Slot} kind={activeDrop.Kind}");
+            SetPhysicsProcess(false);
+            QueueRedraw();
+            return;
+        }
+        if (_pauseOnTektiteLeap && _walk.Enemies?.Tektites.FirstOrDefault(actor => actor.Z <= -0x0f00) is { } hopper)
+        {
+            GD.Print($"LOGICAL_ROOM_TEKTITE_LEAP {_game} {room} height={-(hopper.Z >> 8)}");
             SetPhysicsProcess(false);
             QueueRedraw();
             return;
@@ -704,6 +719,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                 }
 
         DrawGels(aboveLink: false);
+        DrawTektites(aboveLink: false);
         var holdingGroundTreasure = _walk.RoomTreasure?.TextRequested == true;
         var sprite = holdingGroundTreasure && _groundTreasureArt is { } groundSprite ? groundSprite.Holding
             : _walk.Chest is { TextRequested: true, Placement.SpawnMode: 6 } && _holdPose is not null ? _holdPose
@@ -716,6 +732,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         else if (_walk.InSideView || _walk.Pit?.Phase != PitPhase.Hidden)
             DrawClipped(sprite, sourceOrigin + position - camera - sprite.GetSize() / 2);
         DrawGels(aboveLink: true);
+        DrawTektites(aboveLink: true);
         if (_walk.Scrolling is null && _groundTreasureArt is { } treasureArt && _walk.RoomTreasure is { } groundTreasure)
         {
             if (holdingGroundTreasure)
@@ -753,6 +770,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
             : _walk.SideViewReward?.Text.IsOpen == true ? $"Z / X: continue • Rupees: {_walk.Rupees}"
             : _walk.InSideView ? $"Arrow keys / D-pad • Side-view ladders • Rupees: {_walk.Rupees}"
+            : _walk.Enemies?.Tektites is { Count: > 0 } hoppers && hoppers.Any(actor => actor.Visible)
+                ? (hoppers.Any(actor => actor.Z < 0) ? "Tektite • airborne" : "Tektite • waiting to leap")
             : activeSwordMoblin is not null ? $"Sword Masked Moblin • health {_walk.Vitality.Health}/12"
             : activeDarknut is not null ? (activeDarknut.State is 9 or 10 ? "Darknut • pursuing Link" : "Darknut • patrolling")
             : _walk.TriggerGates?.AllPassable == true ? "Pressure switch pressed • Shutters open"
@@ -766,6 +785,26 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.KeyDoors is not null ? $"Arrow keys / D-pad • Small keys: {_walk.DungeonItems.Keys.Count(current.Dungeon)}"
             : _walk.Enemies?.EnemyCount is > 0 ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/12" : "Arrow keys / D-pad • movement preview";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, view.Size.Y + 15), label, fontSize: 10);
+
+        void DrawTektites(bool aboveLink)
+        {
+            if (_walk.Scrolling is not null || _tektitePoses.Length == 0 || _walk.Enemies is not { } enemies)
+                return;
+            foreach (var actor in enemies.Tektites)
+            {
+                var point = sourceOrigin + new Vector2(actor.Position.X >> 8, (actor.Position.Y >> 8) + (actor.Z >> 8)) - camera;
+                if (actor.Visible && aboveLink == (actor.Z < 0))
+                {
+                    var texture = _tektitePoses[actor.Subtype * 2 + (actor.ExtendedPose ? 1 : 0)];
+                    DrawClipped(texture, point - texture.GetSize() / 2);
+                }
+                else if (!aboveLink && actor.Defeat.Frame is int frame && _smokePoses is { } smoke)
+                {
+                    var puff = smoke[frame, actor.Defeat.Palette(_walk.Frame - 1)];
+                    DrawClipped(puff, point - puff.GetSize() / 2);
+                }
+            }
+        }
 
         void DrawGels(bool aboveLink)
         {

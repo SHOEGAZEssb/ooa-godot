@@ -15,6 +15,7 @@ public sealed class RoomEnemyActors
     public StalfosGroup? Stalfos { get; }
     public GelGroup? Gels { get; }
     public IReadOnlyList<DarknutPatrol> Darknuts => _fixedVisit?.Darknuts ?? [];
+    public IReadOnlyList<Tektite> Tektites => _fixedVisit?.Tektites ?? [];
     public IReadOnlyList<SwordMoblin> SwordMoblins => _fixedVisit?.SwordMoblins ?? [];
     public IReadOnlyList<CardinalArcher> Archers => _fixedVisit?.Archers ?? [];
     public IEnumerable<EnemyArrow> Arrows => _fixedVisit?.Arrows ?? [];
@@ -32,11 +33,11 @@ public sealed class RoomEnemyActors
     public static RoomEnemyActors Admit(LayoutAddress room, IEnumerable<RoomObjectRecord> objects, ActorMotion motion,
         RoomCollision collision, OracleRandom random, ScreenEdge? incomingDirection = null, byte defeated = 0,
         Func<byte, bool>? tileAllowed = null, BodyContact? stalfosBody = null, ItemDropRules? itemDrops = null, DarknutCapture? darknut = null, bool hasRedDarknut = false,
-        Func<int, byte>? metatileAt = null, BodyContact? archerBody = null, SwordMoblinResources? swordMoblin = null)
+        Func<int, byte>? metatileAt = null, BodyContact? archerBody = null, SwordMoblinResources? swordMoblin = null, TektiteResources? tektite = null)
     {
         var records = objects.ToArray();
         if (FixedEnemyVisit.Admit(room, records, motion.Game == Game.Seasons ? darknut?.Motion : null,
-                collision, random, defeated, hasRedDarknut, metatileAt, motion, swordMoblin, archerBody) is { } fixedVisit)
+                collision, random, defeated, hasRedDarknut, metatileAt, motion, swordMoblin, archerBody, tektite) is { } fixedVisit)
             return new(itemDrops: itemDrops, fixedVisit: fixedVisit);
 
         var fixedKeese = new List<PositionedEnemyPlacement>();

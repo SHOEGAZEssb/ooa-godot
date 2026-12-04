@@ -57,9 +57,7 @@ public sealed class EnemyArrow
                 Active = false;
                 return;
             }
-            Z = (short)Math.Min(0, Z + _verticalSpeed);
-            if (Z < 0)
-                _verticalSpeed += 0x0e;
+            (Z, _verticalSpeed) = ObjectElevation.Advance(Z, _verticalSpeed, 0x0e);
             Position = motion.Step(Position, Angle, speed: 1); // $40
             return;
         }

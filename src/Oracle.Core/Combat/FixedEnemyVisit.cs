@@ -8,12 +8,14 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
     private readonly CardinalArcherGroup _archery = new();
 
     internal readonly record struct Actor(DarknutPatrol? Darknut, TileDropProducer? Producer, bool Counted,
-        SwordMoblin? Moblin = null, CardinalArcher? Archer = null);
+        SwordMoblin? Moblin = null, CardinalArcher? Archer = null, Tektite? Tektite = null);
 
     internal IReadOnlyList<DarknutPatrol> Darknuts { get; } = actors
         .Where(actor => actor.Darknut is not null).Select(actor => actor.Darknut!).ToArray();
     internal IReadOnlyList<SwordMoblin> SwordMoblins { get; } = actors
         .Where(actor => actor.Moblin is not null).Select(actor => actor.Moblin!).ToArray();
+    internal IReadOnlyList<Tektite> Tektites { get; } = actors
+        .Where(actor => actor.Tektite is not null).Select(actor => actor.Tektite!).ToArray();
     internal IReadOnlyList<CardinalArcher> Archers { get; } = actors
         .Where(actor => actor.Archer is not null).Select(actor => actor.Archer!).ToArray();
     internal IEnumerable<EnemyArrow> Arrows => _archery.Arrows;
@@ -27,6 +29,8 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
                 yield return new(0x4a, moblin.Position, moblin.Defeat);
             if (actor.Archer is { Defeat.Age: 0 } archer)
                 yield return new(0x20, archer.Position, archer.Defeat);
+            if (actor.Tektite is { Defeat.Age: 0 } tektite)
+                yield return new(0x30, tektite.Position, tektite.Defeat, tektite.Z);
         }
     }
 
@@ -47,16 +51,17 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
         .Where(actor => actor.Producer is not null).Select(actor => actor.Producer!).ToArray();
 
     // Deleting an item producer does not decrement the current room counter.
-    internal int EnemyCount => actors.Count(actor => actor.Counted && actor.Darknut?.CountsAsEnemy != false && actor.Moblin?.Defeat.CountsAsEnemy != false && actor.Archer?.Defeat.CountsAsEnemy != false);
+    internal int EnemyCount => actors.Count(actor => actor.Counted && actor.Darknut?.CountsAsEnemy != false && actor.Moblin?.Defeat.CountsAsEnemy != false && actor.Archer?.Defeat.CountsAsEnemy != false && actor.Tektite?.Defeat.CountsAsEnemy != false);
 
     internal static FixedEnemyVisit? Admit(LayoutAddress address, IEnumerable<RoomObjectRecord> records, DarknutMotion? motion,
-        RoomCollision collision, OracleRandom random, byte defeated, bool redArtwork, Func<int, byte>? metatileAt, ActorMotion actorMotion, SwordMoblinResources? moblin, BodyContact? archerBody)
+        RoomCollision collision, OracleRandom random, byte defeated, bool redArtwork, Func<int, byte>? metatileAt, ActorMotion actorMotion, SwordMoblinResources? moblin, BodyContact? archerBody, TektiteResources? tektite)
     {
         var sources = records.Where(actor => actor.Kind is RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or
             RoomObjectKind.ParameterizedEnemy or RoomObjectKind.ItemDrop)
             .Select(Normalize).ToArray();
         if (sources.Length is 0 or > 7 || sources.Any(actor => actor.Kind != RoomObjectKind.FixedEnemy ||
-                !Supported(actor)) || sources.Any(actor => actor.Id is 0x20 or 0x4a) && sources.Any(actor => actor.Id is not (0x20 or 0x4a)))
+                !Supported(actor)) || sources.Any(actor => actor.Id is 0x20 or 0x4a) && sources.Any(actor => actor.Id is not (0x20 or 0x4a)) ||
+            sources.Any(actor => actor.Id == 0x30) && sources.Any(actor => actor.Id != 0x30))
             return null;
 
         var actors = new List<Actor>(sources.Length);
@@ -73,6 +78,7 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
                 0x59 => new(null, new(source.Subtype, position, slot), counted),
                 0x48 => new(new(motion!, collision, position, random, source.Subtype, slot), null, counted),
                 0x4a => new(null, null, counted, new(position, source.Subtype, moblin!, actorMotion, random, slot)),
+                0x30 => new(null, null, counted, Tektite: new(position, source.Subtype, tektite!, actorMotion, slot)),
                 _ => new(null, null, counted, Archer: new(source.FixedEnemyIn(address.Index), actorMotion, slot)),
             });
         }
@@ -86,6 +92,7 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
             0x59 => actor.Flags is 0 or 2 && actor.Subtype <= 0x0f,
             0x48 => actor.Flags == 0 && motion is not null && (actor.Subtype == 1 || actor.Subtype == 0 && redArtwork),
             0x20 => actor.Flags == 0 && actor.Subtype == 0 && actorMotion.Game == Game.Ages && archerBody is not null,
+            0x30 => actor.Flags == 0 && actor.Subtype <= 1 && actorMotion.Game == Game.Ages && tektite is not null,
             0x4a => actor.Flags == 0 && moblin is not null && actor.Subtype == 1,
             _ => false,
         };
@@ -117,6 +124,8 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
                 moblin.Tick(target, collision, _parts);
             else if (actor.Archer is { } archer)
                 _archery.TickActor(archer, random, target, collision);
+            else if (actor.Tektite is { } hopper)
+                hopper.Tick(random, target, collision);
             else
                 actor.Darknut!.Tick(target, collision);
         }
@@ -137,6 +146,11 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
             {
                 var impact = weapon.Strike(darknut, blade, target);
                 RoomWeaponContact.Touch(darknut, target, vitality, impact);
+            }
+            else if (swordEnemyContactAllowed && actor.Tektite is { } hopper)
+            {
+                if (!hopper.TrySword(blade, target) && vitality.CanBeHit && hopper.ContactWith(target) is { } hit)
+                    vitality.QueueHit(hit);
             }
             else if (swordEnemyContactAllowed && actor.Moblin is { } moblin)
             {
@@ -174,6 +188,11 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
             {
                 moblin.Defeat.Remember(memory, room);
                 moblin.Defeat.ConsumeDropRoll(random, itemDrops, 0x4a);
+            }
+            if (actor.Tektite is { } tektite)
+            {
+                tektite.Defeat.Remember(memory, room);
+                tektite.Defeat.ConsumeDropRoll(random, itemDrops, 0x30);
             }
             if (actor.Archer is { } archer)
             {

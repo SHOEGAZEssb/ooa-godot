@@ -649,6 +649,19 @@ positions, height, visibility and wallet values for 282 updates, then
 repeats the native north scroll. The earlier rescue reference replays
 keep their original, drop-disabled fixture state.
 
+## Ordinary leaping enemies
+
+Ages fixed Tektites use imported subtype placement, native leap
+velocity and artwork, and the same 8.8 elevation step as Gel jumps
+and rebounding enemy arrows. The generic room runner draws the
+original pose at the current height. Ages rooms `$0031` and `$0119`
+verify two cooldown profiles, both leap sizes, wall reflection,
+landing, and shared room RNG across 1,920 updates. Native close
+contact hits at height minus seven and misses at minus eight. A
+grounded level-one tap in `$0031` verifies recoil, smoke, and the
+delayed count; a high leap is outside the sword's reach. Random
+Tektite placement and other hazard or item reactions remain separate.
+
 ## Ordinary and script-admitted archers
 
 The story and generic room runtimes share cardinal archer movement,

@@ -316,6 +316,19 @@ python3 tests/trace_sword_moblins.py ages /path/to/ages.gbc
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0441 --play-room --room-actors --spawn-tile=68 --replay-room-arrow
 ```
 
+### Test ordinary Ages Tektites
+
+The generic room loads fixed Tektites from the original object table.
+The native position, jump height, landing, animation, and RNG agree
+across three recorded runs. A ground-level sword can defeat a Tektite
+but cannot reach the top of its leap.
+
+```sh
+python3 tools/capture_tektites.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
+python3 tests/trace_tektites.py /path/to/ages.gbc
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0031 --play-room --room-actors --spawn-tile=36 --replay-tektite-leap
+```
+
 ### Test ordinary outdoor terrain cuts
 
 Generate the native debris art and run the shared room preview. The Ages

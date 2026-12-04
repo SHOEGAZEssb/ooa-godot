@@ -11,9 +11,9 @@ internal sealed class EnemyDamageResponse(int health, byte roomSlot)
     public EnemyDefeatPuff Defeat { get; } = new(roomSlot);
 
     public bool TryStrike(SwordBlade blade, WalkingPosition position, WalkingPosition link, BodyContact body,
-        ReadOnlySpan<byte> angles)
+        ReadOnlySpan<byte> angles, int actorHeight = 0)
     {
-        if (Health == 0 || Protection != 0 || !blade.HitsActor(position, body.RadiusY, body.RadiusX))
+        if (Health == 0 || Protection != 0 || !blade.HitsActor(position, body.RadiusY, body.RadiusX, actorHeight))
             return false;
         Health = Math.Max(0, Health - blade.HealthDamage);
         Protection = 16;
