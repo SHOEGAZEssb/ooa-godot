@@ -6,7 +6,7 @@ namespace Oracle.Desktop;
 
 internal sealed class FileMenuArt
 {
-    internal enum Source : byte { Files, New, Name, NameOne, Filled, Speed, FilesDown, NewDown, NameRight, SpeedRight }
+    internal enum Source : byte { Files, New, Name, NameOne, Filled, Speed, FilesDown, NewDown, NameRight, SpeedRight, CopyQuit, CopyFirst }
     private readonly byte[][] _art;
 
     private FileMenuArt(byte[][] art) => _art = art;
@@ -16,7 +16,7 @@ internal sealed class FileMenuArt
         using (source)
         using (var header = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true))
         {
-            if (!header.ReadBytes(4).AsSpan().SequenceEqual("ORFM"u8) || header.ReadByte() != 1 || header.ReadByte() != 2)
+            if (!header.ReadBytes(4).AsSpan().SequenceEqual("ORFM"u8) || header.ReadByte() != 2 || header.ReadByte() != 2)
                 throw new InvalidDataException("Invalid native file menu art.");
             var count = header.ReadUInt16();
             if (count != Enum.GetValues<Source>().Length)

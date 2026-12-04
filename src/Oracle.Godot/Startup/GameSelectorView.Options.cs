@@ -162,7 +162,7 @@ internal sealed partial class GameSelectorView
             return;
         try
         {
-            _files(_state.Selected).ConfirmImport(pending);
+            pending.Confirm();
             _transferNotice = "Save imported.";
             RefreshSlot();
             GD.Print($"ORACLE_SELECTOR_IMPORTED {_state.Selected} slot={_slot + 1}");

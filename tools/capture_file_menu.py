@@ -58,6 +58,92 @@ def capture_music(core, rom, game, assets):
     print(f"{game}: file select music repeats after {MUSIC_PERIOD} validated updates "
           f"(PCM samples {loop_sample}–{len(audio) // 4})")
 
+def capture_copy(core, rom, game):
+    """Measure Copy's three stages and sample its native empty menu and cursor."""
+    slots = (0x10, 0x560, 0xAB0, 0x1000, 0x1550, 0x1AA0)
+    size = 0x550
+
+    def button(native, name):
+        native.tick(name)
+        native.tick(name)
+        for _ in range(22):
+            native.tick()
+
+    def expect(native, mode, stage, cursor, lower=None):
+        state = native.memory()
+        actual = state[0xBB3], state[0xBB4], state[0xBBC]
+        assert actual == (mode, stage, cursor), (game, "Copy menu", actual, (mode, stage, cursor))
+        if lower is not None:
+            assert state[0xBBD] == lower, (game, "Copy action", state[0xBBD], lower)
+
+    def open_copy(native):
+        button(native, "up")
+        expect(native, 1, 1, 3, 0)
+        button(native, "a")
+        expect(native, 3, 1, 3)
+        button(native, "down")
+        expect(native, 3, 1, 0)
+
+    with NativeStartup(core, rom) as native:
+        for tick in range(1, 5470):
+            native.tick(*("start",) if tick == 5200 else ())
+        button(native, "up")
+        button(native, "a")
+        expect(native, 3, 1, 3)
+        quit_cursor = native.screen
+        button(native, "down")
+        expect(native, 3, 1, 0)
+        first_cursor = native.screen
+        empty = native.memory(0)
+        button(native, "a")
+        expect(native, 3, 1, 0)
+        assert native.memory(0) == empty, "Copy must reject an empty source"
+
+    with NativeStartup(core, rom) as native:
+        for tick in range(1, 5470):
+            native.tick(*([INPUT[tick]] if tick in INPUT else ()))
+        # Create a second, differently named file to prove explicit overwrite.
+        for key in ("down", "a", "a", "right", "a", "start", "a"):
+            button(native, key)
+        expect(native, 1, 1, 0)
+        before = native.memory(0)
+        name_offset = 0xc602 - 0xc5b0  # wLinkName - wFileStart
+        assert before[slots[0] + name_offset] == ord("A") and before[slots[1] + name_offset] == ord("B")
+        open_copy(native)
+        button(native, "a")
+        expect(native, 3, 2, 1)
+        button(native, "up")
+        expect(native, 3, 2, 3)  # wrap past source
+        button(native, "a")
+        expect(native, 3, 1, 0)
+        button(native, "a")
+        expect(native, 3, 2, 1)
+        button(native, "a")
+        expect(native, 3, 3, 1, 0)
+        button(native, "b")
+        expect(native, 3, 2, 1)
+        button(native, "a")
+        expect(native, 3, 3, 1, 0)
+        button(native, "a")
+        expect(native, 1, 1, 0)
+        assert native.memory(0) == before, "Quitting Copy must leave both saves untouched"
+
+        open_copy(native)
+        button(native, "a")
+        button(native, "a")
+        expect(native, 3, 3, 1, 0)
+        button(native, "right")
+        expect(native, 3, 3, 1, 1)
+        button(native, "a")
+        expect(native, 1, 1, 0)
+        expected = bytearray(before)
+        expected[slots[1]:slots[1] + size] = before[slots[0]:slots[0] + size]
+        expected[slots[4]:slots[4] + size] = before[slots[3]:slots[3] + size]
+        assert native.memory(0) == bytes(expected), "Only the confirmed target and backup may change"
+    print(f"{game}: native Copy rejects a blank source, skips the source slot, cancels cleanly and copies both target blocks")
+    return quit_cursor, first_cursor
+
+
 def capture(core, rom, game, assets):
     if md5(rom.read_bytes(), usedforsecurity=False).hexdigest() != PINS[game]:
         raise ValueError(f"{game}: ROM does not match the pinned build.")
@@ -100,8 +186,10 @@ def capture(core, rom, game, assets):
     # to the engine instead of replaying the recorded menu choices.
     assets.mkdir(parents=True, exist_ok=True)
     pack = assets / f"{game}-file-menu.orfm"
-    head = struct.pack("<4sBBH", b"ORFM", 1, 2, len(pictures))
-    compressed = zlib.compress(b"".join(pictures[key] for key in (*CAPTURES.values(), *alternates)), 8)
+    copy_frames = capture_copy(core, rom, game)
+    head = struct.pack("<4sBBH", b"ORFM", 2, 2, len(pictures) + len(copy_frames))
+    frames = (pictures[key] for key in (*CAPTURES.values(), *alternates))
+    compressed = zlib.compress(b"".join((*frames, *copy_frames)), 8)
     temporary = pack.with_suffix(".tmp")
     temporary.write_bytes(head + compressed)
     temporary.replace(pack)

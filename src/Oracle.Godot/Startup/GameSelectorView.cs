@@ -29,7 +29,7 @@ internal sealed partial class GameSelectorView : Control
     private bool _exporting;
     private bool _pickingFile;
     private bool _replaceYes;
-    private StartupSaveDirectory.PendingImport? _pending;
+    private IPendingSlotWrite? _pending;
     private string? _transferNotice;
     private string _slotName = "EMPTY";
     private bool _canExport;

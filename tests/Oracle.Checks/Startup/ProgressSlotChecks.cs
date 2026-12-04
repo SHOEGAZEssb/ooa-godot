@@ -53,10 +53,10 @@ internal static class ProgressSlotChecks
                 Check(pending.ReplacesFile && pending.File == new StartupFile("Tim", 2));
                 Check(reopened.Read(1) == new StartupFile("Al", 1));
                 files.SetMessageSpeed(1, 0);
-                Reject<InvalidOperationException>(() => reopened.ConfirmImport(pending));
+                Reject<InvalidOperationException>(pending.Confirm);
                 Check(reopened.Read(1) == new StartupFile("Al", 0));
                 var ready = reopened.PrepareImport(1, archive);
-                reopened.ConfirmImport(ready);
+                ready.Confirm();
                 Check(reopened.Read(1) == new StartupFile("Tim", 2));
                 Check(reopened.ReadProgress(1)?.Encode().SequenceEqual(replacement.Encode()) == true);
 

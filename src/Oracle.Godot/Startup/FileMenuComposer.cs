@@ -13,6 +13,7 @@ internal sealed class FileMenuComposer(FileMenuArt art)
         {
             FileSelectionScreen.NewFileOptions => DrawOptions(selection.Selection),
             FileSelectionScreen.Name => DrawName(selection),
+            FileSelectionScreen.CopySource or FileSelectionScreen.CopyTarget or FileSelectionScreen.CopyConfirm => DrawCopy(selection, files),
             _ => DrawFiles(selection, files)
         };
     }
@@ -25,7 +26,7 @@ internal sealed class FileMenuComposer(FileMenuArt art)
         var index = hasSpeed ? selection.SelectedSlot : selection.Selection;
         var pointer = index < FileSelection.Slots
             ? new Vector2I(8, 54 + index * 24)
-            : new Vector2I(24 + selection.LowerChoice * 56, 122);
+            : new Vector2I(34 + selection.LowerChoice * 56, 122);
         art.Patch(menu, Source.FilesDown, chosen, chosen.Position);
         for (var slot = 0; slot < files.Count; slot++)
             if (selection.UnreadableSlot(slot))
@@ -54,6 +55,50 @@ internal sealed class FileMenuComposer(FileMenuArt art)
                 menu[i] = (byte)(menu[i] + (255 - menu[i]) * fade / 4);
         }
         return menu;
+    }
+
+    private byte[] DrawCopy(FileSelection selection, IReadOnlyList<StartupFile?> files)
+    {
+        var menu = art.Copy(Source.CopyQuit);
+        var firstCursor = new Rect2I(8, 52, 8, 16);
+        var quitCursor = new Vector2I(34, 122);
+        art.Patch(menu, Source.CopyFirst, new Rect2I(quitCursor, firstCursor.Size), quitCursor);
+
+        var source = selection.CopySourceSlot;
+        for (var slot = 0; slot < files.Count; slot++)
+        {
+            var name = selection.UnreadableSlot(slot) ? "ERROR" : files[slot]?.Name;
+            if (name is not null)
+            {
+                DrawLetters(menu, name, new Vector2I(24, 54 + slot * 24), dark: false);
+                DrawLetters(menu, name, new Vector2I(96, 54 + slot * 24), dark: false);
+            }
+            if (source == slot)
+                MarkSource(slot);
+        }
+
+        var cursor = selection.Selection;
+        var target = cursor == FileSelection.FileActions
+            ? quitCursor : new Vector2I(source is null ? 8 : 80, 52 + cursor * 24);
+        Stamp(menu, Source.CopyFirst, Source.CopyQuit, firstCursor, target);
+        if (selection.Screen == FileSelectionScreen.CopyConfirm)
+            Stamp(menu, Source.CopyFirst, Source.CopyQuit, firstCursor, quitCursor + new Vector2I(56 * selection.LowerChoice, 0));
+        return menu;
+
+        void MarkSource(int slot)
+        {
+            // The original uses a blue sprite overlay to tint just the source glyphs.
+            for (var y = 52 + slot * 24; y < 68 + slot * 24; y++)
+            for (var x = 16; x < 64; x++)
+            {
+                var pixel = FileMenuArt.Offset(x, y);
+                if (menu[pixel] < 128 || menu[pixel + 1] < 128 || menu[pixel + 2] < 128)
+                    continue;
+                menu[pixel] = 24;
+                menu[pixel + 1] = 128;
+                menu[pixel + 2] = 248;
+            }
+        }
     }
 
     private byte[] DrawOptions(int index)

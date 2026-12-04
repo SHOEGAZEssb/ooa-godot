@@ -4,8 +4,8 @@ namespace Oracle.Core;
 
 [Flags]
 public enum FrontendInput : byte { None = 0, A = 1, B = 2, Select = 4, Start = 8, Right = 16, Left = 32, Up = 64, Down = 128 }
-public enum FileSelectionScreen : byte { Files, NewFileOptions, Name, MessageSpeed, LaunchFade }
-public enum UnavailableFileAction : byte { None, Copy, Erase, Secrets, GameLink, UnreadableSlot }
+public enum FileSelectionScreen : byte { Files, NewFileOptions, Name, MessageSpeed, LaunchFade, CopySource, CopyTarget, CopyConfirm }
+public enum UnavailableFileAction : byte { None, Erase, Secrets, GameLink, UnreadableSlot, EmptyCopySource, CopySlotChanged }
 
 /// <summary>New-file seed state, separate from a running room's mutable state.</summary>
 public readonly record struct StartupFile(string Name, byte MessageSpeed)
@@ -16,15 +16,25 @@ public readonly record struct StartupFile(string Name, byte MessageSpeed)
         Name.All(value => value is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or ' ') && MessageSpeed < 5;
 }
 
+/// <summary>A slot placement that cannot write until the player confirms.</summary>
+public interface IPendingSlotWrite
+{
+    StartupFile File { get; }
+    StartupFile? TargetFile { get; }
+    bool ReplacesFile => TargetFile is not null;
+    void Confirm();
+}
+
 public interface IStartupFiles
 {
     StartupFile? Read(int slot);
     void Create(int slot, StartupFile file);
     void SetMessageSpeed(int slot, byte speed);
+    IPendingSlotWrite PrepareCopy(int source, int destination);
 }
 
 /// <summary>Original US new-file navigation and first-launch choices, independent of graphics and saves.</summary>
-public sealed class FileSelection
+public sealed partial class FileSelection
 {
     private const byte Directions = 0xf0;
     private const int DefaultMessageSpeed = 2;
@@ -38,9 +48,20 @@ public sealed class FileSelection
     {
         _saves = saves;
         for (var slot = 0; slot < Slots; slot++)
+            RefreshSlot(slot);
+    }
+
+    private void RefreshSlot(int slot)
+    {
+        try
         {
-            try { _files[slot] = saves.Read(slot); }
-            catch (Exception error) when (IsReadError(error)) { _unreadable[slot] = true; }
+            _files[slot] = _saves.Read(slot);
+            _unreadable[slot] = false;
+        }
+        catch (Exception error) when (IsReadError(error))
+        {
+            _files[slot] = null;
+            _unreadable[slot] = true;
         }
     }
 
@@ -85,6 +106,7 @@ public sealed class FileSelection
     public void Tick(FrontendInput buttons)
     {
         UnavailableAction = UnavailableFileAction.None;
+        CopiedSlots = null;
         var held = (byte)buttons;
         var pressed = (FrontendInput)(held & ~_previous);
         var sharedDirection = (held & _previous & Directions) != 0;
@@ -131,7 +153,12 @@ public sealed class FileSelection
                     else if ((pressed & FrontendInput.Right) != 0)
                         _lower = 1;
                     else if (Confirm(pressed))
-                        UnavailableAction = _lower == 0 ? UnavailableFileAction.Copy : UnavailableFileAction.Erase;
+                    {
+                        if (_lower == 0)
+                            OpenCopy();
+                        else
+                            UnavailableAction = UnavailableFileAction.Erase;
+                    }
                 }
                 else if (Confirm(pressed))
                 {
@@ -146,6 +173,11 @@ public sealed class FileSelection
                     else
                         _enterNext = FileSelectionScreen.NewFileOptions;
                 }
+                break;
+            case FileSelectionScreen.CopySource:
+            case FileSelectionScreen.CopyTarget:
+            case FileSelectionScreen.CopyConfirm:
+                TickCopy(pressed);
                 break;
             case FileSelectionScreen.NewFileOptions:
                 if ((pressed & FrontendInput.Down) != 0)

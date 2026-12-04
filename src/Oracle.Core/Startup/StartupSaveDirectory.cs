@@ -17,18 +17,26 @@ public sealed class StartupSaveDirectory(string directory, Game game) : IStartup
 
     private sealed record SlotContents(StartupFile File, GameplayProgress? Progress);
 
-    /// <summary>A validated import bound to the selected slot until the player confirms it.</summary>
-    public sealed class PendingImport
+    private sealed class PendingSlotWrite(StartupSaveDirectory directory, int slot,
+        SlotContents entry, byte[]? previous, StartupFile? target, int? sourceSlot = null, byte[]? source = null) : IPendingSlotWrite
     {
-        internal PendingImport(StartupSaveDirectory owner, int slot, StartupFile file, GameplayProgress? progress, byte[]? before)
-            => (Owner, Slot, File, Progress, Before) = (owner, slot, file, progress, before);
+        public StartupFile File => entry.File;
+        public StartupFile? TargetFile => target;
 
-        internal StartupSaveDirectory Owner { get; }
-        internal int Slot { get; }
-        internal GameplayProgress? Progress { get; }
-        internal byte[]? Before { get; }
-        public StartupFile File { get; }
-        public bool ReplacesFile => Before is not null;
+        public void Confirm()
+        {
+            if (sourceSlot is int from && !Matches(from, source))
+                throw new InvalidOperationException("The source slot changed. Select it again.");
+            if (!Matches(slot, previous))
+                throw new InvalidOperationException("The target slot changed. Select it again.");
+            directory.WriteSlot(slot, entry, overwrite: previous is not null);
+        }
+
+        private bool Matches(int index, byte[]? expected)
+        {
+            var current = ReadBounded(directory.PathForSlot(index));
+            return current is null ? expected is null : expected is not null && current.AsSpan().SequenceEqual(expected);
+        }
     }
 
     public StartupFile? Read(int slot) => ReadSlot(slot)?.File;
@@ -72,26 +80,28 @@ public sealed class StartupSaveDirectory(string directory, Game game) : IStartup
         WriteAtomically(destination, Encode(entry, PortableSlot), overwrite: existing is not null);
     }
 
-    public PendingImport PrepareImport(int slot, string path)
+    public IPendingSlotWrite PrepareImport(int slot, string path)
     {
         var entry = Decode(ReadBounded(TransferPath(path)) ?? throw new FileNotFoundException("Save file not found."),
             PortableSlot);
-        var previous = ReadBounded(PathForSlot(slot));
-        if (previous is not null)
-            _ = Decode(previous, (byte)slot);
-        return new(this, slot, entry.File, entry.Progress, previous);
+        var (previous, target) = ReadTarget(slot);
+        return new PendingSlotWrite(this, slot, entry, previous, target);
     }
 
-    public void ConfirmImport(PendingImport pending)
+    /// <summary>Stage a same-game copy. Both slots must still match when the player confirms.</summary>
+    public IPendingSlotWrite PrepareCopy(int source, int destination)
     {
-        if (!ReferenceEquals(pending.Owner, this))
-            throw new InvalidOperationException("This import belongs to another save directory.");
-        var path = PathForSlot(pending.Slot);
-        var current = ReadBounded(path);
-        if ((current is null) != (pending.Before is null) ||
-            current is not null && !current.AsSpan().SequenceEqual(pending.Before))
-            throw new InvalidOperationException("The selected slot changed. Choose Import again.");
-        WriteSlot(pending.Slot, new(pending.File, pending.Progress), overwrite: current is not null);
+        if (source == destination)
+            throw new InvalidOperationException("Choose a different target slot.");
+        var from = ReadBounded(PathForSlot(source)) ?? throw new InvalidOperationException("The source slot is empty.");
+        var (previous, target) = ReadTarget(destination);
+        return new PendingSlotWrite(this, destination, Decode(from, (byte)source), previous, target, source, from);
+    }
+
+    private (byte[]? Raw, StartupFile? File) ReadTarget(int slot)
+    {
+        var raw = ReadBounded(PathForSlot(slot));
+        return (raw, raw is null ? null : Decode(raw, (byte)slot).File);
     }
 
     private SlotContents? ReadSlot(int slot) =>
