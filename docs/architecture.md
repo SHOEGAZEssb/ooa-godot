@@ -623,8 +623,12 @@ represented in this pool. The connected Maku Road and generic room runtimes shar
 the same loot-session coordinator; it owns slot allocation, the item
 tick, native roll rules, and payout to a shared visit wallet. The
 connected Gel capture with drop eligibility enabled confirms the first
-Rupee initializes in slot zero at room update 73. The earlier rescue
-reference replays keep their original, drop-disabled fixture state.
+Rupee initializes in slot zero on room update 73 and is collected on
+update 92. A second Gel's heart inherits its seven-pixel height on
+update 180. The enabled-drop replay compares all active part slots,
+positions, height, visibility and wallet values for 282 updates, then
+repeats the native north scroll. The earlier rescue reference replays
+keep their original, drop-disabled fixture state.
 
 ## Darknut in southern Temple Remains
 

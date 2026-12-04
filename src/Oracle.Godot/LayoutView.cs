@@ -218,8 +218,12 @@ public partial class LayoutView : Node2D
             }
 
             var playableRescue = args.Contains("--maku-rescue");
-            var checkGelLoot = args.Contains("--check-maku-gel-loot");
-            var showcaseGelLoot = args.Contains("--replay-maku-gel-loot") || checkGelLoot;
+            var gelLoot = args.Contains("--check-maku-gel-loot-route") ? GelLootReplay.CheckRoute
+                : args.Contains("--replay-maku-gel-heart") ? GelLootReplay.ShowHeart
+                : args.Contains("--check-maku-gel-loot") ? GelLootReplay.CheckRupee
+                : args.Contains("--replay-maku-gel-loot") ? GelLootReplay.ShowRupee
+                : GelLootReplay.None;
+            var showcaseGelLoot = gelLoot != GelLootReplay.None;
             var showcaseObserver = args.Contains("--replay-maku-rescue-sprout");
             var showcaseFarewell = args.Contains("--replay-maku-rescue-exit");
             var showcaseGate = args.Contains("--replay-maku-rescue-gate");
@@ -675,7 +679,7 @@ public partial class LayoutView : Node2D
                 probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, shutterTiles, pressureArt, revealPuffArt, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch") || args.Contains("--replay-maku-gel-sword") || args.Contains("--replay-maku-gel-clear") || args.Contains("--replay-maku-pressure-chest") || args.Contains("--replay-maku-chest-key") || args.Contains("--replay-maku-chest-return") || args.Contains("--replay-maku-key-door") || args.Contains("--replay-maku-west-stairs") || args.Contains("--replay-maku-connected-rupees") || args.Contains("--replay-maku-north-switch") || args.Contains("--replay-maku-stalfos") || args.Contains("--replay-maku-stalfos-east") || args.Contains("--replay-maku-heart-piece") || args.Contains("--replay-maku-past-tree") || args.Contains("--replay-maku-saved-sprout") || args.Contains("--replay-maku-south-gate") || args.Contains("--replay-maku-masked-moblin") || args.Contains("--replay-maku-moblin-sword") || args.Contains("--replay-maku-arrows") || args.Contains("--replay-maku-arrow-deflect") || args.Contains("--replay-maku-rescue-battle") || showcaseGate || showcaseFarewell || args.Contains("--replay-maku-rescue-intro") || args.Contains("--replay-maku-rescue-continuous") || showcaseObserver || showcaseRevisit,
                     chestText: chestText, chestArt: chestArt, chestReturn: chestReturn, keyDoor: keyDoor, westStairs: westStairs, stairTile: stairTile, rewardArt: rewardArt, connectedRupees: connectedRupees, northSwitch: northSwitch, stalfos: stalfos, stalfosEast: stalfosEast, heartReplay: heartReplay, heartArt: heartArt, heartText: heartText, treeReplay: treeReplay, roomNpc: roomNpc, npcArt: npcArt, npcReplay: npcReplay, tileReplay: tileReplay, archer: archer, arrows: arrows, arrowScenario: arrowScenario, battleReplay: rescueReplay, battleText: battleText, aftermathReplay: aftermathReplay, departureReplay: departureReplay, openingCapture: openingCapture, playableRescue: playableRescue, continuousReplay: continuousReplay, revisitReplay: revisitReplay, observerReplay: observerReplay, showcaseObserver: showcaseObserver, showcaseFarewell: showcaseFarewell, showcaseGate: showcaseGate);
                 if (playableRescue || showcaseGelLoot)
-                    probe.EnableGroundDrops(ReadGroundDropArt(gameName), showcaseGelLoot, checkGelLoot);
+                    probe.EnableGroundDrops(ReadGroundDropArt(gameName), gelLoot);
                 AddChild(probe);
                 return;
 

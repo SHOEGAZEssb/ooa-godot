@@ -7,6 +7,8 @@ namespace Oracle.Desktop;
 internal enum MakuReplay : byte { None, Tree, Doorway, Dungeon, Road, RoadNorth, RoadExit, PastDoorway, PastInterior, PastShutter, PastKeese, PastKeeseContact, PastKeeseSword, PastEast, PastGel, PastGelLatch, PastGelSword, PastGelClear, PastPressureReveal, PastChestKey, PastChestReturn, PastKeyDoor, PastWestStairs, PastConnectedRupees, PastNorthSwitch, PastStalfos, PastStalfosEast, PastHeartPiece, PastTree, PastSprout, PastSouthGate, PastMoblin, PastMoblinSword }
 
 /// <summary>Playable rescued Maku Tree passage and an input-driven round-trip check.</summary>
+internal enum GelLootReplay : byte { None, ShowRupee, CheckRupee, CheckRoute, ShowHeart }
+
 public partial class MakuCrossingProbe : Node2D
 {
     private static readonly (StringName Action, DPad Button)[] Directions =
@@ -43,7 +45,9 @@ public partial class MakuCrossingProbe : Node2D
     private Texture2D[,]? _swordPoses;
     private Texture2D[,]? _puffPoses;
     private readonly Dictionary<byte, Texture2D> _itemDrops = [];
-    private bool _pauseOnGelDrop, _quitOnGelDrop;
+    private GelLootReplay _gelLootReplay;
+    private readonly List<byte> _gelDropTrace = [];
+    private int _gelDropTraceTicks;
     private bool _testedSword;
     private bool _stayOpen;
     private int _eastTicks;
@@ -137,12 +141,54 @@ public partial class MakuCrossingProbe : Node2D
     private bool ClearsGelRoom => _replay == MakuReplay.PastGelClear || PlaysPressureRoom;
 
     internal static bool IsPastReplay(MakuReplay replay) => replay >= MakuReplay.PastDoorway;
+    private bool VerifyGelLoot()
+    {
+        if (_gelLootReplay == GelLootReplay.None || _walk.Gels.Count == 0)
+            return false;
+        if (_gelLootReplay == GelLootReplay.CheckRoute)
+        {
+            if (_walk.Room == 0x0b && _gelFightTicks is > 0 and <= 282 && _gelFightTicks > _gelDropTraceTicks)
+            {
+                _gelDropTraceTicks = _gelFightTicks;
+                var drops = _walk.GroundDrops.ToArray();
+                _gelDropTrace.AddRange([(byte)_walk.Rupees, (byte)(_walk.Rupees >> 8), (byte)drops.Length]);
+                foreach (var drop in drops)
+                    _gelDropTrace.AddRange([drop.Slot, drop.Kind, drop.State, (byte)drop.Position.Y, (byte)(drop.Position.Y >> 8),
+                        (byte)drop.Position.X, (byte)(drop.Position.X >> 8), (byte)drop.Z, (byte)(drop.Z >> 8), drop.OamMode]);
+
+            }
+            return false;
+        }
+
+        var showcaseHeart = _gelLootReplay == GelLootReplay.ShowHeart;
+        var kind = showcaseHeart ? (byte)1 : (byte)2;
+        if (_walk.GroundDrops.FirstOrDefault(drop => drop.Visible && drop.Kind == kind) is not { } item)
+            return false;
+        var expectedTick = showcaseHeart ? 181 : 73;
+        var expectedPosition = showcaseHeart ? new WalkingPosition(0x6b00, 0x4800) : new WalkingPosition(0x4400, 0x5700);
+        var expectedHeight = showcaseHeart ? unchecked((short)0xf900) : 0;
+        if (_gelFightTicks != expectedTick || item is not { Slot: 0, State: 1 } ||
+            item.Position != expectedPosition || item.Z != expectedHeight)
+        {
+            GD.PushError($"The connected drop disagrees with native update {expectedTick}: {_gelFightTicks}, {item.Kind}, {item.Position}, z={item.Z:x4}.");
+            GetTree().Quit(1);
+            return true;
+        }
+
+        GD.Print($"NATIVE_MAKU_LOOT_LIVE tick={_ticks} room-update={_gelFightTicks} slot={item.Slot} kind={item.Kind} x={item.Position.X:x4} y={item.Position.Y:x4}");
+        if (_gelLootReplay == GelLootReplay.CheckRupee)
+            GetTree().Quit();
+        SetPhysicsProcess(false);
+        QueueRedraw();
+        return true;
+    }
+
     private bool AtReferenceShutter => _walk.RoomGroup == 4 && _walk.Room == ShutterCapture.Room;
     private bool ReferenceShutterOpen => AtReferenceShutter && _walk.EnemyShutters?.AllPassable == true;
     private bool CrossesPastShutter => _replay >= MakuReplay.PastShutter;
     private bool CrossesEast => _replay >= MakuReplay.PastEast;
 
-    internal void EnableGroundDrops(IEnumerable<(byte Kind, byte[] Pixels)> artwork, bool pauseOnGelDrop, bool quitOnGelDrop)
+    internal void EnableGroundDrops(IEnumerable<(byte Kind, byte[] Pixels)> artwork, GelLootReplay gelLootReplay)
     {
         foreach (var (kind, pixels) in artwork)
         {
@@ -151,7 +197,7 @@ public partial class MakuCrossingProbe : Node2D
             _itemDrops.Add(kind, ImageTexture.CreateFromImage(image));
             _walk.EnableGroundItemDrop(kind);
         }
-        (_pauseOnGelDrop, _quitOnGelDrop) = (pauseOnGelDrop, quitOnGelDrop);
+        _gelLootReplay = gelLootReplay;
     }
 
     internal void Initialize(MakuWalk walk, LinkWalkSprite sprite, IReadOnlyDictionary<byte, Texture2D> rooms,
@@ -647,23 +693,8 @@ public partial class MakuCrossingProbe : Node2D
             return;
         }
         _walk.Tick(buttons, swing, Input.IsActionPressed("advice_back"));
-        if (_pauseOnGelDrop && _walk.Gels.Count != 0 &&
-            _walk.GroundDrops.FirstOrDefault(drop => drop.Visible) is { } gelDrop)
-        {
-            if (_gelFightTicks != 73 || gelDrop is not { Kind: 2, Slot: 0, State: 1, Z: 0,
-                    Position: { X: 0x4400, Y: 0x5700 } })
-            {
-                GD.PushError($"The connected drop disagrees with native update 73: {_gelFightTicks}, {gelDrop.Kind}, {gelDrop.Position}.");
-                GetTree().Quit(1);
-                return;
-            }
-            GD.Print($"NATIVE_MAKU_LOOT_LIVE tick={_ticks} room-update={_gelFightTicks} slot={gelDrop.Slot} kind={gelDrop.Kind} x={gelDrop.Position.X:x4} y={gelDrop.Position.Y:x4}");
-            if (_quitOnGelDrop)
-                GetTree().Quit();
-            SetPhysicsProcess(false);
-            QueueRedraw();
+        if (VerifyGelLoot())
             return;
-        }
         if (_walk.EncounterText is { } line && _battleText?.TryGetValue(line, out var battleBox) == true && _activeBattleText is null)
         {
             _activeBattleText = battleBox;
@@ -1137,6 +1168,18 @@ public partial class MakuCrossingProbe : Node2D
                 GD.PushError($"The original Gel shutter route differs: tick={_ticks}, trace={digest}.");
                 GetTree().Quit(1);
                 return;
+            }
+            if (_gelLootReplay == GelLootReplay.CheckRoute)
+            {
+                var lootHash = Convert.ToHexString(SHA256.HashData(_gelDropTrace.ToArray())).ToLowerInvariant();
+                if (_gelDropTraceTicks != 282 || _walk.Rupees != 1 ||
+                    lootHash != "c49ab046b412e7b97e15d5e7ca8ae68d2df8d66d0301c916fcdc9dd9bd359283")
+                {
+                    GD.PushError($"Maku Gel item trace differs: ticks={_gelDropTraceTicks}, wallet={_walk.Rupees}, hash={lootHash}.");
+                    GetTree().Quit(1);
+                    return;
+                }
+                GD.Print($"NATIVE_MAKU_LOOT_ROUTE_OK updates={_gelDropTraceTicks} wallet={_walk.Rupees} trace={lootHash}");
             }
             GD.Print($"MAKU_GEL_CLEAR_OK Ages $040b → $0408 ticks={_ticks} enemy-door trace={digest}");
             if (_stayOpen)

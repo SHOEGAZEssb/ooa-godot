@@ -1628,6 +1628,7 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             if gel_loot:
                 write("wc608", 1)  # Normal player file has flag set for basic drops.
             route_trace = bytearray()
+            drop_trace = bytearray()
             last = 282 if past_gel_clear else 72
             for tick in range(1, last + 1):
                 memory[0xffa3] = 0  # isolated calls omit native queue interrupts
@@ -1652,8 +1653,14 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
                         part = 0xd0c0 + index * 0x100
                         if memory[1, part] and memory[1, part + 1] == 1:
                             drops.append((index, *[memory[1, part + offset] for offset in (2, 4, 10, 11, 12, 13, 14, 15, 0x1a)]))
-                    if drops:
-                        print("GEL_LOOT", tick, drops)
+                    rupee_lo = read("wNumRupees")
+                    rupee_hi = memory[labels["wNumRupees"][1] + 1]
+                    rupees = (rupee_lo & 15) + 10 * (rupee_lo >> 4) + 100 * (rupee_hi & 15)
+                    drop_trace.extend(rupees.to_bytes(2, "little"))
+                    drop_trace.append(len(drops))
+                    for drop in drops:
+                        drop_trace.extend(drop)
+                    print("GEL_LOOT", tick, rupees, drops)
                 requested = bool(read("wScrollMode") & 4)
                 route_trace.extend(position() + bytes((count, memory[layout+0x50], memory[collision+0x50],
                     memory[layout+7], memory[collision+7], read("wLinkLocalRespawnX"), read("wLinkLocalRespawnY"),
@@ -1666,6 +1673,8 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
                 print("Native Gel defeat: 44 updates walking, sword tap, enemy count reaches two at update 72.")
                 return
 
+            if gel_loot:
+                print(f"Native Gel item and wallet trace ({last} updates): {sha256(drop_trace).hexdigest()}")
             route_digest = sha256(route_trace).hexdigest()
             if route_digest != "a9da3cb42cf658125f511628b18ec34832c89d51f720e78a4599cef014899ce0":
                 raise RuntimeError(f"Native Gel gate trace differs: {route_digest}.")
