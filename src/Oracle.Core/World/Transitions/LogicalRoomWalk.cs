@@ -691,11 +691,16 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             PoseAngle = 0xff;
             return;
         }
+        var currentGround = surface?.Surface ?? Room.Terrain.At(RoomTerrain.TileUnder(Position));
+        OnIce = currentGround == LinkTerrain.Ice && _iceMomentum is not null && !featherAirborne &&
+            !braceletBlocksWalk && Swimming == FlipperStage.Dry;
         if (!featherAirborne && mayMove && Vitality.Health > 0 && (directSword is null || !Sword.Active) && Pit?.CanSteer != false &&
-            (surface is null || Swimming != FlipperStage.Dry || (PoseAngle & 0x80) == 0))
-            MoveOnGround(surface, Sword.Active ? DPad.None : buttons);
+            (surface is null || OnIce || Swimming != FlipperStage.Dry || (PoseAngle & 0x80) == 0))
+            MoveOnGround(surface, Sword.Active ? DPad.None : buttons, currentGround);
         else
         {
+            if (!OnIce)
+                _iceMomentum?.ObserveDry(0xff, currentGround, moved: false, boosted: false);
             TickFloorBlocks(Position);
             TickKeyDoors(Position, 0xff);
         }
@@ -892,6 +897,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (changedDungeon)
             CrystalSwitchBits = 0;
         Room = destination;
+        ResetIceMotion();
         (GaleSeed, GaleMenu) = (null, null);
         MarkDungeonMapVisit();
         MarkOverworldMapVisit();
@@ -1048,11 +1054,24 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             OpenKeyDoorHint(text);
     }
 
-    private void MoveOnGround(RoomGroundMotion.Sample? surface, DPad buttons)
+    private void MoveOnGround(RoomGroundMotion.Sample? surface, DPad buttons, LinkTerrain currentGround)
     {
         var before = Position;
+        var motionAngle = PoseAngle;
+        var boosted = PegasusTime > 0;
+        var velocity = GroundBoost(before);
+        if (OnIce && _iceMomentum is { } ice)
+        {
+            ice.Advance(PoseAngle, boosted);
+            motionAngle = ice.Speed > 0 ? ice.Angle : (byte)0xff;
+            velocity = ice.Velocity;
+        }
         var move = MoveWithFlippers(before, buttons, PoseAngle) ?? GroundMotion.Move(before, surface is { } floor ? floor with { Walls = AdjacentWalls } : null,
-            buttons, PoseAngle, Facing, _floorBlocks, allowWater: HasFlippers && _flippers is not null, velocity: GroundBoost(before), allowLava: _lavaFall is not null);
+            buttons, motionAngle, Facing, _floorBlocks, allowWater: HasFlippers && _flippers is not null, velocity: velocity, allowLava: _lavaFall is not null);
+        if (!OnIce)
+            _iceMomentum?.ObserveDry(PoseAngle, currentGround, moved: move.Position != before, boosted);
+        else if (motionAngle < 0x80 && move.Position == before && move.Request is null)
+            _iceMomentum?.Obstructed();
         (Position, AdjacentWalls) = (_npcVisit.Separate(move.Position), move.Walls);
         TickKeyDoors(before, PoseAngle);
         if (EncounterTransitionsLocked || TryStartTileWarp())

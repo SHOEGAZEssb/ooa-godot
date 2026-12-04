@@ -1061,6 +1061,9 @@ public partial class LayoutView : Node2D
                                 sharedBracelet ? (new WalkingPosition(0x7800, 0x4200), 0) :
                                 directSideReward ? (checkLadderStart ? new WalkingPosition(0x2800, 0x0800) : new WalkingPosition(0x6800, 0x4900), checkLadderStart ? 2 : 1) :
                                 sharedAdultTree ? (new WalkingPosition(0x5000, 0x6800), 2) : null));
+                        using var iceMotion = TryOpenPack(gameName, "oric");
+                        if (iceMotion is not null)
+                            play.EnableImportedIce(IceMotion.Read(iceMotion, _game));
                         if (adultTreeState is byte spriteState)
                         {
                             play.SeedRoomFlags(rescuedTownFlagRoom, 1);

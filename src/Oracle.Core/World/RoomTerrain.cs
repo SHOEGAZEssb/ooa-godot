@@ -59,5 +59,6 @@ internal enum LinkTerrain : byte
     Grass = 5,
     Stairs = 6,
     Water = 7,
+    Ice = 0x0f,
     Lava = 0x10,
 }

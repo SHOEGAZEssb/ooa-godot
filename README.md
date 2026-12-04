@@ -1541,3 +1541,27 @@ tree, and press Z twice to warp to it. This covers present-day Ages
 and ordinary Seasons overworld travel from dry ground, not the ranged
 seed variants or hazardous arrivals. Link's spin, collapse graphics,
 and the time-spaced map fade are not yet matched frame-for-frame.
+
+### Ordinary top-down ice movement
+
+The shared walking engine reads the native ice terrain flag and applies
+fixed-point momentum. Link coasts when the D-pad is released, turns
+gradually, brakes before reversing, and still uses the regular wall
+probes. The native and managed tests compare 568 updates across legal
+approaches, release, reversal, diagonal turns, walls, and dry exits.
+This does not yet cover cracked ice breaking, side-view ice, the
+Snowshoe Ring, or every item interaction while sliding.
+
+```sh
+python3 tools/verify_ice_movement.py ages /path/to/ages.gbc
+python3 tools/verify_ice_movement.py seasons /path/to/seasons.gbc
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0590
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 0578
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --ice-movement
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0590 --play-room --spawn-tile=52
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0578 --play-room --spawn-tile=23
+```
+
+With the normal ROM import complete, start on the dry tile, walk right
+for about a third of a second, then release the D-pad. No equipment,
+terrain change, or staged slide is required.

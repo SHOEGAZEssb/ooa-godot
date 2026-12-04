@@ -22,6 +22,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private Texture2D[,] _link = null!;
     private Texture2D[] _pitPoses = [];
     private bool _moved;
+    private bool _iceWasCoasting;
     private bool _pauseOnFirstArrow;
     private bool _pauseOnTektiteLeap;
     private Texture2D[] _tektitePoses = [];
@@ -97,6 +98,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     }
 
     internal byte RoomFlagsAt(LayoutAddress address) => _walk.RoomFlagsAt(address);
+    internal void EnableImportedIce(IceMotion motion) => _walk.EnableIceMotion(motion);
     internal bool HasStoryFlag(byte flag) => _walk.HasStoryFlag(flag);
     internal void SeedRoomFlags(LayoutAddress room, byte flags) => _walk.SeedRoomFlags(room, flags);
     internal void EnableImportedVerticalWarps(RoomEntryCatalog rooms)
@@ -800,6 +802,10 @@ public partial class LogicalRoomWalkPreview : Node2D
             _moved = true;
             GD.Print($"LOGICAL_ROOM_MOVE_OK {_game} {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
         }
+        var coasting = buttons == DPad.None && _walk.OnIce && _walk.Position != position;
+        if (coasting && !_iceWasCoasting)
+            GD.Print($"LOGICAL_ROOM_ICE_COAST {_game} {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
+        _iceWasCoasting = coasting;
 
         if (!_walk.InSideView && _walk.Pit?.Phase == PitPhase.Recovering)
             _pose.Reset(_walk.Facing);
@@ -1106,6 +1112,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var activeDarknut = _walk.Enemies?.Darknuts.FirstOrDefault(enemy => !enemy.Removed);
         var activeSwordMoblin = _walk.Enemies?.SwordMoblins.FirstOrDefault(enemy => enemy.Visible);
         var label = ShopControls() ?? SeedTreeControls() ?? (_walk.DungeonTitleBox is not null || _walk.OwlText is not null || _walk.SignText is not null || _walk.KeyDoorHint is not null || _walk.SwitchText is not null || _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
+            : _iceWasCoasting ? "Ice • Sliding after release"
             : _walk.Npcs.Count > 0 ? "Arrow keys / D-pad • Z: talk"
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}"
