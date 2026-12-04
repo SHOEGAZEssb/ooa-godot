@@ -405,6 +405,13 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var aHeld = (items & ItemButtons.A) != 0;
         var aPressed = aHeld && !_aHeld;
         _aHeld = aHeld;
+        if (TickGaleTransition())
+            return;
+        if (GaleSeed?.CarriesLink == true)
+        {
+            TickGaleSeed(ItemButtons.None);
+            return;
+        }
         if (_sideEntry is not null || _sideVisit is not null)
         {
             var sideSwordHeld = directSword ?? Inventory.IsHeld(InventoryItem.Sword, items);
@@ -705,6 +712,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             TickCrystalSwitches();
             TickEmber((ItemButtons)(pressed & 3));
             TickMysterySeed((ItemButtons)(pressed & 3));
+            TickGaleSeed((ItemButtons)(pressed & 3));
+            if (GaleSeed?.CarriesLink == true)
+                return;
             ObserveDungeonSpinners();
             UpdateShield(items);
             TickEnemies(frame, newButtons, requestedAngle, litTorchesBeforeParts);
@@ -882,6 +892,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (changedDungeon)
             CrystalSwitchBits = 0;
         Room = destination;
+        (GaleSeed, GaleMenu) = (null, null);
         MarkDungeonMapVisit();
         MarkOverworldMapVisit();
         KeyDoorHint = null;

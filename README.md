@@ -1516,3 +1516,28 @@ Walk right on ordinary ground, then press M to open the map. Browse
 with the arrows; press M again to return. The fixture preloads nearby
 room visits for the capture. Omit it to start with just the current room
 revealed and record further visits through normal travel.
+
+### Ordinary Satchel Gale Seed travel
+
+One shared routine drops the seed, checks the tornado's contact with
+Link, and lifts him into the destination map. The original seed tree
+tables supply the menu order and landing tiles. Only visited trees
+are offered, and the Ages scent tree must also be planted. The paired
+checks follow the original 140-update cast, menu selection, and
+63-update dry landing. The map uses native markers and choice text.
+
+```sh
+python3 tools/verify_gale_travel.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_gale_travel.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --gale-travel
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0055 --play-room --spawn-tile=45 --fixture-gale=13,78,c1
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=001f --play-room --spawn-tile=47 --fixture-gale=10,67,f8
+```
+
+Generate the ordinary overworld map artwork as above. The play fixtures
+equip the Satchel, grant two Gale Seeds, and seed the named prior visits.
+Walk Right on the ground, drop one seed with X, select the last marked
+tree, and press Z twice to warp to it. This covers present-day Ages
+and ordinary Seasons overworld travel from dry ground, not the ranged
+seed variants or hazardous arrivals. Link's spin, collapse graphics,
+and the time-spaced map fade are not yet matched frame-for-frame.

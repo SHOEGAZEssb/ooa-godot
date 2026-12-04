@@ -31,6 +31,10 @@ public partial class LogicalRoomWalkPreview
 
     private bool TickDungeonMap()
     {
+        if (KeepGaleDepartureMap())
+            return false;
+        if (TickGaleMap())
+            return true;
         if (_readMapArtwork is null && _worldMapArt is null)
             return false;
         if (Input.IsActionJustPressed(MapAction))

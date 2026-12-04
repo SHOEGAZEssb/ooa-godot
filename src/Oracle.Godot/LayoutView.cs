@@ -846,6 +846,9 @@ public partial class LayoutView : Node2D
             var fixtureOverworldMap = args.Contains("--fixture-overworld-map");
             if (fixtureOverworldMap && !walkLogical)
                 throw new ArgumentException("Use --fixture-overworld-map with --play-room.");
+            var fixtureGale = Option(args, "--fixture-gale=");
+            if (fixtureGale is not null && !walkLogical)
+                throw new ArgumentException("Use --fixture-gale=NN[,NN] with --play-room.");
             var fixtureDungeonMap = args.Contains("--fixture-dungeon-map");
             if (fixtureDungeonMap && !walkLogical)
                 throw new ArgumentException("Use --fixture-dungeon-map with --play-room.");
@@ -1159,6 +1162,13 @@ public partial class LayoutView : Node2D
                             play.EnableOverworldMap(worldMapArt);
                         if (fixtureOverworldMap)
                             play.SeedOverworldMapFixture();
+                        using var galeDestinations = TryOpenPack(gameName, "orgt");
+                        using var galeArtwork = TryOpenPack($"{gameName}-gale-travel", "orgv");
+                        using var galeRules = TryOpenPack(gameName, "oret");
+                        if (worldMapArt is not null && galeDestinations is not null && galeArtwork is not null && galeRules is not null)
+                            play.EnableImportedGale(GaleTravelCatalog.Read(galeDestinations, _game), EmberSeedRules.Read(galeRules, _game), galeArtwork);
+                        if (fixtureGale is not null)
+                            play.EquipFixtureGaleSeeds(fixtureGale.Split(',').Select(room => Convert.ToByte(room, 16)));
                         using var dungeonFloors = TryOpenPack(gameName, "ordl");
                         using var dungeonMapRules = TryOpenPack(gameName, "ordm");
                         if (dungeonFloors is not null)

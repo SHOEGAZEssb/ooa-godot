@@ -14,12 +14,12 @@ def capture_textbox(native, text, observe=None):
     return _capture(native, text, observe)
 
 
-def capture_textbox_stills(native, text, *, choice=False):
+def capture_textbox_stills(native, text, *, choice=False, field_height=128):
     """Capture a written single-page message, or the two cursor positions of a yes/no prompt."""
-    return _capture(native, text, None, stills="choice" if choice else "notice")
+    return _capture(native, text, None, stills="choice" if choice else "notice", field_height=field_height)
 
 
-def _capture(native, text, observe, stills=None):
+def _capture(native, text, observe, stills=None, field_height=128):
     memory, labels = native.memory, native.labels
     native.run("resetCamera")
     native.run("loadCommonGraphics")
@@ -31,7 +31,7 @@ def _capture(native, text, observe, stills=None):
     camera_x = native.read("hCameraX")
     camera_y = native.read("hCameraY")
     top = (((address - 0x9800) // 32) * 8 - camera_y) & 255
-    if top + HEIGHT > 128:
+    if top + HEIGHT > field_height:
         raise RuntimeError(f"Native textbox rectangle lies outside the field: {top}")
 
     def pixels():

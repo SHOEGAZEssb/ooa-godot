@@ -1,6 +1,6 @@
 namespace Oracle.Core;
 
-public enum SatchelSeed : byte { Ember = 0, Pegasus = 2, Mystery = 4 }
+public enum SatchelSeed : byte { Ember = 0, Pegasus = 2, Gale = 3, Mystery = 4 }
 
 public sealed partial class LogicalRoomWalk
 {
@@ -15,7 +15,7 @@ public sealed partial class LogicalRoomWalk
     /// <summary>Set the seed used by the Satchel, independently of ranged equipment.</summary>
     public void SelectSatchelSeed(SatchelSeed selection)
     {
-        if (selection is not (SatchelSeed.Ember or SatchelSeed.Pegasus or SatchelSeed.Mystery))
+        if (selection is not (SatchelSeed.Ember or SatchelSeed.Pegasus or SatchelSeed.Gale or SatchelSeed.Mystery))
             throw new ArgumentOutOfRangeException(nameof(selection));
         SelectedSatchelSeed = selection;
     }

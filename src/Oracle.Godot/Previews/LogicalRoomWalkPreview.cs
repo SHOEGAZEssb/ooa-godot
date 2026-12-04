@@ -1002,6 +1002,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawOwls(sourceOrigin - camera, DrawClipped);
         DrawSeedTree(sourceOrigin - camera, DrawClipped);
         DrawEmber(sourceOrigin - camera, DrawClipped);
+        DrawGaleSeed(sourceOrigin - camera, DrawClipped);
         DrawBoomerang(sourceOrigin - camera, DrawClipped);
         DrawParkedMinecarts(sourceOrigin - camera, DrawClipped);
         DrawShovelDirt(sourceOrigin - camera, DrawClipped);
@@ -1045,7 +1046,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var (x, y) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
         var position = new Vector2(x, _walk.LeavingSideView && y >= 0xf0 ? y - 256 : y);
         var toolPose = LavaPose() ?? FeatherPose() ?? BraceletPose() ?? ShovelPose() ?? SwimPose() ?? WoodenShieldPose();
-        var linkPosition = position + new Vector2(0, (_walk.ActiveMinecart?.RiderElevation ?? _walk.FeatherElevation) >> 8);
+        var linkPosition = position + new Vector2(0, (_walk.GaleElevation ?? _walk.ActiveMinecart?.RiderElevation ?? _walk.FeatherElevation) >> 8);
         var drewMinecart = DrawRiddenMinecart(sourceOrigin + position - camera, DrawClipped);
         if (!drewMinecart && toolPose is not null)
             DrawClipped(toolPose, sourceOrigin + linkPosition - camera - toolPose.GetSize() / 2);
@@ -1099,6 +1100,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         }
         if (_walk.SideViewReward is not null)
             _sideRewardArt?.DrawText(this);
+        if (_walk.GaleFade > 0)
+            DrawRect(view, new Color(1, 1, 1, Math.Min(_walk.GaleFade, 31) / 31f));
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
         var activeDarknut = _walk.Enemies?.Darknuts.FirstOrDefault(enemy => !enemy.Removed);
         var activeSwordMoblin = _walk.Enemies?.SwordMoblins.FirstOrDefault(enemy => enemy.Visible);
@@ -1124,6 +1127,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.Inventory.Level(_walk.RangedSeedLauncher) != 0
                 ? (_game == Game.Ages ? $"Hold X to aim • Release to fire • {_walk.EmberSeeds} left" : $"X: Slingshot • {_walk.EmberSeeds} left")
             : _walk.SelectedSatchelSeed == SatchelSeed.Mystery ? $"X: Mystery Seed • {_walk.MysterySeeds} left"
+            : _walk.SelectedSatchelSeed == SatchelSeed.Gale ? $"X: Gale Seed • {_walk.GaleSeeds} left"
             : _walk.Inventory.Level(InventoryItem.SeedSatchel) != 0 ? (_walk.SelectedSatchelSeed == SatchelSeed.Pegasus
                 ? (_walk.PegasusTime > 0 ? $"Pegasus boost active • {_walk.PegasusSeeds} left" : $"X: Pegasus Seed • {_walk.PegasusSeeds} left")
                 : $"X: Ember Seed • {_walk.EmberSeeds} left")

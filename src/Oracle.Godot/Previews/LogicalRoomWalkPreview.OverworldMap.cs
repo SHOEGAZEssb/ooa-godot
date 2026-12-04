@@ -86,13 +86,23 @@ public partial class LogicalRoomWalkPreview
                 var cell = new Rect2(art.Origin + new Vector2(x * 8, y * 8), new(8, 8));
                 DrawTextureRectRegion(art.Known, cell, cell);
             }
-        var cursor = art.Origin + Point(map.Cursor);
+        var gale = _walk.GaleMenu ?? _galeDepartureMap;
+        if (gale is not null && _galeMarkers.Length != 0)
+            foreach (var destination in gale.Destinations)
+                DrawTexture(_galeMarkers[Engine.GetPhysicsFrames() >> 3 & 3],
+                    art.Origin + Point(destination.Room.Index) + new Vector2(0, -4));
+        var cursor = art.Origin + Point(gale?.Selected.Room.Index ?? map.Cursor);
         if ((Engine.GetPhysicsFrames() & 32) == 0)
             DrawTexture(art.Arrow, art.Origin + Point(map.Current) + new Vector2(0, -10));
         DrawTexture(art.CursorLeft, cursor + new Vector2(-4, -4));
         DrawTexture(art.CursorRight, cursor + new Vector2(4, -4));
-        DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} • overworld map", fontSize: 12);
-        DrawString(ThemeDB.FallbackFont, new Vector2(0, 158), "Arrows: browse · M: return", fontSize: 10);
+        if (gale is not null && _galePrompt != GalePrompt.None &&
+            (_galePrompt == GalePrompt.GoBack ? _galeExit : _galeChoices.GetValueOrDefault(gale.Selected.Room.Index)) is { } choices)
+            DrawTexture(choices[_galeChoice], new Vector2(8, 96));
+        if (_galeDepartureMap is not null)
+            DrawRect(new Rect2(0, 0, 160, 144), new Color(1, 1, 1, Math.Min(_walk.GaleFade, 31) / 31f));
+        DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), gale is null ? $"{_game} • overworld map" : $"{_game} • Gale Seed travel", fontSize: 12);
+        DrawString(ThemeDB.FallbackFont, new Vector2(0, 158), gale is null ? "Arrows: browse · M: return" : "Arrows: select · Z: choose · X: go back", fontSize: 10);
         return true;
 
         static Vector2 Point(byte room) => new((room & 15) * 8, (room >> 4) * 8);
