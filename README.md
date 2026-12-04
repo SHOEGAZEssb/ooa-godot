@@ -320,6 +320,9 @@ godot --path src/Oracle.Godot -- --game=ages --maku-sword
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-keese-sword
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-gel-sword
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-gel-sword
+python3 tests/trace_maku_path.py /path/to/ages.gbc --past-gel-loot
+godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-gel-loot
+godot --path src/Oracle.Godot -- --game=ages --replay-maku-gel-loot
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-gel-clear
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-pressure-chest
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-chest-key

@@ -93,7 +93,7 @@ public sealed class RoomEnemyActors
         if (Gels is { } gels)
             foreach (var actor in gels.Actors)
                 if (actor.Defeat.Age == 0)
-                    yield return new(0x43, actor.Position, actor.Defeat);
+                    yield return new(0x43, actor.Position, actor.Defeat, (short)actor.Z);
         foreach (var actor in Darknuts)
             if (actor.Defeat.Age == 0)
                 yield return new(0x48, actor.Position, actor.Defeat);

@@ -49,10 +49,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private byte _previousButtons;
     private LinkSwordArtwork? _swordArtwork;
     private Func<LogicalRoomGround, SwordTerrainCuts?>? _terrainCuts;
-    private Action<byte, WalkingPosition>? _rollTerrainDrop;
-    private Func<EnemyLootSource, byte?>? _rollEnemyLoot;
-    private readonly RoomGroundDrops _groundDrops = new();
-    private int _allowedGroundDrops;
+    private readonly RoomLootSession _loot = new();
     private RoomTileState _tiles = new(initial.Collision);
     private Func<LogicalRoomGround, FloorBlockAdmission?>? _admitFloorBlocks;
     private FloorBlockSet? _floorBlocks;
@@ -119,7 +116,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public int TileRevision => _tiles.Revision;
     public IReadOnlyList<GrassDebris> TileDebris => _tiles.CutGrass;
     /// <summary>The supported native item parts still active in the room.</summary>
-    public IEnumerable<GroundItemDrop> GroundDrops => _groundDrops.Active;
+    public IEnumerable<GroundItemDrop> GroundDrops => _loot.Active;
     public IReadOnlyDictionary<int, byte> ChangedTiles => _tiles.ChangedTiles;
     public IReadOnlyDictionary<int, byte>? DestinationTileChanges => _transition?.Doors?.Tiles.ChangedTiles;
     public IReadOnlyList<RoomRewardCue> RewardCues { get; private set; } = [];
@@ -325,32 +322,10 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public void EnableSwordTerrain(Func<LogicalRoomGround, SwordTerrainCuts?> factory) => _terrainCuts = factory;
 
     /// <summary>Allow this verified native item kind to use a stationary part on dry outdoor ground.</summary>
-    public void EnableGroundItemDrop(byte kind)
-    {
-        if (!GroundItemDrop.Supports(kind))
-            throw new ArgumentOutOfRangeException(nameof(kind));
-        _allowedGroundDrops |= 1 << kind;
-    }
+    public void EnableGroundItemDrop(byte kind) => _loot.Enable(kind);
 
     /// <summary>Use the shared room RNG for eligible enemy and terrain drop rolls.</summary>
-    public void EnableItemDropRules(ItemDropRules rules, OracleRandom random)
-    {
-        _rollEnemyLoot = source =>
-        {
-            var result = rules.RollEnemy(source.Enemy, random, IsDropEligible);
-            return result is { } kind && CanShowDrop(kind, source.Position) ? kind : null;
-        };
-
-        _rollTerrainDrop = (selector, position) =>
-        {
-            // Basic drops are eligible; inventory- and region-specific items are not connected here.
-            var result = rules.RollTerrain(selector, random, IsDropEligible);
-            if (result is { } kind)
-                TryAllocateGroundDrop(new(kind, position));
-        };
-    }
-
-
+    public void EnableItemDropRules(ItemDropRules rules, OracleRandom random) => _loot.Configure(rules, random);
 
     public void EnableSword(LinkSwordArtwork artwork, int initialFacing = 2)
     {
@@ -552,7 +527,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             if (Room.Outdoors && Sword.Active && Sword.Phase == SwordTerrainCuts.StrikePhase &&
                 priorSwordPhase != Sword.Phase && Vitality.Knockback == 0 && Pit?.ControlsLocked != true)
                 _terrainCuts?.Invoke(Room)?.TryCut(_tiles, Position, Facing,
-                    _allowedGroundDrops != 0 && (warps.Game == Game.Ages || Room.Address.Group == 0) ? _rollTerrainDrop : null);
+                    _loot.Enabled && _loot.HasRules && (warps.Game == Game.Ages || Room.Address.Group == 0)
+                        ? (selector, position) => _loot.RollTerrain(selector, position, _tiles, Room.Terrain) : null);
             if (RoomTreasure is { } treasure && Pit?.ControlsLocked != true && Vitality.Knockback == 0)
             {
                 treasure.Tick(Position);
@@ -598,7 +574,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             Room = entry.Destination;
             _sideVisit = new(walking, Room, entry.Link, _admitSideViewReward?.Invoke(Room), RoomFlags, _wallet);
             _tiles = new(Room.Collision);
-            _groundDrops.Reset();
+            _loot.Reset();
             _rewards = null;
             FloorSwitches = null;
             _floorBlocks = null;
@@ -654,7 +630,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             LargeScrollFrame = null;
         }
         Room = destination;
-        _groundDrops.Reset();
+        _loot.Reset();
         BindDoors(staged ?? PrepareDoors(destination, new RoomTileState(destination.Collision), null, Position));
         EnterFloorBlocks();
         FloorSwitches = _admitFloorSwitches?.Invoke(Room, _tiles);
@@ -699,20 +675,6 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         return true;
     }
 
-    private static bool IsDropEligible(byte kind) => kind is <= 3 or 0x0f;
-
-    private bool TryAllocateGroundDrop(TileProducedDrop source)
-        => CanShowDrop(source.Kind, source.Position) && _groundDrops.TryAllocate(source);
-
-    private bool CanShowDrop(byte kind, WalkingPosition position)
-    {
-        // Hazards and unsupported item kinds are outside the stationary item-part slice.
-        var cell = ((position.Y >> 8) & 0xf0) | (position.X >> 12);
-        return (1 << kind & _allowedGroundDrops) != 0 &&
-            (uint)cell < _tiles.Collisions.Length && _tiles.Collisions[cell] == 0 &&
-            Room.Terrain.Types[cell] == 0;
-    }
-
     private void TickEnemies(int frame, bool pressed, byte angle)
     {
         if (_floorTrigger is { AfterShutters: false } earlyTrigger)
@@ -729,30 +691,14 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             lateTrigger.Tick(Enemies?.EnemyCount);
         if (Enemies?.Darknuts.Count > 0)
             UpdateWeapon();
-        var enemyLoot = warps.Game == Game.Ages || Room.Address.Group != 1 ? _rollEnemyLoot : null;
-        if (_allowedGroundDrops != 0 && (Room.Outdoors || enemyLoot is not null))
-        {
-            if (Room.Outdoors)
-                Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle, dropAvailable: _ => true,
-                    allocateDrop: TryAllocateGroundDrop);
-            else
-                Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle);
-            if (enemyLoot is not null && Enemies is { } activeEnemies)
-            {
-                // Darknut swords share the native part pool and persist through recoil.
-                foreach (var darknut in activeEnemies.Darknuts)
-                    if (darknut.State != 0 && !darknut.Removed)
-                        _groundDrops.ReserveLinkedPart(darknut);
-                foreach (var source in activeEnemies.LootSources())
-                    _groundDrops.AddSmoke(source);
-                foreach (var darknut in activeEnemies.Darknuts)
-                    if (darknut.Removed)
-                        _groundDrops.ReleaseLinkedPart(darknut);
-            }
-            _groundDrops.Tick(frame + 1, Position, Vitality, _wallet, enemyLoot);
-        }
+        var enemyLoot = _loot.HasRules && (warps.Game == Game.Ages || Room.Address.Group != 1);
+        if (_loot.Enabled && Room.Outdoors)
+            Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle, dropAvailable: _ => true,
+                allocateDrop: drop => _loot.Allocate(drop, _tiles, Room.Terrain));
         else
             Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle);
+        if (_loot.Enabled)
+            _loot.TickAfterActors(frame + 1, Position, Vitality, _wallet, Enemies, _tiles, Room.Terrain, enemyLoot);
         Enemies?.RememberDefeats(_enemyMemory, Room.Address.Index);
         // Original interaction updates run after the enemies and before fresh hit events.
         if (_rewards is { } rewards)

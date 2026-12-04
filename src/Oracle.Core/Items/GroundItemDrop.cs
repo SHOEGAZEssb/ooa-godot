@@ -1,7 +1,7 @@
 namespace Oracle.Core;
 
 /// <summary>The ordinary stationary item part over stable ground, with the original 8.8 bounce.</summary>
-public sealed class GroundItemDrop(byte kind, WalkingPosition position, byte slot)
+public sealed class GroundItemDrop(byte kind, WalkingPosition position, byte slot, short initialZ = 0)
 {
     internal const byte Heart = 1;
     internal const byte HeartRefill = 4;
@@ -15,7 +15,7 @@ public sealed class GroundItemDrop(byte kind, WalkingPosition position, byte slo
     public byte Slot { get; } = slot;
     public byte State { get; private set; }
     public byte Countdown { get; private set; }
-    public short Z { get; private set; }
+    public short Z { get; private set; } = initialZ;
     public short SpeedZ { get; private set; }
     public byte OamMode { get; private set; }
     public bool CanCollect { get; private set; }

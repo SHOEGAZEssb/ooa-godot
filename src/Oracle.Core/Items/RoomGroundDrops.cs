@@ -1,6 +1,6 @@
 namespace Oracle.Core;
 
-internal readonly record struct EnemyLootSource(byte Enemy, WalkingPosition Position, EnemyDefeatPuff Puff);
+internal readonly record struct EnemyLootSource(byte Enemy, WalkingPosition Position, EnemyDefeatPuff Puff, short Z = 0);
 
 /// <summary>Room-local slots for the ordinary item parts supported by the ground engine.</summary>
 internal sealed class RoomGroundDrops
@@ -39,7 +39,9 @@ internal sealed class RoomGroundDrops
     {
         if (FindFreeSlot() is not (>= 0 and var slot))
             return;
-        _smoke[slot] = source;
+        // Native objectCopyPosition copies the pixel coordinates, leaving position subpixels clear.
+        var position = new WalkingPosition((ushort)(source.Position.X & 0xff00), (ushort)(source.Position.Y & 0xff00));
+        _smoke[slot] = source with { Position = position, Z = (short)(source.Z & 0xff00) };
         source.Puff.OwnsDropPart = true;
     }
 
@@ -54,7 +56,7 @@ internal sealed class RoomGroundDrops
                 {
                     _smoke[index] = null;
                     if (rollEnemyLoot?.Invoke(smoke) is { } kind)
-                        _slots[index] = new(kind, smoke.Position, (byte)index);
+                        _slots[index] = new(kind, smoke.Position, (byte)index, smoke.Z);
                 }
                 // A replacement part starts initialization on the following update.
                 continue;

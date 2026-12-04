@@ -42,6 +42,8 @@ public partial class MakuCrossingProbe : Node2D
     private Texture2D[]? _keesePoses;
     private Texture2D[,]? _swordPoses;
     private Texture2D[,]? _puffPoses;
+    private readonly Dictionary<byte, Texture2D> _itemDrops = [];
+    private bool _pauseOnGelDrop, _quitOnGelDrop;
     private bool _testedSword;
     private bool _stayOpen;
     private int _eastTicks;
@@ -139,6 +141,18 @@ public partial class MakuCrossingProbe : Node2D
     private bool ReferenceShutterOpen => AtReferenceShutter && _walk.EnemyShutters?.AllPassable == true;
     private bool CrossesPastShutter => _replay >= MakuReplay.PastShutter;
     private bool CrossesEast => _replay >= MakuReplay.PastEast;
+
+    internal void EnableGroundDrops(IEnumerable<(byte Kind, byte[] Pixels)> artwork, bool pauseOnGelDrop, bool quitOnGelDrop)
+    {
+        foreach (var (kind, pixels) in artwork)
+        {
+            using var image = Image.CreateFromData(GroundDropArtwork.Size, GroundDropArtwork.Size,
+                false, Image.Format.Rgba8, pixels);
+            _itemDrops.Add(kind, ImageTexture.CreateFromImage(image));
+            _walk.EnableGroundItemDrop(kind);
+        }
+        (_pauseOnGelDrop, _quitOnGelDrop) = (pauseOnGelDrop, quitOnGelDrop);
+    }
 
     internal void Initialize(MakuWalk walk, LinkWalkSprite sprite, IReadOnlyDictionary<byte, Texture2D> rooms,
         MakuTreeArtwork? art, NpcDialogue? advice, NativeTextbox dungeonTitle, MakuReplay replay, ShutterCapture? shutter = null, KeeseArtwork? keese = null, LinkSwordArtwork? sword = null, DeathPuffArtwork? puff = null, GelArtwork? gels = null,
@@ -633,6 +647,23 @@ public partial class MakuCrossingProbe : Node2D
             return;
         }
         _walk.Tick(buttons, swing, Input.IsActionPressed("advice_back"));
+        if (_pauseOnGelDrop && _walk.Gels.Count != 0 &&
+            _walk.GroundDrops.FirstOrDefault(drop => drop.Visible) is { } gelDrop)
+        {
+            if (_gelFightTicks != 73 || gelDrop is not { Kind: 2, Slot: 0, State: 1, Z: 0,
+                    Position: { X: 0x4400, Y: 0x5700 } })
+            {
+                GD.PushError($"The connected drop disagrees with native update 73: {_gelFightTicks}, {gelDrop.Kind}, {gelDrop.Position}.");
+                GetTree().Quit(1);
+                return;
+            }
+            GD.Print($"NATIVE_MAKU_LOOT_LIVE tick={_ticks} room-update={_gelFightTicks} slot={gelDrop.Slot} kind={gelDrop.Kind} x={gelDrop.Position.X:x4} y={gelDrop.Position.Y:x4}");
+            if (_quitOnGelDrop)
+                GetTree().Quit();
+            SetPhysicsProcess(false);
+            QueueRedraw();
+            return;
+        }
         if (_walk.EncounterText is { } line && _battleText?.TryGetValue(line, out var battleBox) == true && _activeBattleText is null)
         {
             _activeBattleText = battleBox;
@@ -1525,6 +1556,10 @@ public partial class MakuCrossingProbe : Node2D
                     DrawActor(gelArt[gel.Pose], gel.Position, gel.Z >> 8);
                 else if (gel.Defeat.Frame is { } smoke && _puffPoses is { } gelPuffs)
                     DrawActor(gelPuffs[smoke, gel.Defeat.Palette(_walk.FrameCounter)], gel.Position, gel.Z >> 8);
+        if (_walk.ScrollDirection is null)
+            foreach (var drop in _walk.GroundDrops)
+                if (drop.Visible && _itemDrops.TryGetValue(drop.Kind, out var item))
+                    DrawActor(item, drop.Position, drop.Z >> 8);
         if (_actor?.Pose is { } expression)
             DrawTexture(_expressions[expression], new Vector2(MakuTreeArtwork.Left, MakuTreeArtwork.Top));
         var link = _walk.Sword.Active && _swordPoses is { } swords ? swords[_walk.Facing, _walk.Sword.Phase]

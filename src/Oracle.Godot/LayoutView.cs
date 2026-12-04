@@ -218,6 +218,8 @@ public partial class LayoutView : Node2D
             }
 
             var playableRescue = args.Contains("--maku-rescue");
+            var checkGelLoot = args.Contains("--check-maku-gel-loot");
+            var showcaseGelLoot = args.Contains("--replay-maku-gel-loot") || checkGelLoot;
             var showcaseObserver = args.Contains("--replay-maku-rescue-sprout");
             var showcaseFarewell = args.Contains("--replay-maku-rescue-exit");
             var showcaseGate = args.Contains("--replay-maku-rescue-gate");
@@ -247,7 +249,7 @@ public partial class LayoutView : Node2D
                 : args.Contains("--check-maku-chest-return") || args.Contains("--replay-maku-chest-return") ? MakuReplay.PastChestReturn
                 : args.Contains("--check-maku-chest-key") || args.Contains("--replay-maku-chest-key") ? MakuReplay.PastChestKey
                 : args.Contains("--check-maku-pressure-chest") || args.Contains("--replay-maku-pressure-chest") ? MakuReplay.PastPressureReveal
-                : args.Contains("--check-maku-gel-clear") || args.Contains("--replay-maku-gel-clear") ? MakuReplay.PastGelClear
+                : args.Contains("--check-maku-gel-clear") || args.Contains("--replay-maku-gel-clear") || showcaseGelLoot ? MakuReplay.PastGelClear
                 : args.Contains("--check-maku-gel-sword") || args.Contains("--replay-maku-gel-sword") ? MakuReplay.PastGelSword
                 : args.Contains("--check-maku-gel-latch") || args.Contains("--replay-maku-gel-latch") ? MakuReplay.PastGelLatch
                 : args.Contains("--check-maku-gels") || args.Contains("--replay-maku-gels") ? MakuReplay.PastGel
@@ -672,6 +674,8 @@ public partial class LayoutView : Node2D
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, shutterTiles, pressureArt, revealPuffArt, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch") || args.Contains("--replay-maku-gel-sword") || args.Contains("--replay-maku-gel-clear") || args.Contains("--replay-maku-pressure-chest") || args.Contains("--replay-maku-chest-key") || args.Contains("--replay-maku-chest-return") || args.Contains("--replay-maku-key-door") || args.Contains("--replay-maku-west-stairs") || args.Contains("--replay-maku-connected-rupees") || args.Contains("--replay-maku-north-switch") || args.Contains("--replay-maku-stalfos") || args.Contains("--replay-maku-stalfos-east") || args.Contains("--replay-maku-heart-piece") || args.Contains("--replay-maku-past-tree") || args.Contains("--replay-maku-saved-sprout") || args.Contains("--replay-maku-south-gate") || args.Contains("--replay-maku-masked-moblin") || args.Contains("--replay-maku-moblin-sword") || args.Contains("--replay-maku-arrows") || args.Contains("--replay-maku-arrow-deflect") || args.Contains("--replay-maku-rescue-battle") || showcaseGate || showcaseFarewell || args.Contains("--replay-maku-rescue-intro") || args.Contains("--replay-maku-rescue-continuous") || showcaseObserver || showcaseRevisit,
                     chestText: chestText, chestArt: chestArt, chestReturn: chestReturn, keyDoor: keyDoor, westStairs: westStairs, stairTile: stairTile, rewardArt: rewardArt, connectedRupees: connectedRupees, northSwitch: northSwitch, stalfos: stalfos, stalfosEast: stalfosEast, heartReplay: heartReplay, heartArt: heartArt, heartText: heartText, treeReplay: treeReplay, roomNpc: roomNpc, npcArt: npcArt, npcReplay: npcReplay, tileReplay: tileReplay, archer: archer, arrows: arrows, arrowScenario: arrowScenario, battleReplay: rescueReplay, battleText: battleText, aftermathReplay: aftermathReplay, departureReplay: departureReplay, openingCapture: openingCapture, playableRescue: playableRescue, continuousReplay: continuousReplay, revisitReplay: revisitReplay, observerReplay: observerReplay, showcaseObserver: showcaseObserver, showcaseFarewell: showcaseFarewell, showcaseGate: showcaseGate);
+                if (playableRescue || showcaseGelLoot)
+                    probe.EnableGroundDrops(ReadGroundDropArt(gameName), showcaseGelLoot, checkGelLoot);
                 AddChild(probe);
                 return;
 
@@ -871,12 +875,8 @@ public partial class LayoutView : Node2D
                             using var gelArt = _game == Game.Ages ? TryOpenPack("ages-gels", "orge") : null;
                             var (poses, body) = _game == Game.Ages
                                 ? AgesActors(KeeseArtwork.Read(keese)) : SeasonsActors(FixedKeeseCapture.Read(keese));
-                            foreach (var (kind, artName) in new (byte, string)[] { (1, "heart"), (2, "rupee-one"), (3, "rupee-five") })
-                            {
-                                using var dropArt = TryOpenPack($"{gameName}-ground-{artName}", "orip");
-                                if (dropArt is not null)
-                                    play.EnableGroundItemDrop(kind, GroundDropArtwork.Read(dropArt, _game, kind));
-                            }
+                            foreach (var (kind, pixels) in ReadGroundDropArt(gameName))
+                                play.EnableGroundItemDrop(kind, pixels);
                             using var enemyDoors = TryOpenPack(gameName, "ores");
                             if (enemyDoors is not null)
                                 play.EnableDungeonDoors(entries, DungeonShutterRules.Read(enemyDoors), roomObjects, mode);
@@ -1064,6 +1064,16 @@ public partial class LayoutView : Node2D
         using var image = Image.CreateFromData(background.PixelWidth, background.PixelHeight, false, Image.Format.Rgb8, pixels);
         GD.Print($"BG_OK {_game} {entry.Layout} {Convert.ToHexString(SHA256.HashData(pixels)).ToLowerInvariant()}");
         return ImageTexture.CreateFromImage(image);
+    }
+
+    private IEnumerable<(byte Kind, byte[] Pixels)> ReadGroundDropArt(string gameName)
+    {
+        foreach (var (kind, artName) in new (byte, string)[] { (1, "heart"), (2, "rupee-one"), (3, "rupee-five") })
+        {
+            using var dropArt = TryOpenPack($"{gameName}-ground-{artName}", "orip");
+            if (dropArt is not null)
+                yield return (kind, GroundDropArtwork.Read(dropArt, _game, kind));
+        }
     }
 
     private static MemoryStream OpenPack(string name, string extension)

@@ -619,7 +619,12 @@ Darknut trace shows the sword occupying slot zero through recoil, so the
 smoke and its heart both use slot one even after slot zero is free. The
 ordinary Keese sword route also exercises the shared transform. Native
 parts outside the modeled swords, smoke and pickups are not yet
-represented in this pool.
+represented in this pool. The connected Maku Road and generic room runtimes share
+the same loot-session coordinator; it owns slot allocation, the item
+tick, native roll rules, and payout to a shared visit wallet. The
+connected Gel capture with drop eligibility enabled confirms the first
+Rupee initializes in slot zero at room update 73. The earlier rescue
+reference replays keep their original, drop-disabled fixture state.
 
 ## Darknut in southern Temple Remains
 

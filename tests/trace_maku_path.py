@@ -17,7 +17,7 @@ LOAD_ROOM = ("loadScreenMusicAndSetRoomPack", "loadTilesetData", "loadTilesetGra
              "initializeRoomBoundaryAndLoadAnimations")
 
 
-def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False, connected_reward=False, north_switch=False, stalfos=False, stalfos_sword=False, heart_piece=False, past_tree=False, saved_sprout=False, south_gate=False, masked_moblin=False):
+def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=False, road_exit=False, past_doorway=False, past_interior=False, past_east=False, past_gel_sword=False, past_gel_clear=False, chest_return=None, key_door=False, west_stairs=False, connected_reward=False, north_switch=False, stalfos=False, stalfos_sword=False, heart_piece=False, past_tree=False, saved_sprout=False, south_gate=False, masked_moblin=False, gel_loot=False):
     past_gel_clear = past_gel_clear or chest_return is not None
     past_east = past_east or past_gel_sword or past_gel_clear
     past = past_doorway or past_interior or past_east
@@ -1625,6 +1625,8 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
             write("wScrollMode", 1)
             write("wInventoryA", 5)
             write("wSwordLevel", 1)
+            if gel_loot:
+                write("wc608", 1)  # Normal player file has flag set for basic drops.
             route_trace = bytearray()
             last = 282 if past_gel_clear else 72
             for tick in range(1, last + 1):
@@ -1644,6 +1646,14 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
                     "updateInteractions", "updateParts", "loadLinkAndCompanionAnimationFrame", "updateChangedTileQueue",
                     "updateItemsPost", "checkEnemyAndPartCollisionsIfTextInactive", "screenTransitionState2", "updateCamera")
                 count = read("wNumEnemies")
+                if gel_loot:
+                    drops = []
+                    for index in range(16):
+                        part = 0xd0c0 + index * 0x100
+                        if memory[1, part] and memory[1, part + 1] == 1:
+                            drops.append((index, *[memory[1, part + offset] for offset in (2, 4, 10, 11, 12, 13, 14, 15, 0x1a)]))
+                    if drops:
+                        print("GEL_LOOT", tick, drops)
                 requested = bool(read("wScrollMode") & 4)
                 route_trace.extend(position() + bytes((count, memory[layout+0x50], memory[collision+0x50],
                     memory[layout+7], memory[collision+7], read("wLinkLocalRespawnX"), read("wLinkLocalRespawnY"),
@@ -2000,6 +2010,7 @@ def main():
     mode.add_argument("--past-east", action="store_true", help="trace the original connected east scroll")
     mode.add_argument("--past-gel-sword", action="store_true", help="trace the connected native Gel sword route")
     mode.add_argument("--past-gel-clear", action="store_true", help="trace all enemy shutters and the original north scroll")
+    mode.add_argument("--past-gel-loot", action="store_true", help="trace parts in the connected Gel room with normal drop eligibility")
     mode.add_argument("--past-chest-return", type=Path, metavar="PRESSURE_PACK", help="generate the native chest return trace beside its pressure proof")
     parser.add_argument("--key-door", action="store_true", help="also verify west small-key door after the return route")
     parser.add_argument("--west-stairs", action="store_true", help="also trace the staircase puzzle reached from the key door")
@@ -2019,6 +2030,8 @@ def main():
         args.past_tree = True
     if args.saved_sprout:
         args.past_tree = True
+    if args.past_gel_loot:
+        args.past_gel_clear = True
     if args.past_tree:
         args.stalfos_sword = True
     if args.heart_piece:
@@ -2044,7 +2057,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs, args.connected_reward, args.north_switch, args.stalfos, args.stalfos_sword, args.heart_piece, args.past_tree, args.saved_sprout, args.south_gate, args.masked_moblin)
+        trace(rom, symbols, args.connected, args.door_grid, args.scroll, args.road, args.road_exit, args.past_doorway, args.past_interior, args.past_east, args.past_gel_sword, args.past_gel_clear, args.past_chest_return, args.key_door, args.west_stairs, args.connected_reward, args.north_switch, args.stalfos, args.stalfos_sword, args.heart_piece, args.past_tree, args.saved_sprout, args.south_gate, args.masked_moblin, args.past_gel_loot)
 
 
 if __name__ == "__main__":

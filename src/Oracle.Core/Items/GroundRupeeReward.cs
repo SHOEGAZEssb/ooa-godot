@@ -10,6 +10,7 @@ public sealed class GroundRupeeReward
     public bool ProducerActive => _pickup.ProducerActive;
     public byte TreasureState => _pickup.State;
     public int Rupees => _wallet.Balance;
+    internal RupeeWallet Wallet => _wallet;
     public byte RoomFlags => _pickup.RoomFlags;
     public bool TextRequested => _pickup.TextRequested;
     public bool TreasureVisible => _pickup.Visible;

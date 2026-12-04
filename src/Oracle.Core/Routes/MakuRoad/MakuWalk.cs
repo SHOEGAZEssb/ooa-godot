@@ -53,6 +53,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private int _scrollTick;
 
     private readonly OracleRandom _enemyRandom = new(seed);
+    private readonly RoomLootSession _loot = new();
+    private readonly RupeeWallet _wallet = sidePassage?.Reward.Walk.Reward.Wallet ?? new();
     private readonly RoomEnemyMemory _rememberedEnemies = new();
     private byte _previousButtons;
     private RoomTileState? _visitTiles, _scrollTiles;
@@ -65,7 +67,16 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public bool Descending => _sideDescent.Active;
     public int ReturnedFromSideRoom { get; private set; }
     public RoomRewardSession? SideReward => sidePassage?.Reward;
-    public int Rupees => SideReward?.Walk.Reward.Rupees ?? 0;
+    public int Rupees => _wallet.Balance;
+    public IEnumerable<GroundItemDrop> GroundDrops => _loot.Active;
+
+    /// <summary>Enable supported native item parts in the connected dungeon rooms.</summary>
+    public void EnableGroundItemDrop(byte kind)
+    {
+        _loot.Enable(kind);
+        if (itemDrops is not null)
+            _loot.Configure(itemDrops, _enemyRandom);
+    }
     public byte VisibleRoom => InSideRoom ? SideRoom : Room;
     private readonly DungeonUnlocks? _unlocks = floor is null ? null : new DungeonUnlocks(floor);
     public SmallKeyDoors? KeyDoors { get; private set; }
@@ -410,6 +421,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             if (_ordinaryEnemies is { } ordinary)
             {
                 ordinary.Tick(FrameCounter - 1, Position, groundCollision, newButtons, requestedAngle, visitKeeseClock: true);
+                if (_loot.Enabled && _visitTiles is { } lootTiles)
+                    _loot.TickAfterActors(FrameCounter, Position, Vitality, _wallet, ordinary, lootTiles, roadTerrain, rollEnemyLoot: true);
                 Restrictions = ordinary.Restrictions;
                 if (ordinary.Keese is null || flyingContact is not null)
                 {
@@ -799,6 +812,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private void ResetFloor(RoomTileState tileState)
     {
         _visitTiles = tileState;
+        _loot.Reset();
         FloorBlocks = floorBlocks?.TryGetValue(Room, out var blocks) == true
             ? new PushBlockGround(walking, tileState, Room, Position, Facing, blocks.Rules, blocks.Terrain, Vitality) : null;
         _blockGate = FloorBlocks is { } floorGround && blockGates?.Invoke(Room) is { } gate
@@ -841,6 +855,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         Chest = null;
         RoomTreasure = null;
         _ordinaryEnemies = null;
+        _loot.Reset();
         Archers = [];
         BattleDialogue = null;
         _battleVictoryText = null;

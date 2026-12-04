@@ -126,7 +126,8 @@ internal static class LogicalContactChecks
                 if (!victim.Defeat.FinishedThisUpdate)
                     continue;
                 if (loot.GroundDrops.SingleOrDefault() is not { Kind: 1, State: 0, Slot: 0 } drop ||
-                    drop.Position != victim.Position || loot.Enemies.EnemyCount != 0 || !victim.Defeat.OwnsDropPart)
+                    drop.Position != new WalkingPosition((ushort)(victim.Position.X & 0xff00), (ushort)(victim.Position.Y & 0xff00)) ||
+                    loot.Enemies.EnemyCount != 0 || !victim.Defeat.OwnsDropPart)
                 {
                     var cell = ((victim.Position.Y >> 8) & 0xf0) | (victim.Position.X >> 12);
                     throw new InvalidDataException($"The shared sword fight failed to convert its smoke slot to a heart: "
