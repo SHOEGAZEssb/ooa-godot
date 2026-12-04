@@ -459,6 +459,12 @@ door graphics are separate.
 
 ### Revealing the staircase from the real west entrance
 
+The earlier north shutter in `$040c` also uses ordinary floor-block
+motion, the imported block trigger, and the shared enemy-gated shutter.
+There is no separate room controller or entrance-pack puzzle table.
+The original 250 room updates and the connected 517-update route still
+serve as regression fixtures.
+
 Both room runtimes resolve trigger-controlled shutter placements from
 OROB interaction $1e subtypes $04–$07 and apply the shared direction
 rules imported in ORES v2. Both ROMs supply their native indexed script

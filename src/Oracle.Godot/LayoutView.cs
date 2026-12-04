@@ -291,7 +291,6 @@ public partial class LayoutView : Node2D
                 NpcTalkReplay? npcReplay = null;
                 MakuTreeArtwork? artwork = null;
                 NpcDialogue? advice = null;
-                var shutters = new Dictionary<byte, (RoomTerrain, BlockShutterRule)>();
                 ShutterCapture? shutter = null;
                 PressureRevealArtwork? pressureArt = null;
                 NativeTextbox? chestText = null;
@@ -465,12 +464,11 @@ public partial class LayoutView : Node2D
                     var layout = LayoutPack.Read(roadLayoutBytes, _game);
                     var eastOfStalfos = catalog.PastMakuInterior(7);
                     AddDungeon(eastOfStalfos.Layout.Index, eastOfStalfos);
-                    using var doorTemplateBytes = TryOpenPack(gameName, "ores");
+                    using var doorTemplateBytes = OpenPack(gameName, "ores");
                     using var doorObjectBytes = OpenPack(gameName, "orob");
-                    var doorTemplates = doorTemplateBytes is null ? null : DungeonShutterRules.Read(doorTemplateBytes);
+                    var doorTemplates = DungeonShutterRules.Read(doorTemplateBytes);
                     pastObjects = RoomObjectCatalog.Read(doorObjectBytes, _game);
-                    if (doorTemplates is not null)
-                        triggerGates = index => doorTemplates.TriggerGatesIn(new(4, index), pastObjects.Select(4, index)).ToArray();
+                    triggerGates = index => doorTemplates.TriggerGatesIn(new(4, index), pastObjects.Select(4, index)).ToArray();
                     using var triggerScriptBytes = OpenPack(gameName, "orsc");
                     using var triggerTilesetBytes = OpenPack(gameName, "orat");
                     var triggerScripts = DungeonScriptCatalog.Read(triggerScriptBytes, _game);
@@ -502,12 +500,8 @@ public partial class LayoutView : Node2D
                         var locks = catalog.SmallKeyDoorsIn(roomLayout).ToArray();
                         if (locks.Length != 0)
                             keyDoors.Add(admittedRoom.Layout.Index, locks);
-                        if (catalog.BlockShutterFor(admittedRoom.Layout.Index) is not null)
-                            continue;
                         var roomAddress = new LayoutAddress(4, admittedRoom.Layout.Index);
-                        var doors = doorTemplates is not null
-                            ? doorTemplates.In(roomAddress, pastObjects.Select(roomAddress.Group, roomAddress.Index)).ToArray()
-                            : catalog.EnemyShuttersIn(roomAddress.Index).ToArray();
+                        var doors = doorTemplates.In(roomAddress, pastObjects.Select(roomAddress.Group, roomAddress.Index)).ToArray();
                         if (doors.Length != 0)
                             enemyShutters.Add(roomAddress.Index, doors);
                         var rules = catalog.FloorBlocksIn(roomLayout).ToArray();
@@ -527,9 +521,6 @@ public partial class LayoutView : Node2D
                         sword = LinkSwordArtwork.Read(swordBytes, Game.Ages);
                         puff = DeathPuffArtwork.Read(puffBytes, Game.Ages);
                     }
-                    var rule = catalog.BlockShutterFor(interior.Layout.Index)
-                        ?? throw new InvalidDataException("Missing the native block/shutter setup.");
-                    shutters.Add(rule.Room, (LoadTerrain(interior), rule));
                     using var shutterBytes = OpenPack("ages-maku-shutter", "orgw");
                     shutter = ShutterCapture.Read(shutterBytes);
                     using var doorBytes = OpenPack("ages-dungeon-shutters", "orsh");
@@ -655,7 +646,7 @@ public partial class LayoutView : Node2D
                 using var titleBytes = OpenPack(pastRoad ? "ages-maku-past-title" : "ages-maku-title", "ordg");
                 var walk = new MakuWalk(movement, treeCollision,
                     LoadCollision(lynna), LoadTerrain(lynna), road, past: pastRoad, floor: catalog.MakuRoadFloor(pastRoad),
-                    shutters: shutters, enemyObjects: pastObjects is null ? null : index => pastObjects.Select(4, index), actorMotion: actorMotion, flyingContact: keese?.Contact, sword: sword,
+                    enemyObjects: pastObjects is null ? null : index => pastObjects.Select(4, index), actorMotion: actorMotion, flyingContact: keese?.Contact, sword: sword,
                     floorBlocks: floorBlocks, canSpawnOnTile: (room, tile) => catalog.CanSpawnOnDungeonTile(tile, roomLayouts[room], road[room]),
                     enemyShutters: enemyShutters, dropProbability: catalog.EnemyDropProbability, triggerRewards: triggerRewards,
                     chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0, keyDoors: keyDoors, entryShutters: entryShutters, blockStairs: blockStairs, sidePassage: sidePassage, stalfosContact: stalfos?.Contact, blockGates: room => roomLayouts.TryGetValue(room, out var layout)

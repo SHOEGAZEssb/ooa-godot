@@ -259,15 +259,6 @@ internal static class CompiledEntranceData
             var pastMaku = dungeonLayouts.Floor(0x0d, 0) ?? throw new InvalidDataException("Ages: missing past Maku Road floor.");
             presentMaku.Rooms.CopyTo(floors);
             pastMaku.Rooms.CopyTo(floors.AsSpan(DungeonFloor.CellCount));
-            // The original room's trigger supplies the block coordinate;
-            // its shutter interaction supplies the door tile. Read the
-            // block's direction and replacements from the original tables.
-            var roomObjects = rom.AsSpan(0x4a58f, 10);
-            var doorTiles = rom.AsSpan(0x20828, 2);
-            if (!roomObjects.SequenceEqual(new byte[] { 0xf2, 0x13, 1, 0x48, 0x78, 0x1e, 8, 7, 0, 0xff }) ||
-                !doorTiles.SequenceEqual(new byte[] { 0xa0, 0x78 }))
-                throw new InvalidDataException("Ages: unexpected block/shutter producer records.");
-
             // Five ordinary floor blocks share one movement interaction. The tile
             // parameter is directional unless bit 7 allows all four directions.
             var floorBlocks = new FloorBlockTile[5];
@@ -283,9 +274,6 @@ internal static class CompiledEntranceData
                     ? DPad.Up | DPad.Right | DPad.Down | DPad.Left : BlockPushRule.Button((ScreenEdge)(interaction[1] >> 4));
                 floorBlocks[index] = new FloorBlockTile(expected, allowed, replacement[1], replacement[2]);
             }
-            var tile = floorBlocks[0];
-            var push = new BlockPushRule((roomObjects[3] & 0xf0) | (roomObjects[4] >> 4), tile.Allowed, tile.Floor, tile.Settled);
-            var shutter = new BlockShutterRule(0x0c, push, tile.Metatile, 0xa0, roomObjects[7], doorTiles[1], doorTiles[0]);
             // The object-pointer target supplies flags, enemy ID, then subtype.
             if (BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(0xb923, 2)) != 0x7932 || rom[0xb958] != 0)
                 throw new InvalidDataException("Ages: unexpected enemy spawn filter table.");
@@ -339,7 +327,7 @@ internal static class CompiledEntranceData
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, [shutter], floorBlocks, blocked, enemyShutters, probabilities, chests, keyDoorTiles, [boneGate], positionWarps, [savedSprout, presentAdvice], [gateSequence], [southExit, northReturn], [rescueEncounter]);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, floorBlocks, blocked, enemyShutters, probabilities, chests, keyDoorTiles, [boneGate], positionWarps, [savedSprout, presentAdvice], [gateSequence], [southExit, northReturn], [rescueEncounter]);
         }
 
         // Ordinary admissions come from the bulk catalog; story-only overrides stay separate.

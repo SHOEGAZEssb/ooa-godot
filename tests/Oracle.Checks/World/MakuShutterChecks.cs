@@ -17,11 +17,6 @@ internal static class MakuShutterChecks
             "Wrong original shutter trace.");
         Require(Hash(capture.Patches.SelectMany(patch => patch).Concat(capture.Block).ToArray()) ==
             "ba315e536b09021dfad81d42dacbb776eae7225f07b7c6ef1da2d1f08c5b207d", "Wrong original shutter pixels.");
-        var rule = entries.BlockShutterFor(entry.Layout.Index)
-            ?? throw new InvalidDataException("The generated catalog did not supply the room rule.");
-        Require(rule.Room == 0x0c && rule.Push.Source == 0x47 && rule.Destination == 0x37 &&
-            rule.Direction == ScreenEdge.Up && rule.DoorTile == 7 &&
-            entries.BlockShutterFor(0x0d) is null, "Wrong original room composition.");
         using var nativeObjects = Open("ages.orob");
         using var nativeDoorRules = Open("ages.ores");
         using var layouts = Open("ages.orly");
@@ -35,9 +30,11 @@ internal static class MakuShutterChecks
         var address = new LayoutAddress(4, entry.Layout.Index);
         var records = objects.Select(address.Group, address.Index).ToArray();
         var binding = objects.InitialFloorBlockTrigger(address, layout);
-        Require(binding is { Placement.Tile: 0x47, Placement.ReleaseThreshold: 1 } &&
-            doors.In(address, records).Single().Tile == rule.DoorTile &&
-            binding is { AfterShutters: false },
+        var door = doors.In(address, records).Single();
+        var blocks = entries.FloorBlocksIn(layout).ToArray();
+        var push = blocks.Single(rule => rule.Source == 0x47);
+        Require(binding is { Placement.Tile: 0x47, Placement.ReleaseThreshold: 1, AfterShutters: false } &&
+            door.Tile == 7 && push.Allowed == DPad.Up && push.DestinationFor(ScreenEdge.Up) == 0x37,
             "The native block and shutter records did not resolve through the shared admission.");
         var walking = GroundWalking.Read(walkingPack, game);
         var collision = RoomCollision.Read(collisionPack, game, entry);
@@ -51,28 +48,20 @@ internal static class MakuShutterChecks
         walk.EnableGroundEffects(initialFacing: 0);
         walk.EnableDungeonDoors(_ => new([], entries.EntryShuttersIn(layout).ToArray(), doors.In(address, records).ToArray(),
             EnemyCountIsPartial: true));
-        walk.EnableFloorBlocks(_ => new(entries.FloorBlocksIn(layout).ToArray(),
+        walk.EnableFloorBlocks(_ => new(blocks,
             objects.BlockGatesIn(address).Select(gate => (int)gate.Tile).ToHashSet(), binding));
         var motion = ActorMotion.Read(actorPack, game);
         walk.EnableEnemies((_, edge, defeated) => RoomEnemyActors.Admit(address, records, motion, collision,
             new OracleRandom(0x715a), edge, defeated), default, ScreenEdge.Up);
 
-        var room = new BlockShutter(walking, collision, terrain,
-            new WalkingPosition(0x7800, 0xa600), facing: 0, rule);
         for (var tick = 0; tick < ShutterCapture.FrameCount; tick++)
         {
             var frame = capture.Trace.AsSpan(tick * ShutterCapture.RecordSize, ShutterCapture.RecordSize);
-            room.Tick((DPad)frame[0]);
-            var (x, y) = room.Movement.Position;
-            ReadOnlySpan<byte> actual = [(byte)y, (byte)(y >> 8), (byte)x, (byte)(x >> 8),
-                room.SourceMetatile, room.DestinationMetatile, room.DoorMetatile,
-                room.Collisions[rule.DoorTile], room.EnemyGate, (byte)(room.Movement.EdgeRequest == ScreenEdge.Up ? 1 : 0)];
-            Require(frame[1..].SequenceEqual(actual), $"Native north shutter at tick {tick + 1} differs.");
             walk.Tick((DPad)frame[0]);
             var (logicalX, logicalY) = walk.Position;
             ReadOnlySpan<byte> admitted = [(byte)logicalY, (byte)(logicalY >> 8), (byte)logicalX, (byte)(logicalX >> 8),
-                Metatile(rule.Push.Source), Metatile(rule.Destination), Metatile(rule.DoorTile),
-                walk.Collisions[rule.DoorTile], (byte)(walk.RoomEnemyCount ?? 255)];
+                Metatile(push.Source), Metatile(push.DestinationFor(ScreenEdge.Up)), Metatile(door.Tile),
+                walk.Collisions[door.Tile], (byte)(walk.RoomEnemyCount ?? 255)];
             Require(frame[1..^1].SequenceEqual(admitted),
                 $"Shared room trigger at update {tick + 1}: expected {Convert.ToHexString(frame[1..^1])}, got {Convert.ToHexString(admitted)}.");
         }

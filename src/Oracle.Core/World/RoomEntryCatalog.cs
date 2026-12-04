@@ -11,7 +11,6 @@ public sealed class RoomEntryCatalog
     private readonly byte[] _offsets;
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
-    private readonly Dictionary<byte, BlockShutterRule> _blockShutters;
     private readonly Dictionary<byte, FloorBlockTile> _floorBlockTiles;
     private readonly byte[] _blockedDungeonSpawnTiles;
     private readonly ShutterPlacement[] _enemyShutters;
@@ -28,7 +27,7 @@ public sealed class RoomEntryCatalog
     private readonly ScriptedEncounter[] _encounters;
 
     public RoomEntryCatalog(Game game, ReadOnlySpan<byte> offsets, IEnumerable<TilesetFields> choices,
-        ReadOnlySpan<byte> makuFloors = default, IEnumerable<BlockShutterRule>? blockShutters = null,
+        ReadOnlySpan<byte> makuFloors = default,
         IEnumerable<FloorBlockTile>? floorBlockTiles = null, ReadOnlySpan<byte> blockedDungeonSpawnTiles = default,
         IEnumerable<ShutterPlacement>? enemyShutters = null, IReadOnlyDictionary<byte, ulong>? dropProbabilities = null,
         IReadOnlyDictionary<ushort, ChestPlacement>? chests = null, IEnumerable<DungeonDoorTile>? keyDoorTiles = null, IEnumerable<BlockGatePlacement>? blockGates = null, IEnumerable<TileWarpPlacement>? tileWarps = null, IEnumerable<NpcTalkPlacement>? npcTalk = null, IEnumerable<TimedTileRecipe>? tileSequences = null, IEnumerable<VerticalEdgeWarpPlacement>? edgeWarps = null, IEnumerable<ScriptedEncounter>? encounters = null, ScriptedChestRecipe? scriptedChest = null, DoorwayPlacement? firstSwordEntrance = null)
@@ -38,7 +37,6 @@ public sealed class RoomEntryCatalog
         _offsets = offsets.ToArray();
         _choices = choices.ToArray();
         _makuFloors = makuFloors.ToArray();
-        _blockShutters = (blockShutters ?? []).ToDictionary(rule => rule.Room);
         _floorBlockTiles = (floorBlockTiles ?? []).ToDictionary(tile => tile.Metatile);
         _blockedDungeonSpawnTiles = blockedDungeonSpawnTiles.ToArray();
         _enemyShutters = enemyShutters?.ToArray() ?? [];
@@ -63,10 +61,6 @@ public sealed class RoomEntryCatalog
     public Game Game { get; }
     public ScriptedChestRecipe? ScriptedChest { get; }
     public DoorwayPlacement? FirstSwordEntrance { get; }
-
-    /// <summary>Find the imported setup for a floor-block-controlled shutter.</summary>
-    public BlockShutterRule? BlockShutterFor(byte room)
-        => _blockShutters.TryGetValue(room, out var setup) ? setup : null;
 
     public ChestPlacement? ChestIn(byte group, byte room)
         => _chests.TryGetValue((ushort)((group << 8) | room), out var chest) ? chest : null;
@@ -273,20 +267,7 @@ public sealed class RoomEntryCatalog
         foreach (var choice in _choices)
             choice.Write(writer);
         writer.Write(_makuFloors);
-        writer.Write(checked((byte)_blockShutters.Count));
-        foreach (var rule in _blockShutters.Values)
-        {
-            writer.Write(rule.Room);
-            writer.Write(checked((byte)rule.Push.Source));
-            writer.Write((byte)rule.Direction);
-            writer.Write(rule.Push.Floor);
-            writer.Write(rule.Push.Settled);
-            writer.Write(rule.InitialSource);
-            writer.Write(rule.InitialDestination);
-            writer.Write(rule.DoorTile);
-            writer.Write(rule.ClosedDoor);
-            writer.Write(rule.OpenDoor);
-        }
+        writer.Write((byte)0); // legacy block/shutter rows; the common object and shutter catalogs supply them
         writer.Write((byte)0); // legacy random enemy rows; OROB now supplies the producers
         writer.Write(checked((byte)_floorBlockTiles.Count));
         foreach (var tile in _floorBlockTiles.Values)
@@ -444,20 +425,9 @@ public sealed class RoomEntryCatalog
         for (var index = 0; index < choices.Length; index++)
             choices[index] = TilesetFields.Decode(reader.ReadBytes(8));
         var floors = reader.ReadBytes(FloorBytes(expectedGame));
-        var count = source.ReadByte();
-        if (count < 0)
-            throw new InvalidDataException("Missing block/shutter rule count.");
-        var shutters = new BlockShutterRule[count];
-        for (var index = 0; index < count; index++)
-        {
-            var values = reader.ReadBytes(10);
-            if (values.Length != 10 || values[2] > 3 || values[1] >= 192 || values[7] >= 192)
-                throw new InvalidDataException("Invalid block/shutter rule.");
-            var push = new BlockPushRule(values[1], (ScreenEdge)values[2], values[3], values[4]);
-            if ((uint)push.DestinationFor((ScreenEdge)values[2]) >= 192)
-                throw new InvalidDataException("Invalid block destination.");
-            shutters[index] = new BlockShutterRule(values[0], push, values[5], values[6], values[7], values[8], values[9]);
-        }
+        var legacyBlockShutterCount = reader.ReadByte();
+        if (reader.ReadBytes(legacyBlockShutterCount * 10).Length != legacyBlockShutterCount * 10)
+            throw new InvalidDataException("Truncated legacy block/shutter rules.");
         var legacyRandomCount = reader.ReadByte();
         if (reader.ReadBytes(legacyRandomCount * 4).Length != legacyRandomCount * 4)
             throw new InvalidDataException("Truncated legacy random enemy rows.");
@@ -740,7 +710,7 @@ public sealed class RoomEntryCatalog
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
 
-        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, shutters, floorBlocks, blocked, enemyShutters, probabilities, chests, keyDoorTiles, blockGates, tileWarps, npcTalk, sequences, edgeWarps, encounters, scriptedChest, firstSwordEntrance);
+        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, floorBlocks, blocked, enemyShutters, probabilities, chests, keyDoorTiles, blockGates, tileWarps, npcTalk, sequences, edgeWarps, encounters, scriptedChest, firstSwordEntrance);
     }
 
     private void RequireGame(Game expected)

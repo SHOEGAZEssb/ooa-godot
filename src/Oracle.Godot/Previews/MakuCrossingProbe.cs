@@ -135,6 +135,8 @@ public partial class MakuCrossingProbe : Node2D
     private bool ClearsGelRoom => _replay == MakuReplay.PastGelClear || PlaysPressureRoom;
 
     internal static bool IsPastReplay(MakuReplay replay) => replay >= MakuReplay.PastDoorway;
+    private bool AtReferenceShutter => _walk.RoomGroup == 4 && _walk.Room == ShutterCapture.Room;
+    private bool ReferenceShutterOpen => AtReferenceShutter && _walk.EnemyShutters?.AllPassable == true;
     private bool CrossesPastShutter => _replay >= MakuReplay.PastShutter;
     private bool CrossesEast => _replay >= MakuReplay.PastEast;
 
@@ -510,9 +512,9 @@ public partial class MakuCrossingProbe : Node2D
                 _ when _replay == MakuReplay.PastGelLatch && _walk.Gels.Count != 0
                     => _latchedGel is null ? DPad.Right : DPad.None,
                 _ when _replay == MakuReplay.PastGel && _walk.Gels.Count != 0 => DPad.None,
-                _ when CrossesEast && _walk.FloorBlocks is not null => EastInput(_eastTicks++),
+                _ when CrossesEast && !AtReferenceShutter && _walk.FloorBlocks is not null => EastInput(_eastTicks++),
                 _ when (_replay is MakuReplay.PastKeese or MakuReplay.PastKeeseContact or MakuReplay.PastKeeseSword) && _walk.FlyingEnemies is not null => DPad.None,
-                _ when CrossesPastShutter && _walk.Shutter is not null =>
+                _ when CrossesPastShutter && AtReferenceShutter =>
                     (DPad)_shutter!.Trace[_shutterTicks++ * ShutterCapture.RecordSize],
                 _ when CrossesPastShutter => DPad.Up,
                 _ when _replay == MakuReplay.PastDoorway => _walk.InDungeon ? DPad.Down : DPad.Up,
@@ -592,7 +594,7 @@ public partial class MakuCrossingProbe : Node2D
         var previousScrolls = _walk.CompletedScrolls;
         var previousFlock = _walk.FlyingEnemies;
         var previousHealth = _walk.Vitality.Health;
-        var doorWasOpen = _walk.Shutter?.DoorPassable == true;
+        var doorWasOpen = ReferenceShutterOpen;
         var wasVisible = _actor?.IsVisible == true;
         var beforeDefeated = _walk.FlyingEnemies?.Actors.Count(actor => actor.Health == 0) ?? 0;
         var swing = Input.IsActionPressed("advice_talk") ||
@@ -942,7 +944,7 @@ public partial class MakuCrossingProbe : Node2D
         }
         if (_walk.Vitality.Health != previousHealth)
             GD.Print($"KEESE_CONTACT health={_walk.Vitality.Health}");
-        if (!doorWasOpen && _walk.Shutter?.DoorPassable == true)
+        if (!doorWasOpen && ReferenceShutterOpen)
             GD.Print("MAKU_SHUTTER open");
         if (_walk.CompletedScrolls != previousScrolls)
             _roadTicks = 0;
@@ -1462,21 +1464,11 @@ public partial class MakuCrossingProbe : Node2D
         }
         if (_shutterPatches is { } patches)
         {
-            if (_walk.Shutter is { } shutter)
-            {
-                if (shutter.Movement.HasMoved)
-                    Patch(0, shutter.Rule.Push.Source);
-                if (shutter.Movement.BlockPlaced)
-                    Patch(1, shutter.Rule.Destination);
-                if (shutter.DoorShowsOpen)
-                    Patch(2, shutter.Rule.DoorTile);
-                if (shutter.Movement.BlockSprite is { } block)
-                    DrawActor(_movingBlockTexture!, block);
-            }
             if (_walk.FloorBlocks is { } ground)
             {
                 foreach (var (index, tile) in ground.ChangedTiles)
-                    if (tile is 0xa0 or 0x1d)
+                    if (tile is 0xa0 or 0x1d && !(_walk.EnemyShutters?.ChangedTiles.ContainsKey(index) == true &&
+                        AtReferenceShutter && index == 7))
                         Patch(tile == 0xa0 ? 0 : 1, index);
                 if (ground.BlockSprite is { } block)
                     DrawActor(_movingBlockTexture!, block);
@@ -1604,8 +1596,8 @@ public partial class MakuCrossingProbe : Node2D
             _ when tree && _walk.IsPast => "The stair leads back to Maku Road",
             _ when tree => "Walk south to Lynna City",
             _ when _walk.IsPast && _walk.Room == MakuWalk.PastPathRoom => "North: Maku Road • South: Lynna Village",
-            _ when _walk.Shutter is { DoorPassable: true } => "North shutter open • Walk around the block",
-            _ when _walk.Shutter is not null => "Push the block north to open the shutter",
+            _ when ReferenceShutterOpen => "North shutter open • Walk around the block",
+            _ when AtReferenceShutter => "Push the block north to open the shutter",
             _ when _walk.KeyDoors?.KeySprite is not null && _walk.UnlockedEdges(_walk.Room) != 0 => "Small Key spent • West door open",
             _ when _walk.FlyingEnemies is { } group && _swordPoses is not null => $"Keese: {group.EnemyCount} • Z: Sword",
             _ when _walk.FlyingEnemies is not null => $"Keese • Health {_walk.Vitality.Health}/12",

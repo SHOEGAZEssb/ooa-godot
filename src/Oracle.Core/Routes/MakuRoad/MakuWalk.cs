@@ -5,7 +5,7 @@ public enum MakuWarpPhase : byte { Walking, Leaving, Entering, Scrolling }
 /// <summary>Ground walking and shared warps for both Ages Maku Road entrances.</summary>
 public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCollision lynna,
     RoomTerrain? townTerrain = null, IReadOnlyDictionary<byte, RoomCollision>? road = null, RoomTerrain? northStairs = null,
-    bool past = false, DungeonFloor? floor = null, IReadOnlyDictionary<byte, (RoomTerrain Terrain, BlockShutterRule Rule)>? shutters = null,
+    bool past = false, DungeonFloor? floor = null,
     Func<byte, IEnumerable<RoomObjectRecord>>? enemyObjects = null, ActorMotion? actorMotion = null, ushort seed = 0x715a,
     BodyContact? flyingContact = null, LinkSwordArtwork? sword = null,
     IReadOnlyDictionary<byte, (RoomTerrain Terrain, BlockPushRule[] Rules)>? floorBlocks = null,
@@ -84,7 +84,6 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public LinkSwordSwing Sword { get; } = new();
     public int FrameCounter { get; private set; }
     public LinkVitality Vitality { get; } = new();
-    public BlockShutter? Shutter { get; private set; }
     public BlockStairReveal? StairReveal { get; private set; }
     public TriggerShutters? TriggerShutters { get; private set; }
     public bool StairPuzzleSolved => StairReveal?.Solved == true;
@@ -349,15 +348,6 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
             if (recoiling)
                 (Angle, Facing) = (0xff, previousFacing);
-            else if (Shutter is { } shutter)
-            {
-                shutter.Tick(canMove ? input : DPad.None);
-                Position = shutter.Movement.Position;
-                Angle = shutter.Movement.Angle;
-                Facing = (byte)shutter.Movement.Facing;
-                AdjacentWalls = shutter.Movement.Walls;
-                request = shutter.Movement.EdgeRequest;
-            }
             else if (blockGround is not null)
             {
                 blockGround.Position = Position;
@@ -790,8 +780,6 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
         _vramOriginY = frame.VramOriginY;
         Room = _scrollDestination;
-        Shutter = shutters?.TryGetValue(Room, out var setup) == true
-            ? new BlockShutter(walking, road![Room], setup.Terrain, Position, Facing, setup.Rule) : null;
         EnemyShutters = ScrollingShutters;
         ScrollingShutters = null;
         KeyDoors = ScrollingKeyDoors;
@@ -811,7 +799,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private void ResetFloor(RoomTileState tileState)
     {
         _visitTiles = tileState;
-        FloorBlocks = Shutter is null && floorBlocks?.TryGetValue(Room, out var blocks) == true
+        FloorBlocks = floorBlocks?.TryGetValue(Room, out var blocks) == true
             ? new PushBlockGround(walking, tileState, Room, Position, Facing, blocks.Rules, blocks.Terrain, Vitality) : null;
         _blockGate = FloorBlocks is { } floorGround && blockGates?.Invoke(Room) is { } gate
             ? new(gate, floorGround.Blocks, tileState) : null;
