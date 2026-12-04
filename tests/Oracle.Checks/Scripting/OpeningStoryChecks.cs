@@ -9,10 +9,41 @@ internal static class OpeningStoryChecks
         VerifyRosaRoom();
         VerifyPushBody();
         VerifyCast();
+        VerifyMeadowSprites();
         VerifyDialoguePlacement();
         VerifyLightning();
 
         VerifyPanoramaAudio();
+
+        void VerifyMeadowSprites()
+        {
+            using var castBytes = Open("ages.orns");
+            var cast = RoomNpcSpawnCatalog.Read(castBytes, Game.Ages).In(new(0, 0x39), 0).ToArray();
+            VerifySprite("ages", cast.Single(actor => actor is { X: 120, Y: 24, Text: 0 }), true,
+                "f68c3cca875626d3d3f9e5dbd0bf9f38f4f1cdefdc3c360c3998593a97bb72a9",
+                "b34ef26667f878ff143f6410113417b13ec062e26ea84649cba93603b35fd88b",
+                "516191ccb098a9286a5a41add28dbc55879c92329f6e5a9f142d18ba46e91bd3");
+            VerifySprite("ages", cast.Single(actor => actor.Text == 0x5705), true,
+                "dfe17d436f154a54e94d49a1de887fef08c3d239486dabcb747fba6c4c917d85",
+                "e7eee9a05f85ff0dbb0c298e8c08fa708aa1563944f9be4230b4e53b85986503");
+        }
+
+        void VerifySprite(string game, NpcTalkPlacement actor, bool allPoses, params string[] nativePoses)
+        {
+            using var sprite = Open($"{game}-npc-{actor.ArtworkKey}.orna");
+            var art = NpcIdleArtwork.Read(sprite, actor);
+            var actual = art.Poses.Select(pose =>
+            {
+                var pixels = pose.ToArray();
+                // Compare native RGB555 values, independently of RGB888 conversion.
+                for (var index = 0; index < pixels.Length; index++)
+                    if ((index & 3) != 3)
+                        pixels[index] &= 0xf8;
+                return Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(pixels));
+            }).ToHashSet();
+            Check((!allPoses || art.Poses.Count == nativePoses.Length) && actual.IsSupersetOf(nativePoses),
+                $"{game} actual PPU sprites at ({actor.X}, {actor.Y})");
+        }
 
         void VerifyDialoguePlacement()
         {
@@ -587,6 +618,9 @@ internal static class OpeningStoryChecks
             Check(castInCamp.Select(placement => placement.Text).SequenceEqual(
                 new ushort[] { 0xc00, 0xc01, 0xc02, 0xc03, 0xc04, 0, 0xc06 }) &&
                   !cast.In(room, 0x40).Any(), "Seasons native cast and removal flag");
+            VerifySprite("seasons", castInCamp.Single(actor => actor.Text == 0x0c06), false,
+                "11fc6e31d368128206fb6a59434dcdad64bc029e2247451383f1a12332c6976d",
+                "bb042ad0ecab581abb14de55cb71aeeb4f2c8c027d360ca8772a8a3175ce94af");
             using var patchStream = Open("seasons-room-vram-0098-0.orvp");
             var patch = RoomVramPatch.Read(patchStream, Game.Seasons, room, 0);
             Check(patch.IsActive(0, _ => false) && !patch.IsActive(0x40, _ => false), "camp graphics use the same condition");

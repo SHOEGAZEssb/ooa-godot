@@ -15,6 +15,12 @@ def store(output, name, data):
     temp.replace(path)
 
 
+def update_cast(native):
+    """Run the room's interaction update and complete any queued graphics load."""
+    native.run("updateInteractions")
+    native.run("refreshLoadedTreeGfx")
+
+
 def capture_dialogue(native, text, player_y, speed=2):
     native.run("getChestData")
     native.run("loadPaletteHeader", argument=0x0f)
@@ -115,7 +121,7 @@ def capture_cast(native, rom, assets, room, hidden_flag):
     for routine in ("loadCommonGraphics", "initializeRoomBoundaryAndLoadAnimations", "initializeRoom"):
         native.run(routine)
     native.write("wDisabledObjects", 0)
-    native.run("updateInteractions")
+    update_cast(native)
     memory = native.memory
     sprites = [p for p in range(0xd240, 0xdf41, 0x100)
                if memory[1, p] and memory[1, p + 1] == 0x4e]
@@ -150,7 +156,7 @@ def capture_cast(native, rom, assets, room, hidden_flag):
             frames.append(poses.index(picture))
         if len(loops) == len(tracks):
             break
-        native.run("updateInteractions")
+        update_cast(native)
     if len(loops) != len(tracks):
         raise ValueError("The original camp idle animations did not repeat.")
     for i, (_, y, x, ry, rx, text, _, poses, frames) in enumerate(tracks):
@@ -180,7 +186,7 @@ def capture_post_intro_impa(native, rom, assets):
         native.run(routine)
     native.write("wDisabledObjects", 0)
     for _ in range(3):
-        native.run("updateInteractions")
+        update_cast(native)
     memory = native.memory
     slot, = (p for p in range(0xd240, 0xdf41, 0x100)
              if memory[1, p] and bytes(memory[1, p + 1:p + 3]) == b"\x9d\x01")
@@ -248,7 +254,7 @@ def capture_arrival(native, assets):
         native.run(routine)
     native.write("wDisabledObjects", 0)
     for _ in range(3):
-        native.run("updateInteractions")
+        update_cast(native)
     memory = native.memory
     slots = [slot for slot in range(0xd240, 0xdf41, 0x100)
              if memory[1, slot] and memory[1, slot + 1] in (0x31, 0x32)]
@@ -349,7 +355,7 @@ def capture_meadow_cast(native, rom, assets):
         native.run(routine)
     native.write("wDisabledObjects", 0)
     for _ in range(3):
-        native.run("updateInteractions")
+        update_cast(native)
     memory = native.memory
     slots = {memory[1, p + 1]: p for p in range(0xd240, 0xdf41, 0x100) if memory[1, p] and memory[1, p + 1] in cast}
     if set(slots) != set(cast):
