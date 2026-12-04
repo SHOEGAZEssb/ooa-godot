@@ -577,6 +577,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             if (EncounterArchers.Count != 0)
                 _encounterRandom!.Next();
         }
+        TickPegasus((ItemButtons)(pressed & 3));
         var rangedLaunch = PrepareRangedSeed(items, pressed, requestedAngle);
         TickShovel((ItemButtons)(pressed & 3), requestedAngle);
         var bombStarted = PrepareBomb((ItemButtons)(pressed & 3), requestedAngle);
@@ -994,7 +995,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     {
         var before = Position;
         var move = MoveWithFlippers(before, buttons, PoseAngle) ?? GroundMotion.Move(before, surface is { } floor ? floor with { Walls = AdjacentWalls } : null,
-            buttons, PoseAngle, Facing, _floorBlocks, allowWater: HasFlippers && _flippers is not null);
+            buttons, PoseAngle, Facing, _floorBlocks, allowWater: HasFlippers && _flippers is not null, velocity: GroundBoost(before));
         (Position, AdjacentWalls) = (_npcVisit.Separate(move.Position), move.Walls);
         TickKeyDoors(before, PoseAngle);
         if (EncounterTransitionsLocked || TryStartTileWarp())

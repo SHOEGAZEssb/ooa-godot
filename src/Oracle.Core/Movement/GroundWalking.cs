@@ -76,17 +76,18 @@ public sealed class GroundWalking
         => StepAtSpeed(position, angle, walls, KnockbackOffsets);
 
     public BoundaryFrame MoveInRoom(byte room, bool large, bool outdoors, ReadOnlySpan<byte> collision,
-        WalkingPosition position, byte angle, out byte walls, RoomTerrain? terrain = null, bool allowWater = false)
+        WalkingPosition position, byte angle, out byte walls, RoomTerrain? terrain = null, bool allowWater = false, ReadOnlySpan<byte> velocity = default)
     {
         walls = ScanWalls(position, collision);
         var surface = terrain?.At(RoomTerrain.TileUnder(position)) ?? LinkTerrain.Normal;
-        return MoveFromFloor(room, large, outdoors, collision, position, angle, walls, surface, terrain, allowWater: allowWater);
+        return MoveFromFloor(room, large, outdoors, collision, position, angle, walls, surface, terrain, allowWater: allowWater, velocity: velocity);
     }
 
     internal BoundaryFrame MoveFromFloor(byte room, bool large, bool outdoors, ReadOnlySpan<byte> collision,
-        WalkingPosition position, byte angle, byte walls, LinkTerrain surface, RoomTerrain? terrain, bool allowPits = false, bool allowWater = false)
+        WalkingPosition position, byte angle, byte walls, LinkTerrain surface, RoomTerrain? terrain, bool allowPits = false, bool allowWater = false, ReadOnlySpan<byte> velocity = default)
     {
-        var moved = StepOnTerrain(position, angle, walls, surface);
+        var moved = velocity.IsEmpty ? StepOnTerrain(position, angle, walls, surface)
+            : StepAtVelocity(position, angle, walls, velocity);
         var edge = RoomBoundary.Check(_game, room, large, outdoors, moved.Position, angle, delay: 0);
         return IsOrdinaryGround(edge.Position, collision) ||
             (allowPits && terrain?.At(RoomTerrain.TileUnder(edge.Position)) == LinkTerrain.Pit) ||

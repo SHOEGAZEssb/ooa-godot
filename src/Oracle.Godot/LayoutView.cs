@@ -856,6 +856,9 @@ public partial class LayoutView : Node2D
             }
             if (fixtureEmber && !walkLogical)
                 throw new ArgumentException("Use --fixture-ember with --play-room.");
+            var fixturePegasus = args.Contains("--fixture-pegasus");
+            if (fixturePegasus && !walkLogical)
+                throw new ArgumentException("Use --fixture-pegasus with --play-room.");
             var fixtureFeather = args.Contains("--fixture-feather");
             if (fixtureFeather && !walkLogical)
                 throw new ArgumentException("Use --fixture-feather with --play-room.");
@@ -882,7 +885,7 @@ public partial class LayoutView : Node2D
                 throw new ArgumentException("Use --fixture-encounter with --room-actors.");
             var replaySideSword = args.Contains("--replay-room-side-sword");
             var fixtureSword = replaySideSword || checkEncounterContinuous || args.Contains("--fixture-sword");
-            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb, fixtureFeather }.Count(enabled => enabled) > 1)
+            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb, fixtureFeather, fixturePegasus }.Count(enabled => enabled) > 1)
                 throw new ArgumentException("Choose only one equipment fixture.");
             var fixtureKey = args.Contains("--fixture-key");
             var fixtureBossKey = args.Contains("--fixture-boss-key");
@@ -1077,6 +1080,17 @@ public partial class LayoutView : Node2D
                                 featherArtwork is null ? null : FeatherArtwork.Read(featherArtwork, _game));
                             if (fixtureFeather)
                                 play.EquipFixtureFeather();
+                        }
+                        using var pegasusMotion = TryOpenPack(gameName, "orpg");
+                        using var pegasusArtwork = TryOpenPack($"{gameName}-pegasus-start", "orpx");
+                        if (fixturePegasus && (pegasusMotion is null || pegasusArtwork is null))
+                            throw new InvalidDataException("Generate native Pegasus Seed motion and artwork to use this fixture.");
+                        if (pegasusMotion is not null)
+                        {
+                            play.EnableImportedPegasus(PegasusMotion.Read(pegasusMotion, _game),
+                                pegasusArtwork is null ? null : PegasusStartArtwork.Read(pegasusArtwork, _game));
+                            if (fixturePegasus)
+                                play.EquipFixturePegasus();
                         }
                         if (sharedStairFixture)
                             play.SeedStairRewardFixture();

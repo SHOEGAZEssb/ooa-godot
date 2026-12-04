@@ -538,6 +538,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var count = _walk.Enemies?.EnemyCount;
         var oldBracelet = _walk.BraceletStage;
         var oldSwimming = _walk.Swimming;
+        var oldPegasus = _walk.PegasusTime;
         var jumping = _walk.FeatherFrame is not null;
         var wasDigging = _walk.ShovelDirt is not null;
         var oldBombStage = _walk.Bomb?.Stage;
@@ -573,6 +574,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         TickTorchRevealFixture();
         _walk.Tick(buttons, items, textClosed);
         AdmitEncounterText();
+        ObservePegasus(oldPegasus);
         if (!aimingSeed && _walk.AimingRangedSeed)
             GD.Print($"LOGICAL_ROOM_RANGED_SEED_AIM {_game} {room}");
         if (rangedSeed is null && _walk.RangedSeed is { } fired)
@@ -978,6 +980,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         else if (_walk.InSideView || _walk.Pit?.Phase != PitPhase.Hidden)
             DrawClipped(sprite, sourceOrigin + linkPosition - camera - sprite.GetSize() / 2);
         DrawBraceletObjects(sourceOrigin - camera, position, toolPose is not null, DrawClipped);
+        DrawPegasusStart(sourceOrigin - camera, DrawClipped);
         DrawBomb(sourceOrigin - camera, DrawClipped, held: true);
         DrawNpcs(behindLink: false);
         DrawEncounterObserver(behindLink: false);
@@ -1037,7 +1040,9 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
             : _walk.Inventory.Level(_walk.RangedSeedLauncher) != 0
                 ? (_game == Game.Ages ? $"Hold X to aim • Release to fire • {_walk.EmberSeeds} left" : $"X: Slingshot • {_walk.EmberSeeds} left")
-            : _walk.Inventory.Level(InventoryItem.SeedSatchel) != 0 ? $"X: Ember Seed • {_walk.EmberSeeds} left"
+            : _walk.Inventory.Level(InventoryItem.SeedSatchel) != 0 ? (_walk.SelectedSatchelSeed == SatchelSeed.Pegasus
+                ? (_walk.PegasusTime > 0 ? $"Pegasus boost active • {_walk.PegasusSeeds} left" : $"X: Pegasus Seed • {_walk.PegasusSeeds} left")
+                : $"X: Ember Seed • {_walk.EmberSeeds} left")
             : _walk.DungeonSpinners.Count != 0 ? "Arrow keys / D-pad • dungeon turnstile"
             : _walk.SideViewReward?.Text.IsOpen == true ? $"Z / X: continue • Rupees: {_walk.Rupees}"
             : _directSideReward ? $"Arrows: move • R: reload • Rupees: {_walk.Rupees}"

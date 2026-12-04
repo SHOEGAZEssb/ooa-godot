@@ -54,6 +54,9 @@ internal enum LinkTerrain : byte
 {
     Normal = 0,
     Pit = 1,
+    WarpPit = 2,
+    Vines = 4,
+    Grass = 5,
     Stairs = 6,
     Water = 7,
 }

@@ -395,6 +395,25 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0461 --play-room 
 Face up and press X. The fixture supplies the Satchel and two Ember
 Seeds; it does not grant them through the story.
 
+### Test ordinary Pegasus Seed movement
+
+The Satchel selects between Ember and Pegasus Seeds. A Pegasus Seed
+starts the original 480-update boost, makes ordinary walking 50% faster,
+and does not consume another seed while the boost is active. Original
+traces compare the complete boost and return to normal speed in each game.
+
+```sh
+python3 tools/verify_pegasus_seeds.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_pegasus_seeds.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --pegasus
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0010 --play-room --spawn-tile=11 --fixture-pegasus
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0010 --play-room --spawn-tile=53 --fixture-pegasus
+```
+
+Press X and move. The fixture supplies the Satchel, three Pegasus Seeds,
+and the native activation cloud. This check covers ordinary dry ground,
+not ring effects, boosted jumps or the later footstep dust.
+
 ### Test Level 1 Roc's Feather jumps
 
 The two games share a top-down jump controller with ROM-derived vertical
