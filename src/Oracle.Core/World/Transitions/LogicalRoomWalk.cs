@@ -415,6 +415,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
 
     private void TickCore(DPad buttons, ItemButtons items, bool itemTextClosed, bool? directSword)
     {
+        SwordTerrainContact = null;
         var crossings = CompletedCrossings;
         TickRoom(buttons, items, itemTextClosed, directSword);
         if (CompletedCrossings == crossings)
@@ -649,6 +650,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var swordAvailable = ShovelFrame is null && !BombOwnsAction && !ControlsLocked && Vitality.Health > 0 && _bracelet?.OwnsAction != true &&
             (Restrictions & LinkRestrictions.Sword) == 0;
         var priorSwordPhase = Sword.Phase;
+        var priorSpinTick = Sword.SpinningTick;
         var spin = !Room.SideView && !Underwater && Swimming == FlipperStage.Dry && _featherJump is null ? _swordSpin : null;
         var started = directSword is bool swordHeld
             ? Sword.Tick(swordHeld, swordAvailable && (Vitality.Knockback == 0 || Sword.Active))
@@ -813,11 +815,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             UpdateShield(items);
             TickEnemies(frame, newButtons, requestedAngle);
             TickEncounterActors();
-            if (Room.Outdoors && Sword.Active && Sword.Phase == SwordTerrainCuts.StrikePhase &&
-                priorSwordPhase != Sword.Phase && Vitality.Knockback == 0 && Pit?.ControlsLocked != true)
-                _terrainCuts?.Invoke(Room)?.TryCut(_tiles, Position, Facing,
-                    _loot.Enabled && _loot.HasRules && (warps.Game == Game.Ages || Room.Address.Group == 0)
-                        ? (selector, position) => _loot.RollTerrain(selector, position, _tiles, Room.Terrain) : null, _gashaGrowth.Mature);
+            TickSwordTerrain(priorSwordPhase, priorSpinTick, Position);
             if (Pit?.ControlsLocked != true && TickTreasureSource(false, false, pickupOnly: true))
                 return;
             if (RoomTreasure is { } treasure && Pit?.ControlsLocked != true && Vitality.Knockback == 0)

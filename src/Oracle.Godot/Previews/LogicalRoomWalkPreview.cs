@@ -679,6 +679,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_SWORD_CHARGED {_game} {room} frame={_walk.Frame}");
         if (wasSpinning != (_walk.Sword.SpinningTick >= 0))
             GD.Print($"LOGICAL_ROOM_SWORD_SPIN {_game} {room} active={!wasSpinning} frame={_walk.Frame}");
+        if (_walk.SwordTerrainContact is { DuringSpin: true, Changed: true } spinCut)
+            GD.Print($"LOGICAL_ROOM_SWORD_SPIN_CUT {_game} {room} tile={spinCut.Tile:x2} frame={_walk.Frame}");
         PublishTreasureSourceText();
         if (panoramaWasOpen != (_walk.PanoramaFrame is not null))
             GD.Print($"LOGICAL_ROOM_PRESENTATION {_game} {_walk.Room.Address} {(panoramaWasOpen ? "closed" : "opened")}");

@@ -24,6 +24,8 @@ public sealed class SwordSpinArtwork
 
     public byte[] Pose(int index) => _art[index].ToArray();
 
+    public byte RotationAt(int facing, int tick) => _spinning[facing, tick].Rotation;
+
     public SpinBlade BladeAt(WalkingPosition link, int facing, int tick)
     {
         var step = _spinning[facing, tick];

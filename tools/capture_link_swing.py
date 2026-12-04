@@ -20,7 +20,7 @@ PUFF_SIZE = 32
 PUFF_ANCHOR = 16
 
 
-def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, defeat=False, game="seasons", tile_break=False, cut_debris=False, season=0, cut_heart=False, terrain_seed=None, terrain_loot_kind=1, enemy_drop=False, observe=None):
+def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, defeat=False, game="seasons", tile_break=False, cut_debris=False, season=0, cut_heart=False, terrain_seed=None, terrain_loot_kind=1, enemy_drop=False, observe=None, observe_probe=None):
     labels = {}
     for line in symbols.splitlines():
         fields = line.split()
@@ -188,6 +188,15 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
         puff_poses = {}
         puff_frames = {}
         enemy_drop_seeded = False
+        if observe_probe is not None:
+            bank, address = labels["tryToBreakTile"]
+            def terrain_probe(_):
+                registers = emulator.register_file
+                x, y = registers.C, registers.B
+                tile = (y & 0xf0) | (x >> 4)
+                observe_probe(tick, x - memory[1, LINK + 13], y - memory[1, LINK + 11],
+                              tile, memory[labels["wRoomLayout"][1] + tile])
+            emulator.hook_register(bank, address, terrain_probe, None)
         for tick, buttons in enumerate(inputs):
             if defeat or observe is not None:
                 write("wFrameCounter", tick)

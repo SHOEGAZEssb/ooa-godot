@@ -1,35 +1,39 @@
 namespace Oracle.Core;
 
-/// <summary>Ordinary L1 swords use a single cardinal terrain probe at the strike animation edge.</summary>
+/// <summary>A native sword probe, published even when the terrain doesn't change.</summary>
+public readonly record struct SwordTerrainHit(byte Tile, byte Metatile, bool Changed, bool DuringSpin);
+
+/// <summary>Route ordinary swings and spin edges through the same imported terrain rules.</summary>
 public sealed class SwordTerrainCuts(BreakableTiles rules, RoomLayout layout, MetatileProperties properties, byte collisionProfile)
 {
     internal const int StrikePhase = 2;
+    internal const int Center = 8;
+    private static readonly (int X, int Y)[] Offsets =
+        [(0, -14), (13, -14), (13, 0), (13, 13), (0, 13), (-14, 13), (-14, 0), (-14, -14), (0, 0)];
 
-    /// <summary>Apply an ordinary explicit replacement and request the native terrain roll if needed.</summary>
+    /// <summary>Apply a cardinal strike and request the native terrain roll if needed.</summary>
     public bool TryCut(RoomTileState tiles, WalkingPosition position, int facing,
         Action<byte, WalkingPosition>? rollDrop = null, Action<int>? mature = null)
-    {
-        var x = (int)(position.X >> 8);
-        var y = (int)(position.Y >> 8);
-        switch (facing)
-        {
-            case 0: y -= 14; break;
-            case 1: x += 13; break;
-            case 2: y += 13; break;
-            case 3: x -= 14; break;
-            default: return false;
-        }
+        => (uint)facing < 4 && Probe(tiles, position, facing * 2, false, rollDrop, mature) is { Changed: true };
 
-        x >>= 4;
-        y >>= 4;
+    internal SwordTerrainHit? Probe(RoomTileState tiles, WalkingPosition position, int direction, bool duringSpin,
+        Action<byte, WalkingPosition>? rollDrop = null, Action<int>? mature = null)
+    {
+        if ((uint)direction >= Offsets.Length)
+            throw new ArgumentOutOfRangeException(nameof(direction));
+        var (dx, dy) = Offsets[direction];
+        var x = ((position.X >> 8) + dx) >> 4;
+        var y = ((position.Y >> 8) + dy) >> 4;
         if ((uint)x >= layout.Width || (uint)y >= layout.Height)
-            return false;
-        var cell = (y << 4) | x;
-        var initial = tiles.MetatileOr(cell, layout.TileAt(x, y));
-        if (rules.Find(collisionProfile, initial, source: 1) is not { Effect: 0, Replacement: not 0 } cut ||
-            (cut.DropTable != 0 && rollDrop is null) || cut.Replacement == initial ||
-            properties.TerrainFor(initial) != 0 || properties.TerrainFor(cut.Replacement) != 0)
-            return false;
+            return null;
+
+        var cell = (byte)((y << 4) | x);
+        var original = tiles.MetatileOr(cell, layout.TileAt(x, y));
+        var hit = new SwordTerrainHit(cell, original, false, duringSpin);
+        if (rules.Find(collisionProfile, original, source: 1) is not { Effect: 0, Replacement: not 0 } cut ||
+            (cut.DropTable != 0 && rollDrop is null) || cut.Replacement == original ||
+            properties.TerrainFor(original) != 0 || properties.TerrainFor(cut.Replacement) != 0)
+            return hit;
 
         tiles.Replace(cell, cut.Replacement, properties.CollisionFor(cut.Replacement));
         var center = RoomTileState.CellCenter(cell);
@@ -38,6 +42,6 @@ public sealed class SwordTerrainCuts(BreakableTiles rules, RoomLayout layout, Me
         tiles.EmitGrassDebris(center);
         if (cut.GashaMaturity != 0)
             mature?.Invoke(cut.GashaMaturity);
-        return true;
+        return hit with { Changed = true };
     }
 }
