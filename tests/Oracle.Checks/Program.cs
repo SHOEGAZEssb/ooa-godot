@@ -286,7 +286,7 @@ if (flags.Contains("--boss-key-doors"))
     checks.Add(("Native dungeon locks spend only the matching Small Key and retain Boss Keys", () => BossKeyDoorChecks.Verify(args[0])));
 
 if (flags.Contains("--dungeon-treasure"))
-    checks.Add(("Native Compass and Boss Key awards match across Ages and Seasons", () => DungeonTreasureChecks.Verify(args[0])));
+    checks.Add(("Native dungeon chest awards match in Ages and Seasons, including Mermaid Suit", () => DungeonTreasureChecks.Verify(args[0])));
 
 if (flags.Contains("--breakable-switches"))
     checks.Add(("Native breakable switches match all four rooms and their persistent finale", () => BreakableSwitchChecks.Verify(args[0])));

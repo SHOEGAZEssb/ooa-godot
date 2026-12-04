@@ -12,21 +12,26 @@ internal static class DungeonTreasureChecks
         VerifyChest(Game.Seasons, 0x4d, 0x57, 3, DungeonReward.Compass, "38692cf086bb5b364063643cf1a4e7e233f6ab2252e9de6021307b8208b217e7");
         VerifyChest(Game.Ages, 0x56, 0x69, 3, DungeonReward.Compass, nativeDigest: null); // The untriggered orb must not reveal it.
 
-        void VerifyChest(Game game, byte index, byte tile, byte dungeon, DungeonReward reward, string? nativeDigest)
+        VerifyChest(Game.Ages, 0x13, 0x17, 6, null, "2588471c1644f898b02d03aab4a119c881afead725630a0aeb2ec6055982d8f4");
+
+        void VerifyChest(Game game, byte index, byte tile, byte dungeon, DungeonReward? reward, string? nativeDigest)
         {
             var name = game.ToString().ToLowerInvariant();
-            var address = new LayoutAddress(4, index);
+            var movementUpgrade = reward is null;
+            var address = new LayoutAddress(movementUpgrade ? (byte)5 : (byte)4, index);
             using var catalogBytes = Open("orad");
             var catalog = RoomEntryCatalog.Read(catalogBytes, game);
             var placement = catalog.ChestIn(address.Group, index) ?? throw new InvalidDataException("Missing native treasure fixture.");
             var compass = reward == DungeonReward.Compass;
-            if (placement.Reward != reward || placement.Tile != tile ||
-                placement.TextId != (compass ? 0x0419 : 0x041b) || placement.Graphics != (compass ? 0x41 : 0x43))
+            var expectedText = movementUpgrade ? 0x0436 : compass ? 0x0419 : 0x041b;
+            var expectedGraphics = movementUpgrade ? 0x27 : compass ? 0x41 : 0x43;
+            if (placement.Reward != reward || placement.Tile != tile || placement.TextId != expectedText ||
+                placement.Graphics != expectedGraphics || (placement.MovementUpgrade == MovementTreasure.MermaidSuit) != movementUpgrade)
                 throw new InvalidDataException($"Native {game} {address} {reward} descriptor differs.");
 
             using var tilesetBytes = Open("orat");
             var tilesets = RoomTilesetCatalog.Read(tilesetBytes, game);
-            var selected = game == Game.Ages ? tilesets.AgesRoom(4, index) : tilesets.SeasonsRoom(4, index, Season.Spring);
+            var selected = game == Game.Ages ? tilesets.AgesRoom(address.Group, index) : tilesets.SeasonsRoom(address.Group, index, Season.Spring);
             using var layoutBytes = Open("orly");
             var layout = LayoutPack.Read(layoutBytes, game).Get(selected.Layout);
             using var metatileBytes = Open("ormt", $"-metatiles-{MetatileProperties.Key(selected)}");
@@ -56,6 +61,7 @@ internal static class DungeonTreasureChecks
             }
 
             var end = compass ? 16 : 34;
+            var awardMask = movementUpgrade ? 4 : 1 << dungeon;
             using var trace = new MemoryStream();
             using var writer = new BinaryWriter(trace);
             for (var tick = 1; tick <= end; tick++)
@@ -68,8 +74,9 @@ internal static class DungeonTreasureChecks
                 var position = chest.DisplayPosition.GetValueOrDefault();
                 writer.Write(position.Y);
                 writer.Write(position.X);
-                var granted = Bits(walk.DungeonItems, compass);
-                if (granted != (tick == end ? 1 << dungeon : 0) || Bits(walk.DungeonItems, !compass) != 0 ||
+                var granted = Granted();
+                if (granted != (tick == end ? awardMask : 0) || Bits(walk.DungeonItems, !compass) != 0 ||
+                    (movementUpgrade && (Bits(walk.DungeonItems, compass) != 0 || walk.HasFlippers != (tick == end))) ||
                     walk.DungeonItems.HasMap(dungeon) || walk.DungeonItems.Keys.Count(dungeon) != 0)
                     throw new InvalidDataException($"Native {game} {address} chest award differs at {tick}.");
                 writer.Write(granted);
@@ -86,20 +93,22 @@ internal static class DungeonTreasureChecks
             var textbox = NativeTextbox.Read(textBytes, placement.Text);
             textbox.Open();
             var updates = 0;
-            while (textbox.IsOpen && updates < 700)
+            while (textbox.IsOpen && updates < 800)
             {
                 textbox.Tick(textbox.AwaitsInput);
                 updates++;
             }
-            if (updates != (compass ? 581 : 164))
+            if (updates != (movementUpgrade ? 758 : compass ? 581 : 164))
                 throw new InvalidDataException($"Native {game} {reward} text length differed: {updates}.");
 
             walk.Tick(DPad.None, itemTextClosed: true);
             walk.EnableChests(FindChest); // Re-admission reads the existing room's chest journal.
             walk.Tick(DPad.None, ItemButtons.A);
             if (walk.Chest is not { IsOpen: true, BlocksControl: false } ||
-                Bits(walk.DungeonItems, compass) != 1 << dungeon || walk.DungeonItems.Keys.Count(dungeon) != 0)
+                Granted() != awardMask || walk.DungeonItems.Keys.Count(dungeon) != 0)
                 throw new InvalidDataException($"The {game} {address} treasure repeated after returning.");
+
+            byte Granted() => movementUpgrade ? (byte)(walk.HasMermaidSuit ? awardMask : 0) : Bits(walk.DungeonItems, compass);
 
             RoomChestAdmission? FindChest(LogicalRoomGround _) => new(placement, baseTile, dungeon);
             Stream Open(string extension, string key = "") => File.OpenRead(Path.Combine(directory, $"{name}{key}.{extension}"));

@@ -313,6 +313,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (entry.Placement.GashaSeedCount != 0)
             Chest = _progress.AdmitChest(Room.Address, _tiles, entry.Placement,
                 placement => Inventory.AddGashaSeeds(placement.GashaSeedCount), entry.BaseMetatile);
+        else if (entry.Placement.MovementUpgrade == MovementTreasure.MermaidSuit && warps.Game == Game.Ages)
+            Chest = _progress.AdmitChest(Room.Address, _tiles, entry.Placement,
+                _ => GrantMermaidSuit(), entry.BaseMetatile);
         else if (entry.Placement.Reward is not null && entry.Dungeon < 16)
             Chest = _progress.AdmitChest(Room.Address, _tiles, entry.Placement,
                 placement => DungeonItems.TryGrant(entry.Dungeon, placement), entry.BaseMetatile);

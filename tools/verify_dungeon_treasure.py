@@ -1,4 +1,4 @@
-"""Verify native dungeon Compass and Boss Key chests; capture their presentation."""
+"""Verify native dungeon ordinary dungeon chests; capture their presentation."""
 
 import argparse
 from hashlib import sha256
@@ -10,7 +10,7 @@ from native_sprite_capture import capture_sprite
 
 # room, native tile, dungeon index, treasure ID / subtype.
 FIXTURES = {
-    "ages": ((0x041d, 0x53, 1, 0x32, 2), (0x0450, 0x28, 3, 0x31, 3)),
+    "ages": ((0x041d, 0x53, 1, 0x32, 2), (0x0450, 0x28, 3, 0x31, 3), (0x0513, 0x17, 6, 0x4a, 0)),
     "seasons": ((0x040f, 0x3b, 1, 0x32, 2), (0x0424, 0x6d, 2, 0x31, 3), (0x044d, 0x57, 3, 0x32, 2)),
 }
 
@@ -40,8 +40,15 @@ def verify(game, rom, fixture, art_directory):
         flags = labels[f"wGroup{room >> 8}RoomFlags"][1] + (room & 255)
         drop = labels["w1ReservedInteraction0"][1]
         compass = treasure == 0x32
-        award_label = "wDungeonCompasses" if compass else "wDungeonBossKeys"
-        expected_grant, expected_text, expected_art = (16, 0x0419, 0x41) if compass else (34, 0x041b, 0x43)
+        mermaid_suit = treasure == 0x4a
+        if mermaid_suit:
+            award_label = None
+            award_mask = 1 << (treasure % 8)
+            expected_grant, expected_text, expected_art = 34, 0x0436, 0x27
+        else:
+            award_label = "wDungeonCompasses" if compass else "wDungeonBossKeys"
+            award_mask = 1 << dungeon
+            expected_grant, expected_text, expected_art = (16, 0x0419, 0x41) if compass else (34, 0x041b, 0x43)
         assert memory[at_tile] == 0xf1 and native.read("wDungeonIndex") == dungeon and not memory[flags] & 0x20, (
             game, room, memory[at_tile], native.read("wDungeonIndex"), memory[flags])
         # These original chests are present without solving or injecting anything.
@@ -65,10 +72,11 @@ def verify(game, rom, fixture, art_directory):
             native.write("wFrameCounter", tick - 1)
             native.run("updateInteractions")
             held = bytes(memory[1, drop+10:drop+14]) if memory[1, drop+0x1a] & 0x80 else bytes(4)
-            award_bits = native.read(award_label)
+            award_bits = (native.read(award_label) if award_label is not None else
+                          memory[labels["wObtainedTreasureFlags"][1] + treasure // 8] & award_mask)
             text = native.read("wTextIndexH") << 8 | native.read("wTextIndexL")
             trace.extend(held + bytes((award_bits, bool(native.read("wTextIsActive")))))
-            assert award_bits == (1 << dungeon if tick == expected_grant else 0), (game, room, tick, award_bits)
+            assert award_bits == (award_mask if tick == expected_grant else 0), (game, room, tick, award_bits)
             assert text == (expected_text if tick == expected_grant else 0), (game, room, tick, text)
         sprite_id = memory[1, drop+2]
         assert sprite_id == expected_art, (game, room, sprite_id)

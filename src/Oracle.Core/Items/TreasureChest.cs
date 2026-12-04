@@ -2,6 +2,9 @@ namespace Oracle.Core;
 
 public enum DungeonReward : byte { SmallKey = 0x30, BossKey, Compass, Map }
 
+/// <summary>Permanent movement upgrades, using the native treasure IDs.</summary>
+public enum MovementTreasure : byte { MermaidSuit = 0x4a }
+
 /// <summary>A native chest table row and its resolved item presentation.</summary>
 public readonly record struct ChestPlacement(byte Tile, byte Treasure, byte Subtype, byte Presentation, byte Parameter, byte Text, byte Graphics)
 {
@@ -15,6 +18,11 @@ public readonly record struct ChestPlacement(byte Tile, byte Treasure, byte Subt
         _ => null,
     };
     public byte GashaSeedCount => (Treasure, SpawnMode) == (0x34, 3) ? Parameter : (byte)0;
+    public MovementTreasure? MovementUpgrade => (Treasure, Subtype, SpawnMode) switch
+    {
+        ((byte)MovementTreasure.MermaidSuit, 0, 3) => MovementTreasure.MermaidSuit,
+        _ => null,
+    };
     public bool CanAwardDungeonKey => Reward == DungeonReward.SmallKey;
     public bool CanAwardDungeonMap => Reward == DungeonReward.Map;
     public ushort TextId => (ushort)(0x0400 | Text);
