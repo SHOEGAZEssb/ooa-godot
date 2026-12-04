@@ -80,6 +80,7 @@ if (flags.Contains("--logical-doorway"))
 {
     checks.Add(("Imported doorways match native Ages and Seasons round-trip traces", () => LogicalDoorwayChecks.Verify(args[0])));
     checks.Add(("Ordinary rooms follow native explicit tile warps in both directions", () => LogicalTileWarpChecks.Verify(args[0])));
+    checks.Add(("Static side-view stairs match the original round trip from room data", () => StaticSideStairChecks.Verify(args[0])));
     checks.Add(("Native warp landings and offscreen entries place the original enemy slots", () => WarpEnemyPlacementChecks.Verify(args[0])));
 }
 if (flags.Contains("--logical-chest"))

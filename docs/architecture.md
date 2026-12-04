@@ -981,6 +981,14 @@ return after leaving the suppressed doorway. It verifies both logical
 warp modes, including the return's fade request, but excludes hardware
 fades and story actors from the movement-only sequence.
 
+The side-view stair runner also admits stairs already present in the
+room layout, not only stairs exposed by a room script. Ages `$0525`
+connects to `$0710` using the ordinary warp tile, and only the native
+left exit quadrant returns up the ladder. A 78-update native movement
+trace verifies both handoffs and preserved fractional coordinates.
+The return admits the top-down actors using the real landing tile.
+Side-view enemies are not yet part of this movement-only room visit.
+
 
 ### Ordinary NPC conversations and solid actors
 

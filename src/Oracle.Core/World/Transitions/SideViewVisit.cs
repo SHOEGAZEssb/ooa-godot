@@ -24,17 +24,18 @@ internal sealed class SideViewVisit
     private readonly SideViewStairLink _stair;
 
     public SideViewVisit(GroundWalking walking, LogicalRoomGround ground, SideViewStairLink stair,
-        SideViewRewardAdmission? admission, byte roomFlags, RupeeWallet wallet)
+        SideViewRewardAdmission? admission, byte roomFlags, RupeeWallet wallet, WalkingPosition? source = null)
     {
         _stair = stair;
+        var position = source is { } departure ? stair.Entrance.LandAt(departure) : stair.Entrance.Position;
         if (admission is { } reward)
         {
             var pickup = new GroundRupeeReward(reward.Pickup.Position, reward.Pickup.Treasure.Amount, roomFlags, wallet);
-            Reward = new(new(walking, ground.Collision, ground.Terrain, stair.Entrance.Position, stair.Entrance.Facing, pickup),
+            Reward = new(new(walking, ground.Collision, ground.Terrain, position, stair.Entrance.Facing, pickup),
                 reward.Text);
         }
         Movement = Reward?.Walk.Movement ?? new(walking, ground.Collision, ground.Terrain,
-            stair.Entrance.Position, stair.Entrance.Facing);
+            position, stair.Entrance.Facing);
     }
 
     // The isolated native stair replay supplies its pre-existing fixture session.

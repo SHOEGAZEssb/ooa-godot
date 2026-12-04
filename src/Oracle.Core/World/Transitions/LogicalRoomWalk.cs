@@ -581,8 +581,14 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             _enteredSideStair = null;
         }
         var tile = (byte)RoomTerrain.TileAt(Position, yOffset: 4);
-        if (!StairAperture.Accepts(Position, tile) || _rewards?.PersistentTileAt(tile, RoomFlags) is not { } metatile ||
-            SideViewStairLink.Find(warps, surfaces, Room.Address, tile, metatile, ground.CollisionIndex) is not { } link ||
+        if (_enteredWarpTile == tile || !StairAperture.Accepts(Position, tile))
+            return;
+
+        var metatile = _rewards?.PersistentTileAt(tile, RoomFlags);
+        if (metatile is null && TileDoorways.SurfaceAt(ground, _tiles, surfaces, tile) == WarpSurface.Ordinary)
+            metatile = _tiles.MetatileOr(tile, ground.Layout.TileAt(tile & 15, tile >> 4));
+        if (metatile is not { } stairs ||
+            SideViewStairLink.Find(warps, surfaces, Room.Address, tile, stairs, ground.CollisionIndex) is not { } link ||
             admission(link.Destination) is not { SideView: true, Large: true } target)
             return;
         _sideEntry = new(Room, target, link);
@@ -598,7 +604,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             if (!_sideDescent.Advance())
                 return;
             Room = entry.Destination;
-            _sideVisit = new(walking, Room, entry.Link, _admitSideViewReward?.Invoke(Room), RoomFlags, _wallet);
+            _sideVisit = new(walking, Room, entry.Link, _admitSideViewReward?.Invoke(Room), RoomFlags, _wallet, Position);
             _tiles = new(Room.Collision);
             _tileSequenceVisit.Enter(null, _progress, () => _tiles);
             _loot.Reset();
@@ -614,12 +620,13 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         {
             _sideEntry = null;
             _sideVisit = null;
-            Position = landing.Position;
+            Position = landing.LandAt(Position);
             Facing = landing.Facing;
             PoseAngle = 0xff;
             AdjacentWalls = 0;
             _enteredSideStair = entry.Link.SourceTile;
-            Enter(entry.Source, ScreenEdge.Down);
+            _enteredWarpTile = landing.Tile;
+            Enter(entry.Source, null, warpArrivalTile: landing.Tile);
             RememberFloorEntrance();
             return;
         }
