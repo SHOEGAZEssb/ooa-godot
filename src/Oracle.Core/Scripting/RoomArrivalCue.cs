@@ -8,7 +8,7 @@ public readonly record struct RoomFollowerCue(byte X, byte Y, byte Facing, byte 
 
 /// <summary>A sourced one-time room-entry scene with a player path and a dialogue gate.</summary>
 public readonly record struct RoomArrivalCue(LayoutAddress Room, byte DoneFlag, byte EntryDelay, byte TargetX,
-    byte TargetY, ushort SpeechDelay, ushort Text, byte DismissDelay, RoomFollowerCue? Follower = null)
+    byte TargetY, ushort SpeechDelay, ushort Text, byte DismissDelay, RoomFollowerCue? Follower = null, byte CastCue = 0)
 {
     internal SceneProgram Program()
     {
@@ -35,7 +35,7 @@ public readonly record struct RoomArrivalCue(LayoutAddress Room, byte DoneFlag, 
         if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORAR"u8))
             throw new InvalidDataException("Invalid entry-scene catalog.");
         var version = reader.ReadByte();
-        if (version is not (1 or 2) || reader.ReadByte() != (byte)game)
+        if (version is not (1 or 2 or 3) || reader.ReadByte() != (byte)game)
             throw new InvalidDataException("Invalid entry-scene catalog.");
         var result = new RoomArrivalCue[reader.ReadByte()];
         for (var index = 0; index < result.Length; index++)
@@ -55,6 +55,8 @@ public readonly record struct RoomArrivalCue(LayoutAddress Room, byte DoneFlag, 
                     throw new InvalidDataException("Invalid arrival follower movement.");
                 cue = cue with { Follower = follower };
             }
+            if (version >= 3)
+                cue = cue with { CastCue = reader.ReadByte() };
             result[index] = cue;
         }
         if (reader.BaseStream.ReadByte() != -1)

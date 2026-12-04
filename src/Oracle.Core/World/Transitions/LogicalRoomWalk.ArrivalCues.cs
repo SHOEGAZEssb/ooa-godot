@@ -9,6 +9,9 @@ public sealed partial class LogicalRoomWalk
 
     public NativeTextbox? ArrivalText { get; private set; }
 
+    /// <summary>Elapsed room updates since the staged cast received its entry script cue.</summary>
+    public int? ArrivalCastCueAge(byte cue) => _npcVisit.CastCueAge(cue);
+
     /// <summary>Bind the shared scene runner to imported room-entry cues.</summary>
     public void EnableArrivalCues(IEnumerable<RoomArrivalCue> cues, Func<ushort, NativeTextbox?> text)
     {
@@ -44,6 +47,9 @@ public sealed partial class LogicalRoomWalk
                 var facing = (byte)Facing;
                 Position = path.Tick(Position, ref facing, out var angle);
                 (Facing, PoseAngle) = (facing, angle);
+                if (cue.CastCue != 0 && _npcVisit.CastCueAge(cue.CastCue) is null &&
+                    Position.X >> 8 == cue.TargetX && Position.Y >> 8 == cue.TargetY)
+                    _npcVisit.PublishCastCue(cue.CastCue);
                 return path.Complete;
             });
         }

@@ -250,32 +250,56 @@ def capture_arrival(native, assets):
         raise ValueError("The original scene did not spawn Impa and her three actors.")
 
     records = bytearray((0, room, script[16], len(slots), 0))
-    # Native first motion and offscreen endpoints measured from the real
-    # name-scene arrival (390); the actors run at 3 pixels per update.
-    doses = ((0, 0, 0, 0), (246, 233, 0, -3), (236, 213, -3, 0), (272, 243, 0, -3))
+    def rom_bytes(label, count):
+        bank, address = native.labels[label]
+        offset = (bank - 1) * 0x4000 + address
+        return native.rom[offset:offset + count]
+
+    gate = rom_bytes("impaOctorokCode@substate0", 14)
+    escape = rom_bytes("impaOctorokCode@countersAndAngles", 6)
+    if gate[:5] != bytes.fromhex("fa d0 cf fe 01") or gate[9:12] != bytes.fromhex("2e 46 36"):
+        raise ValueError("Unexpected native escape signal.")
+    cue, delay = gate[4], gate[12]
     for i, slot in enumerate(slots):
         y, x = memory[1, slot + 11], memory[1, slot + 13]
         expected = tuple(base_actor[-2:]) if i == 0 else tuple(actors[2 + 6 * (i - 1) + 3:2 + 6 * (i - 1) + 5])
         if (y, x) != expected:
             raise ValueError("Native entry placement differs from the original object stream.")
         ry, rx = memory[1, slot + 0x26:slot + 0x28]
-        records.extend(struct.pack("<BBBBHBHHHbb", y, x, max(1, ry), max(1, rx),
-                                   0, 0, 0, *doses[i]))
+        geometry = (x, y, max(1, ry), max(1, rx))
+        records.extend(struct.pack("<BBBBHBHHHbb", y, x, geometry[2], geometry[3], 0, 0, 0, 0, 0, 0, 0))
         records.extend(bytes(5))  # No conditional text or scripted movement in this visit.
-        art = isolated_actor_sprite(native, slot, x, y)
-        if i == 0:
-            arrival += struct.pack("<BBBBBh", 1, x, y, 2, script[14], 0x80)
-            store(assets, "ages.orar", b"ORAR\x02\x01\x01" + arrival)
-            capture_follower_walk(native, slot, x, y, assets, 0, room)
         key = f"ages-npc-00{room:02x}-0000-{y:02x}{x:02x}.orna"
-        store(assets, key, b"ORNA\x01" + bytes((x, y, max(1, ry), max(1, rx), 0, 1, 1, 0)) + art + bytes(19 * 19 * 4))
+        if i == 0:
+            arrival += struct.pack("<BBBBBhB", 1, x, y, 2, script[14], 0x80, cue)
+            store(assets, "ages.orar", b"ORAR\x03\x01\x01" + arrival)
+            art = isolated_actor_sprite(native, slot, x, y)
+            store(assets, key, b"ORNA\x01" + bytes((*geometry, 0, 1, 1, 0)) + art + bytes(19 * 19 * 4))
+            capture_follower_walk(native, slot, x, y, assets, 0, room)
+        else:
+            role = memory[1, slot + 3]
+            windup, angle = escape[2 * role:2 * role + 2]
+            dx, dy = {0: (0, -3), 24: (-3, 0)}[angle]
+            # Boundary test allows 7 pixels beyond the screen before deletion on the next update.
+            hide = delay + windup + ((x if dx else y) + 7) // 3 + 2
+            poses = []
+            initial = rom_bytes("interactionCode32@animations", 3)[role]
+            idle_loop, idle = actor_animation(native, slot, geometry, poses, animation=initial)
+            flee_loop, flee = actor_animation(native, slot, geometry, poses, animation=angle >> 3, rate=3)
+            # At control handoff, the native idle loop has advanced 32 updates.
+            # Include the ordinary room-art two-update initialization offset.
+            track = struct.pack("<BBBHHbbBB", 34, cue, delay, delay + windup, hide, dx, dy, flee_loop, len(flee))
+            store(assets, key, b"ORNA\x02" + bytes((*geometry, idle_loop, len(idle), len(poses))) +
+                  idle + b"".join(poses) + bytes(19 * 19 * 4) + track + flee)
     print("ages: native first Impa entry program and its source actors")
     return bytes(records)
 
 
-def actor_artwork(native, slot, geometry):
+def actor_animation(native, slot, geometry, poses, animation=None, rate=1):
     x, y, *_ = geometry
-    frames, poses, previous = bytearray(), [], {}
+    frames, previous = bytearray(), {}
+    if animation is not None:
+        native.run("interactionSetAnimation", object_page=slot >> 8, argument=animation)
     memory = native.memory
     for tick in range(255):
         mark = bytes(memory[1, slot + 0x1e:slot + 0x24])
@@ -287,9 +311,16 @@ def actor_artwork(native, slot, geometry):
         if frame not in poses:
             poses.append(frame)
         frames.append(poses.index(frame))
-        native.run("interactionAnimate", object_page=slot >> 8)
+        for _ in range(rate):
+            native.run("interactionAnimate", object_page=slot >> 8)
     else:
         raise ValueError("Native scene actor did not loop through its poses.")
+    return loop, frames
+
+
+def actor_artwork(native, slot, geometry):
+    poses = []
+    loop, frames = actor_animation(native, slot, geometry, poses)
     return b"ORNA\x01" + bytes((*geometry, loop, len(frames), len(poses))) + frames + b"".join(poses) + bytes(19 * 19 * 4)
 
 

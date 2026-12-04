@@ -13,6 +13,11 @@ internal sealed class RoomNpcVisit
     internal bool HoldsControl => _talk?.HoldsControl == true;
     internal byte Cues { get; private set; }
     internal int Age { get; private set; }
+    private byte _castCue;
+    private int _castCueAt;
+
+    internal void PublishCastCue(byte cue) => (_castCue, _castCueAt) = (cue, Age);
+    internal int? CastCueAge(byte cue) => cue != 0 && cue == _castCue ? Age - _castCueAt : null;
 
     internal void Enter(LayoutAddress address, IEnumerable<NpcDialogue>? npcs, Func<byte, bool>? hasFlag, bool retainCues = false)
     {
@@ -23,6 +28,7 @@ internal sealed class RoomNpcVisit
         _talk = null;
         (_room, _retainCues) = (address, retainCues);
         Age = 0;
+        _castCue = 0;
         Cues = retainCues ? _savedCues.GetValueOrDefault(address) : (byte)0;
         Npcs = npcs?.Where(npc => npc.Placement.IsPresent(address, hasFlag)).ToArray() ?? [];
     }

@@ -1358,15 +1358,18 @@ public partial class LogicalRoomWalkPreview : Node2D
                 if (stageActors.Any(pose => pose.Actor.Anchor == (placement.X << 8 | placement.Y)))
                     continue;
                 var age = _walk.NpcAge;
-                if (placement.VisibleUpdates != 0 && age >= placement.VisibleUpdates)
+                if (placement.VisibleUpdates != 0 && age >= placement.VisibleUpdates ||
+                    !_npcArt.TryGetValue(placement, out var art) ||
+                    art.Idle.At(age - 2, _walk.ArrivalCastCueAge(art.Idle.CastCue)) is not { } staged)
                     continue;
                 var movement = Math.Max(0, age - placement.MoveAfter);
-                var point = new Vector2((npc.Position.X >> 8) + movement * placement.MoveX, (npc.Position.Y >> 8) + movement * placement.MoveY);
-                if ((point.Y <= (_walk.Position.Y >> 8)) != behindLink || !_npcArt.TryGetValue(placement, out var art))
+                var point = new Vector2((npc.Position.X >> 8) + movement * placement.MoveX + staged.OffsetX,
+                    (npc.Position.Y >> 8) + movement * placement.MoveY + staged.OffsetY);
+                if ((point.Y <= (_walk.Position.Y >> 8)) != behindLink)
                     continue;
                 var sprite = npc.MotionAge is int motion && _npcCueWalkArt.TryGetValue(placement, out var walking)
                     ? walking.Sprites[walking.Idle.PoseAt(motion)]
-                    : art.Sprites[art.Idle.PoseAt(Math.Max(0, age - 2))];
+                    : art.Sprites[staged.Index];
                 DrawClipped(sprite, sourceOrigin + point - camera - sprite.GetSize() / 2);
             }
         }

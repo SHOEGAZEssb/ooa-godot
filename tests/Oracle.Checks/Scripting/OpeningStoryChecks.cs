@@ -163,8 +163,46 @@ internal static class OpeningStoryChecks
             Check(walk.Room.Address == new LayoutAddress(0, 0x6a) &&
                   walk.Position == new WalkingPosition(0x4800, 0x7600) &&
                   (walk.RoomFlagsAt(cue.Room) & 0x40) != 0, "Ages one-time cue automatically walks and scrolls north");
+            var departures = walk.Npcs.Select(npc =>
+            {
+                var placement = npc.Placement;
+                using var artwork = Open($"ages-npc-{placement.ArtworkKey}.orna");
+                return (placement, art: NpcIdleArtwork.Read(artwork, placement));
+            }).Where(actor => actor.art.CastCue != 0).OrderBy(actor => (actor.placement.Y, actor.placement.X)).ToArray();
+            Check(departures.Length == 3, "Ages imports all three staged Octorok animations");
+            HashSet<int>[] idle = [[], [], []], fleeing = [[], [], []];
+            int[] movementStart = [100, 80, 110], disappearance = [112, 103, 133];
             for (var i = 0; i < 360 && walk.ArrivalText is null; i++)
+            {
                 walk.Tick(DPad.None);
+                for (var role = 0; role < departures.Length; role++)
+                {
+                    var (_, art) = departures[role];
+                    var since = walk.ArrivalCastCueAge(art.CastCue);
+                    if (since == 0 && role == 0)
+                        Check(walk.NpcAge == 133 && walk.Position == new WalkingPosition(0x4800, 0x4800),
+                              "Ages arrival path cues the Octoroks when Link reaches Impa");
+                    var sample = art.At(walk.NpcAge - 2, since);
+                    if (since is null)
+                    {
+                        idle[role].Add(sample!.Value.Index);
+                        continue;
+                    }
+                    var distance = 3 * Math.Max(0, since.Value - movementStart[role]);
+                    Check((sample is null) == (since >= disappearance[role]), $"Ages Octorok {role} leaves native screen bounds");
+                    if (sample is not { } pose)
+                        continue;
+                    Check(pose.OffsetX == (role == 1 ? -distance : 0) && pose.OffsetY == (role == 1 ? 0 : -distance),
+                        $"Ages Octorok {role} winds up before sprinting and follows its native escape direction");
+                    if (since >= 20)
+                    {
+                        Check(!idle[role].Contains(pose.Index), $"Ages Octorok {role} turns before running");
+                        fleeing[role].Add(pose.Index);
+                    }
+                }
+            }
+            Check(idle.Concat(fleeing).All(frames => frames.Count > 1),
+                "Ages Octoroks animate before the cue and after the turn");
             Check(walk.ArrivalText is not null && walk.ControlsLocked && walk.Facing == 0 &&
                   walk.Position == new WalkingPosition(0x4800, 0x4800), "Ages entry scene walks to the original named conversation");
             for (var i = 0; i < 2000 && walk.ArrivalText is not null; i++)
