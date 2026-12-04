@@ -389,7 +389,7 @@ public partial class LayoutView : Node2D
                 RoomObjectCatalog? pastObjects = null;
                 Func<byte, int, bool>? spawnAllowed = null;
                 var enemyShutters = new Dictionary<byte, ShutterPlacement[]>();
-                var keyDoors = new Dictionary<byte, SmallKeyDoorPlacement[]>();
+                var keyDoors = new Dictionary<byte, DungeonKeyDoorPlacement[]>();
                 var entryShutters = new Dictionary<byte, EntryShutterPlacement[]>();
                 LinkSwordArtwork? sword = null;
                 DeathPuffArtwork? puff = null;
@@ -565,7 +565,7 @@ public partial class LayoutView : Node2D
                         var entrances = catalog.EntryShuttersIn(roomLayout).ToArray();
                         if (entrances.Length != 0)
                             entryShutters.Add(admittedRoom.Layout.Index, entrances);
-                        var locks = catalog.SmallKeyDoorsIn(roomLayout).ToArray();
+                        var locks = catalog.KeyDoorsIn(roomLayout).ToArray();
                         if (locks.Length != 0)
                             keyDoors.Add(admittedRoom.Layout.Index, locks);
                         var roomAddress = new LayoutAddress(4, admittedRoom.Layout.Index);
@@ -860,8 +860,9 @@ public partial class LayoutView : Node2D
             if (fixtureBracelet && fixtureSword)
                 throw new ArgumentException("Choose either the bracelet fixture or the sword fixture.");
             var fixtureKey = args.Contains("--fixture-key");
-            if (fixtureKey && !walkLogical)
-                throw new ArgumentException("Use --fixture-key with --play-room.");
+            var fixtureBossKey = args.Contains("--fixture-boss-key");
+            if ((fixtureKey || fixtureBossKey) && !walkLogical)
+                throw new ArgumentException("Use key fixtures with --play-room.");
             if (fixtureSword && !actors)
                 throw new ArgumentException("Use --fixture-sword with --room-actors.");
             if (actors && !walkLogical)
@@ -1037,6 +1038,15 @@ public partial class LayoutView : Node2D
                         if (entries is not null)
                         {
                             play.EnableDungeonDoors(entries);
+                            play.EnableKeyDoorPresentation(line =>
+                            {
+                                using var box = TryOpenPack($"{gameName}-text-{line:x4}", "ordg");
+                                return box is null ? null : NativeTextbox.Read(box, (byte)line);
+                            }, kind =>
+                            {
+                                using var art = TryOpenPack($"{gameName}-door-key-{kind:x2}", "orti");
+                                return art is null ? null : TreasureArtwork.Read(art, kind);
+                            });
                             play.EnableImportedVerticalWarps(entries);
                             play.EnableTileSequences(entries);
                             play.EnableNpcTalk(entries, storyFlags, placement =>
@@ -1060,6 +1070,8 @@ public partial class LayoutView : Node2D
                         }
                         if (fixtureKey)
                             play.GrantFixtureKey();
+                        if (fixtureBossKey)
+                            play.GrantFixtureKey(bossKey: true);
                         if (warpSurfaces is not null)
                             play.EnableTileDoorways(warpSurfaces);
                         if (actors)

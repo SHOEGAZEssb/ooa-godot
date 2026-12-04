@@ -26,7 +26,7 @@ internal static class LogicalKeyDoorChecks
         var warps = WarpCatalog.Read(warpBytes, game);
         var first = Load(source);
         var second = Load(target);
-        var firstDoor = entries.SmallKeyDoorsIn(first.Layout).Single(door => door.Kind.Edge == ScreenEdge.Left);
+        var firstDoor = entries.KeyDoorsIn(first.Layout).Single(door => door.Kind.Edge == ScreenEdge.Left);
         var secondDoor = entries.EntryShuttersIn(second.Layout).Single(door => door.Edge == ScreenEdge.Right);
         Require(floors.Neighbor(source, first.Ground.DungeonIndex, ScreenEdge.Left) == target,
             "The original locked passage has no native adjacent room.");
@@ -94,7 +94,7 @@ internal static class LogicalKeyDoorChecks
             walk.EnableDungeonDoors(room =>
             {
                 var layout = room.Address == source ? first.Layout : second.Layout;
-                return new(entries.SmallKeyDoorsIn(layout).ToArray(), entries.EntryShuttersIn(layout).ToArray());
+                return new(entries.KeyDoorsIn(layout).ToArray(), entries.EntryShuttersIn(layout).ToArray());
             });
             return walk;
         }

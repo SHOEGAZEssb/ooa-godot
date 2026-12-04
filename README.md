@@ -11,6 +11,15 @@ a three-room Temple Remains route, ordinary pits and stairs, and a Darknut
 combat fixture. These are verified portions of the games, not full maps,
 story, audio, or save support. See the [parity checklist](docs/parity.md).
 
+## Verify shared mechanics
+
+Use one implementation for behavior common to Ages and Seasons, with
+differences carried by imported data where possible. Before publishing
+a shared mechanic as complete, reproduce a representative interaction
+in each running game and compare it with that game's original ROM. A
+build passing for the second game is not behavior verification. Document
+any game-exclusive behavior or remaining coverage gaps.
+
 ## Build and run
 
 Install .NET 8 and Godot 4.7.1 **.NET**. Use a separate checkout of
@@ -365,6 +374,30 @@ python3 tools/capture_moldorm.py /path/to/ages.gbc --combat
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --moldorm
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0454 --play-room --room-actors
 ```
+
+### Test ordinary dungeon Boss Key doors
+
+Ages room `$0412` and Seasons room `$0418` use the same push, hint, and
+door state logic. Ordinary Small Key doors also run through this system
+and are tested in both games. Without the matching dungeon's Boss Key, the door stays
+locked and shows its original hint once per visit. Opening it does not
+spend a Boss Key or a Small Key.
+
+```sh
+python3 tools/verify_dungeon_key_doors.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_dungeon_key_doors.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/capture_treasure_presentation.py ages /path/to/ages.gbc 5100 src/Oracle.Godot/assets/oracle
+python3 tools/capture_treasure_presentation.py ages /path/to/ages.gbc 5101 src/Oracle.Godot/assets/oracle
+python3 tools/capture_treasure_presentation.py seasons /path/to/seasons.gbc 5100 src/Oracle.Godot/assets/oracle
+python3 tools/capture_treasure_presentation.py seasons /path/to/seasons.gbc 5101 src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --boss-key-doors
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0412 --play-room --spawn-tile=7d --fixture-boss-key
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0418 --play-room --spawn-tile=17 --fixture-boss-key
+```
+
+Push right in Ages or up in Seasons. Remove `--fixture-boss-key` to
+verify the lock and hint. The fixture equips the matching key for the
+preview; it does not grant it through the story.
 
 ### Test ordinary dungeon Compass and Boss Key chests
 

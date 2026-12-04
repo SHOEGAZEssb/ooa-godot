@@ -278,7 +278,7 @@ internal static class CompiledEntranceData
                     ? DPad.Up | DPad.Right | DPad.Down | DPad.Left : BlockPushRule.Button((ScreenEdge)(interaction[1] >> 4));
                 floorBlocks[index] = new FloorBlockTile(expected, allowed, replacement[1], replacement[2]);
             }
-            var keyDoorTiles = ReadAgesDoorTiles(rom);
+            var keyDoorTiles = ReadDoorTiles(rom, game);
             return new RoomEntryCatalog(game, [],
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
@@ -343,7 +343,7 @@ internal static class CompiledEntranceData
             throw new InvalidDataException("Seasons: unexpected Hero's Cave position warp.");
         var entranceTiles = roomTilesets.SeasonsRoom(caveSource.Request.Group, caveArrival.Room, Season.Winter).Tileset;
         return new RoomEntryCatalog(game, rom.AsSpan(0x3890, 4), choices.Concat([swordChamber, returnTiles, entranceTiles]),
-            chests: chests, scriptedChest: swordEvent, firstSwordEntrance: new(caveSource.Selector, 0x78, 0xb0, 0));
+            chests: chests, keyDoorTiles: ReadDoorTiles(rom, game), scriptedChest: swordEvent, firstSwordEntrance: new(caveSource.Selector, 0x78, 0xb0, 0));
 
         TileWarpPlacement PositionWarp(byte group, byte room, byte tile, byte transition, byte targetGroup,
             byte targetRoom, byte targetTile, byte facing)
@@ -426,32 +426,35 @@ internal static class CompiledEntranceData
         return new(group, room, 0x80, stages, shake[1]);
     }
 
-    private static DungeonDoorTile[] ReadAgesDoorTiles(ReadOnlySpan<byte> rom)
+    private static DungeonDoorTile[] ReadDoorTiles(ReadOnlySpan<byte> rom, Game game)
     {
-        // Read ordinary key-door dispatch rows and their shared controller replacements.
+        // Read ordinary and boss key-door dispatch rows and their shared controller replacements.
         var bank = rom.Slice(6 * 0x4000, 0x4000);
-        const int roomKindTable = 0x43b2 - 0x4000;
-        var dungeon = BinaryPrimitives.ReadUInt16LittleEndian(bank[(roomKindTable + 4)..]) - 0x4000;
-        var doors = new List<DungeonDoorTile>(8);
+        var (roomKindTable, dungeonSlot, controllerTable) = game == Game.Ages
+            ? (0x43b2 - 0x4000, 4, 0x20818)
+            : (0x43a3 - 0x4000, 8, 0x2074e);
+        var dungeon = BinaryPrimitives.ReadUInt16LittleEndian(bank[(roomKindTable + dungeonSlot)..]) - 0x4000;
+        var doors = new List<DungeonDoorTile>(12);
         for (var at = dungeon; bank[at] != 0; at += 2)
         {
             var (tile, action) = (bank[at], bank[at + 1]);
-            if ((action & 15) != 2 || action >= 0x40)
+            if ((action & 15) != 2)
                 continue;
-            var edge = (ScreenEdge)(action >> 4);
-            var controller = rom.Slice(0x20818 + (int)edge * 2, 2);
+            var controllerIndex = action >> 4;
+            var edge = (ScreenEdge)(controllerIndex & 3);
+            var controller = rom.Slice(controllerTable + controllerIndex * 2, 2);
             if (controller[1] != tile)
-                throw new InvalidDataException("Ages: key door table disagrees with its controller.");
-            doors.Add(new DungeonDoorTile(tile, edge, controller[0]));
+                throw new InvalidDataException($"{game}: key door table disagrees with its controller.");
+            doors.Add(new DungeonDoorTile(tile, edge, controller[0], NeedsBossKey: controllerIndex >= 4));
         }
-        if (doors.Count != 4)
-            throw new InvalidDataException("Ages: incomplete ordinary key door table.");
+        if (doors.Count != 8)
+            throw new InvalidDataException($"{game}: incomplete dungeon key door table.");
         // The native entry substitution for ordinary shutters uses the same open tile.
         for (var edge = 0; edge < 4; edge++)
         {
-            var controller = rom.Slice(0x20818 + (8 + edge) * 2, 2);
+            var controller = rom.Slice(controllerTable + (8 + edge) * 2, 2);
             if (controller[1] != 0x78 + edge)
-                throw new InvalidDataException("Ages: incomplete standard shutter table.");
+                throw new InvalidDataException($"{game}: incomplete standard shutter table.");
             doors.Add(new DungeonDoorTile(controller[1], (ScreenEdge)edge, controller[0], OpensOnEntry: true));
         }
         return doors.ToArray();

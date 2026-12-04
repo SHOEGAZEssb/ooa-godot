@@ -128,7 +128,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             if (_admit(room.Address) is not { } visual)
                 return null;
             var records = objects?.Select(room.Address.Group, room.Address.Index, mode).ToArray() ?? [];
-            return new(rooms.SmallKeyDoorsIn(visual.Layout).ToArray(), rooms.EntryShuttersIn(visual.Layout).ToArray(),
+            return new(rooms.KeyDoorsIn(visual.Layout).ToArray(), rooms.EntryShuttersIn(visual.Layout).ToArray(),
                 enemyDoors?.In(room.Address, records).ToArray(),
                 EnemyCountIsPartial: records.Any(actor => actor is { Kind: RoomObjectKind.PositionedInteraction, Id: 0x13 }),
                 TriggerGates: enemyDoors?.TriggerGatesIn(room.Address, records).ToArray());
@@ -160,11 +160,28 @@ public partial class LogicalRoomWalkPreview : Node2D
         });
     }
 
-    internal void GrantFixtureKey()
+    private readonly Texture2D?[] _doorKeyPoses = new Texture2D?[2];
+
+    internal void EnableKeyDoorPresentation(Func<ushort, NativeTextbox?> find, Func<byte, byte[]?> findKeyGraphic)
+    {
+        _walk.EnableKeyDoorHints(find);
+        for (byte kind = 0; kind < _doorKeyPoses.Length; kind++)
+        {
+            if (findKeyGraphic(kind) is not { } pixels)
+                continue;
+            using var image = Image.CreateFromData(TreasureArtwork.Size, TreasureArtwork.Size, false, Image.Format.Rgba8, pixels);
+            _doorKeyPoses[kind] = ImageTexture.CreateFromImage(image);
+        }
+    }
+
+    internal void GrantFixtureKey(bool bossKey = false)
     {
         if (_walk.Room.DungeonIndex == 0xff)
             throw new ArgumentException("The fixture key requires a dungeon room.");
-        _walk.DungeonItems.Keys.Grant(_walk.Room.DungeonIndex);
+        if (bossKey)
+            _walk.DungeonItems.GrantBossKey(_walk.Room.DungeonIndex);
+        else
+            _walk.DungeonItems.Keys.Grant(_walk.Room.DungeonIndex);
     }
 
     internal void EnableTileSequences(RoomEntryCatalog rooms)
@@ -494,6 +511,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         var incoming = _walk.Scrolling;
         var enteringDoorway = _walk.DoorwayActive;
         var titleWasOpen = _walk.DungeonTitleBox is not null;
+        var bossDoorWasOpen = _walk.KeyDoors?.BossDoorPassable == true;
+        var keyHintWasOpen = _walk.KeyDoorHint is not null;
         var switchWasBroken = _walk.SwitchBroken;
         var switchBox = _walk.SwitchText;
         var wasSideView = _walk.InSideView;
@@ -545,6 +564,10 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_BREAKABLE_SWITCH {_game} {_walk.Room.Address} tile={_walk.BreakableSwitch?.Tile:x2}");
         if (switchBox != _walk.SwitchText && _walk.SwitchText is not null)
             GD.Print($"LOGICAL_ROOM_SWITCH_TEXT {_game} {_walk.Room.Address}");
+        if (!bossDoorWasOpen && _walk.KeyDoors?.BossDoorPassable == true)
+            GD.Print($"LOGICAL_ROOM_BOSS_DOOR_OPEN {_game} {_walk.Room.Address} keyHeld={_walk.DungeonItems.HasBossKey(_walk.Room.DungeonIndex)}");
+        if (!keyHintWasOpen && _walk.KeyDoorHint is not null)
+            GD.Print($"LOGICAL_ROOM_KEY_DOOR_HINT {_game} {_walk.Room.Address}");
         if (!titleWasOpen && _walk.DungeonTitleBox is not null)
             GD.Print($"LOGICAL_ROOM_DUNGEON_TITLE {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
         else if (titleWasOpen && _walk.DungeonTitleBox is null)
@@ -920,10 +943,15 @@ public partial class LogicalRoomWalkPreview : Node2D
                 DrawClipped(treasureArt.Item, sourceOrigin + new Vector2(groundTreasure.Position.X >> 8, groundTreasure.Position.Y >> 8)
                     - camera - treasureArt.Item.GetSize() / 2);
         }
+        if (_walk.Scrolling is null && _walk.KeyDoors?.KeySprite is { } doorKey && _doorKeyPoses[doorKey.Boss ? 1 : 0] is { } icon)
+        {
+            var point = sourceOrigin + new Vector2(doorKey.Position.X >> 8, (doorKey.Position.Y >> 8) + doorKey.Height) - camera;
+            DrawClipped(icon, point - icon.GetSize() / 2);
+        }
         if (_walk.Chest is { DisplayPosition: { } held } chest &&
             _treasureArt.GetValueOrDefault(chest.Placement.Graphics) is { } art)
             DrawClipped(art, new Vector2(held.X >> 8, held.Y >> 8) - camera - art.GetSize() / 2);
-        if ((_walk.DungeonTitleBox ?? _walk.SwitchText ?? _activeEncounterText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
+        if ((_walk.DungeonTitleBox ?? _walk.KeyDoorHint ?? _walk.SwitchText ?? _activeEncounterText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
         {
             if (!_itemTextImages.TryGetValue((text, index), out var texture))
             {
@@ -947,7 +975,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
         var activeDarknut = _walk.Enemies?.Darknuts.FirstOrDefault(enemy => !enemy.Removed);
         var activeSwordMoblin = _walk.Enemies?.SwordMoblins.FirstOrDefault(enemy => enemy.Visible);
-        var label = _walk.DungeonTitleBox is not null || _walk.SwitchText is not null || _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
+        var label = _walk.DungeonTitleBox is not null || _walk.KeyDoorHint is not null || _walk.SwitchText is not null || _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
             : _walk.Npcs.Count > 0 ? "Arrow keys / D-pad • Z: talk"
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"
@@ -970,6 +998,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                     : _walk.Enemies?.EnemyCount is > 0 ? "Defeat the enemies before pushing the block" : "Push the block to open the shutter")
             : _walk.TriggerGates is not null ? "Find the pressure switch"
             : _walk.Chest is not null ? "Arrow keys / D-pad · Z: open chest"
+            : _walk.KeyDoors?.HasBossDoor == true ? $"Arrow keys / D-pad • Boss Key: {(_walk.DungeonItems.HasBossKey(current.Dungeon) ? "held" : "missing")}"
             : _walk.KeyDoors is not null ? $"Arrow keys / D-pad • Small keys: {_walk.DungeonItems.Keys.Count(current.Dungeon)}"
             : _walk.Enemies?.EnemyCount is > 0 ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/12" : "Arrow keys / D-pad • movement preview";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, view.Size.Y + 15), label, fontSize: 10);

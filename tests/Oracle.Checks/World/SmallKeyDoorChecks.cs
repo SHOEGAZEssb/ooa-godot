@@ -11,7 +11,7 @@ internal static class SmallKeyDoorChecks
         var layout = LayoutPack.Read(layouts, Game.Ages);
         var source = entries.PastMakuInterior(0x0a);
         var west = entries.PastMakuInterior(9);
-        var placement = entries.SmallKeyDoorsIn(layout.Get(source.Layout)).Single();
+        var placement = entries.KeyDoorsIn(layout.Get(source.Layout)).Single();
         Require(placement is { Tile: 0x50, Kind: { Closed: 0x73, Edge: ScreenEdge.Left, Open: 0xa0 } } &&
             entries.EntryShuttersIn(layout.Get(west.Layout)).Any(shutter => shutter is { Tile: 0x5e, Edge: ScreenEdge.Right, Open: 0xa0 }),
             "The original west lock and opposite entry shutter did not import.");
@@ -19,7 +19,7 @@ internal static class SmallKeyDoorChecks
         var collision = RoomCollision.Read(collisionPack, Game.Ages, source);
         var inventory = new DungeonKeys();
         var unlocks = new DungeonUnlocks(entries.MakuRoadFloor(past: true));
-        var doors = new SmallKeyDoors(new RoomTileState(collision), 10, 13, [placement], unlocks, inventory);
+        var doors = new DungeonKeyDoors(new RoomTileState(collision), 10, 13, [placement], unlocks, inventory);
         var link = new WalkingPosition(0x1400, 0x5200);
 
         void Push() => doors.Tick(link, link, 24, 3, 0x0c, reservedFree: true);
@@ -44,7 +44,7 @@ internal static class SmallKeyDoorChecks
         for (var tick = 0; tick < 6; tick++)
             Push();
         Require(doors.CollisionAt(0x50) == 0, "The original six-update collision gate did not settle.");
-        var revisit = new SmallKeyDoors(new RoomTileState(collision), 10, 13, [placement], unlocks, inventory);
+        var revisit = new DungeonKeyDoors(new RoomTileState(collision), 10, 13, [placement], unlocks, inventory);
         Require(revisit.MetatileAt(0x50) == 0xa0 && revisit.CollisionAt(0x50) == 0 && revisit.KeySprite is null,
             "The unlocked door reset or replayed its key effect during re-entry.");
     }

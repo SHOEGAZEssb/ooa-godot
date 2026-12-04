@@ -1475,7 +1475,7 @@ public partial class MakuCrossingProbe : Node2D
                 DrawMetatilePatch(texture, entered.Tile, offset);
         }
 
-        void DrawKeyDoorTiles(SmallKeyDoors? doors, Vector2 offset)
+        void DrawKeyDoorTiles(DungeonKeyDoors? doors, Vector2 offset)
         {
             if (doors is null || _gateTiles is null)
                 return;

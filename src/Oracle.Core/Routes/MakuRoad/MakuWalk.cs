@@ -13,7 +13,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     IReadOnlyDictionary<byte, ShutterPlacement[]>? enemyShutters = null, ItemDropRules? itemDrops = null,
     Func<byte, RoomTileState, RoomRewardScripts?>? triggerRewards = null,
     Func<byte, byte, ChestPlacement?>? chests = null, byte dungeonIndex = 0,
-    IReadOnlyDictionary<byte, SmallKeyDoorPlacement[]>? keyDoors = null,
+    IReadOnlyDictionary<byte, DungeonKeyDoorPlacement[]>? keyDoors = null,
     IReadOnlyDictionary<byte, EntryShutterPlacement[]>? entryShutters = null, Func<byte, BlockStairAdmission?>? blockStairs = null,
     SideRoomPassage? sidePassage = null,
     BodyContact? stalfosContact = null, Func<byte, FloorBlockTriggerBinding?>? blockGates = null,
@@ -83,8 +83,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     }
     public byte VisibleRoom => InSideRoom ? SideRoom : Room;
     private readonly DungeonUnlocks? _unlocks = floor is null ? null : new DungeonUnlocks(floor);
-    public SmallKeyDoors? KeyDoors { get; private set; }
-    public SmallKeyDoors? ScrollingKeyDoors => _scrollDoors?.Keys;
+    public DungeonKeyDoors? KeyDoors { get; private set; }
+    public DungeonKeyDoors? ScrollingKeyDoors => _scrollDoors?.Keys;
     public EntryShutterPlacement? EnteredShutter { get; private set; }
     public EntryShutterPlacement? ScrollingEntryShutter => ScrollingShutters is null ? _scrollDoors?.Entry : null;
     public byte MetatileCollision(byte tile) => _visitTiles is { } visit ? visit.Collisions[tile] : (byte)0xff;

@@ -88,16 +88,24 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     args = parser.parse_args()
     with NativeLookup(args.game, args.rom, PINS[args.game]) as native:
-        # Native showText takes the bank relative to the stored display index.
-        if not 0x0400 <= args.text <= 0x04ff:
-            parser.error("Expected a native item text ID in $0400–$04ff.")
+        # The item catalog stores display IDs, while tile hints use their script IDs.
+        if 0x0400 <= args.text <= 0x04ff:
+            script_group, display_id = 0, args.text
+        elif 0x5100 <= args.text <= 0x51ff:
+            script_group, display_id = 0x51, args.text + 0x0400
+        else:
+            parser.error("Expected item text $04xx or informative tile text $51xx.")
         native.run("getChestData")
         native.run("loadPaletteHeader", argument=0x0f)
-        native.emulator.register_file.B = 0
+        native.emulator.register_file.B = script_group
         native.emulator.register_file.C = args.text & 255
         native.run("showText")
         index = native.read("wTextIndexH") * 256 + native.read("wTextIndexL")
-        if index != args.text:
+        if index != display_id:
             raise RuntimeError(f"The original rejected item text ${args.text:04x}: ${index:04x}.")
-        box = capture_textbox(native, args.text)
-        (args.directory / f"{args.game}-text-{args.text:04x}.ordg").write_bytes(box)
+        box = capture_textbox(native, display_id)
+        args.directory.mkdir(parents=True, exist_ok=True)
+        target = args.directory / f"{args.game}-text-{args.text:04x}.ordg"
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(box)
+        temporary.replace(target)

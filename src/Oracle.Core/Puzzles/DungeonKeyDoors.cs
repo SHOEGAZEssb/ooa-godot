@@ -1,19 +1,19 @@
 namespace Oracle.Core;
 
 /// <summary>Original tile behavior and the common door controller's replacement tile.</summary>
-public readonly record struct DungeonDoorTile(byte Closed, ScreenEdge Edge, byte Open, bool OpensOnEntry = false);
+public readonly record struct DungeonDoorTile(byte Closed, ScreenEdge Edge, byte Open, bool OpensOnEntry = false, bool NeedsBossKey = false);
 
-public readonly record struct SmallKeyDoorPlacement(byte Tile, DungeonDoorTile Kind)
+public readonly record struct DungeonKeyDoorPlacement(byte Tile, DungeonDoorTile Kind)
 {
     internal WalkingPosition Center => new((ushort)(((Tile & 15) * 16 + 8) << 8), (ushort)(((Tile >> 4) * 16 + 8) << 8));
 }
 
 /// <summary>Imported native door records for one admitted dungeon room.</summary>
-public sealed record DungeonDoorSetup(IReadOnlyList<SmallKeyDoorPlacement> KeyDoors,
+public sealed record DungeonDoorSetup(IReadOnlyList<DungeonKeyDoorPlacement> KeyDoors,
     IReadOnlyList<EntryShutterPlacement> EntryShutters, IReadOnlyList<ShutterPlacement>? EnemyGates = null,
     bool EnemyCountIsPartial = false, IReadOnlyList<TriggerShutterPlacement>? TriggerGates = null);
 
-/// <summary>Persistent directional flags for ordinary key doors, kept on both sides of the dungeon floor edge.</summary>
+/// <summary>Persistent directional flags for dungeon key doors, kept on both sides of the dungeon floor edge.</summary>
 public sealed class DungeonUnlocks(Func<byte, ScreenEdge, byte?> neighbor)
 {
     private readonly Dictionary<byte, byte> _rooms = [];
@@ -31,12 +31,12 @@ public sealed class DungeonUnlocks(Func<byte, ScreenEdge, byte?> neighbor)
     }
 }
 
-/// <summary>Shared native push gate and door controller for small-key doors in one room visit.</summary>
-public sealed class SmallKeyDoors
+/// <summary>Shared native push gate and door controller for small and boss key doors in one room visit.</summary>
+public sealed class DungeonKeyDoors
 {
-    private sealed class Door(RoomTileState tiles, SmallKeyDoorPlacement placement)
+    private sealed class Door(RoomTileState tiles, DungeonKeyDoorPlacement placement)
     {
-        public SmallKeyDoorPlacement Placement { get; } = placement;
+        public DungeonKeyDoorPlacement Placement { get; } = placement;
         public DungeonShutter Movement { get; } = new(tiles, placement.Tile, placement.Kind.Closed, placement.Kind.Open);
     }
 
@@ -45,15 +45,21 @@ public sealed class SmallKeyDoors
     private readonly byte _room, _dungeon;
     private readonly DungeonUnlocks _unlocks;
     private readonly DungeonKeys _keys;
+    private readonly Func<byte, bool>? _hasBossKey;
     private Door? _pushed, _keyEffect;
     private int _keyAge;
+    private byte _hintsShown;
     private const byte InitialPressure = 20;
     public byte Pressure { get; private set; } = InitialPressure;
+    internal ushort? HintRequested { get; private set; }
+    public bool HasBossDoor => _doors.Any(door => door.Placement.Kind.NeedsBossKey);
+    public bool BossDoorPassable => _doors.Any(door => door.Placement.Kind.NeedsBossKey &&
+        door.Movement.ShowingOpen && _tiles.Collisions[door.Placement.Tile] == 0);
 
-    public SmallKeyDoors(RoomTileState tiles, byte room, byte dungeon, IEnumerable<SmallKeyDoorPlacement> placements,
-        DungeonUnlocks unlocks, DungeonKeys keys)
+    public DungeonKeyDoors(RoomTileState tiles, byte room, byte dungeon, IEnumerable<DungeonKeyDoorPlacement> placements,
+        DungeonUnlocks unlocks, DungeonKeys keys, Func<byte, bool>? hasBossKey = null)
     {
-        (_tiles, _room, _dungeon, _unlocks, _keys) = (tiles, room, dungeon, unlocks, keys);
+        (_tiles, _room, _dungeon, _unlocks, _keys, _hasBossKey) = (tiles, room, dungeon, unlocks, keys, hasBossKey);
         _doors = placements.Select(placement => new Door(tiles, placement)).ToArray();
         foreach (var door in _doors)
             if (unlocks.IsOpen(room, door.Placement.Kind.Edge))
@@ -63,8 +69,8 @@ public sealed class SmallKeyDoors
     public IEnumerable<(byte Tile, byte Metatile)> OpenTiles
         => _doors.Where(door => door.Movement.ShowingOpen).Select(door => (door.Placement.Tile, door.Placement.Kind.Open));
 
-    public (WalkingPosition Position, int Height)? KeySprite
-        => _keyEffect is { } door && _keyAge < 28 ? (door.Placement.Center, _keyAge < 8 ? -4 : -8) : null;
+    public (WalkingPosition Position, int Height, bool Boss)? KeySprite
+        => _keyEffect is { } door && _keyAge < 28 ? (door.Placement.Center, _keyAge < 8 ? -4 : -8, door.Placement.Kind.NeedsBossKey) : null;
 
     public byte MetatileAt(byte tile)
     {
@@ -77,6 +83,7 @@ public sealed class SmallKeyDoors
     /// <summary>After movement: advance existing door controllers and test the previous push latch.</summary>
     public void Tick(WalkingPosition before, WalkingPosition after, byte angle, byte facing, byte walls, bool reservedFree)
     {
+        HintRequested = null;
         var effect = _keyEffect;
         if (effect is not null && ++_keyAge == 28)
             _keyEffect = null;
@@ -88,13 +95,25 @@ public sealed class SmallKeyDoors
             Pressure = (byte)(Pressure - 2);
             if (Pressure == 0)
             {
-                if (_keys.TrySpend(_dungeon) && reservedFree && !controllerBusy)
+                var hasKey = current.Placement.Kind.NeedsBossKey
+                    ? _hasBossKey?.Invoke(_dungeon) == true
+                    : _keys.TrySpend(_dungeon);
+                if (hasKey && reservedFree && !controllerBusy)
                 {
                     _unlocks.Unlock(_room, current.Placement.Kind.Edge);
                     current.Movement.StartOpen(delay: 1);
                     started = current;
                     _keyEffect = current;
                     _keyAge = 0;
+                }
+                if (!hasKey)
+                {
+                    var hint = current.Placement.Kind.NeedsBossKey ? 1 : 0;
+                    if ((_hintsShown & (1 << hint)) == 0)
+                    {
+                        _hintsShown |= (byte)(1 << hint);
+                        HintRequested = (ushort)(0x5100 + hint);
+                    }
                 }
                 Pressure = InitialPressure;
             }

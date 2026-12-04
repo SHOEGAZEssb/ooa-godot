@@ -67,15 +67,15 @@ public sealed class RoomEntryCatalog
                     yield return new BlockPushRule(y * layout.Stride + x, tile.Allowed, tile.Floor, tile.Settled);
     }
 
-    /// <summary>Discover ordinary small-key doors by their native layout metatiles.</summary>
-    public IEnumerable<SmallKeyDoorPlacement> SmallKeyDoorsIn(RoomLayout layout)
+    /// <summary>Discover locked dungeon doors by their native layout metatiles.</summary>
+    public IEnumerable<DungeonKeyDoorPlacement> KeyDoorsIn(RoomLayout layout)
     {
         if (!layout.IsLarge)
             yield break;
         for (var y = 0; y < layout.Height; y++)
             for (var x = 0; x < layout.Width; x++)
                 if (_keyDoorTiles.TryGetValue(layout.TileAt(x, y), out var tile))
-                    yield return new SmallKeyDoorPlacement(checked((byte)(y * layout.Stride + x)), tile);
+                    yield return new DungeonKeyDoorPlacement(checked((byte)(y * layout.Stride + x)), tile);
     }
 
     public ScriptedEncounter? EncounterIn(byte group, byte room)
@@ -276,7 +276,7 @@ public sealed class RoomEntryCatalog
         foreach (var door in _keyDoorTiles.Values.Concat(_entryShutterTiles.Values).OrderBy(door => door.Closed))
         {
             writer.Write(door.Closed);
-            writer.Write((byte)((byte)door.Edge | (door.OpensOnEntry ? 0x80 : 0)));
+            writer.Write((byte)((byte)door.Edge | (door.OpensOnEntry ? 0x80 : 0) | (door.NeedsBossKey ? 0x40 : 0)));
             writer.Write(door.Open);
         }
         writer.Write((byte)0); // legacy puzzle rows; OROB and ORSC now supply the stair binding
@@ -423,16 +423,16 @@ public sealed class RoomEntryCatalog
                 throw new InvalidDataException("Invalid chest row.");
         }
         var keyDoorCount = source.ReadByte();
-        if (keyDoorCount is < 0 or > 8)
-            throw new InvalidDataException("Invalid small-key door table count.");
+        if (keyDoorCount is < 0 or > 12)
+            throw new InvalidDataException("Invalid dungeon key-door table count.");
         var keyDoorTiles = new DungeonDoorTile[keyDoorCount];
         var doorTypes = new HashSet<byte>();
         for (var index = 0; index < keyDoorCount; index++)
         {
             var values = reader.ReadBytes(3);
-            if (values.Length != 3 || (values[1] & 0x7c) != 0 || !doorTypes.Add(values[0]))
-                throw new InvalidDataException("Invalid small-key door record.");
-            keyDoorTiles[index] = new DungeonDoorTile(values[0], (ScreenEdge)(values[1] & 3), values[2], (values[1] & 0x80) != 0);
+            if (values.Length != 3 || (values[1] & 0x3c) != 0 || (values[1] & 0xc0) == 0xc0 || !doorTypes.Add(values[0]))
+                throw new InvalidDataException("Invalid dungeon key-door record.");
+            keyDoorTiles[index] = new DungeonDoorTile(values[0], (ScreenEdge)(values[1] & 3), values[2], (values[1] & 0x80) != 0, (values[1] & 0x40) != 0);
         }
         var legacyPuzzleCount = reader.ReadByte();
         for (var index = 0; index < legacyPuzzleCount; index++)

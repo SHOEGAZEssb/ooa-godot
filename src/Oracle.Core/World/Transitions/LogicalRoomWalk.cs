@@ -101,7 +101,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     public TreasureChest? Chest { get; private set; }
     public GroundTreasure? RoomTreasure { get; private set; }
     public int HeartPieces { get; private set; }
-    public SmallKeyDoors? KeyDoors { get; private set; }
+    public DungeonKeyDoors? KeyDoors { get; private set; }
     public EnemyGateShutters? EnemyGates { get; private set; }
     public TriggerShutters? TriggerGates { get; private set; }
     public RoomFloorSwitches? FloorSwitches { get; private set; }
@@ -193,7 +193,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             _doorMemory.Add(room.DungeonIndex, memory);
         }
         return DungeonDoorVisit.Prepare(tiles, room.Address.Index, room.DungeonIndex, setup, memory,
-            DungeonItems.Keys, travel, landing);
+            DungeonItems.Keys, travel, landing, DungeonItems.HasBossKey);
     }
 
     /// <summary>Admit ordinary floor blocks without replacing Link's movement or pit state.</summary>
@@ -389,7 +389,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         _previousButtons = held;
         ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
             SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true ||
-            NpcText is not null || DungeonTitleBox is not null || !InSideView && Pit?.ControlsLocked == true;
+            NpcText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         var frame = _frame++;
         _tiles.TickDebris();
@@ -455,7 +455,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
 
-        if (TickDungeonTitle(pressed, frame))
+        if (TickKeyDoorHint(pressed, frame) || TickDungeonTitle(pressed, frame))
             return;
         if (_transition is null && !DoorwayActive && TickBreakableSwitch(pressed, frame))
         {
@@ -829,6 +829,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             LargeScrollFrame = null;
         }
         Room = destination;
+        KeyDoorHint = null;
         EnterNpcs();
         _loot.Reset();
         BindDoors(staged ?? PrepareDoors(destination, new RoomTileState(destination.Collision), null, Position));
@@ -959,7 +960,11 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         => Position = RoomGroundMotion.AdvanceBlocks(_floorBlocks, before, Position, DPad.None, 0xff, Facing, AdjacentWalls);
 
     private void TickKeyDoors(WalkingPosition before, byte angle)
-        => KeyDoors?.Tick(before, Position, angle, (byte)Facing, AdjacentWalls, reservedFree: _floorBlocks?.SlotFree != false);
+    {
+        KeyDoors?.Tick(before, Position, angle, (byte)Facing, AdjacentWalls, reservedFree: _floorBlocks?.SlotFree != false);
+        if (KeyDoors?.HintRequested is ushort text)
+            OpenKeyDoorHint(text);
+    }
 
     private void MoveOnGround(RoomGroundMotion.Sample? surface, DPad buttons)
     {
