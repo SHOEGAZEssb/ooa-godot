@@ -9,7 +9,7 @@ public sealed record LogicalRoomGround(LayoutAddress Address, TilesetFields Tile
     public byte DungeonIndex { get; init; } = 0xff;
 }
 
-/// <summary>Ordinary ground movement and same-tileset scrolls between admitted rooms.</summary>
+/// <summary>Ordinary ground movement and room scrolls between admitted rooms.</summary>
 public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges, WarpCatalog warps,
     Func<LayoutAddress, LogicalRoomGround?> admit, LogicalRoomGround initial, WalkingPosition start)
 {
@@ -429,7 +429,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
 
-        _npcVisit.Tick();
+        _npcVisit.Tick(Position);
         if (EncounterText is not null)
         {
             ControlsLocked = true;
@@ -582,6 +582,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
                 CompleteEdgeDeparture();
             return;
         }
+
+        if (TickApproachCue(ref buttons, pressed, frame))
+            return;
 
         var protectedAtStart = Vitality.Invulnerability != 0;
         Vitality.BeginTick(applyQueuedDamage: !ControlsLocked);
@@ -1129,7 +1132,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var target = Room.Large ? DungeonNeighbor(direction)
             : Room.Outdoors ? edges.Neighbor(Room.Address, direction, (byte)(Position.X >> 8), warps) : null;
         if (target is not { } address || admit(address) is not { } proposed || proposed.Large != Room.Large ||
-            proposed.Outdoors != Room.Outdoors || proposed.Tileset != Room.Tileset || proposed.DungeonIndex != Room.DungeonIndex)
+            proposed.Outdoors != Room.Outdoors || proposed.DungeonIndex != Room.DungeonIndex ||
+            !Room.Outdoors && proposed.Tileset != Room.Tileset)
             return;
 
         var landing = Room.Large

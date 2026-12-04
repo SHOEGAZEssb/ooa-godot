@@ -39,8 +39,10 @@ controller B backs out of the supported menus. On the name grid, Enter
 moves to OK. Press A or B to dismiss the opening dialogue when it stops.
 New-file names and message speed persist in separate clean-room slots;
 in-game progress and copy, erase, secrets and Game Link are not implemented
-by this frontend. This flow stops being a fidelity claim after first control:
-later gameplay remains limited to the engine mechanics documented below.
+by this frontend. From the first playable room, Ages supports the northward
+call for help and the scripted crossing afterward; Seasons supports entering
+the camp east of the start and talking to the four troupe members. The later
+story scenes and the save menu they unlock are not implemented.
 
 Generate these local packs alongside the room importer output using a Gambatte
 libretro core built for RGB565 (tested with revision
@@ -54,8 +56,10 @@ for game in ages seasons; do
   for stage in startup file_menu prologue; do
     python3 "tools/capture_${stage}.py" "$game" "/path/to/$game.gbc" --gambatte /path/to/gambatte_libretro.so --assets "$assets"
   done
+  python3 tools/capture_opening_story.py "$game" "/path/to/$game.gbc" "$assets"
+  python3 tools/trace_opening_routes.py "$game" "/path/to/$game.gbc" --gambatte /path/to/gambatte_libretro.so
 done
-dotnet run -c Release --project tests/Oracle.Checks -- "$assets" --startup-attract --file-selection --prologue
+dotnet run -c Release --project tests/Oracle.Checks -- "$assets" --startup-attract --file-selection --prologue --opening-story
 godot --path src/Oracle.Godot -- --game=ages
 godot --path src/Oracle.Godot -- --game=seasons
 ```

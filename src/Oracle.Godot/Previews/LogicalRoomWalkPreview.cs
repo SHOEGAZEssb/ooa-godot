@@ -105,6 +105,9 @@ public partial class LogicalRoomWalkPreview : Node2D
     internal void EnableImportedIce(IceMotion motion) => _walk.EnableIceMotion(motion);
     internal bool HasStoryFlag(byte flag) => _walk.HasStoryFlag(flag);
     internal void SeedRoomFlags(LayoutAddress room, byte flags) => _walk.SeedRoomFlags(room, flags);
+    internal void EnableApproachCues(IEnumerable<RoomApproachCue> cues, Func<ushort, NativeTextbox?> textFactory)
+        => _walk.EnableApproachCues(cues, textFactory);
+
     internal void EnableImportedVerticalWarps(RoomEntryCatalog rooms)
         => _walk.EnableVerticalWarpWalks(address => rooms.EdgeWarpsIn(address.Group, address.Index));
 
@@ -195,13 +198,15 @@ public partial class LogicalRoomWalkPreview : Node2D
         => _walk.EnableTileSequences(room => rooms.TileSequenceIn(room.Group, room.Index), _roomRandom);
 
     internal void EnableNpcTalk(RoomEntryCatalog rooms, IReadOnlySet<byte> storyFlags,
-        Func<NpcTalkPlacement, (NpcIdleArtwork? Idle, NativeTextbox Text)?> load)
+        Func<NpcTalkPlacement, (NpcIdleArtwork? Idle, NativeTextbox? Text)?> load, RoomNpcSpawnCatalog? spawns = null)
     {
         _walk.EnableNpcs(room => Admit(room).ToArray(), storyFlags.Contains);
 
         IEnumerable<NpcDialogue> Admit(LogicalRoomGround room)
         {
-            foreach (var placement in rooms.NpcTalkIn(room.Address.Group, room.Address.Index))
+            var ordinary = rooms.NpcTalkIn(room.Address.Group, room.Address.Index);
+            var conditional = spawns?.In(room.Address, _walk.RoomFlagsAt(room.Address)) ?? [];
+            foreach (var placement in ordinary.Concat(conditional))
             {
                 if (placement.RequiredStoryFlag != 0 && !storyFlags.Contains(placement.RequiredStoryFlag) && !_walk.HasStoryFlag(placement.RequiredStoryFlag) ||
                     load(placement) is not { } assets)
@@ -575,6 +580,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var signWasOpen = _walk.SignText is not null;
         var signAwaitedInput = _walk.SignText?.AwaitsInput == true;
         var npcTextWasOpen = _walk.NpcText is not null;
+        var approachTextWasOpen = _walk.ApproachText is not null;
         var wasEnteringSideView = _walk.EnteringSideView;
         var lavaPhase = _walk.LavaPhase;
         var priorPit = _walk.Pit?.Phase;
@@ -782,6 +788,10 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_SWORD_HIT {_game} {room}");
         if (_walk.Enemies?.EnemyCount is int after && count is int before && after < before && room == _walk.Room.Address)
             GD.Print($"LOGICAL_ROOM_ENEMY_DEFEATED {_game} {room} count={after}");
+        if (!approachTextWasOpen && _walk.ApproachText is not null)
+            GD.Print($"LOGICAL_ROOM_APPROACH_TEXT_OPEN {_game} {_walk.Room.Address}");
+        if (approachTextWasOpen && _walk.ApproachText is null)
+            GD.Print($"LOGICAL_ROOM_APPROACH_TEXT_CLOSED {_game} {_walk.Room.Address}");
         if (!npcTextWasOpen && _walk.NpcText is not null)
             GD.Print($"LOGICAL_ROOM_NPC_TEXT {_game} {_walk.Room.Address} opened");
         if (npcTextWasOpen && _walk.NpcText is null)
@@ -1122,7 +1132,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_walk.Chest is { DisplayPosition: { } held } chest &&
             _treasureArt.GetValueOrDefault(chest.Placement.Graphics) is { } art)
             DrawClipped(art, new Vector2(held.X >> 8, held.Y >> 8) - camera - art.GetSize() / 2);
-        if (!DrawGashaChoice(_camera, DrawClipped) && (_walk.DungeonTitleBox ?? _walk.GashaText ?? _walk.OwlText ?? _walk.SignText ?? _walk.KeyDoorHint ?? _walk.SwitchText ?? _activeEncounterText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
+        if (!DrawGashaChoice(_camera, DrawClipped) && (_walk.DungeonTitleBox ?? _walk.GashaText ?? _walk.OwlText ?? _walk.SignText ?? _walk.KeyDoorHint ?? _walk.SwitchText ?? _activeEncounterText ?? _walk.ApproachText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
         {
             if (!_itemTextImages.TryGetValue((text, index), out var texture))
             {
@@ -1132,7 +1142,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             }
             // The original chooses the opposite portion of the screen
             // from Link, then aligns the textbox to the background grid.
-            if (text == _walk.NpcText || text == _walk.DungeonTitleBox)
+            if (text == _walk.NpcText || text == _walk.ApproachText || text == _walk.DungeonTitleBox)
                 DrawClipped(texture, new Vector2(text.Left, text.Top));
             else
             {

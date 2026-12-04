@@ -39,6 +39,11 @@ public partial class LogicalRoomWalkPreview
             return false;
         if (Input.IsActionJustPressed(MapAction))
         {
+            if (!OpeningMenusAvailable)
+            {
+                GD.Print($"ORACLE_PLAY_MENU_LOCKED {_game} {_walk.Room.Address} DungeonMap");
+                return false;
+            }
             if (_map is not null)
             {
                 _map = null;

@@ -34,7 +34,7 @@ internal sealed class LogicalRoomAssets(Game game, LayoutPack layouts, RoomTiles
                 patch = source is null ? null : RoomVramPatch.Read(source, game, room, variant);
                 _vramPatches.Add(room, patch);
             }
-            if (patch is not null && _storyFlags(patch.InactiveAfterStoryFlag))
+            if (patch is not null && !patch.IsActive(_roomFlags(room), _storyFlags))
                 patch = null;
         }
         var request = (room, sideView, layoutSwap, active, patch is not null);

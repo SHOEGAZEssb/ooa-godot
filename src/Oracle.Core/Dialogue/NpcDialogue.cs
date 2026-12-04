@@ -39,24 +39,18 @@ internal static class AButtonReach
 }
 
 /// <summary>Ordinary talk admission and the existing modal textbox.</summary>
-public sealed class NpcDialogue(NpcTalkPlacement placement, NativeTextbox box)
+public sealed class NpcDialogue(NpcTalkPlacement placement, NativeTextbox? box)
 {
     public NpcTalkPlacement Placement { get; } = placement;
-    public NativeTextbox Box { get; } = box;
+    public NativeTextbox? Box { get; } = box;
     public byte? MapAdvice { get; private set; }
+    public byte Cues { get; private set; }
     private SceneScript? _conversation;
 
     public bool TryOpen(byte group, byte room, bool canTalk, WalkingPosition position, byte facing, bool aPressed)
     {
-        if (_conversation is not null && !Box.IsOpen)
-        {
-            _conversation.CloseText();
-            _conversation.Tick(SceneSignal.None, position);
-            if (!_conversation.Complete)
-                throw new InvalidDataException("A single-line NPC script must end after its text.");
-            _conversation = null;
-        }
-        if (Box.IsOpen || group != Placement.Group || room != Placement.Room || !canTalk ||
+        CompleteConversation(position);
+        if (Box is not { IsOpen: false } text || group != Placement.Group || room != Placement.Room || !canTalk ||
             !aPressed || !Placement.CanTalkFrom(position, facing))
             return false;
         if (Placement.Script is { } program)
@@ -66,14 +60,33 @@ public sealed class NpcDialogue(NpcTalkPlacement placement, NativeTextbox box)
             if (_conversation.Text != Placement.Text)
                 throw new InvalidDataException("The NPC script did not open its imported text.");
         }
-        Box.Open();
+        text.Open();
         return true;
+    }
+
+    internal void CompleteConversation(WalkingPosition position)
+    {
+        if (_conversation is null || Box?.IsOpen != false)
+            return;
+        _conversation.CloseText();
+        _conversation.Tick(SceneSignal.None, position);
+        if (!_conversation.Complete)
+            throw new InvalidDataException("A single-line NPC script must end after its text.");
+        _conversation = null;
     }
 
     private void PublishEffect(SceneEffect effect, byte value)
     {
-        if (effect != SceneEffect.SetPresentMapAdvice)
-            throw new InvalidDataException("This NPC dialogue does not support the requested script effect.");
-        MapAdvice = value;
+        switch (effect)
+        {
+            case SceneEffect.SetPresentMapAdvice:
+                MapAdvice = value;
+                break;
+            case SceneEffect.PublishCue:
+                Cues |= value;
+                break;
+            default:
+                throw new InvalidDataException("This NPC dialogue does not support the requested script effect.");
+        }
     }
 }

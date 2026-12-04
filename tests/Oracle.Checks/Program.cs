@@ -2,9 +2,9 @@ using Oracle.Core;
 using System.Security.Cryptography;
 
 var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
-if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs" or "--temple-enemy" or "--link-swing" or "--maku-crossing" or "--maku-path" or "--maku-bracelet" or "--maku-road" or "--maku-rupee" or "--maku-push" or "--stalfos" or "--random-stalfos" or "--logical-chest" or "--logical-doorway" or "--logical-dungeon-scroll" or "--logical-key-door" or "--fixed-keese" or "--room-objects" or "--chest-catalog" or "--warp-catalog" or "--dungeon-scripts" or "--room-admission" or "--tileset-atlas" or "--bulk-atlas" or "--logical-scroll" or "--logical-contact" or "--moldorm" or "--breakable-switches" or "--dungeon-treasure" or "--boss-key-doors" or "--dungeon-spinners" or "--ember-torches" or "--torch-rewards" or "--ranged-ember" or "--bracelet-pots" or "--shovel" or "--oracle-bomb" or "--cracked-passages" or "--flippers" or "--roc-feather" or "--pegasus" or "--running-jump" or "--boomerang" or "--heart-pieces" or "--crystal-switches" or "--minecarts" or "--rail-doors" or "--equipment-menu" or "--lava-fall" or "--shop-purchase" or "--ground-octoroks" or "--wooden-shield" or "--ember-tree" or "--room-signs" or "--owl-hints" or "--dungeon-map" or "--overworld-map" or "--gale-travel" or "--ice-movement" or "--conveyors" or "--blade-traps" or "--floor-spikes" or "--cracked-floor" or "--spiked-beetles" or "--pols-voice" or "--pols-room-clear" or "--gasha-chests" or "--gasha-planting" or "--startup-attract" or "--file-selection" or "--prologue")))
+if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs" or "--temple-enemy" or "--link-swing" or "--maku-crossing" or "--maku-path" or "--maku-bracelet" or "--maku-road" or "--maku-rupee" or "--maku-push" or "--stalfos" or "--random-stalfos" or "--logical-chest" or "--logical-doorway" or "--logical-dungeon-scroll" or "--logical-key-door" or "--fixed-keese" or "--room-objects" or "--chest-catalog" or "--warp-catalog" or "--dungeon-scripts" or "--room-admission" or "--tileset-atlas" or "--bulk-atlas" or "--logical-scroll" or "--logical-contact" or "--moldorm" or "--breakable-switches" or "--dungeon-treasure" or "--boss-key-doors" or "--dungeon-spinners" or "--ember-torches" or "--torch-rewards" or "--ranged-ember" or "--bracelet-pots" or "--shovel" or "--oracle-bomb" or "--cracked-passages" or "--flippers" or "--roc-feather" or "--pegasus" or "--running-jump" or "--boomerang" or "--heart-pieces" or "--crystal-switches" or "--minecarts" or "--rail-doors" or "--equipment-menu" or "--lava-fall" or "--shop-purchase" or "--ground-octoroks" or "--wooden-shield" or "--ember-tree" or "--room-signs" or "--owl-hints" or "--dungeon-map" or "--overworld-map" or "--gale-travel" or "--ice-movement" or "--conveyors" or "--blade-traps" or "--floor-spikes" or "--cracked-floor" or "--spiked-beetles" or "--pols-voice" or "--pols-room-clear" or "--gasha-chests" or "--gasha-planting" or "--startup-attract" or "--file-selection" or "--prologue" or "--opening-story")))
 {
-    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs] [--temple-enemy] [--link-swing] [--maku-crossing] [--maku-path] [--maku-bracelet] [--maku-road] [--maku-rupee] [--maku-push] [--stalfos] [--random-stalfos] [--logical-chest] [--logical-doorway] [--logical-dungeon-scroll] [--logical-key-door] [--fixed-keese] [--room-objects] [--chest-catalog] [--warp-catalog] [--dungeon-scripts] [--room-admission] [--tileset-atlas] [--bulk-atlas] [--logical-scroll] [--logical-contact] [--moldorm] [--breakable-switches] [--dungeon-treasure] [--boss-key-doors] [--dungeon-spinners] [--ember-torches] [--torch-rewards] [--ranged-ember] [--bracelet-pots] [--shovel] [--oracle-bomb] [--cracked-passages] [--flippers] [--roc-feather] [--pegasus] [--running-jump] [--boomerang] [--heart-pieces] [--crystal-switches] [--minecarts] [--rail-doors] [--equipment-menu] [--lava-fall] [--shop-purchase] [--ground-octoroks] [--wooden-shield] [--ember-tree] [--room-signs] [--owl-hints] [--dungeon-map] [--overworld-map] [--gale-travel] [--ice-movement] [--conveyors] [--blade-traps] [--floor-spikes] [--cracked-floor] [--spiked-beetles] [--pols-voice] [--pols-room-clear] [--gasha-chests] [--gasha-planting] [--startup-attract] [--file-selection] [--prologue]");
+    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs] [--temple-enemy] [--link-swing] [--maku-crossing] [--maku-path] [--maku-bracelet] [--maku-road] [--maku-rupee] [--maku-push] [--stalfos] [--random-stalfos] [--logical-chest] [--logical-doorway] [--logical-dungeon-scroll] [--logical-key-door] [--fixed-keese] [--room-objects] [--chest-catalog] [--warp-catalog] [--dungeon-scripts] [--room-admission] [--tileset-atlas] [--bulk-atlas] [--logical-scroll] [--logical-contact] [--moldorm] [--breakable-switches] [--dungeon-treasure] [--boss-key-doors] [--dungeon-spinners] [--ember-torches] [--torch-rewards] [--ranged-ember] [--bracelet-pots] [--shovel] [--oracle-bomb] [--cracked-passages] [--flippers] [--roc-feather] [--pegasus] [--running-jump] [--boomerang] [--heart-pieces] [--crystal-switches] [--minecarts] [--rail-doors] [--equipment-menu] [--lava-fall] [--shop-purchase] [--ground-octoroks] [--wooden-shield] [--ember-tree] [--room-signs] [--owl-hints] [--dungeon-map] [--overworld-map] [--gale-travel] [--ice-movement] [--conveyors] [--blade-traps] [--floor-spikes] [--cracked-floor] [--spiked-beetles] [--pols-voice] [--pols-room-clear] [--gasha-chests] [--gasha-planting] [--startup-attract] [--file-selection] [--prologue] [--opening-story]");
     return 2;
 }
 
@@ -228,6 +228,8 @@ if (flags.Contains("--shovel"))
 if (flags.Contains("--bracelet-pots"))
     checks.Add(("Power Bracelet pot lift and drop match both ROMs", () => BraceletPotChecks.Verify(args[0])));
 
+if (flags.Contains("--opening-story"))
+    checks.Add(("Native opening approach cues, outdoor transitions and troupe conversation match", () => OpeningStoryChecks.Verify(args[0])));
 if (flags.Contains("--prologue"))
     checks.Add(("Native new-file prologues and first playable landings match both ROMs", () => PrologueChecks.Verify(args[0])));
 if (flags.Contains("--file-selection"))
@@ -747,7 +749,7 @@ if (flags.Contains("--maku-crossing"))
         var npc = RoomEntryCatalog.Read(entryPack, Game.Ages).NpcTalkIn(0, MakuWalk.TreeRoom).Single();
         var dialogue = new NpcDialogue(npc, NativeTextbox.Read(pack, expectedIndex: (byte)npc.Text));
         using var pixels = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        for (var index = 0; index < dialogue.Box.ImageCount; index++)
+        for (var index = 0; index < dialogue.Box!.ImageCount; index++)
             pixels.AppendData(dialogue.Box.RenderRgb(index));
         Equal("60c40119416a5bd78921b2e6afb316bc9979ccfe6d3e814fa4cdeb65e948c1f2",
             Convert.ToHexString(pixels.GetHashAndReset()).ToLowerInvariant());
@@ -760,7 +762,7 @@ if (flags.Contains("--maku-crossing"))
             using var writer = new BinaryWriter(trace);
             for (var tick = 0; tick < 428; tick++)
             {
-                Equal(true, dialogue.Box.IsOpen);
+                Equal(true, dialogue.Box!.IsOpen);
                 var index = dialogue.Box.ImageIndex!.Value;
                 var gate = tick == 426 ? 2 : tick is 183 or 387 ? 1 : 0;
                 Equal(gate != 0, dialogue.Box.AwaitsInput);
@@ -783,7 +785,7 @@ if (flags.Contains("--maku-crossing"))
                 }
                 dialogue.Box.Tick(aOrBPressed: gate == 1, otherPressed: gate == 2);
             }
-            Equal(false, dialogue.Box.IsOpen);
+            Equal(false, dialogue.Box!.IsOpen);
             Equal<byte?>((byte)3, dialogue.MapAdvice);
             CheckTrace(trace, "00fd816a37cccf310cbf0dab834cd8783e2c3ca95526248d05aa52673046141c");
         }

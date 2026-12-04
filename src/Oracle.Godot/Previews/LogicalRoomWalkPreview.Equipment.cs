@@ -38,6 +38,11 @@ public partial class LogicalRoomWalkPreview
             return false;
         if (Input.IsActionJustPressed(EquipmentAction))
         {
+            if (!OpeningMenusAvailable)
+            {
+                GD.Print($"ORACLE_PLAY_MENU_LOCKED {_game} {_walk.Room.Address} Equipment");
+                return false;
+            }
             if (menu.IsOpen)
             {
                 menu.Close();

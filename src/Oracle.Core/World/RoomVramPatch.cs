@@ -8,21 +8,28 @@ public sealed class RoomVramPatch
     private readonly Region[] _regions;
     private readonly (byte Cell, byte Collision)[] _collisions;
 
-    private RoomVramPatch(byte clearFlag, Region[] regions, (byte, byte)[] collisions)
-        => (InactiveAfterStoryFlag, _regions, _collisions) = (clearFlag, regions, collisions);
+    private RoomVramPatch(byte clearFlag, bool roomFlag, Region[] regions, (byte, byte)[] collisions)
+        => (InactiveAfterStoryFlag, _roomFlag, _regions, _collisions) = (clearFlag, roomFlag, regions, collisions);
 
+    private readonly bool _roomFlag;
     public byte InactiveAfterStoryFlag { get; }
+
+    public bool IsActive(byte roomFlags, Func<byte, bool> storyFlags) =>
+        _roomFlag ? (roomFlags & InactiveAfterStoryFlag) == 0 : !storyFlags(InactiveAfterStoryFlag);
 
     public static RoomVramPatch Read(Stream source, Game game, LayoutAddress room, byte variant)
     {
         using (source)
         using (var header = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true))
         {
-            if (!header.ReadBytes(4).AsSpan().SequenceEqual("ORVP"u8) || header.ReadByte() != 1 ||
-                header.ReadByte() != (byte)game || header.ReadByte() != room.Group ||
+            if (!header.ReadBytes(4).AsSpan().SequenceEqual("ORVP"u8))
+                throw new InvalidDataException("Invalid conditional room VRAM patch.");
+            var version = header.ReadByte();
+            if (version is not (1 or 2) || header.ReadByte() != (byte)game || header.ReadByte() != room.Group ||
                 header.ReadByte() != room.Index || header.ReadByte() != variant)
                 throw new InvalidDataException("Invalid conditional room VRAM patch.");
             var flag = header.ReadByte();
+            var roomFlag = version == 2 && header.ReadBoolean();
             var rectangles = new (byte X, byte Y, byte Width, byte Height)[header.ReadByte()];
             var collisions = new (byte Cell, byte Collision)[header.ReadByte()];
             for (var i = 0; i < rectangles.Length; i++)
@@ -53,7 +60,7 @@ public sealed class RoomVramPatch
             }
             if (compressed.ReadByte() != -1)
                 throw new InvalidDataException("Unexpected bytes after the room VRAM patch.");
-            return new(flag, regions, collisions);
+            return new(flag, roomFlag, regions, collisions);
         }
     }
 

@@ -5,19 +5,23 @@ internal sealed class RoomNpcVisit
 {
     private NpcDialogue? _talk;
     internal IReadOnlyList<NpcDialogue> Npcs { get; private set; } = [];
-    internal NativeTextbox? Text => _talk?.Box.IsOpen == true ? _talk.Box : null;
+    internal NativeTextbox? Text => _talk?.Box?.IsOpen == true ? _talk.Box : null;
     internal int Age { get; private set; }
 
     internal void Enter(LayoutAddress address, IEnumerable<NpcDialogue>? npcs, Func<byte, bool>? hasFlag)
     {
-        if (_talk?.Box.IsOpen == true)
+        if (_talk?.Box?.IsOpen == true)
             throw new InvalidOperationException("Cannot replace the room during ordinary dialogue.");
         _talk = null;
         Age = 0;
         Npcs = npcs?.Where(npc => npc.Placement.IsPresent(address, hasFlag)).ToArray() ?? [];
     }
 
-    internal void Tick() => Age++;
+    internal void Tick(WalkingPosition position)
+    {
+        Age++;
+        _talk?.CompleteConversation(position);
+    }
 
     internal bool TryTalk(LayoutAddress address, WalkingPosition position, byte facing, bool pressed)
     {

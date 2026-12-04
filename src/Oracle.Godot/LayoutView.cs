@@ -1128,6 +1128,13 @@ public partial class LayoutView : Node2D
                         if (shieldFixture)
                             play.EquipFixtureWoodenShield();
                         assets.BindProgress(play.RoomFlagsAt, flag => storyFlags.Contains(flag) || play.HasStoryFlag(flag));
+                        using var approachPack = TryOpenPack(gameName, "orac");
+                        if (approachPack is not null)
+                            play.EnableApproachCues(RoomApproachCue.Read(approachPack, _game), text =>
+                            {
+                                using var box = TryOpenPack($"{gameName}-text-{text:x4}", "ordg");
+                                return box is null ? null : NativeTextbox.Read(box, (byte)text);
+                            });
                         using var tileRulePack = TryOpenPack(gameName, "orbk");
                         var tileRules = tileRulePack is null ? null : BreakableTiles.Read(tileRulePack, _game);
                         using var stoneArt = _game == Game.Ages ? TryOpenPack("ages-bracelet-stone", "orbl") : null;
@@ -1414,6 +1421,8 @@ public partial class LayoutView : Node2D
                             });
                             play.EnableImportedVerticalWarps(entries);
                             play.EnableTileSequences(entries);
+                            using var npcSpawnPack = TryOpenPack(gameName, "orns");
+                            var npcSpawns = npcSpawnPack is null ? null : RoomNpcSpawnCatalog.Read(npcSpawnPack, _game);
                             play.EnableNpcTalk(entries, storyFlags, placement =>
                             {
                                 var resource = $"{gameName}-npc-{placement.ArtworkKey}";
@@ -1422,10 +1431,10 @@ public partial class LayoutView : Node2D
                                 if (sharedAdultTree && new LayoutAddress(placement.Group, placement.Room) == _logicalAddress.Value)
                                     return adultTreeState == 4 && npcText is not null
                                         ? (null, NativeTextbox.Read(npcText, (byte)placement.Text)) : null;
-                                return npcArt is not null && npcText is not null
-                                    ? (NpcIdleArtwork.Read(npcArt, placement), NativeTextbox.Read(npcText, (byte)placement.Text))
+                                return npcArt is not null && (npcText is not null || placement.Text == 0)
+                                    ? (NpcIdleArtwork.Read(npcArt, placement), npcText is null ? null : NativeTextbox.Read(npcText, (byte)placement.Text))
                                     : null;
-                            });
+                            }, npcSpawns);
                             if (roomObjects is not null)
                             {
                                 using var blockPack = TryOpenPack($"{gameName}-floor-parts", "orba");
