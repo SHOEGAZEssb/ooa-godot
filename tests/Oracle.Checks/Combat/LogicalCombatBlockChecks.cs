@@ -21,7 +21,7 @@ internal static class LogicalCombatBlockChecks
         var objects = RoomObjectCatalog.Read(objectPack, game);
         var records = objects.Select(address.Group, address.Index).ToArray();
         var trigger = objects.InitialFloorBlockTrigger(address, layout);
-        var shutters = EnemyShutterRules.Read(doorPack).In(address, records).ToArray();
+        var shutters = DungeonShutterRules.Read(doorPack).In(address, records).ToArray();
         var blocks = entries.FloorBlocksIn(layout).ToArray();
         Require(trigger is { Placement.Tile: 0x7a, Placement.ReleaseThreshold: 1, AfterShutters: true } &&
             shutters.Length == 2 && blocks.Any(block => block.Source == 0x7a && (block.Allowed & DPad.Up) != 0),

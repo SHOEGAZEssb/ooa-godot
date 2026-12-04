@@ -21,7 +21,7 @@ internal static class EnemyShutterChecks
 
         using var rulesPack = Open("ages.ores");
         using var objectPack = Open("ages.orob");
-        var rules = EnemyShutterRules.Read(rulesPack);
+        var rules = DungeonShutterRules.Read(rulesPack);
         var objects = RoomObjectCatalog.Read(objectPack, Game.Ages);
         var address = new LayoutAddress(4, room.Layout.Index);
         var records = objects.Select(address.Group, address.Index).ToArray();

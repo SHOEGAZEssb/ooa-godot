@@ -79,7 +79,7 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     internal void EnableDungeonFloors(DungeonLayoutCatalog floors) => _walk.EnableDungeonFloors(floors);
 
-    internal void EnableDungeonDoors(RoomEntryCatalog rooms, EnemyShutterRules? enemyDoors = null,
+    internal void EnableDungeonDoors(RoomEntryCatalog rooms, DungeonShutterRules? enemyDoors = null,
         RoomObjectCatalog? objects = null, byte mode = 0)
     {
         _walk.EnableDungeonDoors(room =>
@@ -89,7 +89,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             var records = objects?.Select(room.Address.Group, room.Address.Index, mode).ToArray() ?? [];
             return new(rooms.SmallKeyDoorsIn(visual.Layout).ToArray(), rooms.EntryShuttersIn(visual.Layout).ToArray(),
                 enemyDoors?.In(room.Address, records).ToArray(),
-                EnemyCountIsPartial: records.Any(actor => actor is { Kind: RoomObjectKind.PositionedInteraction, Id: 0x13 }));
+                EnemyCountIsPartial: records.Any(actor => actor is { Kind: RoomObjectKind.PositionedInteraction, Id: 0x13 }),
+                TriggerGates: enemyDoors?.TriggerGatesIn(room.Address, records).ToArray());
         });
     }
 
@@ -301,6 +302,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var revealWasVisible = _walk.PersistentRevealVisible;
         var chestWasVisible = _walk.RoomScriptChestVisible;
         var gatesWereOpen = _walk.EnemyGates?.AllPassable == true;
+        var triggerGatesWereOpen = _walk.TriggerGates?.AllPassable == true;
         var latched = _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true;
         var alreadyScrolling = incoming is not null;
         var alive = _walk.Enemies?.Keese?.Actors.Count(actor => actor.Health > 0);
@@ -336,6 +338,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_SCRIPT_CHEST_VISIBLE {_game} {room}");
         if (_walk.FloorTriggerTarget == FloorBlockTriggerTarget.EnemyShutter && !gatesWereOpen && _walk.EnemyGates?.AllPassable == true)
             GD.Print($"LOGICAL_ROOM_BLOCK_GATE_OPEN {_game} {room}");
+        if (room == _walk.Room.Address && !triggerGatesWereOpen && _walk.TriggerGates?.AllPassable == true)
+            GD.Print($"LOGICAL_ROOM_TRIGGER_GATES_OPEN {_game} {room}");
         if (block is null && _walk.MovingBlock is { } sliding)
             GD.Print($"LOGICAL_ROOM_BLOCK_MOVING {_game} {room} tile={sliding.Source:x2}");
         if (block is not null && _walk.MovingBlock is null && room == _walk.Room.Address)
@@ -564,11 +568,13 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
             : _walk.SideViewReward?.Text.IsOpen == true ? $"Z / X: continue • Rupees: {_walk.Rupees}"
             : _walk.InSideView ? $"Arrow keys / D-pad • Side-view ladders • Rupees: {_walk.Rupees}"
+            : _walk.TriggerGates?.AllPassable == true ? "Pressure switch pressed • Shutters open"
             : _walk.FloorTriggerTarget == FloorBlockTriggerTarget.RoomScript
                 ? (_walk.PersistentRevealVisible ? "Stairs revealed" : "Push the block to reveal the stairs")
             : _walk.FloorTriggerTarget == FloorBlockTriggerTarget.EnemyShutter
                 ? (_walk.EnemyGates?.AllPassable == true ? "Shutter open"
                     : _walk.Enemies?.EnemyCount is > 0 ? "Defeat the enemies before pushing the block" : "Push the block to open the shutter")
+            : _walk.TriggerGates is not null ? "Find the pressure switch"
             : _walk.Chest is not null ? "Arrow keys / D-pad · Z: open chest"
             : _walk.KeyDoors is not null ? $"Arrow keys / D-pad • Small keys: {_walk.DungeonItems.Keys.Count(current.Dungeon)}"
             : _walk.Enemies?.EnemyCount is > 0 ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/12" : "Arrow keys / D-pad • movement preview";

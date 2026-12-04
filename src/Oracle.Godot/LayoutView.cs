@@ -321,6 +321,7 @@ public partial class LayoutView : Node2D
                 byte[]? stairTile = null;
                 IEnumerable<byte[]>? revealPuffArt = null;
                 Func<byte, RoomTileState, RoomRewardScripts?>? triggerRewards = null;
+                Func<byte, TriggerShutterPlacement[]>? triggerGates = null;
                 IReadOnlyDictionary<byte, byte[]>? shutterTiles = null;
                 var floorBlocks = new Dictionary<byte, (RoomTerrain, BlockPushRule[])>();
                 KeeseArtwork? keese = null;
@@ -466,8 +467,10 @@ public partial class LayoutView : Node2D
                     AddDungeon(eastOfStalfos.Layout.Index, eastOfStalfos);
                     using var doorTemplateBytes = TryOpenPack(gameName, "ores");
                     using var doorObjectBytes = OpenPack(gameName, "orob");
-                    var doorTemplates = doorTemplateBytes is null ? null : EnemyShutterRules.Read(doorTemplateBytes);
+                    var doorTemplates = doorTemplateBytes is null ? null : DungeonShutterRules.Read(doorTemplateBytes);
                     pastObjects = RoomObjectCatalog.Read(doorObjectBytes, _game);
+                    if (doorTemplates is not null)
+                        triggerGates = index => doorTemplates.TriggerGatesIn(new(4, index), pastObjects.Select(4, index)).ToArray();
                     using var triggerScriptBytes = OpenPack(gameName, "orsc");
                     using var triggerTilesetBytes = OpenPack(gameName, "orat");
                     var triggerScripts = DungeonScriptCatalog.Read(triggerScriptBytes, _game);
@@ -658,7 +661,7 @@ public partial class LayoutView : Node2D
                     encounter: catalog.EncounterIn, archerContact: archer?.Body, encounterStoryState: playableRescue ? (byte)1 : null,
                     initialStoryFlags: !playableRescue && !continuousRescue && roomNpc is { Placement.RequiredStoryFlag: not 0 } savedNpc
                         ? [savedNpc.Placement.RequiredStoryFlag] : null,
-                    stairScripts: pastRoad ? LoadStairScripts(gameName) : null);
+                    stairScripts: pastRoad ? LoadStairScripts(gameName) : null, triggerGates: triggerGates);
                 if (playableRescue)
                     walk.StartAtTileArrival(catalog.TileWarpsIn(4, 7)
                         .Single(warp => warp.DestinationGroup == 1 && warp.DestinationRoom == MakuWalk.TreeRoom));
@@ -857,7 +860,7 @@ public partial class LayoutView : Node2D
                                 ? AgesActors(KeeseArtwork.Read(keese)) : SeasonsActors(FixedKeeseCapture.Read(keese));
                             using var enemyDoors = _game == Game.Ages ? TryOpenPack(gameName, "ores") : null;
                             if (enemyDoors is not null)
-                                play.EnableDungeonDoors(entries, EnemyShutterRules.Read(enemyDoors), roomObjects, mode);
+                                play.EnableDungeonDoors(entries, DungeonShutterRules.Read(enemyDoors), roomObjects, mode);
                             play.EnableImportedActors(roomObjects, ActorMotion.Read(motion, _game), poses, body, mode,
                                 dungeonScripts!, surfaces is null ? null : EnemySpawnSurfaces.Read(surfaces, _game),
                                 stalfosArtwork,

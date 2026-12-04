@@ -363,12 +363,7 @@ public sealed class RoomEntryCatalog
             var button = puzzle.Switch;
             writer.Write(new byte[] { stairs.Room, stairs.Block, stairs.Stair, stairs.RevealedTile, stairs.PuffWait,
                 button.Tile, button.Bit, button.PressedTile, button.RadiusY, button.RadiusX });
-            writer.Write(checked((byte)puzzle.Shutters.Length));
-            foreach (var gate in puzzle.Shutters)
-            {
-                var door = gate.Door;
-                writer.Write(new byte[] { door.Tile, (byte)door.Edge, door.Closed, door.Open, door.RadiusY, door.RadiusX, gate.TriggerBit });
-            }
+            writer.Write((byte)0); // legacy trigger-shutter rows; OROB and ORES supply them
         }
         writer.Write(checked((byte)_positionedEnemies.Length));
         foreach (var actor in _positionedEnemies)
@@ -581,16 +576,10 @@ public sealed class RoomEntryCatalog
             if (values.Length != 10 || shuttersCount is < 0 or > 4 || values[1] >= 176 || values[2] >= 176 ||
                 values[5] >= 176 || values[6] > 7 || values[4] == 0 || values[8] == 0 || values[9] == 0)
                 throw new InvalidDataException("Invalid stair puzzle.");
-            var triggerShutters = new TriggerShutterPlacement[shuttersCount];
-            for (var j = 0; j < triggerShutters.Length; j++)
-            {
-                var door = reader.ReadBytes(7);
-                if (door.Length != 7 || door[0] >= 176 || door[1] > 3 || door[4] == 0 || door[5] == 0 || door[6] > 7)
-                    throw new InvalidDataException("Invalid trigger shutter.");
-                triggerShutters[j] = new(new(values[0], door[0], (ScreenEdge)door[1], door[2], door[3], door[4], door[5]), door[6]);
-            }
+            if (reader.ReadBytes(shuttersCount * 7).Length != shuttersCount * 7)
+                throw new InvalidDataException("Truncated legacy trigger shutter rows.");
             stairPuzzles[index] = new(new(values[0], values[1], values[2], values[3], values[4]),
-                new(values[5], values[6], values[7], values[8], values[9]), triggerShutters);
+                new(values[5], values[6], values[7], values[8], values[9]));
         }
         var positionedCount = source.ReadByte();
         if (positionedCount < 0)

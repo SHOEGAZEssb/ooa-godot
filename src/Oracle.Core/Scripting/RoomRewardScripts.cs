@@ -20,7 +20,8 @@ public sealed class RoomRewardScripts
         RoomTileState tiles, MetatileProperties metatiles, byte dungeon)
         : this(catalog.Admit(objects, dungeon), tiles, metatiles.CollisionFor)
     {
-        if (_actors.Any(actor => actor.ReadsRoomTriggers))
+        if (_actors.Any(actor => actor.ReadsRoomTriggers) || objects.Any(record => record is
+            { Kind: RoomObjectKind.PositionedInteraction, Id: 0x1e, Subtype: >= 4 and <= 7 }))
             _buttons = PressureSwitch.AdmitLatching(tiles, objects);
     }
 

@@ -23,6 +23,8 @@ public sealed class TriggerShutters
         _gates = placements.Select(placement => new Gate(placement, tiles)).ToArray();
     }
 
+    public bool AllPassable => _gates.Length != 0 && _gates.All(gate => gate.Movement.Passable);
+
     public IEnumerable<(byte Tile, byte Metatile)> ChangedTiles
         => _gates.Where(gate => _tiles.ChangedTiles.ContainsKey(gate.Placement.Door.Tile))
             .Select(gate => (gate.Placement.Door.Tile, MetatileAt(gate.Placement.Door.Tile)));

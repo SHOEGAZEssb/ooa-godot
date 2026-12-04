@@ -15,7 +15,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
 {
     private sealed record Transition(ScreenEdge Direction, LogicalRoomGround Destination, WalkingPosition Start,
         DoorVisit? Doors);
-    private sealed record DoorVisit(RoomTileState Tiles, SmallKeyDoors? Keys, EnemyGateShutters? Gates, bool PartialCount);
+    private sealed record DoorVisit(RoomTileState Tiles, SmallKeyDoors? Keys, EnemyGateShutters? Gates,
+        TriggerShutters? TriggerGates, bool PartialCount);
     private bool _partialEnemyCount;
     private WalkingPosition _checkpoint = start;
     private sealed record SideEntry(LogicalRoomGround Source, LogicalRoomGround Destination, SideViewStairLink Link);
@@ -86,6 +87,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public int HeartPieces { get; private set; }
     public SmallKeyDoors? KeyDoors { get; private set; }
     public EnemyGateShutters? EnemyGates { get; private set; }
+    public TriggerShutters? TriggerGates { get; private set; }
     public byte CollectedRoomFlags => _openedChests.Contains(Room.Address) ? (byte)0x20 : (byte)0;
     public byte RoomFlags => RoomFlagsAt(Room.Address);
     public byte RoomFlagsAt(LayoutAddress address) => (byte)(_roomFlags.GetValueOrDefault(address) |
@@ -132,12 +134,13 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     }
 
     private void BindDoors(DoorVisit visit)
-        => (_tiles, KeyDoors, EnemyGates, _partialEnemyCount) = (visit.Tiles, visit.Keys, visit.Gates, visit.PartialCount);
+        => (_tiles, KeyDoors, EnemyGates, TriggerGates, _partialEnemyCount) =
+            (visit.Tiles, visit.Keys, visit.Gates, visit.TriggerGates, visit.PartialCount);
 
     private DoorVisit PrepareDoors(LogicalRoomGround room, RoomTileState tiles, ScreenEdge? travel, WalkingPosition landing)
     {
         if (room.Outdoors || !room.Large || room.DungeonIndex == 0xff || _doorSetup?.Invoke(room) is not { } setup)
-            return new(tiles, null, null, false);
+            return new(tiles, null, null, null, false);
 
         SmallKeyDoors? doors = null;
         if (setup.KeyDoors.Count != 0)
@@ -154,7 +157,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             EntryShutterPlacement.OpenOnArrival(tiles, setup.EntryShutters, incoming, landing);
         var gates = setup.EnemyGates is { Count: > 0 } placements
             ? new EnemyGateShutters(tiles, placements, travel, landing) : null;
-        return new(tiles, doors, gates, setup.EnemyCountIsPartial);
+        var triggers = setup.TriggerGates is { Count: > 0 } triggerPlacements ? new TriggerShutters(tiles, triggerPlacements) : null;
+        return new(tiles, doors, gates, triggers, setup.EnemyCountIsPartial);
     }
 
     /// <summary>Admit ordinary floor blocks without replacing Link's movement or pit state.</summary>
@@ -545,7 +549,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             _floorTrigger = null;
             _hasNativeFloorTrigger = false;
             _partialEnemyCount = false;
-            (Enemies, KeyDoors, EnemyGates, Chest, RoomTreasure) = (null, null, null, null, null);
+            (Enemies, KeyDoors, EnemyGates, TriggerGates, Chest, RoomTreasure) = (null, null, null, null, null, null);
         }
         else if (_sideVisit.Tick(buttons, confirm, directionPressed, _frame) is { } landing)
         {
@@ -645,12 +649,10 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         {
             // Unknown producers still keep the native gate closed; never treat an incomplete count as cleared.
             var count = RoomEnemyCount ?? 1;
-            if (gates.Tick(Position, _checkpoint, count) is { } checkpoint && checkpoint != _checkpoint)
-            {
-                _checkpoint = checkpoint;
-                Pit?.RememberEntrance(checkpoint);
-            }
+            UpdateCheckpoint(gates.Tick(Position, _checkpoint, count));
         }
+        if (TriggerGates is { } triggerGates)
+            UpdateCheckpoint(triggerGates.Tick(Position, _checkpoint, _rewards?.ActiveTriggers ?? 0));
         if (_floorTrigger is { AfterShutters: true } lateTrigger)
             lateTrigger.Tick(Enemies?.EnemyCount);
         Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle);
@@ -666,6 +668,15 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         if (Sword.Active && _swordArtwork is { } artwork)
             Enemies?.TrySword(artwork.BladeAt(Position, Facing, Sword.Phase), Position, _enemyBody);
         Enemies?.TryContact(_enemyBody, Vitality, Position);
+    }
+
+    private void UpdateCheckpoint(WalkingPosition? next)
+    {
+        if (next is { } checkpoint && checkpoint != _checkpoint)
+        {
+            _checkpoint = checkpoint;
+            Pit?.RememberEntrance(checkpoint);
+        }
     }
 
     private void StoreRoomFlags(byte flags)

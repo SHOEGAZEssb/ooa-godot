@@ -6,7 +6,7 @@ public readonly record struct BlockStairRule(byte Room, byte Block, byte Stair, 
     internal WalkingPosition Center => new((ushort)(((Stair & 15) * 16 + 8) << 8), (ushort)(((Stair >> 4) * 16 + 8) << 8));
 }
 
-public sealed record StairPuzzleSetup(BlockStairRule Stairs, PressureSwitchPlacement Switch, TriggerShutterPlacement[] Shutters);
+public sealed record StairPuzzleSetup(BlockStairRule Stairs, PressureSwitchPlacement Switch);
 
 /// <summary>Adapt a legacy floor host to the shared interpreter and the native pseudo-enemy trigger.</summary>
 public sealed class BlockStairReveal

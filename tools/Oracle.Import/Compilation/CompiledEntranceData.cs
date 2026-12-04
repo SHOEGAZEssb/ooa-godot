@@ -360,21 +360,10 @@ internal static class CompiledEntranceData
             if (!westObjects.SequenceEqual(new byte[] { 0xf2, 0x1e, 4, 7, 0, 0x1e, 5, 0x5e, 0, 0x20, 3, 0x18, 0xa8,
                     0x13, 1, 0x28, 0xa8, 0x20, 1, 0x18, 0xa8, 0xf8, 9, 0, 0x14, 0xf3, 0x68, 0x40, 0xff }))
                 throw new InvalidDataException("Ages: unexpected stair puzzle records.");
-            var stairShutters = new TriggerShutterPlacement[2];
-            for (var index = 0; index < stairShutters.Length; index++)
-            {
-                var angle = (ScreenEdge)(westObjects[2 + 4 * index] - 4);
-                var shutterTiles = rom.AsSpan(0x20828 + (int)angle * 2, 2);
-                var script = rom.AsSpan(0x306b9 + index * 7, 5);
-                if (script[0] != 0x8d || script[3] != 0x89)
-                    throw new InvalidDataException("Ages: unexpected trigger shutter script.");
-                stairShutters[index] = new(new(9, westObjects[3 + 4 * index], angle, shutterTiles[1], shutterTiles[0], script[1], script[2]),
-                    westObjects[4 + 4 * index]);
-            }
             var westStairs = new StairPuzzleSetup(
                 new(9, (byte)((westObjects[15] & 0xf0) | (westObjects[16] >> 4)),
                     (byte)((westObjects[19] & 0xf0) | (westObjects[20] >> 4)), stairScript[10], 15),
-                new(westObjects[24], (byte)(westObjects[23] & 7), 0x0d, NativeButtonRadius, NativeButtonRadius), stairShutters);
+                new(westObjects[24], (byte)(westObjects[23] & 7), 0x0d, NativeButtonRadius, NativeButtonRadius));
             return new RoomEntryCatalog(game, [],
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),

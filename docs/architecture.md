@@ -459,6 +459,11 @@ door graphics are separate.
 
 ### Revealing the staircase from the real west entrance
 
+Both room runtimes resolve trigger-controlled shutter placements from
+OROB interaction $1e subtypes $04–$07 and apply the shared direction
+rules imported in ORES v2. Gates observe the previous floor-part trigger
+byte, including when a room has no reward script.
+
 The west chamber imports the block detector, stairs, button, and both
 directional trigger shutters. The entry shutter's ordinary controller
 waits until Link has cleared its proximity, updates his checkpoint at

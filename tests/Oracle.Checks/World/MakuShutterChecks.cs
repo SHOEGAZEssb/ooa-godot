@@ -30,7 +30,7 @@ internal static class MakuShutterChecks
         using var actorPack = Open("ages.orfl");
         const Game game = Game.Ages;
         var objects = RoomObjectCatalog.Read(nativeObjects, game);
-        var doors = EnemyShutterRules.Read(nativeDoorRules);
+        var doors = DungeonShutterRules.Read(nativeDoorRules);
         var layout = LayoutPack.Read(layouts, game).Get(entry.Layout);
         var address = new LayoutAddress(4, entry.Layout.Index);
         var records = objects.Select(address.Group, address.Index).ToArray();

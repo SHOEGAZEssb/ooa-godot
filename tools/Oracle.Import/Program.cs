@@ -21,7 +21,7 @@ try
         var tilesets = CompiledRoomTilesets.Import(rom, game);
         var dungeonLayouts = CompiledDungeonLayouts.Import(rom, game);
         return (game, Entrance: CompiledEntranceData.Import(rom, game, warps, tilesets, dungeonLayouts), Warps: warps, MapEdges: CompiledMapTransitions.Import(rom, game), Tilesets: tilesets, DungeonLayouts: dungeonLayouts, WarpSurfaces: CompiledWarpSurfaces.Import(rom, game), Scripts: CompiledDungeonScripts.Import(rom, game), Objects: CompiledRoomObjects.Import(rom, game),
-            Surfaces: CompiledEnemySpawnSurfaces.Import(rom, game), EnemyDoors: game == Game.Ages ? CompiledEnemyShutterRules.ImportAges(rom) : null, Rupees: game == Game.Ages ? new CompiledTreasureData(rom, game).ReadAgesRupees() : null, Walking: CompiledWalkingData.Import(rom, game), Actors: CompiledWalkingData.ImportActorMotion(rom, game));
+            Surfaces: CompiledEnemySpawnSurfaces.Import(rom, game), EnemyDoors: game == Game.Ages ? CompiledDungeonShutterRules.ImportAges(rom) : null, Rupees: game == Game.Ages ? new CompiledTreasureData(rom, game).ReadAgesRupees() : null, Walking: CompiledWalkingData.Import(rom, game), Actors: CompiledWalkingData.ImportActorMotion(rom, game));
     }).ToArray();
     Directory.CreateDirectory(destination);
     foreach (var pack in packs)
