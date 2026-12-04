@@ -54,32 +54,55 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
     internal int EnemyCount => actors.Count(actor => actor.Counted && actor.Darknut?.CountsAsEnemy != false && actor.Moblin?.Defeat.CountsAsEnemy != false && actor.Archer?.Defeat.CountsAsEnemy != false && actor.Tektite?.Defeat.CountsAsEnemy != false);
 
     internal static FixedEnemyVisit? Admit(LayoutAddress address, IEnumerable<RoomObjectRecord> records, DarknutMotion? motion,
-        RoomCollision collision, OracleRandom random, byte defeated, bool redArtwork, Func<int, byte>? metatileAt, ActorMotion actorMotion, SwordMoblinResources? moblin, BodyContact? archerBody, TektiteResources? tektite)
+        RoomCollision collision, OracleRandom random, byte defeated, bool redArtwork, Func<int, byte>? metatileAt,
+        ActorMotion actorMotion, SwordMoblinResources? moblin, BodyContact? archerBody, TektiteResources? tektite,
+        SwordMoblinResources? redMoblin, ScreenEdge? incoming, Func<byte, bool>? tileAllowed)
     {
-        var sources = records.Where(actor => actor.Kind is RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or
+        var rows = records.ToArray();
+        var sources = rows.Where(actor => actor.Kind is RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or
             RoomObjectKind.ParameterizedEnemy or RoomObjectKind.ItemDrop)
             .Select(Normalize).ToArray();
-        if (sources.Length is 0 or > 7 || sources.Any(actor => actor.Kind != RoomObjectKind.FixedEnemy ||
-                !Supported(actor)) || sources.Any(actor => actor.Id is 0x20 or 0x4a) && sources.Any(actor => actor.Id is not (0x20 or 0x4a)) ||
-            sources.Any(actor => actor.Id == 0x30) && sources.Any(actor => actor.Id != 0x30))
+        var hasRandom = sources.Any(actor => actor.Kind == RoomObjectKind.RandomEnemy);
+        if (sources.Length == 0 || sources.Any(actor => !Supported(actor)) ||
+            hasRandom && rows.Any(actor => actor.Kind is RoomObjectKind.TilePart or RoomObjectKind.ParameterizedPart) ||
+            sources.Sum(actor => actor.Kind == RoomObjectKind.RandomEnemy ? actor.Flags >> 5 : 1) > 7 ||
+            sources.Any(actor => actor.Id == 0x20) && sources.Any(actor => actor.Id is not (0x20 or 0x4a)) ||
+            sources.Any(actor => actor.Id == 0x30) && sources.Any(actor => actor.Id is not (0x30 or 0x4a)) ||
+            sources.Any(actor => actor.Id == 0x4a) && sources.Any(actor => actor.Id is not (0x20 or 0x30 or 0x4a)))
             return null;
 
+        var placement = hasRandom ? new RandomEnemyPlacement(random) : null;
         var actors = new List<Actor>(sources.Length);
-        for (var index = 0; index < sources.Length; index++)
+        var ordinal = 0;
+        foreach (var source in sources)
         {
-            var source = sources[index];
-            var slot = (byte)(index + 1);
-            if ((defeated & (1 << slot)) != 0)
+            if (source.Kind == RoomObjectKind.RandomEnemy)
+            {
+                var rule = new RandomEnemyRule(address.Index, source.Flags, source.Id, source.Subtype);
+                var spawns = placement!.PlaceGroupWithSlots(rule, incoming!.Value, address.Group >= 4, tileAllowed, defeated, ordinal);
+                var expected = Enumerable.Range(ordinal + 1, rule.Count).Count(index => (defeated & (1 << index)) == 0);
+                if (spawns.Length != expected)
+                    return null; // No partial or falsely cleared encounter when a native placement cannot be reproduced.
+                foreach (var (position, slot) in spawns)
+                    actors.Add(new(null, null, true, Tektite: new(position, source.Subtype, tektite!, actorMotion, slot)));
+                ordinal += rule.Count;
                 continue;
+            }
+
+            var fixedSlot = (byte)++ordinal;
+            if ((defeated & (1 << fixedSlot)) != 0)
+                continue;
+            placement?.RememberPosition((byte)((source.Y & 0xf0) | (source.X >> 4)));
             var counted = (source.Flags & 2) == 0;
-            var position = new WalkingPosition((ushort)(source.X << 8), (ushort)(source.Y << 8));
+            var at = new WalkingPosition((ushort)(source.X << 8), (ushort)(source.Y << 8));
             actors.Add(source.Id switch
             {
-                0x59 => new(null, new(source.Subtype, position, slot), counted),
-                0x48 => new(new(motion!, collision, position, random, source.Subtype, slot), null, counted),
-                0x4a => new(null, null, counted, new(position, source.Subtype, moblin!, actorMotion, random, slot)),
-                0x30 => new(null, null, counted, Tektite: new(position, source.Subtype, tektite!, actorMotion, slot)),
-                _ => new(null, null, counted, Archer: new(source.FixedEnemyIn(address.Index), actorMotion, slot)),
+                0x59 => new(null, new(source.Subtype, at, fixedSlot), counted),
+                0x48 => new(new(motion!, collision, at, random, source.Subtype, fixedSlot), null, counted),
+                0x4a => new(null, null, counted, new(at, source.Subtype, (source.Subtype == 0 ? redMoblin : moblin)!,
+                    actorMotion, random, fixedSlot)),
+                0x30 => new(null, null, counted, Tektite: new(at, source.Subtype, tektite!, actorMotion, fixedSlot)),
+                _ => new(null, null, counted, Archer: new(source.FixedEnemyIn(address.Index), actorMotion, fixedSlot)),
             });
         }
 
@@ -87,15 +110,21 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
         visit.BindPartSlots(visit._parts);
         return visit;
 
-        bool Supported(RoomObjectRecord actor) => actor.Id switch
+        bool Supported(RoomObjectRecord actor)
         {
-            0x59 => actor.Flags is 0 or 2 && actor.Subtype <= 0x0f,
-            0x48 => actor.Flags == 0 && motion is not null && (actor.Subtype == 1 || actor.Subtype == 0 && redArtwork),
-            0x20 => actor.Flags == 0 && actor.Subtype == 0 && actorMotion.Game == Game.Ages && archerBody is not null,
-            0x30 => actor.Flags == 0 && actor.Subtype <= 1 && actorMotion.Game == Game.Ages && tektite is not null,
-            0x4a => actor.Flags == 0 && moblin is not null && actor.Subtype == 1,
-            _ => false,
-        };
+            if (actor.Kind == RoomObjectKind.RandomEnemy)
+                return actor is { Id: 0x30, Subtype: <= 1 } && actor.Flags >> 5 != 0 && (actor.Flags & 0x1f) == 0 &&
+                    actorMotion.Game == Game.Ages && incoming is not null && tileAllowed is not null && tektite is not null;
+            return actor.Kind == RoomObjectKind.FixedEnemy && actor.Id switch
+            {
+                0x59 => actor.Flags is 0 or 2 && actor.Subtype <= 0x0f,
+                0x48 => actor.Flags == 0 && motion is not null && (actor.Subtype == 1 || actor.Subtype == 0 && redArtwork),
+                0x20 => actor.Flags == 0 && actor.Subtype == 0 && actorMotion.Game == Game.Ages && archerBody is not null,
+                0x30 => actor.Flags == 0 && actor.Subtype <= 1 && actorMotion.Game == Game.Ages && tektite is not null,
+                0x4a => actor.Flags == 0 && (actor.Subtype == 1 && moblin is not null || actor.Subtype == 0 && redMoblin is not null),
+                _ => false,
+            };
+        }
     }
 
     // Ages op $fa creates the same fixed $59 actor but never increments the enemy count.

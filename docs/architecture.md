@@ -659,8 +659,13 @@ verify two cooldown profiles, both leap sizes, wall reflection,
 landing, and shared room RNG across 1,920 updates. Native close
 contact hits at height minus seven and misses at minus eight. A
 grounded level-one tap in `$0031` verifies recoil, smoke, and the
-delayed count; a high leap is outside the sword's reach. Random
-Tektite placement and other hazard or item reactions remain separate.
+delayed count; a high leap is outside the sword's reach. The same
+room scheduler admits fixed red Sword Masked Moblins and random
+Tektites in original object order in Ages `$0040`, `$0042` and
+`$0060`. It reserves fixed positions before rolling random spawns
+and keeps the defeat ordinals even when actors are skipped. Four
+native traces cover three approach directions and a masked revisit.
+Other hazard or item reactions and unsupported placement modes remain separate.
 
 ## Ordinary and script-admitted archers
 

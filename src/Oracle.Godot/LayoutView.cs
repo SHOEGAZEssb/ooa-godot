@@ -891,6 +891,7 @@ public partial class LayoutView : Node2D
                             using var archerArt = _game == Game.Ages ? TryOpenPack("ages-masked-moblin", "ormb") : null;
                             using var arrowArt = _game == Game.Ages ? TryOpenPack("ages-enemy-arrows", "orar") : null;
                             using var swordMoblinArt = TryOpenPack($"{gameName}-sword-moblin", "orsm");
+                            using var redMoblinArt = _game == Game.Ages ? TryOpenPack("ages-sword-moblin-red", "orsm") : null;
                             using var tektiteArt = _game == Game.Ages ? TryOpenPack("ages-tektite", "ortk") : null;
                             play.EnableImportedActors(roomObjects, ActorMotion.Read(motion, _game), poses, body, mode,
                                 dungeonScripts!, surfaces is null ? null : EnemySpawnSurfaces.Read(surfaces, _game),
@@ -900,7 +901,8 @@ public partial class LayoutView : Node2D
                                 archerArt is not null && arrowArt is not null ? CardinalArcherCapture.Read(archerArt) : null,
                                 arrowArt is null ? null : EnemyArrowCapture.Read(arrowArt),
                                 swordMoblinArt is null ? null : SwordMoblinResources.Read(swordMoblinArt, _game),
-                                tektiteArt is null ? null : TektiteResources.Read(tektiteArt, _game));
+                                tektiteArt is null ? null : TektiteResources.Read(tektiteArt, _game),
+                                redMoblinArt is null ? null : SwordMoblinResources.Read(redMoblinArt, _game));
                             play.EnableItemDropRules(itemDrops);
                             using var rupeeCatalog = _game == Game.Ages ? TryOpenPack(gameName, "orur") : null;
                             if (rupeeCatalog is not null)

@@ -45,6 +45,30 @@ def load_fixed_enemies(native, game, artwork=False):
     return enemies
 
 
+def load_red_moblin_group(native):
+    native.run("getChestData")
+    for label, value in {
+        "wActiveGroup": 0, "wActiveRoom": 0x40, "wLoadedObjectGfxIndex": 3,
+        "wLoadedTilesetLayout": 0xff, "wLinkObjectIndex": 0xd0, "wcc05": 3,
+        "wScrollMode": 8, "wScreenTransitionDirection": 1,
+    }.items():
+        native.write(label, value)
+    for routine, arg in (
+        ("loadPaletteHeader", 0x0f), ("loadScreenMusicAndSetRoomPack", 0), ("loadTilesetData", 0),
+        ("loadTilesetGraphics", 0), ("loadTilesetAndRoomLayout", 0), ("loadRoomCollisions", 0),
+        ("generateVramTilesWithRoomChanges", 0), ("initializeRoomBoundaryAndLoadAnimations", 0), ("initializeRoom", 0),
+    ):
+        native.run(routine, argument=arg)
+    memory = native.memory
+    enemies = tuple(page for page in ENEMY_PAGES if memory[1, page + 0x80])
+    moblins = tuple((memory[1, page + 0x81], memory[1, page + 0x82],
+                     memory[1, page + 0x8b], memory[1, page + 0x8d]) for page in enemies
+                    if memory[1, page + 0x81] == 0x4a)
+    if moblins != ((0x4a, 0, 0x28, 0x48), (0x4a, 0, 0x38, 0x58)):
+        raise RuntimeError(f"Native red Sword Masked Moblin placement changed: {moblins}.")
+    return enemies
+
+
 def code_bytes(native, label, size):
     bank, address = native.labels[label]
     offset = bank * 0x4000 + (address & 0x3fff)
@@ -98,9 +122,9 @@ def image(native, x, y):
     return rgba
 
 
-def capture(game, rom):
+def capture(game, rom, red=False):
     with NativeLookup(game, rom, PINS[game]) as native:
-        enemies = load_fixed_enemies(native, game, artwork=True)
+        enemies = load_red_moblin_group(native) if red else load_fixed_enemies(native, game, artwork=True)
         memory = native.memory
         selected = next(page for page in enemies if memory[1, page + 0x81] == 0x4a)
         for page in enemies:
@@ -136,12 +160,16 @@ def main():
     parser.add_argument("game", choices=tuple(FIXTURES))
     parser.add_argument("rom", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--red", action="store_true", help="capture the red subtype in Ages")
     args = parser.parse_args()
+    if args.red and args.game != "ages":
+        parser.error("--red currently verifies the Ages red fixed group")
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
-    poses, hitbox, sword, tables = capture(args.game, args.rom)
+    poses, hitbox, sword, tables = capture(args.game, args.rom, args.red)
     args.output.mkdir(parents=True, exist_ok=True)
-    file = args.output / f"{args.game}-sword-moblin.orsm"
+    suffix = "-red" if args.red else ""
+    file = args.output / f"{args.game}-sword-moblin{suffix}.orsm"
     temp = file.with_suffix(".tmp")
     game_id = 1 if args.game == "ages" else 2
     temp.write_bytes(b"ORSM" + bytes((1, game_id)) + hitbox + bytes((sword,)) + tables + poses)

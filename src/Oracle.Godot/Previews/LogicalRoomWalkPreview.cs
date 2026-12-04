@@ -29,7 +29,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private OracleRandom _roomRandom = null!;
     private Texture2D[] _keesePoses = [];
     private Texture2D[] _stalfosPoses = [];
-    private Texture2D[] _swordMoblinPoses = [];
+    private readonly Dictionary<byte, Texture2D[]> _swordMoblinPoses = [];
     private readonly Dictionary<byte, Texture2D[,]> _darknutPoses = [];
     private Texture2D[] _gelPoses = [], _archerPoses = [], _arrowPoses = [];
     private Texture2D? _movingBlockArt;
@@ -146,7 +146,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DungeonScriptCatalog scripts, EnemySpawnSurfaces? surfaces, StalfosArtwork? stalfos, byte initialDefeatFixture = 0,
         GelArtwork? gels = null, ItemDropRules? itemDrops = null,
         DarknutCapture? darknut = null, byte[][]? redDarknut = null,
-        CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, SwordMoblinResources? swordMoblin = null, TektiteResources? tektite = null)
+        CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, SwordMoblinResources? swordMoblin = null, TektiteResources? tektite = null, SwordMoblinResources? redMoblin = null)
     {
         _keesePoses = poses.Select(pixels =>
         {
@@ -168,8 +168,13 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (arrows is not null)
             _arrowPoses = Enumerable.Range(0, 8).Select(pose => SpriteTexture(arrows.PosePixels(pose), EnemyArrowCapture.Size)).ToArray();
         if (swordMoblin is not null)
-            _swordMoblinPoses = Enumerable.Range(0, 8).Select(pose =>
-                SpriteTexture(swordMoblin.Pose(pose / 2, pose % 2), SwordMoblinResources.Size)).ToArray();
+            BindSwordMoblin(1, swordMoblin);
+        if (redMoblin is not null)
+            BindSwordMoblin(0, redMoblin);
+
+        void BindSwordMoblin(byte subtype, SwordMoblinResources art)
+            => _swordMoblinPoses[subtype] = Enumerable.Range(0, 8).Select(pose =>
+                SpriteTexture(art.Pose(pose / 2, pose % 2), SwordMoblinResources.Size)).ToArray();
         if (tektite is not null)
             _tektitePoses = Enumerable.Range(0, 4).Select(pose =>
                 SpriteTexture(tektite.Pose(pose / 2, (pose & 1) != 0), TektiteResources.Size)).ToArray();
@@ -206,7 +211,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                 motion, room.Collision, _roomRandom, incoming, defeated,
                 surfaces is null ? null : tile => surfaces.CanSpawn(visual.CollisionIndex,
                     visual.Layout, room.Collision, tile), stalfos?.Contact, itemDrops, darknut, hasRedDarknut: redDarknut is not null,
-                metatileAt: tile => _walk.ChangedTiles.TryGetValue(tile, out var changed) ? changed : visual.Layout.TileAt(tile & 15, tile >> 4), archerBody: archer?.Body, swordMoblin: swordMoblin, tektite: tektite);
+                metatileAt: tile => _walk.ChangedTiles.TryGetValue(tile, out var changed) ? changed : visual.Layout.TileAt(tile & 15, tile >> 4), archerBody: archer?.Body, swordMoblin: swordMoblin, tektite: tektite, redMoblin: redMoblin);
             if (enemies.TileDropProducers.Count > 0)
                 GD.Print($"LOGICAL_ROOM_DROP_PRODUCERS {_game} {room.Address} count={enemies.TileDropProducers.Count}");
             if (enemies.Archers.Count > 0)
@@ -649,9 +654,9 @@ public partial class LogicalRoomWalkPreview : Node2D
             foreach (var actor in swordRoom.SwordMoblins)
             {
                 var pixel = sourceOrigin + new Vector2(actor.Position.X >> 8, actor.Position.Y >> 8) - camera;
-                if (actor.Visible && _swordMoblinPoses.Length != 0)
+                if (actor.Visible && _swordMoblinPoses.TryGetValue(actor.Subtype, out var variants))
                 {
-                    var texture = _swordMoblinPoses[actor.Direction * 2 + actor.Frame];
+                    var texture = variants[actor.Direction * 2 + actor.Frame];
                     DrawClipped(texture, pixel - texture.GetSize() / 2);
                 }
                 else if (actor.Defeat.Frame is { } frame && _smokePoses is { } smoke)

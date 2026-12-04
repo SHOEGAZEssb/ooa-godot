@@ -149,6 +149,7 @@ if (flags.Contains("--room-objects"))
     checks.Add(("Ordinary Masked Moblin admission and arrows match the native room", () => OrdinaryArcherChecks.Verify(args[0])));
     checks.Add(("Native mixed Moblins share actor order, RNG and sword/arrow slots", () => MixedMoblinChecks.Verify(args[0])));
     checks.Add(("Native Tektites share original jump and animation timing", () => TektiteMotionChecks.Verify(args[0])));
+    checks.Add(("Native mixed fixed and random Tektite admissions share room order", () => MixedTektiteChecks.Verify(args[0])));
     checks.Add(("Enemy smoke becomes loot in the same native part slot", () => EnemyLootChecks.Verify(args[0])));
     checks.Add(("Arrows, smoke and loot share native part slot allocation", () => SharedPartSlotChecks.Verify(args[0])));
     checks.Add(("Native grass cuts roll hearts, Rupees, and misses at the original update", () => RandomTerrainDropChecks.Verify(args[0])));

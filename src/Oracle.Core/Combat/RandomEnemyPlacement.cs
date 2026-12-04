@@ -29,6 +29,9 @@ public sealed class RandomEnemyPlacement(OracleRandom random)
         return positions.ToArray();
     }
 
+    /// <summary>Reserve a tile already occupied by an earlier positioned object.</summary>
+    internal void RememberPosition(byte packedTile) => _occupied.Add(packedTile);
+
     public WalkingPosition? PlaceOnScroll(ScreenEdge fromTravel, bool large, Func<byte, bool>? tileAllowed = null)
     {
         var bounds = (large, fromTravel) switch

@@ -329,6 +329,16 @@ python3 tests/trace_tektites.py /path/to/ages.gbc
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0031 --play-room --room-actors --spawn-tile=36 --replay-tektite-leap
 ```
 
+For a room mixing fixed and random placement, Ages `$0042` places two
+red Sword Masked Moblins first, then rolls locations for two Tektites.
+The same native order works with the earlier room defeat bits set.
+
+```sh
+python3 tools/capture_sword_moblins.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle --red
+python3 tests/trace_mixed_tektites.py /path/to/ages.gbc
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0042 --play-room --room-actors --spawn-tile=65 --replay-tektite-leap
+```
+
 ### Test ordinary outdoor terrain cuts
 
 Generate the native debris art and run the shared room preview. The Ages

@@ -15,6 +15,7 @@ public sealed class SwordMoblin
     internal SwordMoblin(WalkingPosition position, byte subtype, SwordMoblinResources resources, ActorMotion motion,
         OracleRandom random, byte placementBit)
     {
+        Subtype = subtype;
         _resources = resources;
         _motion = motion;
         _gait = new(resources.Kinematics, random, position, 20 - 4 * subtype, turnMask: 3);
@@ -26,6 +27,8 @@ public sealed class SwordMoblin
     public WalkingPosition Position => _gait.Position;
     /// <summary>The native patrol, notice, or chase state.</summary>
     public int State => _gait.State;
+    /// <summary>The native Sword Masked Moblin color and chase-delay variant.</summary>
+    public byte Subtype { get; }
     /// <summary>The original cardinal animation direction.</summary>
     public int Direction => _gait.Direction;
     /// <summary>The current two-frame walk pose.</summary>
