@@ -426,6 +426,7 @@ python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/o
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-exit
 godot --path src/Oracle.Godot -- --game=ages --replay-maku-rescue-exit  # full rescue, held on the farewell
 python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --rescue-intro-only
+python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --masked-moblin
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-intro
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-intro-delayed
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-continuous
@@ -454,7 +455,8 @@ complete route against the ROM. After arriving in past Lynna Village,
 head back north through the opened gate. The Sprout then has her ordinary
 repeatable conversation. This state lasts for the session, not across launches.
 The shared encounter runner uses room data to publish the opening tile change,
-replace the scripted actors in order, and leave the observer in the room.
+replace the scripted actors in order, and leave the observer in the room. The
+room-keyed opening art pack is separate from the input traces used in checks.
 
 ### Play the Maku Road reward round trip
 

@@ -313,6 +313,7 @@ public partial class LayoutView : Node2D
                 EncounterAftermathCapture? aftermathReplay = null;
                 RoomDepartureCapture? departureReplay = null;
                 EncounterOpeningCapture? openingCapture = null;
+                EncounterOpeningArtwork? openingArt = null;
                 ContinuousRescueCapture? continuousReplay = null;
                 RoomRevisitCapture? revisitReplay = null;
                 EncounterObserverCapture? observerReplay = null;
@@ -418,15 +419,20 @@ public partial class LayoutView : Node2D
                         {
                             var opening = catalog.EncounterIn(1, MakuWalk.TreeRoom)?.Opening
                                 ?? throw new InvalidDataException("Missing rescue opening recipe.");
-                            using var openingBytes = OpenPack(delayedIntro ? "ages-rescue-opening-delayed" : "ages-rescue-opening", "orri");
-                            using var tauntBytes = OpenPack("ages-rescue-opening-taunt", "ordg");
-                            using var pleaBytes = OpenPack("ages-rescue-opening-plea", "ordg");
-                            using var challengeBytes = OpenPack("ages-rescue-opening-challenge", "ordg");
-                            openingCapture = EncounterOpeningCapture.Read(openingBytes);
+                            var encounterRoom = new LayoutAddress(1, MakuWalk.TreeRoom);
+                            using var openingArtBytes = OpenPack($"{gameName}-{EncounterOpeningArtwork.ResourceKey(encounterRoom)}", "oroa");
+                            openingArt = EncounterOpeningArtwork.Read(openingArtBytes, encounterRoom);
+                            if (rescueIntro)
+                            {
+                                using var openingBytes = OpenPack(delayedIntro ? "ages-rescue-opening-delayed" : "ages-rescue-opening", "orri");
+                                openingCapture = EncounterOpeningCapture.Read(openingBytes);
+                            }
                             battleText ??= new();
-                            battleText[opening.FirstLine] = NativeTextbox.Read(tauntBytes, (byte)opening.FirstLine);
-                            battleText[opening.SecondLine] = NativeTextbox.Read(pleaBytes, (byte)opening.SecondLine);
-                            battleText[opening.Challenge] = NativeTextbox.Read(challengeBytes, (byte)opening.Challenge);
+                            foreach (var line in opening.Program.TextIds.Distinct())
+                            {
+                                using var textBytes = OpenPack($"{gameName}-{EncounterOpeningArtwork.TextResourceKey(encounterRoom, line)}", "ordg");
+                                battleText[line] = NativeTextbox.Read(textBytes, (byte)line);
+                            }
                             if (continuousRescue)
                             {
                                 using var continuityBytes = OpenPack("ages-rescue-continuous", "orrc");
@@ -679,7 +685,7 @@ public partial class LayoutView : Node2D
                 var title = NativeTextbox.Read(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, shutterTiles, pressureArt, revealPuffArt, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch") || args.Contains("--replay-maku-gel-sword") || args.Contains("--replay-maku-gel-clear") || args.Contains("--replay-maku-pressure-chest") || args.Contains("--replay-maku-chest-key") || args.Contains("--replay-maku-chest-return") || args.Contains("--replay-maku-key-door") || args.Contains("--replay-maku-west-stairs") || args.Contains("--replay-maku-connected-rupees") || args.Contains("--replay-maku-north-switch") || args.Contains("--replay-maku-stalfos") || args.Contains("--replay-maku-stalfos-east") || args.Contains("--replay-maku-heart-piece") || args.Contains("--replay-maku-past-tree") || args.Contains("--replay-maku-saved-sprout") || args.Contains("--replay-maku-south-gate") || args.Contains("--replay-maku-masked-moblin") || args.Contains("--replay-maku-moblin-sword") || args.Contains("--replay-maku-arrows") || args.Contains("--replay-maku-arrow-deflect") || args.Contains("--replay-maku-rescue-battle") || showcaseGate || showcaseFarewell || args.Contains("--replay-maku-rescue-intro") || args.Contains("--replay-maku-rescue-continuous") || showcaseObserver || showcaseRevisit,
-                    chestText: chestText, chestArt: chestArt, chestReturn: chestReturn, keyDoor: keyDoor, westStairs: westStairs, stairTile: stairTile, rewardArt: rewardArt, connectedRupees: connectedRupees, northSwitch: northSwitch, stalfos: stalfos, stalfosEast: stalfosEast, heartReplay: heartReplay, heartArt: heartArt, heartText: heartText, treeReplay: treeReplay, roomNpc: roomNpc, npcArt: npcArt, npcReplay: npcReplay, tileReplay: tileReplay, archer: archer, arrows: arrows, arrowScenario: arrowScenario, battleReplay: rescueReplay, battleText: battleText, aftermathReplay: aftermathReplay, departureReplay: departureReplay, openingCapture: openingCapture, playableRescue: playableRescue, continuousReplay: continuousReplay, revisitReplay: revisitReplay, observerReplay: observerReplay, showcaseObserver: showcaseObserver, showcaseFarewell: showcaseFarewell, showcaseGate: showcaseGate);
+                    chestText: chestText, chestArt: chestArt, chestReturn: chestReturn, keyDoor: keyDoor, westStairs: westStairs, stairTile: stairTile, rewardArt: rewardArt, connectedRupees: connectedRupees, northSwitch: northSwitch, stalfos: stalfos, stalfosEast: stalfosEast, heartReplay: heartReplay, heartArt: heartArt, heartText: heartText, treeReplay: treeReplay, roomNpc: roomNpc, npcArt: npcArt, npcReplay: npcReplay, tileReplay: tileReplay, archer: archer, arrows: arrows, arrowScenario: arrowScenario, battleReplay: rescueReplay, battleText: battleText, aftermathReplay: aftermathReplay, departureReplay: departureReplay, openingCapture: openingCapture, openingArt: openingArt, playableRescue: playableRescue, continuousReplay: continuousReplay, revisitReplay: revisitReplay, observerReplay: observerReplay, showcaseObserver: showcaseObserver, showcaseFarewell: showcaseFarewell, showcaseGate: showcaseGate);
                 if (playableRescue || showcaseGelLoot)
                     probe.EnableGroundDrops(ReadGroundDropArt(gameName), gelLoot);
                 AddChild(probe);

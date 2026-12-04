@@ -209,7 +209,7 @@ public partial class MakuCrossingProbe : Node2D
         RupeeRewardCapture? rewardArt = null, ConnectedRupeeReplay? connectedRupees = null, NorthSwitchReplay? northSwitch = null, StalfosCapture? stalfos = null, StalfosEastReplay? stalfosEast = null,
         GroundTreasureReplay? heartReplay = null, GroundTreasureArtwork? heartArt = null, NativeTextbox? heartText = null, TileWarpReplay? treeReplay = null, NpcDialogue? roomNpc = null, NpcIdleArtwork? npcArt = null, NpcTalkReplay? npcReplay = null, TileSequenceReplay? tileReplay = null, CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, int arrowScenario = -1, EncounterDialogueCapture? battleReplay = null,
         IReadOnlyDictionary<ushort, NativeTextbox>? battleText = null, EncounterAftermathCapture? aftermathReplay = null,
-        RoomDepartureCapture? departureReplay = null, EncounterOpeningCapture? openingCapture = null, bool playableRescue = false, ContinuousRescueCapture? continuousReplay = null,
+        RoomDepartureCapture? departureReplay = null, EncounterOpeningCapture? openingCapture = null, EncounterOpeningArtwork? openingArt = null, bool playableRescue = false, ContinuousRescueCapture? continuousReplay = null,
         RoomRevisitCapture? revisitReplay = null, EncounterObserverCapture? observerReplay = null, bool showcaseObserver = false, bool showcaseFarewell = false, bool showcaseGate = false)
     {
         (_walk, _rooms, _replay) = (walk, rooms, replay);
@@ -242,11 +242,11 @@ public partial class MakuCrossingProbe : Node2D
         if (observerReplay is not null)
             _observerPoses = Enumerable.Range(0, EncounterObserverCapture.PoseCount)
                 .Select(pose => Texture(observerReplay.PosePixels(pose), EncounterObserverCapture.Size, Image.Format.Rgba8)).ToArray();
-        if (openingCapture is not null)
+        if (openingArt is not null)
         {
-            _openingPatch = Texture(openingCapture.TilePatch.ToArray(), 16, Image.Format.Rgb8);
-            _openingPoses = Enumerable.Range(0, openingCapture.PoseCount)
-                .Select(pose => Texture(openingCapture.Pose(pose).ToArray(), EncounterOpeningCapture.Size, Image.Format.Rgba8)).ToArray();
+            _openingPatch = Texture(openingArt.TilePatch.ToArray(), 16, Image.Format.Rgb8);
+            _openingPoses = Enumerable.Range(0, openingArt.PoseCount)
+                .Select(pose => Texture(openingArt.Pose(pose).ToArray(), EncounterOpeningArtwork.SpriteSize, Image.Format.Rgba8)).ToArray();
         }
         _arrowPoses = arrows is null ? null : Enumerable.Range(0, EnemyArrowCapture.PoseCount)
             .Select(pose => Texture(arrows.PosePixels(pose), EnemyArrowCapture.Size, Image.Format.Rgba8)).ToArray();

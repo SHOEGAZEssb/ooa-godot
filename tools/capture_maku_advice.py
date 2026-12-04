@@ -19,26 +19,29 @@ LEFT, WIDTH, HEIGHT = 8, 144, 40
 LINK = 0xd000
 
 
+SCENES = {
+    "advice": (0x38, 0, 9, 3, 80),
+    "first-sword": (6, 4, 4, 0x1c, None),
+    "title": (4, 4, 6, 0, 8),
+    "cave-keese": (4, 4, 0, 0, None),
+    "past-title": (0x0d, 4, 6, 0x0d, 8),
+    "rupees": (5, 4, 4, 5, 79),
+    "small-key": (8, 4, 4, 0x1a, 78),
+    "heart-piece": (6, 4, 4, 0x17, None),
+    "saved-sprout": (0x38, 1, 9, 0xd5, None),
+    "rescue-warning": (0x38, 1, 9, 0xd1, None),
+    "rescue-clear": (0x38, 1, 9, 0xd2, None),
+    "rescue-thanks": (0x38, 1, 9, 0xd3, None),
+    "rescue-farewell": (0x38, 1, 9, 0xd6, None),
+    "rescue-departure": (0x38, 1, 9, 0xd4, None),
+    "rescue-opening-taunt": (0x38, 1, 0x16, 0x02, None),
+    "rescue-opening-plea": (0x38, 1, 9, 0xd0, None),
+    "rescue-opening-challenge": (0x38, 1, 0x16, 0x03, None),
+}
+
+
 def capture(rom, symbols, scene, return_only=False):
-    room, group, text_high, text_low, expected_top = {
-        "advice": (0x38, 0, 9, 3, 80),
-        "first-sword": (6, 4, 4, 0x1c, None),
-        "title": (4, 4, 6, 0, 8),
-        "cave-keese": (4, 4, 0, 0, None),
-        "past-title": (0x0d, 4, 6, 0x0d, 8),
-        "rupees": (5, 4, 4, 5, 79),
-        "small-key": (8, 4, 4, 0x1a, 78),
-        "heart-piece": (6, 4, 4, 0x17, None),
-        "saved-sprout": (0x38, 1, 9, 0xd5, None),
-        "rescue-warning": (0x38, 1, 9, 0xd1, None),
-        "rescue-clear": (0x38, 1, 9, 0xd2, None),
-        "rescue-thanks": (0x38, 1, 9, 0xd3, None),
-        "rescue-farewell": (0x38, 1, 9, 0xd6, None),
-        "rescue-departure": (0x38, 1, 9, 0xd4, None),
-        "rescue-opening-taunt": (0x38, 1, 0x16, 0x02, None),
-        "rescue-opening-plea": (0x38, 1, 9, 0xd0, None),
-        "rescue-opening-challenge": (0x38, 1, 0x16, 0x03, None),
-    }[scene]
+    room, group, text_high, text_low, expected_top = SCENES[scene]
     labels = {name: (int(bank, 16), int(address, 16)) for bank, address, name in re.findall(
         r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", symbols, re.M)}
     labels.update({name: (0, int(address, 16))
@@ -884,6 +887,9 @@ def main():
                 # Ordinary NPC resources use logical room, text id and position.
                 x, y = reward[5:7]
                 names.append(f"ages-npc-0138-05{box[5]:02x}-{y:02x}{x:02x}")
+            if scene.startswith("rescue-opening-"):
+                room, group, text_high, text_low, _ = SCENES[scene]
+                names.append(f"ages-encounter-opening-{group:02x}{room:02x}-{text_high - 4:02x}{text_low:02x}")
             for destination in names:
                 for extension, pack in outputs:
                     temporary = args.output / (destination + ".tmp")

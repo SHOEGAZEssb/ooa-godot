@@ -882,6 +882,13 @@ def trace(rom, symbols, connected=False, door_grid=False, scroll=False, road=Fal
         temporary = target.with_suffix(".tmp")
         temporary.write_bytes(b"ORRI\x03" + bytes((len(poses),)) + frames.to_bytes(2, "little") + tile_patch + artwork + trace)
         temporary.replace(target)
+        if not delayed:
+            # Release the canonical presentation separately from test inputs.
+            room = (1, 0x38)
+            output = target.with_name(f"ages-encounter-opening-{room[0]:02x}{room[1]:02x}.oroa")
+            temporary = output.with_suffix(".tmp")
+            temporary.write_bytes(b"OROA\x01" + bytes((*room, len(poses))) + tile_patch + artwork)
+            temporary.replace(output)
 
     def continuous_rescue(pressure_proof, capture_sprite):
         fight = (
