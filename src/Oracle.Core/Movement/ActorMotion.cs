@@ -44,12 +44,14 @@ public sealed class ActorMotion
     internal WalkingPosition Step(WalkingPosition position, int angle, int speed)
         => StepAtNativeSpeed(position, angle, LegacySpeedCodes[speed]);
 
-    private WalkingPosition StepAtNativeSpeed(WalkingPosition position, int angle, byte speedCode)
+    internal WalkingPosition StepAtNativeSpeed(WalkingPosition position, int angle, byte speedCode)
         => AddVelocity(position, VelocityAtNativeSpeed(speedCode).Slice(angle * 4, 4));
+
+    internal static bool SupportsNativeSpeed(byte code) => code % 5 == 0 && code / 5 < SpeedRows;
 
     internal ReadOnlySpan<byte> VelocityAtNativeSpeed(byte speedCode)
     {
-        if (speedCode % 5 != 0 || speedCode / 5 >= SpeedRows)
+        if (!SupportsNativeSpeed(speedCode))
             throw new ArgumentOutOfRangeException(nameof(speedCode));
         return _tables.AsSpan(6 + ProbeBytes + speedCode / 5 * Angles * 4, Angles * 4);
     }

@@ -14,7 +14,8 @@ internal sealed class SpritePoseTimeline
         (_poses, LoopStart) = (poses.ToArray(), loopStart);
     }
 
-    internal int PoseAt(int tick) => _poses[tick < Count ? tick : LoopStart + (tick - LoopStart) % (Count - LoopStart)];
+    internal int IndexAt(int tick) => tick < Count ? tick : LoopStart + (tick - LoopStart) % (Count - LoopStart);
+    internal int PoseAt(int tick) => _poses[IndexAt(tick)];
 
     internal static SpritePoseTimeline FromDurations((byte Duration, byte Pose)[] frames, int loopFrame)
     {

@@ -11,10 +11,56 @@ internal static class OpeningStoryChecks
         VerifyCast();
         VerifyScrollingCast();
         VerifyMeadowSprites();
+        VerifyFloatingImages();
         VerifyDialoguePlacement();
         VerifyLightning();
 
         VerifyPanoramaAudio();
+
+        void VerifyFloatingImages()
+        {
+            string[] original =
+            [
+                "7ce399ed33143613857cedf038746ab8bb3fe39506f6e5cadf1a70976ba843b9",
+                "86d6bc09c8e2c44c65d35af3b918f552e4f7b295b1aa62fd28237282896c5a4d",
+                "22a5d190d8fdc3c95a5f939b3a9d6082912ae7b3f4b0dc6c05ff1f272f3b2f27",
+                "b12956e4cd9fc1df8041f09370e33b21891af8527e55be719f5c87f573e1dd15",
+                "3ae98692dd1384d07fb266b4cfb9b32d5c61999eac181bf5ac8f9333ac908cdc",
+                "c84320f9205ba64d49f7a4d2c41c666bbe1c55e7d079abce790b8163b7ecdc31",
+                "0db2042136f328127933b60c3b55998e788aef167c03b4eb6e7be04be0df11aa",
+                "47e124730299046dccb389c5e5584914dda0cac35f15d368656603992b858a6e",
+            ];
+            foreach (var game in new[] { Game.Ages, Game.Seasons })
+            {
+                var name = game.ToString().ToLowerInvariant();
+                using var artBytes = Open($"{name}-music-note.orfi");
+                using var motionBytes = Open($"{name}.orfl");
+                var art = FloatingImageArtwork.Read(artBytes, game);
+                Check(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(art.Rgba)) ==
+                      "e2e430190cdfe9e495dffbf426adf48731f1d2632ee4a2f24a49d9d9e9bd57c9",
+                    $"{game} actual floating note artwork");
+                var motion = ActorMotion.Read(motionBytes, game);
+                var key = 0;
+                foreach (var phase in new[] { 0, 7, 23, 63 })
+                foreach (var veer in new[] { false, true })
+                {
+                    var image = new FloatingImage(art, motion, new(0x5000, 0x4000), veer);
+                    using var bytes = new MemoryStream();
+                    using var trace = new BinaryWriter(bytes);
+                    for (var age = 1; age <= 70; age++)
+                    {
+                        image.Tick(phase + age);
+                        Check(image.Visible == (age < 70), $"{game} floating image lifetime on update {age}");
+                        if (!image.Visible)
+                            continue;
+                        trace.Write(image.Position.Y);
+                        trace.Write(image.Position.X);
+                    }
+                    var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes.ToArray()));
+                    Check(hash == original[key++], $"{game} floating image trajectory at phase {phase}, right={veer}: {hash}");
+                }
+            }
+        }
 
         void VerifyScrollingCast()
         {
@@ -63,13 +109,21 @@ internal static class OpeningStoryChecks
         {
             using var castBytes = Open("ages.orns");
             var cast = RoomNpcSpawnCatalog.Read(castBytes, Game.Ages).In(new(0, 0x39), 0).ToArray();
-            VerifySprite("ages", cast.Single(actor => actor is { X: 120, Y: 24, Text: 0 }), true,
+            var singer = cast.Single(actor => actor is { X: 120, Y: 24, Text: 0 });
+            VerifySprite("ages", singer, true,
                 "f68c3cca875626d3d3f9e5dbd0bf9f38f4f1cdefdc3c360c3998593a97bb72a9",
                 "b34ef26667f878ff143f6410113417b13ec062e26ea84649cba93603b35fd88b",
                 "516191ccb098a9286a5a41add28dbc55879c92329f6e5a9f142d18ba46e91bd3");
             VerifySprite("ages", cast.Single(actor => actor.Text == 0x5705), true,
                 "dfe17d436f154a54e94d49a1de887fef08c3d239486dabcb747fba6c4c917d85",
                 "e7eee9a05f85ff0dbb0c298e8c08fa708aa1563944f9be4230b4e53b85986503");
+            using var singerArtBytes = Open($"ages-npc-{singer.ArtworkKey}.orna");
+            var singerArt = NpcIdleArtwork.Read(singerArtBytes, singer);
+            Check(Enumerable.Range(0, 180).Where(tick => singerArt.FloatingImageCueAt(tick) is not null)
+                    .SequenceEqual(new[] { 43, 88, 133, 178 }) &&
+                  singerArt.FloatingImageCueAt(43) == (8, -4, true) &&
+                  singerArt.FloatingImageCueAt(88) == (-6, -4, false),
+                "the singer alternates note directions at the original animation cues");
         }
 
         void VerifySprite(string game, NpcTalkPlacement actor, bool allPoses, params string[] nativePoses)

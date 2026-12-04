@@ -1645,6 +1645,13 @@ public partial class LayoutView : Node2D
                                     ? (NpcIdleArtwork.Read(npcArt, placement), talk, repeat, cue, cueWalk) : null;
                             }, npcSpawns);
 
+                            using var floatingImage = TryOpenPack($"{gameName}-music-note", "orfi");
+                            if (floatingImage is not null)
+                            {
+                                using var floatMotion = OpenPack(gameName, "orfl");
+                                play.EnableFloatingImages(FloatingImageArtwork.Read(floatingImage, _game), ActorMotion.Read(floatMotion, _game));
+                            }
+
                             using var entryScenes = TryOpenPack(gameName, "orar");
                             if (entryScenes is not null)
                             {

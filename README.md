@@ -74,6 +74,7 @@ for game in ages seasons; do
   python3 tools/capture_selector_logo.py "$game" "$rom" "$assets" --gambatte "$gambatte"
   python3 tools/capture_selector_controls.py "$game" "$rom" "$assets"
   python3 tools/capture_selector_audio.py "$game" "$rom" "$gambatte" "$assets"
+  python3 tools/capture_floating_image.py "$game" "$rom" "$assets"
   python3 tools/capture_status_bar.py "$game" "$rom" "$gambatte" "$assets"
   python3 tools/verify_equipment_menu.py "$game" "$rom" --art-directory "$assets"
   python3 tools/verify_ring_equipment.py "$game" "$rom" --art-directory "$assets"

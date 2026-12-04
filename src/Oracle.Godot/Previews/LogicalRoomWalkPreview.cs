@@ -694,6 +694,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var wasSpinning = _walk.Sword.SpinningTick >= 0;
         var wasSwordReady = _walk.Sword.ChargedTick >= 0;
         _walk.Tick(buttons, items, textClosed);
+        TickFloatingImages(room, npcTextWasOpen || approachTextWasOpen || arrivalTextWasOpen || performanceTextWasOpen);
         UpdateRoomPresentationFade();
         _gameplayAudio?.UpdateAudio();
         if (block is not null && _walk.MovingBlock is null && _walk.SwimSplashes.LastOrDefault() is { Frame: 0, Origin.X: not 0 } splash)
@@ -1196,6 +1197,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawBomb(sourceOrigin - camera, DrawClipped, held: true);
         DrawStageActors(stageActors, false, sourceOrigin - camera, DrawClipped);
         DrawNpcs(behindLink: false);
+        DrawFloatingImages(sourceOrigin - camera, DrawClipped);
         if (!stageActors.Any(pose => pose.Actor.Anchor == StageActor.Follower))
             DrawFollower(false, sourceOrigin - camera, DrawClipped);
         DrawPushEpisodeProp(false, sourceOrigin - camera, DrawClipped);
@@ -1341,7 +1343,8 @@ public partial class LogicalRoomWalkPreview : Node2D
                         continue;
                     if (placement.VisibleUpdates != 0 && age >= placement.VisibleUpdates ||
                         !_npcArt.TryGetValue(placement, out var art) ||
-                        art.Idle.At(age - 2, incoming ? null : _walk.ArrivalCastCueAge(art.Idle.CastCue)) is not { } staged)
+                        art.Idle.At(incoming ? age - 2 : NpcIdleClock(npc, art.Idle, age - 2),
+                            incoming ? null : _walk.ArrivalCastCueAge(art.Idle.CastCue)) is not { } staged)
                         continue;
                     var movement = Math.Max(0, age - placement.MoveAfter);
                     var point = roomOrigin + new Vector2((npc.Position.X >> 8) + movement * placement.MoveX + staged.OffsetX,

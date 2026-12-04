@@ -307,7 +307,7 @@ def capture_arrival(native, assets):
     return bytes(records)
 
 
-def actor_animation(native, slot, geometry, poses, animation=None, rate=1):
+def actor_animation(native, slot, geometry, poses, animation=None, rate=1, animation_cues=None):
     x, y, *_ = geometry
     frames, previous = bytearray(), {}
     if animation is not None:
@@ -319,6 +319,12 @@ def actor_animation(native, slot, geometry, poses, animation=None, rate=1):
             loop = previous[mark]
             break
         previous[mark] = tick
+        if animation_cues is not None:
+            cue = memory[1, slot + 0x21]
+            if cue not in (0, 1, 2):
+                raise ValueError("Unexpected native floating note animation cue.")
+            animation_cues.append(cue)
+            memory[1, slot + 0x21] = 0
         frame = isolated_actor_sprite(native, slot, x, y)
         if frame not in poses:
             poses.append(frame)
@@ -330,10 +336,15 @@ def actor_animation(native, slot, geometry, poses, animation=None, rate=1):
     return loop, frames
 
 
-def actor_artwork(native, slot, geometry):
+def actor_artwork(native, slot, geometry, note_offsets=None):
     poses = []
-    loop, frames = actor_animation(native, slot, geometry, poses)
-    return b"ORNA\x01" + bytes((*geometry, loop, len(frames), len(poses))) + frames + b"".join(poses) + bytes(19 * 19 * 4)
+    cues = bytearray() if note_offsets is not None else None
+    loop, frames = actor_animation(native, slot, geometry, poses, animation_cues=cues)
+    if note_offsets is not None and not any(cues):
+        raise ValueError("The native music emitter did not publish any animation cues.")
+    emitter = (note_offsets + cues) if note_offsets is not None else b""
+    return (b"ORNA" + bytes((3 if emitter else 1, *geometry, loop, len(frames), len(poses))) +
+            frames + b"".join(poses) + bytes(19 * 19 * 4) + emitter)
 
 
 def capture_meadow_cast(native, rom, assets):
@@ -370,6 +381,12 @@ def capture_meadow_cast(native, rom, assets):
     if bear != bytes.fromhex("ba8f01f589008b148c20f58f00f6b180b9985703"):
         raise ValueError("Unexpected movement or response in the native meadow.")
     required = asm("bearSubid00Script_part1@npcLoop", 9)[8]
+    emitter = asm("nayruSubid00@createMusicNotes", 20)
+    if (emitter[:9] != bytes.fromhex("622e617eb7c836003d") or emitter[9:17:2] != bytes.fromhex("0e280e06") or
+            emitter[12] != 2 or emitter[17] != 0xc3 or
+            int.from_bytes(emitter[18:20], "little") != native.labels["objectCreateFloatingMusicNote"][1]):
+        raise ValueError("Unexpected native offsets for the singer's note cues.")
+    note_offsets = bytes((emitter[10], emitter[14], emitter[16]))
     records = bytearray((0, room, 0x40, len(cast), 1))
     for kind, (text, cue, script, player_y) in cast.items():
         slot = slots[kind]
@@ -384,7 +401,7 @@ def capture_meadow_cast(native, rom, assets):
                                    int.from_bytes(bear[-2:], "big") if kind == 0x5d else 0, kind == 0x5d))
         key = f"ages-npc-00{room:02x}-{text:04x}-{y:02x}{x:02x}"
         geometry = (x, y, ry, rx)
-        store(assets, key + ".orna", actor_artwork(native, slot, geometry))
+        store(assets, key + ".orna", actor_artwork(native, slot, geometry, note_offsets=note_offsets if kind == 0x36 else None))
         if text:
             store_dialogue("ages", rom, assets, key, text, player_y, follows_player=True)
         if kind == 0x5d:

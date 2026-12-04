@@ -12,10 +12,25 @@ public sealed class NpcIdleArtwork(byte[][] poses, byte[] frames, int loop, byte
     private readonly SpritePoseTimeline _timeline = new(frames, loop);
     private byte _idleLead;
     private Departure? _departure;
+    private byte[]? _floatingImageCues;
+    private (sbyte Left, sbyte Right, sbyte Y) _floatingImageOffsets;
     public byte CastCue => _departure?.Cue ?? 0;
     public int FrameCount => _timeline.Count;
+    public bool EmitsFloatingImages => _floatingImageCues is not null;
 
     public int PoseAt(int tick) => _timeline.PoseAt(tick);
+
+    /// <summary>Resolve the phase of a floating image emission on the current animation update.</summary>
+    public (int X, int Y, bool VeerRight)? FloatingImageCueAt(int tick)
+    {
+        var cue = _floatingImageCues is { } cues && tick >= 0 ? cues[_timeline.IndexAt(tick)] : 0;
+        return cue switch
+        {
+            1 => (_floatingImageOffsets.Left, _floatingImageOffsets.Y, false),
+            2 => (_floatingImageOffsets.Right, _floatingImageOffsets.Y, true),
+            _ => null,
+        };
+    }
 
     /// <summary>Resolve the pose and displacement of a staged actor at the given room update.</summary>
     public NpcStagePose? At(int idleAge, int? cueAge)
@@ -37,14 +52,14 @@ public sealed class NpcIdleArtwork(byte[][] poses, byte[] frames, int loop, byte
         if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORNA"u8))
             throw new InvalidDataException("Invalid stationary NPC artwork.");
         var version = reader.ReadByte();
-        if (version is not (1 or 2))
+        if (version is not (1 or 2 or 3))
             throw new InvalidDataException("Invalid NPC artwork version.");
         var geometry = reader.ReadBytes(4);
         var loop = reader.ReadByte();
         var count = reader.ReadByte();
         var poseCount = reader.ReadByte();
         if (!geometry.AsSpan().SequenceEqual(new byte[] { placement.X, placement.Y, placement.RadiusY, placement.RadiusX }) ||
-            count == 0 || loop >= count || poseCount == 0 || version == 1 && poseCount > count)
+            count == 0 || loop >= count || poseCount == 0 || version != 2 && poseCount > count)
             throw new InvalidDataException("The stationary NPC artwork does not match the placement.");
         var frames = reader.ReadBytes(count);
         if (frames.Length != count || frames.Any(pose => pose >= poseCount))
@@ -77,6 +92,14 @@ public sealed class NpcIdleArtwork(byte[][] poses, byte[] frames, int loop, byte
                 animated.Length != departureCount || animated.Any(pose => pose >= poseCount))
                 throw new InvalidDataException("Invalid NPC departure artwork.");
             result._departure = new(cue, turnAfter, moveAfter, hideAfter, dx, dy, new(animated, departureLoop));
+        }
+        else if (version == 3)
+        {
+            result._floatingImageOffsets = (reader.ReadSByte(), reader.ReadSByte(), reader.ReadSByte());
+            var cues = reader.ReadBytes(count);
+            if (cues.Length != count || cues.Any(cue => cue > 2) || !cues.Any(cue => cue != 0))
+                throw new InvalidDataException("Invalid NPC floating image cues.");
+            result._floatingImageCues = cues;
         }
         if (source.ReadByte() != -1)
             throw new InvalidDataException("Unexpected bytes after NPC artwork.");
