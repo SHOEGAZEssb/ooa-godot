@@ -21,6 +21,8 @@ public sealed class UnappraisedRings
         _rings.Add(ring);
     }
 
+    internal void RemoveAt(int index) => _rings.RemoveAt(index);
+
     internal byte[] Snapshot() => [.. _rings];
 
     internal void Restore(ReadOnlySpan<byte> rings)

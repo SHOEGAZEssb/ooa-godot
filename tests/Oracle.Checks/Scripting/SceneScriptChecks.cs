@@ -100,6 +100,34 @@ internal static class SceneScriptChecks
         cueScene.Tick(SceneSignal.None, inside);
         Require(cueScene.Complete, "The cue must release the program on the following update.");
 
+        using var encoded = new MemoryStream();
+        var serviceProgram = new SceneProgram(
+            new(SceneOp.ShowChoice, Value: 0x3003),
+            new(SceneOp.BranchOnChoice, Value: 0, Target: 3),
+            new(SceneOp.Jump, Target: 6),
+            new(SceneOp.BranchOnCondition, Value: 7, Target: 5),
+            new(SceneOp.Jump, Target: 6),
+            new(SceneOp.RunService, Value: 4),
+            new(SceneOp.ShowText, Value: 0x3008),
+            new(SceneOp.End));
+        using (var output = new BinaryWriter(encoded, System.Text.Encoding.UTF8, leaveOpen: true))
+            serviceProgram.Write(output);
+        encoded.Position = 0;
+        using var input = new BinaryReader(encoded);
+        var serviceCalls = 0;
+        var service = new SceneScript(SceneProgram.Read(input),
+            runService: id => id == 4 && ++serviceCalls == 2, testCondition: id => id == 7);
+        service.Tick(SceneSignal.None, inside);
+        service.Tick(SceneSignal.None, inside);
+        Require(service.Choice == 0x3003 && serviceCalls == 0, "A choice blocks the event until answered.");
+        service.Choose(0);
+        service.Tick(SceneSignal.None, inside);
+        Require(service.Choice is null && serviceCalls == 1 && service.Text is null, "Taking the branch opens the selected service.");
+        service.Tick(SceneSignal.None, inside);
+        Require(serviceCalls == 2 && service.Text is null, "A closing service yields before resuming.");
+        service.Tick(SceneSignal.None, inside);
+        Require(service.Text == 0x3008, "Dialogue resumes after the service closes.");
+
         static void Reject(params SceneInstruction[] commands)
         {
             try { _ = new SceneProgram(commands); }

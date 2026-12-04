@@ -7,7 +7,7 @@ public enum SceneSignal : byte
     PlayerApproached = 8, BothActorsReady = 16, ChestOpened = 32, PushStarted = 64, PushLeft = 128,
 }
 
-public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, ApplyEffect, BranchOnEnemyCount, Jump, AwaitEnemyCount, AwaitRoomFlags, WalkAxisPath, Yield, RequireSignal, AdvanceTreasureMotion, EndIfRoomFlags, ApplyRoomEffect, AwaitTriggerValue, AwaitLitTorches, BranchOnRoomFlags, PlayPresentation, BranchOnSignal }
+public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, ApplyEffect, BranchOnEnemyCount, Jump, AwaitEnemyCount, AwaitRoomFlags, WalkAxisPath, Yield, RequireSignal, AdvanceTreasureMotion, EndIfRoomFlags, ApplyRoomEffect, AwaitTriggerValue, AwaitLitTorches, BranchOnRoomFlags, PlayPresentation, BranchOnSignal, ShowChoice, BranchOnChoice, RunService, BranchOnCondition }
 
 public enum SceneEffect : byte
 {
@@ -39,7 +39,7 @@ public sealed class SceneProgram
     private const int MaximumInstructions = 96;
     private readonly SceneInstruction[] _instructions;
     internal SceneInstruction this[int index] => _instructions[index];
-    public IEnumerable<ushort> TextIds => _instructions.Where(command => command.Op == SceneOp.ShowText).Select(command => command.Value);
+    public IEnumerable<ushort> TextIds => _instructions.Where(command => command.Op is SceneOp.ShowText or SceneOp.ShowChoice).Select(command => command.Value);
 
     internal bool IsImmediateConversation(ushort text)
         => _instructions.Length >= 2 && _instructions[^2] is { Op: SceneOp.ShowText } show && show.Value == text &&
@@ -77,7 +77,9 @@ public sealed class SceneProgram
                 SceneSignal.PlayerApproached | SceneSignal.BothActorsReady | SceneSignal.ChestOpened | SceneSignal.PushStarted | SceneSignal.PushLeft)) == 0,
         SceneOp.BranchOnSignal => command.Signal != SceneSignal.None && command.Target < length,
         SceneOp.AwaitOutside => command.Bounds.IsValid,
-        SceneOp.WaitFrames or SceneOp.ShowText => command.Value != 0,
+        SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.ShowChoice => command.Value != 0,
+        SceneOp.BranchOnChoice or SceneOp.BranchOnCondition => command.Value <= byte.MaxValue && command.Target < length,
+        SceneOp.RunService => command.Value <= byte.MaxValue,
         SceneOp.AwaitEnemyCount or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue => command.Value <= byte.MaxValue,
         SceneOp.AwaitLitTorches => command.Value is > 0 and <= byte.MaxValue,
         SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags => command.Value is > 0 and <= byte.MaxValue,
@@ -136,7 +138,7 @@ public sealed class SceneProgram
                     var bounds = instruction.Bounds;
                     writer.Write(new[] { bounds.Left, bounds.Top, bounds.Width, bounds.Height });
                     break;
-                case SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue or SceneOp.AwaitLitTorches or SceneOp.PlayPresentation:
+                case SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.ShowChoice or SceneOp.RunService or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue or SceneOp.AwaitLitTorches or SceneOp.PlayPresentation:
                     writer.Write(instruction.Value);
                     break;
                 case SceneOp.ApplyEffect:
@@ -147,7 +149,7 @@ public sealed class SceneProgram
                     writer.Write((byte)instruction.RoomEffect);
                     writer.Write(instruction.Value);
                     break;
-                case SceneOp.BranchOnEnemyCount or SceneOp.BranchOnRoomFlags:
+                case SceneOp.BranchOnEnemyCount or SceneOp.BranchOnRoomFlags or SceneOp.BranchOnChoice or SceneOp.BranchOnCondition:
                     writer.Write((byte)instruction.Value);
                     writer.Write(instruction.Target);
                     break;
@@ -181,11 +183,11 @@ public sealed class SceneProgram
                 SceneOp.AwaitSignal or SceneOp.RequireSignal => new(op, Signal: (SceneSignal)reader.ReadByte()),
                 SceneOp.BranchOnSignal => new(op, Signal: (SceneSignal)reader.ReadByte(), Target: reader.ReadByte()),
                 SceneOp.AwaitOutside => new(op, Bounds: new(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte())),
-                SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue or SceneOp.AwaitLitTorches or SceneOp.PlayPresentation
+                SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.ShowChoice or SceneOp.RunService or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue or SceneOp.AwaitLitTorches or SceneOp.PlayPresentation
                     => new(op, Value: reader.ReadUInt16()),
                 SceneOp.ApplyEffect => ReadEffect(reader),
                 SceneOp.ApplyRoomEffect => ReadRoomEffect(reader),
-                SceneOp.BranchOnEnemyCount or SceneOp.BranchOnRoomFlags => new(op, Value: reader.ReadByte(), Target: reader.ReadByte()),
+                SceneOp.BranchOnEnemyCount or SceneOp.BranchOnRoomFlags or SceneOp.BranchOnChoice or SceneOp.BranchOnCondition => new(op, Value: reader.ReadByte(), Target: reader.ReadByte()),
                 SceneOp.Jump => new(op, Target: reader.ReadByte()),
                 SceneOp.End or SceneOp.Yield => new(op),
                 _ => throw new InvalidDataException($"Unsupported event script opcode {(byte)op}."),
@@ -209,19 +211,22 @@ public sealed class SceneProgram
 
 /// <summary>One event instance. Each blocking instruction yields to the gameplay update loop.</summary>
 public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>? applyEffect = null, Func<byte, bool>? advanceMotion = null,
-    Action<RoomSceneEffect, ushort>? applyRoomEffect = null, Func<byte, bool>? playPresentation = null)
+    Action<RoomSceneEffect, ushort>? applyRoomEffect = null, Func<byte, bool>? playPresentation = null,
+    Func<byte, bool>? runService = null, Func<byte, bool>? testCondition = null)
 {
     private int _instruction;
     private int _elapsed;
     public ushort? Text { get; private set; }
+    public ushort? Choice { get; private set; }
+    private byte? _choice;
     public bool Complete { get; private set; }
 
     public void Tick(SceneSignal signals, WalkingPosition position, int enemyCount = -1, byte roomFlags = 0, byte? activeTriggers = null, int? litTorches = null)
     {
-        if (Complete || Text is not null)
+        if (Complete || Text is not null || Choice is not null)
             return;
 
-        while (true)
+        for (var budget = 96; budget > 0; budget--)
         {
             var command = program[_instruction];
             switch (command.Op)
@@ -246,6 +251,21 @@ public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>?
                     }
                     _instruction++;
                     continue;
+                case SceneOp.BranchOnChoice:
+                    _instruction = _choice == command.Value ? command.Target : _instruction + 1;
+                    continue;
+                case SceneOp.BranchOnCondition:
+                    if (testCondition is null)
+                        throw new InvalidOperationException("The event host does not support script conditions.");
+                    _instruction = testCondition((byte)command.Value) ? command.Target : _instruction + 1;
+                    continue;
+                case SceneOp.RunService:
+                    if (runService is null)
+                        throw new InvalidOperationException("The event host does not support script services.");
+                    if (!runService((byte)command.Value))
+                        return;
+                    _instruction++;
+                    break;
                 case SceneOp.BranchOnSignal:
                     _instruction = (signals & command.Signal) == command.Signal ? command.Target : _instruction + 1;
                     continue;
@@ -280,6 +300,11 @@ public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>?
                     _instruction++;
                     _elapsed = 0;
                     break;
+                case SceneOp.ShowChoice:
+                    Choice = command.Value;
+                    _choice = null;
+                    _instruction++;
+                    break;
                 case SceneOp.ShowText:
                     Text = command.Value;
                     _instruction++;
@@ -299,4 +324,13 @@ public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>?
         => playPresentation?.Invoke(index) ?? throw new InvalidOperationException("The event host does not support presentations.");
 
     public void CloseText() => Text = null;
+
+    /// <summary>Resume the script after the current choice is resolved by the text host.</summary>
+    public void Choose(byte option)
+    {
+        if (Choice is null)
+            throw new InvalidOperationException("The script is not waiting for a choice.");
+        Choice = null;
+        _choice = option;
+    }
 }

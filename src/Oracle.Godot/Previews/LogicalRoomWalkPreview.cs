@@ -662,6 +662,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var previousSeedStock = _walk.EmberSeeds;
         var hangingSeeds = _walk.TreeSeeds.Count(seed => seed.Phase == TreeSeedPhase.Hanging);
         textClosed |= TickShopChoice(ref buttons, ref items);
+        textClosed |= TickRingCounterText(buttons, items);
         _walk.Tick(buttons, items, textClosed);
         if (panoramaWasOpen != (_walk.PanoramaFrame is not null))
             GD.Print($"LOGICAL_ROOM_PRESENTATION {_game} {_walk.Room.Address} {(panoramaWasOpen ? "closed" : "opened")}");
@@ -950,7 +951,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             return;
         // These menus are full handheld frames, not part of the room beneath the HUD.
         DrawSetTransform(MenuScreenOffset);
-        var menuVisible = DrawDungeonMap() || DrawEquipment();
+        var menuVisible = DrawDungeonMap() || DrawEquipment() || DrawRingMenu();
         DrawSetTransform(Vector2.Zero);
         if (menuVisible || _admit(_walk.Room.Address) is not { } current)
             return;
@@ -1164,7 +1165,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                 : _link[_pose.Direction, _pose.Frame];
         var (x, y) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
         var position = new Vector2(x, _walk.LeavingSideView && y >= 0xf0 ? y - 256 : y);
-        var toolPose = LavaPose() ?? FeatherPose() ?? BraceletPose() ?? ShovelPose() ?? SwimPose() ?? WoodenShieldPose();
+        var toolPose = RingGiftPose() ?? LavaPose() ?? FeatherPose() ?? BraceletPose() ?? ShovelPose() ?? SwimPose() ?? WoodenShieldPose();
         var linkPosition = position + new Vector2(0, (_walk.GaleElevation ?? _walk.ActiveMinecart?.RiderElevation ?? _walk.FeatherElevation) >> 8);
         var drewMinecart = DrawRiddenMinecart(sourceOrigin + position - camera, DrawClipped);
         var drawOrdinaryLink = !drewMinecart && !stageActors.Any(pose => pose.Actor.Anchor == StageActor.Player);
@@ -1176,6 +1177,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             DrawClipped(sprite, sourceOrigin + linkPosition - camera - sprite.GetSize() / 2);
         DrawGashaHeldPrize(sourceOrigin - camera, DrawClipped);
         DrawShop(sourceOrigin - camera, position, DrawClipped);
+        DrawRingCounter(sourceOrigin - camera, DrawClipped);
         DrawBraceletObjects(sourceOrigin - camera, position, toolPose is not null, DrawClipped);
         DrawPegasusStart(sourceOrigin - camera, DrawClipped);
         DrawBomb(sourceOrigin - camera, DrawClipped, held: true);

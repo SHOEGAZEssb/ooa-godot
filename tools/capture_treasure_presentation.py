@@ -10,8 +10,8 @@ from native_lookup import NativeLookup, PINS
 
 LEFT, WIDTH, HEIGHT = 8, 144, 40
 
-def capture_textbox(native, text, observe=None):
-    return _capture(native, text, observe)
+def capture_textbox(native, text, observe=None, *, field_height=128):
+    return _capture(native, text, observe, field_height=field_height)
 
 
 def capture_textbox_stills(native, text, *, choice=False, field_height=128):
@@ -19,12 +19,17 @@ def capture_textbox_stills(native, text, *, choice=False, field_height=128):
     return _capture(native, text, None, stills="choice" if choice else "notice", field_height=field_height)
 
 
+def capture_choice_options(native, text, paths, *, field_height=128):
+    """Capture a choice's animated introduction and every supplied native cursor path."""
+    return _capture(native, text, None, choose=True, field_height=field_height, option_paths=paths)
+
+
 def capture_choice_textbox(native, text):
     """Capture the original intro and both choice cursor positions."""
     return _capture(native, text, None, choose=True)
 
 
-def _capture(native, text, observe, stills=None, field_height=128, choose=False):
+def _capture(native, text, observe, stills=None, field_height=128, choose=False, option_paths=((), (0x10,))):
     memory, labels = native.memory, native.labels
     native.run("resetCamera")
     native.run("loadCommonGraphics")
@@ -68,15 +73,21 @@ def _capture(native, text, observe, stills=None, field_height=128, choose=False)
     for _ in range(4096):
         before = memory[7, state_address]
         if (stills == "choice" or choose) and native.read("wTextDisplayMode") == 1 and before == 2:
-            yes = pixels()
-            native.write("wKeysJustPressed", 0x10)
-            native.run("updateTextbox")
-            no = pixels()
-            if yes == no:
+            checkpoint = BytesIO()
+            native.emulator.save_state(checkpoint)
+            selections = []
+            for presses in option_paths:
+                checkpoint.seek(0)
+                native.emulator.load_state(checkpoint)
+                for pressed in presses:
+                    native.write("wKeysJustPressed", pressed)
+                    native.run("updateTextbox")
+                selections.append(pixels())
+            if len(set(selections)) != len(selections):
                 raise RuntimeError(f"Native choice ${text:04x} did not move its cursor.")
+            cursor = b"".join(selections)
             if stills == "choice":
-                return yes + no
-            cursor = yes + no
+                return cursor
             break
         if stills == "notice" and (before in (5, 15) or at_stop(before)):
             return pixels()

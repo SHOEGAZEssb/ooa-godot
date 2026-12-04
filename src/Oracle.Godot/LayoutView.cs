@@ -1380,6 +1380,18 @@ public partial class LayoutView : Node2D
                             play.EnableImportedShops(ShopStock.Read(shopPack, _game), roomObjects, mode, shopArt);
                         if (fixtureShop && (shopArt is null || !play.HasShop))
                             throw new InvalidDataException("A shop fixture requires a native ordinary shop with imported shelf art.");
+                        using var ringArtwork = TryOpenPack($"{gameName}-ring-appraisal", "orve");
+                        using var ringListArtwork = TryOpenPack($"{gameName}-ring-list", "orbl");
+                        using var ringGiftArtwork = TryOpenPack($"{gameName}-ring-gifts", "orrg");
+                        if (roomObjects is not null && ringArtwork is not null && ringListArtwork is not null && ringGiftArtwork is not null)
+                        {
+                            using var ringHud = TryOpenPack($"{gameName}-hud", "orhb");
+                            play.EnableImportedRings(roomObjects, mode, ringArtwork,
+                                (key, extension) => TryOpenPack($"{gameName}-{key}", extension),
+                                ringHud is null ? null : StatusBarArt.Read(ringHud, _game));
+                        }
+                        if (args.Contains("--fixture-ring-appraisal") || args.Contains("--fixture-duplicate-ring"))
+                            play.SeedRingCounterFixture(args.Contains("--fixture-duplicate-ring"));
                         using var seedTreeRules = TryOpenPack(gameName, "orut");
                         using var seedTreeArt = TryOpenPack($"{gameName}-ember-tree", "oruv");
                         if (roomObjects is not null && seedTreeRules is not null && seedTreeArt is not null)

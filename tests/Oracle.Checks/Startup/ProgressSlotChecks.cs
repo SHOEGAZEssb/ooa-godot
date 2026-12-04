@@ -29,6 +29,18 @@ internal static class ProgressSlotChecks
                         new(rupees, 12, 12, 0, 0, 0, 0, 0, 0, SatchelSeed.Ember, false, 0));
                 }
 
+                var legacy = Checkpoint(game, 21);
+                Check(legacy.Encode()[4] == 2 && GameplayProgress.Decode(legacy.Encode(), game).RingCollection == default);
+                var withRings = new GameplayProgress(game, legacy.Landing, legacy.StoryFlags, legacy.Rooms,
+                    legacy.Inventory, legacy.Dungeons, legacy.Trees, legacy.Hero, legacy.GashaKills,
+                    rings: [0x2c, 0x2c], ringCollection: new((1UL << 0x2c) | 1, 123), ringBox: new(1, 0x2d));
+                var ringBytes = withRings.Encode();
+                Check(ringBytes[4] == 5);
+                var ringRoundTrip = GameplayProgress.Decode(ringBytes, game);
+                Check(ringRoundTrip.RingCollection == withRings.RingCollection && ringRoundTrip.RingBox == withRings.RingBox &&
+                    ringRoundTrip.Rings.SequenceEqual(withRings.Rings));
+                Reject<InvalidDataException>(() => GameplayProgress.Decode(ringBytes[..^1], game));
+
                 var first = Checkpoint(game, 21);
                 Reject<InvalidOperationException>(() => files.SaveProgress(2, first));
                 var otherGame = game == Game.Ages ? Game.Seasons : Game.Ages;

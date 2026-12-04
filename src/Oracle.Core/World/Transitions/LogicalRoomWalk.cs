@@ -420,7 +420,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var newButtons = pressed != 0;
         _previousButtons = held;
         ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
-            SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || ShopBlocksControl || ActiveMinecart is not null || LavaPhase != LavaFallPhase.None ||
+            SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || ShopBlocksControl || RingCounter?.Active == true || ActiveMinecart is not null || LavaPhase != LavaFallPhase.None ||
             _npcVisit.HoldsControl || GashaTextActive || GashaHarvestLocks || SignText is not null || OwlText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         ConveyorSurface = 0;
@@ -511,6 +511,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
 
+        if (TickRingCounter(aPressed, itemTextClosed))
+            return;
         if (TryShopInput((ItemButtons)(pressed & 3), itemTextClosed))
             return;
         if (Shop is not null)
@@ -992,6 +994,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterChest();
         EnterGroundTreasure();
         EnterShop();
+        EnterRingCounter();
         EnterSeedTree();
         EnterTorches();
         EnterOwls();

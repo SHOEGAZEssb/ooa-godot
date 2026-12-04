@@ -22,9 +22,10 @@ public partial class LogicalRoomWalkPreview
 
     private Vector2 MenuScreenOffset => _statusBar is null ? Vector2.Zero : new(0, -ProloguePresentation.HudHeight);
 
-    private bool DrawStartupPresentation(Vector2? position = null)
+    private bool DrawStartupPresentation(Vector2? position = null, StatusBarArt? overrideArt = null)
     {
-        if (_statusBar is null)
+        var art = overrideArt ?? _statusBar;
+        if (art is null)
             return false;
         var inventory = _walk.Inventory;
         var seedB = Seed(inventory.B);
@@ -34,7 +35,7 @@ public partial class LogicalRoomWalkPreview
             (byte)seedB, Stock(inventory.B, seedB), (byte)seedA, Stock(inventory.A, seedA));
         if (_drawnHud != state)
         {
-            _statusBar.Draw(_hudNative, state);
+            art.Draw(_hudNative, state);
             StartupClip.DecodeRgb565(_hudNative, _hudRgb);
             using var image = Image.CreateFromData(StartupClip.Width, ProloguePresentation.HudHeight, false,
                 Image.Format.Rgb8, _hudRgb);
