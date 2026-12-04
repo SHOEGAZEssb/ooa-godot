@@ -79,6 +79,32 @@ internal static class GameplayAudioChecks
                 Check(opening.MusicRevision == before, "completed scene suppresses the emitter");
             }
 
+            NativeSoundClip.Voice Voice(byte command, NativeSoundClip.Voice expectedVoice)
+            {
+                using var sound = File.OpenRead(Path.Combine(directory, $"{name}-sound-{command:x2}.orau"));
+                var voice = NativeSoundClip.Read(sound, game, command).EffectVoice;
+                Check(voice == expectedVoice, $"native voice and occupancy for ${command:x2}");
+                return voice!.Value;
+            }
+
+            var text = Voice(0x66, new(2, 1, 4));
+            var page = Voice(0x89, new(2, 5, 18));
+            var sword = Voice(0x74, new(7, 1, 10));
+            var explosion = Voice(0x6f, new(7, 11, 56));
+            var voices = new EffectVoices();
+            Check(voices.CanStart(text, 0, out var previous) && previous == -1, "idle voice accepts text");
+            voices.Start(text, 0, 100);
+            Check(voices.CanStart(page, 1, out previous) && previous == 100, "page interrupts text");
+            voices.Start(page, 1, 101);
+            Check(!voices.CanStart(text, 18, out _), "page blocks weaker text, including release update");
+            Check(voices.CanStart(text, 19, out previous) && previous == 101, "text claims a released voice");
+            Check(voices.CanStart(sword, 2, out previous) && previous == -1, "square and noise can coexist");
+            voices.Start(sword, 2, 102);
+            Check(voices.CanStart(sword, 2, out previous) && previous == 102, "equal priority restarts a voice");
+            Check(voices.CanStart(explosion, 3, out previous) && previous == 102, "explosion interrupts sword");
+            voices.Start(explosion, 3, 103);
+            Check(!voices.CanStart(sword, 4, out _), "explosion blocks weaker sword");
+
             foreach (var id in bytes.AsSpan(6).ToArray().Where(command => command != 0).Distinct()
                 .Append((byte)8).Concat(new byte[] { 0x4c, 0x4d, 0x4f, 0x53, 0x6b, 0x6c, 0x71, 0x74, 0x87, 0xa3 }))
             {

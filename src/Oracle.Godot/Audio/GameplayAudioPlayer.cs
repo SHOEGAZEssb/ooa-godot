@@ -8,8 +8,10 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
 {
     private static readonly StringName MusicBus = "GameplayMusic";
     private static readonly StringName EffectsBus = "GameplayEffects";
-    private readonly Dictionary<byte, AudioStreamWav?> _clips = [];
+    private sealed record Playback(AudioStreamWav Stream, NativeSoundClip.Voice? Effect);
+    private readonly Dictionary<byte, Playback?> _clips = [];
     private readonly Dictionary<byte, long> _activeEffectVoices = [];
+    private readonly EffectVoices _nativeVoices = new();
     private readonly AudioStreamPlayer _music = new() { Bus = MusicBus };
     private readonly AudioStreamPlayer _effects = new() { Bus = EffectsBus, Stream = new AudioStreamPolyphonic { Polyphony = 8 } };
     private readonly List<(int Bus, AudioEffectCapture Capture, string Name)> _verification = [];
@@ -54,20 +56,36 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
         if (command >= 0xf0 || _effects.GetStreamPlayback() is not AudioStreamPlaybackPolyphonic voices ||
             Find(command) is not { } clip)
             return;
-        // The native driver retriggers a cue on the same channels. Do not mix
-        // a second copy of its recorded tail on top of it (especially text).
-        var replaced = _activeEffectVoices.TryGetValue(command, out var previous) && voices.IsStreamPlaying(previous);
+        var update = Engine.GetPhysicsFrames();
+        var origin = textbox ? "TEXTBOX_SOUND" : "SOUND";
+        long previous = -1;
+        if (clip.Effect is { } effect)
+        {
+            if (!_nativeVoices.CanStart(effect, update, out previous))
+            {
+                if (verify)
+                    GD.Print($"ORACLE_GAMEPLAY_{origin} {game} command=${command:x2} suppressed=True channel={effect.Channel}");
+                return;
+            }
+        }
+        else if (_activeEffectVoices.TryGetValue(command, out var sameCommand))
+            previous = sameCommand;
+        // Never stack two recordings of the same hardware voice, including
+        // when the driver has released it but its recorded analog tail remains.
+        var replaced = previous >= 0 && voices.IsStreamPlaying(previous);
         if (replaced)
             voices.StopStream(previous);
-        var id = voices.PlayStream(clip);
+        var id = voices.PlayStream(clip.Stream);
         if (id >= 0)
-            _activeEffectVoices[command] = id;
-        else
-            _activeEffectVoices.Remove(command);
+        {
+            if (clip.Effect is { } metadata)
+                _nativeVoices.Start(metadata, update, id);
+            else
+                _activeEffectVoices[command] = id;
+        }
         if (verify)
         {
-            var origin = textbox ? "TEXTBOX_SOUND" : "SOUND";
-            GD.Print($"ORACLE_GAMEPLAY_{origin} {game} command=${command:x2} voice={id} retrigger={replaced}");
+            GD.Print($"ORACLE_GAMEPLAY_{origin} {game} command=${command:x2} voice={id} retrigger={replaced} channel={clip.Effect?.Channel}");
         }
     }
 
@@ -142,7 +160,7 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
         foreach (var (_, capture, name) in _verification)
             if (name == "MUSIC")
                 capture.ClearBuffer();
-        _music.Stream = state.Music == 0 ? null : Find(state.Music);
+        _music.Stream = state.Music == 0 ? null : Find(state.Music)?.Stream;
         if (_music.Stream is not null)
         {
             _music.Play();
@@ -151,14 +169,15 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
         }
     }
 
-    private AudioStreamWav? Find(byte command)
+    private Playback? Find(byte command)
     {
         if (_clips.TryGetValue(command, out var cached))
             return cached;
         using var pack = open(command);
         if (pack is null)
             return _clips[command] = null;
-        return _clips[command] = CreateStream(NativeSoundClip.Read(pack, game, command));
+        var clip = NativeSoundClip.Read(pack, game, command);
+        return _clips[command] = new Playback(CreateStream(clip), clip.EffectVoice);
     }
 
     internal static AudioStreamWav CreateStream(NativeSoundClip clip)

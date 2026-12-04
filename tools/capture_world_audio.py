@@ -12,6 +12,7 @@ from native_lookup import NativeLookup, PINS
 from native_startup import NativeStartup
 
 CHANNELS = (0, 1, 4, 6)
+EFFECT_CHANNELS = (2, 3, 5, 7)
 MIN_LOOP = 90
 CONFIRM_LOOP = 120
 DEFAULT_SOUNDS = (0x4c, 0x4d, 0x4e, 0x4f, 0x50, 0x51, 0x52, 0x53, 0x55, 0x56, 0x61, 0x66,
@@ -79,16 +80,41 @@ def capture_song(native, command):
     raise RuntimeError(f"Native score did not repeat for song ${command:02x}.")
 
 
-def capture_effect(native, command):
+def effect_voice(lookup, command):
+    bank, table = lookup.labels["soundPointers"]
+    base = (bank - 1) * 0x4000
+    pointer, = struct.unpack_from("<H", lookup.rom, base + table + command * 3 + 1)
+    if not 0x4000 <= pointer <= 0x7ffc:
+        raise ValueError(f"Native sound ${command:02x} points outside the sound table bank.")
+    tag = lookup.rom[base + pointer]
+    channel = tag & 15
+    # A mixed PCM asset cannot be partially preempted. Leave effects with
+    # multiple native channels unchanged until we can play separate voices.
+    if channel in EFFECT_CHANNELS and lookup.rom[base + pointer + 3] == 0xff:
+        return channel, (tag >> 4) + 1
+    return None
+
+
+def capture_effect(native, command, voice):
     raw = bytearray()
+    occupied = []
     for _ in range(180):
         native.tick()
         raw.extend(native.audio)
+        if voice is not None:
+            occupied.append(native.memory()[0x6d + voice[0]])
     active = [index for index, frame in enumerate(struct.iter_unpack("<hh", raw)) if max(abs(value) for value in frame) >= 8]
     if not active or active[-1] + 128 >= len(raw) // 4:
         raise RuntimeError(f"Native sound ${command:02x} was silent or did not finish.")
     pcm = bytes(raw[max(0, active[0] - 16) * 4:(active[-1] + 129) * 4])
-    return -1, len(pcm) // 4, pcm
+    if voice is None:
+        return len(pcm) // 4, pcm, b""
+    channel, priority = voice
+    release = occupied.index(0)
+    if release == 0 or occupied[:release] != [priority] * release or any(occupied[release:]):
+        raise RuntimeError(f"Unexpected native voice ownership for sound ${command:02x}.")
+    # The queue is consumed before the channel can release on that update.
+    return len(pcm) // 4, pcm, bytes((channel, priority, release + 1))
 
 
 def text_commands(game, directory):
@@ -130,15 +156,20 @@ def build(game, rom, core, directory, songs, effects):
         opening = {8, 0x0f} if game == "ages" else {8}
         songs = sorted((set(table) | opening | {cue for cue in cues if cue < 0x4c}) - {0})
         effects = set(effects) | {cue for cue in cues if 0x4c <= cue < 0xf0}
+    lookup = NativeLookup(game, rom, PINS[game])
     with NativeStartup(core, rom) as native:
         checkpoint = silent_checkpoint(native, game)
         for command in sorted(set(songs) | set(effects)):
             if not native.core.retro_unserialize(checkpoint, len(checkpoint)):
                 raise RuntimeError("Could not reset the idle audio driver.")
             enqueue(native, game, command)
-            capture = capture_song if command < 0x4c else capture_effect
-            loop, frames, pcm = capture(native, command)
-            pack = struct.pack("<4sBBBii", b"ORAU", 1, game_id, command, loop, frames)
+            voice = b""
+            if command < 0x4c:
+                loop, frames, pcm = capture_song(native, command)
+            else:
+                loop = -1
+                frames, pcm, voice = capture_effect(native, command, effect_voice(lookup, command))
+            pack = struct.pack("<4sBBBii", b"ORAU", 2 if voice else 1, game_id, command, loop, frames) + voice
             save(directory / f"{game}-sound-{command:02x}.orau", pack + zlib.compress(pcm, 6))
             print(f"{game}: ${command:02x} {frames} samples, loop {loop}", flush=True)
 

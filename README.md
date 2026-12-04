@@ -100,6 +100,9 @@ for game in ages seasons; do
 done
 ```
 
+To regenerate just gameplay sound effects for an existing build, rerun
+`capture_world_audio.py` for both games with `--songs` and no song IDs.
+
 ## Run
 
 Open `src/Oracle.Godot/project.godot` in the Godot .NET editor and press **F5**
