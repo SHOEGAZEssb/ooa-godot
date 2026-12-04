@@ -16,22 +16,13 @@ public partial class LogicalRoomWalkPreview
         if (!reader.ReadBytes(5).AsSpan().SequenceEqual("OREV\x02"u8) || reader.ReadByte() != (byte)_game)
             throw new InvalidDataException("Invalid equipment artwork header.");
         var count = reader.ReadByte();
-        _equipmentField = TextureFromRgb(160, 104);
+        _equipmentField = ReadRgbTexture(reader, 160, 104);
         for (var index = 0; index < count; index++)
-            _equipmentIcons.Add((InventoryItem)reader.ReadByte(), TextureFromRgb(24, 16));
+            _equipmentIcons.Add((InventoryItem)reader.ReadByte(), ReadRgbTexture(reader, 24, 16));
         if (reader.BaseStream.ReadByte() >= 0)
             throw new InvalidDataException("Unexpected bytes after the equipment art.");
         _equipmentMenu = new(_walk.Inventory, rules);
         Bind(EquipmentAction, Key.Enter, JoyButton.Start);
-
-        Texture2D TextureFromRgb(int width, int height)
-        {
-            var pixels = reader.ReadBytes(width * height * 3);
-            if (pixels.Length != width * height * 3)
-                throw new InvalidDataException("Truncated equipment artwork.");
-            using var image = Image.CreateFromData(width, height, false, Image.Format.Rgb8, pixels);
-            return ImageTexture.CreateFromImage(image);
-        }
     }
 
     internal void SeedEquipmentFixture()

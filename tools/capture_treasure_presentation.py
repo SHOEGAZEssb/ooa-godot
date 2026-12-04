@@ -11,6 +11,15 @@ from native_lookup import NativeLookup, PINS
 LEFT, WIDTH, HEIGHT = 8, 144, 40
 
 def capture_textbox(native, text, observe=None):
+    return _capture(native, text, observe)
+
+
+def capture_textbox_stills(native, text, *, choice=False):
+    """Capture a written single-page message, or the two cursor positions of a yes/no prompt."""
+    return _capture(native, text, None, stills="choice" if choice else "notice")
+
+
+def _capture(native, text, observe, stills=None):
     memory, labels = native.memory, native.labels
     native.run("resetCamera")
     native.run("loadCommonGraphics")
@@ -52,6 +61,16 @@ def capture_textbox(native, text, observe=None):
 
     for _ in range(4096):
         before = memory[7, state_address]
+        if stills == "choice" and native.read("wTextDisplayMode") == 1 and before == 2:
+            yes = pixels()
+            native.write("wKeysJustPressed", 0x10)
+            native.run("updateTextbox")
+            no = pixels()
+            if yes == no:
+                raise RuntimeError(f"Native choice ${text:04x} did not move its cursor.")
+            return yes + no
+        if stills == "notice" and (before in (5, 15) or at_stop(before)):
+            return pixels()
         native.write("wKeysJustPressed", int(before in (5, 15) or at_stop(before)))
         if before == 16:
             native.run("updateTextbox@standardTextState10")
@@ -79,6 +98,8 @@ def capture_textbox(native, text, observe=None):
         timeline.append((image, gate, arrow))
     else:
         raise RuntimeError("The original textbox did not finish in the capture budget.")
+    if stills:
+        raise RuntimeError(f"Native text ${text:04x} did not reach a {stills} gate.")
     expanded = b"".join(struct.pack("<HBH", *row) for row in timeline) + b"".join(frames)
     print(f"Native text ${text:04x}: {len(timeline)} updates, {len(frames)} images, SHA256={sha256(expanded).hexdigest()}")
     return b"ORDG" + bytes((2, LEFT, top, WIDTH, HEIGHT, text & 255)) + struct.pack("<HH", len(timeline), len(frames)) + zlib.compress(expanded)

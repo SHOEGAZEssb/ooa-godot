@@ -1321,3 +1321,30 @@ original game and uses its two sprite poses. The dungeon title, enemy
 combat in this room and the connected puzzle route are not part of this
 preview. The sword and room flag stay in the preview session; they are
 not written to a save file.
+
+### Ordinary heart-refill shops
+
+The same shop visit reads shelf and keeper positions from imported room actors
+and the heart refill's price and award from the native stock table. Picking up
+and returning the shelf item, talking to the keeper with it, buying, declining,
+and insufficient funds are covered in both Ages `025e` and Seasons `01a6`.
+Seasons uses the original sword requirement. Paying ten rupees awards up to
+three hearts through the existing wallet and vitality systems. Godot uses
+pixel captures of the original keeper, stock, price prompt, and result messages.
+These are representative ordinary shop visits, not the other stock, shop
+intros, theft prevention, or a frame-for-frame replay of the shop scripts.
+
+```sh
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 025e
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 01a6
+python3 tools/verify_shop_purchase.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_shop_purchase.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --shop-purchase
+godot --path src/Oracle.Godot -- --game=ages --logical-room=025e --play-room --fixture-shop
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=01a6 --play-room --fixture-shop
+```
+
+The preview starts by the heart shelf with 15 rupees and one heart of health.
+Pick the heart up with Z or X. Approach the Ages keeper from below or the
+Seasons keeper from the right, and press Z to talk. Use the arrow keys to
+select an answer and Z to confirm.

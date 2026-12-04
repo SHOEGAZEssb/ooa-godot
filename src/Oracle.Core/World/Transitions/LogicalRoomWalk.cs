@@ -395,7 +395,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var newButtons = pressed != 0;
         _previousButtons = held;
         ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
-            SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || ActiveMinecart is not null || LavaPhase != LavaFallPhase.None ||
+            SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || ShopBlocksControl || ActiveMinecart is not null || LavaPhase != LavaFallPhase.None ||
             NpcText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         var frame = _frame++;
@@ -463,6 +463,14 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
                 pickup.CloseText();
             }
             return;
+        }
+
+        if (TryShopInput((ItemButtons)(pressed & 3), itemTextClosed))
+            return;
+        if (Shop is not null)
+        {
+            items = ItemButtons.None;
+            pressed = (byte)(pressed & 0xf0);
         }
 
         if (TickKeyDoorHint(pressed, frame) || TickDungeonTitle(pressed, frame) || TickDungeonSpinner())
@@ -873,6 +881,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterRewards();
         EnterChest();
         EnterGroundTreasure();
+        EnterShop();
         EnterTorches();
         EnterBoomerangRoom();
         EnterCrystalSwitchRoom();

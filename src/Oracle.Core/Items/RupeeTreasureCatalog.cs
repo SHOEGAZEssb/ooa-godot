@@ -59,7 +59,21 @@ public sealed class RupeeTreasureCatalog(IEnumerable<RupeeTreasure> variants)
 public sealed class RupeeWallet
 {
     public int Balance { get; private set; }
+    internal void Load(int balance)
+    {
+        if (balance is < 0 or > 999)
+            throw new ArgumentOutOfRangeException(nameof(balance));
+        Balance = balance;
+    }
+
     internal void Credit(ushort amount) => Balance = Math.Min(999, Balance + amount);
+    internal bool TrySpend(ushort amount)
+    {
+        if (Balance < amount)
+            return false;
+        Balance -= amount;
+        return true;
+    }
 }
 
 /// <summary>One native room script's supported immediate treasure placement.</summary>

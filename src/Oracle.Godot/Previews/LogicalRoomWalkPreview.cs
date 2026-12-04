@@ -402,6 +402,15 @@ public partial class LogicalRoomWalkPreview : Node2D
         });
     }
 
+    private static Texture2D ReadRgbTexture(BinaryReader reader, int width, int height)
+    {
+        var pixels = reader.ReadBytes(width * height * 3);
+        if (pixels.Length != width * height * 3)
+            throw new InvalidDataException("Truncated RGB artwork.");
+        using var image = Image.CreateFromData(width, height, false, Image.Format.Rgb8, pixels);
+        return ImageTexture.CreateFromImage(image);
+    }
+
     private static void Bind(StringName action, Key key, JoyButton joy)
     {
         if (InputMap.HasAction(action))
@@ -595,7 +604,10 @@ public partial class LogicalRoomWalkPreview : Node2D
             (buttons, items) = (SideContactReplay.Input(_walk.Frame + 1),
                 _replaySideSword && _walk.Frame + 1 == SideContactReplay.SwordTick ? ItemButtons.B : ItemButtons.None);
         TickTorchRevealFixture();
+        var previousShopStage = _walk.Shop?.Stage;
+        textClosed |= TickShopChoice(ref buttons, ref items);
         _walk.Tick(buttons, items, textClosed);
+        ObserveShop(previousShopStage);
         AdmitEncounterText();
         ObservePegasus(oldPegasus);
         ObserveLava(lavaPhase);
@@ -1012,6 +1024,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             DrawClipped(_pitPoses[falling.FallFrame], sourceOrigin + position - camera - sprite.GetSize() / 2);
         else if (!drewMinecart && _walk.LavaPhase != LavaFallPhase.Hidden && (_walk.InSideView || _walk.Pit?.Phase != PitPhase.Hidden))
             DrawClipped(sprite, sourceOrigin + linkPosition - camera - sprite.GetSize() / 2);
+        DrawShop(sourceOrigin - camera, position, DrawClipped);
         DrawBraceletObjects(sourceOrigin - camera, position, toolPose is not null, DrawClipped);
         DrawPegasusStart(sourceOrigin - camera, DrawClipped);
         DrawBomb(sourceOrigin - camera, DrawClipped, held: true);
@@ -1060,7 +1073,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
         var activeDarknut = _walk.Enemies?.Darknuts.FirstOrDefault(enemy => !enemy.Removed);
         var activeSwordMoblin = _walk.Enemies?.SwordMoblins.FirstOrDefault(enemy => enemy.Visible);
-        var label = _walk.DungeonTitleBox is not null || _walk.KeyDoorHint is not null || _walk.SwitchText is not null || _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
+        var label = ShopControls() ?? (_walk.DungeonTitleBox is not null || _walk.KeyDoorHint is not null || _walk.SwitchText is not null || _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
             : _walk.Npcs.Count > 0 ? "Arrow keys / D-pad • Z: talk"
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}"
@@ -1103,7 +1116,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.Chest is not null ? "Arrow keys / D-pad · Z: open chest"
             : _walk.KeyDoors?.HasBossDoor == true ? $"Arrow keys / D-pad • Boss Key: {(_walk.DungeonItems.HasBossKey(current.Dungeon) ? "held" : "missing")}"
             : _walk.KeyDoors is not null ? $"Arrow keys / D-pad • Small keys: {_walk.DungeonItems.Keys.Count(current.Dungeon)}"
-            : _walk.Enemies?.EnemyCount is > 0 ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}" : "Arrow keys / D-pad • movement preview";
+            : _walk.Enemies?.EnemyCount is > 0 ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}" : "Arrow keys / D-pad • movement preview");
         DrawString(ThemeDB.FallbackFont, new Vector2(0, view.Size.Y + 15), label, fontSize: 10);
 
         void DrawMoldorms()

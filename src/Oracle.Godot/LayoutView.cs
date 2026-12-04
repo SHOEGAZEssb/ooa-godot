@@ -875,6 +875,9 @@ public partial class LayoutView : Node2D
                     throw new ArgumentException("Use --fixture-heart-pieces=N with --play-room, where N is 0 through 3.");
                 fixtureHeartPieces = count;
             }
+            var fixtureShop = args.Contains("--fixture-shop");
+            if (fixtureShop && (!walkLogical || Option(args, "--spawn-tile=") is not null))
+                throw new ArgumentException("Use --fixture-shop with --play-room and without --spawn-tile.");
             var fixtureEquipment = args.Contains("--fixture-equipment");
             if (fixtureEquipment && !walkLogical)
                 throw new ArgumentException("Use --fixture-equipment with --play-room.");
@@ -1021,6 +1024,7 @@ public partial class LayoutView : Node2D
                         play.Initialize(_game, initial, assets.Admit, GroundWalking.Read(walk, _game),
                             OverworldEdges.Read(edges, _game), warpCatalog, linkSprite, spawnTile, assets.AdmitSideView,
                             roomSeed, fixtureLanding, fixtureStart: openingCheck is not null ? (openingCheck.InitialPosition, openingCheck.InitialFacing) :
+                                fixtureShop ? (new WalkingPosition(0x8000, 0x3800), 0) :
                                 ordinaryTemplePreview ? (new WalkingPosition(0x9680, 0x3880), 1) :
                                 sharedStairFixture ? (pitStart ? new WalkingPosition(0x9880, 0x8280) : new WalkingPosition(0x9600, 0x2800), 1) :
                                 sharedBracelet ? (new WalkingPosition(0x7800, 0x4200), 0) :
@@ -1167,6 +1171,14 @@ public partial class LayoutView : Node2D
                         var entries = roomCatalog is null ? null : RoomEntryCatalog.Read(roomCatalog, _game);
                         var roomObjects = objectPack is null ? null : RoomObjectCatalog.Read(objectPack, _game);
                         var mode = _game == Game.Ages ? (byte)0 : (byte)ParseSeason(Option(args, "--season="));
+                        using var shopPack = TryOpenPack(gameName, "orhs");
+                        using var shopArt = TryOpenPack($"{gameName}-ordinary-shop", "orhq");
+                        if (fixtureShop)
+                            play.SeedShopFixture();
+                        if (roomObjects is not null && shopPack is not null)
+                            play.EnableImportedShops(ShopStock.Read(shopPack, _game), roomObjects, mode, shopArt);
+                        if (fixtureShop && (shopArt is null || !play.HasShop))
+                            throw new InvalidDataException("A shop fixture requires a native ordinary shop with imported shelf art.");
                         if (roomObjects is not null)
                         {
                             using var groundArt = TryOpenPack($"{gameName}-heart-piece-ground", "orhp");
