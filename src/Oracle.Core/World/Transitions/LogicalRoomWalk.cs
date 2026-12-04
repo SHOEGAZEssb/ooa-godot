@@ -100,7 +100,6 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     public DungeonInventory DungeonItems { get; } = new();
     public TreasureChest? Chest { get; private set; }
     public GroundTreasure? RoomTreasure { get; private set; }
-    public int HeartPieces { get; private set; }
     public DungeonKeyDoors? KeyDoors { get; private set; }
     public EnemyGateShutters? EnemyGates { get; private set; }
     public TriggerShutters? TriggerGates { get; private set; }
@@ -316,7 +315,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     }
 
     private void EnterGroundTreasure() => RoomTreasure = _admitTreasure?.Invoke(Room) is { Kind: 0x2b, Subtype: 0 } pickup
-        ? new(pickup.Position, RoomFlags, () => HeartPieces++)
+        ? new(pickup.Position, RoomFlags, _heartPieces.Collect)
         : null;
 
     /// <summary>Attach the room's supported enemies and the native body-contact profile.</summary>
@@ -459,7 +458,10 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         {
             PoseAngle = 0xff;
             if (itemTextClosed)
+            {
+                _heartPieces.Complete(Vitality);
                 pickup.CloseText();
+            }
             return;
         }
 

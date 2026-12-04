@@ -24,6 +24,7 @@ public sealed class NativeTextbox
     public int Left => 8;
     public int Top { get; }
     public bool IsOpen => _tick >= 0;
+    public int PublicationIndex => _tick;
     public bool AwaitsInput => IsOpen && _timeline[_tick].Gate != InputGate.Timed;
     public int? ImageIndex => IsOpen ? (_showArrow ? _timeline[_tick].Arrow : _timeline[_tick].Image) : null;
     public int ImageCount => _art.Length;

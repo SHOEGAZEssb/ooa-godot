@@ -395,6 +395,27 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0461 --play-room 
 Face up and press X. The fixture supplies the Satchel and two Ember
 Seeds; it does not grant them through the story.
 
+### Test fixed Pieces of Heart
+
+The two original room-object encodings feed the same ground pickup and
+heart progression. The room flag prevents repeat collection. Each of the
+four native counter presentations is captured in both games. A normal
+piece refills health at the end of its message. On the fourth, the count
+resets during the presentation, but maximum health only increases when
+the player acknowledges the award.
+
+```sh
+python3 tools/verify_heart_pieces.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_heart_pieces.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --heart-pieces
+godot --path src/Oracle.Godot -- --game=ages --logical-room=000d --play-room --spawn-tile=47 --fixture-heart-pieces=3
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=002d --play-room --spawn-tile=14 --fixture-heart-pieces=3
+```
+
+Move up in Ages or left in Seasons, then use Z or X at the prompt.
+The fixture supplies three prior pieces and starts Link one heart below
+full health, but the fourth piece is the native room object.
+
 ### Test the Level 1 boomerang
 
 Ages and Seasons share one returning projectile and the same native

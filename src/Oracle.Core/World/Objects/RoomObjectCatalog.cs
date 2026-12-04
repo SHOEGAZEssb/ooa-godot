@@ -53,16 +53,14 @@ public sealed class RoomObjectCatalog
             row is { Kind: RoomObjectKind.PositionedInteraction, Id: 0x7d, Subtype: <= 1, Y: < 0xb0, X: > 0 } &&
             (row.Y & 15) < 15).Select(row => new DungeonSpinnerPlacement(row.Y, row.X));
 
-    /// <summary>Resolve the native one-time heart-piece producer in an Ages room.</summary>
+    /// <summary>Resolve the native one-time heart-piece producer in an Oracle room.</summary>
     public GroundTreasurePlacement? FixedHeartPiece(LayoutAddress address, byte mode = 0, bool afterEvent = false)
     {
-        if (Game != Game.Ages)
-            return null;
-
+        var (producer, subtype) = Game == Game.Ages ? (0xdc, 7) : (0x6b, 0x0a);
         GroundTreasurePlacement? pickup = null;
         foreach (var actor in Select(address.Group, address.Index, mode, afterEvent))
         {
-            if (actor is not { Kind: RoomObjectKind.PositionedInteraction, Id: 0xdc, Subtype: 7 })
+            if (actor.Kind != RoomObjectKind.PositionedInteraction || actor.Id != producer || actor.Subtype != subtype)
                 continue;
             // Do not race multiple producers against the same room item flag.
             if (pickup is not null)

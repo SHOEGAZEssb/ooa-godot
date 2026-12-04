@@ -42,7 +42,8 @@ public partial class LogicalRoomWalkPreview : Node2D
     private readonly Dictionary<(NativeTextbox, int), Texture2D> _itemTextImages = [];
     private readonly Dictionary<NpcTalkPlacement, (NpcIdleArtwork Idle, Texture2D[] Sprites)> _npcArt = [];
     private NativeTextbox? _activeItemText;
-    private NativeTextbox? _groundTreasureText;
+    private NativeTextbox[] _groundTreasureTexts = [];
+    private HeartPieceAwardTiming? _heartPieceTiming;
     private GroundTreasureArtwork? _groundTreasureArt;
     private RewardRoomArtwork? _sideRewardArt;
     private Texture2D? _holdPose;
@@ -354,10 +355,17 @@ public partial class LogicalRoomWalkPreview : Node2D
             titles.Find(room.DungeonIndex, objects.Select(room.Address.Group, room.Address.Index, mode)) is { } placement &&
             load(placement.Text) is { } box ? new(placement, box) : null);
 
-    internal void EnableImportedGroundTreasure(RoomObjectCatalog objects, byte mode, GroundTreasureArtwork artwork, NativeTextbox text)
+    internal void EnableImportedGroundTreasure(RoomObjectCatalog objects, byte mode, GroundTreasureArtwork artwork,
+        NativeTextbox[] texts, HeartPieceAwardTiming timing)
     {
-        (_groundTreasureArt, _groundTreasureText) = (artwork, text);
+        (_groundTreasureArt, _groundTreasureTexts, _heartPieceTiming) = (artwork, texts, timing);
         _walk.EnableGroundTreasures(room => objects.FixedHeartPiece(room.Address, mode));
+    }
+
+    internal void SeedHeartPieceFixture(int count)
+    {
+        _walk.LoadHeartPieces(count);
+        _walk.Vitality.QueueHit(new(0xf8, 0, 0, 0, EnemyContact.Body));
     }
 
     internal void EnableImportedChests(RoomEntryCatalog rooms, Func<ushort, NativeTextbox?> loadText, Func<byte, byte[]?> loadArt, byte[]? heldPose)
@@ -556,6 +564,13 @@ public partial class LogicalRoomWalkPreview : Node2D
                 Directions.Any(entry => Input.IsActionJustPressed(entry.Action)), _walk.Frame);
             if (!wasAwaitingInput && box.AwaitsInput && _walk.RoomTreasure?.TextRequested == true)
                 GD.Print($"LOGICAL_ROOM_GROUND_TREASURE_WAITING {_game} {room} pieces={_walk.HeartPieces}");
+            if (_walk.HeartPieceAwardNumber != 0 && _heartPieceTiming is { } timing)
+            {
+                var oldCapacity = _walk.Vitality.MaxHealth;
+                _walk.AdvanceHeartPiecePresentation(box.PublicationIndex, timing);
+                if (_walk.Vitality.MaxHealth != oldCapacity)
+                    GD.Print($"LOGICAL_ROOM_HEART_CONTAINER {_game} {room} health={_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}");
+            }
             textClosed = !box.IsOpen;
             if (textClosed)
             {
@@ -663,8 +678,9 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (!wasOpen && _walk.Chest is { IsOpen: true } opened && room == _walk.Room.Address)
             GD.Print($"LOGICAL_ROOM_CHEST_OPEN {_game} {room} treasure=${opened.Placement.Treasure:x2}");
         if (!textClosed && _activeItemText is null && _walk.RoomTreasure?.TextRequested == true &&
-            _groundTreasureText is { } groundBox)
+            _walk.HeartPieceAwardNumber is var ordinal && ordinal > 0 && ordinal <= _groundTreasureTexts.Length)
         {
+            var groundBox = _groundTreasureTexts[ordinal - 1];
             _activeItemText = groundBox;
             groundBox.Open();
             GD.Print($"LOGICAL_ROOM_GROUND_TREASURE_TEXT {_game} {room} pieces={_walk.HeartPieces}");
@@ -1033,7 +1049,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var label = _walk.DungeonTitleBox is not null || _walk.KeyDoorHint is not null || _walk.SwitchText is not null || _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
             : _walk.Npcs.Count > 0 ? "Arrow keys / D-pad • Z: talk"
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
-            : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"
+            : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}"
             : BraceletEquipped ? "Z: grab or throw • Pull back to lift"
             : _walk.Inventory.Level(InventoryItem.Boomerang) > 0 ? "Arrow keys / D-pad • X: throw boomerang"
             : _walk.Inventory.Level(InventoryItem.Shovel) > 0 ? "X: dig with the Shovel"
@@ -1043,7 +1059,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                 ? (_walk.PegasusTime > 0 ? "Pegasus boost active • X: Roc's Feather" : "Z: Pegasus Seed • X: Roc's Feather")
             : _walk.Inventory.Level(InventoryItem.Feather) > 0 ? "Arrow keys / D-pad • X: Roc's Feather"
             : _walk.HasFlippers ? "Arrow keys / D-pad • Flippers equipped"
-            : _swordShortcutOnA ? $"Arrow keys / D-pad • Z: sword • health {_walk.Vitality.Health}/12"
+            : _swordShortcutOnA ? $"Arrow keys / D-pad • Z: sword • health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
             : _walk.Inventory.Level(_walk.RangedSeedLauncher) != 0
                 ? (_game == Game.Ages ? $"Hold X to aim • Release to fire • {_walk.EmberSeeds} left" : $"X: Slingshot • {_walk.EmberSeeds} left")
@@ -1053,11 +1069,11 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.DungeonSpinners.Count != 0 ? "Arrow keys / D-pad • dungeon turnstile"
             : _walk.SideViewReward?.Text.IsOpen == true ? $"Z / X: continue • Rupees: {_walk.Rupees}"
             : _directSideReward ? $"Arrows: move • R: reload • Rupees: {_walk.Rupees}"
-            : _walk.InSideView && _walk.SideViewReward is null ? $"Arrow keys / D-pad • Side-view • health {_walk.Vitality.Health}/12"
+            : _walk.InSideView && _walk.SideViewReward is null ? $"Arrow keys / D-pad • Side-view • health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}"
             : _walk.InSideView ? $"Arrow keys / D-pad • Side-view ladders • Rupees: {_walk.Rupees}"
             : _walk.Enemies?.Tektites is { Count: > 0 } hoppers && hoppers.Any(actor => actor.Visible)
                 ? (hoppers.Any(actor => actor.Z < 0) ? "Tektite • airborne" : "Tektite • waiting to leap")
-            : activeSwordMoblin is not null ? $"Sword Masked Moblin • health {_walk.Vitality.Health}/12"
+            : activeSwordMoblin is not null ? $"Sword Masked Moblin • health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}"
             : activeDarknut is not null ? (activeDarknut.State is 9 or 10 ? "Darknut • pursuing Link" : "Darknut • patrolling")
             : _walk.TriggerGates?.AllPassable == true ? "Pressure switch pressed • Shutters open"
             : _walk.FloorTriggerTarget == FloorBlockTriggerTarget.RoomScript
@@ -1069,7 +1085,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.Chest is not null ? "Arrow keys / D-pad · Z: open chest"
             : _walk.KeyDoors?.HasBossDoor == true ? $"Arrow keys / D-pad • Boss Key: {(_walk.DungeonItems.HasBossKey(current.Dungeon) ? "held" : "missing")}"
             : _walk.KeyDoors is not null ? $"Arrow keys / D-pad • Small keys: {_walk.DungeonItems.Keys.Count(current.Dungeon)}"
-            : _walk.Enemies?.EnemyCount is > 0 ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/12" : "Arrow keys / D-pad • movement preview";
+            : _walk.Enemies?.EnemyCount is > 0 ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}" : "Arrow keys / D-pad • movement preview";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, view.Size.Y + 15), label, fontSize: 10);
 
         void DrawMoldorms()

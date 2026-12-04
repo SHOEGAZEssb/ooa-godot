@@ -10,7 +10,7 @@ from native_lookup import NativeLookup, PINS
 
 LEFT, WIDTH, HEIGHT = 8, 144, 40
 
-def capture_textbox(native, text):
+def capture_textbox(native, text, observe=None):
     memory, labels = native.memory, native.labels
     native.run("resetCamera")
     native.run("loadCommonGraphics")
@@ -60,10 +60,13 @@ def capture_textbox(native, text):
             break
         native.run("updateTextbox")
         state = memory[7, state_address]
+        if observe is not None:
+            observe(len(timeline))
         image = add_frame()
-        gate = 1 if state == 5 or at_stop(state) else 2 if state == 15 else 0
-        arrow = 0xffff
-        if gate == 1:
+        requires_item_button = state == 15 and memory[7, labels["w7d0ef"][1]] & 0x80
+        gate = 1 if state == 5 or at_stop(state) or requires_item_button else 2 if state == 15 else 0
+        arrow = image if requires_item_button else 0xffff
+        if gate == 1 and not requires_item_button:
             checkpoint = BytesIO()
             native.emulator.save_state(checkpoint)
             native.write("wKeysJustPressed", 0)

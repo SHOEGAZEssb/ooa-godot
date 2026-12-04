@@ -11,13 +11,22 @@ public sealed class LinkVitality
 {
     private const int BaseHealth = 12;
     public int Health { get; private set; } = BaseHealth;
+    public int MaxHealth { get; private set; } = BaseHealth;
 
     /// <summary>Apply a normal recovery item without exceeding the current health capacity.</summary>
     internal void Heal(byte amount)
     {
         if (Health > 0)
-            Health = Math.Min(Health + amount, BaseHealth);
+            Health = Math.Min(Health + amount, MaxHealth);
     }
+    internal void Refill() => Health = MaxHealth;
+
+    internal void GrantHeartContainer()
+    {
+        MaxHealth += 4;
+        Refill();
+    }
+
     public byte PendingDamage { get; private set; }
     public int Invulnerability { get; private set; }
     public byte KnockbackAngle { get; private set; }

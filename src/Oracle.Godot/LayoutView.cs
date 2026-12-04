@@ -868,6 +868,13 @@ public partial class LayoutView : Node2D
             var fixtureFlippers = args.Contains("--fixture-flippers");
             if (fixtureFlippers && !walkLogical)
                 throw new ArgumentException("Use --fixture-flippers with --play-room.");
+            int? fixtureHeartPieces = null;
+            if (Option(args, "--fixture-heart-pieces=") is { } heartPieceCount)
+            {
+                if (!walkLogical || !int.TryParse(heartPieceCount, out var count) || count is < 0 or > 3)
+                    throw new ArgumentException("Use --fixture-heart-pieces=N with --play-room, where N is 0 through 3.");
+                fixtureHeartPieces = count;
+            }
             var fixtureBoomerang = args.Contains("--fixture-boomerang");
             if (fixtureBoomerang && !walkLogical)
                 throw new ArgumentException("Use --fixture-boomerang with --play-room.");
@@ -1132,6 +1139,22 @@ public partial class LayoutView : Node2D
                         var mode = _game == Game.Ages ? (byte)0 : (byte)ParseSeason(Option(args, "--season="));
                         if (roomObjects is not null)
                         {
+                            using var groundArt = TryOpenPack($"{gameName}-heart-piece-ground", "orhp");
+                            using var heartTiming = TryOpenPack($"{gameName}-heart-piece", "orhc");
+                            if (groundArt is not null && heartTiming is not null)
+                            {
+                                var heartTexts = Enumerable.Range(1, 4).Select(ordinal =>
+                                {
+                                    using var source = OpenPack($"{gameName}-heart-piece-{ordinal}", "ordg");
+                                    return NativeTextbox.Read(source, expectedIndex: 0x17);
+                                }).ToArray();
+                                play.EnableImportedGroundTreasure(roomObjects, mode, GroundTreasureArtwork.Read(groundArt),
+                                    heartTexts, HeartPieceAwardTiming.Read(heartTiming, _game));
+                                if (fixtureHeartPieces is int count)
+                                    play.SeedHeartPieceFixture(count);
+                            }
+                            else if (fixtureHeartPieces.HasValue)
+                                throw new InvalidDataException("Capture the native heart-piece texts and artwork to use this fixture.");
                             play.EnableFloorSwitches(roomObjects, mode);
                             play.EnableImportedTorches(roomObjects, mode);
                             if (fixtureTorchReveal is not null)
@@ -1296,14 +1319,6 @@ public partial class LayoutView : Node2D
                                     using var artResource = TryOpenPack("ages-maku-rupee", "orrp");
                                     return artResource is null ? null : RupeeRewardCapture.Read(artResource).Picture;
                                 });
-                            if (_game == Game.Ages)
-                            {
-                                using var groundArt = TryOpenPack("ages-heart-piece", "orhp");
-                                using var groundText = TryOpenPack("ages-heart-piece", "ordg");
-                                if (groundArt is not null && groundText is not null)
-                                    play.EnableImportedGroundTreasure(roomObjects, mode, GroundTreasureArtwork.Read(groundArt),
-                                        NativeTextbox.Read(groundText, expectedIndex: 0x17));
-                            }
                             using var holdPose = TryOpenPack($"{gameName}-link-hold-two-hands", "orlp");
                             play.EnableImportedChests(entries, text =>
                             {
