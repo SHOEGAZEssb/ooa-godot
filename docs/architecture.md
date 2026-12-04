@@ -973,7 +973,7 @@ offscreen positions use the northward-scroll bounds. The diagnostic
 --play-room --room-actors --fixture-drop-seed=99b3` starts after the
 original destination record. It verifies the first Keese positions
 without pretending to execute the side-view source transition. Hardware
-fades and story actor admission in the logical-room preview are separate.
+fades and the unsaved rescue scene in the logical-room preview are separate.
 
 The connected proof covers 237 walking updates to the north stair,
 its immediate source handoff, the native landing and facing, and the
@@ -1014,8 +1014,14 @@ the actual walking approach, two rejected presses, and repeat conversation.
 NPCs and moving blocks both resolve solid actor contact along the lesser
 pixel overlap without changing fractional coordinates. NPC art and text
 are native captures; ordinary modal dialogue still uses the shared native
-textbox. The past preview deliberately configures the saved dialogue
-state. It does not simulate the earlier Moblin rescue or open the story gate.
+textbox. The logical-room runner admits ordinary NPCs by the source room
+and their required story flag. It resolves sprite and dialogue resources
+by the placement's room, position and text ID and shares the same contact
+geometry as the story route. The generic saved-state preview deliberately
+sets flag `$12`; without it, the saved Sprout does not appear. This does
+not simulate the earlier Moblin rescue or open the story gate. The generic
+approach matches 88 native updates, including a rejected wrong-facing
+press and reopening after the original 59-update textbox.
 
 
 ### Timed gates and conditional south exit

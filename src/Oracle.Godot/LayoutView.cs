@@ -797,6 +797,18 @@ public partial class LayoutView : Node2D
                     throw new ArgumentException("Use --fixture-warp-arrival=II (hex) with --room-actors, without --spawn-tile.");
                 fixtureWarpArrival = index;
             }
+            var storyFlags = new HashSet<byte>();
+            if (Option(args, "--fixture-story-flags=") is { } flags)
+            {
+                if (!walkLogical)
+                    throw new ArgumentException("Use --fixture-story-flags=NN[,NN] with --play-room.");
+                foreach (var flag in flags.Split(','))
+                    if (flag.Length != 2 || !byte.TryParse(flag, NumberStyles.AllowHexSpecifier,
+                            CultureInfo.InvariantCulture, out byte value) || value == 0)
+                        throw new ArgumentException("Fixture story flags are two hexadecimal digits each, separated by commas.");
+                    else
+                        storyFlags.Add(value);
+            }
             ushort roomSeed = 0x715a;
             if (Option(args, "--fixture-drop-seed=") is { } seed)
             {
@@ -883,6 +895,15 @@ public partial class LayoutView : Node2D
                         {
                             play.EnableDungeonDoors(entries);
                             play.EnableTileSequences(entries);
+                            play.EnableNpcTalk(entries, storyFlags, placement =>
+                            {
+                                var resource = $"{gameName}-npc-{placement.ArtworkKey}";
+                                using var npcArt = TryOpenPack(resource, "orna");
+                                using var npcText = TryOpenPack(resource, "ordg");
+                                return npcArt is not null && npcText is not null
+                                    ? (NpcIdleArtwork.Read(npcArt, placement), NativeTextbox.Read(npcText, (byte)placement.Text))
+                                    : null;
+                            });
                             if (roomObjects is not null)
                             {
                                 using var blockPack = TryOpenPack($"{gameName}-floor-parts", "orba");

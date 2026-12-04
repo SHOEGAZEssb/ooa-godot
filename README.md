@@ -408,6 +408,7 @@ godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-past-tree
 python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --saved-sprout-only
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --saved-sprout
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-saved-sprout
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0138 --play-room --fixture-story-flags=12
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --south-gate
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-south-gate
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --masked-moblin

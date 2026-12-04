@@ -108,9 +108,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public bool HasStoryFlag(byte flag) => _storyFlags.Contains(flag);
 
     public bool IsNpcPresent(NpcTalkPlacement npc)
-        => npc.Group == RoomGroup && npc.Room == Room &&
-            (npc.RequiredStoryFlag == 0 || HasStoryFlag(npc.RequiredStoryFlag)) &&
-            Observer?.Position != npc.Position;
+        => npc.IsPresent(new(RoomGroup, Room), HasStoryFlag) && Observer?.Position != npc.Position;
     private LayoutAddress Address => InSideRoom ? sidePassage!.Link.Destination : new(RoomGroup, Room);
     public byte RoomFlags => RoomFlagsAt(Address);
     public byte RoomFlagsAt(LayoutAddress address) => _progress.FlagsAt(address);
@@ -468,7 +466,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         if (roomNpcs is not null)
             foreach (var npc in roomNpcs(RoomGroup, Room))
                 if (IsNpcPresent(npc))
-                    Position = ContactGeometry.Separate(npc.Position, Position, npc.RadiusY + 6, npc.RadiusX + 6);
+                    Position = npc.Separate(Position);
 
         _tileSequenceVisit.Tick(_enemyRandom, _progress);
         _encounterScene.TickAftermath(Position, RoomFlags);

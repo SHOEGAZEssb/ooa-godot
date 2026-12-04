@@ -5,6 +5,15 @@ public readonly record struct NpcTalkPlacement(byte Group, byte Room, byte Y, by
 {
     public WalkingPosition Position => new((ushort)(X << 8), (ushort)(Y << 8));
 
+    /// <summary>Resource identity shared by the capture and room previews.</summary>
+    public string ArtworkKey => $"{Group:x2}{Room:x2}-{Text:x4}-{Y:x2}{X:x2}";
+
+    internal bool IsPresent(LayoutAddress address, Func<byte, bool>? hasFlag)
+        => Group == address.Group && Room == address.Index && (RequiredStoryFlag == 0 || hasFlag?.Invoke(RequiredStoryFlag) == true);
+
+    internal WalkingPosition Separate(WalkingPosition position)
+        => ContactGeometry.Separate(Position, position, RadiusY + 6, RadiusX + 6);
+
     public bool CanTalkFrom(WalkingPosition position, byte facing)
     {
         const int reach = 10;

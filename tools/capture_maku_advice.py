@@ -879,10 +879,16 @@ def main():
             outputs = [("ordg", box)]
             if reward is not None:
                 outputs.append(({"small-key": "orct", "heart-piece": "orhp", "rupees": "orrp", "saved-sprout": "orna"}[scene], reward))
-            for extension, pack in outputs:
-                temporary = args.output / (name + ".tmp")
-                temporary.write_bytes(pack)
-                temporary.replace(args.output / (name + "." + extension))
+            names = [name]
+            if scene == "saved-sprout":
+                # Ordinary NPC resources use logical room, text id and position.
+                x, y = reward[5:7]
+                names.append(f"ages-npc-0138-05{box[5]:02x}-{y:02x}{x:02x}")
+            for destination in names:
+                for extension, pack in outputs:
+                    temporary = args.output / (destination + ".tmp")
+                    temporary.write_bytes(pack)
+                    temporary.replace(args.output / (destination + "." + extension))
 
 
 

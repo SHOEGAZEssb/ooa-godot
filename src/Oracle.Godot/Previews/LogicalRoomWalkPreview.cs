@@ -39,6 +39,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private Texture2D? _changedBackground, _scrollBackground;
     private readonly Dictionary<ushort, NativeTextbox?> _chestText = [];
     private readonly Dictionary<(NativeTextbox, int), Texture2D> _itemTextImages = [];
+    private readonly Dictionary<NpcTalkPlacement, (NpcIdleArtwork Idle, Texture2D[] Sprites)> _npcArt = [];
     private NativeTextbox? _activeItemText;
     private NativeTextbox? _groundTreasureText;
     private GroundTreasureArtwork? _groundTreasureArt;
@@ -142,6 +143,33 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     internal void EnableTileSequences(RoomEntryCatalog rooms)
         => _walk.EnableTileSequences(room => rooms.TileSequenceIn(room.Group, room.Index), _roomRandom);
+
+    internal void EnableNpcTalk(RoomEntryCatalog rooms, IReadOnlySet<byte> storyFlags,
+        Func<NpcTalkPlacement, (NpcIdleArtwork Idle, NativeTextbox Text)?> load)
+    {
+        _walk.EnableNpcs(room => Admit(room).ToArray(), storyFlags.Contains);
+
+        IEnumerable<NpcDialogue> Admit(LogicalRoomGround room)
+        {
+            foreach (var placement in rooms.NpcTalkIn(room.Address.Group, room.Address.Index))
+            {
+                if (placement.RequiredStoryFlag != 0 && !storyFlags.Contains(placement.RequiredStoryFlag) ||
+                    load(placement) is not { } assets)
+                    continue;
+                if (!_npcArt.ContainsKey(placement))
+                {
+                    var poses = assets.Idle.Poses.Select(pixels =>
+                    {
+                        using var image = Image.CreateFromData(NpcIdleArtwork.Size, NpcIdleArtwork.Size, false, Image.Format.Rgba8, pixels);
+                        return (Texture2D)ImageTexture.CreateFromImage(image);
+                    }).ToArray();
+                    _npcArt.Add(placement, (assets.Idle, poses));
+                }
+                GD.Print($"LOGICAL_ROOM_NPC {_game} {room.Address} text={placement.Text:x4}");
+                yield return new(placement, assets.Text);
+            }
+        }
+    }
 
     internal void EnableTileDoorways(WarpSurfaces surfaces)
         => _walk.EnableTileDoorways(surfaces, room =>
@@ -415,6 +443,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var enteringDoorway = _walk.DoorwayActive;
         var wasSideView = _walk.InSideView;
         var sideTextWasOpen = _walk.SideViewReward?.Text.IsOpen == true;
+        var npcTextWasOpen = _walk.NpcText is not null;
         var wasEnteringSideView = _walk.EnteringSideView;
         var priorPit = _walk.Pit?.Phase;
         var block = _walk.MovingBlock;
@@ -515,6 +544,10 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_SWORD_HIT {_game} {room}");
         if (_walk.Enemies?.EnemyCount is int after && count is int before && after < before && room == _walk.Room.Address)
             GD.Print($"LOGICAL_ROOM_ENEMY_DEFEATED {_game} {room} count={after}");
+        if (!npcTextWasOpen && _walk.NpcText is not null)
+            GD.Print($"LOGICAL_ROOM_NPC_TEXT {_game} {_walk.Room.Address} opened");
+        if (npcTextWasOpen && _walk.NpcText is null)
+            GD.Print($"LOGICAL_ROOM_NPC_TEXT {_game} {_walk.Room.Address} closed");
         if (!sideTextWasOpen && _walk.SideViewReward?.Text.IsOpen == true)
             GD.Print($"LOGICAL_ROOM_SIDE_REWARD {_game} {_walk.Room.Address} rupees={_walk.Rupees}");
         if (!wasEnteringSideView && _walk.EnteringSideView)
@@ -756,6 +789,7 @@ public partial class LogicalRoomWalkPreview : Node2D
 
         DrawGels(aboveLink: false);
         DrawTektites(aboveLink: false);
+        DrawNpcs(behindLink: true);
         var holdingGroundTreasure = _walk.RoomTreasure?.TextRequested == true;
         var sprite = holdingGroundTreasure && _groundTreasureArt is { } groundSprite ? groundSprite.Holding
             : _walk.Chest is { TextRequested: true, Placement.SpawnMode: 6 } && _holdPose is not null ? _holdPose
@@ -767,6 +801,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             DrawClipped(_pitPoses[falling.FallFrame], sourceOrigin + position - camera - sprite.GetSize() / 2);
         else if (_walk.InSideView || _walk.Pit?.Phase != PitPhase.Hidden)
             DrawClipped(sprite, sourceOrigin + position - camera - sprite.GetSize() / 2);
+        DrawNpcs(behindLink: false);
         DrawGels(aboveLink: true);
         DrawTektites(aboveLink: true);
         if (_walk.Scrolling is null && _groundTreasureArt is { } treasureArt && _walk.RoomTreasure is { } groundTreasure)
@@ -781,7 +816,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_walk.Chest is { DisplayPosition: { } held } chest &&
             _treasureArt.GetValueOrDefault(chest.Placement.Graphics) is { } art)
             DrawClipped(art, new Vector2(held.X >> 8, held.Y >> 8) - camera - art.GetSize() / 2);
-        if (_activeItemText is { ImageIndex: int index } text)
+        if ((_walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
         {
             if (!_itemTextImages.TryGetValue((text, index), out var texture))
             {
@@ -791,16 +826,22 @@ public partial class LogicalRoomWalkPreview : Node2D
             }
             // The original chooses the opposite portion of the screen
             // from Link, then aligns the textbox to the background grid.
-            var fieldY = (_walk.Position.Y >> 8) - _camera.Y;
-            var top = unchecked((byte)(fieldY - 16)) < 0x48 ? 80 : 8;
-            DrawClipped(texture, new Vector2(text.Left + GridOffset(_camera.X), top + GridOffset(_camera.Y)));
+            if (text == _walk.NpcText)
+                DrawClipped(texture, new Vector2(text.Left, text.Top));
+            else
+            {
+                var fieldY = (_walk.Position.Y >> 8) - _camera.Y;
+                var top = unchecked((byte)(fieldY - 16)) < 0x48 ? 80 : 8;
+                DrawClipped(texture, new Vector2(text.Left + GridOffset(_camera.X), top + GridOffset(_camera.Y)));
+            }
         }
         if (_walk.SideViewReward is not null)
             _sideRewardArt?.DrawText(this);
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
         var activeDarknut = _walk.Enemies?.Darknuts.FirstOrDefault(enemy => !enemy.Removed);
         var activeSwordMoblin = _walk.Enemies?.SwordMoblins.FirstOrDefault(enemy => enemy.Visible);
-        var label = _activeItemText is not null ? "Z / X: continue"
+        var label = _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
+            : _walk.Npcs.Count > 0 ? "Arrow keys / D-pad • Z: talk"
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
@@ -864,6 +905,20 @@ public partial class LogicalRoomWalkPreview : Node2D
         }
 
         static int GridOffset(int camera) => ((camera + 4) & ~7) - camera;
+
+        void DrawNpcs(bool behindLink)
+        {
+            if (_walk.Scrolling is not null)
+                return;
+            foreach (var npc in _walk.Npcs)
+            {
+                var placement = npc.Placement;
+                if ((placement.Y <= (_walk.Position.Y >> 8)) != behindLink || !_npcArt.TryGetValue(placement, out var art))
+                    continue;
+                var sprite = art.Sprites[art.Idle.PoseAt(Math.Max(0, _walk.NpcAge - 2))];
+                DrawClipped(sprite, sourceOrigin + new Vector2(placement.X, placement.Y) - camera - sprite.GetSize() / 2);
+            }
+        }
 
         void DrawClipped(Texture2D texture, Vector2 at)
         {

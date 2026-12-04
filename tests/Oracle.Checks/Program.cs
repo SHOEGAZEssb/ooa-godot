@@ -102,6 +102,7 @@ if (flags.Contains("--maku-road"))
     checks.Add(("Shared encounter programs isolate visits and hand off after text and flags", EncounterSceneVisitChecks.Verify));
     checks.Add(("The original past Maku Tree background and reciprocal stair records match", () => MakuRoadChecks.VerifyPastTree(args[0])));
     checks.Add(("Saved Sprout sprite, talk aperture and native textbox match", () => NpcDialogueChecks.VerifySavedSprout(args[0])));
+    checks.Add(("Saved NPC enters and speaks through the generic room engine", () => LogicalNpcDialogueChecks.Verify(args[0])));
     checks.Add(("The southern gate matches native tile timing and completed-state reload", () => MakuRoadChecks.VerifySouthGate(args[0])));
     checks.Add(("The generic room runs and restores the original tile sequence and shake", () => RoomTileSequenceChecks.Verify(args[0])));
     checks.Add(("Native Masked Moblins match both patrol seeds and body contact", () => CardinalArcherChecks.Verify(args[0])));

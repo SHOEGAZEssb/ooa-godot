@@ -62,6 +62,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private Func<LogicalRoomGround, RoomChestAdmission?>? _admitChest;
     private Func<LogicalRoomGround, GroundTreasurePlacement?>? _admitTreasure;
     private readonly RoomProgress _progress = new();
+    private readonly RoomNpcVisit _npcVisit = new();
+    private Func<LogicalRoomGround, IEnumerable<NpcDialogue>>? _admitNpcs;
+    private Func<byte, bool>? _npcStoryFlag;
     private readonly RoomTileSequenceVisit _tileSequenceVisit = new();
     private Func<LayoutAddress, TimedTileRecipe?>? _tileSequences;
     private OracleRandom? _tileSequenceRandom;
@@ -97,6 +100,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public RoomFloorSwitches? FloorSwitches { get; private set; }
     public byte CollectedRoomFlags => _progress.ChestFlags(Room.Address);
     public byte RoomFlags => RoomFlagsAt(Room.Address);
+    public IReadOnlyList<NpcDialogue> Npcs => _npcVisit.Npcs;
+    public NativeTextbox? NpcText => _npcVisit.Text;
+    public int NpcAge => _npcVisit.Age;
     public byte RoomFlagsAt(LayoutAddress address) => _progress.FlagsAt(address);
     public LinkSwordSwing Sword { get; } = new();
     public int Facing { get; private set; } = 2;
@@ -127,6 +133,15 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public IEnumerable<RoomPuff> RewardPuffs => _rewards?.Puffs ?? [];
     public bool RoomScriptChestVisible => _rewards?.HasRevealedChest == true;
     public bool PersistentRevealVisible => _rewards?.PersistentTileVisible(RoomFlags) == true;
+
+    /// <summary>Admit ordinary NPCs by logical address and their imported story requirements.</summary>
+    public void EnableNpcs(Func<LogicalRoomGround, IEnumerable<NpcDialogue>> factory, Func<byte, bool>? hasStoryFlag = null)
+    {
+        (_admitNpcs, _npcStoryFlag) = (factory, hasStoryFlag);
+        EnterNpcs();
+    }
+
+    private void EnterNpcs() => _npcVisit.Enter(Room.Address, _admitNpcs?.Invoke(Room), _npcStoryFlag);
 
     /// <summary>Enable ordinary connected dungeon floors from the ROM's map layout.</summary>
     public void EnableDungeonFloors(DungeonLayoutCatalog floors)
@@ -356,7 +371,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         var newButtons = pressed != 0;
         _previousButtons = held;
         ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
-            SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || !InSideView && Pit?.ControlsLocked == true;
+            SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true ||
+            NpcText is not null || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         var frame = _frame++;
         _tiles.TickDebris();
@@ -368,6 +384,14 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             var sideSwordHeld = directSword ?? Inventory.IsHeld(InventoryItem.Sword, items);
             var sideSwordAvailable = directSword is not null || _swordArtwork is not null && Inventory.Level(InventoryItem.Sword) == 1;
             TickSideView(buttons, (pressed & 3) != 0, (pressed & 0xf0) != 0, sideSwordHeld, sideSwordAvailable);
+            return;
+        }
+
+        _npcVisit.Tick();
+        if (NpcText is { } dialogue)
+        {
+            PoseAngle = 0xff;
+            dialogue.Tick((pressed & 3) != 0, (pressed & 0xf0) != 0, frame);
             return;
         }
 
@@ -454,6 +478,13 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         }
 
         Vitality.BeginTick(applyQueuedDamage: !ControlsLocked);
+        if (!ControlsLocked && Vitality.Health > 0 && Vitality.Knockback == 0 && !Sword.Active &&
+            (Restrictions & LinkRestrictions.Movement) == 0 && _npcVisit.TryTalk(Room.Address, Position, (byte)Facing, aPressed))
+        {
+            PoseAngle = 0xff;
+            ControlsLocked = true;
+            return;
+        }
         var swordAvailable = !ControlsLocked && Vitality.Health > 0 && (Restrictions & LinkRestrictions.Sword) == 0;
         var priorSwordPhase = Sword.Phase;
         var started = directSword is bool swordHeld
@@ -608,6 +639,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             if (!_sideDescent.Advance())
                 return;
             Room = entry.Destination;
+            _npcVisit.Enter(Room.Address, null, null);
             _sideVisit = new(walking, Room, entry.Link, _admitSideViewReward?.Invoke(Room), RoomFlags, _wallet, Position);
             _tiles = new(Room.Collision);
             _tileSequenceVisit.Enter(null, _progress, () => _tiles);
@@ -694,6 +726,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             LargeScrollFrame = null;
         }
         Room = destination;
+        EnterNpcs();
         _loot.Reset();
         BindDoors(staged ?? PrepareDoors(destination, new RoomTileState(destination.Collision), null, Position));
         RestoreTileSequence();
@@ -811,7 +844,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         var before = Position;
         var move = GroundMotion.Move(before, surface is { } floor ? floor with { Walls = AdjacentWalls } : null,
             buttons, PoseAngle, Facing, _floorBlocks);
-        (Position, AdjacentWalls) = (move.Position, move.Walls);
+        (Position, AdjacentWalls) = (_npcVisit.Separate(move.Position), move.Walls);
         TickKeyDoors(before, PoseAngle);
         if (TryStartTileWarp())
             return;
