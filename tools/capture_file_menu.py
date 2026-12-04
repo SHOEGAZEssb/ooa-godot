@@ -19,6 +19,45 @@ CURSOR = 0xcbbc
 OUTPUT = 0xcbbe
 
 
+# All four channels in audio/common/mus/fileSelect.s repeat every 448
+# music updates after the intro. Clip at a matching pair of live engine
+# states, not by guessing a loop from PCM amplitude.
+MUSIC_START = 5238
+MUSIC_LOOP = 5710
+MUSIC_PERIOD = 448
+MUSIC_CHANNELS = (0, 1, 4, 6)
+
+
+def capture_music(core, rom, game, assets):
+    def music_state(ram):
+        return tuple(ram[base + channel]
+                     for base in (0x6d, 0x75, 0x7d) for channel in MUSIC_CHANNELS)
+
+    audio = bytearray()
+    states = {}
+    loop_sample = None
+    with NativeStartup(core, rom) as native:
+        for tick in range(1, MUSIC_LOOP + 2 * MUSIC_PERIOD):
+            native.tick(*("start",) if tick == 5200 else ())
+            if MUSIC_LOOP <= tick:
+                ram = native.memory()
+                assert ram[MENU - 0xc000] == 1 and ram[SUBSTATE - 0xc000] == 1
+                states[tick] = music_state(ram)
+            if tick == MUSIC_LOOP:
+                loop_sample = len(audio) // 4
+            if MUSIC_START <= tick < MUSIC_LOOP + MUSIC_PERIOD:
+                audio.extend(native.audio)
+
+    assert all(states[tick] == states[tick + MUSIC_PERIOD] for tick in range(MUSIC_LOOP, MUSIC_LOOP + MUSIC_PERIOD))
+    assert loop_sample and 240000 < len(audio) // 4 - loop_sample < 252000
+    header = struct.pack("<4sBBII", b"ORMS", 1, 1 if game == "ages" else 2, loop_sample, len(audio) // 4)
+    path = assets / f"{game}-file-menu.orms"
+    temp = path.with_suffix(".tmp")
+    temp.write_bytes(header + zlib.compress(audio, 6))
+    temp.replace(path)
+    print(f"{game}: file select music repeats after {MUSIC_PERIOD} validated updates "
+          f"(PCM samples {loop_sample}–{len(audio) // 4})")
+
 def capture(core, rom, game, assets):
     if md5(rom.read_bytes(), usedforsecurity=False).hexdigest() != PINS[game]:
         raise ValueError(f"{game}: ROM does not match the pinned build.")
@@ -66,6 +105,7 @@ def capture(core, rom, game, assets):
     temporary = pack.with_suffix(".tmp")
     temporary.write_bytes(head + compressed)
     temporary.replace(pack)
+    capture_music(core, rom, game, assets)
     print(f"{game}: original new file named A saved, default message speed 3, source menu captures written")
 
 

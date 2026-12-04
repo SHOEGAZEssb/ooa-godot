@@ -28,7 +28,7 @@ public partial class LayoutView : Node2D
             {
                 var startup = new StartupHost { TextureFilter = TextureFilterEnum.Nearest };
                 var directory = ProjectSettings.GlobalizePath("user://clean-room-startup-v1");
-                startup.Initialize(_game, OpenPack, new StartupSaveDirectory(directory, _game));
+                startup.Initialize(_game, OpenStartupPack, new StartupSaveDirectory(directory, _game));
                 startup.PlayRequested += presentation =>
                 {
                     startup.QueueFree();
@@ -1721,6 +1721,10 @@ public partial class LayoutView : Node2D
 
     private static MemoryStream OpenPack(string name, string extension)
         => TryOpenPack(name, extension) ?? throw new IOException($"Could not open res://assets/oracle/{name}.{extension}. Run the source importer first.");
+
+    private static MemoryStream OpenStartupPack(string name, string extension)
+        => TryOpenPack(name, extension) ?? throw new IOException(
+            $"Missing startup asset {name}.{extension}. See README → Play from the original opening for the startup capture commands.");
 
     private static MemoryStream? TryOpenPack(string name, string extension)
     {

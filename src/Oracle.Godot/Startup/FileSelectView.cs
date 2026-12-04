@@ -8,19 +8,42 @@ internal sealed partial class FileSelectView : Node2D
     private FileSelection _menu = null!;
     private FileMenuComposer _composer = null!;
     private ImageTexture? _texture;
+    private AudioStreamPlayer _audio = null!;
+    private FileMenuMusic _music = null!;
     private double _updates;
+    private int _whiteUpdates = 12;
     private bool _acceptInput;
     private string? _lastFrame;
     private bool _finished;
     internal event Action<int, StartupFile>? LaunchRequested;
 
-    internal void Initialize(FileMenuArt art, IStartupFiles files)
+    internal void Initialize(FileMenuArt art, IStartupFiles files, FileMenuMusic music)
     {
         _menu = new(files);
         _composer = new(art);
+        _music = music;
     }
 
-    public override void _Ready() => Redraw();
+    public override void _Ready()
+    {
+        _audio = new AudioStreamPlayer
+        {
+            Stream = new AudioStreamWav
+            {
+                MixRate = FileMenuMusic.SampleRate,
+                Format = AudioStreamWav.FormatEnum.Format16Bits,
+                Stereo = true,
+                Data = _music.Pcm,
+                LoopMode = AudioStreamWav.LoopModeEnum.Forward,
+                LoopBegin = _music.LoopStart,
+                LoopEnd = _music.Samples,
+            },
+        };
+        AddChild(_audio);
+        _audio.Play();
+        GD.Print($"ORACLE_FILE_MUSIC loop={_music.LoopStart}..{_music.Samples}");
+        Redraw();
+    }
 
     public override void _Process(double delta)
     {
@@ -39,12 +62,19 @@ internal sealed partial class FileSelectView : Node2D
             while (_updates >= 1)
             {
                 _updates--;
+                if (_whiteUpdates > 0)
+                {
+                    if (--_whiteUpdates == 0)
+                        Redraw();
+                    continue;
+                }
                 _menu.Tick(input);
                 if (_menu.UnavailableAction != UnavailableFileAction.None)
                     GD.Print($"ORACLE_FILE_OPTION_UNAVAILABLE {_menu.UnavailableAction}");
                 if (_menu.LaunchRequested is { } file)
                 {
                     _finished = true;
+                    _audio.Stop();
                     GD.Print($"ORACLE_FILE_LAUNCH slot={_menu.SelectedSlot + 1} speed={file.MessageSpeed + 1}");
                     LaunchRequested?.Invoke(_menu.SelectedSlot, file);
                     break;
@@ -55,6 +85,7 @@ internal sealed partial class FileSelectView : Node2D
         catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException)
         {
             _finished = true;
+            _audio.Stop();
             GD.PushError($"Could not access a clean-room save slot: {error.Message}");
         }
     }
@@ -77,6 +108,8 @@ internal sealed partial class FileSelectView : Node2D
 
     private void Redraw()
     {
+        if (_whiteUpdates > 0)
+            return;
         StartupFile?[] files = [_menu.FileAt(0), _menu.FileAt(1), _menu.FileAt(2)];
         var state = $"{_menu.Screen}:{_menu.Selection}:{_menu.NameColumn}:{_menu.NameRow}:{_menu.NameOffset}:{_menu.LowerChoice}:{_menu.MessageSpeed}:{_menu.FadeUpdate / 8}:{new string(_menu.Name)}:{files[0]}:{files[1]}:{files[2]}";
         if (state == _lastFrame)
@@ -96,7 +129,9 @@ internal sealed partial class FileSelectView : Node2D
     public override void _Draw()
     {
         DrawRect(new Rect2(0, 0, 256, 208), Colors.Black);
-        if (_texture is not null)
+        if (_whiteUpdates > 0)
+            DrawRect(new Rect2(48, 32, StartupClip.Width, StartupClip.Height), Colors.White);
+        else if (_texture is not null)
             DrawTexture(_texture, new Vector2(48, 32));
     }
 }

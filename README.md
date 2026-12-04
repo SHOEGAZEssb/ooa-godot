@@ -28,7 +28,8 @@ any game-exclusive behavior or remaining coverage gaps.
 
 The shared frontend boots through the Nintendo/CAPCOM software logo, the
 release-specific attract movie, title, file picker, name entry and message
-speed prompt. A confirmed file plays the release's original new-game story
+speed prompt. The original file-select music continues through the whole
+menu and repeats at its native loop point. A confirmed file plays the release's original new-game story
 and puts control in the same room and position as the original. The hardware
 Game Boy Color firmware logo is not included.
 

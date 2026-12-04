@@ -18,7 +18,7 @@ internal sealed partial class StartupHost : Node2D
         _gameName = game.ToString().ToLowerInvariant();
     }
 
-    public override void _Ready()
+    public override void _Ready() => Transition(() =>
     {
         var attract = new StartupAttractView { TextureFilter = TextureFilterEnum.Nearest };
         attract.Initialize(_game,
@@ -26,7 +26,7 @@ internal sealed partial class StartupHost : Node2D
             stage => StartupAttractView.LoadSound(_open($"{_gameName}-startup-{(byte)stage}", "wav")));
         attract.FileSelectRequested += () => OpenFiles(attract);
         AddChild(attract);
-    }
+    });
 
     private void OpenFiles(StartupAttractView attract)
     {
@@ -34,7 +34,8 @@ internal sealed partial class StartupHost : Node2D
         {
             var art = FileMenuArt.Read(_open($"{_gameName}-file-menu", "orfm"));
             var menu = new FileSelectView { TextureFilter = TextureFilterEnum.Nearest };
-            menu.Initialize(art, _files);
+            var music = FileMenuMusic.Read(_open($"{_gameName}-file-menu", "orms"), _game);
+            menu.Initialize(art, _files, music);
             menu.LaunchRequested += (_, file) => OpenPrologue(menu, file);
             AddChild(menu);
             attract.QueueFree();

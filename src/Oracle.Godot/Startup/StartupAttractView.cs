@@ -16,6 +16,8 @@ internal sealed partial class StartupAttractView : Node2D
     private AudioStreamPlayer? _audio;
     private double _updates;
     private bool _loggedEnd;
+    private int _handoffUpdate;
+    private const int FileMenuHandoffUpdates = 37;
     internal event Action? FileSelectRequested;
 
     internal void Initialize(Game game, Func<StartupStage, StartupClip> open, Func<StartupStage, AudioStreamWav> sound)
@@ -49,6 +51,7 @@ internal sealed partial class StartupAttractView : Node2D
         _active?.Dispose();
         _active = _open(_flow.Stage);
         _audio!.Stream = _sound(_flow.Stage);
+        _audio.VolumeDb = 0;
         _audio.Play();
         GD.Print($"ORACLE_STARTUP_STAGE {_flow.Stage}");
         DrawFrame();
@@ -65,14 +68,19 @@ internal sealed partial class StartupAttractView : Node2D
             _flow.Tick(start);
             if (_flow.FileSelectRequested)
             {
-                if (!_loggedEnd)
+                if (_loggedEnd)
+                    return;
+                _handoffUpdate++;
+                RenderFileSelectFade(_handoffUpdate - 1);
+                if (_handoffUpdate == FileMenuHandoffUpdates + 1)
                 {
                     _loggedEnd = true;
                     _audio?.Stop();
                     GD.Print("ORACLE_STARTUP_FILE_SELECT_REQUESTED");
                     FileSelectRequested?.Invoke();
+                    return;
                 }
-                return;
+                continue;
             }
             if (_flow.Stage != stage)
                 OpenStage();
@@ -86,6 +94,26 @@ internal sealed partial class StartupAttractView : Node2D
         if (_active is null || !_active.Advance())
             return;
         _active.CopyRgb(_rgb);
+        UpdateTexture();
+    }
+
+    private void RenderFileSelectFade(int update)
+    {
+        if (_active is null)
+            return;
+        _active.CopyRgb(_rgb);
+        // The native white fade adds to each palette component independently
+        // and saturates it, rather than blending each colour into white.
+        var amount = Math.Min(31, update) * 255 / 31;
+        for (var i = 0; i < _rgb.Length; i++)
+            _rgb[i] = (byte)Math.Min(255, _rgb[i] + amount);
+        if (_audio is not null)
+            _audio.VolumeDb = Mathf.LinearToDb(Math.Max(0.0001f, 1f - update / 16f));
+        UpdateTexture();
+    }
+
+    private void UpdateTexture()
+    {
         using var buffer = Image.CreateFromData(StartupClip.Width, StartupClip.Height, false, Image.Format.Rgb8, _rgb);
         if (_texture is null)
             _texture = ImageTexture.CreateFromImage(buffer);

@@ -231,7 +231,10 @@ if (flags.Contains("--bracelet-pots"))
 if (flags.Contains("--prologue"))
     checks.Add(("Native new-file prologues and first playable landings match both ROMs", () => PrologueChecks.Verify(args[0])));
 if (flags.Contains("--file-selection"))
+{
     checks.Add(("Native file selection and isolated slot persistence match both games", FileSelectionChecks.Verify));
+    checks.Add(("Original file menu music and loop match both ROMs", () => FileMenuMusicChecks.Verify(args[0])));
+}
 if (flags.Contains("--startup-attract"))
     checks.Add(("Native boot, attract movie and title match both ROMs", () => StartupAttractChecks.Verify(args[0])));
 if (flags.Contains("--gasha-planting"))
