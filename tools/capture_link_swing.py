@@ -20,7 +20,7 @@ PUFF_SIZE = 32
 PUFF_ANCHOR = 16
 
 
-def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, defeat=False, game="seasons", tile_break=False):
+def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, defeat=False, game="seasons", tile_break=False, cut_debris=False, season=0):
     labels = {}
     for line in symbols.splitlines():
         fields = line.split()
@@ -58,6 +58,7 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
             def start(_):
                 if tile_break:
                     write("wActiveRoom", 0x63 if game == "ages" else 0x1d)
+                    write("wRoomStateModifier", season)
                     write("wLoadedTilesetLayout", 0xff)
                 elif game == "ages":
                     write("wActiveGroup", 4)
@@ -76,7 +77,7 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
                 return
         raise RuntimeError(f"Native swing routine did not return: {routines}")
 
-    def picture(x=X, y=Y, size=SIZE, anchor=ANCHOR):
+    def picture(x=X, y=Y, size=SIZE, anchor=ANCHOR, blank_ok=False):
         oam = labels["wOam"][1]
         memory[oam:oam + 160] = [0] * 160
         write("hOamTail", 0)
@@ -100,7 +101,7 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
         rgb = emulator.screen.ndarray[top:top + size, left:left + size, :3].tobytes()
         rgba = b"".join(bytes(4) if rgb[i:i + 3] == MASK else rgb[i:i + 3] + b"\xff"
                         for i in range(0, len(rgb), 3))
-        if not any(rgba) or rgba[:4] != bytes(4):
+        if (not blank_ok and not any(rgba)) or rgba[:4] != bytes(4):
             raise RuntimeError("The native sword pose did not rasterize on its transparent mask.")
         return rgba
 
@@ -150,6 +151,9 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
             memory[1, enemy + 0x29] = 1  # Start one rear sword hit away from defeat.
             write("hRng1", 0x34)
             write("hRng2", 0x12)
+        if cut_debris and render:
+            run(("loadCommonGraphics", 0), ("updateGrassAnimationModifier", 0))
+            print(f"Native grass palette modifier: {read('wGrassAnimationModifier'):02x}")
         run(("animateLinkStanding", 0))
         parent = labels["w1ParentItem2"][1]
         weapon = labels["w1WeaponItem"][1]
@@ -174,7 +178,8 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
                 run(("updateParts", 0), ("loadLinkAndCompanionAnimationFrame", 0), ("updateItemsPost", 0))
                 run(("checkEnemyAndPartCollisionsIfTextInactive", 0))
             else:
-                run(("updateSpecialObjects", 0), ("updateItems", 0),
+                interactions = (("updateInteractions", 0),) if cut_debris else ()
+                run(("updateSpecialObjects", 0), ("updateItems", 0), *interactions,
                     ("loadLinkAndCompanionAnimationFrame", 0), ("updateItemsPost", 0))
             p = bytes(memory[1, parent:parent + 0x40])
             link = bytes(memory[1, LINK:LINK + 0x40])
@@ -183,7 +188,28 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
             trace.extend(link[0x0a:0x0e] + bytes((link[8], phase, p[0x20] if active else 0,
                                                 int(bool(read("wLinkImmobilized"))))))
             blade = bytes(memory[1, weapon:weapon + 64])
-            if tile_break:
+            if cut_debris:
+                effects = []
+                for address in range(0xd240, 0xe000, 0x100):
+                    data = bytes(memory[1, address:address + 0x40])
+                    if data[0] and data[1] == 0:
+                        effects.append((address, data))
+                details = " ".join(
+                    f"{address:04x} " + bytes(data[i] for i in
+                        (0, 1, 2, 4, 8, 11, 13, 0x1a, 0x1b, 0x20, 0x21, 0x22, 0x23)).hex()
+                    for address, data in effects)
+                print(f"{tick + 1:02d} {memory[tile_at]:02x} {details}")
+                if render and effects and tick in range(7, 40, 4):
+                    (_, debris), = effects
+                    visible = [labels[name][1] for name in ("w1Link.visible", "w1WeaponItem.visible")]
+                    saved = [memory[1, address] for address in visible]
+                    for address in visible:
+                        memory[1, address] = 0
+                    rgba = picture(debris[13], debris[11], size=32, anchor=16, blank_ok=tick == 39)
+                    for address, value in zip(visible, saved):
+                        memory[1, address] = value
+                    poses.append(rgba)
+            elif tile_break:
                 print(f"{tick + 1:02d} {phase:02x} {memory[tile_at]:02x} {memory[collision_at]:02x}")
             if defeat:
                 slot = bytes(memory[1, enemy:enemy + 64])
@@ -218,7 +244,7 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
                       f"{link[0x2c]:02x}{link[0x2d]:02x}", "BODY", slot[0x0a:0x0e].hex(),
                       f"{slot[0x25]:02x}{slot[0x29]:02x}{slot[0x2a]:02x}{slot[0x2b]:02x}{slot[0x2c]:02x}{slot[0x2d]:02x}",
                       "WEAPON", blade[0x0a:0x0e].hex(), f"{blade[0x24]:02x}{blade[0x26]:02x}{blade[0x27]:02x}{blade[0x28]:02x}{blade[0x2a]:02x}{blade[0x2c]:02x}{blade[0x2d]:02x}")
-            if render and active and not defeat:
+            if render and not cut_debris and active and not defeat:
                 if phase == len(poses):
                     hitbox = bytes(((blade[0x0b] - link[0x0b]) & 255, (blade[0x0d] - link[0x0d]) & 255,
                                     blade[0x26], blade[0x27], blade[0x28]))
@@ -252,6 +278,10 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--trace", action="store_true", help="print the press, redirect, and recovery trace")
     parser.add_argument("--tile-break", action="store_true", help="trace an original outdoor tile cut")
+    parser.add_argument("--cut-debris", action="store_true", help="trace the original cut grass interaction")
+    parser.add_argument("--debris-art", action="store_true", help="capture the native debris poses")
+    seasons = ("spring", "summer", "autumn", "winter")
+    parser.add_argument("--debris-season", choices=seasons, default="spring")
     parser.add_argument("--duel", choices=("front", "rear", "miss"))
     parser.add_argument("--distance", type=int, default=17)
     parser.add_argument("--defeat", action="store_true", help="print the lethal rear swing and room re-entry trace")
@@ -267,8 +297,23 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / f"{args.game}.gbc"
         rom.write_bytes(data)
-        if args.tile_break:
-            capture(rom, symbols, int(args.game == "seasons"), [1] + [0] * 20, game=args.game, tile_break=True)
+        if args.tile_break or args.cut_debris or args.debris_art:
+            debris = args.cut_debris or args.debris_art
+            season = 0 if args.game == "ages" else seasons.index(args.debris_season)
+            poses, _ = capture(rom, symbols, int(args.game == "seasons"), [1] + [0] * (64 if debris else 20),
+                               game=args.game, tile_break=True, cut_debris=debris, render=args.debris_art, season=season)
+            if args.debris_art:
+                if len(poses) != 9 or poses[-2] != poses[-1]:
+                    raise RuntimeError("Native grass debris frame count or terminal pose changed.")
+                pixels = b"".join(poses[:-1])
+                name = "ages-cut-grass" if args.game == "ages" else f"seasons-cut-grass-{args.debris_season}"
+                path = args.output / f"{name}.ordb"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                temporary = path.with_suffix(".tmp")
+                game_id = 1 if args.game == "ages" else 2
+                temporary.write_bytes(b"ORDB\x01" + bytes((game_id, season)) + pixels)
+                temporary.replace(path)
+                print(f"Native grass debris poses: {sha256(pixels).hexdigest()}")
             return
         if args.defeat:
             capture(rom, symbols, 1, [1] + [0] * 40, render=True, duel="rear", defeat=True)

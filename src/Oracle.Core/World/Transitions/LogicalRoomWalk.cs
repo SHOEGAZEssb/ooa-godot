@@ -113,6 +113,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         : Enemies?.EnemyCount + (_floorTrigger?.EnemyCount ?? 0);
     public ReadOnlySpan<byte> Collisions => _tiles.Collisions;
     public int TileRevision => _tiles.Revision;
+    public IReadOnlyList<GrassDebris> TileDebris => _tiles.CutGrass;
     public IReadOnlyDictionary<int, byte> ChangedTiles => _tiles.ChangedTiles;
     public IReadOnlyDictionary<int, byte>? DestinationTileChanges => _transition?.Doors?.Tiles.ChangedTiles;
     public IReadOnlyList<RoomRewardCue> RewardCues { get; private set; } = [];
@@ -343,6 +344,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         var frame = _frame++;
+        _tiles.TickDebris();
         var aHeld = (items & ItemButtons.A) != 0;
         var aPressed = aHeld && !_aHeld;
         _aHeld = aHeld;

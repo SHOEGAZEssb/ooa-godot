@@ -43,6 +43,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private int _tileRevision;
     private Texture2D[,]? _swordPoses;
     private Texture2D[,]? _smokePoses;
+    private Texture2D[]? _grassDebris, _seasonalGrassDebris;
     private static readonly StringName ItemA = "logical_item_a";
     private static readonly StringName ItemB = "logical_item_b";
 
@@ -271,6 +272,20 @@ public partial class LogicalRoomWalkPreview : Node2D
         _walk.EnableSwordTerrain(room => _admit(room.Address) is { } visual
             ? new(rules, visual.Layout, visual.Metatiles, visual.CollisionIndex)
             : null);
+    }
+
+    internal void EnableGrassDebris(GrassDebrisArtwork artwork, bool seasonal)
+    {
+        var poses = Enumerable.Range(0, GrassDebrisArtwork.PoseCount).Select(pose =>
+        {
+            using var image = Image.CreateFromData(GrassDebrisArtwork.Size, GrassDebrisArtwork.Size,
+                false, Image.Format.Rgba8, artwork.Pose(pose));
+            return (Texture2D)ImageTexture.CreateFromImage(image);
+        }).ToArray();
+        if (seasonal)
+            _seasonalGrassDebris = poses;
+        else
+            _grassDebris = poses;
     }
 
     internal void EquipFixtureSword(LinkSwordArtwork sword, DeathPuffArtwork smoke)
@@ -576,6 +591,16 @@ public partial class LogicalRoomWalkPreview : Node2D
             }
         if (_walk.SideViewReward is { } sideReward && _sideRewardArt is { } rewardArt)
             rewardArt.DrawReward(this, sideReward.Walk.Reward, view, camera);
+        var grass = _walk.Room.Address.Group == 0 ? _seasonalGrassDebris ?? _grassDebris : _grassDebris;
+        if (_walk.Scrolling is null && grass is { } debrisPoses)
+            foreach (var debris in _walk.TileDebris)
+                if (debris.Pose is { } pose)
+                {
+                    var texture = debrisPoses[pose];
+                    var point = new Vector2(debris.Position.X >> 8, debris.Position.Y >> 8);
+                    DrawClipped(texture, sourceOrigin + point - camera - texture.GetSize() / 2);
+                }
+
         DrawGels(aboveLink: false);
         var holdingGroundTreasure = _walk.RoomTreasure?.TextRequested == true;
         var sprite = holdingGroundTreasure && _groundTreasureArt is { } groundSprite ? groundSprite.Holding

@@ -918,6 +918,17 @@ public partial class LayoutView : Node2D
                             using var breakable = TryOpenPack(gameName, "orbk");
                             if (breakable is not null)
                                 play.EnableSwordTerrain(BreakableTiles.Read(breakable, _game));
+                            var debrisSeason = _game == Game.Ages ? Season.Spring : ParseSeason(Option(args, "--season="));
+                            var greenDebrisName = _game == Game.Ages ? "ages-cut-grass" : "seasons-cut-grass-spring";
+                            using var greenDebris = TryOpenPack(greenDebrisName, "ordb");
+                            if (greenDebris is not null)
+                                play.EnableGrassDebris(GrassDebrisArtwork.Read(greenDebris, _game, Season.Spring), seasonal: false);
+                            if (debrisSeason is Season.Autumn or Season.Winter)
+                            {
+                                using var seasonalDebris = TryOpenPack($"seasons-cut-grass-{debrisSeason.ToString().ToLowerInvariant()}", "ordb");
+                                if (seasonalDebris is not null)
+                                    play.EnableGrassDebris(GrassDebrisArtwork.Read(seasonalDebris, _game, debrisSeason), seasonal: true);
+                            }
                         }
                         AddChild(play);
                         if (args.Contains("--check"))

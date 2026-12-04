@@ -594,8 +594,12 @@ third swing phase (update seven). Ages `$0063` cuts `$c8` to `$3a`;
 Seasons `$001d` cuts `$e5` to `$04`. In both traces, the tile and
 collision change together; the source layout is not edited. This first
 slice handles explicit replacements without drops, puzzle effects or
-terrain changes. Visual cut debris, drops, indoors, and other tools
-are separate.
+terrain changes. The same cut spawns the native grass interaction one
+update before its first visible frame. Eight poses run for four updates
+each; the last pose is held for the terminal update and disappears on
+update 41. The `ORDB` capture contains original grass OBJ pixels for Ages
+and each Seasons season. Drops, cut audio, indoors, and other tools
+remain separate.
 
 ## Darknut in southern Temple Remains
 

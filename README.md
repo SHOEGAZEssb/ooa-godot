@@ -278,6 +278,22 @@ python3 tests/trace_maku_path.py /path/to/ages.gbc --past-east
 python3 tools/capture_maku_push.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --verify-east-route
 ```
 
+### Test ordinary outdoor terrain cuts
+
+Generate the native debris art and run the shared room preview. The Ages
+fixture starts facing a bush; press X to cut it. The Seasons fixture
+starts to the left of the bush; face right and press X. The level-one
+sword is equipped only for the preview.
+
+```sh
+python3 tools/capture_link_swing.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --game ages --debris-art
+for season in spring summer autumn winter; do
+    python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --debris-art --debris-season "$season"
+done
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0063 --play-room --room-actors --fixture-sword --spawn-tile=47
+godot --path src/Oracle.Godot -- --game=seasons --season=autumn --logical-room=001d --play-room --room-actors --fixture-sword --spawn-tile=56
+```
+
 ### Test the Ages sword against Keese and Gels
 
 `--maku-sword` equips the L1 sword for testing, not as a story

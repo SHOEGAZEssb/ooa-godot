@@ -30,6 +30,7 @@ public sealed class SwordTerrainCuts(BreakableTiles rules, RoomLayout layout, Me
             return false;
 
         tiles.Replace(cell, cut.Replacement, properties.CollisionFor(cut.Replacement));
+        tiles.EmitGrassDebris(cell);
         return true;
     }
 }
