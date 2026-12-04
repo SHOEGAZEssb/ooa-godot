@@ -1440,3 +1440,26 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=004d --play-room 
 
 Walk north until Link reaches the sign, then press Z. Z or X advances
 the textbox. Both example rooms start on ordinary ground.
+
+### Mystery Seeds and owl hints
+
+The ordinary satchel launch and flight are shared with Ember Seeds. A
+Mystery Seed contacting a real imported owl part wakes it, spends one
+seed, and displays the part's native hint after its original pause. The
+verified routes walk up from clear floor in Ages `0437` and Seasons
+`043e` and compare the entire 61-update interaction. This slice includes the
+two captured hints and owl art, not other Mystery Seed effects or the
+entire sparkle animation.
+
+```sh
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0437
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 043e
+python3 tools/verify_owl_mystery_seed.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_owl_mystery_seed.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --owl-hints
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0437 --play-room --spawn-tile=42 --fixture-mystery
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=043e --play-room --spawn-tile=77 --fixture-mystery
+```
+
+Walk north one tile, then press X to throw. The fixture supplies the
+satchel and seeds; the statues and hints come from the original games.

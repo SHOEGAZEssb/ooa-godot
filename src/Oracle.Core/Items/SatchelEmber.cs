@@ -4,13 +4,11 @@ namespace Oracle.Core;
 public sealed class SatchelEmber
 {
     private readonly EmberSeedRules _rules;
-    private readonly ActorMotion _motion;
-    private readonly byte _angle;
-    private short _verticalSpeed;
+    private readonly SatchelSeedFlight _flight;
     private byte? _target;
     private int _flameAge;
-    public WalkingPosition Position { get; private set; }
-    public short Z { get; private set; }
+    public WalkingPosition Position => _flight.Position;
+    public short Z => _flight.Z;
     public byte State { get; private set; } = 1;
     public bool Burning => State == 3;
     internal bool Visible => State != 0;
@@ -18,10 +16,7 @@ public sealed class SatchelEmber
     internal SatchelEmber(WalkingPosition link, int facing, EmberSeedRules rules, ActorMotion motion)
     {
         _rules = rules;
-        _motion = motion;
-        _angle = (byte)(facing << 3);
-        (Position, Z) = rules.Launch(link, facing);
-        _verticalSpeed = rules.LaunchVerticalSpeed;
+        _flight = new(link, facing, rules, motion);
     }
 
     internal void Scan(RoomTorches? torches) => _target = torches?.FindContact(Position, Z, _rules);
@@ -33,7 +28,7 @@ public sealed class SatchelEmber
             if (++_flameAge == 4)
                 State = 0;
             else if (Z != 0)
-                AdvanceHeight();
+                _flight.Fall();
             return;
         }
 
@@ -45,13 +40,11 @@ public sealed class SatchelEmber
             return;
         }
 
-        Position = _motion.Step(Position, _angle, speed: 3); // Native SPEED_c0.
-        AdvanceHeight();
+        _flight.Advance();
         if (Z == 0)
             State = 3;
         else
             Scan(torches);
     }
 
-    private void AdvanceHeight() => (Z, _verticalSpeed) = ObjectElevation.Advance(Z, _verticalSpeed, _rules.Gravity);
 }

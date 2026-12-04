@@ -553,6 +553,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         var switchBox = _walk.SwitchText;
         var wasSideView = _walk.InSideView;
         var sideTextWasOpen = _walk.SideViewReward?.Text.IsOpen == true;
+        var owlWasOpen = _walk.OwlText is not null;
+        var owlAwaitedInput = _walk.OwlText?.AwaitsInput == true;
         var signWasOpen = _walk.SignText is not null;
         var signAwaitedInput = _walk.SignText?.AwaitsInput == true;
         var npcTextWasOpen = _walk.NpcText is not null;
@@ -619,6 +621,10 @@ public partial class LogicalRoomWalkPreview : Node2D
         textClosed |= TickShopChoice(ref buttons, ref items);
         _walk.Tick(buttons, items, textClosed);
         ObserveShop(previousShopStage);
+        if (!owlWasOpen && _walk.OwlTextLine is ushort owlLine)
+            GD.Print($"LOGICAL_ROOM_OWL_OPEN {_game} {room} line={owlLine:x4} seeds={_walk.MysterySeeds}");
+        else if (!owlAwaitedInput && _walk.OwlText?.AwaitsInput == true)
+            GD.Print($"LOGICAL_ROOM_OWL_WAITING {_game} {room}");
         if (!signWasOpen && _walk.SignTextLine is ushort signLine)
             GD.Print($"LOGICAL_ROOM_SIGN_OPEN {_game} {room} line={signLine:x4} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
         else if (!signAwaitedInput && _walk.SignText?.AwaitsInput == true)
@@ -993,6 +999,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawTektites(aboveLink: false);
         DrawMoldorms();
         DrawGroundOctoroks(sourceOrigin - camera, DrawClipped);
+        DrawOwls(sourceOrigin - camera, DrawClipped);
         DrawSeedTree(sourceOrigin - camera, DrawClipped);
         DrawEmber(sourceOrigin - camera, DrawClipped);
         DrawBoomerang(sourceOrigin - camera, DrawClipped);
@@ -1071,7 +1078,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_walk.Chest is { DisplayPosition: { } held } chest &&
             _treasureArt.GetValueOrDefault(chest.Placement.Graphics) is { } art)
             DrawClipped(art, new Vector2(held.X >> 8, held.Y >> 8) - camera - art.GetSize() / 2);
-        if ((_walk.DungeonTitleBox ?? _walk.SignText ?? _walk.KeyDoorHint ?? _walk.SwitchText ?? _activeEncounterText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
+        if ((_walk.DungeonTitleBox ?? _walk.OwlText ?? _walk.SignText ?? _walk.KeyDoorHint ?? _walk.SwitchText ?? _activeEncounterText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
         {
             if (!_itemTextImages.TryGetValue((text, index), out var texture))
             {
@@ -1086,7 +1093,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             else
             {
                 var fieldY = (_walk.Position.Y >> 8) - _camera.Y;
-                var top = unchecked((byte)(fieldY - (text == _walk.SignText ? 0 : 16))) < 0x48 ? 80 : 8;
+                var top = unchecked((byte)(fieldY - (text == _walk.SignText || text == _walk.OwlText ? 0 : 16))) < 0x48 ? 80 : 8;
                 DrawClipped(texture, new Vector2(text.Left + GridOffset(_camera.X), top + GridOffset(_camera.Y)));
             }
         }
@@ -1095,7 +1102,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
         var activeDarknut = _walk.Enemies?.Darknuts.FirstOrDefault(enemy => !enemy.Removed);
         var activeSwordMoblin = _walk.Enemies?.SwordMoblins.FirstOrDefault(enemy => enemy.Visible);
-        var label = ShopControls() ?? SeedTreeControls() ?? (_walk.DungeonTitleBox is not null || _walk.SignText is not null || _walk.KeyDoorHint is not null || _walk.SwitchText is not null || _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
+        var label = ShopControls() ?? SeedTreeControls() ?? (_walk.DungeonTitleBox is not null || _walk.OwlText is not null || _walk.SignText is not null || _walk.KeyDoorHint is not null || _walk.SwitchText is not null || _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
             : _walk.Npcs.Count > 0 ? "Arrow keys / D-pad • Z: talk"
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}"
@@ -1116,6 +1123,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
             : _walk.Inventory.Level(_walk.RangedSeedLauncher) != 0
                 ? (_game == Game.Ages ? $"Hold X to aim • Release to fire • {_walk.EmberSeeds} left" : $"X: Slingshot • {_walk.EmberSeeds} left")
+            : _walk.SelectedSatchelSeed == SatchelSeed.Mystery ? $"X: Mystery Seed • {_walk.MysterySeeds} left"
             : _walk.Inventory.Level(InventoryItem.SeedSatchel) != 0 ? (_walk.SelectedSatchelSeed == SatchelSeed.Pegasus
                 ? (_walk.PegasusTime > 0 ? $"Pegasus boost active • {_walk.PegasusSeeds} left" : $"X: Pegasus Seed • {_walk.PegasusSeeds} left")
                 : $"X: Ember Seed • {_walk.EmberSeeds} left")

@@ -397,7 +397,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         _previousButtons = held;
         ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
             SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || ShopBlocksControl || ActiveMinecart is not null || LavaPhase != LavaFallPhase.None ||
-            NpcText is not null || SignText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
+            NpcText is not null || SignText is not null || OwlText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         var frame = _frame++;
         _tiles.TickDebris();
@@ -438,7 +438,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             PoseAngle = 0xff;
             return;
         }
-        if (TickSignText(pressed, frame))
+        if (TickSignText(pressed, frame) || TickOwlText(pressed, frame))
             return;
         if (NpcText is { } dialogue)
         {
@@ -703,6 +703,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             TickBoomerang((ItemButtons)(pressed & 3), requestedAngle);
             TickCrystalSwitches();
             TickEmber((ItemButtons)(pressed & 3));
+            TickMysterySeed((ItemButtons)(pressed & 3));
             ObserveDungeonSpinners();
             UpdateShield(items);
             TickEnemies(frame, newButtons, requestedAngle, litTorchesBeforeParts);
@@ -790,6 +791,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             _npcVisit.Enter(Room.Address, null, null);
             _sideVisit = new(walking, Room, entry.Link, _admitSideViewReward?.Invoke(Room), RoomFlags, _wallet, Position);
             _tiles = new(Room.Collision);
+            EnterOwls();
             _tileSequenceVisit.Enter(null, _progress, () => _tiles);
             LeaveSeedTree();
             _loot.Reset();
@@ -882,6 +884,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         KeyDoorHint = null;
         EnterNpcs();
         LeaveSeedTree();
+        ReleaseOwlParts();
         _loot.Reset();
         BindDoors(staged ?? PrepareDoors(destination, new RoomTileState(destination.Collision), null, Position));
         RestoreTileSequence();
@@ -893,6 +896,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterShop();
         EnterSeedTree();
         EnterTorches();
+        EnterOwls();
         EnterBoomerangRoom();
         EnterCrystalSwitchRoom();
         EnterMinecartRoom(changedDungeon);

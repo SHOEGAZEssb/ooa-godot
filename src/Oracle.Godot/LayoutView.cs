@@ -843,6 +843,9 @@ public partial class LayoutView : Node2D
             var walkLogical = args.Contains("--play-room");
             var assembled = walkLogical || args.Contains("--atlas");
             var actors = args.Contains("--room-actors");
+            var fixtureMystery = args.Contains("--fixture-mystery");
+            if (fixtureMystery && !walkLogical)
+                throw new ArgumentException("Use --fixture-mystery with --play-room.");
             var fixtureEmber = args.Contains("--fixture-ember");
             var fixtureRangedEmber = args.Contains("--fixture-ranged-ember");
             if (fixtureRangedEmber && (!walkLogical || fixtureEmber))
@@ -918,7 +921,7 @@ public partial class LayoutView : Node2D
                 throw new ArgumentException("Use --fixture-encounter with --room-actors.");
             var replaySideSword = args.Contains("--replay-room-side-sword");
             var fixtureSword = replaySideSword || checkEncounterContinuous || args.Contains("--fixture-sword");
-            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb, fixtureFeather, fixturePegasus, fixtureRunningJump, fixtureBoomerang, fixtureEquipment, shieldFixture }.Count(enabled => enabled) > 1)
+            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb, fixtureFeather, fixturePegasus, fixtureRunningJump, fixtureBoomerang, fixtureEquipment, shieldFixture, fixtureMystery }.Count(enabled => enabled) > 1)
                 throw new ArgumentException("Choose only one equipment fixture.");
             var fixtureKey = args.Contains("--fixture-key");
             var fixtureBossKey = args.Contains("--fixture-boss-key");
@@ -1197,6 +1200,20 @@ public partial class LayoutView : Node2D
                         var entries = roomCatalog is null ? null : RoomEntryCatalog.Read(roomCatalog, _game);
                         var roomObjects = objectPack is null ? null : RoomObjectCatalog.Read(objectPack, _game);
                         var mode = _game == Game.Ages ? (byte)0 : (byte)ParseSeason(Option(args, "--season="));
+                        using var owlArt = TryOpenPack($"{gameName}-ordinary-owl", "orow");
+                        using var owlFlight = TryOpenPack(gameName, "oret");
+                        if (owlArt is not null && owlFlight is not null && roomObjects is not null)
+                        {
+                            using var actorMotion = OpenPack(gameName, "orfl");
+                            play.EnableImportedOwls(roomObjects, mode, EmberSeedRules.Read(owlFlight, _game),
+                                ActorMotion.Read(actorMotion, _game), owlArt, line =>
+                                {
+                                    using var box = TryOpenPack($"{gameName}-text-{line:x4}", "ordg");
+                                    return box is null ? null : NativeTextbox.Read(box, (byte)line);
+                                });
+                        }
+                        if (fixtureMystery)
+                            play.EquipFixtureMysterySeeds();
                         using var signPack = TryOpenPack(gameName, "orsg");
                         if (signPack is not null)
                         {
