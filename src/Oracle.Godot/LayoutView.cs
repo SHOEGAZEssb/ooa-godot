@@ -868,6 +868,9 @@ public partial class LayoutView : Node2D
             var fixtureFlippers = args.Contains("--fixture-flippers");
             if (fixtureFlippers && !walkLogical)
                 throw new ArgumentException("Use --fixture-flippers with --play-room.");
+            var fixtureBoomerang = args.Contains("--fixture-boomerang");
+            if (fixtureBoomerang && !walkLogical)
+                throw new ArgumentException("Use --fixture-boomerang with --play-room.");
             var fixtureBomb = args.Contains("--fixture-bomb");
             if (fixtureBomb && !walkLogical)
                 throw new ArgumentException("Use --fixture-bomb with --play-room.");
@@ -888,7 +891,7 @@ public partial class LayoutView : Node2D
                 throw new ArgumentException("Use --fixture-encounter with --room-actors.");
             var replaySideSword = args.Contains("--replay-room-side-sword");
             var fixtureSword = replaySideSword || checkEncounterContinuous || args.Contains("--fixture-sword");
-            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb, fixtureFeather, fixturePegasus, fixtureRunningJump }.Count(enabled => enabled) > 1)
+            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb, fixtureFeather, fixturePegasus, fixtureRunningJump, fixtureBoomerang }.Count(enabled => enabled) > 1)
                 throw new ArgumentException("Choose only one equipment fixture.");
             var fixtureKey = args.Contains("--fixture-key");
             var fixtureBossKey = args.Contains("--fixture-boss-key");
@@ -1105,6 +1108,21 @@ public partial class LayoutView : Node2D
                         using var dungeonFloors = TryOpenPack(gameName, "ordl");
                         if (dungeonFloors is not null)
                             play.EnableDungeonFloors(DungeonLayoutCatalog.Read(dungeonFloors, _game));
+                        using var itemTerrainPack = TryOpenPack(gameName, "orer");
+                        var rangedRules = itemTerrainPack is null ? null : RangedEmberRules.Read(itemTerrainPack, _game);
+                        using var boomerangPack = TryOpenPack(gameName, "orbm");
+                        using var boomerangArt = TryOpenPack($"{gameName}-boomerang", "orbs");
+                        if (fixtureBoomerang && (boomerangPack is null || boomerangArt is null || rangedRules is null))
+                            throw new InvalidDataException("Generate native boomerang rules and artwork to use this fixture.");
+                        if (boomerangPack is not null && rangedRules is not null)
+                        {
+                            using var actorMotion = OpenPack(gameName, "orfl");
+                            play.EnableImportedBoomerang(BoomerangRules.Read(boomerangPack, _game),
+                                ActorMotion.Read(actorMotion, _game), rangedRules.Terrain,
+                                boomerangArt is null ? null : BoomerangArtwork.Read(boomerangArt, _game));
+                            if (fixtureBoomerang)
+                                play.EquipFixtureBoomerang();
+                        }
                         using var roomCatalog = TryOpenPack(gameName, "orad");
                         using var objectPack = TryOpenPack(gameName, "orob");
                         using var scriptPack = actors ? OpenPack(gameName, "orsc") : null;
@@ -1119,7 +1137,6 @@ public partial class LayoutView : Node2D
                             if (fixtureTorchReveal is not null)
                                 play.SetTorchRevealFixture(fixtureTorchReveal);
                             using var emberRules = TryOpenPack(gameName, "oret");
-                            using var rangedRules = TryOpenPack(gameName, "orer");
                             using var emberArt = TryOpenPack($"{gameName}-ember-satchel", "orse");
                             if (emberRules is not null && emberArt is not null)
                             {
@@ -1127,7 +1144,7 @@ public partial class LayoutView : Node2D
                                 play.EnableImportedEmberSeeds(EmberSeedRules.Read(emberRules, _game),
                                     ActorMotion.Read(emberMotion, _game), EmberSeedArtwork.Read(emberArt, _game));
                                 if (rangedRules is not null)
-                                    play.EnableImportedRangedSeeds(RangedEmberRules.Read(rangedRules, _game));
+                                    play.EnableImportedRangedSeeds(rangedRules);
                                 if (fixtureRangedEmber)
                                 {
                                     if (rangedRules is null)

@@ -515,6 +515,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var keyHintWasOpen = _walk.KeyDoorHint is not null;
         var litTorches = _walk.LitTorchCount;
         var rangedSeed = _walk.RangedSeed;
+        var boomerangState = _walk.Boomerang?.State ?? 0;
         var aimingSeed = _walk.AimingRangedSeed;
         var spinnerWasActive = _walk.DungeonSpinners.Any(actor => actor.State >= 2);
         var spinnerWasTurning = _walk.DungeonSpinners.Any(actor => actor.Pose >= 4);
@@ -575,6 +576,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         _walk.Tick(buttons, items, textClosed);
         AdmitEncounterText();
         ObservePegasus(oldPegasus);
+        ObserveBoomerang(boomerangState);
         if (!aimingSeed && _walk.AimingRangedSeed)
             GD.Print($"LOGICAL_ROOM_RANGED_SEED_AIM {_game} {room}");
         if (rangedSeed is null && _walk.RangedSeed is { } fired)
@@ -931,6 +933,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawTektites(aboveLink: false);
         DrawMoldorms();
         DrawEmber(sourceOrigin - camera, DrawClipped);
+        DrawBoomerang(sourceOrigin - camera, DrawClipped);
         DrawShovelDirt(sourceOrigin - camera, DrawClipped);
         DrawBomb(sourceOrigin - camera, DrawClipped, held: false);
         if (_walk.Scrolling is null && _spinnerPoses.Length != 0)
@@ -1032,6 +1035,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"
             : BraceletEquipped ? "Z: grab or throw • Pull back to lift"
+            : _walk.Inventory.Level(InventoryItem.Boomerang) > 0 ? "Arrow keys / D-pad • X: throw boomerang"
             : _walk.Inventory.Level(InventoryItem.Shovel) > 0 ? "X: dig with the Shovel"
             : _walk.Inventory.Level(InventoryItem.Bomb) > 0 ? $"X: pick up or drop • {_walk.BombStock} bombs left"
             : _walk.Inventory.B == InventoryItem.Feather && _walk.Inventory.A == InventoryItem.SeedSatchel &&

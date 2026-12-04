@@ -9,7 +9,7 @@ public sealed class RangedEmberRules
     private const int AimPeriod = RecoverAfter + 1;
     private const int CollisionLimit = AimPeriod + 1;
     private const int LaunchStart = CollisionLimit + 1;
-    private const int TerrainSize = 32 * 256 + 32;
+    private const int TerrainSize = ProjectileTerrainRules.ProfileSize;
     private readonly byte[] _data;
 
     public bool CanAim => _data[CollisionLimit] != 0;
@@ -19,7 +19,13 @@ public sealed class RangedEmberRules
     internal int ImpactsUntilBurn => _data[CollisionLimit];
     private int TerrainStart => LaunchStart + (CanAim ? 8 * 3 + 16 + 8 : 4 * 3);
 
-    private RangedEmberRules(byte[] data) => _data = data;
+    public ProjectileTerrainRules Terrain { get; }
+
+    private RangedEmberRules(byte[] data)
+    {
+        _data = data;
+        Terrain = new(data, TerrainStart);
+    }
 
     public static RangedEmberRules Read(Stream source, Game game)
     {
@@ -45,9 +51,6 @@ public sealed class RangedEmberRules
 
     internal int Bounce(int angle, int collision)
         => collision == 3 ? angle ^ 16 : _data[LaunchStart + 8 * 3 + 16 + angle / 8 * 2 + collision - 1];
-
-    internal sbyte TerrainElevation(byte profile, int angle, byte tile)
-        => (sbyte)_data[TerrainStart + profile * TerrainSize + angle * 256 + tile];
 
     internal bool BurnsOn(byte profile, byte tile)
         => (_data[TerrainStart + profile * TerrainSize + 32 * 256 + tile / 8] & (1 << (tile & 7))) != 0;

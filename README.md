@@ -395,6 +395,25 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0461 --play-room 
 Face up and press X. The fixture supplies the Satchel and two Ember
 Seeds; it does not grant them through the story.
 
+### Test the Level 1 boomerang
+
+Ages and Seasons share one returning projectile and the same native
+terrain rules used by ranged seeds. Tests replay a full throw and an early
+wall rebound in each game, checking fixed-point coordinates, return
+state, and catch cooldown. This slice covers ordinary flight, not enemy
+hits, switches, or the Seasons magic boomerang.
+
+```sh
+python3 tools/verify_boomerang.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_boomerang.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --boomerang
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0010 --play-room --spawn-tile=11 --fixture-boomerang
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0010 --play-room --spawn-tile=53 --fixture-boomerang
+```
+
+Tap Right and X together to throw east. The fixture supplies the ordinary
+boomerang; it does not change item acquisition.
+
 ### Test ordinary Pegasus Seed movement
 
 The Satchel selects between Ember and Pegasus Seeds. A Pegasus Seed

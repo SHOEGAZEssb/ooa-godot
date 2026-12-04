@@ -8,8 +8,7 @@ public sealed class RangedEmber
     private readonly ActorMotion _motion;
     private short _verticalSpeed;
     private int _impactsRemaining;
-    private int _elevation;
-    private int _lastSolid = -1;
+    private readonly ProjectileTerrain _terrain = new();
     private byte? _target;
     private int _flameRemaining;
 
@@ -48,7 +47,7 @@ public sealed class RangedEmber
         }
 
         var profile = room.CollisionIndex;
-        var tile = TileAt(Position, tiles, room.Layout);
+        var tile = ProjectileTerrain.TileAt(Position, tiles, room.Layout);
         if (_rules.BurnsOn(profile, tile))
         {
             Burn(_rules.FlameDuration);
@@ -92,49 +91,27 @@ public sealed class RangedEmber
         Scan(torches);
 
         bool IsSolid(WalkingPosition at)
-            => _motion.BlocksProjectile(at, ActorMotion.TileCollision(at, tiles.Collisions));
+            => ProjectileTerrain.IsSolid(at, tiles, _motion);
 
         bool DiagonalBlocked(bool vertical)
         {
             var at = _rules.DiagonalProbe(Position, Angle, vertical);
             if (!IsSolid(at))
                 return false;
-            var checkedTile = TileAt(at, tiles, room.Layout);
+            var checkedTile = ProjectileTerrain.TileAt(at, tiles, room.Layout);
             if (_rules.BurnsOn(profile, checkedTile))
                 return false;
-            var shift = _rules.TerrainElevation(profile, Angle, checkedTile);
-            return shift == sbyte.MinValue || _elevation + shift < 0;
+            var shift = _rules.Terrain.Elevation(profile, Angle, checkedTile);
+            return !_terrain.CanPass(shift);
         }
 
         bool PassSolid(WalkingPosition at, byte metatile)
-        {
-            var identity = (RoomTerrain.TileAt(at) << 8) | metatile;
-            if (_lastSolid == identity)
-                return true;
-            var shift = _rules.TerrainElevation(profile, Angle, metatile);
-            if (shift == sbyte.MinValue)
-            {
-                _lastSolid = -1;
-                return false;
-            }
-            _elevation += shift;
-            var canPass = _elevation >= 0;
-            _lastSolid = canPass ? identity : -1;
-            return canPass;
-        }
+            => _terrain.PassSolid(at, metatile, _rules.Terrain.Elevation(profile, Angle, metatile));
     }
 
     private void Burn(int duration)
     {
         State = 3;
         _flameRemaining = duration;
-    }
-
-    private static byte TileAt(WalkingPosition at, RoomTileState tiles, RoomLayout layout)
-    {
-        var index = RoomTerrain.TileAt(at);
-        var (x, y) = (index & 15, index >> 4);
-        return (uint)x < layout.Width && (uint)y < layout.Height
-            ? tiles.MetatileOr(index, layout.TileAt(x, y)) : (byte)0;
     }
 }
