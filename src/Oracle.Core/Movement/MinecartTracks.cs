@@ -13,11 +13,11 @@ internal sealed class MinecartTracks(MinecartRules rules, RoomLayout layout, Roo
         return -1;
     }
 
-    internal (int Direction, bool Dismount) Route(WalkingPosition position, int direction)
+    internal (int Direction, bool Dismount, int? Door) Route(WalkingPosition position, int direction)
     {
         var (x, y) = (position.X >> 8, position.Y >> 8);
         if ((x & 15) != 8 || (y & 15) != 8)
-            return (direction, false);
+            return (direction, false, null);
         var tile = RoomTerrain.TileAt(position);
         var current = Tile(tile);
         var transitions = rules.Track(direction);
@@ -27,18 +27,18 @@ internal sealed class MinecartTracks(MinecartRules rules, RoomLayout layout, Roo
                 continue;
             var nextCell = tile + (sbyte)transitions[offset + 1];
             if ((uint)nextCell >= tiles.Collisions.Length || tiles.Collisions[nextCell] == 0xff)
-                return (direction, false);
+                return (direction, false, null);
             var nextTile = Tile(nextCell);
             if (nextTile == rules.Platform)
-                return (direction, true);
+                return (direction, true, null);
             if (transitions.Slice(offset + 2, 3).Contains(nextTile))
-                return (Turn(current, direction), false);
+                return (Turn(current, direction), false, null);
             if (rules.IsDoor(nextTile))
-                return (direction, false);
+                return (direction, false, nextCell);
             break;
         }
         // A missing connection reverses the cart. Door animation belongs to room interactions.
-        return (direction ^ 2, false);
+        return (direction ^ 2, false, null);
     }
 
     private int Turn(byte tile, int direction) => (tile - (rules.Platform - 6)) switch

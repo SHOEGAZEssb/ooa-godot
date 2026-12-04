@@ -17,6 +17,7 @@ public sealed class DungeonMinecart
     public int PushTime { get; private set; }
     public int RideUpdates { get; private set; }
     public byte Room { get; internal set; }
+    internal int? DoorAhead { get; private set; }
 
     internal DungeonMinecart(DungeonStaticObject placement, MinecartRules rules, ActorMotion actors)
     {
@@ -51,6 +52,7 @@ public sealed class DungeonMinecart
 
     internal WalkingPosition Advance(WalkingPosition link, MinecartTracks tracks)
     {
+        DoorAhead = null;
         switch (Phase)
         {
             case MinecartPhase.Boarding:
@@ -64,7 +66,8 @@ public sealed class DungeonMinecart
                 RideUpdates = 0;
                 return Position;
             case MinecartPhase.Riding:
-                var (direction, dismount) = tracks.Route(Position, Direction);
+                var (direction, dismount, door) = tracks.Route(Position, Direction);
+                DoorAhead = door;
                 if (dismount)
                 {
                     _riderAngle = (byte)(Direction * 8);

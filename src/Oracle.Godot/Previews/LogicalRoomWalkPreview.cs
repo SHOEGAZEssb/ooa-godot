@@ -833,6 +833,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         }
 
         DrawClipped(_changedBackground ?? current.Background, sourceOrigin - camera);
+        DrawRailDoor(current, sourceOrigin - camera, DrawClipped);
         if (_walk.Scrolling is null && _walk.Enemies?.Keese is { } flock)
             foreach (var actor in flock.Actors)
             {

@@ -395,6 +395,26 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0461 --play-room 
 Face up and press X. The fixture supplies the Satchel and two Ember
 Seeds; it does not grant them through the story.
 
+### Test northbound minecart doors
+
+A rail continuation requests the original door transition. The rail
+changes first, then its collision after the six-update interleave. The
+ordinary large-room scroll carries the occupied cart into the next room,
+where the matching door closes behind it. The paired routes compare
+approach, camera scroll, and onward cart movement with the original ROMs.
+
+```sh
+python3 tools/verify_rail_doors.py ages /path/to/ages.gbc
+python3 tools/verify_rail_doors.py seasons /path/to/seasons.gbc
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --rail-doors
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0433 --play-room --spawn-tile=3d
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0415 --play-room --spawn-tile=28
+```
+
+Hold Left briefly to board. The verified routes reach Ages $042f and
+Seasons $040f without dropping the rider. Other orientations, complete
+minecart routes and interactions with enemies are separate.
+
 ### Test boarding and riding minecarts
 
 The native dungeon-static object tables provide the cart positions.

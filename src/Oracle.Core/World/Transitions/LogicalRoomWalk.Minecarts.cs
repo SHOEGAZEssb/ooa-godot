@@ -64,11 +64,17 @@ public sealed partial class LogicalRoomWalk
     private bool TickMinecartMotion()
     {
         if (ActiveMinecart is not { } cart || _minecartTracks is not { } tracks)
+        {
+            _railDoors?.Tick(Position);
             return false;
+        }
         ControlsLocked = true;
         PoseAngle = 0xff;
         var previouslyRiding = cart.Phase == MinecartPhase.Riding;
         Position = cart.Advance(Position, tracks);
+        _railDoors?.Tick(Position);
+        if (cart.DoorAhead is int door)
+            _railDoors?.QueueOpen(door);
         if (cart.Phase == MinecartPhase.Riding)
         {
             Facing = cart.Direction;
@@ -93,8 +99,8 @@ public sealed partial class LogicalRoomWalk
             next.Outdoors || next.SideView || next.DungeonIndex != Room.DungeonIndex || next.Tileset != Room.Tileset)
             return;
         var landing = DungeonScroll.AtTick(Position, DungeonScroll.DurationFor(direction), direction, _dungeonVramOriginY).Position;
-        var staged = _doorSetup is null && _crackedPassages is null ? null
-            : PrepareDoors(next, new RoomTileState(next.Collision), direction, landing);
+        var staged = PrepareDoors(next, new RoomTileState(next.Collision), direction, landing);
+        StageIncomingRailDoor(next, staged.Tiles, landing, direction);
         _transition = new(direction, next, Position, staged);
         _scrollTick = 0;
         LargeScrollFrame = DungeonScroll.AtTick(Position, 0, direction, _dungeonVramOriginY);

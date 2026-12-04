@@ -875,6 +875,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterBoomerangRoom();
         EnterCrystalSwitchRoom();
         EnterMinecartRoom(changedDungeon);
+        EnterRailDoors(incoming);
         EnterDungeonSpinners();
         EnterBreakableSwitch();
         EnterEnemies(warpArrivalTile is { } tile ? EnemyRoomArrival.FromWarp(tile) :

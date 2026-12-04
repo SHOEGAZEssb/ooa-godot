@@ -1118,6 +1118,9 @@ public partial class LayoutView : Node2D
                         using var staticDungeonObjects = TryOpenPack(gameName, "orsd");
                         using var minecartRules = TryOpenPack(gameName, "ormc");
                         using var minecartArt = TryOpenPack($"{gameName}-minecart", "ormv");
+                        using var railDoorRules = TryOpenPack(gameName, "orrd");
+                        if (railDoorRules is not null)
+                            play.EnableImportedRailDoors(RailDoorRules.Read(railDoorRules, _game));
                         if (staticDungeonObjects is not null && minecartRules is not null)
                         {
                             using var motion = OpenPack(gameName, "orfl");
