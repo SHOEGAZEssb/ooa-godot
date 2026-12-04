@@ -105,7 +105,7 @@ public partial class LayoutView : Node2D
                 var puzzleTerrain = RoomTerrain.Read(terrain, _game, pushRoom);
                 using var layouts = OpenPack(gameName, "orly");
                 var layout = LayoutPack.Read(layouts, _game).Get(pushRoom.Layout);
-                var rule = catalog.StairPuzzleIn(pushRoom.Layout.Index)?.Stairs
+                var rule = catalog.StairRuleIn(pushRoom.Layout.Index)
                     ?? throw new InvalidDataException("Missing the native block and stair triggers.");
                 var rewardRoom = catalog.MakuRupeeRoom();
                 var passage = LoadSideViewStairLink(gameName, new(4, pushRoom.Layout.Index), pushRoom.Tileset, rule,
@@ -571,7 +571,7 @@ public partial class LayoutView : Node2D
                         using var itemBytes = OpenPack("ages-maku-rupee", "orrp");
                         using var rewardBoxBytes = OpenPack("ages-maku-rupee", "ordg");
                         rewardArt = RupeeRewardCapture.Read(itemBytes);
-                        var stairRule = catalog.StairPuzzleIn(west.Layout.Index)?.Stairs
+                        var stairRule = catalog.StairRuleIn(west.Layout.Index)
                             ?? throw new InvalidDataException("Missing the native block and stair triggers.");
                         var passage = LoadSideViewStairLink(gameName, new(4, west.Layout.Index), west.Tileset, stairRule,
                             new(6, rewardRoom.Layout.Index));
@@ -655,13 +655,14 @@ public partial class LayoutView : Node2D
                     shutters: shutters, randomEnemies: randomEnemies, actorMotion: actorMotion, flyingContact: keese?.Contact, sword: sword,
                     floorBlocks: floorBlocks, canSpawnOnTile: (room, tile) => catalog.CanSpawnOnDungeonTile(tile, roomLayouts[room], road[room]),
                     enemyShutters: enemyShutters, dropProbability: catalog.EnemyDropProbability, triggerRewards: triggerRewards,
-                    chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0, keyDoors: keyDoors, entryShutters: entryShutters, stairPuzzles: catalog.StairPuzzleIn, sidePassage: sidePassage, positionedEnemies: catalog.PositionedEnemiesIn, stalfosContact: stalfos?.Contact, blockGates: room => roomLayouts.TryGetValue(room, out var layout)
+                    chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0, keyDoors: keyDoors, entryShutters: entryShutters, stairRules: catalog.StairRuleIn, sidePassage: sidePassage, positionedEnemies: catalog.PositionedEnemiesIn, stalfosContact: stalfos?.Contact, blockGates: room => roomLayouts.TryGetValue(room, out var layout)
                         ? pastObjects?.InitialFloorBlockTrigger(new(4, room), layout) : null, groundTreasures: heartText is null ? null : (group, room) => pastObjects?.FixedHeartPiece(new(group, room)),
                     dungeonTerrain: dungeonTerrain, treeTerrain: treeTerrain, tileWarps: catalog.TileWarpsIn, roomNpcs: roomNpc is null ? null : catalog.NpcTalkIn, tileSequences: catalog.TileSequenceIn, edgeWarps: catalog.EdgeWarpsIn,
                     encounter: catalog.EncounterIn, archerContact: archer?.Body, encounterStoryState: playableRescue ? (byte)1 : null,
                     initialStoryFlags: !playableRescue && !continuousRescue && roomNpc is { Placement.RequiredStoryFlag: not 0 } savedNpc
                         ? [savedNpc.Placement.RequiredStoryFlag] : null,
-                    stairScripts: pastRoad ? LoadStairScripts(gameName) : null, triggerGates: triggerGates);
+                    stairScripts: pastRoad ? LoadStairScripts(gameName) : null, triggerGates: triggerGates,
+                    floorSwitches: pastObjects is null ? null : (index, tiles) => RoomFloorSwitches.Admit(tiles, pastObjects.Select(4, index)));
                 if (playableRescue)
                     walk.StartAtTileArrival(catalog.TileWarpsIn(4, 7)
                         .Single(warp => warp.DestinationGroup == 1 && warp.DestinationRoom == MakuWalk.TreeRoom));
@@ -827,6 +828,8 @@ public partial class LayoutView : Node2D
                         var entries = roomCatalog is null ? null : RoomEntryCatalog.Read(roomCatalog, _game);
                         var roomObjects = objectPack is null ? null : RoomObjectCatalog.Read(objectPack, _game);
                         var mode = _game == Game.Ages ? (byte)0 : (byte)ParseSeason(Option(args, "--season="));
+                        if (roomObjects is not null)
+                            play.EnableFloorSwitches(roomObjects, mode);
                         if (entries is not null)
                         {
                             play.EnableDungeonDoors(entries);

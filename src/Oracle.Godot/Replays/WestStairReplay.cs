@@ -23,7 +23,7 @@ internal sealed class WestStairReplay(byte[] frames)
         var gates = walk.TriggerShutters ?? throw new InvalidDataException("Trigger shutters are absent.");
         if (walk.Room != 9 || walk.Position != position || walk.Camera != new RoomCamera(native[5], native[6]) ||
             (walk.FloorBlocks?.BlockSprite ?? default) != block ||
-            stair.EnemyCount != native[29] || walk.FloorSwitch?.Trigger != native[30] ||
+            stair.EnemyCount != native[29] || walk.FloorSwitches?.ActiveTriggers != native[30] ||
             stair.Solved != (native[31] != 0) || (stair.PuffFrame is not null) != (native[32] != 0) ||
             walk.Vitality.Health != native[33] || (walk.Respawn?.X >> 8) != native[34] || (walk.Respawn?.Y >> 8) != native[35])
             throw new InvalidDataException($"Native stair route differs at step {_sample}: Link {walk.Position} expected {position}, " +

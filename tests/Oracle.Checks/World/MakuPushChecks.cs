@@ -91,7 +91,7 @@ internal static class MakuPushChecks
         using var terrainPack = Open($"ages-terrain-{entry.Variant}.ortr");
         var collision = RoomCollision.Read(collisionPack, Game.Ages, entry);
         var terrain = RoomTerrain.Read(terrainPack, Game.Ages, entry);
-        var rule = entries.StairPuzzleIn(entry.Layout.Index)?.Stairs ?? throw new InvalidDataException("Missing native puzzle.");
+        var rule = entries.StairRuleIn(entry.Layout.Index) ?? throw new InvalidDataException("Missing native puzzle.");
         var passage = SideViewStairLink.Find(WarpCatalog.Read(warpPack, Game.Ages), WarpSurfaces.Read(surfacePack, Game.Ages),
             new(4, entry.Layout.Index), rule.Stair, rule.RevealedTile, (byte)(entry.Tileset.DungeonAndCollision >> 4))
             ?? throw new InvalidDataException("Missing native passage.");

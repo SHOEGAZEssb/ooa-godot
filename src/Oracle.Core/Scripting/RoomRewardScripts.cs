@@ -10,20 +10,9 @@ public sealed class RoomRewardScripts
     private readonly RoomTileState _tiles;
     private readonly Func<byte, byte> _collisionFor;
     private readonly DungeonScriptActor[] _actors;
-    private PressureSwitch[]? _buttons;
-
     public RoomRewardScripts(DungeonScriptCatalog catalog, IEnumerable<RoomObjectRecord> objects,
         RoomTileState tiles, MetatileProperties metatiles, byte dungeon = 0xff)
-        : this(catalog, objects.ToArray(), tiles, metatiles, dungeon) { }
-
-    private RoomRewardScripts(DungeonScriptCatalog catalog, RoomObjectRecord[] objects,
-        RoomTileState tiles, MetatileProperties metatiles, byte dungeon)
-        : this(catalog.Admit(objects, dungeon), tiles, metatiles.CollisionFor)
-    {
-        if (_actors.Any(actor => actor.ReadsRoomTriggers) || objects.Any(record => record is
-            { Kind: RoomObjectKind.PositionedInteraction, Id: 0x1e, Subtype: >= 4 and <= 7 }))
-            _buttons = PressureSwitch.AdmitLatching(tiles, objects);
-    }
+        : this(catalog.Admit(objects, dungeon), tiles, metatiles.CollisionFor) { }
 
     internal RoomRewardScripts(IEnumerable<DungeonScriptActor> actors, RoomTileState tiles, Func<byte, byte> collisionFor)
         => (_actors, _tiles, _collisionFor) = (actors.ToArray(), tiles, collisionFor);
@@ -34,30 +23,15 @@ public sealed class RoomRewardScripts
     public static RoomRewardScripts? AdmitTriggerRewards(DungeonScriptCatalog catalog, IEnumerable<RoomObjectRecord> objects,
         RoomTileState tiles, MetatileProperties metatiles, byte dungeon)
     {
-        var records = objects.ToArray();
-        var actors = catalog.Admit(records, dungeon).Where(actor => actor.ReadsRoomTriggers).ToArray();
-        return actors.Length == 0 ? null : new(actors, tiles, metatiles.CollisionFor)
-        {
-            _buttons = PressureSwitch.AdmitLatching(tiles, records),
-        };
+        var actors = catalog.Admit(objects, dungeon).Where(actor => actor.ReadsRoomTriggers).ToArray();
+        return actors.Length == 0 ? null : new(actors, tiles, metatiles.CollisionFor);
     }
 
     public IReadOnlyList<DungeonScriptActor> Actors => _actors;
-    public IReadOnlyList<PressureSwitch> Buttons => _buttons ?? [];
     public IEnumerable<byte> RevealedChestTiles => _actors.Where(actor => actor.Complete &&
         _tiles.ChangedTiles.GetValueOrDefault(actor.Tile) == TreasureChest.ClosedMetatile).Select(actor => actor.Tile);
     public bool HasRevealedChest => RevealedChestTiles.Any();
     public byte FlagsSetThisTick { get; private set; }
-    public byte? ActiveTriggers => _buttons?.Aggregate((byte)0, (mask, button) => (byte)(mask | button.Trigger));
-
-    /// <summary>Observe floor parts after the room interactions have read the preceding trigger byte.</summary>
-    public void ObserveFloorButtons(WalkingPosition position, bool grounded)
-    {
-        if (_buttons is null)
-            return;
-        foreach (var button in _buttons)
-            button.Observe(position, radiusY: 6, radiusX: 6, grounded);
-    }
 
     internal bool PersistentTileVisible(byte flags)
         => _actors.Any(actor => actor.PersistentTile(flags) is { } tile &&
@@ -91,7 +65,7 @@ public sealed class RoomRewardScripts
     }
 
     /// <summary>Apply tile writes to this visit and report its remaining one-shot effects.</summary>
-    public IReadOnlyList<RoomRewardCue> Tick(int? enemyCount, byte roomFlags, bool roomReady = true, bool scriptPaused = false)
+    public IReadOnlyList<RoomRewardCue> Tick(int? enemyCount, byte roomFlags, bool roomReady = true, bool scriptPaused = false, byte? activeTriggers = null)
     {
         _cues.Clear();
         FlagsSetThisTick = 0;
@@ -99,7 +73,7 @@ public sealed class RoomRewardScripts
         _puffs.RemoveAll(puff => _tick - puff.Begins >= RoomRevealPuff.Duration);
         foreach (var actor in _actors)
         {
-            foreach (var output in actor.Tick(enemyCount, (byte)(roomFlags | FlagsSetThisTick), roomReady, scriptPaused, ActiveTriggers))
+            foreach (var output in actor.Tick(enemyCount, (byte)(roomFlags | FlagsSetThisTick), roomReady, scriptPaused, activeTriggers))
             {
                 if (output.Effect == RoomSceneEffect.SetTile)
                 {

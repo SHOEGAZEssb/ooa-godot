@@ -37,6 +37,8 @@ internal static class PressureRevealChecks
         var metatiles = MetatileProperties.Read(properties, Game.Ages, selected);
         var actors = RoomObjectCatalog.Read(objects, Game.Ages).Select(4, 8);
         var catalog = DungeonScriptCatalog.Read(scripts, Game.Ages);
+        var floorSwitches = RoomFloorSwitches.Admit(state, actors)
+            ?? throw new InvalidDataException("The latching button was not admitted from native parts.");
         var roomScripts = new RoomRewardScripts(catalog, actors, state, metatiles, dungeon: 0);
         Require(roomScripts.Actors.Any(actor => actor is { Interaction: 0x20, Subtype: 0, Tile: 0x57 }),
             "The original button script did not bind through the common room catalog.");
@@ -46,8 +48,8 @@ internal static class PressureRevealChecks
         {
             var native = proof.Trace.AsSpan(tick * actual.Length, actual.Length);
             ground.Tick((DPad)native[0]);
-            roomScripts.Tick(null, 0);
-            roomScripts.ObserveFloorButtons(ground.Position, grounded: !ground.Pit.ControlsLocked);
+            roomScripts.Tick(null, 0, activeTriggers: floorSwitches.ActiveTriggers);
+            floorSwitches.Observe(ground.Position, grounded: !ground.Pit.ControlsLocked);
             actual[0] = native[0];
             BinaryPrimitives.WriteUInt16LittleEndian(actual[1..], ground.Position.Y);
             BinaryPrimitives.WriteUInt16LittleEndian(actual[3..], ground.Position.X);
@@ -60,13 +62,13 @@ internal static class PressureRevealChecks
                 actual[9 + index] = state.MetatileOr(cell, layout.TileAt(cell & 15, cell >> 4));
                 actual[17 + index] = state.Collisions[cell];
             }
-            actual[25] = roomScripts.ActiveTriggers ?? 0;
+            actual[25] = floorSwitches.ActiveTriggers;
             actual[26] = (byte)(roomScripts.Puffs.Any() ? 1 : 0);
             actual[27] = (byte)ground.Vitality.Health;
             Require(actual.SequenceEqual(native),
                 $"Pressure reveal update {tick + 1}: {Convert.ToHexString(actual)} vs native {Convert.ToHexString(native)}.");
         }
-        Require(roomScripts.ActiveTriggers == 1 && state.ChangedTiles.GetValueOrDefault(0x57) == TreasureChest.ClosedMetatile, "The original puzzle did not reveal its chest.");
+        Require(floorSwitches.ActiveTriggers == 1 && state.ChangedTiles.GetValueOrDefault(0x57) == TreasureChest.ClosedMetatile, "The original puzzle did not reveal its chest.");
 
         var (logicalCollision, logicalTerrain) = metatiles.Compose(layout, largeLogicalGroup: true);
         using var genericMovement = Open("ages.orwk");
@@ -76,6 +78,7 @@ internal static class PressureRevealChecks
         var walk = new LogicalRoomWalk(GroundWalking.Read(genericMovement, Game.Ages), OverworldEdges.Read(edges, Game.Ages),
             WarpCatalog.Read(warps, Game.Ages), _ => null, roomGround, new(0x7800, 0x1800));
         walk.EnableRewards((_, tiles) => new(catalog, actors, tiles, metatiles, selected.DungeonIndex));
+        walk.EnableFloorSwitches((_, tiles) => RoomFloorSwitches.Admit(tiles, actors));
         Require(!walk.ChangedTiles.ContainsKey(0x57) && !walk.RewardPuffs.Any(), "The generic room admitted a visible chest.");
         for (var tick = 0; tick < 30; tick++)
             walk.Tick(DPad.None);
@@ -83,6 +86,18 @@ internal static class PressureRevealChecks
             walk.ChangedTiles.GetValueOrDefault(0x57) == TreasureChest.ClosedMetatile &&
             walk.ChangedTiles.GetValueOrDefault(0x57) == state.ChangedTiles[0x57],
             "A generic room visit did not press and reveal using its imported placements.");
+
+        var mixedState = new RoomTileState(logicalCollision);
+        var original = actors.Single(record => record is { Kind: RoomObjectKind.TilePart, Id: 0x09 });
+        var extra = original with { Parameter = 0x18, Subtype = 1 };
+        var bank = RoomFloorSwitches.Admit(mixedState, [original, extra])!;
+        bank.Observe(new(0x7800, 0x1800), grounded: false);
+        Require(bank.ActiveTriggers == 0, "Airborne actors must not press the floor parts.");
+        bank.Observe(new(0x7800, 0x1800), grounded: true);
+        bank.Observe(new(0x8800, 0x1800), grounded: true);
+        Require(bank.ActiveTriggers == 3 && bank.PressedTiles.SequenceEqual(new byte[] { 0x17, 0x18 }), "The shared trigger byte lost one of its latched bits.");
+        Require(RoomFloorSwitches.Admit(mixedState, [original, extra with { Subtype = 0x81 }]) is null,
+            "An unsupported hold-down button leaked a partial trigger byte.");
     }
 
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();

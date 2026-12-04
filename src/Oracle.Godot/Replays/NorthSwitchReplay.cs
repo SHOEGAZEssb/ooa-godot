@@ -35,10 +35,10 @@ internal sealed class NorthSwitchReplay(byte[] frames, byte[] scroll, byte[] arr
         var block = NativeDungeonScrollTrace.ReadPosition(record[7..]);
         if (walk.Room != 9 || walk.Position != position || walk.Camera != new RoomCamera(record[5], record[6]) ||
             (walk.FloorBlocks?.BlockSprite ?? default) != block ||
-            walk.FloorSwitch?.Trigger != record[37] || walk.Vitality.Health != record[38] ||
+            walk.FloorSwitches?.ActiveTriggers != record[37] || walk.Vitality.Health != record[38] ||
             walk.Rupees != (record[39] >> 4) * 10 + (record[39] & 15))
             throw new InvalidDataException($"Native north route differs at step {_sample}: Link {walk.Position} expected {position}, " +
-                $"block {walk.FloorBlocks?.BlockSprite} expected {block}, triggers {walk.FloorSwitch?.Trigger} vs {record[37]}.");
+                $"block {walk.FloorBlocks?.BlockSprite} expected {block}, triggers {walk.FloorSwitches?.ActiveTriggers} vs {record[37]}.");
         for (var index = 0; index < Tiles.Length; index++)
         {
             var tile = Tiles[index];

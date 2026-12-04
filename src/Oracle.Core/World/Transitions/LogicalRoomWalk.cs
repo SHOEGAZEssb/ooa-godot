@@ -55,6 +55,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private bool _hasNativeFloorTrigger;
     private Func<LogicalRoomGround, RoomTileState, RoomRewardScripts>? _admitRewards;
     private RoomRewardScripts? _rewards;
+    private Func<LogicalRoomGround, RoomTileState, RoomFloorSwitches?>? _admitFloorSwitches;
     private Func<LogicalRoomGround, RoomChestAdmission?>? _admitChest;
     private Func<LogicalRoomGround, GroundTreasurePlacement?>? _admitTreasure;
     private readonly HashSet<LayoutAddress> _openedChests = [];
@@ -88,6 +89,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public SmallKeyDoors? KeyDoors { get; private set; }
     public EnemyGateShutters? EnemyGates { get; private set; }
     public TriggerShutters? TriggerGates { get; private set; }
+    public RoomFloorSwitches? FloorSwitches { get; private set; }
     public byte CollectedRoomFlags => _openedChests.Contains(Room.Address) ? (byte)0x20 : (byte)0;
     public byte RoomFlags => RoomFlagsAt(Room.Address);
     public byte RoomFlagsAt(LayoutAddress address) => (byte)(_roomFlags.GetValueOrDefault(address) |
@@ -206,6 +208,13 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     /// <summary>Attach the imported ground treasure and its text to side-view room admission.</summary>
     public void EnableSideViewRewards(Func<LogicalRoomGround, SideViewRewardAdmission?> admission)
         => _admitSideViewReward = admission;
+
+    /// <summary>Bind the native floor parts independently of their door and script consumers.</summary>
+    public void EnableFloorSwitches(Func<LogicalRoomGround, RoomTileState, RoomFloorSwitches?> factory)
+    {
+        _admitFloorSwitches = factory;
+        FloorSwitches = factory(Room, _tiles);
+    }
 
     /// <summary>Bind the rewards supplied by each room's imported native scripts.</summary>
     public void EnableRewards(Func<LogicalRoomGround, RoomTileState, RoomRewardScripts> factory)
@@ -545,6 +554,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             _sideVisit = new(walking, Room, entry.Link, _admitSideViewReward?.Invoke(Room), RoomFlags, _wallet);
             _tiles = new(Room.Collision);
             _rewards = null;
+            FloorSwitches = null;
             _floorBlocks = null;
             _floorTrigger = null;
             _hasNativeFloorTrigger = false;
@@ -600,6 +610,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         Room = destination;
         BindDoors(staged ?? PrepareDoors(destination, new RoomTileState(destination.Collision), null, Position));
         EnterFloorBlocks();
+        FloorSwitches = _admitFloorSwitches?.Invoke(Room, _tiles);
         EnterRewards();
         EnterChest();
         EnterGroundTreasure();
@@ -652,7 +663,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             UpdateCheckpoint(gates.Tick(Position, _checkpoint, count));
         }
         if (TriggerGates is { } triggerGates)
-            UpdateCheckpoint(triggerGates.Tick(Position, _checkpoint, _rewards?.ActiveTriggers ?? 0));
+            UpdateCheckpoint(triggerGates.Tick(Position, _checkpoint, FloorSwitches?.ActiveTriggers ?? 0));
         if (_floorTrigger is { AfterShutters: true } lateTrigger)
             lateTrigger.Tick(Enemies?.EnemyCount);
         Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle);
@@ -660,11 +671,11 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         // Original interaction updates run after the enemies and before fresh hit events.
         if (_rewards is { } rewards)
         {
-            RewardCues = rewards.Tick(RoomEnemyCount, RoomFlags);
+            RewardCues = rewards.Tick(RoomEnemyCount, RoomFlags, activeTriggers: FloorSwitches?.ActiveTriggers);
             StoreRoomFlags(rewards.FlagsSetThisTick);
-            // Interactions see the previous trigger byte; floor parts update afterward.
-            rewards.ObserveFloorButtons(Position, grounded: Pit?.ControlsLocked != true);
         }
+        // Interactions see the previous trigger byte; floor parts update afterward.
+        FloorSwitches?.Observe(Position, grounded: Pit?.ControlsLocked != true);
         if (Sword.Active && _swordArtwork is { } artwork)
             Enemies?.TrySword(artwork.BladeAt(Position, Facing, Sword.Phase), Position, _enemyBody);
         Enemies?.TryContact(_enemyBody, Vitality, Position);

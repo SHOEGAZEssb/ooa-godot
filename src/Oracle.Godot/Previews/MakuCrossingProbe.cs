@@ -825,7 +825,7 @@ public partial class MakuCrossingProbe : Node2D
                 else if (_rupeeReplay?.Complete == true && _northReplay is not null)
                 {
                     _northReplay.VerifyTick(_walk, previousPhase);
-                    if (_replay == MakuReplay.PastNorthSwitch && _stayOpen && _walk.Room == 9 && _walk.FloorSwitch?.Pressed == true &&
+                    if (_replay == MakuReplay.PastNorthSwitch && _stayOpen && _walk.Room == 9 && _walk.FloorSwitches?.ActiveTriggers is > 0 &&
                         _walk.MetatileCollision(7) == 0 && _walk.Position.X < 0x5000)
                     {
                         GD.Print("NATIVE_NORTH_SWITCH_OPEN");
@@ -1074,7 +1074,7 @@ public partial class MakuCrossingProbe : Node2D
             var (x, y) = _walk.Position;
             var reveal = _walk.TriggerRewards;
             if (trace[1] != (byte)y || trace[2] != y >> 8 || trace[3] != (byte)x || trace[4] != x >> 8 ||
-                trace[25] != reveal?.ActiveTriggers || trace[26] != (reveal?.Puffs.Any() == true ? 1 : 0) ||
+                trace[25] != _walk.FloorSwitches?.ActiveTriggers || trace[26] != (reveal?.Puffs.Any() == true ? 1 : 0) ||
                 trace[27] != _walk.Vitality.Health)
             {
                 GD.PushError($"The connected pressure reveal trace differed at update {_pressureTicks}: Link {_walk.Position}.");
@@ -1420,16 +1420,14 @@ public partial class MakuCrossingProbe : Node2D
                 DrawMetatilePatch(texture, index, offset);
             }
         }
-        if (_walk.FloorSwitch is { Pressed: true } button && _pressedSwitchTile is { } pressed)
-            DrawMetatilePatch(pressed, button.Tile, Vector2.Zero);
+        if (_walk.FloorSwitches is { } switches && _pressedSwitchTile is { } pressed)
+            foreach (var tile in switches.PressedTiles)
+                DrawMetatilePatch(pressed, tile, Vector2.Zero);
         if (_walk.TriggerRewards is { } reveal)
         {
             if (_revealedTile is { } chest)
                 foreach (var tile in reveal.RevealedChestTiles)
                     DrawMetatilePatch(chest, tile, Vector2.Zero);
-            if (_pressedSwitchTile is { } buttonTexture)
-                foreach (var switchActor in reveal.Buttons.Where(button => button.Pressed))
-                    DrawMetatilePatch(buttonTexture, switchActor.Tile, Vector2.Zero);
             if (_revealPuff is { } revealPuff)
                 foreach (var puff in reveal.Puffs)
                     DrawActor(revealPuff[puff.Frame], new((ushort)(puff.X << 8), (ushort)(puff.Y << 8)));
@@ -1616,7 +1614,7 @@ public partial class MakuCrossingProbe : Node2D
             _ when _walk.TriggerRewards?.HasRevealedChest == true => "Pressure switch pressed • Chest revealed",
             _ when _walk.EnemyShutters?.AllPassable == true => "Shutters open • North to the next room",
             _ when _walk.Gels.Count != 0 => $"Gels: {_walk.CountedGels}" + (_swordPoses is null ? "" : " • Z: Sword"),
-            _ when _walk.TriggerShutters is not null && _walk.FloorSwitch?.Pressed == true => "Floor switch pressed • North shutter open",
+            _ when _walk.TriggerShutters is not null && _walk.FloorSwitches?.ActiveTriggers is > 0 => "Floor switch pressed • North shutter open",
             _ when _walk.Stalfos.Count != 0 => $"Stalfos • Health {_walk.Vitality.Health}/12",
             _ when _walk.StairReveal?.Visible == true => "The blocks revealed the stairs",
             _ when path && _walk.UnlockedEdges(_walk.Room) != 0 => "Key door unlocked",

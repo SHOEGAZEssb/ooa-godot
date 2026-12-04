@@ -7,9 +7,8 @@ internal static class TriggerShutterChecks
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
         using var entryPack = Open("ages.orad");
         var entries = RoomEntryCatalog.Read(entryPack, Game.Ages);
-        var puzzle = entries.StairPuzzleIn(9) ?? throw new InvalidDataException("Missing native puzzle setup.");
-        if (puzzle.Stairs is not { Block: 0x2a, Stair: 0x1a, RevealedTile: 0x45 } ||
-            puzzle.Switch is not { Tile: 0x14, Bit: 0 })
+        var puzzle = entries.StairRuleIn(9) ?? throw new InvalidDataException("Missing native puzzle setup.");
+        if (puzzle is not { Block: 0x2a, Stair: 0x1a, RevealedTile: 0x45 })
             throw new InvalidDataException("Imported block, stair, and trigger records do not agree.");
         using var collisionPack = Open("ages-collision-11.orcl");
         var tiles = new RoomTileState(RoomCollision.Read(collisionPack, Game.Ages, entries.MakuPushRoom()));
@@ -48,13 +47,12 @@ internal static class TriggerShutterChecks
         using var inputPack = Open("ages.orwk");
         using var edgePack = Open("ages.orst");
         using var warpPack = Open("ages.orwp");
-        using var scriptPack = Open("ages.orsc");
-        var scripts = DungeonScriptCatalog.Read(scriptPack, game);
         var room = new LogicalRoomGround(address, selected.Tileset, collision, terrain) { DungeonIndex = selected.DungeonIndex };
         var walk = new LogicalRoomWalk(GroundWalking.Read(inputPack, game), OverworldEdges.Read(edgePack, game),
             WarpCatalog.Read(warpPack, game), _ => null, room, new(0x4800, 0x1800));
         walk.EnableDungeonDoors(_ => new([], [], TriggerGates: placements));
-        walk.EnableRewards((_, state) => new(scripts, objects, state, metatiles, selected.DungeonIndex));
+        // A shutter-only room must not depend on the reward interpreter.
+        walk.EnableFloorSwitches((_, state) => RoomFloorSwitches.Admit(state, objects));
         if (walk.TriggerGates is null || walk.Collisions[0x5e] != 15 || walk.Collisions[7] != 15)
             throw new InvalidDataException($"Both trigger gates must start closed when not entering through one: {walk.TriggerGates is not null}, {walk.Collisions[0x5e]:x2}, {walk.Collisions[7]:x2}.");
         walk.Tick(DPad.None);

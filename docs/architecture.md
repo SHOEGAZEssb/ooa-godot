@@ -461,8 +461,10 @@ door graphics are separate.
 
 Both room runtimes resolve trigger-controlled shutter placements from
 OROB interaction $1e subtypes $04–$07 and apply the shared direction
-rules imported in ORES v2. Gates observe the previous floor-part trigger
-byte, including when a room has no reward script.
+rules imported in ORES v2. Each visit admits latching floor-button parts
+once and supplies the same preceding-update trigger byte to shutters and
+reward scripts. Floor parts do not depend on a reward script, and their
+placements do not live in the stair recipe.
 
 The west chamber imports the block detector, stairs, button, and both
 directional trigger shutters. The entry shutter's ordinary controller
