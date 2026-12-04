@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
-  <ItemGroup><ProjectReference Include="../../src/Oracle.Core/Oracle.Core.csproj" /></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Oracle.Core/Oracle.Core.csproj" />
+    <Compile Include="../../src/Oracle.Godot/Startup/LaunchArguments.cs" Link="Startup/LaunchArguments.cs" />
+  </ItemGroup>
 </Project>

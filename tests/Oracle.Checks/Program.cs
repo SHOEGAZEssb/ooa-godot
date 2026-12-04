@@ -257,7 +257,10 @@ if (flags.Contains("--file-selection"))
     checks.Add(("Original file menu music and loop match both ROMs", () => FileMenuMusicChecks.Verify(args[0])));
 }
 if (flags.Contains("--startup-attract"))
+{
+    checks.Add(("Normal startup and opt-in diagnostic launches take separate routes", LaunchArgumentsChecks.Verify));
     checks.Add(("Native boot, attract movie and title match both ROMs", () => StartupAttractChecks.Verify(args[0])));
+}
 if (flags.Contains("--ring-equipment"))
     checks.Add(("Native ring equipment and Green Luck match both ROMs", () => RingEquipmentChecks.Verify(args[0])));
 if (flags.Contains("--ring-appraisal"))
