@@ -437,7 +437,7 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (TickEncounterOpeningCheck())
+        if (TickEncounterOpeningCheck() || TickRewardRoutePrefix())
             return;
         var buttons = DPad.None;
         foreach (var (action, mask) in Directions)

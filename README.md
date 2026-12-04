@@ -477,8 +477,8 @@ room-keyed opening art pack is separate from the input traces used in checks.
 
 ### Play the Maku Road reward round trip
 
-The Ages development fixture starts in the past Maku Road puzzle room
-`$0409`. Hold Right to move its original pushblock, then wait for the
+The Ages development fixture uses the shared room engine and starts in the
+past Maku Road puzzle room `$0409`. Hold Right to move its original pushblock, then wait for the
 stairs and walk north onto them. In side-view room `$0605`, climb down
 the first ladder, cross right, climb up the second ladder, and head right
 to the blue Rupee. Dismiss its original text with Z or X, then retrace the
@@ -493,6 +493,7 @@ godot --path src/Oracle.Godot -- --game=ages --maku-reward-ladders  # start at t
 godot --path src/Oracle.Godot -- --game=ages --maku-pit  # start near the ordinary pits in the same room
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-push
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-reward-route
+godot --headless --path src/Oracle.Godot -- --game=ages --check-shared-stair-route
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --maku-push
 ```
 

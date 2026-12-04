@@ -22,20 +22,13 @@ public partial class MakuPushProbe : Node2D
     private Texture2D[] _actors = null!;
     private Texture2D[,] _link = null!;
     private Texture2D[] _pitPoses = null!;
-    private bool _pitStart;
     private MakuPushSample[]? _replay;
     private int _tick;
     private int _frame;
     private SideRoomRewardRoute? _route;
     private RewardRoomArtwork? _rewardArt;
-    private static readonly DPad[] RewardReplay = Expand(
-        (DPad.Down, 113), (DPad.Right, 64), (DPad.Up, 48), (DPad.Right, 20),
-        (DPad.None, 224),
-        (DPad.Left, 20), (DPad.Down, 48), (DPad.Left, 64), (DPad.Up, 116), (DPad.None, 18));
+    private static ReadOnlySpan<DPad> RewardReplay => StairRewardRouteInput.Frames;
     private bool _checkRoute;
-
-    private static DPad[] Expand(params (DPad Buttons, int Ticks)[] input)
-        => input.SelectMany(part => Enumerable.Repeat(part.Buttons, part.Ticks)).ToArray();
 
     internal void Connect(SideRoomRewardRoute route, RupeeRewardCapture item, bool checkRoute)
     {
@@ -47,14 +40,13 @@ public partial class MakuPushProbe : Node2D
     }
 
     internal void Initialize(StairPuzzleWalk walk, int drawDestination, MakuPushCapture capture, LinkWalkSprite link,
-        Texture2D puzzle, Texture2D entrance, bool check, bool pitStart)
+        Texture2D puzzle, Texture2D entrance)
     {
         (_walk, _capture, _puzzle, _entrance) = (walk, capture, puzzle, entrance);
         _drawDestination = drawDestination;
-        _pitStart = pitStart;
         _pitPoses = Enumerable.Range(0, 3)
             .Select(frame => Texture(link.RenderFallRgba(frame), LinkWalkSprite.Size, Image.Format.Rgba8)).ToArray();
-        _replay = check ? capture.Traces[0] : null;
+        _replay = capture.Traces[0];
         _pose = new LinkWalkPose(link, direction: 1);
         _patches = capture.PatchesRgb.Select(bytes => Texture(bytes, MakuPushCapture.PatchSize, Image.Format.Rgb8)).ToArray();
         _actors = capture.ActorsRgba.Select(bytes => Texture(bytes, MakuPushCapture.ActorSize, Image.Format.Rgba8)).ToArray();
@@ -229,7 +221,6 @@ public partial class MakuPushProbe : Node2D
                 : $"Arrows to climb and walk • {chamber.Reward.Rupees} Rupees")
             : _walk.InRewardRoom ? "Descended to the original landing"
             : _walk.Pit.ControlsLocked ? $"Ordinary pit • {_walk.Pit.Phase} • health {_walk.Vitality.Health}/12"
-            : _pitStart ? $"Ordinary pits • health {_walk.Vitality.Health}/12"
             : _walk.StairsVisible ? "Stairs open • walk north onto them"
             : _walk.SourceFloored ? "Block moved • wait for the stairs"
             : "Hold Right against the block";

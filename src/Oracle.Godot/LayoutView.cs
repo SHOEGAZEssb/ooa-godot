@@ -87,8 +87,20 @@ public partial class LayoutView : Node2D
 
             var checkRewardRoute = args.Contains("--check-maku-reward-route");
             var checkPush = args.Contains("--check-maku-push");
+            var showcaseSharedReward = args.Contains("--replay-shared-stair-reward");
+            var checkSharedReward = showcaseSharedReward || args.Contains("--check-shared-stair-route");
             var pitStart = args.Contains("--maku-pit");
-            if (checkPush || checkRewardRoute || args.Contains("--maku-push") || pitStart)
+            var playSharedReward = args.Contains("--maku-push") || pitStart;
+            var sharedStairFixture = checkSharedReward || playSharedReward;
+            if (sharedStairFixture)
+            {
+                if (_game != Game.Ages || checkPush || checkRewardRoute || args.Any(arg =>
+                    arg.StartsWith("--entry=", StringComparison.Ordinal) || arg.StartsWith("--room=", StringComparison.Ordinal) ||
+                    arg.StartsWith("--logical-room=", StringComparison.Ordinal) || arg.StartsWith("--spawn-tile=", StringComparison.Ordinal)))
+                    throw new ArgumentException("The shared stair fixture starts in Ages Maku Road without another room or replay.");
+                args = [.. args, "--logical-room=0409", "--play-room", "--room-actors"];
+            }
+            if (checkPush || checkRewardRoute)
             {
                 if (_game != Game.Ages)
                     throw new ArgumentException("The Maku Road pushblock fixture is available in Ages only.");
@@ -117,12 +129,12 @@ public partial class LayoutView : Node2D
                 var walk = new StairPuzzleWalk(ground, layout, motion, blocks,
                     () => blockStairs(pushRoom.Layout.Index)
                         ?? throw new InvalidDataException("Rebuild the room script pack to load the native staircase script."), passage,
-                    pitStart ? new(0x9880, 0x8280) : new(0x9600, 0x2800), (int)ScreenEdge.Right, roomFlags: 0x10);
+                    new(0x9600, 0x2800), (int)ScreenEdge.Right, roomFlags: 0x10);
                 var probe = new MakuPushProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 var pushCapture = MakuPushCapture.Read(capture);
                 probe.Initialize(walk, drawDestination, pushCapture, LinkWalkSprite.Read(sprite, _game),
-                    LoadBackground(gameName, pushRoom), LoadBackground(gameName, rewardRoom), checkPush || checkRewardRoute, pitStart);
-                if (!checkPush && !pitStart)
+                    LoadBackground(gameName, pushRoom), LoadBackground(gameName, rewardRoom));
+                if (checkRewardRoute)
                 {
                     using var rewardCollision = OpenPack($"ages-collision-{rewardRoom.Variant}", "orcl");
                     using var rewardTerrain = OpenPack($"ages-terrain-{rewardRoom.Variant}", "ortr");
@@ -920,8 +932,16 @@ public partial class LayoutView : Node2D
                         play.Initialize(_game, initial, assets.Admit, GroundWalking.Read(walk, _game),
                             OverworldEdges.Read(edges, _game), warpCatalog, LinkWalkSprite.Read(link, _game), spawnTile, assets.AdmitSideView,
                             roomSeed, fixtureLanding, fixtureStart: openingCheck is not null ? (openingCheck.InitialPosition, openingCheck.InitialFacing) :
-                                ordinaryTemplePreview ? (new WalkingPosition(0x9680, 0x3880), 1) : null);
+                                ordinaryTemplePreview ? (new WalkingPosition(0x9680, 0x3880), 1) :
+                                sharedStairFixture ? (pitStart ? new WalkingPosition(0x9880, 0x8280) : new WalkingPosition(0x9600, 0x2800), 1) : null);
                         assets.BindRoomFlags(play.RoomFlagsAt);
+                        if (sharedStairFixture)
+                            play.SeedStairRewardFixture();
+                        if (checkSharedReward)
+                        {
+                            using var pushProof = OpenPack("ages-maku-push", "orpb");
+                            play.EnableRewardRouteCheck(MakuPushCapture.Read(pushProof), showcaseSharedReward);
+                        }
                         using var dungeonFloors = TryOpenPack(gameName, "ordl");
                         if (dungeonFloors is not null)
                             play.EnableDungeonFloors(DungeonLayoutCatalog.Read(dungeonFloors, _game));
