@@ -1,10 +1,7 @@
 namespace Oracle.Core;
 
-/// <summary>Imported room floor and material data for the Power Bracelet.</summary>
-public sealed record BraceletRoomSetup(RoomLayout Layout, byte CollisionProfile, MetatileProperties Metatiles);
-
 /// <summary>Runs a bracelet action against the actual mutable room floor.</summary>
-internal sealed class BraceletRoomVisit(BraceletRoomSetup setup, BreakableTiles rules, LinkWalkSprite link, int startFacing)
+internal sealed class BraceletRoomVisit(RoomFloorMap setup, BreakableTiles rules, LinkWalkSprite link, int startFacing)
 {
     private readonly BraceletAction _action = new();
     private readonly LinkWalkPose _pose = new(link, startFacing);
@@ -96,7 +93,7 @@ internal sealed class BraceletRoomVisit(BraceletRoomSetup setup, BreakableTiles 
         var collision = tiles.Collisions[index];
         var tile = tiles.MetatileOr(index, setup.Layout.TileAt(x, y));
         // These ordinary breakable objects share the native piece-scattering effect.
-        if (collision == 0 || rules.Find(setup.CollisionProfile, tile, source: 0) is not { Effect: 6, Replacement: not 0 } rule)
+        if (collision == 0 || rules.Find(setup.CollisionIndex, tile, source: 0) is not { Effect: 6, Replacement: not 0 } rule)
             return null;
         return new((byte)index, tile, rule.Replacement);
     }

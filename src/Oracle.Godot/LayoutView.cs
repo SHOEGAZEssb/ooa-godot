@@ -856,6 +856,9 @@ public partial class LayoutView : Node2D
             }
             if (fixtureEmber && !walkLogical)
                 throw new ArgumentException("Use --fixture-ember with --play-room.");
+            var fixtureShovel = args.Contains("--fixture-shovel");
+            if (fixtureShovel && !walkLogical)
+                throw new ArgumentException("Use --fixture-shovel with --play-room.");
             var fixtureBracelet = args.Contains("--fixture-bracelet");
             if (fixtureBracelet && !walkLogical)
                 throw new ArgumentException("Use --fixture-bracelet with --play-room.");
@@ -870,8 +873,8 @@ public partial class LayoutView : Node2D
                 throw new ArgumentException("Use --fixture-encounter with --room-actors.");
             var replaySideSword = args.Contains("--replay-room-side-sword");
             var fixtureSword = replaySideSword || checkEncounterContinuous || args.Contains("--fixture-sword");
-            if (fixtureBracelet && fixtureSword || (fixtureEmber || fixtureRangedEmber) && (fixtureBracelet || fixtureSword))
-                throw new ArgumentException("Choose one of the bracelet, sword, and Ember Seed fixtures.");
+            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel }.Count(enabled => enabled) > 1)
+                throw new ArgumentException("Choose only one equipment fixture.");
             var fixtureKey = args.Contains("--fixture-key");
             var fixtureBossKey = args.Contains("--fixture-boss-key");
             if ((fixtureKey || fixtureBossKey) && !walkLogical)
@@ -1005,12 +1008,13 @@ public partial class LayoutView : Node2D
                             });
                         }
                         assets.BindProgress(play.RoomFlagsAt, flag => storyFlags.Contains(flag) || play.HasStoryFlag(flag));
-                        using var braceletRules = TryOpenPack(gameName, "orbk");
+                        using var tileRulePack = TryOpenPack(gameName, "orbk");
+                        var tileRules = tileRulePack is null ? null : BreakableTiles.Read(tileRulePack, _game);
                         using var stoneArt = _game == Game.Ages ? TryOpenPack("ages-bracelet-stone", "orbl") : null;
                         using var liftTileArt = TryOpenPack($"{gameName}-dungeon-pot", "orlu");
-                        if (braceletRules is not null && (stoneArt is not null || liftTileArt is not null))
+                        if (tileRules is not null && (stoneArt is not null || liftTileArt is not null))
                         {
-                            play.EnableImportedBracelet(linkSprite, BreakableTiles.Read(braceletRules, _game),
+                            play.EnableImportedBracelet(linkSprite, tileRules,
                                 stoneArt is null ? null : BraceletArtwork.Read(stoneArt),
                                 liftTileArt is null ? null : LiftedTileArtwork.Read(liftTileArt, _game));
                             if (fixtureBracelet)
@@ -1018,6 +1022,17 @@ public partial class LayoutView : Node2D
                         }
                         else if (fixtureBracelet)
                             throw new InvalidDataException("Generate native bracelet rules and artwork to use this fixture.");
+                        using var shovelRules = TryOpenPack(gameName, "orsj");
+                        using var shovelArt = TryOpenPack($"{gameName}-shovel-north", "orsk");
+                        if (fixtureShovel && (shovelRules is null || tileRules is null || shovelArt is null))
+                            throw new InvalidDataException("Generate native shovel rules and artwork to use this fixture.");
+                        if (shovelRules is not null && tileRules is not null)
+                        {
+                            play.EnableImportedShovel(ShovelRules.Read(shovelRules, _game), tileRules,
+                                shovelArt is null ? null : ShovelArtwork.Read(shovelArt, _game));
+                            if (fixtureShovel)
+                                play.EquipFixtureShovel();
+                        }
                         if (sharedStairFixture)
                             play.SeedStairRewardFixture();
                         if (checkSharedReward)

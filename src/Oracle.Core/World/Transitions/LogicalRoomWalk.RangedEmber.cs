@@ -34,7 +34,7 @@ public sealed partial class LogicalRoomWalk
             return null;
 
         var equipment = RangedSeedLauncher;
-        var canUse = Inventory.Level(equipment) == 1 && !ControlsLocked && !Sword.Active &&
+        var canUse = ShovelFrame is null && Inventory.Level(equipment) == 1 && !ControlsLocked && !Sword.Active &&
             Vitality.Knockback == 0 && Vitality.Health > 0 && _bracelet?.OwnsAction != true;
         var launch = _rangedStance.Tick(rules, Facing, direction, (newButtons & 0xf0) != 0,
             Inventory.IsHeld(equipment, held), Inventory.IsHeld(equipment, (ItemButtons)(newButtons & 3)),

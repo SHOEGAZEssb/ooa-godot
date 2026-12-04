@@ -2,7 +2,7 @@ namespace Oracle.Core;
 
 public sealed partial class LogicalRoomWalk
 {
-    private Func<LogicalRoomGround, BraceletRoomSetup?>? _braceletSetup;
+    private Func<LogicalRoomGround, RoomFloorMap?>? _braceletSetup;
     private BreakableTiles? _braceletRules;
     private LinkWalkSprite? _braceletLink;
     private BraceletRoomVisit? _bracelet;
@@ -19,7 +19,7 @@ public sealed partial class LogicalRoomWalk
     public (byte X, byte Y)? StoneDebris => _bracelet?.Debris;
     public int StoneDebrisFrame => _bracelet?.DebrisFrame ?? 0;
 
-    public void EnableBracelet(LinkWalkSprite link, BreakableTiles rules, Func<LogicalRoomGround, BraceletRoomSetup?> setup)
+    public void EnableBracelet(LinkWalkSprite link, BreakableTiles rules, Func<LogicalRoomGround, RoomFloorMap?> setup)
     {
         (_braceletRules, _braceletLink, _braceletSetup) = (rules, link, setup);
         EnterBraceletRoom();
@@ -36,7 +36,7 @@ public sealed partial class LogicalRoomWalk
             return true;
         var facing = Facing;
         var held = Inventory.IsHeld(InventoryItem.Bracelet, items) &&
-            Vitality.Knockback == 0 && Vitality.Health > 0 && !Sword.Active &&
+            Vitality.Knockback == 0 && Vitality.Health > 0 && !Sword.Active && ShovelFrame is null &&
             (Restrictions & LinkRestrictions.Movement) == 0;
         var moves = action.Begin(walking, _tiles, Position, ref facing, buttons, held);
         Facing = facing;

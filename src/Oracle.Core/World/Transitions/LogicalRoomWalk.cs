@@ -556,7 +556,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
         var braceletBlocksWalk = _transition is null && Pit?.ControlsLocked != true && !BeginBraceletAction(buttons, items);
-        var swordAvailable = !ControlsLocked && Vitality.Health > 0 && _bracelet?.OwnsAction != true &&
+        var swordAvailable = ShovelFrame is null && !ControlsLocked && Vitality.Health > 0 && _bracelet?.OwnsAction != true &&
             (Restrictions & LinkRestrictions.Sword) == 0;
         var priorSwordPhase = Sword.Phase;
         var started = directSword is bool swordHeld
@@ -570,7 +570,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
                 _encounterRandom!.Next();
         }
         var rangedLaunch = PrepareRangedSeed(items, pressed, requestedAngle);
-        var mayMove = (Restrictions & LinkRestrictions.Movement) == 0 && !braceletBlocksWalk && !_rangedStance.OwnsMovement;
+        TickShovel((ItemButtons)(pressed & 3), requestedAngle);
+        var mayMove = (Restrictions & LinkRestrictions.Movement) == 0 && !braceletBlocksWalk &&
+            !_rangedStance.OwnsMovement && ShovelFrame is null;
         if (started || mayMove && directSword is null && !Sword.Active && _transition is null && Vitality.Knockback == 0)
             Facing = LinkWalkPose.FacingFromAngle(Facing, PoseAngle);
         if (_transition is { } active)
@@ -851,6 +853,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             incoming is { } direction ? EnemyRoomArrival.FromScroll(direction) : default);
         EnterEncounter();
         EnterBraceletRoom();
+        EnterShovelGround();
     }
 
     private bool TryStartTileWarp()

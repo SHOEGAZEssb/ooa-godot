@@ -537,6 +537,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var alive = _walk.Enemies?.Keese?.Actors.Count(actor => actor.Health > 0);
         var count = _walk.Enemies?.EnemyCount;
         var oldBracelet = _walk.BraceletStage;
+        var wasDigging = _walk.ShovelDirt is not null;
         var hadBraceletDebris = _walk.StoneDebris is not null;
         var items = (Input.IsActionPressed(ItemA) ? ((_swordShortcutOnA || BraceletEquipped) && _walk.Npcs.Count == 0 ? ItemButtons.B : ItemButtons.A) : ItemButtons.None)
             | (Input.IsActionPressed(ItemB) ? ItemButtons.B : ItemButtons.None);
@@ -592,6 +593,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         else if (titleWasOpen && _walk.DungeonTitleBox is null)
             GD.Print($"LOGICAL_ROOM_DUNGEON_TITLE_CLOSED {_walk.Room.Address}");
         TickRoomSprite();
+        if (!wasDigging && _walk.ShovelDirt is { } dig)
+            GD.Print($"LOGICAL_ROOM_SHOVEL_DIG {_game} {_walk.Room.Address} tile={(dig.Y & 0xf0) | dig.X >> 4:x2}");
         if (oldBracelet != _walk.BraceletStage)
             GD.Print($"LOGICAL_ROOM_BRACELET_STAGE {_walk.Room.Address} stage={_walk.BraceletStage} tile={_walk.HeldBraceletMetatile:x2}");
         if (!hadBraceletDebris && _walk.StoneDebris is not null)
@@ -907,6 +910,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawTektites(aboveLink: false);
         DrawMoldorms();
         DrawEmber(sourceOrigin - camera, DrawClipped);
+        DrawShovelDirt(sourceOrigin - camera, DrawClipped);
         if (_walk.Scrolling is null && _spinnerPoses.Length != 0)
             foreach (var spinner in _walk.DungeonSpinners)
             {
@@ -945,14 +949,14 @@ public partial class LogicalRoomWalkPreview : Node2D
                 : _link[_pose.Direction, _pose.Frame];
         var (x, y) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
         var position = new Vector2(x, _walk.LeavingSideView && y >= 0xf0 ? y - 256 : y);
-        var braceletPose = BraceletPose();
-        if (braceletPose is not null)
-            DrawClipped(braceletPose, sourceOrigin + position - camera - braceletPose.GetSize() / 2);
+        var toolPose = BraceletPose() ?? ShovelPose();
+        if (toolPose is not null)
+            DrawClipped(toolPose, sourceOrigin + position - camera - toolPose.GetSize() / 2);
         else if (!_walk.InSideView && _walk.Pit is { Phase: PitPhase.Falling } falling)
             DrawClipped(_pitPoses[falling.FallFrame], sourceOrigin + position - camera - sprite.GetSize() / 2);
         else if (_walk.InSideView || _walk.Pit?.Phase != PitPhase.Hidden)
             DrawClipped(sprite, sourceOrigin + position - camera - sprite.GetSize() / 2);
-        DrawBraceletObjects(sourceOrigin - camera, position, braceletPose is not null, DrawClipped);
+        DrawBraceletObjects(sourceOrigin - camera, position, toolPose is not null, DrawClipped);
         DrawNpcs(behindLink: false);
         DrawEncounterObserver(behindLink: false);
         DrawGels(aboveLink: true);
@@ -1003,6 +1007,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"
             : BraceletEquipped ? "Z: grab or throw • Pull back to lift"
+            : _walk.Inventory.Level(InventoryItem.Shovel) > 0 ? "X: dig with the Shovel"
             : _swordShortcutOnA ? $"Arrow keys / D-pad • Z: sword • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
             : _walk.Inventory.Level(_walk.RangedSeedLauncher) != 0

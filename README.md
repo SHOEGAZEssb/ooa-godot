@@ -395,6 +395,26 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0461 --play-room 
 Face up and press X. The fixture supplies the Satchel and two Ember
 Seeds; it does not grant them through the story.
 
+### Test ordinary outdoor digging
+
+Both games use the same shovel action. The ROM supplies the directional
+tool offset and which metatiles can be dug, with the original replacement
+tile and collision for that room. Native replays verify that the tile
+changes at update five, the dirt effect expires, and digging the same
+spot again does not replace it or spawn more dirt.
+
+```sh
+python3 tools/verify_shovel.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_shovel.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --shovel
+godot --path src/Oracle.Godot -- --game=ages --logical-room=00a3 --play-room --spawn-tile=44 --fixture-shovel
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=00c9 --play-room --spawn-tile=32 --fixture-shovel
+```
+
+Take a short step north and press X. This proves ordinary terrain digging
+and north-facing presentation. Special dig triggers, Gasha maturity,
+and the full loot distribution are separate.
+
 ### Test ordinary dungeon pot lifting
 
 The Power Bracelet reads the same imported tile break rules in both games.
