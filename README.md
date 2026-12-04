@@ -350,6 +350,22 @@ python3 tests/trace_mixed_tektites.py /path/to/ages.gbc
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0042 --play-room --room-actors --spawn-tile=65 --replay-tektite-leap
 ```
 
+### Test ordinary Ages Moldorms
+
+The same fixed object spawns in Moonlit Grotto (`$0454`) and Skull
+Dungeon (`$0492`). The head reflects off walls and both tails follow
+its movement with their own native delay. In the Grotto test, four
+level-one sword strikes match the original recoil, tail removal, and
+enemy count through the end of the smoke puff. Random and mixed-enemy
+Moldorm rooms are not admitted yet.
+
+```sh
+python3 tools/capture_moldorm.py /path/to/ages.gbc --art src/Oracle.Godot/assets/oracle
+python3 tools/capture_moldorm.py /path/to/ages.gbc --combat
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --moldorm
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0454 --play-room --room-actors
+```
+
 ### Test ordinary outdoor terrain cuts
 
 Generate the native debris art and run the shared room preview. The Ages

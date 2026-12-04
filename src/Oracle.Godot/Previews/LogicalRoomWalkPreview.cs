@@ -25,6 +25,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private bool _pauseOnFirstArrow;
     private bool _pauseOnTektiteLeap;
     private Texture2D[] _tektitePoses = [];
+    private Texture2D[] _moldormPoses = [];
     private bool _replayPartOverlap, _replaySideContact, _replaySideSword;
     private OracleRandom _roomRandom = null!;
     private Texture2D[] _keesePoses = [];
@@ -207,7 +208,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DungeonScriptCatalog scripts, EnemySpawnSurfaces? surfaces, StalfosArtwork? stalfos, byte initialDefeatFixture = 0,
         GelArtwork? gels = null, ItemDropRules? itemDrops = null,
         DarknutCapture? darknut = null, byte[][]? redDarknut = null,
-        CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, SwordMoblinResources? swordMoblin = null, TektiteResources? tektite = null, SwordMoblinResources? redMoblin = null)
+        CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, SwordMoblinResources? swordMoblin = null, TektiteResources? tektite = null, SwordMoblinResources? redMoblin = null, MoldormResources? moldorm = null)
     {
         _keesePoses = poses.Select(pixels =>
         {
@@ -239,6 +240,9 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (tektite is not null)
             _tektitePoses = Enumerable.Range(0, 4).Select(pose =>
                 SpriteTexture(tektite.Pose(pose / 2, (pose & 1) != 0), TektiteResources.Size)).ToArray();
+        if (moldorm is not null)
+            _moldormPoses = Enumerable.Range(0, MoldormResources.PoseCount).Select(pose =>
+                SpriteTexture(moldorm.Pose(pose), MoldormResources.Size)).ToArray();
         static Texture2D SpriteTexture(byte[] pixels, int size)
         {
             using var image = Image.CreateFromData(size, size, false, Image.Format.Rgba8, pixels);
@@ -272,13 +276,15 @@ public partial class LogicalRoomWalkPreview : Node2D
                 motion, room.Collision, _roomRandom, arrival.Edge, defeated,
                 surfaces is null ? null : tile => surfaces.CanSpawn(visual.CollisionIndex,
                     visual.Layout, room.Collision, tile), stalfos?.Contact, itemDrops, darknut, hasRedDarknut: redDarknut is not null,
-                metatileAt: tile => _walk.ChangedTiles.TryGetValue(tile, out var changed) ? changed : visual.Layout.TileAt(tile & 15, tile >> 4), archerBody: archer?.Body, swordMoblin: swordMoblin, tektite: tektite, redMoblin: redMoblin, warpArrivalTile: arrival.WarpTile);
+                metatileAt: tile => _walk.ChangedTiles.TryGetValue(tile, out var changed) ? changed : visual.Layout.TileAt(tile & 15, tile >> 4), archerBody: archer?.Body, swordMoblin: swordMoblin, tektite: tektite, redMoblin: redMoblin, warpArrivalTile: arrival.WarpTile, moldorm: moldorm);
             if (enemies.TileDropProducers.Count > 0)
                 GD.Print($"LOGICAL_ROOM_DROP_PRODUCERS {_game} {room.Address} count={enemies.TileDropProducers.Count}");
             if (enemies.Archers.Count > 0)
                 GD.Print($"LOGICAL_ROOM_ARCHERS {_game} {room.Address} count={enemies.Archers.Count}");
             if (enemies.Tektites.Count != 0)
                 GD.Print($"LOGICAL_ROOM_TEKTITES {_game} {room.Address} count={enemies.Tektites.Count}");
+            if (enemies.Moldorms.Count != 0)
+                GD.Print($"LOGICAL_ROOM_MOLDORM {_game} {room.Address} count={enemies.Moldorms.Count}");
             if (enemies.SwordMoblins.Count > 0)
                 GD.Print($"LOGICAL_ROOM_SWORD_MOBLIN {_game} {room.Address} count={enemies.SwordMoblins.Count}");
             if (enemies.Darknuts.Count > 0)
@@ -846,6 +852,7 @@ public partial class LogicalRoomWalkPreview : Node2D
 
         DrawGels(aboveLink: false);
         DrawTektites(aboveLink: false);
+        DrawMoldorms();
         if (_roomSprite is { Animation.Pose: { } actorPose } ambient)
             DrawClipped(ambient.Poses[actorPose], sourceOrigin + ambient.Offset - camera);
         DrawNpcs(behindLink: true);
@@ -951,6 +958,29 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.KeyDoors is not null ? $"Arrow keys / D-pad • Small keys: {_walk.DungeonItems.Keys.Count(current.Dungeon)}"
             : _walk.Enemies?.EnemyCount is > 0 ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/12" : "Arrow keys / D-pad • movement preview";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, view.Size.Y + 15), label, fontSize: 10);
+
+        void DrawMoldorms()
+        {
+            if (_walk.Scrolling is not null || _moldormPoses.Length == 0 || _walk.Enemies is not { } enemies)
+                return;
+            foreach (var actor in enemies.Moldorms)
+            {
+                if (actor.Visible)
+                {
+                    DrawPart(actor.TailPosition(1), _moldormPoses[9]);
+                    DrawPart(actor.TailPosition(0), _moldormPoses[8]);
+                    DrawPart(actor.Position, _moldormPoses[actor.Pose]);
+                }
+                else if (actor.Defeat.Frame is int frame && _smokePoses is { } smoke)
+                    DrawPart(actor.Position, smoke[frame, actor.Defeat.Palette(_walk.Frame - 1)]);
+            }
+
+            void DrawPart(WalkingPosition at, Texture2D texture)
+            {
+                var point = sourceOrigin + new Vector2(at.X >> 8, at.Y >> 8) - camera;
+                DrawClipped(texture, point - texture.GetSize() / 2);
+            }
+        }
 
         void DrawTektites(bool aboveLink)
         {

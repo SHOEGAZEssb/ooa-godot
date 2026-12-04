@@ -8,7 +8,7 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
     private readonly CardinalArcherGroup _archery = new();
 
     internal readonly record struct Actor(DarknutPatrol? Darknut, TileDropProducer? Producer, bool Counted,
-        SwordMoblin? Moblin = null, CardinalArcher? Archer = null, Tektite? Tektite = null);
+        SwordMoblin? Moblin = null, CardinalArcher? Archer = null, Tektite? Tektite = null, Moldorm? Moldorm = null);
 
     internal IReadOnlyList<DarknutPatrol> Darknuts { get; } = actors
         .Where(actor => actor.Darknut is not null).Select(actor => actor.Darknut!).ToArray();
@@ -16,6 +16,8 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
         .Where(actor => actor.Moblin is not null).Select(actor => actor.Moblin!).ToArray();
     internal IReadOnlyList<Tektite> Tektites { get; } = actors
         .Where(actor => actor.Tektite is not null).Select(actor => actor.Tektite!).ToArray();
+    internal IReadOnlyList<Moldorm> Moldorms { get; } = actors
+        .Where(actor => actor.Moldorm is not null).Select(actor => actor.Moldorm!).ToArray();
     internal IReadOnlyList<CardinalArcher> Archers { get; } = actors
         .Where(actor => actor.Archer is not null).Select(actor => actor.Archer!).ToArray();
     internal IEnumerable<EnemyArrow> Arrows => _archery.Arrows;
@@ -31,6 +33,8 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
                 yield return new(0x20, archer.Position, archer.Defeat);
             if (actor.Tektite is { Defeat.Age: 0 } tektite)
                 yield return new(0x30, tektite.Position, tektite.Defeat, tektite.Z);
+            if (actor.Moldorm is { Defeat.Age: 0 } moldorm)
+                yield return new(0x4f, moldorm.Position, moldorm.Defeat);
         }
     }
 
@@ -50,13 +54,17 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
     internal IReadOnlyList<TileDropProducer> Producers { get; } = actors
         .Where(actor => actor.Producer is not null).Select(actor => actor.Producer!).ToArray();
 
+    // A Moldorm contributes its original placement and both active tail slots.
     // Deleting an item producer does not decrement the current room counter.
-    internal int EnemyCount => actors.Count(actor => actor.Counted && actor.Darknut?.CountsAsEnemy != false && actor.Moblin?.Defeat.CountsAsEnemy != false && actor.Archer?.Defeat.CountsAsEnemy != false && actor.Tektite?.Defeat.CountsAsEnemy != false);
+    internal int EnemyCount => Moldorms.Count(actor => actor.Visible) * 2 + actors.Count(actor =>
+        actor.Counted && actor.Darknut?.CountsAsEnemy != false && actor.Moblin?.Defeat.CountsAsEnemy != false &&
+        actor.Archer?.Defeat.CountsAsEnemy != false && actor.Tektite?.Defeat.CountsAsEnemy != false &&
+        actor.Moldorm?.Defeat.CountsAsEnemy != false);
 
     internal static FixedEnemyVisit? Admit(LayoutAddress address, IEnumerable<RoomObjectRecord> records, DarknutMotion? motion,
         RoomCollision collision, OracleRandom random, byte defeated, bool redArtwork, Func<int, byte>? metatileAt,
         ActorMotion actorMotion, SwordMoblinResources? moblin, BodyContact? archerBody, TektiteResources? tektite,
-        SwordMoblinResources? redMoblin, EnemyRoomArrival arrival, Func<byte, bool>? tileAllowed)
+        SwordMoblinResources? redMoblin, EnemyRoomArrival arrival, Func<byte, bool>? tileAllowed, MoldormResources? moldorm)
     {
         var rows = records.ToArray();
         var sources = rows.Where(actor => actor.Kind is RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or
@@ -65,7 +73,9 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
         var hasRandom = sources.Any(actor => actor.Kind == RoomObjectKind.RandomEnemy);
         if (sources.Length == 0 || sources.Any(actor => !Supported(actor)) ||
             hasRandom && rows.Any(actor => actor.Kind is RoomObjectKind.TilePart or RoomObjectKind.ParameterizedPart) ||
-            sources.Sum(actor => actor.Kind == RoomObjectKind.RandomEnemy ? actor.Flags >> 5 : 1) > 7 ||
+            sources.Sum(actor => (actor.Flags & 1) != 0 ? 0 : SlotCount(actor)) > 7 ||
+            sources.Sum(SlotCount) > 16 ||
+            !CanSpawnMoldorms(sources) ||
             sources.Any(actor => actor.Id == 0x20) && sources.Any(actor => actor.Id is not (0x20 or 0x4a)) ||
             sources.Any(actor => actor.Id == 0x30) && sources.Any(actor => actor.Id is not (0x30 or 0x4a)) ||
             sources.Any(actor => actor.Id == 0x4a) && sources.Any(actor => actor.Id is not (0x20 or 0x30 or 0x4a)))
@@ -89,8 +99,8 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
                 continue;
             }
 
-            var fixedSlot = (byte)++ordinal;
-            if ((defeated & (1 << fixedSlot)) != 0)
+            var fixedSlot = (source.Flags & 1) == 0 ? (byte)++ordinal : (byte)0;
+            if (fixedSlot != 0 && (defeated & (1 << fixedSlot)) != 0)
                 continue;
             placement?.RememberPosition((byte)((source.Y & 0xf0) | (source.X >> 4)));
             var counted = (source.Flags & 2) == 0;
@@ -102,6 +112,7 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
                 0x4a => new(null, null, counted, new(at, source.Subtype, (source.Subtype == 0 ? redMoblin : moblin)!,
                     actorMotion, random, fixedSlot)),
                 0x30 => new(null, null, counted, Tektite: new(at, source.Subtype, tektite!, actorMotion, fixedSlot)),
+                0x4f => new(null, null, counted, Moldorm: new(at, moldorm!, actorMotion, fixedSlot)),
                 _ => new(null, null, counted, Archer: new(source.FixedEnemyIn(address.Index), actorMotion, fixedSlot)),
             });
         }
@@ -117,21 +128,34 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
                     actorMotion.Game == Game.Ages && arrival.Known && tileAllowed is not null && tektite is not null;
             return actor.Kind == RoomObjectKind.FixedEnemy && actor.Id switch
             {
-                0x59 => actor.Flags is 0 or 2 && actor.Subtype <= 0x0f,
+                0x59 => actor.Flags is 0 or 2 or 3 && actor.Subtype <= 0x0f,
                 0x48 => actor.Flags == 0 && motion is not null && (actor.Subtype == 1 || actor.Subtype == 0 && redArtwork),
                 0x20 => actor.Flags == 0 && actor.Subtype == 0 && actorMotion.Game == Game.Ages && archerBody is not null,
                 0x30 => actor.Flags == 0 && actor.Subtype <= 1 && actorMotion.Game == Game.Ages && tektite is not null,
+                0x4f => actor.Flags is 0 or 1 && actor.Subtype == 0 && actorMotion.Game == Game.Ages && moldorm is not null,
                 0x4a => actor.Flags == 0 && (actor.Subtype == 1 && moblin is not null || actor.Subtype == 0 && redMoblin is not null),
                 _ => false,
             };
         }
     }
 
+    private static int SlotCount(RoomObjectRecord actor)
+        => actor.Kind == RoomObjectKind.RandomEnemy ? actor.Flags >> 5 : 1;
+
+    private static bool CanSpawnMoldorms(RoomObjectRecord[] sources)
+    {
+        var count = sources.Count(actor => actor.Id == 0x4f);
+        // A spawner needs three free native slots before it can delete itself.
+        // Enemy mixes that depend on the precise slot/RNG order are not admitted yet.
+        return count == 0 || count == 1 && sources.Length <= 13 &&
+            sources.All(actor => actor.Id is 0x4f or 0x59);
+    }
+
     // Ages op $fa creates the same fixed $59 actor but never increments the enemy count.
-    // Flags that bypass the native placement-bit cursor are not admitted yet.
+    // Bit 0 skips the native placement-bit cursor (the object still spawns).
     private static RoomObjectRecord Normalize(RoomObjectRecord actor)
-        => actor is { Kind: RoomObjectKind.ItemDrop, Flags: 0 or 2 }
-            ? actor with { Kind = RoomObjectKind.FixedEnemy, Id = 0x59, Subtype = actor.Id, Flags = 2 }
+        => actor is { Kind: RoomObjectKind.ItemDrop, Flags: 0 or 2 or 3 }
+            ? actor with { Kind = RoomObjectKind.FixedEnemy, Id = 0x59, Subtype = actor.Id, Flags = (byte)(actor.Flags | 2) }
             : actor;
 
     internal void Tick(WalkingPosition target, ReadOnlySpan<byte> collision,
@@ -155,6 +179,8 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
                 _archery.TickActor(archer, random, target, collision);
             else if (actor.Tektite is { } hopper)
                 hopper.Tick(random, target, collision);
+            else if (actor.Moldorm is { } moldorm)
+                moldorm.Tick(random, collision);
             else
                 actor.Darknut!.Tick(target, collision);
         }
@@ -180,6 +206,11 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
             {
                 if (!hopper.TrySword(blade, target) && vitality.CanBeHit && hopper.ContactWith(target) is { } hit)
                     vitality.QueueHit(hit);
+            }
+            else if (swordEnemyContactAllowed && actor.Moldorm is { } moldorm)
+            {
+                if (!moldorm.TrySword(blade, target))
+                    moldorm.TryContact(target, vitality);
             }
             else if (swordEnemyContactAllowed && actor.Moblin is { } moblin)
             {
@@ -222,6 +253,11 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
             {
                 tektite.Defeat.Remember(memory, room);
                 tektite.Defeat.ConsumeDropRoll(random, itemDrops, 0x30);
+            }
+            if (actor.Moldorm is { } moldorm)
+            {
+                moldorm.Defeat.Remember(memory, room);
+                moldorm.Defeat.ConsumeDropRoll(random, itemDrops, 0x4f);
             }
             if (actor.Archer is { } archer)
             {

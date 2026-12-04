@@ -17,6 +17,7 @@ public sealed class RoomEnemyActors
     public IReadOnlyList<DarknutPatrol> Darknuts => _fixedVisit?.Darknuts ?? [];
     public IReadOnlyList<Tektite> Tektites => _fixedVisit?.Tektites ?? [];
     public IReadOnlyList<SwordMoblin> SwordMoblins => _fixedVisit?.SwordMoblins ?? [];
+    public IReadOnlyList<Moldorm> Moldorms => _fixedVisit?.Moldorms ?? [];
     public IReadOnlyList<CardinalArcher> Archers => _fixedVisit?.Archers ?? [];
     public IEnumerable<EnemyArrow> Arrows => _fixedVisit?.Arrows ?? [];
     internal void BindPartSlots(RoomPartSlots slots) => _fixedVisit?.BindPartSlots(slots);
@@ -33,7 +34,7 @@ public sealed class RoomEnemyActors
     public static RoomEnemyActors Admit(LayoutAddress room, IEnumerable<RoomObjectRecord> objects, ActorMotion motion,
         RoomCollision collision, OracleRandom random, ScreenEdge? incomingDirection = null, byte defeated = 0,
         Func<byte, bool>? tileAllowed = null, BodyContact? stalfosBody = null, ItemDropRules? itemDrops = null, DarknutCapture? darknut = null, bool hasRedDarknut = false,
-        Func<int, byte>? metatileAt = null, BodyContact? archerBody = null, SwordMoblinResources? swordMoblin = null, TektiteResources? tektite = null, SwordMoblinResources? redMoblin = null, byte? warpArrivalTile = null)
+        Func<int, byte>? metatileAt = null, BodyContact? archerBody = null, SwordMoblinResources? swordMoblin = null, TektiteResources? tektite = null, SwordMoblinResources? redMoblin = null, byte? warpArrivalTile = null, MoldormResources? moldorm = null)
     {
         var arrival = warpArrivalTile is { } tile ? EnemyRoomArrival.FromWarp(tile) :
             incomingDirection is { } direction ? EnemyRoomArrival.FromScroll(direction) : default;
@@ -45,7 +46,7 @@ public sealed class RoomEnemyActors
                 RoomObjectKind.ParameterizedEnemy or RoomObjectKind.ItemDrop && !IsOrdinarySideViewKeese(actor)))
             return new(hasUnsupportedEnemies: true);
         if (FixedEnemyVisit.Admit(room, records, motion.Game == Game.Seasons ? darknut?.Motion : null,
-                collision, random, defeated, hasRedDarknut, metatileAt, motion, swordMoblin, archerBody, tektite, redMoblin, arrival, tileAllowed) is { } fixedVisit)
+                collision, random, defeated, hasRedDarknut, metatileAt, motion, swordMoblin, archerBody, tektite, redMoblin, arrival, tileAllowed, moldorm) is { } fixedVisit)
             return new(itemDrops: itemDrops, fixedVisit: fixedVisit);
 
         var fixedKeese = new List<PositionedEnemyPlacement>();

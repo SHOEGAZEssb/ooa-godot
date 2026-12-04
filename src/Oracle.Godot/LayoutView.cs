@@ -1083,6 +1083,7 @@ public partial class LayoutView : Node2D
                             using var swordMoblinArt = TryOpenPack($"{gameName}-sword-moblin", "orsm");
                             using var redMoblinArt = _game == Game.Ages ? TryOpenPack("ages-sword-moblin-red", "orsm") : null;
                             using var tektiteArt = _game == Game.Ages ? TryOpenPack("ages-tektite", "ortk") : null;
+                            using var moldormArt = _game == Game.Ages ? TryOpenPack("ages-moldorm", "ormo") : null;
                             var motionData = ActorMotion.Read(motion, _game);
                             var archerData = archerArt is not null && arrowArt is not null ? CardinalArcherCapture.Read(archerArt) : null;
                             play.EnableImportedActors(roomObjects, motionData, poses, body, mode,
@@ -1094,7 +1095,8 @@ public partial class LayoutView : Node2D
                                 arrowArt is null ? null : EnemyArrowCapture.Read(arrowArt),
                                 swordMoblinArt is null ? null : SwordMoblinResources.Read(swordMoblinArt, _game),
                                 tektiteArt is null ? null : TektiteResources.Read(tektiteArt, _game),
-                                redMoblinArt is null ? null : SwordMoblinResources.Read(redMoblinArt, _game));
+                                redMoblinArt is null ? null : SwordMoblinResources.Read(redMoblinArt, _game),
+                                moldormArt is null ? null : MoldormResources.Read(moldormArt, _game));
                             play.EnableItemDropRules(itemDrops);
                             if (fixtureEncounter)
                             {

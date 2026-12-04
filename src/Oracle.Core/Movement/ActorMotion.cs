@@ -136,13 +136,13 @@ public sealed class ActorMotion
         return walls;
     }
 
-    /// <summary>Reflect before moving at native speed $80, treating holes as walls.</summary>
+    /// <summary>Reflect before moving at native speed $80 or $100, treating holes as walls.</summary>
     internal (WalkingPosition Position, byte Angle) BounceAndWalk(WalkingPosition position, byte angle,
-        ReadOnlySpan<byte> collision)
+        ReadOnlySpan<byte> collision, bool onePixelSpeed = false)
     {
         var walls = Scan(position, angle, collision, boundariesOnly: false, holesAreWalls: true);
         var bounced = (byte)Reflect(angle, walls);
-        return (Step(position, bounced, speed: 2), bounced);
+        return (Step(position, bounced, speed: onePixelSpeed ? 5 : 2), bounced);
     }
 
     /// <summary>Ignore floor solids and reflect only on native screen-boundary probes.</summary>
@@ -160,6 +160,8 @@ public sealed class ActorMotion
     private static int Reflect(int angle, int walls) => ((walls & 3) != 0, (walls & 12) != 0) switch
         {
             (true, true) => (angle + 16) & 31,
+            // The original reflection table rounds these two diagonals one step further.
+            (true, false) when angle is 22 or 23 => 31 - angle,
             (true, false) => (-angle) & 31,
             (false, true) => (16 - angle) & 31,
             _ => angle,
