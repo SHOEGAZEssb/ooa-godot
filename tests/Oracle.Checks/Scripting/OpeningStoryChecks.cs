@@ -11,6 +11,32 @@ internal static class OpeningStoryChecks
         VerifyCast();
         VerifyLightning();
 
+        VerifyPanoramaAudio();
+
+        void VerifyPanoramaAudio()
+        {
+            foreach (var game in new[] { Game.Ages, Game.Seasons })
+            {
+                var ages = game == Game.Ages;
+                var prefix = game.ToString().ToLowerInvariant();
+                using var pack = Open($"{prefix}.orcp");
+                var presentation = RoomPresentation.Read(pack, game);
+                var timeline = new PanoramaTimeline(presentation);
+                var cues = new List<int>();
+                var done = false;
+                for (var age = 0; age < 700; age++)
+                {
+                    done = timeline.Advance(aPressed: false);
+                    if (timeline.SoundCue == 0x55)
+                        cues.Add(age);
+                    if (done)
+                        break;
+                }
+                Check(done && cues.SequenceEqual(ages ? new[] { 1, 622 } : new[] { 12, 634 }),
+                    $"{game} panorama plays two original cues on entrance and first exit update");
+            }
+        }
+
         void VerifyLightning()
         {
             using var agesSource = Open("ages.orlt");

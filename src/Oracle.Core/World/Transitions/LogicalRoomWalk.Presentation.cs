@@ -193,7 +193,10 @@ public sealed partial class LogicalRoomWalk
     {
         if (index == 0)
         {
-            if (!(_panorama ??= new(presentation)).Advance(_presentationConfirm))
+            var panorama = _panorama ??= new(presentation);
+            var complete = panorama.Advance(_presentationConfirm);
+            Audio.Submit(panorama.SoundCue);
+            if (!complete)
                 return false;
             _panorama = null;
             return true;

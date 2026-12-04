@@ -408,7 +408,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
 
     public RoomAudio Audio { get; } = new();
 
-    public void EnableAudio(RoomMusicCatalog music) => Audio.Enable(music, Room.Address);
+    public void EnableAudio(RoomMusicCatalog music, RoomObjectCatalog? freshOpening = null, byte mode = 0)
+        => Audio.Enable(music, Room.Address, freshOpening is null ? null : new(freshOpening, mode, RoomFlagsAt));
 
     public void Tick(DPad buttons, ItemButtons items = ItemButtons.None, bool itemTextClosed = false)
         => TickCore(buttons, items, itemTextClosed, directSword: null);
@@ -425,6 +426,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var blockWasMoving = MovingBlock is not null;
         TickRoom(buttons, items, itemTextClosed, directSword);
         Audio.EnterRoom(Room.Address);
+        Audio.AdvanceOpening(Position.X >> 8, HasStoryFlag(GameplayProgress.OpeningStoryComplete));
         if (!blockWasMoving && MovingBlock is not null)
             Audio.Sound(GameplaySound.MoveBlock);
         foreach (var cue in RewardCues)

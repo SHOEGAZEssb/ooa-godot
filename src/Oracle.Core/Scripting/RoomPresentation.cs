@@ -24,6 +24,8 @@ public sealed class RoomPresentation
     internal int ExitFade { get; }
     internal int Hold { get; }
     internal int RemainingToSkip { get; }
+    internal byte? PanoramaCueAge { get; }
+    internal byte PanoramaCue { get; }
     public IEnumerable<ushort> TextIds => Scenario.TextIds.Distinct();
     public IEnumerable<StageActor> Actors => Beats.SelectMany(beat => beat.Actors);
 
@@ -113,7 +115,16 @@ public sealed class RoomPresentation
                 throw new InvalidDataException("Invalid presentation approach bounds.");
             StartBounds = bounds;
         }
-        if (data.BaseStream.ReadByte() != -1)
+        var trailer = data.BaseStream.ReadByte();
+        if (trailer == 'O' && data.ReadBytes(3).AsSpan().SequenceEqual("RPS"u8))
+        {
+            PanoramaCueAge = data.ReadByte();
+            PanoramaCue = data.ReadByte();
+            if (PanoramaCueAge >= SceneStart || PanoramaCue is < NativeSoundClip.FirstEffect or >= 0xf0)
+                throw new InvalidDataException("Invalid panorama sound cue.");
+            trailer = data.BaseStream.ReadByte();
+        }
+        if (trailer != -1)
             throw new InvalidDataException("Unexpected stage payload.");
     }
 
@@ -142,6 +153,7 @@ internal sealed class PanoramaTimeline(RoomPresentation data)
     private int _age = -1;
     private int _exitAge = -1;
     internal PanoramaFrame Frame { get; private set; }
+    internal byte SoundCue => (_age == data.PanoramaCueAge || _exitAge == 0) ? data.PanoramaCue : (byte)0;
 
     internal bool Advance(bool aPressed)
     {

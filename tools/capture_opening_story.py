@@ -15,10 +15,10 @@ def store(output, name, data):
     temp.replace(path)
 
 
-def capture_dialogue(native, text, player_y):
+def capture_dialogue(native, text, player_y, speed=2):
     native.run("getChestData")
     native.run("loadPaletteHeader", argument=0x0f)
-    native.write("wTextSpeed", 2)
+    native.write("wTextSpeed", speed)
     native.write("wTextboxPosition", 0)
     native.write("wTextboxFlags", 0)
     native.memory[1, 0xd00b] = player_y
@@ -30,7 +30,15 @@ def capture_dialogue(native, text, player_y):
     return capture_textbox(native, text)
 
 
-def capture_edges(native, assets):
+def store_dialogue(game, rom, assets, key, text, player_y):
+    """Keep the original publication clock for each saved message speed."""
+    for speed in range(5):
+        suffix = "" if speed == 2 else f"-speed-{speed}"
+        with NativeLookup(game, rom, PINS[game]) as speech:
+            store(assets, key + suffix + ".ordg", capture_dialogue(speech, text, player_y, speed))
+
+
+def capture_edges(native, rom, assets):
     # interaction6b_subid00 and its native approach predicate, then
     # the scripted movement entry. Compile exact operands, not a room replay.
     body = native.rom[0x28e3b:0x28e7c]
@@ -42,9 +50,8 @@ def capture_edges(native, assets):
     text, wait, movement = int.from_bytes(body[18:20], "little"), body[15], body[-5]
     flag = 1 << ((body[48] - 0xc6) // 8)
     room = struct.pack("<BBBBBHBB", 0, 0x7a, 0, bounds[12], flag, text, wait, movement)
-    picture = capture_dialogue(native, text, player_y=bounds[12] - 1)
     store(assets, "ages.orac", b"ORAC\x01\x01\x01" + room)
-    store(assets, f"ages-text-{text:04x}.ordg", picture)
+    store_dialogue("ages", rom, assets, f"ages-text-{text:04x}", text, bounds[12] - 1)
     print(f"ages: native Help! cue waits {wait} updates, walks up {movement}, sets {flag:02x}")
 
 
@@ -152,13 +159,10 @@ def capture_cast(native, rom, assets, room, hidden_flag):
         payload = b"ORNA\x01" + bytes((x, y, ry, rx, loops[i], len(frames), len(poses))) + frames + b"".join(poses) + grid
         store(assets, key + ".orna", payload)
         if 0xc00 <= text <= 0xc03:
-            with NativeLookup("seasons", rom, PINS["seasons"]) as speech:
-                store(assets, key + ".ordg", capture_dialogue(speech, text, player_y=y + 12))
-    with NativeLookup("seasons", rom, PINS["seasons"]) as speech:
-        store(assets, "seasons-text-0c05.ordg", capture_dialogue(speech, 0x0c05, player_y=104))
-    with NativeLookup("seasons", rom, PINS["seasons"]) as speech:
-        line = after_all[2]
-        store(assets, f"seasons-text-{line:04x}.ordg", capture_dialogue(speech, line, player_y=42))
+            store_dialogue("seasons", rom, assets, key, text, y + 12)
+    store_dialogue("seasons", rom, assets, "seasons-text-0c05", 0x0c05, 104)
+    line = after_all[2]
+    store_dialogue("seasons", rom, assets, f"seasons-text-{line:04x}", line, 42)
     with NativeLookup("seasons", rom, PINS["seasons"]) as aftermath:
         records.extend(capture_post_intro_impa(aftermath, rom, assets))
     store(assets, "seasons.orns", b"ORNS\x08\x02\x02" + records)
@@ -183,8 +187,7 @@ def capture_post_intro_impa(native, rom, assets):
         raise ValueError(f"Original landed Impa has unexpected geometry {(x, y, rx, ry)}.")
     text = 0x2503
     key = f"seasons-npc-00{room:02x}-{text:04x}-{y:02x}{x:02x}"
-    with NativeLookup("seasons", rom, PINS["seasons"]) as speech:
-        store(assets, key + ".ordg", capture_dialogue(speech, text, y + 12))
+    store_dialogue("seasons", rom, assets, key, text, y + 12)
     image = isolated_actor_sprite(native, slot, x, y)
     grid = bytes(int(abs(dx) < rx and abs(dy) < ry)
                  for _ in range(4) for dy in range(-9, 10) for dx in range(-9, 10))
@@ -374,8 +377,7 @@ def capture_meadow_cast(native, rom, assets):
         geometry = (x, y, ry, rx)
         store(assets, key + ".orna", actor_artwork(native, slot, geometry))
         if text:
-            with NativeLookup("ages", rom, PINS["ages"]) as speech:
-                store(assets, key + ".ordg", capture_dialogue(speech, text, player_y))
+            store_dialogue("ages", rom, assets, key, text, player_y)
         if kind == 0x5d:
             # A fresh-file native trace starts motion 25 updates after A.
             # applyspeed first consumes its setup update: 31 half-pixel steps,
@@ -384,8 +386,7 @@ def capture_meadow_cast(native, rom, assets):
             native.run("interactionSetAnimation", object_page=slot >> 8, argument=bear[2])
             store(assets, key + "-cue-walk.orna", actor_artwork(native, slot, geometry))
             for line, py in ((0x5703, 56), (0x5706, 56)):
-                with NativeLookup("ages", rom, PINS["ages"]) as speech:
-                    store(assets, f"ages-text-{line:04x}.ordg", capture_dialogue(speech, line, py))
+                store_dialogue("ages", rom, assets, f"ages-text-{line:04x}", line, py)
     print("ages: native meadow cast with five conversation cues and the bear's pre-text move")
     return bytes(records)
 
@@ -399,7 +400,7 @@ if __name__ == "__main__":
     args.assets.mkdir(parents=True, exist_ok=True)
     with NativeLookup(args.game, args.rom, PINS[args.game]) as native:
         if args.game == "ages":
-            capture_edges(native, args.assets)
+            capture_edges(native, args.rom, args.assets)
             with NativeLookup("ages", args.rom, PINS["ages"]) as arrival:
                 arrival_records = capture_arrival(arrival, args.assets)
             with NativeLookup("ages", args.rom, PINS["ages"]) as meadow:

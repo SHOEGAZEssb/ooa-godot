@@ -5,15 +5,18 @@ public sealed class RoomAudio
 {
     private RoomMusicCatalog? _catalog;
     private LayoutAddress? _room;
+    private OpeningMusic? _opening;
     private readonly List<byte> _effects = [];
 
     public byte Music { get; private set; }
+    public byte MusicVolume { get; private set; } = 3;
     public int MusicRevision { get; private set; }
     public IReadOnlyList<byte> Effects => _effects;
 
-    internal void Enable(RoomMusicCatalog catalog, LayoutAddress room)
+    internal void Enable(RoomMusicCatalog catalog, LayoutAddress room, OpeningMusic? opening = null)
     {
         _catalog = catalog;
+        _opening = opening;
         _room = null;
         EnterRoom(room);
     }
@@ -23,8 +26,29 @@ public sealed class RoomAudio
         if (_catalog is null || _room == room)
             return;
         _room = room;
-        SetMusic(_catalog.ForRoom(room));
+        SetMusicVolume(3);
+        if (_opening is not { } opening)
+            SetMusic(_catalog.ForRoom(room));
+        else
+            opening.Enter(room);
     }
+
+    internal void AdvanceOpening(int x, bool complete)
+    {
+        if (_opening is not { } opening)
+            return;
+        if (complete)
+        {
+            _opening = null;
+            SetMusicVolume(3);
+            if (_catalog is { } catalog && _room is { } room)
+                SetMusic(catalog.ForRoom(room));
+        }
+        else
+            opening.Tick(this, x);
+    }
+
+    internal void SetMusicVolume(byte volume) => MusicVolume = volume;
 
     internal void BeginUpdate() => _effects.Clear();
 

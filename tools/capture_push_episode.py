@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 import struct
 
-from capture_opening_story import capture_dialogue, store
+from capture_opening_story import store_dialogue, store
 from capture_room_load_patch import isolated_actor_sprite, overworld_load
 from native_lookup import NativeLookup, PINS
 
@@ -96,8 +96,7 @@ def capture(native, rom, assets):
     data += bytes((len(motions),)) + b"".join(struct.pack("<BBBh", *motion) for motion in motions)
     store(assets, "ages.orpo", b"ORPO\x02\x01" + data + art)
     for index, text in enumerate(lines):
-        with NativeLookup("ages", rom, PINS["ages"]) as speech:
-            store(assets, f"ages-text-{text:04x}.ordg", capture_dialogue(speech, text, player_y=79 if index < 2 else 72))
+        store_dialogue("ages", rom, assets, f"ages-text-{text:04x}", text, 79 if index < 2 else 72)
 
 
 if __name__ == "__main__":

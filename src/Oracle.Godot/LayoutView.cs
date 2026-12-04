@@ -45,7 +45,9 @@ public partial class LayoutView : Node2D
             }
             _game = ParseGame(Option(args, "--game=") ?? "ages");
             var gameName = _game.ToString().ToLowerInvariant();
-            if (prologue is null && (args.Contains("--startup-preview") || args.All(arg => arg.StartsWith("--game=", StringComparison.Ordinal))))
+            var verifyGameplayAudio = args.Contains("--check-gameplay-audio");
+            if (prologue is null && (args.Contains("--startup-preview") || args.All(arg =>
+                arg.StartsWith("--game=", StringComparison.Ordinal) || arg == "--check-gameplay-audio")))
             {
                 HandheldDisplay.Fit(GetWindow());
                 var startup = new StartupHost { TextureFilter = TextureFilterEnum.Nearest };
@@ -54,7 +56,8 @@ public partial class LayoutView : Node2D
                 startup.PlayRequested += (presentation, startupFile) =>
                 {
                     startup.QueueFree();
-                    Open([$"--game={gameName}"], presentation, startupFile);
+                    Open(verifyGameplayAudio ? [$"--game={gameName}", "--check-gameplay-audio"] : [$"--game={gameName}"],
+                        presentation, startupFile);
                 };
                 AddChild(startup);
                 return;
@@ -1097,6 +1100,17 @@ public partial class LayoutView : Node2D
                 if (logical is not null)
                 {
                     var playerName = session?.Profile.Name ?? "Link";
+                    var messageSpeed = session?.Profile.MessageSpeed ?? 2;
+                    Stream? OpenStoryDialogue(string key)
+                    {
+                        if (messageSpeed != 2 && TryOpenPack($"{key}-speed-{messageSpeed}", "ordg") is { } variant)
+                        {
+                            if (verifyGameplayAudio)
+                                GD.Print($"ORACLE_STORY_TEXT_SPEED {_game} source={key} setting={messageSpeed + 1}");
+                            return variant;
+                        }
+                        return TryOpenPack(key, "ordg");
+                    }
                     using var fontBytes = TryOpenPack(gameName, "ornf");
                     var dialogueFont = fontBytes is null ? null : DialogueFont.Read(fontBytes, _game);
                     NativeTextbox? ReadStoryText(ushort line) => ReadNamedStoryText(line) ?? ReadPlainStoryText(line);
@@ -1104,13 +1118,13 @@ public partial class LayoutView : Node2D
                     NativeTextbox? ReadNamedStoryText(ushort line)
                     {
                         using var named = line == 0 || dialogueFont is null ? null :
-                            TryOpenPack($"{gameName}-text-{line:x4}-name-{playerName.Length}", "ordg");
+                            OpenStoryDialogue($"{gameName}-text-{line:x4}-name-{playerName.Length}");
                         return named is null ? null : ReadTextbox(named, (byte)line, dialogueFont, playerName);
                     }
 
                     NativeTextbox? ReadPlainStoryText(ushort line)
                     {
-                        using var normal = line == 0 ? null : TryOpenPack($"{gameName}-text-{line:x4}", "ordg");
+                        using var normal = line == 0 ? null : OpenStoryDialogue($"{gameName}-text-{line:x4}");
                         return normal is null ? null : ReadTextbox(normal, (byte)line);
                     }
                     _logicalAddress = _address;
@@ -1609,7 +1623,7 @@ public partial class LayoutView : Node2D
                             {
                                 var resource = $"{gameName}-npc-{placement.ArtworkKey}";
                                 using var npcArt = TryOpenPack(resource, "orna");
-                                using var npcText = TryOpenPack(resource, "ordg");
+                                using var npcText = OpenStoryDialogue(resource);
                                 var talk = ReadNamedStoryText(placement.Text) ??
                                     (npcText is not null ? ReadTextbox(npcText, (byte)placement.Text) : ReadPlainStoryText(placement.Text));
                                 var repeat = placement.RepeatText == 0 ? null : ReadStoryText(placement.RepeatText);
@@ -1857,11 +1871,11 @@ public partial class LayoutView : Node2D
                             GD.Print($"ORACLE_STARTUP_PLAYABLE {_game} {logical}");
                         }
                         using var gameplayMusic = TryOpenPack($"{gameName}-room-music", "ormu");
-                        var verifyAudio = args.Contains("--check-gameplay-audio");
                         if (gameplayMusic is not null)
                             play.EnableAudio(RoomMusicCatalog.Read(gameplayMusic, _game),
-                                id => TryOpenPack($"{gameName}-sound-{id:x2}", "orau"), verifyAudio);
-                        else if (verifyAudio)
+                                id => TryOpenPack($"{gameName}-sound-{id:x2}", "orau"), verifyGameplayAudio,
+                                prologue is not null && session?.Resume is null ? roomObjects : null, mode);
+                        else if (verifyGameplayAudio)
                             throw new InvalidDataException("Generate the native gameplay audio packs before checking playback.");
                         _textboxAudioSink = play;
                         AddChild(play);

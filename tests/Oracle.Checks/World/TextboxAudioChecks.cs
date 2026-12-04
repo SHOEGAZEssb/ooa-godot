@@ -47,6 +47,29 @@ internal static class TextboxAudioChecks
             Check(NamedBlips("Link") == (ages ? 280 : 163) && NamedBlips("Li k") == (ages ? 278 : 162),
                 "the original name's spaces alter the voice cues without changing layout");
 
+            var resource = ages ? "ages-text-0100" : "seasons-npc-0098-0c00-2918";
+            var nativeClock = ages ? new[] { 73, 53, 43, 33, 23 } : new[] { 557, 403, 326, 249, 172 };
+            for (var speed = 0; speed < nativeClock.Length; speed++)
+            {
+                var suffix = speed == 2 ? "" : $"-speed-{speed}";
+                Check(PublicationLength(resource + suffix, ages ? (ushort)0x0100 : (ushort)0x0c00) == nativeClock[speed],
+                    $"native opening dialogue speed {speed + 1}");
+            }
+            Check(PublicationLength($"{name}-text-{namedId:x4}-name-2-speed-3", (ushort)namedId, "Al") == (ages ? 1125 : 638),
+                "native named opening dialogue at speed 4");
+
+            int PublicationLength(string key, ushort line, string? player = null)
+            {
+                using var pack = File.OpenRead(Path.Combine(directory, key + ".ordg"));
+                var text = NativeTextbox.Read(pack, (byte)line, font, player);
+                text.Open();
+                var updates = 0;
+                for (; updates < 4096 && text.IsOpen; updates++)
+                    text.Tick(text.AwaitsInput);
+                Check(!text.IsOpen, $"native {key} finishes");
+                return updates;
+            }
+
             int NamedBlips(string player)
             {
                 var count = 0;

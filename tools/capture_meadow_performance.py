@@ -5,7 +5,7 @@ from pathlib import Path
 import struct
 import zlib
 
-from capture_opening_story import capture_dialogue, store
+from capture_opening_story import store_dialogue, store
 from capture_opening_conclusion import INTRO_DONE, capture_ages_conclusion
 from capture_story_panorama import capture_nayru
 from capture_meadow_conflict import LINES, capture_conflict
@@ -68,7 +68,9 @@ def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags)
     sections += struct.pack("<H", len(palettes)) + b"".join(palettes)
     sections += bytes((len(stages), *(2 + len(beats) + index for index in range(len(stages)))))
     sections += bytes((1, bear[8], 0, 0x100 - bear[8], bear[14]))
-    compiled = header + pixels + bytes((len(program),)) + b"".join(program) + sections
+    # Native cutscene 6 queues its transition cue at update 1, before the illustration is loaded.
+    cue = b"ORPS" + bytes((1, 0x55))
+    compiled = header + pixels + bytes((len(program),)) + b"".join(program) + sections + cue
     return b"ORCP\x08\x01" + zlib.compress(compiled, 9)
 
 
@@ -131,8 +133,7 @@ if __name__ == "__main__":
         end, room_flags = capture_ages_conclusion(replay)
     texts = [(line, 48) for line in (0x2a00, *LINES)] + [(line, y) for _, _, line, y in end if line is not None]
     for line, y in texts:
-        with NativeLookup("ages", args.rom, PINS["ages"]) as speech:
-            store(args.assets, f"ages-text-{line:04x}.ordg", capture_dialogue(speech, line, player_y=y))
+        store_dialogue("ages", args.rom, args.assets, f"ages-text-{line:04x}", line, y)
     conclusion = [(cast, None) for cast in stage_casts] + [(cast, line) for _, cast, line, _ in end]
     store(args.assets, "ages.orcp", compile_performance(rom, panorama, actors, conflict, conclusion, room_flags))
     for index, cut in enumerate([*cuts, *(cut for cut, _, _, _ in end)]):

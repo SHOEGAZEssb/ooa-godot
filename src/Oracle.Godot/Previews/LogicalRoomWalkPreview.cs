@@ -71,9 +71,10 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     internal void PlayTextboxCommand(byte command) => _gameplayAudio?.PlayTextboxCommand(command);
 
-    internal void EnableAudio(RoomMusicCatalog music, Func<byte, Stream?> open, bool verify)
+    internal void EnableAudio(RoomMusicCatalog music, Func<byte, Stream?> open, bool verify,
+        RoomObjectCatalog? freshOpening = null, byte mode = 0)
     {
-        _walk.EnableAudio(music);
+        _walk.EnableAudio(music, freshOpening, mode);
         _gameplayAudio = new(_game, _walk.Audio, open, verify);
         AddChild(_gameplayAudio);
     }
@@ -693,6 +694,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var wasSpinning = _walk.Sword.SpinningTick >= 0;
         var wasSwordReady = _walk.Sword.ChargedTick >= 0;
         _walk.Tick(buttons, items, textClosed);
+        UpdateRoomPresentationFade();
         _gameplayAudio?.UpdateAudio();
         if (block is not null && _walk.MovingBlock is null && _walk.SwimSplashes.LastOrDefault() is { Frame: 0, Origin.X: not 0 } splash)
             GD.Print($"LOGICAL_ROOM_BLOCK_SPLASH {_game} {room} x={splash.Origin.X >> 8:x2} y={splash.Origin.Y >> 8:x2} frame={_walk.Frame}");

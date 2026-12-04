@@ -42,8 +42,9 @@ dotnet build src/Oracle.Godot
 Set `gambatte` to the full path of the library, then run these commands from the
 repository root in the same shell. The core is used only during generation;
 Godot runs on the generated packs.
-If you already generated assets with an older rewrite, rerun these asset steps
-to add the native textbox sounds to existing dialogue captures.
+If you are updating an existing checkout, regenerate the assets before
+launching. The opening uses separate dialogue packs for each message speed,
+and the room music and scene cues use local audio packs.
 
 ```sh
 gambatte=/path/to/gambatte_libretro.so
@@ -83,7 +84,6 @@ for game in ages seasons; do
   python3 tools/verify_equipped_chest.py "$game" "$rom" "$assets"
   python3 tools/verify_companion_riding.py "$game" "$rom" "$assets"
   python3 tools/verify_mounted_warps.py "$game" "$rom" "$assets"
-  python3 tools/capture_world_audio.py "$game" "$rom" "$gambatte" "$assets"
   python3 tools/verify_flipper_strokes.py "$game" "$rom" --trace "$assets/$game-flipper-strokes.orzu"
   python3 tools/verify_overworld_map.py "$game" "$rom" --art-directory "$assets"
 done
@@ -95,6 +95,9 @@ python3 tools/capture_maku_advice.py "$disasm/seasons.gbc" "$assets" --first-swo
 python3 tools/capture_push_episode.py "$disasm/ages.gbc" "$assets"
 python3 tools/capture_meadow_performance.py "$disasm/ages.gbc" "$assets" --gambatte "$gambatte"
 python3 tools/capture_room_performance.py "$disasm/seasons.gbc" "$assets" --gambatte "$gambatte"
+for game in ages seasons; do
+  python3 tools/capture_world_audio.py "$game" "$disasm/$game.gbc" "$gambatte" "$assets"
+done
 ```
 
 ## Run

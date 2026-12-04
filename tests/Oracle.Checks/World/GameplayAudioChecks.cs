@@ -36,8 +36,51 @@ internal static class GameplayAudioChecks
             soundtrack.EnterRoom(outside);
             Check(soundtrack is { Music: 3, MusicRevision: 3 }, "matching destination does not restart a scripted track");
 
+            using var objects = File.OpenRead(Path.Combine(directory, name + ".orob"));
+            var placements = RoomObjectCatalog.Read(objects, game);
+            var (landing, source, next) = game == Game.Ages
+                ? (new LayoutAddress(0, 0x8a), new LayoutAddress(0, 0x49), new LayoutAddress(0, 0x39))
+                : (new LayoutAddress(0, 0xa7), new LayoutAddress(0, 0x97), new LayoutAddress(0, 0x98));
+            var opening = new RoomAudio();
+            byte completedScene = 0;
+            opening.Enable(catalog, landing, new OpeningMusic(placements, 0, _ => completedScene));
+            opening.AdvanceOpening(0x48, complete: false);
+            Check(opening.Music == 0, "fresh file starts without the ordinary map track");
+            if (game == Game.Ages)
+            {
+                opening.EnterRoom(new(0, 0x6a));
+                opening.AdvanceOpening(0x48, complete: false);
+                Check(opening is { Music: 0x0f, MusicVolume: 3 }, "Ages Impa encounter starts Fairy Fountain");
+                opening.EnterRoom(new(0, 0x59));
+                opening.AdvanceOpening(0x48, complete: false);
+                Check(opening is { Music: 0x0f, MusicVolume: 3 }, "Ages rescue music continues across rooms");
+            }
+            opening.EnterRoom(source);
+            opening.AdvanceOpening(0x6f, complete: false);
+            Check(opening.Music == 8 && opening.MusicVolume == (game == Game.Ages ? 2 : 1), "native approach emitter starts music");
+            var playingRevision = opening.MusicRevision;
+            opening.AdvanceOpening(0x70, complete: false);
+            Check(opening is { Music: 8, MusicVolume: 2 } && opening.MusicRevision == playingRevision,
+                "approach volume changes without restarting the song");
+            opening.EnterRoom(next);
+            opening.AdvanceOpening(0x48, complete: false);
+            Check(opening is { Music: 8, MusicVolume: 3 } && opening.MusicRevision == playingRevision,
+                "next room keeps the playing score and restores native full volume");
+            opening.AdvanceOpening(0x48, complete: true);
+            Check(opening.Music == catalog.ForRoom(next), "ordinary map music resumes on story handoff");
+
+            if (game == Game.Seasons)
+            {
+                // Completed dance flag prevents the music object from starting under a scripted return.
+                completedScene = 0x40;
+                opening.Enable(catalog, source, new OpeningMusic(placements, 0, _ => completedScene));
+                var before = opening.MusicRevision;
+                opening.AdvanceOpening(0x78, complete: false);
+                Check(opening.MusicRevision == before, "completed scene suppresses the emitter");
+            }
+
             foreach (var id in bytes.AsSpan(6).ToArray().Where(command => command != 0).Distinct()
-                .Concat(new byte[] { 0x4c, 0x4d, 0x4f, 0x53, 0x6b, 0x6c, 0x71, 0x74, 0x87, 0xa3 }))
+                .Append((byte)8).Concat(new byte[] { 0x4c, 0x4d, 0x4f, 0x53, 0x6b, 0x6c, 0x71, 0x74, 0x87, 0xa3 }))
             {
                 using var sound = File.OpenRead(Path.Combine(directory, $"{name}-sound-{id:x2}.orau"));
                 var clip = NativeSoundClip.Read(sound, game, id);

@@ -12,7 +12,9 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
     private readonly AudioStreamPlayer _music = new() { Bus = MusicBus };
     private readonly AudioStreamPlayer _effects = new() { Bus = EffectsBus, Stream = new AudioStreamPolyphonic { Polyphony = 8 } };
     private readonly List<(int Bus, AudioEffectCapture Capture, string Name)> _verification = [];
+    private byte _volume = byte.MaxValue;
     private int _revision = -1;
+    private int _mixedMusicRevision = -1;
 
     public override void _Ready()
     {
@@ -72,9 +74,19 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
             var peak = frames.Length == 0 ? 0f : frames.Max(frame => Math.Max(Math.Abs(frame.X), Math.Abs(frame.Y)));
             if (peak <= 0.0005f)
                 continue;
-            GD.Print($"ORACLE_GAMEPLAY_{name}_MIXED {game} frames={frames.Length} peak={peak:F5}");
-            RemoveCapture(bus, capture);
-            _verification.Remove((bus, capture, name));
+            if (name == "MUSIC")
+            {
+                if (_mixedMusicRevision == _revision || _music.Stream is null)
+                    continue;
+                _mixedMusicRevision = _revision;
+                GD.Print($"ORACLE_GAMEPLAY_MUSIC_MIXED {game} frames={frames.Length} peak={peak:F5} command=${state.Music:x2}");
+            }
+            else
+            {
+                GD.Print($"ORACLE_GAMEPLAY_{name}_MIXED {game} frames={frames.Length} peak={peak:F5}");
+                RemoveCapture(bus, capture);
+                _verification.Remove((bus, capture, name));
+            }
         }
     }
 
@@ -104,10 +116,22 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
 
     private void RefreshMusic()
     {
+        if (state.MusicVolume != _volume)
+        {
+            _volume = state.MusicVolume;
+            // Original amplitude steps. PCM gains cannot reproduce per-channel integer quantization.
+            _music.VolumeLinear = _volume switch { 0 => 0f, 1 => .25f, 2 => .5f, _ => 1f };
+            if (verify)
+                GD.Print($"ORACLE_GAMEPLAY_MUSIC_VOLUME {game} level={_volume}");
+        }
+
         if (state.MusicRevision == _revision)
             return;
         _revision = state.MusicRevision;
         _music.Stop();
+        foreach (var (_, capture, name) in _verification)
+            if (name == "MUSIC")
+                capture.ClearBuffer();
         _music.Stream = state.Music == 0 ? null : Find(state.Music);
         if (_music.Stream is not null)
         {

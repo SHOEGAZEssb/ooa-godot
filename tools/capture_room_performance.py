@@ -5,7 +5,7 @@ from pathlib import Path
 import struct
 import zlib
 
-from capture_opening_story import camp_dialogue_sources, capture_dialogue, store
+from capture_opening_story import camp_dialogue_sources, store_dialogue, store
 from capture_room_load_patch import isolated_actor_sprite, overworld_load
 from capture_story_panorama import capture_dance
 from capture_scene_motion import KEEP_ANIMATION, frame_at, move_clip, sprite_pixels, timed_clip
@@ -294,15 +294,15 @@ def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets,
     hold = setup[42] | setup[45] << 8
     skip = int.from_bytes(player[25:27], "little")
     header = struct.pack("<8B3H", 0, room, prerequisites | completion, 24, 34, 1, step[4] + 1, 10, hold, skip, width)
-    with NativeLookup("seasons", rom, PINS["seasons"]) as speech:
-        store(assets, f"seasons-text-{text:04x}.ordg", capture_dialogue(speech, text, player_y=ly))
+    store_dialogue("seasons", rom, assets, f"seasons-text-{text:04x}", text, ly)
     texts = [(storm_line, ly), (0x0c09, 48), (0x0c14, 94), (0x1e00, 0),
              (0x1e02, 0), (0x1e03, 0), (0x1e04, 0), (0x1e05, 0), (0x1e06, 0)]
     texts.extend((line, y) for _, _, line, y in conclusion if line is not None)
     for line, y in texts:
-        with NativeLookup("seasons", rom, PINS["seasons"]) as speech:
-            store(assets, f"seasons-text-{line:04x}.ordg", capture_dialogue(speech, line, player_y=y))
-    store(assets, "seasons.orcp", b"ORCP\x06\x02" + zlib.compress(header + pixels + content, 9))
+        store_dialogue("seasons", rom, assets, f"seasons-text-{line:04x}", line, y)
+    # The scene includes the native room-to-cutscene prelude (11 updates) before cutscene 6 queues its cue.
+    cue = b"ORPS" + bytes((12, 0x55))
+    store(assets, "seasons.orcp", b"ORCP\x06\x02" + zlib.compress(header + pixels + content + cue, 9))
 
 
 if __name__ == "__main__":

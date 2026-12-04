@@ -6,6 +6,7 @@ namespace Oracle.Desktop;
 public partial class LogicalRoomWalkPreview
 {
     private Texture2D? _picture;
+    private ColorRect? _sceneWhiteFade;
     private (StageBackdrop Artwork, ushort Palette, ushort Plane)? _stageTextureCue;
     private ImageTexture? _stageBackdropTexture;
     private byte[]? _stageBackdropPixels;
@@ -19,6 +20,15 @@ public partial class LogicalRoomWalkPreview
         using var image = Image.CreateFromData(presentation.Width, StartupClip.Height, false, Image.Format.Rgb8, pixels);
         _picture = ImageTexture.CreateFromImage(image);
         _walk.EnableRoomPresentation(presentation, text, lightning, backdrops);
+        _sceneWhiteFade = new ColorRect
+        {
+            Position = new(0, -ProloguePresentation.HudHeight),
+            Size = new(StartupClip.Width, StartupClip.Height),
+            Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add },
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            Visible = false,
+        };
+        AddChild(_sceneWhiteFade);
         if (lightning is not null)
             _lightning = (lightning, lightning.Frames.Select(pose =>
             {
@@ -72,6 +82,17 @@ public partial class LogicalRoomWalkPreview
                     strike.Origin.Y - sprites.Artwork.AnchorY));
     }
 
+    private void UpdateRoomPresentationFade()
+    {
+        if (_sceneWhiteFade is not { } fade)
+            return;
+        // The Game Boy saturates RGB channels independently when fading to white.
+        var intensity = Math.Max(_walk.PanoramaFrame?.White ?? 0, _walk.StageWhite);
+        fade.Visible = intensity > 0;
+        if (fade.Visible)
+            fade.Color = new(1, 1, 1, MathF.Round(intensity * 31) / 31f);
+    }
+
     private bool DrawRoomPresentation()
     {
         var screen = new Rect2(0, -ProloguePresentation.HudHeight, StartupClip.Width, StartupClip.Height);
@@ -88,14 +109,10 @@ public partial class LogicalRoomWalkPreview
         {
             if (shot.ShowIllustration)
                 DrawTextureRectRegion(art, screen, new Rect2(shot.X, 0, StartupClip.Width, StartupClip.Height));
-            if (shot.White > 0)
-                DrawRect(screen, new Color(1, 1, 1, shot.White));
         }
         else if (_walk.StageWhite == 0)
             return false;
 
-        if (_walk.StageWhite > 0)
-            DrawRect(screen, new Color(1, 1, 1, _walk.StageWhite));
         return true;
 
         void DrawInStage(Texture2D texture, Vector2 at)

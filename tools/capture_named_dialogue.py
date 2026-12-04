@@ -37,11 +37,11 @@ def source_font(game, rom):
     return glyphs
 
 
-def capture(game, rom, line, y, name, audio_only=False):
+def capture(game, rom, line, y, name, audio_only=False, *, speed=2):
     with NativeLookup(game, rom, PINS[game]) as native:
         native.run("getChestData")
         native.run("loadPaletteHeader", argument=0x0f)
-        native.write("wTextSpeed", 2)
+        native.write("wTextSpeed", speed)
         native.memory[1, 0xd00b] = y
         pointer = native.labels["wLinkName"][1]
         native.memory[pointer:pointer + 6] = list(name.encode("ascii").ljust(6, b"\0"))
@@ -87,16 +87,16 @@ def locations(blank, painted, marker):
     return tuple(result)
 
 
-def template(game, rom, line, y, length, glyphs):
-    header, timeline, frames, _ = capture(game, rom, line, y, " " * length)
+def template(game, rom, line, y, length, glyphs, *, speed=2):
+    header, timeline, frames, _ = capture(game, rom, line, y, " " * length, speed=speed)
     audio = bytearray(b"ORDM")
     for spaces in range(1 << length):
         name = "".join(" " if spaces & 1 << index else "W" for index in range(length))
-        commands = capture(game, rom, line, y, name, audio_only=True)
+        commands = capture(game, rom, line, y, name, audio_only=True, speed=speed)
         if len(commands) != len(timeline):
             raise ValueError("The original textbox audio timeline changed after name substitution.")
         audio.extend(pack_text_audio(commands)[4:])
-    alternatives = [capture(game, rom, line, y, " " * i + "W" + " " * (length - i - 1))
+    alternatives = [capture(game, rom, line, y, " " * i + "W" + " " * (length - i - 1), speed=speed)
                     for i in range(length)]
     for other_header, other_timeline, _, _ in alternatives:
         if header != other_header or [frame[1] for frame in timeline] != [frame[1] for frame in other_timeline]:
@@ -139,6 +139,7 @@ if __name__ == "__main__":
     p.add_argument("rom", type=Path)
     p.add_argument("assets", type=Path)
     p.add_argument("--length", type=int, choices=range(1, 6), default=None)
+    p.add_argument("--speed", type=int, choices=range(5), help="Generate only this zero-based native message speed.")
     p.add_argument("--line", action="append", type=lambda value: int(value, 16))
     args = p.parse_args()
     args.assets.mkdir(parents=True, exist_ok=True)
@@ -149,6 +150,8 @@ if __name__ == "__main__":
         if args.line and line not in args.line:
             continue
         for length in (range(1, 6) if args.length is None else (args.length,)):
-            path = args.assets / f"{args.game}-text-{line:04x}-name-{length}.ordg"
-            store(path, template(args.game, args.rom, line, y, length, alphabet))
-            print(f"{path.name}: native name positions and modal timing", flush=True)
+            for speed in (range(5) if args.speed is None else (args.speed,)):
+                suffix = "" if speed == 2 else f"-speed-{speed}"
+                path = args.assets / f"{args.game}-text-{line:04x}-name-{length}{suffix}.ordg"
+                store(path, template(args.game, args.rom, line, y, length, alphabet, speed=speed))
+                print(f"{path.name}: native name positions and modal timing", flush=True)

@@ -14,7 +14,7 @@ from native_startup import NativeStartup
 CHANNELS = (0, 1, 4, 6)
 MIN_LOOP = 90
 CONFIRM_LOOP = 120
-DEFAULT_SOUNDS = (0x4c, 0x4d, 0x4e, 0x4f, 0x50, 0x51, 0x52, 0x53, 0x56, 0x61, 0x66,
+DEFAULT_SOUNDS = (0x4c, 0x4d, 0x4e, 0x4f, 0x50, 0x51, 0x52, 0x53, 0x55, 0x56, 0x61, 0x66,
                   0x6b, 0x6c, 0x6f, 0x71, 0x72, 0x74, 0x84, 0x87, 0x88, 0x89, 0x9c, 0xa3)
 
 
@@ -127,7 +127,8 @@ def build(game, rom, core, directory, songs, effects):
     save(directory / f"{game}-room-music.ormu", b"ORMU\x01" + bytes((game_id,)) + table)
     if songs is None:
         cues = text_commands(game, directory)
-        songs = sorted((set(table) | {cue for cue in cues if cue < 0x4c}) - {0})
+        opening = {8, 0x0f} if game == "ages" else {8}
+        songs = sorted((set(table) | opening | {cue for cue in cues if cue < 0x4c}) - {0})
         effects = set(effects) | {cue for cue in cues if 0x4c <= cue < 0xf0}
     with NativeStartup(core, rom) as native:
         checkpoint = silent_checkpoint(native, game)
