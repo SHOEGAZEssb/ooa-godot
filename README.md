@@ -182,7 +182,11 @@ Only the connected route continues into the northern room. Objects and dungeon s
 
 This separate Ages development fixture starts in room `$0403`, facing the
 central stone with the Power Bracelet already on A. It does not change story
-equipment or give the bracelet to Link in the connected route.
+equipment or give the bracelet to Link in the connected route. The playable
+shortcut uses the shared room engine, which reads the floor replacement from
+the native breakable-tile table. The first supported case is a north-facing
+lift of an ordinary Ages dungeon stone, with carry, drop and throws in all
+four directions. The original bracelet checks remain reference diagnostics.
 
 ```sh
 python3 tools/capture_maku_bracelet.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle

@@ -55,6 +55,85 @@ internal static class BraceletChecks
             "Wrong native bracelet input traces.");
 
         VerifyThrows(walking, room, link, throwCapture, entry.Layout.Index, capture.Placement);
+        VerifySharedRoom(directory, walking, link, capture, throwCapture);
+        using var sharedArt = Open("ages-bracelet-stone.orbl");
+        var artwork = BraceletArtwork.Read(sharedArt);
+        for (var frame = 0; frame < BraceletArtwork.LiftFrames; frame++)
+            Require(artwork.Lift(frame).SequenceEqual(capture.PosesRgba[frame]), "Shared lift pose differs from the native capture.");
+        for (var facing = 0; facing < 4; facing++)
+        {
+            for (var frame = 0; frame < BraceletArtwork.CarryFrames; frame++)
+                Require(artwork.Carry(facing, frame).SequenceEqual(capture.PosesRgba[BraceletArtwork.LiftFrames + facing * BraceletArtwork.CarryFrames + frame]),
+                    "Shared carry pose differs from the native capture.");
+            for (var frame = 0; frame < BraceletArtwork.ThrowFrames; frame++)
+                Require(artwork.Throw(facing, frame).SequenceEqual(throwCapture.PosesRgba[1 + facing * BraceletArtwork.ThrowFrames + frame]),
+                    "Shared throw pose differs from the native capture.");
+        }
+        Require(artwork.Stone.SequenceEqual(throwCapture.PosesRgba[0]), "Shared stone differs from the native capture.");
+        for (var frame = 0; frame < BraceletArtwork.DebrisFrames; frame++)
+            Require(artwork.Debris(frame).SequenceEqual(throwCapture.PosesRgba[1 + 4 * BraceletArtwork.ThrowFrames + frame]),
+                "Shared debris pose differs from the native capture.");
+
+        Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
+    }
+
+    private static void VerifySharedRoom(string directory, GroundWalking walking, LinkWalkSprite link,
+        MakuBraceletCapture capture, MakuBraceletThrowCapture throwing)
+    {
+        var address = new LayoutAddress(4, 3);
+        using var tilesetPack = Open("ages.orat");
+        var selection = RoomTilesetCatalog.Read(tilesetPack, Game.Ages).AgesRoom(address.Group, address.Index);
+        using var layoutPack = Open("ages.orly");
+        var layout = LayoutPack.Read(layoutPack, Game.Ages).Get(selection.Layout);
+        using var propertiesPack = Open($"ages-metatiles-{MetatileProperties.Key(selection)}.ormt");
+        var properties = MetatileProperties.Read(propertiesPack, Game.Ages, selection);
+        var (collision, terrain) = properties.Compose(layout, true);
+        var room = new LogicalRoomGround(address, selection.Tileset, collision, terrain);
+        using var rulesPack = Open("ages.orbk");
+        var rules = BreakableTiles.Read(rulesPack, Game.Ages);
+        using var edgesPack = Open("ages.orst");
+        var edges = OverworldEdges.Read(edgesPack, Game.Ages);
+        using var warpPack = Open("ages.orwp");
+        var warps = WarpCatalog.Read(warpPack, Game.Ages);
+        var source = capture.Placement.Tile;
+
+        LogicalRoomWalk Start()
+        {
+            var walk = new LogicalRoomWalk(walking, edges, warps, _ => null, room, MakuBraceletCapture.Start);
+            walk.EnableGroundEffects(initialFacing: 0);
+            walk.EnableBracelet(link, rules, _ => new(layout, selection.CollisionIndex, properties));
+            walk.Inventory.Grant(InventoryItem.Bracelet, 1);
+            return walk;
+        }
+
+        for (var scenario = 0; scenario < capture.Traces.Count; scenario++)
+        {
+            var walk = Start();
+            var samples = capture.Traces[scenario];
+            for (var tick = 0; tick < samples.Length; tick++)
+            {
+                var sample = samples[tick];
+                walk.Tick((DPad)(sample.Keys & 0xf0), (sample.Keys & 1) != 0 ? ItemButtons.B : ItemButtons.None);
+                var tile = walk.ChangedTiles.GetValueOrDefault((int)source, capture.Placement.Metatile);
+                var actual = new BraceletSample(sample.Keys, walk.BraceletStage, tile, walk.Collisions[source],
+                    (byte)(walk.Position.X >> 8), (byte)(walk.Position.Y >> 8), walk.BraceletStoneHeight);
+                Require(sample == actual, $"Shared bracelet scenario {scenario}, tick {tick}: expected {sample}, got {actual}.");
+            }
+        }
+
+        for (var scenario = 0; scenario < throwing.Traces.Count; scenario++)
+        {
+            var walk = Start();
+            var samples = throwing.Traces[scenario];
+            for (var tick = 0; tick < samples.Length; tick++)
+            {
+                var sample = samples[tick];
+                walk.Tick((DPad)(sample.Keys & 0xf0), (sample.Keys & 1) != 0 ? ItemButtons.B : ItemButtons.None);
+                var actual = new BraceletThrowSample(sample.Keys, (byte)walk.Facing, walk.BraceletThrowFrame is not null,
+                    walk.Position, walk.ThrownStone, walk.StoneDebris);
+                Require(sample == actual, $"Shared bracelet throw scenario {scenario}, tick {tick}: expected {sample}, got {actual}.");
+            }
+        }
 
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
     }

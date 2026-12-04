@@ -311,7 +311,15 @@ def main():
         rom.write_bytes(source)
         lift, throw = capture(rom, symbols)
     args.output.mkdir(parents=True, exist_ok=True)
-    for name, pack in (("ages-maku-bracelet.orbr", lift), ("ages-maku-bracelet-throw.orbt", throw)):
+    # The playable engine needs poses, not the reference inputs or original room snapshot.
+    pose_bytes = SIZE * SIZE * 4
+    lift_start = 13 + 16 * 16 * 3
+    lift_end = lift_start + (lift[10] + lift[11]) * pose_bytes
+    throw_start = 10 + 16 * 12
+    throw_end = throw_start + (1 + 4 * 9 + 17) * pose_bytes
+    artwork = b"ORBL" + bytes((1, SIZE, ANCHOR)) + lift[lift_start:lift_end] + throw[throw_start:throw_end]
+    for name, pack in (("ages-maku-bracelet.orbr", lift), ("ages-maku-bracelet-throw.orbt", throw),
+                       ("ages-bracelet-stone.orbl", artwork)):
         target = args.output / name
         temporary = target.with_suffix(".tmp")
         temporary.write_bytes(pack)

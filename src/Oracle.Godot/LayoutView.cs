@@ -182,7 +182,16 @@ public partial class LayoutView : Node2D
 
             var checkBracelet = args.Contains("--check-maku-bracelet");
             var checkThrow = args.Contains("--check-maku-bracelet-throw");
-            if (checkBracelet || checkThrow || args.Contains("--maku-bracelet"))
+            var sharedBracelet = args.Contains("--maku-bracelet");
+            if (sharedBracelet)
+            {
+                if (_game != Game.Ages || checkBracelet || checkThrow || args.Any(arg =>
+                    arg.StartsWith("--entry=", StringComparison.Ordinal) || arg.StartsWith("--room=", StringComparison.Ordinal) ||
+                    arg.StartsWith("--logical-room=", StringComparison.Ordinal) || arg.StartsWith("--spawn-tile=", StringComparison.Ordinal)))
+                    throw new ArgumentException("The playable Ages bracelet fixture starts in Maku Road without another room or replay.");
+                args = [.. args, "--logical-room=0403", "--play-room", "--fixture-bracelet"];
+            }
+            if (checkBracelet || checkThrow)
             {
                 if (_game != Game.Ages)
                     throw new ArgumentException("The Power Bracelet lift fixture is available in Ages only.");
@@ -811,6 +820,9 @@ public partial class LayoutView : Node2D
             var walkLogical = args.Contains("--play-room");
             var assembled = walkLogical || args.Contains("--atlas");
             var actors = args.Contains("--room-actors");
+            var fixtureBracelet = args.Contains("--fixture-bracelet");
+            if (fixtureBracelet && (_game != Game.Ages || !walkLogical))
+                throw new ArgumentException("Use --fixture-bracelet with --play-room in Ages.");
             var showcaseEncounterObserver = args.Contains("--replay-encounter-observer");
             var checkEncounterRevisit = args.Contains("--check-encounter-revisit") || args.Contains("--replay-encounter-revisit");
             var showcaseEncounterRevisit = args.Contains("--replay-encounter-revisit");
@@ -822,6 +834,8 @@ public partial class LayoutView : Node2D
                 throw new ArgumentException("Use --fixture-encounter with --room-actors.");
             var replaySideSword = args.Contains("--replay-room-side-sword");
             var fixtureSword = replaySideSword || checkEncounterContinuous || args.Contains("--fixture-sword");
+            if (fixtureBracelet && fixtureSword)
+                throw new ArgumentException("Choose either the bracelet fixture or the sword fixture.");
             var fixtureKey = args.Contains("--fixture-key");
             if (fixtureKey && !walkLogical)
                 throw new ArgumentException("Use --fixture-key with --play-room.");
@@ -929,12 +943,20 @@ public partial class LayoutView : Node2D
                             openingCheck = EncounterOpeningCapture.Read(capture);
                         }
                         var play = new LogicalRoomWalkPreview { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
+                        var linkSprite = LinkWalkSprite.Read(link, _game);
                         play.Initialize(_game, initial, assets.Admit, GroundWalking.Read(walk, _game),
-                            OverworldEdges.Read(edges, _game), warpCatalog, LinkWalkSprite.Read(link, _game), spawnTile, assets.AdmitSideView,
+                            OverworldEdges.Read(edges, _game), warpCatalog, linkSprite, spawnTile, assets.AdmitSideView,
                             roomSeed, fixtureLanding, fixtureStart: openingCheck is not null ? (openingCheck.InitialPosition, openingCheck.InitialFacing) :
                                 ordinaryTemplePreview ? (new WalkingPosition(0x9680, 0x3880), 1) :
-                                sharedStairFixture ? (pitStart ? new WalkingPosition(0x9880, 0x8280) : new WalkingPosition(0x9600, 0x2800), 1) : null);
+                                sharedStairFixture ? (pitStart ? new WalkingPosition(0x9880, 0x8280) : new WalkingPosition(0x9600, 0x2800), 1) :
+                                sharedBracelet ? (new WalkingPosition(0x7800, 0x4200), 0) : null);
                         assets.BindRoomFlags(play.RoomFlagsAt);
+                        if (fixtureBracelet)
+                        {
+                            using var braceletRules = OpenPack(gameName, "orbk");
+                            using var braceletArt = OpenPack("ages-bracelet-stone", "orbl");
+                            play.EquipFixtureBracelet(linkSprite, BreakableTiles.Read(braceletRules, _game), BraceletArtwork.Read(braceletArt));
+                        }
                         if (sharedStairFixture)
                             play.SeedStairRewardFixture();
                         if (checkSharedReward)

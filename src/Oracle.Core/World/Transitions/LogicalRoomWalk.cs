@@ -537,7 +537,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             ControlsLocked = true;
             return;
         }
-        var swordAvailable = !ControlsLocked && Vitality.Health > 0 && (Restrictions & LinkRestrictions.Sword) == 0;
+        var braceletBlocksWalk = _transition is null && Pit?.ControlsLocked != true && !BeginBraceletAction(buttons, items);
+        var swordAvailable = !ControlsLocked && Vitality.Health > 0 && _bracelet?.OwnsAction != true &&
+            (Restrictions & LinkRestrictions.Sword) == 0;
         var priorSwordPhase = Sword.Phase;
         var started = directSword is bool swordHeld
             ? Sword.Tick(swordHeld, swordAvailable && (Vitality.Knockback == 0 || Sword.Active))
@@ -549,7 +551,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             if (EncounterArchers.Count != 0)
                 _encounterRandom!.Next();
         }
-        var mayMove = (Restrictions & LinkRestrictions.Movement) == 0;
+        var mayMove = (Restrictions & LinkRestrictions.Movement) == 0 && !braceletBlocksWalk;
         if (started || mayMove && directSword is null && !Sword.Active && _transition is null && Vitality.Knockback == 0)
             Facing = LinkWalkPose.FacingFromAngle(Facing, PoseAngle);
         if (_transition is { } active)
@@ -636,6 +638,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             TickFloorBlocks(Position);
             TickKeyDoors(Position, 0xff);
         }
+        _bracelet?.Finish(_tiles, Position, Facing, buttons);
         if (_transition is null && !DoorwayActive)
         {
             TickEnemies(frame, newButtons, requestedAngle);
@@ -799,6 +802,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterEnemies(warpArrivalTile is { } tile ? EnemyRoomArrival.FromWarp(tile) :
             incoming is { } direction ? EnemyRoomArrival.FromScroll(direction) : default);
         EnterEncounter();
+        EnterBraceletRoom();
     }
 
     private bool TryStartTileWarp()

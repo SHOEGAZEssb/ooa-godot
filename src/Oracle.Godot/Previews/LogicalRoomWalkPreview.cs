@@ -464,7 +464,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         var alreadyScrolling = incoming is not null;
         var alive = _walk.Enemies?.Keese?.Actors.Count(actor => actor.Health > 0);
         var count = _walk.Enemies?.EnemyCount;
-        var items = (Input.IsActionPressed(ItemA) ? (_swordShortcutOnA && _walk.Npcs.Count == 0 ? ItemButtons.B : ItemButtons.A) : ItemButtons.None)
+        var oldBracelet = _walk.BraceletStage;
+        var items = (Input.IsActionPressed(ItemA) ? ((_swordShortcutOnA || _braceletArt is not null) && _walk.Npcs.Count == 0 ? ItemButtons.B : ItemButtons.A) : ItemButtons.None)
             | (Input.IsActionPressed(ItemB) ? ItemButtons.B : ItemButtons.None);
         var textClosed = false;
         if (_activeItemText is { } box)
@@ -492,6 +493,8 @@ public partial class LogicalRoomWalkPreview : Node2D
                 _replaySideSword && _walk.Frame + 1 == SideContactReplay.SwordTick ? ItemButtons.B : ItemButtons.None);
         _walk.Tick(buttons, items, textClosed);
         AdmitEncounterText();
+        if (oldBracelet != _walk.BraceletStage)
+            GD.Print($"LOGICAL_ROOM_BRACELET_STAGE {_walk.Room.Address} stage={_walk.BraceletStage}");
         if (_replayPartOverlap && _walk.Enemies?.Arrows.FirstOrDefault() is { } flyingArrow &&
             _walk.GroundDrops.FirstOrDefault(drop => drop.Visible) is { } activeDrop)
         {
@@ -820,10 +823,21 @@ public partial class LogicalRoomWalkPreview : Node2D
                 : _link[_pose.Direction, _pose.Frame];
         var (x, y) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
         var position = new Vector2(x, _walk.LeavingSideView && y >= 0xf0 ? y - 256 : y);
-        if (!_walk.InSideView && _walk.Pit is { Phase: PitPhase.Falling } falling)
+        var braceletPose = _braceletArt?.PoseFor(_walk);
+        if (braceletPose is not null)
+            DrawClipped(braceletPose, sourceOrigin + position - camera - Vector2.One * BraceletArtwork.Anchor);
+        else if (!_walk.InSideView && _walk.Pit is { Phase: PitPhase.Falling } falling)
             DrawClipped(_pitPoses[falling.FallFrame], sourceOrigin + position - camera - sprite.GetSize() / 2);
         else if (_walk.InSideView || _walk.Pit?.Phase != PitPhase.Hidden)
             DrawClipped(sprite, sourceOrigin + position - camera - sprite.GetSize() / 2);
+        if (_walk.ThrownStone is { } stone && _braceletArt is { } thrownArt)
+        {
+            var point = new Vector2(stone.Position.X >> 8, (stone.Position.Y >> 8) + (stone.Z >> 8));
+            DrawClipped(thrownArt.Stone, sourceOrigin + point - camera - Vector2.One * BraceletArtwork.Anchor);
+        }
+        if (_walk.StoneDebris is { } impact && _braceletArt is { } debrisArt)
+            DrawClipped(debrisArt.Debris[_walk.StoneDebrisFrame], sourceOrigin + new Vector2(impact.X, impact.Y) -
+                camera - Vector2.One * BraceletArtwork.Anchor);
         DrawNpcs(behindLink: false);
         DrawEncounterObserver(behindLink: false);
         DrawGels(aboveLink: true);
@@ -868,6 +882,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.Npcs.Count > 0 ? "Arrow keys / D-pad • Z: talk"
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"
+            : _braceletArt is not null ? "Z: grab or throw • Pull back to lift"
             : _swordShortcutOnA ? $"Arrow keys / D-pad • Z: sword • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
             : _walk.SideViewReward?.Text.IsOpen == true ? $"Z / X: continue • Rupees: {_walk.Rupees}"

@@ -14,9 +14,7 @@ public readonly record struct LiftableStonePlacement(byte Tile, byte Metatile, b
 /// <summary>Native Ages Power Bracelet lift, carry and throw for a stone in a large, dry top-down room.</summary>
 public sealed class BraceletLift
 {
-    private const int PullDuration = 11;
-    private const int LiftDuration = 13;
-    public const int ThrowFrames = 9;
+    public const int ThrowFrames = BraceletAction.ThrowFrames;
 
     private readonly byte _roomIndex;
     private readonly LiftableStonePlacement _stone;
@@ -25,20 +23,17 @@ public sealed class BraceletLift
     private readonly ReadOnlyMemory<byte> _metatiles;
     private readonly LinkWalkPose _walkPose;
     private StoneFlight? _flight;
-    private bool _aHeld;
-    private bool _activate;
-    private int _pullTicks;
-    private int _liftTicks;
+    private readonly BraceletAction _action = new();
 
     public WalkingPosition Position { get; private set; }
     public RoomCamera Camera { get; private set; }
-    public BraceletStage Stage { get; private set; }
+    public BraceletStage Stage => _action.Stage;
     public byte Angle { get; private set; } = 0xff;
     public byte AdjacentWalls { get; private set; }
     public int Facing { get; private set; }
     public int WalkFrame => _walkPose.Frame;
     public bool Pushing => _walkPose.Pushing;
-    public int? ThrowFrame { get; private set; }
+    public int? ThrowFrame => _action.ThrowFrame;
     public StoneFlightFrame? Flight => _flight?.Airborne;
     public (byte X, byte Y)? Debris => _flight?.Debris;
     public int DebrisFrame => _flight?.DebrisAge ?? 0;
@@ -47,20 +42,8 @@ public sealed class BraceletLift
     public bool StoneRemoved => StoneCollision == 0;
     public byte CurrentTile => _collision.MetatileOr(_stone.Tile, _stone.Metatile);
     public byte StoneCollision => _collision.Collisions[_stone.Tile];
-    public int LiftPose => Stage switch
-    {
-        BraceletStage.Grabbing => _pullTicks == 0 ? 0 : _pullTicks + 2,
-        BraceletStage.Lifting => 13 + _liftTicks,
-        _ => throw new InvalidOperationException("No lifting pose outside the lift sequence."),
-    };
-
-    // The source object's signed Z position before it reaches carry height.
-    public sbyte StoneHeight => Stage switch
-    {
-        BraceletStage.Lifting => _liftTicks < 7 ? (sbyte)-8 : _liftTicks < 11 ? (sbyte)-6 : (sbyte)-13,
-        BraceletStage.Carrying => ((Facing & 1) != 0 && (WalkFrame & 1) == 0) ? (sbyte)-14 : (sbyte)-13,
-        _ => 0,
-    };
+    public int LiftPose => _action.LiftPose;
+    public sbyte StoneHeight => _action.StoneHeight(Facing, WalkFrame);
 
     public BraceletLift(GroundWalking walking, RoomCollision room, LinkWalkSprite link,
         ReadOnlyMemory<byte> metatiles, byte roomIndex, WalkingPosition start, LiftableStonePlacement stone)
@@ -81,64 +64,21 @@ public sealed class BraceletLift
     /// <summary>Advance the button edge, native pull and hoist clocks, then ground movement.</summary>
     public void Tick(DPad buttons, bool aHeld)
     {
-        var activate = _activate;
-        var pressed = aHeld && !_aHeld;
-        _activate = pressed && Stage == BraceletStage.Free && ThrowFrame is null;
-        _aHeld = aHeld;
-
         Angle = _walking.AngleFor(buttons);
         AdjacentWalls = _walking.ScanWalls(Position, _collision.Collisions);
-        switch (Stage)
+        var carryHeight = StoneHeight;
+        var next = _action.Advance(aHeld, (buttons & DPad.Down) != 0,
+            Stage == BraceletStage.Grabbing && CanGrabStone());
+        if ((next & BraceletStep.Walk) != 0)
+            Walk();
+        if ((next & BraceletStep.TryGrab) != 0 && CanGrabStone())
+            _action.GrabAfterWalk();
+        if (next == BraceletStep.Lift)
+            _collision.Replace(_stone.Tile, _stone.Replacement, 0);
+        else if (next == BraceletStep.Throw)
         {
-            case BraceletStage.Free:
-                if (ThrowFrame is { } throwing)
-                {
-                    if (throwing + 1 < ThrowFrames)
-                    {
-                        ThrowFrame = throwing + 1;
-                        break;
-                    }
-                    ThrowFrame = null;
-                }
-                Walk();
-                if (activate && aHeld && CanGrabStone())
-                    Stage = BraceletStage.Grabbing;
-                break;
-            case BraceletStage.Grabbing:
-                if (!aHeld || !CanGrabStone())
-                {
-                    _pullTicks = 0;
-                    Stage = BraceletStage.Free;
-                    Walk();
-                }
-                else if ((buttons & DPad.Down) == 0)
-                    _pullTicks = 0;
-                else if (++_pullTicks == PullDuration)
-                {
-                    _collision.Replace(_stone.Tile, _stone.Replacement, 0);
-                    _liftTicks = 0;
-                    Stage = BraceletStage.Lifting;
-                }
-                break;
-            case BraceletStage.Lifting:
-                if (++_liftTicks == LiftDuration)
-                {
-                    Stage = BraceletStage.Carrying;
-                    Walk();
-                }
-                break;
-            case BraceletStage.Carrying:
-                if (pressed)
-                {
-                    var carryZ = StoneHeight;
-                    Facing = LinkWalkPose.FacingFromAngle(Facing, Angle);
-                    _flight = new StoneFlight(Position, carryZ, Facing, moving: (Angle & 0x80) == 0);
-                    Stage = BraceletStage.Free;
-                    ThrowFrame = 0;
-                }
-                else
-                    Walk();
-                break;
+            Facing = LinkWalkPose.FacingFromAngle(Facing, Angle);
+            _flight = new StoneFlight(Position, carryHeight, Facing, moving: (Angle & 0x80) == 0);
         }
 
         _walkPose.Tick(Angle, scrolling: false, buttons, AdjacentWalls);
