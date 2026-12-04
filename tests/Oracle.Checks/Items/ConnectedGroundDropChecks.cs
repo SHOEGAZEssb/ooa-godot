@@ -51,7 +51,7 @@ internal static class ConnectedGroundDropChecks
         if (walk.Enemies is not { EnemyCount: 0 } enemies || enemies.TileDropProducers.Count != producers ||
             enemies.TileDropProducers.Any(producer => producer.Kind != 1))
             throw new InvalidDataException($"{game} native uncounted heart producer admission differs.");
-        walk.EnableGroundHeartDrops();
+        walk.EnableGroundItemDrop(1);
         walk.Vitality.QueueHit(new(0xf0, 0, 0, 0, EnemyContact.Body));
 
         using var trace = new MemoryStream();
@@ -89,7 +89,7 @@ internal static class ConnectedGroundDropChecks
             walk.Tick(facing == 0 ? DPad.Up : DPad.Right);
         if (walk.Vitality.Health != 8 || walk.GroundDrops.Any())
             throw new InvalidDataException("Walking toward the native dropped heart did not restore its original health amount.");
-        var pixels = GroundHeartArtwork.Read(art, game);
+        var pixels = GroundDropArtwork.Read(art, game, kind: 1);
         if (Convert.ToHexString(SHA256.HashData(pixels)) != "BD7C5E191C1E38C57A65A5E6582FFFDDE32AEE1FECEA3E27E526DFDA41FEA0EA")
             throw new InvalidDataException("Native heart pixels differ.");
 

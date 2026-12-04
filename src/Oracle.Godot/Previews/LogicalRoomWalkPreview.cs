@@ -44,7 +44,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private Texture2D[,]? _swordPoses;
     private Texture2D[,]? _smokePoses;
     private Texture2D[]? _grassDebris, _seasonalGrassDebris;
-    private Texture2D? _groundHeart;
+    private readonly Dictionary<byte, Texture2D> _itemDrops = [];
     private static readonly StringName ItemA = "logical_item_a";
     private static readonly StringName ItemB = "logical_item_b";
 
@@ -278,12 +278,12 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     internal void EnableTerrainDropRules(ItemDropRules rules) => _walk.EnableTerrainDropRules(rules, _roomRandom);
 
-    internal void EnableGroundHeartDrops(byte[] pixels)
+    internal void EnableGroundItemDrop(byte kind, byte[] pixels)
     {
-        using var image = Image.CreateFromData(GroundHeartArtwork.Size, GroundHeartArtwork.Size,
+        using var image = Image.CreateFromData(GroundDropArtwork.Size, GroundDropArtwork.Size,
             false, Image.Format.Rgba8, pixels);
-        _groundHeart = ImageTexture.CreateFromImage(image);
-        _walk.EnableGroundHeartDrops();
+        _itemDrops.Add(kind, ImageTexture.CreateFromImage(image));
+        _walk.EnableGroundItemDrop(kind);
     }
 
     internal void EnableGrassDebris(GrassDebrisArtwork artwork, bool seasonal)
@@ -613,12 +613,12 @@ public partial class LogicalRoomWalkPreview : Node2D
                     DrawClipped(texture, sourceOrigin + point - camera - texture.GetSize() / 2);
                 }
 
-        if (_walk.Scrolling is null && _groundHeart is { } heart)
+        if (_walk.Scrolling is null)
             foreach (var drop in _walk.GroundDrops)
-                if (drop.Visible)
+                if (drop.Visible && _itemDrops.TryGetValue(drop.Kind, out var item))
                 {
                     var point = new Vector2(drop.Position.X >> 8, (drop.Position.Y >> 8) + (drop.Z >> 8));
-                    DrawClipped(heart, sourceOrigin + point - camera - heart.GetSize() / 2);
+                    DrawClipped(item, sourceOrigin + point - camera - item.GetSize() / 2);
                 }
 
         DrawGels(aboveLink: false);

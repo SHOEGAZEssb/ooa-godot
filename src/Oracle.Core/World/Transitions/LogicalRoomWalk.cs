@@ -51,7 +51,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private Func<LogicalRoomGround, SwordTerrainCuts?>? _terrainCuts;
     private Action<byte, WalkingPosition>? _rollTerrainDrop;
     private readonly RoomGroundDrops _groundDrops = new();
-    private bool _allowGroundHearts;
+    private int _allowedGroundDrops;
     private RoomTileState _tiles = new(initial.Collision);
     private Func<LogicalRoomGround, FloorBlockAdmission?>? _admitFloorBlocks;
     private FloorBlockSet? _floorBlocks;
@@ -323,8 +323,13 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     /// <summary>Resolve ordinary sword terrain rules from the currently admitted outdoor room.</summary>
     public void EnableSwordTerrain(Func<LogicalRoomGround, SwordTerrainCuts?> factory) => _terrainCuts = factory;
 
-    /// <summary>Allow native heart producers to allocate an ordinary item part on dry outdoor ground.</summary>
-    public void EnableGroundHeartDrops() => _allowGroundHearts = true;
+    /// <summary>Allow this verified native item kind to use a stationary part on dry outdoor ground.</summary>
+    public void EnableGroundItemDrop(byte kind)
+    {
+        if (!GroundItemDrop.Supports(kind))
+            throw new ArgumentOutOfRangeException(nameof(kind));
+        _allowedGroundDrops |= 1 << kind;
+    }
 
     /// <summary>Use the shared room RNG and native item selector for ordinary terrain cuts.</summary>
     public void EnableTerrainDropRules(ItemDropRules rules, OracleRandom random)
@@ -333,8 +338,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         {
             // Basic drops are eligible; inventory- and region-specific items are not connected here.
             var result = rules.RollTerrain(selector, random, item => item is <= 3 or 0x0f);
-            if (result == GroundItemDrop.Heart)
-                TryAllocateGroundDrop(new(result.Value, position));
+            if (result is { } kind)
+                TryAllocateGroundDrop(new(kind, position));
         };
     }
 
@@ -540,7 +545,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             if (Room.Outdoors && Sword.Active && Sword.Phase == SwordTerrainCuts.StrikePhase &&
                 priorSwordPhase != Sword.Phase && Vitality.Knockback == 0 && Pit?.ControlsLocked != true)
                 _terrainCuts?.Invoke(Room)?.TryCut(_tiles, Position, Facing,
-                    _allowGroundHearts && (warps.Game == Game.Ages || Room.Address.Group == 0) ? _rollTerrainDrop : null);
+                    _allowedGroundDrops != 0 && (warps.Game == Game.Ages || Room.Address.Group == 0) ? _rollTerrainDrop : null);
             if (RoomTreasure is { } treasure && Pit?.ControlsLocked != true && Vitality.Knockback == 0)
             {
                 treasure.Tick(Position);
@@ -691,7 +696,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     {
         // Other native parts and hazard surfaces are not part of this stationary drop slice.
         var cell = ((source.Position.Y >> 8) & 0xf0) | (source.Position.X >> 12);
-        return (uint)cell < _tiles.Collisions.Length && _tiles.Collisions[cell] == 0 &&
+        return (1 << source.Kind & _allowedGroundDrops) != 0 &&
+            (uint)cell < _tiles.Collisions.Length && _tiles.Collisions[cell] == 0 &&
             Room.Terrain.Types[cell] == 0 && _groundDrops.TryAllocate(source);
     }
 
@@ -711,11 +717,11 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             lateTrigger.Tick(Enemies?.EnemyCount);
         if (Enemies?.Darknuts.Count > 0)
             UpdateWeapon();
-        if (_allowGroundHearts && Room.Outdoors)
+        if (_allowedGroundDrops != 0 && Room.Outdoors)
         {
             Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle, dropAvailable: _ => true,
                 allocateDrop: TryAllocateGroundDrop);
-            _groundDrops.Tick(frame + 1, Position, Vitality);
+            _groundDrops.Tick(frame + 1, Position, Vitality, _wallet);
         }
         else
             Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle);

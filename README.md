@@ -292,6 +292,10 @@ for season in spring summer autumn winter; do
 done
 python3 tools/capture_link_swing.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --game ages --heart-art
 python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --heart-art
+for rupee in one five; do
+    python3 tools/capture_link_swing.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --game ages --rupee-art "$rupee"
+    python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --rupee-art "$rupee"
+done
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0063 --play-room --room-actors --fixture-sword --spawn-tile=47
 godot --path src/Oracle.Godot -- --game=seasons --season=autumn --logical-room=001d --play-room --room-actors --fixture-sword --spawn-tile=56
 # Fixed seed for the native random-heart hit. Face right and press X.

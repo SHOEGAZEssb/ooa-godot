@@ -20,7 +20,7 @@ PUFF_SIZE = 32
 PUFF_ANCHOR = 16
 
 
-def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, defeat=False, game="seasons", tile_break=False, cut_debris=False, season=0, cut_heart=False, random_heart_seed=None):
+def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, defeat=False, game="seasons", tile_break=False, cut_debris=False, season=0, cut_heart=False, terrain_seed=None, terrain_loot_kind=1):
     labels = {}
     for line in symbols.splitlines():
         fields = line.split()
@@ -57,7 +57,7 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
         if boot:
             def start(_):
                 if tile_break:
-                    room = 0x06 if random_heart_seed is not None else (0x63 if game == "ages" else 0x1d)
+                    room = (0x06 if game == "ages" else 0x68) if terrain_seed is not None else (0x63 if game == "ages" else 0x1d)
                     write("wActiveRoom", room)
                     write("wRoomStateModifier", season)
                     write("wLoadedTilesetLayout", 0xff)
@@ -119,8 +119,8 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
             memory[1, labels["w1Link." + field][1]] = value
         if tile_break:
             start, target, original = (0x47, 0x37, 0xc8) if game == "ages" else (0x56, 0x57, 0xe5)
-            if random_heart_seed is not None:
-                start, target, original = 0x22, 0x23, 0xc5
+            if terrain_seed is not None:
+                start, target, original = (0x22, 0x23, 0xc5) if game == "ages" else (0x53, 0x54, 0xc4)
             memory[1, LINK + 11] = (start & 0xf0) | 8
             memory[1, LINK + 13] = ((start & 15) << 4) | 8
             tile_at = labels["wRoomLayout"][1] + target
@@ -157,10 +157,12 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
         if cut_debris and render:
             run(("loadCommonGraphics", 0), ("updateGrassAnimationModifier", 0))
             print(f"Native grass palette modifier: {read('wGrassAnimationModifier'):02x}")
-        if random_heart_seed is not None:
+        if terrain_seed is not None:
             run(("loadCommonGraphics", 0))
             write("wLinkHealth", 4)
             write("wc608", 0xff)
+            write("wNumRupees", 0)
+            memory[labels["wNumRupees"][1] + 1] = 0
         if cut_heart:
             if game == "ages":
                 # Ordinary Ages room admission enables enemy pointer loading.
@@ -186,7 +188,7 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
         for tick, buttons in enumerate(inputs):
             if defeat:
                 write("wFrameCounter", tick)
-            if cut_heart or random_heart_seed is not None:
+            if cut_heart or terrain_seed is not None:
                 write("wFrameCounter", (tick + 1) & 255)
                 if tick == 34:
                     memory[1, LINK + 11] = (target & 0xf0) | 8
@@ -205,17 +207,17 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
             else:
                 if cut_heart:
                     interactions = (("updateEnemies", 0), ("updateInteractions", 0), ("updateParts", 0))
-                elif random_heart_seed is not None:
+                elif terrain_seed is not None:
                     interactions = (("updateInteractions", 0), ("updateParts", 0))
                 else:
                     interactions = (("updateInteractions", 0),) if cut_debris else ()
                 sword_update = (("updateSpecialObjects", 0), ("updateItems", 0), *interactions,
                                 ("loadLinkAndCompanionAnimationFrame", 0))
-                if random_heart_seed is not None and tick == 6:
+                if terrain_seed is not None and tick == 6:
                     run(*sword_update)
                     # Isolate the cut's RNG from unrelated room objects.
-                    write("hRng1", random_heart_seed & 255)
-                    write("hRng2", random_heart_seed >> 8)
+                    write("hRng1", terrain_seed & 255)
+                    write("hRng2", terrain_seed >> 8)
                     run(("updateItemsPost", 0))
                 else:
                     run(*sword_update, ("updateItemsPost", 0))
@@ -226,7 +228,7 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
             trace.extend(link[0x0a:0x0e] + bytes((link[8], phase, p[0x20] if active else 0,
                                                 int(bool(read("wLinkImmobilized"))))))
             blade = bytes(memory[1, weapon:weapon + 64])
-            if cut_heart or random_heart_seed is not None:
+            if cut_heart or terrain_seed is not None:
                 parts = []
                 for address in range(0xd0c0, 0xe000, 0x100):
                     data = bytes(memory[1, address + offset] for offset in range(0x40))
@@ -236,8 +238,9 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
                     f"{address:04x} " + bytes(data[i] for i in
                         (0, 1, 2, 4, 6, 11, 13, 14, 15, 20, 21, 0x1a, 0x24)).hex()
                     for address, data in parts)
-                rng = f"{read('hRng2'):02x}{read('hRng1'):02x} " if random_heart_seed is not None else ""
-                print(f"{tick + 1:02d} {memory[tile_at]:02x} {read('wLinkHealth'):02x} {rng}{details}")
+                rng = f"{read('hRng2'):02x}{read('hRng1'):02x} " if terrain_seed is not None else ""
+                wallet = f"{read('wNumRupees'):02x} " if terrain_loot_kind != 1 else ""
+                print(f"{tick + 1:02d} {memory[tile_at]:02x} {read('wLinkHealth'):02x} {rng}{wallet}{details}")
                 if render and parts and tick == 7:
                     (_, heart), = parts
                     visible = [labels[name][1] for name in ("w1Link.visible", "w1WeaponItem.visible")]
@@ -305,7 +308,7 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
                       f"{link[0x2c]:02x}{link[0x2d]:02x}", "BODY", slot[0x0a:0x0e].hex(),
                       f"{slot[0x25]:02x}{slot[0x29]:02x}{slot[0x2a]:02x}{slot[0x2b]:02x}{slot[0x2c]:02x}{slot[0x2d]:02x}",
                       "WEAPON", blade[0x0a:0x0e].hex(), f"{blade[0x24]:02x}{blade[0x26]:02x}{blade[0x27]:02x}{blade[0x28]:02x}{blade[0x2a]:02x}{blade[0x2c]:02x}{blade[0x2d]:02x}")
-            if render and not (cut_debris or cut_heart) and active and not defeat:
+            if render and not (cut_debris or cut_heart) and terrain_seed is None and active and not defeat:
                 if phase == len(poses):
                     hitbox = bytes(((blade[0x0b] - link[0x0b]) & 255, (blade[0x0d] - link[0x0d]) & 255,
                                     blade[0x26], blade[0x27], blade[0x28]))
@@ -342,6 +345,9 @@ def main():
     parser.add_argument("--cut-heart", action="store_true", help="trace the original outdoor cut-to-heart path")
     parser.add_argument("--heart-art", action="store_true", help="capture the native heart part")
     parser.add_argument("--random-heart", choices=("hit", "miss"), help="trace an original random terrain roll in Ages")
+    parser.add_argument("--random-rupee", choices=("one", "five"), help="trace native random rupee terrain pickups")
+    parser.add_argument("--rupee-art", choices=("one", "five"), help="capture native random drop rupee art")
+
     parser.add_argument("--cut-debris", action="store_true", help="trace the original cut grass interaction")
     parser.add_argument("--debris-art", action="store_true", help="capture the native debris poses")
     seasons = ("spring", "summer", "autumn", "winter")
@@ -361,11 +367,26 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / f"{args.game}.gbc"
         rom.write_bytes(data)
+        if args.random_rupee or args.rupee_art:
+            variant = args.random_rupee or args.rupee_art
+            kind, seed = (2, 0x0100) if variant == "one" else (3, 0x0163)
+            poses, _ = capture(rom, symbols, 1, [1] + [0] * 44, game=args.game, tile_break=True,
+                               terrain_seed=seed, terrain_loot_kind=kind, render=bool(args.rupee_art))
+            if args.rupee_art:
+                pixels, = poses
+                target = args.output / f"{args.game}-ground-rupee-{variant}.orip"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                temporary = target.with_suffix(".tmp")
+                game_id = 1 if args.game == "ages" else 2
+                temporary.write_bytes(b"ORIP\x01" + bytes((game_id, kind)) + pixels)
+                temporary.replace(target)
+                print(f"Native {variant}-rupee part: {sha256(pixels).hexdigest()}")
+            return
         if args.random_heart:
             if args.game != "ages":
                 parser.error("--random-heart uses the Ages native grass fixture.")
             seed = 0x011a if args.random_heart == "hit" else 0x715a
-            capture(rom, symbols, 1, [1] + [0] * 44, game="ages", tile_break=True, random_heart_seed=seed)
+            capture(rom, symbols, 1, [1] + [0] * 44, game="ages", tile_break=True, terrain_seed=seed)
             return
         if args.cut_heart or args.heart_art:
             poses, _ = capture(rom, symbols, int(args.game == "seasons"), [1] + [0] * 44, game=args.game,

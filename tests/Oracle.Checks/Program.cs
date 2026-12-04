@@ -145,7 +145,7 @@ if (flags.Contains("--chest-catalog"))
 if (flags.Contains("--room-objects"))
 {
     checks.Add(("Native drop tables match both original RNG streams", () => ItemDropRulesChecks.Verify(args[0])));
-    checks.Add(("Native grass cuts roll a heart or no drop at the original update", () => RandomTerrainDropChecks.Verify(args[0])));
+    checks.Add(("Native grass cuts roll hearts, Rupees, and misses at the original update", () => RandomTerrainDropChecks.Verify(args[0])));
     checks.Add(("Stationary heart parts match native bounce, pickup and expiry", GroundItemDropChecks.Verify));
     checks.Add(("Ages and Seasons share imported cut-to-heart pickups", () => ConnectedGroundDropChecks.Verify(args[0])));
     checks.Add(("All logical room object lists import with native state and pointer filtering", () => RoomObjectChecks.Verify(args[0])));

@@ -607,9 +607,10 @@ probability masks, item sets, and the Seasons Subrosia remap. A native
 matrix checks the selected item and final RNG state for 73,216 rolls
 across both games. Ages `$0006` exercises both a successful random heart
 and a miss. The random heart allocates on the strike update and begins
-bouncing on the next part update. Other item outcomes are not rendered
-or granted by this slice, and enemy death drops are not wired into
-this allocator.
+bouncing on the next part update. One- and five-Rupee outcomes
+use the same item-part motion and the room session's wallet, with original
+sprites and native payout traces in Ages `$0006` and Seasons `$0068`.
+Other kinds and enemy death drops are not wired into this allocator.
 
 ## Darknut in southern Temple Remains
 

@@ -5,6 +5,10 @@ public sealed class GroundItemDrop(byte kind, WalkingPosition position, byte slo
 {
     internal const byte Heart = 1;
     internal const byte HeartRefill = 4;
+    internal const byte OneRupee = 2;
+    internal const byte FiveRupees = 3;
+
+    internal static bool Supports(byte kind) => kind is Heart or OneRupee or FiveRupees;
 
     public byte Kind { get; } = kind;
     public WalkingPosition Position { get; } = position;

@@ -867,9 +867,12 @@ public partial class LayoutView : Node2D
                             using var gelArt = _game == Game.Ages ? TryOpenPack("ages-gels", "orge") : null;
                             var (poses, body) = _game == Game.Ages
                                 ? AgesActors(KeeseArtwork.Read(keese)) : SeasonsActors(FixedKeeseCapture.Read(keese));
-                            using var groundHeart = TryOpenPack($"{gameName}-ground-heart", "orip");
-                            if (groundHeart is not null)
-                                play.EnableGroundHeartDrops(GroundHeartArtwork.Read(groundHeart, _game));
+                            foreach (var (kind, artName) in new (byte, string)[] { (1, "heart"), (2, "rupee-one"), (3, "rupee-five") })
+                            {
+                                using var dropArt = TryOpenPack($"{gameName}-ground-{artName}", "orip");
+                                if (dropArt is not null)
+                                    play.EnableGroundItemDrop(kind, GroundDropArtwork.Read(dropArt, _game, kind));
+                            }
                             using var enemyDoors = TryOpenPack(gameName, "ores");
                             if (enemyDoors is not null)
                                 play.EnableDungeonDoors(entries, DungeonShutterRules.Read(enemyDoors), roomObjects, mode);

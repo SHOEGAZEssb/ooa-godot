@@ -9,7 +9,7 @@ internal sealed class RoomGroundDrops
 
     internal bool TryAllocate(TileProducedDrop source)
     {
-        if (source.Kind != GroundItemDrop.Heart)
+        if (!GroundItemDrop.Supports(source.Kind))
             return false;
         var slot = Array.IndexOf(_slots, null);
         if (slot < 0)
@@ -18,14 +18,19 @@ internal sealed class RoomGroundDrops
         return true;
     }
 
-    internal void Tick(int frame, WalkingPosition link, LinkVitality vitality)
+    internal void Tick(int frame, WalkingPosition link, LinkVitality vitality, RupeeWallet wallet)
     {
         for (var index = 0; index < _slots.Length; index++)
         {
             if (_slots[index] is not { } drop)
                 continue;
             if (drop.Tick(frame, link))
-                vitality.Heal(GroundItemDrop.HeartRefill);
+                switch (drop.Kind)
+                {
+                    case GroundItemDrop.Heart: vitality.Heal(GroundItemDrop.HeartRefill); break;
+                    case GroundItemDrop.OneRupee: wallet.Credit(1); break;
+                    case GroundItemDrop.FiveRupees: wallet.Credit(5); break;
+                }
             if (drop.Removed)
                 _slots[index] = null;
         }
