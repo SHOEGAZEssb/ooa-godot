@@ -395,6 +395,27 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0461 --play-room 
 Face up and press X. The fixture supplies the Satchel and two Ember
 Seeds; it does not grant them through the story.
 
+### Test ordinary Oracle bomb-item drops
+
+Both games use the same inventory-item controller for lifting, stationary
+release, bounce, fuse and burst. The importer supplies the native tile
+sweep, and the room's existing break rules supply each replacement. The
+two native traces include a successful bush replacement and the whole
+151-update item lifecycle, with Link damage isolated from this check.
+
+```sh
+python3 tools/verify_oracle_bomb.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_oracle_bomb.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --oracle-bomb
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0006 --play-room --spawn-tile=52 --fixture-bomb
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0024 --play-room --spawn-tile=61 --fixture-bomb
+```
+
+Face north. Press X to bring out an item, then press X again while standing
+still to drop it next to the bush. The fixture supplies the equipment and
+three items. Directional throws, damage, hazards and scripted cracked
+passages are not part of this check.
+
 ### Test ordinary outdoor digging
 
 Both games use the same shovel action. The ROM supplies the directional

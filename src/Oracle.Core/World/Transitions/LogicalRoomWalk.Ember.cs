@@ -46,7 +46,7 @@ public sealed partial class LogicalRoomWalk
             return;
         }
 
-        if (_emberRules is not { } rules || _emberMotion is not { } motion || EmberSeeds == 0 || RangedSeed is not null || _rangedStance.OwnsMovement || ShovelFrame is not null ||
+        if (_emberRules is not { } rules || _emberMotion is not { } motion || EmberSeeds == 0 || RangedSeed is not null || _rangedStance.OwnsMovement || ShovelFrame is not null || BombOwnsAction ||
             !Inventory.IsHeld(InventoryItem.SeedSatchel, pressed) || ControlsLocked || Sword.Active ||
             Vitality.Knockback != 0 || Vitality.Health == 0 || Pit?.ControlsLocked == true ||
             _bracelet?.OwnsAction == true || Room.Outdoors ||

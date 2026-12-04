@@ -856,6 +856,9 @@ public partial class LayoutView : Node2D
             }
             if (fixtureEmber && !walkLogical)
                 throw new ArgumentException("Use --fixture-ember with --play-room.");
+            var fixtureBomb = args.Contains("--fixture-bomb");
+            if (fixtureBomb && !walkLogical)
+                throw new ArgumentException("Use --fixture-bomb with --play-room.");
             var fixtureShovel = args.Contains("--fixture-shovel");
             if (fixtureShovel && !walkLogical)
                 throw new ArgumentException("Use --fixture-shovel with --play-room.");
@@ -873,7 +876,7 @@ public partial class LayoutView : Node2D
                 throw new ArgumentException("Use --fixture-encounter with --room-actors.");
             var replaySideSword = args.Contains("--replay-room-side-sword");
             var fixtureSword = replaySideSword || checkEncounterContinuous || args.Contains("--fixture-sword");
-            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel }.Count(enabled => enabled) > 1)
+            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb }.Count(enabled => enabled) > 1)
                 throw new ArgumentException("Choose only one equipment fixture.");
             var fixtureKey = args.Contains("--fixture-key");
             var fixtureBossKey = args.Contains("--fixture-boss-key");
@@ -1032,6 +1035,17 @@ public partial class LayoutView : Node2D
                                 shovelArt is null ? null : ShovelArtwork.Read(shovelArt, _game));
                             if (fixtureShovel)
                                 play.EquipFixtureShovel();
+                        }
+                        using var bombRules = TryOpenPack(gameName, "orbu");
+                        using var bombArt = TryOpenPack($"{gameName}-oracle-bomb", "orbv");
+                        if (fixtureBomb && (bombRules is null || tileRules is null || bombArt is null))
+                            throw new InvalidDataException("Generate native bomb rules and artwork to use this fixture.");
+                        if (bombRules is not null && tileRules is not null)
+                        {
+                            play.EnableImportedBombs(OracleBombRules.Read(bombRules, _game), tileRules,
+                                bombArt is null ? null : OracleBombArtwork.Read(bombArt, _game));
+                            if (fixtureBomb)
+                                play.EquipFixtureBombs();
                         }
                         if (sharedStairFixture)
                             play.SeedStairRewardFixture();

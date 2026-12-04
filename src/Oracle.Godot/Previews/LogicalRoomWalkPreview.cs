@@ -538,6 +538,9 @@ public partial class LogicalRoomWalkPreview : Node2D
         var count = _walk.Enemies?.EnemyCount;
         var oldBracelet = _walk.BraceletStage;
         var wasDigging = _walk.ShovelDirt is not null;
+        var oldBombStage = _walk.Bomb?.Stage;
+        var heldBomb = _walk.Bomb?.Held == true;
+        var beforeBombTiles = _walk.ChangedTiles.Count;
         var hadBraceletDebris = _walk.StoneDebris is not null;
         var items = (Input.IsActionPressed(ItemA) ? ((_swordShortcutOnA || BraceletEquipped) && _walk.Npcs.Count == 0 ? ItemButtons.B : ItemButtons.A) : ItemButtons.None)
             | (Input.IsActionPressed(ItemB) ? ItemButtons.B : ItemButtons.None);
@@ -593,6 +596,14 @@ public partial class LogicalRoomWalkPreview : Node2D
         else if (titleWasOpen && _walk.DungeonTitleBox is null)
             GD.Print($"LOGICAL_ROOM_DUNGEON_TITLE_CLOSED {_walk.Room.Address}");
         TickRoomSprite();
+        if (!heldBomb && _walk.Bomb?.Held == true)
+            GD.Print($"LOGICAL_ROOM_BOMB_HELD {_game} {room} stock={_walk.BombStock}");
+        if (heldBomb && _walk.Bomb is { Held: false, Stage: OracleBombStage.Airborne })
+            GD.Print($"LOGICAL_ROOM_BOMB_DROPPED {_game} {room}");
+        if (oldBombStage != OracleBombStage.Burst && _walk.Bomb?.Stage == OracleBombStage.Burst)
+            GD.Print($"LOGICAL_ROOM_BOMB_BURST {_game} {room}");
+        if (_walk.Room.Address == room && _walk.Bomb?.Stage == OracleBombStage.Burst && _walk.ChangedTiles.Count > beforeBombTiles)
+            GD.Print($"LOGICAL_ROOM_BOMB_TERRAIN {_game} {room} count={_walk.ChangedTiles.Count}");
         if (!wasDigging && _walk.ShovelDirt is { } dig)
             GD.Print($"LOGICAL_ROOM_SHOVEL_DIG {_game} {_walk.Room.Address} tile={(dig.Y & 0xf0) | dig.X >> 4:x2}");
         if (oldBracelet != _walk.BraceletStage)
@@ -911,6 +922,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawMoldorms();
         DrawEmber(sourceOrigin - camera, DrawClipped);
         DrawShovelDirt(sourceOrigin - camera, DrawClipped);
+        DrawBomb(sourceOrigin - camera, DrawClipped, held: false);
         if (_walk.Scrolling is null && _spinnerPoses.Length != 0)
             foreach (var spinner in _walk.DungeonSpinners)
             {
@@ -957,6 +969,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         else if (_walk.InSideView || _walk.Pit?.Phase != PitPhase.Hidden)
             DrawClipped(sprite, sourceOrigin + position - camera - sprite.GetSize() / 2);
         DrawBraceletObjects(sourceOrigin - camera, position, toolPose is not null, DrawClipped);
+        DrawBomb(sourceOrigin - camera, DrawClipped, held: true);
         DrawNpcs(behindLink: false);
         DrawEncounterObserver(behindLink: false);
         DrawGels(aboveLink: true);
@@ -1008,6 +1021,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"
             : BraceletEquipped ? "Z: grab or throw • Pull back to lift"
             : _walk.Inventory.Level(InventoryItem.Shovel) > 0 ? "X: dig with the Shovel"
+            : _walk.Inventory.Level(InventoryItem.Bomb) > 0 ? $"X: pick up or drop • {_walk.BombStock} bombs left"
             : _swordShortcutOnA ? $"Arrow keys / D-pad • Z: sword • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
             : _walk.Inventory.Level(_walk.RangedSeedLauncher) != 0

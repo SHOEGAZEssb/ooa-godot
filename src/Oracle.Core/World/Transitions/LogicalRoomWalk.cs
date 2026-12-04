@@ -556,7 +556,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
         var braceletBlocksWalk = _transition is null && Pit?.ControlsLocked != true && !BeginBraceletAction(buttons, items);
-        var swordAvailable = ShovelFrame is null && !ControlsLocked && Vitality.Health > 0 && _bracelet?.OwnsAction != true &&
+        var swordAvailable = ShovelFrame is null && !BombOwnsAction && !ControlsLocked && Vitality.Health > 0 && _bracelet?.OwnsAction != true &&
             (Restrictions & LinkRestrictions.Sword) == 0;
         var priorSwordPhase = Sword.Phase;
         var started = directSword is bool swordHeld
@@ -571,8 +571,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         }
         var rangedLaunch = PrepareRangedSeed(items, pressed, requestedAngle);
         TickShovel((ItemButtons)(pressed & 3), requestedAngle);
+        var bombStarted = PrepareBomb((ItemButtons)(pressed & 3), requestedAngle);
         var mayMove = (Restrictions & LinkRestrictions.Movement) == 0 && !braceletBlocksWalk &&
-            !_rangedStance.OwnsMovement && ShovelFrame is null;
+            !_rangedStance.OwnsMovement && ShovelFrame is null && !BombOwnsMovement;
         if (started || mayMove && directSword is null && !Sword.Active && _transition is null && Vitality.Knockback == 0)
             Facing = LinkWalkPose.FacingFromAngle(Facing, PoseAngle);
         if (_transition is { } active)
@@ -663,6 +664,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (_transition is null && !DoorwayActive)
         {
             var litTorchesBeforeParts = _roomTorches?.LitCount;
+            TickBomb(bombStarted);
             TickRangedSeed(rangedLaunch);
             TickEmber((ItemButtons)(pressed & 3));
             ObserveDungeonSpinners();
@@ -854,6 +856,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterEncounter();
         EnterBraceletRoom();
         EnterShovelGround();
+        EnterBombRoom();
     }
 
     private bool TryStartTileWarp()

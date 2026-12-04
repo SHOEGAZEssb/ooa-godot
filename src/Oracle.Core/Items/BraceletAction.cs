@@ -26,9 +26,12 @@ internal sealed class BraceletAction
     internal sbyte StoneHeight(int facing, int walkFrame) => Stage switch
     {
         BraceletStage.Lifting => _liftTicks < 7 ? (sbyte)-8 : _liftTicks < 11 ? (sbyte)-6 : (sbyte)-13,
-        BraceletStage.Carrying => ((facing & 1) != 0 && (walkFrame & 1) == 0) ? (sbyte)-14 : (sbyte)-13,
+        BraceletStage.Carrying => CarryHeight(facing, walkFrame),
         _ => 0,
     };
+
+    internal static sbyte CarryHeight(int facing, int walkFrame)
+        => ((facing & 1) != 0 && (walkFrame & 1) == 0) ? (sbyte)-14 : (sbyte)-13;
 
     internal BraceletStep Advance(bool held, bool pull, bool canKeepGrip)
     {
