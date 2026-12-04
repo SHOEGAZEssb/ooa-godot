@@ -146,10 +146,11 @@ the current room collision buffer, the common body/sword hit checks,
 and the existing defeat and drop timing. Encounters that mix unmodeled
 producers do not report a cleared room.
 
-The logical room walker uses the same ordinary small-key door controller as
-the story route. It discovers Ages lock and entry-shutter placements from the
-layout, stages the receiving opening before a same-floor scroll, and preserves
-directional unlock flags against the session's dungeon inventory. The native
+The logical room walker and story route use the same dungeon door admission.
+A room supplies lock, entry, enemy-count and trigger placements. The shared
+visit prepares the receiving collision and controllers before a same-floor
+scroll. Controllers are retained on arrival, and directional unlocks persist
+in the session's dungeon inventory. The native
 west doorway proves the pressure latch, key spend, delayed passability and
 receiving shutter; a return trip tests restoration without a second key.
 Ordinary Ages enemy-count shutters also use the shared room engine. The

@@ -14,9 +14,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     Func<LayoutAddress, LogicalRoomGround?> admit, LogicalRoomGround initial, WalkingPosition start)
 {
     private sealed record Transition(ScreenEdge Direction, LogicalRoomGround Destination, WalkingPosition Start,
-        DoorVisit? Doors);
-    private sealed record DoorVisit(RoomTileState Tiles, SmallKeyDoors? Keys, EnemyGateShutters? Gates,
-        TriggerShutters? TriggerGates, bool PartialCount);
+        DungeonDoorVisit? Doors);
     private bool _partialEnemyCount;
     private WalkingPosition _checkpoint = start;
     private sealed record SideEntry(LogicalRoomGround Source, LogicalRoomGround Destination, SideViewStairLink Link);
@@ -140,32 +138,24 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         EnterFloorBlocks();
     }
 
-    private void BindDoors(DoorVisit visit)
+    private void BindDoors(DungeonDoorVisit visit)
         => (_tiles, KeyDoors, EnemyGates, TriggerGates, _partialEnemyCount) =
             (visit.Tiles, visit.Keys, visit.Gates, visit.TriggerGates, visit.PartialCount);
 
-    private DoorVisit PrepareDoors(LogicalRoomGround room, RoomTileState tiles, ScreenEdge? travel, WalkingPosition landing)
+    private DungeonDoorVisit PrepareDoors(LogicalRoomGround room, RoomTileState tiles, ScreenEdge? travel, WalkingPosition landing)
     {
         if (room.Outdoors || !room.Large || room.DungeonIndex == 0xff || _doorSetup?.Invoke(room) is not { } setup)
-            return new(tiles, null, null, null, false);
+            return new(tiles);
 
-        SmallKeyDoors? doors = null;
-        if (setup.KeyDoors.Count != 0)
+        DungeonUnlocks? memory = null;
+        if (setup.KeyDoors.Count != 0 && !_doorMemory.TryGetValue(room.DungeonIndex, out memory))
         {
-            if (!_doorMemory.TryGetValue(room.DungeonIndex, out var memory))
-            {
-                memory = new((index, direction) => _dungeons?.Neighbor(
-                    new(room.Address.Group, index), room.DungeonIndex, direction)?.Index);
-                _doorMemory.Add(room.DungeonIndex, memory);
-            }
-            doors = new(tiles, room.Address.Index, room.DungeonIndex, setup.KeyDoors, memory, DungeonItems.Keys);
+            memory = new((index, direction) => _dungeons?.Neighbor(
+                new(room.Address.Group, index), room.DungeonIndex, direction)?.Index);
+            _doorMemory.Add(room.DungeonIndex, memory);
         }
-        if (travel is { } incoming)
-            EntryShutterPlacement.OpenOnArrival(tiles, setup.EntryShutters, incoming, landing);
-        var gates = setup.EnemyGates is { Count: > 0 } placements
-            ? new EnemyGateShutters(tiles, placements, travel, landing) : null;
-        var triggers = setup.TriggerGates is { Count: > 0 } triggerPlacements ? new TriggerShutters(tiles, triggerPlacements) : null;
-        return new(tiles, doors, gates, triggers, setup.EnemyCountIsPartial);
+        return DungeonDoorVisit.Prepare(tiles, room.Address.Index, room.DungeonIndex, setup, memory,
+            DungeonItems.Keys, travel, landing);
     }
 
     /// <summary>Admit ordinary floor blocks without replacing Link's movement or pit state.</summary>
@@ -625,7 +615,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         Pit?.RememberEntrance(Position);
     }
 
-    private void Enter(LogicalRoomGround destination, ScreenEdge incoming, bool keepVramOrigin = false, DoorVisit? staged = null)
+    private void Enter(LogicalRoomGround destination, ScreenEdge incoming, bool keepVramOrigin = false, DungeonDoorVisit? staged = null)
     {
         if (!keepVramOrigin)
         {
