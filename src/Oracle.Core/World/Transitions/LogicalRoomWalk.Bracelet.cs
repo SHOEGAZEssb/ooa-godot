@@ -12,14 +12,15 @@ public sealed partial class LogicalRoomWalk
     public int BraceletLiftPose => _bracelet?.LiftPose ?? 0;
     public int BraceletWalkFrame => _bracelet?.WalkFrame ?? 0;
     public sbyte BraceletStoneHeight => _bracelet?.StoneHeight(Facing) ?? 0;
+    public byte? GrippedBraceletMetatile => _bracelet?.GrippedMetatile;
+    public byte? HeldBraceletMetatile => _bracelet?.HeldMetatile;
+    public byte? ThrownBraceletMetatile => _bracelet?.ThrownMetatile;
     public StoneFlightFrame? ThrownStone => _bracelet?.Flight;
     public (byte X, byte Y)? StoneDebris => _bracelet?.Debris;
     public int StoneDebrisFrame => _bracelet?.DebrisFrame ?? 0;
 
     public void EnableBracelet(LinkWalkSprite link, BreakableTiles rules, Func<LogicalRoomGround, BraceletRoomSetup?> setup)
     {
-        if (rules.Game != Game.Ages)
-            throw new InvalidOperationException("This bracelet action uses the Ages native stone rules.");
         (_braceletRules, _braceletLink, _braceletSetup) = (rules, link, setup);
         EnterBraceletRoom();
     }

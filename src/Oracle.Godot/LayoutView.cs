@@ -857,8 +857,8 @@ public partial class LayoutView : Node2D
             if (fixtureEmber && !walkLogical)
                 throw new ArgumentException("Use --fixture-ember with --play-room.");
             var fixtureBracelet = args.Contains("--fixture-bracelet");
-            if (fixtureBracelet && (_game != Game.Ages || !walkLogical))
-                throw new ArgumentException("Use --fixture-bracelet with --play-room in Ages.");
+            if (fixtureBracelet && !walkLogical)
+                throw new ArgumentException("Use --fixture-bracelet with --play-room.");
             var showcaseEncounterObserver = args.Contains("--replay-encounter-observer");
             var checkEncounterRevisit = args.Contains("--check-encounter-revisit") || args.Contains("--replay-encounter-revisit");
             var showcaseEncounterRevisit = args.Contains("--replay-encounter-revisit");
@@ -1005,12 +1005,19 @@ public partial class LayoutView : Node2D
                             });
                         }
                         assets.BindProgress(play.RoomFlagsAt, flag => storyFlags.Contains(flag) || play.HasStoryFlag(flag));
-                        if (fixtureBracelet)
+                        using var braceletRules = TryOpenPack(gameName, "orbk");
+                        using var stoneArt = _game == Game.Ages ? TryOpenPack("ages-bracelet-stone", "orbl") : null;
+                        using var liftTileArt = TryOpenPack($"{gameName}-dungeon-pot", "orlu");
+                        if (braceletRules is not null && (stoneArt is not null || liftTileArt is not null))
                         {
-                            using var braceletRules = OpenPack(gameName, "orbk");
-                            using var braceletArt = OpenPack("ages-bracelet-stone", "orbl");
-                            play.EquipFixtureBracelet(linkSprite, BreakableTiles.Read(braceletRules, _game), BraceletArtwork.Read(braceletArt));
+                            play.EnableImportedBracelet(linkSprite, BreakableTiles.Read(braceletRules, _game),
+                                stoneArt is null ? null : BraceletArtwork.Read(stoneArt),
+                                liftTileArt is null ? null : LiftedTileArtwork.Read(liftTileArt, _game));
+                            if (fixtureBracelet)
+                                play.EquipFixtureBracelet();
                         }
+                        else if (fixtureBracelet)
+                            throw new InvalidDataException("Generate native bracelet rules and artwork to use this fixture.");
                         if (sharedStairFixture)
                             play.SeedStairRewardFixture();
                         if (checkSharedReward)

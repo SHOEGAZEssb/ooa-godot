@@ -5,7 +5,7 @@ def capture_sprite(native, slot, x=0x78, y=0x58):
     return capture_sprites(native, (slot,), x, y)
 
 
-def capture_sprites(native, slots, x=0x78, y=0x58, size=24):
+def capture_sprites(native, slots, x=0x78, y=0x58, size=24, preserve_elevation=False):
     memory = native.memory
     snapshot = BytesIO()
     native.emulator.save_state(snapshot)
@@ -18,7 +18,8 @@ def capture_sprites(native, slots, x=0x78, y=0x58, size=24):
     for slot in slots:
         memory[1, slot+13] = (memory[1, slot+13] + dx) & 255
         memory[1, slot+11] = (memory[1, slot+11] + dy) & 255
-        memory[1, slot+15] = 0
+        if not preserve_elevation:
+            memory[1, slot+15] = 0
     for label in ("hCameraX", "hCameraY", "hOamTail"):
         native.write(label, 0)
     memory[oam:oam+160] = [0]*160

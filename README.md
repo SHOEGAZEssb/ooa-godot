@@ -395,6 +395,27 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0461 --play-room 
 Face up and press X. The fixture supplies the Satchel and two Ember
 Seeds; it does not grant them through the story.
 
+### Test ordinary dungeon pot lifting
+
+The Power Bracelet reads the same imported tile break rules in both games.
+It replaces a lifted pot with the original floor tile and runs the shared
+carry and drop sequence. Replays compare 51 input updates per ROM, including
+the collision change, Link's movement, and the falling pot state.
+
+```sh
+python3 tools/verify_lifted_pots.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_lifted_pots.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --bracelet-pots
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0415 --play-room --spawn-tile=69 --fixture-bracelet
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0428 --play-room --spawn-tile=7c --fixture-bracelet
+```
+
+Walk north into the pot, hold Z, and pull down until Link is carrying it.
+Let go, then press Z again without moving to drop it. The fixture grants
+only the Bracelet. This check covers the north-facing grab, dry-floor
+drop, and native lift and breaking sprites. Other grabbing directions,
+directional carrying animations, thrown hits and pot contents are separate.
+
 ### Test ranged Ember Seeds
 
 The Ages Seed Shooter and Seasons level-one Slingshot share ranged
