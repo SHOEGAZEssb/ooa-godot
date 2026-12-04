@@ -39,6 +39,9 @@ internal sealed class RoomProjectiles
             arrow.CheckContact(blade, target, link, motion);
     }
 
+    internal void CheckContactAt(int slot, SwordBlade blade, WalkingPosition target, LinkVitality link, ActorMotion motion)
+        => _arrows[slot]?.CheckContact(blade, target, link, motion);
+
     public void Clear()
     {
         for (var index = 0; index < _arrows.Length; index++)

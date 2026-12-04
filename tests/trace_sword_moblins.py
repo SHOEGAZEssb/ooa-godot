@@ -32,6 +32,8 @@ def trace(game, rom, seed, target, tick_count, show_rows=False):
         rows = bytearray()
         movement = bytearray()
         sword_shape = bytearray()
+        mixed = bytearray()
+        first_arrow = None
         for tick in range(1, tick_count + 1):
             native.write("wFrameCounter", tick & 0xff)
             native.run("setEnemyTargetToLinkPosition")
@@ -43,22 +45,36 @@ def trace(game, rom, seed, target, tick_count, show_rows=False):
             rng = bytes((native.read("hRng1"), native.read("hRng2")))
             rows.extend(rng)
             movement.extend(rng)
-            for actor in enemy_rows:
+            mixed.extend(rng)
+            for page, actor in zip(enemies, enemy_rows):
                 if actor[0] == 0x4a:
-                    movement.extend(actor[2:11] + actor[12:14])
+                    fields = actor[2:11] + actor[12:14]
+                    movement.extend(fields)
+                else:
+                    fields = actor[7:11] + bytes((actor[2], actor[3], actor[6], actor[13] & 1, actor[12],
+                                                  memory[1, page + 0xb0]))
+                mixed.extend(bytes((actor[0],)) + fields)
+            mixed.append(len(parts))
             for data in enemy_rows:
                 rows.extend(data)
             rows.append(len(parts))
             for slot, data in parts:
                 rows.extend((slot, *data))
+                mixed.extend((slot, data[0]))
                 if data[0] == 0x1d:
                     sword_shape.extend((slot, data[3], data[4], data[7], data[8]))
+                    mixed.extend((data[3], data[4], data[7], data[8]))
+                else:
+                    if first_arrow is None:
+                        first_arrow = (tick, slot)
+                    mixed.extend(read_fields(ENEMY_PAGES[slot], 0xc0, (10, 11, 12, 13, 14, 15, 9, 6)))
             if show_rows:
                 print(tick, "actors", *(row.hex() for row in enemy_rows),
                       "parts", *((slot, data.hex()) for slot, data in parts))
         print(f"{game} ${room:04x} seed=${seed:04x} target={target}: "
               f"{tick_count} updates, SHA={sha256(rows).hexdigest()}, movement={sha256(movement).hexdigest()}, "
-              f"sword_shape={sha256(sword_shape).hexdigest()}")
+              f"sword_shape={sha256(sword_shape).hexdigest()}, first_arrow={first_arrow}, "
+              f"mixed={sha256(mixed).hexdigest()}")
 
 
 def trace_contact(rom):
@@ -159,6 +175,38 @@ def trace_blade(rom, rear, defeat=False):
 
 
 
+def trace_mixed_contacts(rom):
+    game = "ages"
+    with NativeLookup(game, rom, PINS[game]) as native:
+        archer, _, sword, _ = load_fixed_enemies(native, game)
+        memory = native.memory
+        for fields, page in (((0x50, 0x78), archer), ((0x60, 0x78), sword)):
+            memory[1, page + 0x8b], memory[1, page + 0x8d] = fields
+        native.write("wScrollMode", 1)
+        native.write("hRng1", 0x5a)
+        native.write("hRng2", 0x71)
+        native.run("updateEnemies")
+        native.run("updateParts")
+        for field, value in (("enabled", 1), ("state", 1), ("collisionType", 0x80),
+                             ("collisionRadiusY", 6), ("collisionRadiusX", 6), ("health", 1)):
+            memory[1, native.labels["w1Link." + field][1]] = value
+        native.write("wLinkHealth", 12)
+        native.write("wLinkMaxHealth", 12)
+        native.write("wActiveRing", 0xff)
+        memory[1, 0xd00a:0xd00e] = [0x80, 0x58, 0x80, 0x78]
+        native.run("setEnemyTargetToLinkPosition")
+        native.run("checkEnemyAndPartCollisionsIfTextInactive")
+        overlap = bytes(memory[1, 0xd025:0xd02e])
+        # Suppress the earlier enemy, repeat in exactly the same geometry.
+        memory[1, archer + 0xa4] &= 0x7f
+        for field in (0x25, 0x2a, 0x2b, 0x2c, 0x2d):
+            memory[1, 0xd000 + field] = 0
+        native.run("checkEnemyAndPartCollisionsIfTextInactive")
+        sword_only = bytes(memory[1, 0xd025:0xd02e])
+        print(f"Ages $0441 overlapping bodies: {overlap.hex()}, sword body only: {sword_only.hex()}")
+
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", choices=tuple(FIXTURES))
@@ -166,9 +214,15 @@ def main():
     parser.add_argument("--rows", action="store_true")
     parser.add_argument("--contact", action="store_true", help="trace held native body and sword contacts in Seasons")
     parser.add_argument("--blade", choices=("front", "rear", "defeat"), help="trace a native L1 tap against the sword or rear body")
+    parser.add_argument("--mixed-contacts", action="store_true", help="trace competing fixed body hits in Ages")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
+    if args.mixed_contacts:
+        if args.game != "ages":
+            parser.error("--mixed-contacts requires Ages")
+        trace_mixed_contacts(args.rom)
+        return
     if args.blade:
         if args.game != "seasons":
             parser.error("--blade currently uses the single Seasons Sword Masked Moblin")

@@ -431,7 +431,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         }
         if (_pauseOnFirstArrow && _walk.Enemies?.Arrows.FirstOrDefault() is { } arrow)
         {
-            GD.Print($"LOGICAL_ROOM_ARROW_LIVE {_game} {_walk.Room.Address} x={arrow.Position.X:x4} y={arrow.Position.Y:x4}");
+            GD.Print($"LOGICAL_ROOM_ARROW_LIVE {_game} {_walk.Room.Address} x={arrow.Position.X:x4} y={arrow.Position.Y:x4} slot={arrow.Slot}");
             SetPhysicsProcess(false);
             QueueRedraw();
             return;

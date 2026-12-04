@@ -1,37 +1,62 @@
 namespace Oracle.Core;
 
 /// <summary>A supported fixed cohort sharing the native placement slots and RNG update order.</summary>
-internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, Func<int, byte>? metatileAt, FixedEnemyVisit.Actor[] actors)
+internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, Func<int, byte>? metatileAt,
+    FixedEnemyVisit.Actor[] actors, ActorMotion actorMotion, BodyContact? archerBody)
 {
     private RoomPartSlots _parts = new();
+    private readonly CardinalArcherGroup _archery = new();
 
-    internal readonly record struct Actor(DarknutPatrol? Darknut, TileDropProducer? Producer, bool Counted, SwordMoblin? Moblin = null);
+    internal readonly record struct Actor(DarknutPatrol? Darknut, TileDropProducer? Producer, bool Counted,
+        SwordMoblin? Moblin = null, CardinalArcher? Archer = null);
 
     internal IReadOnlyList<DarknutPatrol> Darknuts { get; } = actors
         .Where(actor => actor.Darknut is not null).Select(actor => actor.Darknut!).ToArray();
     internal IReadOnlyList<SwordMoblin> SwordMoblins { get; } = actors
         .Where(actor => actor.Moblin is not null).Select(actor => actor.Moblin!).ToArray();
-    internal void BindPartSlots(RoomPartSlots slots) => _parts = slots;
-    internal void AdvanceLinkedParts()
+    internal IReadOnlyList<CardinalArcher> Archers { get; } = actors
+        .Where(actor => actor.Archer is not null).Select(actor => actor.Archer!).ToArray();
+    internal IEnumerable<EnemyArrow> Arrows => _archery.Arrows;
+    internal IEnumerable<EnemyLootSource> LootSources()
+    {
+        foreach (var actor in actors)
+        {
+            if (actor.Darknut is { PuffAge: 0 } darknut)
+                yield return new(0x48, darknut.Position, darknut.Defeat);
+            if (actor.Moblin is { Defeat.Age: 0 } moblin)
+                yield return new(0x4a, moblin.Position, moblin.Defeat);
+            if (actor.Archer is { Defeat.Age: 0 } archer)
+                yield return new(0x20, archer.Position, archer.Defeat);
+        }
+    }
+
+    internal void BindPartSlots(RoomPartSlots slots)
+    {
+        _parts = slots;
+        _archery.BindSlots(slots);
+    }
+
+    internal void AdvanceParts(ReadOnlySpan<byte> collision)
     {
         foreach (var actor in SwordMoblins)
             actor.AdvanceLinkedPart(_parts);
+        _archery.TickArrows(actorMotion, collision.IsEmpty ? room.Tiles : collision);
     }
 
     internal IReadOnlyList<TileDropProducer> Producers { get; } = actors
         .Where(actor => actor.Producer is not null).Select(actor => actor.Producer!).ToArray();
 
     // Deleting an item producer does not decrement the current room counter.
-    internal int EnemyCount => actors.Count(actor => actor.Counted && actor.Darknut?.CountsAsEnemy != false && actor.Moblin?.Defeat.CountsAsEnemy != false);
+    internal int EnemyCount => actors.Count(actor => actor.Counted && actor.Darknut?.CountsAsEnemy != false && actor.Moblin?.Defeat.CountsAsEnemy != false && actor.Archer?.Defeat.CountsAsEnemy != false);
 
-    internal static FixedEnemyVisit? Admit(IEnumerable<RoomObjectRecord> records, DarknutMotion? motion,
-        RoomCollision collision, OracleRandom random, byte defeated, bool redArtwork, Func<int, byte>? metatileAt, ActorMotion actorMotion, SwordMoblinResources? moblin)
+    internal static FixedEnemyVisit? Admit(LayoutAddress address, IEnumerable<RoomObjectRecord> records, DarknutMotion? motion,
+        RoomCollision collision, OracleRandom random, byte defeated, bool redArtwork, Func<int, byte>? metatileAt, ActorMotion actorMotion, SwordMoblinResources? moblin, BodyContact? archerBody)
     {
         var sources = records.Where(actor => actor.Kind is RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or
             RoomObjectKind.ParameterizedEnemy or RoomObjectKind.ItemDrop)
             .Select(Normalize).ToArray();
         if (sources.Length is 0 or > 7 || sources.Any(actor => actor.Kind != RoomObjectKind.FixedEnemy ||
-                !Supported(actor)) || sources.Any(actor => actor.Id == 0x4a) && sources.Any(actor => actor.Id != 0x4a))
+                !Supported(actor)) || sources.Any(actor => actor.Id is 0x20 or 0x4a) && sources.Any(actor => actor.Id is not (0x20 or 0x4a)))
             return null;
 
         var actors = new List<Actor>(sources.Length);
@@ -47,16 +72,20 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
             {
                 0x59 => new(null, new(source.Subtype, position, slot), counted),
                 0x48 => new(new(motion!, collision, position, random, source.Subtype, slot), null, counted),
-                _ => new(null, null, counted, new(position, source.Subtype, moblin!, actorMotion, random, slot)),
+                0x4a => new(null, null, counted, new(position, source.Subtype, moblin!, actorMotion, random, slot)),
+                _ => new(null, null, counted, Archer: new(source.FixedEnemyIn(address.Index), actorMotion, slot)),
             });
         }
 
-        return new(random, collision, metatileAt, actors.ToArray());
+        var visit = new FixedEnemyVisit(random, collision, metatileAt, actors.ToArray(), actorMotion, archerBody);
+        visit.BindPartSlots(visit._parts);
+        return visit;
 
         bool Supported(RoomObjectRecord actor) => actor.Id switch
         {
             0x59 => actor.Flags is 0 or 2 && actor.Subtype <= 0x0f,
             0x48 => actor.Flags == 0 && motion is not null && (actor.Subtype == 1 || actor.Subtype == 0 && redArtwork),
+            0x20 => actor.Flags == 0 && actor.Subtype == 0 && actorMotion.Game == Game.Ages && archerBody is not null,
             0x4a => actor.Flags == 0 && moblin is not null && actor.Subtype == 1,
             _ => false,
         };
@@ -72,6 +101,8 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
     internal void Tick(WalkingPosition target, ReadOnlySpan<byte> collision,
         Func<byte, bool>? dropAvailable, Func<TileProducedDrop, bool>? allocateDrop)
     {
+        if (collision.IsEmpty)
+            collision = room.Tiles;
         foreach (var actor in actors)
         {
             if (actor.Producer is { } producer)
@@ -83,13 +114,55 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
                     producer.Initialize(random, tile);
             }
             else if (actor.Moblin is { } moblin)
-                moblin.Tick(target, collision.IsEmpty ? room.Tiles : collision, _parts);
+                moblin.Tick(target, collision, _parts);
+            else if (actor.Archer is { } archer)
+                _archery.TickActor(archer, random, target, collision);
             else
                 actor.Darknut!.Tick(target, collision);
         }
     }
 
-    internal void RememberDefeats(RoomEnemyMemory memory, byte room)
+    internal void ResolveCombat(SwordBlade blade, WalkingPosition target, LinkVitality vitality,
+        RoomWeaponContact weapon, bool swordEnemyContactAllowed)
+    {
+        // Original collision order: each body in enemy slot order, then each part in part slot order.
+        foreach (var actor in actors)
+        {
+            if (actor.Archer is { } archer && archerBody is { } profile)
+            {
+                if (blade.Damage == 0 || !archer.TrySword(blade, target, profile))
+                    archer.TryContact(profile, vitality, target);
+            }
+            else if (swordEnemyContactAllowed && actor.Darknut is { } darknut)
+            {
+                var impact = weapon.Strike(darknut, blade, target);
+                RoomWeaponContact.Touch(darknut, target, vitality, impact);
+            }
+            else if (swordEnemyContactAllowed && actor.Moblin is { } moblin)
+            {
+                if (!moblin.StrikeBody(blade, target) && vitality.CanBeHit && moblin.BodyContactWith(target) is { } body)
+                    vitality.QueueHit(body);
+            }
+        }
+
+        for (var slot = 0; slot < RoomPartSlots.Capacity; slot++)
+        {
+            SwordMoblin? owner = null;
+            if (swordEnemyContactAllowed)
+                for (var index = 0; index < SwordMoblins.Count && owner is null; index++)
+                    if (SwordMoblins[index].SwordSlot == slot)
+                        owner = SwordMoblins[index];
+            if (owner is not null)
+            {
+                if (!owner.StrikeSword(blade, target, weapon) && vitality.CanBeHit && owner.SwordContactWith(target) is { } sword)
+                    vitality.QueueHit(sword);
+            }
+            else
+                _archery.ResolveArrowContact(slot, actorMotion, blade, target, vitality);
+        }
+    }
+
+    internal void RememberDefeats(RoomEnemyMemory memory, byte room, ItemDropRules? itemDrops)
     {
         foreach (var actor in actors)
         {
@@ -98,7 +171,15 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
             if (actor.Darknut is { PuffAge: 0 } darknut)
                 memory.Defeat(room, darknut.RoomSlot);
             if (actor.Moblin is { } moblin)
+            {
                 moblin.Defeat.Remember(memory, room);
+                moblin.Defeat.ConsumeDropRoll(random, itemDrops, 0x4a);
+            }
+            if (actor.Archer is { } archer)
+            {
+                archer.Defeat.Remember(memory, room);
+                archer.Defeat.ConsumeDropRoll(random, itemDrops, archer.Placement.Enemy);
+            }
         }
     }
 }

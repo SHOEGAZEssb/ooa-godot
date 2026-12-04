@@ -300,12 +300,20 @@ godot --path src/Oracle.Godot -- --game=ages --logical-room=0062 --play-room --r
 The sword-bearing variant uses the same base patrol and pursuit engine
 as the Darknut, with its own native chase timing. The fixed Moblin in
 Seasons room `$00cc` can be fought with the preview's level-one sword.
-The mixed Ages room trace is reference-only for now.
+The same fixed room engine admits both variants together in Ages
+`$0441`. Its two swords initialize before any arrows occupy the shared
+part slots. No mixed-room class is required.
 
 ```sh
 python3 tools/capture_sword_moblins.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
 python3 tests/trace_sword_moblins.py seasons /path/to/seasons.gbc
 godot --path src/Oracle.Godot -- --game=seasons --season=spring --logical-room=00cc --play-room --room-actors --spawn-tile=45
+```
+
+```sh
+python3 tools/capture_sword_moblins.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle
+python3 tests/trace_sword_moblins.py ages /path/to/ages.gbc
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0441 --play-room --room-actors --spawn-tile=68 --replay-room-arrow
 ```
 
 ### Test ordinary outdoor terrain cuts

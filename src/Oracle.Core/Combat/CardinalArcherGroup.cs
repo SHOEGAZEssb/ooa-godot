@@ -12,14 +12,20 @@ internal sealed class CardinalArcherGroup
     internal void Tick(ActorMotion motion, OracleRandom random, WalkingPosition target, ReadOnlySpan<byte> collision, bool tickProjectiles = true)
     {
         foreach (var actor in Actors)
-        {
-            actor.Tick(random, target, collision);
-            if (actor.ArrowRequested)
-                _projectiles.SpawnArrow(actor.Position, actor.Angle);
-        }
+            TickActor(actor, random, target, collision);
         if (tickProjectiles)
             TickArrows(motion, collision);
     }
+
+    internal void TickActor(CardinalArcher actor, OracleRandom random, WalkingPosition target, ReadOnlySpan<byte> collision)
+    {
+        actor.Tick(random, target, collision);
+        if (actor.ArrowRequested)
+            _projectiles.SpawnArrow(actor.Position, actor.Angle);
+    }
+
+    internal void ResolveArrowContact(int slot, ActorMotion motion, SwordBlade blade, WalkingPosition target, LinkVitality vitality)
+        => _projectiles.CheckContactAt(slot, blade, target, vitality, motion);
 
     internal void TickArrows(ActorMotion motion, ReadOnlySpan<byte> collision) => _projectiles.Tick(motion, collision);
 

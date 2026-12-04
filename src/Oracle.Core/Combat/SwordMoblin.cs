@@ -37,6 +37,11 @@ public sealed class SwordMoblin
     /// <summary>The common defeat animation and count delay.</summary>
     public EnemyDefeatPuff Defeat => _damage.Defeat;
     internal int SwordSlot => _swordSlot;
+    internal int Countdown => _gait.Countdown;
+    internal int ChaseCooldown => _gait.ChaseCooldown;
+    internal int Angle => _gait.Angle;
+    internal int PoseTicks => _gait.PoseTicks;
+    internal SwordEnemyWeaponShape SwordShape => SwordEnemyWeaponShape.At(_resources.SwordShape, Position, Angle, Frame);
     internal int Protection => _damage.Protection;
     internal int KnockbackAngle => _damage.KnockbackAngle;
     internal int KnockbackTicks => _damage.KnockbackTicks;
@@ -84,34 +89,43 @@ public sealed class SwordMoblin
     }
 
     internal LinkHit? ContactWith(WalkingPosition target, SwordImpact outgoing = SwordImpact.None)
+        => ((outgoing & SwordImpact.Hit) == 0 ? BodyContactWith(target) : null)
+            ?? ((outgoing & SwordImpact.Clash) == 0 ? SwordContactWith(target) : null);
+
+    internal LinkHit? BodyContactWith(WalkingPosition target)
+        => Visible && Health > 0 ? _body.Hit(Position, target, _motion.ContactAngles) : null;
+
+    internal LinkHit? SwordContactWith(WalkingPosition target)
     {
-        if (!Visible || Health == 0)
-            return null;
-        if ((outgoing & SwordImpact.Hit) == 0 && _body.Hit(Position, target, _motion.ContactAngles) is { } body)
-            return body;
-        if (_swordSlot < 0 || (outgoing & SwordImpact.Clash) != 0 || !Guards(target))
+        if (!Visible || Health == 0 || _swordSlot < 0 || !Guards(target))
             return null;
         var blade = SwordEnemyWeaponShape.At(_resources.SwordShape, Position, _gait.Angle, Frame);
         return new BodyContact(blade.Y, blade.X, _resources.SwordDamage, 0x22, 0x0f)
             .Hit(blade.Center, target, _motion.ContactAngles) is { } sword ? sword with { Source = EnemyContact.Sword } : null;
     }
 
-    internal SwordImpact ResolveSword(SwordBlade blade, WalkingPosition target, RoomWeaponContact weapon)
+    internal bool StrikeBody(SwordBlade blade, WalkingPosition target)
+        => Visible && Health > 0 && blade.Damage != 0 && !Guards(target)
+            && _damage.TryStrike(blade, Position, target, _body, _motion.ContactAngles);
+
+    internal bool StrikeSword(SwordBlade blade, WalkingPosition target, RoomWeaponContact weapon)
     {
-        if (!Visible || Health == 0 || blade.Damage == 0)
-            return SwordImpact.None;
-        var result = !Guards(target) && _damage.TryStrike(blade, Position, target, _body, _motion.ContactAngles)
-            ? SwordImpact.Hit : SwordImpact.None;
-        if (_swordSlot < 0 || _bladeProtection != 0 || Health == 0)
-            return result;
+        if (!Visible || Health == 0 || blade.Damage == 0 || _swordSlot < 0 || _bladeProtection != 0)
+            return false;
         var shape = SwordEnemyWeaponShape.At(_resources.SwordShape, Position, _gait.Angle, Frame);
         if (!ContactGeometry.Overlaps(shape.Center, blade.Center, shape.Y + blade.RadiusY, shape.X + blade.RadiusX))
-            return result;
-        var recoilAngle = ContactGeometry.AngleToward(shape.Center, target, _motion.ContactAngles);
+            return false;
         // The sword part recoils even when the owner is already protected from a body hit.
+        var recoilAngle = ContactGeometry.AngleToward(shape.Center, target, _motion.ContactAngles);
         _bladeProtection = 10;
         _queuedClashAngle = (byte)(recoilAngle ^ 16);
         weapon.QueueClash(8, recoilAngle);
-        return result | SwordImpact.Clash;
+        return true;
+    }
+
+    internal SwordImpact ResolveSword(SwordBlade blade, WalkingPosition target, RoomWeaponContact weapon)
+    {
+        var result = StrikeBody(blade, target) ? SwordImpact.Hit : SwordImpact.None;
+        return StrikeSword(blade, target, weapon) ? result | SwordImpact.Clash : result;
     }
 }

@@ -653,8 +653,12 @@ The ordinary Sword Masked Moblin and Darknut use the same sword patrol,
 wall probing and linked weapon shape. Their chase speeds and turning
 cadences come from the respective native behavior. The fixed Seasons
 `$00cc` Moblin matches native body versus sword contact, front clash,
-rear damage, and the sword-slot handoff to defeat smoke. Mixed archer
-and sword groups are not yet admitted.
+rear damage, and the sword-slot handoff to defeat smoke. Ages `$0441`
+uses one fixed cohort for both enemy types, in imported placement order.
+It verifies the shared RNG, movement, linked swords and arrows for two
+384-update traces. Body contacts resolve in actor order and precede the
+collision pass over the shared part slots. The room still refuses
+encounters with unsupported enemy producers.
 
 ## Darknut in southern Temple Remains
 
