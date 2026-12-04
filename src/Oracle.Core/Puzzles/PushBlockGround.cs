@@ -6,6 +6,7 @@ public sealed class PushBlockGround(
     RoomTerrain? terrain = null, LinkVitality? vitality = null)
 {
     private readonly FloorBlockSet _blocks = new(room, terrain, rules);
+    private readonly RoomGroundMotion _motion = new(walking, roomIndex, true, false, room, terrain);
 
     public PushBlockGround(GroundWalking walking, RoomTileState room, byte roomIndex, WalkingPosition start, int facing,
         BlockPushRule rule, RoomTerrain? terrain = null)
@@ -41,29 +42,20 @@ public sealed class PushBlockGround(
         if (Pit.ControlsLocked)
         {
             Angle = 0xff;
-            Position = Pit.AdvanceRecovery(Position, Vitality);
-            if (Pit.Phase == PitPhase.Recovering)
-                Facing = _entranceFacing;
-            Position = AdvanceBlocks(Position, Position, DPad.None, 0xff, 0);
+            var facing = Facing;
+            Position = RoomGroundMotion.Recover(Pit, Vitality, _blocks, Position, _entranceFacing, ref facing);
+            Facing = facing;
             return;
         }
 
         Angle = walking.AngleFor(input);
         Facing = LinkWalkPose.FacingFromAngle(Facing, Angle);
         var position = Position;
-        var surface = Pit.SampleFloor(ref position, terrain);
-        Walls = walking.ScanWalls(position, room.Collisions);
-        var moved = Pit.CanSteer
-            ? walking.MoveFromFloor(roomIndex, large: true, outdoors: false,
-                room.Collisions, position, Angle, Walls, surface, terrain, allowPits: true)
-            : new BoundaryFrame(position, 0, null);
-        EdgeRequest = moved.Request;
-        Position = AdvanceBlocks(position, moved.Position, input, Angle, Walls);
+        var floor = _motion.SampleFloor(ref position, Pit);
+        var step = _motion.Move(position, floor, input, Angle, Facing, _blocks, Pit.CanSteer);
+        (Position, Walls, EdgeRequest) = (step.Position, step.Walls, step.Request);
     }
 
     internal WalkingPosition TickUncontrolled(WalkingPosition before, WalkingPosition moved)
-        => Position = AdvanceBlocks(before, moved, DPad.None, 0xff, 0);
-
-    private WalkingPosition AdvanceBlocks(WalkingPosition before, WalkingPosition moved, DPad input, byte angle, byte walls)
-        => _blocks.Tick(before, moved, input, angle, Facing, walls);
+        => Position = RoomGroundMotion.AdvanceBlocks(_blocks, before, moved, DPad.None, 0xff, Facing, 0);
 }

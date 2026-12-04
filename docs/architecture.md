@@ -357,6 +357,12 @@ decrement. The actual sword acquisition, random drops, and persistent
 defeat flags are outside this fixture.
 
 
+The logical room walker and story floor-block host share the same ground
+update: sample the floor, apply pit pull, probe walls, move Link, and then
+advance the moving floor block. Pit recovery also uses the same update in
+both hosts. Story and room-script code retain their own input locks and
+decide what a completed push changes.
+
 Ordinary floor blocks are discovered by matching physical layout tiles
 against the imported metatile definitions. Direction masks, floor and
 settled replacements come from the ROM; the engine locks the selected

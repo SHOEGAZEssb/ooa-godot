@@ -457,22 +457,22 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
 
         if (Pit?.ControlsLocked == true)
         {
-            Position = Pit.AdvanceRecovery(Position, Vitality);
-            TickFloorBlocks(Position);
+            var facing = Facing;
+            Position = RoomGroundMotion.Recover(Pit, Vitality, _floorBlocks, Position, _floorEntranceFacing, ref facing);
+            Facing = facing;
             TickKeyDoors(Position, 0xff);
-            if (Pit.Phase == PitPhase.Recovering)
-                Facing = _floorEntranceFacing;
             return;
         }
 
-        LinkTerrain? surface = null;
+        RoomGroundMotion.Sample? surface = null;
         if (Pit is { } pit)
         {
             var position = Position;
-            surface = pit.SampleFloor(ref position, Room.Terrain);
+            var floor = GroundMotion.SampleFloor(ref position, pit);
+            surface = floor;
             Position = position;
-            OnStairs = surface == LinkTerrain.Stairs;
-            AdjacentWalls = walking.ScanWalls(Position, _tiles.Collisions);
+            OnStairs = floor.Surface == LinkTerrain.Stairs;
+            AdjacentWalls = floor.Walls;
         }
 
         if (Vitality.Knockback != 0)
@@ -737,27 +737,20 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             _roomFlags[Room.Address] = (byte)(_roomFlags.GetValueOrDefault(Room.Address) | flags);
     }
 
-    private void TickFloorBlocks(WalkingPosition before, DPad input = DPad.None, byte angle = 0xff)
-    {
-        if (_floorBlocks is { } blocks)
-            Position = blocks.Tick(before, Position, input, angle, Facing, AdjacentWalls);
-    }
+    private RoomGroundMotion GroundMotion => new(walking, Room.Address.Index, Room.Large, Room.Outdoors, _tiles, Room.Terrain);
+
+    private void TickFloorBlocks(WalkingPosition before)
+        => Position = RoomGroundMotion.AdvanceBlocks(_floorBlocks, before, Position, DPad.None, 0xff, Facing, AdjacentWalls);
 
     private void TickKeyDoors(WalkingPosition before, byte angle)
         => KeyDoors?.Tick(before, Position, angle, (byte)Facing, AdjacentWalls, reservedFree: _floorBlocks?.SlotFree != false);
 
-    private void MoveOnGround(LinkTerrain? surface, DPad buttons)
+    private void MoveOnGround(RoomGroundMotion.Sample? surface, DPad buttons)
     {
         var before = Position;
-        var walls = AdjacentWalls;
-        var move = surface is { } floor
-            ? walking.MoveFromFloor(Room.Address.Index, Room.Large, Room.Outdoors, _tiles.Collisions,
-                Position, PoseAngle, walls, floor, Room.Terrain, allowPits: true)
-            : walking.MoveInRoom(Room.Address.Index, Room.Large, Room.Outdoors, _tiles.Collisions,
-                Position, PoseAngle, out walls, Room.Terrain);
-        Position = move.Position;
-        AdjacentWalls = walls;
-        TickFloorBlocks(before, buttons, PoseAngle);
+        var move = GroundMotion.Move(before, surface is { } floor ? floor with { Walls = AdjacentWalls } : null,
+            buttons, PoseAngle, Facing, _floorBlocks);
+        (Position, AdjacentWalls) = (move.Position, move.Walls);
         TickKeyDoors(before, PoseAngle);
         if (TryStartDoorway())
             return;
