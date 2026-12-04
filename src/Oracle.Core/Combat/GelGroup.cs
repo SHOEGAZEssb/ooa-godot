@@ -32,6 +32,12 @@ public sealed class GelGroup
             Restrictions |= actor.Tick(_random, target, collision, frame, pressed, angle);
     }
 
+    internal void InitializeForScroll(WalkingPosition target, ReadOnlySpan<byte> collision, int frame)
+    {
+        foreach (var actor in Actors.Where(actor => actor.Phase == GelPhase.Entering))
+            actor.Tick(_random, target, collision, frame);
+    }
+
     internal void StartSwordSound() => _random.Next();
 
     public bool TrySword(SwordBlade blade)

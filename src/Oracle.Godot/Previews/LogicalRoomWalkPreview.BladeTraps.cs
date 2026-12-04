@@ -18,9 +18,9 @@ public partial class LogicalRoomWalkPreview
             $"x={charging.Position.X:x4} y={charging.Position.Y:x4}");
     }
 
-    private void DrawBladeTraps(Vector2 origin, Action<Texture2D, Vector2> draw)
+    private void DrawBladeTraps(RoomEnemyActors enemies, Vector2 origin, Action<Texture2D, Vector2> draw)
     {
-        if (_walk.Scrolling is not null || _walk.Enemies is not { } enemies || _blueBladeTrapArt is not { } art)
+        if (_blueBladeTrapArt is not { } art)
             return;
         foreach (var trap in enemies.BladeTraps)
             if (trap.Visible)

@@ -14,7 +14,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     Func<LayoutAddress, LogicalRoomGround?> admit, LogicalRoomGround initial, WalkingPosition start)
 {
     private sealed record Transition(ScreenEdge Direction, LogicalRoomGround Destination, WalkingPosition Start,
-        DungeonDoorVisit? Doors, IReadOnlyList<NpcDialogue> IncomingNpcs);
+        DungeonDoorVisit? Doors, IReadOnlyList<NpcDialogue> IncomingNpcs, RoomEnemyActors? IncomingEnemies = null);
     private bool _partialEnemyCount;
     private WalkingPosition _checkpoint = start;
     private sealed record SideEntry(LogicalRoomGround Source, LogicalRoomGround Destination, SideViewStairLink Link);
@@ -112,6 +112,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     public IReadOnlyList<NpcDialogue> Npcs => _npcVisit.Npcs;
     /// <summary>Destination actors are visible while scrolling, but cannot yet talk or collide.</summary>
     public IReadOnlyList<NpcDialogue> IncomingNpcs => _transition?.IncomingNpcs ?? [];
+    /// <summary>The initialized enemy cast on the arriving side, before combat is enabled there.</summary>
+    public RoomEnemyActors? IncomingEnemies => _transition?.IncomingEnemies;
     public NativeTextbox? NpcText => _npcVisit.Text;
     public ushort? NpcTextId => _npcVisit.TextId;
     public byte NpcCues => _npcVisit.Cues;
@@ -153,6 +155,10 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     public (int X, int Y) ScreenShakeOffset => _switchShake.Offset != default ? _switchShake.Offset : _tileSequenceVisit.ShakeOffset;
     public IReadOnlyDictionary<int, byte> ChangedTiles => _tiles.ChangedTiles;
     public byte MetatileAt(int tile, byte original) => _tiles.MetatileOr(tile, original);
+    public byte MetatileAt(LayoutAddress address, int tile, byte original) =>
+        address == Room.Address ? MetatileAt(tile, original)
+        : _transition is { } crossing && crossing.Destination.Address == address && crossing.Doors is { } incoming
+            ? incoming.Tiles.MetatileOr(tile, original) : original;
     public IReadOnlyDictionary<int, byte>? DestinationTileChanges => _transition?.Doors?.Tiles.ChangedTiles;
     public IReadOnlyList<RoomRewardCue> RewardCues { get; private set; } = [];
     public IEnumerable<RoomPuff> RewardPuffs => _rewards?.Puffs ?? [];
@@ -361,11 +367,12 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterEnemies(arrival);
     }
 
-    private void EnterEnemies(EnemyRoomArrival arrival)
+    private void EnterEnemies(EnemyRoomArrival arrival, RoomEnemyActors? staged = null)
     {
         if (_admitEnemies is { } factory)
         {
-            Enemies = factory(Room, arrival, _enemyMemory.Enter(Room.Address.Index));
+            var defeated = _enemyMemory.Enter(Room.Address.Index);
+            Enemies = staged ?? factory(Room, arrival, defeated);
             _loot.BindParts(Enemies);
         }
     }
@@ -1004,7 +1011,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     {
         _transition = null;
         _enteredWarpTile = null;
-        Enter(active.Destination, active.Direction, keepVramOrigin, active.Doors, stagedNpcs: active.IncomingNpcs);
+        Enter(active.Destination, active.Direction, keepVramOrigin, active.Doors,
+            stagedNpcs: active.IncomingNpcs, stagedEnemies: active.IncomingEnemies);
         CompletedCrossings++;
         _gashaGrowth.Mature(5);
         CrossScreenWithFollower(active.Direction);
@@ -1020,7 +1028,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     }
 
     private void Enter(LogicalRoomGround destination, ScreenEdge? incoming, bool keepVramOrigin = false, DungeonDoorVisit? staged = null,
-        byte? warpArrivalTile = null, bool preserveMount = false, IReadOnlyList<NpcDialogue>? stagedNpcs = null)
+        byte? warpArrivalTile = null, bool preserveMount = false, IReadOnlyList<NpcDialogue>? stagedNpcs = null,
+        RoomEnemyActors? stagedEnemies = null)
     {
         if (!keepVramOrigin)
         {
@@ -1069,7 +1078,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterDungeonSpinners();
         EnterBreakableSwitch();
         EnterEnemies(warpArrivalTile is { } tile ? EnemyRoomArrival.FromWarp(tile) :
-            incoming is { } direction ? EnemyRoomArrival.FromScroll(direction) : default);
+            incoming is { } direction ? EnemyRoomArrival.FromScroll(direction) : default, stagedEnemies);
         EnterEncounter();
         EnterBraceletRoom();
         EnterShovelGround();
@@ -1289,7 +1298,20 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (walking.BlocksProbe(collision[(y & 0xf0) | (x >> 4)], x, y))
             return;
 
-        _transition = new(direction, proposed, Position, stagedDoors, PrepareNpcs(proposed));
+        BeginScroll(direction, proposed, stagedDoors);
+    }
+
+    private void BeginScroll(ScreenEdge direction, LogicalRoomGround target, DungeonDoorVisit? doors)
+    {
+        var transition = new Transition(direction, target, Position, doors, PrepareNpcs(target));
+        _transition = transition;
+        var enemies = _admitEnemies?.Invoke(target, EnemyRoomArrival.FromScroll(direction), _enemyMemory.DefeatedSlots(target.Address.Index));
+        if (enemies is not null)
+        {
+            var collision = doors is null ? target.Collision.Tiles : doors.Tiles.Collisions;
+            enemies.InitializeForScroll(_frame - 1, Position, collision);
+            _transition = transition with { IncomingEnemies = enemies };
+        }
         _scrollTick = 0;
         if (Room.Large)
             LargeScrollFrame = DungeonScroll.AtTick(Position, 0, direction, _dungeonVramOriginY);

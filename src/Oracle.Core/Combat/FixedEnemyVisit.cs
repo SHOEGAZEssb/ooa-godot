@@ -185,22 +185,26 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
             : actor;
 
     internal void Tick(WalkingPosition target, ReadOnlySpan<byte> collision,
-        Func<byte, bool>? dropAvailable, Func<TileProducedDrop, bool>? allocateDrop)
+        Func<byte, bool>? dropAvailable, Func<TileProducedDrop, bool>? allocateDrop, bool initializeOnly = false)
     {
         if (collision.IsEmpty)
             collision = room.Tiles;
         foreach (var actor in actors)
         {
+            if (initializeOnly && AlreadyInitialized(actor))
+                continue;
             if (actor.Producer is { } producer)
             {
                 var tile = metatileAt?.Invoke(producer.Cell) ?? 0;
-                if (metatileAt is not null && dropAvailable is not null && allocateDrop is not null)
+                if (!initializeOnly && metatileAt is not null && dropAvailable is not null && allocateDrop is not null)
                     producer.Tick(random, tile, dropAvailable, allocateDrop);
                 else
                     producer.Initialize(random, tile);
             }
             else if (actor.Moblin is { } moblin)
+            {
                 moblin.Tick(target, collision, _parts);
+            }
             else if (actor.Archer is { } archer)
             {
                 archer.Tick(random, target, collision);
@@ -214,18 +218,34 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
                     _projectiles.SpawnStone(octorok.Position, octorok.Angle);
             }
             else if (actor.BladeTrap is { } trap)
+            {
                 trap.Tick(random, target, collision);
+            }
             else if (actor.Beetle is { } beetle)
+            {
                 beetle.Tick(random, target, collision);
+            }
             else if (actor.Pols is { } pols)
+            {
                 pols.Tick(random, target, collision);
+            }
             else if (actor.Tektite is { } hopper)
+            {
                 hopper.Tick(random, target, collision);
+            }
             else if (actor.Moldorm is { } moldorm)
+            {
                 moldorm.Tick(random, collision);
-            else
-                actor.Darknut!.Tick(target, collision);
+            }
+            else if (actor.Darknut is { } darknut)
+                darknut.Tick(target, collision);
         }
+
+        static bool AlreadyInitialized(Actor actor) =>
+            actor.Moblin is { State: not 0 } || actor.Archer is { State: not 0 } ||
+            actor.Octorok is { State: not 0 } || actor.BladeTrap is { State: not 0 } ||
+            actor.Beetle is { State: not 0 } || actor.Pols is { State: not 0 } ||
+            actor.Tektite is { State: not 0 } || actor.Moldorm is { State: not 0 } || actor.Darknut is { State: not 0 };
     }
 
     internal void ResolveCombat(SwordBlade blade, WalkingPosition target, LinkVitality vitality,

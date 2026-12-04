@@ -17,9 +17,9 @@ public partial class LogicalRoomWalkPreview
         }
     }
 
-    private void DrawBeetles(Vector2 origin, Action<Texture2D, Vector2> draw)
+    private void DrawBeetles(RoomEnemyActors enemies, Vector2 origin, Action<Texture2D, Vector2> draw)
     {
-        if (_walk.Scrolling is not null || _walk.Enemies is not { } enemies || _beetlePoses.Length == 0)
+        if (_beetlePoses.Length == 0)
             return;
         foreach (var actor in enemies.Beetles)
             if (actor.Visible)

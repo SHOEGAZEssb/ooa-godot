@@ -24,9 +24,9 @@ public partial class LogicalRoomWalkPreview
                 $"slot={stone.Slot} x={stone.Position.X:x4} y={stone.Position.Y:x4}");
     }
 
-    private void DrawGroundOctoroks(Vector2 origin, Action<Texture2D, Vector2> draw)
+    private void DrawGroundOctoroks(RoomEnemyActors enemies, Vector2 origin, bool combatEffects, Action<Texture2D, Vector2> draw)
     {
-        if (_walk.Scrolling is not null || _walk.Enemies is not { } enemies || _octorokStoneArt is not { } art)
+        if (_octorokStoneArt is not { } art)
             return;
         foreach (var actor in enemies.Octoroks)
             if (actor.Visible && (actor.Protection == 0 || (_walk.Frame & 2) == 0))
@@ -34,8 +34,9 @@ public partial class LogicalRoomWalkPreview
                 var pose = _redOctorokPoses[actor.Facing * 2 + actor.Pose];
                 draw(pose, origin + Point(actor.Position) - pose.GetSize() / 2);
             }
-        foreach (var stone in enemies.OctorokStones)
-            draw(art, origin + Point(stone.Position) + new Vector2(0, stone.Z >> 8) - art.GetSize() / 2);
+        if (combatEffects)
+            foreach (var stone in enemies.OctorokStones)
+                draw(art, origin + Point(stone.Position) + new Vector2(0, stone.Z >> 8) - art.GetSize() / 2);
 
         static Vector2 Point(WalkingPosition at) => new(at.X >> 8, at.Y >> 8);
     }

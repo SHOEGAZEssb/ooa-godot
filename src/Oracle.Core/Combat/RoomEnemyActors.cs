@@ -27,6 +27,14 @@ public sealed class RoomEnemyActors
     public IEnumerable<EnemyArrow> Arrows => _fixedVisit?.Arrows ?? [];
     internal void BindPartSlots(RoomPartSlots slots) => _fixedVisit?.BindPartSlots(slots);
 
+    internal void InitializeForScroll(int frame, WalkingPosition target, ReadOnlySpan<byte> collisions)
+    {
+        Keese?.InitializeForScroll(frame);
+        Stalfos?.InitializeForScroll(target, collisions);
+        Gels?.InitializeForScroll(target, collisions, frame);
+        _fixedVisit?.Tick(target, collisions, null, null, initializeOnly: true);
+    }
+
     internal void TickProjectiles(ReadOnlySpan<byte> collision) => _fixedVisit?.AdvanceParts(collision);
 
     public IReadOnlyList<TileDropProducer> TileDropProducers => _fixedVisit?.Producers ?? [];

@@ -72,6 +72,12 @@ public sealed class KeeseFlock
         }
     }
 
+    internal void InitializeForScroll(int frame)
+    {
+        foreach (var actor in Actors.Where(actor => actor.State == 0))
+            actor.Tick(_random, frame, _room.Tiles);
+    }
+
     internal void StartSwordSound() => _random.Next();
 
     public void Tick() => Tick(_frame++);

@@ -18,7 +18,8 @@ internal static class GroundOctorokChecks
             var choice = game == Game.Ages ? tilesets.AgesRoom(room.Group, room.Index)
                 : tilesets.SeasonsRoom(room.Group, room.Index, Season.Spring);
             using var layoutBytes = Open("orly");
-            var layout = LayoutPack.Read(layoutBytes, game).Get(choice.Layout);
+            var layouts = LayoutPack.Read(layoutBytes, game);
+            var layout = layouts.Get(choice.Layout);
             using var propBytes = Open("ormt", $"-metatiles-{MetatileProperties.Key(choice)}");
             var (collisions, terrain) = MetatileProperties.Read(propBytes, game, choice).Compose(layout, false);
             using var motionBytes = Open("orfl");
@@ -86,6 +87,7 @@ internal static class GroundOctorokChecks
             }
             var hash = Convert.ToHexString(SHA256.HashData(buffer.ToArray())).ToLowerInvariant();
             Check(hash == expectedHash, $"native cohort and stone trace differs: {hash}.");
+            VerifyScroll();
 
             // Make the same body and stone contacts as the original probes, independently of motion replay.
             VerifyHit(projectile: false);
@@ -122,6 +124,53 @@ internal static class GroundOctorokChecks
 
             RoomEnemyActors Admit(OracleRandom rng) => RoomEnemyActors.Admit(room, actors.Select(room.Group, room.Index),
                 motion, collisions, rng, enableGroundOctoroks: true);
+
+            void VerifyScroll()
+            {
+                var reverse = game == Game.Seasons;
+                var neighbor = new LayoutAddress(0, (byte)(room.Index + (reverse ? -1 : 1)));
+                var neighborTileset = reverse ? tilesets.SeasonsRoom(0, neighbor.Index, Season.Spring) : tilesets.AgesRoom(0, neighbor.Index);
+                using var neighborProps = Open("ormt", $"-metatiles-{MetatileProperties.Key(neighborTileset)}");
+                var (neighborCollision, neighborTerrain) = MetatileProperties.Read(neighborProps, game, neighborTileset)
+                    .Compose(layouts.Get(neighborTileset.Layout), false);
+                var next = new LogicalRoomGround(neighbor, neighborTileset.Tileset, neighborCollision, neighborTerrain);
+
+                foreach (var entering in new[] { false, true })
+                {
+                    var left = reverse != entering;
+                    var direction = left ? DPad.Left : DPad.Right;
+                    var initial = entering ? next : ground;
+                    var seed = new OracleRandom(0x5070);
+                    var play = new LogicalRoomWalk(walking, edges, warps,
+                        address => address == ground.Address ? ground : address == next.Address ? next : null,
+                        initial, new((ushort)(left ? 0x0800 : 0x9800), 0x6800));
+                    var admissions = 0;
+                    play.EnableEnemiesWithArrival((current, arrival, defeated) =>
+                    {
+                        admissions++;
+                        return RoomEnemyActors.Admit(current.Address,
+                            actors.Select(current.Address.Group, current.Address.Index), motion, current.Collision,
+                            seed, arrival.Edge, defeated, enableGroundOctoroks: true);
+                    }, default);
+                    play.Tick(DPad.None);
+                    for (var tick = 0; tick < 60 && play.Scrolling is null; tick++)
+                        play.Tick(direction);
+                    Check(play.Scrolling is not null && admissions == 2, "scroll did not prepare the arriving room's cast once");
+                    var visible = (entering ? play.IncomingEnemies : play.Enemies)!.Octoroks;
+                    Check(visible.Count == expectedCount && visible.All(octorok => octorok.Visible), "red Octorok sprites missing on their side of the scroll");
+                    var positions = visible.Select(actor => (actor.Position, actor.Pose, actor.Timer)).ToArray();
+                    var rngDuringScroll = seed.State;
+                    for (var tick = 0; tick < 20; tick++)
+                        play.Tick(direction);
+                    Check(visible.Select(actor => (actor.Position, actor.Pose, actor.Timer)).SequenceEqual(positions) &&
+                          seed.State == rngDuringScroll && play.Vitality.Health == 12, "scrolling advanced enemy AI or allowed contact");
+                    var arriving = play.IncomingEnemies;
+                    for (var tick = 0; tick < 60 && play.Scrolling is not null; tick++)
+                        play.Tick(direction);
+                    Check(play.Room.Address == (entering ? room : neighbor) && play.IncomingEnemies is null &&
+                          ReferenceEquals(arriving, play.Enemies) && admissions == 2, "scroll reloaded enemy state instead of handing off the staged actors");
+                }
+            }
 
             void VerifyHit(bool projectile)
             {

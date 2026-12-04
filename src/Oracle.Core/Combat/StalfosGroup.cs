@@ -63,6 +63,12 @@ public sealed class StalfosGroup
             _random.Next();
     }
 
+    internal void InitializeForScroll(WalkingPosition target, ReadOnlySpan<byte> collision)
+    {
+        foreach (var actor in Actors.Where(actor => actor.State == 0))
+            actor.Tick(_random, target, collision);
+    }
+
     internal void Tick(WalkingPosition target, ReadOnlySpan<byte> collision = default)
     {
         var current = collision.IsEmpty ? _collision.Tiles : collision;

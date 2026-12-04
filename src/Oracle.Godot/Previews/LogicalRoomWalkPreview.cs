@@ -339,7 +339,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                 motion, room.Collision, _roomRandom, arrival.Edge, defeated,
                 surfaces is null ? null : tile => surfaces.CanSpawn(visual.CollisionIndex,
                     visual.Layout, room.Collision, tile), stalfos?.Contact, itemDrops, darknut, hasRedDarknut: redDarknut is not null,
-                metatileAt: tile => _walk.MetatileAt(tile, visual.Layout.TileAt(tile & 15, tile >> 4)), archerBody: archer?.Body, swordMoblin: swordMoblin, tektite: tektite, redMoblin: redMoblin, warpArrivalTile: arrival.WarpTile, moldorm: moldorm, enableGroundOctoroks: octorok is not null, enableBladeTraps: bladeTrapPixels is not null, enableBeetles: beetlePixels is not null, enablePolsVoice: polsPixels is not null);
+                metatileAt: tile => _walk.MetatileAt(room.Address, tile, visual.Layout.TileAt(tile & 15, tile >> 4)), archerBody: archer?.Body, swordMoblin: swordMoblin, tektite: tektite, redMoblin: redMoblin, warpArrivalTile: arrival.WarpTile, moldorm: moldorm, enableGroundOctoroks: octorok is not null, enableBladeTraps: bladeTrapPixels is not null, enableBeetles: beetlePixels is not null, enablePolsVoice: polsPixels is not null);
             if (enemies.TileDropProducers.Count > 0)
                 GD.Print($"LOGICAL_ROOM_DROP_PRODUCERS {_game} {room.Address} count={enemies.TileDropProducers.Count}");
             if (enemies.Archers.Count > 0)
@@ -1080,94 +1080,10 @@ public partial class LogicalRoomWalkPreview : Node2D
         var drewUnderwaterSwimmer = DrawUnderwaterSwimmer(sourceOrigin - camera, DrawClipped);
         DrawGashaTreeShrink(current.Atlas, sourceOrigin - camera, DrawClipped);
         DrawRailDoor(current, sourceOrigin - camera, DrawClipped);
-        if (_walk.Scrolling is null && _walk.Enemies?.Keese is { } flock)
-            foreach (var actor in flock.Actors)
-            {
-                var pixel = new Vector2(actor.Position.X >> 8, actor.Position.Y >> 8) - camera;
-                if (actor.Visible)
-                {
-                    var bat = _keesePoses[actor.Pose];
-                    DrawClipped(bat, pixel - bat.GetSize() / 2);
-                }
-                else if (actor.Defeat.Frame is int frame && _smokePoses is { } smoke)
-                {
-                    var puff = smoke[frame, actor.Defeat.Palette(_walk.Frame - 1)];
-                    DrawClipped(puff, pixel - puff.GetSize() / 2);
-                }
-            }
-
-        if (_walk.Scrolling is null && _walk.Enemies?.Stalfos is { } group)
-            foreach (var actor in group.Actors)
-            {
-                var pixel = new Vector2(actor.Position.X >> 8, actor.Position.Y >> 8) - camera;
-                if (actor.Visible)
-                {
-                    var pose = _stalfosPoses[actor.Pose];
-                    DrawClipped(pose, pixel - pose.GetSize() / 2);
-                }
-                else if (actor.Defeat.Frame is int frame && _smokePoses is { } smoke)
-                {
-                    var puff = smoke[frame, actor.Defeat.Palette(_walk.Frame - 1)];
-                    DrawClipped(puff, pixel - puff.GetSize() / 2);
-                }
-            }
-
-        if (_walk.Scrolling is null && _walk.Enemies is { } roomEnemies)
-            foreach (var darknut in roomEnemies.Darknuts)
-            {
-                var pixel = sourceOrigin + new Vector2(darknut.Position.X >> 8, darknut.Position.Y >> 8) - camera;
-                if (!darknut.Removed && _darknutPoses.TryGetValue(darknut.Subtype, out var variants))
-                {
-                    var posed = variants[darknut.Direction, darknut.Frame];
-                    DrawClipped(posed, pixel - posed.GetSize() / 2);
-                }
-                else if (darknut.PuffFrame is int puffFrame && _smokePoses is { } smoke)
-                {
-                    var puff = smoke[puffFrame, darknut.PuffPalette(_walk.Frame - 1)];
-                    DrawClipped(puff, pixel - puff.GetSize() / 2);
-                }
-            }
-
-        if (_walk.Scrolling is null && _walk.Enemies is { } swordRoom)
-            foreach (var actor in swordRoom.SwordMoblins)
-            {
-                var pixel = sourceOrigin + new Vector2(actor.Position.X >> 8, actor.Position.Y >> 8) - camera;
-                if (actor.Visible && _swordMoblinPoses.TryGetValue(actor.Subtype, out var variants))
-                {
-                    var texture = variants[actor.Direction * 2 + actor.Frame];
-                    DrawClipped(texture, pixel - texture.GetSize() / 2);
-                }
-                else if (actor.Defeat.Frame is { } frame && _smokePoses is { } smoke)
-                {
-                    var texture = smoke[frame, actor.Defeat.Palette(_walk.Frame - 1)];
-                    DrawClipped(texture, pixel - texture.GetSize() / 2);
-                }
-            }
-
-        if (_walk.Scrolling is null)
-        {
-            foreach (var archer in (_walk.Enemies?.Archers ?? []).Concat(_walk.EncounterArchers))
-            {
-                var pixel = sourceOrigin + new Vector2(archer.Position.X >> 8, archer.Position.Y >> 8) - camera;
-                if (archer.Visible && _archerPoses.Length != 0)
-                {
-                    var texture = _archerPoses[archer.Facing * 2 + archer.Pose];
-                    DrawClipped(texture, pixel - texture.GetSize() / 2);
-                }
-                else if (archer.Defeat.Frame is { } frame && _smokePoses is { } smoke)
-                {
-                    var texture = smoke[frame, archer.Defeat.Palette(_walk.Frame - 1)];
-                    DrawClipped(texture, pixel - texture.GetSize() / 2);
-                }
-            }
-            if (_arrowPoses.Length != 0)
-                foreach (var arrow in (_walk.Enemies?.Arrows ?? []).Concat(_walk.EncounterArrows))
-                {
-                    var texture = _arrowPoses[arrow.Pose];
-                    var pixel = sourceOrigin + new Vector2(arrow.Position.X >> 8, (arrow.Position.Y >> 8) + (arrow.Z >> 8)) - camera;
-                    DrawClipped(texture, pixel - texture.GetSize() / 2);
-                }
-        }
+        var combatEffects = _walk.Scrolling is null;
+        DrawEnemyBodies(_walk.Enemies, sourceOrigin - camera, combatEffects, DrawClipped);
+        if (targetOrigin is { } arriving)
+            DrawEnemyBodies(_walk.IncomingEnemies, arriving - camera, false, DrawClipped);
 
         if (_walk.MovingBlock is { } block)
         {
@@ -1203,13 +1119,9 @@ public partial class LogicalRoomWalkPreview : Node2D
                     DrawClipped(item, sourceOrigin + point - camera - item.GetSize() / 2);
                 }
 
-        DrawGels(aboveLink: false);
-        DrawTektites(aboveLink: false);
-        DrawMoldorms();
-        DrawGroundOctoroks(sourceOrigin - camera, DrawClipped);
-        DrawBladeTraps(sourceOrigin - camera, DrawClipped);
-        DrawBeetles(sourceOrigin - camera, DrawClipped);
-        DrawPolsVoice(sourceOrigin - camera, DrawClipped);
+        DrawEnemyGround(_walk.Enemies, sourceOrigin - camera, false, combatEffects, DrawClipped);
+        if (targetOrigin is { } arrivingGround)
+            DrawEnemyGround(_walk.IncomingEnemies, arrivingGround - camera, false, false, DrawClipped);
         DrawOwls(sourceOrigin - camera, DrawClipped);
         DrawSeedTree(sourceOrigin - camera, DrawClipped);
         DrawGashaNuts(sourceOrigin - camera, DrawClipped);
@@ -1289,8 +1201,9 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawPushEpisodeProp(false, sourceOrigin - camera, DrawClipped);
         DrawSceneLightning(sourceOrigin - camera, DrawClipped);
         DrawEncounterObserver(behindLink: false);
-        DrawGels(aboveLink: true);
-        DrawTektites(aboveLink: true);
+        DrawEnemyGround(_walk.Enemies, sourceOrigin - camera, true, combatEffects, DrawClipped);
+        if (targetOrigin is { } arrivingAir)
+            DrawEnemyGround(_walk.IncomingEnemies, arrivingAir - camera, true, false, DrawClipped);
         if (_walk.Scrolling is null && _groundTreasureArt is { } treasureArt && _walk.RoomTreasure is { } groundTreasure)
         {
             if (holdingGroundTreasure)
@@ -1400,69 +1313,6 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_walk.Vitality.Health < _walk.Vitality.MaxHealth && !label.Contains("health", StringComparison.OrdinalIgnoreCase))
             DrawString(ThemeDB.FallbackFont, new Vector2(0, view.Size.Y + 28),
                 $"Health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}", fontSize: 10);
-
-        void DrawMoldorms()
-        {
-            if (_walk.Scrolling is not null || _moldormPoses.Length == 0 || _walk.Enemies is not { } enemies)
-                return;
-            foreach (var actor in enemies.Moldorms)
-            {
-                if (actor.Visible)
-                {
-                    DrawPart(actor.TailPosition(1), _moldormPoses[9]);
-                    DrawPart(actor.TailPosition(0), _moldormPoses[8]);
-                    DrawPart(actor.Position, _moldormPoses[actor.Pose]);
-                }
-                else if (actor.Defeat.Frame is int frame && _smokePoses is { } smoke)
-                    DrawPart(actor.Position, smoke[frame, actor.Defeat.Palette(_walk.Frame - 1)]);
-            }
-
-            void DrawPart(WalkingPosition at, Texture2D texture)
-            {
-                var point = sourceOrigin + new Vector2(at.X >> 8, at.Y >> 8) - camera;
-                DrawClipped(texture, point - texture.GetSize() / 2);
-            }
-        }
-
-        void DrawTektites(bool aboveLink)
-        {
-            if (_walk.Scrolling is not null || _tektitePoses.Length == 0 || _walk.Enemies is not { } enemies)
-                return;
-            foreach (var actor in enemies.Tektites)
-            {
-                var point = sourceOrigin + new Vector2(actor.Position.X >> 8, (actor.Position.Y >> 8) + (actor.Z >> 8)) - camera;
-                if (actor.Visible && aboveLink == (actor.Z < 0))
-                {
-                    var texture = _tektitePoses[actor.Subtype * 2 + (actor.ExtendedPose ? 1 : 0)];
-                    DrawClipped(texture, point - texture.GetSize() / 2);
-                }
-                else if (!aboveLink && actor.Defeat.Frame is int frame && _smokePoses is { } smoke)
-                {
-                    var puff = smoke[frame, actor.Defeat.Palette(_walk.Frame - 1)];
-                    DrawClipped(puff, point - puff.GetSize() / 2);
-                }
-            }
-        }
-
-        void DrawGels(bool aboveLink)
-        {
-            if (_walk.Scrolling is not null || _gelPoses.Length == 0 || _walk.Enemies?.Gels is not { } group)
-                return;
-            foreach (var gel in group.Actors)
-            {
-                var pixel = new Vector2(gel.Position.X >> 8, (gel.Position.Y >> 8) + (gel.Z >> 8)) - camera;
-                if (gel.Visible && aboveLink == gel.DrawAboveLink)
-                {
-                    var texture = _gelPoses[gel.Pose];
-                    DrawClipped(texture, pixel - texture.GetSize() / 2);
-                }
-                else if (!aboveLink && gel.Defeat.Frame is int frame && _smokePoses is { } smoke)
-                {
-                    var puff = smoke[frame, gel.Defeat.Palette(_walk.Frame)];
-                    DrawClipped(puff, pixel - puff.GetSize() / 2);
-                }
-            }
-        }
 
         void DrawEncounterObserver(bool behindLink)
         {

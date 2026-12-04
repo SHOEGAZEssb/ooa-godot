@@ -17,15 +17,15 @@ public partial class LogicalRoomWalkPreview
         }
     }
 
-    private void DrawPolsVoice(Vector2 origin, Action<Texture2D, Vector2> draw)
+    private void DrawPolsVoice(RoomEnemyActors enemies, Vector2 origin, bool combatEffects, Action<Texture2D, Vector2> draw)
     {
-        if (_walk.Scrolling is not null || _walk.Enemies is not { } enemies || _polsPoses.Length == 0)
+        if (_polsPoses.Length == 0)
             return;
         foreach (var actor in enemies.PolsVoices)
         {
             var position = origin + new Vector2(actor.Position.X >> 8, (actor.Position.Y >> 8) + (actor.Z >> 8));
             var art = actor.Visible ? _polsPoses[actor.State == 9 ? 0 : 1]
-                : actor.Defeat.Frame is int frame && _smokePoses is { } smoke
+                : combatEffects && actor.Defeat.Frame is int frame && _smokePoses is { } smoke
                     ? smoke[frame, actor.Defeat.Palette(_walk.Frame - 1)] : null;
             if (art is not null)
                 draw(art, position - art.GetSize() / 2);
