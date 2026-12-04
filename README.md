@@ -1463,3 +1463,28 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=043e --play-room 
 
 Walk north one tile, then press X to throw. The fixture supplies the
 satchel and seeds; the statues and hints come from the original games.
+
+### Dungeon Map and Compass visibility
+
+The dungeon map uses the original 8×8 floor layouts and room property
+bytes from both games. Visiting a room reveals its shape and exits, a Map
+reveals unvisited rooms and floors, and a Compass marks unclaimed chests
+and the boss. The paired checks compare 2,048 native map cells per game
+across inventory and visitation states. They also check floor browsing.
+The Godot preview uses the original graphics for the Wing Dungeon in
+Ages and Poison Moth's Lair in Seasons; it does not yet reproduce the
+original scrolling animation or provide artwork for every dungeon.
+
+```sh
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0434
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 043f
+python3 tools/verify_dungeon_map.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_dungeon_map.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --dungeon-map
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0434 --play-room --spawn-tile=34 --fixture-dungeon-map
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=043f --play-room --spawn-tile=34 --fixture-dungeon-map
+```
+
+M opens and closes the preview map, and Up/Down browses the floors. The
+fixture gives Link the Map and Compass for this dungeon. Without that
+fixture, the preview reads the inventory's actual Map and Compass state.

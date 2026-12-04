@@ -10,12 +10,15 @@ public sealed class DungeonInventory
     public bool HasCompass(byte dungeon) => _artifacts.Contains((dungeon, DungeonReward.Compass));
     public bool HasBossKey(byte dungeon) => _artifacts.Contains((dungeon, DungeonReward.BossKey));
 
-    /// <summary>Restore a Boss Key already acquired in a named dungeon.</summary>
-    public void GrantBossKey(byte dungeon)
+    public void GrantMap(byte dungeon) => GrantArtifact(dungeon, DungeonReward.Map);
+    public void GrantCompass(byte dungeon) => GrantArtifact(dungeon, DungeonReward.Compass);
+    public void GrantBossKey(byte dungeon) => GrantArtifact(dungeon, DungeonReward.BossKey);
+
+    private void GrantArtifact(byte dungeon, DungeonReward reward)
     {
         if (dungeon >= 16)
             throw new ArgumentOutOfRangeException(nameof(dungeon));
-        _artifacts.Add((dungeon, DungeonReward.BossKey));
+        _artifacts.Add((dungeon, reward));
     }
 
     internal bool TryGrant(byte dungeon, ChestPlacement placement)
@@ -24,10 +27,8 @@ public sealed class DungeonInventory
             return false;
         if (reward == DungeonReward.SmallKey)
             Keys.Grant(dungeon);
-        else if (reward == DungeonReward.BossKey)
-            GrantBossKey(dungeon);
         else
-            _artifacts.Add((dungeon, reward));
+            GrantArtifact(dungeon, reward);
         return true;
     }
 }

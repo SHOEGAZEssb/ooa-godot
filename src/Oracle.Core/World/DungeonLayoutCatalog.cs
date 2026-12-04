@@ -19,6 +19,8 @@ public sealed class DungeonLayoutCatalog
 
     public Game Game { get; }
 
+    public DungeonLayout? Get(byte dungeon) => dungeon < _layouts.Length ? _layouts[dungeon] : null;
+
     /// <summary>Read a floor by dungeon and native zero-based floor index.</summary>
     public DungeonFloor? Floor(byte dungeon, byte floor)
         => dungeon < _layouts.Length && floor < _layouts[dungeon].Floors.Count ? _layouts[dungeon].Floors[floor] : null;

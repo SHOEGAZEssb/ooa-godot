@@ -843,6 +843,9 @@ public partial class LayoutView : Node2D
             var walkLogical = args.Contains("--play-room");
             var assembled = walkLogical || args.Contains("--atlas");
             var actors = args.Contains("--room-actors");
+            var fixtureDungeonMap = args.Contains("--fixture-dungeon-map");
+            if (fixtureDungeonMap && !walkLogical)
+                throw new ArgumentException("Use --fixture-dungeon-map with --play-room.");
             var fixtureMystery = args.Contains("--fixture-mystery");
             if (fixtureMystery && !walkLogical)
                 throw new ArgumentException("Use --fixture-mystery with --play-room.");
@@ -1149,8 +1152,17 @@ public partial class LayoutView : Node2D
                             play.EnableRewardRouteCheck(MakuPushCapture.Read(pushProof), showcaseSharedReward);
                         }
                         using var dungeonFloors = TryOpenPack(gameName, "ordl");
+                        using var dungeonMapRules = TryOpenPack(gameName, "ordm");
                         if (dungeonFloors is not null)
-                            play.EnableDungeonFloors(DungeonLayoutCatalog.Read(dungeonFloors, _game));
+                        {
+                            var floors = DungeonLayoutCatalog.Read(dungeonFloors, _game);
+                            play.EnableDungeonFloors(floors);
+                            if (dungeonMapRules is not null)
+                                play.EnableDungeonMap(floors, DungeonMapRules.Read(dungeonMapRules, _game),
+                                    dungeon => TryOpenPack($"{gameName}-dungeon-{dungeon:x2}", "ordv"));
+                        }
+                        if (fixtureDungeonMap)
+                            play.SeedDungeonMapFixture();
                         using var staticDungeonObjects = TryOpenPack(gameName, "orsd");
                         using var minecartRules = TryOpenPack(gameName, "ormc");
                         using var minecartArt = TryOpenPack($"{gameName}-minecart", "ormv");

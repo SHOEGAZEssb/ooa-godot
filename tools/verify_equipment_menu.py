@@ -43,7 +43,7 @@ def verify(game, rom):
         print(f"{game}: {len(INPUTS)} native equipment commands SHA256={sha256(trace).hexdigest()}")
 
 
-def picture(native):
+def picture(native, registers="wGfxRegs2"):
     memory = native.memory
     for bank, label in ((0, "w4TileMap"), (1, "w4AttributeMap")):
         _, addr = native.labels[label]
@@ -52,9 +52,9 @@ def picture(native):
     memory[0xff68] = 0x80
     for color in memory[bank, addr:addr + 64]:
         memory[0xff69] = color
-    memory[0xff42] = native.read("wGfxRegs2.SCY")
+    memory[0xff42] = native.read(f"{registers}.SCY")
     memory[0xff43] = 0
-    memory[0xff40] = native.read("wGfxRegs2.LCDC") & ~0x22
+    memory[0xff40] = native.read(f"{registers}.LCDC") & ~0x22
     native.emulator.tick(3, True)
     return native.emulator.screen.ndarray[:, :, :3].copy()
 
