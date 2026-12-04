@@ -63,6 +63,7 @@ internal enum LinkTerrain : byte
     ConveyorRight = 10,
     ConveyorDown = 11,
     ConveyorLeft = 12,
+    Spikes = 0x0d,
     Ice = 0x0f,
     Lava = 0x10,
 }

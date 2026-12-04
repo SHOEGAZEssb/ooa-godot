@@ -63,15 +63,33 @@ public sealed class LinkVitality
 
     public void BeginTick(bool applyQueuedDamage = true)
     {
-        if (applyQueuedDamage && PendingDamage != 0)
-        {
-            // Native damage bytes are negated in half-health-unit increments.
-            Health = Math.Max(0, Health - (256 - PendingDamage) / 2);
-            PendingDamage = 0;
-        }
+        if (applyQueuedDamage)
+            ApplyPendingDamage();
 
         if (Invulnerability > 0)
             Invulnerability--;
+    }
+
+    // Terrain damage is applied before the same update's knockback. The original
+    // decrements the 40-update protection after Link runs, leaving 39 on the hit update.
+    internal void ApplySpikeHit(byte direction)
+    {
+        if (Health == 0)
+            return;
+        PendingDamage = unchecked((byte)(PendingDamage - 4));
+        Invulnerability = 39;
+        Knockback += 10;
+        KnockbackAngle = direction;
+        ApplyPendingDamage();
+    }
+
+    private void ApplyPendingDamage()
+    {
+        if (PendingDamage == 0)
+            return;
+        // Native damage bytes are negated in half-health-unit increments.
+        Health = Math.Max(0, Health - (256 - PendingDamage) / 2);
+        PendingDamage = 0;
     }
 
     public WalkingPosition ApplyKnockback(GroundWalking walking, WalkingPosition position, byte adjacentWalls)

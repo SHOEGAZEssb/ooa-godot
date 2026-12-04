@@ -1614,3 +1614,25 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=040e --play-room 
 
 From either dry start, nudge left briefly to trigger the pair of traps,
 then step right to retreat. No equipment is needed.
+
+### Ordinary floor spikes
+
+Imported spike tiles apply damage before movement. Link recoils against
+his previous movement angle, and can cross spikes without another hit
+during the brief protection period. Both ROM checks also cover the
+stationary case: Link takes damage without being pushed. These checks
+cover the ordinary grounded behavior without rings or mounts.
+
+```sh
+python3 tools/verify_floor_spikes.py ages /path/to/ages.gbc
+python3 tools/verify_floor_spikes.py seasons /path/to/seasons.gbc
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 049a
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 0429
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --floor-spikes
+godot --path src/Oracle.Godot -- --game=ages --logical-room=049a --play-room --spawn-tile=48
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0429 --play-room --spawn-tile=44
+```
+
+Walk right from the dry tile. The first hit reduces the preview's
+health from 12 to 10 and recoils toward the dry tile. No equipment,
+enemy contact, or change to the original room terrain is needed.

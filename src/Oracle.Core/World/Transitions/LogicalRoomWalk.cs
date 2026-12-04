@@ -393,6 +393,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         RaisedShield = null;
         if (HasFlippers && !InSideView && Room.Terrain.At(RoomTerrain.TileUnder(Position)) == LinkTerrain.Water)
             items = ItemButtons.None;
+        var previousAngle = PoseAngle;
         var requestedAngle = PoseAngle = AngleFor(buttons);
         var held = (byte)((byte)buttons | (byte)items | (directSword == true ? 1 : 0));
         var pressed = (byte)(held & ~_previousButtons);
@@ -578,6 +579,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
 
+        var protectedAtStart = Vitality.Invulnerability != 0;
         Vitality.BeginTick(applyQueuedDamage: !ControlsLocked);
         if (resumesFromEncounter)
             Vitality.ProtectAfterCutscene();
@@ -651,6 +653,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             TickKeyDoors(Position, 0xff);
             return;
         }
+
+        if (!featherAirborne && !Room.SideView && !ControlsLocked)
+            GroundMotion.ApplySpikes(Position, previousAngle, protectedAtStart || Vitality.Invulnerability > 0, Vitality);
 
         RoomGroundMotion.Sample? surface = null;
         if (!featherAirborne && !Room.SideView && Swimming == FlipperStage.Dry)

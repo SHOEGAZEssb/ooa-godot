@@ -16,6 +16,12 @@ internal readonly struct RoomGroundMotion(GroundWalking walking, byte room, bool
         return (walking.StepAtHalfSpeed(position, angle, previousWalls).Position, surface);
     }
 
+    internal void ApplySpikes(WalkingPosition position, byte previousAngle, bool protectedAtStart, LinkVitality vitality)
+    {
+        if (!protectedAtStart && terrain?.At(RoomTerrain.TileUnder(position)) == LinkTerrain.Spikes)
+            vitality.ApplySpikeHit((byte)(previousAngle ^ 0x10));
+    }
+
     // Probe after the native pit pull, not at the original position.
     internal Sample SampleFloor(ref WalkingPosition position, OrdinaryPit pit)
     {

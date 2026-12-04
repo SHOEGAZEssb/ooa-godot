@@ -1167,7 +1167,11 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.Chest is not null ? "Arrow keys / D-pad · Z: open chest"
             : _walk.KeyDoors?.HasBossDoor == true ? $"Arrow keys / D-pad • Boss Key: {(_walk.DungeonItems.HasBossKey(current.Dungeon) ? "held" : "missing")}"
             : _walk.KeyDoors is not null ? $"Arrow keys / D-pad • Small keys: {_walk.DungeonItems.Keys.Count(current.Dungeon)}"
-            : _walk.Enemies?.EnemyCount is > 0 ? $"Arrow keys / D-pad • health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}" : "Arrow keys / D-pad • movement preview");
+            : _walk.Enemies?.EnemyCount is > 0 || _walk.Vitality.Health < _walk.Vitality.MaxHealth
+                ? $"Arrow keys / D-pad • Health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}"
+                : "Arrow keys / D-pad • movement preview");
+        if (_walk.Vitality.Health < _walk.Vitality.MaxHealth && !label.Contains("health", StringComparison.OrdinalIgnoreCase))
+            label += $" • Health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, view.Size.Y + 15), label, fontSize: 10);
 
         void DrawMoldorms()
