@@ -68,7 +68,7 @@ internal sealed class SurfaceSwim
 
         // Every third update, approach the swimming velocity and steer by one native angle unit.
         // Small changes along the current heading align immediately.
-        var (turn, speedDelta) = Inertia(input);
+        var (turn, speedDelta) = NativeSteering.Adjust(ref _angle, input);
         if (++_steer >= 3)
         {
             _steer = 0;
@@ -84,34 +84,5 @@ internal sealed class SurfaceSwim
     {
         Stage = FlipperStage.Dry;
         _dryAngle = Stopped;
-    }
-
-    private (int Turn, int SpeedDelta) Inertia(byte input)
-    {
-        if (input == Stopped)
-            return (0, -1);
-
-        var delta = (input - _angle + 4) & 31;
-        if (delta < 9)
-        {
-            if (delta < 3)
-                return (-1, 1);
-            if (delta >= 6)
-                return (1, 1);
-            _angle = input;
-            return (0, 1);
-        }
-
-        var reverse = delta - 16;
-        if (reverse is >= 0 and < 9)
-        {
-            if (reverse < 3)
-                return (1, -1);
-            if (reverse >= 6)
-                return (-1, -1);
-            _angle = (byte)(input ^ 16);
-            return (0, -1);
-        }
-        return (reverse < 0 ? 1 : -1, 0);
     }
 }

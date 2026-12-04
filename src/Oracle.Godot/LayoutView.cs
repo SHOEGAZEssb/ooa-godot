@@ -856,6 +856,9 @@ public partial class LayoutView : Node2D
             }
             if (fixtureEmber && !walkLogical)
                 throw new ArgumentException("Use --fixture-ember with --play-room.");
+            var fixtureFeather = args.Contains("--fixture-feather");
+            if (fixtureFeather && !walkLogical)
+                throw new ArgumentException("Use --fixture-feather with --play-room.");
             var fixtureFlippers = args.Contains("--fixture-flippers");
             if (fixtureFlippers && !walkLogical)
                 throw new ArgumentException("Use --fixture-flippers with --play-room.");
@@ -879,7 +882,7 @@ public partial class LayoutView : Node2D
                 throw new ArgumentException("Use --fixture-encounter with --room-actors.");
             var replaySideSword = args.Contains("--replay-room-side-sword");
             var fixtureSword = replaySideSword || checkEncounterContinuous || args.Contains("--fixture-sword");
-            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb }.Count(enabled => enabled) > 1)
+            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb, fixtureFeather }.Count(enabled => enabled) > 1)
                 throw new ArgumentException("Choose only one equipment fixture.");
             var fixtureKey = args.Contains("--fixture-key");
             var fixtureBossKey = args.Contains("--fixture-boss-key");
@@ -1063,6 +1066,17 @@ public partial class LayoutView : Node2D
                                 flipperArtwork is null ? null : FlipperArtwork.Read(flipperArtwork, _game));
                             if (fixtureFlippers)
                                 play.EquipFixtureFlippers();
+                        }
+                        using var featherMotion = TryOpenPack(gameName, "orjm");
+                        using var featherArtwork = TryOpenPack($"{gameName}-roc-feather-east", "orjf");
+                        if (fixtureFeather && (featherMotion is null || featherArtwork is null))
+                            throw new InvalidDataException("Generate native Roc's Feather movement and artwork to use this fixture.");
+                        if (featherMotion is not null)
+                        {
+                            play.EnableImportedFeather(FeatherMotion.Read(featherMotion, _game),
+                                featherArtwork is null ? null : FeatherArtwork.Read(featherArtwork, _game));
+                            if (fixtureFeather)
+                                play.EquipFixtureFeather();
                         }
                         if (sharedStairFixture)
                             play.SeedStairRewardFixture();

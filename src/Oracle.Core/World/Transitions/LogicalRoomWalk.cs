@@ -608,6 +608,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
 
+        var featherAirborne = TickFeather((ItemButtons)(pressed & 3), requestedAngle);
         if (Pit?.ControlsLocked == true)
         {
             var facing = Facing;
@@ -618,7 +619,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         }
 
         RoomGroundMotion.Sample? surface = null;
-        if (Pit is { } pit)
+        if (!featherAirborne && Pit is { } pit)
         {
             var position = Position;
             var floor = GroundMotion.SampleFloor(ref position, pit);
@@ -652,7 +653,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             Facing = LinkWalkPose.FacingFromAngle(Facing, PoseAngle);
         if (!mayMove || directSword is null && Sword.Active && !started)
             PoseAngle = 0xff;
-        if (mayMove && aPressed && !Sword.Active && Vitality.Health > 0 && Chest is { } chest &&
+        if (!featherAirborne && mayMove && aPressed && !Sword.Active && Vitality.Health > 0 && Chest is { } chest &&
             chest.TryOpen(Position, (byte)Facing, walking.ScanWalls(Position, _tiles.Collisions), aPressed))
         {
             _progress.OpenedChest(Room.Address);
@@ -660,7 +661,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             PoseAngle = 0xff;
             return;
         }
-        if (mayMove && Vitality.Health > 0 && (directSword is null || !Sword.Active) && Pit?.CanSteer != false &&
+        if (!featherAirborne && mayMove && Vitality.Health > 0 && (directSword is null || !Sword.Active) && Pit?.CanSteer != false &&
             (surface is null || Swimming != FlipperStage.Dry || (PoseAngle & 0x80) == 0))
             MoveOnGround(surface, Sword.Active ? DPad.None : buttons);
         else
@@ -866,6 +867,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterShovelGround();
         EnterBombRoom();
         _surfaceSwim.Reset();
+        _featherJump = null;
     }
 
     private bool TryStartTileWarp()
@@ -960,7 +962,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (_rewards is { } rewards)
             RewardCues = _progress.TickRewards(Room.Address, rewards, RoomEnemyCount, FloorSwitches?.ActiveTriggers, litTorchesBeforeParts ?? _roomTorches?.LitCount);
         // Interactions see the previous trigger byte; floor parts update afterward.
-        FloorSwitches?.Observe(Position, grounded: Pit?.ControlsLocked != true);
+        FloorSwitches?.Observe(Position, grounded: Pit?.ControlsLocked != true && _featherJump is null);
         var blade = Sword.Active && _swordArtwork is { } sword ? sword.BladeAt(Position, Facing, Sword.Phase) : default;
         if (DarknutContactAllowed)
             _breakableSwitch?.Strike(blade, _switchRadiusY, _switchRadiusX);

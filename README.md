@@ -395,6 +395,25 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0461 --play-room 
 Face up and press X. The fixture supplies the Satchel and two Ember
 Seeds; it does not grant them through the story.
 
+### Test Level 1 Roc's Feather jumps
+
+The two games share a top-down jump controller with ROM-derived vertical
+impulse, gravity and horizontal velocities. The replays cross one real
+dungeon pit per game, compare all 62 position and elevation updates, and
+check that simply walking into the same pit still falls.
+
+```sh
+python3 tools/verify_roc_feather.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_roc_feather.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --roc-feather
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0412 --play-room --spawn-tile=71 --fixture-feather
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0402 --play-room --spawn-tile=25 --fixture-feather
+```
+
+Hold right and press X to clear the pit. This proof includes the native
+east-facing jump sprite. The Roc's Cape, side-view jumping and special
+airborne interactions are separate.
+
 ### Test ordinary flipper swimming
 
 Ages and Seasons share one surface-swimming controller. The imported
