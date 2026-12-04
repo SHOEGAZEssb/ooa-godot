@@ -14,6 +14,28 @@ internal static class LaunchArgumentsChecks
             LaunchRoute.Diagnostic, Game.Ages);
         Check(["--check"], LaunchRoute.Diagnostic, Game.Ages);
 
+        foreach (var game in new[] { Game.Ages, Game.Seasons })
+        {
+            var landing = GameplayProgress.OpeningResume(game);
+            var normal = RoomOpeningOptions.ForSession(landing);
+            if (!normal.WalkLogical || !normal.Actors || normal.Logical != landing.Room.ToString()[1..] ||
+                normal.FixtureEquipment || normal.FixtureFeather || normal.FixtureSword)
+                throw new InvalidDataException("A normal saved game was treated as a diagnostic loadout.");
+
+            var test = RoomOpeningOptions.Parse(game,
+                ["--logical-room=0039", "--play-room", "--room-actors", "--fixture-running-jump"], default);
+            if (!test.FixtureRunningJump || test.FixtureSword || test.FixtureEquipment || test.Logical != "0039")
+                throw new InvalidDataException("The diagnostic setup was not isolated from normal startup.");
+        }
+
+        try
+        {
+            RoomOpeningOptions.Parse(Game.Ages,
+                ["--logical-room=0039", "--play-room", "--fixture-shovel", "--fixture-bomb"], default);
+            throw new InvalidDataException("Accepted two mutually exclusive diagnostic loadouts.");
+        }
+        catch (ArgumentException) { }
+
         static void Check(string[] args, LaunchRoute route, Game game, bool verifyAudio = false)
         {
             if (LaunchArguments.Parse(args) != new LaunchRequest(route, game, verifyAudio))

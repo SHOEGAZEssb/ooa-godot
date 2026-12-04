@@ -3,5 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Oracle.Core/Oracle.Core.csproj" />
     <Compile Include="../../src/Oracle.Godot/Startup/LaunchArguments.cs" Link="Startup/LaunchArguments.cs" />
+    <Compile Include="../../src/Oracle.Godot/Diagnostics/RoomOpeningOptions.cs" Link="Startup/RoomOpeningOptions.cs" />
+    <Compile Include="../../src/Oracle.Godot/Replays/SideContactReplay.cs" Link="Startup/SideContactReplay.cs" />
   </ItemGroup>
 </Project>

@@ -4,12 +4,6 @@ using static Oracle.Desktop.LaunchArguments;
 
 namespace Oracle.Desktop;
 
-internal readonly record struct DiagnosticRoomOptions(
-    bool ShowcaseSharedReward, bool CheckSharedReward, bool PitStart,
-    bool SharedStairFixture, bool CheckLadderStart, bool DirectSideReward,
-    bool SharedBracelet, bool SharedMakuRescue, bool SharedAdultTree,
-    byte? AdultTreeState, bool OrdinaryTemplePreview);
-
 internal sealed record DiagnosticRoomLaunch(string[] Arguments, DiagnosticRoomOptions Options);
 
 /// <summary>Routes opt-in previews and replays without owning normal game startup.</summary>
