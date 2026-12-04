@@ -18,14 +18,20 @@ public sealed partial class LogicalRoomWalk
         EnterCompanionRoom();
     }
 
-    private void EnterCompanionRoom()
+    private void EnterCompanionRoom(bool preserveMount = false)
     {
+        if (preserveMount && Companion is { Phase: CompanionRidePhase.Riding } &&
+            _admitMountedWarps?.Invoke(Room) is { } admission)
+        {
+            (_companionLayout, _companionCollisionProfile) = (admission.Map.Layout, admission.Map.CollisionIndex);
+            return;
+        }
         Companion = null;
         _companionLayout = null;
-        if (_admitCompanion?.Invoke(Room) is { } admission)
+        if (_admitCompanion?.Invoke(Room) is { } placement)
         {
-            Companion = new(admission.Position);
-            (_companionLayout, _companionCollisionProfile) = (admission.Layout, admission.CollisionProfile);
+            Companion = new(placement.Position);
+            (_companionLayout, _companionCollisionProfile) = (placement.Layout, placement.CollisionProfile);
         }
     }
 
@@ -47,6 +53,12 @@ public sealed partial class LogicalRoomWalk
                 Position = companion.AdvanceMount(Position);
                 break;
             case CompanionRidePhase.Riding:
+                if (_mountedEdge is { } edge)
+                {
+                    _mountedEdge = null;
+                    if (OfferMountedWarp(edge))
+                        break;
+                }
                 if (companion.TryDismount(out var rider))
                 {
                     Position = rider;
@@ -59,9 +71,10 @@ public sealed partial class LogicalRoomWalk
                 }
                 companion.Ride(direction, walking, _companionMotion!, _tiles.Collisions, TileAt,
                     _companionHazards!, _companionCollisionProfile,
-                    requested => RoomBoundary.Check(warps.Game, Room.Address.Index, Room.Large, Room.Outdoors,
-                        requested, direction, delay: 0).Position);
+                    requested => ClampMountedPosition(requested, direction));
                 Position = companion.Position;
+                Facing = companion.Direction;
+                OfferMountedWarp();
                 break;
             case CompanionRidePhase.Dismounting:
                 if (!companion.AdvanceDismount())

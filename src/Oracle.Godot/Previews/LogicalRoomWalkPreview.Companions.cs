@@ -11,7 +11,7 @@ public partial class LogicalRoomWalkPreview
     private (int LoopStart, byte[] Frames)[] _companionAnimations = [];
 
     internal void EnableCompanionFixture(CompanionPresets presets, RoomObjectCatalog objects, byte mode,
-        ActorMotion motion, ObjectWaterHazards hazards, Stream source)
+        ActorMotion motion, ObjectWaterHazards hazards, Stream source, MountedWarpCatalog? mountedWarps, CompanionRegionTilesets? companionTilesets)
     {
         using var pack = new BinaryReader(source);
         if (!pack.ReadBytes(5).AsSpan().SequenceEqual("ORCM\x02"u8) || pack.ReadByte() != (byte)_game)
@@ -42,7 +42,13 @@ public partial class LogicalRoomWalkPreview
             var at = presets.Find(objects.Select(room.Address.Group, room.Address.Index, mode), 12, value => value == subtype);
             return at is { } position && _admit(room.Address) is { } visual ? (position, visual.Layout, visual.CollisionIndex) : null;
         });
-        if (_walk.Companion is null)
+        if (mountedWarps is not null)
+        {
+            _walk.EnableMountedWarps(mountedWarps, room => _admit(room.Address) is { } visual
+                ? (new(visual.Layout, visual.CollisionIndex), objects.Select(room.Address.Group, room.Address.Index, companionTilesets?.ObjectMode(room.Address, 12) ?? mode)) : null);
+            _walk.StartMountedCompanionFixture();
+        }
+        else if (_walk.Companion is null)
             throw new ArgumentException("Choose a room with an original rescued Dimitri placement.");
 
         byte[] ReadAirSequence()

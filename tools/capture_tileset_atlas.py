@@ -24,13 +24,13 @@ def capture(game, source, group, room, season, output):
     print(f"{game} ${group:02x}{room:02x} → {path.name} {sha256(properties).hexdigest()}")
 
 
-def read_packs(native, game, group, room, mode):
+def read_packs(native, game, group, room, mode, companion=0x0b):
     native.write("wActiveGroup", group)
     native.write("wActiveRoom", room)
     native.write("wRoomStateModifier", mode if game == "seasons" else 0)
     if game == "ages" and group < 2:
         native.memory[native.labels["wGroup0RoomFlags"][1] + group * 256 + room] = mode
-    native.write("wAnimalCompanion", 0x0b)
+    native.write("wAnimalCompanion", companion)
     native.run("loadPaletteHeader", argument=0x0f)
     native.run("loadScreenMusicAndSetRoomPack")
     native.run("loadTilesetData")

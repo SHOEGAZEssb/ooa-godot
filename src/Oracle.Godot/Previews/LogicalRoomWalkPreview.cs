@@ -629,6 +629,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var oldSwimming = _walk.Swimming;
         var wasSubmerged = _walk.Submerged;
         var oldStroke = _walk.FlipperStrokePhase;
+        var mountWarpWasPending = _walk.MountedWarpActive;
         var depthWasPending = _walk.DepthTransition;
         var oldPegasus = _walk.PegasusTime;
         var jumping = _walk.FeatherFrame is not null;
@@ -701,6 +702,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (priorPushText != _walk.PushSceneTextId)
             GD.Print($"LOGICAL_ROOM_PUSH_TEXT {_game} {_walk.Room.Address} text={_walk.PushSceneTextId:x4}");
         ObserveReplayCompletion();
+        if (mountWarpWasPending != _walk.MountedWarpActive)
+            GD.Print($"LOGICAL_ROOM_MOUNTED_WARP {_game} {_walk.Room.Address} pending={_walk.MountedWarpActive} dest={_walk.Destination} frame={_walk.Frame}");
         if (depthWasPending != _walk.DepthTransition)
             GD.Print($"LOGICAL_ROOM_WATER_DEPTH {_game} {_walk.Room.Address} " +
                 $"pending={_walk.DepthTransition} dest={_walk.Destination} frame={_walk.Frame}");
@@ -1305,7 +1308,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         }
         if (_walk.SideViewReward is not null)
             _sideRewardArt?.DrawText(this);
-        var whiteFade = Math.Max(_walk.DepthFade, _walk.GaleFade);
+        var whiteFade = Math.Max(Math.Max(_walk.DepthFade, _walk.GaleFade), _walk.MountedWarpFade);
         if (whiteFade > 0)
             DrawRect(view, new Color(1, 1, 1, Math.Min(whiteFade, 31) / 31f));
         var startupPresentation = DrawStartupPresentation();

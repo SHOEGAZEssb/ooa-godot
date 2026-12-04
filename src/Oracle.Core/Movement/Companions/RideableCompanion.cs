@@ -22,6 +22,11 @@ public sealed class RideableCompanion
     public bool InWater { get; private set; }
     public int AnimationAge { get; private set; }
 
+    internal static RideableCompanion RiddenFixture(WalkingPosition position, int facing)
+        => new(position) { Phase = CompanionRidePhase.Riding, Direction = facing };
+
+    internal void Relocate(WalkingPosition position) => Position = position;
+
     internal bool TryMount(WalkingPosition rider)
     {
         if (Phase != CompanionRidePhase.Waiting || !WithinMountDistance(rider))
@@ -115,6 +120,7 @@ public sealed class RideableCompanion
         if (water != InWater)
         {
             InWater = water;
+            Direction = (_angle >> 3) & 3;
             AnimationAge = 0;
         }
     }

@@ -993,8 +993,17 @@ public partial class LayoutView : Node2D
             if (fixtureShovel && !walkLogical)
                 throw new ArgumentException("Use --fixture-shovel with --play-room.");
             var fixtureDimitri = args.Contains("--fixture-dimitri");
-            if (fixtureDimitri && (!walkLogical || logical is null || !actors))
-                throw new ArgumentException("Use --fixture-dimitri with --play-room, --room-actors and --logical-room.");
+            (WalkingPosition Position, int Facing)? mountedStart = null;
+            if (Option(args, "--fixture-mounted-approach=") is { } mountedOption)
+            {
+                if (fixtureDimitri || landing is not null || Option(args, "--spawn-tile=") is not null ||
+                    mountedOption.Length != 4 || !mountedOption.All(Uri.IsHexDigit))
+                    throw new ArgumentException("Use --fixture-mounted-approach=YYXX (hex), without another companion or spawn fixture.");
+                var coordinate = Convert.ToUInt16(mountedOption, 16);
+                mountedStart = (new((ushort)(coordinate << 8), (ushort)(coordinate & 0xff00)), 0);
+            }
+            if ((fixtureDimitri || mountedStart is not null) && (!walkLogical || logical is null || !actors))
+                throw new ArgumentException("Companion fixtures require --play-room, --room-actors and --logical-room.");
             var fixtureBracelet = args.Contains("--fixture-bracelet");
             if (fixtureBracelet && !walkLogical)
                 throw new ArgumentException("Use --fixture-bracelet with --play-room.");
@@ -1103,8 +1112,11 @@ public partial class LayoutView : Node2D
                     var tilesets = RoomTilesetCatalog.Read(tilesetBytes, _game);
                     var season = landing is { } origin && _game == Game.Seasons
                         ? (Season)origin.Variant : ParseSeason(Option(args, "--season="));
+                    using var companionRegion = mountedStart is not null && _game == Game.Ages
+                        ? OpenPack("ages-companion-tilesets", "orcx") : null;
+                    var companionTilesets = companionRegion is null ? null : CompanionRegionTilesets.Read(companionRegion);
                     var selection = _game == Game.Ages
-                        ? tilesets.AgesRoom(_address.Group, _address.Index, args.Contains("--layout-swap"))
+                        ? companionTilesets?.Select(_address, 12) ?? tilesets.AgesRoom(_address.Group, _address.Index, args.Contains("--layout-swap"))
                         : tilesets.SeasonsRoom(_address.Group, _address.Index, season);
                     _address = selection.Layout;
                     GD.Print($"LOGICAL_ROOM_OK {_game} {logical} layout={_address} mapping=${selection.Tileset.Mapping:x2}");
@@ -1118,7 +1130,7 @@ public partial class LayoutView : Node2D
                         var loadRules = loadRulesPack is null ? null : RoomLoadRules.Read(loadRulesPack, _game);
                         var assets = new LogicalRoomAssets(_game, pack, tilesets,
                             (name, extension) => TryOpenPack($"{gameName}-{name}", extension),
-                            season, args.Contains("--layout-swap"), _logicalAddress.Value, loadRules);
+                            season, args.Contains("--layout-swap"), _logicalAddress.Value, loadRules, companionTilesets, 12);
                         assets.BindProgress(address => session?.Resume?.RoomFlagsAt(address) ??
                             (sharedAdultTree && address == rescuedTownFlagRoom ? (byte)1 : (byte)0),
                             flag => session?.Resume?.HasStoryFlag(flag) == true || storyFlags.Contains(flag));
@@ -1159,7 +1171,7 @@ public partial class LayoutView : Node2D
                         play.Initialize(_game, initial, assets.Admit, GroundWalking.Read(walk, _game),
                             OverworldEdges.Read(edges, _game), warpCatalog, linkSprite, spawnTile, assets.AdmitSideView,
                             roomSeed, fixtureLanding, fixtureStart: landing is { } spawn ? (spawn.Position, spawn.Facing) :
-                                seedTreeFixture ?? (openingCheck is not null ? (openingCheck.InitialPosition, openingCheck.InitialFacing) :
+                                mountedStart ?? seedTreeFixture ?? (openingCheck is not null ? (openingCheck.InitialPosition, openingCheck.InitialFacing) :
                                 fixtureShop ? (new WalkingPosition(0x8000, 0x3800), 0) :
                                 ordinaryTemplePreview ? (new WalkingPosition(0x9680, 0x3880), 1) :
                                 sharedStairFixture ? (pitStart ? new WalkingPosition(0x9880, 0x8280) : new WalkingPosition(0x9600, 0x2800), 1) :
@@ -1441,14 +1453,16 @@ public partial class LayoutView : Node2D
                         }
                         if (seedTreeFixture.HasValue && !play.HasSeedTree)
                             throw new InvalidDataException("This seed-tree fixture needs an admitted Ember tree and native seed artwork.");
-                        if (fixtureDimitri && roomObjects is not null)
+                        if ((fixtureDimitri || mountedStart is not null) && roomObjects is not null)
                         {
                             using var presets = OpenPack($"{gameName}-companion-presets", "orcj");
                             using var companionMotion = OpenPack(gameName, "orfl");
                             using var companionHazards = OpenPack(gameName, "orhz");
                             using var companionArt = OpenPack($"{gameName}-dimitri", "orcm");
+                            using var mountedWarpRules = mountedStart is null ? null : OpenPack($"{gameName}-mounted-warp-rules", "ormw");
                             play.EnableCompanionFixture(CompanionPresets.Read(presets, _game), roomObjects, mode,
-                                ActorMotion.Read(companionMotion, _game), ObjectWaterHazards.Read(companionHazards, _game), companionArt);
+                                ActorMotion.Read(companionMotion, _game), ObjectWaterHazards.Read(companionHazards, _game), companionArt,
+                                mountedWarpRules is null ? null : MountedWarpCatalog.Read(mountedWarpRules, _game), companionTilesets);
                         }
                         if (roomObjects is not null)
                         {

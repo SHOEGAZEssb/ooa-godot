@@ -6,7 +6,7 @@ namespace Oracle.Desktop;
 
 /// <summary>Admit a catalog-built room and cache its preview artwork, independent of room identity.</summary>
 internal sealed class LogicalRoomAssets(Game game, LayoutPack layouts, RoomTilesetCatalog tilesets,
-    Func<string, string, Stream?> open, Season season, bool initialLayoutSwap, LayoutAddress initialRoom, RoomLoadRules? rules)
+    Func<string, string, Stream?> open, Season season, bool initialLayoutSwap, LayoutAddress initialRoom, RoomLoadRules? rules, CompanionRegionTilesets? companionTilesets = null, byte chosenCompanion = 0)
 {
     private readonly Dictionary<(LayoutAddress Address, bool SideView, bool LayoutSwap, uint ActiveRules, bool Patched, byte Variant), LogicalRoomVisual?> _rooms = [];
     private readonly Dictionary<(LayoutAddress Room, byte Variant), RoomVramPatch?> _vramPatches = [];
@@ -45,7 +45,7 @@ internal sealed class LogicalRoomAssets(Game game, LayoutPack layouts, RoomTiles
         if (_rooms.TryGetValue(request, out var cached))
             return cached;
         var selected = game == Game.Ages
-            ? tilesets.AgesRoom(room.Group, room.Index, layoutSwap)
+            ? companionTilesets?.Select(room, chosenCompanion) ?? tilesets.AgesRoom(room.Group, room.Index, layoutSwap)
             : tilesets.SeasonsRoom(room.Group, room.Index, currentSeason);
         if (rules is not null)
             selected = rules.Select(room, selected, active, layoutSwap);

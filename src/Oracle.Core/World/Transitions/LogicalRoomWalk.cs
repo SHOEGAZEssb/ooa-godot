@@ -87,7 +87,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     public byte PoseAngle { get; private set; } = 0xff;
     public byte AdjacentWalls { get; private set; }
     public ScreenEdge? Scrolling => _transition?.Direction;
-    public LayoutAddress? Destination => _depthWarp?.Room.Address ?? _transition?.Destination.Address ?? _doorwayTarget?.Address ?? _tileWarp?.Destination.Address ?? _edgeDeparture?.Destination.Address;
+    public LayoutAddress? Destination => _mountedWarp?.Target.Address ?? _depthWarp?.Room.Address ?? _transition?.Destination.Address ?? _doorwayTarget?.Address ?? _tileWarp?.Destination.Address ?? _edgeDeparture?.Destination.Address;
     internal byte? EnteredWarpTile => _enteredWarpTile;
     public bool DoorwayActive => DepthTransition || _doorway is not null || _tileWarp is not null || _edgeDeparture is not null;
     public bool EnteringSideView => _sideEntry is not null && _sideVisit is null;
@@ -448,7 +448,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var aHeld = (items & ItemButtons.A) != 0;
         var aPressed = aHeld && !_aHeld;
         _aHeld = aHeld;
-        if (TickDepthWarp() || TickGaleTransition())
+        if (TickMountedWarp() || TickDepthWarp() || TickGaleTransition())
             return;
         if (GaleSeed?.CarriesLink == true)
         {
@@ -638,6 +638,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             Vitality.ProtectAfterCutscene();
         if (TickCompanion(requestedAngle, (ItemButtons)(pressed & 3)))
             return;
+        if (!ControlsLocked)
+            OfferMountedWarp(); // Unmounted contacts still arm a gate after Link moves away.
         if (!ControlsLocked && Vitality.Health > 0 && Vitality.Knockback == 0 && !Sword.LocksMovement && !Sword.HoldingSword &&
             (Restrictions & LinkRestrictions.Movement) == 0 && _npcVisit.TryTalk(Room.Address, Position, (byte)Facing, aPressed))
         {
@@ -986,7 +988,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     }
 
     private void Enter(LogicalRoomGround destination, ScreenEdge? incoming, bool keepVramOrigin = false, DungeonDoorVisit? staged = null,
-        byte? warpArrivalTile = null)
+        byte? warpArrivalTile = null, bool preserveMount = false)
     {
         if (!keepVramOrigin)
         {
@@ -1028,7 +1030,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterBoomerangRoom();
         EnterCrystalSwitchRoom();
         EnterMinecartRoom(changedDungeon);
-        EnterCompanionRoom();
+        EnterCompanionRoom(preserveMount);
+        EnterMountedWarpRoom();
         EnterRailDoors(incoming);
         EnterDungeonSpinners();
         EnterBreakableSwitch();
