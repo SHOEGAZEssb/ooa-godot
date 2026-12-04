@@ -65,7 +65,7 @@ public sealed class RoomRewardScripts
     }
 
     /// <summary>Apply tile writes to this visit and report its remaining one-shot effects.</summary>
-    public IReadOnlyList<RoomRewardCue> Tick(int? enemyCount, byte roomFlags, bool roomReady = true, bool scriptPaused = false, byte? activeTriggers = null)
+    public IReadOnlyList<RoomRewardCue> Tick(int? enemyCount, byte roomFlags, bool roomReady = true, bool scriptPaused = false, byte? activeTriggers = null, int? litTorches = null)
     {
         _cues.Clear();
         FlagsSetThisTick = 0;
@@ -73,7 +73,7 @@ public sealed class RoomRewardScripts
         _puffs.RemoveAll(puff => _tick - puff.Begins >= RoomRevealPuff.Duration);
         foreach (var actor in _actors)
         {
-            foreach (var output in actor.Tick(enemyCount, (byte)(roomFlags | FlagsSetThisTick), roomReady, scriptPaused, activeTriggers))
+            foreach (var output in actor.Tick(enemyCount, (byte)(roomFlags | FlagsSetThisTick), roomReady, scriptPaused, activeTriggers, litTorches))
             {
                 if (output.Effect == RoomSceneEffect.SetTile)
                 {

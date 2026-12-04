@@ -561,6 +561,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_replaySideContact || _replaySideSword)
             (buttons, items) = (SideContactReplay.Input(_walk.Frame + 1),
                 _replaySideSword && _walk.Frame + 1 == SideContactReplay.SwordTick ? ItemButtons.B : ItemButtons.None);
+        TickTorchRevealFixture();
         _walk.Tick(buttons, items, textClosed);
         AdmitEncounterText();
         if (_walk.Room.Address == room && _walk.LitTorchCount > litTorches)
@@ -613,7 +614,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (room == _walk.Room.Address && !revealWasVisible && _walk.PersistentRevealVisible)
             GD.Print($"LOGICAL_ROOM_PERSISTENT_REVEAL {_game} {room}");
         if (room == _walk.Room.Address && !chestWasVisible && _walk.RoomScriptChestVisible)
-            GD.Print($"LOGICAL_ROOM_SCRIPT_CHEST_VISIBLE {_game} {room}");
+            GD.Print($"LOGICAL_ROOM_SCRIPT_CHEST_VISIBLE {_game} {room} frame={_walk.Frame}");
         if (_walk.FloorTriggerTarget == FloorBlockTriggerTarget.EnemyShutter && !gatesWereOpen && _walk.EnemyGates?.AllPassable == true)
             GD.Print($"LOGICAL_ROOM_BLOCK_GATE_OPEN {_game} {room}");
         if (room == _walk.Room.Address && !triggerGatesWereOpen && _walk.TriggerGates?.AllPassable == true)

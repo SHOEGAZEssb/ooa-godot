@@ -36,6 +36,7 @@ internal static class CompiledDungeonScripts
                 programs.Add(new(0x20, subtype, dungeon), Decode(rom, bank, address));
             }
         }
+        CompiledTorchRevealScripts.Import(rom, game, programs);
         return new(game, programs);
     }
 

@@ -844,6 +844,13 @@ public partial class LayoutView : Node2D
             var assembled = walkLogical || args.Contains("--atlas");
             var actors = args.Contains("--room-actors");
             var fixtureEmber = args.Contains("--fixture-ember");
+            byte[]? fixtureTorchReveal = null;
+            if (Option(args, "--fixture-torch-reveal=") is { } torchTiles)
+            {
+                if (!walkLogical || !actors || logical is null)
+                    throw new ArgumentException("Use --fixture-torch-reveal=NN[,NN] with --play-room, --logical-room and --room-actors.");
+                fixtureTorchReveal = torchTiles.Split(',').Select(tile => Convert.ToByte(tile, 16)).ToArray();
+            }
             if (fixtureEmber && !walkLogical)
                 throw new ArgumentException("Use --fixture-ember with --play-room.");
             var fixtureBracelet = args.Contains("--fixture-bracelet");
@@ -1021,13 +1028,16 @@ public partial class LayoutView : Node2D
                         if (roomObjects is not null)
                         {
                             play.EnableFloorSwitches(roomObjects, mode);
+                            play.EnableImportedTorches(roomObjects, mode);
+                            if (fixtureTorchReveal is not null)
+                                play.SetTorchRevealFixture(fixtureTorchReveal);
                             using var emberRules = TryOpenPack(gameName, "oret");
                             using var emberArt = TryOpenPack($"{gameName}-ember-satchel", "orse");
                             if (emberRules is not null && emberArt is not null)
                             {
                                 using var emberMotion = OpenPack(gameName, "orfl");
-                                play.EnableImportedEmberSeeds(roomObjects, EmberSeedRules.Read(emberRules, _game),
-                                    ActorMotion.Read(emberMotion, _game), EmberSeedArtwork.Read(emberArt, _game), mode);
+                                play.EnableImportedEmberSeeds(EmberSeedRules.Read(emberRules, _game),
+                                    ActorMotion.Read(emberMotion, _game), EmberSeedArtwork.Read(emberArt, _game));
                                 if (fixtureEmber)
                                     play.EquipFixtureEmberSeeds();
                             }

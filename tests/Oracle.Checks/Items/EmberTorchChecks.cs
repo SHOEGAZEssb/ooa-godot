@@ -52,7 +52,8 @@ internal static class EmberTorchChecks
             {
                 var walk = new LogicalRoomWalk(walking, edges, warps, _ => null, entrance, position);
                 walk.EnableGroundEffects(initialFacing: direction);
-                walk.EnableEmberSeeds(rules, motion, (_, tiles) =>
+                walk.EnableEmberSeeds(rules, motion);
+                walk.EnableTorches((_, tiles) =>
                     RoomTorches.Admit(layout, tiles, properties, catalog.Select(address.Group, address.Index)));
                 walk.Inventory.Grant(InventoryItem.SeedSatchel, 1);
                 walk.SetEmberSeeds(2);

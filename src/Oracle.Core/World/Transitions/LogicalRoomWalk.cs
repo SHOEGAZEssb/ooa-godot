@@ -659,9 +659,10 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         _bracelet?.Finish(_tiles, Position, Facing, buttons);
         if (_transition is null && !DoorwayActive)
         {
+            var litTorchesBeforeParts = _roomTorches?.LitCount;
             TickEmber((ItemButtons)(pressed & 3));
             ObserveDungeonSpinners();
-            TickEnemies(frame, newButtons, requestedAngle);
+            TickEnemies(frame, newButtons, requestedAngle, litTorchesBeforeParts);
             TickEncounterActors();
             if (Room.Outdoors && Sword.Active && Sword.Phase == SwordTerrainCuts.StrikePhase &&
                 priorSwordPhase != Sword.Phase && Vitality.Knockback == 0 && Pit?.ControlsLocked != true)
@@ -913,7 +914,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         RememberFloorEntrance();
     }
 
-    private void TickEnemies(int frame, bool pressed, byte angle)
+    private void TickEnemies(int frame, bool pressed, byte angle, int? litTorchesBeforeParts = null)
     {
         if (_floorTrigger is { AfterShutters: false } earlyTrigger)
             earlyTrigger.Tick(Enemies?.EnemyCount);
@@ -940,7 +941,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         Enemies?.RememberDefeats(_enemyMemory, Room.Address.Index);
         // Original interaction updates run after the enemies and before fresh hit events.
         if (_rewards is { } rewards)
-            RewardCues = _progress.TickRewards(Room.Address, rewards, RoomEnemyCount, FloorSwitches?.ActiveTriggers);
+            RewardCues = _progress.TickRewards(Room.Address, rewards, RoomEnemyCount, FloorSwitches?.ActiveTriggers, litTorchesBeforeParts ?? _roomTorches?.LitCount);
         // Interactions see the previous trigger byte; floor parts update afterward.
         FloorSwitches?.Observe(Position, grounded: Pit?.ControlsLocked != true);
         var blade = Sword.Active && _swordArtwork is { } sword ? sword.BladeAt(Position, Facing, Sword.Phase) : default;

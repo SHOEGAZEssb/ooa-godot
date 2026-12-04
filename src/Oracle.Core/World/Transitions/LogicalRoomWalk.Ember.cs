@@ -10,12 +10,17 @@ public sealed partial class LogicalRoomWalk
     public int EmberSeeds { get; private set; }
     public int LitTorchCount => _roomTorches?.LitCount ?? 0;
 
-    public void EnableEmberSeeds(EmberSeedRules rules, ActorMotion motion,
-        Func<LogicalRoomGround, RoomTileState, RoomTorches?> find)
+    public void EnableEmberSeeds(EmberSeedRules rules, ActorMotion motion)
+        => (_emberRules, _emberMotion) = (rules, motion);
+
+    public void EnableTorches(Func<LogicalRoomGround, RoomTileState, RoomTorches?> find)
     {
-        (_emberRules, _emberMotion, _findTorches) = (rules, motion, find);
+        _findTorches = find;
         EnterTorches();
     }
+
+    /// <summary>Light an admitted torch, returning false if it cannot be lit.</summary>
+    public bool TryLightTorch(byte tile) => _roomTorches?.Ignite(tile) == true;
 
     /// <summary>Load the number of Ember Seeds carried by Link, independent of the current room.</summary>
     public void SetEmberSeeds(int count)

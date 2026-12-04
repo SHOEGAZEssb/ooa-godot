@@ -395,6 +395,29 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0461 --play-room 
 Face up and press X. The fixture supplies the Satchel and two Ember
 Seeds; it does not grant them through the story.
 
+### Test torch-triggered chest reveals
+
+The shared room interpreter reads the torch condition and reveal sequence
+from the imported dungeon script. Ages Moonlit Grotto (`$0455`) waits
+for two lit torches. Seasons Dancing Dragon Dungeon (`$0464`) waits
+for three, sets its room flag, and remembers the solve on re-entry.
+The checks cover the missing-torch case and make sure a collected
+chest does not replay the reveal.
+
+```sh
+python3 tools/verify_torch_rewards.py ages /path/to/ages.gbc
+python3 tools/verify_torch_rewards.py seasons /path/to/seasons.gbc
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --torch-rewards
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0455 --play-room --room-actors --spawn-tile=5c --fixture-torch-reveal=96,98
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0464 --play-room --room-actors --spawn-tile=94 --fixture-torch-reveal=34,37,88
+```
+
+The fixture lights the room's imported torches and holds the last one
+until update 12, like the native probe. The engine's room script reveals
+the actual chest on update 30 in Ages and 39 in Seasons. This proves the
+reveal, not the playable route for shooting all torches or the Gasha Seed
+award in Ages.
+
 ### Test ordinary dungeon turnstiles
 
 Ages `$059c` and Seasons `$0426` use the same spinner controller. Both

@@ -22,7 +22,9 @@ public sealed class RoomTorches
         // Native dark-room handler $08 enumerates unlit torches. Direct lightable parts use the same actor.
         var targets = records.Where(row => row is { Kind: RoomObjectKind.TilePart, Id: 6, Subtype: 0 })
             .Select(row => row.Parameter).ToHashSet();
-        if (records.Any(row => row is { Kind: RoomObjectKind.TilePart, Id: 8, Subtype: 0 }))
+        // The common $c7 emitter uses Y for the child ID and X for its type and subtype.
+        if (records.Any(row => row is { Kind: RoomObjectKind.TilePart, Id: 8, Subtype: 0 } or
+            { Kind: RoomObjectKind.PositionedInteraction, Id: 0xc7, Subtype: Unlit, Y: 6, X: 0x10 }))
             for (var y = 0; y < layout.Height; y++)
             for (var x = 0; x < layout.Width; x++)
                 if (layout.TileAt(x, y) == Unlit)
@@ -43,9 +45,11 @@ public sealed class RoomTorches
         return null;
     }
 
-    internal void Ignite(byte target)
+    internal bool Ignite(byte target)
     {
-        if (_lit.Add(target))
-            _tiles.Replace(target, Lit, _collisionFor(Lit));
+        if (Array.IndexOf(_targets, target) < 0 || !_lit.Add(target))
+            return false;
+        _tiles.Replace(target, Lit, _collisionFor(Lit));
+        return true;
     }
 }

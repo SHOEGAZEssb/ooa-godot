@@ -44,9 +44,9 @@ internal sealed class RoomProgress
     }
 
     internal IReadOnlyList<RoomRewardCue> TickRewards(LayoutAddress room, RoomRewardScripts scripts,
-        int? enemyCount, byte? activeTriggers)
+        int? enemyCount, byte? activeTriggers, int? litTorches = null)
     {
-        var cues = scripts.Tick(enemyCount, FlagsAt(room), activeTriggers: activeTriggers);
+        var cues = scripts.Tick(enemyCount, FlagsAt(room), activeTriggers: activeTriggers, litTorches: litTorches);
         Merge(room, scripts.FlagsSetThisTick);
         return cues;
     }
