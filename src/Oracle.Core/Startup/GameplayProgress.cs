@@ -12,9 +12,10 @@ public sealed class GameplayProgress
     internal DungeonProgress[] Dungeons { get; }
     internal DepletedTree[] Trees { get; }
     internal HeroProgress Hero { get; }
+    internal byte[] GashaKills { get; }
 
     internal GameplayProgress(Game game, PrologueLanding landing, byte[] story, RoomProgressState[] rooms,
-        ItemInventoryState inventory, DungeonProgress[] dungeons, DepletedTree[] trees, HeroProgress hero)
+        ItemInventoryState inventory, DungeonProgress[] dungeons, DepletedTree[] trees, HeroProgress hero, byte[]? gashaKills = null)
     {
         if (game is not (Game.Ages or Game.Seasons) || landing != OpeningResume(game) ||
             !story.Contains(OpeningStoryComplete) || story.Distinct().Count() != story.Length ||
@@ -22,6 +23,10 @@ public sealed class GameplayProgress
             hero.HeartPieces > 3 || hero.Rupees > 999 ||
             hero.SeedChoice is not (SatchelSeed.Ember or SatchelSeed.Pegasus or SatchelSeed.Gale or SatchelSeed.Mystery))
             throw new InvalidDataException("Invalid clean-room gameplay checkpoint.");
+
+        GashaKills = gashaKills is null ? new byte[GashaGrowth.SpotCount] : (byte[])gashaKills.Clone();
+        if (GashaKills.Length != GashaGrowth.SpotCount)
+            throw new InvalidDataException("Invalid checkpoint Gasha counters.");
 
         new ItemInventory().Restore(inventory);
         new DungeonInventory().Restore(dungeons);
@@ -52,7 +57,7 @@ public sealed class GameplayProgress
     {
         using var buffer = new MemoryStream();
         using var output = new BinaryWriter(buffer, System.Text.Encoding.UTF8, leaveOpen: true);
-        output.Write("ORGP\x01"u8);
+        output.Write("ORGP\x02"u8);
         output.Write((byte)Game);
         WriteRoom(Landing.Room);
         output.Write(Landing.Position.X);
@@ -104,6 +109,7 @@ public sealed class GameplayProgress
         output.Write((byte)Hero.SeedChoice);
         output.Write(Hero.Flippers);
         output.Write(Hero.PlantedSoil);
+        output.Write(GashaKills);
         return buffer.ToArray();
 
         void WriteRoom(LayoutAddress room)
@@ -119,7 +125,9 @@ public sealed class GameplayProgress
         using var input = new BinaryReader(stream);
         try
         {
-            if (!ReadBytes(5).AsSpan().SequenceEqual("ORGP\x01"u8) || input.ReadByte() != (byte)game)
+            var signature = ReadBytes(4);
+            var version = input.ReadByte();
+            if (!signature.AsSpan().SequenceEqual("ORGP"u8) || version is not (1 or 2) || input.ReadByte() != (byte)game)
                 throw new InvalidDataException("The gameplay checkpoint uses a different game or save version.");
             var landing = new PrologueLanding(ReadRoom(), new(input.ReadUInt16(), input.ReadUInt16()), input.ReadByte(), input.ReadByte());
             var story = ReadBytes(input.ReadByte());
@@ -145,9 +153,10 @@ public sealed class GameplayProgress
             var hero = new HeroProgress(input.ReadUInt16(), input.ReadByte(), input.ReadByte(), input.ReadByte(),
                 input.ReadByte(), input.ReadByte(), input.ReadByte(), input.ReadByte(), input.ReadByte(),
                 (SatchelSeed)input.ReadByte(), ReadFlag(), input.ReadUInt16());
+            var kills = version >= 2 ? ReadBytes(GashaGrowth.SpotCount) : null;
             if (stream.Position != stream.Length)
                 throw new InvalidDataException("Unexpected bytes after the gameplay checkpoint.");
-            return new(game, landing, story, rooms, new(inventoryA, inventoryB, seedCount, storage, levels), dungeons, trees, hero);
+            return new(game, landing, story, rooms, new(inventoryA, inventoryB, seedCount, storage, levels), dungeons, trees, hero, kills);
         }
         catch (EndOfStreamException error)
         {

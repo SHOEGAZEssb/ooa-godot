@@ -84,6 +84,31 @@ internal static class GashaPlantingChecks
                 }
             }
 
+            using var growthBytes = Open("orgg");
+            var growth = GashaGrowthRules.Read(growthBytes, game);
+            var expected = game == Game.Ages ? new byte[] { 0x4e, 0x4f, 0x5e, 0x5f } : new byte[] { 0x75, 0x76, 0x85, 0x86 };
+            var plot = game == Game.Ages ? 12 : 0;
+            foreach (var kills in new byte[] { 19, 20 })
+            {
+                var walk = new LogicalRoomWalk(walking, edges, warps, _ => null, ground, RoomTileState.CellCenter(start));
+                using var intro = Open("ordg", "-text-3900");
+                using var cursor = Open("orcp", "-choice-3900");
+                using var refusal = Open("ordg", "-text-3909");
+                var counters = new byte[GashaGrowth.SpotCount];
+                counters[plot] = kills;
+                walk.RestoreGashaPlots((ushort)(1 << plot), counters);
+                walk.EnableGashaPlanting(catalog, 0, _ => new(layout, choice.CollisionIndex, properties),
+                    NativeChoicePrompt.Read(NativeTextbox.Read(intro, 0), cursor), NativeTextbox.Read(refusal, 9), growth);
+                if (kills == 19)
+                    Check(walk.ChangedTiles.Count == 1 && walk.ChangedTiles[soil] == 0xf5 && walk.Collisions[soil] == 0, "walkable sprout");
+                else
+                {
+                    int[] tiles = [soil - 16, soil - 15, soil, soil + 1];
+                    Check(walk.ChangedTiles.Count == 4 && tiles.Select(tile => walk.ChangedTiles[tile]).SequenceEqual(expected) &&
+                        tiles.All(tile => walk.Collisions[tile] == 15), "native solid tree at twenty defeats");
+                }
+            }
+
             void Check(bool success, string detail)
             {
                 if (!success)

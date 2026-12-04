@@ -906,6 +906,12 @@ public partial class LayoutView : Node2D
             byte stockOfGashaSeeds = 0;
             if (fixtureGashaStock is not null && (!walkLogical || !byte.TryParse(fixtureGashaStock, out stockOfGashaSeeds) || stockOfGashaSeeds > 99))
                 throw new ArgumentException("Use --fixture-gasha-stock=0..99 with --play-room.");
+            var fixtureGashaGrowth = Option(args, "--fixture-gasha-growth=");
+            var plot = 0;
+            byte kills = 0;
+            if (fixtureGashaGrowth is not null && (!walkLogical || fixtureGashaGrowth.Split(':') is not [var plotText, var killText] ||
+                !int.TryParse(plotText, out plot) || plot is < 0 or >= 16 || !byte.TryParse(killText, out kills)))
+                throw new ArgumentException("Use --fixture-gasha-growth=plot:kill-count with --play-room.");
             var fixtureEmber = args.Contains("--fixture-ember");
             var rangedEmberStock = Option(args, "--fixture-ranged-ember=");
             var fixtureRangedEmber = args.Contains("--fixture-ranged-ember") || rangedEmberStock is not null;
@@ -1433,10 +1439,13 @@ public partial class LayoutView : Node2D
                             using var gashaPrompt = TryOpenPack($"{gameName}-text-3900", "ordg");
                             using var gashaCursor = TryOpenPack($"{gameName}-choice-3900", "orcp");
                             using var gashaNoStock = TryOpenPack($"{gameName}-text-3909", "ordg");
+                            using var gashaGrowth = TryOpenPack(gameName, "orgg");
                             if (gashaPrompt is not null && gashaCursor is not null && gashaNoStock is not null)
                                 play.EnableImportedGashaSoil(roomObjects, mode,
                                     NativeChoicePrompt.Read(NativeTextbox.Read(gashaPrompt, 0), gashaCursor),
-                                    NativeTextbox.Read(gashaNoStock, 9));
+                                    NativeTextbox.Read(gashaNoStock, 9), gashaGrowth is null ? null : GashaGrowthRules.Read(gashaGrowth, _game));
+                            if (fixtureGashaGrowth is not null)
+                                play.SeedGashaGrowthFixture(plot, kills);
                             if (stockOfGashaSeeds != 0)
                                 play.SeedGashaFixture(stockOfGashaSeeds);
                             using var switchScripts = TryOpenPack(gameName, "orcx");

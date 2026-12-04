@@ -921,6 +921,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
                     flock.TrySword(sword.BladeAt(_sideVisit.Position, _sideVisit.Facing, Sword.Phase),
                         _sideVisit.Position, _enemyBody);
                 flock.TryContact(_enemyBody, Vitality, _sideVisit.Position);
+                CountEnemyDefeats(Enemies);
                 Enemies.RememberDefeats(_enemyMemory, Room.Address.Index);
             }
         }
@@ -1088,6 +1089,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
                 allocateDrop: drop => _loot.Allocate(drop, _tiles, Room.Terrain), deferProjectiles: true);
         else
             Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle, deferProjectiles: _loot.Enabled);
+        CountEnemyDefeats(Enemies);
         if (_loot.Enabled)
             _loot.TickAfterActors(frame + 1, Position, Vitality, _wallet, Enemies, _tiles, Room.Terrain, enemyLoot);
         Enemies?.RememberDefeats(_enemyMemory, Room.Address.Index);
@@ -1100,6 +1102,20 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (DarknutContactAllowed)
             _breakableSwitch?.Strike(blade, _switchRadiusY, _switchRadiusX);
         Enemies?.ResolveCombat(blade, Position, _enemyBody, Vitality, _weaponContact, DarknutContactAllowed, RaisedShield, Bomb?.Blast);
+    }
+
+    private void CountEnemyDefeats(RoomEnemyActors? enemies)
+    {
+        if (enemies is null)
+            return;
+        foreach (var source in enemies.LootSources())
+            CountEnemyDefeat(source.Puff);
+    }
+
+    private void CountEnemyDefeat(EnemyDefeatPuff defeat)
+    {
+        if (defeat.TakeEnemyDefeat())
+            _gashaGrowth.CountEnemyDefeat();
     }
 
     private void TickRoomRewardScripts()
@@ -1166,6 +1182,15 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             ? DungeonScroll.AtTick(Position, DungeonScroll.DurationFor(direction), direction, _dungeonVramOriginY).Position
             : SmallRoomScroll.AtTick(Position, SmallRoomScroll.DurationFor(direction), direction).Position;
         var stagedTiles = Room.Large && (_doorSetup is not null || _crackedPassages is not null) ? new RoomTileState(proposed.Collision) : null;
+        if (_gashaGrowth.Planted != 0 && proposed.Outdoors)
+        {
+            var spots = GashaSpotsIn(proposed).Where(spot => _gashaGrowth.IsPlanted(spot.Id)).ToArray();
+            if (spots.Length > 0)
+            {
+                stagedTiles ??= new RoomTileState(proposed.Collision);
+                RestorePlantedGashaSoil(proposed, stagedTiles, spots);
+            }
+        }
         var stagedDoors = stagedTiles is null ? null : PrepareDoors(proposed, stagedTiles, direction, landing);
         var collision = stagedTiles is null ? proposed.Collision.Tiles : stagedTiles.Collisions;
         if (!GroundWalking.IsOrdinaryGround(landing, collision))

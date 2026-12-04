@@ -6,7 +6,8 @@ public sealed partial class LogicalRoomWalk
     private RoomObjectCatalog? _gashaObjects;
     private Func<LogicalRoomGround, RoomFloorMap?>? _gashaFloor;
     private byte _gashaMode;
-    private ushort _plantedGashaSpots;
+    private readonly GashaGrowth _gashaGrowth = new();
+    private GashaGrowthRules? _gashaGrowthRules;
     private GashaSpot[] _roomGashaSpots = [];
     private GashaSpot? _gashaUnderChoice;
     private NativeChoicePrompt? _gashaChoice;
@@ -15,7 +16,6 @@ public sealed partial class LogicalRoomWalk
     private readonly record struct GashaSpot(byte Id, byte X, byte Y)
     {
         internal byte Tile => (byte)((Y & 0xf0) | X >> 4);
-        internal int Mask => 1 << Id;
         internal bool CanReach(WalkingPosition position, byte facing) => AButtonReach.Contains(position, facing, X, Y, 10, 10);
     }
 
@@ -26,35 +26,56 @@ public sealed partial class LogicalRoomWalk
 
     /// <summary>Admit original soft-soil spots by object subtype and live metatile.</summary>
     public void EnableGashaPlanting(RoomObjectCatalog objects, byte mode, Func<LogicalRoomGround, RoomFloorMap?> floor,
-        NativeChoicePrompt choice, NativeTextbox noSeeds)
+        NativeChoicePrompt choice, NativeTextbox noSeeds, GashaGrowthRules? growth = null)
     {
         (_gashaObjects, _gashaMode, _gashaFloor, _gashaChoice, _gashaNoSeeds) = (objects, mode, floor, choice, noSeeds);
+        _gashaGrowthRules = growth;
         EnterGashaSoil();
     }
 
     private void EnterGashaSoil()
     {
         _gashaUnderChoice = null;
-        _roomGashaSpots = !Room.Outdoors || _gashaObjects is null ? [] :
-            _gashaObjects.Select(Room.Address.Group, Room.Address.Index, _gashaMode)
-                .Where(o => o is { Kind: RoomObjectKind.PositionedInteraction, Id: 0xb6, Subtype: < 16 })
-                .Select(o => new GashaSpot(o.Subtype, o.X, o.Y)).ToArray();
+        _roomGashaSpots = GashaSpotsIn(Room).ToArray();
         RestorePlantedGashaSoil(_tiles);
     }
 
-    internal void RestorePlantedGashaSoil(RoomTileState tiles)
+    private IEnumerable<GashaSpot> GashaSpotsIn(LogicalRoomGround room) => !room.Outdoors || _gashaObjects is null ? [] :
+        _gashaObjects.Select(room.Address.Group, room.Address.Index, _gashaMode)
+            .Where(o => o is { Kind: RoomObjectKind.PositionedInteraction, Id: 0xb6, Subtype: < GashaGrowth.SpotCount })
+            .Select(o => new GashaSpot(o.Subtype, o.X, o.Y));
+
+    internal void RestorePlantedGashaSoil(RoomTileState tiles) => RestorePlantedGashaSoil(Room, tiles, _roomGashaSpots);
+
+    private void RestorePlantedGashaSoil(LogicalRoomGround room, RoomTileState tiles, IEnumerable<GashaSpot> spots)
     {
-        foreach (var spot in _roomGashaSpots)
-            if ((_plantedGashaSpots & spot.Mask) != 0 && IsExposedSoil(spot, tiles))
+        foreach (var spot in spots)
+        {
+            if (!_gashaGrowth.IsPlanted(spot.Id) || !IsExposedSoil(spot, tiles, room))
+                continue;
+            if (_gashaGrowthRules is { } growth && _gashaGrowth.HasTree(spot.Id, growth.RequiredKills) &&
+                (spot.Tile >> 4) > 0 && (spot.Tile & 15) < 9)
+                growth.PlaceTree(tiles, spot.Tile);
+            else
                 tiles.Replace(spot.Tile, PlantedSoil, 0);
+        }
     }
 
-    private bool IsExposedSoil(GashaSpot spot, RoomTileState tiles)
+    private bool IsExposedSoil(GashaSpot spot, RoomTileState tiles, LogicalRoomGround room)
     {
-        var emptySoil = warps.Game == Game.Ages ? 0xd2 : 0xe0;
-        return _gashaFloor?.Invoke(Room) is { } floor &&
+        var emptySoil = _gashaGrowthRules?.EmptySoil ?? (warps.Game == Game.Ages ? 0xd2 : 0xe0);
+        return _gashaFloor?.Invoke(room) is { } floor &&
             (spot.Tile & 15) < floor.Layout.Width && (spot.Tile >> 4) < floor.Layout.Height &&
             tiles.MetatileOr(spot.Tile, floor.Layout.TileAt(spot.Tile & 15, spot.Tile >> 4)) == emptySoil;
+    }
+
+    /// <summary>Restore plot progress before the first gameplay update.</summary>
+    public void RestoreGashaPlots(ushort planted, ReadOnlySpan<byte> killCounters)
+    {
+        if (_frame != 0)
+            throw new InvalidOperationException("Gasha progress must be restored before gameplay.");
+        _gashaGrowth.Restore(planted, killCounters);
+        EnterGashaSoil();
     }
 
     private bool TryStartGashaPlanting()
@@ -63,7 +84,7 @@ public sealed partial class LogicalRoomWalk
             return false;
         foreach (var spot in _roomGashaSpots)
         {
-            if ((_plantedGashaSpots & spot.Mask) != 0 || !spot.CanReach(Position, (byte)Facing) || !IsExposedSoil(spot, _tiles))
+            if (_gashaGrowth.IsPlanted(spot.Id) || !spot.CanReach(Position, (byte)Facing) || !IsExposedSoil(spot, _tiles, Room))
                 continue;
             if (Inventory.GashaSeeds == 0)
                 _gashaNoSeeds!.Open();
@@ -89,9 +110,9 @@ public sealed partial class LogicalRoomWalk
             if (_gashaChoice!.Tick(pressed, frame) is bool yes)
             {
                 _gashaUnderChoice = null;
-                if (yes && IsExposedSoil(spot, _tiles) && Inventory.TrySpendGashaSeed())
+                if (yes && IsExposedSoil(spot, _tiles, Room) && Inventory.TrySpendGashaSeed())
                 {
-                    _plantedGashaSpots |= (ushort)spot.Mask;
+                    _gashaGrowth.Plant(spot.Id);
                     _tiles.Replace(spot.Tile, PlantedSoil, 0);
                 }
             }

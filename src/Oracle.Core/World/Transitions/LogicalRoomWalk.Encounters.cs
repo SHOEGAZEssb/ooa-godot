@@ -86,7 +86,10 @@ public sealed partial class LogicalRoomWalk
         var blade = Sword.Active && _swordArtwork is { } sword ? sword.BladeAt(Position, Facing, Sword.Phase) : default;
         _encounterArchers.ResolveContacts(motion, _encounterBody, blade, Position, Vitality);
         foreach (var actor in EncounterArchers)
+        {
+            CountEnemyDefeat(actor.Defeat);
             actor.Defeat.ConsumeDropRoll(random, _encounterDropRules, actor.Placement.Enemy);
+        }
     }
 
     private void TickEncounterActors()

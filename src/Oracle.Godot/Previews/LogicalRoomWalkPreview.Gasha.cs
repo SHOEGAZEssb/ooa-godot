@@ -7,11 +7,19 @@ public partial class LogicalRoomWalkPreview
 {
     private Texture2D[] _gashaChoices = [];
 
-    internal void EnableImportedGashaSoil(RoomObjectCatalog objects, byte mode, NativeChoicePrompt choice, NativeTextbox noSeeds)
+    internal void EnableImportedGashaSoil(RoomObjectCatalog objects, byte mode, NativeChoicePrompt choice, NativeTextbox noSeeds, GashaGrowthRules? growth)
         => _walk.EnableGashaPlanting(objects, mode, room => _admit(room.Address) is { } visual
-            ? new(visual.Layout, visual.CollisionIndex, visual.Metatiles) : null, choice, noSeeds);
+            ? new(visual.Layout, visual.CollisionIndex, visual.Metatiles) : null, choice, noSeeds, growth);
 
     internal void SeedGashaFixture(byte stock) => _walk.Inventory.AddGashaSeeds(stock);
+
+    internal void SeedGashaGrowthFixture(int plot, byte kills)
+    {
+        Span<byte> counters = stackalloc byte[16];
+        counters.Clear();
+        counters[plot] = kills;
+        _walk.RestoreGashaPlots((ushort)(1 << plot), counters);
+    }
 
     private bool DrawGashaChoice(RoomCamera camera, Action<Texture2D, Vector2> draw)
     {

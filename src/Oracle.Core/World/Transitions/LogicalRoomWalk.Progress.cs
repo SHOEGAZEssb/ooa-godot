@@ -13,9 +13,9 @@ public sealed partial class LogicalRoomWalk
             throw new InvalidOperationException("The player is not available to save progress.");
         var hero = new HeroProgress(checked((ushort)Rupees), checked((byte)Vitality.Health), checked((byte)Vitality.MaxHealth),
             checked((byte)HeartPieces), checked((byte)BombStock), checked((byte)EmberSeeds), checked((byte)PegasusSeeds),
-            checked((byte)GaleSeeds), checked((byte)MysterySeeds), SelectedSatchelSeed, HasFlippers, _plantedGashaSpots);
+            checked((byte)GaleSeeds), checked((byte)MysterySeeds), SelectedSatchelSeed, HasFlippers, _gashaGrowth.Planted);
         return new(warps.Game, GameplayProgress.OpeningResume(warps.Game), _storyFlags.Order().ToArray(),
-            _progress.Snapshot(), Inventory.Snapshot(), DungeonItems.Snapshot(), _treeGrowth.Snapshot(), hero);
+            _progress.Snapshot(), Inventory.Snapshot(), DungeonItems.Snapshot(), _treeGrowth.Snapshot(), hero, _gashaGrowth.Snapshot());
     }
 
     /// <summary>Restore a validated checkpoint before beginning a new room visit.</summary>
@@ -36,7 +36,8 @@ public sealed partial class LogicalRoomWalk
         _wallet.Load(hero.Rupees);
         _heartPieces.Load(hero.HeartPieces);
         (BombStock, EmberSeeds, PegasusSeeds, GaleSeeds, MysterySeeds) = (hero.Bombs, hero.Ember, hero.Pegasus, hero.Gale, hero.Mystery);
-        (SelectedSatchelSeed, HasFlippers, _plantedGashaSpots) = (hero.SeedChoice, hero.Flippers, hero.PlantedSoil);
+        (SelectedSatchelSeed, HasFlippers) = (hero.SeedChoice, hero.Flippers);
+        RestoreGashaPlots(hero.PlantedSoil, progress.GashaKills);
         if (warps.Game == Game.Seasons)
             SceneSeason = (Season)progress.Landing.Variant;
         _presentationShown = true;

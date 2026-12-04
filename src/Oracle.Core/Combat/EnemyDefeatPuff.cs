@@ -6,6 +6,8 @@ public sealed class EnemyDefeatPuff(byte roomSlot = 0)
     public const int Duration = 19;
     public int Age { get; private set; } = -1;
     public bool FinishedThisUpdate { get; private set; }
+    private bool _killCounted;
+    internal bool TakeEnemyDefeat() => Age == 0 && !_killCounted && (_killCounted = true);
     internal bool OwnsDropPart { get; set; }
     public bool CountsAsEnemy => Age < Duration;
     public int? Frame => Age switch

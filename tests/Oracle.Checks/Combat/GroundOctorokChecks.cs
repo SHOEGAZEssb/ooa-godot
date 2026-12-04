@@ -91,6 +91,32 @@ internal static class GroundOctorokChecks
             VerifyHit(projectile: false);
             VerifyHit(projectile: true);
 
+            var combat = new LogicalRoomWalk(walking, edges, warps, _ => null, ground, start);
+            var counters = Enumerable.Repeat(byte.MaxValue, GashaGrowth.SpotCount).ToArray();
+            counters[0] = 19;
+            combat.RestoreGashaPlots(1, counters);
+            using var drops = Open("orir");
+            combat.EnableEncounterOpenings(_ => null, motion, new OracleRandom(0x5070), default,
+                ItemDropRules.Read(drops, game), [GameplayProgress.OpeningStoryComplete]);
+            combat.EnableEnemiesWithArrival((_, _, _) => Admit(new OracleRandom(0x5070)), default);
+            combat.Tick(DPad.None);
+            var enemy = combat.Enemies!.Octoroks[0];
+            combat.Enemies.ResolveCombat(new(enemy.Position, 3, 3, 2), start, null, combat.Vitality,
+                new RoomWeaponContact(), darknutContactAllowed: true);
+            Check(enemy.Health == 0, "fixture did not deliver the lethal sword strike");
+            for (var tick = 0; tick < 60; tick++)
+                combat.Tick(DPad.None);
+            var growth = combat.CaptureProgress();
+            Check(growth.GashaKills[0] == 20 && growth.GashaKills.Skip(1).All(value => value == byte.MaxValue),
+                "one enemy death counts exactly once, with native saturation");
+            Check(GameplayProgress.Decode(growth.Encode(), game).GashaKills.SequenceEqual(growth.GashaKills),
+                "death count survives a save round-trip");
+            var legacy = growth.Encode()[..^GashaGrowth.SpotCount];
+            legacy[4] = 1;
+            var old = GameplayProgress.Decode(legacy, game);
+            Check(old.Hero.PlantedSoil == 1 && old.GashaKills.All(value => value == 0),
+                "older saves retain planted plots and begin with zero counters");
+
             RoomEnemyActors Admit(OracleRandom rng) => RoomEnemyActors.Admit(room, actors.Select(room.Group, room.Index),
                 motion, collisions, rng, enableGroundOctoroks: true);
 
