@@ -990,8 +990,14 @@ The return admits the top-down actors using the real landing tile.
 The corridor also admits its three ordinary Keese from the same
 layout, placement rules, RNG stream, and flight model used above ground.
 The pinned ROM matches 650 actor updates covering launch, movement,
-animation, and boundary reflection. Side-view weapon and damage
-handling and other side-view enemies remain separate work.
+animation, and boundary reflection. Ordinary body contact uses the shared
+hitbox and health state. Link's side-view movement flattens knockback to
+the horizontal axis and advances its clock twice as fast while falling,
+without stopping gravity. Ladder, vertical, falling, and miss cases match
+96 native updates. The diagnostic `--replay-room-side-contact` on
+Ages `$0525` with `--play-room --room-actors` descends the ordinary stair
+and pauses after the real corridor hit. Side-view sword and other
+enemies remain separate work.
 
 
 ### Ordinary NPC conversations and solid actors

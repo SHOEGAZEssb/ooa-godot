@@ -8,9 +8,12 @@ public sealed class RoomRewardSession(SideRoomRewardWalk walk, NativeTextbox tex
     public int TextTicks { get; private set; }
 
     public void Tick(DPad input, bool confirm, bool directionPressed, int tick)
+        => Tick(input, confirm, directionPressed, tick, null);
+
+    internal void Tick(DPad input, bool confirm, bool directionPressed, int tick, LinkVitality? vitality)
     {
         var wasOpen = Text.IsOpen;
-        Walk.Tick(input);
+        Walk.Tick(input, vitality);
         if (!wasOpen && Walk.Reward.TextRequested)
         {
             TextTicks = 0;

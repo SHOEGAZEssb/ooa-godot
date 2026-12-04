@@ -21,7 +21,9 @@ public sealed class SideViewWalking(GroundWalking walking, RoomCollision room, R
     public bool Airborne { get; private set; }
 
     /// <summary>Advance the same wall probes and fixed-point movement used by ordinary ground walking.</summary>
-    public void Tick(DPad input)
+    public void Tick(DPad input) => Tick(input, null);
+
+    internal void Tick(DPad input, LinkVitality? vitality)
     {
         CenterTile = terrain.TypeAt(RoomTerrain.TileAt(Position));
         LowerTile = terrain.TypeAt(RoomTerrain.TileAt(Position, yOffset: 8));
@@ -30,7 +32,9 @@ public sealed class SideViewWalking(GroundWalking walking, RoomCollision room, R
         Walls = walking.ScanWalls(Position, room.Tiles);
         var grounded = (Walls & Ground) != 0;
         Climbing = false;
-        if (!Airborne)
+        if (vitality is not null)
+            Position = vitality.ApplySideViewKnockback(walking, Position, Walls, Airborne);
+        if (!Airborne && vitality?.Knockback is not > 0)
             Angle = walking.AngleFor(input);
 
         if (Airborne || (!grounded && !ladderReachable))
@@ -52,22 +56,25 @@ public sealed class SideViewWalking(GroundWalking walking, RoomCollision room, R
                 return;
             }
 
-            Angle = Horizontal(Angle);
+            Angle = HorizontalAngle(Angle);
             Position = walking.StepWithMask(Position, Angle, Walls).Position;
             return;
         }
 
+        if (vitality?.Knockback > 0)
+            return;
+
         // A ladder below the center enables vertical input before the actor
         // enters it. Upward travel from that tile stops at the platform lip.
         if (!ladderReachable)
-            Angle = Horizontal(Angle);
+            Angle = HorizontalAngle(Angle);
         Position = walking.StepWithMask(Position, Angle, Walls).Position;
         if (((Angle + 4) & 31) <= 8 && Angle < 32 && CenterTile == 0 && LowerTile == LadderTop &&
             (Position.Y & 0xf00) < 0x900)
             Position = Position with { Y = (ushort)((Position.Y & 0xf0ff) | 0x900) };
 
         Climbing = !grounded && onLadder;
-        Facing = Climbing ? 0 : LinkWalkPose.FacingFromAngle(Facing, Angle);
+        Facing = Climbing && Angle != 0xff ? 0 : LinkWalkPose.FacingFromAngle(Facing, Angle);
     }
 
     private void Land(bool snap)
@@ -78,7 +85,7 @@ public sealed class SideViewWalking(GroundWalking walking, RoomCollision room, R
         _fallSpeed = 0;
     }
 
-    private static byte Horizontal(byte angle) => angle switch
+    internal static byte HorizontalAngle(byte angle) => angle switch
     {
         > 0 and < 16 => 8,
         > 16 and < 32 => 24,

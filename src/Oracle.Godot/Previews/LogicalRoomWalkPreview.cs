@@ -25,7 +25,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private bool _pauseOnFirstArrow;
     private bool _pauseOnTektiteLeap;
     private Texture2D[] _tektitePoses = [];
-    private bool _replayPartOverlap;
+    private bool _replayPartOverlap, _replaySideContact;
     private OracleRandom _roomRandom = null!;
     private Texture2D[] _keesePoses = [];
     private Texture2D[] _stalfosPoses = [];
@@ -399,6 +399,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     internal void PauseOnFirstArrow() => _pauseOnFirstArrow = true;
     internal void PauseOnTektiteLeap() => _pauseOnTektiteLeap = true;
     internal void ReplayPartOverlap() => _replayPartOverlap = true;
+    internal void ReplaySideContact() => _replaySideContact = true;
 
     public override void _PhysicsProcess(double delta)
     {
@@ -448,6 +449,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         var keys = _walk.DungeonItems.Keys.Count(_walk.Room.DungeonIndex);
         if (_replayPartOverlap)
             (buttons, items) = PartOverlapReplay.Input(_walk.Frame + 1);
+        if (_replaySideContact)
+            buttons = SideContactReplay.Input(_walk.Frame + 1);
         _walk.Tick(buttons, items, textClosed);
         if (_replayPartOverlap && _walk.Enemies?.Arrows.FirstOrDefault() is { } flyingArrow &&
             _walk.GroundDrops.FirstOrDefault(drop => drop.Visible) is { } activeDrop)
@@ -563,6 +566,11 @@ public partial class LogicalRoomWalkPreview : Node2D
         _pose.SetFacing(_walk.Facing);
         if (_walk.Scrolling is null && _admit(_walk.Room.Address) is { } current)
             _camera = _camera.Follow(_walk.Position, current.Background.GetWidth(), current.Background.GetHeight());
+        if (_replaySideContact && _walk.InSideView && _walk.Vitality.Health < health)
+        {
+            GD.Print($"LOGICAL_ROOM_SIDE_CONTACT_OK {_game} {_walk.Room.Address} frame={_walk.Frame} health={_walk.Vitality.Health}");
+            SetPhysicsProcess(false);
+        }
         QueueRedraw();
     }
 
@@ -790,6 +798,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
             : _walk.SideViewReward?.Text.IsOpen == true ? $"Z / X: continue • Rupees: {_walk.Rupees}"
+            : _walk.InSideView && _walk.SideViewReward is null ? $"Arrow keys / D-pad • Side-view • health {_walk.Vitality.Health}/12"
             : _walk.InSideView ? $"Arrow keys / D-pad • Side-view ladders • Rupees: {_walk.Rupees}"
             : _walk.Enemies?.Tektites is { Count: > 0 } hoppers && hoppers.Any(actor => actor.Visible)
                 ? (hoppers.Any(actor => actor.Z < 0) ? "Tektite • airborne" : "Tektite • waiting to leap")

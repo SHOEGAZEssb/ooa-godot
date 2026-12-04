@@ -619,22 +619,34 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             if (_admitSideViewEnemies)
                 EnterEnemies(EnemyRoomArrival.FromWarp(entry.Link.Entrance.Tile));
         }
-        else if (_sideVisit.Tick(buttons, confirm, directionPressed, _frame) is { } landing)
+        else
         {
-            _sideEntry = null;
-            _sideVisit = null;
-            Position = landing.LandAt(Position);
-            Facing = landing.Facing;
-            PoseAngle = 0xff;
-            AdjacentWalls = 0;
-            _enteredSideStair = entry.Link.SourceTile;
-            _enteredWarpTile = landing.Tile;
-            Enter(entry.Source, null, warpArrivalTile: landing.Tile);
-            RememberFloorEntrance();
-            return;
+            var textWasOpen = _sideVisit.Reward?.Text.IsOpen == true;
+            if (!_sideVisit.Departing && !textWasOpen)
+                Vitality.BeginTick();
+            if (Vitality.Health == 0)
+                return;
+            if (_sideVisit.Tick(buttons, confirm, directionPressed, _frame, Vitality) is { } landing)
+            {
+                _sideEntry = null;
+                _sideVisit = null;
+                Position = landing.LandAt(Position);
+                Facing = landing.Facing;
+                PoseAngle = 0xff;
+                AdjacentWalls = 0;
+                _enteredSideStair = entry.Link.SourceTile;
+                _enteredWarpTile = landing.Tile;
+                Enter(entry.Source, null, warpArrivalTile: landing.Tile);
+                RememberFloorEntrance();
+                return;
+            }
+            if (!_sideVisit.Departing && !textWasOpen && _sideVisit.Reward?.Text.IsOpen != true &&
+                Enemies?.Keese is { } flock)
+            {
+                flock.Tick(_frame - 1);
+                flock.TryContact(_enemyBody, Vitality, _sideVisit.Position);
+            }
         }
-        else if (!_sideVisit.Departing && _sideVisit.Reward?.Text.IsOpen != true)
-            Enemies?.Keese?.Tick(_frame - 1);
 
         if (_sideVisit.Reward is { } reward)
             _progress.Merge(Room.Address, reward.Walk.Reward.RoomFlags);

@@ -82,6 +82,7 @@ if (flags.Contains("--logical-doorway"))
     checks.Add(("Ordinary rooms follow native explicit tile warps in both directions", () => LogicalTileWarpChecks.Verify(args[0])));
     checks.Add(("Static side-view stairs match the original round trip from room data", () => StaticSideStairChecks.Verify(args[0])));
     checks.Add(("Native warp landings and offscreen entries place the original enemy slots", () => WarpEnemyPlacementChecks.Verify(args[0])));
+    checks.Add(("Side-view contact and recoil match the original ladder and fall", () => SideKeeseContactChecks.Verify(args[0])));
 }
 if (flags.Contains("--logical-chest"))
     checks.Add(("Native dungeon map chest opens, awards after 16 updates, and unlocks after text", () => LogicalChestChecks.Verify(args[0])));

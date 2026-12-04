@@ -26,11 +26,13 @@ public sealed class SideRoomRewardWalk
     public GroundRupeeReward Reward { get; }
 
     /// <summary>Move before testing the room reward, and pause movement while its text is open.</summary>
-    public void Tick(DPad input)
+    public void Tick(DPad input) => Tick(input, null);
+
+    internal void Tick(DPad input, LinkVitality? vitality)
     {
         var moving = !Reward.TextRequested;
         if (moving)
-            Movement.Tick(input);
+            Movement.Tick(input, vitality);
         Reward.Tick(Position);
         if (moving && !Reward.TextRequested)
             Camera = Camera.Follow(Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);

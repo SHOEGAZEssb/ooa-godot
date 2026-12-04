@@ -55,20 +55,20 @@ internal sealed class SideViewVisit
     public int Facing => Departing ? (int)ScreenEdge.Up : Movement.Facing;
     public byte Angle => Departing ? (byte)0 : Reward?.Walk.Angle ?? Movement.Angle;
 
-    public DirectRoomLanding? Tick(DPad input, bool confirm, bool directionPressed, int tick)
+    public DirectRoomLanding? Tick(DPad input, bool confirm, bool directionPressed, int tick, LinkVitality? vitality = null)
     {
         if (Departing)
             return _exit.Advance();
         if (Reward is { } reward)
         {
             var wasOpen = reward.Text.IsOpen;
-            reward.Tick(input, confirm, directionPressed, tick);
+            reward.Tick(input, confirm, directionPressed, tick, vitality);
             if (wasOpen || reward.Text.IsOpen)
                 return null;
         }
         else
-            Movement.Tick(input);
-        _exit.Observe(Movement, _stair);
+            Movement.Tick(input, vitality);
+        _exit.Observe(Movement, _stair, vitality?.Knockback > 0);
         return null;
     }
 }

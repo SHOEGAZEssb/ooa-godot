@@ -9,12 +9,12 @@ public sealed class SideRoomExit
     public bool Active => Updates != 0;
     public WalkingPosition Position => VerticalWarpWalk.SourcePosition(_start, Updates - 1, angle: 0);
 
-    public void Observe(SideViewWalking movement, SideViewStairLink passage)
+    public void Observe(SideViewWalking movement, SideViewStairLink passage, bool recoiling = false)
     {
         if (Active)
             return;
         var edge = RoomBoundary.Check(passage.Game, passage.Destination.Index, large: true, outdoors: false,
-            movement.Position, movement.Angle, delay: 0, disabled: movement.Airborne);
+            movement.Position, movement.Angle, delay: 0, disabled: movement.Airborne || recoiling, knockback: recoiling);
         movement.Position = edge.Position;
         if (edge.Request == ScreenEdge.Up && passage.ReturnAt((byte)(edge.Position.X >> 8)) is { } landing)
         {

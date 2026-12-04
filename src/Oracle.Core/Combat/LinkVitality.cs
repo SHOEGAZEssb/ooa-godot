@@ -73,6 +73,24 @@ public sealed class LinkVitality
         return walking.StepKnockback(position, KnockbackAngle, adjacentWalls).Position;
     }
 
+    /// <summary>Side-view recoil is horizontal and counts down twice as fast while airborne.</summary>
+    internal WalkingPosition ApplySideViewKnockback(GroundWalking walking, WalkingPosition position, byte adjacentWalls, bool airborne)
+    {
+        if (Knockback == 0)
+            return position;
+
+        var decrement = airborne ? 2 : 1;
+        if (Knockback < decrement)
+        {
+            Knockback = 0;
+            return position;
+        }
+
+        Knockback -= decrement;
+        KnockbackAngle = SideViewWalking.HorizontalAngle(KnockbackAngle);
+        return walking.StepKnockback(position, KnockbackAngle, adjacentWalls).Position;
+    }
+
     /// <summary>Advance recoil and clamp Link within the active room.</summary>
     public WalkingPosition ApplyRoomKnockback(Game game, byte room, bool large, bool outdoors,
         GroundWalking walking, WalkingPosition position, byte adjacentWalls)

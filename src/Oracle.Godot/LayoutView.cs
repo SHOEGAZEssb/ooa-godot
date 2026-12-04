@@ -810,6 +810,14 @@ public partial class LayoutView : Node2D
                     throw new ArgumentException("Use --spawn-tile=YX (hex) with --play-room.");
                 spawnTile = value;
             }
+            var replaySideContact = args.Contains("--replay-room-side-contact");
+            if (replaySideContact)
+            {
+                if (!actors || _game != Game.Ages || logical is null || ParseRoom(logical) != SideContactReplay.Room ||
+                    fixtureWarpArrival is not null || spawnTile is not null || Option(args, "--fixture-drop-seed=") is not null)
+                    throw new ArgumentException("The side contact replay requires the Ages $0525 room and its ordinary actors.");
+                (spawnTile, roomSeed) = (SideContactReplay.SpawnTile, SideContactReplay.Seed);
+            }
             if (assembled && logical is null)
                 throw new ArgumentException("A tileset atlas or playable room requires --logical-room.");
             var physical = Option(args, "--room=");
@@ -989,6 +997,8 @@ public partial class LayoutView : Node2D
                             play.PauseOnTektiteLeap();
                         if (args.Contains("--replay-room-part-overlap"))
                             play.ReplayPartOverlap();
+                        if (replaySideContact)
+                            play.ReplaySideContact();
                         AddChild(play);
                         if (args.Contains("--check"))
                             GetTree().Quit();
