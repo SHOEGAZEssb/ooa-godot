@@ -1156,6 +1156,9 @@ public partial class LayoutView : Node2D
                             else if (fixtureHeartPieces.HasValue)
                                 throw new InvalidDataException("Capture the native heart-piece texts and artwork to use this fixture.");
                             play.EnableFloorSwitches(roomObjects, mode);
+                            using var nativeCrystals = TryOpenPack(gameName, "orcs");
+                            if (nativeCrystals is not null)
+                                play.EnableImportedCrystalSwitches(roomObjects, mode, CrystalSwitchRules.Read(nativeCrystals, _game));
                             play.EnableImportedTorches(roomObjects, mode);
                             if (fixtureTorchReveal is not null)
                                 play.SetTorchRevealFixture(fixtureTorchReveal);

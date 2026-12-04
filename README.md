@@ -416,6 +416,26 @@ Move up in Ages or left in Seasons, then use Z or X at the prompt.
 The fixture supplies three prior pieces and starts Link one heart below
 full health, but the fourth piece is the native room object.
 
+### Test dungeon crystal switches
+
+The room object stream supplies crystal parts, their bit masks, and
+linked tiles. The native replacement table supplies the off and on
+tiles. A Level 1 boomerang hit flips the crystal and recalls the weapon;
+the connected tile changes one update later. A second throw reverses
+both. The paired dungeon replays verify this sequence in both games.
+
+```sh
+python3 tools/verify_crystal_switch.py ages /path/to/ages.gbc
+python3 tools/verify_crystal_switch.py seasons /path/to/seasons.gbc
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --crystal-switches
+godot --path src/Oracle.Godot -- --game=ages --logical-room=042f --play-room --spawn-tile=78 --fixture-boomerang
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=040f --play-room --spawn-tile=32 --fixture-boomerang
+```
+
+Tap Right and X together, wait for the boomerang to return, and press X
+again. This covers ordinary dungeon crystals, not overworld switches or
+other weapons.
+
 ### Test the Level 1 boomerang
 
 Ages and Seasons share one returning projectile and the same native

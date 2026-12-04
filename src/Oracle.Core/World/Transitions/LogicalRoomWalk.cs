@@ -678,7 +678,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             var litTorchesBeforeParts = _roomTorches?.LitCount;
             TickBomb(bombStarted);
             TickRangedSeed(rangedLaunch);
+            PrepareCrystalSwitches();
             TickBoomerang((ItemButtons)(pressed & 3), requestedAngle);
+            TickCrystalSwitches();
             TickEmber((ItemButtons)(pressed & 3));
             ObserveDungeonSpinners();
             TickEnemies(frame, newButtons, requestedAngle, litTorchesBeforeParts);
@@ -850,6 +852,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             _dungeonVramOriginY = 0;
             LargeScrollFrame = null;
         }
+        if (Room.DungeonIndex != destination.DungeonIndex)
+            CrystalSwitchBits = 0;
         Room = destination;
         KeyDoorHint = null;
         EnterNpcs();
@@ -863,6 +867,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterGroundTreasure();
         EnterTorches();
         EnterBoomerangRoom();
+        EnterCrystalSwitchRoom();
         EnterDungeonSpinners();
         EnterBreakableSwitch();
         EnterEnemies(warpArrivalTile is { } tile ? EnemyRoomArrival.FromWarp(tile) :

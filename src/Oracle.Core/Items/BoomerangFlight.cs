@@ -6,6 +6,7 @@ public sealed class BoomerangFlight
     private readonly BoomerangRules _rules;
     private readonly ActorMotion _actors;
     private readonly ProjectileTerrain _terrain = new();
+    private bool _hit;
 
     public WalkingPosition Position { get; private set; }
     public int Angle { get; private set; }
@@ -20,6 +21,8 @@ public sealed class BoomerangFlight
         Remaining = rules.OutboundUpdates;
     }
 
+    internal void NotifyContact() => _hit = true;
+
     internal void Tick(WalkingPosition link, RoomTileState tiles, RoomMetatileMap room, ProjectileTerrainRules terrainRules)
     {
         switch (State)
@@ -27,7 +30,7 @@ public sealed class BoomerangFlight
             case 0:
                 return;
             case 1:
-                if (ProjectileTerrain.IsSolid(Position, tiles, _actors))
+                if (!_hit && ProjectileTerrain.IsSolid(Position, tiles, _actors))
                 {
                     var metatile = ProjectileTerrain.TileAt(Position, tiles, room.Layout);
                     if (!_terrain.PassSolid(Position, metatile, terrainRules.Elevation(room.CollisionIndex, Angle, metatile)))
@@ -38,7 +41,7 @@ public sealed class BoomerangFlight
                     }
                 }
                 var (x, y) = (Position.X >> 8, Position.Y >> 8);
-                if (x >= room.Layout.Width * 16 || y >= (room.Layout.Height + (room.Layout.Width > 10 ? 1 : 0)) * 16 || --Remaining == 0)
+                if (_hit || x >= room.Layout.Width * 16 || y >= (room.Layout.Height + (room.Layout.Width > 10 ? 1 : 0)) * 16 || --Remaining == 0)
                 {
                     var target = Toward(link);
                     if (x > 0xf0 || y > 0xf0 || ((target - Angle + 8) & 255) > 16)

@@ -355,6 +355,10 @@ public partial class LogicalRoomWalkPreview : Node2D
             titles.Find(room.DungeonIndex, objects.Select(room.Address.Group, room.Address.Index, mode)) is { } placement &&
             load(placement.Text) is { } box ? new(placement, box) : null);
 
+    internal void EnableImportedCrystalSwitches(RoomObjectCatalog objects, byte mode, CrystalSwitchRules rules)
+        => _walk.EnableCrystalSwitches(rules, objects, mode, room => _admit(room.Address) is { } visual
+            ? new(visual.Layout, visual.CollisionIndex, visual.Metatiles) : null);
+
     internal void EnableImportedGroundTreasure(RoomObjectCatalog objects, byte mode, GroundTreasureArtwork artwork,
         NativeTextbox[] texts, HeartPieceAwardTiming timing)
     {
@@ -524,6 +528,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var litTorches = _walk.LitTorchCount;
         var rangedSeed = _walk.RangedSeed;
         var boomerangState = _walk.Boomerang?.State ?? 0;
+        var crystalBits = _walk.CrystalSwitchBits;
         var aimingSeed = _walk.AimingRangedSeed;
         var spinnerWasActive = _walk.DungeonSpinners.Any(actor => actor.State >= 2);
         var spinnerWasTurning = _walk.DungeonSpinners.Any(actor => actor.Pose >= 4);
@@ -592,6 +597,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         AdmitEncounterText();
         ObservePegasus(oldPegasus);
         ObserveBoomerang(boomerangState);
+        if (crystalBits != _walk.CrystalSwitchBits)
+            GD.Print($"LOGICAL_ROOM_CRYSTAL_SWITCH {_game} {_walk.Room.Address} bits={_walk.CrystalSwitchBits:x2} frame={_walk.Frame}");
         if (!aimingSeed && _walk.AimingRangedSeed)
             GD.Print($"LOGICAL_ROOM_RANGED_SEED_AIM {_game} {room}");
         if (rangedSeed is null && _walk.RangedSeed is { } fired)
