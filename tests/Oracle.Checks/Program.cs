@@ -1313,6 +1313,7 @@ if (flags.Contains("--temple-crossing"))
 if (flags.Contains("--temple-enemy"))
 {
     checks.Add(("The fixed Darknut pair shares native actor order and RNG", () => DarknutGroupChecks.Verify(args[0])));
+    checks.Add(("Native Sword Masked Moblin patrol and chase use the shared sword gait", () => SwordMoblinMotionChecks.Verify(args[0])));
     checks.Add(("Fixed item producers share native admission, drop allocation and RNG", () => TileDropProducerChecks.Verify(args[0])));
     var captured = File.ReadAllBytes(Path.Combine(args[0], "seasons-temple-darknut.orde"));
     checks.Add(("Native Darknut slot, initial body and sword, and winter exclusion match", () =>

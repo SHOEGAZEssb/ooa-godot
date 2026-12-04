@@ -662,7 +662,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             UpdateCheckpoint(triggerGates.Tick(Position, _checkpoint, FloorSwitches?.ActiveTriggers ?? 0));
         if (_floorTrigger is { AfterShutters: true } lateTrigger)
             lateTrigger.Tick(Enemies?.EnemyCount);
-        if (Enemies?.Darknuts.Count > 0)
+        if (Enemies is { } combatants && (combatants.Darknuts.Count > 0 || combatants.SwordMoblins.Count > 0))
             UpdateWeapon();
         var enemyLoot = _loot.HasRules && (warps.Game == Game.Ages || Room.Address.Group != 1);
         if (_loot.Enabled && Room.Outdoors)

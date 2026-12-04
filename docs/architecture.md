@@ -649,6 +649,13 @@ list. Three native 384-update traces cover movement, attack decisions,
 RNG, and arrow flight and bounce. Other native archer subtypes and
 mixed enemy allocations are not inferred from that room.
 
+The ordinary Sword Masked Moblin and Darknut use the same sword patrol,
+wall probing and linked weapon shape. Their chase speeds and turning
+cadences come from the respective native behavior. The fixed Seasons
+`$00cc` Moblin matches native body versus sword contact, front clash,
+rear damage, and the sword-slot handoff to defeat smoke. Mixed archer
+and sword groups are not yet admitted.
+
 ## Darknut in southern Temple Remains
 
 The generic Seasons room loader admits the Darknut from its OROB actor

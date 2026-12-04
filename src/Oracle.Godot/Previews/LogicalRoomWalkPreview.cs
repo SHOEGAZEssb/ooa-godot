@@ -27,6 +27,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private OracleRandom _roomRandom = null!;
     private Texture2D[] _keesePoses = [];
     private Texture2D[] _stalfosPoses = [];
+    private Texture2D[] _swordMoblinPoses = [];
     private readonly Dictionary<byte, Texture2D[,]> _darknutPoses = [];
     private Texture2D[] _gelPoses = [], _archerPoses = [], _arrowPoses = [];
     private Texture2D? _movingBlockArt;
@@ -143,7 +144,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DungeonScriptCatalog scripts, EnemySpawnSurfaces? surfaces, StalfosArtwork? stalfos, byte initialDefeatFixture = 0,
         GelArtwork? gels = null, ItemDropRules? itemDrops = null,
         DarknutCapture? darknut = null, byte[][]? redDarknut = null,
-        CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null)
+        CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, SwordMoblinResources? swordMoblin = null)
     {
         _keesePoses = poses.Select(pixels =>
         {
@@ -164,6 +165,9 @@ public partial class LogicalRoomWalkPreview : Node2D
             _archerPoses = archer.Poses.Select(pixels => SpriteTexture(pixels, CardinalArcherCapture.Size)).ToArray();
         if (arrows is not null)
             _arrowPoses = Enumerable.Range(0, 8).Select(pose => SpriteTexture(arrows.PosePixels(pose), EnemyArrowCapture.Size)).ToArray();
+        if (swordMoblin is not null)
+            _swordMoblinPoses = Enumerable.Range(0, 8).Select(pose =>
+                SpriteTexture(swordMoblin.Pose(pose / 2, pose % 2), SwordMoblinResources.Size)).ToArray();
         static Texture2D SpriteTexture(byte[] pixels, int size)
         {
             using var image = Image.CreateFromData(size, size, false, Image.Format.Rgba8, pixels);
@@ -197,11 +201,13 @@ public partial class LogicalRoomWalkPreview : Node2D
                 motion, room.Collision, _roomRandom, incoming, defeated,
                 surfaces is null ? null : tile => surfaces.CanSpawn(visual.CollisionIndex,
                     visual.Layout, room.Collision, tile), stalfos?.Contact, itemDrops, darknut, hasRedDarknut: redDarknut is not null,
-                metatileAt: tile => _walk.ChangedTiles.TryGetValue(tile, out var changed) ? changed : visual.Layout.TileAt(tile & 15, tile >> 4), archerBody: archer?.Body);
+                metatileAt: tile => _walk.ChangedTiles.TryGetValue(tile, out var changed) ? changed : visual.Layout.TileAt(tile & 15, tile >> 4), archerBody: archer?.Body, swordMoblin: swordMoblin);
             if (enemies.TileDropProducers.Count > 0)
                 GD.Print($"LOGICAL_ROOM_DROP_PRODUCERS {_game} {room.Address} count={enemies.TileDropProducers.Count}");
             if (enemies.Archers.Count > 0)
                 GD.Print($"LOGICAL_ROOM_ARCHERS {_game} {room.Address} count={enemies.Archers.Count}");
+            if (enemies.SwordMoblins.Count > 0)
+                GD.Print($"LOGICAL_ROOM_SWORD_MOBLIN {_game} {room.Address} count={enemies.SwordMoblins.Count}");
             if (enemies.Darknuts.Count > 0)
                 GD.Print($"LOGICAL_ROOM_DARKNUT {_game} {room.Address} count={enemies.Darknuts.Count} subtype={enemies.Darknuts[0].Subtype}");
             if (enemies.Keese is { } flock)
@@ -624,6 +630,22 @@ public partial class LogicalRoomWalkPreview : Node2D
                 }
             }
 
+        if (_walk.Scrolling is null && _walk.Enemies is { } swordRoom)
+            foreach (var actor in swordRoom.SwordMoblins)
+            {
+                var pixel = sourceOrigin + new Vector2(actor.Position.X >> 8, actor.Position.Y >> 8) - camera;
+                if (actor.Visible && _swordMoblinPoses.Length != 0)
+                {
+                    var texture = _swordMoblinPoses[actor.Direction * 2 + actor.Frame];
+                    DrawClipped(texture, pixel - texture.GetSize() / 2);
+                }
+                else if (actor.Defeat.Frame is { } frame && _smokePoses is { } smoke)
+                {
+                    var texture = smoke[frame, actor.Defeat.Palette(_walk.Frame - 1)];
+                    DrawClipped(texture, pixel - texture.GetSize() / 2);
+                }
+            }
+
         if (_walk.Scrolling is null && _walk.Enemies is { } archeryRoom)
         {
             foreach (var archer in archeryRoom.Archers)
@@ -724,12 +746,14 @@ public partial class LogicalRoomWalkPreview : Node2D
             _sideRewardArt?.DrawText(this);
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
         var activeDarknut = _walk.Enemies?.Darknuts.FirstOrDefault(enemy => !enemy.Removed);
+        var activeSwordMoblin = _walk.Enemies?.SwordMoblins.FirstOrDefault(enemy => enemy.Visible);
         var label = _activeItemText is not null ? "Z / X: continue"
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
             : _walk.SideViewReward?.Text.IsOpen == true ? $"Z / X: continue • Rupees: {_walk.Rupees}"
             : _walk.InSideView ? $"Arrow keys / D-pad • Side-view ladders • Rupees: {_walk.Rupees}"
+            : activeSwordMoblin is not null ? $"Sword Masked Moblin • health {_walk.Vitality.Health}/12"
             : activeDarknut is not null ? (activeDarknut.State is 9 or 10 ? "Darknut • pursuing Link" : "Darknut • patrolling")
             : _walk.TriggerGates?.AllPassable == true ? "Pressure switch pressed • Shutters open"
             : _walk.FloorTriggerTarget == FloorBlockTriggerTarget.RoomScript

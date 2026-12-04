@@ -19,12 +19,18 @@ public sealed class RoomEnemyActors
     public StalfosGroup? Stalfos { get; }
     public GelGroup? Gels { get; }
     public IReadOnlyList<DarknutPatrol> Darknuts => _fixedVisit?.Darknuts ?? [];
+    public IReadOnlyList<SwordMoblin> SwordMoblins => _fixedVisit?.SwordMoblins ?? [];
     public IReadOnlyList<CardinalArcher> Archers => _archery?.Group.Actors ?? [];
     public IEnumerable<EnemyArrow> Arrows => _archery?.Group.Arrows ?? [];
-    internal void BindPartSlots(RoomPartSlots slots) => _archery?.Group.BindSlots(slots);
+    internal void BindPartSlots(RoomPartSlots slots)
+    {
+        _archery?.Group.BindSlots(slots);
+        _fixedVisit?.BindPartSlots(slots);
+    }
 
     internal void TickProjectiles(ReadOnlySpan<byte> collision)
     {
+        _fixedVisit?.AdvanceLinkedParts();
         if (_archery is { } archery)
             archery.Group.TickArrows(archery.Motion, collision);
     }
@@ -39,12 +45,12 @@ public sealed class RoomEnemyActors
     public static RoomEnemyActors Admit(LayoutAddress room, IEnumerable<RoomObjectRecord> objects, ActorMotion motion,
         RoomCollision collision, OracleRandom random, ScreenEdge? incomingDirection = null, byte defeated = 0,
         Func<byte, bool>? tileAllowed = null, BodyContact? stalfosBody = null, ItemDropRules? itemDrops = null, DarknutCapture? darknut = null, bool hasRedDarknut = false,
-        Func<int, byte>? metatileAt = null, BodyContact? archerBody = null)
+        Func<int, byte>? metatileAt = null, BodyContact? archerBody = null, SwordMoblinResources? swordMoblin = null)
     {
         var records = objects.ToArray();
         if (FixedEnemyVisit.Admit(records, motion.Game == Game.Seasons ? darknut?.Motion : null,
-                collision, random, defeated, hasRedDarknut, metatileAt) is { } fixedVisit)
-            return new(fixedVisit: fixedVisit);
+                collision, random, defeated, hasRedDarknut, metatileAt, motion, swordMoblin) is { } fixedVisit)
+            return new(itemDrops: itemDrops, fixedVisit: fixedVisit);
 
         if (motion.Game == Game.Ages && archerBody is { } archerContact)
         {
@@ -129,6 +135,17 @@ public sealed class RoomEnemyActors
                 }
             return;
         }
+        if (SwordMoblins.Count > 0)
+        {
+            if (darknutContactAllowed)
+                foreach (var moblin in SwordMoblins)
+                {
+                    var hit = moblin.ResolveSword(blade, target, weapon);
+                    if (vitality.CanBeHit && moblin.ContactWith(target, hit) is { } contact)
+                        vitality.QueueHit(contact);
+                }
+            return;
+        }
         if (Keese is not null && flyingBody is null)
             return;
         if (blade.Damage != 0)
@@ -156,6 +173,9 @@ public sealed class RoomEnemyActors
         foreach (var actor in Darknuts)
             if (actor.Defeat.Age == 0)
                 yield return new(0x48, actor.Position, actor.Defeat);
+        foreach (var actor in SwordMoblins)
+            if (actor.Defeat.Age == 0)
+                yield return new(0x4a, actor.Position, actor.Defeat);
     }
 
     internal void RememberDefeats(RoomEnemyMemory memory, byte room)
@@ -189,6 +209,8 @@ public sealed class RoomEnemyActors
         else
             Keese?.Tick(frame);
         _fixedVisit?.Tick(target, collision, dropAvailable, allocateDrop);
+        if (!deferProjectiles)
+            _fixedVisit?.AdvanceLinkedParts();
         if (_archery is { } archery)
             archery.Group.Tick(archery.Motion, archery.Random, target, collision.IsEmpty ? archery.Collision.Tiles : collision,
                 tickProjectiles: !deferProjectiles);

@@ -297,6 +297,17 @@ the defeated archer's heart appears while its arrow is still active.
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0062 --play-room --room-actors --fixture-sword --fixture-drop-seed=0001 --spawn-tile=24 --replay-room-part-overlap
 ```
 
+The sword-bearing variant uses the same base patrol and pursuit engine
+as the Darknut, with its own native chase timing. The fixed Moblin in
+Seasons room `$00cc` can be fought with the preview's level-one sword.
+The mixed Ages room trace is reference-only for now.
+
+```sh
+python3 tools/capture_sword_moblins.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tests/trace_sword_moblins.py seasons /path/to/seasons.gbc
+godot --path src/Oracle.Godot -- --game=seasons --season=spring --logical-room=00cc --play-room --room-actors --spawn-tile=45
+```
+
 ### Test ordinary outdoor terrain cuts
 
 Generate the native debris art and run the shared room preview. The Ages

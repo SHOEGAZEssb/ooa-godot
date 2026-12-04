@@ -23,6 +23,14 @@ internal sealed class EnemyDamageResponse(int health, byte roomSlot)
         return true;
     }
 
+    internal void Clash(int angle, int ticks, int protection)
+    {
+        if (Protection == 0)
+            Protection = protection;
+        KnockbackAngle = angle;
+        KnockbackTicks = ticks;
+    }
+
     /// <summary>The native body collision notifies both Link and the enemy.</summary>
     public void ContactLanded() => _justStruck = true;
 
@@ -30,8 +38,8 @@ internal sealed class EnemyDamageResponse(int health, byte roomSlot)
     public bool Advance(ref WalkingPosition position, ActorMotion motion, ReadOnlySpan<byte> collision,
         bool grounded)
     {
-        if (Protection > 0)
-            Protection--;
+        if (Protection != 0)
+            Protection = Protection >= 128 ? (Protection + 1) & 255 : Protection - 1;
         if (_justStruck)
         {
             _justStruck = false;

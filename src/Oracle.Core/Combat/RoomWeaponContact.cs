@@ -10,9 +10,14 @@ internal sealed class RoomWeaponContact
         if (blade.Damage == 0)
             return SwordImpact.None;
         var impact = darknut.ReceiveSword(blade, position, out var ticks, out var angle);
+        QueueClash(ticks, angle);
+        return impact;
+    }
+
+    internal void QueueClash(byte ticks, byte angle)
+    {
         if (ticks != 0)
             (_clashTicks, _clashAngle) = (ticks, angle);
-        return impact;
     }
 
     internal static EnemyContact? Touch(DarknutPatrol darknut, WalkingPosition position, LinkVitality link, SwordImpact outgoing)
