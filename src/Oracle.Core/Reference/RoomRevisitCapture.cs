@@ -46,7 +46,7 @@ public sealed class RoomRevisitCapture
         var position = new WalkingPosition(BinaryPrimitives.ReadUInt16LittleEndian(row[6..]),
             BinaryPrimitives.ReadUInt16LittleEndian(row[4..]));
         var expectedText = BinaryPrimitives.ReadUInt16LittleEndian(row[13..]);
-        var text = walk.NpcText is { } box ? walk.Npcs.Single(npc => ReferenceEquals(npc.Box, box)).Placement.Text : 0;
+        var text = walk.NpcTextId ?? 0;
         var flags = walk.RoomFlags;
         if (walk.Room.Address != new LayoutAddress(row[1], row[2]) || walk.EdgeWarpProofPhase != row[3] ||
             walk.Position != position || walk.Facing != row[10] || (flags & 0x80) != (row[11] & 0x80) ||

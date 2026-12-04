@@ -80,7 +80,7 @@ public sealed class NativeTextbox
 
             var ticks = header.ReadUInt16();
             var images = header.ReadUInt16();
-            if (ticks is 0 or > 4096 || images is 0 or > 512)
+            if (ticks is 0 or > 4096 || images is 0 or > 1024)
                 throw new InvalidDataException("Invalid textbox capture size.");
 
             if (format == 3 && (font is null || name is null || name.Length != header.ReadByte() || !new StartupFile(name, 0).IsValid))

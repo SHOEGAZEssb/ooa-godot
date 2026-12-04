@@ -30,9 +30,13 @@ public sealed class ItemInventory
 
     public byte Level(InventoryItem item) => _levels.GetValueOrDefault(item);
 
+    internal static bool Supports(InventoryItem item) => item is InventoryItem.Shield or InventoryItem.Sword or
+        InventoryItem.Boomerang or InventoryItem.Bracelet or InventoryItem.SeedSatchel or InventoryItem.SeedShooter or
+        InventoryItem.Slingshot or InventoryItem.Shovel or InventoryItem.Bomb or InventoryItem.Feather;
+
     public void Grant(InventoryItem item, byte level)
     {
-        if (item is not (InventoryItem.Shield or InventoryItem.Sword or InventoryItem.Boomerang or InventoryItem.Bracelet or InventoryItem.SeedSatchel or InventoryItem.SeedShooter or InventoryItem.Slingshot or InventoryItem.Shovel or InventoryItem.Bomb or InventoryItem.Feather) || level == 0)
+        if (!Supports(item) || level == 0)
             throw new InvalidDataException("This inventory has no rule for that treasure grant.");
 
         var previous = Level(item);

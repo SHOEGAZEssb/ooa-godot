@@ -8,6 +8,8 @@ public partial class LogicalRoomWalkPreview
     private const byte OpeningStoryComplete = 0x0a;
     private ImageTexture? _startupHud;
 
+    internal Season? SceneSeason => _walk.SceneSeason;
+
     // Original Start/Select menus unlock after the in-world opening scene,
     // not when the file's cinematic first gives the player movement.
     private bool OpeningMenusAvailable => _startupHud is null || _walk.HasStoryFlag(OpeningStoryComplete);

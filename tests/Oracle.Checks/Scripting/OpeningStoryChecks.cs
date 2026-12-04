@@ -9,6 +9,32 @@ internal static class OpeningStoryChecks
         VerifyRosaRoom();
         VerifyPushBody();
         VerifyCast();
+        VerifyLightning();
+
+        void VerifyLightning()
+        {
+            using var agesSource = Open("ages.orlt");
+            using var seasonsSource = Open("seasons.orlt");
+            var ages = SceneLightningArtwork.Read(agesSource, Game.Ages);
+            var seasons = SceneLightningArtwork.Read(seasonsSource, Game.Seasons);
+            Check(ages.Frames.Count == 9 && ages.Frames.Zip(seasons.Frames).All(pair => pair.First.SequenceEqual(pair.Second)),
+                "both ROMs share the same nine lightning poses");
+            var ageStrike = new SceneLightningStrike(ages, new(40, 36, 4));
+            var seasonStrike = new SceneLightningStrike(seasons, new(136, 120, 4));
+            byte ageCues = 0x10, seasonCues = 0x10;
+            int[] stamps = [2, 3, 4, 5, 6, 8, 10, 14, 18];
+            for (var age = 1; age <= 22; age++)
+            {
+                ageCues = ageStrike.Advance(ageCues);
+                seasonCues = seasonStrike.Advance(seasonCues);
+                int? expected = age is < 2 or >= 22 ? null : Array.FindLastIndex(stamps, start => start <= age);
+                Check(ageStrike.Frame == expected && seasonStrike.Frame == expected &&
+                      ageStrike.Complete == (age == 22) && seasonStrike.Complete == (age == 22),
+                    $"both lightning clocks match native age {age}");
+                Check(ageCues == (age < 3 ? 0x10 : 255) && seasonCues == (age < 3 ? 0x10 : 0x14),
+                    $"the shared strike applies its original game cue policy at {age}");
+            }
+        }
 
         void VerifyFollowerTrails()
         {
@@ -63,6 +89,7 @@ internal static class OpeningStoryChecks
             }
             Check((walk.Position.X >> 8) > 85 && walk.RoomFollower is { Following: true, Facing: 1 } companion &&
                   companion.Position.X < walk.Position.X, "Seasons Rosa follows actual room movement instead of only a synthetic input trace");
+
         }
 
         void VerifyPushBody()
@@ -100,11 +127,18 @@ internal static class OpeningStoryChecks
             var cue = RoomApproachCue.Read(source, Game.Ages).Single();
             Check(cue == new RoomApproachCue(new(0, 0x7a), ScreenEdge.Up, 7, 0x40, 0x0100, 30, 8),
                 "Ages native edge trigger");
-            var walk = Build(Game.Ages, [0x8a, 0x7a, 0x6a, 0x5a, 0x59], new(0x4800, 0x3800));
+            var walk = Build(Game.Ages, [0x8a, 0x7a, 0x6a, 0x5a, 0x59, 0x49, 0x39], new(0x4800, 0x3800));
             using var castBytes = Open("ages.orns");
             var cast = RoomNpcSpawnCatalog.Read(castBytes, Game.Ages);
-            walk.EnableNpcs(ground => cast.In(ground.Address, walk.RoomFlagsAt(ground.Address))
-                .Select(placement => new NpcDialogue(placement, null)));
+            walk.EnableNpcs(ground => cast.In(ground.Address, walk.RoomFlagsAt(ground.Address)).Select(placement =>
+            {
+                NativeTextbox? text = placement.Text == 0 ? null
+                    : NativeTextbox.Read(Open($"ages-npc-{placement.ArtworkKey}.ordg"), (byte)placement.Text);
+                var alternative = placement.CueDialogue?.Text;
+                var cueText = alternative is ushort line
+                    ? NativeTextbox.Read(Open($"ages-text-{line:x4}.ordg"), (byte)line) : null;
+                return new NpcDialogue(placement, text, cueText: cueText);
+            }), retainCues: cast.RetainsCues);
             walk.EnableApproachCues([cue], id => NativeTextbox.Read(Open($"ages-text-{id:x4}.ordg"), (byte)id));
             using var arrivalPack = Open("ages.orar");
             using var fontPack = Open("ages.ornf");
@@ -208,6 +242,237 @@ internal static class OpeningStoryChecks
             Check(heardAftermath && walk.RoomFollower is { Following: true, Facing: 2 } resumed &&
                   FollowerPose.At(resumed.Position, resumed.Facing) == FollowerPose.At(walk.Position, walk.Facing) && !walk.ControlsLocked,
                 $"source aftermath dialogue hands the actor back to the shared follower: {heardAftermath} {walk.RoomFollower} Link={walk.Position} locked={walk.ControlsLocked}");
+
+            using var meadowStage = Open("ages.orcp");
+            var song = RoomPresentation.Read(meadowStage, Game.Ages);
+            using var meadowLightning = Open("ages.orlt");
+            var cutaways = Enumerable.Range(0, song.BackdropCount).Select(index =>
+            {
+                using var source = Open($"ages-stage-0039-{index:x2}.orsb");
+                return StageBackdrop.Read(source);
+            }).ToArray();
+            walk.EnableRoomPresentation(song, song.TextIds.ToDictionary(id => id,
+                id => NativeTextbox.Read(Open($"ages-text-{id:x4}.ordg"), (byte)id)),
+                SceneLightningArtwork.Read(meadowLightning, Game.Ages), cutaways);
+
+            Reach(DPad.Up, () => walk.Room.Address.Index == 0x49, "Ages exits the stone passage on foot");
+            Reach(DPad.Up, () => walk.Room.Address.Index == 0x39, "Ages crosses into the native meadow");
+            Reach(DPad.Up, () => walk.Position.Y >> 8 <= 98, "Ages follows the meadow approach");
+            Reach(DPad.Right, () => walk.Position.X >> 8 >= 72, "Ages aligns to the meadow cast");
+            Reach(DPad.Up, () => walk.Position.Y >> 8 <= 56, "Ages approaches the native bird");
+            Check(walk.Npcs.Count == 7 && walk.NpcCues == 0 && walk.PanoramaFrame is null,
+                "Nayru's cast is admitted; the shared script is gated");
+            Hear(0x3214, 1);
+            Reach(DPad.Down, () => walk.Position.Y >> 8 >= 72, "Ages meadow route to the boy's row");
+            Reach(DPad.Right, () => walk.Position.X >> 8 >= 91, "Ages meadow route to the boy's face");
+            Hear(0x2510, 5);
+            Reach(DPad.Down, () => walk.Position.Y >> 8 >= 95, "Ages approach under the monkey");
+            Reach(DPad.Right, () => walk.Position.X >> 8 >= 120, "Ages monkey column");
+            Reach(DPad.Up, () => walk.Position.Y >> 8 <= 92, "Ages monkey conversational range");
+            Hear(0x5704, 13);
+            Reach(DPad.Down, () => walk.Position.Y >> 8 >= 101, "Ages clear the monkey");
+            Reach(DPad.Right, () => walk.Position.X >> 8 >= 136, "Ages rabbit column");
+            Reach(DPad.Up, () => walk.Position.Y >> 8 <= 92, "Ages rabbit conversational range");
+            Hear(0x5705, 15);
+            Reach(DPad.Down, () => walk.Position.Y >> 8 >= 102, "Ages clears the rabbit");
+            Reach(DPad.Left, () => walk.Position.X >> 8 <= 75, "Ages bear path");
+            Reach(DPad.Up, () => walk.Position.Y >> 8 <= 56, "Ages bear row");
+            Reach(DPad.Right, () => walk.Position.X >> 8 >= 76, "Ages bear conversational range");
+
+            var bear = walk.Npcs.Single(npc => npc.Placement.Text == 0x5702);
+            var prior = walk.Position;
+            walk.Tick(DPad.None, ItemButtons.A);
+            Check(walk.ControlsLocked && walk.NpcText is null && bear.Position.Y == 0x3800,
+                $"original bear moves before speaking: player {walk.Position}, text {walk.NpcTextId:x4}");
+            for (var tick = 1; tick <= 110; tick++)
+            {
+                walk.Tick(DPad.Right);
+                var expectedBearY = 0x3800 - Math.Clamp(tick - 24, 0, 31) * 0x80;
+                Check(walk.ControlsLocked && walk.Position == prior && bear.Position.Y == expectedBearY &&
+                      (tick == 110 ? walk.NpcTextId == 0x5703 : walk.NpcText is null),
+                    $"native bear cue update {tick}: Link {walk.Position}, bear {bear.Position}, text {walk.NpcTextId:x4}");
+            }
+            DrainNpc(31);
+            Check((walk.RoomFlags & 0x80) != 0, "the native bear publishes its moved flag");
+            Reach(DPad.Down, () => walk.Position.Y >> 8 >= 98, "Ages meadow revisit approach");
+            Reach(DPad.Left, () => walk.Position.X >> 8 <= 55, "Ages meadow south column");
+            Reach(DPad.Down, () => walk.Room.Address.Index == 0x49, "Ages leaves the meadow after the bear cue");
+            Reach(DPad.Up, () => walk.Room.Address.Index == 0x39, "Ages re-enters the actual meadow");
+            Check(walk.NpcCues == 31 && walk.Npcs.Single(npc => npc.Placement.Text == 0x5702).Position.Y == 0x2800,
+                $"original meadow revisits preserve cue bits and rehydrate the moved bear at y40: {walk.NpcCues:x2}");
+            Reach(DPad.Up, () => walk.Position.Y >> 8 <= 98, "Ages meadow return approach");
+            Reach(DPad.Right, () => walk.Position.X >> 8 >= 72, "Ages meadow return cast column");
+            Reach(DPad.Up, () => walk.Position.Y >> 8 <= 56, "Ages returns to the native cue row");
+            Reach(DPad.Right, () => walk.Position.X >> 8 >= 96, "Ages real cue bounds near Nayru");
+            for (var tick = 0; tick < 240 && walk.PresentationText is null; tick++)
+                walk.Tick(DPad.None);
+            Check(walk.PresentationTextId == 0x5706 && walk.ControlsLocked, "the native final cue gates the illustration");
+            for (var tick = 0; tick < 2000 && walk.PresentationText is not null; tick++)
+                walk.Tick(DPad.None, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+            var scrolls = new HashSet<int>();
+            for (var tick = 0; tick < 700; tick++)
+            {
+                walk.Tick(DPad.None);
+                if (walk.PanoramaFrame is { ShowIllustration: true, White: 0 } view)
+                    scrolls.Add(view.X);
+            }
+            Check(scrolls.SetEquals(Enumerable.Range(0, 41)),
+                "the same stage host exposes all native Ages singing views without using room code");
+            for (var tick = 0; tick < 140 && walk.PresentationText is null; tick++)
+                walk.Tick(DPad.Right);
+            var positions = walk.PresentationActors.ToDictionary(actor => actor.Actor.Anchor);
+            Check(walk.PresentationTextId == 0x2a00 && walk.ControlsLocked &&
+                  walk.Position == new WalkingPosition(0x7800, 0x3000) &&
+                  (positions[StageActor.Follower].Position.X >> 8, positions[StageActor.Follower].Position.Y >> 8) == (56, 104),
+                $"the shared motion host takes Link and Impa from the picture into the native dialogue: {walk.Position}.");
+            var beat = song.Beats[0];
+            Check(beat.Duration == 101, "the native post-song actor cue has exactly 101 updates");
+            using var track = new MemoryStream(808);
+            using var data = new BinaryWriter(track);
+            for (var age = 0; age < beat.Duration; age++)
+            {
+                foreach (var actor in beat.Actors)
+                {
+                    var point = actor.At(age).Position;
+                    data.Write(point.X);
+                    data.Write(point.Y);
+                }
+            }
+            Check(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(track.ToArray())) ==
+                  "201e152bac57c20ca74cf4cefee693b60e1fd093d3141e8547d0b23ed16bc562",
+                "every native Ages post-song Link and companion position matches");
+
+            using var palettes = new MemoryStream();
+            foreach (var section in song.Beats.Skip(1))
+                foreach (var color in section.PaletteTrack)
+                    palettes.Write(song.PaletteFrames[color]);
+            Check(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(palettes.ToArray())) ==
+                  "e970ef91814e5189acdc8aa3c84c024cb3075e8e035ae44f501e436294e1dc76",
+                "every native Ages possession backdrop palette matches");
+
+            var nextLines = new (ushort Line, int Updates)[]
+            {
+                (0x1d00, 107), (0x2a22, 66), (0x1d22, 73), (0x5600, 425),
+                (0x5606, 122), (0x5601, 1090), (0x5602, 356), (0x2a01, 1208),
+                (0x5603, 31), (0x5604, 227), (0x5605, 511), (0x5607, 323),
+            };
+            var strikeUpdate = 0;
+            var visibleUpdate = 0;
+            var tileUpdate = 0;
+            foreach (var (line, updates) in nextLines)
+            {
+                for (var tick = 0; tick < 2400 && walk.PresentationText is not null; tick++)
+                    walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+                Check(walk.PresentationText is null, "Ages story movement waits for the current text to close");
+                var close = walk.Frame;
+                while (walk.Frame - close <= updates + 8 && walk.PresentationText is null)
+                {
+                    walk.Tick(DPad.Right);
+                    var age = walk.Frame - close;
+                    Check(walk.ControlsLocked, "the native Ages possession keeps the shared movement locked");
+                    if (line != 0x5605)
+                        continue;
+                    var strike = walk.SceneLightning.SingleOrDefault();
+                    if (strike is { Origin: { X: 40, Y: 36 } })
+                    {
+                        if (strikeUpdate == 0)
+                            strikeUpdate = age;
+                        if (visibleUpdate == 0 && strike.Frame is not null)
+                            visibleUpdate = age;
+                    }
+                    if (tileUpdate == 0 && walk.ChangedTiles.GetValueOrDefault(0x22) == 0xd7)
+                        tileUpdate = age;
+                }
+                Check(walk.PresentationTextId == line && walk.Frame - close == updates,
+                    $"native Ages line {line:x4} opens after {updates} updates: {walk.PresentationTextId:x4}/{walk.Frame - close}");
+            }
+            Check(strikeUpdate == 62 && visibleUpdate == 64 && tileUpdate == 66 && walk.PresentationEffectCues == 0xff,
+                $"original Ages lightning and room effect: launched {strikeUpdate}, visible {visibleUpdate}, tile {tileUpdate}");
+            Check(!walk.PresentationActors.Single(pose => pose.Actor.Anchor == 0x7818).Visible,
+                "the original Nayru actor is gone before the aftermath dialogue");
+
+
+
+            for (var tick = 0; tick < 2400 && walk.PresentationText is not null; tick++)
+                walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+            Check(walk.PresentationText is null && cutaways.Length == 15, "Ages aftermath gates the four cutaways and their native conclusion");
+            var cutawayFrames = new int[4];
+            var cutawayUpdates = cutaways.Take(4).Sum(cut => cut.Duration);
+            var activePlanes = new HashSet<ushort>();
+            for (var age = 0; age < cutawayUpdates; age++)
+            {
+                walk.Tick(DPad.Right);
+                var shot = walk.StageBackdropFrame;
+                var index = shot is { } stage ? Array.IndexOf(cutaways, stage.Artwork) : -1;
+                Check(walk.ControlsLocked && index >= 0 && shot!.Value.Cue == cutaways[index].At(cutawayFrames[index]++),
+                    "Ages advances the same stage interpreter's native camera and tile plane");
+                if (index == 1)
+                    activePlanes.Add(shot!.Value.Cue.Plane);
+            }
+            Check(activePlanes.Count > 1 && cutawayFrames.SequenceEqual([121, 1041, 654, 706]),
+                $"Ages visits each imported cutaway with animated tile planes: {string.Join(",", cutawayFrames)}");
+
+            var finale = new (ushort Line, int Updates)[]
+            {
+                (0x2a02, 151), (0x2a03, 284), (0x2a04, 330), (0x2a05, 182), (0x2a06, 180),
+                (0x0110, 529), (0x0112, 62), (0x0115, 32), (0x001c, 34), (0x0117, 62),
+            };
+            var finish = walk.Frame;
+            foreach (var (line, updates) in finale)
+            {
+                for (var age = 0; age < updates; age++)
+                {
+                    walk.Tick(DPad.Right);
+                    Check(!walk.HasStoryFlag(0x0a) && walk.ControlsLocked, "Ages menus stay locked before native intro completion");
+                }
+                Check(walk.PresentationTextId == line && walk.Frame - finish == updates &&
+                      walk.Room.Address == new LayoutAddress(0, 0x39),
+                    $"Ages finale line {line:x4} opens after {updates} updates, got {walk.PresentationTextId:x4}");
+                if (line is 0x0115 or 0x001c)
+                    Check(walk.Inventory.B == (line == 0x001c ? InventoryItem.Sword : InventoryItem.None),
+                        "Impa grants the level-one sword on the original item text, not before");
+                for (var tick = 0; tick < 2400 && walk.PresentationText is not null; tick++)
+                    walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+                finish = walk.Frame;
+            }
+            for (var age = 0; age < 201 && !walk.HasStoryFlag(0x0a); age++)
+                walk.Tick(DPad.Right);
+            Check(walk.Frame - finish == 201 && walk.HasStoryFlag(0x0a) &&
+                  walk.Room.Address == new LayoutAddress(0, 0x39) && (walk.Position.X >> 8, walk.Position.Y >> 8, walk.Facing) == (73, 103, 3) &&
+                  walk.Inventory.B == InventoryItem.Sword && walk.Inventory.Level(InventoryItem.Sword) == 1 &&
+                  walk.RoomFlags == 0xf8 && walk.Npcs.Count == 0,
+                "Ages unlocks menus with its actual landing and sword, after retiring the opening cast");
+            walk.Tick(DPad.None);
+            Check(!walk.ControlsLocked, "Ages hands input back to the admitted room");
+            using (var loadRuleBytes = Open("ages.orlr"))
+            using (var world = Open("ages.orly"))
+            {
+                var rules = RoomLoadRules.Read(loadRuleBytes, Game.Ages);
+                var room = walk.Room.Address;
+                var native = LayoutPack.Read(world, Game.Ages).Get(room);
+                var restored = rules.Apply(native, rules.ActiveMask(room, walk.RoomFlagsAt, walk.HasStoryFlag));
+                Check(native.TileAt(2, 2) != 0xd7 && restored.TileAt(2, 2) == 0xd7,
+                    "the room loader restores the original lightning tile on later visits");
+            }
+
+
+            void Hear(ushort text, byte cues)
+            {
+                walk.Tick(DPad.None, ItemButtons.A);
+                Check(walk.NpcTextId == text, $"Ages on-foot talk {text:x4}, {walk.Position} facing {walk.Facing}, read {walk.NpcTextId:x4}");
+                DrainNpc(cues);
+            }
+
+            void DrainNpc(byte cues)
+            {
+                for (var tick = 0; tick < 2000 && walk.NpcText is not null; tick++)
+                    walk.Tick(DPad.None, tick % 2 == 0 ? ItemButtons.None : ItemButtons.A);
+                walk.Tick(DPad.None);
+                Check(walk.NpcText is null && walk.NpcCues == cues, $"Ages conversation completes on cue {cues:x2}");
+            }
+
+
+
         }
 
         void VerifyCast()
@@ -216,13 +481,85 @@ internal static class OpeningStoryChecks
             var cast = RoomNpcSpawnCatalog.Read(reader, Game.Seasons);
             var room = new LayoutAddress(0, 0x98);
             var castInCamp = cast.In(room, 0).ToArray();
+            var afterCamp = new LayoutAddress(0, 0xb6);
+            Check(!cast.In(afterCamp, 0).Any() &&
+                  cast.In(afterCamp, 0x40).Single() is { Text: 0x2503, X: 24, Y: 40 },
+                "post-intro Impa is sustained only by the original room flag");
             Check(castInCamp.Select(placement => placement.Text).SequenceEqual(
                 new ushort[] { 0xc00, 0xc01, 0xc02, 0xc03, 0xc04, 0, 0xc06 }) &&
                   !cast.In(room, 0x40).Any(), "Seasons native cast and removal flag");
             using var patchStream = Open("seasons-room-vram-0098-0.orvp");
             var patch = RoomVramPatch.Read(patchStream, Game.Seasons, room, 0);
             Check(patch.IsActive(0, _ => false) && !patch.IsActive(0x40, _ => false), "camp graphics use the same condition");
-            var walk = Build(Game.Seasons, [0x97, 0x98], new(0x4800, 0x4800), patch);
+            var walk = Build(Game.Seasons, [0x97, 0x98, 0xb6], new(0x4800, 0x4800), patch);
+            using var presentationBytes = Open("seasons.orcp");
+            using var lightningBytes = Open("seasons.orlt");
+            var presentation = RoomPresentation.Read(presentationBytes, Game.Seasons);
+            var lightning = SceneLightningArtwork.Read(lightningBytes, Game.Seasons);
+            Check(presentation.PaletteFrames.Length == 33 &&
+                  Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+                      presentation.PaletteFrames.SelectMany(frame => frame).ToArray())) ==
+                  "21fce21336a05498fe89c0859a1d64f8151b85b7ec714f4fa32ba14ec79d866a",
+                "all native CGB storm palette frames match");
+            var normalPatch = new byte[160 * 128 * 3];
+            var indexedPatch = new byte[normalPatch.Length];
+            patch.ApplyRgb(normalPatch, 160, 128);
+            patch.ApplyRgb(indexedPatch, 160, 128, palette: presentation.PaletteFrames[0]);
+            Check(normalPatch.Zip(indexedPatch).All(pair => (pair.First & 248) == pair.Second),
+                "indexed camp overlay reconstructs the source room colors");
+            patch.ApplyRgb(indexedPatch, 160, 128, palette: presentation.PaletteFrames[^1]);
+            Check(normalPatch.Zip(indexedPatch).Any(pair => (pair.First & 248) != pair.Second),
+                "the scene palette also changes the indexed camp overlay");
+            var pixels = new byte[presentation.Width * StartupClip.Height * 3];
+            presentation.CopyRgb(pixels);
+            Check(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(pixels)) ==
+                "774453ff8a4c918778d89f038cf63a496001fa105a3d5ee4c1888f25db723696",
+                "Seasons wide illustration uses the original PPU pixels");
+            var backdrops = Enumerable.Range(0, presentation.BackdropCount).Select(index =>
+            {
+                using var source = Open($"seasons-stage-0098-{index:x2}.orsb");
+                return StageBackdrop.Read(source);
+            }).ToArray();
+            Check(backdrops.Length == 10, "the native castle and exterior backdrops are admitted");
+            const string exteriorTiming = "d09ed5b2e3eebdd6bda85a64ec3186db54f04a96238dfb27c616defce445048b";
+            const string interiorTiming = "8bb6eb24b5cf04f8abc9ea4067259614413cb465a033284e8b0609eb996ba1c8";
+            VerifyBackdrop(backdrops[0], 417, exteriorTiming,
+                "4fc5655bb3545d2d5a309c501a4d69828e6d093b04ce630d80c95bcc66053928");
+            VerifyBackdrop(backdrops[1], 195, interiorTiming,
+                "3bb414c19d9c9396a6c1da654ecb1bf769caf18ade52289aaad6244c60c737d6");
+            VerifyBackdrop(backdrops[2], 523,
+                "fa64ee7dac6852e1df351aa431ed300684a1c7996bc34e6dfefb8c80515f3067",
+                "4fc5655bb3545d2d5a309c501a4d69828e6d093b04ce630d80c95bcc66053928");
+            VerifyBackdrop(backdrops[3], 312, "d0b35ffd36f100e8163badc84546834c9390f6ca43659f1b07216274e7982fd0",
+                "c45f6c1b78242eeac8ef00136961182ceb0ab8149be28258d8a25e541f90c371", animated: true);
+            VerifyBackdrop(backdrops[4], 61, "a687af74484549f17015c00983203a04b00ac86ac3fa8fb32491905f82e0d315",
+                "9c7b873f76b27b3d06e95a59f2f56438d80e6560063032ee0abafe7775c451f8", animated: true);
+            walk.EnableRoomPresentation(presentation, presentation.TextIds.ToDictionary(id => id,
+                id => NativeTextbox.Read(Open($"seasons-text-{id:x4}.ordg"), (byte)id)), lightning, backdrops);
+
+            static void VerifyBackdrop(StageBackdrop art, int duration, string timing, string image, bool animated = false)
+            {
+                Check(art.Duration == duration, $"original staged background has {duration} updates");
+                using var trace = new MemoryStream(art.Duration * 66);
+                for (var age = 0; age < art.Duration; age++)
+                {
+                    var cue = art.At(age);
+                    trace.WriteByte(cue.ScrollX);
+                    trace.WriteByte(cue.ScrollY);
+                    trace.Write(art.PaletteAt(cue.Palette));
+                }
+                Check(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(trace.ToArray())) == timing,
+                    "every original background scroll and palette are reproduced");
+                var pixels = new byte[art.Width * art.Height * 3];
+                using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+                for (var age = animated ? 0 : art.Duration - 1; age < art.Duration; age++)
+                {
+                    art.CopyRgb(art.At(age), pixels);
+                    hash.AppendData(pixels);
+                }
+                Check(Convert.ToHexStringLower(hash.GetHashAndReset()) == image,
+                    "the source stage tiles and palettes reconstruct the original CGB colors");
+            }
             var first = castInCamp[0];
             using var fontBytes = Open("seasons.ornf");
             var font = DialogueFont.Read(fontBytes, Game.Seasons);
@@ -236,8 +573,10 @@ internal static class OpeningStoryChecks
                     0x0c04 or 0x0c06 => NativeTextbox.Read(Open($"seasons-text-{placement.Text:x4}-name-3.ordg"), (byte)placement.Text, font, "Tim"),
                     _ => NativeTextbox.Read(Open(key + ".ordg"), (byte)placement.Text),
                 };
-                return new NpcDialogue(placement, text, placement.RepeatText == 0 ? null : NativeTextbox.Read(
-                    Open($"seasons-text-{placement.RepeatText:x4}.ordg"), (byte)placement.RepeatText));
+                return new NpcDialogue(placement, text, ReadTalk(placement.RepeatText),
+                    ReadTalk(placement.CueDialogue?.Text ?? 0));
+                NativeTextbox? ReadTalk(ushort id) => id == 0 ? null :
+                    NativeTextbox.Read(Open($"seasons-text-{id:x4}.ordg"), (byte)id);
             }));
             for (var i = 0; i < 180 && (walk.Room.Address != room || walk.Position.X < 0x1700); i++)
                 walk.Tick(DPad.Right);
@@ -245,12 +584,304 @@ internal static class OpeningStoryChecks
             for (var i = 0; i < 23; i++)
                 walk.Tick(DPad.Up);
             Check(first.CanTalkFrom(walk.Position, (byte)walk.Facing), $"Seasons approach is in native A-button range: x={walk.Position.X:x4} y={walk.Position.Y:x4} facing={walk.Facing}");
-            walk.Tick(DPad.None, ItemButtons.A);
-            Check(walk.NpcText is not null && walk.Npcs[0].Cues == 0, "Seasons opens native troupe dialogue without marking it read");
-            for (var i = 0; i < 1200 && walk.NpcText is not null; i++)
-                walk.Tick(DPad.None, i % 2 == 0 ? ItemButtons.None : ItemButtons.A);
+            Talk(0x0c00, 0x00, 0x01);
+            Move(DPad.Right, 56);
+            Move(DPad.Down, 91);
+            Talk(0x0c04, 0x01, 0x11);
+            Talk(0x0c05, 0x11, 0x11);
+            Move(DPad.Up, 48);
+            Move(DPad.Right, 72);
+            Move(DPad.Up, 42);
+            Talk(0x0c06, 0x11, 0x31);
+            Talk(0x0c06, 0x31, 0x31);
+            Move(DPad.Down, 49);
+            Move(DPad.Right, 116);
+            Move(DPad.Down, 58);
+            Talk(0x0c02, 0x31, 0x35);
+            Move(DPad.Left, 100);
+            Move(DPad.Down, 89);
+            Move(DPad.Right, 104);
+            Talk(0x0c03, 0x35, 0x3d);
+            Move(DPad.Left, 96);
+            Talk(0x0c01, 0x3d, 0x3f);
+            Move(DPad.Up, 48);
+            Move(DPad.Left, 72);
+            Move(DPad.Up, 42);
+            Talk(0x0c07, 0x3f, 0x7f);
+            var kickoff = walk.Frame;
+            var lockedAt = walk.Position;
+            int? actorEntrance = null;
+            while (walk.Frame - kickoff < 950 && walk.PresentationText is null)
+            {
+                walk.Tick(DPad.Right);
+                var elapsed = walk.Frame - kickoff;
+                if (walk.PresentationActors.Any())
+                    actorEntrance ??= elapsed;
+                Check(walk.ControlsLocked, "the native sequence never gives early movement control");
+                if (elapsed < 659)
+                    Check(walk.Position == lockedAt, "Link remains at the conversation approach until the native scene handoff");
+                if (elapsed == 34)
+                    Check(walk.PanoramaFrame is { ShowIllustration: true, X: 0, White: 0 }, "native first clear image");
+                if (elapsed == 347)
+                    Check(walk.PanoramaFrame is { X: 40, White: 0 }, "native pan ends after 40 pixels");
+            }
+            Check(actorEntrance == 659 && walk.Frame - kickoff == 899 &&
+                  walk.PresentationTextId == 0x0c17 && walk.Position == new WalkingPosition(0x5000, 0x3000) &&
+                  walk.PresentationActors.Any(pose => pose.Actor.Anchor == 0x4810 && pose.Actor.X == 96 && pose.Actor.Y == 48),
+                $"the native scene positions Link and Din, then opens their dialogue: {actorEntrance}/{walk.Frame - kickoff}");
+            for (var i = 0; i < 2000 && walk.PresentationText is not null; i++)
+                walk.Tick(DPad.Right, i % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+            Check(walk.PresentationText is null, "dance textbox closes at the original gates");
+            var afterText = walk.Frame;
+            var strikeStarts = new List<(int Age, byte X, byte Y)>();
+            var visibleStrikes = new List<int>();
+            var seenStrikes = new HashSet<SceneLightningStrike>();
+            var seenVisible = new HashSet<SceneLightningStrike>();
+            while (walk.Frame - afterText < 700 && walk.PresentationText is null)
+            {
+                walk.Tick(DPad.Right);
+                Check(walk.ControlsLocked && walk.Position == new WalkingPosition(0x5000, 0x3000), "the storm remains scripted");
+                var elapsed = walk.Frame - afterText;
+                if (elapsed is >= 211 and <= 243)
+                    Check(walk.StagePaletteFrame == elapsed - 211 &&
+                          walk.ActiveStagePalette.SequenceEqual(presentation.PaletteFrames[elapsed - 211]),
+                        $"native BG publication during storm fade at {elapsed}");
+                foreach (var strike in walk.SceneLightning)
+                {
+                    if (seenStrikes.Add(strike))
+                        strikeStarts.Add((elapsed, strike.Origin.X, strike.Origin.Y));
+                    if (strike.Frame is not null && seenVisible.Add(strike))
+                        visibleStrikes.Add(elapsed);
+                }
+            }
+            Check(strikeStarts.SequenceEqual(new (int, byte, byte)[]
+            {
+                (211,32,80), (303,88,112), (363,128,64), (403,48,24), (443,128,16),
+                (473,72,64), (503,112,32), (523,136,120), (543,112,112), (563,64,64),
+            }), $"original lightning launch sequence: {string.Join(",", strikeStarts)}");
+            Check(visibleStrikes.SequenceEqual(strikeStarts.Select((strike, index) => strike.Age + (index == 0 ? 3 : 1))),
+                "actual visible integrated phases match both native start orders");
+            Check(walk.PresentationTextId == 0x0c08 && walk.Frame - afterText == 643 && walk.PresentationEffectCues == 15,
+                $"original storm text and all four cues: {walk.PresentationTextId:x4}/{walk.Frame - afterText}/{walk.PresentationEffectCues}");
+            var heldActors = walk.PresentationActors.ToDictionary(actor => actor.Actor.Anchor);
+            Check(heldActors.Count == 2 && heldActors.TryGetValue(StageActor.Player, out var linkHeld) &&
+                  heldActors.TryGetValue(0x4810, out var dinHeld) &&
+                  PoseDigest(linkHeld) == "804C14F2CF490339052A1B46A52B3935A565A220E6C6FFAC3FF77ECA26841F6E" &&
+                  PoseDigest(dinHeld) == "3AAAB88A90CEEBDEF3DA232964C7813210BDAAC54EC61E1BE5CE5D44A982BD8F",
+                "the thunder dialogue holds both original OAM poses without substituting a dance frame");
+
+            static string PoseDigest(RoomActorPose pose)
+                => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(pose.Actor.Frames[pose.Index]));
+
+            foreach (var cell in new[] { 0x65, 0x75, 0x07, 0x08, 0x18, 0x78, 0x66, 0x67, 0x76, 0x77 })
+                Check(walk.ChangedTiles.ContainsKey(cell) && walk.Collisions[cell] == 0, $"original restored storm cell {cell:x2}");
+
+            void AdvanceTheScene(ushort line, int expectedDelay, WalkingPosition player, WalkingPosition tornado, bool dinVisible)
+            {
+                for (var tick = 0; tick < 2000 && walk.PresentationText is not null; tick++)
+                    walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+                Check(walk.PresentationText is null, "native text closes before the next scene motion");
+                var start = walk.Frame;
+                while (walk.Frame - start <= expectedDelay + 8 && walk.PresentationText is null)
+                {
+                    walk.Tick(DPad.Right);
+                    Check(walk.ControlsLocked, "the native staged movement cannot be interrupted");
+                }
+
+                var actors = walk.PresentationActors.ToDictionary(actor => actor.Actor.Anchor);
+                var playerPose = actors[StageActor.Player];
+                var whirlwind = actors[0xfffe];
+                static (int X, int Y) Pixels(WalkingPosition position) => (position.X >> 8, position.Y >> 8);
+                Check(walk.PresentationTextId == line && walk.Frame - start == expectedDelay &&
+                      Pixels(walk.Position) == Pixels(player) && playerPose.Position == walk.Position &&
+                      whirlwind.Visible && Pixels(whirlwind.Position) == Pixels(tornado) &&
+                      actors[0x4810].Visible == dinVisible,
+                    $"native stage {line:x4}: delay={walk.Frame - start}; Link {Pixels(walk.Position)}; tornado {Pixels(whirlwind.Position)}; Din visible={actors[0x4810].Visible}");
+            }
+
+            AdvanceTheScene(0x0c09, 630, new(0x3f00, 0x3000), new(0x1600, 0x3800), true);
+            AdvanceTheScene(0x0c14, 135, new(0x5300, 0x5e00), new(0x6600, 0x3800), false);
+
+            for (var tick = 0; tick < 2000 && walk.PresentationText is not null; tick++)
+                walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+            Check(walk.PresentationText is null, "Din's last camp dialogue gates the castle cut");
+            var departure = walk.Frame;
+            var backdropUpdates = new int[backdrops.Length];
+            while (walk.Frame - departure < 1020 && walk.PresentationText is null)
+            {
+                walk.Tick(DPad.Right);
+                Check(walk.ControlsLocked, "the native change of stage does not restore gameplay");
+                if (walk.StageBackdropFrame is not { } shown || walk.PresentationText is not null)
+                    continue;
+                var index = Array.IndexOf(backdrops, shown.Artwork);
+                Check(index >= 0 && shown.Cue == shown.Artwork.At(backdropUpdates[index]++),
+                    "the stage interpreter advances source camera and palette at every update");
+            }
+            var inside = walk.PresentationActors.ToDictionary(actor => actor.Actor.Anchor);
+            Check(walk.PresentationTextId == 0x1e00 && backdropUpdates.SequenceEqual(new[] { 417, 195, 0, 0, 0, 0, 0, 0, 0, 0 }) &&
+                  walk.Frame - departure == 998 && walk.StageBackdropFrame is { Cue: { ScrollX: 48, ScrollY: 16 } } &&
+                  inside[0xff00] is { Visible: true, Position.Y: 0x5300 } &&
+                  inside[0xff01] is { Visible: true, Position.Y: 0x8900 },
+                $"the original Onox line opens after the exterior and interior: {walk.PresentationTextId:x4} " +
+                $"at {walk.Frame - departure}; updates={string.Join(",", backdropUpdates)}");
+
+            foreach (var next in new ushort[] { 0x1e02, 0x1e03, 0x1e04 })
+            {
+                for (var tick = 0; tick < 2400 && walk.PresentationText is not null; tick++)
+                    walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+                Check(walk.PresentationText is null, "the native castle dialogue waits for text to close");
+                var closed = walk.Frame;
+                while (walk.Frame - closed < 16 && walk.PresentationText is null)
+                    walk.Tick(DPad.Right);
+                Check(walk.PresentationTextId == next && walk.Frame - closed == 11 && walk.ControlsLocked &&
+                      walk.StageBackdropFrame is { Cue: { ScrollX: 48, ScrollY: 16 } },
+                    $"castle dialogue {next:x4} opens on its native post-text update: {walk.Frame - closed}");
+            }
+
+            for (var tick = 0; tick < 2400 && walk.PresentationText is not null; tick++)
+                walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+            Check(walk.PresentationText is null, "the native four-gem sequence waits for Onox's line to close");
+            var gather = walk.Frame;
+            var gemUpdate = 0;
+            while (walk.Frame - gather < 535 && walk.PresentationText is null)
+            {
+                walk.Tick(DPad.Right);
+                Check(walk.ControlsLocked, "the native gem scene keeps controls locked");
+                if (walk.StageBackdropFrame is { } field && ReferenceEquals(field.Artwork, backdrops[2]) &&
+                    walk.PresentationText is null)
+                    Check(field.Cue == backdrops[2].At(gemUpdate++), "the native gem backdrop restores every palette and camera update");
+            }
+            var gems = walk.PresentationActors.Where(actor => actor.Actor.Anchor is >= 0xff02 and <= 0xff05)
+                .Select(actor => (X: actor.Position.X >> 8, Y: actor.Position.Y >> 8, actor.Visible)).ToArray();
+            Check(gemUpdate == 523 && walk.Frame - gather == 524 && walk.PresentationTextId == 0x1e05 &&
+                  gems.Length == 4 && gems.All(gem => gem.Visible) &&
+                  gems.Select(gem => (gem.X, gem.Y)).ToHashSet().SetEquals([(131, 75), (125, 75), (131, 69), (125, 69)]),
+                $"the original four gems converge before 1e05: {walk.Frame - gather} updates, actors {string.Join(",", gems)}");
+
+
+
+            for (var tick = 0; tick < 2400 && walk.PresentationText is not null; tick++)
+                walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+            Check(walk.PresentationText is null, "native gem dialogue gates the crystal reveal");
+            var reveal = walk.Frame;
+            Array.Clear(backdropUpdates);
+            var heldCrystal = false;
+            while (walk.Frame - reveal < 390 && walk.PresentationText is null)
+            {
+                walk.Tick(DPad.Right);
+                Check(walk.ControlsLocked, "the crystal reveal keeps controls locked");
+                if (walk.StageBackdropFrame is not { } field || walk.PresentationText is not null)
+                    continue;
+                var index = Array.IndexOf(backdrops, field.Artwork);
+                Check(index is 3 or 4 && field.Cue == backdrops[index].At(backdropUpdates[index]++),
+                    "the shared interpreter advances every original crystal room and exterior cue");
+                if (index == 3 && walk.PresentationActors.FirstOrDefault(actor => actor.Actor.Anchor == 0xff00) is
+                        { Visible: true, Position: { X: 0x8100, Y: 0x4a00 } })
+                    heldCrystal = true;
+            }
+            Check(heldCrystal && walk.PresentationTextId == 0x1e06 && walk.Frame - reveal == 374 &&
+                  backdropUpdates.SequenceEqual(new[] { 0, 0, 0, 312, 61, 0, 0, 0, 0, 0 }) &&
+                  walk.StageBackdropFrame is { Cue: { ScrollX: 0, ScrollY: 0 } },
+                $"the crystal resolves before the original exterior line at {walk.Frame - reveal}: {string.Join(",", backdropUpdates)}");
+
+            for (var tick = 0; tick < 2400 && walk.PresentationText is not null; tick++)
+                walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+            Check(walk.PresentationText is null, "native exterior dialogue gates the temple collapse");
+            var collapse = walk.Frame;
+            while (walk.Frame - collapse < 1190 && walk.PresentationText is null)
+            {
+                walk.Tick(DPad.Right);
+                Check(walk.ControlsLocked, "the native temple collapse remains modal");
+            }
+            Check(walk.PresentationTextId == 0x1e04 && walk.Frame - collapse == 1176 &&
+                  ReferenceEquals(walk.StageBackdropFrame?.Artwork, backdrops[6]) &&
+                  backdrops.Skip(5).Select(track => track.Duration).SequenceEqual([61, 1114, 122, 499, 128]),
+                $"the original temple collapse reaches Onox's line after {walk.Frame - collapse} updates");
+
+            for (var tick = 0; tick < 2400 && walk.PresentationText is not null; tick++)
+                walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+            var black = walk.Frame;
+            var arrival = 0;
+            while (walk.Frame - black < 690 && walk.PresentationText is null)
+            {
+                walk.Tick(DPad.Right);
+                if (arrival == 0 && walk.Room.Address == new LayoutAddress(0, 0xb6))
+                    arrival = walk.Frame - black;
+                Check(walk.ControlsLocked && !walk.HasStoryFlag(0x0a), "Seasons stays locked through the handoff and Impa's approach");
+            }
+            Check(arrival == 180 && walk.Frame - black == 679 && walk.PresentationTextId == 0x2500 &&
+                  walk.Position == new WalkingPosition(0x5800, 0x4800),
+                $"Seasons enters the native room at {arrival}, then Impa speaks at {walk.Frame - black}");
+            for (var tick = 0; tick < 5000 && walk.PresentationText is not null; tick++)
+                walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+            var final = walk.Frame;
+            while (walk.Frame - final < 140 && !walk.HasStoryFlag(0x0a))
+                walk.Tick(DPad.Right);
+            Check(walk.Frame - final == 129 && walk.HasStoryFlag(0x0a) && walk.RoomFlags == 0x50 &&
+                  walk.SceneSeason == Season.Winter && walk.RoomFlagsAt(new(0, 0x98)) == 0xd0 &&
+                  walk.Room.Address == new LayoutAddress(0, 0xb6) && walk.Position == new WalkingPosition(0x5800, 0x4800) &&
+                  walk.Facing == 3 && walk.Inventory.B == InventoryItem.None,
+                $"Seasons unlocks on the native post-Impa update {walk.Frame - final} in the real room");
             walk.Tick(DPad.None);
-            Check(walk.NpcText is null && walk.Npcs[0].Cues == 1, "Seasons conversation completion raises the original event bit");
+            Check(!walk.ControlsLocked, "Seasons hands input back to the admitted room");
+
+            var motionProof = new[]
+            {
+                (629, "0C83B5450B41B1A1280FD37E2D17BA6F9F9E78C08D272DBF2CA69ED7C2766E54"),
+                (134, "7119E35FCAC790FC5426A77E8D9253143ACB6CADDD4E6EE68B1E38B7C6855F1B"),
+                (353, "A1F8D0B253D6FD7B2487DCEC3B117C518C3BDAA66044764A3C49089047471FE5"),
+            };
+            for (var index = 0; index < motionProof.Length; index++)
+            {
+                var stage = presentation.Beats[index + 5];
+                var (duration, digest) = motionProof[index];
+                Check(stage.Duration == duration, $"native cue beat {index + 1} duration");
+                var player = stage.Actors.Single(actor => actor.Anchor == StageActor.Player);
+                var tornado = stage.Actors.Single(actor => actor.Anchor == 0xfffe);
+                using var track = new MemoryStream(duration * 10);
+                using var data = new BinaryWriter(track);
+                for (var age = 0; age < duration; age++)
+                {
+                    Append(player.At(age));
+                    Append(tornado.At(age));
+                }
+                Check(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(track.ToArray())) == digest,
+                    $"all {duration} native Link and tornado fixed-point poses in beat {index + 1}");
+
+                void Append(RoomActorPose actor)
+                {
+                    data.Write(actor.Position.X);
+                    data.Write(actor.Position.Y);
+                    data.Write((byte)(actor.Visible ? 1 : 0));
+                }
+            }
+
+
+            void Talk(ushort text, byte prior, byte after)
+            {
+                walk.Tick(DPad.None);
+                walk.Tick(DPad.None, ItemButtons.A);
+                Check(walk.NpcTextId == text && walk.NpcCues == prior,
+                    $"Seasons opens {text:x4} at x={walk.Position.X >> 8} y={walk.Position.Y >> 8} facing={walk.Facing}, mask still {prior:x2}");
+                for (var i = 0; i < 2000 && walk.NpcText is not null; i++)
+                    walk.Tick(DPad.None, i % 2 == 0 ? ItemButtons.None : ItemButtons.A);
+                walk.Tick(DPad.None);
+                Check(walk.NpcText is null && walk.NpcCues == after, $"Seasons closes {text:x4} and updates mask {after:x2}");
+            }
+
+            void Move(DPad direction, int target)
+            {
+                bool Reached() => direction switch
+                {
+                    DPad.Right => (walk.Position.X >> 8) >= target,
+                    DPad.Left => (walk.Position.X >> 8) <= target,
+                    DPad.Down => (walk.Position.Y >> 8) >= target,
+                    _ => (walk.Position.Y >> 8) <= target,
+                };
+                for (var i = 0; i < 150 && !Reached(); i++)
+                    walk.Tick(direction);
+                Check(Reached(), $"Seasons waypoint {direction} to {target}: x={walk.Position.X >> 8} y={walk.Position.Y >> 8}");
+            }
         }
 
         LogicalRoomWalk Build(Game game, byte[] indices, WalkingPosition position, RoomVramPatch? patch = null, byte group = 0)
@@ -267,7 +898,7 @@ internal static class OpeningStoryChecks
             foreach (var index in indices)
             {
                 var room = new LayoutAddress(group, index);
-                var selection = game == Game.Ages ? tilesets.AgesRoom(group, index, false) : tilesets.SeasonsRoom(group, index, Season.Spring);
+                var selection = game == Game.Ages ? tilesets.AgesRoom(group, index, false) : tilesets.SeasonsRoom(group, index, group == 0 && index == 0xb6 ? Season.Winter : Season.Spring);
                 using var properties = Open($"{name}-metatiles-{MetatileProperties.Key(selection)}.ormt");
                 var (collision, terrain) = MetatileProperties.Read(properties, game, selection).Compose(layouts.Get(selection.Layout), false);
                 if (game == Game.Seasons && index == 0x98 && patch is not null)

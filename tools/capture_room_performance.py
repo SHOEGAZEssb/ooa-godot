@@ -1,0 +1,329 @@
+"""Compile a pinned ROM's camp scene into the shared room-program format."""
+import argparse
+import hashlib
+from pathlib import Path
+import struct
+import zlib
+
+from capture_opening_story import camp_dialogue_sources, capture_dialogue, store
+from capture_room_load_patch import isolated_actor_sprite, overworld_load
+from capture_story_panorama import capture_dance
+from capture_scene_motion import KEEP_ANIMATION, frame_at, move_clip, sprite_pixels, timed_clip
+from capture_onox_backdrops import record_crystal_reveal, record_gems, record_intro, store_backdrops
+from capture_temple_collapse import record_temple_collapse
+from capture_opening_conclusion import INTRO_DONE, capture_seasons_conclusion
+from native_lookup import NativeLookup, PINS
+from native_startup import NativeStartup
+from trace_camp_conversations import at_gate
+
+WAIT, TEXT, END, APPLY_ROOM, TRIGGER, PLAY = 2, 3, 4, 15, 16, 19
+PLACE, FACE, LIGHTNING, PALETTE, POSE, ANIMATE, FADE, ENTER = range(13, 21)
+ROOM_FLAGS, STORY_FLAG, SEASON = 6, 10, 22
+
+
+def actor_clip(native, address, anchor, x, y, animation, player=False, advance=True):
+    native.run("specialObjectSetAnimation" if player else "interactionSetAnimation",
+               object_page=address >> 8, argument=animation)
+    native.memory[1, address + 11], native.memory[1, address + 13] = y, x
+    frames, durations, poses = [], [], {}
+    for _ in range(32):
+        key = bytes(native.memory[1, address + 0x1d:address + 0x23])
+        if key in poses:
+            break
+        poses[key] = len(frames)
+        if player:
+            native.run("loadLinkAndCompanionAnimationFrame")
+        frames.append(isolated_actor_sprite(native, address, x, y))
+        duration = native.memory[1, address + 0x20]
+        if not duration:
+            raise ValueError("Invalid native actor pose duration.")
+        durations.append(duration)
+        if not advance:
+            break
+        for _ in range(duration):
+            native.run("specialObjectAnimate" if player else "interactionAnimate", object_page=address >> 8)
+    else:
+        raise ValueError("Native scene actor animation did not loop.")
+    return (struct.pack("<HBBBB", anchor, x, y, poses[key], len(frames)) +
+            bytes(durations) + b"".join(frames))
+
+
+def scene_source(rom):
+    # Link's native special-object script coordinates Din via relatedObj2.
+    body = rom[0x1af4c:0x1afc7]
+    assert body[:11].hex() == "fad0cfb7c0cdaa232e0636"
+    assert body[12:15].hex() == "2e0b3e" and body[18] == body[26] == body[30] == 0x3e
+    assert body[33:37].hex() == "1e08af12" and body[37] == body[42] == 0x3e
+    assert body[47:52].hex() == "cd91232007" and body[52] == 0x36
+    assert body[65:70].hex() == "cd9123c036" and body[71] == body[76] == 0x3e
+    assert body[93] == 0x01 and body[115] == 0x36
+    return (body[19], body[15], body[31], body[27], body[38], body[43], body[72], body[77],
+            body[11], body[53], body[70], int.from_bytes(body[94:96], "little"), body[89], body[116])
+
+
+def held_actor_pose(replay, anchor, x, y, tile_base):
+    """Read the actual OAM pair and tile bank the current native scene displays."""
+    parts = replay.state_sections("hram", "vram", "objp")
+    oam, vram, palettes = parts["hram"][:160], parts["vram"], parts["objp"]
+    expected = {(y + 24, x, tile_base), (y + 24, x + 8, tile_base + 2)}
+    sprites = [entry for entry in struct.iter_unpack("4B", oam) if entry[:3] in expected]
+    if {entry[:3] for entry in sprites} != expected or len(sprites) != 2:
+        raise ValueError(f"Native actor pose has unexpected OAM at {x},{y}: {sprites!r}.")
+    rgba = sprite_pixels(parts, sprites, x, y, 24)
+    if sum(value == 255 for value in rgba[3::4]) < 40:
+        raise ValueError("The native held pose is missing its actor.")
+    return struct.pack("<HBBBBB", anchor, x, y, 0, 1, 1) + rgba
+
+
+def capture_storm_tiles(replay):
+    # The scene's four cue bits restore the unobstructed native metatiles.
+    # Run the actual event to obtain their resulting collision and tile values.
+    data = replay.data
+    lists = []
+    observed = 0
+    palettes = []
+    fading = False
+    launches, first_visible = {}, {}
+    actors = None
+    for bit in range(4):
+        offset = 0xf54f + bit * 2
+        pointer = int.from_bytes(data[offset:offset + 2], "little") + 0x8000
+        lists.append(data[pointer + 1:pointer + 1 + data[pointer]])
+    for update in range(650, 3100):
+        ram = replay.memory()
+        if ram[0xc03] == 5:
+            if ram[0xfd0] == 3 and actors is None:
+                lx, ly, dx, dy, *_ = scene_source(replay.data)
+                actors = (held_actor_pose(replay, 0xffff, lx, ly, 0x70),
+                          held_actor_pose(replay, 0x4810, dx, dy, 0x00))
+            for slot in range(0x10c0, 0x1fc1, 0x100):
+                if ram[slot] and ram[slot + 1] == 0x27:
+                    strike = tuple(ram[slot + field] for field in (13, 11, 3))
+                    launches.setdefault(strike, update)
+                    if ram[slot + 0x1a]:
+                        first_visible.setdefault(strike, update)
+            observed |= ram[0xfd2] & 15
+            if ram[0x4ab] == 8 or fading:
+                fading = ram[0x4ab] == 8
+                colors = replay.state_sections("bgp")["bgp"]
+                assert len(colors) == 64
+                palettes.append(colors)
+        if ram[0xc03] == 6:
+            assert observed == 15 and len(palettes) == 33 and actors is not None
+            assert all(palette[:16] == palettes[0][:16] for palette in palettes)
+            tiles = [(1 << bit, cell, ram[0xf00 + cell], ram[0xe00 + cell])
+                     for bit, cells in enumerate(lists) for cell in cells]
+            delays = {strike: 2 - (first_visible[strike] - launch) for strike, launch in launches.items()}
+            assert list(delays.values()) == [-1] + [1] * 9
+            return tiles, palettes, delays, actors
+        replay.tick(*(("a",) if at_gate(ram) and update % 8 == 0 else ()))
+    raise RuntimeError("The original camp did not apply its storm tile changes.")
+
+
+def capture_scatter(replay):
+    # Each beat begins after a native text box closes. Retain the native actors'
+    # fractional coordinates and visible OAM, but not a frame of the room itself.
+    phases = {8: 0, 9: 0, 11: 1, 13: 2, 14: 2, 15: 2}
+    rows = [[[] for _ in range(9)] for _ in range(3)]
+    frames = {6: [], 7: [], 8: []}
+    prior = [(0, 0, False)] * 9
+    for tick in range(4000):
+        ram = replay.memory()
+        if ram[0x2ef] == 7:
+            break
+        phase = phases.get(ram[0xc03]) if ram[0x2ef] == 6 else None
+        if phase is not None:
+            slots = {ram[i + 2]: i for i in range(0x1240, 0x1f41, 0x100) if ram[i] and ram[i + 1] == 0x4e}
+            slots[8] = 0x1000
+            sections = replay.state_sections("hram", "vram", "objp")
+            oam = tuple(struct.iter_unpack("4B", sections["hram"][:160]))
+            for role in range(9):
+                slot = slots.get(role)
+                if slot is None:
+                    x, y, _ = prior[role]
+                    visible = False
+                else:
+                    x, y, visible = frame_at(ram, slot)
+                pose = KEEP_ANIMATION
+                if role in frames and visible:
+                    if role == 6:
+                        # Din switches from the post-dance body tiles to a
+                        # turned pose with a separate ponytail OBJ.
+                        size = 32
+                        accepts = lambda tile, attr: tile < 0x40 and attr & 7 == 2
+                    else:
+                        base, count, size = (0xd2, 5, 48) if role == 7 else (0x70, 2, 24)
+                        accepts = lambda tile, attr: base <= tile < base + count * 2
+                    px, py = x >> 8, y >> 8
+                    selected = [entry for entry in oam if entry[0] and accepts(entry[2], entry[3])
+                                and abs(entry[1] - px - 8) <= size // 2
+                                and abs(entry[0] - py - 24) <= size // 2]
+                    if role == 8 and len(selected) > count:
+                        # Two player tiles can share a bank with neighboring
+                        # actors. Keep the nearest source OAM per player tile.
+                        selected = [min((entry for entry in selected if entry[2] == tile),
+                                        key=lambda entry: (entry[0] - py - 24) ** 2 + (entry[1] - px - 4) ** 2,
+                                        default=None) for tile in (base, base + 2)]
+                        selected = [entry for entry in selected if entry is not None]
+                    if selected:
+                        pixels = sprite_pixels(sections, selected, px, py, size)
+                        if pixels not in frames[role]:
+                            frames[role].append(pixels)
+                        pose = frames[role].index(pixels)
+                    else:
+                        visible = False
+                rows[phase][role].append((x, y, visible, pose))
+                prior[role] = (x, y, visible)
+        replay.tick(*(("a",) if at_gate(ram) and tick % 8 == 0 else ()))
+    lengths = [len(stage[8]) for stage in rows]
+    if lengths != [629, 134, 353]:
+        raise ValueError(f"Native stage boundaries changed: {lengths}")
+    print(f"Native camp scatter: fixed-point beats {lengths}, pose counts {[len(v) for v in frames.values()]}.")
+    for number, stage in enumerate(rows):
+        motion = b"".join(struct.pack("<HHBHHB", *link[:3], *wind[:3])
+                          for link, wind in zip(stage[8], stage[7]))
+        print(f"Native stage motion {number + 1} SHA-256: {hashlib.sha256(motion).hexdigest()}")
+    return rows, frames
+
+
+def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets, held_actors, scatter, backdrop_casts, resumption):
+
+    lx, ly, dx, dy, link_dance, din_dance, link_still, din_still, first, second, still, text, wait, again = scene_source(native.rom)
+    _, (prerequisites, completion, _) = camp_dialogue_sources(native.rom)
+    slot, room, din_anchor = 0xd000, 0x98, 0x4810
+    overworld_load(native, 0, room, 0, 0)
+    for routine in ("loadCommonGraphics", "initializeRoomBoundaryAndLoadAnimations", "initializeRoom"):
+        native.run(routine)
+    native.write("wDisabledObjects", 0)
+    native.run("updateInteractions")
+    memory = native.memory
+    authored = [[p for p in range(0xd240, 0xdf41, 0x100)
+                 if memory[1, p] and bytes(memory[1, p + 1:p + 3]) == bytes((0x4e, role))]
+                for role in range(7)]
+    if not all(len(actors) == 1 for actors in authored):
+        raise ValueError("The original scene did not admit its seven actors.")
+    crowd = []
+    for (actor,) in authored[:6]:
+        x, y = memory[1, actor + 13], memory[1, actor + 11]
+        crowd.append(timed_clip(x << 8 | y, x, y, [isolated_actor_sprite(native, actor, x, y)]))
+    din, = (p for p in range(0xd240, 0xdf41, 0x100)
+            if memory[1, p] and bytes(memory[1, p + 1:p + 3]) == b"\x4e\x06")
+    assert (memory[1, din + 13] << 8) | memory[1, din + 11] == din_anchor
+    dancing_din = actor_clip(native, din, din_anchor, dx, dy, din_dance)
+    # The still pose is in the room-base tile slot, not the ordinary
+    # dynamic dance sheet. The original post-pan OAM confirms both sources.
+    memory[1, din + 0x1d] = 0
+    still_din = actor_clip(native, din, din_anchor, dx, dy, din_still, advance=False)
+    memory[1, slot] = 8
+    native.write("wLinkObjectIndex", 0xd0)
+    native.run("specialObjectSetOamVariables")
+    memory[1, slot + 0x1a] = 0x80
+    dancing_link = actor_clip(native, slot, 0xffff, lx, ly, link_dance, player=True)
+    still_link = actor_clip(native, slot, 0xffff, lx, ly, link_still, player=True, advance=False)
+    tracks = [(first, dancing_link, dancing_din), (second, dancing_link, dancing_din),
+              (still, still_link, still_din), (again, dancing_link, dancing_din), (1, *held_actors)]
+    tracks = [(duration, *(move_clip(clip) for clip in clips)) for duration, *clips in tracks]
+    scatter_rows, native_poses = scatter
+    actors = [*crowd, timed_clip(din_anchor, dx, dy, native_poses[6]),
+              timed_clip(0xfffe, 24, 112, native_poses[7]), timed_clip(0xffff, lx, ly, native_poses[8])]
+    sizes = {6: 32, 7: 48}
+    tracks.extend((len(beat[8]), *(move_clip(clip, path, size=sizes.get(role, 24))
+                                   for role, (clip, path) in enumerate(zip(actors, beat))))
+                  for beat in scatter_rows)
+    backdrop_beats = []
+    for beat in backdrop_casts:
+        if beat:
+            tracks.append(beat)
+        backdrop_beats.append(len(tracks) if beat else 0)
+
+    def stage(index):
+        return short(PLAY, len(tracks) + index + 1)
+    short = lambda op, operand: struct.pack("<BH", op, operand)
+    effect = lambda name, value: struct.pack("<BBH", APPLY_ROOM, name, value)
+    storm = native.rom[0xf4d1:0xf4fa]
+    assert len(storm) == 41 and storm[-1] == 255 and sum(storm[:-1:4]) == 340
+    strikes = [tuple(storm[i:i + 4]) for i in range(0, len(storm) - 1, 4)]
+    commands = [
+        short(TRIGGER, prerequisites | completion), short(PLAY, 0), short(WAIT, 14),
+        effect(PLACE, lx << 8 | ly), effect(FACE, 0), short(PLAY, 1),
+        short(PLAY, 2), short(PLAY, 3), short(TEXT, text), short(WAIT, wait - 1),
+        short(PLAY, 4), short(WAIT, 1), effect(PALETTE, 0),
+    ]
+    for index, (hold, _, _, _) in enumerate(strikes):
+        commands.append(effect(LIGHTNING, index))
+        if index == 0:
+            # After the background fade the original holds the actual OAM
+            # pose on both actors through the first thunder dialogue.
+            commands += [effect(ANIMATE, 0), short(WAIT, 33), effect(POSE, 4), short(WAIT, hold - 1)]
+        else:
+            commands.append(short(WAIT, hold + (60 if index == len(strikes) - 1 else 0)))
+    storm_line = 0x0c08
+    commands += [short(TEXT, storm_line), effect(LIGHTNING, len(strikes)),
+                 short(PLAY, 6), short(TEXT, 0x0c09), short(PLAY, 7), short(TEXT, 0x0c14),
+                 short(PLAY, 8), effect(FADE, 32), short(WAIT, 32),
+                 stage(0), stage(1), short(TEXT, 0x1e00)]
+    for line in (0x1e02, 0x1e03, 0x1e04):
+        commands += [short(WAIT, 10), short(TEXT, line)]
+    commands.extend((stage(2), short(TEXT, 0x1e05), stage(3), stage(4), short(TEXT, 0x1e06),
+                     stage(5), stage(6), short(TEXT, 0x1e04), stage(7)))
+    delay, (room_address, position, facing), conclusion, (camp_flags, room_flags, season) = resumption
+    commands += [short(WAIT, delay), effect(ROOM_FLAGS, camp_flags), effect(SEASON, season),
+                 effect(PLACE, position), effect(FACE, facing), effect(ENTER, room_address)]
+    for index, (_, _, line, _) in enumerate(conclusion):
+        commands.append(stage(8 + index))
+        if line is not None:
+            commands.append(short(TEXT, line))
+    commands += [effect(FACE, 3), effect(ROOM_FLAGS, room_flags), effect(STORY_FLAG, INTRO_DONE), bytes((END,))]
+    content = bytes((len(commands),)) + b"".join(commands) + bytes((len(tracks),))
+    for duration, *actors in tracks:
+        content += struct.pack("<HB", duration, len(actors)) + b"".join(actors)
+    content += bytes((len(strikes) + 1,)) + b"".join(struct.pack("<BBBb", x, y, cue, phase_offsets[x, y, cue])
+                                                     for _, cue, y, x in strikes)
+    # The post-text strike supplies the source trigger for the next beat.
+    cue, y, x = native.rom[0xf4fa:0xf4fd]
+    assert cue == 0x10
+    content += struct.pack("<BBBb", x, y, cue, 0)
+    content += bytes((len(storm_tiles),)) + b"".join(bytes(tile) for tile in storm_tiles)
+    content += bytes((len(palettes),)) + b"".join(palettes) + bytes((len(backdrop_beats), *backdrop_beats))
+    magic, version, width, height = struct.unpack_from("<4sBHH", panorama)
+    assert (magic, version, width, height) == (b"ORPN", 1, 200, 144)
+    pixels = zlib.decompress(panorama[9:])
+    setup, player, step = native.rom[0xf348:0xf386], native.rom[0xf428:0xf458], native.rom[0xf458:0xf46a]
+    assert setup[38:41] == b"\x21\xb3\xcb" and player[30:37] == bytes.fromhex("d0fa82c4e601c8")
+    assert step[:5] == bytes.fromhex("fa00cce607")
+    hold = setup[42] | setup[45] << 8
+    skip = int.from_bytes(player[25:27], "little")
+    header = struct.pack("<8B3H", 0, room, prerequisites | completion, 24, 34, 1, step[4] + 1, 10, hold, skip, width)
+    with NativeLookup("seasons", rom, PINS["seasons"]) as speech:
+        store(assets, f"seasons-text-{text:04x}.ordg", capture_dialogue(speech, text, player_y=ly))
+    texts = [(storm_line, ly), (0x0c09, 48), (0x0c14, 94), (0x1e00, 0),
+             (0x1e02, 0), (0x1e03, 0), (0x1e04, 0), (0x1e05, 0), (0x1e06, 0)]
+    texts.extend((line, y) for _, _, line, y in conclusion if line is not None)
+    for line, y in texts:
+        with NativeLookup("seasons", rom, PINS["seasons"]) as speech:
+            store(assets, f"seasons-text-{line:04x}.ordg", capture_dialogue(speech, line, player_y=y))
+    store(assets, "seasons.orcp", b"ORCP\x06\x02" + zlib.compress(header + pixels + content, 9))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("rom", type=Path)
+    parser.add_argument("assets", type=Path)
+    parser.add_argument("--gambatte", type=Path, required=True)
+    args = parser.parse_args()
+    args.assets.mkdir(parents=True, exist_ok=True)
+    with NativeStartup(args.gambatte, args.rom) as replay:
+        panorama = capture_dance(replay)
+        storm_tiles, palettes, phase_offsets, held_actors = capture_storm_tiles(replay)
+        scatter = capture_scatter(replay)
+        backdrops, actors_inside = record_intro(replay)
+        gems, actors_gems = record_gems(replay)
+        reveal, actors_reveal = record_crystal_reveal(replay)
+        stages, stage_casts = zip(*record_temple_collapse(replay))
+        resumption = capture_seasons_conclusion(replay)
+    ending = resumption[2]
+    with NativeLookup("seasons", args.rom, PINS["seasons"]) as native:
+        capture(native, args.rom, args.assets, panorama, storm_tiles, palettes, phase_offsets, held_actors, scatter,
+                (None, actors_inside, actors_gems, *actors_reveal, *stage_casts, *(cast for _, cast, _, _ in ending)),
+                resumption)
+    store_backdrops(args.assets, (*backdrops, gems, *reveal, *stages, *(cut for cut, _, _, _ in ending)))

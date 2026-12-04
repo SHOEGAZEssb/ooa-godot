@@ -33,15 +33,18 @@ public sealed class TilesetAtlas
     }
 
     /// <summary>Compose one imported layout with optional native room-tile substitutions.</summary>
-    public byte[] RenderRgb(RoomLayout layout, IReadOnlyDictionary<int, byte>? replacements = null)
+    public byte[] RenderRgb(RoomLayout layout, IReadOnlyDictionary<int, byte>? replacements = null,
+        ReadOnlySpan<byte> palette = default)
     {
+        if (!palette.IsEmpty && palette.Length != PaletteBytes)
+            throw new ArgumentException("Expected eight CGB background palettes.", nameof(palette));
         var width = layout.Width * 16;
         var pixels = new byte[width * layout.Height * 16 * 3];
         for (var y = 0; y < layout.Height; y++)
         for (var x = 0; x < layout.Width; x++)
         {
             var id = replacements?.GetValueOrDefault(y * 16 + x, layout.TileAt(x, y)) ?? layout.TileAt(x, y);
-            DrawMetatile(id, pixels, width, x * 16, y * 16);
+            DrawMetatile(id, pixels, width, x * 16, y * 16, palette);
         }
         return pixels;
     }
@@ -54,10 +57,10 @@ public sealed class TilesetAtlas
         return pixels;
     }
 
-    private void DrawMetatile(byte id, byte[] pixels, int width, int x, int y)
+    private void DrawMetatile(byte id, byte[] pixels, int width, int x, int y, ReadOnlySpan<byte> palette = default)
     {
         var patterns = _bytes.AsSpan(MapBytes, PatternBytes);
-        var palettes = _bytes.AsSpan(MapBytes + PatternBytes, PaletteBytes);
+        var palettes = palette.IsEmpty ? _bytes.AsSpan(MapBytes + PatternBytes, PaletteBytes) : palette;
         var map = id * 8;
         for (var quadrant = 0; quadrant < 4; quadrant++)
             CgbTileRaster.Draw(patterns, palettes, _bytes[map + quadrant], _bytes[map + 4 + quadrant], pixels, width,

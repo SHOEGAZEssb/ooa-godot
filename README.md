@@ -44,8 +44,13 @@ call for help, the scripted crossing, and Impa’s first conversation. Impa
 joins Link, follows him across overworld screens, and the original lateral
 stone push lets them continue toward Nayru. Seasons
 supports entering the troupe camp and speaking with its members, Impa and Din.
-These exchanges use the name from the selected file. Later story scenes and
-the save menu they unlock are not implemented.
+These exchanges use the name from the selected file. Completing the six
+conversations and talking to Din again opens the original dance illustration
+and continues through Onox, the temple collapse, and Impa’s return. Ages
+continues from Nayru's song through the cutaways and Impa's sword grant.
+The same scene interpreter hands control back and unlocks Start and Select
+at the original story gates. The save menu and in-game progress persistence
+are not implemented.
 
 Generate these local packs alongside the room importer output using a Gambatte
 libretro core built for RGB565 (tested with revision
@@ -62,9 +67,12 @@ for game in ages seasons; do
   python3 tools/capture_opening_story.py "$game" "/path/to/$game.gbc" "$assets"
   python3 tools/capture_named_dialogue.py "$game" "/path/to/$game.gbc" "$assets"
   python3 tools/trace_opening_routes.py "$game" "/path/to/$game.gbc" --gambatte /path/to/gambatte_libretro.so
+  python3 tools/capture_scene_lightning.py "$game" "/path/to/$game.gbc" "$assets"
   python3 tools/capture_follower_trace.py "$game" "/path/to/$game.gbc" "$assets"
 done
+python3 tools/capture_room_performance.py /path/to/seasons.gbc "$assets" --gambatte /path/to/gambatte_libretro.so
 python3 tools/capture_push_episode.py /path/to/ages.gbc "$assets"
+python3 tools/capture_meadow_performance.py /path/to/ages.gbc "$assets" --gambatte /path/to/gambatte_libretro.so
 dotnet run -c Release --project tests/Oracle.Checks -- "$assets" --startup-attract --file-selection --prologue --opening-story --named-dialogue
 godot --path src/Oracle.Godot -- --game=ages
 godot --path src/Oracle.Godot -- --game=seasons
@@ -76,6 +84,13 @@ unimplemented Ribbon handoff. This explicitly starts after Rosa has joined:
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0177 --play-room --spawn-tile=44 --spawn-facing=0 --fixture-follower=4848
 ```
 Walk east on the beach to see Rosa consume Link’s same native movement trail.
+
+To verify the Ages meadow gate and extract Nayru’s source illustration
+without replaying the story in Godot:
+```sh
+python3 tools/capture_story_panorama.py /path/to/ages.gbc "$assets" --game ages --gambatte /path/to/gambatte_libretro.so
+```
+
 
 With no game argument the frontend starts Ages. For the layout inspector
 and gameplay diagnostics, pass the explicit room and check options below.

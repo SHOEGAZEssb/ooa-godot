@@ -7,7 +7,7 @@ public enum SceneSignal : byte
     PlayerApproached = 8, BothActorsReady = 16, ChestOpened = 32, PushStarted = 64, PushLeft = 128,
 }
 
-public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, ApplyEffect, BranchOnEnemyCount, Jump, AwaitEnemyCount, AwaitRoomFlags, WalkAxisPath, Yield, RequireSignal, AdvanceTreasureMotion, EndIfRoomFlags, ApplyRoomEffect, AwaitTriggerValue, AwaitLitTorches, BranchOnRoomFlags, BranchOnSignal = 20 }
+public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, ApplyEffect, BranchOnEnemyCount, Jump, AwaitEnemyCount, AwaitRoomFlags, WalkAxisPath, Yield, RequireSignal, AdvanceTreasureMotion, EndIfRoomFlags, ApplyRoomEffect, AwaitTriggerValue, AwaitLitTorches, BranchOnRoomFlags, PlayPresentation, BranchOnSignal }
 
 public enum SceneEffect : byte
 {
@@ -18,7 +18,7 @@ public enum SceneEffect : byte
 public enum RoomSceneEffect : byte
 {
     SetCollisionRadii, SpawnTreasure, PlaySound, SpawnPuff, SetTile, IncrementState, OrRoomFlags,
-    SetLayoutSwap, ClearLayoutSwap, SetControlLock, SetStoryFlag, ShakeScreenX, ShakeMagnitude, FacePlayer = 14,
+    SetLayoutSwap, ClearLayoutSwap, SetControlLock, SetStoryFlag, ShakeScreenX, ShakeMagnitude, PlacePlayer, FacePlayer, LaunchLightning, StartBackgroundPalette, SetStagePose, ContinueStageAnimation, FadeStageToWhite, EnterRoom, GrantEquipment, SetSeason,
 }
 
 public readonly record struct SceneBounds(byte Left, byte Top, byte Width, byte Height)
@@ -36,6 +36,7 @@ public readonly record struct SceneInstruction(SceneOp Op, SceneSignal Signal = 
 /// <summary>Validated instructions separate from the systems that implement their effects.</summary>
 public sealed class SceneProgram
 {
+    private const int MaximumInstructions = 96;
     private readonly SceneInstruction[] _instructions;
     internal SceneInstruction this[int index] => _instructions[index];
     public IEnumerable<ushort> TextIds => _instructions.Where(command => command.Op == SceneOp.ShowText).Select(command => command.Value);
@@ -63,7 +64,7 @@ public sealed class SceneProgram
 
     public SceneProgram(params SceneInstruction[] instructions)
     {
-        if (instructions.Length is 0 or > 64 || instructions[^1].Op != SceneOp.End ||
+        if (instructions.Length is 0 or > MaximumInstructions || instructions[^1].Op != SceneOp.End ||
             instructions[..^1].Any(command => command.Op == SceneOp.End) || instructions.Any(command => !Valid(command, instructions.Length)))
             throw new InvalidDataException("Invalid event script program.");
         _instructions = [.. instructions];
@@ -93,7 +94,15 @@ public sealed class SceneProgram
             RoomSceneEffect.SetCollisionRadii or RoomSceneEffect.SpawnTreasure => command.Value != 0,
             RoomSceneEffect.PlaySound or RoomSceneEffect.SetTile or RoomSceneEffect.ShakeScreenX => command.Value <= byte.MaxValue,
             RoomSceneEffect.ShakeMagnitude => command.Value <= 2,
+            RoomSceneEffect.PlacePlayer => (command.Value >> 8) < 160 && (command.Value & 255) < 128,
             RoomSceneEffect.FacePlayer => command.Value <= 3,
+            RoomSceneEffect.EnterRoom => command.Value < 0x0800,
+            RoomSceneEffect.SetSeason => command.Value <= (byte)Season.Winter,
+            RoomSceneEffect.GrantEquipment => ItemInventory.Supports((InventoryItem)(command.Value >> 8)) && (byte)command.Value != 0,
+            RoomSceneEffect.LaunchLightning => command.Value <= byte.MaxValue,
+            RoomSceneEffect.StartBackgroundPalette or RoomSceneEffect.ContinueStageAnimation => command.Value == 0,
+            RoomSceneEffect.SetStagePose => command.Value <= byte.MaxValue,
+            RoomSceneEffect.FadeStageToWhite => command.Value is > 0 and <= byte.MaxValue,
             RoomSceneEffect.SetControlLock => command.Value <= 1,
             RoomSceneEffect.OrRoomFlags or RoomSceneEffect.SetStoryFlag => command.Value is > 0 and <= byte.MaxValue,
             RoomSceneEffect.SetLayoutSwap or RoomSceneEffect.ClearLayoutSwap => command.Value < 0x0200,
@@ -104,6 +113,7 @@ public sealed class SceneProgram
         SceneOp.BranchOnEnemyCount => command.Value <= byte.MaxValue && command.Target < length,
         SceneOp.Jump => command.Target < length,
         SceneOp.End or SceneOp.Yield => true,
+        SceneOp.PlayPresentation => command.Value <= byte.MaxValue,
         _ => false,
     };
 
@@ -126,7 +136,7 @@ public sealed class SceneProgram
                     var bounds = instruction.Bounds;
                     writer.Write(new[] { bounds.Left, bounds.Top, bounds.Width, bounds.Height });
                     break;
-                case SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue or SceneOp.AwaitLitTorches:
+                case SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue or SceneOp.AwaitLitTorches or SceneOp.PlayPresentation:
                     writer.Write(instruction.Value);
                     break;
                 case SceneOp.ApplyEffect:
@@ -160,7 +170,7 @@ public sealed class SceneProgram
     private static SceneProgram ReadInstructions(BinaryReader reader)
     {
         var count = reader.ReadByte();
-        if (count is 0 or > 64)
+        if (count is 0 or > MaximumInstructions)
             throw new InvalidDataException("Invalid event script length.");
         var instructions = new SceneInstruction[count];
         for (var index = 0; index < count; index++)
@@ -171,7 +181,7 @@ public sealed class SceneProgram
                 SceneOp.AwaitSignal or SceneOp.RequireSignal => new(op, Signal: (SceneSignal)reader.ReadByte()),
                 SceneOp.BranchOnSignal => new(op, Signal: (SceneSignal)reader.ReadByte(), Target: reader.ReadByte()),
                 SceneOp.AwaitOutside => new(op, Bounds: new(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte())),
-                SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue or SceneOp.AwaitLitTorches
+                SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue or SceneOp.AwaitLitTorches or SceneOp.PlayPresentation
                     => new(op, Value: reader.ReadUInt16()),
                 SceneOp.ApplyEffect => ReadEffect(reader),
                 SceneOp.ApplyRoomEffect => ReadRoomEffect(reader),
@@ -199,7 +209,7 @@ public sealed class SceneProgram
 
 /// <summary>One event instance. Each blocking instruction yields to the gameplay update loop.</summary>
 public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>? applyEffect = null, Func<byte, bool>? advanceMotion = null,
-    Action<RoomSceneEffect, ushort>? applyRoomEffect = null)
+    Action<RoomSceneEffect, ushort>? applyRoomEffect = null, Func<byte, bool>? playPresentation = null)
 {
     private int _instruction;
     private int _elapsed;
@@ -256,6 +266,7 @@ public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>?
                 case SceneOp.RequireSignal when (signals & command.Signal) == command.Signal:
                 case SceneOp.AwaitTriggerValue when activeTriggers == command.Value:
                 case SceneOp.AwaitLitTorches when litTorches == command.Value:
+                case SceneOp.PlayPresentation when PlayPresentation((byte)command.Value):
                     _instruction++;
                     continue;
                 case SceneOp.AwaitSignal when (signals & command.Signal) == command.Signal:
@@ -283,6 +294,9 @@ public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>?
 
     private bool AdvanceMotion(byte index)
         => advanceMotion?.Invoke(index) ?? throw new InvalidOperationException("The event host does not support scripted motion.");
+
+    private bool PlayPresentation(byte index)
+        => playPresentation?.Invoke(index) ?? throw new InvalidOperationException("The event host does not support presentations.");
 
     public void CloseText() => Text = null;
 }

@@ -25,11 +25,11 @@ public sealed class RoomVramPatch
             if (!header.ReadBytes(4).AsSpan().SequenceEqual("ORVP"u8))
                 throw new InvalidDataException("Invalid conditional room VRAM patch.");
             var version = header.ReadByte();
-            if (version is not (1 or 2) || header.ReadByte() != (byte)game || header.ReadByte() != room.Group ||
+            if (version is not (1 or 2 or 3) || header.ReadByte() != (byte)game || header.ReadByte() != room.Group ||
                 header.ReadByte() != room.Index || header.ReadByte() != variant)
                 throw new InvalidDataException("Invalid conditional room VRAM patch.");
             var flag = header.ReadByte();
-            var roomFlag = version == 2 && header.ReadBoolean();
+            var roomFlag = version >= 2 && header.ReadBoolean();
             var rectangles = new (byte X, byte Y, byte Width, byte Height)[header.ReadByte()];
             var collisions = new (byte Cell, byte Collision)[header.ReadByte()];
             for (var i = 0; i < rectangles.Length; i++)
@@ -56,7 +56,14 @@ public sealed class RoomVramPatch
                 compressed.ReadExactly(packed);
                 var rgb = new byte[width * height * 3];
                 StartupClip.DecodeRgb565(packed, rgb);
-                regions[i] = new(x, y, width, height, rgb);
+                var indices = version >= 3 ? new byte[width * height] : null;
+                if (indices is not null)
+                {
+                    compressed.ReadExactly(indices);
+                    if (indices.Any(index => index >= 32))
+                        throw new InvalidDataException("Invalid conditional BG palette index.");
+                }
+                regions[i] = new(x, y, width, height, rgb, indices);
             }
             if (compressed.ReadByte() != -1)
                 throw new InvalidDataException("Unexpected bytes after the room VRAM patch.");
@@ -64,14 +71,34 @@ public sealed class RoomVramPatch
         }
     }
 
-    public void ApplyRgb(byte[] pixels, int width, int height)
+    public void ApplyRgb(byte[] pixels, int width, int height, IReadOnlyDictionary<int, byte>? tileWrites = null,
+        ReadOnlySpan<byte> palette = default)
     {
         if (width != 160 || height != 128 || pixels.Length != width * height * 3)
             throw new ArgumentException("Expected a complete native overworld screen.", nameof(pixels));
         foreach (var region in _regions)
             for (var y = 0; y < region.Height; y++)
-                region.Pixels.AsSpan(y * region.Width * 3, region.Width * 3)
-                    .CopyTo(pixels.AsSpan(((region.Y + y) * width + region.X) * 3));
+            {
+                var cellRow = ((region.Y + y) >> 4) * 16;
+                for (var x = 0; x < region.Width;)
+                {
+                    var screenX = region.X + x;
+                    var count = Math.Min(region.Width - x, 16 - (screenX & 15));
+                    // Native setTile republishes the entire metatile in VRAM,
+                    // replacing any loader-only overlay on that cell.
+                    if (tileWrites?.ContainsKey(cellRow + (screenX >> 4)) != true)
+                    {
+                        var source = y * region.Width + x;
+                        var target = pixels.AsSpan(((region.Y + y) * width + screenX) * 3, count * 3);
+                        if (!palette.IsEmpty && region.Indices is { } indices)
+                            for (var i = 0; i < count; i++)
+                                CgbTileRaster.WriteRgb(palette, indices[source + i], target.Slice(i * 3, 3));
+                        else
+                            region.Pixels.AsSpan(source * 3, count * 3).CopyTo(target);
+                    }
+                    x += count;
+                }
+            }
     }
 
     public RoomCollision ApplyCollision(RoomCollision collision)
@@ -82,5 +109,5 @@ public sealed class RoomVramPatch
         return RoomCollision.FromTiles(cells);
     }
 
-    private sealed record Region(byte X, byte Y, byte Width, byte Height, byte[] Pixels);
+    private sealed record Region(byte X, byte Y, byte Width, byte Height, byte[] Pixels, byte[]? Indices);
 }

@@ -1,35 +1,52 @@
 namespace Oracle.Core;
 
-/// <summary>Ordinary stationary NPCs admitted for one logical room visit.</summary>
+/// <summary>Ordinary NPCs admitted for one logical room visit.</summary>
 internal sealed class RoomNpcVisit
 {
     private NpcDialogue? _talk;
+    private readonly Dictionary<LayoutAddress, byte> _savedCues = [];
+    private LayoutAddress _room;
+    private bool _retainCues;
     internal IReadOnlyList<NpcDialogue> Npcs { get; private set; } = [];
     internal ushort? TextId => Text is null ? null : _talk?.CurrentTextId;
     internal NativeTextbox? Text => _talk?.Box?.IsOpen == true ? _talk.Box : null;
+    internal bool HoldsControl => _talk?.HoldsControl == true;
+    internal byte Cues { get; private set; }
     internal int Age { get; private set; }
 
-    internal void Enter(LayoutAddress address, IEnumerable<NpcDialogue>? npcs, Func<byte, bool>? hasFlag)
+    internal void Enter(LayoutAddress address, IEnumerable<NpcDialogue>? npcs, Func<byte, bool>? hasFlag, bool retainCues = false)
     {
-        if (_talk?.Box?.IsOpen == true)
+        if (HoldsControl)
             throw new InvalidOperationException("Cannot replace the room during ordinary dialogue.");
+        if (_retainCues)
+            _savedCues[_room] = Cues;
         _talk = null;
+        (_room, _retainCues) = (address, retainCues);
         Age = 0;
+        Cues = retainCues ? _savedCues.GetValueOrDefault(address) : (byte)0;
         Npcs = npcs?.Where(npc => npc.Placement.IsPresent(address, hasFlag)).ToArray() ?? [];
     }
 
-    internal void Tick(WalkingPosition position)
+    internal byte Tick(WalkingPosition position)
     {
         Age++;
-        _talk?.CompleteConversation(position);
+        if (_talk is not { } talk)
+            return 0;
+        talk.TickConversation(position);
+        Cues |= talk.Cues;
+        if (!talk.HoldsControl)
+            _talk = null;
+        var flags = talk.PendingRoomFlags;
+        talk.PendingRoomFlags = 0;
+        return flags;
     }
 
     internal bool TryTalk(LayoutAddress address, WalkingPosition position, byte facing, bool pressed)
     {
-        if (!pressed || Text is not null)
+        if (!pressed || HoldsControl)
             return false;
         foreach (var npc in Npcs)
-            if (npc.TryOpen(address.Group, address.Index, canTalk: true, position, facing, aPressed: true))
+            if (npc.TryOpen(address.Group, address.Index, canTalk: true, position, facing, aPressed: true, visitCues: Cues))
             {
                 _talk = npc;
                 return true;
@@ -44,7 +61,7 @@ internal sealed class RoomNpcVisit
     {
         foreach (var npc in Npcs)
             if (npc.Placement.VisibleUpdates == 0 || Age < npc.Placement.VisibleUpdates)
-                position = npc.Placement.Separate(position);
+                position = npc.Separate(position);
         return position;
     }
 }

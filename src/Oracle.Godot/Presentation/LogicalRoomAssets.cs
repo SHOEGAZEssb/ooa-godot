@@ -8,10 +8,13 @@ namespace Oracle.Desktop;
 internal sealed class LogicalRoomAssets(Game game, LayoutPack layouts, RoomTilesetCatalog tilesets,
     Func<string, string, Stream?> open, Season season, bool initialLayoutSwap, LayoutAddress initialRoom, RoomLoadRules? rules)
 {
-    private readonly Dictionary<(LayoutAddress Address, bool SideView, bool LayoutSwap, uint ActiveRules, bool Patched), LogicalRoomVisual?> _rooms = [];
-    private readonly Dictionary<LayoutAddress, RoomVramPatch?> _vramPatches = [];
+    private readonly Dictionary<(LayoutAddress Address, bool SideView, bool LayoutSwap, uint ActiveRules, bool Patched, byte Variant), LogicalRoomVisual?> _rooms = [];
+    private readonly Dictionary<(LayoutAddress Room, byte Variant), RoomVramPatch?> _vramPatches = [];
     private Func<LayoutAddress, byte> _roomFlags = _ => 0;
     private Func<byte, bool> _storyFlags = _ => false;
+    private Func<Season?> _scriptedSeason = () => null;
+
+    internal void BindSeason(Func<Season?> scriptedSeason) => _scriptedSeason = scriptedSeason;
 
     public void BindProgress(Func<LayoutAddress, byte> roomFlags, Func<byte, bool> storyFlags)
         => (_roomFlags, _storyFlags) = (roomFlags, storyFlags);
@@ -24,25 +27,26 @@ internal sealed class LogicalRoomAssets(Game game, LayoutPack layouts, RoomTiles
         var layoutSwap = game == Game.Ages && ((initialLayoutSwap && room == initialRoom) ||
             (_roomFlags(room) & 1) != 0);
         var active = rules?.ActiveMask(room, _roomFlags, _storyFlags) ?? 0;
+        var currentSeason = game == Game.Seasons ? _scriptedSeason() ?? season : Season.Spring;
+        var variant = game == Game.Seasons && room.Group == 0 ? (byte)currentSeason : (byte)0;
         RoomVramPatch? patch = null;
         if (!sideView && room.Group < 4)
         {
-            if (!_vramPatches.TryGetValue(room, out patch))
+            if (!_vramPatches.TryGetValue((room, variant), out patch))
             {
-                var variant = game == Game.Seasons && room.Group == 0 ? (byte)season : (byte)0;
                 using var source = open($"room-vram-{room.Group:x2}{room.Index:x2}-{variant}", "orvp");
                 patch = source is null ? null : RoomVramPatch.Read(source, game, room, variant);
-                _vramPatches.Add(room, patch);
+                _vramPatches.Add((room, variant), patch);
             }
             if (patch is not null && !patch.IsActive(_roomFlags(room), _storyFlags))
                 patch = null;
         }
-        var request = (room, sideView, layoutSwap, active, patch is not null);
+        var request = (room, sideView, layoutSwap, active, patch is not null, (byte)currentSeason);
         if (_rooms.TryGetValue(request, out var cached))
             return cached;
         var selected = game == Game.Ages
             ? tilesets.AgesRoom(room.Group, room.Index, layoutSwap)
-            : tilesets.SeasonsRoom(room.Group, room.Index, season);
+            : tilesets.SeasonsRoom(room.Group, room.Index, currentSeason);
         if (rules is not null)
             selected = rules.Select(room, selected, active, layoutSwap);
         var original = layouts.Get(selected.Layout);
@@ -69,7 +73,7 @@ internal sealed class LogicalRoomAssets(Game game, LayoutPack layouts, RoomTiles
         return visual;
     }
 
-    private LogicalRoomVisual? Missing((LayoutAddress Address, bool SideView, bool LayoutSwap, uint ActiveRules, bool Patched) request)
+    private LogicalRoomVisual? Missing((LayoutAddress Address, bool SideView, bool LayoutSwap, uint ActiveRules, bool Patched, byte Variant) request)
     {
         _rooms.Add(request, null);
         return null;

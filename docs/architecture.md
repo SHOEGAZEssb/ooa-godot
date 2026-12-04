@@ -1151,3 +1151,15 @@ actor after handoff. The source enemy-count cues drive her reaction
 timing, the shared contact geometry handles her solid body, and ORSP
 checks her own 744-update sprite and presence trace alongside ORRC.
 Save-file persistence is outside this proof.
+
+## Story cutaways
+
+The existing scene interpreter sequences both games' original dialogue and
+stage cues. Cutaways supply indexed tile planes, the CGB camera and palette
+timeline, and separate actor tracks. They do not replace the active room or
+run a second game-specific interpreter. When scenery animates, ORSB v3
+stores each distinct variant as changed 8×8 tiles against the base plane;
+older static ORSB v2 packs still load. The importer can fold a tile-aligned
+scanline change into a plane before export, as in the Ages cutaways. Godot
+updates one stage texture as the imported plane or palette changes. Story
+progress and the actual return to gameplay remain separate script effects.

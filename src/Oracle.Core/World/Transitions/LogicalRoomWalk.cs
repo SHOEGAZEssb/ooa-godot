@@ -71,6 +71,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     private Func<LogicalRoomGround, GroundTreasurePlacement?>? _admitTreasure;
     private readonly RoomProgress _progress = new();
     private readonly RoomNpcVisit _npcVisit = new();
+    private Func<LayoutAddress, bool>? _retainNpcCues;
     private Func<LogicalRoomGround, IEnumerable<NpcDialogue>>? _admitNpcs;
     private Func<byte, bool>? _npcStoryFlag;
     private readonly RoomTileSequenceVisit _tileSequenceVisit = new();
@@ -110,6 +111,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     public IReadOnlyList<NpcDialogue> Npcs => _npcVisit.Npcs;
     public NativeTextbox? NpcText => _npcVisit.Text;
     public ushort? NpcTextId => _npcVisit.TextId;
+    public byte NpcCues => _npcVisit.Cues;
     public int NpcAge => _npcVisit.Age;
     public byte RoomFlagsAt(LayoutAddress address) => _progress.FlagsAt(address);
 
@@ -155,14 +157,15 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     public bool PersistentRevealVisible => _rewards?.PersistentTileVisible(RoomFlags) == true;
 
     /// <summary>Admit ordinary NPCs by logical address and their imported story requirements.</summary>
-    public void EnableNpcs(Func<LogicalRoomGround, IEnumerable<NpcDialogue>> factory, Func<byte, bool>? hasStoryFlag = null)
+    public void EnableNpcs(Func<LogicalRoomGround, IEnumerable<NpcDialogue>> factory, Func<byte, bool>? hasStoryFlag = null, Func<LayoutAddress, bool>? retainCues = null)
     {
+        _retainNpcCues = retainCues;
         (_admitNpcs, _npcStoryFlag) = (factory, hasStoryFlag);
         EnterNpcs();
     }
 
     private void EnterNpcs() => _npcVisit.Enter(Room.Address, _admitNpcs?.Invoke(Room),
-        flag => HasStoryFlag(flag) || _npcStoryFlag?.Invoke(flag) == true);
+        flag => HasStoryFlag(flag) || _npcStoryFlag?.Invoke(flag) == true, _retainNpcCues?.Invoke(Room.Address) == true);
 
     /// <summary>Enable ordinary connected dungeon floors from the ROM's map layout.</summary>
     public void EnableDungeonFloors(DungeonLayoutCatalog floors)
@@ -414,7 +417,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         _previousButtons = held;
         ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
             SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || ShopBlocksControl || ActiveMinecart is not null || LavaPhase != LavaFallPhase.None ||
-            NpcText is not null || GashaTextActive || SignText is not null || OwlText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
+            _npcVisit.HoldsControl || GashaTextActive || SignText is not null || OwlText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         ConveyorSurface = 0;
         ConveyorMoved = false;
@@ -438,8 +441,10 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
 
-        _npcVisit.Tick(Position);
-        if (TickPushEpisode(pressed, frame))
+        var npcFlags = _npcVisit.Tick(Position);
+        if (npcFlags != 0)
+            _progress.Merge(Room.Address, npcFlags);
+        if (TickRoomPresentation(aPressed, pressed, frame) || TickPushEpisode(pressed, frame))
             return;
         if (EncounterText is not null)
         {
@@ -472,6 +477,12 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         {
             PoseAngle = 0xff;
             dialogue.Tick((pressed & 3) != 0, (pressed & 0xf0) != 0, frame);
+            return;
+        }
+
+        if (_npcVisit.HoldsControl)
+        {
+            PoseAngle = 0xff;
             return;
         }
 

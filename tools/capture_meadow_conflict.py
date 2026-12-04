@@ -1,0 +1,145 @@
+"""Read the native Ages stage motion and palette cues between modal dialogue gates."""
+from dataclasses import dataclass
+import hashlib
+import struct
+
+from capture_scene_motion import KEEP_ANIMATION, frame_at, move_clip, sprite_pixels, timed_clip
+from trace_camp_conversations import at_gate
+
+# Stable actor bindings use the original room placements. The exceptional
+# player/follower and newly spawned actors have separate scene identities.
+CAST = (
+    (0xffff, None, 96, 56, 24),      # Link
+    (0xfffd, 0x31, 80, 56, 24),      # Impa
+    (0x7818, 0x36, 120, 24, 32),     # Nayru
+    (0x8830, 0x37, 136, 48, 24),     # Ralph
+    (0xfffc, 0x3e, 54, 102, 32),     # Veran
+    (0x5838, 0x5d, 88, 56, 24),      # Bear
+    (0x7850, 0x39, 120, 80, 24),     # Monkey
+    (0x8850, 0x4b, 136, 80, 24),     # Rabbit
+    (0x6848, 0x3c, 104, 72, 24),     # Boy
+    (0x482c, 0x4c, 72, 44, 24),      # Bird
+)
+LINES = (0x1d00, 0x2a22, 0x1d22, 0x5600, 0x5606, 0x5601, 0x5602,
+         0x2a01, 0x5603, 0x5604, 0x5605, 0x5607)
+
+
+@dataclass
+class Beat:
+    actors: list
+    palettes: list
+    line: int = 0
+    launch: bool = False
+
+    @property
+    def duration(self):
+        return len(self.palettes)
+
+
+def record_frame(native, ram):
+    parts = native.state_sections("hram", "vram", "objp", "bgp")
+    oam = tuple(struct.iter_unpack("4B", parts["hram"][:160]))
+    slots = {ram[i + 1]: i for i in range(0x1240, 0x1f41, 0x100) if ram[i]}
+    actors = []
+    for _, kind, start_x, start_y, size in CAST:
+        slot = 0x1000 if kind is None else slots.get(kind)
+        if slot is None:
+            actors.append((start_x << 8, start_y << 8, None))
+            continue
+        x, y, visible = frame_at(ram, slot)
+        pixels = None
+        if visible:
+            px, py = x >> 8, y >> 8
+            base = ram[slot + 0x1d] & 0xfe
+            # Tile slots identify the actor even when another object passes
+            # through the same screen coordinates.
+            sprites = [entry for entry in oam if 0 < entry[0] < 160 and base <= entry[2] < base + 16
+                       and abs(entry[1] - px - 8) <= size // 2 and abs(entry[0] - py - 24) <= size // 2]
+            if sprites:
+                image = sprite_pixels(parts, sprites, px, py, size)
+                if any(image[3::4]):
+                    pixels = image
+        actors.append((x, y, pixels))
+    return actors, parts["bgp"]
+
+
+def pack_beat(rows, line=0, launch=False):
+    packed = []
+    for role, (anchor, _, x, y, size) in enumerate(CAST):
+        unique, path = [], []
+        for actors, _ in rows:
+            px, py, picture = actors[role]
+            pose = KEEP_ANIMATION
+            if picture is not None:
+                if picture not in unique:
+                    unique.append(picture)
+                pose = unique.index(picture)
+            path.append((px, py, picture is not None, pose))
+        # A transparent binding also suppresses the old stationary sprite
+        # while an actor has left the room or is deliberately hidden.
+        clip = timed_clip(anchor, x, y, unique or [bytes(size * size * 4)])
+        packed.append(move_clip(clip, path, size=size))
+    return Beat(packed, [palette for _, palette in rows], line, launch)
+
+
+def capture_conflict(native):
+    beats, palettes, timings = [], [], []
+    lightning, born, visible, struck = None, None, None, None
+    clock = 734
+    for line in LINES:
+        for tick in range(3000):
+            ram = native.memory()
+            if not ram[0xba0]:
+                break
+            native.tick(*(("a",) if at_gate(ram) and clock % 8 == 0 else ()))
+            clock += 1
+        else:
+            raise ValueError(f"Native dialogue did not close before {line:04x}.")
+
+        rows = []
+        start = clock
+        native.tick()
+        clock += 1
+        launch_in_beat = False
+        for _ in range(2400):
+            ram = native.memory()
+            if ram[0xba0]:
+                actual = int.from_bytes(ram[0xba2:0xba4], "little") - 0x400
+                if actual != line:
+                    raise ValueError(f"Expected {line:04x}; native dialogue opened {actual:04x}.")
+                break
+            strike = next((i for i in range(0x10c0, 0x1fc1, 0x100) if ram[i] and ram[i + 1] == 0x27), None)
+            if lightning is None:
+                if strike is not None:
+                    lightning = ram[strike + 13], ram[strike + 11], ram[strike + 3]
+                    born = clock
+                    if rows:
+                        beats.append(pack_beat(rows))
+                        rows = []
+                    launch_in_beat = True
+            if strike is not None and ram[strike + 0x1a] and visible is None:
+                visible = clock
+            if born is not None and struck is None and ram[0xf22] == 0xd7:
+                struck = clock
+            rows.append(record_frame(native, ram))
+            native.tick()
+            clock += 1
+        else:
+            raise ValueError(f"The original did not open {line:04x}.")
+        beats.append(pack_beat(rows, line, launch_in_beat))
+        timings.append((line, clock - start, clock))
+    if lightning != (40, 36, 1) or born is None or visible is None or struck is None:
+        raise ValueError(f"Unexpected native lightning source {lightning}.")
+    delay = visible - born
+    print(f"Native Ages lightning at {born}, location and cue {lightning}, visible after {delay} and tile after {struck - born}.")
+    ram = native.memory()
+    tile = (0xff, 0x22, ram[0xf22], ram[0xe22])
+    if tile[2] != 0xd7:
+        raise ValueError(f"The original lightning did not apply its metatile: {tile}.")
+    for beat in beats:
+        for palette in beat.palettes:
+            if palette not in palettes:
+                palettes.append(palette)
+    digest = hashlib.sha256(b"".join(p for beat in beats for p in beat.palettes)).hexdigest()
+    print(f"Native Ages cast beats {timings}; {len(palettes)} source palettes, SHA-256={digest}.")
+    return beats, palettes, (*lightning, 2 - delay), tile

@@ -1044,6 +1044,20 @@ public partial class LayoutView : Node2D
                     var playerName = profile?.Name ?? "Link";
                     using var fontBytes = TryOpenPack(gameName, "ornf");
                     var dialogueFont = fontBytes is null ? null : DialogueFont.Read(fontBytes, _game);
+                    NativeTextbox? ReadStoryText(ushort line) => ReadNamedStoryText(line) ?? ReadPlainStoryText(line);
+
+                    NativeTextbox? ReadNamedStoryText(ushort line)
+                    {
+                        using var named = line == 0 || dialogueFont is null ? null :
+                            TryOpenPack($"{gameName}-text-{line:x4}-name-{playerName.Length}", "ordg");
+                        return named is null ? null : NativeTextbox.Read(named, (byte)line, dialogueFont, playerName);
+                    }
+
+                    NativeTextbox? ReadPlainStoryText(ushort line)
+                    {
+                        using var normal = line == 0 ? null : TryOpenPack($"{gameName}-text-{line:x4}", "ordg");
+                        return normal is null ? null : NativeTextbox.Read(normal, (byte)line);
+                    }
                     _logicalAddress = _address;
                     using var tilesetBytes = OpenPack(gameName, "orat");
                     var tilesets = RoomTilesetCatalog.Read(tilesetBytes, _game);
@@ -1142,6 +1156,7 @@ public partial class LayoutView : Node2D
                         if (shieldFixture)
                             play.EquipFixtureWoodenShield();
                         assets.BindProgress(play.RoomFlagsAt, flag => storyFlags.Contains(flag) || play.HasStoryFlag(flag));
+                        assets.BindSeason(() => play.SceneSeason);
                         using var approachPack = TryOpenPack(gameName, "orac");
                         if (approachPack is not null)
                             play.EnableApproachCues(RoomApproachCue.Read(approachPack, _game), text =>
@@ -1445,10 +1460,13 @@ public partial class LayoutView : Node2D
                                 var talk = ReadNamedStoryText(placement.Text) ??
                                     (npcText is not null ? NativeTextbox.Read(npcText, (byte)placement.Text) : ReadPlainStoryText(placement.Text));
                                 var repeat = placement.RepeatText == 0 ? null : ReadStoryText(placement.RepeatText);
+                                var cue = placement.CueDialogue is { } response ? ReadStoryText(response.Text) : null;
+                                using var cueArt = placement.CueDialogue?.Motion is null ? null : TryOpenPack($"{resource}-cue-walk", "orna");
+                                var cueWalk = cueArt is null ? null : NpcIdleArtwork.Read(cueArt, placement);
                                 if (sharedAdultTree && new LayoutAddress(placement.Group, placement.Room) == _logicalAddress.Value)
-                                    return adultTreeState == 4 && talk is not null ? (null, talk, repeat) : null;
+                                    return adultTreeState == 4 && talk is not null ? (null, talk, repeat, cue, null) : null;
                                 return npcArt is not null && (talk is not null || placement.Text == 0)
-                                    ? (NpcIdleArtwork.Read(npcArt, placement), talk, repeat) : null;
+                                    ? (NpcIdleArtwork.Read(npcArt, placement), talk, repeat, cue, cueWalk) : null;
                             }, npcSpawns);
 
                             using var entryScenes = TryOpenPack(gameName, "orar");
@@ -1475,20 +1493,6 @@ public partial class LayoutView : Node2D
                                 play.EnablePushEpisode(episode, lines);
                             }
 
-                            NativeTextbox? ReadStoryText(ushort line) => ReadNamedStoryText(line) ?? ReadPlainStoryText(line);
-
-                            NativeTextbox? ReadNamedStoryText(ushort line)
-                            {
-                                using var named = line == 0 || dialogueFont is null ? null :
-                                    TryOpenPack($"{gameName}-text-{line:x4}-name-{playerName.Length}", "ordg");
-                                return named is null ? null : NativeTextbox.Read(named, (byte)line, dialogueFont, playerName);
-                            }
-
-                            NativeTextbox? ReadPlainStoryText(ushort line)
-                            {
-                                using var normal = line == 0 ? null : TryOpenPack($"{gameName}-text-{line:x4}", "ordg");
-                                return normal is null ? null : NativeTextbox.Read(normal, (byte)line);
-                            }
                             if (roomObjects is not null)
                             {
                                 using var blockPack = TryOpenPack($"{gameName}-floor-parts", "orba");
@@ -1646,6 +1650,21 @@ public partial class LayoutView : Node2D
                             _startupPlay = true;
                             QueueRedraw();
                             play.UseStartupPresentation(prologue.Hud);
+                            using var sceneBytes = TryOpenPack(gameName, "orcp");
+                            if (sceneBytes is not null)
+                            {
+                                var scene = RoomPresentation.Read(sceneBytes, _game);
+                                var lines = scene.TextIds.ToDictionary(line => line, line => ReadStoryText(line)
+                                    ?? throw new InvalidDataException($"Missing native scene text ${line:x4}."));
+                                using var lightningBytes = TryOpenPack(gameName, "orlt");
+                                var lightning = lightningBytes is null ? null : SceneLightningArtwork.Read(lightningBytes, _game);
+                                var backdrops = Enumerable.Range(0, scene.BackdropCount).Select(index =>
+                                {
+                                    using var source = OpenStartupPack($"{gameName}-stage-{scene.Room.Group:x2}{scene.Room.Index:x2}-{index:x2}", "orsb");
+                                    return StageBackdrop.Read(source);
+                                }).ToArray();
+                                play.EnableRoomPresentation(scene, lines, lightning, backdrops);
+                            }
                             GD.Print($"ORACLE_STARTUP_PLAYABLE {_game} {logical}");
                         }
                         AddChild(play);

@@ -56,6 +56,9 @@ class NativeStartup:
             set_callback.argtypes = [type(callback)]
             set_callback.restype = None
             set_callback(callback)
+        self.core.retro_serialize_size.restype = c.c_size_t
+        self.core.retro_serialize.argtypes = [c.c_void_p, c.c_size_t]
+        self.core.retro_serialize.restype = c.c_bool
         self.core.retro_get_memory_data.argtypes = [c.c_uint]
         self.core.retro_get_memory_data.restype = c.c_void_p
         self.core.retro_get_memory_size.argtypes = [c.c_uint]
@@ -113,6 +116,34 @@ class NativeStartup:
 
     def memory(self, kind=2):
         return c.string_at(self.core.retro_get_memory_data(kind), self.core.retro_get_memory_size(kind))
+
+    def state_sections(self, *requested):
+        # Gambatte version 0.1: version, a BE24 snapshot length, then
+        # NUL-delimited labels and BE24 record lengths. Read, never load,
+        # this emulator instance's state to measure the palette at the PPU.
+        buffer = c.create_string_buffer(self.core.retro_serialize_size())
+        if not self.core.retro_serialize(buffer, len(buffer)):
+            raise ValueError("Gambatte could not expose the current native state.")
+        raw = buffer.raw
+        if raw[:2] != b"\0\x01":
+            raise ValueError("Unsupported Gambatte capture state version.")
+        offset = 5 + int.from_bytes(raw[2:5], "big")
+        wanted = {name.encode() for name in requested}
+        sections = {}
+        while offset < len(raw) and wanted:
+            end = raw.index(b"\0", offset)
+            label = raw[offset:end]
+            size = int.from_bytes(raw[end + 1:end + 4], "big")
+            start = end + 4
+            offset = start + size
+            if offset > len(raw):
+                raise ValueError("Truncated Gambatte capture section.")
+            if label in wanted:
+                sections[label.decode()] = raw[start:offset]
+                wanted.remove(label)
+        if wanted:
+            raise ValueError(f"Missing Gambatte capture sections: {wanted}.")
+        return sections
 
     def read(self, address):
         if not 0xc000 <= address <= 0xdfff:

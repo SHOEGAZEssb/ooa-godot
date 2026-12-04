@@ -23,11 +23,16 @@ internal static class CgbTileRaster
             {
                 var bit = flipX ? x : 7 - x;
                 var color = ((patterns[plane] >> bit) & 1) | (((patterns[plane + 1] >> bit) & 1) << 1);
-                var rgb555 = BinaryPrimitives.ReadUInt16LittleEndian(palettes.Slice(palette + color * 2, 2));
-                pixels[pixel++] = (byte)((rgb555 & 31) << 3);
-                pixels[pixel++] = (byte)(((rgb555 >> 5) & 31) << 3);
-                pixels[pixel++] = (byte)(((rgb555 >> 10) & 31) << 3);
+                WriteRgb(palettes, (palette >> 1) + color, pixels.Slice(pixel, 3));
+                pixel += 3;
             }
         }
+    }
+    internal static void WriteRgb(ReadOnlySpan<byte> palettes, int color, Span<byte> pixel)
+    {
+        var rgb555 = BinaryPrimitives.ReadUInt16LittleEndian(palettes.Slice(color * 2, 2));
+        pixel[0] = (byte)((rgb555 & 31) << 3);
+        pixel[1] = (byte)(((rgb555 >> 5) & 31) << 3);
+        pixel[2] = (byte)(((rgb555 >> 10) & 31) << 3);
     }
 }

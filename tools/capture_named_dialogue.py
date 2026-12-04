@@ -12,7 +12,10 @@ from native_lookup import NativeLookup, PINS
 WIDTH, HEIGHT = 144, 40
 IMAGE_BYTES = WIDTH * HEIGHT * 3
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-OPENING_LINES = {"ages": ((0x0102, 72),), "seasons": ((0x0c04, 90), (0x0c06, 28))}
+OPENING_LINES = {
+    "ages": ((0x0102, 72), (0x0110, 103), (0x0115, 103), (0x0117, 103)),
+    "seasons": ((0x0c04, 90), (0x0c06, 28), (0x2500, 72)),
+}
 
 
 def store(path, data):
@@ -124,12 +127,15 @@ if __name__ == "__main__":
     p.add_argument("rom", type=Path)
     p.add_argument("assets", type=Path)
     p.add_argument("--length", type=int, choices=range(1, 6), default=None)
+    p.add_argument("--line", action="append", type=lambda value: int(value, 16))
     args = p.parse_args()
     args.assets.mkdir(parents=True, exist_ok=True)
     alphabet = source_font(args.game, args.rom)
     store(args.assets / f"{args.game}.ornf", b"ORNF\x01" + bytes((1 if args.game == "ages" else 2,)) +
           b"".join(alphabet[letter] for letter in LETTERS))
     for line, y in OPENING_LINES[args.game]:
+        if args.line and line not in args.line:
+            continue
         for length in (range(1, 6) if args.length is None else (args.length,)):
             path = args.assets / f"{args.game}-text-{line:04x}-name-{length}.ordg"
             store(path, template(args.game, args.rom, line, y, length, alphabet))
