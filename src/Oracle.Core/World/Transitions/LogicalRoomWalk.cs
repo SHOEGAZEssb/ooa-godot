@@ -883,6 +883,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             CrystalSwitchBits = 0;
         Room = destination;
         MarkDungeonMapVisit();
+        MarkOverworldMapVisit();
         KeyDoorHint = null;
         EnterNpcs();
         LeaveSeedTree();

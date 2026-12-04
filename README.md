@@ -1492,3 +1492,27 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=043f --play-room 
 M opens and closes the preview map, and Up/Down browses the floors. The
 fixture gives Link the Map and Compass for this dungeon. Without that
 fixture, the preview reads the inventory's actual Map and Compass state.
+
+### Ordinary overworld map
+
+Both games share the map controls and room-visit flags. Present-day Ages
+browses a 14×14 grid; Seasons browses a 16×16 grid. The cursor wraps, and
+browsing does not mark a room visited. The map uses the original artwork
+and reveals cells as rooms are entered. Seasons also uses the original
+Subrosian room flag for the sword-upgrade icon. Past Ages and the
+Subrosia map, story markers, and location popups are not yet displayed.
+
+```sh
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0055
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 001f
+python3 tools/verify_overworld_map.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_overworld_map.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --overworld-map
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0055 --play-room --spawn-tile=45 --fixture-overworld-map
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=001f --play-room --spawn-tile=47 --fixture-overworld-map
+```
+
+Walk right on ordinary ground, then press M to open the map. Browse
+with the arrows; press M again to return. The fixture preloads nearby
+room visits for the capture. Omit it to start with just the current room
+revealed and record further visits through normal travel.

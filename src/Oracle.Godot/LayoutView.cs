@@ -843,6 +843,9 @@ public partial class LayoutView : Node2D
             var walkLogical = args.Contains("--play-room");
             var assembled = walkLogical || args.Contains("--atlas");
             var actors = args.Contains("--room-actors");
+            var fixtureOverworldMap = args.Contains("--fixture-overworld-map");
+            if (fixtureOverworldMap && !walkLogical)
+                throw new ArgumentException("Use --fixture-overworld-map with --play-room.");
             var fixtureDungeonMap = args.Contains("--fixture-dungeon-map");
             if (fixtureDungeonMap && !walkLogical)
                 throw new ArgumentException("Use --fixture-dungeon-map with --play-room.");
@@ -1151,6 +1154,11 @@ public partial class LayoutView : Node2D
                             using var pushProof = OpenPack("ages-maku-push", "orpb");
                             play.EnableRewardRouteCheck(MakuPushCapture.Read(pushProof), showcaseSharedReward);
                         }
+                        using var worldMapArt = TryOpenPack($"{gameName}-ordinary-overworld", "orov");
+                        if (worldMapArt is not null)
+                            play.EnableOverworldMap(worldMapArt);
+                        if (fixtureOverworldMap)
+                            play.SeedOverworldMapFixture();
                         using var dungeonFloors = TryOpenPack(gameName, "ordl");
                         using var dungeonMapRules = TryOpenPack(gameName, "ordm");
                         if (dungeonFloors is not null)

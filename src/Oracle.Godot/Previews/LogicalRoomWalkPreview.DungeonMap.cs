@@ -31,7 +31,7 @@ public partial class LogicalRoomWalkPreview
 
     private bool TickDungeonMap()
     {
-        if (_readMapArtwork is null)
+        if (_readMapArtwork is null && _worldMapArt is null)
             return false;
         if (Input.IsActionJustPressed(MapAction))
         {
@@ -40,6 +40,11 @@ public partial class LogicalRoomWalkPreview
                 _map = null;
                 GD.Print($"LOGICAL_ROOM_DUNGEON_MAP_CLOSED {_game} {_walk.Room.Address}");
             }
+            else if (_overworldMap is not null)
+            {
+                _overworldMap = null;
+                GD.Print($"LOGICAL_ROOM_OVERWORLD_MAP_CLOSED {_game} {_walk.Room.Address}");
+            }
             else if (!_walk.ControlsLocked && _walk.Scrolling is null && _walk.ActiveMinecart is null &&
                 _activeItemText is null && _equipmentMenu?.IsOpen != true &&
                 _walk.OpenDungeonMap() is { } view && LoadMapArtwork(view.Dungeon))
@@ -47,12 +52,18 @@ public partial class LogicalRoomWalkPreview
                 _map = view;
                 ObserveMap("OPEN");
             }
+            else if (!_walk.ControlsLocked && _walk.Scrolling is null && _activeItemText is null &&
+                _equipmentMenu?.IsOpen != true && _worldMapArt is not null && _walk.OpenOverworldMap() is { } world)
+            {
+                _overworldMap = world;
+                GD.Print($"LOGICAL_ROOM_OVERWORLD_MAP_OPEN {_game} {_walk.Room.Address} cursor={world.Cursor:x2}");
+            }
             QueueRedraw();
             return true;
         }
 
         if (_map is not { } map)
-            return false;
+            return TickOverworldMapCursor();
         var direction = Input.IsActionJustPressed("ui_up") ? 1 : Input.IsActionJustPressed("ui_down") ? -1 : 0;
         if (map.MoveFloor(direction))
             ObserveMap("FLOOR");
@@ -106,7 +117,7 @@ public partial class LogicalRoomWalkPreview
     private bool DrawDungeonMap()
     {
         if (_map is not { } map)
-            return false;
+            return DrawOverworldMap();
         var art = _mapArtwork[map.Dungeon];
         DrawTexture(art.Shell, Vector2.Zero);
         for (var cell = 0; cell < _mapGlyphs.Length; cell++)
