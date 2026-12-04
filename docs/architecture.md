@@ -77,7 +77,9 @@ handles both the last-enemy warning and an immediate two-enemy clear. The
 closing program uses typed host effects to lock control, start a room tile
 sequence, and publish story flags; its movement step calls the existing
 axis walker instead of changing positions in the interpreter. Explicit
-yields keep the native gate and dialogue timing.
+yields keep the native gate and dialogue timing. A room-encounter visit
+owns dialogue priority, completion signals, and transition locking;
+the room route supplies ordered update slots and callbacks for effects.
 
 The opening program publishes cues and waits for actor landing, Link's
 approach and both actors' readiness. The cutscene actors still own hops,

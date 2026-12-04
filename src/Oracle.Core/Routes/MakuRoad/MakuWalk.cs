@@ -150,32 +150,28 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private readonly CardinalArcherGroup _archery = new();
     public IEnumerable<EnemyArrow> EnemyArrows => _archery.Arrows;
 
-    public SceneScript? BattleDialogue { get; private set; }
-    private ushort? _battleVictoryText;
-    public bool IsBattleVictoryLine => BattleDialogue?.Text is { } line && line == _battleVictoryText;
-    public SceneScript? Aftermath { get; private set; }
+    private readonly EncounterSceneVisit _encounterScene = new();
+    public SceneScript? BattleDialogue => _encounterScene.Dialogue;
+    public bool IsBattleVictoryLine => _encounterScene.IsVictoryLine;
+    public SceneScript? Aftermath => _encounterScene.Aftermath;
     private AxisWaypoint[]? _scenePath;
     private ScriptedAxisWalk? _scriptedPath;
     public bool ScriptedWalkActive => _scriptedPath is not null;
     public bool SceneControlLocked { get; private set; }
-    public SceneScript? Departure { get; private set; }
+    public SceneScript? Departure => _encounterScene.Departure;
     public EncounterOpening? Opening { get; private set; }
     public EncounterObserver? Observer { get; private set; }
-    public bool TransitionsLocked => Opening is not null || Departure is { Complete: false };
+    public bool TransitionsLocked => Opening is not null || _encounterScene.DepartureLocksTransitions;
     public byte PastTreeState { get; private set; }
     public byte PastAdviceText { get; private set; }
-    public ushort? EncounterText => Opening?.Text ?? BattleDialogue?.Text ?? Aftermath?.Text ?? Departure?.Text;
+    public ushort? EncounterText => Opening?.Text ?? _encounterScene.Text;
 
     public void CloseEncounterText()
     {
         if (Opening?.Text is not null)
             Opening.CloseText();
-        else if (BattleDialogue?.Text is not null)
-            BattleDialogue.CloseText();
-        else if (Aftermath?.Text is not null)
-            Aftermath.CloseText();
-        else if (Departure?.Text is not null)
-            Departure.CloseText();
+        else
+            _encounterScene.CloseText();
     }
 
     public int ActiveArchers => Archers.Count(actor => actor.Defeat.CountsAsEnemy);
@@ -209,12 +205,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private void StartEncounterDialogue(ScriptedEncounter recipe, bool enableDialogue, bool enableAftermath)
     {
         var dialogue = enableDialogue ? recipe.Dialogue : null;
-        BattleDialogue = dialogue is null ? null : new SceneScript(dialogue.Program);
-        _battleVictoryText = dialogue?.ClearedText;
         var aftermath = enableDialogue && enableAftermath ? recipe.Aftermath : null;
         _scenePath = aftermath?.Path;
-        Aftermath = aftermath is null ? null : new SceneScript(aftermath.Program, ApplySceneEffect, AdvanceScenePath);
-        Departure = Aftermath is not null && recipe.Departure is { } departure ? new SceneScript(departure) : null;
+        _encounterScene.Start(dialogue, aftermath?.Program, recipe.Departure, ApplySceneEffect, AdvanceScenePath);
     }
 
     public ushort RoomRandomState => _enemyRandom.State;
@@ -463,7 +456,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         // The script sees the count before this update's defeat parts finish.
         var enemiesBeforeParts = BattleDialogue is not null ? ActiveArchers : 0;
         TickOutdoorCombat(collision);
-        BattleDialogue?.Tick(SceneSignal.None, Position, enemiesBeforeParts);
+        _encounterScene.TickDialogue(Position, enemiesBeforeParts);
         if (Opening is { } openingScene)
             AdvanceOpening(openingScene);
         if (Observer is { } observer)
@@ -477,9 +470,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                     Position = ContactGeometry.Separate(npc.Position, Position, npc.RadiusY + 6, npc.RadiusX + 6);
 
         _tileSequenceVisit.Tick(_enemyRandom, _progress);
-        Aftermath?.Tick(BattleDialogue?.Complete == true ? SceneSignal.EncounterFinished : SceneSignal.None,
-            Position, roomFlags: RoomFlags);
-        Departure?.Tick(Aftermath?.Complete == true ? SceneSignal.EncounterFinished : SceneSignal.None, Position);
+        _encounterScene.TickAftermath(Position, RoomFlags);
+        _encounterScene.TickDeparture(Position);
         // A position warp can trigger even when no direction is held.
         ClearWarpSuppression();
         if (TransitionsLocked)
@@ -828,13 +820,10 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         RoomTreasure = null;
         _ordinaryEnemies = null;
         _loot.Reset();
-        BattleDialogue = null;
-        _battleVictoryText = null;
-        Aftermath = null;
+        _encounterScene.Clear();
         _scenePath = null;
         _scriptedPath = null;
         SceneControlLocked = false;
-        Departure = null;
         Opening = null;
         _archery.Clear();
         _tileSequenceVisit.ClearShake();
