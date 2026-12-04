@@ -10,18 +10,16 @@ public sealed class MakuTreeArtwork
     private const int PoseBytes = Width * Height * 4;
 
     private readonly byte[][] _poses;
-    private readonly PoseFrame[] _frames;
-    private readonly int _loop;
-    private readonly record struct PoseFrame(byte Duration, byte Pose);
+    private readonly SpritePoseTimeline _timeline;
 
-    private MakuTreeArtwork(byte[][] poses, PoseFrame[] frames, int loop)
-        => (_poses, _frames, _loop) = (poses, frames, loop);
+    private MakuTreeArtwork(byte[][] poses, SpritePoseTimeline timeline)
+        => (_poses, _timeline) = (poses, timeline);
 
     public int PoseCount => _poses.Length;
 
     public ReadOnlySpan<byte> RenderRgba(int pose) => _poses[pose];
 
-    public MakuTreeActor CreateActor() => new(this);
+    public RoomSpriteAnimation CreateAnimation() => new(_timeline);
 
     public static MakuTreeArtwork Read(Stream source, byte storyState)
     {
@@ -56,10 +54,10 @@ public sealed class MakuTreeArtwork
             poseCount is 0 || poseCount > frameCount)
             throw new InvalidDataException("Invalid Maku expression sequence.");
 
-        var frames = new PoseFrame[frameCount];
+        var frames = new (byte Duration, byte Pose)[frameCount];
         for (var index = 0; index < frames.Length; index++)
         {
-            frames[index] = new PoseFrame(reader.ReadByte(), reader.ReadByte());
+            frames[index] = (reader.ReadByte(), reader.ReadByte());
             if (frames[index].Duration == 0 || frames[index].Pose >= poseCount)
                 throw new InvalidDataException("Invalid Maku expression frame.");
         }
@@ -70,43 +68,6 @@ public sealed class MakuTreeArtwork
             if (poses[index].Length != PoseBytes)
                 throw new InvalidDataException("Truncated Maku expression pose.");
         }
-        return new MakuTreeArtwork(poses, frames, loop);
-    }
-
-    /// <summary>Room-local idle visuals, admitted with the room and reset on re-entry.</summary>
-    public sealed class MakuTreeActor
-    {
-        private readonly MakuTreeArtwork _art;
-        private int _frame;
-        private int _ticks;
-
-        internal MakuTreeActor(MakuTreeArtwork art) => _art = art;
-
-        public bool IsVisible { get; private set; }
-        public int? Pose => IsVisible ? _art._frames[_frame].Pose : null;
-
-        public void Tick(byte room)
-        {
-            if (room != MakuWalk.TreeRoom)
-            {
-                IsVisible = false;
-                return;
-            }
-
-            if (!IsVisible)
-            {
-                IsVisible = true;
-                _frame = 0;
-                _ticks = _art._frames[_frame].Duration;
-                return;
-            }
-
-            if (--_ticks > 0)
-                return;
-            _frame++;
-            if (_frame == _art._frames.Length)
-                _frame = _art._loop;
-            _ticks = _art._frames[_frame].Duration;
-        }
+        return new MakuTreeArtwork(poses, SpritePoseTimeline.FromDurations(frames, loop));
     }
 }

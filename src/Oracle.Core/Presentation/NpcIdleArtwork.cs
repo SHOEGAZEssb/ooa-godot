@@ -9,10 +9,10 @@ public sealed class NpcIdleArtwork(byte[][] poses, byte[] frames, int loop, byte
     private const int TalkGridWidth = TalkGridRadius * 2 + 1;
     public IReadOnlyList<byte[]> Poses => poses;
     public ReadOnlySpan<byte> TalkGrid => talkGrid;
-    public int FrameCount => frames.Length;
+    private readonly SpritePoseTimeline _timeline = new(frames, loop);
+    public int FrameCount => _timeline.Count;
 
-    public int PoseAt(int tick)
-        => frames[tick < frames.Length ? tick : loop + (tick - loop) % (frames.Length - loop)];
+    public int PoseAt(int tick) => _timeline.PoseAt(tick);
 
     public static NpcIdleArtwork Read(Stream source, NpcTalkPlacement placement)
     {

@@ -1023,6 +1023,12 @@ not simulate the earlier Moblin rescue or open the story gate. The generic
 approach matches 88 native updates, including a rejected wrong-facing
 press and reopening after the original 59-update textbox.
 
+The present Tree expression capture stays specific to its original art,
+but playback is not a Tree actor: the common pose timeline expands
+native frame delays, loops from the imported start position, and resets
+when a room admits the sprite again. The same timeline evaluates the
+per-update poses of stationary NPCs.
+
 
 ### Timed gates and conditional south exit
 

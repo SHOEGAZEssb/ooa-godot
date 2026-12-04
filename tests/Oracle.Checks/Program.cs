@@ -527,6 +527,22 @@ if (flags.Contains("--maku-crossing"))
         Equal(2, route.CompletedWarps);
         Equal<WalkingPosition?>(new WalkingPosition(0x5000, 0x6500), route.Respawn);
     }));
+    checks.Add(("Shared sprite loops restart the intro after readmission", () =>
+    {
+        var timeline = SpritePoseTimeline.FromDurations([(2, 0), (3, 1), (1, 2)], loopFrame: 1);
+        var visit = new RoomSpriteAnimation(timeline);
+        byte[] expected = [0, 0, 1, 1, 1, 2, 1, 1, 1, 2];
+        for (var tick = 0; tick < expected.Length; tick++)
+        {
+            visit.Tick(admitted: true);
+            Equal<int?>(expected[tick], visit.Pose);
+            Equal<int>(expected[tick], timeline.PoseAt(tick));
+        }
+        visit.Tick(admitted: false);
+        Equal<int?>(null, visit.Pose);
+        visit.Tick(admitted: true);
+        Equal<int?>(0, visit.Pose);
+    }));
     checks.Add(("Rescued Maku tree and blossom match the native PPU and both idle loops", () =>
     {
         var bytes = File.ReadAllBytes(Path.Combine(directory, "ages-maku-tree.ormk"));
@@ -546,11 +562,11 @@ if (flags.Contains("--maku-crossing"))
             Equal(poseDigest, Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant());
 
             var trace = new byte[ticks];
-            var actor = art.CreateActor();
+            var actor = art.CreateAnimation();
             Equal(false, actor.IsVisible);
             for (var tick = 0; tick < ticks; tick++)
             {
-                actor.Tick(MakuWalk.TreeRoom);
+                actor.Tick(admitted: true);
                 trace[tick] = (byte)actor.Pose!.Value;
             }
             Equal(traceDigest, Convert.ToHexString(SHA256.HashData(trace)).ToLowerInvariant());
@@ -560,10 +576,10 @@ if (flags.Contains("--maku-crossing"))
     checks.Add(("The Maku blossom is present during entry, clears on exit, and reinitializes on repeat visits", () =>
     {
         using var pack = File.OpenRead(Path.Combine(directory, "ages-maku-tree.ormk"));
-        var actor = MakuTreeArtwork.Read(pack, 7).CreateActor();
+        var actor = MakuTreeArtwork.Read(pack, 7).CreateAnimation();
         using var data = File.OpenRead(Path.Combine(directory, "ages.orwk"));
         var walk = new MakuWalk(GroundWalking.Read(data, Game.Ages), Collisions(tree), Collisions(town));
-        actor.Tick(walk.Room);
+        actor.Tick(walk.RoomGroup == 0 && walk.Room == MakuWalk.TreeRoom);
         for (var visit = 0; visit < 2; visit++)
         {
             for (var tick = 0; tick < 120 && walk.CompletedWarps < (visit + 1) * 2; tick++)
@@ -572,7 +588,7 @@ if (flags.Contains("--maku-crossing"))
                 var buttons = walk.Phase != MakuWarpPhase.Walking ? DPad.None
                     : walk.Room == MakuWalk.TreeRoom ? DPad.Down : DPad.Up;
                 walk.Tick(buttons);
-                actor.Tick(walk.Room);
+                actor.Tick(walk.RoomGroup == 0 && walk.Room == MakuWalk.TreeRoom);
                 Equal(walk.Room == MakuWalk.TreeRoom, actor.IsVisible);
                 if (oldRoom == MakuWalk.TownRoom && walk.Room == MakuWalk.TreeRoom)
                 {

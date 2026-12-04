@@ -21,7 +21,7 @@ public partial class MakuCrossingProbe : Node2D
     private LinkWalkPose _pose = null!;
     private Texture2D[,] _poses = null!;
     private IReadOnlyDictionary<byte, Texture2D> _rooms = null!;
-    private MakuTreeArtwork.MakuTreeActor? _actor;
+    private RoomSpriteAnimation? _actor;
     private NpcDialogue? _advice;
     private NativeTextbox _dungeonTitle = null!;
     private readonly Dictionary<(NativeTextbox, int), Texture2D> _textImages = new();
@@ -302,8 +302,8 @@ public partial class MakuCrossingProbe : Node2D
         Bind("advice_back", Key.X, JoyButton.B);
         if (art is not null)
         {
-            _actor = art.CreateActor();
-            _actor.Tick(walk.Room);
+            _actor = art.CreateAnimation();
+            _actor.Tick(walk.RoomGroup == 0 && walk.Room == MakuWalk.TreeRoom);
             _expressions = new Texture2D[art.PoseCount];
             for (var index = 0; index < _expressions.Length; index++)
             {
@@ -493,7 +493,7 @@ public partial class MakuCrossingProbe : Node2D
                     _returning = _replay is MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece or MakuReplay.PastTree or MakuReplay.PastSprout or MakuReplay.PastSouthGate or MakuReplay.PastMoblin or MakuReplay.PastMoblinSword;
                 }
             }
-            _actor?.Tick(_walk.Room);
+            _actor?.Tick(_walk.RoomGroup == 0 && _walk.Room == MakuWalk.TreeRoom);
             QueueRedraw();
             return;
         }
@@ -643,7 +643,7 @@ public partial class MakuCrossingProbe : Node2D
         if (_advice is { } advice && advice.TryOpen(_walk.RoomGroup, _walk.Room, _walk.Phase == MakuWarpPhase.Walking, _walk.Position, _walk.Facing, a))
         {
             GD.Print($"MAKU_ADVICE opened map=${advice.MapAdvice:x2} x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4}");
-            _actor?.Tick(_walk.Room);
+            _actor?.Tick(_walk.RoomGroup == 0 && _walk.Room == MakuWalk.TreeRoom);
             QueueRedraw();
             return;
         }
@@ -1016,7 +1016,7 @@ public partial class MakuCrossingProbe : Node2D
             _dungeonTitle.Open();
             GD.Print($"MAKU_TITLE opened x=${_walk.Position.X:x4} y=${_walk.Position.Y:x4}");
         }
-        _actor?.Tick(_walk.Room);
+        _actor?.Tick(_walk.RoomGroup == 0 && _walk.Room == MakuWalk.TreeRoom);
         if (_actor is not null && _actor.IsVisible != wasVisible)
         {
             _sawFlowerEntering |= _actor.IsVisible && _walk.Phase == MakuWarpPhase.Entering && _actor.Pose == 0;
