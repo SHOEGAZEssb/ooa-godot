@@ -20,7 +20,11 @@ public sealed partial class LogicalRoomWalk
     public int SurfacingVisualFrame => _surfaceSwim.SurfacingAge;
     public IReadOnlyList<(WalkingPosition Origin, int Frame)> SwimSplashes => _swimSplashes;
 
-    private void SpawnWaterSplash(WalkingPosition origin) => _swimSplashes.Add((origin, 0));
+    private void SpawnWaterSplash(WalkingPosition origin)
+    {
+        _swimSplashes.Add((origin, 0));
+        Audio.Sound(GameplaySound.Splash);
+    }
 
     private void AdvanceSwimSplashes()
     {

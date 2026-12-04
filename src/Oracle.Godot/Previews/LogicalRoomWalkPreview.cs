@@ -67,6 +67,15 @@ public partial class LogicalRoomWalkPreview : Node2D
     private static readonly StringName ItemB = "logical_item_b";
 
 
+    private GameplayAudioPlayer? _gameplayAudio;
+
+    internal void EnableAudio(RoomMusicCatalog music, Func<byte, Stream?> open, bool verify)
+    {
+        _walk.EnableAudio(music);
+        _gameplayAudio = new(_game, _walk.Audio, open, verify);
+        AddChild(_gameplayAudio);
+    }
+
     internal void Initialize(Game game, LogicalRoomVisual initial, Func<LayoutAddress, LogicalRoomVisual?> admit,
         GroundWalking walking, OverworldEdges edges, WarpCatalog warps, LinkWalkSprite link, byte? spawnTile,
         Func<LayoutAddress, LogicalRoomVisual?>? admitSideView = null, ushort roomSeed = 0x715a, DirectRoomLanding? fixtureLanding = null,
@@ -682,6 +691,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var wasSpinning = _walk.Sword.SpinningTick >= 0;
         var wasSwordReady = _walk.Sword.ChargedTick >= 0;
         _walk.Tick(buttons, items, textClosed);
+        _gameplayAudio?.UpdateAudio();
         if (block is not null && _walk.MovingBlock is null && _walk.SwimSplashes.LastOrDefault() is { Frame: 0, Origin.X: not 0 } splash)
             GD.Print($"LOGICAL_ROOM_BLOCK_SPLASH {_game} {room} x={splash.Origin.X >> 8:x2} y={splash.Origin.Y >> 8:x2} frame={_walk.Frame}");
         if (!wasSwordReady && _walk.Sword.ChargedTick >= 0)

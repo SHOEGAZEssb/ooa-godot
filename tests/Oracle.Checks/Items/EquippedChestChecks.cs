@@ -13,6 +13,13 @@ internal static class EquippedChestChecks
             var room = new LayoutAddress((byte)(address >> 8), (byte)address);
             var (spawn, facing, target, frames) = (native.ReadByte(), native.ReadByte(), native.ReadByte(), native.ReadUInt16());
 
+            using var nativeAudio = new BinaryReader(Open("oraq", "-equipped-chest-audio"));
+            Check(nativeAudio.ReadBytes(5).AsSpan().SequenceEqual("ORAQ\x01"u8) &&
+                nativeAudio.ReadByte() == (byte)game && nativeAudio.ReadUInt16() == frames, "native audio trace header");
+            // Compare the commands driven by this release's shared controllers; hardware
+            // channel arbitration and sword clinks are verified separately.
+            byte[] supported = [0x4c, 0x4d, 0x4f, 0x53, 0x6b, 0x6c, 0x71, 0x74, 0x87, 0xa3];
+
             using var atlas = Open("orat");
             var catalog = RoomTilesetCatalog.Read(atlas, game);
             var choice = ages ? catalog.AgesRoom(room.Group, room.Index) : catalog.SeasonsRoom(room.Group, room.Index, Season.Spring);
@@ -64,6 +71,10 @@ internal static class EquippedChestChecks
                 var granted = native.ReadBoolean();
                 var text = native.ReadUInt16();
                 walker.Tick((DPad)(input & 0xf0), (ItemButtons)(input & 3));
+                var commands = nativeAudio.ReadBytes(nativeAudio.ReadByte());
+                var expectedAudio = commands.Where(supported.Contains).Distinct();
+                Check(walker.Audio.Effects.Where(supported.Contains).SequenceEqual(expectedAudio),
+                    $"native audio at {frame}: {string.Join(',', walker.Audio.Effects.Select(id => id.ToString("x2")))} vs {Convert.ToHexString(commands)}");
                 Check(walker.Position == position, $"position at {frame}: {walker.Position} != {position}");
                 Check(walker.MetatileAt(target, Original(target)) == tile, $"chest tile at {frame}");
                 Check((ages ? walker.HasMermaidSuit : walker.HasQuestTreasure(QuestTreasure.MastersPlaque)) == granted,
@@ -72,7 +83,7 @@ internal static class EquippedChestChecks
                 if (tile == TreasureChest.OpenMetatile)
                     Check(!walker.Sword.Active, $"contextual A at {frame}");
             }
-            Check(native.BaseStream.ReadByte() == -1, "complete native route");
+            Check(native.BaseStream.ReadByte() == -1 && nativeAudio.BaseStream.ReadByte() == -1, "complete native route");
             WalkingPosition ReadPosition() => new(Y: native.ReadUInt16(), X: native.ReadUInt16());
             byte Original(int tile) => layout.TileAt(tile & 15, tile >> 4);
             Stream Open(string suffix, string infix = "")

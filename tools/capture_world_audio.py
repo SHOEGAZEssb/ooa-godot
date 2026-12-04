@@ -1,0 +1,124 @@
+"""Generate gameplay sound assets from numeric native driver commands, not room scripts."""
+
+import argparse
+import ctypes as c
+from hashlib import md5
+from pathlib import Path
+import struct
+import zlib
+
+from capture_selector_audio import enqueue
+from native_lookup import NativeLookup, PINS
+from native_startup import NativeStartup
+
+CHANNELS = (0, 1, 4, 6)
+MIN_LOOP = 90
+CONFIRM_LOOP = 120
+DEFAULT_SOUNDS = (0x4c, 0x4d, 0x4e, 0x4f, 0x50, 0x53, 0x61, 0x66, 0x6b, 0x6c, 0x71, 0x74, 0x87, 0x88, 0xa3)
+
+
+def save(path, data):
+    temporary = path.with_suffix(".tmp")
+    temporary.write_bytes(data)
+    temporary.replace(path)
+
+
+def rooms(game, rom):
+    native = NativeLookup(game, rom, PINS[game])
+    bank, table = native.labels["musicAssignmentGroupTable"]
+    offset = lambda address: bank * 0x4000 + address - 0x4000
+    pointers = struct.unpack_from("<8H", native.rom, offset(table))
+    for pointer in pointers:
+        assert 0x4000 <= pointer <= 0x7f00
+    result = b"".join(native.rom[offset(pointer):offset(pointer) + 256] for pointer in pointers)
+    assert len(result) == 2048 and result and max(result) < 0x4c
+    return result
+
+
+def silent_checkpoint(native, game):
+    for tick in range(1, 5240):
+        native.tick(*("start",) if tick == 5200 else ())
+    enqueue(native, game, 0xf0, 0xf1)
+    for _ in range(60):
+        native.tick()
+    assert max(abs(value) for value, in struct.iter_unpack("<h", native.audio)) < 8
+    state = c.create_string_buffer(native.core.retro_serialize_size())
+    if not native.core.retro_serialize(state, len(state)):
+        raise RuntimeError("Could not checkpoint the idle native audio driver.")
+    return state
+
+
+def state_key(native):
+    h = native.state_sections("hram")["hram"]
+    r = native.memory()
+    return (bytes(h[0x1da + channel] for channel in CHANNELS) +
+            bytes(h[0x1e2 + channel * 2 + byte] for channel in CHANNELS for byte in (0, 1)) +
+            bytes(r[offset + channel] for offset in (0x6d, 0x75, 0x7d) for channel in CHANNELS))
+
+
+def capture_song(native, command):
+    raw = bytearray()
+    states, samples, previous = [], [], {}
+    for tick in range(11000):
+        native.tick()
+        samples.append(len(raw) // 4)
+        raw.extend(native.audio)
+        states.append(state_key(native))
+        if tick < CONFIRM_LOOP:
+            continue
+        end = tick - CONFIRM_LOOP + 1
+        visits = previous.setdefault(states[end], [])
+        for start in visits:
+            if end - start >= MIN_LOOP and states[start:start + CONFIRM_LOOP] == states[end:end + CONFIRM_LOOP]:
+                captured = bytes(raw[:samples[end] * 4])
+                if max(abs(value) for value, in struct.iter_unpack("<h", captured)) < 128:
+                    raise RuntimeError(f"Native music command ${command:02x} emitted no music.")
+                return samples[start], samples[end], captured
+        visits.append(end)
+    raise RuntimeError(f"Native score did not repeat for song ${command:02x}.")
+
+
+def capture_effect(native, command):
+    raw = bytearray()
+    for _ in range(180):
+        native.tick()
+        raw.extend(native.audio)
+    active = [index for index, frame in enumerate(struct.iter_unpack("<hh", raw)) if max(abs(value) for value in frame) >= 8]
+    if not active or active[-1] + 128 >= len(raw) // 4:
+        raise RuntimeError(f"Native sound ${command:02x} was silent or did not finish.")
+    pcm = bytes(raw[max(0, active[0] - 16) * 4:(active[-1] + 129) * 4])
+    return -1, len(pcm) // 4, pcm
+
+
+def build(game, rom, core, directory, songs, effects):
+    if md5(rom.read_bytes(), usedforsecurity=False).hexdigest() != PINS[game]:
+        raise ValueError("The ROM does not match the pinned build.")
+    game_id = 1 if game == "ages" else 2
+    table = rooms(game, rom)
+    save(directory / f"{game}-room-music.ormu", b"ORMU\x01" + bytes((game_id,)) + table)
+    if songs is None:
+        songs = sorted(set(table) - {0})
+    with NativeStartup(core, rom) as native:
+        checkpoint = silent_checkpoint(native, game)
+        for command in sorted(set(songs) | set(effects)):
+            if not native.core.retro_unserialize(checkpoint, len(checkpoint)):
+                raise RuntimeError("Could not reset the idle audio driver.")
+            enqueue(native, game, command)
+            capture = capture_song if command < 0x4c else capture_effect
+            loop, frames, pcm = capture(native, command)
+            pack = struct.pack("<4sBBBii", b"ORAU", 1, game_id, command, loop, frames)
+            save(directory / f"{game}-sound-{command:02x}.orau", pack + zlib.compress(pcm, 6))
+            print(f"{game}: ${command:02x} {frames} samples, loop {loop}", flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("game", choices=tuple(PINS))
+    parser.add_argument("rom", type=Path)
+    parser.add_argument("core", type=Path)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("--songs", nargs="*", type=lambda value: int(value, 16))
+    parser.add_argument("--effects", nargs="*", type=lambda value: int(value, 16), default=DEFAULT_SOUNDS)
+    args = parser.parse_args()
+    args.directory.mkdir(parents=True, exist_ok=True)
+    build(args.game, args.rom, args.core, args.directory, args.songs, args.effects)

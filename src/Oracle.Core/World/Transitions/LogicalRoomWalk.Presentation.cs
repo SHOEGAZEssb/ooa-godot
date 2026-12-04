@@ -130,6 +130,9 @@ public sealed partial class LogicalRoomWalk
     {
         switch (effect)
         {
+            case RoomSceneEffect.PlaySound:
+                Audio.Submit((byte)value);
+                break;
             case RoomSceneEffect.SetSeason:
                 SceneSeason = (Season)value;
                 break;

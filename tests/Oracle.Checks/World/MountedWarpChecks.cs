@@ -33,6 +33,9 @@ internal static class MountedWarpChecks
             walker.EnableCompanion(ActorMotion.Read(motion, game), ObjectWaterHazards.Read(hazards, game), _ => null);
             walker.EnableMountedWarps(warps, room => (Room(room.Address).Map, actors.Select(room.Address.Group, room.Address.Index, companionTilesets?.ObjectMode(room.Address, 12) ?? 0)));
             walker.StartMountedCompanionFixture();
+            using var audio = Open("ormu", "-room-music");
+            var music = RoomMusicCatalog.Read(audio, game);
+            walker.EnableAudio(music);
 
             var rounds = 0;
             var phase = false;
@@ -48,6 +51,7 @@ internal static class MountedWarpChecks
                 walker.Tick((DPad)(pad & 0xf0));
                 if (pending && !phase)
                     rounds++;
+                Check(walker.Audio.Music == music.ForRoom(expectedRoom), $"music through the mounted warp at {frame}");
                 phase = pending;
                 Check(walker.Room.Address == expectedRoom && walker.MountedWarpActive == pending &&
                     walker.MountedWarpFade == white, $"transition at {frame}: {walker.Room.Address}, {walker.MountedWarpActive}, shade {walker.MountedWarpFade}; expected {expectedRoom}, {pending}, {white}");

@@ -1850,6 +1850,13 @@ public partial class LayoutView : Node2D
                             }
                             GD.Print($"ORACLE_STARTUP_PLAYABLE {_game} {logical}");
                         }
+                        using var gameplayMusic = TryOpenPack($"{gameName}-room-music", "ormu");
+                        var verifyAudio = args.Contains("--check-gameplay-audio");
+                        if (gameplayMusic is not null)
+                            play.EnableAudio(RoomMusicCatalog.Read(gameplayMusic, _game),
+                                id => TryOpenPack($"{gameName}-sound-{id:x2}", "orau"), verifyAudio);
+                        else if (verifyAudio)
+                            throw new InvalidDataException("Generate the native gameplay audio packs before checking playback.");
                         AddChild(play);
                         if (args.Contains("--check"))
                             GetTree().Quit();

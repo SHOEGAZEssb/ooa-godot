@@ -406,6 +406,10 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         => Sword.SpinningTick >= 0 && _swordSpin is { } spin ? spin.BladeAt(Position, Facing, Sword.SpinningTick).Blade
         : Sword.Active && (tap ?? _swordArtwork) is { } artwork ? artwork.BladeAt(Position, Facing, Sword.Phase) : default;
 
+    public RoomAudio Audio { get; } = new();
+
+    public void EnableAudio(RoomMusicCatalog music) => Audio.Enable(music, Room.Address);
+
     public void Tick(DPad buttons, ItemButtons items = ItemButtons.None, bool itemTextClosed = false)
         => TickCore(buttons, items, itemTextClosed, directSword: null);
 
@@ -416,8 +420,16 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     private void TickCore(DPad buttons, ItemButtons items, bool itemTextClosed, bool? directSword)
     {
         SwordTerrainContact = null;
+        Audio.BeginUpdate();
         var crossings = CompletedCrossings;
+        var blockWasMoving = MovingBlock is not null;
         TickRoom(buttons, items, itemTextClosed, directSword);
+        Audio.EnterRoom(Room.Address);
+        if (!blockWasMoving && MovingBlock is not null)
+            Audio.Sound(GameplaySound.MoveBlock);
+        foreach (var cue in RewardCues)
+            if (cue.Effect == RoomSceneEffect.PlaySound)
+                Audio.Submit((byte)cue.Value);
         if (CompletedCrossings == crossings)
             TickFollower();
     }
@@ -512,7 +524,10 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (Chest is { BlocksControl: true } activeChest)
         {
             PoseAngle = 0xff;
+            var requested = activeChest.TextRequested;
             activeChest.Tick();
+            if (!requested && activeChest.TextRequested)
+                Audio.Sound(GameplaySound.GetTreasure);
             if (itemTextClosed)
                 activeChest.CloseText();
             return;
@@ -659,6 +674,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             chest.TryOpen(Position, (byte)Facing, walking.ScanWalls(Position, _tiles.Collisions), aPressed))
         {
             _progress.OpenedChest(Room.Address);
+            Audio.Sound(GameplaySound.OpenChest);
             chest.TickOpeningUpdate();
             PoseAngle = 0xff;
             return;
@@ -668,13 +684,19 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             (Restrictions & LinkRestrictions.Sword) == 0;
         var priorSwordPhase = Sword.Phase;
         var priorSpinTick = Sword.SpinningTick;
+        var wasCharged = Sword.ChargedTick >= 0;
         var spin = !Room.SideView && !Underwater && Swimming == FlipperStage.Dry && _featherJump is null ? _swordSpin : null;
         var started = directSword is bool swordHeld
             ? Sword.Tick(swordHeld, swordAvailable && (Vitality.Knockback == 0 || Sword.Active))
             : Sword.Tick(Inventory.IsHeld(InventoryItem.Sword, items),
                 swordAvailable && _swordArtwork is not null && Inventory.Level(InventoryItem.Sword) == 1, Vitality.Knockback == 0, spin);
+        if (Sword.ChargedTick >= 0 && !wasCharged)
+            Audio.Sound(GameplaySound.SwordCharged);
+        if (Sword.SpinningTick == 0 && priorSpinTick < 0)
+            Audio.Sound(GameplaySound.SwordSpin);
         if (started)
         {
+            Audio.Sound(GameplaySound.SwordSlash);
             Enemies?.OnSwordStarted();
             if (EncounterArchers.Count != 0)
                 _encounterRandom!.Next();
@@ -930,6 +952,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             if (Sword.Tick(swordHeld, swordAvailable && !_sideVisit.Departing && !textWasOpen, Vitality.Knockback == 0))
             {
                 _sideVisit.Movement.FaceForItem(AngleFor(buttons));
+                Audio.Sound(GameplaySound.SwordSlash);
                 Enemies?.Keese?.StartSwordSound();
             }
             if (_sideVisit.Tick(Sword.Active ? DPad.None : buttons, confirm, directionPressed, _frame, Vitality) is { } landing)
@@ -1001,6 +1024,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (incoming is null)
             ReleaseFollower();
         Room = destination;
+        Audio.EnterRoom(Room.Address);
         _crackedFloor.Reset();
         ResetIceMotion();
         (GaleSeed, GaleMenu) = (null, null);

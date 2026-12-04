@@ -1,0 +1,123 @@
+using Godot;
+using Oracle.Core;
+
+namespace Oracle.Desktop;
+
+/// <summary>Mixes the runtime's native audio commands without depending on individual rooms or items.</summary>
+internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Func<byte, Stream?> open, bool verify) : Node
+{
+    private static readonly StringName MusicBus = "GameplayMusic";
+    private static readonly StringName EffectsBus = "GameplayEffects";
+    private readonly Dictionary<byte, AudioStreamWav?> _clips = [];
+    private readonly AudioStreamPlayer _music = new() { Bus = MusicBus };
+    private readonly AudioStreamPlayer _effects = new() { Bus = EffectsBus, Stream = new AudioStreamPolyphonic { Polyphony = 8 } };
+    private readonly List<(int Bus, AudioEffectCapture Capture, string Name)> _verification = [];
+    private int _revision = -1;
+
+    public override void _Ready()
+    {
+        if (verify)
+        {
+            Capture(MusicBus, "MUSIC");
+            Capture(EffectsBus, "EFFECTS");
+        }
+        AddChild(_music);
+        AddChild(_effects);
+        _effects.Play();
+        RefreshMusic();
+    }
+
+    /// <summary>Consume one simulation update in order, even during a catch-up frame.</summary>
+    internal void UpdateAudio()
+    {
+        RefreshMusic();
+        if (_effects.GetStreamPlayback() is not AudioStreamPlaybackPolyphonic voices)
+            return;
+        foreach (var command in state.Effects)
+        {
+            if (Find(command) is not { } clip)
+                continue;
+            var id = voices.PlayStream(clip);
+            if (verify)
+                GD.Print($"ORACLE_GAMEPLAY_SOUND {game} command=${command:x2} voice={id}");
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!verify)
+            return;
+        foreach (var (bus, capture, name) in _verification.ToArray())
+        {
+            var count = capture.GetFramesAvailable();
+            if (count < 128)
+                continue;
+            var frames = capture.GetBuffer(count);
+            var peak = frames.Length == 0 ? 0f : frames.Max(frame => Math.Max(Math.Abs(frame.X), Math.Abs(frame.Y)));
+            if (peak <= 0.0005f)
+                continue;
+            GD.Print($"ORACLE_GAMEPLAY_{name}_MIXED {game} frames={frames.Length} peak={peak:F5}");
+            RemoveCapture(bus, capture);
+            _verification.Remove((bus, capture, name));
+        }
+    }
+
+    public override void _ExitTree()
+    {
+        foreach (var (bus, capture, _) in _verification)
+            RemoveCapture(bus, capture);
+        _verification.Clear();
+    }
+
+    private void Capture(StringName name, string label)
+    {
+        var index = AudioServer.GetBusIndex(name);
+        if (index < 0)
+            throw new InvalidOperationException($"Missing gameplay audio bus {name}.");
+        var capture = new AudioEffectCapture { BufferLength = 1.0f };
+        AudioServer.AddBusEffect(index, capture);
+        _verification.Add((index, capture, label));
+    }
+
+    private static void RemoveCapture(int bus, AudioEffectCapture capture)
+    {
+        for (var index = AudioServer.GetBusEffectCount(bus) - 1; index >= 0; index--)
+            if (AudioServer.GetBusEffect(bus, index) == capture)
+                AudioServer.RemoveBusEffect(bus, index);
+    }
+
+    private void RefreshMusic()
+    {
+        if (state.MusicRevision == _revision)
+            return;
+        _revision = state.MusicRevision;
+        _music.Stop();
+        _music.Stream = state.Music == 0 ? null : Find(state.Music);
+        if (_music.Stream is not null)
+        {
+            _music.Play();
+            if (verify)
+                GD.Print($"ORACLE_GAMEPLAY_MUSIC {game} command=${state.Music:x2} revision={_revision}");
+        }
+    }
+
+    private AudioStreamWav? Find(byte command)
+    {
+        if (_clips.TryGetValue(command, out var cached))
+            return cached;
+        using var pack = open(command);
+        if (pack is null)
+            return _clips[command] = null;
+        var clip = NativeSoundClip.Read(pack, game, command);
+        return _clips[command] = new AudioStreamWav
+        {
+            MixRate = NativeSoundClip.SampleRate,
+            Format = AudioStreamWav.FormatEnum.Format16Bits,
+            Stereo = true,
+            Data = clip.Pcm,
+            LoopMode = clip.Loops ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled,
+            LoopBegin = Math.Max(0, clip.LoopStart),
+            LoopEnd = clip.Samples,
+        };
+    }
+}
