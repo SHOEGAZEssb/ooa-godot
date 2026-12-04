@@ -119,7 +119,6 @@ public partial class LogicalRoomWalkPreview
         Func<LayoutAddress, Stream?> loadObserver, Func<LayoutAddress, ushort, Stream?> loadText, bool requireOpening)
     {
         _walk.EnableEncounterOpenings(Admit, motion, _roomRandom, body, drops, storyFlags);
-        _walk.EnableVerticalWarpWalks(room => rooms.EdgeWarpsIn(room.Group, room.Index));
         if (requireOpening && _walk.OpeningEncounter is null)
             throw new InvalidDataException("The playable rescue requires the generated room encounter artwork and dialogue packs.");
 

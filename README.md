@@ -160,6 +160,13 @@ pages. Link remains still until the box closes. Use `--maku-state=7` for the
 frowning idle sequence without advice. Faster text reveal, other NPC
 conversations and saving the map hint are outside this preview.
 
+For the shared-room version of the rescued Tree and Lynna City pair, run
+`godot --path src/Oracle.Godot -- --game=ages --maku-tree-shared`. The loader
+uses imported story-dependent tilesets and gate tiles, and the original Tree
+sprite restarts on a new visit. State 4 gives advice; state 7 shows the frown
+without advice. This covers the two-room round trip; the older passage
+fixture still supplies the connected dungeon-route reference.
+
 ### Walk inside the Ages Maku Path
 
 After regenerating the compiled data, backgrounds and Ages Link sprite:

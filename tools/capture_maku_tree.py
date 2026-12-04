@@ -201,6 +201,19 @@ def main():
     temporary.write_bytes(pack)
     temporary.replace(args.output / "ages-maku-tree.ormk")
 
+    # Export each authored room sprite loop without the legacy fixture header.
+    offset = 9
+    while offset < len(pack):
+        variant, loop, frames, poses = pack[offset:offset + 4]
+        offset += 4
+        size = frames * 2 + poses * WIDTH * HEIGHT * 4
+        name = f"ages-room-sprite-0038-{variant:02x}"
+        payload = b"ORRA" + bytes((1, 0, 0x38, variant, LEFT, TOP, WIDTH, HEIGHT, loop, frames, poses))
+        temporary = args.output / (name + ".tmp")
+        temporary.write_bytes(payload + pack[offset:offset + size])
+        temporary.replace(args.output / (name + ".orra"))
+        offset += size
+
 
 if __name__ == "__main__":
     main()

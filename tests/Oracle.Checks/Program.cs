@@ -480,6 +480,8 @@ if (flags.Contains("--maku-path"))
 if (flags.Contains("--maku-crossing"))
 {
     var directory = args[0];
+    checks.Add(("Shared rescued Tree and Lynna load rules, native round trip and sprite states match",
+        () => RoomLoadChecks.VerifyRescuedTree(directory)));
     var catalog = ParseEntries(File.ReadAllBytes(Path.Combine(directory, "ages.orad")), Game.Ages);
     var tree = catalog.MakuPassage(MakuWalk.TreeRoom);
     var town = catalog.MakuPassage(MakuWalk.TownRoom);

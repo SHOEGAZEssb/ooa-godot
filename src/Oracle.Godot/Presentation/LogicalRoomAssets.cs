@@ -6,12 +6,14 @@ namespace Oracle.Desktop;
 
 /// <summary>Admit a catalog-built room and cache its preview artwork, independent of room identity.</summary>
 internal sealed class LogicalRoomAssets(Game game, LayoutPack layouts, RoomTilesetCatalog tilesets,
-    Func<string, string, Stream?> open, Season season, bool initialLayoutSwap, LayoutAddress initialRoom)
+    Func<string, string, Stream?> open, Season season, bool initialLayoutSwap, LayoutAddress initialRoom, RoomLoadRules? rules)
 {
-    private readonly Dictionary<(LayoutAddress Address, bool SideView, bool LayoutSwap), LogicalRoomVisual?> _rooms = [];
-    private Func<LayoutAddress, byte>? _roomFlags;
+    private readonly Dictionary<(LayoutAddress Address, bool SideView, bool LayoutSwap, uint ActiveRules), LogicalRoomVisual?> _rooms = [];
+    private Func<LayoutAddress, byte> _roomFlags = _ => 0;
+    private Func<byte, bool> _storyFlags = _ => false;
 
-    public void BindRoomFlags(Func<LayoutAddress, byte> roomFlags) => _roomFlags = roomFlags;
+    public void BindProgress(Func<LayoutAddress, byte> roomFlags, Func<byte, bool> storyFlags)
+        => (_roomFlags, _storyFlags) = (roomFlags, storyFlags);
 
     public LogicalRoomVisual? Admit(LayoutAddress room) => AdmitCore(room, sideView: false);
     public LogicalRoomVisual? AdmitSideView(LayoutAddress room) => AdmitCore(room, sideView: true);
@@ -19,14 +21,18 @@ internal sealed class LogicalRoomAssets(Game game, LayoutPack layouts, RoomTiles
     private LogicalRoomVisual? AdmitCore(LayoutAddress room, bool sideView)
     {
         var layoutSwap = game == Game.Ages && ((initialLayoutSwap && room == initialRoom) ||
-            ((_roomFlags?.Invoke(room) ?? 0) & 1) != 0);
-        var request = (room, sideView, layoutSwap);
+            (_roomFlags(room) & 1) != 0);
+        var active = rules?.ActiveMask(room, _roomFlags, _storyFlags) ?? 0;
+        var request = (room, sideView, layoutSwap, active);
         if (_rooms.TryGetValue(request, out var cached))
             return cached;
         var selected = game == Game.Ages
             ? tilesets.AgesRoom(room.Group, room.Index, layoutSwap)
             : tilesets.SeasonsRoom(room.Group, room.Index, season);
-        var layout = layouts.Get(selected.Layout);
+        if (rules is not null)
+            selected = rules.Select(room, selected, active, layoutSwap);
+        var original = layouts.Get(selected.Layout);
+        var layout = rules?.Apply(original, active) ?? original;
         var flags = selected.Tileset.Flags;
         if (((flags & 0x20) != 0) != sideView || game == Game.Ages && (flags & 0x40) != 0 || layout.IsLarge != (room.Group >= 4))
             return Missing(request);
@@ -46,7 +52,7 @@ internal sealed class LogicalRoomAssets(Game game, LayoutPack layouts, RoomTiles
         return visual;
     }
 
-    private LogicalRoomVisual? Missing((LayoutAddress Address, bool SideView, bool LayoutSwap) request)
+    private LogicalRoomVisual? Missing((LayoutAddress Address, bool SideView, bool LayoutSwap, uint ActiveRules) request)
     {
         _rooms.Add(request, null);
         return null;

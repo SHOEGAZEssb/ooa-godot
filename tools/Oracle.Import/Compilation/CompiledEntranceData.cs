@@ -20,8 +20,8 @@ internal static class CompiledEntranceData
 
         if (game == Game.Ages)
         {
-            ValidateEdge(0, 0x38, ScreenEdge.Down, 6, 0x48, 0xf3);
-            ValidateEdge(0, 0x48, ScreenEdge.Up, 7, 0x38, 0x93);
+            var presentSouth = ValidateEdge(0, 0x38, ScreenEdge.Down, 6, 0x48, 0xf3);
+            var presentNorth = ValidateEdge(0, 0x48, ScreenEdge.Up, 7, 0x38, 0x93);
             if (warps.FindTile(0, 0x48, 0x21) is not { TileSpecific: true, UsedDefault: false,
                     Request: { Group: 4, Index: 0, Transition: 4 } } cityDoor ||
                 warps.Resolve(cityDoor.Request) is not { Room: 4, Tile: 0xff, Transition: 0x93 } ||
@@ -283,7 +283,7 @@ internal static class CompiledEntranceData
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, floorBlocks, chests, keyDoorTiles, positionWarps, [savedSprout, presentAdvice], [gateSequence], [southExit, northReturn], [rescueEncounter]);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, floorBlocks, chests, keyDoorTiles, positionWarps, [savedSprout, presentAdvice], [gateSequence], [southExit, northReturn, presentSouth, presentNorth], [rescueEncounter]);
         }
 
         // Ordinary admissions come from the bulk catalog; story-only overrides stay separate.

@@ -112,11 +112,13 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     public int NpcAge => _npcVisit.Age;
     public byte RoomFlagsAt(LayoutAddress address) => _progress.FlagsAt(address);
 
-    public void SeedRoomFlags(byte flags)
+    public void SeedRoomFlags(byte flags) => SeedRoomFlags(Room.Address, flags);
+
+    public void SeedRoomFlags(LayoutAddress room, byte flags)
     {
         if (_frame != 0)
             throw new InvalidOperationException("Set fixture room flags before ticking the room.");
-        _progress.Merge(Room.Address, flags);
+        _progress.Merge(room, flags);
     }
     public LinkSwordSwing Sword { get; } = new();
     public int Facing { get; private set; } = 2;

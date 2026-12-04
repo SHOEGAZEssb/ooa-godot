@@ -246,6 +246,22 @@ public partial class LayoutView : Node2D
             }
 
             var sharedMakuRescue = args.Contains("--maku-rescue");
+            var sharedAdultTree = args.Contains("--maku-tree-shared");
+            byte? adultTreeState = null;
+            if (sharedAdultTree)
+            {
+                if (_game != Game.Ages || args.Any(arg => arg.StartsWith("--entry=", StringComparison.Ordinal) ||
+                        arg.StartsWith("--room=", StringComparison.Ordinal) || arg.StartsWith("--logical-room=", StringComparison.Ordinal)))
+                    throw new ArgumentException("The shared adult Tree starts at its Ages present-day entrance.");
+                adultTreeState = Option(args, "--maku-state=") switch
+                {
+                    null or "4" => (byte)4,
+                    "7" => (byte)7,
+                    _ => throw new ArgumentException("Choose Maku Tree state 4 or 7."),
+                };
+                args = [.. args, "--logical-room=0038", "--play-room"];
+            }
+
             var gelLoot = args.Contains("--check-maku-gel-loot-route") ? GelLootReplay.CheckRoute
                 : args.Contains("--replay-maku-gel-heart") ? GelLootReplay.ShowHeart
                 : args.Contains("--check-maku-gel-loot") ? GelLootReplay.CheckRupee
@@ -870,6 +886,9 @@ public partial class LayoutView : Node2D
                     else
                         storyFlags.Add(value);
             }
+            if (sharedAdultTree)
+                storyFlags.Add(0x12);
+            var rescuedTownFlagRoom = new LayoutAddress(1, 0x48);
             ushort roomSeed = checkEncounterContinuous ? (ushort)0x4f3a : (ushort)0x715a;
             if (Option(args, "--fixture-drop-seed=") is { } seed)
             {
@@ -918,9 +937,12 @@ public partial class LayoutView : Node2D
                         using var link = OpenPack(gameName, "orlw");
                         using var warps = OpenPack(gameName, "orwp");
                         using var edges = OpenPack(gameName, "orst");
+                        using var loadRulesPack = TryOpenPack(gameName, "orlr");
+                        var loadRules = loadRulesPack is null ? null : RoomLoadRules.Read(loadRulesPack, _game);
                         var assets = new LogicalRoomAssets(_game, pack, tilesets,
                             (name, extension) => TryOpenPack($"{gameName}-{name}", extension),
-                            ParseSeason(Option(args, "--season=")), args.Contains("--layout-swap"), _logicalAddress.Value);
+                            ParseSeason(Option(args, "--season=")), args.Contains("--layout-swap"), _logicalAddress.Value, loadRules);
+                        assets.BindProgress(address => sharedAdultTree && address == rescuedTownFlagRoom ? (byte)1 : (byte)0, storyFlags.Contains);
                         var initial = (directSideReward ? assets.AdmitSideView(_logicalAddress.Value) : assets.Admit(_logicalAddress.Value))
                             ?? throw new InvalidOperationException("The selected room is unsupported or lacks its native atlas and property packs.");
                         var warpCatalog = WarpCatalog.Read(warps, _game);
@@ -957,8 +979,18 @@ public partial class LayoutView : Node2D
                                 ordinaryTemplePreview ? (new WalkingPosition(0x9680, 0x3880), 1) :
                                 sharedStairFixture ? (pitStart ? new WalkingPosition(0x9880, 0x8280) : new WalkingPosition(0x9600, 0x2800), 1) :
                                 sharedBracelet ? (new WalkingPosition(0x7800, 0x4200), 0) :
-                                directSideReward ? (checkLadderStart ? new WalkingPosition(0x2800, 0x0800) : new WalkingPosition(0x6800, 0x4900), checkLadderStart ? 2 : 1) : null);
-                        assets.BindRoomFlags(play.RoomFlagsAt);
+                                directSideReward ? (checkLadderStart ? new WalkingPosition(0x2800, 0x0800) : new WalkingPosition(0x6800, 0x4900), checkLadderStart ? 2 : 1) :
+                                sharedAdultTree ? (new WalkingPosition(0x5000, 0x6800), 2) : null);
+                        if (adultTreeState is byte spriteState)
+                        {
+                            play.SeedRoomFlags(rescuedTownFlagRoom, 1);
+                            play.EnableRoomSprite(address =>
+                            {
+                                using var source = TryOpenPack($"{gameName}-{RoomSpriteArtwork.ResourceKey(address, spriteState)}", "orra");
+                                return source is null ? null : RoomSpriteArtwork.Read(source, address, spriteState);
+                            });
+                        }
+                        assets.BindProgress(play.RoomFlagsAt, flag => storyFlags.Contains(flag) || play.HasStoryFlag(flag));
                         if (fixtureBracelet)
                         {
                             using var braceletRules = OpenPack(gameName, "orbk");
@@ -987,12 +1019,16 @@ public partial class LayoutView : Node2D
                         if (entries is not null)
                         {
                             play.EnableDungeonDoors(entries);
+                            play.EnableImportedVerticalWarps(entries);
                             play.EnableTileSequences(entries);
                             play.EnableNpcTalk(entries, storyFlags, placement =>
                             {
                                 var resource = $"{gameName}-npc-{placement.ArtworkKey}";
                                 using var npcArt = TryOpenPack(resource, "orna");
                                 using var npcText = TryOpenPack(resource, "ordg");
+                                if (sharedAdultTree && new LayoutAddress(placement.Group, placement.Room) == _logicalAddress.Value)
+                                    return adultTreeState == 4 && npcText is not null
+                                        ? (null, NativeTextbox.Read(npcText, (byte)placement.Text)) : null;
                                 return npcArt is not null && npcText is not null
                                     ? (NpcIdleArtwork.Read(npcArt, placement), NativeTextbox.Read(npcText, (byte)placement.Text))
                                     : null;

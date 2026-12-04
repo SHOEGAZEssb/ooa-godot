@@ -95,6 +95,10 @@ public partial class LogicalRoomWalkPreview : Node2D
     }
 
     internal byte RoomFlagsAt(LayoutAddress address) => _walk.RoomFlagsAt(address);
+    internal bool HasStoryFlag(byte flag) => _walk.HasStoryFlag(flag);
+    internal void SeedRoomFlags(LayoutAddress room, byte flags) => _walk.SeedRoomFlags(room, flags);
+    internal void EnableImportedVerticalWarps(RoomEntryCatalog rooms)
+        => _walk.EnableVerticalWarpWalks(address => rooms.EdgeWarpsIn(address.Group, address.Index));
 
     private static readonly StringName ReloadSideReward = "logical_reload_side_reward";
     private bool _directSideReward;
@@ -166,7 +170,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         => _walk.EnableTileSequences(room => rooms.TileSequenceIn(room.Group, room.Index), _roomRandom);
 
     internal void EnableNpcTalk(RoomEntryCatalog rooms, IReadOnlySet<byte> storyFlags,
-        Func<NpcTalkPlacement, (NpcIdleArtwork Idle, NativeTextbox Text)?> load)
+        Func<NpcTalkPlacement, (NpcIdleArtwork? Idle, NativeTextbox Text)?> load)
     {
         _walk.EnableNpcs(room => Admit(room).ToArray(), storyFlags.Contains);
 
@@ -177,14 +181,14 @@ public partial class LogicalRoomWalkPreview : Node2D
                 if (placement.RequiredStoryFlag != 0 && !storyFlags.Contains(placement.RequiredStoryFlag) && !_walk.HasStoryFlag(placement.RequiredStoryFlag) ||
                     load(placement) is not { } assets)
                     continue;
-                if (!_npcArt.ContainsKey(placement))
+                if (assets.Idle is { } idle && !_npcArt.ContainsKey(placement))
                 {
-                    var poses = assets.Idle.Poses.Select(pixels =>
+                    var poses = idle.Poses.Select(pixels =>
                     {
                         using var image = Image.CreateFromData(NpcIdleArtwork.Size, NpcIdleArtwork.Size, false, Image.Format.Rgba8, pixels);
                         return (Texture2D)ImageTexture.CreateFromImage(image);
                     }).ToArray();
-                    _npcArt.Add(placement, (assets.Idle, poses));
+                    _npcArt.Add(placement, (idle, poses));
                 }
                 GD.Print($"LOGICAL_ROOM_NPC {_game} {room.Address} text={placement.Text:x4}");
                 yield return new(placement, assets.Text);
@@ -522,6 +526,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                 _replaySideSword && _walk.Frame + 1 == SideContactReplay.SwordTick ? ItemButtons.B : ItemButtons.None);
         _walk.Tick(buttons, items, textClosed);
         AdmitEncounterText();
+        TickRoomSprite();
         if (oldBracelet != _walk.BraceletStage)
             GD.Print($"LOGICAL_ROOM_BRACELET_STAGE {_walk.Room.Address} stage={_walk.BraceletStage}");
         if (_replayPartOverlap && _walk.Enemies?.Arrows.FirstOrDefault() is { } flyingArrow &&
@@ -830,6 +835,8 @@ public partial class LogicalRoomWalkPreview : Node2D
 
         DrawGels(aboveLink: false);
         DrawTektites(aboveLink: false);
+        if (_roomSprite is { Animation.Pose: { } actorPose } ambient)
+            DrawClipped(ambient.Poses[actorPose], sourceOrigin + ambient.Offset - camera);
         DrawNpcs(behindLink: true);
         DrawEncounterObserver(behindLink: true);
         if (_walk.OpeningEncounter is { } opening && _encounterVisuals.GetValueOrDefault(_walk.Room.Address) is { } scene)

@@ -35,6 +35,15 @@ public sealed class RoomLayout
         return _tiles[y * Stride + x];
     }
 
+    internal RoomLayout ReplaceRun(int x, int y, int count, byte metatile)
+    {
+        if (x < 0 || x + count > Width || (uint)y >= Height || count <= 0)
+            throw new InvalidDataException("A room-load tile run would extend outside the room.");
+        var tiles = _tiles.ToArray();
+        tiles.AsSpan(y * Stride + x, count).Fill(metatile);
+        return new RoomLayout(IsLarge, tiles);
+    }
+
     internal byte TileAtStored(int x, int y) => _tiles[y * Stride + x];
 
     internal void WriteStorage(BinaryWriter writer) => writer.Write(_tiles);

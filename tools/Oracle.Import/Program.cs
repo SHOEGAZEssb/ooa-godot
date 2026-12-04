@@ -20,7 +20,8 @@ try
         var warps = CompiledWarps.Import(rom, game);
         var tilesets = CompiledRoomTilesets.Import(rom, game);
         var dungeonLayouts = CompiledDungeonLayouts.Import(rom, game);
-        return (game, Entrance: CompiledEntranceData.Import(rom, game, warps, tilesets, dungeonLayouts), Warps: warps, MapEdges: CompiledMapTransitions.Import(rom, game), Tilesets: tilesets, DungeonLayouts: dungeonLayouts, WarpSurfaces: CompiledWarpSurfaces.Import(rom, game), Scripts: CompiledDungeonScripts.Import(rom, game), Objects: CompiledRoomObjects.Import(rom, game),
+        var entrances = CompiledEntranceData.Import(rom, game, warps, tilesets, dungeonLayouts);
+        return (game, Entrance: entrances, LoadRules: CompiledRoomLoadRules.Import(rom, game, entrances), Warps: warps, MapEdges: CompiledMapTransitions.Import(rom, game), Tilesets: tilesets, DungeonLayouts: dungeonLayouts, WarpSurfaces: CompiledWarpSurfaces.Import(rom, game), Scripts: CompiledDungeonScripts.Import(rom, game), Objects: CompiledRoomObjects.Import(rom, game),
             Breakable: CompiledBreakableTiles.Import(rom, game), DropRules: CompiledItemDropRules.Import(rom, game), Surfaces: CompiledEnemySpawnSurfaces.Import(rom, game), Shutters: CompiledDungeonShutterRules.Import(rom, game), Rupees: game == Game.Ages ? new CompiledTreasureData(rom, game).ReadAgesRupees() : null, Walking: CompiledWalkingData.Import(rom, game), Actors: CompiledWalkingData.ImportActorMotion(rom, game));
     }).ToArray();
     Directory.CreateDirectory(destination);
@@ -31,10 +32,11 @@ try
         Console.WriteLine($"{pack.Game}: {pack.Count} physical layouts -> {path}");
     }
 
-    foreach (var (game, entrance, warps, mapEdges, tilesets, dungeonLayouts, warpSurfaces, scripts, objects, breakable, dropRules, surfaces, shutters, rupees, walking, actors) in native)
+    foreach (var (game, entrance, loadRules, warps, mapEdges, tilesets, dungeonLayouts, warpSurfaces, scripts, objects, breakable, dropRules, surfaces, shutters, rupees, walking, actors) in native)
     {
         var path = Path.Combine(destination, game.ToString().ToLowerInvariant());
         WriteAtomically(path + ".orad", entrance.Write);
+        WriteAtomically(path + ".orlr", stream => loadRules.Write(stream, game));
         WriteAtomically(path + ".orob", objects.Write);
         WriteAtomically(path + ".orwp", warps.Write);
         WriteAtomically(path + ".orws", warpSurfaces.Write);

@@ -883,6 +883,8 @@ def main():
             if reward is not None:
                 outputs.append(({"small-key": "orct", "heart-piece": "orhp", "rupees": "orrp", "saved-sprout": "orna"}[scene], reward))
             names = [name]
+            if scene == "advice":
+                names.append("ages-npc-0038-0503-4050")
             if scene == "saved-sprout":
                 # Ordinary NPC resources use logical room, text id and position.
                 x, y = reward[5:7]
