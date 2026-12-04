@@ -14,7 +14,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     Func<LayoutAddress, LogicalRoomGround?> admit, LogicalRoomGround initial, WalkingPosition start)
 {
     private sealed record Transition(ScreenEdge Direction, LogicalRoomGround Destination, WalkingPosition Start,
-        DungeonDoorVisit? Doors);
+        DungeonDoorVisit? Doors, IReadOnlyList<NpcDialogue> IncomingNpcs);
     private bool _partialEnemyCount;
     private WalkingPosition _checkpoint = start;
     private sealed record SideEntry(LogicalRoomGround Source, LogicalRoomGround Destination, SideViewStairLink Link);
@@ -110,6 +110,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     public byte CollectedRoomFlags => _progress.ChestFlags(Room.Address);
     public byte RoomFlags => RoomFlagsAt(Room.Address);
     public IReadOnlyList<NpcDialogue> Npcs => _npcVisit.Npcs;
+    /// <summary>Destination actors are visible while scrolling, but cannot yet talk or collide.</summary>
+    public IReadOnlyList<NpcDialogue> IncomingNpcs => _transition?.IncomingNpcs ?? [];
     public NativeTextbox? NpcText => _npcVisit.Text;
     public ushort? NpcTextId => _npcVisit.TextId;
     public byte NpcCues => _npcVisit.Cues;
@@ -165,8 +167,13 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterNpcs();
     }
 
-    private void EnterNpcs() => _npcVisit.Enter(Room.Address, _admitNpcs?.Invoke(Room),
-        flag => HasStoryFlag(flag) || _npcStoryFlag?.Invoke(flag) == true, _retainNpcCues?.Invoke(Room.Address) == true);
+    private bool NpcStoryFlag(byte flag) => HasStoryFlag(flag) || _npcStoryFlag?.Invoke(flag) == true;
+
+    private IReadOnlyList<NpcDialogue> PrepareNpcs(LogicalRoomGround room) =>
+        _admitNpcs?.Invoke(room).Where(npc => npc.Placement.IsPresent(room.Address, NpcStoryFlag)).ToArray() ?? [];
+
+    private void EnterNpcs(IReadOnlyList<NpcDialogue>? staged = null) =>
+        _npcVisit.Enter(Room.Address, staged ?? PrepareNpcs(Room), NpcStoryFlag, _retainNpcCues?.Invoke(Room.Address) == true);
 
     /// <summary>Enable ordinary connected dungeon floors from the ROM's map layout.</summary>
     public void EnableDungeonFloors(DungeonLayoutCatalog floors)
@@ -477,7 +484,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
 
-        var npcFlags = _npcVisit.Tick(Position);
+        var npcFlags = _transition is null ? _npcVisit.Tick(Position) : (byte)0;
         if (npcFlags != 0)
             _progress.Merge(Room.Address, npcFlags);
         if (TickRoomPresentation(aPressed, pressed, frame) || TickPushEpisode(pressed, frame))
@@ -997,7 +1004,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     {
         _transition = null;
         _enteredWarpTile = null;
-        Enter(active.Destination, active.Direction, keepVramOrigin, active.Doors);
+        Enter(active.Destination, active.Direction, keepVramOrigin, active.Doors, stagedNpcs: active.IncomingNpcs);
         CompletedCrossings++;
         _gashaGrowth.Mature(5);
         CrossScreenWithFollower(active.Direction);
@@ -1013,7 +1020,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     }
 
     private void Enter(LogicalRoomGround destination, ScreenEdge? incoming, bool keepVramOrigin = false, DungeonDoorVisit? staged = null,
-        byte? warpArrivalTile = null, bool preserveMount = false)
+        byte? warpArrivalTile = null, bool preserveMount = false, IReadOnlyList<NpcDialogue>? stagedNpcs = null)
     {
         if (!keepVramOrigin)
         {
@@ -1033,7 +1040,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         MarkDungeonMapVisit();
         MarkOverworldMapVisit();
         KeyDoorHint = null;
-        EnterNpcs();
+        EnterNpcs(stagedNpcs);
         LeaveSeedTree();
         ReleaseOwlParts();
         ReleaseGashaNuts();
@@ -1282,7 +1289,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (walking.BlocksProbe(collision[(y & 0xf0) | (x >> 4)], x, y))
             return;
 
-        _transition = new(direction, proposed, Position, stagedDoors);
+        _transition = new(direction, proposed, Position, stagedDoors, PrepareNpcs(proposed));
         _scrollTick = 0;
         if (Room.Large)
             LargeScrollFrame = DungeonScroll.AtTick(Position, 0, direction, _dungeonVramOriginY);

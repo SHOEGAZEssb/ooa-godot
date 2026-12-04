@@ -1052,6 +1052,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var (shakeX, shakeY) = _walk.ScreenShakeOffset;
         var camera = new Vector2(_camera.X + shakeX, _camera.Y + shakeY);
         var sourceOrigin = Vector2.Zero;
+        Vector2? targetOrigin = null;
         if (_walk.Scrolling is { } scroll && _walk.Destination is { } destination && _admit(destination) is { } target)
         {
             var width = current.Background.GetWidth();
@@ -1071,7 +1072,8 @@ public partial class LogicalRoomWalkPreview : Node2D
                 sourceOrigin = new(-Math.Min(0, offset.X), -Math.Min(0, offset.Y));
                 camera = new(_walk.ScrollFrame.CameraX, _walk.ScrollFrame.CameraY);
             }
-            DrawClipped(_scrollBackground ?? target.Background, sourceOrigin + offset - camera);
+            targetOrigin = sourceOrigin + offset;
+            DrawClipped(_scrollBackground ?? target.Background, targetOrigin.Value - camera);
         }
 
         DrawClipped(_changedBackground ?? current.Background, sourceOrigin - camera);
@@ -1475,27 +1477,32 @@ public partial class LogicalRoomWalkPreview : Node2D
 
         void DrawNpcs(bool behindLink)
         {
-            if (_walk.Scrolling is not null)
-                return;
-            foreach (var npc in _walk.Npcs)
+            DrawCast(_walk.Npcs, sourceOrigin, _walk.NpcAge, incoming: false);
+            if (targetOrigin is { } origin)
+                DrawCast(_walk.IncomingNpcs, origin, 0, incoming: true);
+
+            void DrawCast(IReadOnlyList<NpcDialogue> cast, Vector2 roomOrigin, int age, bool incoming)
             {
-                var placement = npc.Placement;
-                if (stageActors.Any(pose => pose.Actor.Anchor == (placement.X << 8 | placement.Y)))
-                    continue;
-                var age = _walk.NpcAge;
-                if (placement.VisibleUpdates != 0 && age >= placement.VisibleUpdates ||
-                    !_npcArt.TryGetValue(placement, out var art) ||
-                    art.Idle.At(age - 2, _walk.ArrivalCastCueAge(art.Idle.CastCue)) is not { } staged)
-                    continue;
-                var movement = Math.Max(0, age - placement.MoveAfter);
-                var point = new Vector2((npc.Position.X >> 8) + movement * placement.MoveX + staged.OffsetX,
-                    (npc.Position.Y >> 8) + movement * placement.MoveY + staged.OffsetY);
-                if ((point.Y <= (_walk.Position.Y >> 8)) != behindLink)
-                    continue;
-                var sprite = npc.MotionAge is int motion && _npcCueWalkArt.TryGetValue(placement, out var walking)
-                    ? walking.Sprites[walking.Idle.PoseAt(motion)]
-                    : art.Sprites[staged.Index];
-                DrawClipped(sprite, sourceOrigin + point - camera - sprite.GetSize() / 2);
+                var (_, linkY) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
+                foreach (var npc in cast)
+                {
+                    var placement = npc.Placement;
+                    if (!incoming && stageActors.Any(pose => pose.Actor.Anchor == (placement.X << 8 | placement.Y)))
+                        continue;
+                    if (placement.VisibleUpdates != 0 && age >= placement.VisibleUpdates ||
+                        !_npcArt.TryGetValue(placement, out var art) ||
+                        art.Idle.At(age - 2, incoming ? null : _walk.ArrivalCastCueAge(art.Idle.CastCue)) is not { } staged)
+                        continue;
+                    var movement = Math.Max(0, age - placement.MoveAfter);
+                    var point = roomOrigin + new Vector2((npc.Position.X >> 8) + movement * placement.MoveX + staged.OffsetX,
+                        (npc.Position.Y >> 8) + movement * placement.MoveY + staged.OffsetY);
+                    if ((point.Y <= sourceOrigin.Y + linkY) != behindLink)
+                        continue;
+                    var sprite = npc.MotionAge is int motion && _npcCueWalkArt.TryGetValue(placement, out var walking)
+                        ? walking.Sprites[walking.Idle.PoseAt(motion)]
+                        : art.Sprites[staged.Index];
+                    DrawClipped(sprite, point - camera - sprite.GetSize() / 2);
+                }
             }
         }
 

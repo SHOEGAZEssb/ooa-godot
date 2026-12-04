@@ -104,7 +104,7 @@ public sealed partial class LogicalRoomWalk
         var landing = DungeonScroll.AtTick(Position, DungeonScroll.DurationFor(direction), direction, _dungeonVramOriginY).Position;
         var staged = PrepareDoors(next, new RoomTileState(next.Collision), direction, landing);
         StageIncomingRailDoor(next, staged.Tiles, landing, direction);
-        _transition = new(direction, next, Position, staged);
+        _transition = new(direction, next, Position, staged, PrepareNpcs(next));
         _scrollTick = 0;
         LargeScrollFrame = DungeonScroll.AtTick(Position, 0, direction, _dungeonVramOriginY);
     }

@@ -9,11 +9,55 @@ internal static class OpeningStoryChecks
         VerifyRosaRoom();
         VerifyPushBody();
         VerifyCast();
+        VerifyScrollingCast();
         VerifyMeadowSprites();
         VerifyDialoguePlacement();
         VerifyLightning();
 
         VerifyPanoramaAudio();
+
+        void VerifyScrollingCast()
+        {
+            foreach (var (game, path, direction, x, y) in new[]
+            {
+                (Game.Ages, new byte[] { 0x49, 0x39 }, DPad.Up, 55, 12),
+                (Game.Ages, new byte[] { 0x39, 0x49 }, DPad.Down, 72, 112),
+                (Game.Seasons, new byte[] { 0x97, 0x98 }, DPad.Right, 142, 72),
+                (Game.Seasons, new byte[] { 0x98, 0x97 }, DPad.Left, 22, 53),
+            })
+            {
+                var name = game.ToString().ToLowerInvariant();
+                using var flags = Open($"{name}.orns");
+                var placements = RoomNpcSpawnCatalog.Read(flags, game);
+                var walk = Build(game, path, new((ushort)(x << 8), (ushort)(y << 8)));
+                walk.EnableNpcs(room => placements.In(room.Address, 0).Select(npc => new NpcDialogue(npc, null)));
+                if (game == Game.Ages)
+                    walk.SeedFollowerFixture("test");
+                for (var tick = 0; tick < 120 && walk.Scrolling is null; tick++)
+                    walk.Tick(direction);
+                Check(walk.Scrolling is not null, $"{game} actual edge from {path[0]:x2} to {path[1]:x2}");
+                var source = walk.Npcs.ToArray();
+                var target = walk.IncomingNpcs.ToArray();
+                var sourceHasCast = path[0] is 0x39 or 0x98;
+                Check(source.Length == (sourceHasCast ? 7 : 0) && target.Length == (sourceHasCast ? 0 : 7),
+                    $"{game} both NPC sets loaded before the camera moves");
+                var age = walk.NpcAge;
+                var initialPosition = walk.Position;
+                var follower = walk.RoomFollower;
+                for (var tick = 0; tick < 20; tick++)
+                    walk.Tick(direction);
+                Check(walk.NpcAge == age && walk.Npcs.SequenceEqual(source) && walk.IncomingNpcs.SequenceEqual(target) &&
+                      walk.NpcText is null && walk.ControlsLocked, $"{game} rendering never transfers dialogue control mid-scroll");
+                if (follower is { } original && walk.VisibleRoomFollower is { } visible)
+                    Check(unchecked((ushort)(visible.Position.Y - original.Position.Y)) ==
+                          unchecked((ushort)(walk.Position.Y - initialPosition.Y)),
+                        "Ages Impa follows the native transition drift");
+                for (var tick = 0; tick < 60 && walk.Scrolling is not null; tick++)
+                    walk.Tick(direction);
+                Check(walk.Room.Address.Index == path[1] && walk.IncomingNpcs.Count == 0 &&
+                      walk.Npcs.SequenceEqual(target), $"{game} promotes the same cast at handoff");
+            }
+        }
 
         void VerifyMeadowSprites()
         {

@@ -10,6 +10,18 @@ public sealed partial class LogicalRoomWalk
     private int _approachTick;
 
     public RoomFollowerFrame? RoomFollower => _followerFrame;
+    /// <summary>The follower drifts by the same scroll displacement as Link before the trail is handed off.</summary>
+    public RoomFollowerFrame? VisibleRoomFollower
+    {
+        get
+        {
+            if (_followerFrame is not { } follower || _transition is not { } crossing)
+                return _followerFrame;
+            var x = unchecked((ushort)(follower.Position.X + Position.X - crossing.Start.X));
+            var y = unchecked((ushort)(follower.Position.Y + Position.Y - crossing.Start.Y));
+            return follower with { Position = new(x, y) };
+        }
+    }
 
     private bool ApproachFollower(RoomArrivalCue scene, RoomFollowerCue cue)
     {
