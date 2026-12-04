@@ -234,7 +234,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             trigger = null;
         if (trigger is { } actual && held is not null)
             held = held.Where(tile => tile != actual.Placement.Tile).ToHashSet();
-        _floorBlocks = new(_tiles, Room.Terrain, setup.Rules, held, setup.OriginalFloor);
+        _floorBlocks = new(_tiles, Room.Terrain, setup.Rules, held, setup.OriginalFloor, setup.IsWater, SpawnWaterSplash);
         if (trigger is { } bound)
             _floorTrigger = new(bound, _floorBlocks, _tiles);
     }

@@ -32,7 +32,8 @@ public readonly record struct BlockPushRule(int Source, DPad Allowed, byte Floor
 
 /// <summary>A one-tile floor block with original ground push timing, independent of room scripts.</summary>
 internal sealed class PushBlock(BlockPushRule rule, RoomTileState room, RoomTerrain? terrain,
-    Func<int, (byte Tile, byte Collision)?>? originalFloor = null)
+    Func<int, (byte Tile, byte Collision)?>? originalFloor = null,
+    Func<byte, bool>? isWater = null, Action<WalkingPosition>? splash = null)
 {
     private const int HoldUpdates = 20;
     private const int SlideUpdates = 32;
@@ -94,13 +95,17 @@ internal sealed class PushBlock(BlockPushRule rule, RoomTileState room, RoomTerr
         }
 
         ++_slid;
-        var separated = ContactGeometry.Separate(AtStep(_slid), moved, ActorSeparation, ActorSeparation);
+        var actor = AtStep(_slid);
+        var separated = ContactGeometry.Separate(actor, moved, ActorSeparation, ActorSeparation);
         if (Settled)
         {
             _cell = Destination;
             // The original moving actor disappears into a pit instead of leaving a solid tile.
-            _fell = terrain?.At(_cell) == LinkTerrain.Pit;
-            if (!_fell)
+            var water = isWater?.Invoke(room.MetatileOr(_cell, originalFloor?.Invoke(_cell)?.Tile ?? 0)) == true;
+            _fell = water || terrain?.At(_cell) == LinkTerrain.Pit;
+            if (water)
+                splash?.Invoke(actor);
+            else if (!_fell)
                 room.Replace(_cell, rule.Settled, 15);
         }
         return separated;

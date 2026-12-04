@@ -5,13 +5,14 @@ public readonly record struct MovingFloorBlock(int Source, WalkingPosition Posit
 
 /// <summary>Native block metatiles and positions whose additional trigger has not been admitted.</summary>
 public sealed record FloorBlockAdmission(IReadOnlyList<BlockPushRule> Rules, IReadOnlySet<int>? HeldTiles = null,
-    FloorBlockTriggerBinding? Trigger = null, Func<int, (byte Tile, byte Collision)?>? OriginalFloor = null);
+    FloorBlockTriggerBinding? Trigger = null, Func<int, (byte Tile, byte Collision)?>? OriginalFloor = null, Func<byte, bool>? IsWater = null);
 
 /// <summary>One room visit's ordinary floor blocks. Movement and scripts can share this collection.</summary>
 internal sealed class FloorBlockSet(RoomTileState room, RoomTerrain? terrain, IReadOnlyList<BlockPushRule> rules,
-    IReadOnlySet<int>? heldTiles = null, Func<int, (byte Tile, byte Collision)?>? originalFloor = null)
+    IReadOnlySet<int>? heldTiles = null, Func<int, (byte Tile, byte Collision)?>? originalFloor = null,
+    Func<byte, bool>? isWater = null, Action<WalkingPosition>? splash = null)
 {
-    private readonly PushBlock[] _blocks = rules.Select(rule => new PushBlock(rule, room, terrain, originalFloor)).ToArray();
+    private readonly PushBlock[] _blocks = rules.Select(rule => new PushBlock(rule, room, terrain, originalFloor, isWater, splash)).ToArray();
 
     public int? LockedBlock { get; set; }
     public bool SlotFree => Moving is null;

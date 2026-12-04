@@ -20,6 +20,8 @@ public sealed partial class LogicalRoomWalk
     public int SurfacingVisualFrame => _surfaceSwim.SurfacingAge;
     public IReadOnlyList<(WalkingPosition Origin, int Frame)> SwimSplashes => _swimSplashes;
 
+    private void SpawnWaterSplash(WalkingPosition origin) => _swimSplashes.Add((origin, 0));
+
     private void AdvanceSwimSplashes()
     {
         for (var index = _swimSplashes.Count - 1; index >= 0; index--)
@@ -30,6 +32,14 @@ public sealed partial class LogicalRoomWalk
             else
                 _swimSplashes[index] = (origin, frame + 1);
         }
+    }
+
+    /// <summary>Replace one test-cell before gameplay, without changing imported assets.</summary>
+    public void SeedWaterFixture(byte tile, byte metatile, byte collision)
+    {
+        if (_frame != 0 || !Room.Large || tile >= _tiles.Collisions.Length)
+            throw new InvalidOperationException("The water fixture requires a fresh large-room session.");
+        _tiles.ReplaceTerrain(Room.Terrain, tile, metatile, collision, LinkTerrain.Water);
     }
 
     /// <summary>Enable native surface swimming movement for ordinary water.</summary>
@@ -74,7 +84,7 @@ public sealed partial class LogicalRoomWalk
             return null;
         }
         if (DiveVisualFrame == 0)
-            _swimSplashes.Add((before, 0));
+            SpawnWaterSplash(before);
         Vitality.SuppressContact(Submerged);
         SwimmingVisualFrame = old == FlipperStage.Dry ? 0 : SwimmingVisualFrame + 1;
         if (mermaid && Swimming == FlipperStage.Swimming)

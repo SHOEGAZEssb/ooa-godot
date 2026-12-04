@@ -1617,7 +1617,16 @@ public partial class LayoutView : Node2D
                             {
                                 using var blockPack = TryOpenPack($"{gameName}-floor-parts", "orba");
                                 var art = blockPack is null ? null : FloorPartArtwork.Read(blockPack, _game);
-                                play.EnableFloorBlocks(entries, roomObjects, mode, dungeonScripts, art);
+                                using var waterPack = TryOpenPack(gameName, "orhz");
+                                var objectWater = waterPack is null ? null : ObjectWaterHazards.Read(waterPack, _game);
+                                play.EnableFloorBlocks(entries, roomObjects, mode, dungeonScripts, art, objectWater);
+                                if (Option(args, "--fixture-block-water=") is { } waterFixture)
+                                {
+                                    if (_game != Game.Ages || objectWater is null ||
+                                        !byte.TryParse(waterFixture, System.Globalization.NumberStyles.HexNumber, null, out var fixtureWaterTile))
+                                        throw new ArgumentException("The diagnostic water fixture needs an Ages room and a hex tile.");
+                                    play.SeedWaterFixture(fixtureWaterTile);
+                                }
                                 using var movingMetatile = TryOpenPack($"{gameName}-repeat-statue", "orqa");
                                 if (movingMetatile is not null)
                                     play.LoadMovingMetatileArt(movingMetatile);

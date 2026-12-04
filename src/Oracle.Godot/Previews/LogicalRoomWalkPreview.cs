@@ -152,7 +152,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     }
 
     internal void EnableFloorBlocks(RoomEntryCatalog rooms, RoomObjectCatalog objects, byte mode, DungeonScriptCatalog? scripts,
-        FloorPartArtwork? artwork)
+        FloorPartArtwork? artwork, ObjectWaterHazards? waterHazards = null)
     {
         _blockArtTileset = artwork?.BlockTileset;
         if (artwork is not null)
@@ -173,7 +173,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             var heldTiles = objects.BlockGatesIn(room.Address, mode).Select(gate => (int)gate.Tile).ToHashSet();
             return new(rooms.FloorBlocksIn(visual.Layout).ToArray(), heldTiles,
                 objects.InitialFloorBlockTrigger(room.Address, visual.Layout, mode, scripts, visual.Dungeon),
-                cell => (visual.Layout.TileAt(cell & 15, cell >> 4), visual.Ground.Collision.Tiles[cell]));
+                cell => (visual.Layout.TileAt(cell & 15, cell >> 4), visual.Ground.Collision.Tiles[cell]),
+                tile => waterHazards?.IsWater(visual.CollisionIndex, tile) == true);
         });
     }
 
@@ -678,6 +679,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         var wasSpinning = _walk.Sword.SpinningTick >= 0;
         var wasSwordReady = _walk.Sword.ChargedTick >= 0;
         _walk.Tick(buttons, items, textClosed);
+        if (block is not null && _walk.MovingBlock is null && _walk.SwimSplashes.LastOrDefault() is { Frame: 0, Origin.X: not 0 } splash)
+            GD.Print($"LOGICAL_ROOM_BLOCK_SPLASH {_game} {room} x={splash.Origin.X >> 8:x2} y={splash.Origin.Y >> 8:x2} frame={_walk.Frame}");
         if (!wasSwordReady && _walk.Sword.ChargedTick >= 0)
             GD.Print($"LOGICAL_ROOM_SWORD_CHARGED {_game} {room} frame={_walk.Frame}");
         if (wasSpinning != (_walk.Sword.SpinningTick >= 0))
@@ -939,6 +942,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         }
         QueueRedraw();
     }
+
+    internal void SeedWaterFixture(byte tile) => _walk.SeedWaterFixture(tile, 0xfa, 0x10);
 
     internal void LoadRoomPuffArt(Stream source)
     {
