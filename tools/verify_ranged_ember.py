@@ -5,6 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from native_lookup import NativeLookup, PINS
+import native_sound_queue
 from verify_dungeon_treasure import load_room
 
 CASES = {
@@ -45,10 +46,13 @@ def verify(game, rom, case, rows):
             for label, value in (("wFrameCounter", tick-1), ("wKeysPressed", int(tick <= 3)),
                                  ("wGameKeysJustPressed", int(tick == 1))):
                 native.write(label, value)
+            native_sound_queue.reset(native)
             for label in ("updateSpecialObjects", "updateInteractions", "updateItems", "updateParts",
                           "loadLinkAndCompanionAnimationFrame", "updateItemsPost",
                           "checkEnemyAndPartCollisionsIfTextInactive"):
                 native.run(label)
+            flames = native_sound_queue.commands(native).count(0x72)
+            assert flames == (2 if tick == ignition else 1 if not ages and ignition is None and tick == 4 else 0), (game, facing, tick, flames)
             seed = 0xd700
             active = memory[1, seed] != 0 and memory[1, seed+1] == 0x20
             state = bytes(memory[1, seed+offset] for offset in (4, 9, 10, 11, 12, 13, 14, 15)) if active else bytes(8)

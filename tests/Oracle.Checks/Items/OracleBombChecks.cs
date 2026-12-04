@@ -49,6 +49,9 @@ internal static class OracleBombChecks
                 // The native terrain benchmark keeps Link protected to isolate the item.
                 walk.Vitality.BeginTerrainHazard(30);
                 walk.Tick(DPad.None, tick is 1 or 24 ? ItemButtons.B : ItemButtons.None);
+                byte cue = tick switch { 1 => 0x9c, 24 => 0x51, 39 or 55 => 0x52, 116 => 0x6f, _ => 0 };
+                if (cue == 0 ? walk.Audio.Effects.Count != 0 : walk.Audio.Effects.Count != 1 || walk.Audio.Effects[0] != cue)
+                    throw new InvalidDataException($"Native {game} {address} bomb cues differ at update {tick}: {string.Join(", ", walk.Audio.Effects)}.");
                 var bomb = walk.Bomb;
                 writer.Write((byte)(bomb?.Stage ?? 0));
                 writer.Write(bomb?.Held ?? false);

@@ -54,11 +54,16 @@ internal enum GameplaySound : byte
 {
     GetTreasure = 0x4c,
     SwordCharged = 0x4f,
+    Throw = 0x51,
+    ObjectLand = 0x52,
     Jump = 0x53,
     SwordSpin = 0x6b,
     OpenChest = 0x6c,
+    Explosion = 0x6f,
     MoveBlock = 0x71,
+    LightTorch = 0x72,
     SwordSlash = 0x74,
     Splash = 0x87,
+    PickUp = 0x9c,
     Land = 0xa3,
 }

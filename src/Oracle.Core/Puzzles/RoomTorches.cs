@@ -10,6 +10,8 @@ public sealed class RoomTorches
     private readonly byte[] _targets;
     private readonly HashSet<byte> _lit = [];
 
+    internal event Action? Ignited;
+
     public int LitCount => _lit.Count;
 
     private RoomTorches(RoomTileState tiles, Func<byte, byte> collisionFor, byte[] targets)
@@ -50,6 +52,7 @@ public sealed class RoomTorches
         if (Array.IndexOf(_targets, target) < 0 || !_lit.Add(target))
             return false;
         _tiles.Replace(target, Lit, _collisionFor(Lit));
+        Ignited?.Invoke();
         return true;
     }
 }

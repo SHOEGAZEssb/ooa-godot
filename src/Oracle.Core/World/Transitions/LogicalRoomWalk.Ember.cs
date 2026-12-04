@@ -33,14 +33,27 @@ public sealed partial class LogicalRoomWalk
     {
         Ember = null;
         EnterRangedSeedRoom();
+        if (_roomTorches is { } previous)
+            previous.Ignited -= OnTorchIgnited;
         _roomTorches = !Room.Outdoors && !Room.SideView ? _findTorches?.Invoke(Room, _tiles) : null;
+        if (_roomTorches is { } current)
+            current.Ignited += OnTorchIgnited;
     }
+
+    private void OnTorchIgnited() => Audio.Sound(GameplaySound.LightTorch);
 
     private void TickEmber(ItemButtons pressed)
     {
         if (Ember is { } seed)
         {
+            var wasBurning = seed.Burning;
             seed.Tick(_roomTorches);
+            if (!wasBurning && seed.Burning)
+            {
+                if (seed.Landed)
+                    Audio.Sound(GameplaySound.ObjectLand);
+                Audio.Sound(GameplaySound.LightTorch);
+            }
             if (!seed.Visible)
                 Ember = null;
             return;

@@ -11,6 +11,7 @@ public sealed class SatchelEmber
     public short Z => _flight.Z;
     public byte State { get; private set; } = 1;
     public bool Burning => State == 3;
+    internal bool Landed { get; private set; }
     internal bool Visible => State != 0;
 
     internal SatchelEmber(WalkingPosition link, int facing, EmberSeedRules rules, ActorMotion motion)
@@ -42,7 +43,10 @@ public sealed class SatchelEmber
 
         _flight.Advance();
         if (Z == 0)
+        {
+            Landed = true;
             State = 3;
+        }
         else
             Scan(torches);
     }

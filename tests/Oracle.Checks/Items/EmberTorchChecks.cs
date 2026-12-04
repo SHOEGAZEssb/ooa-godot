@@ -62,6 +62,14 @@ internal static class EmberTorchChecks
                 for (var tick = 1; tick <= updates; tick++)
                 {
                     walk.Tick(DPad.None, tick == 1 && press ? ItemButtons.B : ItemButtons.None);
+                    byte[] cues = !press ? [] : (direction, tick) switch
+                    {
+                        (0, 8) => [0x72],
+                        (2, 9) => [0x52, 0x72],
+                        _ => [],
+                    };
+                    if (!walk.Audio.Effects.SequenceEqual(cues))
+                        throw new InvalidDataException($"Native {game} {address} torch cue differs at update {tick}.");
                     var seed = walk.Ember;
                     trace.Write(seed?.State ?? 0);
                     trace.Write(seed?.Position.Y ?? 0);

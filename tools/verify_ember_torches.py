@@ -5,6 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from native_lookup import NativeLookup, PINS
+import native_sound_queue
 from native_sprite_capture import capture_sprite
 from verify_dungeon_treasure import load_room
 
@@ -37,6 +38,7 @@ def verify(game, rom, outcome, art=None, rows=False):
         trace = bytearray()
         pictures = []
         for tick in range(1, (lit_tick + 1 if outcome == "hit" else 11)):
+            native_sound_queue.reset(native)
             press = int(tick == 1 and outcome != "idle")
             for label, value in (("wFrameCounter", tick-1), ("wKeysPressed", press), ("wGameKeysJustPressed", press)):
                 native.write(label, value)
@@ -48,6 +50,9 @@ def verify(game, rom, outcome, art=None, rows=False):
             active = memory[1, seed] != 0 and memory[1, seed+1] == 0x20
             state = bytes(memory[1, seed+offset] for offset in (4, 10, 11, 12, 13, 14, 15)) if active else bytes(7)
             expected_lit = outcome == "hit" and tick >= lit_tick
+            sounds = native_sound_queue.commands(native)
+            expected_sounds = b"\x72\x72" if expected_lit else b"\x52\x72" if outcome == "miss" and tick == 9 else b""
+            assert sounds == expected_sounds, (game, tick, sounds)
             lit, seeds = native.read("wNumTorchesLit"), native.read("wNumEmberSeeds")
             assert (memory[layout], lit, seeds) == (9 if expected_lit else 8, int(expected_lit), 2 if outcome == "idle" else 1)
             trace.extend(state + bytes((memory[layout], lit, seeds)))

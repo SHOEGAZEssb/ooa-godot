@@ -17,6 +17,7 @@ public sealed class OracleBomb
     public OracleBombStage Stage { get; private set; } = OracleBombStage.Airborne;
 
     private bool _hitLink;
+    internal bool Bounced { get; private set; }
 
     internal BombBlast? Blast => Stage == OracleBombStage.Burst &&
         _rules.RadiusAt(Update - BurstUpdate) is > 0 and var radius ? new(Position, Z, radius) : null;
@@ -54,6 +55,7 @@ public sealed class OracleBomb
 
     internal bool Advance(WalkingPosition link, int facing, int walkFrame)
     {
+        Bounced = false;
         Update++;
         if (Update >= EndUpdate)
             return false;
@@ -73,6 +75,7 @@ public sealed class OracleBomb
     {
         var (z, speed, settled) = ObjectElevation.Bounce(Z, _verticalSpeed, _rules.Gravity);
         (Z, _verticalSpeed) = (z, speed);
+        Bounced = z == 0;
         if (settled)
             Stage = OracleBombStage.Ground;
     }

@@ -50,7 +50,10 @@ public sealed partial class LogicalRoomWalk
             return;
         if (RangedSeed is { } seed)
         {
+            var wasBurning = seed.Burning;
             seed.Tick(_tiles, room, _rangedCamera, _roomTorches);
+            if (!wasBurning && seed.Burning)
+                Audio.Sound(GameplaySound.LightTorch);
             if (!seed.Visible)
                 RangedSeed = null;
         }

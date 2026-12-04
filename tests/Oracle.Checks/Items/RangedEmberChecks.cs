@@ -60,6 +60,10 @@ internal static class RangedEmberChecks
                     walk.Tick(DPad.None, tick <= 3 ? ItemButtons.B : ItemButtons.None);
                     if (walk.AimingRangedSeed != (tick < spawn) || walk.EmberSeeds != (tick < spawn ? 2 : 1))
                         throw new InvalidDataException($"Native {game} {address} ranged item activation differs on tick {tick}.");
+                    var flame = (game, angle, tick) is (Game.Ages, 0, 9) or (Game.Ages, 16, 36)
+                        or (Game.Seasons, 8, 9) or (Game.Seasons, 24, 4);
+                    if (walk.Audio.Effects.Contains((byte)0x72) != flame)
+                        throw new InvalidDataException($"Native {game} {address} ranged Ember flame cue differs on tick {tick}.");
                     var seed = walk.RangedSeed;
                     trace.Write(seed?.State ?? 0);
                     trace.Write((byte)(seed?.Angle ?? 0));

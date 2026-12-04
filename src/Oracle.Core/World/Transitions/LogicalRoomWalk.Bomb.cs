@@ -48,11 +48,13 @@ public sealed partial class LogicalRoomWalk
         {
             Bomb = new(Position, Facing, rules);
             BombStock--;
+            Audio.Sound(GameplaySound.PickUp);
             started = true;
         }
         else if (Bomb is { Held: true, Update: >= OracleBomb.HoistUpdates } bomb && pressed != ItemButtons.None && direction == 0xff)
         {
             bomb.Drop(Facing);
+            Audio.Sound(GameplaySound.Throw);
             _bombRecovery = BraceletAction.ThrowFrames;
         }
         return started;
@@ -67,9 +69,16 @@ public sealed partial class LogicalRoomWalk
         if (started || Bomb is not { } bomb)
             return;
         if (!bomb.Advance(Position, Facing, BraceletWalkFrame))
-            Bomb = null;
-        else if (bomb.Stage == OracleBombStage.Burst)
         {
+            Bomb = null;
+            return;
+        }
+        if (bomb.Bounced)
+            Audio.Sound(GameplaySound.ObjectLand);
+        if (bomb.Stage == OracleBombStage.Burst)
+        {
+            if (bomb.Update == OracleBomb.BurstUpdate)
+                Audio.Sound(GameplaySound.Explosion);
             if (ActiveMinecart is null)
                 bomb.TryHitLink(Position, FeatherElevation, Vitality);
             TryBreakBombTile(bomb);

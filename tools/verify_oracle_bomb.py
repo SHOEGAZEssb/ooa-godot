@@ -5,6 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from native_lookup import NativeLookup, PINS
+import native_sound_queue
 from native_sprite_capture import capture_sprites
 from verify_dungeon_treasure import load_room
 
@@ -36,7 +37,10 @@ def verify(game, rom, art_directory):
         sequence = bytearray()
         frames = {}
         trace = bytearray()
+        sounds = {1: b"\x9c", 24: b"\x51", 39: b"\x52", 55: b"\x52",
+                  116: b"\x6f", 118: b"\x6d"}
         for tick in range(1, 152):
+            native_sound_queue.reset(native)
             keys = int(tick in (1, 24))
             for key, value in (("wFrameCounter", tick - 1), ("wKeysPressed", keys),
                                ("wKeysJustPressed", keys), ("wGameKeysJustPressed", keys)):
@@ -50,6 +54,7 @@ def verify(game, rom, art_directory):
                 native.run("updateGrabbedObjectPosition")
             for label in ("loadLinkAndCompanionAnimationFrame", "updateItemsPost", "updateChangedTileQueue"):
                 native.run(label)
+            assert native_sound_queue.commands(native) == sounds.get(tick, b""), (game, tick, native_sound_queue.commands(native))
             active = bool(memory[1, item] and memory[1, item + 1] == 3)
             stock = native.read("wNumBombs")
             assert (active, held, stock) == (tick < 151, tick < 24, 2), (game, tick)
