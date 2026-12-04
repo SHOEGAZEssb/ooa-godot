@@ -1444,6 +1444,9 @@ public partial class LayoutView : Node2D
                                 play.EnableImportedGashaSoil(roomObjects, mode,
                                     NativeChoicePrompt.Read(NativeTextbox.Read(gashaPrompt, 0), gashaCursor),
                                     NativeTextbox.Read(gashaNoStock, 9), gashaGrowth is null ? null : GashaGrowthRules.Read(gashaGrowth, _game));
+                            using var gashaNut = TryOpenPack($"{gameName}-gasha-nut", "orgn");
+                            if (gashaNut is not null)
+                                play.EnableGashaNutArtwork(GashaNutArtwork.Read(gashaNut, _game));
                             if (fixtureGashaGrowth is not null)
                                 play.SeedGashaGrowthFixture(plot, kills);
                             if (stockOfGashaSeeds != 0)

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Oracle.Core;
 
 internal static class GashaPlantingChecks
@@ -88,7 +89,11 @@ internal static class GashaPlantingChecks
             var growth = GashaGrowthRules.Read(growthBytes, game);
             var expected = game == Game.Ages ? new byte[] { 0x4e, 0x4f, 0x5e, 0x5f } : new byte[] { 0x75, 0x76, 0x85, 0x86 };
             var plot = game == Game.Ages ? 12 : 0;
-            foreach (var kills in new byte[] { 19, 20 })
+            using var nutBytes = Open("orgn", "-gasha-nut");
+            var nut = GashaNutArtwork.Read(nutBytes, game);
+            Check(Convert.ToHexString(SHA256.HashData(nut.Pixels)).ToLowerInvariant() ==
+                "155b9da40504b47369f850400c3a2cf66754185fda610b2923307cb9df0ff58c", "both ROMs' exact ripe nut sprite");
+            foreach (var (planted, kills) in new (bool, byte)[] { (true, 19), (true, 20), (true, 39), (true, 40), (false, 40) })
             {
                 var walk = new LogicalRoomWalk(walking, edges, warps, _ => null, ground, RoomTileState.CellCenter(start));
                 using var intro = Open("ordg", "-text-3900");
@@ -96,10 +101,12 @@ internal static class GashaPlantingChecks
                 using var refusal = Open("ordg", "-text-3909");
                 var counters = new byte[GashaGrowth.SpotCount];
                 counters[plot] = kills;
-                walk.RestoreGashaPlots((ushort)(1 << plot), counters);
+                walk.RestoreGashaPlots(planted ? (ushort)(1 << plot) : (ushort)0, counters);
                 walk.EnableGashaPlanting(catalog, 0, _ => new(layout, choice.CollisionIndex, properties),
                     NativeChoicePrompt.Read(NativeTextbox.Read(intro, 0), cursor), NativeTextbox.Read(refusal, 9), growth);
-                if (kills == 19)
+                if (!planted)
+                    Check(walk.ChangedTiles.Count == 0, "an unplanted plot does not grow");
+                else if (kills == 19)
                     Check(walk.ChangedTiles.Count == 1 && walk.ChangedTiles[soil] == 0xf5 && walk.Collisions[soil] == 0, "walkable sprout");
                 else
                 {
@@ -107,6 +114,11 @@ internal static class GashaPlantingChecks
                     Check(walk.ChangedTiles.Count == 4 && tiles.Select(tile => walk.ChangedTiles[tile]).SequenceEqual(expected) &&
                         tiles.All(tile => walk.Collisions[tile] == 15), "native solid tree at twenty defeats");
                 }
+                var expectNut = planted && kills >= 40;
+                Check(expectNut ? walk.GashaNuts is [{ Position: { X: 0x2000, Y: 0x2000 }, PartSlot: 0 } ripe] && ripe.Plot == plot
+                    : walk.GashaNuts.Count == 0, "native nut admission, position, and room part");
+                walk.RestoreGashaPlots(planted ? (ushort)(1 << plot) : (ushort)0, counters);
+                Check(!expectNut || walk.GashaNuts is [{ PartSlot: 0 }], "reloading the entry does not duplicate its part");
             }
 
             void Check(bool success, string detail)

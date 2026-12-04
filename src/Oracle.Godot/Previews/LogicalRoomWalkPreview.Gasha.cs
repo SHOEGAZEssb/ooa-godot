@@ -6,10 +6,29 @@ namespace Oracle.Desktop;
 public partial class LogicalRoomWalkPreview
 {
     private Texture2D[] _gashaChoices = [];
+    private Texture2D? _gashaNut;
 
     internal void EnableImportedGashaSoil(RoomObjectCatalog objects, byte mode, NativeChoicePrompt choice, NativeTextbox noSeeds, GashaGrowthRules? growth)
         => _walk.EnableGashaPlanting(objects, mode, room => _admit(room.Address) is { } visual
             ? new(visual.Layout, visual.CollisionIndex, visual.Metatiles) : null, choice, noSeeds, growth);
+
+    internal void EnableGashaNutArtwork(GashaNutArtwork artwork)
+    {
+        using var pixels = Image.CreateFromData(GashaNutArtwork.Size, GashaNutArtwork.Size, false,
+            Image.Format.Rgba8, artwork.Pixels.ToArray());
+        _gashaNut = ImageTexture.CreateFromImage(pixels);
+    }
+
+    private void DrawGashaNuts(Vector2 origin, Action<Texture2D, Vector2> draw)
+    {
+        if (_gashaNut is not { } texture || _walk.Scrolling is not null || _walk.InSideView)
+            return;
+        foreach (var nut in _walk.GashaNuts)
+        {
+            var point = new Vector2(nut.Position.X >> 8, nut.Position.Y >> 8);
+            draw(texture, origin + point - texture.GetSize() / 2);
+        }
+    }
 
     internal void SeedGashaFixture(byte stock) => _walk.Inventory.AddGashaSeeds(stock);
 

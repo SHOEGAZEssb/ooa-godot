@@ -1104,6 +1104,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawPolsVoice(sourceOrigin - camera, DrawClipped);
         DrawOwls(sourceOrigin - camera, DrawClipped);
         DrawSeedTree(sourceOrigin - camera, DrawClipped);
+        DrawGashaNuts(sourceOrigin - camera, DrawClipped);
         DrawEmber(sourceOrigin - camera, DrawClipped);
         DrawGaleSeed(sourceOrigin - camera, DrawClipped);
         DrawBoomerang(sourceOrigin - camera, DrawClipped);

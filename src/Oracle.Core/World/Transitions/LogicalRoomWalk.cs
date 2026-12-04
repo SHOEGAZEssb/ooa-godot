@@ -975,6 +975,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterNpcs();
         LeaveSeedTree();
         ReleaseOwlParts();
+        ReleaseGashaNuts();
         _loot.Reset();
         BindDoors(staged ?? PrepareDoors(destination, new RoomTileState(destination.Collision), null, Position));
         RestoreTileSequence();

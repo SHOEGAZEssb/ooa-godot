@@ -55,6 +55,8 @@ for game in ages seasons; do
   done
   python3 tools/capture_opening_story.py "$game" "$rom" "$assets"
   python3 tools/capture_named_dialogue.py "$game" "$rom" "$assets"
+  python3 tools/verify_gasha_planting.py "$game" "$rom" --art-directory "$assets"
+  python3 tools/verify_gasha_ripening.py "$game" "$rom" --art-directory "$assets"
   python3 tools/capture_scene_lightning.py "$game" "$rom" "$assets"
   python3 tools/capture_follower_trace.py "$game" "$rom" "$assets"
   python3 tools/capture_story_panorama.py "$rom" "$assets" --game "$game" --gambatte "$gambatte"

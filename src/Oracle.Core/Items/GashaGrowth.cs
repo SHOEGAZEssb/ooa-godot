@@ -8,7 +8,7 @@ internal sealed class GashaGrowth
 
     internal ushort Planted { get; private set; }
     internal bool IsPlanted(byte id) => (Planted & (1 << id)) != 0;
-    internal bool HasTree(byte id, byte requiredKills) => IsPlanted(id) && _kills[id] >= requiredKills;
+    internal bool ReachedThreshold(byte id, byte requiredKills) => IsPlanted(id) && _kills[id] >= requiredKills;
 
     internal void Plant(byte id)
     {
@@ -39,10 +39,12 @@ public sealed class GashaGrowthRules
 {
     private readonly byte[] _tree;
 
-    private GashaGrowthRules(byte kills, byte soil, byte[] tree) => (RequiredKills, EmptySoil, _tree) = (kills, soil, tree);
+    private GashaGrowthRules(byte kills, byte soil, byte[] tree, GashaNutRule? nut)
+        => (RequiredKills, EmptySoil, _tree, Nut) = (kills, soil, tree, nut);
 
     internal byte RequiredKills { get; }
     internal byte EmptySoil { get; }
+    internal GashaNutRule? Nut { get; }
 
     internal void PlaceTree(RoomTileState tiles, int soil)
     {
@@ -54,13 +56,27 @@ public sealed class GashaGrowthRules
     public static GashaGrowthRules Read(Stream source, Game game)
     {
         using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
-        if (!reader.ReadBytes(5).AsSpan().SequenceEqual("ORGG\x01"u8) || reader.ReadByte() != (byte)game)
+        var signature = reader.ReadBytes(4);
+        var version = reader.ReadByte();
+        if (!signature.AsSpan().SequenceEqual("ORGG"u8) || version is not (1 or 2) || reader.ReadByte() != (byte)game)
             throw new InvalidDataException("Invalid Gasha growth rules.");
         var threshold = reader.ReadByte();
         var soil = reader.ReadByte();
         var tree = reader.ReadBytes(8);
-        if (threshold == 0 || tree.Length != 8 || source.ReadByte() != -1)
-            throw new InvalidDataException("Incomplete Gasha room substitution.");
-        return new(threshold, soil, tree);
+        GashaNutRule? nut = version == 2 ? new GashaNutRule(reader.ReadByte(), reader.ReadSByte(), reader.ReadSByte()) : null;
+        if (threshold == 0 || tree.Length != 8 || nut is { } ripe &&
+            (ripe.RequiredKills <= threshold || Math.Abs((int)ripe.OffsetX) >= 16 || Math.Abs((int)ripe.OffsetY) >= 16) ||
+            source.ReadByte() != -1)
+            throw new InvalidDataException("Invalid Gasha growth or ripening data.");
+        return new(threshold, soil, tree, nut);
     }
+}
+
+
+internal readonly record struct GashaNutRule(byte RequiredKills, sbyte OffsetX, sbyte OffsetY);
+
+/// <summary>A ripe nut hanging at its native offset from a Gasha plot.</summary>
+public readonly record struct GashaNut(byte Plot, WalkingPosition Position)
+{
+    internal int PartSlot { get; init; }
 }

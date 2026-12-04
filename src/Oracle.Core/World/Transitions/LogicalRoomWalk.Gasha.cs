@@ -9,6 +9,8 @@ public sealed partial class LogicalRoomWalk
     private readonly GashaGrowth _gashaGrowth = new();
     private GashaGrowthRules? _gashaGrowthRules;
     private GashaSpot[] _roomGashaSpots = [];
+    private readonly List<GashaNut> _gashaNuts = [];
+    public IReadOnlyList<GashaNut> GashaNuts => _gashaNuts;
     private GashaSpot? _gashaUnderChoice;
     private NativeChoicePrompt? _gashaChoice;
     private NativeTextbox? _gashaNoSeeds;
@@ -38,6 +40,26 @@ public sealed partial class LogicalRoomWalk
         _gashaUnderChoice = null;
         _roomGashaSpots = GashaSpotsIn(Room).ToArray();
         RestorePlantedGashaSoil(_tiles);
+        ReleaseGashaNuts();
+        if (_gashaGrowthRules?.Nut is not { } nut)
+            return;
+        foreach (var spot in _roomGashaSpots)
+        {
+            if (!_gashaGrowth.ReachedThreshold(spot.Id, nut.RequiredKills))
+                continue;
+            var slot = _loot.PartSlots.Reserve();
+            if (slot < 0)
+                break;
+            _gashaNuts.Add(new(spot.Id, new(unchecked((ushort)((spot.X + nut.OffsetX) << 8)),
+                unchecked((ushort)((spot.Y + nut.OffsetY) << 8)))) { PartSlot = slot });
+        }
+    }
+
+    private void ReleaseGashaNuts()
+    {
+        foreach (var nut in _gashaNuts)
+            _loot.PartSlots.Release(nut.PartSlot);
+        _gashaNuts.Clear();
     }
 
     private IEnumerable<GashaSpot> GashaSpotsIn(LogicalRoomGround room) => !room.Outdoors || _gashaObjects is null ? [] :
@@ -53,7 +75,7 @@ public sealed partial class LogicalRoomWalk
         {
             if (!_gashaGrowth.IsPlanted(spot.Id) || !IsExposedSoil(spot, tiles, room))
                 continue;
-            if (_gashaGrowthRules is { } growth && _gashaGrowth.HasTree(spot.Id, growth.RequiredKills) &&
+            if (_gashaGrowthRules is { } growth && _gashaGrowth.ReachedThreshold(spot.Id, growth.RequiredKills) &&
                 (spot.Tile >> 4) > 0 && (spot.Tile & 15) < 9)
                 growth.PlaceTree(tiles, spot.Tile);
             else
