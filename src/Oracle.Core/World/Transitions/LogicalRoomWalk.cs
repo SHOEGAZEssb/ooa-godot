@@ -26,7 +26,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private Func<LogicalRoomGround, SideViewRewardAdmission?>? _admitSideViewReward;
     private readonly RupeeWallet _wallet = new();
     private byte? _enteredSideStair;
-    private int _sideHandoffUpdates;
+    private readonly SideViewDescent _sideDescent = new();
 
     private sealed record EdgeDeparture(LogicalRoomGround Destination, DirectRoomLanding Landing, WalkingPosition Start);
     private EdgeDeparture? _edgeDeparture;
@@ -539,7 +539,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             admission(link.Destination) is not { SideView: true, Large: true } target)
             return;
         _sideEntry = new(Room, target, link);
-        _sideHandoffUpdates = 0;
+        _sideDescent.Begin();
     }
 
     private void TickSideView(DPad buttons, bool confirm, bool directionPressed)
@@ -548,7 +548,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         if (_sideVisit is null)
         {
             PoseAngle = 0xff;
-            if (++_sideHandoffUpdates != 2)
+            if (!_sideDescent.Advance())
                 return;
             Room = entry.Destination;
             _sideVisit = new(walking, Room, entry.Link, _admitSideViewReward?.Invoke(Room), RoomFlags, _wallet);

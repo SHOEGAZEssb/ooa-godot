@@ -766,6 +766,11 @@ The ROM fixture equips L1 explicitly; this is not story equipment
 progression or a port of the torch interaction in the next room.
 
 
+The generic room walker, connected story route and isolated reward fixture
+use the same two-update descent and the same side-view visit for movement,
+native textbox blocking, and upward departure. Reentering a chamber resets the movement state without
+clearing its collected item or wallet.
+
 ### Fixed ground treasure
 
 The Piece of Heart in `$0406` and the side-view 30 Rupee reward share

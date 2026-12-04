@@ -4,7 +4,6 @@ namespace Oracle.Core;
 public sealed class StairPuzzleWalk
 {
     private const byte SolvedFlag = 0x80;
-    private const int HandoffUpdates = 2;
 
     private readonly LogicalRoomGround _room;
     private readonly RoomLayout _layout;
@@ -15,7 +14,7 @@ public sealed class StairPuzzleWalk
     private readonly BlockStairReveal _reveal;
     private readonly Func<BlockStairAdmission> _admitStair;
     private readonly byte _initialFlags;
-    private int _handoffUpdates;
+    private readonly SideViewDescent _sideDescent = new();
     private bool _onEnteredStair;
 
     public StairPuzzleWalk(LogicalRoomGround room, RoomLayout layout, GroundWalking walking, IReadOnlyList<BlockPushRule> blocks,
@@ -58,8 +57,8 @@ public sealed class StairPuzzleWalk
     public byte SourceMetatile => _reveal.SourceTile(InitialMetatile(SourceTile));
     public byte StairMetatile => MetatileAt(StairTile);
     public ReadOnlySpan<byte> Collisions => _tiles.Collisions;
-    public bool DescentRequested { get; private set; }
-    public bool InRewardRoom => _handoffUpdates == HandoffUpdates;
+    public bool DescentRequested => _sideDescent.Started;
+    public bool InRewardRoom => _sideDescent.Arrived;
     public LayoutAddress Address => InRewardRoom ? Passage.Destination : Passage.Source;
     public ushort Room => (ushort)(Address.Group << 8 | Address.Index);
     public int Facing => _ground.Facing;
@@ -76,7 +75,7 @@ public sealed class StairPuzzleWalk
     {
         if (DescentRequested)
         {
-            if (_handoffUpdates < HandoffUpdates && ++_handoffUpdates == HandoffUpdates)
+            if (_sideDescent.Advance())
             {
                 _ground.Position = Passage.Entrance.Position;
                 Camera = RoomCamera.CenterAt(Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
@@ -92,7 +91,7 @@ public sealed class StairPuzzleWalk
         if (!StairAperture.IsOver(Position, (byte)StairTile))
             _onEnteredStair = false;
         if (StairsVisible && !_onEnteredStair && StairAperture.Accepts(Position, (byte)StairTile))
-            DescentRequested = true;
+            _sideDescent.Begin();
         Camera = Camera.Follow(Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
     }
 }

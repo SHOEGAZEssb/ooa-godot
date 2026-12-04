@@ -57,12 +57,12 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private byte _previousButtons;
     private RoomTileState? _visitTiles, _scrollTiles;
     private readonly HashSet<byte> _solvedStairs = [];
-    private readonly SideRoomExit _sideExit = new();
-    private int _descent;
+    private SideViewVisit? _sideVisit;
+    private readonly SideViewDescent _sideDescent = new();
     private bool _suppressStair;
-    public bool InSideRoom { get; private set; }
+    public bool InSideRoom => _sideVisit is not null;
     public byte SideRoom => sidePassage?.Link.Destination.Index ?? 0;
-    public bool Descending => _descent != 0;
+    public bool Descending => _sideDescent.Active;
     public int ReturnedFromSideRoom { get; private set; }
     public RoomRewardSession? SideReward => sidePassage?.Reward;
     public int Rupees => SideReward?.Walk.Reward.Rupees ?? 0;
@@ -405,7 +405,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                     passage.SourceTile == stairs.Rule.Stair && stairs.Visible && !_suppressStair &&
                     StairAperture.Accepts(Position, stairs.Rule.Stair))
                 {
-                    _descent = 1;
+                    _sideDescent.Begin();
                     UpdatePathView();
                     return;
                 }
@@ -735,55 +735,46 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
     private void TickSideRoom(DPad input, bool confirm, bool directionPressed)
     {
-        var reward = sidePassage!.Reward;
         if (Descending)
         {
             Angle = 0xff;
-            if (++_descent == 3)
+            if (_sideDescent.Advance())
             {
-                _descent = 0;
-                InSideRoom = true;
-                reward.Walk.Reload();
-                SyncSideRoom();
+                _sideVisit = new(sidePassage!.Link, sidePassage.Reward);
+                SyncSideRoom(_sideVisit);
             }
             return;
         }
 
-        if (_sideExit.Active)
+        var visit = _sideVisit!;
+        var wasDeparting = visit.Departing;
+        if (visit.Tick(input, confirm, directionPressed, FrameCounter) is { } landing)
         {
-            if (_sideExit.Advance() is { } landing)
-            {
-                InSideRoom = false;
-                ReturnedFromSideRoom++;
-                Position = landing.Position;
-                _vramOriginY = 0;
-                Facing = landing.Facing;
-                Angle = 0xff;
-                Camera = RoomCamera.CenterAt(Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
-                EnteredShutter = null;
-                KeyDoors = null;
-                ResetFloor(new RoomTileState(road![Room]));
-                _suppressStair = true;
-                Respawn = Position;
-            }
-            else
-                Position = _sideExit.Position;
-            return;
+            _sideVisit = null;
+            ReturnedFromSideRoom++;
+            Position = landing.Position;
+            _vramOriginY = 0;
+            Facing = landing.Facing;
+            Angle = 0xff;
+            Camera = RoomCamera.CenterAt(Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
+            EnteredShutter = null;
+            KeyDoors = null;
+            ResetFloor(new RoomTileState(road![Room]));
+            _suppressStair = true;
+            Respawn = Position;
         }
-        var wasOpen = reward.Text.IsOpen;
-        reward.Tick(input, confirm, directionPressed, FrameCounter);
-        if (!wasOpen && !reward.Text.IsOpen)
-            _sideExit.Observe(reward.Walk.Movement, sidePassage.Link);
-        SyncSideRoom();
+        else if (wasDeparting)
+            Position = visit.Position;
+        else
+            SyncSideRoom(visit);
     }
 
-    private void SyncSideRoom()
+    private void SyncSideRoom(SideViewVisit visit)
     {
-        var chamber = sidePassage!.Reward.Walk;
-        Position = _sideExit.Active ? _sideExit.Position : chamber.Position;
-        Camera = chamber.Camera;
-        Facing = _sideExit.Active ? (byte)0 : (byte)chamber.Movement.Facing;
-        Angle = _sideExit.Active ? (byte)0 : chamber.Angle;
+        Position = visit.Position;
+        Camera = visit.Reward!.Walk.Camera;
+        Facing = (byte)visit.Facing;
+        Angle = visit.Angle;
         AdjacentWalls = 0;
     }
 

@@ -3,6 +3,20 @@ namespace Oracle.Core;
 /// <summary>One imported side-view treasure paired with its native text resource.</summary>
 public sealed record SideViewRewardAdmission(ScriptedRupeePickup Pickup, NativeTextbox Text);
 
+/// <summary>The native handoff from an accepted top-down stair to the side-view room.</summary>
+internal sealed class SideViewDescent
+{
+    private int _remaining = -1;
+    public bool Started => _remaining >= 0;
+    public bool Active => _remaining > 0;
+    public bool Arrived => _remaining == 0;
+
+    public void Begin() => _remaining = 2;
+
+    /// <summary>Publish arrival once, on the second update after stair contact.</summary>
+    public bool Advance() => Active && --_remaining == 0;
+}
+
 /// <summary>Advance side-view movement, optional reward and the ordinary upward departure.</summary>
 internal sealed class SideViewVisit
 {
@@ -23,9 +37,18 @@ internal sealed class SideViewVisit
             stair.Entrance.Position, stair.Entrance.Facing);
     }
 
+    public SideViewVisit(SideViewStairLink stair, RoomRewardSession reward)
+    {
+        _stair = stair;
+        Reward = reward;
+        reward.Walk.Reload();
+        Movement = reward.Walk.Movement;
+    }
+
     public RoomRewardSession? Reward { get; }
     public SideViewWalking Movement { get; }
     public bool Departing => _exit.Active;
+    public int DepartureUpdates => _exit.Updates;
     public WalkingPosition Position => Departing ? _exit.Position : Movement.Position;
     public int Facing => Departing ? (int)ScreenEdge.Up : Movement.Facing;
     public byte Angle => Departing ? (byte)0 : Reward?.Walk.Angle ?? Movement.Angle;
