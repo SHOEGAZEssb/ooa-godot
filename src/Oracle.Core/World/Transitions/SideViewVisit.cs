@@ -21,21 +21,26 @@ internal sealed class SideViewDescent
 internal sealed class SideViewVisit
 {
     private readonly SideRoomExit _exit = new();
-    private readonly SideViewStairLink _stair;
+    private readonly SideViewStairLink? _stair;
+    private readonly SideViewWalking? _ordinaryMovement;
 
     public SideViewVisit(GroundWalking walking, LogicalRoomGround ground, SideViewStairLink stair,
         SideViewRewardAdmission? admission, byte roomFlags, RupeeWallet wallet, WalkingPosition? source = null)
+        : this(walking, ground,
+            source is { } departure ? stair.Entrance.LandAt(departure) : stair.Entrance.Position,
+            stair.Entrance.Facing, admission, roomFlags, wallet, stair) { }
+
+    internal SideViewVisit(GroundWalking walking, LogicalRoomGround ground, WalkingPosition position, int facing,
+        SideViewRewardAdmission? admission, byte roomFlags, RupeeWallet wallet, SideViewStairLink? stair = null)
     {
         _stair = stair;
-        var position = source is { } departure ? stair.Entrance.LandAt(departure) : stair.Entrance.Position;
         if (admission is { } reward)
         {
             var pickup = new GroundRupeeReward(reward.Pickup.Position, reward.Pickup.Treasure.Amount, roomFlags, wallet);
-            Reward = new(new(walking, ground.Collision, ground.Terrain, position, stair.Entrance.Facing, pickup),
-                reward.Text);
+            Reward = new(new(walking, ground.Collision, ground.Terrain, position, facing, pickup), reward.Text);
         }
-        Movement = Reward?.Walk.Movement ?? new(walking, ground.Collision, ground.Terrain,
-            position, stair.Entrance.Facing);
+        else
+            _ordinaryMovement = new(walking, ground.Collision, ground.Terrain, position, facing);
     }
 
     // The isolated native stair replay supplies its pre-existing fixture session.
@@ -44,11 +49,10 @@ internal sealed class SideViewVisit
         _stair = stair;
         Reward = reward;
         reward.Walk.Reload();
-        Movement = reward.Walk.Movement;
     }
 
     public RoomRewardSession? Reward { get; }
-    public SideViewWalking Movement { get; }
+    public SideViewWalking Movement => Reward?.Walk.Movement ?? _ordinaryMovement!;
     public bool Departing => _exit.Active;
     public int DepartureUpdates => _exit.Updates;
     public WalkingPosition Position => Departing ? _exit.Position : Movement.Position;
@@ -68,7 +72,8 @@ internal sealed class SideViewVisit
         }
         else
             Movement.Tick(input, vitality);
-        _exit.Observe(Movement, _stair, vitality?.Knockback > 0);
+        if (_stair is { } stair)
+            _exit.Observe(Movement, stair, vitality?.Knockback > 0);
         return null;
     }
 }

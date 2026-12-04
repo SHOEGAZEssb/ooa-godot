@@ -70,6 +70,84 @@ internal static class MakuRupeeChecks
             dialogue.Tick(aOrBPressed: gate);
         }
         Require(!dialogue.IsOpen, "The last Rupee page did not close.");
+        VerifySharedStart(directory, walking, capture, dialogue);
+
+        Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
+    }
+
+    private static void VerifySharedStart(string directory, GroundWalking walking, RupeeRewardCapture native, NativeTextbox text)
+    {
+        var address = new LayoutAddress(6, 5);
+        using var tilesetPack = Open("ages.orat");
+        var selection = RoomTilesetCatalog.Read(tilesetPack, Game.Ages).AgesRoom(address.Group, address.Index);
+        using var layoutPack = Open("ages.orly");
+        var layout = LayoutPack.Read(layoutPack, Game.Ages).Get(selection.Layout);
+        using var props = Open($"ages-metatiles-{MetatileProperties.Key(selection)}.ormt");
+        var (collision, terrain) = MetatileProperties.Read(props, Game.Ages, selection).Compose(layout, true);
+        using var mapPack = Open("ages.orst");
+        using var warpPack = Open("ages.orwp");
+        var room = new LogicalRoomGround(address, selection.Tileset, collision, terrain) { DungeonIndex = selection.DungeonIndex };
+        using var objectPack = Open("ages.orob");
+        using var scriptPack = Open("ages.orsc");
+        using var treasurePack = Open("ages.orur");
+        var objects = RoomObjectCatalog.Read(objectPack, Game.Ages);
+        var scripts = DungeonScriptCatalog.Read(scriptPack, Game.Ages);
+        var treasures = RupeeTreasureCatalog.Read(treasurePack);
+        var pickup = scripts.RupeePickup(objects.Select(address.Group, address.Index), room.DungeonIndex, treasures)
+            ?? throw new InvalidDataException("Missing the native side room reward.");
+        var start = new WalkingPosition(0x6800, 0x4900);
+        var edges = OverworldEdges.Read(mapPack, Game.Ages);
+        var warps = WarpCatalog.Read(warpPack, Game.Ages);
+        var walk = Start(start, facing: 1, flags: 0x10);
+        var session = walk.SideViewReward ?? throw new InvalidDataException("The shared side room did not admit its reward.");
+        var reward = session.Walk.Reward;
+        var index = 0;
+        foreach (var sample in native.Trace)
+        {
+            walk.Tick((DPad)sample.Keys);
+            var bcd = (byte)(((walk.Rupees / 10) << 4) | (walk.Rupees % 10));
+            var actual = new RupeeRewardSample(sample.Keys, walk.Position, reward.ProducerActive,
+                reward.TreasureState, bcd, walk.RoomFlags, reward.TextRequested);
+            Require(actual == sample, $"Shared Rupee pickup update {++index}: got {actual}, expected {sample}.");
+        }
+        for (var tick = session.TextTicks; tick < 224; tick++)
+        {
+            Require(text.IsOpen && text.AwaitsInput == (tick is 127 or 222),
+                $"Shared Rupee dialogue gate differs at update {tick}.");
+            walk.Tick(DPad.None, text.AwaitsInput ? ItemButtons.A : ItemButtons.None);
+        }
+        Require(!text.IsOpen && session.TextTicks == 224 && walk.Rupees == 30, "Shared Rupee dialogue did not close on time.");
+        Require(walk.ReloadDirectSideViewReward() && walk.Position == start, "The direct side room did not reload to its starting point.");
+        for (var tick = 0; tick < 25; tick++)
+        {
+            walk.Tick(DPad.Right);
+            Require(!reward.TreasureVisible && !reward.TextRequested && walk.Rupees == 30 &&
+                walk.RoomFlags == 0x30, "Shared-room reload duplicated the reward or reset its state.");
+        }
+
+        var ladder = Start(new(0x2800, 0x0800), facing: 2, flags: 0);
+        var steps = StairRewardRouteInput.Frames;
+        for (var tick = 0; tick < 245; tick++)
+            ladder.Tick(steps[tick]);
+        Require(ladder.Position == new WalkingPosition(0x7c00, 0x4900) &&
+            ladder.SideViewReward?.Text.IsOpen == true && ladder.Rupees == 30 && ladder.RoomFlags == 0x20,
+            "The shared direct ladder approach did not reach the native reward without the fixture flag.");
+        for (var tick = 0; tick < 224; tick++)
+            ladder.Tick(DPad.None, text.AwaitsInput ? ItemButtons.A : ItemButtons.None);
+        for (var tick = 469; tick < 716; tick++)
+            ladder.Tick(steps[tick]);
+        Require(ladder.Room.Address == address && ladder.Position == new WalkingPosition(0x2800, 0x0600) &&
+            ladder.Rupees == 30, "The standalone ladder return differed or started an unprovided stair departure.");
+
+        LogicalRoomWalk Start(WalkingPosition position, int facing, byte flags)
+        {
+            var visit = new LogicalRoomWalk(walking, edges, warps, _ => null, room, position);
+            visit.EnableGroundEffects(initialFacing: facing);
+            visit.SeedRoomFlags(flags);
+            visit.EnableSideViewRewards(_ => new(pickup, text));
+            visit.StartSideViewRoom();
+            return visit;
+        }
 
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
     }

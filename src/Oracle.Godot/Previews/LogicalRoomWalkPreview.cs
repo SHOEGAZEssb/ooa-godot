@@ -96,6 +96,23 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     internal byte RoomFlagsAt(LayoutAddress address) => _walk.RoomFlagsAt(address);
 
+    private static readonly StringName ReloadSideReward = "logical_reload_side_reward";
+    private bool _directSideReward;
+    private bool _directSideLadders;
+
+    internal void StartSideViewRoom(byte initialFlags, bool ladders)
+    {
+        (_directSideReward, _directSideLadders) = (true, ladders);
+        if (!InputMap.HasAction(ReloadSideReward))
+        {
+            InputMap.AddAction(ReloadSideReward);
+            InputMap.ActionAddEvent(ReloadSideReward, new InputEventKey { PhysicalKeycode = Key.R });
+        }
+        _walk.SeedRoomFlags(initialFlags);
+        _walk.StartSideViewRoom();
+        GD.Print($"LOGICAL_ROOM_SIDE_START {_game} {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
+    }
+
     internal void EnableDungeonFloors(DungeonLayoutCatalog floors) => _walk.EnableDungeonFloors(floors);
 
     internal void EnableDungeonDoors(RoomEntryCatalog rooms, DungeonShutterRules? enemyDoors = null,
@@ -443,6 +460,18 @@ public partial class LogicalRoomWalkPreview : Node2D
         foreach (var (action, mask) in Directions)
             if (Input.IsActionPressed(action))
                 buttons |= mask;
+        if (_directSideReward)
+        {
+            if (!_directSideLadders)
+                buttons &= DPad.Left | DPad.Right;
+            if (Input.IsActionJustPressed(ReloadSideReward) && _walk.ReloadDirectSideViewReward())
+            {
+                _pose.Reset(_walk.Facing);
+                if (_admit(_walk.Room.Address) is { } reloaded)
+                    _camera = RoomCamera.CenterAt(_walk.Position, reloaded.Background.GetWidth(), reloaded.Background.GetHeight());
+                GD.Print($"LOGICAL_ROOM_SIDE_REWARD_RELOADED {_walk.Room.Address} wallet={_walk.Rupees} flags={_walk.RoomFlags:x2}");
+            }
+        }
         var room = _walk.Room.Address;
         var position = _walk.Position;
         var health = _walk.Vitality.Health;
@@ -886,6 +915,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _swordShortcutOnA ? $"Arrow keys / D-pad • Z: sword • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
             : _walk.SideViewReward?.Text.IsOpen == true ? $"Z / X: continue • Rupees: {_walk.Rupees}"
+            : _directSideReward ? $"Arrows: move • R: reload • Rupees: {_walk.Rupees}"
             : _walk.InSideView && _walk.SideViewReward is null ? $"Arrow keys / D-pad • Side-view • health {_walk.Vitality.Health}/12"
             : _walk.InSideView ? $"Arrow keys / D-pad • Side-view ladders • Rupees: {_walk.Rupees}"
             : _walk.Enemies?.Tektites is { Count: > 0 } hoppers && hoppers.Any(actor => actor.Visible)

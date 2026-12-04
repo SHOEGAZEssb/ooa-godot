@@ -154,7 +154,16 @@ public partial class LayoutView : Node2D
 
             var checkRupee = args.Contains("--check-maku-rupee");
             var checkLadderStart = args.Contains("--maku-reward-ladders");
-            if (checkRupee || args.Contains("--maku-rupee") || checkLadderStart)
+            var directSideReward = args.Contains("--maku-rupee") || checkLadderStart;
+            if (directSideReward)
+            {
+                if (_game != Game.Ages || checkRupee || args.Any(arg =>
+                    arg.StartsWith("--entry=", StringComparison.Ordinal) || arg.StartsWith("--room=", StringComparison.Ordinal) ||
+                    arg.StartsWith("--logical-room=", StringComparison.Ordinal) || arg.StartsWith("--spawn-tile=", StringComparison.Ordinal)))
+                    throw new ArgumentException("The side reward preview starts in Ages Maku Road without another room or replay.");
+                args = [.. args, "--logical-room=0605", "--play-room", "--room-actors"];
+            }
+            if (checkRupee)
             {
                 if (_game != Game.Ages)
                     throw new ArgumentException("The Maku Road reward fixture is available in Ages only.");
@@ -170,12 +179,10 @@ public partial class LayoutView : Node2D
                 using var terrain = OpenPack($"ages-terrain-{rewardRoom.Variant}", "ortr");
                 var walk = new SideRoomRewardWalk(GroundWalking.Read(walking, _game),
                     RoomCollision.Read(collision, _game, rewardRoom), RoomTerrain.Read(terrain, _game, rewardRoom),
-                    checkLadderStart ? new(0x2800, 0x0800) : new(0x6800, 0x4900),
-                    checkLadderStart ? 2 : 1, new GroundRupeeReward(pickup.Position, pickup.Treasure.Amount,
-                        checkLadderStart ? (byte)0 : (byte)0x10));
+                    new(0x6800, 0x4900), 1, new GroundRupeeReward(pickup.Position, pickup.Treasure.Amount, 0x10));
                 var probe = new MakuRupeeProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), capture,
-                    NativeTextbox.Read(textBytes, pickup.Treasure.Text), LoadBackground(gameName, rewardRoom), checkRupee, checkLadderStart);
+                    NativeTextbox.Read(textBytes, pickup.Treasure.Text), LoadBackground(gameName, rewardRoom), check: true, fromStair: false);
                 AddChild(probe);
                 return;
             }
@@ -914,7 +921,7 @@ public partial class LayoutView : Node2D
                         var assets = new LogicalRoomAssets(_game, pack, tilesets,
                             (name, extension) => TryOpenPack($"{gameName}-{name}", extension),
                             ParseSeason(Option(args, "--season=")), args.Contains("--layout-swap"), _logicalAddress.Value);
-                        var initial = assets.Admit(_logicalAddress.Value)
+                        var initial = (directSideReward ? assets.AdmitSideView(_logicalAddress.Value) : assets.Admit(_logicalAddress.Value))
                             ?? throw new InvalidOperationException("The selected room is unsupported or lacks its native atlas and property packs.");
                         var warpCatalog = WarpCatalog.Read(warps, _game);
                         using var warpTiles = TryOpenPack(gameName, "orws");
@@ -949,7 +956,8 @@ public partial class LayoutView : Node2D
                             roomSeed, fixtureLanding, fixtureStart: openingCheck is not null ? (openingCheck.InitialPosition, openingCheck.InitialFacing) :
                                 ordinaryTemplePreview ? (new WalkingPosition(0x9680, 0x3880), 1) :
                                 sharedStairFixture ? (pitStart ? new WalkingPosition(0x9880, 0x8280) : new WalkingPosition(0x9600, 0x2800), 1) :
-                                sharedBracelet ? (new WalkingPosition(0x7800, 0x4200), 0) : null);
+                                sharedBracelet ? (new WalkingPosition(0x7800, 0x4200), 0) :
+                                directSideReward ? (checkLadderStart ? new WalkingPosition(0x2800, 0x0800) : new WalkingPosition(0x6800, 0x4900), checkLadderStart ? 2 : 1) : null);
                         assets.BindRoomFlags(play.RoomFlagsAt);
                         if (fixtureBracelet)
                         {
@@ -1122,6 +1130,8 @@ public partial class LayoutView : Node2D
                                     play.EnableGrassDebris(GrassDebrisArtwork.Read(seasonalDebris, _game, debrisSeason), seasonal: true);
                             }
                         }
+                        if (directSideReward)
+                            play.StartSideViewRoom(checkLadderStart ? (byte)0 : (byte)0x10, checkLadderStart);
                         if (args.Contains("--replay-room-arrow"))
                             play.PauseOnFirstArrow();
                         if (args.Contains("--replay-tektite-leap"))

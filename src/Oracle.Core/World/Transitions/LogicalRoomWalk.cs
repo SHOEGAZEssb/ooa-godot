@@ -394,7 +394,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var aHeld = (items & ItemButtons.A) != 0;
         var aPressed = aHeld && !_aHeld;
         _aHeld = aHeld;
-        if (_sideEntry is not null)
+        if (_sideEntry is not null || _sideVisit is not null)
         {
             var sideSwordHeld = directSword ?? Inventory.IsHeld(InventoryItem.Sword, items);
             var sideSwordAvailable = directSword is not null || _swordArtwork is not null && Inventory.Level(InventoryItem.Sword) == 1;
@@ -667,6 +667,26 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         }
     }
 
+    /// <summary>Start directly in a side-view room without fabricating a top-down stair transition.</summary>
+    public void StartSideViewRoom()
+    {
+        if (_frame != 0 || !Room.SideView || _sideEntry is not null || _sideVisit is not null)
+            throw new InvalidOperationException("The selected starting room cannot host a direct side-view visit.");
+        _sideVisit = new(walking, Room, Position, Facing, _admitSideViewReward?.Invoke(Room), RoomFlags, _wallet);
+    }
+
+    public bool ReloadDirectSideViewReward()
+    {
+        if (_sideEntry is not null || _sideVisit?.Reward is not { Text.IsOpen: false } reward)
+            return false;
+        reward.Walk.Reload();
+        Position = _sideVisit.Position;
+        Facing = _sideVisit.Facing;
+        PoseAngle = _sideVisit.Angle;
+        RememberFloorEntrance();
+        return true;
+    }
+
     private void TryStartSideViewStair()
     {
         if (Pit?.ControlsLocked == true || Vitality.Knockback != 0 || _admitSideView is not { } admission ||
@@ -695,9 +715,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
 
     private void TickSideView(DPad buttons, bool confirm, bool directionPressed, bool swordHeld, bool swordAvailable)
     {
-        var entry = _sideEntry!;
         if (_sideVisit is null)
         {
+            var entry = _sideEntry ?? throw new InvalidOperationException("No side-view entrance is active.");
             Sword.Tick(swordHeld, available: false);
             PoseAngle = 0xff;
             if (!_sideDescent.Advance())
@@ -732,6 +752,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             }
             if (_sideVisit.Tick(Sword.Active ? DPad.None : buttons, confirm, directionPressed, _frame, Vitality) is { } landing)
             {
+                var entry = _sideEntry ?? throw new InvalidOperationException("No side-view return is active.");
                 _sideEntry = null;
                 _sideVisit = null;
                 Position = landing.LandAt(Position);

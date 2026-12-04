@@ -512,10 +512,11 @@ or the dedicated ladder sprite animations.
 
 ### Collect the original Maku Road Rupee reward
 
-The standalone Ages development fixture loads the source reward room
-`$0405`. It reproduces its scripted pickup on the starting floor without
-adding a doorway to the present Maku Road or claiming general side-view
-movement. After generating the room and Ages Link data above:
+The standalone Ages development fixture starts in logical side-view room
+`$0605` (physical layout `$0405`) through the shared room engine, without
+a top-down stair transition. Use `--maku-rupee` to start near the reward,
+or `--maku-reward-ladders` to start at the ladder and climb to it. The
+original `--check-maku-rupee` remains a reference diagnostic.
 
 ```sh
 python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
