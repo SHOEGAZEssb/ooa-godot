@@ -609,9 +609,12 @@ public partial class LogicalRoomWalkPreview : Node2D
                 _replaySideSword && _walk.Frame + 1 == SideContactReplay.SwordTick ? ItemButtons.B : ItemButtons.None);
         TickTorchRevealFixture();
         var previousShopStage = _walk.Shop?.Stage;
+        var previousSeedStock = _walk.EmberSeeds;
+        var hangingSeeds = _walk.TreeSeeds.Count(seed => seed.Phase == TreeSeedPhase.Hanging);
         textClosed |= TickShopChoice(ref buttons, ref items);
         _walk.Tick(buttons, items, textClosed);
         ObserveShop(previousShopStage);
+        ObserveSeedTree(previousSeedStock, hangingSeeds);
         ObserveOctorokStones();
         ObserveWoodenShield();
         AdmitEncounterText();
@@ -979,6 +982,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawTektites(aboveLink: false);
         DrawMoldorms();
         DrawGroundOctoroks(sourceOrigin - camera, DrawClipped);
+        DrawSeedTree(sourceOrigin - camera, DrawClipped);
         DrawEmber(sourceOrigin - camera, DrawClipped);
         DrawBoomerang(sourceOrigin - camera, DrawClipped);
         DrawParkedMinecarts(sourceOrigin - camera, DrawClipped);
@@ -1080,7 +1084,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
         var activeDarknut = _walk.Enemies?.Darknuts.FirstOrDefault(enemy => !enemy.Removed);
         var activeSwordMoblin = _walk.Enemies?.SwordMoblins.FirstOrDefault(enemy => enemy.Visible);
-        var label = ShopControls() ?? (_walk.DungeonTitleBox is not null || _walk.KeyDoorHint is not null || _walk.SwitchText is not null || _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
+        var label = ShopControls() ?? SeedTreeControls() ?? (_walk.DungeonTitleBox is not null || _walk.KeyDoorHint is not null || _walk.SwitchText is not null || _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
             : _walk.Npcs.Count > 0 ? "Arrow keys / D-pad • Z: talk"
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}"

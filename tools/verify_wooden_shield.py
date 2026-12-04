@@ -87,6 +87,42 @@ def verify(game, rom, art_directory):
         print(f"{game} ${room:04x}: front deflection, rear hit, release and swimming match original.")
 
 
+def verify_walkable(game, rom):
+    room, start_tile, seed, block_frame = ((0x0064, 0x56, 0x5070, 168) if game == "ages"
+        else (0x00d4, 0x12, 0x7007, 59))
+    with NativeLookup(game, rom, PINS[game]) as native:
+        load_room(native, game, room)
+        read, write, memory = native.read, native.write, native.memory
+        rng = native.labels["hRng1"][1]
+        memory[rng:rng + 2] = list(seed.to_bytes(2, "little"))
+        for label, value in (("wDisabledObjects", 0), ("wInventoryB", 1), ("wShieldLevel", 1)):
+            write(label, value)
+        px, py = (start_tile & 15) * 16 + 8, (start_tile >> 4) * 16 + 8
+        assert memory[native.labels["wRoomCollisions"][1] + start_tile] == 0
+        for offset, value in ((0, 1), (4, 1), (8, 2), (11, py), (13, px), (0x1a, 0xc1),
+                              (0x24, 0xc0), (0x26, 6), (0x27, 6), (0x29, 1)):
+            memory[1, 0xd000 + offset] = value
+        native.run("animateLinkStanding")
+        for tick in range(1, block_frame + 1):
+            if game == "ages":
+                keys = 0x80 if tick <= 16 else 0x10 if tick <= 20 else 0x20 if tick == 21 else 2
+            else:
+                keys = 0x10 if tick <= 8 else 2
+            write("wFrameCounter", tick)
+            write("wKeysPressed", keys)
+            for label in ("updateSpecialObjects", "updateItems", "setEnemyTargetToLinkPosition", "updateEnemies",
+                          "updateInteractions", "updateParts", "loadLinkAndCompanionAnimationFrame", "updateItemsPost",
+                          "checkEnemyAndPartCollisionsIfTextInactive"):
+                native.run(label)
+            assert read("wLinkHealth") == 12
+            assert (memory[1, 0xd0ea] == 0x81) == (tick == block_frame)
+        position = (memory[1, 0xd00d], memory[1, 0xd00b])
+        assert position == ((107, 104) if game == "ages" else (48, 24))
+        native.run("updateParts")
+        assert (memory[1, 0xd0c4], memory[1, 0xd0c6], memory[1, 0xd0c9]) == (3, 32, 24 if game == "ages" else 8)
+        print(f"{game} ${room:04x}: walked to {position} and blocked a stone without taking damage.")
+
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
@@ -95,3 +131,4 @@ if __name__ == "__main__":
     parser.add_argument("--art-directory", type=Path)
     args = parser.parse_args()
     verify(args.game, args.rom, args.art_directory)
+    verify_walkable(args.game, args.rom)

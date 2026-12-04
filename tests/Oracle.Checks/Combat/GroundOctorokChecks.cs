@@ -37,6 +37,7 @@ internal static class GroundOctorokChecks
             if (verifyShield)
             {
                 VerifyShield();
+                VerifyWalkableShield();
                 return;
             }
 
@@ -144,6 +145,32 @@ internal static class GroundOctorokChecks
                             link.Invulnerability == 34 && !stone.Active, "a missed block didn't match native contact");
                     }
                 }
+            }
+
+            void VerifyWalkableShield()
+            {
+                var spawn = RoomTileState.CellCenter(game == Game.Ages ? 0x56 : 0x12);
+                var play = new LogicalRoomWalk(walking, edges, warps, _ => null, ground, spawn);
+                var seed = new OracleRandom(game == Game.Ages ? (ushort)0x5070 : (ushort)0x7007);
+                play.EnableGroundEffects(initialFacing: 2);
+                play.EnableEnemiesWithArrival((_, _, _) => Admit(seed), default);
+                play.Inventory.Grant(InventoryItem.Shield, 1);
+                var blockUpdate = game == Game.Ages ? 169 : 60;
+                for (var tick = 1; tick <= blockUpdate; tick++)
+                {
+                    var direction = game == Game.Ages
+                        ? tick <= 16 ? DPad.Down : tick <= 20 ? DPad.Right : tick == 21 ? DPad.Left : DPad.None
+                        : tick <= 8 ? DPad.Right : DPad.None;
+                    play.Tick(direction, direction == DPad.None ? ItemButtons.B : ItemButtons.None);
+                    Check(play.Vitality.Health == 12, $"took damage before a walkable block on update {tick}");
+                    var blocked = play.Enemies?.OctorokStones.SingleOrDefault(stone => stone.ShieldDeflected);
+                    Check((blocked is not null) == (tick == blockUpdate), $"unexpected walkable shield block on update {tick}");
+                    if (blocked is not null)
+                        Check(blocked.Angle == (game == Game.Ages ? 24 : 8) && blocked.BounceRemaining == 32,
+                            "walkable shield rebound differs");
+                }
+                var expected = game == Game.Ages ? new WalkingPosition(0x6b00, 0x6800) : new WalkingPosition(0x3000, 0x1800);
+                Check(play.Position == expected, $"natural approach reached {play.Position}, expected {expected}");
             }
 
             void Check(bool success, string failure)

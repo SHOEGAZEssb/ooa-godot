@@ -1385,10 +1385,36 @@ not other shield tiers or all enemy attacks.
 python3 tools/verify_wooden_shield.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
 python3 tools/verify_wooden_shield.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --wooden-shield
-godot --path src/Oracle.Godot -- --game=ages --logical-room=0064 --play-room --room-actors --fixture-wooden-shield=6d6e --fixture-actor-seed=5070
-godot --path src/Oracle.Godot -- --game=seasons --logical-room=00d4 --play-room --room-actors --fixture-wooden-shield=653e --fixture-actor-seed=5070
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0064 --play-room --room-actors --fixture-wooden-shield --spawn-tile=56 --fixture-actor-seed=5070
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=00d4 --play-room --room-actors --fixture-wooden-shield --spawn-tile=12 --fixture-actor-seed=7007
 ```
 
-The preview equips the shield on B. Hold X while the original room actors
-fire; the fixture sets Link's starting position and facing, not the enemy
-or projectile positions.
+The preview equips the shield on B. In Ages walk down, then a few steps
+right and face left. In Seasons walk eight pixels right. Hold X as the
+original room actors fire. Both starts use ordinary walkable tiles.
+
+### Ember Seed tree resupply
+
+Cut an ordinary Ember tree with a sword and carry a Seed Satchel to knock
+the three fruits down. They hop toward Link and add six seeds each, up to
+the satchel's native capacity. Both games use the same fruit, reward, and
+regrowth code, with their own imported tree placements and season data.
+A depleted tree regrows when Link returns after visiting eight distinct
+eligible rooms. In Seasons the verified Ember tree blooms in winter.
+The check covers repeat harvest in Ages `0078` and winter Seasons `00f8`,
+not the first-time tutorial text or the other seed types.
+
+```sh
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0078
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --season 3 00f8
+python3 tools/verify_ember_tree.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_ember_tree.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --ember-tree
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0078 --play-room --room-actors --fixture-sword --fixture-seed-tree=5058
+godot --path src/Oracle.Godot -- --game=seasons --season=winter --logical-room=00f8 --play-room --room-actors --fixture-sword --fixture-seed-tree=5038
+```
+
+With the fixture, walk north to the tree, then press X to swing. Link starts
+with three Ember Seeds and
+both the sword and satchel. The three seeds in the tree are not fixture
+objects: their positions come from the original rooms.

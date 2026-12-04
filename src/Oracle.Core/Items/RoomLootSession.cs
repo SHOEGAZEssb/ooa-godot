@@ -9,6 +9,7 @@ internal sealed class RoomLootSession
     private int _allowedKinds;
 
     internal IEnumerable<GroundItemDrop> Active => _parts.Active;
+    internal RoomPartSlots PartSlots => _parts.PartSlots;
     internal bool Enabled => _allowedKinds != 0;
     internal bool HasRules => _rules is not null;
     internal void BindParts(RoomEnemyActors? enemies) => enemies?.BindPartSlots(_parts.PartSlots);

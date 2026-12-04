@@ -875,14 +875,19 @@ public partial class LayoutView : Node2D
                     throw new ArgumentException("Use --fixture-heart-pieces=N with --play-room, where N is 0 through 3.");
                 fixtureHeartPieces = count;
             }
-            (WalkingPosition Position, int Facing)? shieldFixture = null;
-            if (Option(args, "--fixture-wooden-shield=") is { } shieldStart)
+            var shieldFixture = args.Contains("--fixture-wooden-shield");
+            if (Option(args, "--fixture-wooden-shield=") is not null ||
+                shieldFixture && (!walkLogical || !actors || Option(args, "--spawn-tile=") is null))
+                throw new ArgumentException("Use --fixture-wooden-shield with --play-room, --room-actors, and a walkable --spawn-tile.");
+            (WalkingPosition Position, int Facing)? seedTreeFixture = null;
+            if (Option(args, "--fixture-seed-tree=") is { } seedTreeStart)
             {
-                if (!walkLogical || !actors || Option(args, "--spawn-tile=") is not null || shieldStart.Length != 4 ||
-                    !ushort.TryParse(shieldStart, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var point) ||
+                if (!walkLogical || !actors || !args.Contains("--fixture-sword") || shieldFixture ||
+                    Option(args, "--spawn-tile=") is not null || seedTreeStart.Length != 4 ||
+                    !ushort.TryParse(seedTreeStart, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var point) ||
                     point >> 8 >= RoomBackground.Width || (point & 255) >= RoomBackground.Height)
-                    throw new ArgumentException("Use --fixture-wooden-shield=XXYY (hex) with --play-room and --room-actors, without --spawn-tile.");
-                shieldFixture = (new((ushort)(point & 0xff00), (ushort)(point << 8)), 3);
+                    throw new ArgumentException("Use --fixture-seed-tree=XXYY (hex) with --play-room, --room-actors, and --fixture-sword, without a spawn tile.");
+                seedTreeFixture = (new((ushort)(point & 0xff00), (ushort)(point << 8)), 0);
             }
             var fixtureShop = args.Contains("--fixture-shop");
             if (fixtureShop && (!walkLogical || Option(args, "--spawn-tile=") is not null))
@@ -913,7 +918,7 @@ public partial class LayoutView : Node2D
                 throw new ArgumentException("Use --fixture-encounter with --room-actors.");
             var replaySideSword = args.Contains("--replay-room-side-sword");
             var fixtureSword = replaySideSword || checkEncounterContinuous || args.Contains("--fixture-sword");
-            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb, fixtureFeather, fixturePegasus, fixtureRunningJump, fixtureBoomerang, fixtureEquipment, shieldFixture.HasValue }.Count(enabled => enabled) > 1)
+            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb, fixtureFeather, fixturePegasus, fixtureRunningJump, fixtureBoomerang, fixtureEquipment, shieldFixture }.Count(enabled => enabled) > 1)
                 throw new ArgumentException("Choose only one equipment fixture.");
             var fixtureKey = args.Contains("--fixture-key");
             var fixtureBossKey = args.Contains("--fixture-boss-key");
@@ -1037,7 +1042,7 @@ public partial class LayoutView : Node2D
                         var linkSprite = LinkWalkSprite.Read(link, _game);
                         play.Initialize(_game, initial, assets.Admit, GroundWalking.Read(walk, _game),
                             OverworldEdges.Read(edges, _game), warpCatalog, linkSprite, spawnTile, assets.AdmitSideView,
-                            roomSeed, fixtureLanding, fixtureStart: shieldFixture ?? (openingCheck is not null ? (openingCheck.InitialPosition, openingCheck.InitialFacing) :
+                            roomSeed, fixtureLanding, fixtureStart: seedTreeFixture ?? (openingCheck is not null ? (openingCheck.InitialPosition, openingCheck.InitialFacing) :
                                 fixtureShop ? (new WalkingPosition(0x8000, 0x3800), 0) :
                                 ordinaryTemplePreview ? (new WalkingPosition(0x9680, 0x3880), 1) :
                                 sharedStairFixture ? (pitStart ? new WalkingPosition(0x9880, 0x8280) : new WalkingPosition(0x9600, 0x2800), 1) :
@@ -1056,9 +1061,9 @@ public partial class LayoutView : Node2D
                         using var shieldArt = TryOpenPack($"{gameName}-wooden-shield", "orwd");
                         if (shieldArt is not null)
                             play.LoadWoodenShieldArt(shieldArt);
-                        else if (shieldFixture.HasValue)
+                        else if (shieldFixture)
                             throw new InvalidDataException("Capture the native wooden shield poses to use this fixture.");
-                        if (shieldFixture.HasValue)
+                        if (shieldFixture)
                             play.EquipFixtureWoodenShield();
                         assets.BindProgress(play.RoomFlagsAt, flag => storyFlags.Contains(flag) || play.HasStoryFlag(flag));
                         using var tileRulePack = TryOpenPack(gameName, "orbk");
@@ -1200,6 +1205,16 @@ public partial class LayoutView : Node2D
                             play.EnableImportedShops(ShopStock.Read(shopPack, _game), roomObjects, mode, shopArt);
                         if (fixtureShop && (shopArt is null || !play.HasShop))
                             throw new InvalidDataException("A shop fixture requires a native ordinary shop with imported shelf art.");
+                        using var seedTreeRules = TryOpenPack(gameName, "orut");
+                        using var seedTreeArt = TryOpenPack($"{gameName}-ember-tree", "oruv");
+                        if (roomObjects is not null && seedTreeRules is not null && seedTreeArt is not null)
+                        {
+                            using var actorMotion = OpenPack(gameName, "orfl");
+                            play.EnableImportedSeedTrees(SeedTreeRules.Read(seedTreeRules, _game), ActorMotion.Read(actorMotion, _game),
+                                roomObjects, mode, seedTreeArt);
+                        }
+                        if (seedTreeFixture.HasValue && !play.HasSeedTree)
+                            throw new InvalidDataException("This seed-tree fixture needs an admitted Ember tree and native seed artwork.");
                         if (roomObjects is not null)
                         {
                             using var groundArt = TryOpenPack($"{gameName}-heart-piece-ground", "orhp");
@@ -1409,6 +1424,8 @@ public partial class LayoutView : Node2D
                             play.EquipFixtureSword(LinkSwordArtwork.Read(sword, _game), DeathPuffArtwork.Read(smoke, _game),
                                 facing: openingCheck?.InitialFacing ?? (sharedMakuRescue ? fixtureLanding?.Facing : null) ?? (ordinaryTemplePreview ? 1 : fixtureEncounter ? 2 : 0),
                                 swordShortcutOnA: ordinaryTemplePreview || sharedMakuRescue);
+                            if (seedTreeFixture.HasValue)
+                                play.EquipFixtureSeedSatchel();
                             using var breakable = TryOpenPack(gameName, "orbk");
                             if (breakable is not null)
                                 play.EnableSwordTerrain(BreakableTiles.Read(breakable, _game));

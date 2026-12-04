@@ -786,6 +786,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             _sideVisit = new(walking, Room, entry.Link, _admitSideViewReward?.Invoke(Room), RoomFlags, _wallet, Position);
             _tiles = new(Room.Collision);
             _tileSequenceVisit.Enter(null, _progress, () => _tiles);
+            LeaveSeedTree();
             _loot.Reset();
             _rewards = null;
             FloorSwitches = null;
@@ -875,6 +876,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         Room = destination;
         KeyDoorHint = null;
         EnterNpcs();
+        LeaveSeedTree();
         _loot.Reset();
         BindDoors(staged ?? PrepareDoors(destination, new RoomTileState(destination.Collision), null, Position));
         RestoreTileSequence();
@@ -884,6 +886,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterChest();
         EnterGroundTreasure();
         EnterShop();
+        EnterSeedTree();
         EnterTorches();
         EnterBoomerangRoom();
         EnterCrystalSwitchRoom();
@@ -995,6 +998,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         // Interactions see the previous trigger byte; floor parts update afterward.
         FloorSwitches?.Observe(Position, grounded: Pit?.ControlsLocked != true && _featherJump is null);
         var blade = Sword.Active && _swordArtwork is { } sword ? sword.BladeAt(Position, Facing, Sword.Phase) : default;
+        TickSeedTree(blade);
         if (DarknutContactAllowed)
             _breakableSwitch?.Strike(blade, _switchRadiusY, _switchRadiusX);
         Enemies?.ResolveCombat(blade, Position, _enemyBody, Vitality, _weaponContact, DarknutContactAllowed, RaisedShield);
