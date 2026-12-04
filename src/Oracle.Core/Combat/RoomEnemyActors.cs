@@ -5,33 +5,56 @@ public sealed class RoomEnemyActors
 {
     private RoomEnemyActors(KeeseFlock? keese = null, StalfosGroup? stalfos = null, GelGroup? gels = null,
         ItemDropRules? itemDrops = null, bool hasUnsupportedEnemies = false,
-        FixedEnemyVisit? fixedVisit = null)
-        => (Keese, Stalfos, Gels, _itemDrops, HasUnsupportedEnemies, _fixedVisit) =
-            (keese, stalfos, gels, itemDrops, hasUnsupportedEnemies, fixedVisit);
+        FixedEnemyVisit? fixedVisit = null, ArcherVisit? archery = null)
+        => (Keese, Stalfos, Gels, _itemDrops, HasUnsupportedEnemies, _fixedVisit, _archery) =
+            (keese, stalfos, gels, itemDrops, hasUnsupportedEnemies, fixedVisit, archery);
 
     private readonly ItemDropRules? _itemDrops;
     private readonly FixedEnemyVisit? _fixedVisit;
+    private readonly ArcherVisit? _archery;
+    private sealed record ArcherVisit(CardinalArcherGroup Group, ActorMotion Motion, OracleRandom Random,
+        RoomCollision Collision, BodyContact Body);
 
     public KeeseFlock? Keese { get; }
     public StalfosGroup? Stalfos { get; }
     public GelGroup? Gels { get; }
     public IReadOnlyList<DarknutPatrol> Darknuts => _fixedVisit?.Darknuts ?? [];
+    public IReadOnlyList<CardinalArcher> Archers => _archery?.Group.Actors ?? [];
+    public IEnumerable<EnemyArrow> Arrows => _archery?.Group.Arrows ?? [];
+    internal bool HasArchery => _archery is not null;
     public IReadOnlyList<TileDropProducer> TileDropProducers => _fixedVisit?.Producers ?? [];
     public bool HasUnsupportedEnemies { get; }
     public LinkRestrictions Restrictions => Gels?.Restrictions ?? LinkRestrictions.None;
 
     /// <summary>Only publish a count when every native enemy producer can be represented.</summary>
-    public int? EnemyCount => HasUnsupportedEnemies ? null : Keese?.EnemyCount ?? Stalfos?.EnemyCount ?? Gels?.EnemyCount ?? _fixedVisit?.EnemyCount ?? 0;
+    public int? EnemyCount => HasUnsupportedEnemies ? null : Keese?.EnemyCount ?? Stalfos?.EnemyCount ?? Gels?.EnemyCount ?? _fixedVisit?.EnemyCount ?? _archery?.Group.Actors.Count(actor => actor.Defeat.CountsAsEnemy) ?? 0;
 
     public static RoomEnemyActors Admit(LayoutAddress room, IEnumerable<RoomObjectRecord> objects, ActorMotion motion,
         RoomCollision collision, OracleRandom random, ScreenEdge? incomingDirection = null, byte defeated = 0,
         Func<byte, bool>? tileAllowed = null, BodyContact? stalfosBody = null, ItemDropRules? itemDrops = null, DarknutCapture? darknut = null, bool hasRedDarknut = false,
-        Func<int, byte>? metatileAt = null)
+        Func<int, byte>? metatileAt = null, BodyContact? archerBody = null)
     {
         var records = objects.ToArray();
         if (FixedEnemyVisit.Admit(records, motion.Game == Game.Seasons ? darknut?.Motion : null,
                 collision, random, defeated, hasRedDarknut, metatileAt) is { } fixedVisit)
             return new(fixedVisit: fixedVisit);
+
+        if (motion.Game == Game.Ages && archerBody is { } archerContact)
+        {
+            var sources = records.Where(actor => actor.Kind is RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or
+                RoomObjectKind.ParameterizedEnemy or RoomObjectKind.ItemDrop).ToArray();
+            if (sources.Length is > 0 and <= 7 && sources.All(actor =>
+                    actor is { Kind: RoomObjectKind.FixedEnemy, Id: 0x20, Subtype: 0, Flags: 0 }))
+            {
+                var group = new CardinalArcherGroup
+                {
+                    Actors = sources.Select((actor, index) => (actor, slot: index + 1))
+                        .Where(entry => (defeated & (1 << entry.slot)) == 0)
+                        .Select(entry => new CardinalArcher(entry.actor.FixedEnemyIn(room.Index), motion, (byte)entry.slot)).ToArray(),
+                };
+                return new(itemDrops: itemDrops, archery: new(group, motion, random, collision, archerContact));
+            }
+        }
 
         var fixedKeese = new List<PositionedEnemyPlacement>();
         var fixedStalfos = new List<PositionedEnemyPlacement>();
@@ -80,6 +103,12 @@ public sealed class RoomEnemyActors
     public bool TryContact(BodyContact profile, LinkVitality link, WalkingPosition position)
         => Keese?.TryContact(profile, link, position) ?? Stalfos?.TryContact(link, position) ?? Gels?.TryAttach(position) ?? false;
 
+    internal void ResolveArchery(SwordBlade blade, WalkingPosition target, LinkVitality vitality)
+    {
+        if (_archery is { } archery)
+            archery.Group.ResolveContacts(archery.Motion, archery.Body, blade, target, vitality);
+    }
+
     internal IEnumerable<EnemyLootSource> LootSources()
     {
         if (Keese is { } keese)
@@ -94,6 +123,9 @@ public sealed class RoomEnemyActors
             foreach (var actor in gels.Actors)
                 if (actor.Defeat.Age == 0)
                     yield return new(0x43, actor.Position, actor.Defeat, (short)actor.Z);
+        foreach (var actor in Archers)
+            if (actor.Defeat.Age == 0)
+                yield return new(0x20, actor.Position, actor.Defeat);
         foreach (var actor in Darknuts)
             if (actor.Defeat.Age == 0)
                 yield return new(0x48, actor.Position, actor.Defeat);
@@ -105,6 +137,12 @@ public sealed class RoomEnemyActors
         Stalfos?.RememberDefeats(memory, room, _itemDrops);
         Gels?.RememberDefeats(memory, room, _itemDrops);
         _fixedVisit?.RememberDefeats(memory, room);
+        if (_archery is { } archery)
+            foreach (var actor in archery.Group.Actors)
+            {
+                actor.Defeat.Remember(memory, room);
+                actor.Defeat.ConsumeDropRoll(archery.Random, _itemDrops, actor.Placement.Enemy);
+            }
     }
 
     internal void OnSwordStarted()
@@ -123,6 +161,8 @@ public sealed class RoomEnemyActors
         else
             Keese?.Tick(frame);
         _fixedVisit?.Tick(target, collision, dropAvailable, allocateDrop);
+        if (_archery is { } archery)
+            archery.Group.Tick(archery.Motion, archery.Random, target, collision.IsEmpty ? archery.Collision.Tiles : collision);
         Stalfos?.Tick(target, collision);
         if (!collision.IsEmpty)
             Gels?.Tick(target, collision, frame + 1, pressed, angle);

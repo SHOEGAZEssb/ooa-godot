@@ -160,9 +160,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public KeeseFlock? FlyingEnemies => _ordinaryEnemies?.Keese;
     public IReadOnlyList<Gel> Gels => _ordinaryEnemies?.Gels?.Actors ?? [];
     public IReadOnlyList<Stalfos> Stalfos => _ordinaryEnemies?.Stalfos?.Actors ?? [];
-    public IReadOnlyList<CardinalArcher> Archers { get; private set; } = [];
-    private readonly RoomProjectiles _projectiles = new();
-    public IEnumerable<EnemyArrow> EnemyArrows => _projectiles.Arrows;
+    public IReadOnlyList<CardinalArcher> Archers { get => _archery.Actors; private set => _archery.Actors = value; }
+    private readonly CardinalArcherGroup _archery = new();
+    public IEnumerable<EnemyArrow> EnemyArrows => _archery.Arrows;
 
     public SceneScript? BattleDialogue { get; private set; }
     private ushort? _battleVictoryText;
@@ -599,24 +599,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     {
         if (actorMotion is not { } motion)
             return;
-        foreach (var actor in Archers)
-        {
-            actor.Tick(_enemyRandom, Position, collision);
-            if (actor.ArrowRequested)
-                _projectiles.SpawnArrow(actor.Position, actor.Angle);
-        }
-        _projectiles.Tick(motion, collision);
+        _archery.Tick(motion, _enemyRandom, Position, collision);
         var blade = Sword.Active && sword is not null ? sword.BladeAt(Position, Facing, Sword.Phase) : default;
-        if (archerContact is { } profile)
-        {
-            if (blade.Damage != 0)
-                foreach (var actor in Archers)
-                    actor.TrySword(blade, Position, profile);
-            foreach (var actor in Archers)
-                if (actor.TryContact(profile, Vitality, Position))
-                    break;
-        }
-        _projectiles.CheckContacts(blade, Position, Vitality, motion);
+        _archery.ResolveContacts(motion, archerContact, blade, Position, Vitality);
         foreach (var actor in Archers)
             actor.Defeat.ConsumeDropRoll(_enemyRandom, itemDrops, actor.Placement.Enemy);
     }
@@ -856,7 +841,6 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         RoomTreasure = null;
         _ordinaryEnemies = null;
         _loot.Reset();
-        Archers = [];
         BattleDialogue = null;
         _battleVictoryText = null;
         Aftermath = null;
@@ -865,7 +849,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         SceneControlLocked = false;
         Departure = null;
         Opening = null;
-        _projectiles.Clear();
+        _archery.Clear();
         _screenShake.Clear();
         _blockGate = null;
         KeyDoors = null;

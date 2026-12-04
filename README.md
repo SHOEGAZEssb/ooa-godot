@@ -278,6 +278,17 @@ python3 tests/trace_maku_path.py /path/to/ages.gbc --past-east
 python3 tools/capture_maku_push.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --verify-east-route
 ```
 
+### Test ordinary Masked Moblin admission
+
+The generic room loads the original fixed Masked Moblin and uses the
+same arrow phase as the Maku story encounter. The arrow replay pins a
+test seed and pauses when the first native projectile appears.
+
+```sh
+python3 tests/trace_ordinary_archer.py /path/to/ages.gbc
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0062 --play-room --room-actors --fixture-sword --fixture-drop-seed=4f3a --spawn-tile=37 --replay-room-arrow
+```
+
 ### Test ordinary outdoor terrain cuts
 
 Generate the native debris art and run the shared room preview. The Ages

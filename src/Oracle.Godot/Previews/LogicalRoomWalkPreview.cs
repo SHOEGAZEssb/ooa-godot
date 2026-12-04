@@ -22,11 +22,12 @@ public partial class LogicalRoomWalkPreview : Node2D
     private Texture2D[,] _link = null!;
     private Texture2D[] _pitPoses = [];
     private bool _moved;
+    private bool _pauseOnFirstArrow;
     private OracleRandom _roomRandom = null!;
     private Texture2D[] _keesePoses = [];
     private Texture2D[] _stalfosPoses = [];
     private readonly Dictionary<byte, Texture2D[,]> _darknutPoses = [];
-    private Texture2D[] _gelPoses = [];
+    private Texture2D[] _gelPoses = [], _archerPoses = [], _arrowPoses = [];
     private Texture2D? _movingBlockArt;
     private Texture2D[] _revealPuffPoses = [];
     private string? _blockArtTileset;
@@ -139,7 +140,8 @@ public partial class LogicalRoomWalkPreview : Node2D
     internal void EnableImportedActors(RoomObjectCatalog objects, ActorMotion motion, byte[][] poses, BodyContact body, byte mode,
         DungeonScriptCatalog scripts, EnemySpawnSurfaces? surfaces, StalfosArtwork? stalfos, byte initialDefeatFixture = 0,
         GelArtwork? gels = null, ItemDropRules? itemDrops = null,
-        DarknutCapture? darknut = null, byte[][]? redDarknut = null)
+        DarknutCapture? darknut = null, byte[][]? redDarknut = null,
+        CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null)
     {
         _keesePoses = poses.Select(pixels =>
         {
@@ -156,6 +158,15 @@ public partial class LogicalRoomWalkPreview : Node2D
             using var image = Image.CreateFromData(GelArtwork.Size, GelArtwork.Size, false, Image.Format.Rgba8, pixels);
             return (Texture2D)ImageTexture.CreateFromImage(image);
         }).ToArray() ?? [];
+        if (archer is not null)
+            _archerPoses = archer.Poses.Select(pixels => SpriteTexture(pixels, CardinalArcherCapture.Size)).ToArray();
+        if (arrows is not null)
+            _arrowPoses = Enumerable.Range(0, 8).Select(pose => SpriteTexture(arrows.PosePixels(pose), EnemyArrowCapture.Size)).ToArray();
+        static Texture2D SpriteTexture(byte[] pixels, int size)
+        {
+            using var image = Image.CreateFromData(size, size, false, Image.Format.Rgba8, pixels);
+            return ImageTexture.CreateFromImage(image);
+        }
         if (darknut is not null)
             LoadDarknutPoses(1, darknut.RenderRgba);
         if (redDarknut is not null)
@@ -184,9 +195,11 @@ public partial class LogicalRoomWalkPreview : Node2D
                 motion, room.Collision, _roomRandom, incoming, defeated,
                 surfaces is null ? null : tile => surfaces.CanSpawn(visual.CollisionIndex,
                     visual.Layout, room.Collision, tile), stalfos?.Contact, itemDrops, darknut, hasRedDarknut: redDarknut is not null,
-                metatileAt: tile => _walk.ChangedTiles.TryGetValue(tile, out var changed) ? changed : visual.Layout.TileAt(tile & 15, tile >> 4));
+                metatileAt: tile => _walk.ChangedTiles.TryGetValue(tile, out var changed) ? changed : visual.Layout.TileAt(tile & 15, tile >> 4), archerBody: archer?.Body);
             if (enemies.TileDropProducers.Count > 0)
                 GD.Print($"LOGICAL_ROOM_DROP_PRODUCERS {_game} {room.Address} count={enemies.TileDropProducers.Count}");
+            if (enemies.Archers.Count > 0)
+                GD.Print($"LOGICAL_ROOM_ARCHERS {_game} {room.Address} count={enemies.Archers.Count}");
             if (enemies.Darknuts.Count > 0)
                 GD.Print($"LOGICAL_ROOM_DARKNUT {_game} {room.Address} count={enemies.Darknuts.Count} subtype={enemies.Darknuts[0].Subtype}");
             if (enemies.Keese is { } flock)
@@ -348,6 +361,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         return best == int.MaxValue ? throw new InvalidOperationException("No ordinary ground for a preview spawn was found.") : start;
     }
 
+    internal void PauseOnFirstArrow() => _pauseOnFirstArrow = true;
+
     public override void _PhysicsProcess(double delta)
     {
         var buttons = DPad.None;
@@ -395,6 +410,13 @@ public partial class LogicalRoomWalkPreview : Node2D
         var wasOpen = _walk.Chest?.IsOpen ?? false;
         var keys = _walk.DungeonItems.Keys.Count(_walk.Room.DungeonIndex);
         _walk.Tick(buttons, items, textClosed);
+        if (_pauseOnFirstArrow && _walk.Enemies?.Arrows.FirstOrDefault() is { } arrow)
+        {
+            GD.Print($"LOGICAL_ROOM_ARROW_LIVE {_game} {_walk.Room.Address} x={arrow.Position.X:x4} y={arrow.Position.Y:x4}");
+            SetPhysicsProcess(false);
+            QueueRedraw();
+            return;
+        }
         if (_walk.Room.Address == room && flags != _walk.RoomFlags)
             GD.Print($"LOGICAL_ROOM_SCRIPT_FLAGS {_game} {room} flags={_walk.RoomFlags:x2}");
         if (!puffWasVisible && _walk.RewardPuffs.Any())
@@ -588,6 +610,31 @@ public partial class LogicalRoomWalkPreview : Node2D
                     DrawClipped(puff, pixel - puff.GetSize() / 2);
                 }
             }
+
+        if (_walk.Scrolling is null && _walk.Enemies is { } archeryRoom)
+        {
+            foreach (var archer in archeryRoom.Archers)
+            {
+                var pixel = sourceOrigin + new Vector2(archer.Position.X >> 8, archer.Position.Y >> 8) - camera;
+                if (archer.Visible && _archerPoses.Length != 0)
+                {
+                    var texture = _archerPoses[archer.Facing * 2 + archer.Pose];
+                    DrawClipped(texture, pixel - texture.GetSize() / 2);
+                }
+                else if (archer.Defeat.Frame is { } frame && _smokePoses is { } smoke)
+                {
+                    var texture = smoke[frame, archer.Defeat.Palette(_walk.Frame - 1)];
+                    DrawClipped(texture, pixel - texture.GetSize() / 2);
+                }
+            }
+            if (_arrowPoses.Length != 0)
+                foreach (var arrow in archeryRoom.Arrows)
+                {
+                    var texture = _arrowPoses[arrow.Pose];
+                    var pixel = sourceOrigin + new Vector2(arrow.Position.X >> 8, (arrow.Position.Y >> 8) + (arrow.Z >> 8)) - camera;
+                    DrawClipped(texture, pixel - texture.GetSize() / 2);
+                }
+        }
 
         if (_walk.MovingBlock is { } block)
         {

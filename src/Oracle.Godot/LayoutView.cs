@@ -888,11 +888,15 @@ public partial class LayoutView : Node2D
                             var darknut = darknutArt is null ? null : DarknutCapture.Read(darknutArt);
                             using var redDarknutArt = _game == Game.Seasons ? TryOpenPack("seasons-darknut-red", "ordv") : null;
                             var redDarknut = redDarknutArt is null ? null : DarknutCapture.ReadVariantPoses(redDarknutArt, subtype: 0);
+                            using var archerArt = _game == Game.Ages ? TryOpenPack("ages-masked-moblin", "ormb") : null;
+                            using var arrowArt = _game == Game.Ages ? TryOpenPack("ages-enemy-arrows", "orar") : null;
                             play.EnableImportedActors(roomObjects, ActorMotion.Read(motion, _game), poses, body, mode,
                                 dungeonScripts!, surfaces is null ? null : EnemySpawnSurfaces.Read(surfaces, _game),
                                 stalfosArtwork,
                                 Option(args, "--fixture-defeated=") is { } mask ? Convert.ToByte(mask, 16) : (byte)0,
-                                gelArt is null ? null : GelArtwork.Read(gelArt), itemDrops, darknut, redDarknut);
+                                gelArt is null ? null : GelArtwork.Read(gelArt), itemDrops, darknut, redDarknut,
+                                archerArt is not null && arrowArt is not null ? CardinalArcherCapture.Read(archerArt) : null,
+                                arrowArt is null ? null : EnemyArrowCapture.Read(arrowArt));
                             play.EnableItemDropRules(itemDrops);
                             using var rupeeCatalog = _game == Game.Ages ? TryOpenPack(gameName, "orur") : null;
                             if (rupeeCatalog is not null)
@@ -951,6 +955,8 @@ public partial class LayoutView : Node2D
                                     play.EnableGrassDebris(GrassDebrisArtwork.Read(seasonalDebris, _game, debrisSeason), seasonal: true);
                             }
                         }
+                        if (args.Contains("--replay-room-arrow"))
+                            play.PauseOnFirstArrow();
                         AddChild(play);
                         if (args.Contains("--check"))
                             GetTree().Quit();

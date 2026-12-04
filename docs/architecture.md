@@ -630,6 +630,15 @@ positions, height, visibility and wallet values for 282 updates, then
 repeats the native north scroll. The earlier rescue reference replays
 keep their original, drop-disabled fixture state.
 
+## Ordinary and script-admitted archers
+
+The story and generic room runtimes share cardinal archer movement,
+projectile allocation, updates, and sword and body contact order.
+Ages `$0062` admits one Masked Moblin from the original fixed object
+list. Three native 384-update traces cover movement, attack decisions,
+RNG, and arrow flight and bounce. Other native archer subtypes and
+mixed enemy allocations are not inferred from that room.
+
 ## Darknut in southern Temple Remains
 
 The generic Seasons room loader admits the Darknut from its OROB actor

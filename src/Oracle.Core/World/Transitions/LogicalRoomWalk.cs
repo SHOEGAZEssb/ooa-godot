@@ -708,7 +708,12 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         }
         // Interactions see the previous trigger byte; floor parts update afterward.
         FloorSwitches?.Observe(Position, grounded: Pit?.ControlsLocked != true);
-        if (Enemies?.Darknuts is { Count: > 0 } darknuts)
+        if (Enemies is { HasArchery: true } archers)
+        {
+            var blade = Sword.Active && _swordArtwork is { } sword ? sword.BladeAt(Position, Facing, Sword.Phase) : default;
+            archers.ResolveArchery(blade, Position, Vitality);
+        }
+        else if (Enemies?.Darknuts is { Count: > 0 } darknuts)
         {
             foreach (var darknut in darknuts)
             {
