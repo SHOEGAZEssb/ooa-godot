@@ -1140,6 +1140,11 @@ public partial class LayoutView : Node2D
                         }
                         else if (fixtureEquipment)
                             throw new InvalidDataException("Generate the native equipment rules and art to use this fixture.");
+                        using var lavaTiming = TryOpenPack($"{gameName}-lava-fall", "orla");
+                        using var lavaArt = TryOpenPack($"{gameName}-lava-fall", "orlv");
+                        if (lavaTiming is not null)
+                            play.EnableImportedLava(LavaFallTiming.Read(lavaTiming, _game),
+                                lavaArt is null ? null : LavaFallArtwork.Read(lavaArt, _game));
                         using var itemTerrainPack = TryOpenPack(gameName, "orer");
                         var rangedRules = itemTerrainPack is null ? null : RangedEmberRules.Read(itemTerrainPack, _game);
                         using var boomerangPack = TryOpenPack(gameName, "orbm");

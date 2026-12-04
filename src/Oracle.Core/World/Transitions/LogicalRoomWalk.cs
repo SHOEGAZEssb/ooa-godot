@@ -395,7 +395,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var newButtons = pressed != 0;
         _previousButtons = held;
         ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
-            SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || ActiveMinecart is not null ||
+            SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || ActiveMinecart is not null || LavaPhase != LavaFallPhase.None ||
             NpcText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         var frame = _frame++;
@@ -615,6 +615,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
 
         var featherAirborne = TickFeather((ItemButtons)(pressed & 3), requestedAngle);
+        if (TickLavaFall(featherAirborne))
+            return;
         if (Pit?.ControlsLocked == true)
         {
             var facing = Facing;
@@ -1012,7 +1014,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     {
         var before = Position;
         var move = MoveWithFlippers(before, buttons, PoseAngle) ?? GroundMotion.Move(before, surface is { } floor ? floor with { Walls = AdjacentWalls } : null,
-            buttons, PoseAngle, Facing, _floorBlocks, allowWater: HasFlippers && _flippers is not null, velocity: GroundBoost(before));
+            buttons, PoseAngle, Facing, _floorBlocks, allowWater: HasFlippers && _flippers is not null, velocity: GroundBoost(before), allowLava: _lavaFall is not null);
         (Position, AdjacentWalls) = (_npcVisit.Separate(move.Position), move.Walls);
         TickKeyDoors(before, PoseAngle);
         if (EncounterTransitionsLocked || TryStartTileWarp())

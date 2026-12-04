@@ -6,7 +6,7 @@ public sealed class OrdinaryPit(WalkingPosition entrance)
     private int _previousTile = -1;
     private WalkingPosition _respawn = OnWholePixels(entrance);
     private int _elapsed;
-    private int _timer;
+    private readonly LocalTerrainRecovery _recovery = new();
 
     public int TicksOverPit { get; private set; }
     public int FallFrame => _elapsed switch { < 16 => 0, < 26 => 1, _ => 2 };
@@ -75,16 +75,16 @@ public sealed class OrdinaryPit(WalkingPosition entrance)
                     (ushort)((position.Y & 0xf000) | 0x0800));
             case PitPhase.Falling when ++_elapsed >= 37:
                 Phase = PitPhase.Hidden;
-                _timer = 2;
-                return new WalkingPosition((ushort)(_respawn.X | (position.X & 0xff)),
-                    (ushort)(_respawn.Y | (position.Y & 0xff)));
-            case PitPhase.Hidden when --_timer == 0:
-                Phase = PitPhase.Recovering;
-                _timer = 16;
-                vitality.TakePitDamage();
-                break;
-            case PitPhase.Recovering when --_timer == 0:
-                Phase = PitPhase.None;
+                return _recovery.Begin(position, _respawn, hidden: 2, recovery: 16);
+            case PitPhase.Hidden:
+            case PitPhase.Recovering:
+                _recovery.Advance(vitality);
+                Phase = _recovery.Phase switch
+                {
+                    LocalRecoveryPhase.Hidden => PitPhase.Hidden,
+                    LocalRecoveryPhase.Recovering => PitPhase.Recovering,
+                    _ => PitPhase.None,
+                };
                 break;
         }
 

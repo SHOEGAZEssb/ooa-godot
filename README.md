@@ -395,6 +395,25 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0461 --play-room 
 Face up and press X. The fixture supplies the Satchel and two Ember
 Seeds; it does not grant them through the story.
 
+### Test ordinary lava recovery
+
+The native terrain classifier admits lava independently of room identity.
+After the splash and sinking animation, lava uses the same local recovery
+as an ordinary pit: Link returns to the checkpoint, takes half a heart
+of damage, and regains input. The two replays match 110 original updates
+each, including the approach and movement after recovery.
+
+```sh
+python3 tools/verify_lava_fall.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_lava_fall.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --lava-fall
+godot --path src/Oracle.Godot -- --game=ages --logical-room=046a --play-room --spawn-tile=64
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0106 --play-room --spawn-tile=43
+```
+
+Walk up into the lava from the selected dry tile. This covers ordinary
+top-down sinking and recovery, not ring effects or special traversal.
+
 ### Test ordinary equipment assignment
 
 The shared inventory keeps B, A and 16 storage slots in native grant

@@ -16,13 +16,13 @@ internal readonly struct RoomGroundMotion(GroundWalking walking, byte room, bool
 
     // The host chooses whether the input is allowed; a moving block still advances.
     internal Step Move(WalkingPosition before, Sample? floor, DPad input, byte angle, int facing, FloorBlockSet? blocks,
-        bool canSteer = true, bool allowWater = false, ReadOnlySpan<byte> velocity = default)
+        bool canSteer = true, bool allowWater = false, ReadOnlySpan<byte> velocity = default, bool allowLava = false)
     {
         var walls = floor?.Walls ?? 0;
         var moved = !canSteer ? new BoundaryFrame(before, 0, null)
             : floor is { } sample
                 ? walking.MoveFromFloor(room, large, outdoors, tiles.Collisions, before, angle, walls,
-                    sample.Surface, terrain, allowPits: true, allowWater: allowWater, velocity: velocity)
+                    sample.Surface, terrain, allowPits: true, allowWater: allowWater, velocity: velocity, allowLava: allowLava)
                 : walking.MoveInRoom(room, large, outdoors, tiles.Collisions, before, angle, out walls, terrain, allowWater, velocity);
         return new(AdvanceBlocks(blocks, before, moved.Position, input, angle, facing, walls), walls, moved.Request);
     }

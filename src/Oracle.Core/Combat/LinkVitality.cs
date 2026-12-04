@@ -108,7 +108,14 @@ public sealed class LinkVitality
         return RoomBoundary.Check(game, room, large, outdoors, pushed, 0xff, delay: 0, knockback: true).Position;
     }
 
-    internal void TakePitDamage()
+    internal void BeginTerrainHazard(int protection)
+    {
+        Invulnerability = protection;
+        Knockback = 0;
+        PendingDamage = 0;
+    }
+
+    internal void TakeTerrainRespawnDamage()
     {
         Health = Math.Max(0, Health - 2);
         Invulnerability = 59; // Native initial value $3c, decremented in this update.
