@@ -97,11 +97,14 @@ python3 tools/capture_meadow_performance.py "$disasm/ages.gbc" "$assets" --gamba
 python3 tools/capture_room_performance.py "$disasm/seasons.gbc" "$assets" --gambatte "$gambatte"
 for game in ages seasons; do
   python3 tools/capture_world_audio.py "$game" "$disasm/$game.gbc" "$gambatte" "$assets"
+  python3 tools/capture_music_voices.py "$game" "$disasm/$game.gbc" "$gambatte" "$assets"
 done
 ```
 
 To regenerate just gameplay sound effects for an existing build, rerun
 `capture_world_audio.py` for both games with `--songs` and no song IDs.
+To regenerate music voices for selected tracks, pass their hexadecimal command
+IDs to `capture_music_voices.py` after the assets path.
 
 ## Run
 

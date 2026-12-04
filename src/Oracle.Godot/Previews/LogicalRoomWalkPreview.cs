@@ -72,10 +72,10 @@ public partial class LogicalRoomWalkPreview : Node2D
     internal void PlayTextboxCommand(byte command) => _gameplayAudio?.PlayTextboxCommand(command);
 
     internal void EnableAudio(RoomMusicCatalog music, Func<byte, Stream?> open, bool verify,
-        RoomObjectCatalog? freshOpening = null, byte mode = 0)
+        RoomObjectCatalog? freshOpening = null, byte mode = 0, Func<byte, Stream?>? openVoices = null)
     {
         _walk.EnableAudio(music, freshOpening, mode);
-        _gameplayAudio = new(_game, _walk.Audio, open, verify);
+        _gameplayAudio = new(_game, _walk.Audio, open, verify, openVoices);
         AddChild(_gameplayAudio);
     }
 

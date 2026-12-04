@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Buffers.Binary;
 using Oracle.Core;
 
 internal static class GameplayAudioChecks
@@ -105,6 +106,10 @@ internal static class GameplayAudioChecks
             voices.Start(explosion, 3, 103);
             Check(!voices.CanStart(sword, 4, out _), "explosion blocks weaker sword");
 
+            VerifyMusicVoices(8);
+            if (game == Game.Ages)
+                VerifyMusicVoices(0x0f);
+
             foreach (var id in bytes.AsSpan(6).ToArray().Where(command => command != 0).Distinct()
                 .Append((byte)8).Concat(new byte[] { 0x4c, 0x4d, 0x4f, 0x53, 0x6b, 0x6c, 0x71, 0x74, 0x87, 0xa3 }))
             {
@@ -122,6 +127,33 @@ internal static class GameplayAudioChecks
             {
                 if (!success)
                     throw new InvalidDataException($"Native {game} gameplay audio mismatch: {detail}.");
+            }
+
+            void VerifyMusicVoices(byte command)
+            {
+                using var score = File.OpenRead(Path.Combine(directory, $"{name}-music-{command:x2}.orav"));
+                var stems = NativeMusicVoices.Read(score, game, command);
+                using var mixed = File.OpenRead(Path.Combine(directory, $"{name}-sound-{command:x2}.orau"));
+                var clip = NativeSoundClip.Read(mixed, game, command);
+                Check(stems.Samples == clip.Samples && stems.LoopStart == clip.LoopStart, "stems share the original music loop");
+
+                var peakError = 0;
+                for (var index = 0; index < clip.Pcm.Length; index += 2)
+                {
+                    var sum = 0;
+                    foreach (var track in stems.Tracks)
+                        sum += BinaryPrimitives.ReadInt16LittleEndian(track.Clip.Pcm.AsSpan(index, 2));
+                    var expectedSample = BinaryPrimitives.ReadInt16LittleEndian(clip.Pcm.AsSpan(index, 2));
+                    peakError = Math.Max(peakError, Math.Abs(sum - expectedSample));
+                }
+                Check(peakError <= 4, $"paired voices reproduce the original uninterrupted music (peak error {peakError})");
+
+                var square = stems.Tracks[0].NoteStarts;
+                Check(square.Length > 10 &&
+                      stems.HasNoteSince(0, square[1] - 1, square[1]) &&
+                      !stems.HasNoteSince(0, square[1], square[2] - 1) &&
+                      stems.HasNoteSince(0, stems.Samples - 1, square.First(sample => sample >= stems.LoopStart)),
+                    "the interrupted voice resumes on a note, including after a loop");
             }
         }
     }

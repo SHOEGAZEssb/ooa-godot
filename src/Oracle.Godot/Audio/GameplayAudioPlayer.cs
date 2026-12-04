@@ -4,8 +4,10 @@ using Oracle.Core;
 namespace Oracle.Desktop;
 
 /// <summary>Mixes the runtime's native audio commands without depending on individual rooms or items.</summary>
-internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Func<byte, Stream?> open, bool verify) : Node
+internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Func<byte, Stream?> open, bool verify,
+    Func<byte, Stream?>? openVoices = null) : Node
 {
+    private static readonly int[] HardwareEffectChannels = [2, 3, 5, 7];
     private static readonly StringName MusicBus = "GameplayMusic";
     private static readonly StringName EffectsBus = "GameplayEffects";
     private sealed record Playback(AudioStreamWav Stream, NativeSoundClip.Voice? Effect);
@@ -18,6 +20,10 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
     private byte _volume = byte.MaxValue;
     private int _revision = -1;
     private int _mixedMusicRevision = -1;
+    private NativeMusicVoices? _score;
+    private AudioStreamSynchronized? _synchronized;
+    private readonly bool[] _scoreInterrupted = new bool[NativeMusicVoices.Count];
+    private int _scoreSample;
 
     public override void _Ready()
     {
@@ -38,6 +44,34 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
         RefreshMusic();
         foreach (var command in state.Effects)
             PlayEffect(command, textbox: false);
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (_score is not { } currentScore || !_music.Playing)
+            return;
+        var update = Engine.GetPhysicsFrames();
+        var sample = Math.Clamp((int)(_music.GetPlaybackPosition() * NativeSoundClip.SampleRate), 0, currentScore.Samples - 1);
+        for (var voice = 0; voice < HardwareEffectChannels.Length; voice++)
+        {
+            if (!_scoreInterrupted[voice] || _nativeVoices.IsHeld(HardwareEffectChannels[voice], update))
+                continue;
+            // Wave effects restore the music waveform and gain at release.
+            // Other voices remain interrupted until music starts another note.
+            if (HardwareEffectChannels[voice] == 5 || currentScore.HasNoteSince(voice, _scoreSample, sample))
+                SetVoiceInterrupted(voice, false);
+        }
+        _scoreSample = sample;
+    }
+
+    private void SetVoiceInterrupted(int voice, bool interrupted)
+    {
+        if (_synchronized is null || _scoreInterrupted[voice] == interrupted)
+            return;
+        _scoreInterrupted[voice] = interrupted;
+        _synchronized.SetSyncStreamVolume(voice, interrupted ? -80f : 0f);
+        if (verify)
+            GD.Print($"ORACLE_GAMEPLAY_MUSIC_VOICE {game} voice={voice} interrupted={interrupted} sample={_scoreSample}");
     }
 
     internal void PlayTextboxCommand(byte command)
@@ -79,7 +113,12 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
         if (id >= 0)
         {
             if (clip.Effect is { } metadata)
+            {
                 _nativeVoices.Start(metadata, update, id);
+                var voice = Array.IndexOf(HardwareEffectChannels, metadata.Channel);
+                if (voice >= 0)
+                    SetVoiceInterrupted(voice, true);
+            }
             else
                 _activeEffectVoices[command] = id;
         }
@@ -160,13 +199,36 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
         foreach (var (_, capture, name) in _verification)
             if (name == "MUSIC")
                 capture.ClearBuffer();
-        _music.Stream = state.Music == 0 ? null : Find(state.Music)?.Stream;
+        _music.Stream = BuildScore(state.Music);
         if (_music.Stream is not null)
         {
             _music.Play();
             if (verify)
                 GD.Print($"ORACLE_GAMEPLAY_MUSIC {game} command=${state.Music:x2} revision={_revision}");
         }
+    }
+
+    private AudioStream? BuildScore(byte command)
+    {
+        _score = null;
+        _synchronized = null;
+        _scoreSample = -1;
+        Array.Clear(_scoreInterrupted);
+        if (command == 0)
+            return null;
+        using var pack = openVoices?.Invoke(command);
+        if (pack is null)
+            return Find(command)?.Stream;
+
+        _score = NativeMusicVoices.Read(pack, game, command);
+        _synchronized = new AudioStreamSynchronized { StreamCount = NativeMusicVoices.Count };
+        for (var voice = 0; voice < NativeMusicVoices.Count; voice++)
+        {
+            _synchronized.SetSyncStream(voice, CreateStream(_score.Tracks[voice].Clip));
+            if (_nativeVoices.IsHeld(HardwareEffectChannels[voice], Engine.GetPhysicsFrames()))
+                SetVoiceInterrupted(voice, true);
+        }
+        return _synchronized;
     }
 
     private Playback? Find(byte command)

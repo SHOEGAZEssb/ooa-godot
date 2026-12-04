@@ -1883,7 +1883,8 @@ public partial class LayoutView : Node2D
                         if (gameplayMusic is not null)
                             play.EnableAudio(RoomMusicCatalog.Read(gameplayMusic, _game),
                                 id => TryOpenPack($"{gameName}-sound-{id:x2}", "orau"), verifyGameplayAudio,
-                                prologue is not null && session?.Resume is null ? roomObjects : null, mode);
+                                prologue is not null && session?.Resume is null ? roomObjects : null, mode,
+                                id => TryOpenPack($"{gameName}-music-{id:x2}", "orav"));
                         else if (verifyGameplayAudio)
                             throw new InvalidDataException("Generate the native gameplay audio packs before checking playback.");
                         _textboxAudioSink = play;

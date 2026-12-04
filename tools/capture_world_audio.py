@@ -58,14 +58,18 @@ def state_key(native):
             bytes(r[offset + channel] for offset in (0x6d, 0x75, 0x7d) for channel in CHANNELS))
 
 
-def capture_song(native, command):
+def capture_song(native, command, observe=None):
     raw = bytearray()
     states, samples, previous = [], [], {}
     for tick in range(11000):
+        begin = len(raw) // 4
         native.tick()
         samples.append(len(raw) // 4)
         raw.extend(native.audio)
-        states.append(state_key(native))
+        state = state_key(native)
+        states.append(state)
+        if observe is not None:
+            observe(native, begin, state)
         if tick < CONFIRM_LOOP:
             continue
         end = tick - CONFIRM_LOOP + 1
@@ -145,6 +149,11 @@ def text_commands(game, directory):
     return result
 
 
+def gameplay_music_commands(game, table, text_cues):
+    opening = {8, 0x0f} if game == "ages" else {8}
+    return sorted((set(table) | opening | {cue for cue in text_cues if cue < 0x4c}) - {0})
+
+
 def build(game, rom, core, directory, songs, effects):
     if md5(rom.read_bytes(), usedforsecurity=False).hexdigest() != PINS[game]:
         raise ValueError("The ROM does not match the pinned build.")
@@ -153,8 +162,7 @@ def build(game, rom, core, directory, songs, effects):
     save(directory / f"{game}-room-music.ormu", b"ORMU\x01" + bytes((game_id,)) + table)
     if songs is None:
         cues = text_commands(game, directory)
-        opening = {8, 0x0f} if game == "ages" else {8}
-        songs = sorted((set(table) | opening | {cue for cue in cues if cue < 0x4c}) - {0})
+        songs = gameplay_music_commands(game, table, cues)
         effects = set(effects) | {cue for cue in cues if 0x4c <= cue < 0xf0}
     lookup = NativeLookup(game, rom, PINS[game])
     with NativeStartup(core, rom) as native:
