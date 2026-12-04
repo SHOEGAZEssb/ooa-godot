@@ -17,11 +17,12 @@ internal sealed class ConnectedRupeeReplay(byte[] frames)
         var position = NativeDungeonScrollTrace.ReadPosition(native[3..]);
         var bcd = native[10];
         var rupees = (bcd >> 4) * 10 + (bcd & 15);
-        var reward = walk.SideReward!;
+        var rewardRoom = walk.SideRoomAddress ?? throw new InvalidDataException("Missing the native side room.");
+        var rewardFlags = walk.RoomFlagsAt(rewardRoom);
         if (walk.VisibleRoom != native[2] || walk.RoomGroup != native[1] ||
             walk.Position != position || walk.Camera != new RoomCamera(native[7], native[8]) ||
-            walk.Facing != native[9] || walk.Rupees != rupees || reward.Walk.Reward.RoomFlags != native[11] ||
-            reward.Text.IsOpen != (native[12] != 0) || walk.StairPuzzleSolved != (native[13] != 0))
+            walk.Facing != native[9] || walk.Rupees != rupees || rewardFlags != native[11] ||
+            (walk.SideRewardText?.IsOpen == true) != (native[12] != 0) || walk.StairPuzzleSolved != (native[13] != 0))
             throw new InvalidDataException($"Native connected Rupee route differs at step {_sample}: " +
                 $"room ${walk.RoomGroup:x2}{walk.VisibleRoom:x2}, Link {walk.Position} expected {position}, " +
                 $"camera {walk.Camera}, facing {walk.Facing}, rupees {walk.Rupees}, proof={Convert.ToHexString(native)}.");

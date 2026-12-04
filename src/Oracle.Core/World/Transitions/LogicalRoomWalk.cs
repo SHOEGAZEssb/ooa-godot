@@ -58,8 +58,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private Func<LogicalRoomGround, RoomTileState, RoomFloorSwitches?>? _admitFloorSwitches;
     private Func<LogicalRoomGround, RoomChestAdmission?>? _admitChest;
     private Func<LogicalRoomGround, GroundTreasurePlacement?>? _admitTreasure;
-    private readonly HashSet<LayoutAddress> _openedChests = [];
-    private readonly Dictionary<LayoutAddress, byte> _roomFlags = [];
+    private readonly RoomProgress _progress = new();
     private bool _aHeld;
     private int _floorEntranceFacing;
     private readonly RoomWeaponContact _weaponContact = new();
@@ -89,10 +88,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public EnemyGateShutters? EnemyGates { get; private set; }
     public TriggerShutters? TriggerGates { get; private set; }
     public RoomFloorSwitches? FloorSwitches { get; private set; }
-    public byte CollectedRoomFlags => _openedChests.Contains(Room.Address) ? (byte)0x20 : (byte)0;
+    public byte CollectedRoomFlags => _progress.ChestFlags(Room.Address);
     public byte RoomFlags => RoomFlagsAt(Room.Address);
-    public byte RoomFlagsAt(LayoutAddress address) => (byte)(_roomFlags.GetValueOrDefault(address) |
-        (_openedChests.Contains(address) ? 0x20 : 0));
+    public byte RoomFlagsAt(LayoutAddress address) => _progress.FlagsAt(address);
     public LinkSwordSwing Sword { get; } = new();
     public int Facing { get; private set; } = 2;
     public int Frame => _frame;
@@ -238,9 +236,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             (!entry.Placement.CanAwardDungeonMap && !entry.Placement.CanAwardDungeonKey))
             return;
 
-        Chest = new(_tiles, entry.Placement, placement => DungeonItems.TryGrant(entry.Dungeon, placement), entry.BaseMetatile);
-        if (_openedChests.Contains(Room.Address))
-            Chest.RestoreOpenTile();
+        Chest = _progress.AdmitChest(Room.Address, _tiles, entry.Placement,
+            placement => DungeonItems.TryGrant(entry.Dungeon, placement), entry.BaseMetatile);
     }
 
     /// <summary>Admit supported fixed-position ground treasures from the room's object stream.</summary>
@@ -481,7 +478,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         if (mayMove && aPressed && !Sword.Active && Vitality.Health > 0 && Chest is { } chest &&
             chest.TryOpen(Position, (byte)Facing, walking.ScanWalls(Position, _tiles.Collisions), aPressed))
         {
-            _openedChests.Add(Room.Address);
+            _progress.OpenedChest(Room.Address);
             chest.Tick(); // Native interaction initialization runs on the opening update.
             PoseAngle = 0xff;
             return;
@@ -508,7 +505,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
                 if (treasure.TextRequested)
                 {
                     ControlsLocked = true;
-                    StoreRoomFlags(GroundTreasure.ItemObtained);
+                    _progress.Merge(Room.Address, GroundTreasure.ItemObtained);
                     return;
                 }
             }
@@ -571,7 +568,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         }
 
         if (_sideVisit.Reward is { } reward)
-            StoreRoomFlags(reward.Walk.Reward.RoomFlags);
+            _progress.Merge(Room.Address, reward.Walk.Reward.RoomFlags);
         Position = _sideVisit.Position;
         Facing = _sideVisit.Facing;
         PoseAngle = _sideVisit.Angle;
@@ -675,10 +672,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         Enemies?.RememberDefeats(_enemyMemory, Room.Address.Index);
         // Original interaction updates run after the enemies and before fresh hit events.
         if (_rewards is { } rewards)
-        {
-            RewardCues = rewards.Tick(RoomEnemyCount, RoomFlags, activeTriggers: FloorSwitches?.ActiveTriggers);
-            StoreRoomFlags(rewards.FlagsSetThisTick);
-        }
+            RewardCues = _progress.TickRewards(Room.Address, rewards, RoomEnemyCount, FloorSwitches?.ActiveTriggers);
         // Interactions see the previous trigger byte; floor parts update afterward.
         FloorSwitches?.Observe(Position, grounded: Pit?.ControlsLocked != true);
         if (Enemies is { } enemies)
@@ -695,12 +689,6 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             _checkpoint = checkpoint;
             Pit?.RememberEntrance(checkpoint);
         }
-    }
-
-    private void StoreRoomFlags(byte flags)
-    {
-        if (flags != 0)
-            _roomFlags[Room.Address] = (byte)(_roomFlags.GetValueOrDefault(Room.Address) | flags);
     }
 
     private RoomGroundMotion GroundMotion => new(walking, Room.Address.Index, Room.Large, Room.Outdoors, _tiles, Room.Terrain);

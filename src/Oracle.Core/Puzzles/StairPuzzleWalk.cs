@@ -3,8 +3,6 @@ namespace Oracle.Core;
 /// <summary>Compose imported block placement, stair reveal and a side-view descent for one room visit.</summary>
 public sealed class StairPuzzleWalk
 {
-    private const byte SolvedFlag = 0x80;
-
     private readonly LogicalRoomGround _room;
     private readonly RoomLayout _layout;
     private readonly GroundWalking _walking;
@@ -13,7 +11,6 @@ public sealed class StairPuzzleWalk
     private readonly PushBlockGround _ground;
     private readonly BlockStairReveal _reveal;
     private readonly Func<BlockStairAdmission> _admitStair;
-    private readonly byte _initialFlags;
     private readonly SideViewDescent _sideDescent = new();
     private bool _onEnteredStair;
 
@@ -28,13 +25,13 @@ public sealed class StairPuzzleWalk
             passage.SourceTile != stair.Stair || !blocks.Any(block => block.Source == stair.Block))
             throw new ArgumentException("The block, stair and passage must belong to the admitted room.", nameof(admitStair));
 
-        (_room, _layout, _walking, _blocks, Passage, _initialFlags, _onEnteredStair) =
-            (room, layout, walking, blocks, passage, roomFlags, enteredOnStair);
+        (_room, _layout, _walking, _blocks, Passage, _onEnteredStair) =
+            (room, layout, walking, blocks, passage, enteredOnStair);
         Camera = RoomCamera.CenterAt(position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
         _tiles = new RoomTileState(room.Collision);
         _admitStair = admitStair;
         _ground = new PushBlockGround(walking, _tiles, room.Address.Index, position, facing, blocks, room.Terrain, vitality);
-        _reveal = new BlockStairReveal(_tiles, _ground.Blocks, puzzle, (roomFlags & SolvedFlag) != 0);
+        _reveal = new BlockStairReveal(_tiles, _ground.Blocks, puzzle, roomFlags);
     }
 
     public SideViewStairLink Passage { get; }
@@ -52,7 +49,7 @@ public sealed class StairPuzzleWalk
     public bool BlockPlaced => _ground.SettledFrom(SourceTile);
     public bool StairsVisible => _reveal.Visible;
     public int? PuffFrame => _reveal.PuffFrame;
-    public byte RoomFlags => (byte)(_initialFlags | (_reveal.Solved ? SolvedFlag : 0));
+    public byte RoomFlags => _reveal.RoomFlags;
     public byte EnemyGate => _reveal.EnemyCount;
     public byte SourceMetatile => _reveal.SourceTile(InitialMetatile(SourceTile));
     public byte StairMetatile => MetatileAt(StairTile);

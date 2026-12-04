@@ -585,10 +585,9 @@ public partial class LayoutView : Node2D
                             new(6, rewardRoom.Layout.Index));
                         var pickup = LoadNativeRupeePickup(gameName, passage.Destination);
                         var rewardText = NativeTextbox.Read(rewardBoxBytes, pickup.Treasure.Text);
-                        var chamber = new SideRoomRewardWalk(movement, LoadCollision(rewardRoom),
-                            LoadTerrain(rewardRoom), passage.Entrance.Position, passage.Entrance.Facing,
-                            new GroundRupeeReward(pickup.Position, pickup.Treasure.Amount, initialFlags: 0));
-                        sidePassage = new(passage, new RoomRewardSession(chamber, rewardText));
+                        var chamber = new LogicalRoomGround(passage.Destination, rewardRoom.Tileset,
+                            LoadCollision(rewardRoom), LoadTerrain(rewardRoom));
+                        sidePassage = new(passage, chamber, new(pickup, rewardText));
                         rooms.Add(rewardRoom.Layout.Index, LoadBackground(gameName, rewardRoom));
                         if (makuReplay is MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece or MakuReplay.PastTree or MakuReplay.PastSprout or MakuReplay.PastSouthGate or MakuReplay.PastMoblin or MakuReplay.PastMoblinSword)
                         {

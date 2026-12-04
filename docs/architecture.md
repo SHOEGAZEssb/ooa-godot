@@ -164,6 +164,15 @@ Link clears the entrance, then counts enemies through the end of their
 defeat puffs. Unknown producers never count as a cleared room. Other
 shutter subtypes and ambiguous floor aliases are separate.
 
+The story route and generic walker store room progress in the same
+session model keyed by the logical group and room, never the physical
+layout alias. Native script bits restore revealed tiles. The chest's
+one-shot state is recorded separately because bit `$20` can also mean
+that a ground treasure was collected. Both walkers now construct a
+fresh side-view visit from the same imported geometry and reward;
+the stored flag prevents a second reward, while the room's movable
+block resets on return. This is session progress, not a save format.
+
 ## Evidence and future implementation
 
 The independent comparison in `tests/verify_layouts_from_rom.py` follows

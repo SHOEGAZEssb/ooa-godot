@@ -48,4 +48,4 @@ public static class StairAperture
 }
 
 /// <summary>A side-view room and its registered top-down stair source, without a second player session.</summary>
-public sealed record SideRoomPassage(SideViewStairLink Link, RoomRewardSession Reward);
+public sealed record SideRoomPassage(SideViewStairLink Link, LogicalRoomGround Ground, SideViewRewardAdmission Reward);

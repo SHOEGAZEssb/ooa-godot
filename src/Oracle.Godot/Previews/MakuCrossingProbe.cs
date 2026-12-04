@@ -259,8 +259,8 @@ public partial class MakuCrossingProbe : Node2D
         (_heartReplay, _heartArt, _heartText) = (heartReplay, heartArt, heartText);
         if (stalfos is not null)
             _stalfosPoses = stalfos.Poses.Select(pixels => Texture(pixels, StalfosCapture.SpriteSize, Image.Format.Rgba8)).ToArray();
-        if (rewardArt is not null && walk.SideReward is { } reward)
-            _rewardArt = new RewardRoomArtwork(rewardArt, reward.Text);
+        if (rewardArt is not null && walk.SideRewardText is { } rewardText)
+            _rewardArt = new RewardRoomArtwork(rewardArt, rewardText);
         if (stairTile is not null)
             _stairTile = Texture(stairTile, 16, Image.Format.Rgb8);
         if (keyDoor is not null)
@@ -911,7 +911,8 @@ public partial class MakuCrossingProbe : Node2D
                     if (_replay == MakuReplay.PastConnectedRupees && _rupeeReplay.Complete)
                     {
                         if (_ticks != expectedTicks || _walk.ReturnedFromSideRoom != 1 || _walk.Rupees != 30 ||
-                            _walk.StairReveal?.Visible != true || _walk.FloorMetatile(0x2a, 0x19) != 0x19 ||
+                            _walk.SideRoomAddress is not { } rewardRoom || _walk.RoomFlagsAt(rewardRoom) != GroundTreasure.ItemObtained ||
+                            _walk.SideReward is not null || _walk.StairReveal?.Visible != true || _walk.FloorMetatile(0x2a, 0x19) != 0x19 ||
                             _walk.FloorMetatile(0x2b, 0xa2) != 0xa2)
                             throw new InvalidDataException("The staircase return did not preserve the reward and reset the block.");
                         GD.Print($"NATIVE_CONNECTED_RUPEES_OK tick={_ticks} wallet={_walk.Rupees} returned={_walk.ReturnedFromSideRoom}");

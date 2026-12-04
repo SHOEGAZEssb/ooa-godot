@@ -37,7 +37,8 @@ internal sealed class SideViewVisit
             stair.Entrance.Position, stair.Entrance.Facing);
     }
 
-    public SideViewVisit(SideViewStairLink stair, RoomRewardSession reward)
+    // The isolated native stair replay supplies its pre-existing fixture session.
+    internal SideViewVisit(SideViewStairLink stair, RoomRewardSession reward)
     {
         _stair = stair;
         Reward = reward;

@@ -91,6 +91,20 @@ internal static class LogicalChestChecks
         Require(runner.Chest is { IsOpen: true, BlocksControl: false } && runner.CollectedRoomFlags == 0x20,
             "Re-admitting an acquired chest did not restore the open tile or allowed a second reward.");
 
+        var progress = new RoomProgress();
+        var aliasedRoom = new LayoutAddress(5, address.Index);
+        progress.Merge(address, GroundTreasure.ItemObtained);
+        Require(progress.FlagsAt(address) == 0x20 && progress.ChestFlags(address) == 0 &&
+            !progress.AdmitChest(address, new RoomTileState(collision), chest, _ => throw new InvalidOperationException(), initialTile).IsOpen,
+            "An unrelated native pickup bit incorrectly opened a chest.");
+        progress.OpenedChest(address);
+        progress.Merge(address, 0x80);
+        Require(progress.FlagsAt(address) == 0xa0 && progress.FlagsAt(aliasedRoom) == 0 &&
+            progress.AdmitChest(address, new RoomTileState(collision), chest, _ => throw new InvalidOperationException(), initialTile)
+                is { IsOpen: true, BlocksControl: false } &&
+            !progress.AdmitChest(aliasedRoom, new RoomTileState(collision), chest, _ => throw new InvalidOperationException(), initialTile).IsOpen,
+            "Shared persistent room effects were lost or leaked into another logical group.");
+
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
         RoomChestAdmission? FindChest(LogicalRoomGround _) => new(chest, initialTile, choice.DungeonIndex);
     }

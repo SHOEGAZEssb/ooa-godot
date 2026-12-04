@@ -1,0 +1,40 @@
+namespace Oracle.Core;
+
+/// <summary>Session room flags and one-shot chest state, keyed by native logical room address.</summary>
+internal sealed class RoomProgress
+{
+    private readonly Dictionary<LayoutAddress, State> _rooms = [];
+
+    // Multiple native room interactions use bit $20; only the chest's own opening restores its open tile.
+    private readonly record struct State(byte Flags, bool ChestOpened);
+    internal byte ChestFlags(LayoutAddress room) => _rooms.GetValueOrDefault(room).ChestOpened ? GroundTreasure.ItemObtained : (byte)0;
+    internal byte FlagsAt(LayoutAddress room) => (byte)(_rooms.GetValueOrDefault(room).Flags | ChestFlags(room));
+
+    internal void Merge(LayoutAddress room, byte flags)
+    {
+        if (flags == 0)
+            return;
+        var state = _rooms.GetValueOrDefault(room);
+        _rooms[room] = state with { Flags = (byte)(state.Flags | flags) };
+    }
+
+    internal void OpenedChest(LayoutAddress room)
+        => _rooms[room] = _rooms.GetValueOrDefault(room) with { ChestOpened = true };
+
+    internal TreasureChest AdmitChest(LayoutAddress room, RoomTileState tiles, ChestPlacement placement,
+        Action<ChestPlacement> award, byte baseTile = 0)
+    {
+        var chest = new TreasureChest(tiles, placement, award, baseTile);
+        if (_rooms.GetValueOrDefault(room).ChestOpened)
+            chest.RestoreOpenTile();
+        return chest;
+    }
+
+    internal IReadOnlyList<RoomRewardCue> TickRewards(LayoutAddress room, RoomRewardScripts scripts,
+        int? enemyCount, byte? activeTriggers)
+    {
+        var cues = scripts.Tick(enemyCount, FlagsAt(room), activeTriggers: activeTriggers);
+        Merge(room, scripts.FlagsSetThisTick);
+        return cues;
+    }
+}

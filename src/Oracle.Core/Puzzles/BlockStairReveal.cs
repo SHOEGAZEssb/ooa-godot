@@ -11,32 +11,30 @@ public readonly record struct BlockStairAdmission(BlockStairRule Rule, DungeonSc
 /// <summary>Adapt a legacy floor host to the shared interpreter and the native pseudo-enemy trigger.</summary>
 public sealed class BlockStairReveal
 {
-    private const byte SolvedFlag = 0x80;
+    private readonly DungeonScriptActor _actor;
     private readonly FloorBlockTrigger _trigger;
     private readonly RoomRewardScripts _script;
     private readonly RoomTileState _tiles;
     private byte _flags;
     public bool Restored { get; }
 
-    internal BlockStairReveal(RoomTileState tiles, FloorBlockSet blocks, BlockStairAdmission puzzle, bool restored = false)
+    internal BlockStairReveal(RoomTileState tiles, FloorBlockSet blocks, BlockStairAdmission puzzle, byte roomFlags = 0)
     {
         var (rule, actor, binding) = puzzle;
         if (actor.Tile != rule.Stair || binding.Placement.Tile != rule.Block ||
             binding.Target != FloorBlockTriggerTarget.RoomScript)
             throw new InvalidDataException("The trigger and script do not describe the same native stair puzzle.");
-        (_tiles, Rule, Restored) = (tiles, rule, restored);
+        (_tiles, Rule, _actor, _flags) = (tiles, rule, actor, roomFlags);
         _trigger = new(binding, blocks, tiles);
         _script = new([actor], tiles, tile => tile == rule.RevealedTile
             ? (byte)0 : throw new InvalidDataException("The stair script wrote an unexpected metatile."));
-        if (restored)
-        {
-            _flags = SolvedFlag;
-            _script.Restore(_flags);
-        }
+        Restored = Solved;
+        _script.Restore(_flags);
     }
 
     public BlockStairRule Rule { get; }
-    public bool Solved => (_flags & SolvedFlag) != 0;
+    public bool Solved => _actor.PersistentTile(_flags) == Rule.RevealedTile;
+    internal byte RoomFlags => _flags;
     public bool Visible => _script.PersistentTileVisible(_flags);
     public int? PuffFrame => _script.Puffs.Select(puff => (int?)puff.Frame).FirstOrDefault();
     public byte EnemyCount => _trigger.EnemyCount;
