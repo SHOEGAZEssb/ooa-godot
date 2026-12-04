@@ -3,7 +3,7 @@ namespace Oracle.Core;
 public sealed partial class LogicalRoomWalk
 {
     public bool CanSaveProgress => HasStoryFlag(GameplayProgress.OpeningStoryComplete) && !ControlsLocked &&
-        !InSideView && Vitality.Health > 0 && Vitality.PendingDamage == 0 && Vitality.Knockback == 0 &&
+        !InSideView && Chest?.BlocksControl != true && Vitality.Health > 0 && Vitality.PendingDamage == 0 && Vitality.Knockback == 0 &&
         !Sword.Active && _featherJump is null && _bracelet?.OwnsAction != true && !BombOwnsAction &&
         _heartPieces.AwardNumber == 0 && Swimming == FlipperStage.Dry;
 
@@ -16,7 +16,7 @@ public sealed partial class LogicalRoomWalk
             checked((byte)GaleSeeds), checked((byte)MysterySeeds), SelectedSatchelSeed, HasFlippers, _gashaGrowth.Planted);
         return new(warps.Game, GameplayProgress.OpeningResume(warps.Game), _storyFlags.Order().ToArray(),
             _progress.Snapshot(), Inventory.Snapshot(), DungeonItems.Snapshot(), _treeGrowth.Snapshot(), hero, _gashaGrowth.Snapshot(), _firstGashaHarvestDone, Rings.Snapshot(),
-            new(_gashaGrowth.Maturity, _gashaGrowth.HeartAwarded, Vitality.HasPotion), RingCollection.Snapshot(), RingBox.Snapshot(), HasMermaidSuit);
+            new(_gashaGrowth.Maturity, _gashaGrowth.HeartAwarded, Vitality.HasPotion), RingCollection.Snapshot(), RingBox.Snapshot(), HasMermaidSuit, _quest);
     }
 
     /// <summary>Restore a validated checkpoint before beginning a new room visit.</summary>
@@ -43,6 +43,7 @@ public sealed partial class LogicalRoomWalk
         RingCollection.Restore(progress.RingCollection);
         RingBox.Restore(progress.RingBox, RingCollection);
         HasMermaidSuit = progress.MermaidSuit;
+        _quest = progress.Quest;
         Vitality.HoldPotion(progress.GashaRewards.Potion);
         RestoreGashaPlots(hero.PlantedSoil, progress.GashaKills);
         if (warps.Game == Game.Seasons)

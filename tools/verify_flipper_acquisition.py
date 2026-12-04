@@ -145,6 +145,8 @@ def verify(game, rom, directory, scenario):
         assert releases == ([expected_release] if expected_release is not None else []), (game, scenario, releases)
         expected_flags = 0x20 if ages else (0x40 if scenario in ("no-plaque", "first-gift", "seen-intro") else 0)
         assert native.memory[flags] & 0x60 == expected_flags
+        if scenario in ("first-gift", "seen-intro"):
+            assert held(native, PLAQUE), "the Diver does not consume the plaque"
         if ages:
             native.run("parseObjectData")
             for _ in range(3):

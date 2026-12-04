@@ -36,6 +36,10 @@ internal static class FlipperAcquisitionChecks
                 walk.SeedRoomFlags(0x40);
             if (owned)
                 walk.GrantFlippers();
+            if (essences != 0)
+                walk.GrantEssence(3);
+            if (trade)
+                walk.SeedQuestTreasure(QuestTreasure.MastersPlaque);
             Admit();
             var source = walk.TreasureSource;
             if (release is null)
@@ -78,7 +82,7 @@ internal static class FlipperAcquisitionChecks
                 Expect(walk.TreasureSource is null, "collected object stays gone on re-admission");
             }
 
-            void Admit() => walk.EnableTreasureSources(catalog, () => essences, () => trade, () => false);
+            void Admit() => walk.EnableTreasureSources(catalog);
             Stream Open(string suffix, string infix = "")
                 => File.OpenRead(Path.Combine(directory, game.ToString().ToLowerInvariant() + infix + "." + suffix));
             void Expect(bool condition, string field)

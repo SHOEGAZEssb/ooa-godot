@@ -943,8 +943,9 @@ public partial class LayoutView : Node2D
             if (fixtureFeather && !walkLogical)
                 throw new ArgumentException("Use --fixture-feather with --play-room.");
             var fixtureDiverTrade = args.Contains("--fixture-diver-trade");
-            if (fixtureDiverTrade && (_game != Game.Seasons || !walkLogical || !actors))
-                throw new ArgumentException("Use --fixture-diver-trade in Seasons with --play-room and --room-actors.");
+            var fixtureDiverEssence = fixtureDiverTrade || args.Contains("--fixture-diver-essence");
+            if (fixtureDiverEssence && (_game != Game.Seasons || !walkLogical || !actors))
+                throw new ArgumentException("Use --fixture-diver-essence or --fixture-diver-trade in Seasons with --play-room and --room-actors.");
             var fixtureMermaid = args.Contains("--fixture-mermaid-suit");
             var fixtureFlippers = args.Contains("--fixture-flippers") || fixtureMermaid;
             if (fixtureMermaid && _game != Game.Ages)
@@ -1442,7 +1443,7 @@ public partial class LayoutView : Node2D
                             using var flipperAward = TryOpenPack($"{gameName}-treasure-31", "orti");
                             using var flipperHold = TryOpenPack($"{gameName}-flippers-hold", "orlp");
                             if (treasureSource is not null && flipperAward is not null && flipperHold is not null)
-                                play.EnableImportedTreasureSources(roomObjects, mode, (byte)(fixtureDiverTrade ? 4 : 0), fixtureDiverTrade,
+                                play.EnableImportedTreasureSources(roomObjects, mode, fixtureDiverEssence, fixtureDiverTrade,
                                     treasureSource, flipperAward, flipperHold, index =>
                                     {
                                         var captureIndex = index == 0x0431 ? 0x0031 : index;

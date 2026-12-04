@@ -54,6 +54,23 @@ internal static class ProgressSlotChecks
                     var suitBytes = suit.Encode();
                     Check(suitBytes[4] == 7 && GameplayProgress.Decode(suitBytes, game).MermaidSuit);
                     Reject<InvalidDataException>(() => GameplayProgress.Decode(suitBytes[..^1], game));
+                    var suitWithEssence = new GameplayProgress(game, legacy.Landing, legacy.StoryFlags, legacy.Rooms,
+                        legacy.Inventory, legacy.Dungeons, legacy.Trees, legacy.Hero with { Flippers = true },
+                        mermaidSuit: true, quest: new(4, 0));
+                    var suitQuestBytes = suitWithEssence.Encode();
+                    var roundTrip = GameplayProgress.Decode(suitQuestBytes, game);
+                    Check(suitQuestBytes[4] == 8 && roundTrip.MermaidSuit && roundTrip.Quest.Essences == 4);
+                }
+                else
+                {
+                    var plaque = new GameplayProgress(game, legacy.Landing, legacy.StoryFlags, legacy.Rooms,
+                        legacy.Inventory, legacy.Dungeons, legacy.Trees, legacy.Hero, quest: new(4, 1));
+                    var questBytes = plaque.Encode();
+                    var roundTrip = GameplayProgress.Decode(questBytes, game);
+                    Check(questBytes[4] == 8 && !roundTrip.MermaidSuit && roundTrip.Quest == new QuestProgress(4, 1));
+                    Reject<InvalidDataException>(() => GameplayProgress.Decode(questBytes[..^1], game));
+                    questBytes[^1] = 0xff;
+                    Reject<InvalidDataException>(() => GameplayProgress.Decode(questBytes, game));
                 }
 
 

@@ -316,6 +316,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         else if (entry.Placement.MovementUpgrade is { } upgrade && warps.Game == Game.Ages)
             Chest = _progress.AdmitChest(Room.Address, _tiles, entry.Placement,
                 _ => GrantMovementTreasure(upgrade), entry.BaseMetatile);
+        else if (entry.Placement.QuestReward is { } quest && warps.Game == Game.Seasons)
+            Chest = _progress.AdmitChest(Room.Address, _tiles, entry.Placement,
+                _ => _quest = _quest.Grant(quest), entry.BaseMetatile);
         else if (entry.Placement.Reward is not null && entry.Dungeon < 16)
             Chest = _progress.AdmitChest(Room.Address, _tiles, entry.Placement,
                 placement => DungeonItems.TryGrant(entry.Dungeon, placement), entry.BaseMetatile);

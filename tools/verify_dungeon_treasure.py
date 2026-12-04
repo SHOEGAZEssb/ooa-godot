@@ -11,7 +11,7 @@ from native_sprite_capture import capture_sprite
 # room, native tile, dungeon index, treasure ID / subtype.
 FIXTURES = {
     "ages": ((0x041d, 0x53, 1, 0x32, 2), (0x0450, 0x28, 3, 0x31, 3), (0x0513, 0x17, 6, 0x4a, 0)),
-    "seasons": ((0x040f, 0x3b, 1, 0x32, 2), (0x0424, 0x6d, 2, 0x31, 3), (0x044d, 0x57, 3, 0x32, 2)),
+    "seasons": ((0x040f, 0x3b, 1, 0x32, 2), (0x0424, 0x6d, 2, 0x31, 3), (0x044d, 0x57, 3, 0x32, 2), (0x05bc, 0x1c, 0xff, 0x54, 0)),
 }
 
 
@@ -40,11 +40,12 @@ def verify(game, rom, fixture, art_directory):
         flags = labels[f"wGroup{room >> 8}RoomFlags"][1] + (room & 255)
         drop = labels["w1ReservedInteraction0"][1]
         compass = treasure == 0x32
-        mermaid_suit = treasure == 0x4a
-        if mermaid_suit:
+        passive = {0x4a: (0x0436, 0x27), 0x54: (0x0470, 0x26)}
+        if treasure in passive:
             award_label = None
             award_mask = 1 << (treasure % 8)
-            expected_grant, expected_text, expected_art = 34, 0x0436, 0x27
+            expected_grant = 34
+            expected_text, expected_art = passive[treasure]
         else:
             award_label = "wDungeonCompasses" if compass else "wDungeonBossKeys"
             award_mask = 1 << dungeon

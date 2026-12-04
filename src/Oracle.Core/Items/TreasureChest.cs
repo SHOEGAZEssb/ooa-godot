@@ -23,6 +23,8 @@ public readonly record struct ChestPlacement(byte Tile, byte Treasure, byte Subt
         ((byte)MovementTreasure.MermaidSuit, 0, 3) => MovementTreasure.MermaidSuit,
         _ => null,
     };
+    public QuestTreasure? QuestReward => (Treasure, Subtype, SpawnMode) == ((byte)QuestTreasure.MastersPlaque, 0, 3)
+        ? QuestTreasure.MastersPlaque : null;
     public bool CanAwardDungeonKey => Reward == DungeonReward.SmallKey;
     public bool CanAwardDungeonMap => Reward == DungeonReward.Map;
     public ushort TextId => (ushort)(0x0400 | Text);

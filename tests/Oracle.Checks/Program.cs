@@ -289,7 +289,7 @@ if (flags.Contains("--flipper-acquisition"))
     checks.Add(("Native Flippers acquisition uses shared scenes in Ages and Seasons", () => FlipperAcquisitionChecks.Verify(args[0])));
 
 if (flags.Contains("--dungeon-treasure"))
-    checks.Add(("Native dungeon chest awards match in Ages and Seasons, including Mermaid Suit", () => DungeonTreasureChecks.Verify(args[0])));
+    checks.Add(("Native dungeon chest awards match in Ages and Seasons, including passive quest rewards", () => DungeonTreasureChecks.Verify(args[0])));
 
 if (flags.Contains("--breakable-switches"))
     checks.Add(("Native breakable switches match all four rooms and their persistent finale", () => BreakableSwitchChecks.Verify(args[0])));
