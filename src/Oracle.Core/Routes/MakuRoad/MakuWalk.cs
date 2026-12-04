@@ -420,7 +420,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             Restrictions = LinkRestrictions.None;
             if (_ordinaryEnemies is { } ordinary)
             {
-                ordinary.Tick(FrameCounter - 1, Position, groundCollision, newButtons, requestedAngle, visitKeeseClock: true);
+                ordinary.Tick(FrameCounter - 1, Position, groundCollision, newButtons, requestedAngle, visitKeeseClock: true,
+                    deferProjectiles: _loot.Enabled && _visitTiles is not null);
                 if (_loot.Enabled && _visitTiles is { } lootTiles)
                     _loot.TickAfterActors(FrameCounter, Position, Vitality, _wallet, ordinary, lootTiles, roadTerrain, rollEnemyLoot: true);
                 Restrictions = ordinary.Restrictions;
@@ -833,6 +834,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 canSpawnOnTile is null ? null : tile => canSpawnOnTile(Room, tile),
                 stalfosContact, itemDrops)
             : null;
+        _loot.BindParts(_ordinaryEnemies);
     }
 
     private void BeginWarp(Warp warp)

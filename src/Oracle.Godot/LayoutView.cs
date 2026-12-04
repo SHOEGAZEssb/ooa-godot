@@ -957,6 +957,8 @@ public partial class LayoutView : Node2D
                         }
                         if (args.Contains("--replay-room-arrow"))
                             play.PauseOnFirstArrow();
+                        if (args.Contains("--replay-room-part-overlap"))
+                            play.ReplayPartOverlap();
                         AddChild(play);
                         if (args.Contains("--check"))
                             GetTree().Quit();

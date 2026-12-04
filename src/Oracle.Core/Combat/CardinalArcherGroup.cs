@@ -7,8 +7,9 @@ internal sealed class CardinalArcherGroup
 
     internal IReadOnlyList<CardinalArcher> Actors { get; set; } = [];
     internal IEnumerable<EnemyArrow> Arrows => _projectiles.Arrows;
+    internal void BindSlots(RoomPartSlots slots) => _projectiles.BindSlots(slots);
 
-    internal void Tick(ActorMotion motion, OracleRandom random, WalkingPosition target, ReadOnlySpan<byte> collision)
+    internal void Tick(ActorMotion motion, OracleRandom random, WalkingPosition target, ReadOnlySpan<byte> collision, bool tickProjectiles = true)
     {
         foreach (var actor in Actors)
         {
@@ -16,8 +17,11 @@ internal sealed class CardinalArcherGroup
             if (actor.ArrowRequested)
                 _projectiles.SpawnArrow(actor.Position, actor.Angle);
         }
-        _projectiles.Tick(motion, collision);
+        if (tickProjectiles)
+            TickArrows(motion, collision);
     }
+
+    internal void TickArrows(ActorMotion motion, ReadOnlySpan<byte> collision) => _projectiles.Tick(motion, collision);
 
     internal void ResolveContacts(ActorMotion motion, BodyContact? body, SwordBlade blade, WalkingPosition target,
         LinkVitality vitality)

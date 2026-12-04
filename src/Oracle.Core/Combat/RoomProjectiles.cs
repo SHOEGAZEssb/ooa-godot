@@ -3,14 +3,22 @@ namespace Oracle.Core;
 /// <summary>Room-local projectile slots, allocated and updated in native order.</summary>
 internal sealed class RoomProjectiles
 {
-    private readonly EnemyArrow?[] _arrows = new EnemyArrow?[16];
+    private readonly EnemyArrow?[] _arrows = new EnemyArrow?[RoomPartSlots.Capacity];
+    private RoomPartSlots _slots = new();
     public IEnumerable<EnemyArrow> Arrows => _arrows.OfType<EnemyArrow>();
+
+    internal void BindSlots(RoomPartSlots slots)
+    {
+        if (Arrows.Any())
+            throw new InvalidOperationException("Bind the projectile pool before admitting any arrows.");
+        _slots = slots;
+    }
 
     public void SpawnArrow(WalkingPosition origin, byte angle)
     {
-        var slot = Array.IndexOf(_arrows, null);
+        var slot = _slots.Reserve();
         if (slot >= 0)
-            _arrows[slot] = new EnemyArrow(origin, angle);
+            _arrows[slot] = new EnemyArrow(origin, angle, (byte)slot);
     }
 
     public void Tick(ActorMotion motion, ReadOnlySpan<byte> collision)
@@ -21,7 +29,7 @@ internal sealed class RoomProjectiles
                 continue;
             arrow.Tick(motion, collision);
             if (!arrow.Active)
-                _arrows[index] = null;
+                Release(index);
         }
     }
 
@@ -31,5 +39,16 @@ internal sealed class RoomProjectiles
             arrow.CheckContact(blade, target, link, motion);
     }
 
-    public void Clear() => Array.Clear(_arrows);
+    public void Clear()
+    {
+        for (var index = 0; index < _arrows.Length; index++)
+            if (_arrows[index] is not null)
+                Release(index);
+    }
+
+    private void Release(int index)
+    {
+        _arrows[index] = null;
+        _slots.Release(index);
+    }
 }

@@ -23,6 +23,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private Texture2D[] _pitPoses = [];
     private bool _moved;
     private bool _pauseOnFirstArrow;
+    private bool _replayPartOverlap;
     private OracleRandom _roomRandom = null!;
     private Texture2D[] _keesePoses = [];
     private Texture2D[] _stalfosPoses = [];
@@ -362,6 +363,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     }
 
     internal void PauseOnFirstArrow() => _pauseOnFirstArrow = true;
+    internal void ReplayPartOverlap() => _replayPartOverlap = true;
 
     public override void _PhysicsProcess(double delta)
     {
@@ -409,7 +411,17 @@ public partial class LogicalRoomWalkPreview : Node2D
         }
         var wasOpen = _walk.Chest?.IsOpen ?? false;
         var keys = _walk.DungeonItems.Keys.Count(_walk.Room.DungeonIndex);
+        if (_replayPartOverlap)
+            (buttons, items) = PartOverlapReplay.Input(_walk.Frame + 1);
         _walk.Tick(buttons, items, textClosed);
+        if (_replayPartOverlap && _walk.Enemies?.Arrows.FirstOrDefault() is { } flyingArrow &&
+            _walk.GroundDrops.FirstOrDefault(drop => drop.Visible) is { } activeDrop)
+        {
+            GD.Print($"LOGICAL_ROOM_SHARED_PARTS {_game} {_walk.Room.Address} arrow={flyingArrow.Slot} item={activeDrop.Slot} kind={activeDrop.Kind}");
+            SetPhysicsProcess(false);
+            QueueRedraw();
+            return;
+        }
         if (_pauseOnFirstArrow && _walk.Enemies?.Arrows.FirstOrDefault() is { } arrow)
         {
             GD.Print($"LOGICAL_ROOM_ARROW_LIVE {_game} {_walk.Room.Address} x={arrow.Position.X:x4} y={arrow.Position.Y:x4}");

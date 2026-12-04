@@ -11,7 +11,7 @@ from pyboy import PyBoy
 from trace_ground_walking import BASE, LINK, PINS
 
 
-def trace(rom, symbols, seed, target):
+def trace(rom, symbols, seed, target, concurrent_loot=False):
     labels = {}
     for line in symbols.splitlines():
         fields = line.split()
@@ -36,8 +36,10 @@ def trace(rom, symbols, seed, target):
             0xaf, 0xe0, 0x40,               # LCD off
             0x3e, 1, 0xe0, 0x70,             # WRAM bank 1
         ]
-        for routine, arg in routines:
+        for routine, arg, *slot in routines:
             bank, address = labels[routine]
+            if slot:
+                code.extend((0x16, slot[0]))
             code.extend((0x3e, bank or 1, 0xe0, 0x97, 0xea, 0, 0x20, 0x3e, arg,
                          0xcd, address & 255, address >> 8))
         code.extend((0x18, 0xfe))
@@ -73,12 +75,32 @@ def trace(rom, symbols, seed, target):
         write("hRng1", seed & 0xff)
         write("hRng2", seed >> 8)
         write("wScrollMode", 1)
+        if concurrent_loot:
+            write("wc608", 1)
         memory[1, LINK + 11], memory[1, LINK + 13] = target
         trace_rows = bytearray()
         first_arrow = None
-        for tick in range(1, 385):
+        for tick in range(1, 83 if concurrent_loot else 385):
             write("wFrameCounter", tick & 0xff)
+            if concurrent_loot and tick == 15:
+                # The arrow already owns its first slot. Trigger the ordinary death entry in a fixed state.
+                write("hActiveObjectType", 0x80)
+                run(("enemyDie", 0, slots[0] >> 8))
+                write("hRng1", 1)
+                write("hRng2", 0)
             run(("setEnemyTargetToLinkPosition", 0), ("updateEnemies", 0), ("updateParts", 0))
+            if concurrent_loot:
+                parts = []
+                for address in range(0xd000, 0xe000, 0x100):
+                    data = raw(0xc0, address)
+                    if data[0] and data[1] in (1, 2, 0x1a):
+                        parts.append(((address >> 8) & 15, *[data[i] for i in
+                            (1, 2, 4, 6, 9, 10, 11, 12, 13, 14, 15, 0x1a)]))
+                trace_rows.append(len(parts))
+                for part in parts:
+                    trace_rows.extend(part)
+                print("SHARED_PARTS", tick, parts)
+                continue
             moblin = raw(0x80, slots[0])
             arrows = [raw(0xc0, address) for address in range(0xd000, 0xe000, 0x100)
                       if memory[1, address + 0xc0] and memory[1, address + 0xc1] == 0x1a]
@@ -97,6 +119,7 @@ def trace(rom, symbols, seed, target):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ages", type=Path)
+    parser.add_argument("--concurrent-loot", action="store_true", help="trace simultaneous native arrow, smoke and item slots")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -107,8 +130,11 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(data)
-        for seed, target in ((0x49b4, (0x58, 0x28)), (0x4f3a, (0x38, 0x78)), (1, (0x18, 0x48))):
-            trace(rom, symbols, seed, target)
+        if args.concurrent_loot:
+            trace(rom, symbols, 0x4f3a, (0x38, 0x78), concurrent_loot=True)
+        else:
+            for seed, target in ((0x49b4, (0x58, 0x28)), (0x4f3a, (0x38, 0x78)), (1, (0x18, 0x48))):
+                trace(rom, symbols, seed, target)
 
 
 if __name__ == "__main__":

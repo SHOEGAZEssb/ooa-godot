@@ -965,6 +965,12 @@ arrival. The surrounding rescue script is not yet part of the
 encounter preview.
 
 Enemy arrows use room-local part slots, independent of the archer.
+Room arrows, enemy smoke and ground loot share the native 16-slot,
+lowest-free allocator. Actor allocations finish before active
+projectiles advance; when smoke becomes loot it keeps its slot.
+A native ordinary Masked Moblin trace checks a bouncing arrow in slot
+0 while smoke occupies slot 1 and becomes a heart there. This does
+not claim allocation parity for other part types.
 The arrow inherits the source actor's whole-pixel position and then
 adds its directional muzzle offset. It initializes before moving,
 checks the tile at its current position, and advances at native speed

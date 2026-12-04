@@ -11,6 +11,7 @@ internal sealed class RoomLootSession
     internal IEnumerable<GroundItemDrop> Active => _parts.Active;
     internal bool Enabled => _allowedKinds != 0;
     internal bool HasRules => _rules is not null;
+    internal void BindParts(RoomEnemyActors? enemies) => enemies?.BindPartSlots(_parts.PartSlots);
 
     internal void Enable(byte kind)
     {
@@ -47,6 +48,8 @@ internal sealed class RoomLootSession
                     _parts.ReleaseLinkedPart(darknut);
         }
 
+        // Enemy and smoke allocations are complete before any part can free its slot.
+        enemies?.TickProjectiles(tiles.Collisions);
         _parts.Tick(frame, link, vitality, wallet, rollEnemyLoot ? RollEnemy : null);
         return;
 

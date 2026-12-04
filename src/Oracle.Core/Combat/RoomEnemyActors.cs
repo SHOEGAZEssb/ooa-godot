@@ -22,6 +22,14 @@ public sealed class RoomEnemyActors
     public IReadOnlyList<CardinalArcher> Archers => _archery?.Group.Actors ?? [];
     public IEnumerable<EnemyArrow> Arrows => _archery?.Group.Arrows ?? [];
     internal bool HasArchery => _archery is not null;
+    internal void BindPartSlots(RoomPartSlots slots) => _archery?.Group.BindSlots(slots);
+
+    internal void TickProjectiles(ReadOnlySpan<byte> collision)
+    {
+        if (_archery is { } archery)
+            archery.Group.TickArrows(archery.Motion, collision);
+    }
+
     public IReadOnlyList<TileDropProducer> TileDropProducers => _fixedVisit?.Producers ?? [];
     public bool HasUnsupportedEnemies { get; }
     public LinkRestrictions Restrictions => Gels?.Restrictions ?? LinkRestrictions.None;
@@ -154,7 +162,8 @@ public sealed class RoomEnemyActors
     /// <summary>Advance admitted actors once in native producer order.</summary>
     public void Tick(int frame, WalkingPosition target = default, ReadOnlySpan<byte> collision = default,
         bool pressed = false, byte angle = 0xff, bool visitKeeseClock = false,
-        Func<byte, bool>? dropAvailable = null, Func<TileProducedDrop, bool>? allocateDrop = null)
+        Func<byte, bool>? dropAvailable = null, Func<TileProducedDrop, bool>? allocateDrop = null,
+        bool deferProjectiles = false)
     {
         if (visitKeeseClock)
             Keese?.Tick();
@@ -162,7 +171,8 @@ public sealed class RoomEnemyActors
             Keese?.Tick(frame);
         _fixedVisit?.Tick(target, collision, dropAvailable, allocateDrop);
         if (_archery is { } archery)
-            archery.Group.Tick(archery.Motion, archery.Random, target, collision.IsEmpty ? archery.Collision.Tiles : collision);
+            archery.Group.Tick(archery.Motion, archery.Random, target, collision.IsEmpty ? archery.Collision.Tiles : collision,
+                tickProjectiles: !deferProjectiles);
         Stalfos?.Tick(target, collision);
         if (!collision.IsEmpty)
             Gels?.Tick(target, collision, frame + 1, pressed, angle);

@@ -14,6 +14,7 @@ public sealed class EnemyArrow
     private bool _new = true;
     private short _verticalSpeed;
     public WalkingPosition Position { get; private set; }
+    public byte Slot { get; }
     public byte Angle { get; private set; }
     public short Z { get; private set; }
     public int BounceRemaining { get; private set; }
@@ -21,7 +22,7 @@ public sealed class EnemyArrow
     public int Pose => BounceRemaining != 0 ? 4 + ((32 - BounceRemaining) / 6 & 3) : Angle >> 3;
     public byte PendingImpact => (byte)_impact;
 
-    public EnemyArrow(WalkingPosition origin, byte angle)
+    public EnemyArrow(WalkingPosition origin, byte angle, byte slot = 0)
     {
         if (angle > 0x18 || (angle & 7) != 0)
             throw new ArgumentOutOfRangeException(nameof(angle));
@@ -29,7 +30,7 @@ public sealed class EnemyArrow
         // The native part inherits only whole-pixel coordinates.
         Position = new(unchecked((ushort)(((origin.X >> 8) + x) << 8)),
             unchecked((ushort)(((origin.Y >> 8) + y) << 8)));
-        (Angle, _radiusY, _radiusX) = (angle, ry, rx);
+        (Angle, _radiusY, _radiusX, Slot) = (angle, ry, rx, slot);
     }
 
     public void Tick(ActorMotion motion, ReadOnlySpan<byte> collision)

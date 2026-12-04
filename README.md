@@ -289,6 +289,14 @@ python3 tests/trace_ordinary_archer.py /path/to/ages.gbc
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0062 --play-room --room-actors --fixture-sword --fixture-drop-seed=4f3a --spawn-tile=37 --replay-room-arrow
 ```
 
+Arrows, defeat smoke, and loot use the same room-local part slots.
+This replay uses ordinary movement and sword inputs and pauses when
+the defeated archer's heart appears while its arrow is still active.
+
+```sh
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0062 --play-room --room-actors --fixture-sword --fixture-drop-seed=0001 --spawn-tile=24 --replay-room-part-overlap
+```
+
 ### Test ordinary outdoor terrain cuts
 
 Generate the native debris art and run the shared room preview. The Ages

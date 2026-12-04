@@ -5,10 +5,10 @@ internal readonly record struct EnemyLootSource(byte Enemy, WalkingPosition Posi
 /// <summary>Room-local slots for the ordinary item parts supported by the ground engine.</summary>
 internal sealed class RoomGroundDrops
 {
-    private const int SlotCount = 16;
-    private readonly GroundItemDrop?[] _slots = new GroundItemDrop?[SlotCount];
-    private readonly object?[] _linkedParts = new object?[SlotCount];
-    private readonly EnemyLootSource?[] _smoke = new EnemyLootSource?[SlotCount];
+    private readonly GroundItemDrop?[] _slots = new GroundItemDrop?[RoomPartSlots.Capacity];
+    private readonly object?[] _linkedParts = new object?[RoomPartSlots.Capacity];
+    private readonly EnemyLootSource?[] _smoke = new EnemyLootSource?[RoomPartSlots.Capacity];
+    internal RoomPartSlots PartSlots { get; } = new();
 
     internal IEnumerable<GroundItemDrop> Active => _slots.OfType<GroundItemDrop>();
 
@@ -16,7 +16,7 @@ internal sealed class RoomGroundDrops
     {
         if (!GroundItemDrop.Supports(source.Kind))
             return false;
-        var slot = FindFreeSlot();
+        var slot = PartSlots.Reserve();
         if (slot < 0)
             return false;
         _slots[slot] = new(source.Kind, source.Position, (byte)slot);
@@ -25,19 +25,22 @@ internal sealed class RoomGroundDrops
 
     internal void ReserveLinkedPart(object owner)
     {
-        if (Array.IndexOf(_linkedParts, owner) < 0 && FindFreeSlot() is >= 0 and var slot)
+        if (Array.IndexOf(_linkedParts, owner) < 0 && PartSlots.Reserve() is >= 0 and var slot)
             _linkedParts[slot] = owner;
     }
 
     internal void ReleaseLinkedPart(object owner)
     {
         if (Array.IndexOf(_linkedParts, owner) is >= 0 and var slot)
+        {
             _linkedParts[slot] = null;
+            PartSlots.Release(slot);
+        }
     }
 
     internal void AddSmoke(EnemyLootSource source)
     {
-        if (FindFreeSlot() is not (>= 0 and var slot))
+        if (PartSlots.Reserve() is not (>= 0 and var slot))
             return;
         // Native objectCopyPosition copies the pixel coordinates, leaving position subpixels clear.
         var position = new WalkingPosition((ushort)(source.Position.X & 0xff00), (ushort)(source.Position.Y & 0xff00));
@@ -57,6 +60,8 @@ internal sealed class RoomGroundDrops
                     _smoke[index] = null;
                     if (rollEnemyLoot?.Invoke(smoke) is { } kind)
                         _slots[index] = new(kind, smoke.Position, (byte)index, smoke.Z);
+                    else
+                        PartSlots.Release(index);
                 }
                 // A replacement part starts initialization on the following update.
                 continue;
@@ -72,7 +77,10 @@ internal sealed class RoomGroundDrops
                     case GroundItemDrop.FiveRupees: wallet.Credit(5); break;
                 }
             if (drop.Removed)
+            {
                 _slots[index] = null;
+                PartSlots.Release(index);
+            }
         }
     }
 
@@ -81,13 +89,6 @@ internal sealed class RoomGroundDrops
         Array.Clear(_slots);
         Array.Clear(_linkedParts);
         Array.Clear(_smoke);
-    }
-
-    private int FindFreeSlot()
-    {
-        for (var index = 0; index < SlotCount; index++)
-            if (_slots[index] is null && _linkedParts[index] is null && _smoke[index] is null)
-                return index;
-        return -1;
+        PartSlots.Reset();
     }
 }

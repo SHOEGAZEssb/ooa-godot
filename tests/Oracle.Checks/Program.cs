@@ -147,6 +147,7 @@ if (flags.Contains("--room-objects"))
     checks.Add(("Native drop tables match both original RNG streams", () => ItemDropRulesChecks.Verify(args[0])));
     checks.Add(("Ordinary Masked Moblin admission and arrows match the native room", () => OrdinaryArcherChecks.Verify(args[0])));
     checks.Add(("Enemy smoke becomes loot in the same native part slot", () => EnemyLootChecks.Verify(args[0])));
+    checks.Add(("Arrows, smoke and loot share native part slot allocation", () => SharedPartSlotChecks.Verify(args[0])));
     checks.Add(("Native grass cuts roll hearts, Rupees, and misses at the original update", () => RandomTerrainDropChecks.Verify(args[0])));
     checks.Add(("Stationary heart parts match native bounce, pickup and expiry", GroundItemDropChecks.Verify));
     checks.Add(("Ages and Seasons share imported cut-to-heart pickups", () => ConnectedGroundDropChecks.Verify(args[0])));

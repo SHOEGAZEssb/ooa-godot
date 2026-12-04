@@ -276,7 +276,10 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private void EnterEnemies(ScreenEdge? incoming)
     {
         if (_admitEnemies is { } factory)
+        {
             Enemies = factory(Room, incoming, _enemyMemory.Enter(Room.Address.Index));
+            _loot.BindParts(Enemies);
+        }
     }
 
     /// <summary>Enable native ground pits, recoil recovery and stairs for an admitted room.</summary>
@@ -694,9 +697,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         var enemyLoot = _loot.HasRules && (warps.Game == Game.Ages || Room.Address.Group != 1);
         if (_loot.Enabled && Room.Outdoors)
             Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle, dropAvailable: _ => true,
-                allocateDrop: drop => _loot.Allocate(drop, _tiles, Room.Terrain));
+                allocateDrop: drop => _loot.Allocate(drop, _tiles, Room.Terrain), deferProjectiles: true);
         else
-            Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle);
+            Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle, deferProjectiles: _loot.Enabled);
         if (_loot.Enabled)
             _loot.TickAfterActors(frame + 1, Position, Vitality, _wallet, Enemies, _tiles, Room.Terrain, enemyLoot);
         Enemies?.RememberDefeats(_enemyMemory, Room.Address.Index);
