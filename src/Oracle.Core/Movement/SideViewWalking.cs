@@ -20,6 +20,8 @@ public sealed class SideViewWalking(GroundWalking walking, RoomCollision room, R
     public bool Climbing { get; private set; }
     public bool Airborne { get; private set; }
 
+    internal void FaceForItem(byte angle) => Facing = LinkWalkPose.FacingFromAngle(Facing, angle);
+
     /// <summary>Advance the same wall probes and fixed-point movement used by ordinary ground walking.</summary>
     public void Tick(DPad input) => Tick(input, null);
 

@@ -8,6 +8,7 @@ internal static class SideContactReplay
     internal static readonly LayoutAddress Room = new(5, 0x25);
     internal const byte SpawnTile = 0x9c;
     internal const ushort Seed = 0xc27e;
+    internal const int SwordTick = 93;
 
     internal static DPad Input(int tick) => tick switch
     {

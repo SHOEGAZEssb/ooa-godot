@@ -996,8 +996,10 @@ the horizontal axis and advances its clock twice as fast while falling,
 without stopping gravity. Ladder, vertical, falling, and miss cases match
 96 native updates. The diagnostic `--replay-room-side-contact` on
 Ages `$0525` with `--play-room --room-actors` descends the ordinary stair
-and pauses after the real corridor hit. Side-view sword and other
-enemies remain separate work.
+and pauses after the real corridor hit. Ordinary side-view sword taps
+reuse the inventory, swing clock, hitboxes, and Keese defeat sequence.
+Standing and ladder strikes and a miss match 180 native updates; other
+weapons, special sword moves, and side-view drops are still pending.
 
 
 ### Ordinary NPC conversations and solid actors

@@ -780,7 +780,8 @@ public partial class LayoutView : Node2D
             var walkLogical = args.Contains("--play-room");
             var assembled = walkLogical || args.Contains("--atlas");
             var actors = args.Contains("--room-actors");
-            var fixtureSword = args.Contains("--fixture-sword");
+            var replaySideSword = args.Contains("--replay-room-side-sword");
+            var fixtureSword = replaySideSword || args.Contains("--fixture-sword");
             var fixtureKey = args.Contains("--fixture-key");
             if (fixtureKey && !walkLogical)
                 throw new ArgumentException("Use --fixture-key with --play-room.");
@@ -811,11 +812,11 @@ public partial class LayoutView : Node2D
                 spawnTile = value;
             }
             var replaySideContact = args.Contains("--replay-room-side-contact");
-            if (replaySideContact)
+            if (replaySideContact || replaySideSword)
             {
                 if (!actors || _game != Game.Ages || logical is null || ParseRoom(logical) != SideContactReplay.Room ||
                     fixtureWarpArrival is not null || spawnTile is not null || Option(args, "--fixture-drop-seed=") is not null)
-                    throw new ArgumentException("The side contact replay requires the Ages $0525 room and its ordinary actors.");
+                    throw new ArgumentException("The side-view combat replay requires the Ages $0525 room and its ordinary actors.");
                 (spawnTile, roomSeed) = (SideContactReplay.SpawnTile, SideContactReplay.Seed);
             }
             if (assembled && logical is null)
@@ -997,8 +998,8 @@ public partial class LayoutView : Node2D
                             play.PauseOnTektiteLeap();
                         if (args.Contains("--replay-room-part-overlap"))
                             play.ReplayPartOverlap();
-                        if (replaySideContact)
-                            play.ReplaySideContact();
+                        if (replaySideContact || replaySideSword)
+                            play.ReplaySideContact(sword: replaySideSword);
                         AddChild(play);
                         if (args.Contains("--check"))
                             GetTree().Quit();

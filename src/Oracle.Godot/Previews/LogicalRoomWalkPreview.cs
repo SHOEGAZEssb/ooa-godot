@@ -25,7 +25,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private bool _pauseOnFirstArrow;
     private bool _pauseOnTektiteLeap;
     private Texture2D[] _tektitePoses = [];
-    private bool _replayPartOverlap, _replaySideContact;
+    private bool _replayPartOverlap, _replaySideContact, _replaySideSword;
     private OracleRandom _roomRandom = null!;
     private Texture2D[] _keesePoses = [];
     private Texture2D[] _stalfosPoses = [];
@@ -399,7 +399,8 @@ public partial class LogicalRoomWalkPreview : Node2D
     internal void PauseOnFirstArrow() => _pauseOnFirstArrow = true;
     internal void PauseOnTektiteLeap() => _pauseOnTektiteLeap = true;
     internal void ReplayPartOverlap() => _replayPartOverlap = true;
-    internal void ReplaySideContact() => _replaySideContact = true;
+    internal void ReplaySideContact(bool sword)
+        => (_replaySideContact, _replaySideSword) = (!sword, sword);
 
     public override void _PhysicsProcess(double delta)
     {
@@ -449,8 +450,9 @@ public partial class LogicalRoomWalkPreview : Node2D
         var keys = _walk.DungeonItems.Keys.Count(_walk.Room.DungeonIndex);
         if (_replayPartOverlap)
             (buttons, items) = PartOverlapReplay.Input(_walk.Frame + 1);
-        if (_replaySideContact)
-            buttons = SideContactReplay.Input(_walk.Frame + 1);
+        if (_replaySideContact || _replaySideSword)
+            (buttons, items) = (SideContactReplay.Input(_walk.Frame + 1),
+                _replaySideSword && _walk.Frame + 1 == SideContactReplay.SwordTick ? ItemButtons.B : ItemButtons.None);
         _walk.Tick(buttons, items, textClosed);
         if (_replayPartOverlap && _walk.Enemies?.Arrows.FirstOrDefault() is { } flyingArrow &&
             _walk.GroundDrops.FirstOrDefault(drop => drop.Visible) is { } activeDrop)
@@ -569,6 +571,11 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_replaySideContact && _walk.InSideView && _walk.Vitality.Health < health)
         {
             GD.Print($"LOGICAL_ROOM_SIDE_CONTACT_OK {_game} {_walk.Room.Address} frame={_walk.Frame} health={_walk.Vitality.Health}");
+            SetPhysicsProcess(false);
+        }
+        if (_replaySideSword && _walk.InSideView && _walk.Enemies?.Keese?.Actors.Any(actor => actor.Defeat.Age == 0) == true)
+        {
+            GD.Print($"LOGICAL_ROOM_SIDE_SWORD_OK {_game} {_walk.Room.Address} frame={_walk.Frame} health={_walk.Vitality.Health}");
             SetPhysicsProcess(false);
         }
         QueueRedraw();

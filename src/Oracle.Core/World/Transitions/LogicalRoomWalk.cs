@@ -365,7 +365,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         _aHeld = aHeld;
         if (_sideEntry is not null)
         {
-            TickSideView(buttons, (pressed & 3) != 0, (pressed & 0xf0) != 0);
+            var sideSwordHeld = directSword ?? Inventory.IsHeld(InventoryItem.Sword, items);
+            var sideSwordAvailable = directSword is not null || _swordArtwork is not null && Inventory.Level(InventoryItem.Sword) == 1;
+            TickSideView(buttons, (pressed & 3) != 0, (pressed & 0xf0) != 0, sideSwordHeld, sideSwordAvailable);
             return;
         }
 
@@ -596,11 +598,12 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         _sideDescent.Begin();
     }
 
-    private void TickSideView(DPad buttons, bool confirm, bool directionPressed)
+    private void TickSideView(DPad buttons, bool confirm, bool directionPressed, bool swordHeld, bool swordAvailable)
     {
         var entry = _sideEntry!;
         if (_sideVisit is null)
         {
+            Sword.Tick(swordHeld, available: false);
             PoseAngle = 0xff;
             if (!_sideDescent.Advance())
                 return;
@@ -626,7 +629,12 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
                 Vitality.BeginTick();
             if (Vitality.Health == 0)
                 return;
-            if (_sideVisit.Tick(buttons, confirm, directionPressed, _frame, Vitality) is { } landing)
+            if (Sword.Tick(swordHeld, swordAvailable && !_sideVisit.Departing && !textWasOpen, Vitality.Knockback == 0))
+            {
+                _sideVisit.Movement.FaceForItem(AngleFor(buttons));
+                Enemies?.Keese?.StartSwordSound();
+            }
+            if (_sideVisit.Tick(Sword.Active ? DPad.None : buttons, confirm, directionPressed, _frame, Vitality) is { } landing)
             {
                 _sideEntry = null;
                 _sideVisit = null;
@@ -644,7 +652,11 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
                 Enemies?.Keese is { } flock)
             {
                 flock.Tick(_frame - 1);
+                if (Sword.Active && _swordArtwork is { } sword)
+                    flock.TrySword(sword.BladeAt(_sideVisit.Position, _sideVisit.Facing, Sword.Phase),
+                        _sideVisit.Position, _enemyBody);
                 flock.TryContact(_enemyBody, Vitality, _sideVisit.Position);
+                Enemies.RememberDefeats(_enemyMemory, Room.Address.Index);
             }
         }
 

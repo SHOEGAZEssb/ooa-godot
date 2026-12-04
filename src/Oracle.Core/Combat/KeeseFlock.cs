@@ -72,6 +72,8 @@ public sealed class KeeseFlock
         }
     }
 
+    internal void StartSwordSound() => _random.Next();
+
     public void Tick() => Tick(_frame++);
 
     /// <summary>Advance using the current game frame, which can continue while actors are paused.</summary>
