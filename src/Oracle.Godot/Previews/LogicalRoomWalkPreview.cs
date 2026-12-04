@@ -229,7 +229,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DungeonScriptCatalog scripts, EnemySpawnSurfaces? surfaces, StalfosArtwork? stalfos, byte initialDefeatFixture = 0,
         GelArtwork? gels = null, ItemDropRules? itemDrops = null,
         DarknutCapture? darknut = null, byte[][]? redDarknut = null,
-        CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, SwordMoblinResources? swordMoblin = null, TektiteResources? tektite = null, SwordMoblinResources? redMoblin = null, MoldormResources? moldorm = null, GroundOctorokArtwork? octorok = null, byte[]? bladeTrapPixels = null)
+        CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, SwordMoblinResources? swordMoblin = null, TektiteResources? tektite = null, SwordMoblinResources? redMoblin = null, MoldormResources? moldorm = null, GroundOctorokArtwork? octorok = null, byte[]? bladeTrapPixels = null, byte[][]? beetlePixels = null)
     {
         _keesePoses = poses.Select(pixels =>
         {
@@ -268,6 +268,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             LoadGroundOctorokArt(octorok);
         if (bladeTrapPixels is not null)
             _blueBladeTrapArt = Texture(bladeTrapPixels, BlueBladeTrapArtwork.Size);
+        if (beetlePixels is not null)
+            _beetlePoses = beetlePixels.Select(pixels => Texture(pixels, SpikedBeetleArtwork.Size)).ToArray();
         static Texture2D SpriteTexture(byte[] pixels, int size)
         {
             using var image = Image.CreateFromData(size, size, false, Image.Format.Rgba8, pixels);
@@ -301,7 +303,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                 motion, room.Collision, _roomRandom, arrival.Edge, defeated,
                 surfaces is null ? null : tile => surfaces.CanSpawn(visual.CollisionIndex,
                     visual.Layout, room.Collision, tile), stalfos?.Contact, itemDrops, darknut, hasRedDarknut: redDarknut is not null,
-                metatileAt: tile => _walk.MetatileAt(tile, visual.Layout.TileAt(tile & 15, tile >> 4)), archerBody: archer?.Body, swordMoblin: swordMoblin, tektite: tektite, redMoblin: redMoblin, warpArrivalTile: arrival.WarpTile, moldorm: moldorm, enableGroundOctoroks: octorok is not null, enableBladeTraps: bladeTrapPixels is not null);
+                metatileAt: tile => _walk.MetatileAt(tile, visual.Layout.TileAt(tile & 15, tile >> 4)), archerBody: archer?.Body, swordMoblin: swordMoblin, tektite: tektite, redMoblin: redMoblin, warpArrivalTile: arrival.WarpTile, moldorm: moldorm, enableGroundOctoroks: octorok is not null, enableBladeTraps: bladeTrapPixels is not null, enableBeetles: beetlePixels is not null);
             if (enemies.TileDropProducers.Count > 0)
                 GD.Print($"LOGICAL_ROOM_DROP_PRODUCERS {_game} {room.Address} count={enemies.TileDropProducers.Count}");
             if (enemies.Archers.Count > 0)
@@ -639,6 +641,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         ObserveSeedTree(previousSeedStock, hangingSeeds);
         ObserveOctorokStones();
         ObserveBladeTraps();
+        ObserveBeetles();
         ObserveWoodenShield();
         AdmitEncounterText();
         ObservePegasus(oldPegasus);
@@ -1014,6 +1017,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawMoldorms();
         DrawGroundOctoroks(sourceOrigin - camera, DrawClipped);
         DrawBladeTraps(sourceOrigin - camera, DrawClipped);
+        DrawBeetles(sourceOrigin - camera, DrawClipped);
         DrawOwls(sourceOrigin - camera, DrawClipped);
         DrawSeedTree(sourceOrigin - camera, DrawClipped);
         DrawEmber(sourceOrigin - camera, DrawClipped);

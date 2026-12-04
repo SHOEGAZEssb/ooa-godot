@@ -7,7 +7,8 @@ public sealed class ActorMotion
 {
     private const int Angles = 32;
     private const int ProbeBytes = 64;
-    private const int SpeedRows = 7;
+    private const int SpeedRows = 25;
+    private static ReadOnlySpan<byte> LegacySpeedCodes => [5, 10, 20, 30, 0x50, 0x28, 0x3c];
     internal const int SpeedC0 = 3;
     internal const int Speed180 = 6;
     private const int AngleTable = 6 + ProbeBytes + SpeedRows * Angles * 4;
@@ -32,7 +33,7 @@ public sealed class ActorMotion
         }
 
         if (source.ReadByte() != -1 || !data.AsSpan(0, 4).SequenceEqual("ORFL"u8) ||
-            data[4] != 6 || data[5] != (byte)game)
+            data[4] != 7 || data[5] != (byte)game)
             throw new InvalidDataException("Invalid actor motion table header.");
         return new ActorMotion(data);
     }
@@ -41,8 +42,13 @@ public sealed class ActorMotion
         => Step(position, angle, speed: 4);
 
     internal WalkingPosition Step(WalkingPosition position, int angle, int speed)
+        => StepAtNativeSpeed(position, angle, LegacySpeedCodes[speed]);
+
+    private WalkingPosition StepAtNativeSpeed(WalkingPosition position, int angle, byte speedCode)
     {
-        var velocity = 6 + ProbeBytes + (speed * Angles + angle) * 4;
+        if (speedCode % 5 != 0 || speedCode / 5 >= SpeedRows)
+            throw new ArgumentOutOfRangeException(nameof(speedCode));
+        var velocity = 6 + ProbeBytes + (speedCode / 5 * Angles + angle) * 4;
         return AddVelocity(position, _tables.AsSpan(velocity, 4));
     }
 
@@ -74,6 +80,11 @@ public sealed class ActorMotion
         ReadOnlySpan<byte> collision, out bool progressed)
         => StepWithWalls(position, angle, Step(position, angle, speed), collision, holesAreWalls: true,
             out progressed, topDownProfile: true, fastMovement: speed == Speed180);
+
+    internal WalkingPosition MoveWithSideProbes(WalkingPosition position, int angle, byte speedCode,
+        ReadOnlySpan<byte> collision, bool holesAreWalls, out bool progressed)
+        => StepWithWalls(position, angle, StepAtNativeSpeed(position, angle, speedCode), collision, holesAreWalls,
+            out progressed, fastMovement: speedCode >= 0x32);
 
     internal WalkingPosition RecoilOnGround(WalkingPosition position, int angle,
         ReadOnlySpan<byte> collision, out bool progressed)

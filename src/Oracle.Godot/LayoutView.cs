@@ -1416,6 +1416,7 @@ public partial class LayoutView : Node2D
                             using var moldormArt = _game == Game.Ages ? TryOpenPack("ages-moldorm", "ormo") : null;
                             using var octorokArt = TryOpenPack($"{gameName}-ground-octorok", "orok");
                             using var bladeTrapArt = TryOpenPack($"{gameName}-blue-blade-trap", "orbt");
+                            using var beetleArt = TryOpenPack($"{gameName}-spiked-beetle", "orbe");
                             var motionData = ActorMotion.Read(motion, _game);
                             var archerData = archerArt is not null && arrowArt is not null ? CardinalArcherCapture.Read(archerArt) : null;
                             play.EnableImportedActors(roomObjects, motionData, poses, body, mode,
@@ -1430,7 +1431,8 @@ public partial class LayoutView : Node2D
                                 redMoblinArt is null ? null : SwordMoblinResources.Read(redMoblinArt, _game),
                                 moldormArt is null ? null : MoldormResources.Read(moldormArt, _game),
                                 octorokArt is null ? null : GroundOctorokArtwork.Read(octorokArt, _game),
-                                bladeTrapArt is null ? null : BlueBladeTrapArtwork.Read(bladeTrapArt, _game));
+                                bladeTrapArt is null ? null : BlueBladeTrapArtwork.Read(bladeTrapArt, _game),
+                                beetleArt is null ? null : SpikedBeetleArtwork.Read(beetleArt, _game));
                             play.EnableItemDropRules(itemDrops);
                             if (fixtureEncounter)
                             {

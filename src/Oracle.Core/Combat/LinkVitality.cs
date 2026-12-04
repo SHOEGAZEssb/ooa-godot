@@ -51,6 +51,12 @@ public sealed class LinkVitality
         KnockbackAngle = direction;
     }
 
+    internal void ApplyShieldRecoil(byte direction, byte ticks, byte protection)
+    {
+        ApplyWeaponRecoil(direction, ticks);
+        Invulnerability = Math.Max(Invulnerability, protection);
+    }
+
     // Native Link state $08 returns to standing with the non-flashing -8 clock.
     internal void ProtectAfterCutscene() => Invulnerability = Math.Max(Invulnerability, 8);
 

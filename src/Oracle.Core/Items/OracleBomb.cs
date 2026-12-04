@@ -56,13 +56,9 @@ public sealed class OracleBomb
 
     private void TickBounce()
     {
-        (Z, _verticalSpeed) = ObjectElevation.Advance(Z, _verticalSpeed, _rules.Gravity);
-        if (Z != 0)
-            return;
-        var rebound = (short)((-_verticalSpeed) >> 1);
-        if (rebound > -0x80)
+        var (z, speed, settled) = ObjectElevation.Bounce(Z, _verticalSpeed, _rules.Gravity);
+        (Z, _verticalSpeed) = (z, speed);
+        if (settled)
             Stage = OracleBombStage.Ground;
-        else
-            _verticalSpeed = rebound;
     }
 }

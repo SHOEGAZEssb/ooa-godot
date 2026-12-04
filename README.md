@@ -1660,3 +1660,29 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0420 --play-room 
 
 From either dry start, walk right for about a quarter of a second,
 then release the D-pad and wait on the crack. No equipment is needed.
+
+### Fixed spiked beetles
+
+Ages and Seasons load the same beetle actor from fixed enemy placements.
+It wanders, accelerates when aligned with Link, and flips when it charges
+the wooden shield. The shield pushes Link back without damage. The
+paired original traces also check the bounce and return to upright,
+and separate contact probes distinguish a sword glancing off the shell
+from defeating the overturned beetle. This does not cover random beetle
+groups, shovel flips, or other shield levels.
+
+Regenerate the standard ROM packs for the expanded actor velocity table,
+then capture both rooms and the native sprites:
+
+```sh
+python3 tools/verify_spiked_beetles.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_spiked_beetles.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0444
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 0443
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --spiked-beetles
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0444 --play-room --room-actors --spawn-tile=55 --fixture-wooden-shield --fixture-actor-seed=5070
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0443 --play-room --room-actors --spawn-tile=87 --fixture-wooden-shield --fixture-actor-seed=5070
+```
+
+Nudge up in Ages or left in Seasons, then hold X to raise the
+test-equipped wooden shield. The tests seed the room RNG for comparison.
