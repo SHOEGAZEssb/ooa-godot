@@ -12,11 +12,13 @@ internal sealed partial class StartupHost : Node2D
     private string _gameName = null!;
     private Func<string, string, Stream> _open = null!;
     private StartupSaveDirectory _files = null!;
+    private Func<FileMenuSound, AudioStreamWav?> _openSound = null!;
     internal event Action<ProloguePresentation, StartupSession>? PlayRequested;
 
-    internal void Initialize(Game game, Func<string, string, Stream> open, StartupSaveDirectory files)
+    internal void Initialize(Game game, Func<string, string, Stream> open, StartupSaveDirectory files,
+        Func<FileMenuSound, AudioStreamWav?> openSound)
     {
-        (_game, _open, _files) = (game, open, files);
+        (_game, _open, _files, _openSound) = (game, open, files, openSound);
         _gameName = game.ToString().ToLowerInvariant();
     }
 
@@ -25,7 +27,8 @@ internal sealed partial class StartupHost : Node2D
         var attract = new StartupAttractView { TextureFilter = TextureFilterEnum.Nearest };
         attract.Initialize(_game,
             stage => new StartupClip(_open($"{_gameName}-startup-{(byte)stage}", "orsv"), _game, stage),
-            stage => StartupAttractView.LoadSound(_open($"{_gameName}-startup-{(byte)stage}", "wav")));
+            stage => StartupAttractView.LoadSound(_open($"{_gameName}-startup-{(byte)stage}", "wav")),
+            _openSound(FileMenuSound.Confirm));
         attract.FileSelectRequested += () => OpenFiles(attract);
         AddChild(attract);
     });
@@ -37,7 +40,7 @@ internal sealed partial class StartupHost : Node2D
             var art = FileMenuArt.Read(_open($"{_gameName}-file-menu", "orfm"));
             var menu = new FileSelectView { TextureFilter = TextureFilterEnum.Nearest };
             var music = FileMenuMusic.Read(_open($"{_gameName}-file-menu", "orms"), _game);
-            menu.Initialize(art, _files, music);
+            menu.Initialize(art, _files, music, _openSound);
             menu.LaunchRequested += (slot, file) => OpenPrologue(menu, slot, file);
             AddChild(menu);
             attract.QueueFree();

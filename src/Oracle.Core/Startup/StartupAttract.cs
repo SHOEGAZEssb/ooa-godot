@@ -4,6 +4,15 @@ namespace Oracle.Core;
 public sealed class StartupAttract(Func<StartupStage, int> length, int titleInputUpdate)
 {
     public const double UpdatesPerSecond = 4194304.0 / 70224.0;
+    public const int FileMenuHandoffUpdates = 37;
+
+    public static (int White, int MasterLevel) FileMenuFadeAt(int update)
+    {
+        if (update is < 0 or >= FileMenuHandoffUpdates)
+            throw new ArgumentOutOfRangeException(nameof(update));
+        return (Math.Min(31, update + 1), 7 - Math.Max(0, (update + 2) / 8));
+    }
+
     private bool _startPreviouslyHeld;
     public StartupStage Stage { get; private set; }
     public int Frame { get; private set; }

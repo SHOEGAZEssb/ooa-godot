@@ -148,8 +148,11 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
         using var pack = open(command);
         if (pack is null)
             return _clips[command] = null;
-        var clip = NativeSoundClip.Read(pack, game, command);
-        return _clips[command] = new AudioStreamWav
+        return _clips[command] = CreateStream(NativeSoundClip.Read(pack, game, command));
+    }
+
+    internal static AudioStreamWav CreateStream(NativeSoundClip clip)
+        => new()
         {
             MixRate = NativeSoundClip.SampleRate,
             Format = AudioStreamWav.FormatEnum.Format16Bits,
@@ -159,5 +162,4 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
             LoopBegin = Math.Max(0, clip.LoopStart),
             LoopEnd = clip.Samples,
         };
-    }
 }

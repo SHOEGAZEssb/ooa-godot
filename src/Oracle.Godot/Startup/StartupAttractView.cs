@@ -14,15 +14,17 @@ internal sealed partial class StartupAttractView : Node2D
     private StartupClip? _active;
     private ImageTexture? _texture;
     private AudioStreamPlayer? _audio;
+    private AudioStreamPlayer? _confirmAudio;
+    private AudioStreamWav? _confirm;
     private double _updates;
     private bool _loggedEnd;
     private int _handoffUpdate;
-    private const int FileMenuHandoffUpdates = 37;
     internal event Action? FileSelectRequested;
 
-    internal void Initialize(Game game, Func<StartupStage, StartupClip> open, Func<StartupStage, AudioStreamWav> sound)
+    internal void Initialize(Game game, Func<StartupStage, StartupClip> open, Func<StartupStage, AudioStreamWav> sound,
+        AudioStreamWav? confirm)
     {
-        (_open, _sound) = (open, sound);
+        (_open, _sound, _confirm) = (open, sound, confirm);
         foreach (var stage in Enum.GetValues<StartupStage>())
         {
             using var clip = open(stage);
@@ -43,6 +45,8 @@ internal sealed partial class StartupAttractView : Node2D
         }
         _audio = new AudioStreamPlayer();
         AddChild(_audio);
+        _confirmAudio = new AudioStreamPlayer { Stream = _confirm };
+        AddChild(_confirmAudio);
         OpenStage();
     }
 
@@ -70,9 +74,15 @@ internal sealed partial class StartupAttractView : Node2D
             {
                 if (_loggedEnd)
                     return;
-                _handoffUpdate++;
-                RenderFileSelectFade(_handoffUpdate - 1);
-                if (_handoffUpdate == FileMenuHandoffUpdates + 1)
+                if (_handoffUpdate == 0)
+                {
+                    if (_confirmAudio is { Stream: not null } confirmation)
+                        confirmation.Play();
+                    GD.Print($"ORACLE_STARTUP_TITLE_CONFIRM playing={_confirmAudio?.Playing == true}");
+                }
+                if (_handoffUpdate < StartupAttract.FileMenuHandoffUpdates)
+                    RenderFileSelectFade(_handoffUpdate++);
+                else
                 {
                     _loggedEnd = true;
                     _audio?.Stop();
@@ -104,11 +114,15 @@ internal sealed partial class StartupAttractView : Node2D
         _active.CopyRgb(_rgb);
         // The native white fade adds to each palette component independently
         // and saturates it, rather than blending each colour into white.
-        var amount = Math.Min(31, update) * 255 / 31;
+        var (white, masterLevel) = StartupAttract.FileMenuFadeAt(update);
+        var amount = (white << 3) | (white >> 2);
         for (var i = 0; i < _rgb.Length; i++)
             _rgb[i] = (byte)Math.Min(255, _rgb[i] + amount);
+        var volume = (masterLevel + 1) / 8f;
         if (_audio is not null)
-            _audio.VolumeDb = Mathf.LinearToDb(Math.Max(0.0001f, 1f - update / 16f));
+            _audio.VolumeLinear = volume;
+        if (_confirmAudio is not null)
+            _confirmAudio.VolumeLinear = volume;
         UpdateTexture();
     }
 

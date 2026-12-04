@@ -10,6 +10,8 @@ internal sealed partial class FileSelectView : Node2D
     private ImageTexture? _texture;
     private AudioStreamPlayer _audio = null!;
     private FileMenuMusic _music = null!;
+    private readonly AudioStreamPlayer _cue = new();
+    private readonly Dictionary<FileMenuSound, AudioStreamWav?> _cues = [];
     private double _updates;
     private int _whiteUpdates = 12;
     private bool _acceptInput;
@@ -17,11 +19,14 @@ internal sealed partial class FileSelectView : Node2D
     private bool _finished;
     internal event Action<int, StartupFile>? LaunchRequested;
 
-    internal void Initialize(FileMenuArt art, IStartupFiles files, FileMenuMusic music)
+    internal void Initialize(FileMenuArt art, IStartupFiles files, FileMenuMusic music,
+        Func<FileMenuSound, AudioStreamWav?> openSound)
     {
         _menu = new(files, supportsErase: art.SupportsErase);
         _composer = new(art);
         _music = music;
+        foreach (var sound in Enum.GetValues<FileMenuSound>().Where(sound => sound != FileMenuSound.None))
+            _cues.Add(sound, openSound(sound));
     }
 
     public override void _Ready()
@@ -40,6 +45,7 @@ internal sealed partial class FileSelectView : Node2D
             },
         };
         AddChild(_audio);
+        AddChild(_cue);
         _audio.Play();
         GD.Print($"ORACLE_FILE_MUSIC loop={_music.LoopStart}..{_music.Samples}");
         Redraw();
@@ -69,6 +75,12 @@ internal sealed partial class FileSelectView : Node2D
                     continue;
                 }
                 _menu.Tick(input);
+                if (_cues.GetValueOrDefault(_menu.Sound) is { } clip)
+                {
+                    _cue.Stream = clip;
+                    _cue.Play();
+                    GD.Print($"ORACLE_FILE_SOUND command=${(byte)_menu.Sound:x2}");
+                }
                 if (_menu.UnavailableAction != UnavailableFileAction.None)
                     GD.Print($"ORACLE_FILE_OPTION_UNAVAILABLE {_menu.UnavailableAction}");
                 if (_menu.CopiedSlots is { } copy)

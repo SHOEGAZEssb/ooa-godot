@@ -5,6 +5,7 @@ namespace Oracle.Core;
 [Flags]
 public enum FrontendInput : byte { None = 0, A = 1, B = 2, Select = 4, Start = 8, Right = 16, Left = 32, Up = 64, Down = 128 }
 public enum FileSelectionScreen : byte { Files, NewFileOptions, Name, MessageSpeed, LaunchFade, CopySource, CopyTarget, CopyConfirm, EraseSelect, EraseConfirm, EraseDrain }
+public enum FileMenuSound : byte { None = 0, Backspace = 0x50, Confirm = 0x56, Move = 0x84 }
 public enum UnavailableFileAction : byte { None, Erase, Secrets, GameLink, UnreadableSlot, EmptyCopySource, CopySlotChanged, EraseSlotChanged }
 
 /// <summary>New-file seed state, separate from a running room's mutable state.</summary>
@@ -105,6 +106,7 @@ public sealed partial class FileSelection
     public ReadOnlySpan<char> Name => _name;
     public StartupFile? LaunchRequested { get; private set; }
     public UnavailableFileAction UnavailableAction { get; private set; }
+    public FileMenuSound Sound { get; private set; }
     public int FadeUpdate => _fade;
     public StartupFile? FileAt(int slot) => _files[slot];
     public bool UnreadableSlot(int slot) => _unreadable[slot];
@@ -122,6 +124,7 @@ public sealed partial class FileSelection
     public void Tick(FrontendInput buttons)
     {
         UnavailableAction = UnavailableFileAction.None;
+        Sound = FileMenuSound.None;
         CopiedSlots = null;
         ErasedSlot = null;
         var held = (byte)buttons;
@@ -160,17 +163,18 @@ public sealed partial class FileSelection
         {
             case FileSelectionScreen.Files:
                 if ((pressed & FrontendInput.Up) != 0)
-                    Selection = (Selection + 3) & 3;
+                    SetFileSelection((Selection + 3) & 3);
                 else if ((pressed & FrontendInput.Down) != 0)
-                    Selection = (Selection + 1) & 3;
+                    SetFileSelection((Selection + 1) & 3);
                 else if (Selection == FileActions)
                 {
                     if ((pressed & FrontendInput.Left) != 0)
-                        _lower = 0;
+                        SetLowerAction(0);
                     else if ((pressed & FrontendInput.Right) != 0)
-                        _lower = 1;
+                        SetLowerAction(1);
                     else if (Confirm(pressed))
                     {
+                        Sound = FileMenuSound.Confirm;
                         if (_lower == 0)
                             OpenCopy();
                         else if (_supportsErase)
@@ -181,6 +185,7 @@ public sealed partial class FileSelection
                 }
                 else if (Confirm(pressed))
                 {
+                    Sound = FileMenuSound.Confirm;
                     SelectedSlot = Selection;
                     if (_unreadable[SelectedSlot])
                         UnavailableAction = UnavailableFileAction.UnreadableSlot;
@@ -205,13 +210,14 @@ public sealed partial class FileSelection
                 break;
             case FileSelectionScreen.NewFileOptions:
                 if ((pressed & FrontendInput.Down) != 0)
-                    Selection = (Selection + 1) % Slots;
+                    SetFileSelection((Selection + 1) % Slots);
                 else if ((pressed & FrontendInput.Up) != 0)
-                    Selection = (Selection + 2) % Slots;
+                    SetFileSelection((Selection + 2) % Slots);
                 else if ((pressed & (FrontendInput.B | FrontendInput.Select)) != 0)
                     _enterNext = FileSelectionScreen.Files;
                 else if (Confirm(pressed))
                 {
+                    Sound = FileMenuSound.Confirm;
                     if (Selection == 0)
                         _enterNext = FileSelectionScreen.Name;
                     else
@@ -227,9 +233,9 @@ public sealed partial class FileSelection
                 if ((pressed & (FrontendInput.B | FrontendInput.Select)) != 0)
                     Screen = FileSelectionScreen.Files;
                 else if ((pressed & FrontendInput.Right) != 0)
-                    MessageSpeed = Math.Min(4, MessageSpeed + 1);
+                    SetMessageSpeed(Math.Min(4, MessageSpeed + 1));
                 else if ((pressed & FrontendInput.Left) != 0)
-                    MessageSpeed = Math.Max(0, MessageSpeed - 1);
+                    SetMessageSpeed(Math.Max(0, MessageSpeed - 1));
                 else if (Confirm(pressed))
                 {
                     try
@@ -238,6 +244,7 @@ public sealed partial class FileSelection
                         _files[SelectedSlot] = _saves.Read(SelectedSlot)
                             ?? throw new InvalidDataException("This slot no longer has a save.");
                         Screen = FileSelectionScreen.LaunchFade;
+                        Sound = FileMenuSound.Confirm;
                         _fade = 0;
                     }
                     catch (Exception error) when (IsReadError(error) || error is InvalidOperationException)
@@ -256,12 +263,38 @@ public sealed partial class FileSelection
         }
     }
 
+    private void SetFileSelection(int selection)
+    {
+        Selection = selection;
+        Sound = FileMenuSound.Move;
+    }
+
+    private void SetLowerAction(int choice)
+    {
+        if (_lower != choice)
+            Sound = FileMenuSound.Move;
+        _lower = choice;
+    }
+
+    private void SetMessageSpeed(int speed)
+    {
+        if (MessageSpeed != speed)
+            Sound = FileMenuSound.Move;
+        MessageSpeed = speed;
+    }
+
     private void EditName(FrontendInput input)
     {
         if (input == FrontendInput.None)
             return;
         // The text input handler dispatches the highest button bit.
         var button = (FrontendInput)(1 << BitOperations.Log2((uint)input));
+        Sound = button switch
+        {
+            FrontendInput.B => FileMenuSound.Backspace,
+            FrontendInput.A or FrontendInput.Select or FrontendInput.Start => FileMenuSound.Confirm,
+            _ => FileMenuSound.Move,
+        };
         switch (button)
         {
             case FrontendInput.Up:

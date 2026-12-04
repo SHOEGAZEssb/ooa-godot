@@ -50,6 +50,13 @@ internal static class StartupAttractChecks
             flow.Tick(true);
             Check(flow.FileSelectRequested, "new title Start requests file selection");
 
+            for (var update = 0; update < StartupAttract.FileMenuHandoffUpdates; update++)
+            {
+                var levels = update switch { < 6 => 7, < 14 => 6, < 22 => 5, < 30 => 4, _ => 3 };
+                Check(StartupAttract.FileMenuFadeAt(update) == (Math.Min(31, update + 1), levels),
+                    $"native title transition at update {update}");
+            }
+
             void Check(bool success, string field)
             {
                 if (!success)
