@@ -5,7 +5,7 @@ public readonly record struct DirectRoomLanding(byte Tile, byte Facing)
 {
     public WalkingPosition Position => new((ushort)(((Tile & 15) * 16 + 8) << 8), (ushort)(((Tile & 0xf0) + 8) << 8));
 
-    public static DirectRoomLanding? FromTiles(byte tile, RoomWarpTiles room, WarpSurfaces surfaces)
+    public static DirectRoomLanding? FromTiles(byte tile, RoomMetatileMap room, WarpSurfaces surfaces)
     {
         var x = tile & 15;
         var y = tile >> 4;

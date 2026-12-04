@@ -514,6 +514,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         var bossDoorWasOpen = _walk.KeyDoors?.BossDoorPassable == true;
         var keyHintWasOpen = _walk.KeyDoorHint is not null;
         var litTorches = _walk.LitTorchCount;
+        var rangedSeed = _walk.RangedSeed;
+        var aimingSeed = _walk.AimingRangedSeed;
         var spinnerWasActive = _walk.DungeonSpinners.Any(actor => actor.State >= 2);
         var spinnerWasTurning = _walk.DungeonSpinners.Any(actor => actor.Pose >= 4);
         var switchWasBroken = _walk.SwitchBroken;
@@ -564,6 +566,12 @@ public partial class LogicalRoomWalkPreview : Node2D
         TickTorchRevealFixture();
         _walk.Tick(buttons, items, textClosed);
         AdmitEncounterText();
+        if (!aimingSeed && _walk.AimingRangedSeed)
+            GD.Print($"LOGICAL_ROOM_RANGED_SEED_AIM {_game} {room}");
+        if (rangedSeed is null && _walk.RangedSeed is { } fired)
+            GD.Print($"LOGICAL_ROOM_RANGED_SEED_FIRE {_game} {room} angle={fired.Angle:x2} frame={_walk.Frame} seeds={_walk.EmberSeeds}");
+        if (_walk.Room.Address == room && _walk.LitTorchCount > litTorches && _walk.RangedSeed is not null && rangedSeed is not null)
+            GD.Print($"LOGICAL_ROOM_RANGED_SEED_TORCH {_game} {room} lit={_walk.LitTorchCount} frame={_walk.Frame}");
         if (_walk.Room.Address == room && _walk.LitTorchCount > litTorches)
             GD.Print($"LOGICAL_ROOM_EMBER_TORCH {_game} {room} lit={_walk.LitTorchCount} seeds={_walk.EmberSeeds}");
         if (!spinnerWasTurning && _walk.DungeonSpinners.Any(actor => actor.Pose >= 4))
@@ -895,12 +903,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawGels(aboveLink: false);
         DrawTektites(aboveLink: false);
         DrawMoldorms();
-        if (_walk.Scrolling is null && _walk.Ember is { } seed && _emberPoses.Length != 0)
-        {
-            var emberArt = _emberPoses[seed.Burning ? 1 : 0];
-            var point = sourceOrigin + new Vector2(seed.Position.X >> 8, (seed.Position.Y >> 8) + (seed.Z >> 8)) - camera;
-            DrawClipped(emberArt, point - emberArt.GetSize() / 2);
-        }
+        DrawEmber(sourceOrigin - camera, DrawClipped);
         if (_walk.Scrolling is null && _spinnerPoses.Length != 0)
             foreach (var spinner in _walk.DungeonSpinners)
             {
@@ -1006,6 +1009,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _braceletArt is not null ? "Z: grab or throw • Pull back to lift"
             : _swordShortcutOnA ? $"Arrow keys / D-pad • Z: sword • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
+            : _walk.Inventory.Level(_walk.RangedSeedLauncher) != 0
+                ? (_game == Game.Ages ? $"Hold X to aim • Release to fire • {_walk.EmberSeeds} left" : $"X: Slingshot • {_walk.EmberSeeds} left")
             : _walk.Inventory.Level(InventoryItem.SeedSatchel) != 0 ? $"X: Ember Seed • {_walk.EmberSeeds} left"
             : _walk.DungeonSpinners.Count != 0 ? "Arrow keys / D-pad • dungeon turnstile"
             : _walk.SideViewReward?.Text.IsOpen == true ? $"Z / X: continue • Rupees: {_walk.Rupees}"

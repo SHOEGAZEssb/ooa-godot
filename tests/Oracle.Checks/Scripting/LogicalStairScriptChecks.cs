@@ -79,7 +79,7 @@ internal static class LogicalStairScriptChecks
         {
             var walk = new LogicalRoomWalk(walking, edges, warps, _ => null, ground, new(0x9600, 0x2800));
             walk.EnableGroundEffects(initialFacing: 1);
-            walk.EnableTileDoorways(warpSurfaces, _ => new RoomWarpTiles(layout, selected.CollisionIndex));
+            walk.EnableTileDoorways(warpSurfaces, _ => new RoomMetatileMap(layout, selected.CollisionIndex));
             walk.EnableSideViewStairs(room => room == destination ? sideGround : null);
             using var rewardText = Open("ages-maku-rupee.ordg");
             var text = NativeTextbox.Read(rewardText, pickup!.Value.Treasure.Text);

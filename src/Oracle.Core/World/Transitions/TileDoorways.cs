@@ -1,14 +1,11 @@
 namespace Oracle.Core;
 
-/// <summary>The room's actual metatiles and its native warp lookup profile.</summary>
-public readonly record struct RoomWarpTiles(RoomLayout Layout, byte CollisionIndex);
-
 internal readonly record struct TileWarpPlan(LayoutAddress Address, byte SourceTile, WarpDestination Target);
 
 /// <summary>Resolve a supported top-down tile warp from bulk ROM tables.</summary>
 internal static class TileDoorways
 {
-    internal static TileWarpPlan? Find(LayoutAddress room, RoomWarpTiles ground, RoomTileState tiles, WalkingPosition position,
+    internal static TileWarpPlan? Find(LayoutAddress room, RoomMetatileMap ground, RoomTileState tiles, WalkingPosition position,
         WarpSurfaces surfaces, WarpCatalog destinations, ref byte? suppressedTile)
     {
         if (room.Group >= 6)
@@ -56,7 +53,7 @@ internal static class TileDoorways
         return bottomWalkIn || directAges ? new(new(source.Request.Group, target.Room), tile, target) : null;
     }
 
-    internal static WarpSurface SurfaceAt(RoomWarpTiles ground, RoomTileState tiles, WarpSurfaces surfaces, byte cell)
+    internal static WarpSurface SurfaceAt(RoomMetatileMap ground, RoomTileState tiles, WarpSurfaces surfaces, byte cell)
     {
         var x = cell & 15;
         var y = cell >> 4;

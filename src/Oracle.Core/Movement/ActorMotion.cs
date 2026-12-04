@@ -40,8 +40,13 @@ public sealed class ActorMotion
     internal WalkingPosition Step(WalkingPosition position, int angle, int speed)
     {
         var velocity = 6 + ProbeBytes + (speed * Angles + angle) * 4;
-        var dy = BinaryPrimitives.ReadInt16LittleEndian(_tables.AsSpan(velocity, 2));
-        var dx = BinaryPrimitives.ReadInt16LittleEndian(_tables.AsSpan(velocity + 2, 2));
+        return AddVelocity(position, _tables.AsSpan(velocity, 4));
+    }
+
+    internal static WalkingPosition AddVelocity(WalkingPosition position, ReadOnlySpan<byte> nativeVelocity)
+    {
+        var dy = BinaryPrimitives.ReadInt16LittleEndian(nativeVelocity);
+        var dx = BinaryPrimitives.ReadInt16LittleEndian(nativeVelocity[2..]);
         return new WalkingPosition(unchecked((ushort)(position.X + dx)), unchecked((ushort)(position.Y + dy)));
     }
 

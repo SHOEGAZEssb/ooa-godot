@@ -46,6 +46,33 @@ public partial class LogicalRoomWalkPreview
         _walk.EnableEmberSeeds(rules, motion);
     }
 
+    internal void EnableImportedRangedSeeds(RangedEmberRules rules)
+        => _walk.EnableRangedSeeds(rules, room => _admit(room.Address) is { } visual
+            ? new(visual.Layout, visual.CollisionIndex) : null);
+
+    internal void EquipFixtureRangedSeeds()
+    {
+        _walk.Inventory.Grant(_walk.RangedSeedLauncher, 1);
+        _walk.SetEmberSeeds(2);
+    }
+
+    private void DrawEmber(Vector2 origin, Action<Texture2D, Vector2> draw)
+    {
+        if (_walk.Scrolling is not null || _emberPoses.Length == 0)
+            return;
+        if (_walk.Ember is { } thrown)
+            DrawSeed(thrown.Position, thrown.Z, thrown.Burning);
+        if (_walk.RangedSeed is { } fired)
+            DrawSeed(fired.Position, fired.Z, fired.Burning);
+
+        void DrawSeed(WalkingPosition position, short z, bool burning)
+        {
+            var art = _emberPoses[burning ? 1 : 0];
+            var point = origin + new Vector2(position.X >> 8, (position.Y >> 8) + (z >> 8));
+            draw(art, point - art.GetSize() / 2);
+        }
+    }
+
     internal void EquipFixtureEmberSeeds()
     {
         _walk.Inventory.Grant(InventoryItem.SeedSatchel, 1);

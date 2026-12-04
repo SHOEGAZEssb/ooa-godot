@@ -32,6 +32,7 @@ public sealed partial class LogicalRoomWalk
     private void EnterTorches()
     {
         Ember = null;
+        EnterRangedSeedRoom();
         _roomTorches = !Room.Outdoors && !Room.SideView ? _findTorches?.Invoke(Room, _tiles) : null;
     }
 
@@ -45,7 +46,7 @@ public sealed partial class LogicalRoomWalk
             return;
         }
 
-        if (_emberRules is not { } rules || _emberMotion is not { } motion || EmberSeeds == 0 ||
+        if (_emberRules is not { } rules || _emberMotion is not { } motion || EmberSeeds == 0 || RangedSeed is not null || _rangedStance.OwnsMovement ||
             !Inventory.IsHeld(InventoryItem.SeedSatchel, pressed) || ControlsLocked || Sword.Active ||
             Vitality.Knockback != 0 || Vitality.Health == 0 || Pit?.ControlsLocked == true ||
             _bracelet?.OwnsAction == true || Room.Outdoors ||

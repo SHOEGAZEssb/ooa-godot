@@ -50,7 +50,7 @@ internal static class CompiledWalkingData
         return pack.ToArray();
     }
 
-    private static void WriteOffsets(Stream pack, byte[] rom, byte speed)
+    internal static void WriteOffsets(Stream pack, byte[] rom, byte speed)
     {
         var baseOffset = 0xc09b - 0x50 + speed * 16;
         for (var angle = 0; angle < 32; angle++)

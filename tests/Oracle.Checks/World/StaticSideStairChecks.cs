@@ -93,7 +93,7 @@ internal static class StaticSideStairChecks
             return runner;
         }
 
-        (LogicalRoomGround Ground, RoomWarpTiles Tiles) Load(LayoutAddress address)
+        (LogicalRoomGround Ground, RoomMetatileMap Tiles) Load(LayoutAddress address)
         {
             var selected = tileSets.AgesRoom(address.Group, address.Index);
             var layout = layouts.Get(selected.Layout);

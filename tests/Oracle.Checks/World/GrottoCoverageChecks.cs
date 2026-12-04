@@ -96,7 +96,7 @@ internal static class GrottoCoverageChecks
             return walk;
         }
 
-        (LogicalRoomGround Ground, RoomWarpTiles Tiles) Load(LayoutAddress room)
+        (LogicalRoomGround Ground, RoomMetatileMap Tiles) Load(LayoutAddress room)
         {
             var mask = rules.ActiveMask(room, _ => 0, _ => false);
             var selection = rules.Select(room, tilesets.AgesRoom(room.Group, room.Index), mask, swapped: false);

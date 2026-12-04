@@ -41,7 +41,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     private Transition? _transition;
     private RoomDoorway? _doorway;
     private LogicalRoomGround? _doorwayTarget;
-    private Func<LogicalRoomGround, RoomWarpTiles?>? _warpGround;
+    private Func<LogicalRoomGround, RoomMetatileMap?>? _warpGround;
     private WarpSurfaces? _warpSurfaces;
     private byte? _enteredWarpTile;
     private int _scrollTick;
@@ -245,7 +245,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         => _tileSequenceVisit.Enter(CurrentTileRecipe(), _progress, () => _tiles);
 
     /// <summary>Enable supported native tile warps wherever the room catalogs can admit their destination.</summary>
-    public void EnableTileDoorways(WarpSurfaces surfaces, Func<LogicalRoomGround, RoomWarpTiles?> lookup)
+    public void EnableTileDoorways(WarpSurfaces surfaces, Func<LogicalRoomGround, RoomMetatileMap?> lookup)
     {
         if (surfaces.Game != warps.Game)
             throw new ArgumentException("The tile warp data belongs to a different game.", nameof(surfaces));
@@ -569,7 +569,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             if (EncounterArchers.Count != 0)
                 _encounterRandom!.Next();
         }
-        var mayMove = (Restrictions & LinkRestrictions.Movement) == 0 && !braceletBlocksWalk;
+        var rangedLaunch = PrepareRangedSeed(items, pressed, requestedAngle);
+        var mayMove = (Restrictions & LinkRestrictions.Movement) == 0 && !braceletBlocksWalk && !_rangedStance.OwnsMovement;
         if (started || mayMove && directSword is null && !Sword.Active && _transition is null && Vitality.Knockback == 0)
             Facing = LinkWalkPose.FacingFromAngle(Facing, PoseAngle);
         if (_transition is { } active)
@@ -660,6 +661,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (_transition is null && !DoorwayActive)
         {
             var litTorchesBeforeParts = _roomTorches?.LitCount;
+            TickRangedSeed(rangedLaunch);
             TickEmber((ItemButtons)(pressed & 3));
             ObserveDungeonSpinners();
             TickEnemies(frame, newButtons, requestedAngle, litTorchesBeforeParts);

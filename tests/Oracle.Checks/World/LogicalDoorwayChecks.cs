@@ -88,7 +88,7 @@ internal static class LogicalDoorwayChecks
             return runner;
         }
 
-        (LogicalRoomGround Ground, RoomWarpTiles Tiles) Load(LayoutAddress address)
+        (LogicalRoomGround Ground, RoomMetatileMap Tiles) Load(LayoutAddress address)
         {
             var selected = game == Game.Seasons ? tilesets.SeasonsRoom(address.Group, address.Index, season)
                 : tilesets.AgesRoom(address.Group, address.Index);

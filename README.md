@@ -395,6 +395,29 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0461 --play-room 
 Face up and press X. The fixture supplies the Satchel and two Ember
 Seeds; it does not grant them through the story.
 
+### Test ranged Ember Seeds
+
+The Ages Seed Shooter and Seasons level-one Slingshot share ranged
+Ember motion and torch contact. Each uses its original launch offsets,
+terrain rules and impact behavior. Native replays check firing on release
+in Ages, firing on press in Seasons, an Ages shot that lights a torch
+after a wall bounce, and a Seasons shot that burns out against a wall
+without lighting the torch.
+
+```sh
+python3 tools/verify_ranged_ember.py ages /path/to/ages.gbc
+python3 tools/verify_ranged_ember.py seasons /path/to/seasons.gbc
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --ranged-ember
+godot --path src/Oracle.Godot -- --game=ages --logical-room=05a8 --play-room --spawn-tile=76 --fixture-ranged-ember
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0464 --play-room --spawn-tile=32 --fixture-ranged-ember
+```
+
+Face up in Ages and hold then release X. Face right in Seasons and press X.
+The fixture supplies equipment and two Ember Seeds, but the normal controls
+must fire the seed and hit the torch. Launcher stance artwork, the Hyper
+Slingshot, other seeds, enemy interactions and the full puzzle routes are
+outside this check.
+
 ### Test torch-triggered chest reveals
 
 The shared room interpreter reads the torch condition and reveal sequence

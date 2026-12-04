@@ -844,6 +844,9 @@ public partial class LayoutView : Node2D
             var assembled = walkLogical || args.Contains("--atlas");
             var actors = args.Contains("--room-actors");
             var fixtureEmber = args.Contains("--fixture-ember");
+            var fixtureRangedEmber = args.Contains("--fixture-ranged-ember");
+            if (fixtureRangedEmber && (!walkLogical || fixtureEmber))
+                throw new ArgumentException("Use --fixture-ranged-ember with --play-room, without the Satchel fixture.");
             byte[]? fixtureTorchReveal = null;
             if (Option(args, "--fixture-torch-reveal=") is { } torchTiles)
             {
@@ -867,7 +870,7 @@ public partial class LayoutView : Node2D
                 throw new ArgumentException("Use --fixture-encounter with --room-actors.");
             var replaySideSword = args.Contains("--replay-room-side-sword");
             var fixtureSword = replaySideSword || checkEncounterContinuous || args.Contains("--fixture-sword");
-            if (fixtureBracelet && fixtureSword || fixtureEmber && (fixtureBracelet || fixtureSword))
+            if (fixtureBracelet && fixtureSword || (fixtureEmber || fixtureRangedEmber) && (fixtureBracelet || fixtureSword))
                 throw new ArgumentException("Choose one of the bracelet, sword, and Ember Seed fixtures.");
             var fixtureKey = args.Contains("--fixture-key");
             var fixtureBossKey = args.Contains("--fixture-boss-key");
@@ -1032,16 +1035,25 @@ public partial class LayoutView : Node2D
                             if (fixtureTorchReveal is not null)
                                 play.SetTorchRevealFixture(fixtureTorchReveal);
                             using var emberRules = TryOpenPack(gameName, "oret");
+                            using var rangedRules = TryOpenPack(gameName, "orer");
                             using var emberArt = TryOpenPack($"{gameName}-ember-satchel", "orse");
                             if (emberRules is not null && emberArt is not null)
                             {
                                 using var emberMotion = OpenPack(gameName, "orfl");
                                 play.EnableImportedEmberSeeds(EmberSeedRules.Read(emberRules, _game),
                                     ActorMotion.Read(emberMotion, _game), EmberSeedArtwork.Read(emberArt, _game));
-                                if (fixtureEmber)
+                                if (rangedRules is not null)
+                                    play.EnableImportedRangedSeeds(RangedEmberRules.Read(rangedRules, _game));
+                                if (fixtureRangedEmber)
+                                {
+                                    if (rangedRules is null)
+                                        throw new InvalidDataException("Generate the native ranged seed rules to use this fixture.");
+                                    play.EquipFixtureRangedSeeds();
+                                }
+                                else if (fixtureEmber)
                                     play.EquipFixtureEmberSeeds();
                             }
-                            else if (fixtureEmber)
+                            else if (fixtureEmber || fixtureRangedEmber)
                                 throw new InvalidDataException("Generate the native Ember Seed rules and artwork to use this fixture.");
                             using var spinnerRules = TryOpenPack(gameName, "orsu");
                             using var spinnerArt = TryOpenPack($"{gameName}-dungeon-spinner", "orsv");
