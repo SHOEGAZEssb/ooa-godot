@@ -818,7 +818,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_ENEMY_DEFEATED {_game} {room} count={after}");
         if (!ReferenceEquals(harvestText, _walk.GashaHarvestText) && _walk.GashaHarvestText is not null)
             GD.Print($"LOGICAL_ROOM_GASHA_HARVEST {_game} {_walk.Room.Address} " +
-                (_walk.HoldingGashaRing ? $"ring={_walk.Rings.Rings[^1]:x2}" : "picked up"));
+                (_walk.HoldingGashaRing ? $"ring={_walk.Rings.Rings[^1]:x2}" :
+                    _walk.HeldGashaPrize is byte prize ? $"reward={prize} rupees={_walk.Rupees}" : "picked up"));
         if (harvesting && !_walk.ControlsLocked)
             GD.Print($"LOGICAL_ROOM_GASHA_HARVEST_COMPLETE {_game} {_walk.Room.Address}");
         if (!arrivalTextWasOpen && _walk.ArrivalText is not null)
@@ -1156,7 +1157,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                 }
         }
         var holdingGroundTreasure = _walk.RoomTreasure?.TextRequested == true;
-        var sprite = _walk.HoldingGashaRing && _gashaHoldPose is not null ? _gashaHoldPose
+        var sprite = _walk.HeldGashaPrize is not null && _gashaHoldPose is not null ? _gashaHoldPose
             : holdingGroundTreasure && _groundTreasureArt is { } groundSprite ? groundSprite.Holding
             : _walk.Chest is { TextRequested: true, Placement.SpawnMode: 6 } && _holdPose is not null ? _holdPose
             : _walk.Sword.Active && _swordPoses is { } swords ? swords[_walk.Facing, _walk.Sword.Phase]
@@ -1173,7 +1174,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             DrawClipped(_pitPoses[falling.FallFrame], sourceOrigin + position - camera - sprite.GetSize() / 2);
         else if (drawOrdinaryLink && _walk.LavaPhase != LavaFallPhase.Hidden && (_walk.InSideView || _walk.Pit?.Phase != PitPhase.Hidden))
             DrawClipped(sprite, sourceOrigin + linkPosition - camera - sprite.GetSize() / 2);
-        DrawGashaHeldRing(sourceOrigin - camera, DrawClipped);
+        DrawGashaHeldPrize(sourceOrigin - camera, DrawClipped);
         DrawShop(sourceOrigin - camera, position, DrawClipped);
         DrawBraceletObjects(sourceOrigin - camera, position, toolPose is not null, DrawClipped);
         DrawPegasusStart(sourceOrigin - camera, DrawClipped);

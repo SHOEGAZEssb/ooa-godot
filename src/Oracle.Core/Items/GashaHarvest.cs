@@ -8,8 +8,10 @@ public sealed class GashaHarvestRules
     private readonly byte[] _variants;
     private readonly byte[]? _finalSoil;
 
-    private GashaHarvestRules(byte[] firstRing, byte[] variants, byte[]? finalSoil)
-        => (_firstRing, _variants, _finalSoil) = (firstRing, variants, finalSoil);
+    private GashaHarvestRules(byte[] firstRing, byte[] variants, byte[]? finalSoil, GashaPrizeTable? prizes)
+        => (_firstRing, _variants, _finalSoil, Prizes) = (firstRing, variants, finalSoil, prizes);
+
+    internal GashaPrizeTable? Prizes { get; }
 
     internal byte DrawFirstRing(OracleRandom rng) => _firstRing[rng.Next().Output & 7];
     internal byte ShrinkVariant(byte plot) => _variants[plot];
@@ -19,7 +21,7 @@ public sealed class GashaHarvestRules
     {
         Span<byte> header = stackalloc byte[6];
         source.ReadExactly(header);
-        if (!header[..5].SequenceEqual("ORGH\x01"u8) || header[5] != (byte)game)
+        if (!header[..4].SequenceEqual("ORGH"u8) || header[4] is not (1 or 2) || header[5] != (byte)game)
             throw new InvalidDataException("Invalid Gasha harvest rules.");
         var rings = new byte[8];
         source.ReadExactly(rings);
@@ -28,10 +30,11 @@ public sealed class GashaHarvestRules
         var finalSoil = game == Game.Ages ? new byte[GashaGrowth.SpotCount] : null;
         if (finalSoil is not null)
             source.ReadExactly(finalSoil);
+        var prizes = header[4] == 2 ? GashaPrizeTable.Read(source) : null;
         if (rings.Any(id => id >= UnappraisedRings.Capacity) || variants.Any(id => id is < 0x3d or > 0x3f) ||
             source.ReadByte() != -1)
             throw new InvalidDataException("Invalid Gasha harvest data.");
-        return new(rings, variants, finalSoil);
+        return new(rings, variants, finalSoil, prizes);
     }
 }
 

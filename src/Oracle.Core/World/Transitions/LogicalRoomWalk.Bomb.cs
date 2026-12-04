@@ -89,6 +89,7 @@ public sealed partial class LogicalRoomWalk
             rule.Effect != 0 && !OpenCrackedPassage(floor.CollisionIndex, tile, rule))
             return;
         _tiles.Replace(cell, rule.Replacement, floor.Metatiles.CollisionFor(rule.Replacement));
+        _gashaGrowth.Mature(rule.GashaMaturity);
         if (_loot.Enabled && _loot.HasRules && rule.DropTable != 0)
             _loot.RollTerrain(rule.DropTable, RoomTileState.CellCenter(cell), _tiles, Room.Terrain);
     }

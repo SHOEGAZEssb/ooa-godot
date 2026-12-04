@@ -15,6 +15,11 @@ internal static class CompiledBreakableTiles
             _ => throw new ArgumentOutOfRangeException(nameof(game)),
         };
         var map = CompiledCollisionTiles.Import(rom, bank, table, modes, maximumValue: (byte)(count - 1));
-        return new(game, map, rom.AsSpan((bank - 1) * 0x4000 + modes, count * 5));
+        var (maturityTable, maturityEnd) = game == Game.Ages ? (0x11c1, 0x11fc) : (0x1187, 0x11ba);
+        var maturity = CompiledCollisionTiles.Import(rom, 0, maturityTable, maturityEnd, maximumValue: 100);
+        for (var index = 0; index < maturity.Length; index++)
+            if (maturity[index] != 0)
+                maturity[index]--;
+        return new(game, map, rom.AsSpan((bank - 1) * 0x4000 + modes, count * 5), maturity);
     }
 }

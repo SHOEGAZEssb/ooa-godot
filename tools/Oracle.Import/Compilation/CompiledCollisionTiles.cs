@@ -9,7 +9,7 @@ internal static class CompiledCollisionTiles
     {
         const int profileCount = 6, tilesPerProfile = 256;
         var entries = new byte[profileCount * tilesPerProfile];
-        var fileOffset = (bank - 1) * 0x4000;
+        var fileOffset = Math.Max(0, bank - 1) * 0x4000;
         for (var profile = 0; profile < profileCount; profile++)
         {
             var address = (int)BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(fileOffset + table + profile * 2, 2));

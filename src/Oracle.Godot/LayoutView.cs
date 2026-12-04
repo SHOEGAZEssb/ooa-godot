@@ -907,6 +907,10 @@ public partial class LayoutView : Node2D
             if (fixtureGashaStock is not null && (!walkLogical || !byte.TryParse(fixtureGashaStock, out stockOfGashaSeeds) || stockOfGashaSeeds > 99))
                 throw new ArgumentException("Use --fixture-gasha-stock=0..99 with --play-room.");
             var fixtureGashaGrowth = Option(args, "--fixture-gasha-growth=");
+            var fixtureGashaRepeat = Option(args, "--fixture-gasha-maturity=");
+            ushort gashaMaturity = 0;
+            if (fixtureGashaRepeat is not null && (fixtureGashaGrowth is null || !ushort.TryParse(fixtureGashaRepeat, out gashaMaturity)))
+                throw new ArgumentException("Use --fixture-gasha-maturity=points with --fixture-gasha-growth.");
             var plot = 0;
             byte kills = 0;
             if (fixtureGashaGrowth is not null && (!walkLogical || fixtureGashaGrowth.Split(':') is not [var plotText, var killText] ||
@@ -1453,11 +1457,28 @@ public partial class LayoutView : Node2D
                                 ReadStoryText(0x3901) is { } pickedNut && ReadStoryText(0x3904) is { } wonRing)
                             {
                                 using var motion = OpenPack(gameName, "orfl");
+                                ushort[] lines = [0x3903, 0x3905, 0x3906, 0x3907, 0x3908];
+                                var rewards = new Dictionary<ushort, NativeTextbox> { [0x3904] = wonRing };
+                                var artwork = GashaHarvestArtwork.Read(harvestArt, _game);
+                                if (artwork.HasLaterRewards)
+                                    foreach (var line in lines)
+                                        if (ReadStoryText(line) is { } reward)
+                                            rewards[line] = reward;
+                                using var heartTiming = TryOpenPack($"{gameName}-gasha-heart", "orhc");
+                                var heartTexts = new List<NativeTextbox>();
+                                for (var ordinal = 1; ordinal <= 4 && heartTiming is not null; ordinal++)
+                                {
+                                    using var heartText = TryOpenPack($"{gameName}-gasha-heart-{ordinal}", "ordg");
+                                    if (heartText is not null)
+                                        heartTexts.Add(NativeTextbox.Read(heartText, 3));
+                                }
                                 play.EnableImportedGashaHarvest(GashaHarvestRules.Read(harvestRules, _game), ActorMotion.Read(motion, _game),
-                                    GashaHarvestArtwork.Read(harvestArt, _game), pickedNut, wonRing);
+                                    artwork, pickedNut, rewards, heartTexts, heartTiming is null ? null : HeartPieceAwardTiming.Read(heartTiming, _game));
                             }
                             if (fixtureGashaGrowth is not null)
                                 play.SeedGashaGrowthFixture(plot, kills);
+                            if (fixtureGashaRepeat is not null)
+                                play.SeedGashaRepeatFixture(gashaMaturity);
                             if (stockOfGashaSeeds != 0)
                                 play.SeedGashaFixture(stockOfGashaSeeds);
                             using var switchScripts = TryOpenPack(gameName, "orcx");

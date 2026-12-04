@@ -53,6 +53,7 @@ public sealed partial class LogicalRoomWalk
         if (breakable.Find(floor.CollisionIndex, tile, source: 6) is not { Replacement: not 0, Effect: 0x0a } rule)
             return;
         _tiles.Replace(index, rule.Replacement, floor.Metatiles.CollisionFor(rule.Replacement));
+        _gashaGrowth.Mature(1 + rule.GashaMaturity);
         ShovelDirt = new((byte)(y * 16 + 8), (byte)(x * 16 + 8), 0);
         if (_loot.Enabled && _loot.HasRules && rule.DropTable != 0)
             _loot.RollTerrain(rule.DropTable, RoomTileState.CellCenter(index), _tiles, Room.Terrain);

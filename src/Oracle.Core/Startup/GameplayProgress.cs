@@ -15,10 +15,11 @@ public sealed class GameplayProgress
     internal byte[] GashaKills { get; }
     internal bool FirstGashaHarvestDone { get; }
     internal byte[] Rings { get; }
+    internal GashaRewardProgress GashaRewards { get; }
 
     internal GameplayProgress(Game game, PrologueLanding landing, byte[] story, RoomProgressState[] rooms,
         ItemInventoryState inventory, DungeonProgress[] dungeons, DepletedTree[] trees, HeroProgress hero, byte[]? gashaKills = null,
-        bool firstGashaHarvestDone = false, byte[]? rings = null)
+        bool firstGashaHarvestDone = false, byte[]? rings = null, GashaRewardProgress gashaRewards = default)
     {
         if (game is not (Game.Ages or Game.Seasons) || landing != OpeningResume(game) ||
             !story.Contains(OpeningStoryComplete) || story.Distinct().Count() != story.Length ||
@@ -31,6 +32,7 @@ public sealed class GameplayProgress
         if (GashaKills.Length != GashaGrowth.SpotCount)
             throw new InvalidDataException("Invalid checkpoint Gasha counters.");
 
+        GashaRewards = gashaRewards;
         FirstGashaHarvestDone = firstGashaHarvestDone;
         Rings = rings is null ? [] : (byte[])rings.Clone();
         new UnappraisedRings().Restore(Rings);
@@ -63,8 +65,9 @@ public sealed class GameplayProgress
     {
         using var buffer = new MemoryStream();
         using var output = new BinaryWriter(buffer, System.Text.Encoding.UTF8, leaveOpen: true);
-        var hasHarvest = FirstGashaHarvestDone || Rings.Length != 0;
-        output.Write(hasHarvest ? "ORGP\x03"u8 : "ORGP\x02"u8);
+        var extended = GashaRewards != default;
+        var hasHarvest = extended || FirstGashaHarvestDone || Rings.Length != 0;
+        output.Write(extended ? "ORGP\x04"u8 : hasHarvest ? "ORGP\x03"u8 : "ORGP\x02"u8);
         output.Write((byte)Game);
         WriteRoom(Landing.Room);
         output.Write(Landing.Position.X);
@@ -123,6 +126,12 @@ public sealed class GameplayProgress
             output.Write((byte)Rings.Length);
             output.Write(Rings);
         }
+        if (extended)
+        {
+            output.Write(GashaRewards.Maturity);
+            output.Write(GashaRewards.HeartAwarded);
+            output.Write(GashaRewards.Potion);
+        }
         return buffer.ToArray();
 
         void WriteRoom(LayoutAddress room)
@@ -140,7 +149,7 @@ public sealed class GameplayProgress
         {
             var signature = ReadBytes(4);
             var version = input.ReadByte();
-            if (!signature.AsSpan().SequenceEqual("ORGP"u8) || version is not (1 or 2 or 3) || input.ReadByte() != (byte)game)
+            if (!signature.AsSpan().SequenceEqual("ORGP"u8) || version is not (1 or 2 or 3 or 4) || input.ReadByte() != (byte)game)
                 throw new InvalidDataException("The gameplay checkpoint uses a different game or save version.");
             var landing = new PrologueLanding(ReadRoom(), new(input.ReadUInt16(), input.ReadUInt16()), input.ReadByte(), input.ReadByte());
             var story = ReadBytes(input.ReadByte());
@@ -169,9 +178,10 @@ public sealed class GameplayProgress
             var kills = version >= 2 ? ReadBytes(GashaGrowth.SpotCount) : null;
             var harvested = version >= 3 && ReadFlag();
             var rings = version >= 3 ? ReadBytes(input.ReadByte()) : null;
+            var rewards = version >= 4 ? new GashaRewardProgress(input.ReadUInt16(), ReadFlag(), ReadFlag()) : default;
             if (stream.Position != stream.Length)
                 throw new InvalidDataException("Unexpected bytes after the gameplay checkpoint.");
-            return new(game, landing, story, rooms, new(inventoryA, inventoryB, seedCount, storage, levels), dungeons, trees, hero, kills, harvested, rings);
+            return new(game, landing, story, rooms, new(inventoryA, inventoryB, seedCount, storage, levels), dungeons, trees, hero, kills, harvested, rings, rewards);
         }
         catch (EndOfStreamException error)
         {
@@ -196,3 +206,5 @@ public sealed class GameplayProgress
 
 internal readonly record struct HeroProgress(ushort Rupees, byte Health, byte MaxHealth, byte HeartPieces,
     byte Bombs, byte Ember, byte Pegasus, byte Gale, byte Mystery, SatchelSeed SeedChoice, bool Flippers, ushort PlantedSoil);
+
+internal readonly record struct GashaRewardProgress(ushort Maturity, bool HeartAwarded, bool Potion);

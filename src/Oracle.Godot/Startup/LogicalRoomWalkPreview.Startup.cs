@@ -29,7 +29,7 @@ public partial class LogicalRoomWalkPreview
         var inventory = _walk.Inventory;
         var seedB = Seed(inventory.B);
         var seedA = Seed(inventory.A);
-        var state = new StatusBarState(_walk.Vitality.Health, _walk.Vitality.MaxHealth, _walk.Rupees,
+        var state = new StatusBarState(_walk.HudHealth, _walk.Vitality.MaxHealth, _walk.HudRupees,
             inventory.B, inventory.Level(inventory.B), inventory.A, inventory.Level(inventory.A),
             (byte)seedB, Stock(inventory.B, seedB), (byte)seedA, Stock(inventory.A, seedA));
         if (_drawnHud != state)

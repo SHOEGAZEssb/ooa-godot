@@ -326,7 +326,11 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     }
 
     private void EnterGroundTreasure() => RoomTreasure = _admitTreasure?.Invoke(Room) is { Kind: 0x2b, Subtype: 0 } pickup
-        ? new(pickup.Position, RoomFlags, _heartPieces.Collect)
+        ? new(pickup.Position, RoomFlags, () =>
+        {
+            _heartPieces.Collect();
+            _gashaGrowth.Mature(warps.Game == Game.Ages ? 36 : 100);
+        })
         : null;
 
     /// <summary>Attach the room's supported enemies and the native body-contact profile.</summary>
@@ -792,7 +796,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
                 priorSwordPhase != Sword.Phase && Vitality.Knockback == 0 && Pit?.ControlsLocked != true)
                 _terrainCuts?.Invoke(Room)?.TryCut(_tiles, Position, Facing,
                     _loot.Enabled && _loot.HasRules && (warps.Game == Game.Ages || Room.Address.Group == 0)
-                        ? (selector, position) => _loot.RollTerrain(selector, position, _tiles, Room.Terrain) : null);
+                        ? (selector, position) => _loot.RollTerrain(selector, position, _tiles, Room.Terrain) : null, _gashaGrowth.Mature);
             if (RoomTreasure is { } treasure && Pit?.ControlsLocked != true && Vitality.Knockback == 0)
             {
                 treasure.Tick(Position);
@@ -940,6 +944,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         _enteredWarpTile = null;
         Enter(active.Destination, active.Direction, keepVramOrigin, active.Doors);
         CompletedCrossings++;
+        _gashaGrowth.Mature(5);
         CrossScreenWithFollower(active.Direction);
         _weaponContact.Clear();
         RememberFloorEntrance();
@@ -1093,7 +1098,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle, deferProjectiles: _loot.Enabled);
         CountEnemyDefeats(Enemies);
         if (_loot.Enabled)
-            _loot.TickAfterActors(frame + 1, Position, Vitality, _wallet, Enemies, _tiles, Room.Terrain, enemyLoot);
+            _loot.TickAfterActors(frame + 1, Position, Vitality, _wallet, Enemies, _tiles, Room.Terrain, enemyLoot, _gashaGrowth.Mature);
         Enemies?.RememberDefeats(_enemyMemory, Room.Address.Index);
         // Original interaction updates run after the enemies and before fresh hit events.
         TickRoomRewardScripts();

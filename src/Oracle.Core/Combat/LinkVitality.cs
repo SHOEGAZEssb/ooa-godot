@@ -12,6 +12,9 @@ public sealed class LinkVitality
     private const int BaseHealth = 12;
     public int Health { get; private set; } = BaseHealth;
     public int MaxHealth { get; private set; } = BaseHealth;
+    public bool HasPotion { get; private set; }
+
+    internal void HoldPotion(bool held = true) => HasPotion = held;
 
     internal void RestoreHealth(int health, int maximum)
     {
@@ -111,6 +114,11 @@ public sealed class LinkVitality
             return;
         // Native damage bytes are negated in half-health-unit increments.
         Health = Math.Max(0, Health - (256 - PendingDamage) / 2);
+        if (Health == 0 && HasPotion)
+        {
+            HasPotion = false;
+            Refill();
+        }
         PendingDamage = 0;
     }
 

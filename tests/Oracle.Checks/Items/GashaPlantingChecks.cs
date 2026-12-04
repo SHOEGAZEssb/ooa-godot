@@ -121,9 +121,52 @@ internal static class GashaPlantingChecks
                 Check(!expectNut || walk.GashaNuts is [{ PartSlot: 0 }], "reloading the entry does not duplicate its part");
             }
 
-            VerifyFirstHarvest();
+            VerifyLaterDraws();
+            VerifyHarvest(repeat: false);
+            VerifyHarvest(repeat: true);
 
-            void VerifyFirstHarvest()
+            void VerifyLaterDraws()
+            {
+                using var rules = Open("orgh");
+                var prizes = GashaHarvestRules.Read(rules, game).Prizes!;
+                using var trace = new BinaryReader(Open("orhr", "-gasha-later-rewards"));
+                Check(trace.ReadBytes(5).AsSpan().SequenceEqual("ORHR\x01"u8) && trace.ReadByte() == (byte)game,
+                    "native later Gasha reward trace");
+                var sampled = new HashSet<GashaPrizeKind>();
+                while (trace.BaseStream.Position < trace.BaseStream.Length)
+                {
+                    var plot = trace.ReadByte();
+                    var maturity = trace.ReadUInt16();
+                    var rng = new OracleRandom(trace.ReadUInt16());
+                    var heartAwarded = trace.ReadBoolean();
+                    var kind = (GashaPrizeKind)trace.ReadByte();
+                    var ringId = trace.ReadByte();
+                    var textId = trace.ReadUInt16();
+                    var expectedMaturity = trace.ReadUInt16();
+                    var expectedRng = trace.ReadUInt16();
+                    var award = prizes.Roll(plot, maturity, false, heartAwarded, rng);
+                    sampled.Add(award.Kind);
+                    Check(award.Kind == kind && award.Text == textId && (!award.IsRing || award.Parameter == ringId) &&
+                        rng.State == expectedRng, $"plot {plot} of maturity {maturity} made the wrong native draw: {award.Kind}/{kind}");
+                    var maturityGain = award.Kind switch
+                    {
+                        GashaPrizeKind.HeartPiece => game == Game.Ages ? 36 : 100,
+                        GashaPrizeKind.Fairy or GashaPrizeKind.Hearts => award.Parameter,
+                        _ => 0,
+                    };
+                    Check(Math.Min(ushort.MaxValue, Math.Max(0, maturity - 200) + maturityGain) == expectedMaturity,
+                        "native maturity decay and post-prize gains match");
+                }
+                Check(sampled.Contains(GashaPrizeKind.Rupees) && sampled.Contains(GashaPrizeKind.Potion) &&
+                    sampled.Contains(GashaPrizeKind.HeartPiece), "native weighted draws exercised distinct awards");
+                var vitality = new LinkVitality();
+                vitality.HoldPotion();
+                vitality.QueueHit(new(0xd0, 0, 32, 4, EnemyContact.Body));
+                vitality.BeginTick();
+                Check(vitality.Health == 12 && !vitality.HasPotion, "the native spare potion is consumed on lethal damage");
+            }
+
+            void VerifyHarvest(bool repeat)
             {
                 var spawn = game == Game.Ages ? new WalkingPosition(0x3600, 0x2400) : new WalkingPosition(0x2000, 0x3200);
                 var direction = game == Game.Ages ? 3 : 0;
@@ -136,7 +179,12 @@ internal static class GashaPlantingChecks
                 using var cursor = Open("orcp", "-choice-3900");
                 using var refusal = Open("ordg", "-text-3909");
                 using var pickup = Open("ordg", "-text-3901");
-                using var ring = Open("ordg", "-text-3904");
+                ushort[] lines = [0x3903, 0x3904, 0x3905, 0x3906, 0x3907, 0x3908];
+                var rewardTexts = lines.ToDictionary(line => line, line =>
+                {
+                    using var bytes = Open("ordg", $"-text-{line:x4}");
+                    return NativeTextbox.Read(bytes, (byte)line);
+                });
                 var motion = ActorMotion.Read(motionBytes, game);
                 var random = new OracleRandom(0x5070);
                 walk.EnableSword(LinkSwordArtwork.Read(swordBytes, game), direction);
@@ -144,10 +192,17 @@ internal static class GashaPlantingChecks
                     [GameplayProgress.OpeningStoryComplete]);
                 walk.EnableGashaPlanting(catalog, 0, _ => new(layout, choice.CollisionIndex, properties),
                     NativeChoicePrompt.Read(NativeTextbox.Read(intro, 0), cursor), NativeTextbox.Read(refusal, 9), growth);
+                using var timing = Open("orhc", "-gasha-heart");
+                var hearts = Enumerable.Range(1, 4).Select(ordinal =>
+                {
+                    using var bytes = Open("ordg", $"-gasha-heart-{ordinal}");
+                    return NativeTextbox.Read(bytes, 3);
+                }).ToArray();
                 walk.EnableGashaHarvest(GashaHarvestRules.Read(rules, game), motion, random,
-                    NativeTextbox.Read(pickup, 1), NativeTextbox.Read(ring, 4));
+                    NativeTextbox.Read(pickup, 1), rewardTexts, hearts, HeartPieceAwardTiming.Read(timing, game));
                 var counters = new byte[GashaGrowth.SpotCount];
                 counters[plot] = 40;
+                walk.RestoreGashaRewardState(repeat, 0);
                 walk.RestoreGashaPlots((ushort)(1 << plot), counters);
 
                 using var trace = new BinaryReader(Open("orhf", "-gasha-first-harvest"));
@@ -172,13 +227,21 @@ internal static class GashaPlantingChecks
                     }, $"native first-cut actor state {state} at {tick}: {walk.FlyingGashaNut} versus {position}/{z}");
                 }
 
-                for (var tick = 0; tick < 1000 && !walk.HoldingGashaRing; tick++)
+                for (var tick = 0; tick < 1000 && walk.HeldGashaPrize is null; tick++)
                     walk.Tick(DPad.None, tick % 2 == 0 && walk.GashaHarvestText?.AwaitsInput == true ? ItemButtons.A : ItemButtons.None);
-                Check(walk.HoldingGashaRing && walk.Rings.Rings.SequenceEqual(new byte[] { 0x2c }) && random.State == 0xf161,
-                    "one real ring from the native first-harvest table");
+                Check(repeat ? walk.HeldGashaPrize == (byte)GashaPrizeKind.Rupees && walk.Rupees == 200 && walk.Rings.Rings.Count == 0
+                    : walk.HoldingGashaRing && walk.Rings.Rings.SequenceEqual(new byte[] { 0x2c }) && walk.Rupees == 0,
+                    "genuine first ring or later 200 rupee award from the native draw");
+                Check(random.State == 0xf161, "same seed draws exhausted the expected RNG updates");
                 for (var tick = 0; tick < 1000 && walk.GashaHarvestText is not null; tick++)
                     walk.Tick(DPad.None, tick % 2 == 0 && walk.GashaHarvestText?.AwaitsInput == true ? ItemButtons.A : ItemButtons.None);
-                for (var tick = 0; tick < 80; tick++)
+                for (var tick = 0; tick < 1000 && walk.GashaTreeShrink is null; tick++)
+                {
+                    Check(walk.ControlsLocked, "the native harvest keeps control while counting the payout");
+                    walk.Tick(DPad.None);
+                }
+                Check(walk.GashaTreeShrink is { Age: 0 } && walk.HudRupees == walk.Rupees, "tree waits for the payout counter");
+                for (var tick = 0; tick < 79; tick++)
                 {
                     Check(walk.ControlsLocked, $"native tree shrink lock {tick}");
                     walk.Tick(DPad.None);
@@ -186,7 +249,8 @@ internal static class GashaPlantingChecks
                 Check(walk.CanSaveProgress && walk.GashaNuts.Count == 0, "tree removal clears the room lock");
                 var saved = GameplayProgress.Decode(walk.CaptureProgress().Encode(), game);
                 Check(saved.FirstGashaHarvestDone && saved.Hero.PlantedSoil == 0 &&
-                    saved.Rings.SequenceEqual(new byte[] { 0x2c }), "native ring and harvested plot survive a checkpoint");
+                    (repeat ? saved.Hero.Rupees == 200 && saved.Rings.Length == 0 : saved.Rings.SequenceEqual(new byte[] { 0x2c })),
+                    "native prize and harvested plot survive a checkpoint");
             }
 
             void Check(bool success, string detail)

@@ -34,7 +34,7 @@ internal sealed class RoomLootSession
     }
 
     internal void TickAfterActors(int frame, WalkingPosition link, LinkVitality vitality, RupeeWallet wallet,
-        RoomEnemyActors? enemies, RoomTileState tiles, RoomTerrain? terrain, bool rollEnemyLoot)
+        RoomEnemyActors? enemies, RoomTileState tiles, RoomTerrain? terrain, bool rollEnemyLoot, Action<int>? heartRefill = null)
     {
         if (rollEnemyLoot && _rules is not null && enemies is not null)
         {
@@ -51,7 +51,7 @@ internal sealed class RoomLootSession
 
         // Enemy and smoke allocations are complete before any part can free its slot.
         enemies?.TickProjectiles(tiles.Collisions);
-        _parts.Tick(frame, link, vitality, wallet, rollEnemyLoot ? RollEnemy : null);
+        _parts.Tick(frame, link, vitality, wallet, rollEnemyLoot ? RollEnemy : null, heartRefill);
         return;
 
         byte? RollEnemy(EnemyLootSource source)

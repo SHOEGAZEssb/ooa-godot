@@ -67,6 +67,109 @@ def shrink_clips(native, nut, soil):
     native.emulator.load_state(saved)
     return bytes(directory)
 
+
+
+def reward_trace(native, nut):
+    saved = BytesIO()
+    native.emulator.save_state(saved)
+    memory, labels = native.memory, native.labels
+    flags, maturity, rng, rings = (labels[x][1] for x in
+                                 ("wGashaSpotFlags", "wGashaMaturity", "hRng1", "wUnappraisedRings"))
+    rows = bytearray()
+    for plot in (0, 1, 4, 7, 12, 15):
+        for points in (0, 39, 40, 120, 200, 300, 65535):
+            for seed in (0, 0x5070, 0x7142):
+                for heart in (False, True):
+                    saved.seek(0)
+                    native.emulator.load_state(saved)
+                    memory[1, nut + 3] = plot
+                    memory[flags] = 3 if heart else 1
+                    memory[maturity:maturity + 2] = list(points.to_bytes(2, "little"))
+                    memory[rng:rng + 2] = list(seed.to_bytes(2, "little"))
+                    native.run("updateInteractions")
+                    kind = memory[1, nut + 2]
+                    ring = memory[rings]
+                    assert memory[1, nut + 4] == 6 and (ring != 255) == (1 <= kind <= 5)
+                    after = int.from_bytes(bytes(memory[maturity:maturity + 2]), "little")
+                    after_rng = int.from_bytes(bytes(memory[rng:rng + 2]), "little")
+                    rows.extend(struct.pack("<BHHBBBHHH", plot, points, seed, heart, kind,
+                                            ring & 63 if ring != 255 else 255, text_id(native), after, after_rng))
+    saved.seek(0)
+    native.emulator.load_state(saved)
+    print(f"{native.name}: {len(rows) // 14} original later reward samples, SHA256={sha256(rows).hexdigest()}")
+    return b"ORHR\x01" + bytes((1 if native.name == "ages" else 2,)) + rows
+
+def reward_poses(native, nut, art_directory):
+    # Exercise genuine state-5 draws, including the original palette and held tile for each item.
+    def code(label, length):
+        bank, address = native.labels["interactionCodeb6@" + label]
+        offset = (bank - 1) * 0x4000 + address
+        return native.rom[offset:offset + length]
+
+    pointers = code("gashaSpotRanks", 16)
+    ranks = [(pointer + i - 16) // 50 for i, pointer in enumerate(pointers)]
+    weights = code("rank0Spot", 250)
+    saved = BytesIO()
+    native.emulator.save_state(saved)
+    memory, labels = native.memory, native.labels
+    flags, maturity, rng = (labels[x][1] for x in ("wGashaSpotFlags", "wGashaMaturity", "hRng1"))
+    images = []
+    for kind in (0, 6, 7, 8, 9):
+        spot, level = next((p, level) for p, rank in enumerate(ranks) for level in range(5)
+                           if weights[(rank * 5 + level) * 10 + kind])
+        offset = (ranks[spot] * 5 + level) * 10
+        roll = sum(weights[offset:offset + kind])
+        high = next(high for high in range(256) if 3 * high % 256 == roll)
+        saved.seek(0)
+        native.emulator.load_state(saved)
+        memory[1, nut + 3] = spot
+        memory[flags] = 1  # already harvested, has not earned a Gasha heart piece
+        memory[maturity:maturity + 2] = list((300, 200, 120, 40, 0)[level].to_bytes(2, "little"))
+        memory[rng:rng + 2] = [0, high]
+        native.run("updateInteractions")
+        assert (memory[1, nut + 4], memory[1, nut + 2]) == (6, kind), (native.name, kind)
+        images.append(capture_sprite(native, nut))
+        confirm_message(native, art_directory)
+        if kind == 6:
+            # The harvested potion must revive Link exactly once at the original damage routine.
+            for expected_health in (12, 0):
+                memory[1, labels["w1Link.damageToApply"][1]] = 0xd0
+                native.run("linkApplyDamage")
+                assert native.read("wLinkHealth") == expected_health, (native.name, expected_health)
+        if kind == 0:
+            timing = []
+            for count in range(4):
+                saved.seek(0)
+                native.emulator.load_state(saved)
+                memory[1, nut + 3] = spot
+                memory[flags] = 1
+                memory[maturity:maturity + 2] = list((300, 200, 120, 40, 0)[level].to_bytes(2, "little"))
+                memory[rng:rng + 2] = [0, high]
+                native.write("wNumHeartPieces", count)
+                native.write("wLinkHealth", 8)
+                native.run("updateInteractions")
+                assert text_id(native) == 0x3903
+                before = (count + 1, 12, 8)
+                changes = []
+
+                def observe(frame):
+                    nonlocal before
+                    current = tuple(native.read(x) for x in ("wNumHeartPieces", "wLinkMaxHealth", "wLinkHealth"))
+                    if current != before:
+                        changes.append((frame, current))
+                        before = current
+
+                text = capture_textbox(native, 0x3903, observe)
+                expected = [(count + 1, 12, 12)] if count < 3 else [(0, 12, 8), (0, 16, 16)]
+                assert [v for _, v in changes] == expected, (native.name, count, changes)
+                timing.extend(frame for frame, _ in changes)
+                store(art_directory, f"{native.name}-gasha-heart-{count+1}.ordg", text)
+            store(art_directory, f"{native.name}-gasha-heart.orhc", b"ORHC\x01" +
+                  bytes((1 if native.name == "ages" else 2,)) + struct.pack("<5H", *timing))
+    saved.seek(0)
+    native.emulator.load_state(saved)
+    return b"".join(images)
+
 def verify(game, rom, art_directory, trace_path):
     room, tile, plot, _ = CASES[game]
     start, facing, launch, catch = START[game]
@@ -108,6 +211,9 @@ def verify(game, rom, art_directory, trace_path):
         if art_directory is not None:
             art_directory.mkdir(parents=True, exist_ok=True)
         confirm_message(native, art_directory)
+        repeat_art = reward_poses(native, nut, art_directory) if art_directory is not None else b""
+        if art_directory is not None:
+            store(art_directory, f"{game}-gasha-later-rewards.orhr", reward_trace(native, nut))
         rng = labels["hRng1"][1]
         memory[rng:rng + 2] = [0x70, 0x50]
         native.run("updateInteractions")
@@ -132,8 +238,8 @@ def verify(game, rom, art_directory, trace_path):
         confirm_message(native, art_directory)
         native.write("wDisplayedHearts", 12)
         if art_directory is not None:
-            store(art_directory, f"{game}-gasha-harvest.orha", b"ORHA\x01" +
-                  bytes((1 if game == "ages" else 2,)) + link + ring + shrink_clips(native, nut, tile))
+            store(art_directory, f"{game}-gasha-harvest.orha", b"ORHA\x02" +
+                  bytes((1 if game == "ages" else 2,)) + link + ring + shrink_clips(native, nut, tile) + repeat_art)
         for tick in range(80):
             native.run("updateInteractions")
             assert bool(native.read("wDisabledObjects")) == (tick < 79)

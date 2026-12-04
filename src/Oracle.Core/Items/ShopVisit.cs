@@ -7,17 +7,18 @@ public sealed class ShopVisit
 {
     private readonly RupeeWallet _wallet;
     private readonly LinkVitality _vitality;
+    private readonly Action<int>? _heartRefill;
 
     public ShopOffer Offer { get; }
     public WalkingPosition Shelf { get; }
     public WalkingPosition Keeper { get; }
     public ShopPurchaseStage Stage { get; private set; }
 
-    private ShopVisit(ShopOffer offer, WalkingPosition shelf, WalkingPosition keeper, RupeeWallet wallet, LinkVitality vitality)
-        => (Offer, Shelf, Keeper, _wallet, _vitality) = (offer, shelf, keeper, wallet, vitality);
+    private ShopVisit(ShopOffer offer, WalkingPosition shelf, WalkingPosition keeper, RupeeWallet wallet, LinkVitality vitality, Action<int>? heartRefill = null)
+        => (Offer, Shelf, Keeper, _wallet, _vitality, _heartRefill) = (offer, shelf, keeper, wallet, vitality, heartRefill);
 
     /// <summary>Admit the ordinary heart refill, independently of the room address.</summary>
-    internal static ShopVisit? Admit(IEnumerable<RoomObjectRecord> records, ShopStock stock, RupeeWallet wallet, LinkVitality vitality)
+    internal static ShopVisit? Admit(IEnumerable<RoomObjectRecord> records, ShopStock stock, RupeeWallet wallet, LinkVitality vitality, Action<int>? heartRefill = null)
     {
         var actors = records.ToArray();
         var keeper = actors.Where(row => row is { Kind: RoomObjectKind.PositionedInteraction, Id: 0x46, Subtype: 0 }).ToArray();
@@ -25,7 +26,7 @@ public sealed class ShopVisit
             stock.Find(row.Subtype) is { Treasure: 0x29, Parameter: > 0 }).ToArray();
         if (keeper.Length != 1 || items.Length != 1 || stock.Find(items[0].Subtype) is not { } offer)
             return null;
-        return new(offer, Center(items[0]), Center(keeper[0]), wallet, vitality);
+        return new(offer, Center(items[0]), Center(keeper[0]), wallet, vitality, heartRefill);
 
         static WalkingPosition Center(RoomObjectRecord record) => new((ushort)(record.X << 8), (ushort)(record.Y << 8));
     }
@@ -86,6 +87,7 @@ public sealed class ShopVisit
             return;
         }
         _vitality.Heal(Offer.Parameter);
+        _heartRefill?.Invoke(Offer.Parameter);
         Stage = ShopPurchaseStage.Receipt;
     }
 

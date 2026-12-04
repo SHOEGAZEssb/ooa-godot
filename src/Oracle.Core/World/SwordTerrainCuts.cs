@@ -7,7 +7,7 @@ public sealed class SwordTerrainCuts(BreakableTiles rules, RoomLayout layout, Me
 
     /// <summary>Apply an ordinary explicit replacement and request the native terrain roll if needed.</summary>
     public bool TryCut(RoomTileState tiles, WalkingPosition position, int facing,
-        Action<byte, WalkingPosition>? rollDrop = null)
+        Action<byte, WalkingPosition>? rollDrop = null, Action<int>? mature = null)
     {
         var x = (int)(position.X >> 8);
         var y = (int)(position.Y >> 8);
@@ -36,6 +36,8 @@ public sealed class SwordTerrainCuts(BreakableTiles rules, RoomLayout layout, Me
         if (cut.DropTable != 0)
             rollDrop!(cut.DropTable, center);
         tiles.EmitGrassDebris(center);
+        if (cut.GashaMaturity != 0)
+            mature?.Invoke(cut.GashaMaturity);
         return true;
     }
 }

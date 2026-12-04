@@ -111,7 +111,10 @@ internal static class GroundOctorokChecks
                 "one enemy death counts exactly once, with native saturation");
             Check(GameplayProgress.Decode(growth.Encode(), game).GashaKills.SequenceEqual(growth.GashaKills),
                 "death count survives a save round-trip");
-            var legacy = growth.Encode()[..^GashaGrowth.SpotCount];
+            Check(growth.GashaRewards.Maturity == 3, "the original combat prize quality rises by three");
+            var withoutMaturity = new GameplayProgress(game, growth.Landing, growth.StoryFlags, growth.Rooms,
+                growth.Inventory, growth.Dungeons, growth.Trees, growth.Hero, growth.GashaKills);
+            var legacy = withoutMaturity.Encode()[..^GashaGrowth.SpotCount];
             legacy[4] = 1;
             var old = GameplayProgress.Decode(legacy, game);
             Check(old.Hero.PlantedSoil == 1 && old.GashaKills.All(value => value == 0),

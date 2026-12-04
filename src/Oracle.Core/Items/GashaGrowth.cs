@@ -7,6 +7,13 @@ internal sealed class GashaGrowth
     private readonly byte[] _kills = new byte[SpotCount];
 
     internal ushort Planted { get; private set; }
+    internal ushort Maturity { get; private set; }
+    internal bool HeartAwarded { get; private set; }
+    internal void Mature(int value) => Maturity = (ushort)Math.Clamp(Maturity + value, 0, ushort.MaxValue);
+    internal void AwardHeart() => HeartAwarded = true;
+
+    internal void RestoreRewardState(ushort maturity, bool heartAwarded)
+        => (Maturity, HeartAwarded) = (maturity, heartAwarded);
     internal bool IsPlanted(byte id) => (Planted & (1 << id)) != 0;
     internal bool ReachedThreshold(byte id, byte requiredKills) => IsPlanted(id) && _kills[id] >= requiredKills;
 
@@ -20,6 +27,7 @@ internal sealed class GashaGrowth
 
     internal void CountEnemyDefeat()
     {
+        Mature(3);
         for (var id = 0; id < _kills.Length; id++)
             if (_kills[id] < byte.MaxValue)
                 _kills[id]++;

@@ -49,7 +49,7 @@ internal sealed class RoomGroundDrops
     }
 
     internal void Tick(int frame, WalkingPosition link, LinkVitality vitality, RupeeWallet wallet,
-        Func<EnemyLootSource, byte?>? rollEnemyLoot = null)
+        Func<EnemyLootSource, byte?>? rollEnemyLoot = null, Action<int>? heartRefill = null)
     {
         for (var index = 0; index < _slots.Length; index++)
         {
@@ -72,7 +72,10 @@ internal sealed class RoomGroundDrops
             if (drop.Tick(frame, link))
                 switch (drop.Kind)
                 {
-                    case GroundItemDrop.Heart: vitality.Heal(GroundItemDrop.HeartRefill); break;
+                    case GroundItemDrop.Heart:
+                        vitality.Heal(GroundItemDrop.HeartRefill);
+                        heartRefill?.Invoke(GroundItemDrop.HeartRefill);
+                        break;
                     case GroundItemDrop.OneRupee: wallet.Credit(1); break;
                     case GroundItemDrop.FiveRupees: wallet.Credit(5); break;
                 }

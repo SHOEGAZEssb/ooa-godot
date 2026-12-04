@@ -15,7 +15,8 @@ public sealed partial class LogicalRoomWalk
             checked((byte)HeartPieces), checked((byte)BombStock), checked((byte)EmberSeeds), checked((byte)PegasusSeeds),
             checked((byte)GaleSeeds), checked((byte)MysterySeeds), SelectedSatchelSeed, HasFlippers, _gashaGrowth.Planted);
         return new(warps.Game, GameplayProgress.OpeningResume(warps.Game), _storyFlags.Order().ToArray(),
-            _progress.Snapshot(), Inventory.Snapshot(), DungeonItems.Snapshot(), _treeGrowth.Snapshot(), hero, _gashaGrowth.Snapshot(), _firstGashaHarvestDone, Rings.Snapshot());
+            _progress.Snapshot(), Inventory.Snapshot(), DungeonItems.Snapshot(), _treeGrowth.Snapshot(), hero, _gashaGrowth.Snapshot(), _firstGashaHarvestDone, Rings.Snapshot(),
+            new(_gashaGrowth.Maturity, _gashaGrowth.HeartAwarded, Vitality.HasPotion));
     }
 
     /// <summary>Restore a validated checkpoint before beginning a new room visit.</summary>
@@ -37,8 +38,9 @@ public sealed partial class LogicalRoomWalk
         _heartPieces.Load(hero.HeartPieces);
         (BombStock, EmberSeeds, PegasusSeeds, GaleSeeds, MysterySeeds) = (hero.Bombs, hero.Ember, hero.Pegasus, hero.Gale, hero.Mystery);
         (SelectedSatchelSeed, HasFlippers) = (hero.SeedChoice, hero.Flippers);
-        _firstGashaHarvestDone = progress.FirstGashaHarvestDone;
+        RestoreGashaRewardState(progress.FirstGashaHarvestDone, progress.GashaRewards.Maturity, progress.GashaRewards.HeartAwarded);
         Rings.Restore(progress.Rings);
+        Vitality.HoldPotion(progress.GashaRewards.Potion);
         RestoreGashaPlots(hero.PlantedSoil, progress.GashaKills);
         if (warps.Game == Game.Seasons)
             SceneSeason = (Season)progress.Landing.Variant;

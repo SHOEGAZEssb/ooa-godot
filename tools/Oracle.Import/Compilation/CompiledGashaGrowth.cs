@@ -26,14 +26,26 @@ internal static class CompiledGashaGrowth
     internal static byte[] ImportHarvest(byte[] rom, Game game)
     {
         // ringTierTable@tier3, used for the guaranteed first harvest's prize pool.
-        var (rings, variants) = game switch
+        var (ringTiers, variants, maturity, rankPointers, text) = game switch
         {
-            Game.Ages => (0xfc7b4, 0x2c897),
-            Game.Seasons => (0xfc7d3, 0x28b14),
+            Game.Ages => (0xfc79c, 0x2c897, 0x2c6fb, 0x2c714, 0x2c5be),
+            Game.Seasons => (0xfc7bb, 0x28b14, 0x28978, 0x28991, 0x28866),
             _ => throw new ArgumentOutOfRangeException(nameof(game)),
         };
-        // Seasons does not overwrite the logical tree tiles during the shrink's terminal update.
+        // Seasons does not overwrite the logical tree tiles during the terminal update.
         ReadOnlySpan<byte> finalSoil = game == Game.Ages ? rom.AsSpan(0x2c6eb, 16) : [];
-        return [.. "ORGH\x01"u8, (byte)game, .. rom.AsSpan(rings, 8), .. rom.AsSpan(variants, 16), .. finalSoil];
+        var ranks = new byte[16];
+        for (var plot = 0; plot < ranks.Length; plot++)
+        {
+            // dbrel points forward from the addressed plot slot.
+            var rankOffset = rom[rankPointers + plot] + plot - 16;
+            if (rankOffset < 0 || rankOffset % 50 != 0 || rankOffset / 50 >= 5)
+                throw new InvalidDataException("Invalid Gasha spot rank pointer.");
+            ranks[plot] = (byte)(rankOffset / 50);
+        }
+        return [.. "ORGH\x02"u8, (byte)game, .. rom.AsSpan(ringTiers + 24, 8),
+            .. rom.AsSpan(variants, 16), .. finalSoil, .. rom.AsSpan(maturity, 5), .. ranks,
+            .. rom.AsSpan(rankPointers + 16, 250), .. rom.AsSpan(maturity + 5, 20),
+            .. rom.AsSpan(text, 10), .. rom.AsSpan(ringTiers, 34)];
     }
 }

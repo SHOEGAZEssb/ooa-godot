@@ -8,7 +8,7 @@ public partial class LogicalRoomWalkPreview
     private Texture2D[] _gashaChoices = [];
     private Texture2D? _gashaNut;
     private Texture2D? _gashaHoldPose;
-    private Texture2D? _gashaHeldRing;
+    private Texture2D?[] _gashaPrizes = [];
     private GashaHarvestArtwork? _gashaHarvestArt;
     private readonly Dictionary<(TilesetAtlas Atlas, byte Variant, int Frame), Texture2D> _gashaShrink = [];
 
@@ -24,12 +24,15 @@ public partial class LogicalRoomWalkPreview
     }
 
     internal void EnableImportedGashaHarvest(GashaHarvestRules rules, ActorMotion motion,
-        GashaHarvestArtwork artwork, NativeTextbox pickup, NativeTextbox ring)
+        GashaHarvestArtwork artwork, NativeTextbox pickup, IReadOnlyDictionary<ushort, NativeTextbox> rewards,
+        IReadOnlyList<NativeTextbox> heartTexts, HeartPieceAwardTiming? heartTiming)
     {
-        _walk.EnableGashaHarvest(rules, motion, _roomRandom, pickup, ring);
+        _walk.EnableGashaHarvest(rules, motion, _roomRandom, pickup, rewards, heartTexts, heartTiming);
         _gashaHarvestArt = artwork;
         _gashaHoldPose = Texture(artwork.Link);
-        _gashaHeldRing = Texture(artwork.Ring);
+        var ring = Texture(artwork.Reward(1));
+        _gashaPrizes = Enumerable.Range(0, 10).Select(index => index is >= 1 and <= 5 ? ring
+            : artwork.HasLaterRewards ? Texture(artwork.Reward(index)) : null).ToArray();
 
         static Texture2D Texture(ReadOnlySpan<byte> rgba)
         {
@@ -70,13 +73,15 @@ public partial class LogicalRoomWalkPreview
         }
     }
 
-    private void DrawGashaHeldRing(Vector2 origin, Action<Texture2D, Vector2> draw)
+    private void DrawGashaHeldPrize(Vector2 origin, Action<Texture2D, Vector2> draw)
     {
-        if (!_walk.HoldingGashaRing || _gashaHeldRing is not { } ring)
+        if (_walk.HeldGashaPrize is not byte prize || _gashaPrizes[prize] is not { } ring)
             return;
         var point = new Vector2(_walk.Position.X >> 8, (_walk.Position.Y >> 8) - 13);
         draw(ring, origin + point - ring.GetSize() / 2);
     }
+
+    internal void SeedGashaRepeatFixture(ushort maturity) => _walk.RestoreGashaRewardState(true, maturity);
 
     internal void SeedGashaFixture(byte stock) => _walk.Inventory.AddGashaSeeds(stock);
 

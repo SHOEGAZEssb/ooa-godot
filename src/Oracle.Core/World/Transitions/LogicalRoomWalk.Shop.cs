@@ -8,7 +8,7 @@ public sealed partial class LogicalRoomWalk
     /// <summary>Bind the native cash stock and room objects independently of shop identity.</summary>
     public void EnableShops(ShopStock stock, RoomObjectCatalog objects, byte mode = 0)
     {
-        _findShop = room => ShopVisit.Admit(objects.Select(room.Address.Group, room.Address.Index, mode), stock, _wallet, Vitality);
+        _findShop = room => ShopVisit.Admit(objects.Select(room.Address.Group, room.Address.Index, mode), stock, _wallet, Vitality, _gashaGrowth.Mature);
         EnterShop();
     }
 
