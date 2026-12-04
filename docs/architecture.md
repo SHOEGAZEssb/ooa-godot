@@ -181,15 +181,16 @@ The independent comparison in `tests/verify_layouts_from_rom.py` follows
 `loadRoomLayout` in `code/bank0.s` and decodes each compression mode from
 the compiled ROM. It uses checksum-verified local ROM files and the
 corresponding WLA symbols. The initial layout audit recorded upstream revision
-`dfaba5238b102fa2b70f737a977a32219ba80c6b`. The current setup uses the source
-revision in the README and exact compiled ROM checksums in the verifier.
-Both layout comparisons pass with that setup (WLA-DX 10.6,
-`BUILD_VANILLA=true`, and the pinned Seasons empty-fill variant). They
+`dfaba5238b102fa2b70f737a977a32219ba80c6b`. The current setup uses the
+`external/oracles-disasm` submodule revision and checksums from
+`tools/build_reference_roms.sh`. Both layout comparisons pass with stock
+WLA-DX 10.6 and `BUILD_VANILLA=true`. The Seasons verifier expects the
+stock-linker empty-fill build rather than the physical cartridge hash. They
 are not emulator execution or a proof of gameplay parity.
 
 ```sh
-python3 tests/verify_layouts_from_rom.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle/ages.orly
-python3 tests/verify_layouts_from_rom.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle/seasons.orly
+python3 tests/verify_layouts_from_rom.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle/ages.orly
+python3 tests/verify_layouts_from_rom.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle/seasons.orly
 ```
 
 Use executed ROM traces for behavior; use compiled ROM and disassembly

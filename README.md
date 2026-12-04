@@ -52,7 +52,8 @@ The same scene interpreter hands control back and unlocks Start and Select
 at the original story gates. The save menu and in-game progress persistence
 are not implemented.
 
-Generate these local packs alongside the room importer output using a Gambatte
+After [building the reference ROMs](#build-and-run), generate these local packs
+alongside the room importer output using a Gambatte
 libretro core built for RGB565 (tested with revision
 `b14881d382d251c75dcf465ccc9e0f1e1bb39ca9`). It is used only offline to extract and
 check the original presentation, not by Godot. No original save is opened
@@ -62,17 +63,17 @@ or modified.
 assets=src/Oracle.Godot/assets/oracle
 for game in ages seasons; do
   for stage in startup file_menu prologue; do
-    python3 "tools/capture_${stage}.py" "$game" "/path/to/$game.gbc" --gambatte /path/to/gambatte_libretro.so --assets "$assets"
+    python3 "tools/capture_${stage}.py" "$game" "external/oracles-disasm/$game.gbc" --gambatte /path/to/gambatte_libretro.so --assets "$assets"
   done
-  python3 tools/capture_opening_story.py "$game" "/path/to/$game.gbc" "$assets"
-  python3 tools/capture_named_dialogue.py "$game" "/path/to/$game.gbc" "$assets"
-  python3 tools/trace_opening_routes.py "$game" "/path/to/$game.gbc" --gambatte /path/to/gambatte_libretro.so
-  python3 tools/capture_scene_lightning.py "$game" "/path/to/$game.gbc" "$assets"
-  python3 tools/capture_follower_trace.py "$game" "/path/to/$game.gbc" "$assets"
+  python3 tools/capture_opening_story.py "$game" "external/oracles-disasm/$game.gbc" "$assets"
+  python3 tools/capture_named_dialogue.py "$game" "external/oracles-disasm/$game.gbc" "$assets"
+  python3 tools/trace_opening_routes.py "$game" "external/oracles-disasm/$game.gbc" --gambatte /path/to/gambatte_libretro.so
+  python3 tools/capture_scene_lightning.py "$game" "external/oracles-disasm/$game.gbc" "$assets"
+  python3 tools/capture_follower_trace.py "$game" "external/oracles-disasm/$game.gbc" "$assets"
 done
-python3 tools/capture_room_performance.py /path/to/seasons.gbc "$assets" --gambatte /path/to/gambatte_libretro.so
-python3 tools/capture_push_episode.py /path/to/ages.gbc "$assets"
-python3 tools/capture_meadow_performance.py /path/to/ages.gbc "$assets" --gambatte /path/to/gambatte_libretro.so
+python3 tools/capture_room_performance.py external/oracles-disasm/seasons.gbc "$assets" --gambatte /path/to/gambatte_libretro.so
+python3 tools/capture_push_episode.py external/oracles-disasm/ages.gbc "$assets"
+python3 tools/capture_meadow_performance.py external/oracles-disasm/ages.gbc "$assets" --gambatte /path/to/gambatte_libretro.so
 dotnet run -c Release --project tests/Oracle.Checks -- "$assets" --startup-attract --file-selection --prologue --opening-story --named-dialogue
 godot --path src/Oracle.Godot -- --game=ages
 godot --path src/Oracle.Godot -- --game=seasons
@@ -88,7 +89,7 @@ Walk east on the beach to see Rosa consume Link’s same native movement trail.
 To verify the Ages meadow gate and extract Nayru’s source illustration
 without replaying the story in Godot:
 ```sh
-python3 tools/capture_story_panorama.py /path/to/ages.gbc "$assets" --game ages --gambatte /path/to/gambatte_libretro.so
+python3 tools/capture_story_panorama.py external/oracles-disasm/ages.gbc "$assets" --game ages --gambatte /path/to/gambatte_libretro.so
 ```
 
 
@@ -99,14 +100,29 @@ and gameplay diagnostics, pass the explicit room and check options below.
 
 Install the [.NET 10 SDK (LTS)](https://dotnet.microsoft.com/download/dotnet/10.0)
 and Godot 4.7.1 **.NET**. Confirm that `dotnet --list-sdks` shows a 10.0 SDK.
-Use a separate checkout of
-[oracles-disasm](https://github.com/stewmath/oracles-disasm) at
-`842c5649b63f5b6fae8ffd55f80f45f86e9c10e7`.
+The [oracles-disasm](https://github.com/stewmath/oracles-disasm) submodule
+pins the reference revision at `external/oracles-disasm`. Initialize it
+after switching to this branch (or clone with `--recurse-submodules`).
 
-From this branch's root:
+Build the reference ROMs with Bash (WSL or MSYS2 on Windows), GNU Make,
+Python 3 with PyYAML, and **stock WLA-DX 10.6** (`wla-gb` and `wlalink`
+on PATH). From this branch's root:
 
 ```sh
-dotnet run -c Release --project tools/Oracle.Import -- /path/to/oracles-disasm src/Oracle.Godot/assets/oracle
+git submodule update --init -- external/oracles-disasm
+bash tools/build_reference_roms.sh
+```
+
+The build produces `ages.gbc`, `seasons.gbc`, and their matching `.sym`
+files inside the submodule. The helper checks both ROM hashes before they
+are used by the importer. The Seasons hash is the expected stock-toolchain
+build, not the physical cartridge hash. Set `JOBS` to change the default
+eight build workers. Run the same command after updating the pin.
+
+To import layouts and check the Godot project:
+
+```sh
+dotnet run -c Release --project tools/Oracle.Import -- external/oracles-disasm src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle
 dotnet build src/Oracle.Godot -t:Rebuild -p:Optimize=true
 godot --headless --path src/Oracle.Godot -- --game=ages --room=040e --check
@@ -121,11 +137,11 @@ ROMs are not committed. Do not copy old save files to this branch.
 
 ### Inspect representative logical entrances
 
-Provide both pinned compiled ROMs in addition to the disassembly checkout.
-See the architecture guide for the reference revision and build settings.
+Pass both ROMs from the verified submodule build to import native room and
+movement data alongside the layouts.
 
 ```sh
-dotnet run -c Release --project tools/Oracle.Import -- /path/to/oracles-disasm src/Oracle.Godot/assets/oracle /path/to/ages.gbc /path/to/seasons.gbc
+dotnet run -c Release --project tools/Oracle.Import -- external/oracles-disasm src/Oracle.Godot/assets/oracle external/oracles-disasm/ages.gbc external/oracles-disasm/seasons.gbc
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --entrances
 godot --headless --path src/Oracle.Godot -- --game=ages --entry=maku --rescued --check
 godot --headless --path src/Oracle.Godot -- --game=seasons --entry=temple --season=winter --lava --check
@@ -137,7 +153,7 @@ With the same reference ROMs and their matching sibling WLA `.sym` files:
 
 ```sh
 python3 -m pip install pyboy==2.9.0
-python3 tools/capture_room_backgrounds.py /path/to/ages.gbc /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_room_backgrounds.py external/oracles-disasm/ages.gbc external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --backgrounds
 godot --path src/Oracle.Godot -- --game=seasons --entry=temple --season=winter --lava --background
 ```
@@ -151,7 +167,7 @@ Generate the compiled data with the same two-ROM importer command above.
 The optional native oracle takes each ROM and its sibling `.sym` file:
 
 ```sh
-python3 tests/trace_ground_walking.py /path/to/ages.gbc /path/to/seasons.gbc
+python3 tests/trace_ground_walking.py external/oracles-disasm/ages.gbc external/oracles-disasm/seasons.gbc
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --walking
 godot --headless --path src/Oracle.Godot -- --game=ages --check-walk
 godot --headless --path src/Oracle.Godot -- --game=seasons --check-walk
@@ -174,7 +190,7 @@ godot --path src/Oracle.Godot -- --game=seasons --entry=temple --walk-preview
 The same Godot input path can replay a 37-tick ROM trace in each default room:
 
 ```sh
-python3 tests/trace_ground_walking.py /path/to/ages.gbc /path/to/seasons.gbc --room-packs src/Oracle.Godot/assets/oracle
+python3 tests/trace_ground_walking.py external/oracles-disasm/ages.gbc external/oracles-disasm/seasons.gbc --room-packs src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --backgrounds --walking --room-walking
 godot --headless --path src/Oracle.Godot -- --game=ages --entry=maku --check-room-walk
 godot --headless --path src/Oracle.Godot -- --game=seasons --entry=temple --check-room-walk
@@ -187,7 +203,7 @@ of each default room and shows the request. This verifies the pre-scroll step;
 the destination room is not loaded.
 
 ```sh
-python3 tests/trace_room_boundaries.py /path/to/ages.gbc /path/to/seasons.gbc
+python3 tests/trace_room_boundaries.py external/oracles-disasm/ages.gbc external/oracles-disasm/seasons.gbc
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --boundaries
 godot --headless --path src/Oracle.Godot -- --game=ages --entry=maku --check-boundary
 godot --headless --path src/Oracle.Godot -- --game=seasons --entry=temple --check-boundary
@@ -204,9 +220,9 @@ After generating the compiled data and room backgrounds above, capture the
 Ages Link sprite and start the rescued passage:
 
 ```sh
-python3 tools/capture_link_walk.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --game ages
-python3 tools/capture_maku_tree.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
-python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_link_walk.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle --game ages
+python3 tools/capture_maku_tree.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_maku_advice.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle
 godot --path src/Oracle.Godot -- --game=ages --maku-crossing
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-crossing
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-doorway
@@ -214,9 +230,9 @@ godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-dungeon
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-road
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-road-exit
 godot --path src/Oracle.Godot -- --game=ages --replay-maku-road
-python3 tests/trace_maku_warp.py /path/to/ages.gbc
-python3 tests/trace_maku_path.py /path/to/ages.gbc --road
-python3 tests/trace_maku_path.py /path/to/ages.gbc --road-exit
+python3 tests/trace_maku_warp.py external/oracles-disasm/ages.gbc
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --road
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --road-exit
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --maku-crossing --maku-road
 ```
 
@@ -260,9 +276,9 @@ After regenerating the compiled data, backgrounds and Ages Link sprite:
 ```sh
 godot --path src/Oracle.Godot -- --game=ages --maku-path
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-path
-python3 tests/trace_maku_path.py /path/to/ages.gbc --connected
-python3 tests/trace_maku_path.py /path/to/ages.gbc --door-grid
-python3 tests/trace_maku_path.py /path/to/ages.gbc --scroll
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --connected
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --door-grid
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --scroll
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --maku-path
 ```
 
@@ -282,7 +298,7 @@ lift of an ordinary Ages dungeon stone, with carry, drop and throws in all
 four directions. The original bracelet checks remain reference diagnostics.
 
 ```sh
-python3 tools/capture_maku_bracelet.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_maku_bracelet.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle
 godot --path src/Oracle.Godot -- --game=ages --maku-bracelet
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-bracelet
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-bracelet-throw
@@ -359,20 +375,20 @@ Generate the room, Link, and textbox packs described above, plus the
 pushblock and Keese captures:
 
 ```sh
-python3 tools/capture_maku_push.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_maku_push.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle
 godot --path src/Oracle.Godot -- --game=ages --maku-past-road
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-past-road
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-past-interior
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-past-shutter
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-keese
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-keese-contact
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-doorway
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-interior
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-doorway
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-interior
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-east
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-gels
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-gel-latch
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-east
-python3 tools/capture_maku_push.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --verify-east-route
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-east
+python3 tools/capture_maku_push.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle --verify-east-route
 ```
 
 ### Test ordinary Masked Moblin admission
@@ -382,7 +398,7 @@ same arrow phase as the Maku story encounter. The arrow replay pins a
 test seed and pauses when the first native projectile appears.
 
 ```sh
-python3 tests/trace_ordinary_archer.py /path/to/ages.gbc
+python3 tests/trace_ordinary_archer.py external/oracles-disasm/ages.gbc
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0062 --play-room --room-actors --fixture-sword --fixture-drop-seed=4f3a --spawn-tile=37 --replay-room-arrow
 ```
 
@@ -402,14 +418,14 @@ The same fixed room engine admits both variants together in Ages
 part slots. No mixed-room class is required.
 
 ```sh
-python3 tools/capture_sword_moblins.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
-python3 tests/trace_sword_moblins.py seasons /path/to/seasons.gbc
+python3 tools/capture_sword_moblins.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tests/trace_sword_moblins.py seasons external/oracles-disasm/seasons.gbc
 godot --path src/Oracle.Godot -- --game=seasons --season=spring --logical-room=00cc --play-room --room-actors --spawn-tile=45
 ```
 
 ```sh
-python3 tools/capture_sword_moblins.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle
-python3 tests/trace_sword_moblins.py ages /path/to/ages.gbc
+python3 tools/capture_sword_moblins.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle
+python3 tests/trace_sword_moblins.py ages external/oracles-disasm/ages.gbc
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0441 --play-room --room-actors --spawn-tile=68 --replay-room-arrow
 ```
 
@@ -421,8 +437,8 @@ across three recorded runs. A ground-level sword can defeat a Tektite
 but cannot reach the top of its leap.
 
 ```sh
-python3 tools/capture_tektites.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
-python3 tests/trace_tektites.py /path/to/ages.gbc
+python3 tools/capture_tektites.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle
+python3 tests/trace_tektites.py external/oracles-disasm/ages.gbc
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0031 --play-room --room-actors --spawn-tile=36 --replay-tektite-leap
 ```
 
@@ -431,8 +447,8 @@ red Sword Masked Moblins first, then rolls locations for two Tektites.
 The same native order works with the earlier room defeat bits set.
 
 ```sh
-python3 tools/capture_sword_moblins.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle --red
-python3 tests/trace_mixed_tektites.py /path/to/ages.gbc
+python3 tools/capture_sword_moblins.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle --red
+python3 tests/trace_mixed_tektites.py external/oracles-disasm/ages.gbc
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0042 --play-room --room-actors --spawn-tile=65 --replay-tektite-leap
 ```
 
@@ -446,8 +462,8 @@ enemy count through the end of the smoke puff. Random and mixed-enemy
 Moldorm rooms are not admitted yet.
 
 ```sh
-python3 tools/capture_moldorm.py /path/to/ages.gbc --art src/Oracle.Godot/assets/oracle
-python3 tools/capture_moldorm.py /path/to/ages.gbc --combat
+python3 tools/capture_moldorm.py external/oracles-disasm/ages.gbc --art src/Oracle.Godot/assets/oracle
+python3 tools/capture_moldorm.py external/oracles-disasm/ages.gbc --combat
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --moldorm
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0454 --play-room --room-actors
 ```
@@ -462,8 +478,8 @@ covers ordinary untimed torches; dark-room palette fades, other seed
 types, water and pit behavior, and room puzzle rewards are separate.
 
 ```sh
-python3 tools/verify_ember_torches.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_ember_torches.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_ember_torches.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_ember_torches.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --ember-torches
 godot --path src/Oracle.Godot -- --game=ages --logical-room=05a8 --play-room --spawn-tile=66 --fixture-ember
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0461 --play-room --spawn-tile=4c --fixture-ember
@@ -481,8 +497,8 @@ of damage, and regains input. The two replays match 110 original updates
 each, including the approach and movement after recovery.
 
 ```sh
-python3 tools/verify_lava_fall.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_lava_fall.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_lava_fall.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_lava_fall.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --lava-fall
 godot --path src/Oracle.Godot -- --game=ages --logical-room=046a --play-room --spawn-tile=64
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0106 --play-room --spawn-tile=43
@@ -499,8 +515,8 @@ Assigning an ordinary item exchanges it with the chosen button, even
 when a slot is empty. The room preview pauses while the menu is open.
 
 ```sh
-python3 tools/verify_equipment_menu.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_equipment_menu.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_equipment_menu.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_equipment_menu.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --equipment-menu
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0010 --play-room --spawn-tile=11 --fixture-equipment
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0010 --play-room --spawn-tile=53 --fixture-equipment
@@ -520,8 +536,8 @@ where the matching door closes behind it. The paired routes compare
 approach, camera scroll, and onward cart movement with the original ROMs.
 
 ```sh
-python3 tools/verify_rail_doors.py ages /path/to/ages.gbc
-python3 tools/verify_rail_doors.py seasons /path/to/seasons.gbc
+python3 tools/verify_rail_doors.py ages external/oracles-disasm/ages.gbc
+python3 tools/verify_rail_doors.py seasons external/oracles-disasm/seasons.gbc
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --rail-doors
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0433 --play-room --spawn-tile=3d
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0415 --play-room --spawn-tile=28
@@ -541,8 +557,8 @@ first in-room rail segment, including a corner in Ages. This does not
 verify whole routes, minecart doors, or dismount timing.
 
 ```sh
-python3 tools/verify_minecart.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_minecart.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_minecart.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_minecart.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --minecarts
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0478 --play-room --spawn-tile=97
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0415 --play-room --spawn-tile=28
@@ -560,8 +576,8 @@ resets during the presentation, but maximum health only increases when
 the player acknowledges the award.
 
 ```sh
-python3 tools/verify_heart_pieces.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_heart_pieces.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_heart_pieces.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_heart_pieces.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --heart-pieces
 godot --path src/Oracle.Godot -- --game=ages --logical-room=000d --play-room --spawn-tile=47 --fixture-heart-pieces=3
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=002d --play-room --spawn-tile=14 --fixture-heart-pieces=3
@@ -580,8 +596,8 @@ the connected tile changes one update later. A second throw reverses
 both. The paired dungeon replays verify this sequence in both games.
 
 ```sh
-python3 tools/verify_crystal_switch.py ages /path/to/ages.gbc
-python3 tools/verify_crystal_switch.py seasons /path/to/seasons.gbc
+python3 tools/verify_crystal_switch.py ages external/oracles-disasm/ages.gbc
+python3 tools/verify_crystal_switch.py seasons external/oracles-disasm/seasons.gbc
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --crystal-switches
 godot --path src/Oracle.Godot -- --game=ages --logical-room=042f --play-room --spawn-tile=78 --fixture-boomerang
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=040f --play-room --spawn-tile=32 --fixture-boomerang
@@ -600,8 +616,8 @@ state, and catch cooldown. This slice covers ordinary flight, not enemy
 hits, switches, or the Seasons magic boomerang.
 
 ```sh
-python3 tools/verify_boomerang.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_boomerang.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_boomerang.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_boomerang.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --boomerang
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0010 --play-room --spawn-tile=11 --fixture-boomerang
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0010 --play-room --spawn-tile=53 --fixture-boomerang
@@ -618,8 +634,8 @@ and does not consume another seed while the boost is active. Original
 traces compare the complete boost and return to normal speed in each game.
 
 ```sh
-python3 tools/verify_pegasus_seeds.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_pegasus_seeds.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_pegasus_seeds.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_pegasus_seeds.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --pegasus
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0010 --play-room --spawn-tile=11 --fixture-pegasus
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0010 --play-room --spawn-tile=53 --fixture-pegasus
@@ -637,8 +653,8 @@ dungeon pit per game, compare all 62 position and elevation updates, and
 check that simply walking into the same pit still falls.
 
 ```sh
-python3 tools/verify_roc_feather.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_roc_feather.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_roc_feather.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_roc_feather.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --roc-feather
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0412 --play-room --spawn-tile=71 --fixture-feather
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0402 --play-room --spawn-tile=25 --fixture-feather
@@ -655,8 +671,8 @@ is active. Ages and Seasons each have a native 62-update replay over a
 two-tile gap, plus an unboosted attempt that falls short.
 
 ```sh
-python3 tools/verify_pegasus_jump.py ages /path/to/ages.gbc
-python3 tools/verify_pegasus_jump.py seasons /path/to/seasons.gbc
+python3 tools/verify_pegasus_jump.py ages external/oracles-disasm/ages.gbc
+python3 tools/verify_pegasus_jump.py seasons external/oracles-disasm/seasons.gbc
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --running-jump
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0412 --play-room --spawn-tile=95 --fixture-running-jump
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=042b --play-room --spawn-tile=63 --fixture-running-jump
@@ -673,8 +689,8 @@ and restart in the middle. They compare 110 updates per run for position
 and the native dry, entry and swimming states.
 
 ```sh
-python3 tools/verify_flippers.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_flippers.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_flippers.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_flippers.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --flippers
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0056 --play-room --spawn-tile=32 --fixture-flippers
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=002c --play-room --spawn-tile=35 --fixture-flippers
@@ -695,8 +711,8 @@ sets the corresponding south flag in the neighboring room. The runtime
 check walks both directions after opening it.
 
 ```sh
-python3 tools/verify_cracked_passages.py ages /path/to/ages.gbc
-python3 tools/verify_cracked_passages.py seasons /path/to/seasons.gbc
+python3 tools/verify_cracked_passages.py ages external/oracles-disasm/ages.gbc
+python3 tools/verify_cracked_passages.py seasons external/oracles-disasm/seasons.gbc
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --cracked-passages
 godot --path src/Oracle.Godot -- --game=ages --logical-room=048d --play-room --spawn-tile=12 --fixture-bomb
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0410 --play-room --spawn-tile=17 --fixture-bomb
@@ -715,8 +731,8 @@ two native traces include a successful bush replacement and the whole
 151-update item lifecycle, with Link damage isolated from this check.
 
 ```sh
-python3 tools/verify_oracle_bomb.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_oracle_bomb.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_oracle_bomb.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_oracle_bomb.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --oracle-bomb
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0006 --play-room --spawn-tile=52 --fixture-bomb
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0024 --play-room --spawn-tile=61 --fixture-bomb
@@ -736,8 +752,8 @@ changes at update five, the dirt effect expires, and digging the same
 spot again does not replace it or spawn more dirt.
 
 ```sh
-python3 tools/verify_shovel.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_shovel.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_shovel.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_shovel.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --shovel
 godot --path src/Oracle.Godot -- --game=ages --logical-room=00a3 --play-room --spawn-tile=44 --fixture-shovel
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=00c9 --play-room --spawn-tile=32 --fixture-shovel
@@ -755,8 +771,8 @@ carry and drop sequence. Replays compare 51 input updates per ROM, including
 the collision change, Link's movement, and the falling pot state.
 
 ```sh
-python3 tools/verify_lifted_pots.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_lifted_pots.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_lifted_pots.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_lifted_pots.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --bracelet-pots
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0415 --play-room --spawn-tile=69 --fixture-bracelet
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0428 --play-room --spawn-tile=7c --fixture-bracelet
@@ -778,8 +794,8 @@ after a wall bounce, and a Seasons shot that burns out against a wall
 without lighting the torch.
 
 ```sh
-python3 tools/verify_ranged_ember.py ages /path/to/ages.gbc
-python3 tools/verify_ranged_ember.py seasons /path/to/seasons.gbc
+python3 tools/verify_ranged_ember.py ages external/oracles-disasm/ages.gbc
+python3 tools/verify_ranged_ember.py seasons external/oracles-disasm/seasons.gbc
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --ranged-ember
 godot --path src/Oracle.Godot -- --game=ages --logical-room=05a8 --play-room --spawn-tile=76 --fixture-ranged-ember
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0464 --play-room --spawn-tile=32 --fixture-ranged-ember
@@ -804,8 +820,8 @@ the cart keeps moving west. These are puzzle replays, not tests of
 collecting the chests or defeating the Grotto enemy roster.
 
 ```sh
-python3 tools/verify_fired_torch_routes.py ages /path/to/ages.gbc --replay-input /tmp/ages-torches.input
-python3 tools/verify_fired_torch_routes.py seasons /path/to/seasons.gbc --replay-input /tmp/seasons-torches.input
+python3 tools/verify_fired_torch_routes.py ages external/oracles-disasm/ages.gbc --replay-input /tmp/ages-torches.input
+python3 tools/verify_fired_torch_routes.py seasons external/oracles-disasm/seasons.gbc --replay-input /tmp/seasons-torches.input
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --ranged-ember --minecarts
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0455 --play-room --room-actors --spawn-tile=7c --spawn-facing=3 --fixture-ranged-ember=5 --room-input-replay=/tmp/ages-torches.input
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0465 --play-room --room-actors --spawn-tile=94 --spawn-facing=3 --fixture-ranged-ember=5 --room-input-replay=/tmp/seasons-torches.input
@@ -821,8 +837,8 @@ is added once. Checks include the original 9-to-10 stock change, the
 are separate mechanics.
 
 ```sh
-python3 tools/verify_gasha_chests.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle --replay-input /tmp/ages-gasha.input
-python3 tools/verify_gasha_chests.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle --replay-input /tmp/seasons-gasha.input
+python3 tools/verify_gasha_chests.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle --replay-input /tmp/ages-gasha.input
+python3 tools/verify_gasha_chests.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle --replay-input /tmp/seasons-gasha.input
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --gasha-chests
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0455 --play-room --room-actors --spawn-tile=7c --spawn-facing=3 --fixture-ranged-ember=5 --room-input-replay=/tmp/ages-gasha.input
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0444 --play-room --room-actors --spawn-tile=96 --spawn-facing=0 --room-input-replay=/tmp/seasons-gasha.input
@@ -837,8 +853,8 @@ sprout on re-entry. No leaves the soil and inventory unchanged. Hidden
 soil, tree growth and harvesting have separate behavior.
 
 ```sh
-python3 tools/verify_gasha_planting.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_gasha_planting.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_gasha_planting.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_gasha_planting.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --gasha-planting
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0155 --play-room --room-actors --spawn-tile=22 --spawn-facing=3 --fixture-gasha-stock=10
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=001f --play-room --room-actors --spawn-tile=41 --spawn-facing=0 --fixture-gasha-stock=10
@@ -858,8 +874,8 @@ The checks cover the missing-torch case and make sure a collected
 chest does not replay the reveal.
 
 ```sh
-python3 tools/verify_torch_rewards.py ages /path/to/ages.gbc
-python3 tools/verify_torch_rewards.py seasons /path/to/seasons.gbc
+python3 tools/verify_torch_rewards.py ages external/oracles-disasm/ages.gbc
+python3 tools/verify_torch_rewards.py seasons external/oracles-disasm/seasons.gbc
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --torch-rewards
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0455 --play-room --room-actors --spawn-tile=5c --fixture-torch-reveal=96,98
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0464 --play-room --room-actors --spawn-tile=94 --fixture-torch-reveal=34,37,88
@@ -881,8 +897,8 @@ extracts the turn geometry, animation clock, and per-dungeon initial states.
 Story-driven relocation of the Moonlit Grotto spinner is separate.
 
 ```sh
-python3 tools/verify_dungeon_spinners.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_dungeon_spinners.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_dungeon_spinners.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_dungeon_spinners.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --dungeon-spinners
 godot --path src/Oracle.Godot -- --game=ages --logical-room=059c --play-room --spawn-tile=47
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0426 --play-room --spawn-tile=47
@@ -901,12 +917,12 @@ locked and shows its original hint once per visit. Opening it does not
 spend a Boss Key or a Small Key.
 
 ```sh
-python3 tools/verify_dungeon_key_doors.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_dungeon_key_doors.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/capture_treasure_presentation.py ages /path/to/ages.gbc 5100 src/Oracle.Godot/assets/oracle
-python3 tools/capture_treasure_presentation.py ages /path/to/ages.gbc 5101 src/Oracle.Godot/assets/oracle
-python3 tools/capture_treasure_presentation.py seasons /path/to/seasons.gbc 5100 src/Oracle.Godot/assets/oracle
-python3 tools/capture_treasure_presentation.py seasons /path/to/seasons.gbc 5101 src/Oracle.Godot/assets/oracle
+python3 tools/verify_dungeon_key_doors.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_dungeon_key_doors.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/capture_treasure_presentation.py ages external/oracles-disasm/ages.gbc 5100 src/Oracle.Godot/assets/oracle
+python3 tools/capture_treasure_presentation.py ages external/oracles-disasm/ages.gbc 5101 src/Oracle.Godot/assets/oracle
+python3 tools/capture_treasure_presentation.py seasons external/oracles-disasm/seasons.gbc 5100 src/Oracle.Godot/assets/oracle
+python3 tools/capture_treasure_presentation.py seasons external/oracles-disasm/seasons.gbc 5101 src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --boss-key-doors
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0412 --play-room --spawn-tile=7d --fixture-boss-key
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0418 --play-room --spawn-tile=17 --fixture-boss-key
@@ -925,8 +941,8 @@ across Ages and Seasons, including a separate guard that leaves the
 Grotto orb-triggered Compass chest hidden until its room logic reveals it.
 
 ```sh
-python3 tools/verify_dungeon_treasure.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_dungeon_treasure.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_dungeon_treasure.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_dungeon_treasure.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --dungeon-treasure
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0450 --play-room --room-actors --spawn-tile=38
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=044d --play-room --room-actors --spawn-tile=67
@@ -945,8 +961,8 @@ The spinner and the rest of the surrounding dungeon progression are
 not covered by this test.
 
 ```sh
-python3 tools/capture_breakable_switches.py /path/to/ages.gbc --art src/Oracle.Godot/assets/oracle
-python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --crystal-text-only
+python3 tools/capture_breakable_switches.py external/oracles-disasm/ages.gbc --art src/Oracle.Godot/assets/oracle
+python3 tools/capture_maku_advice.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle --crystal-text-only
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --breakable-switches
 godot --path src/Oracle.Godot -- --game=ages --logical-room=045d --play-room --room-actors --fixture-sword --spawn-tile=22
 ```
@@ -962,15 +978,15 @@ starts to the left of the bush; face right and press X. The level-one
 sword is equipped only for the preview.
 
 ```sh
-python3 tools/capture_link_swing.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --game ages --debris-art
+python3 tools/capture_link_swing.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle --game ages --debris-art
 for season in spring summer autumn winter; do
-    python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --debris-art --debris-season "$season"
+    python3 tools/capture_link_swing.py external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle --debris-art --debris-season "$season"
 done
-python3 tools/capture_link_swing.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --game ages --heart-art
-python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --heart-art
+python3 tools/capture_link_swing.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle --game ages --heart-art
+python3 tools/capture_link_swing.py external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle --heart-art
 for rupee in one five; do
-    python3 tools/capture_link_swing.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --game ages --rupee-art "$rupee"
-    python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --rupee-art "$rupee"
+    python3 tools/capture_link_swing.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle --game ages --rupee-art "$rupee"
+    python3 tools/capture_link_swing.py external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle --rupee-art "$rupee"
 done
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0063 --play-room --room-actors --fixture-sword --spawn-tile=47
 godot --path src/Oracle.Godot -- --game=seasons --season=autumn --logical-room=001d --play-room --room-actors --fixture-sword --spawn-tile=56
@@ -991,12 +1007,12 @@ when they are not attached to Link. This does not award drops or unlock
 the west door.
 
 ```sh
-python3 tools/capture_link_swing.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --game ages
+python3 tools/capture_link_swing.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle --game ages
 godot --path src/Oracle.Godot -- --game=ages --maku-sword
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-keese-sword
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-gel-sword
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-gel-sword
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-gel-loot
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-gel-sword
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-gel-loot
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-gel-loot
 godot --path src/Oracle.Godot -- --game=ages --replay-maku-gel-loot
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-gel-loot-route
@@ -1004,53 +1020,53 @@ godot --path src/Oracle.Godot -- --game=ages --replay-maku-gel-heart
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-gel-clear
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-pressure-chest
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-chest-key
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-chest-return
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --key-door
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --key-door
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-key-door
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --west-stairs
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --west-stairs
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-west-stairs
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --connected-reward
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --connected-reward
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-connected-rupees
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --north-switch
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --north-switch
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-north-switch
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --stalfos
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --stalfos
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-stalfos
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --stalfos-sword
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --stalfos-sword
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-stalfos-east
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --past-tree
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --past-tree
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-past-tree
-python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --saved-sprout-only
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --saved-sprout
+python3 tools/capture_maku_advice.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle --saved-sprout-only
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --saved-sprout
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-saved-sprout
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0138 --play-room --fixture-story-flags=12
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --south-gate
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --south-gate
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-south-gate
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --masked-moblin
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --masked-moblin
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-masked-moblin
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-arrows
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-arrow-hit
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-arrow-deflect
-python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --rescue-battle-only
+python3 tools/capture_maku_advice.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle --rescue-battle-only
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-battle
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --south-gate
-python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --rescue-gate-only
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --south-gate
+python3 tools/capture_maku_advice.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle --rescue-gate-only
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-gate
 godot --path src/Oracle.Godot -- --game=ages --replay-maku-rescue-gate  # full rescue, held as the gate opens
-python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --rescue-exit-only
+python3 tools/capture_maku_advice.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle --rescue-exit-only
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-exit
 godot --path src/Oracle.Godot -- --game=ages --replay-maku-rescue-exit  # full rescue, held on the farewell
-python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --rescue-intro-only
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --masked-moblin
+python3 tools/capture_maku_advice.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle --rescue-intro-only
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --masked-moblin
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-intro
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-intro-delayed
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-continuous
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rescue-revisit
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-moblin-sword
-python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --heart-piece-only
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --heart-piece
+python3 tools/capture_maku_advice.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle --heart-piece-only
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-chest-return src/Oracle.Godot/assets/oracle/ages-pressure-chest.orpc --heart-piece
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-heart-piece
-python3 tests/trace_maku_path.py /path/to/ages.gbc --past-gel-clear
+python3 tests/trace_maku_path.py external/oracles-disasm/ages.gbc --past-gel-clear
 ```
 
 ### Exercise an imported encounter in the shared room player
@@ -1101,8 +1117,8 @@ route and climb out. The original stair remains open and the wallet keeps
 the 30 Rupees; the block resets to its initial position.
 
 ```sh
-python3 tools/capture_maku_push.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --verify-reward-route
-python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_maku_push.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle --verify-reward-route
+python3 tools/capture_maku_advice.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle
 godot --path src/Oracle.Godot -- --game=ages --maku-push
 godot --path src/Oracle.Godot -- --game=ages --maku-reward-ladders  # start at the ladder landing
 godot --path src/Oracle.Godot -- --game=ages --maku-pit  # start near the ordinary pits in the same room
@@ -1130,7 +1146,7 @@ or `--maku-reward-ladders` to start at the ladder and climb to it. The
 original `--check-maku-rupee` remains a reference diagnostic.
 
 ```sh
-python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_maku_advice.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle
 godot --path src/Oracle.Godot -- --game=ages --maku-rupee
 godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-rupee
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --maku-rupee
@@ -1152,7 +1168,7 @@ checkpoint. Press Z or X when the title waits for input. The south exit
 returns to the same door without immediately warping back in.
 
 ```sh
-python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --moonlit-title-only
+python3 tools/capture_maku_advice.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle --moonlit-title-only
 godot --path src/Oracle.Godot -- --game=ages --logical-room=00ba --play-room --spawn-tile=65
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --logical-doorway
 ```
@@ -1185,25 +1201,25 @@ respawn. The hold/charge/spin path, shields, random drops, and other items are
 not implemented.
 
 ```sh
-python3 tools/capture_link_walk.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
-python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
-python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --trace
-python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --duel front
-python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --duel rear
-python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --defeat
-python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
-python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --trace far
-python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --trace near
-python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --pair-art
-python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --pair-trace
-python3 tools/capture_temple_enemy.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --contact sword
-python3 tests/trace_temple_crossing.py /path/to/seasons.gbc
-python3 tests/trace_temple_crossing.py /path/to/seasons.gbc --south
-python3 tests/trace_temple_terrain.py /path/to/seasons.gbc
-python3 tests/trace_temple_terrain.py /path/to/ages.gbc --game ages
-python3 tests/trace_temple_terrain.py /path/to/ages.gbc --game ages --sideview route
-python3 tests/trace_temple_terrain.py /path/to/ages.gbc --game ages --sideview fall
-python3 tests/trace_temple_terrain.py /path/to/seasons.gbc --stairs
+python3 tools/capture_link_walk.py external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_link_swing.py external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_link_swing.py external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle --trace
+python3 tools/capture_link_swing.py external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle --duel front
+python3 tools/capture_link_swing.py external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle --duel rear
+python3 tools/capture_link_swing.py external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle --defeat
+python3 tools/capture_temple_enemy.py external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_temple_enemy.py external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle --trace far
+python3 tools/capture_temple_enemy.py external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle --trace near
+python3 tools/capture_temple_enemy.py external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle --pair-art
+python3 tools/capture_temple_enemy.py external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle --pair-trace
+python3 tools/capture_temple_enemy.py external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle --contact sword
+python3 tests/trace_temple_crossing.py external/oracles-disasm/seasons.gbc
+python3 tests/trace_temple_crossing.py external/oracles-disasm/seasons.gbc --south
+python3 tests/trace_temple_terrain.py external/oracles-disasm/seasons.gbc
+python3 tests/trace_temple_terrain.py external/oracles-disasm/ages.gbc --game ages
+python3 tests/trace_temple_terrain.py external/oracles-disasm/ages.gbc --game ages --sideview route
+python3 tests/trace_temple_terrain.py external/oracles-disasm/ages.gbc --game ages --sideview fall
+python3 tests/trace_temple_terrain.py external/oracles-disasm/seasons.gbc --stairs
 dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --temple-crossing --link-walk --temple-pit --temple-stairs --temple-enemy --link-swing
 godot --headless --path src/Oracle.Godot -- --game=seasons --check-temple-crossing
 godot --headless --path src/Oracle.Godot -- --game=seasons --check-temple-south
@@ -1243,8 +1259,8 @@ pursuit, and incoming contact damage.
 Generate the native room and interaction packs from the pinned ROMs:
 
 ```sh
-python3 tools/capture_room_backgrounds.py /path/to/ages.gbc /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
-python3 tools/capture_maku_advice.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --first-sword-only
+python3 tools/capture_room_backgrounds.py external/oracles-disasm/ages.gbc external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_maku_advice.py external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle --first-sword-only
 godot --path src/Oracle.Godot -- --game=seasons --first-sword
 godot --headless --path src/Oracle.Godot -- --game=seasons --check-first-sword
 godot --path src/Oracle.Godot -- --game=seasons --replay-first-sword-keese
@@ -1256,7 +1272,7 @@ layout `0504`. Ages accepts `--layout-swap`; Seasons accepts `--season=`.
 
 ```sh
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0404
-python3 tools/verify_room_admission.py /path/to/ages.gbc /path/to/seasons.gbc
+python3 tools/verify_room_admission.py external/oracles-disasm/ages.gbc external/oracles-disasm/seasons.gbc
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --room-admission
 ```
 
@@ -1267,8 +1283,8 @@ background pixels from metatile IDs instead of loading a room image.
 Capture each needed base tileset once, using a representative room:
 
 ```sh
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 0014 0404
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0402 0409
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle 0014 0404
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle 0402 0409
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0015 --atlas
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --tileset-atlas
 ```
@@ -1278,8 +1294,8 @@ For an ordinary base world build, first run `Oracle.Import` with both
 ROMs, then generate the shared packs without a hand-picked room list:
 
 ```sh
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle --all-base
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --all-base
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle --all-base
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle --all-base
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --bulk-atlas
 ```
 
@@ -1320,8 +1336,8 @@ These fixtures exercise fixed and seeded random Keese placement through
 the same loader:
 
 ```sh
-python3 tools/capture_room_backgrounds.py /path/to/ages.gbc /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
-python3 tools/capture_maku_push.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_room_backgrounds.py external/oracles-disasm/ages.gbc external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_maku_push.py external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0404 --play-room --room-actors
 godot --path src/Oracle.Godot -- --game=ages --logical-room=040a --play-room --room-actors
 ```
@@ -1343,10 +1359,10 @@ map. The map is kept in the current room session; this is not the pause
 map screen or a save-file change:
 
 ```sh
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 0419
-python3 tools/verify_random_stalfos.py /path/to/seasons.gbc --art src/Oracle.Godot/assets/oracle/seasons-stalfos.orsa
-python3 tools/verify_room_map_chest.py /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/capture_treasure_presentation.py seasons /path/to/seasons.gbc 0418 src/Oracle.Godot/assets/oracle
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle 0419
+python3 tools/verify_random_stalfos.py external/oracles-disasm/seasons.gbc --art src/Oracle.Godot/assets/oracle/seasons-stalfos.orsa
+python3 tools/verify_room_map_chest.py external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/capture_treasure_presentation.py seasons external/oracles-disasm/seasons.gbc 0418 src/Oracle.Godot/assets/oracle
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0419 --play-room --room-actors --fixture-sword
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --random-stalfos --logical-chest
 ```
@@ -1363,7 +1379,7 @@ In the Seasons $0015 movement example with `--spawn-tile=30`, hold Left
 to scroll into the adjacent room. To check the native map grid and the shared scroll traces:
 
 ```sh
-python3 tools/verify_overworld_edges.py /path/to/ages.gbc /path/to/seasons.gbc
+python3 tools/verify_overworld_edges.py external/oracles-disasm/ages.gbc external/oracles-disasm/seasons.gbc
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --logical-scroll
 ```
 
@@ -1377,10 +1393,10 @@ same-tileset scrolls. These fixtures exercise both axes and both return
 directions:
 
 ```sh
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0402 0403
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 056f 0570
-python3 tools/verify_dungeon_layouts.py /path/to/ages.gbc /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
-python3 tools/verify_dungeon_scrolls.py /path/to/ages.gbc /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle 0402 0403
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle 056f 0570
+python3 tools/verify_dungeon_layouts.py external/oracles-disasm/ages.gbc external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tools/verify_dungeon_scrolls.py external/oracles-disasm/ages.gbc external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0402 --play-room --spawn-tile=97
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=056f --play-room --spawn-tile=6d
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --logical-dungeon-scroll
@@ -1396,9 +1412,9 @@ catalog for where they run, not room-specific classes. To verify their
 timing, cues, and the room's changed chest tiles against both ROMs:
 
 ```sh
-python3 tools/verify_dungeon_scripts.py /path/to/ages.gbc /path/to/seasons.gbc
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 041e 0430
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 041b 0414
+python3 tools/verify_dungeon_scripts.py external/oracles-disasm/ages.gbc external/oracles-disasm/seasons.gbc
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle 041e 0430
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle 041b 0414
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --dungeon-scripts
 ```
 
@@ -1409,10 +1425,10 @@ When both rooms' atlases and metatile data are available, the same code
 handles the Ages $008d and winter Seasons $00d4 entries:
 
 ```sh
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 008d 0424
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --season 3 00d4 0404
-python3 tools/verify_warp_surfaces.py /path/to/ages.gbc /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
-python3 tools/verify_instant_doorways.py /path/to/ages.gbc /path/to/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle 008d 0424
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle --season 3 00d4 0404
+python3 tools/verify_warp_surfaces.py external/oracles-disasm/ages.gbc external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle
+python3 tools/verify_instant_doorways.py external/oracles-disasm/ages.gbc external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle
 godot --path src/Oracle.Godot -- --game=seasons --season=winter --logical-room=00d4 --play-room --spawn-tile=64
 godot --path src/Oracle.Godot -- --game=ages --logical-room=008d --play-room --spawn-tile=36
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --logical-doorway
@@ -1430,7 +1446,7 @@ previews now use the imported destinations. To rerun both ROMs' warp
 lookups and arrival checks:
 
 ```sh
-python3 tools/verify_warp_catalog.py /path/to/ages.gbc /path/to/seasons.gbc
+python3 tools/verify_warp_catalog.py external/oracles-disasm/ages.gbc external/oracles-disasm/seasons.gbc
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --warp-catalog
 ```
 
@@ -1440,7 +1456,7 @@ original ROMs; scripts still decide when a hidden chest appears and what
 happens after opening it. To reproduce the native lookup check:
 
 ```sh
-python3 tools/verify_chest_catalog.py /path/to/ages.gbc /path/to/seasons.gbc
+python3 tools/verify_chest_catalog.py external/oracles-disasm/ages.gbc external/oracles-disasm/seasons.gbc
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --chest-catalog
 ```
 
@@ -1469,10 +1485,10 @@ These are representative ordinary shop visits, not the other stock, shop
 intros, theft prevention, or a frame-for-frame replay of the shop scripts.
 
 ```sh
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 025e
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 01a6
-python3 tools/verify_shop_purchase.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_shop_purchase.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle 025e
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle 01a6
+python3 tools/verify_shop_purchase.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_shop_purchase.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --shop-purchase
 godot --path src/Oracle.Godot -- --game=ages --logical-room=025e --play-room --fixture-shop
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=01a6 --play-room --fixture-shop
@@ -1496,10 +1512,10 @@ groups, or sword and shield deflection. Regenerate the actor motion packs with t
 importer for the new top-down probe data.
 
 ```sh
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0064
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 00d4
-python3 tools/verify_ground_octoroks.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_ground_octoroks.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle 0064
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle 00d4
+python3 tools/verify_ground_octoroks.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_ground_octoroks.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --ground-octoroks
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0064 --play-room --room-actors --spawn-tile=68 --fixture-actor-seed=5070
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=00d4 --play-room --room-actors --spawn-tile=68 --fixture-actor-seed=5070
@@ -1516,8 +1532,8 @@ shield. This slice covers that projectile interaction and the raised stance,
 not other shield tiers or all enemy attacks.
 
 ```sh
-python3 tools/verify_wooden_shield.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_wooden_shield.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_wooden_shield.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_wooden_shield.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --wooden-shield
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0064 --play-room --room-actors --fixture-wooden-shield --spawn-tile=56 --fixture-actor-seed=5070
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=00d4 --play-room --room-actors --fixture-wooden-shield --spawn-tile=12 --fixture-actor-seed=7007
@@ -1539,10 +1555,10 @@ The check covers repeat harvest in Ages `0078` and winter Seasons `00f8`,
 not the first-time tutorial text or the other seed types.
 
 ```sh
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0078
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --season 3 00f8
-python3 tools/verify_ember_tree.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_ember_tree.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle 0078
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle --season 3 00f8
+python3 tools/verify_ember_tree.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_ember_tree.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --ember-tree
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0078 --play-room --room-actors --fixture-sword --fixture-seed-tree=5058
 godot --path src/Oracle.Godot -- --game=seasons --season=winter --logical-room=00f8 --play-room --room-actors --fixture-sword --fixture-seed-tree=5038
@@ -1563,10 +1579,10 @@ pages, dismissal, and reading the same sign again. Ship only source; cook
 the 33 Ages and 30 Seasons sign texts, plus their fallbacks, locally.
 
 ```sh
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 002a
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 004d
-python3 tools/verify_room_signs.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle --all-text
-python3 tools/verify_room_signs.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle --all-text
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle 002a
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle 004d
+python3 tools/verify_room_signs.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle --all-text
+python3 tools/verify_room_signs.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle --all-text
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --room-signs
 godot --path src/Oracle.Godot -- --game=ages --logical-room=002a --play-room --spawn-tile=45
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=004d --play-room --spawn-tile=62
@@ -1586,10 +1602,10 @@ two captured hints and owl art, not other Mystery Seed effects or the
 entire sparkle animation.
 
 ```sh
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0437
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 043e
-python3 tools/verify_owl_mystery_seed.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_owl_mystery_seed.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle 0437
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle 043e
+python3 tools/verify_owl_mystery_seed.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_owl_mystery_seed.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --owl-hints
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0437 --play-room --spawn-tile=42 --fixture-mystery
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=043e --play-room --spawn-tile=77 --fixture-mystery
@@ -1610,10 +1626,10 @@ Ages and Poison Moth's Lair in Seasons; it does not yet reproduce the
 original scrolling animation or provide artwork for every dungeon.
 
 ```sh
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0434
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 043f
-python3 tools/verify_dungeon_map.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_dungeon_map.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle 0434
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle 043f
+python3 tools/verify_dungeon_map.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_dungeon_map.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --dungeon-map
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0434 --play-room --spawn-tile=34 --fixture-dungeon-map
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=043f --play-room --spawn-tile=34 --fixture-dungeon-map
@@ -1633,10 +1649,10 @@ Subrosian room flag for the sword-upgrade icon. Past Ages and the
 Subrosia map, story markers, and location popups are not yet displayed.
 
 ```sh
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0055
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 001f
-python3 tools/verify_overworld_map.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_overworld_map.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle 0055
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle 001f
+python3 tools/verify_overworld_map.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_overworld_map.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --overworld-map
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0055 --play-room --spawn-tile=45 --fixture-overworld-map
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=001f --play-room --spawn-tile=47 --fixture-overworld-map
@@ -1657,8 +1673,8 @@ checks follow the original 140-update cast, menu selection, and
 63-update dry landing. The map uses native markers and choice text.
 
 ```sh
-python3 tools/verify_gale_travel.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_gale_travel.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_gale_travel.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_gale_travel.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --gale-travel
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0055 --play-room --spawn-tile=45 --fixture-gale=13,78,c1
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=001f --play-room --spawn-tile=47 --fixture-gale=10,67,f8
@@ -1683,10 +1699,10 @@ This does not yet cover cracked ice breaking, side-view ice, the
 Snowshoe Ring, or every item interaction while sliding.
 
 ```sh
-python3 tools/verify_ice_movement.py ages /path/to/ages.gbc
-python3 tools/verify_ice_movement.py seasons /path/to/seasons.gbc
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0590
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 0578
+python3 tools/verify_ice_movement.py ages external/oracles-disasm/ages.gbc
+python3 tools/verify_ice_movement.py seasons external/oracles-disasm/seasons.gbc
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle 0590
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle 0578
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --ice-movement
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0590 --play-room --spawn-tile=52
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0578 --play-room --spawn-tile=23
@@ -1706,10 +1722,10 @@ belt direction in Seasons. Water currents and the Quicksand Ring
 are not covered by this test.
 
 ```sh
-python3 tools/verify_conveyor_motion.py ages /path/to/ages.gbc
-python3 tools/verify_conveyor_motion.py seasons /path/to/seasons.gbc
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0456
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 0450
+python3 tools/verify_conveyor_motion.py ages external/oracles-disasm/ages.gbc
+python3 tools/verify_conveyor_motion.py seasons external/oracles-disasm/seasons.gbc
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle 0456
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle 0450
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --conveyors
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0456 --play-room --spawn-tile=75
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0450 --play-room --spawn-tile=46
@@ -1733,10 +1749,10 @@ Regenerate the standard ROM packs for the updated actor velocity table,
 then capture the room atlases and the trap sprite from both originals:
 
 ```sh
-python3 tools/verify_blade_traps.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_blade_traps.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0470
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 040e
+python3 tools/verify_blade_traps.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_blade_traps.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle 0470
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle 040e
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --blade-traps
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0470 --play-room --room-actors --spawn-tile=33
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=040e --play-room --room-actors --spawn-tile=44
@@ -1754,10 +1770,10 @@ stationary case: Link takes damage without being pushed. These checks
 cover the ordinary grounded behavior without rings or mounts.
 
 ```sh
-python3 tools/verify_floor_spikes.py ages /path/to/ages.gbc
-python3 tools/verify_floor_spikes.py seasons /path/to/seasons.gbc
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 049a
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 0429
+python3 tools/verify_floor_spikes.py ages external/oracles-disasm/ages.gbc
+python3 tools/verify_floor_spikes.py seasons external/oracles-disasm/seasons.gbc
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle 049a
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle 0429
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --floor-spikes
 godot --path src/Oracle.Godot -- --game=ages --logical-room=049a --play-room --spawn-tile=48
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0429 --play-room --spawn-tile=44
@@ -1777,10 +1793,10 @@ change the original room layout. The ROM checks also cover leaving
 and returning before the collapse. Roc's Ring is outside this test.
 
 ```sh
-python3 tools/verify_cracked_floor.py ages /path/to/ages.gbc
-python3 tools/verify_cracked_floor.py seasons /path/to/seasons.gbc
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0478
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 0420
+python3 tools/verify_cracked_floor.py ages external/oracles-disasm/ages.gbc
+python3 tools/verify_cracked_floor.py seasons external/oracles-disasm/seasons.gbc
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle 0478
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle 0420
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --cracked-floor
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0478 --play-room --spawn-tile=4c
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0420 --play-room --spawn-tile=19
@@ -1803,10 +1819,10 @@ Regenerate the standard ROM packs for the expanded actor velocity table,
 then capture both rooms and the native sprites:
 
 ```sh
-python3 tools/verify_spiked_beetles.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_spiked_beetles.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0444
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 0443
+python3 tools/verify_spiked_beetles.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_spiked_beetles.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle 0444
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle 0443
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --spiked-beetles
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0444 --play-room --room-actors --spawn-tile=55 --fixture-wooden-shield --fixture-actor-seed=5070
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0443 --play-room --room-actors --spawn-tile=87 --fixture-wooden-shield --fixture-actor-seed=5070
@@ -1830,10 +1846,10 @@ Regenerate the standard ROM packs for the updated bomb tables, then
 capture the native poses and room atlases:
 
 ```sh
-python3 tools/verify_pols_voice.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/verify_pols_voice.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
-python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0457
-python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 0459
+python3 tools/verify_pols_voice.py ages external/oracles-disasm/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_pols_voice.py seasons external/oracles-disasm/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/capture_tileset_atlas.py ages external/oracles-disasm/ages.gbc src/Oracle.Godot/assets/oracle 0457
+python3 tools/capture_tileset_atlas.py seasons external/oracles-disasm/seasons.gbc src/Oracle.Godot/assets/oracle 0459
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --pols-voice --oracle-bomb
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0457 --play-room --room-actors --spawn-tile=58 --spawn-facing=1 --fixture-bomb --fixture-actor-seed=5070
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0459 --play-room --room-actors --spawn-tile=56 --spawn-facing=1 --fixture-bomb --fixture-actor-seed=5070
@@ -1854,8 +1870,8 @@ the open tile six updates before it becomes passable. The replay walks
 up to the fence for a view of that shutter, not through the exit.
 
 ```sh
-python3 tools/verify_pols_voice.py ages /path/to/ages.gbc --room-clear --replay-input /tmp/ages-room-clear.input
-python3 tools/verify_pols_voice.py seasons /path/to/seasons.gbc --room-clear --replay-input /tmp/seasons-room-clear.input
+python3 tools/verify_pols_voice.py ages external/oracles-disasm/ages.gbc --room-clear --replay-input /tmp/ages-room-clear.input
+python3 tools/verify_pols_voice.py seasons external/oracles-disasm/seasons.gbc --room-clear --replay-input /tmp/seasons-room-clear.input
 dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --pols-room-clear
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0457 --play-room --room-actors --spawn-tile=58 --spawn-facing=1 --fixture-bomb --fixture-actor-seed=5070 --room-input-replay=/tmp/ages-room-clear.input
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0459 --play-room --room-actors --spawn-tile=56 --spawn-facing=1 --fixture-bomb --fixture-actor-seed=5070 --room-input-replay=/tmp/seasons-room-clear.input
