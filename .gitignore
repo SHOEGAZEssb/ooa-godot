@@ -6,3 +6,4 @@ src/Oracle.Godot/assets/oracle/
 local-audits/
 
 __pycache__/
+/builds
