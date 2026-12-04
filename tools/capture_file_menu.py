@@ -58,6 +58,23 @@ def capture_music(core, rom, game, assets):
     print(f"{game}: file select music repeats after {MUSIC_PERIOD} validated updates "
           f"(PCM samples {loop_sample}–{len(audio) // 4})")
 
+def verify_copy_acorn(quit_cursor, first_cursor, confirm_cursor):
+    """Match the native Copy button using the sprite mask visible on two backgrounds."""
+    def pixel(frame, x, y):
+        index = 2 * (y * NativeStartup.WIDTH + x)
+        return frame[index:index + 2]
+
+    for y in range(16):
+        for x in range(8):
+            sprite = pixel(first_cursor, 8 + x, 52 + y)
+            visible_on_black = sprite != pixel(quit_cursor, 8 + x, 52 + y)
+            wood = pixel(quit_cursor, 34 + x, 122 + y)
+            visible_on_wood = wood != pixel(first_cursor, 34 + x, 122 + y)
+            expected = wood if visible_on_wood else sprite if visible_on_black else pixel(first_cursor, 90 + x, 122 + y)
+            actual = pixel(confirm_cursor, 90 + x, 122 + y)
+            assert actual == expected, (x, y, "Native Copy acorn pixels differ")
+
+
 def capture_copy(core, rom, game):
     """Measure Copy's three stages and sample its native empty menu and cursor."""
     slots = (0x10, 0x560, 0xAB0, 0x1000, 0x1550, 0x1AA0)
@@ -134,6 +151,7 @@ def capture_copy(core, rom, game):
         expect(native, 3, 3, 1, 0)
         button(native, "right")
         expect(native, 3, 3, 1, 1)
+        verify_copy_acorn(quit_cursor, first_cursor, native.screen)
         button(native, "a")
         expect(native, 1, 1, 0)
         expected = bytearray(before)

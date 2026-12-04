@@ -50,6 +50,21 @@ internal sealed class FileMenuArt
         }
     }
 
+    internal void DrawButtonAcorn(byte[] menu, Vector2I target)
+    {
+        // On the black list, opaque black outlines look like transparent pixels.
+        // The wooden Quit sample reveals those pixels and avoids the leaves
+        // that cover the top of the acorn in the first file row.
+        for (var y = 0; y < 16; y++)
+        for (var x = 0; x < 8; x++)
+        {
+            if (IsDifferent(Source.CopyFirst, Source.CopyQuit, 34 + x, 122 + y))
+                CopyPixel(menu, Source.CopyQuit, 34 + x, 122 + y, target.X + x, target.Y + y);
+            else if (IsDifferent(Source.CopyFirst, Source.CopyQuit, 8 + x, 52 + y))
+                CopyPixel(menu, Source.CopyFirst, 8 + x, 52 + y, target.X + x, target.Y + y);
+        }
+    }
+
     internal bool IsDifferent(Source first, Source second, int x, int y)
     {
         var offset = Offset(x, y);

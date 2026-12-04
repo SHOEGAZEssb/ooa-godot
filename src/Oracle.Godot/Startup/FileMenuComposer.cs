@@ -38,7 +38,10 @@ internal sealed class FileMenuComposer(FileMenuArt art)
             var portrait = new Rect2I(73, 57, 78, 46);
             art.Patch(menu, Source.Filled, portrait, portrait.Position);
         }
-        Stamp(menu, Source.Files, Source.FilesDown, chosen, pointer);
+        if (index == FileSelection.FileActions)
+            art.DrawButtonAcorn(menu, pointer);
+        else
+            Stamp(menu, Source.Files, Source.FilesDown, chosen, pointer);
         if (hasSpeed)
         {
             var speedPanel = new Rect2I(9, 112, 142, 32);
@@ -80,9 +83,12 @@ internal sealed class FileMenuComposer(FileMenuArt art)
         var cursor = selection.Selection;
         var target = cursor == FileSelection.FileActions
             ? quitCursor : new Vector2I(source is null ? 8 : 80, 52 + cursor * 24);
-        Stamp(menu, Source.CopyFirst, Source.CopyQuit, firstCursor, target);
+        if (cursor == FileSelection.FileActions)
+            art.DrawButtonAcorn(menu, target);
+        else
+            Stamp(menu, Source.CopyFirst, Source.CopyQuit, firstCursor, target);
         if (selection.Screen == FileSelectionScreen.CopyConfirm)
-            Stamp(menu, Source.CopyFirst, Source.CopyQuit, firstCursor, quitCursor + new Vector2I(56 * selection.LowerChoice, 0));
+            art.DrawButtonAcorn(menu, quitCursor + new Vector2I(56 * selection.LowerChoice, 0));
         return menu;
 
         void MarkSource(int slot)
