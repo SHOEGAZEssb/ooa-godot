@@ -22,6 +22,15 @@ public partial class LayoutView : Node2D
             var args = OS.GetCmdlineUserArgs();
             _game = ParseGame(Option(args, "--game=") ?? "ages");
             var gameName = _game.ToString().ToLowerInvariant();
+            if (args.Contains("--startup-preview"))
+            {
+                var startup = new StartupAttractView { TextureFilter = TextureFilterEnum.Nearest };
+                startup.Initialize(_game,
+                    stage => new StartupClip(OpenPack($"{gameName}-startup-{(byte)stage}", "orsv"), _game, stage),
+                    stage => StartupAttractView.LoadSound(OpenPack($"{gameName}-startup-{(byte)stage}", "wav")));
+                AddChild(startup);
+                return;
+            }
             var checkSwordChest = args.Contains("--check-first-sword");
             var replaySwordChest = args.Contains("--replay-first-sword");
             var replaySwordReturn = args.Contains("--replay-first-sword-return");

@@ -24,6 +24,30 @@ in each running game and compare it with that game's original ROM. A
 build passing for the second game is not behavior verification. Document
 any game-exclusive behavior or remaining coverage gaps.
 
+## Preview the original boot and attract sequence
+
+The shared startup preview plays the Nintendo/CAPCOM software logo, the
+game-specific attract movie, and the original title display and idle loop
+with their original audio. Enter or controller Start skips the movie
+to the title. Start on the title requests file selection; this preview
+does not yet display the file menu or start gameplay. It does not include
+the hardware Game Boy Color firmware logo.
+
+Generate the local startup packs using a Gambatte libretro core built
+for RGB565 (tested with revision
+`b14881d382d251c75dcf465ccc9e0f1e1bb39ca9`). The core is used only
+by the offline capture tool, not by Godot. It runs the pinned ROM from
+cold boot without modifying the ROM or any existing save files.
+
+```sh
+python3 tools/capture_startup.py ages /path/to/ages.gbc --gambatte /path/to/gambatte_libretro.so --assets src/Oracle.Godot/assets/oracle
+python3 tools/capture_startup.py seasons /path/to/seasons.gbc --gambatte /path/to/gambatte_libretro.so --assets src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --startup-attract
+godot --path src/Oracle.Godot -- --game=ages --startup-preview
+godot --path src/Oracle.Godot -- --game=seasons --startup-preview
+```
+
+
 ## Build and run
 
 Install the [.NET 10 SDK (LTS)](https://dotnet.microsoft.com/download/dotnet/10.0)
