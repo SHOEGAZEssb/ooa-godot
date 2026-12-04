@@ -158,8 +158,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public bool ScriptedWalkActive => _scriptedPath is not null;
     public bool SceneControlLocked { get; private set; }
     public SceneScript? Departure => _encounterScene.Departure;
-    public EncounterOpening? Opening { get; private set; }
-    public EncounterObserver? Observer { get; private set; }
+    private readonly EncounterOpeningVisit _openingVisit = new();
+    public EncounterOpening? Opening => _openingVisit.Opening;
+    public EncounterObserver? Observer => _openingVisit.Observer;
     public bool TransitionsLocked => Opening is not null || _encounterScene.DepartureLocksTransitions;
     public byte PastTreeState { get; private set; }
     public byte PastAdviceText { get; private set; }
@@ -178,14 +179,12 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public bool TryStartOpening(byte storyState, bool alreadySaved)
     {
         if (alreadySaved || storyState is not (1 or 2) ||
-            Phase != MakuWarpPhase.Walking || Opening is not null || Archers.Count != 0 || actorMotion is null ||
-            encounter?.Invoke(RoomGroup, Room) is not { Opening: { } recipe, Actors: [var right, var left] } row ||
-            (row.Aftermath is { SavedFlag: not 0 } progress && HasStoryFlag(progress.SavedFlag)) ||
-            CollisionForCurrentRoom() is not { } collision)
+            Phase != MakuWarpPhase.Walking || Archers.Count != 0 || actorMotion is null ||
+            CollisionForCurrentRoom() is not { } collision ||
+            !_openingVisit.TryStart(encounter?.Invoke(RoomGroup, Room), HasStoryFlag))
             return false;
         PastTreeState = storyState;
         _visitTiles ??= new RoomTileState(collision);
-        Opening = new EncounterOpening(recipe, right.Position, left.Position);
         Restrictions = LinkRestrictions.Movement | LinkRestrictions.Sword;
         return true;
     }
@@ -250,10 +249,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         }
         if (RoomTreasure?.TextRequested == true || EncounterText is not null)
             return;
-        var resumesFromCutscene = Opening?.Handoff == true;
+        var resumesFromCutscene = _openingVisit.ConsumeHandoff();
         if (resumesFromCutscene)
         {
-            Opening = null;
             input = DPad.None;
             swordHeld = false;
         }
@@ -545,30 +543,16 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     {
         if (actorMotion is not { } motion)
             return;
-        var wasPatched = scene.PatchPublished;
-        var wasApproaching = scene.ReadyToApproach;
-        var converted = scene.Converted;
-        scene.Tick(Position, motion.ContactAngles);
-        if (!wasPatched && scene.PatchPublished)
+        var update = _openingVisit.Tick(Position, motion.ContactAngles);
+        if (update.PublishPatch)
             _visitTiles!.Replace(scene.Recipe.Tile, scene.Recipe.Replacement, scene.Recipe.Collision);
-        if (wasApproaching && scene.LocksMovement)
+        if (update.FaceUp)
             (Facing, Angle) = (0, 0xff);
-        Restrictions = scene.LocksMovement ? LinkRestrictions.Movement | LinkRestrictions.Sword : LinkRestrictions.None;
-
-        if (scene.Converted == converted)
-            return;
-        var recipe = encounter?.Invoke(RoomGroup, Room)
-            ?? throw new InvalidOperationException("The scripted encounter disappeared during conversion.");
-        // The native interactions publish the left actor's combat replacement
-        // first, then the right actor in the following update.
-        var actor = recipe.Actors[2 - scene.Converted];
-        Archers = [.. Archers, new CardinalArcher(actor, motion, (byte)scene.Converted)];
-        if (scene.Handoff)
-        {
+        Restrictions = update.LocksMovement ? LinkRestrictions.Movement | LinkRestrictions.Sword : LinkRestrictions.None;
+        if (update.Replacement is { } actor)
+            Archers = [.. Archers, new CardinalArcher(actor, motion, update.ReplacementSlot)];
+        if (update.Handoff is { } recipe)
             StartEncounterDialogue(recipe, enableDialogue: true, enableAftermath: true);
-            if (recipe.Observer is { } observer)
-                Observer = new EncounterObserver(observer, scene.Recipe.Npc, scene.ObserverPoseAge);
-        }
     }
 
     private void TickOutdoorCombat(ReadOnlySpan<byte> collision)
@@ -823,7 +807,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         _scenePath = null;
         _scriptedPath = null;
         SceneControlLocked = false;
-        Opening = null;
+        _openingVisit.ClearOpening();
         _archery.Clear();
         _tileSequenceVisit.ClearShake();
         _blockGate = null;
@@ -866,7 +850,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         if (_warpTick < 0)
         {
             Room = _warp.Destination;
-            Observer = null;
+            _openingVisit.ClearObserver();
             _visitTiles = null;
             if (!InDungeon)
                 _rememberedEnemies.Clear();

@@ -453,6 +453,8 @@ write a save. The separate `--check-maku-rescue-continuous` still verifies the
 complete route against the ROM. After arriving in past Lynna Village,
 head back north through the opened gate. The Sprout then has her ordinary
 repeatable conversation. This state lasts for the session, not across launches.
+The shared encounter runner uses room data to publish the opening tile change,
+replace the scripted actors in order, and leave the observer in the room.
 
 ### Play the Maku Road reward round trip
 
