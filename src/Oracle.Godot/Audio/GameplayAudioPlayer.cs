@@ -31,15 +31,31 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
     internal void UpdateAudio()
     {
         RefreshMusic();
-        if (_effects.GetStreamPlayback() is not AudioStreamPlaybackPolyphonic voices)
-            return;
         foreach (var command in state.Effects)
+            PlayEffect(command, textbox: false);
+    }
+
+    internal void PlayTextboxCommand(byte command)
+    {
+        if (command < NativeSoundClip.FirstEffect)
         {
-            if (Find(command) is not { } clip)
-                continue;
-            var id = voices.PlayStream(clip);
-            if (verify)
-                GD.Print($"ORACLE_GAMEPLAY_SOUND {game} command=${command:x2} voice={id}");
+            state.Submit(command);
+            RefreshMusic();
+        }
+        else
+            PlayEffect(command, textbox: true);
+    }
+
+    private void PlayEffect(byte command, bool textbox)
+    {
+        if (command >= 0xf0 || _effects.GetStreamPlayback() is not AudioStreamPlaybackPolyphonic voices ||
+            Find(command) is not { } clip)
+            return;
+        var id = voices.PlayStream(clip);
+        if (verify)
+        {
+            var origin = textbox ? "TEXTBOX_SOUND" : "SOUND";
+            GD.Print($"ORACLE_GAMEPLAY_{origin} {game} command=${command:x2} voice={id}");
         }
     }
 

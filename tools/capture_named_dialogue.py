@@ -6,7 +6,8 @@ import zlib
 
 import numpy as np
 
-from capture_treasure_presentation import capture_textbox
+from capture_treasure_presentation import capture_textbox, capture_textbox_audio
+from native_sound_queue import pack_text_audio
 from native_lookup import NativeLookup, PINS
 
 WIDTH, HEIGHT = 144, 40
@@ -36,7 +37,7 @@ def source_font(game, rom):
     return glyphs
 
 
-def capture(game, rom, line, y, name):
+def capture(game, rom, line, y, name, audio_only=False):
     with NativeLookup(game, rom, PINS[game]) as native:
         native.run("getChestData")
         native.run("loadPaletteHeader", argument=0x0f)
@@ -47,12 +48,16 @@ def capture(game, rom, line, y, name):
         native.emulator.register_file.B = line >> 8
         native.emulator.register_file.C = line & 255
         native.run("showText")
+        if audio_only:
+            return capture_textbox_audio(native, line)
         data = capture_textbox(native, line)
     tick_count, image_count = struct.unpack_from("<HH", data, 10)
     raw = zlib.decompress(data[14:])
     timeline = list(struct.iter_unpack("<HBH", raw[:tick_count * 5]))
-    frames = np.frombuffer(raw, dtype=np.uint8, offset=tick_count * 5).reshape(image_count, HEIGHT, WIDTH, 3)
-    return data[:10], timeline, frames
+    image_bytes = image_count * HEIGHT * WIDTH * 3
+    frames = np.frombuffer(raw, dtype=np.uint8, count=image_bytes, offset=tick_count * 5).reshape(image_count, HEIGHT, WIDTH, 3)
+    audio = raw[tick_count * 5 + image_bytes:]
+    return data[:10], timeline, frames, audio
 
 
 def locations(blank, painted, marker):
@@ -83,10 +88,17 @@ def locations(blank, painted, marker):
 
 
 def template(game, rom, line, y, length, glyphs):
-    header, timeline, frames = capture(game, rom, line, y, " " * length)
+    header, timeline, frames, _ = capture(game, rom, line, y, " " * length)
+    audio = bytearray(b"ORDM")
+    for spaces in range(1 << length):
+        name = "".join(" " if spaces & 1 << index else "W" for index in range(length))
+        commands = capture(game, rom, line, y, name, audio_only=True)
+        if len(commands) != len(timeline):
+            raise ValueError("The original textbox audio timeline changed after name substitution.")
+        audio.extend(pack_text_audio(commands)[4:])
     alternatives = [capture(game, rom, line, y, " " * i + "W" + " " * (length - i - 1))
                     for i in range(length)]
-    for other_header, other_timeline, _ in alternatives:
+    for other_header, other_timeline, _, _ in alternatives:
         if header != other_header or [frame[1] for frame in timeline] != [frame[1] for frame in other_timeline]:
             raise ValueError("An equal-length name changed native textbox geometry or timing.")
     image_map = {}
@@ -97,7 +109,7 @@ def template(game, rom, line, y, length, glyphs):
         order = 2 if arrow else 0
         base = timeline[update][order]
         slots = []
-        for i, (_, update_map, painted) in enumerate(alternatives):
+        for i, (_, update_map, painted, _) in enumerate(alternatives):
             mark = update_map[update][order]
             key = i, base, mark
             if key not in cached:
@@ -117,7 +129,7 @@ def template(game, rom, line, y, length, glyphs):
         output_timeline.append(struct.pack("<HBH", image, gate, arrow))
     if not any(len(slots) > 1 for slots in output_slots):
         raise ValueError("The opening text never displayed a substituted name.")
-    payload = b"".join(output_timeline) + b"".join(output_frames) + b"".join(output_slots)
+    payload = b"".join(output_timeline) + b"".join(output_frames) + b"".join(output_slots) + audio
     return header[:4] + bytes((3,)) + header[5:] + struct.pack("<HHB", len(timeline), len(output_frames), length) + zlib.compress(payload)
 
 

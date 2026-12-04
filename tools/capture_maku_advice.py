@@ -9,6 +9,7 @@ import re
 import struct
 import tempfile
 import zlib
+from native_sound_queue import pack_text_audio
 
 from pyboy import PyBoy
 
@@ -771,6 +772,7 @@ def capture(rom, symbols, scene, return_only=False):
         # records tell the runtime where the native sequence pauses.
         frames = []
         timeline = []
+        audio = []
         def at_stop(state):
             # The original explicit \stop command pauses after the last
             # character in state 4/10, rather than entering the normal gate 5.
@@ -791,7 +793,11 @@ def capture(rom, symbols, scene, return_only=False):
                 if memory[labels["wTextIsActive"][1]]:
                     raise RuntimeError("The native textbox did not close.")
                 break
+            write("hMusicQueueHead", 0xa0)
+            write("hMusicQueueTail", 0xa0)
             run(("updateTextbox", 0))
+            end = 0xc0a0 + (memory[labels["hMusicQueueTail"][1]] & 15)
+            audio.append(bytes(memory[0xc0a0:end]) if end > 0xc0a0 else b"")
             state = memory[7, state_address]
             pixels = text_pixels(top, camera_x, camera_y)
             if pixels not in frames:
@@ -822,7 +828,7 @@ def capture(rom, symbols, scene, return_only=False):
         print("Native textbox RGB SHA-256:", sha256(b"".join(frames)).hexdigest())
         header = b"ORDG" + bytes((2, LEFT, top, WIDTH, HEIGHT, text_low))
         box = header + struct.pack("<HH", len(timeline), len(frames)) + zlib.compress(
-            b"".join(struct.pack("<HBH", *row) for row in timeline) + b"".join(frames))
+            b"".join(struct.pack("<HBH", *row) for row in timeline) + b"".join(frames) + pack_text_audio(audio))
         return box, reward
     finally:
         emulator.stop(save=False)

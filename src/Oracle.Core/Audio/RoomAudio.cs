@@ -28,7 +28,7 @@ public sealed class RoomAudio
 
     internal void BeginUpdate() => _effects.Clear();
 
-    internal void Submit(byte command)
+    public void Submit(byte command)
     {
         if (command == 0)
             return;

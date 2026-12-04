@@ -183,7 +183,7 @@ public partial class LogicalRoomWalkPreview
         if (_ringTexts.TryGetValue(key, out var existing))
             return existing;
         using var file = _ringAsset?.Invoke(key, "ordg") ?? throw new InvalidDataException($"Missing native text {key}.");
-        return _ringTexts[key] = NativeTextbox.Read(file, text);
+        return _ringTexts[key] = NativeTextbox.Read(file, text, playSound: PlayTextboxCommand);
     }
 
     private Texture2D? RingGiftPose() => _walk.RingCounter?.Text is ushort text && _ringGiftPoses.TryGetValue(text, out var pose)

@@ -42,6 +42,8 @@ dotnet build src/Oracle.Godot
 Set `gambatte` to the full path of the library, then run these commands from the
 repository root in the same shell. The core is used only during generation;
 Godot runs on the generated packs.
+If you already generated assets with an older rewrite, rerun these asset steps
+to add the native textbox sounds to existing dialogue captures.
 
 ```sh
 gambatte=/path/to/gambatte_libretro.so

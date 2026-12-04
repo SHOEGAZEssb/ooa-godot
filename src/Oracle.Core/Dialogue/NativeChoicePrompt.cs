@@ -32,14 +32,21 @@ public sealed class NativeChoicePrompt(NativeTextbox introduction, byte[] yes, b
         if (!IsChoosing)
             return null;
         if ((pressed & (byte)ItemButtons.B) != 0)
+        {
             _accept = false;
+            Introduction.EmitSound(0x84);
+        }
         else if ((pressed & (byte)ItemButtons.A) != 0)
         {
             IsChoosing = false;
             CloseFrames = 3;
+            Introduction.EmitSound(0x56);
         }
         else if ((pressed & ((byte)DPad.Left | (byte)DPad.Right)) != 0)
+        {
             _accept = !_accept;
+            Introduction.EmitSound(0x84);
+        }
         return null;
     }
 

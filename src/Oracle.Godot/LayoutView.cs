@@ -16,6 +16,12 @@ public partial class LayoutView : Node2D
     private Game _game;
     private bool _startupPlay;
 
+    private LogicalRoomWalkPreview? _textboxAudioSink;
+
+    private NativeTextbox ReadTextbox(Stream source, byte expectedIndex, DialogueFont? font = null, string? name = null)
+        => NativeTextbox.Read(source, expectedIndex, font, name,
+            command => _textboxAudioSink?.PlayTextboxCommand(command));
+
     public override void _Ready() => Open(OS.GetCmdlineUserArgs());
 
     private void Open(string[] args, ProloguePresentation? prologue = null, StartupSession? session = null)
@@ -96,7 +102,7 @@ public partial class LayoutView : Node2D
                 var node = new ScriptedChestPreview { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 node.Initialize(_game, room, GroundWalking.Read(walkBytes, _game), RoomCollision.Read(collisionBytes, _game, room),
                     RoomTerrain.Read(terrainBytes, _game, room), LayoutPack.Read(swordLayoutBytes, _game).Get(room.Layout), recipe,
-                    ScriptedChestCapture.Read(capture), NativeTextbox.Read(dialog, (byte)recipe.Text), LinkWalkSprite.Read(link, _game),
+                    ScriptedChestCapture.Read(capture), ReadTextbox(dialog, (byte)recipe.Text), LinkWalkSprite.Read(link, _game),
                     LoadBackground(gameName, room), "Hero's Cave • First sword", checkSwordChest, replaySwordChest, replaySwordReturn,
                     destination, RoomCollision.Read(destinationCollision, _game, destination),
                     RoomTerrain.Read(destinationTerrain, _game, destination), LoadBackground(gameName, destination),
@@ -173,7 +179,7 @@ public partial class LayoutView : Node2D
                     using var textBytes = OpenPack("ages-maku-rupee", "ordg");
                     var item = RupeeRewardCapture.Read(itemBytes);
                     var pickup = LoadNativeRupeePickup(gameName, passage.Destination);
-                    var text = NativeTextbox.Read(textBytes, pickup.Treasure.Text);
+                    var text = ReadTextbox(textBytes, pickup.Treasure.Text);
                     var chamber = new SideRoomRewardWalk(motion, RoomCollision.Read(rewardCollision, _game, rewardRoom),
                         RoomTerrain.Read(rewardTerrain, _game, rewardRoom), passage.Entrance.Position, passage.Entrance.Facing,
                         new GroundRupeeReward(pickup.Position, pickup.Treasure.Amount, initialFlags: 0));
@@ -213,7 +219,7 @@ public partial class LayoutView : Node2D
                     new(0x6800, 0x4900), 1, new GroundRupeeReward(pickup.Position, pickup.Treasure.Amount, 0x10));
                 var probe = new MakuRupeeProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), capture,
-                    NativeTextbox.Read(textBytes, pickup.Treasure.Text), LoadBackground(gameName, rewardRoom), check: true, fromStair: false);
+                    ReadTextbox(textBytes, pickup.Treasure.Text), LoadBackground(gameName, rewardRoom), check: true, fromStair: false);
                 AddChild(probe);
                 return;
             }
@@ -442,7 +448,7 @@ public partial class LayoutView : Node2D
                         using var actorBytes = OpenPack("ages-saved-sprout", "orna");
                         using var talkBytes = OpenPack("ages-saved-sprout", "ordg");
                         npcArt = NpcIdleArtwork.Read(actorBytes, placement);
-                        roomNpc = new(placement, NativeTextbox.Read(talkBytes, expectedIndex: (byte)placement.Text));
+                        roomNpc = new(placement, ReadTextbox(talkBytes, expectedIndex: (byte)placement.Text));
                     }
                     if ((rescueRevisit) && roomNpc is null)
                         throw new IOException("Generate the original saved Sprout animation and textbox first.");
@@ -466,8 +472,8 @@ public partial class LayoutView : Node2D
                             using var clearBytes = OpenPack("ages-rescue-clear", "ordg");
                             battleText = new()
                             {
-                                [dialogue.LastEnemyText] = NativeTextbox.Read(warningBytes, (byte)dialogue.LastEnemyText),
-                                [dialogue.ClearedText] = NativeTextbox.Read(clearBytes, (byte)dialogue.ClearedText)
+                                [dialogue.LastEnemyText] = ReadTextbox(warningBytes, (byte)dialogue.LastEnemyText),
+                                [dialogue.ClearedText] = ReadTextbox(clearBytes, (byte)dialogue.ClearedText)
                             };
                             if (rescueGate)
                             {
@@ -480,8 +486,8 @@ public partial class LayoutView : Node2D
                                 }
                                 using var thanksBytes = OpenPack("ages-rescue-thanks", "ordg");
                                 using var farewellBytes = OpenPack("ages-rescue-farewell", "ordg");
-                                battleText[aftermath.ThanksText] = NativeTextbox.Read(thanksBytes, (byte)aftermath.ThanksText);
-                                battleText[aftermath.FarewellText] = NativeTextbox.Read(farewellBytes, (byte)aftermath.FarewellText);
+                                battleText[aftermath.ThanksText] = ReadTextbox(thanksBytes, (byte)aftermath.ThanksText);
+                                battleText[aftermath.FarewellText] = ReadTextbox(farewellBytes, (byte)aftermath.FarewellText);
                                 if (rescueExit)
                                 {
                                     var departure = catalog.EncounterIn(1, MakuWalk.TreeRoom)?.Departure
@@ -493,7 +499,7 @@ public partial class LayoutView : Node2D
                                     }
                                     using var goodbyeBytes = OpenPack("ages-rescue-departure", "ordg");
                                     var line = departure.TextIds.Single();
-                                    battleText[line] = NativeTextbox.Read(goodbyeBytes, (byte)line);
+                                    battleText[line] = ReadTextbox(goodbyeBytes, (byte)line);
                                 }
                             }
                         }
@@ -513,7 +519,7 @@ public partial class LayoutView : Node2D
                             foreach (var line in opening.Program.TextIds.Distinct())
                             {
                                 using var textBytes = OpenPack($"{gameName}-{EncounterOpeningArtwork.TextResourceKey(encounterRoom, line)}", "ordg");
-                                battleText[line] = NativeTextbox.Read(textBytes, (byte)line);
+                                battleText[line] = ReadTextbox(textBytes, (byte)line);
                             }
                             if (continuousRescue)
                             {
@@ -632,7 +638,7 @@ public partial class LayoutView : Node2D
                     {
                         using var chestArtBytes = OpenPack("ages-small-key", "orct");
                         using var chestTextBytes = OpenPack("ages-small-key", "ordg");
-                        chestText = NativeTextbox.Read(chestTextBytes, chest.Text);
+                        chestText = ReadTextbox(chestTextBytes, chest.Text);
                         chestArt = ChestArtwork.Read(chestArtBytes);
                     }
                     if (Godot.FileAccess.FileExists("res://assets/oracle/ages-key-door.orkd"))
@@ -672,7 +678,7 @@ public partial class LayoutView : Node2D
                         var passage = LoadSideViewStairLink(gameName, new(4, west.Layout.Index), west.Tileset, stairRule,
                             new(6, rewardRoom.Layout.Index));
                         var pickup = LoadNativeRupeePickup(gameName, passage.Destination);
-                        var rewardText = NativeTextbox.Read(rewardBoxBytes, pickup.Treasure.Text);
+                        var rewardText = ReadTextbox(rewardBoxBytes, pickup.Treasure.Text);
                         var chamber = new LogicalRoomGround(passage.Destination, rewardRoom.Tileset,
                             LoadCollision(rewardRoom), LoadTerrain(rewardRoom));
                         sidePassage = new(passage, chamber, new(pickup, rewardText));
@@ -706,7 +712,7 @@ public partial class LayoutView : Node2D
                         using var heartArtBytes = OpenPack("ages-heart-piece", "orhp");
                         using var heartTextBytes = OpenPack("ages-heart-piece", "ordg");
                         heartArt = GroundTreasureArtwork.Read(heartArtBytes);
-                        heartText = NativeTextbox.Read(heartTextBytes, expectedIndex: 0x17);
+                        heartText = ReadTextbox(heartTextBytes, expectedIndex: 0x17);
                     }
                     if (makuReplay == MakuReplay.PastHeartPiece)
                     {
@@ -740,7 +746,7 @@ public partial class LayoutView : Node2D
                     {
                         using var adviceBytes = OpenPack("ages-maku-advice", "ordg");
                         var placement = catalog.NpcTalkIn(0, tree.Layout.Index).Single();
-                        advice = new NpcDialogue(placement, NativeTextbox.Read(adviceBytes, (byte)placement.Text));
+                        advice = new NpcDialogue(placement, ReadTextbox(adviceBytes, (byte)placement.Text));
                     }
                 }
                 using var sprite = OpenPack(gameName, "orlw");
@@ -761,7 +767,7 @@ public partial class LayoutView : Node2D
                     triggerGates: triggerGates,
                     floorSwitches: pastObjects is null ? null : (index, tiles) => roomLayouts.TryGetValue(index, out var layout)
                         ? RoomFloorSwitches.Admit(tiles, pastObjects.Select(4, index), tile => layout.TileAt(tile & 15, tile >> 4)) : null);
-                var title = NativeTextbox.Read(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
+                var title = ReadTextbox(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, shutterTiles, pressureArt, revealPuffArt, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch") || args.Contains("--replay-maku-gel-sword") || args.Contains("--replay-maku-gel-clear") || args.Contains("--replay-maku-pressure-chest") || args.Contains("--replay-maku-chest-key") || args.Contains("--replay-maku-chest-return") || args.Contains("--replay-maku-key-door") || args.Contains("--replay-maku-west-stairs") || args.Contains("--replay-maku-connected-rupees") || args.Contains("--replay-maku-north-switch") || args.Contains("--replay-maku-stalfos") || args.Contains("--replay-maku-stalfos-east") || args.Contains("--replay-maku-heart-piece") || args.Contains("--replay-maku-past-tree") || args.Contains("--replay-maku-saved-sprout") || args.Contains("--replay-maku-south-gate") || args.Contains("--replay-maku-masked-moblin") || args.Contains("--replay-maku-moblin-sword") || args.Contains("--replay-maku-arrows") || args.Contains("--replay-maku-arrow-deflect") || args.Contains("--replay-maku-rescue-battle") || showcaseGate || showcaseFarewell || args.Contains("--replay-maku-rescue-intro") || args.Contains("--replay-maku-rescue-continuous") || showcaseObserver || showcaseRevisit,
                     chestText: chestText, chestArt: chestArt, chestReturn: chestReturn, keyDoor: keyDoor, westStairs: westStairs, stairTile: stairTile, rewardArt: rewardArt, connectedRupees: connectedRupees, northSwitch: northSwitch, stalfos: stalfos, stalfosEast: stalfosEast, heartReplay: heartReplay, heartArt: heartArt, heartText: heartText, treeReplay: treeReplay, roomNpc: roomNpc, npcArt: npcArt, npcReplay: npcReplay, tileReplay: tileReplay, archer: archer, arrows: arrows, arrowScenario: arrowScenario, battleReplay: rescueReplay, battleText: battleText, aftermathReplay: aftermathReplay, departureReplay: departureReplay, openingCapture: openingCapture, openingArt: openingArt, continuousReplay: continuousReplay, revisitReplay: revisitReplay, observerReplay: observerReplay, showcaseObserver: showcaseObserver, showcaseFarewell: showcaseFarewell, showcaseGate: showcaseGate);
@@ -1099,13 +1105,13 @@ public partial class LayoutView : Node2D
                     {
                         using var named = line == 0 || dialogueFont is null ? null :
                             TryOpenPack($"{gameName}-text-{line:x4}-name-{playerName.Length}", "ordg");
-                        return named is null ? null : NativeTextbox.Read(named, (byte)line, dialogueFont, playerName);
+                        return named is null ? null : ReadTextbox(named, (byte)line, dialogueFont, playerName);
                     }
 
                     NativeTextbox? ReadPlainStoryText(ushort line)
                     {
                         using var normal = line == 0 ? null : TryOpenPack($"{gameName}-text-{line:x4}", "ordg");
-                        return normal is null ? null : NativeTextbox.Read(normal, (byte)line);
+                        return normal is null ? null : ReadTextbox(normal, (byte)line);
                     }
                     _logicalAddress = _address;
                     using var tilesetBytes = OpenPack(gameName, "orat");
@@ -1218,7 +1224,7 @@ public partial class LayoutView : Node2D
                             play.EnableApproachCues(RoomApproachCue.Read(approachPack, _game), text =>
                             {
                                 using var box = TryOpenPack($"{gameName}-text-{text:x4}", "ordg");
-                                return box is null ? null : NativeTextbox.Read(box, (byte)text);
+                                return box is null ? null : ReadTextbox(box, (byte)text);
                             });
                         using var tileRulePack = TryOpenPack(gameName, "orbk");
                         var tileRules = tileRulePack is null ? null : BreakableTiles.Read(tileRulePack, _game);
@@ -1406,7 +1412,7 @@ public partial class LayoutView : Node2D
                                 ActorMotion.Read(actorMotion, _game), owlArt, line =>
                                 {
                                     using var box = TryOpenPack($"{gameName}-text-{line:x4}", "ordg");
-                                    return box is null ? null : NativeTextbox.Read(box, (byte)line);
+                                    return box is null ? null : ReadTextbox(box, (byte)line);
                                 });
                         }
                         if (fixtureMystery)
@@ -1420,7 +1426,7 @@ public partial class LayoutView : Node2D
                                 if (signText.TryGetValue(line, out var cached))
                                     return cached;
                                 using var box = TryOpenPack($"{gameName}-text-{line:x4}", "ordg");
-                                return signText[line] = box is null ? null : NativeTextbox.Read(box, (byte)line);
+                                return signText[line] = box is null ? null : ReadTextbox(box, (byte)line);
                             });
                         }
                         using var shopPack = TryOpenPack(gameName, "orhs");
@@ -1475,7 +1481,7 @@ public partial class LayoutView : Node2D
                                     {
                                         var captureIndex = index == 0x0431 ? 0x0031 : index;
                                         using var box = TryOpenPack($"{gameName}-flippers-text-{captureIndex:x4}", "ordg");
-                                        return box is null ? null : NativeTextbox.Read(box, (byte)index);
+                                        return box is null ? null : ReadTextbox(box, (byte)index);
                                     });
                             using var groundArt = TryOpenPack($"{gameName}-heart-piece-ground", "orhp");
                             using var heartTiming = TryOpenPack($"{gameName}-heart-piece", "orhc");
@@ -1484,7 +1490,7 @@ public partial class LayoutView : Node2D
                                 var heartTexts = Enumerable.Range(1, 4).Select(ordinal =>
                                 {
                                     using var source = OpenPack($"{gameName}-heart-piece-{ordinal}", "ordg");
-                                    return NativeTextbox.Read(source, expectedIndex: 0x17);
+                                    return ReadTextbox(source, expectedIndex: 0x17);
                                 }).ToArray();
                                 play.EnableImportedGroundTreasure(roomObjects, mode, GroundTreasureArtwork.Read(groundArt),
                                     heartTexts, HeartPieceAwardTiming.Read(heartTiming, _game));
@@ -1531,8 +1537,8 @@ public partial class LayoutView : Node2D
                             using var gashaGrowth = TryOpenPack(gameName, "orgg");
                             if (gashaPrompt is not null && gashaCursor is not null && gashaNoStock is not null)
                                 play.EnableImportedGashaSoil(roomObjects, mode,
-                                    NativeChoicePrompt.Read(NativeTextbox.Read(gashaPrompt, 0), gashaCursor),
-                                    NativeTextbox.Read(gashaNoStock, 9), gashaGrowth is null ? null : GashaGrowthRules.Read(gashaGrowth, _game));
+                                    NativeChoicePrompt.Read(ReadTextbox(gashaPrompt, 0), gashaCursor),
+                                    ReadTextbox(gashaNoStock, 9), gashaGrowth is null ? null : GashaGrowthRules.Read(gashaGrowth, _game));
                             using var gashaNut = TryOpenPack($"{gameName}-gasha-nut", "orgn");
                             if (gashaNut is not null)
                                 play.EnableGashaNutArtwork(GashaNutArtwork.Read(gashaNut, _game));
@@ -1555,7 +1561,7 @@ public partial class LayoutView : Node2D
                                 {
                                     using var heartText = TryOpenPack($"{gameName}-gasha-heart-{ordinal}", "ordg");
                                     if (heartText is not null)
-                                        heartTexts.Add(NativeTextbox.Read(heartText, 3));
+                                        heartTexts.Add(ReadTextbox(heartText, 3));
                                 }
                                 play.EnableImportedGashaHarvest(GashaHarvestRules.Read(harvestRules, _game), ActorMotion.Read(motion, _game),
                                     artwork, pickedNut, rewards, heartTexts, gashaHeartTiming is null ? null : HeartPieceAwardTiming.Read(gashaHeartTiming, _game));
@@ -1573,14 +1579,14 @@ public partial class LayoutView : Node2D
                                     BreakableSwitchArtwork.Read(switchArt), mode, line =>
                                     {
                                         using var source = TryOpenPack($"{gameName}-room-script-{line:x4}", "ordg");
-                                        return source is null ? null : NativeTextbox.Read(source, (byte)line);
+                                        return source is null ? null : ReadTextbox(source, (byte)line);
                                     });
                             using var titles = TryOpenPack(gameName, "ordn");
                             if (titles is not null)
                                 play.EnableImportedDungeonTitles(roomObjects, DungeonEntryTitles.Read(titles, _game), mode, line =>
                                 {
                                     using var source = TryOpenPack($"{gameName}-dungeon-title-{line:x4}", "ordg");
-                                    return source is null ? null : NativeTextbox.Read(source, (byte)line);
+                                    return source is null ? null : ReadTextbox(source, (byte)line);
                                 });
                         }
                         if (entries is not null)
@@ -1589,7 +1595,7 @@ public partial class LayoutView : Node2D
                             play.EnableKeyDoorPresentation(line =>
                             {
                                 using var box = TryOpenPack($"{gameName}-text-{line:x4}", "ordg");
-                                return box is null ? null : NativeTextbox.Read(box, (byte)line);
+                                return box is null ? null : ReadTextbox(box, (byte)line);
                             }, kind =>
                             {
                                 using var art = TryOpenPack($"{gameName}-door-key-{kind:x2}", "orti");
@@ -1605,7 +1611,7 @@ public partial class LayoutView : Node2D
                                 using var npcArt = TryOpenPack(resource, "orna");
                                 using var npcText = TryOpenPack(resource, "ordg");
                                 var talk = ReadNamedStoryText(placement.Text) ??
-                                    (npcText is not null ? NativeTextbox.Read(npcText, (byte)placement.Text) : ReadPlainStoryText(placement.Text));
+                                    (npcText is not null ? ReadTextbox(npcText, (byte)placement.Text) : ReadPlainStoryText(placement.Text));
                                 var repeat = placement.RepeatText == 0 ? null : ReadStoryText(placement.RepeatText);
                                 var cue = placement.CueDialogue is { } response ? ReadStoryText(response.Text) : null;
                                 using var cueArt = placement.CueDialogue?.Motion is null ? null : TryOpenPack($"{resource}-cue-walk", "orna");
@@ -1750,7 +1756,7 @@ public partial class LayoutView : Node2D
                                 {
                                     using var textResource = TryOpenPack($"{gameName}-text-{text:x4}", "ordg") ??
                                         (_game == Game.Ages && text == 5 ? TryOpenPack("ages-maku-rupee", "ordg") : null);
-                                    return textResource is null ? null : NativeTextbox.Read(textResource, text);
+                                    return textResource is null ? null : ReadTextbox(textResource, text);
                                 }, graphics =>
                                 {
                                     if (_game != Game.Ages || graphics != 0x2b)
@@ -1762,7 +1768,7 @@ public partial class LayoutView : Node2D
                             play.EnableImportedChests(entries, text =>
                             {
                                 using var box = TryOpenPack($"{gameName}-text-{text:x4}", "ordg");
-                                return box is null ? null : NativeTextbox.Read(box, (byte)text);
+                                return box is null ? null : ReadTextbox(box, (byte)text);
                             }, graphics =>
                             {
                                 using var art = TryOpenPack($"{gameName}-treasure-{graphics:x2}", "orti");
@@ -1857,6 +1863,7 @@ public partial class LayoutView : Node2D
                                 id => TryOpenPack($"{gameName}-sound-{id:x2}", "orau"), verifyAudio);
                         else if (verifyAudio)
                             throw new InvalidDataException("Generate the native gameplay audio packs before checking playback.");
+                        _textboxAudioSink = play;
                         AddChild(play);
                         if (args.Contains("--check"))
                             GetTree().Quit();

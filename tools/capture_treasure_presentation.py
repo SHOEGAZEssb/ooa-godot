@@ -7,11 +7,17 @@ import struct
 import zlib
 
 from native_lookup import NativeLookup, PINS
+import native_sound_queue as sound
 
 LEFT, WIDTH, HEIGHT = 8, 144, 40
 
 def capture_textbox(native, text, observe=None, *, field_height=128):
     return _capture(native, text, observe, field_height=field_height)
+
+
+def capture_textbox_audio(native, text, *, field_height=128):
+    """Measure only native audio and gates; skip the expensive PPU screenshots."""
+    return _capture(native, text, None, field_height=field_height, audio_only=True)
 
 
 def capture_textbox_stills(native, text, *, choice=False, field_height=128):
@@ -29,7 +35,7 @@ def capture_choice_textbox(native, text):
     return _capture(native, text, None, choose=True)
 
 
-def _capture(native, text, observe, stills=None, field_height=128, choose=False, option_paths=((), (0x10,))):
+def _capture(native, text, observe, stills=None, field_height=128, choose=False, option_paths=((), (0x10,)), audio_only=False):
     memory, labels = native.memory, native.labels
     native.run("resetCamera")
     native.run("loadCommonGraphics")
@@ -62,9 +68,11 @@ def _capture(native, text, observe, stills=None, field_height=128, choose=False,
         timed = flags & 0x20 or memory[7, labels["w7d0ea"][1]]
         return not timed and state in (2, 4, 10) and flags & 3 == 2 and (column == 16 or memory[7, line + column] == 0)
 
-    frames, timeline = [], []
+    frames, timeline, audio = [], [], []
     cursor = None
     def add_frame():
+        if audio_only:
+            return 0
         image = pixels()
         if image not in frames:
             frames.append(image)
@@ -97,7 +105,9 @@ def _capture(native, text, observe, stills=None, field_height=128, choose=False,
             if native.read("wTextIsActive"):
                 raise RuntimeError("The original textbox did not close.")
             break
+        sound.reset(native)
         native.run("updateTextbox")
+        audio.append(sound.commands(native))
         state = memory[7, state_address]
         if observe is not None:
             observe(len(timeline))
@@ -105,7 +115,7 @@ def _capture(native, text, observe, stills=None, field_height=128, choose=False,
         requires_item_button = state == 15 and memory[7, labels["w7d0ef"][1]] & 0x80
         gate = 1 if state == 5 or at_stop(state) or requires_item_button else 2 if state == 15 else 0
         arrow = image if requires_item_button else 0xffff
-        if gate == 1 and not requires_item_button:
+        if gate == 1 and not requires_item_button and not audio_only:
             checkpoint = BytesIO()
             native.emulator.save_state(checkpoint)
             native.write("wKeysJustPressed", 0)
@@ -120,7 +130,9 @@ def _capture(native, text, observe, stills=None, field_height=128, choose=False,
         raise RuntimeError("The original textbox did not finish in the capture budget.")
     if stills:
         raise RuntimeError(f"Native text ${text:04x} did not reach a {stills} gate.")
-    expanded = b"".join(struct.pack("<HBH", *row) for row in timeline) + b"".join(frames)
+    if audio_only:
+        return audio
+    expanded = b"".join(struct.pack("<HBH", *row) for row in timeline) + b"".join(frames) + sound.pack_text_audio(audio)
     print(f"Native text ${text:04x}: {len(timeline)} updates, {len(frames)} images, SHA256={sha256(expanded).hexdigest()}")
     pack = b"ORDG" + bytes((2, LEFT, top, WIDTH, HEIGHT, text & 255)) + struct.pack("<HH", len(timeline), len(frames)) + zlib.compress(expanded)
     if choose:

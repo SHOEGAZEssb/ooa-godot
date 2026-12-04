@@ -1,0 +1,69 @@
+using Oracle.Core;
+
+internal static class TextboxAudioChecks
+{
+    internal static void Verify(string directory)
+    {
+        foreach (var game in new[] { Game.Ages, Game.Seasons })
+        {
+            var ages = game == Game.Ages;
+            var name = game.ToString().ToLowerInvariant();
+            var id = ages ? 0x0436 : 0x0470;
+            var events = new List<(int Update, byte Command)>();
+            var frame = 0;
+            using var source = File.OpenRead(Path.Combine(directory, $"{name}-text-{id:x4}.ordg"));
+            var box = NativeTextbox.Read(source, (byte)id, playSound: sound => events.Add((frame, sound)));
+            box.Open();
+            var gates = new List<int>();
+            while (box.IsOpen)
+            {
+                if (box.AwaitsInput)
+                {
+                    gates.Add(box.PublicationIndex);
+                    var prior = events.Count;
+                    for (var held = 0; held < 32; held++)
+                        box.Tick(false, frameCounter: held);
+                    Check(events.Count == prior && box.PublicationIndex == gates[^1], "the page wait must remain silent");
+                }
+                frame++;
+                box.Tick(box.AwaitsInput);
+                Check(frame <= 800, "native text closes");
+            }
+            Check(events[0] == (8, 0x66) && events.Count(evt => evt.Command == 0x66) == (ages ? 79 : 41),
+                "native letter cadence");
+            Check(events.Where(evt => evt.Command == 0x89).Select(evt => evt.Update)
+                .SequenceEqual(ages ? new[] { 163, 402, 634 } : new[] { 198 }), "native page-confirm sounds");
+            Check(gates.SequenceEqual(ages ? new[] { 162, 401, 633, 756 } : new[] { 197, 354 }) && events[^1].Update < frame - 1,
+                "ordinary textbox closing does not play a page click");
+            foreach (var cue in new byte[] { 0x66, 0x89, 0x84, 0x56 })
+            {
+                using var sound = File.OpenRead(Path.Combine(directory, $"{name}-sound-{cue:x2}.orau"));
+                Check(!NativeSoundClip.Read(sound, game, cue).Loops, "textbox sounds must not loop");
+            }
+
+            using var fontBytes = File.OpenRead(Path.Combine(directory, name + ".ornf"));
+            var font = DialogueFont.Read(fontBytes, game);
+            var namedId = ages ? 0x0102 : 0x0c04;
+            Check(NamedBlips("Link") == (ages ? 280 : 163) && NamedBlips("Li k") == (ages ? 278 : 162),
+                "the original name's spaces alter the voice cues without changing layout");
+
+            int NamedBlips(string player)
+            {
+                var count = 0;
+                using var line = File.OpenRead(Path.Combine(directory, $"{name}-text-{namedId:x4}-name-4.ordg"));
+                var named = NativeTextbox.Read(line, (byte)namedId, font, player, cue => count += cue == 0x66 ? 1 : 0);
+                named.Open();
+                for (var update = 0; update < 4096 && named.IsOpen; update++)
+                    named.Tick(named.AwaitsInput);
+                Check(!named.IsOpen, "native named dialogue closes");
+                return count;
+            }
+
+            void Check(bool success, string detail)
+            {
+                if (!success)
+                    throw new InvalidDataException($"Native {game} textbox audio mismatch: {detail}.");
+            }
+        }
+    }
+}

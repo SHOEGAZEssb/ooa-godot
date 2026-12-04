@@ -151,7 +151,7 @@ public partial class LogicalRoomWalkPreview
                     using var box = loadText(room, line);
                     if (box is null)
                         return null;
-                    boxes.Add(line, NativeTextbox.Read(box, (byte)line));
+                    boxes.Add(line, NativeTextbox.Read(box, (byte)line, playSound: PlayTextboxCommand));
                 }
                 var poses = Enumerable.Range(0, art.PoseCount)
                     .Select(index => MakeTexture(art.Pose(index), EncounterOpeningArtwork.SpriteSize, Image.Format.Rgba8)).ToArray();

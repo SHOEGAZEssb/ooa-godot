@@ -14,7 +14,7 @@ from native_startup import NativeStartup
 CHANNELS = (0, 1, 4, 6)
 MIN_LOOP = 90
 CONFIRM_LOOP = 120
-DEFAULT_SOUNDS = (0x4c, 0x4d, 0x4e, 0x4f, 0x50, 0x53, 0x61, 0x66, 0x6b, 0x6c, 0x71, 0x74, 0x87, 0x88, 0xa3)
+DEFAULT_SOUNDS = (0x4c, 0x4d, 0x4e, 0x4f, 0x50, 0x53, 0x56, 0x61, 0x66, 0x6b, 0x6c, 0x71, 0x74, 0x84, 0x87, 0x88, 0x89, 0xa3)
 
 
 def save(path, data):
@@ -90,6 +90,34 @@ def capture_effect(native, command):
     return -1, len(pcm) // 4, pcm
 
 
+def text_commands(game, directory):
+    """Include voices and explicitly scripted sounds present in this game's generated text."""
+    result = set()
+    for path in directory.glob(f"{game}-*.ordg"):
+        pack = path.read_bytes()
+        if pack[:4] != b"ORDG" or pack[4] not in (2, 3):
+            continue
+        ticks, images = struct.unpack_from("<HH", pack, 10)
+        named = pack[4] == 3
+        data = zlib.decompress(pack[15 if named else 14:])
+        offset = ticks * 5 + images * 144 * 40 * 3
+        if named:
+            for _ in range(images):
+                offset += 1 + data[offset] * 6
+        marker = data[offset:offset+4]
+        if marker not in (b"ORDA", b"ORDM"):
+            continue
+        offset += 4
+        variants = 1 << pack[14] if marker == b"ORDM" else 1
+        for _ in range(ticks * variants):
+            end = offset + 1 + data[offset]
+            result.update(data[offset+1:end])
+            offset = end
+        if offset != len(data):
+            raise ValueError(f"{path.name}: incomplete textbox audio capture.")
+    return result
+
+
 def build(game, rom, core, directory, songs, effects):
     if md5(rom.read_bytes(), usedforsecurity=False).hexdigest() != PINS[game]:
         raise ValueError("The ROM does not match the pinned build.")
@@ -97,7 +125,9 @@ def build(game, rom, core, directory, songs, effects):
     table = rooms(game, rom)
     save(directory / f"{game}-room-music.ormu", b"ORMU\x01" + bytes((game_id,)) + table)
     if songs is None:
-        songs = sorted(set(table) - {0})
+        cues = text_commands(game, directory)
+        songs = sorted((set(table) | {cue for cue in cues if cue < 0x4c}) - {0})
+        effects = set(effects) | {cue for cue in cues if 0x4c <= cue < 0xf0}
     with NativeStartup(core, rom) as native:
         checkpoint = silent_checkpoint(native, game)
         for command in sorted(set(songs) | set(effects)):

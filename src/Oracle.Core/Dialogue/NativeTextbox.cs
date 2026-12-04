@@ -11,6 +11,8 @@ public sealed class NativeTextbox
 
     private readonly byte[][] _art;
     private readonly DialogueFrame[] _timeline;
+    private readonly byte[][]? _sounds;
+    private readonly Action<byte>? _playSound;
     private int _tick = -1;
     private bool _arrowState;
     private bool _showArrow;
@@ -18,8 +20,8 @@ public sealed class NativeTextbox
     private enum InputGate : byte { Timed, NextPage, Close }
     private readonly record struct DialogueFrame(ushort Image, InputGate Gate, ushort Arrow);
 
-    private NativeTextbox(byte[][] art, DialogueFrame[] timeline, byte top)
-        => (_art, _timeline, Top) = (art, timeline, top);
+    private NativeTextbox(byte[][] art, DialogueFrame[] timeline, byte top, byte[][]? sounds, Action<byte>? playSound)
+        => (_art, _timeline, Top, _sounds, _playSound) = (art, timeline, top, sounds, playSound);
 
     public int Left => 8;
     public int Top { get; }
@@ -35,6 +37,17 @@ public sealed class NativeTextbox
         _arrowState = true;
         _showArrow = false;
         _tick = 0;
+        PublishSound();
+    }
+
+    internal void EmitSound(byte command) => _playSound?.Invoke(command);
+
+    private void PublishSound()
+    {
+        if (_sounds is null || _playSound is null || !IsOpen)
+            return;
+        foreach (var command in _sounds[_tick])
+            _playSound(command);
     }
 
     /// <summary>Advance the visible dialogue, pausing for input only at the original boundaries.</summary>
@@ -60,9 +73,10 @@ public sealed class NativeTextbox
         _showArrow = false;
         if (++_tick == _timeline.Length)
             _tick = -1;
+        PublishSound();
     }
 
-    public static NativeTextbox Read(Stream source, byte expectedIndex, DialogueFont? font = null, string? name = null)
+    public static NativeTextbox Read(Stream source, byte expectedIndex, DialogueFont? font = null, string? name = null, Action<byte>? playSound = null)
     {
         using var header = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
         try
@@ -122,9 +136,37 @@ public sealed class NativeTextbox
                         font!.Draw(name[character], ink, frame, x, y);
                     }
                 }
-            if (expanded.ReadByte() != -1)
-                throw new InvalidDataException("Unexpected bytes after the textbox capture.");
-            return new NativeTextbox(frames, timeline, top);
+            byte[][]? sounds = null;
+            var prefix = expanded.ReadByte();
+            if (prefix != -1)
+            {
+                var kind = reader.ReadBytes(3);
+                var namedAudio = kind.AsSpan().SequenceEqual("RDM"u8);
+                if (prefix != 'O' || !(kind.AsSpan().SequenceEqual("RDA"u8) || namedAudio && format == 3))
+                    throw new InvalidDataException("Unexpected bytes after the textbox capture.");
+                var variants = namedAudio ? 1 << name!.Length : 1;
+                var selected = 0;
+                if (namedAudio)
+                    for (var index = 0; index < name!.Length; index++)
+                        if (name[index] == ' ')
+                            selected |= 1 << index;
+                sounds = new byte[ticks][];
+                for (var variant = 0; variant < variants; variant++)
+                for (var index = 0; index < ticks; index++)
+                {
+                    var count = reader.ReadByte();
+                    if (count > 15)
+                        throw new InvalidDataException("Invalid textbox audio event count.");
+                    var commands = reader.ReadBytes(count);
+                    if (commands.Length != count || commands.Contains((byte)0))
+                        throw new InvalidDataException("Invalid native textbox audio commands.");
+                    if (variant == selected)
+                        sounds[index] = commands;
+                }
+                if (expanded.ReadByte() != -1)
+                    throw new InvalidDataException("Unexpected bytes after textbox audio.");
+            }
+            return new NativeTextbox(frames, timeline, top, sounds, playSound);
         }
         catch (EndOfStreamException error)
         {
