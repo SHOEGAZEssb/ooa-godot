@@ -22,6 +22,7 @@ public sealed class RoomEnemyActors
     public IReadOnlyList<GroundOctorok> Octoroks => _fixedVisit?.Octoroks ?? [];
     public IReadOnlyList<BlueBladeTrap> BladeTraps => _fixedVisit?.BladeTraps ?? [];
     public IReadOnlyList<SpikedBeetle> Beetles => _fixedVisit?.Beetles ?? [];
+    public IReadOnlyList<PolsVoice> PolsVoices => _fixedVisit?.PolsVoices ?? [];
     public IEnumerable<OctorokStone> OctorokStones => _fixedVisit?.Stones ?? [];
     public IEnumerable<EnemyArrow> Arrows => _fixedVisit?.Arrows ?? [];
     internal void BindPartSlots(RoomPartSlots slots) => _fixedVisit?.BindPartSlots(slots);
@@ -38,7 +39,7 @@ public sealed class RoomEnemyActors
     public static RoomEnemyActors Admit(LayoutAddress room, IEnumerable<RoomObjectRecord> objects, ActorMotion motion,
         RoomCollision collision, OracleRandom random, ScreenEdge? incomingDirection = null, byte defeated = 0,
         Func<byte, bool>? tileAllowed = null, BodyContact? stalfosBody = null, ItemDropRules? itemDrops = null, DarknutCapture? darknut = null, bool hasRedDarknut = false,
-        Func<int, byte>? metatileAt = null, BodyContact? archerBody = null, SwordMoblinResources? swordMoblin = null, TektiteResources? tektite = null, SwordMoblinResources? redMoblin = null, byte? warpArrivalTile = null, MoldormResources? moldorm = null, bool enableGroundOctoroks = false, bool enableBladeTraps = false, bool enableBeetles = false)
+        Func<int, byte>? metatileAt = null, BodyContact? archerBody = null, SwordMoblinResources? swordMoblin = null, TektiteResources? tektite = null, SwordMoblinResources? redMoblin = null, byte? warpArrivalTile = null, MoldormResources? moldorm = null, bool enableGroundOctoroks = false, bool enableBladeTraps = false, bool enableBeetles = false, bool enablePolsVoice = false)
     {
         var arrival = warpArrivalTile is { } tile ? EnemyRoomArrival.FromWarp(tile) :
             incomingDirection is { } direction ? EnemyRoomArrival.FromScroll(direction) : default;
@@ -50,7 +51,7 @@ public sealed class RoomEnemyActors
                 RoomObjectKind.ParameterizedEnemy or RoomObjectKind.ItemDrop && !IsOrdinarySideViewKeese(actor)))
             return new(hasUnsupportedEnemies: true);
         if (FixedEnemyVisit.Admit(room, records, motion.Game == Game.Seasons ? darknut?.Motion : null,
-                collision, random, defeated, hasRedDarknut, metatileAt, motion, swordMoblin, archerBody, tektite, redMoblin, arrival, tileAllowed, moldorm, enableGroundOctoroks, enableBladeTraps, enableBeetles) is { } fixedVisit)
+                collision, random, defeated, hasRedDarknut, metatileAt, motion, swordMoblin, archerBody, tektite, redMoblin, arrival, tileAllowed, moldorm, enableGroundOctoroks, enableBladeTraps, enableBeetles, enablePolsVoice) is { } fixedVisit)
             return new(itemDrops: itemDrops, fixedVisit: fixedVisit);
 
         var fixedKeese = new List<PositionedEnemyPlacement>();
@@ -120,11 +121,11 @@ public sealed class RoomEnemyActors
 
     /// <summary>Dispatch sword, body and projectile contact for the admitted room actors.</summary>
     internal void ResolveCombat(SwordBlade blade, WalkingPosition target, BodyContact? flyingBody, LinkVitality vitality,
-        RoomWeaponContact weapon, bool darknutContactAllowed, ShieldGuard? shield = null)
+        RoomWeaponContact weapon, bool darknutContactAllowed, ShieldGuard? shield = null, BombBlast? blast = null)
     {
         if (_fixedVisit is { } fixedVisit)
         {
-            fixedVisit.ResolveCombat(blade, target, vitality, weapon, darknutContactAllowed, shield);
+            fixedVisit.ResolveCombat(blade, target, vitality, weapon, darknutContactAllowed, shield, blast);
             return;
         }
         if (Keese is not null && flyingBody is null)

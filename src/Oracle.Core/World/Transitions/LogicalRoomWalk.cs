@@ -696,6 +696,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
                 if (directSword is null)
                     PoseAngle = 0xff;
                 TickKeyDoors(Position, 0xff);
+                TickBomb(bombStarted);
                 TickEnemies(frame, newButtons, requestedAngle);
                 TickEncounterActors();
                 return;
@@ -1054,7 +1055,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         TickSeedTree(blade);
         if (DarknutContactAllowed)
             _breakableSwitch?.Strike(blade, _switchRadiusY, _switchRadiusX);
-        Enemies?.ResolveCombat(blade, Position, _enemyBody, Vitality, _weaponContact, DarknutContactAllowed, RaisedShield);
+        Enemies?.ResolveCombat(blade, Position, _enemyBody, Vitality, _weaponContact, DarknutContactAllowed, RaisedShield, Bomb?.Blast);
     }
 
     private void UpdateCheckpoint(WalkingPosition? next)

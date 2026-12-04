@@ -46,6 +46,8 @@ internal static class OracleBombChecks
             using var writer = new BinaryWriter(trace);
             for (var tick = 1; tick <= 151; tick++)
             {
+                // The native terrain benchmark keeps Link protected to isolate the item.
+                walk.Vitality.BeginTerrainHazard(30);
                 walk.Tick(DPad.None, tick is 1 or 24 ? ItemButtons.B : ItemButtons.None);
                 var bomb = walk.Bomb;
                 writer.Write((byte)(bomb?.Stage ?? 0));

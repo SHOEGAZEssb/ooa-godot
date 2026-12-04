@@ -57,6 +57,14 @@ public sealed class LinkVitality
         Invulnerability = Math.Max(Invulnerability, protection);
     }
 
+    internal void ApplyBombRecoil(byte direction)
+    {
+        PendingDamage = BombBlast.Damage;
+        Invulnerability = 16;
+        ApplyWeaponRecoil(direction, 12);
+        ApplyPendingDamage();
+    }
+
     // Native Link state $08 returns to standing with the non-flashing -8 clock.
     internal void ProtectAfterCutscene() => Invulnerability = Math.Max(Invulnerability, 8);
 

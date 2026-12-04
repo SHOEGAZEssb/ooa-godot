@@ -69,7 +69,11 @@ public sealed partial class LogicalRoomWalk
         if (!bomb.Advance(Position, Facing, BraceletWalkFrame))
             Bomb = null;
         else if (bomb.Stage == OracleBombStage.Burst)
+        {
+            if (ActiveMinecart is null)
+                bomb.TryHitLink(Position, FeatherElevation, Vitality);
             TryBreakBombTile(bomb);
+        }
     }
 
     private void TryBreakBombTile(OracleBomb bomb)

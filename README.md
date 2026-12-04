@@ -1686,3 +1686,32 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0443 --play-room 
 
 Nudge up in Ages or left in Seasons, then hold X to raise the
 test-equipped wooden shield. The tests seed the room RNG for comparison.
+
+### Fixed Pols Voice and bomb contact
+
+The same fixed Pols Voice actor loads in Moonlit Grotto and the
+Seasons dungeon. It uses the original short and long hops. The
+ordinary bomb now reads its expanding hitbox from the native animation
+table and checks both Link and Pols Voice, including elevation and edge
+contact. The paired checks drop a real inventory bomb and reproduce
+Link's recoil, the enemy hit, and the handoff to the ordinary defeat
+animation. This does not add instrument attacks or bomb reactions for
+other enemies.
+
+Regenerate the standard ROM packs for the updated bomb tables, then
+capture the native poses and room atlases:
+
+```sh
+python3 tools/verify_pols_voice.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_pols_voice.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0457
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 0459
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --pols-voice --oracle-bomb
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0457 --play-room --room-actors --spawn-tile=58 --spawn-facing=1 --fixture-bomb --fixture-actor-seed=5070
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0459 --play-room --room-actors --spawn-tile=56 --spawn-facing=1 --fixture-bomb --fixture-actor-seed=5070
+```
+
+The spawn flags place Link on the original dry tile facing right.
+Press X to pull out a test-equipped bomb, then press X again to drop
+it. The deterministic check presses it again 23 updates after the
+first press. Standing next to the explosion can hurt Link.

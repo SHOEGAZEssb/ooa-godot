@@ -16,6 +16,21 @@ public sealed class OracleBomb
     public bool Held { get; private set; } = true;
     public OracleBombStage Stage { get; private set; } = OracleBombStage.Airborne;
 
+    private bool _hitLink;
+
+    internal BombBlast? Blast => Stage == OracleBombStage.Burst &&
+        _rules.RadiusAt(Update - BurstUpdate) is > 0 and var radius ? new(Position, Z, radius) : null;
+
+    internal void TryHitLink(WalkingPosition position, short elevation, LinkVitality link)
+    {
+        if (_hitLink || Update <= BurstUpdate || !link.CanBeHit || Blast is not { } blast ||
+            !blast.Overlaps(position, elevation, radiusY: 6, radiusX: 6))
+            return;
+
+        _hitLink = true;
+        link.ApplyBombRecoil(ContactGeometry.AngleToward(Position, position, _rules.ContactAngles));
+    }
+
     internal OracleBomb(WalkingPosition position, int facing, OracleBombRules rules)
     {
         _rules = rules;

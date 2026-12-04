@@ -842,6 +842,14 @@ public partial class LayoutView : Node2D
             var logical = Option(args, "--logical-room=");
             var walkLogical = args.Contains("--play-room");
             var assembled = walkLogical || args.Contains("--atlas");
+            int? spawnFacing = null;
+            if (Option(args, "--spawn-facing=") is { } facingOption)
+            {
+                if (Option(args, "--spawn-tile=") is null || !int.TryParse(facingOption, out var direction) ||
+                    direction is < 0 or > 3)
+                    throw new ArgumentException("Use --spawn-facing=0..3 with an ordinary --spawn-tile.");
+                spawnFacing = direction;
+            }
             var actors = args.Contains("--room-actors");
             var fixtureOverworldMap = args.Contains("--fixture-overworld-map");
             if (fixtureOverworldMap && !walkLogical)
@@ -1060,7 +1068,7 @@ public partial class LayoutView : Node2D
                                 sharedStairFixture ? (pitStart ? new WalkingPosition(0x9880, 0x8280) : new WalkingPosition(0x9600, 0x2800), 1) :
                                 sharedBracelet ? (new WalkingPosition(0x7800, 0x4200), 0) :
                                 directSideReward ? (checkLadderStart ? new WalkingPosition(0x2800, 0x0800) : new WalkingPosition(0x6800, 0x4900), checkLadderStart ? 2 : 1) :
-                                sharedAdultTree ? (new WalkingPosition(0x5000, 0x6800), 2) : null));
+                                sharedAdultTree ? (new WalkingPosition(0x5000, 0x6800), 2) : null), spawnFacing: spawnFacing);
                         using var iceMotion = TryOpenPack(gameName, "oric");
                         if (iceMotion is not null)
                             play.EnableImportedIce(IceMotion.Read(iceMotion, _game));
@@ -1417,6 +1425,10 @@ public partial class LayoutView : Node2D
                             using var octorokArt = TryOpenPack($"{gameName}-ground-octorok", "orok");
                             using var bladeTrapArt = TryOpenPack($"{gameName}-blue-blade-trap", "orbt");
                             using var beetleArt = TryOpenPack($"{gameName}-spiked-beetle", "orbe");
+                            using var polsArt = TryOpenPack($"{gameName}-pols-voice", "orpv");
+                            using var defeatArt = TryOpenPack(_game == Game.Ages ? "ages-enemy-defeat" : "seasons-temple-defeat", "ordp");
+                            if (defeatArt is not null)
+                                play.LoadEnemyDefeatArt(DeathPuffArtwork.Read(defeatArt, _game));
                             var motionData = ActorMotion.Read(motion, _game);
                             var archerData = archerArt is not null && arrowArt is not null ? CardinalArcherCapture.Read(archerArt) : null;
                             play.EnableImportedActors(roomObjects, motionData, poses, body, mode,
@@ -1432,7 +1444,8 @@ public partial class LayoutView : Node2D
                                 moldormArt is null ? null : MoldormResources.Read(moldormArt, _game),
                                 octorokArt is null ? null : GroundOctorokArtwork.Read(octorokArt, _game),
                                 bladeTrapArt is null ? null : BlueBladeTrapArtwork.Read(bladeTrapArt, _game),
-                                beetleArt is null ? null : SpikedBeetleArtwork.Read(beetleArt, _game));
+                                beetleArt is null ? null : SpikedBeetleArtwork.Read(beetleArt, _game),
+                                polsArt is null ? null : PolsVoiceArtwork.Read(polsArt, _game));
                             play.EnableItemDropRules(itemDrops);
                             if (fixtureEncounter)
                             {

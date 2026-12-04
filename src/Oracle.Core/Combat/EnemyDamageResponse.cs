@@ -23,6 +23,19 @@ internal sealed class EnemyDamageResponse(int health, byte roomSlot)
         return true;
     }
 
+    internal bool TryBlast(BombBlast blast, WalkingPosition position, BodyContact body, short elevation,
+        ReadOnlySpan<byte> angles)
+    {
+        if (Health == 0 || Protection != 0 || !blast.Overlaps(position, elevation, body.RadiusY, body.RadiusX))
+            return false;
+        Health = Math.Max(0, Health - (256 - BombBlast.Damage));
+        Protection = 26;
+        KnockbackTicks = 15;
+        KnockbackAngle = ContactGeometry.AngleToward(position, blast.Center, angles) ^ 16;
+        _justStruck = true;
+        return true;
+    }
+
     internal void Clash(int angle, int ticks, int protection)
     {
         if (Protection == 0)

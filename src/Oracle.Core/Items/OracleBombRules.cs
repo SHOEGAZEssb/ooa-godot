@@ -6,12 +6,14 @@ public sealed class OracleBombRules
     private readonly byte[] _values;
     private OracleBombRules(byte[] values) => _values = values;
     internal byte Gravity => _values[6];
+    internal ReadOnlySpan<byte> ContactAngles => _values.AsSpan(77, 64);
+    internal byte RadiusAt(int burstAge) => _values[42 + burstAge];
 
     public static OracleBombRules Read(Stream source, Game game)
     {
-        var data = new byte[42];
+        var data = new byte[42 + 35 + 64];
         source.ReadExactly(data);
-        if (!data.AsSpan(0, 5).SequenceEqual("ORBU\x01"u8) || data[5] != (byte)game ||
+        if (!data.AsSpan(0, 5).SequenceEqual("ORBU\x02"u8) || data[5] != (byte)game ||
             data[6] == 0 || source.ReadByte() != -1)
             throw new InvalidDataException("Invalid Oracle bomb item rules.");
         return new(data);
