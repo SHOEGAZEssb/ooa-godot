@@ -843,6 +843,9 @@ public partial class LayoutView : Node2D
             var walkLogical = args.Contains("--play-room");
             var assembled = walkLogical || args.Contains("--atlas");
             var actors = args.Contains("--room-actors");
+            var fixtureEmber = args.Contains("--fixture-ember");
+            if (fixtureEmber && !walkLogical)
+                throw new ArgumentException("Use --fixture-ember with --play-room.");
             var fixtureBracelet = args.Contains("--fixture-bracelet");
             if (fixtureBracelet && (_game != Game.Ages || !walkLogical))
                 throw new ArgumentException("Use --fixture-bracelet with --play-room in Ages.");
@@ -857,8 +860,8 @@ public partial class LayoutView : Node2D
                 throw new ArgumentException("Use --fixture-encounter with --room-actors.");
             var replaySideSword = args.Contains("--replay-room-side-sword");
             var fixtureSword = replaySideSword || checkEncounterContinuous || args.Contains("--fixture-sword");
-            if (fixtureBracelet && fixtureSword)
-                throw new ArgumentException("Choose either the bracelet fixture or the sword fixture.");
+            if (fixtureBracelet && fixtureSword || fixtureEmber && (fixtureBracelet || fixtureSword))
+                throw new ArgumentException("Choose one of the bracelet, sword, and Ember Seed fixtures.");
             var fixtureKey = args.Contains("--fixture-key");
             var fixtureBossKey = args.Contains("--fixture-boss-key");
             if ((fixtureKey || fixtureBossKey) && !walkLogical)
@@ -1018,6 +1021,18 @@ public partial class LayoutView : Node2D
                         if (roomObjects is not null)
                         {
                             play.EnableFloorSwitches(roomObjects, mode);
+                            using var emberRules = TryOpenPack(gameName, "oret");
+                            using var emberArt = TryOpenPack($"{gameName}-ember-satchel", "orse");
+                            if (emberRules is not null && emberArt is not null)
+                            {
+                                using var emberMotion = OpenPack(gameName, "orfl");
+                                play.EnableImportedEmberSeeds(roomObjects, EmberSeedRules.Read(emberRules, _game),
+                                    ActorMotion.Read(emberMotion, _game), EmberSeedArtwork.Read(emberArt, _game), mode);
+                                if (fixtureEmber)
+                                    play.EquipFixtureEmberSeeds();
+                            }
+                            else if (fixtureEmber)
+                                throw new InvalidDataException("Generate the native Ember Seed rules and artwork to use this fixture.");
                             using var spinnerRules = TryOpenPack(gameName, "orsu");
                             using var spinnerArt = TryOpenPack($"{gameName}-dungeon-spinner", "orsv");
                             if (spinnerRules is not null && spinnerArt is not null)

@@ -659,6 +659,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         _bracelet?.Finish(_tiles, Position, Facing, buttons);
         if (_transition is null && !DoorwayActive)
         {
+            TickEmber((ItemButtons)(pressed & 3));
             ObserveDungeonSpinners();
             TickEnemies(frame, newButtons, requestedAngle);
             TickEncounterActors();
@@ -840,6 +841,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterRewards();
         EnterChest();
         EnterGroundTreasure();
+        EnterTorches();
         EnterDungeonSpinners();
         EnterBreakableSwitch();
         EnterEnemies(warpArrivalTile is { } tile ? EnemyRoomArrival.FromWarp(tile) :

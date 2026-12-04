@@ -375,6 +375,26 @@ dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/o
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0454 --play-room --room-actors
 ```
 
+### Test ordinary Ember Seeds and torch ignition
+
+Both games use the same Seed Satchel flight and torch contact system.
+Native checks cover a dry-floor throw toward a real torch, a miss, and
+an idle update in Ages `$05a8` and Seasons `$0461`. The two hits each
+consume one Ember Seed and light only the contacted torch. This slice
+covers ordinary untimed torches; dark-room palette fades, other seed
+types, water and pit behavior, and room puzzle rewards are separate.
+
+```sh
+python3 tools/verify_ember_torches.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_ember_torches.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --ember-torches
+godot --path src/Oracle.Godot -- --game=ages --logical-room=05a8 --play-room --spawn-tile=66 --fixture-ember
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0461 --play-room --spawn-tile=4c --fixture-ember
+```
+
+Face up and press X. The fixture supplies the Satchel and two Ember
+Seeds; it does not grant them through the story.
+
 ### Test ordinary dungeon turnstiles
 
 Ages `$059c` and Seasons `$0426` use the same spinner controller. Both

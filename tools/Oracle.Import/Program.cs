@@ -22,7 +22,7 @@ try
         var dungeonLayouts = CompiledDungeonLayouts.Import(rom, game);
         var entrances = CompiledEntranceData.Import(rom, game, warps, tilesets, dungeonLayouts);
         return (game, Entrance: entrances, DungeonTitles: CompiledDungeonEntryTitles.Import(rom, game), LoadRules: CompiledRoomLoadRules.Import(rom, game, entrances), Warps: warps, MapEdges: CompiledMapTransitions.Import(rom, game), Tilesets: tilesets, DungeonLayouts: dungeonLayouts, WarpSurfaces: CompiledWarpSurfaces.Import(rom, game), Scripts: CompiledDungeonScripts.Import(rom, game), SwitchScripts: CompiledBreakableSwitchScripts.Import(rom, game), Objects: CompiledRoomObjects.Import(rom, game),
-            Breakable: CompiledBreakableTiles.Import(rom, game), DropRules: CompiledItemDropRules.Import(rom, game), Surfaces: CompiledEnemySpawnSurfaces.Import(rom, game), Shutters: CompiledDungeonShutterRules.Import(rom, game), Rupees: game == Game.Ages ? new CompiledTreasureData(rom, game).ReadAgesRupees() : null, Walking: CompiledWalkingData.Import(rom, game), Actors: CompiledWalkingData.ImportActorMotion(rom, game), Spinners: CompiledDungeonSpinners.Import(rom, game));
+            Breakable: CompiledBreakableTiles.Import(rom, game), DropRules: CompiledItemDropRules.Import(rom, game), Surfaces: CompiledEnemySpawnSurfaces.Import(rom, game), Shutters: CompiledDungeonShutterRules.Import(rom, game), Rupees: game == Game.Ages ? new CompiledTreasureData(rom, game).ReadAgesRupees() : null, Walking: CompiledWalkingData.Import(rom, game), Actors: CompiledWalkingData.ImportActorMotion(rom, game), Spinners: CompiledDungeonSpinners.Import(rom, game), Ember: CompiledEmberSeeds.Import(rom, game));
     }).ToArray();
     Directory.CreateDirectory(destination);
     foreach (var pack in packs)
@@ -32,7 +32,7 @@ try
         Console.WriteLine($"{pack.Game}: {pack.Count} physical layouts -> {path}");
     }
 
-    foreach (var (game, entrance, dungeonTitles, loadRules, warps, mapEdges, tilesets, dungeonLayouts, warpSurfaces, scripts, switchScripts, objects, breakable, dropRules, surfaces, shutters, rupees, walking, actors, spinners) in native)
+    foreach (var (game, entrance, dungeonTitles, loadRules, warps, mapEdges, tilesets, dungeonLayouts, warpSurfaces, scripts, switchScripts, objects, breakable, dropRules, surfaces, shutters, rupees, walking, actors, spinners, ember) in native)
     {
         var path = Path.Combine(destination, game.ToString().ToLowerInvariant());
         WriteAtomically(path + ".orad", entrance.Write);
@@ -57,6 +57,7 @@ try
         WriteAtomically(path + ".orwk", stream => stream.Write(walking));
         WriteAtomically(path + ".orfl", stream => stream.Write(actors));
         WriteAtomically(path + ".orsu", stream => stream.Write(spinners));
+        WriteAtomically(path + ".oret", stream => stream.Write(ember));
         Console.WriteLine($"{game}: room objects, room admission and walking tables -> {path}.*");
     }
 

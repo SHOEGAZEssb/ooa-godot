@@ -513,6 +513,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var titleWasOpen = _walk.DungeonTitleBox is not null;
         var bossDoorWasOpen = _walk.KeyDoors?.BossDoorPassable == true;
         var keyHintWasOpen = _walk.KeyDoorHint is not null;
+        var litTorches = _walk.LitTorchCount;
         var spinnerWasActive = _walk.DungeonSpinners.Any(actor => actor.State >= 2);
         var spinnerWasTurning = _walk.DungeonSpinners.Any(actor => actor.Pose >= 4);
         var switchWasBroken = _walk.SwitchBroken;
@@ -562,6 +563,8 @@ public partial class LogicalRoomWalkPreview : Node2D
                 _replaySideSword && _walk.Frame + 1 == SideContactReplay.SwordTick ? ItemButtons.B : ItemButtons.None);
         _walk.Tick(buttons, items, textClosed);
         AdmitEncounterText();
+        if (_walk.Room.Address == room && _walk.LitTorchCount > litTorches)
+            GD.Print($"LOGICAL_ROOM_EMBER_TORCH {_game} {room} lit={_walk.LitTorchCount} seeds={_walk.EmberSeeds}");
         if (!spinnerWasTurning && _walk.DungeonSpinners.Any(actor => actor.Pose >= 4))
             GD.Print($"LOGICAL_ROOM_SPINNER_TURN {_game} {_walk.Room.Address}");
         if (spinnerWasActive && _walk.Room.Address == room && !_walk.DungeonSpinners.Any(actor => actor.State >= 2))
@@ -891,6 +894,12 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawGels(aboveLink: false);
         DrawTektites(aboveLink: false);
         DrawMoldorms();
+        if (_walk.Scrolling is null && _walk.Ember is { } seed && _emberPoses.Length != 0)
+        {
+            var emberArt = _emberPoses[seed.Burning ? 1 : 0];
+            var point = sourceOrigin + new Vector2(seed.Position.X >> 8, (seed.Position.Y >> 8) + (seed.Z >> 8)) - camera;
+            DrawClipped(emberArt, point - emberArt.GetSize() / 2);
+        }
         if (_walk.Scrolling is null && _spinnerPoses.Length != 0)
             foreach (var spinner in _walk.DungeonSpinners)
             {
@@ -996,6 +1005,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _braceletArt is not null ? "Z: grab or throw • Pull back to lift"
             : _swordShortcutOnA ? $"Arrow keys / D-pad • Z: sword • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
+            : _walk.Inventory.Level(InventoryItem.SeedSatchel) != 0 ? $"X: Ember Seed • {_walk.EmberSeeds} left"
             : _walk.DungeonSpinners.Count != 0 ? "Arrow keys / D-pad • dungeon turnstile"
             : _walk.SideViewReward?.Text.IsOpen == true ? $"Z / X: continue • Rupees: {_walk.Rupees}"
             : _directSideReward ? $"Arrows: move • R: reload • Rupees: {_walk.Rupees}"
