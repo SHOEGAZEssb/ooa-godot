@@ -78,6 +78,7 @@ for game in ages seasons; do
   python3 tools/verify_flipper_acquisition.py "$game" "$rom" --art-directory "$assets"
   python3 tools/verify_flipper_diving.py "$game" "$rom" --art-directory "$assets"
   python3 tools/verify_block_water.py "$game" "$rom" "$assets"
+  python3 tools/verify_equipped_chest.py "$game" "$rom" "$assets"
   python3 tools/verify_flipper_strokes.py "$game" "$rom" --trace "$assets/$game-flipper-strokes.orzu"
   python3 tools/verify_overworld_map.py "$game" "$rom" --art-directory "$assets"
 done

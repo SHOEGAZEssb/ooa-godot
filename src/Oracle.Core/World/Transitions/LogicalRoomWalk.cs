@@ -295,7 +295,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     private void EnterRewards()
     {
         _rewards = _admitRewards?.Invoke(Room, _tiles);
-        _rewards?.Restore(RoomFlags);
+        _rewards?.Restore(RoomFlags, Room.Terrain);
     }
 
     /// <summary>Resolve ordinary chest placements without giving unknown treasures a fallback.</summary>
@@ -646,6 +646,19 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (aPressed && Vitality.Health > 0 && Vitality.Knockback == 0 && _featherJump is null &&
             Sword.SpinningTick < 0 && (Restrictions & LinkRestrictions.Movement) == 0 && (TryStartGashaPlanting() || TryReadSign()))
             return;
+        // A contextual chest interaction owns the update before equipped items do.
+        if (aPressed && !ControlsLocked && Vitality.Health > 0 && Vitality.Knockback == 0 &&
+            _featherJump is null && Swimming == FlipperStage.Dry && !Underwater &&
+            !Sword.LocksMovement && !Sword.HoldingSword && !BombOwnsMovement && ShovelFrame is null &&
+            !_rangedStance.OwnsMovement && _bracelet?.OwnsAction != true &&
+            (Restrictions & LinkRestrictions.Movement) == 0 && Chest is { } chest &&
+            chest.TryOpen(Position, (byte)Facing, walking.ScanWalls(Position, _tiles.Collisions), aPressed))
+        {
+            _progress.OpenedChest(Room.Address);
+            chest.TickOpeningUpdate();
+            PoseAngle = 0xff;
+            return;
+        }
         var braceletBlocksWalk = _transition is null && Pit?.ControlsLocked != true && !BeginBraceletAction(buttons, items);
         var swordAvailable = ShovelFrame is null && !BombOwnsAction && !ControlsLocked && Vitality.Health > 0 && _bracelet?.OwnsAction != true &&
             (Restrictions & LinkRestrictions.Sword) == 0;
@@ -774,14 +787,6 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             Facing = LinkWalkPose.FacingFromAngle(Facing, PoseAngle);
         if (!mayMove || directSword is null && Sword.LocksMovement && !started)
             PoseAngle = 0xff;
-        if (!featherAirborne && mayMove && aPressed && !Sword.LocksMovement && !Sword.HoldingSword && Vitality.Health > 0 && Chest is { } chest &&
-            chest.TryOpen(Position, (byte)Facing, walking.ScanWalls(Position, _tiles.Collisions), aPressed))
-        {
-            _progress.OpenedChest(Room.Address);
-            chest.TickOpeningUpdate();
-            PoseAngle = 0xff;
-            return;
-        }
         var currentGround = surface?.Surface ?? Room.Terrain.At(RoomTerrain.TileUnder(Position));
         OnIce = currentGround == LinkTerrain.Ice && _iceMomentum is not null && !featherAirborne &&
             !braceletBlocksWalk && Swimming == FlipperStage.Dry;

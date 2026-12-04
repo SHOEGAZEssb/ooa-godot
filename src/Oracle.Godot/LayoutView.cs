@@ -939,7 +939,8 @@ public partial class LayoutView : Node2D
             var fixturePegasus = args.Contains("--fixture-pegasus");
             if (fixturePegasus && !walkLogical)
                 throw new ArgumentException("Use --fixture-pegasus with --play-room.");
-            var fixtureFeather = args.Contains("--fixture-feather");
+            var fixtureSwordFeather = args.Contains("--fixture-sword-feather");
+            var fixtureFeather = fixtureSwordFeather || args.Contains("--fixture-feather");
             if (fixtureFeather && !walkLogical)
                 throw new ArgumentException("Use --fixture-feather with --play-room.");
             var fixtureDiverTrade = args.Contains("--fixture-diver-trade");
@@ -1004,8 +1005,8 @@ public partial class LayoutView : Node2D
             if (fixtureEncounter && !actors)
                 throw new ArgumentException("Use --fixture-encounter with --room-actors.");
             var replaySideSword = args.Contains("--replay-room-side-sword");
-            var fixtureSword = replaySideSword || checkEncounterContinuous || args.Contains("--fixture-sword");
-            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb, fixtureFeather, fixturePegasus, fixtureRunningJump, fixtureBoomerang, fixtureEquipment, shieldFixture, fixtureMystery }.Count(enabled => enabled) > 1)
+            var fixtureSword = replaySideSword || checkEncounterContinuous || fixtureSwordFeather || args.Contains("--fixture-sword");
+            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb, fixtureFeather, fixturePegasus, fixtureRunningJump, fixtureBoomerang, fixtureEquipment, shieldFixture, fixtureMystery }.Count(enabled => enabled) > (fixtureSwordFeather ? 2 : 1))
                 throw new ArgumentException("Choose only one equipment fixture.");
             var fixtureKey = args.Contains("--fixture-key");
             var fixtureBossKey = args.Contains("--fixture-boss-key");
@@ -1751,7 +1752,7 @@ public partial class LayoutView : Node2D
                             using var sword = OpenPack($"{gameName}-link-swing", "orsw");
                             using var smoke = OpenPack(_game == Game.Ages ? "ages-enemy-defeat" : "seasons-temple-defeat", "ordp");
                             play.EquipFixtureSword(LinkSwordArtwork.Read(sword, _game), DeathPuffArtwork.Read(smoke, _game),
-                                facing: openingCheck?.InitialFacing ?? (sharedMakuRescue ? fixtureLanding?.Facing : null) ?? (ordinaryTemplePreview ? 1 : fixtureEncounter ? 2 : 0),
+                                facing: spawnFacing ?? openingCheck?.InitialFacing ?? (sharedMakuRescue ? fixtureLanding?.Facing : null) ?? (ordinaryTemplePreview ? 1 : fixtureEncounter ? 2 : 0),
                                 swordShortcutOnA: ordinaryTemplePreview || sharedMakuRescue);
                             if (seedTreeFixture.HasValue)
                                 play.EquipFixtureSeedSatchel();

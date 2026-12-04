@@ -56,7 +56,8 @@ internal static class LogicalChestChecks
             runner.Tick(DPad.None);
         Require(runner.ChangedTiles.TryGetValue(chest.Tile, out var closed) && closed == TreasureChest.ClosedMetatile, "The known clear did not reveal the chest.");
 
-        runner.Tick(DPad.Up, ItemButtons.A);
+        runner.Tick(DPad.Up);
+        runner.Tick(DPad.None, ItemButtons.A);
         Require(runner.ChangedTiles[chest.Tile] == TreasureChest.OpenMetatile && runner.CollectedRoomFlags == 0x20 &&
             runner.Chest is { BlocksControl: true, TextRequested: false }, "Native opening did not immediately set tile, flag and lock.");
         for (var tick = 1; tick < 16; tick++)

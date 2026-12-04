@@ -10,9 +10,11 @@ public sealed class RoomRewardScripts
     private readonly RoomTileState _tiles;
     private readonly Func<byte, byte> _collisionFor;
     private readonly DungeonScriptActor[] _actors;
+    private readonly MetatileProperties? _metatiles;
+    private RoomTerrain? _terrain;
     public RoomRewardScripts(DungeonScriptCatalog catalog, IEnumerable<RoomObjectRecord> objects,
         RoomTileState tiles, MetatileProperties metatiles, byte dungeon = 0xff)
-        : this(catalog.Admit(objects, dungeon), tiles, metatiles.CollisionFor) { }
+        : this(catalog.Admit(objects, dungeon), tiles, metatiles.CollisionFor) => _metatiles = metatiles;
 
     internal RoomRewardScripts(IEnumerable<DungeonScriptActor> actors, RoomTileState tiles, Func<byte, byte> collisionFor)
         => (_actors, _tiles, _collisionFor) = (actors.ToArray(), tiles, collisionFor);
@@ -58,11 +60,21 @@ public sealed class RoomRewardScripts
     }
 
     /// <summary>Reapply persistent room edits without replaying presentation effects.</summary>
-    internal void Restore(byte flags)
+    internal void Restore(byte flags, RoomTerrain? terrain = null)
     {
+        _terrain = terrain;
         foreach (var actor in _actors)
             if (actor.PersistentTile(flags) is { } metatile)
-                _tiles.Replace(actor.Tile, metatile, _collisionFor(metatile));
+                SetTile(actor.Tile, metatile);
+    }
+
+    private void SetTile(byte cell, byte metatile)
+    {
+        var collision = _collisionFor(metatile);
+        if (_terrain is { } terrain && _metatiles is { } profiles)
+            _tiles.ReplaceTerrain(terrain, cell, metatile, collision, (LinkTerrain)profiles.TerrainFor(metatile));
+        else
+            _tiles.Replace(cell, metatile, collision);
     }
 
     /// <summary>Apply tile writes to this visit and report its remaining one-shot effects.</summary>
@@ -80,7 +92,7 @@ public sealed class RoomRewardScripts
                 if (output.Effect == RoomSceneEffect.SetTile)
                 {
                     var metatile = (byte)output.Value;
-                    _tiles.Replace(actor.Tile, metatile, _collisionFor(metatile));
+                    SetTile(actor.Tile, metatile);
                 }
                 else if (output.Effect == RoomSceneEffect.OrRoomFlags)
                     FlagsSetThisTick |= (byte)output.Value;
