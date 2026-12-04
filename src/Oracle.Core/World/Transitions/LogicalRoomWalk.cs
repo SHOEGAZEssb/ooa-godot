@@ -143,6 +143,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     public TimedTileSequence? TileSequence => _tileSequenceVisit.Sequence;
     public (int X, int Y) ScreenShakeOffset => _switchShake.Offset != default ? _switchShake.Offset : _tileSequenceVisit.ShakeOffset;
     public IReadOnlyDictionary<int, byte> ChangedTiles => _tiles.ChangedTiles;
+    public byte MetatileAt(int tile, byte original) => _tiles.MetatileOr(tile, original);
     public IReadOnlyDictionary<int, byte>? DestinationTileChanges => _transition?.Doors?.Tiles.ChangedTiles;
     public IReadOnlyList<RoomRewardCue> RewardCues { get; private set; } = [];
     public IEnumerable<RoomPuff> RewardPuffs => _rewards?.Puffs ?? [];

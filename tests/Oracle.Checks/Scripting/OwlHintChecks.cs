@@ -40,7 +40,15 @@ internal static class OwlHintChecks
             walk.SelectSatchelSeed(SatchelSeed.Mystery);
             walk.SetMysterySeeds(2);
             var owl = walk.Owls.Single();
-            Check(owl.Hint == hint && walk.ChangedTiles.GetValueOrDefault((int)tile, (byte)255) == 0, "owl room part or base tile differs");
+            var backgroundTile = layout.TileAt(tile & 15, tile >> 4);
+            Check(owl.Hint == hint && backgroundTile == 0xa0 && !walk.ChangedTiles.ContainsKey(tile) &&
+                walk.MetatileAt(tile, backgroundTile) == 0, "owl collision tile replaced the visible native pedestal");
+            var tileState = new RoomTileState(collisions);
+            tileState.ReplaceLogical(tile, 0, 15);
+            Check(tileState.Collisions[tile] == 15 && tileState.Revision == 0, "logical override redrew the tile");
+            tileState.Replace(tile, 0xf1, 0);
+            Check(tileState.MetatileOr(tile, backgroundTile) == 0xf1 && tileState.ChangedTiles[tile] == 0xf1,
+                "a later explicit tile redraw did not replace the logical override");
             for (var tick = 0; tick < 16; tick++)
                 walk.Tick(DPad.Up);
             Check(walk.Position == RoomTileState.CellCenter(tile + 0x10) && walk.OwlText is null, "normal approach differs");

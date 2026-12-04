@@ -20,12 +20,20 @@ def verify(game, rom, art_directory=None):
     with NativeLookup(game, rom, PINS[game]) as native:
         load_room(native, game, room)
         read, write, memory = native.read, native.write, native.memory
+        # The room loader cooks the visible layer before the owl overwrites
+        # only the gameplay tile and collision bytes.
+        native.run("generateVramTilesWithRoomChanges")
+        cell = native.labels["wRoomLayout"][1] + tile
+        tilemap, attributes = (native.labels[label][1] for label in ("w3VramTiles", "w3VramAttributes"))
+        assert memory[cell] == 0xa0
+        backing = bytes(memory[3, tilemap:tilemap + 0x300]), bytes(memory[3, attributes:attributes + 0x300])
         native.run("updateInteractions")
         native.run("updateParts")
         owl, = (slot for slot in range(0xd0c0, 0xe000, 0x100) if memory[1, slot] and memory[1, slot + 1] == 0x13)
         x, y = memory[1, owl + 13], memory[1, owl + 11]
         assert memory[1, owl + 2] == text and ((y & 0xf0) | (x >> 4)) == tile
-        assert memory[native.labels["wRoomLayout"][1] + tile] == 0
+        assert memory[cell] == 0
+        assert backing == (bytes(memory[3, tilemap:tilemap + 0x300]), bytes(memory[3, attributes:attributes + 0x300]))
         collision = native.labels["wRoomCollisions"][1]
         assert memory[collision + tile] == 15 and memory[collision + tile + 0x20] == 0
         for label, value in (("wInventoryA", 0x19), ("wSeedSatchelLevel", 1), ("wNumMysterySeeds", 2),

@@ -44,7 +44,7 @@ public sealed partial class LogicalRoomWalk
             if (slot < 0)
                 break;
             _owlPartSlots.Add(slot);
-            _tiles.Replace(record.Parameter, 0, 15);
+            _tiles.ReplaceLogical(record.Parameter, 0, 15);
             owls.Add(new(record.Parameter, record.Subtype));
         }
         Owls = owls;

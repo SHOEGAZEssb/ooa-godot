@@ -5,6 +5,7 @@ public sealed class RoomTileState(RoomCollision source)
 {
     private readonly byte[] _collision = source.Tiles.ToArray();
     private readonly Dictionary<int, byte> _changes = [];
+    private readonly Dictionary<int, byte> _logicalOverrides = [];
     private readonly List<GrassDebris> _grassDebris = [];
 
     /// <summary>Cut-grass interactions currently owned by this visit.</summary>
@@ -13,7 +14,15 @@ public sealed class RoomTileState(RoomCollision source)
     public int Revision { get; private set; }
     public ReadOnlySpan<byte> Collisions => _collision;
     public IReadOnlyDictionary<int, byte> ChangedTiles => _changes;
-    public byte MetatileOr(int tile, byte initial) => _changes.GetValueOrDefault(tile, initial);
+    public byte MetatileOr(int tile, byte initial)
+        => _logicalOverrides.GetValueOrDefault(tile, _changes.GetValueOrDefault(tile, initial));
+
+    /// <summary>Change collision and gameplay lookup without redrawing the background.</summary>
+    internal void ReplaceLogical(int tile, byte metatile, byte collision)
+    {
+        _collision[tile] = collision;
+        _logicalOverrides[tile] = metatile;
+    }
 
     internal static WalkingPosition CellCenter(int cell)
         => new((ushort)(((cell & 15) * 16 + 8) << 8), (ushort)(((cell >> 4) * 16 + 8) << 8));
@@ -36,6 +45,7 @@ public sealed class RoomTileState(RoomCollision source)
     public void Replace(int tile, byte metatile, byte collision)
     {
         _collision[tile] = collision;
+        _logicalOverrides.Remove(tile);
         _changes[tile] = metatile;
         Revision++;
     }

@@ -13,6 +13,10 @@ story, audio, or save support. See the [parity checklist](docs/parity.md).
 
 ## Verify shared mechanics
 
+For ordinary gameplay captures, start on reachable ground and walk to the
+interaction. Label any seeded equipment or mid-route setup that affects
+what the capture proves.
+
 Use one implementation for behavior common to Ages and Seasons, with
 differences carried by imported data where possible. Before publishing
 a shared mechanic as complete, reproduce a representative interaction
