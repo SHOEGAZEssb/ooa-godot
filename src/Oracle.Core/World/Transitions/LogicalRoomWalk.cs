@@ -59,6 +59,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     private Func<LogicalRoomGround, SwordTerrainCuts?>? _terrainCuts;
     private readonly RoomLootSession _loot = new();
     private RoomTileState _tiles = new(initial.Collision);
+    private readonly CrackedFloor _crackedFloor = new();
     private Func<LogicalRoomGround, FloorBlockAdmission?>? _admitFloorBlocks;
     private FloorBlockSet? _floorBlocks;
     private FloorBlockTrigger? _floorTrigger;
@@ -658,6 +659,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             GroundMotion.ApplySpikes(Position, previousAngle, protectedAtStart || Vitality.Invulnerability > 0, Vitality);
 
         RoomGroundMotion.Sample? surface = null;
+        if (featherAirborne)
+            _crackedFloor.Reset();
         if (!featherAirborne && !Room.SideView && Swimming == FlipperStage.Dry)
         {
             // the ROM applies the belt before refreshing wall probes for ordinary input
@@ -669,7 +672,10 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (!featherAirborne && Pit is { } pit)
         {
             var position = Position;
-            var floor = GroundMotion.SampleFloor(ref position, pit);
+            var motion = GroundMotion;
+            var floor = !ControlsLocked && Vitality.Health > 0
+                ? motion.SampleFloor(ref position, pit, _crackedFloor)
+                : motion.SampleFloor(ref position, pit);
             surface = floor;
             Position = position;
             OnStairs = floor.Surface == LinkTerrain.Stairs;
@@ -914,6 +920,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (changedDungeon)
             CrystalSwitchBits = 0;
         Room = destination;
+        _crackedFloor.Reset();
         ResetIceMotion();
         (GaleSeed, GaleMenu) = (null, null);
         MarkDungeonMapVisit();

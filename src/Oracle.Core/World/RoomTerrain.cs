@@ -26,6 +26,13 @@ public sealed class RoomTerrain
 
     internal byte TypeAt(int tile) => (uint)tile < 192 ? _tiles[tile] : (byte)0;
 
+    internal RoomTerrain Replace(int tile, LinkTerrain surface)
+    {
+        var copy = (byte[])_tiles.Clone();
+        copy[tile] = (byte)surface;
+        return new(copy);
+    }
+
     public static RoomTerrain Read(Stream source, Game game, RoomEntry entry)
     {
         var bytes = new byte[12 + 192];
@@ -55,6 +62,7 @@ internal enum LinkTerrain : byte
     Normal = 0,
     Pit = 1,
     WarpPit = 2,
+    CrackedFloor = 3,
     Vines = 4,
     Grass = 5,
     Stairs = 6,

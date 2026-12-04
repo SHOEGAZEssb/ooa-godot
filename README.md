@@ -1636,3 +1636,25 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0429 --play-room 
 Walk right from the dry tile. The first hit reduces the preview's
 health from 12 to 10 and recoils toward the dry tile. No equipment,
 enemy contact, or change to the original room terrain is needed.
+
+### Ordinary cracked dungeon floors
+
+The shared ground sampler counts updates on the imported cracked tile.
+Leaving early clears the count. At 32 updates, the current room visit
+replaces that tile's art, collision, and surface with a pit, then hands
+Link to the ordinary fall and local recovery code. A collapse doesn't
+change the original room layout. The ROM checks also cover leaving
+and returning before the collapse. Roc's Ring is outside this test.
+
+```sh
+python3 tools/verify_cracked_floor.py ages /path/to/ages.gbc
+python3 tools/verify_cracked_floor.py seasons /path/to/seasons.gbc
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0478
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 0420
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --cracked-floor
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0478 --play-room --spawn-tile=4c
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0420 --play-room --spawn-tile=19
+```
+
+From either dry start, walk right for about a quarter of a second,
+then release the D-pad and wait on the crack. No equipment is needed.

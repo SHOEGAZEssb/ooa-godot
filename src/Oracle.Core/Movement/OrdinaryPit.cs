@@ -34,6 +34,9 @@ public sealed class OrdinaryPit(WalkingPosition entrance)
         return surface;
     }
 
+    internal void BeginPitAtCollapse(int tile)
+        => (_previousTile, TicksOverPit) = (tile, -1);
+
     private void LeavePit()
     {
         TicksOverPit = 0;

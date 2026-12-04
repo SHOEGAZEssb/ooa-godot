@@ -1170,9 +1170,10 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.Enemies?.EnemyCount is > 0 || _walk.Vitality.Health < _walk.Vitality.MaxHealth
                 ? $"Arrow keys / D-pad • Health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}"
                 : "Arrow keys / D-pad • movement preview");
-        if (_walk.Vitality.Health < _walk.Vitality.MaxHealth && !label.Contains("health", StringComparison.OrdinalIgnoreCase))
-            label += $" • Health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}";
         DrawString(ThemeDB.FallbackFont, new Vector2(0, view.Size.Y + 15), label, fontSize: 10);
+        if (_walk.Vitality.Health < _walk.Vitality.MaxHealth && !label.Contains("health", StringComparison.OrdinalIgnoreCase))
+            DrawString(ThemeDB.FallbackFont, new Vector2(0, view.Size.Y + 28),
+                $"Health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}", fontSize: 10);
 
         void DrawMoldorms()
         {

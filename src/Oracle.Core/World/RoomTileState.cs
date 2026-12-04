@@ -6,6 +6,7 @@ public sealed class RoomTileState(RoomCollision source)
     private readonly byte[] _collision = source.Tiles.ToArray();
     private readonly Dictionary<int, byte> _changes = [];
     private readonly Dictionary<int, byte> _logicalOverrides = [];
+    private RoomTerrain? _terrainOverride;
     private readonly List<GrassDebris> _grassDebris = [];
 
     /// <summary>Cut-grass interactions currently owned by this visit.</summary>
@@ -39,6 +40,14 @@ public sealed class RoomTileState(RoomCollision source)
             else
                 _grassDebris[index] = debris with { Age = debris.Age + 1 };
         }
+    }
+
+    internal RoomTerrain? EffectiveTerrain(RoomTerrain? original) => _terrainOverride ?? original;
+
+    internal void ReplaceTerrain(RoomTerrain original, int tile, byte metatile, byte collision, LinkTerrain surface)
+    {
+        Replace(tile, metatile, collision);
+        _terrainOverride = (_terrainOverride ?? original).Replace(tile, surface);
     }
 
     /// <summary>Publish a metatile and its collision together.</summary>

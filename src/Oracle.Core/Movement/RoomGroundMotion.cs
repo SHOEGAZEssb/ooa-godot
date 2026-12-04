@@ -7,9 +7,11 @@ internal readonly struct RoomGroundMotion(GroundWalking walking, byte room, bool
     internal readonly record struct Sample(LinkTerrain Surface, byte Walls);
     internal readonly record struct Step(WalkingPosition Position, byte Walls, ScreenEdge? Request);
 
+    private RoomTerrain? Terrain => tiles.EffectiveTerrain(terrain);
+
     internal (WalkingPosition Position, LinkTerrain Surface) ApplyConveyor(WalkingPosition position, byte previousWalls)
     {
-        var surface = terrain?.At(RoomTerrain.TileUnder(position)) ?? LinkTerrain.Normal;
+        var surface = Terrain?.At(RoomTerrain.TileUnder(position)) ?? LinkTerrain.Normal;
         if (surface is not (>= LinkTerrain.ConveyorUp and <= LinkTerrain.ConveyorLeft))
             return (position, LinkTerrain.Normal);
         var angle = (byte)(((byte)surface - (byte)LinkTerrain.ConveyorUp) << 3);
@@ -18,14 +20,28 @@ internal readonly struct RoomGroundMotion(GroundWalking walking, byte room, bool
 
     internal void ApplySpikes(WalkingPosition position, byte previousAngle, bool protectedAtStart, LinkVitality vitality)
     {
-        if (!protectedAtStart && terrain?.At(RoomTerrain.TileUnder(position)) == LinkTerrain.Spikes)
+        if (!protectedAtStart && Terrain?.At(RoomTerrain.TileUnder(position)) == LinkTerrain.Spikes)
             vitality.ApplySpikeHit((byte)(previousAngle ^ 0x10));
+    }
+
+    internal Sample SampleFloor(ref WalkingPosition position, OrdinaryPit pit, CrackedFloor cracks)
+    {
+        var tile = RoomTerrain.TileUnder(position);
+        if (Terrain is { } current && cracks.Tick(tile, current.At(tile)))
+        {
+            // The original replaces the tile immediately and pulls with its
+            // standing counter at zero, like an already active pit.
+            tiles.ReplaceTerrain(current, tile, 0xf3, 0x10, LinkTerrain.Pit);
+            pit.BeginPitAtCollapse(tile);
+        }
+
+        return SampleFloor(ref position, pit);
     }
 
     // Probe after the native pit pull, not at the original position.
     internal Sample SampleFloor(ref WalkingPosition position, OrdinaryPit pit)
     {
-        var surface = pit.SampleFloor(ref position, terrain);
+        var surface = pit.SampleFloor(ref position, Terrain);
         return new(surface, walking.ScanWalls(position, tiles.Collisions));
     }
 
@@ -37,8 +53,8 @@ internal readonly struct RoomGroundMotion(GroundWalking walking, byte room, bool
         var moved = !canSteer ? new BoundaryFrame(before, 0, null)
             : floor is { } sample
                 ? walking.MoveFromFloor(room, large, outdoors, tiles.Collisions, before, angle, walls,
-                    sample.Surface, terrain, allowPits: true, allowWater: allowWater, velocity: velocity, allowLava: allowLava)
-                : walking.MoveInRoom(room, large, outdoors, tiles.Collisions, before, angle, out walls, terrain, allowWater, velocity);
+                    sample.Surface, Terrain, allowPits: true, allowWater: allowWater, velocity: velocity, allowLava: allowLava)
+                : walking.MoveInRoom(room, large, outdoors, tiles.Collisions, before, angle, out walls, Terrain, allowWater, velocity);
         return new(AdvanceBlocks(blocks, before, moved.Position, input, angle, facing, walls), walls, moved.Request);
     }
 
