@@ -4,12 +4,12 @@ namespace Oracle.Core;
 public sealed class RoomEnemyActors
 {
     private RoomEnemyActors(KeeseFlock? keese = null, StalfosGroup? stalfos = null, GelGroup? gels = null,
-        ulong? gelDropProbability = null, bool hasUnsupportedEnemies = false,
+        ItemDropRules? itemDrops = null, bool hasUnsupportedEnemies = false,
         FixedEnemyVisit? fixedVisit = null)
-        => (Keese, Stalfos, Gels, _gelDropProbability, HasUnsupportedEnemies, _fixedVisit) =
-            (keese, stalfos, gels, gelDropProbability, hasUnsupportedEnemies, fixedVisit);
+        => (Keese, Stalfos, Gels, _itemDrops, HasUnsupportedEnemies, _fixedVisit) =
+            (keese, stalfos, gels, itemDrops, hasUnsupportedEnemies, fixedVisit);
 
-    private readonly ulong? _gelDropProbability;
+    private readonly ItemDropRules? _itemDrops;
     private readonly FixedEnemyVisit? _fixedVisit;
 
     public KeeseFlock? Keese { get; }
@@ -25,8 +25,7 @@ public sealed class RoomEnemyActors
 
     public static RoomEnemyActors Admit(LayoutAddress room, IEnumerable<RoomObjectRecord> objects, ActorMotion motion,
         RoomCollision collision, OracleRandom random, ScreenEdge? incomingDirection = null, byte defeated = 0,
-        Func<byte, bool>? tileAllowed = null, BodyContact? stalfosBody = null, ulong? gelDropProbability = null,
-        ulong? stalfosDropProbability = null, DarknutCapture? darknut = null, bool hasRedDarknut = false,
+        Func<byte, bool>? tileAllowed = null, BodyContact? stalfosBody = null, ItemDropRules? itemDrops = null, DarknutCapture? darknut = null, bool hasRedDarknut = false,
         Func<int, byte>? metatileAt = null)
     {
         var records = objects.ToArray();
@@ -64,16 +63,15 @@ public sealed class RoomEnemyActors
         if (randomGroup is { } rule && incomingDirection is { } edge)
             return rule.Enemy switch
             {
-                0x32 => new(keese: new KeeseFlock(motion, collision, random, edge, rule, defeated)),
+                0x32 => new(keese: new KeeseFlock(motion, collision, random, edge, rule, defeated), itemDrops: itemDrops),
                 0x31 => new(stalfos: new StalfosGroup(motion, collision, random, edge, rule, tileAllowed!, defeated,
                     stalfosBody!.Value)),
-                0x43 => new(gels: new GelGroup(motion, random, edge, rule, tileAllowed!, defeated), gelDropProbability: gelDropProbability),
+                0x43 => new(gels: new GelGroup(motion, random, edge, rule, tileAllowed!, defeated), itemDrops: itemDrops),
                 _ => throw new InvalidOperationException("Unsupported random enemy admitted."),
             };
         if (fixedStalfos.Count != 0)
-            return new(stalfos: StalfosGroup.AdmitFixed(motion, collision, random, fixedStalfos, defeated, stalfosBody,
-                stalfosDropProbability));
-        return new(keese: fixedKeese.Count == 0 ? null : new KeeseFlock(motion, collision, random, fixedKeese, defeated));
+            return new(stalfos: StalfosGroup.AdmitFixed(motion, collision, random, fixedStalfos, defeated, stalfosBody), itemDrops: itemDrops);
+        return new(keese: fixedKeese.Count == 0 ? null : new KeeseFlock(motion, collision, random, fixedKeese, defeated), itemDrops: itemDrops);
     }
 
     public bool TrySword(SwordBlade blade, WalkingPosition position, BodyContact body)
@@ -101,11 +99,11 @@ public sealed class RoomEnemyActors
                 yield return new(0x48, actor.Position, actor.Defeat);
     }
 
-    internal void RememberDefeats(RoomEnemyMemory memory, byte room, ulong? keeseDropProbability = null)
+    internal void RememberDefeats(RoomEnemyMemory memory, byte room)
     {
-        Keese?.RememberDefeats(memory, room, keeseDropProbability);
-        Stalfos?.RememberDefeats(memory, room);
-        Gels?.RememberDefeats(memory, room, _gelDropProbability);
+        Keese?.RememberDefeats(memory, room, _itemDrops);
+        Stalfos?.RememberDefeats(memory, room, _itemDrops);
+        Gels?.RememberDefeats(memory, room, _itemDrops);
         _fixedVisit?.RememberDefeats(memory, room);
     }
 

@@ -38,6 +38,10 @@ public sealed class ItemDropRules
     public byte? RollTerrain(byte selector, OracleRandom random, Func<byte, bool> available, bool subrosia = false)
         => selector is > 0 and < 16 ? Roll(0x80 | selector, random, available, subrosia) : null;
 
+    internal ulong? EnemyProbability(byte enemy)
+        => enemy < 0x80 && _descriptors[enemy] != 0xff
+            ? _probabilities[_descriptors[enemy] >> 5] : null;
+
     private byte? Roll(int ordinal, OracleRandom random, Func<byte, bool> available, bool subrosia)
     {
         var descriptor = _descriptors[ordinal];

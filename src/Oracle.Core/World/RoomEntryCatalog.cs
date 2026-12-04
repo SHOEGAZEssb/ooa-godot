@@ -12,7 +12,6 @@ public sealed class RoomEntryCatalog
     private readonly TilesetFields[] _choices;
     private readonly byte[] _makuFloors;
     private readonly Dictionary<byte, FloorBlockTile> _floorBlockTiles;
-    private readonly Dictionary<byte, ulong> _dropProbabilities;
 
     private readonly Dictionary<ushort, ChestPlacement> _chests;
     private readonly Dictionary<byte, DungeonDoorTile> _keyDoorTiles;
@@ -25,7 +24,7 @@ public sealed class RoomEntryCatalog
 
     public RoomEntryCatalog(Game game, ReadOnlySpan<byte> offsets, IEnumerable<TilesetFields> choices,
         ReadOnlySpan<byte> makuFloors = default,
-        IEnumerable<FloorBlockTile>? floorBlockTiles = null, IReadOnlyDictionary<byte, ulong>? dropProbabilities = null,
+        IEnumerable<FloorBlockTile>? floorBlockTiles = null,
         IReadOnlyDictionary<ushort, ChestPlacement>? chests = null, IEnumerable<DungeonDoorTile>? keyDoorTiles = null, IEnumerable<TileWarpPlacement>? tileWarps = null, IEnumerable<NpcTalkPlacement>? npcTalk = null, IEnumerable<TimedTileRecipe>? tileSequences = null, IEnumerable<VerticalEdgeWarpPlacement>? edgeWarps = null, IEnumerable<ScriptedEncounter>? encounters = null, ScriptedChestRecipe? scriptedChest = null, DoorwayPlacement? firstSwordEntrance = null)
     {
         Game = game;
@@ -34,7 +33,6 @@ public sealed class RoomEntryCatalog
         _choices = choices.ToArray();
         _makuFloors = makuFloors.ToArray();
         _floorBlockTiles = (floorBlockTiles ?? []).ToDictionary(tile => tile.Metatile);
-        _dropProbabilities = dropProbabilities?.ToDictionary() ?? [];
         _chests = chests?.ToDictionary() ?? [];
         var doors = (keyDoorTiles ?? []).ToArray();
         _keyDoorTiles = doors.Where(tile => !tile.OpensOnEntry).ToDictionary(tile => tile.Closed);
@@ -57,9 +55,6 @@ public sealed class RoomEntryCatalog
 
     public ChestPlacement? ChestIn(byte group, byte room)
         => _chests.TryGetValue((ushort)((group << 8) | room), out var chest) ? chest : null;
-
-    public ulong? EnemyDropProbability(byte enemy)
-        => _dropProbabilities.TryGetValue(enemy, out var probability) ? probability : null;
 
     /// <summary>Discover ordinary floor blocks from the layout and native metatile definitions.</summary>
     public IEnumerable<BlockPushRule> FloorBlocksIn(RoomLayout layout)
@@ -260,12 +255,7 @@ public sealed class RoomEntryCatalog
         }
         writer.Write((byte)0); // legacy spawn filter; ORSP provides native collision-indexed surfaces
         writer.Write((byte)0); // legacy enemy shutters; OROB and ORES supply the rules
-        writer.Write(checked((byte)_dropProbabilities.Count));
-        foreach (var (enemy, probability) in _dropProbabilities.OrderBy(entry => entry.Key))
-        {
-            writer.Write(enemy);
-            writer.Write(probability);
-        }
+        writer.Write((byte)0); // legacy drop probability rows; ORIR supplies the full native drop tables
         writer.Write((byte)0); // legacy pressure-reveal rows; OROB and ORSC now supply the puzzle
         writer.Write(checked((ushort)_chests.Count));
         foreach (var (room, chest) in _chests.OrderBy(entry => entry.Key))
@@ -412,16 +402,7 @@ public sealed class RoomEntryCatalog
         }
         SkipLegacyRows(1, "spawn filter");
         SkipLegacyRows(7, "enemy shutter");
-        var probabilityCount = source.ReadByte();
-        if (probabilityCount < 0)
-            throw new InvalidDataException("Missing enemy drop probabilities.");
-        var probabilities = new Dictionary<byte, ulong>(probabilityCount);
-        for (var index = 0; index < probabilityCount; index++)
-        {
-            var values = reader.ReadBytes(9);
-            if (values.Length != 9 || !probabilities.TryAdd(values[0], BinaryPrimitives.ReadUInt64LittleEndian(values.AsSpan(1))))
-                throw new InvalidDataException("Truncated or repeated enemy drop probability.");
-        }
+        SkipLegacyRows(9, "enemy drop probability");
         var legacyRevealCount = reader.ReadByte();
         if (reader.ReadBytes(legacyRevealCount * 11).Length != legacyRevealCount * 11)
             throw new InvalidDataException("Truncated legacy pressure-reveal records.");
@@ -653,7 +634,7 @@ public sealed class RoomEntryCatalog
         if (source.ReadByte() != -1)
             throw new InvalidDataException($"{expectedGame}: trailing bytes in entrance catalog.");
 
-        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, floorBlocks, probabilities, chests, keyDoorTiles, tileWarps, npcTalk, sequences, edgeWarps, encounters, scriptedChest, firstSwordEntrance);
+        return new RoomEntryCatalog(expectedGame, offsets, choices, floors, floorBlocks, chests, keyDoorTiles, tileWarps, npcTalk, sequences, edgeWarps, encounters, scriptedChest, firstSwordEntrance);
 
         void SkipLegacyRows(int width, string category)
         {

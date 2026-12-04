@@ -37,12 +37,9 @@ public sealed class EnemyDefeatPuff(byte roomSlot = 0)
     }
 
     /// <summary>Advance the native drop-selection RNG even when item spawning is not available.</summary>
-    internal void ConsumeDropRoll(OracleRandom random, ulong? probability)
+    internal void ConsumeDropRoll(OracleRandom random, ItemDropRules? rules, byte enemy)
     {
-        if (OwnsDropPart || !FinishedThisUpdate || probability is not { } allowed)
-            return;
-        var index = random.Next().Output & 63;
-        if (((allowed >> index) & 1) != 0)
-            random.Next();
+        if (!OwnsDropPart && FinishedThisUpdate)
+            rules?.RollEnemy(enemy, random, static _ => true);
     }
 }

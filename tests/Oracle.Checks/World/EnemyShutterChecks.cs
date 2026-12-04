@@ -6,11 +6,13 @@ internal static class EnemyShutterChecks
     internal static void Verify(string directory)
     {
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
+        using var itemPack = Open("ages.orir");
+        var itemDrops = ItemDropRules.Read(itemPack, Game.Ages);
         using var entryPack = Open("ages.orad");
         var entries = RoomEntryCatalog.Read(entryPack, Game.Ages);
         var room = entries.PastMakuInterior(0x0b);
-        Require(entries.EnemyDropProbability(0x32) == 0x6cc68f81ccaae3b2ul &&
-            entries.EnemyDropProbability(0x43) == 0xd2b2998824495049ul,
+        Require(itemDrops.EnemyProbability(0x32) == 0x6cc68f81ccaae3b2ul &&
+            itemDrops.EnemyProbability(0x43) == 0xd2b2998824495049ul,
             "The original Keese and Gel drop-roll masks differ.");
         using var rulesPack = Open("ages.ores");
         using var objectPack = Open("ages.orob");

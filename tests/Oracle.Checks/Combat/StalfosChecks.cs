@@ -7,6 +7,8 @@ internal static class StalfosChecks
     internal static void Verify(string directory)
     {
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
+        using var itemPack = Open("ages.orir");
+        var itemDrops = ItemDropRules.Read(itemPack, Game.Ages);
         using var pack = Open("ages.orad");
         var entries = RoomEntryCatalog.Read(pack, Game.Ages);
         using var collisionPack = Open("ages-collision-18.orcl");
@@ -81,7 +83,7 @@ internal static class StalfosChecks
 
         RoomEnemyActors Admit(OracleRandom rng, byte defeated = 0)
             => RoomEnemyActors.Admit(address, records, motion, room, rng, defeated: defeated, stalfosBody: proof.Contact,
-                stalfosDropProbability: entries.EnemyDropProbability(0x31));
+                itemDrops: itemDrops);
     }
 
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();

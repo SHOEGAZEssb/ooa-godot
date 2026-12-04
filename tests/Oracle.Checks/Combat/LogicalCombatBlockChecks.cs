@@ -6,6 +6,8 @@ internal static class LogicalCombatBlockChecks
     {
         const Game game = Game.Ages;
         var address = new LayoutAddress(4, 6);
+        using var itemPack = Open("ages.orir");
+        var itemDrops = ItemDropRules.Read(itemPack, Game.Ages);
         using var entryPack = Open("ages.orad");
         using var layoutPack = Open("ages.orly");
         using var objectPack = Open("ages.orob");
@@ -42,7 +44,7 @@ internal static class LogicalCombatBlockChecks
         walk.EnableDungeonDoors(_ => new([], entries.EntryShuttersIn(layout).ToArray(), shutters, EnemyCountIsPartial: true));
         walk.EnableFloorBlocks(_ => new(blocks, new HashSet<int> { 0x7a }, trigger));
         walk.EnableEnemies((_, edge, defeated) => RoomEnemyActors.Admit(address, records, motion, collision, new OracleRandom(0xc27e),
-            edge, defeated, stalfosBody: body, stalfosDropProbability: entries.EnemyDropProbability(0x31)), body);
+            edge, defeated, stalfosBody: body, itemDrops: itemDrops), body);
         for (var tick = 0; tick < 30; tick++)
             walk.Tick(DPad.Up);
         Require(walk.RoomEnemyCount == 3 && walk.MovingBlock is null && Tile(0x7a) == 0x1d && walk.Collisions[0x8e] == 15,

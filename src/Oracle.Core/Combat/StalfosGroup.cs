@@ -6,7 +6,6 @@ public sealed class StalfosGroup
     private readonly OracleRandom _random;
     private readonly RoomCollision _collision;
     private readonly BodyContact? _body;
-    private readonly ulong? _dropProbability;
     private readonly bool _fixedSlots;
 
     internal StalfosGroup(ActorMotion motion, RoomCollision collision, OracleRandom random, ScreenEdge direction,
@@ -19,9 +18,9 @@ public sealed class StalfosGroup
     }
 
     private StalfosGroup(ActorMotion motion, RoomCollision collision, OracleRandom random,
-        IReadOnlyList<PositionedEnemyPlacement> placements, byte defeated, BodyContact? body, ulong? dropProbability)
+        IReadOnlyList<PositionedEnemyPlacement> placements, byte defeated, BodyContact? body)
     {
-        (_collision, _random, _body, _dropProbability, _fixedSlots) = (collision, random, body, dropProbability, true);
+        (_collision, _random, _body, _fixedSlots) = (collision, random, body, true);
         // Keep native slot numbers even when a prior actor is defeated or handled elsewhere.
         Actors = placements.Select((placement, index) => (Placement: placement, Slot: index + 1))
             .Where(actor => actor.Placement is { Enemy: 0x31, Subtype: 0, Flags: 0 } &&
@@ -30,8 +29,8 @@ public sealed class StalfosGroup
     }
 
     internal static StalfosGroup AdmitFixed(ActorMotion motion, RoomCollision collision, OracleRandom random,
-        IReadOnlyList<PositionedEnemyPlacement> placements, byte defeated, BodyContact? body, ulong? dropProbability = null)
-        => new(motion, collision, random, placements, defeated, body, dropProbability);
+        IReadOnlyList<PositionedEnemyPlacement> placements, byte defeated, BodyContact? body)
+        => new(motion, collision, random, placements, defeated, body);
 
     public IReadOnlyList<Stalfos> Actors { get; }
     public int EnemyCount => Actors.Count(enemy => enemy.Defeat.CountsAsEnemy);
@@ -49,12 +48,12 @@ public sealed class StalfosGroup
     internal bool TryContact(LinkVitality link, WalkingPosition position)
         => _body is { } body && Actors.Any(actor => actor.TryContact(body, link, position));
 
-    internal void RememberDefeats(RoomEnemyMemory memory, byte room)
+    internal void RememberDefeats(RoomEnemyMemory memory, byte room, ItemDropRules? loot)
     {
         foreach (var actor in Actors)
         {
             actor.Defeat.Remember(memory, room);
-            actor.Defeat.ConsumeDropRoll(_random, _dropProbability);
+            actor.Defeat.ConsumeDropRoll(_random, loot, 0x31);
         }
     }
 

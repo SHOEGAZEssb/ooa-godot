@@ -138,7 +138,7 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     internal void EnableImportedActors(RoomObjectCatalog objects, ActorMotion motion, byte[][] poses, BodyContact body, byte mode,
         DungeonScriptCatalog scripts, EnemySpawnSurfaces? surfaces, StalfosArtwork? stalfos, byte initialDefeatFixture = 0,
-        GelArtwork? gels = null, ulong? gelDropProbability = null, ulong? stalfosDropProbability = null,
+        GelArtwork? gels = null, ItemDropRules? itemDrops = null,
         DarknutCapture? darknut = null, byte[][]? redDarknut = null)
     {
         _keesePoses = poses.Select(pixels =>
@@ -183,7 +183,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             var enemies = RoomEnemyActors.Admit(room.Address, objects.Select(room.Address.Group, room.Address.Index, mode),
                 motion, room.Collision, _roomRandom, incoming, defeated,
                 surfaces is null ? null : tile => surfaces.CanSpawn(visual.CollisionIndex,
-                    visual.Layout, room.Collision, tile), stalfos?.Contact, gelDropProbability, stalfosDropProbability, darknut, hasRedDarknut: redDarknut is not null,
+                    visual.Layout, room.Collision, tile), stalfos?.Contact, itemDrops, darknut, hasRedDarknut: redDarknut is not null,
                 metatileAt: tile => _walk.ChangedTiles.TryGetValue(tile, out var changed) ? changed : visual.Layout.TileAt(tile & 15, tile >> 4));
             if (enemies.TileDropProducers.Count > 0)
                 GD.Print($"LOGICAL_ROOM_DROP_PRODUCERS {_game} {room.Address} count={enemies.TileDropProducers.Count}");

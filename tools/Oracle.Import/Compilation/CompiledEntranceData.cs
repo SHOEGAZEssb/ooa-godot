@@ -274,24 +274,12 @@ internal static class CompiledEntranceData
                     ? DPad.Up | DPad.Right | DPad.Down | DPad.Left : BlockPushRule.Button((ScreenEdge)(interaction[1] >> 4));
                 floorBlocks[index] = new FloorBlockTile(expected, allowed, replacement[1], replacement[2]);
             }
-            // The death part rolls 0..63 against this ROM bitfield, then rolls a set entry on success.
-            const int dropBank = 0x3e * 0x4000;
-            var probabilities = new Dictionary<byte, ulong>();
-            foreach (var kind in new byte[] { 0x31, 0x32, 0x43, spawnEnemy[5] }.Distinct())
-            {
-                var descriptor = rom[dropBank + 0x4a46 + kind];
-                if (descriptor == 0xff)
-                    continue;
-                var entryOffset = dropBank + 0x47fe + 2 * (descriptor >> 5);
-                var pointer = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(entryOffset, 2));
-                probabilities.Add(kind, BinaryPrimitives.ReadUInt64LittleEndian(rom.AsSpan(dropBank + pointer, 8)));
-            }
             var keyDoorTiles = ReadAgesDoorTiles(rom);
             return new RoomEntryCatalog(game, [],
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, floorBlocks, probabilities, chests, keyDoorTiles, positionWarps, [savedSprout, presentAdvice], [gateSequence], [southExit, northReturn], [rescueEncounter]);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, floorBlocks, chests, keyDoorTiles, positionWarps, [savedSprout, presentAdvice], [gateSequence], [southExit, northReturn], [rescueEncounter]);
         }
 
         // Ordinary admissions come from the bulk catalog; story-only overrides stay separate.

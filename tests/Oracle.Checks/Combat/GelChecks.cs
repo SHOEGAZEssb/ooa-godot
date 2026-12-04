@@ -7,6 +7,8 @@ internal static class GelChecks
     internal static void Verify(string directory)
     {
         Stream Open(string name) => File.OpenRead(Path.Combine(directory, name));
+        using var itemPack = Open("ages.orir");
+        var itemDrops = ItemDropRules.Read(itemPack, Game.Ages);
         using var entries = Open("ages.orad");
         var catalog = RoomEntryCatalog.Read(entries, Game.Ages);
         var entry = catalog.PastMakuInterior(0x0b);
@@ -90,7 +92,7 @@ internal static class GelChecks
                 objects.Select(admitted.Address.Group, admitted.Address.Index), motion, admitted.Collision, rng, incoming,
                 defeated, tile => surfaces.CanSpawn((byte)((entry.Tileset.DungeonAndCollision >> 4) & 7),
                     layout.TileAt(tile & 15, tile >> 4), room.Tiles[tile]),
-                gelDropProbability: catalog.EnemyDropProbability(0x43)), default, ScreenEdge.Right);
+                itemDrops: itemDrops), default, ScreenEdge.Right);
             return walk;
         }
     }

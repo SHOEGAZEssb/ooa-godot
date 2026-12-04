@@ -10,7 +10,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     BodyContact? flyingContact = null, LinkSwordArtwork? sword = null,
     IReadOnlyDictionary<byte, (RoomTerrain Terrain, BlockPushRule[] Rules)>? floorBlocks = null,
     Func<byte, int, bool>? canSpawnOnTile = null,
-    IReadOnlyDictionary<byte, ShutterPlacement[]>? enemyShutters = null, Func<byte, ulong?>? dropProbability = null,
+    IReadOnlyDictionary<byte, ShutterPlacement[]>? enemyShutters = null, ItemDropRules? itemDrops = null,
     Func<byte, RoomTileState, RoomRewardScripts?>? triggerRewards = null,
     Func<byte, byte, ChestPlacement?>? chests = null, byte dungeonIndex = 0,
     IReadOnlyDictionary<byte, SmallKeyDoorPlacement[]>? keyDoors = null,
@@ -417,7 +417,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                         ordinary.TrySword(sword.BladeAt(Position, Facing, Sword.Phase), Position, flyingContact ?? default);
                     ordinary.TryContact(flyingContact ?? default, Vitality, Position);
                 }
-                ordinary.RememberDefeats(_rememberedEnemies, Room, dropProbability?.Invoke(0x32));
+                ordinary.RememberDefeats(_rememberedEnemies, Room);
             }
             if (RoomTreasure is { } treasure && blockGround?.Pit.ControlsLocked != true && Vitality.Knockback == 0)
             {
@@ -605,7 +605,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         }
         _projectiles.CheckContacts(blade, Position, Vitality, motion);
         foreach (var actor in Archers)
-            actor.Defeat.ConsumeDropRoll(_enemyRandom, dropProbability?.Invoke(actor.Placement.Enemy));
+            actor.Defeat.ConsumeDropRoll(_enemyRandom, itemDrops, actor.Placement.Enemy);
     }
 
     public void SetPreviewPosition(WalkingPosition position, byte facing)
@@ -832,7 +832,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             enemyObjects?.Invoke(Room) is { } objects
             ? RoomEnemyActors.Admit(new(4, Room), objects, actorMotion, collision, _enemyRandom, _scrollDirection, defeated,
                 canSpawnOnTile is null ? null : tile => canSpawnOnTile(Room, tile),
-                stalfosContact, dropProbability?.Invoke(0x43), dropProbability?.Invoke(0x31))
+                stalfosContact, itemDrops)
             : null;
     }
 

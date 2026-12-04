@@ -649,11 +649,13 @@ public partial class LayoutView : Node2D
                 }
                 using var sprite = OpenPack(gameName, "orlw");
                 using var titleBytes = OpenPack(pastRoad ? "ages-maku-past-title" : "ages-maku-title", "ordg");
+                using var drops = OpenPack(gameName, "orir");
+                var itemDrops = ItemDropRules.Read(drops, _game);
                 var walk = new MakuWalk(movement, treeCollision,
                     LoadCollision(lynna), LoadTerrain(lynna), road, past: pastRoad, floor: catalog.MakuRoadFloor(pastRoad),
                     enemyObjects: pastObjects is null ? null : index => pastObjects.Select(4, index), actorMotion: actorMotion, flyingContact: keese?.Contact, sword: sword,
                     floorBlocks: floorBlocks, canSpawnOnTile: spawnAllowed,
-                    enemyShutters: enemyShutters, dropProbability: catalog.EnemyDropProbability, triggerRewards: triggerRewards,
+                    enemyShutters: enemyShutters, itemDrops: itemDrops, triggerRewards: triggerRewards,
                     chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0, keyDoors: keyDoors, entryShutters: entryShutters, blockStairs: blockStairs, sidePassage: sidePassage, stalfosContact: stalfos?.Contact, blockGates: room => roomLayouts.TryGetValue(room, out var layout)
                         ? pastObjects?.InitialFloorBlockTrigger(new(4, room), layout) : null, groundTreasures: heartText is null ? null : (group, room) => pastObjects?.FixedHeartPiece(new(group, room)),
                     dungeonTerrain: dungeonTerrain, treeTerrain: treeTerrain, tileWarps: catalog.TileWarpsIn, roomNpcs: roomNpc is null ? null : catalog.NpcTalkIn, tileSequences: catalog.TileSequenceIn, edgeWarps: catalog.EdgeWarpsIn,
@@ -855,6 +857,8 @@ public partial class LayoutView : Node2D
                             play.EnableTileDoorways(WarpSurfaces.Read(warpTiles, _game));
                         if (actors)
                         {
+                            using var dropRules = OpenPack(gameName, "orir");
+                            var itemDrops = ItemDropRules.Read(dropRules, _game);
                             if (entries is null || roomObjects is null)
                                 throw new InvalidDataException("Room actors require the native room and object packs.");
                             using var motion = OpenPack(gameName, "orfl");
@@ -884,7 +888,8 @@ public partial class LayoutView : Node2D
                                 dungeonScripts!, surfaces is null ? null : EnemySpawnSurfaces.Read(surfaces, _game),
                                 stalfosArtwork,
                                 Option(args, "--fixture-defeated=") is { } mask ? Convert.ToByte(mask, 16) : (byte)0,
-                                gelArt is null ? null : GelArtwork.Read(gelArt), entries.EnemyDropProbability(0x43), entries.EnemyDropProbability(0x31), darknut, redDarknut);
+                                gelArt is null ? null : GelArtwork.Read(gelArt), itemDrops, darknut, redDarknut);
+                            play.EnableItemDropRules(itemDrops);
                             using var rupeeCatalog = _game == Game.Ages ? TryOpenPack(gameName, "orur") : null;
                             if (rupeeCatalog is not null)
                                 play.EnableImportedSideRewards(roomObjects, dungeonScripts!, RupeeTreasureCatalog.Read(rupeeCatalog), mode, text =>
@@ -930,9 +935,6 @@ public partial class LayoutView : Node2D
                             using var breakable = TryOpenPack(gameName, "orbk");
                             if (breakable is not null)
                                 play.EnableSwordTerrain(BreakableTiles.Read(breakable, _game));
-                            using var dropRules = TryOpenPack(gameName, "orir");
-                            if (dropRules is not null)
-                                play.EnableItemDropRules(ItemDropRules.Read(dropRules, _game));
                             var debrisSeason = _game == Game.Ages ? Season.Spring : ParseSeason(Option(args, "--season="));
                             var greenDebrisName = _game == Game.Ages ? "ages-cut-grass" : "seasons-cut-grass-spring";
                             using var greenDebris = TryOpenPack(greenDebrisName, "ordb");

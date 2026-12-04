@@ -44,12 +44,12 @@ public sealed class GelGroup
         return attached;
     }
 
-    internal void RememberDefeats(RoomEnemyMemory memory, byte room, ulong? dropProbability)
+    internal void RememberDefeats(RoomEnemyMemory memory, byte room, ItemDropRules? loot)
     {
         foreach (var actor in _actors)
         {
             actor.Defeat.Remember(memory, room);
-            actor.Defeat.ConsumeDropRoll(_random, dropProbability);
+            actor.Defeat.ConsumeDropRoll(_random, loot, 0x43);
         }
     }
 }
