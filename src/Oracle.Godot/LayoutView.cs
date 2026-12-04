@@ -1464,16 +1464,16 @@ public partial class LayoutView : Node2D
                                     foreach (var line in lines)
                                         if (ReadStoryText(line) is { } reward)
                                             rewards[line] = reward;
-                                using var heartTiming = TryOpenPack($"{gameName}-gasha-heart", "orhc");
+                                using var gashaHeartTiming = TryOpenPack($"{gameName}-gasha-heart", "orhc");
                                 var heartTexts = new List<NativeTextbox>();
-                                for (var ordinal = 1; ordinal <= 4 && heartTiming is not null; ordinal++)
+                                for (var ordinal = 1; ordinal <= 4 && gashaHeartTiming is not null; ordinal++)
                                 {
                                     using var heartText = TryOpenPack($"{gameName}-gasha-heart-{ordinal}", "ordg");
                                     if (heartText is not null)
                                         heartTexts.Add(NativeTextbox.Read(heartText, 3));
                                 }
                                 play.EnableImportedGashaHarvest(GashaHarvestRules.Read(harvestRules, _game), ActorMotion.Read(motion, _game),
-                                    artwork, pickedNut, rewards, heartTexts, heartTiming is null ? null : HeartPieceAwardTiming.Read(heartTiming, _game));
+                                    artwork, pickedNut, rewards, heartTexts, gashaHeartTiming is null ? null : HeartPieceAwardTiming.Read(gashaHeartTiming, _game));
                             }
                             if (fixtureGashaGrowth is not null)
                                 play.SeedGashaGrowthFixture(plot, kills);
