@@ -20,11 +20,25 @@ public sealed class NativeTextbox
     private enum InputGate : byte { Timed, NextPage, Close }
     private readonly record struct DialogueFrame(ushort Image, InputGate Gate, ushort Arrow);
 
-    private NativeTextbox(byte[][] art, DialogueFrame[] timeline, byte top, byte[][]? sounds, Action<byte>? playSound)
-        => (_art, _timeline, Top, _sounds, _playSound) = (art, timeline, top, sounds, playSound);
+    private NativeTextbox(byte[][] art, DialogueFrame[] timeline, byte top, bool followsPlayer, byte[][]? sounds,
+        Action<byte>? playSound)
+        => (_art, _timeline, Top, FollowsPlayer, _sounds, _playSound) =
+            (art, timeline, top, followsPlayer, sounds, playSound);
 
     public int Left => 8;
     public int Top { get; }
+    public bool FollowsPlayer { get; }
+
+    /// <summary>Place an ordinary world textbox opposite the player's on-screen position.</summary>
+    public (int Left, int Top) WorldPosition(WalkingPosition player, RoomCamera camera)
+    {
+        if (!FollowsPlayer)
+            return (Left, Top);
+        var fieldY = unchecked((byte)((player.Y >> 8) - camera.Y));
+        return (Left + GridOffset(camera.X), (fieldY < 0x48 ? 80 : 8) + GridOffset(camera.Y));
+
+        static int GridOffset(int coordinate) => ((coordinate + 4) & ~7) - coordinate;
+    }
     public bool IsOpen => _tick >= 0;
     public int PublicationIndex => _tick;
     public bool AwaitsInput => IsOpen && _timeline[_tick].Gate != InputGate.Timed;
@@ -87,8 +101,10 @@ public sealed class NativeTextbox
             if (format is not (2 or 3) || header.ReadByte() != 8)
                 throw new InvalidDataException("Not a native Oracle textbox capture.");
 
-            var top = header.ReadByte();
-            if (top + Height > RoomBackground.Height || header.ReadByte() != Width ||
+            var placement = header.ReadByte();
+            var followsPlayer = (placement & 0x80) != 0;
+            var top = (byte)(placement & 0x7f);
+            if (followsPlayer && top is not (8 or 80) || top + Height > RoomBackground.Height || header.ReadByte() != Width ||
                 header.ReadByte() != Height || header.ReadByte() != expectedIndex)
                 throw new InvalidDataException("Incorrect native Oracle textbox identity or dimensions.");
 
@@ -166,7 +182,7 @@ public sealed class NativeTextbox
                 if (expanded.ReadByte() != -1)
                     throw new InvalidDataException("Unexpected bytes after textbox audio.");
             }
-            return new NativeTextbox(frames, timeline, top, sounds, playSound);
+            return new NativeTextbox(frames, timeline, top, followsPlayer, sounds, playSound);
         }
         catch (EndOfStreamException error)
         {

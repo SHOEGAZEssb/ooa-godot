@@ -11,6 +11,14 @@ import native_sound_queue as sound
 
 LEFT, WIDTH, HEIGHT = 8, 144, 40
 
+
+def mark_player_placed(data):
+    """Keep the original image with the player's world-derived placement rule."""
+    if data[:4] != b"ORDG" or data[4] not in (2, 3) or data[6] not in (8, 80):
+        raise ValueError("An ordinary world textbox must use the upper or lower field position.")
+    return data[:6] + bytes((data[6] | 0x80,)) + data[7:]
+
+
 def capture_textbox(native, text, observe=None, *, field_height=128):
     return _capture(native, text, observe, field_height=field_height)
 

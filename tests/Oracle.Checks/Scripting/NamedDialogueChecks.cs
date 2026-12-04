@@ -22,6 +22,8 @@ internal static class NamedDialogueChecks
             using var template = File.OpenRead(Path.Combine(directory, $"{name}-text-{line:x4}-name-{player.Length}.ordg"));
             var font = DialogueFont.Read(fontBytes, game);
             var textbox = NativeTextbox.Read(template, (byte)line, font, player);
+            if (textbox.FollowsPlayer != (game == Game.Seasons && line is 0x0c04 or 0x0c06))
+                throw new InvalidDataException($"Named {game} text {line:x4} uses the wrong placement rule.");
             using var trace = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             textbox.Open();
             var ticks = 0;

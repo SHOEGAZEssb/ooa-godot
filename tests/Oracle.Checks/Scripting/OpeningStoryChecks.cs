@@ -9,9 +9,33 @@ internal static class OpeningStoryChecks
         VerifyRosaRoom();
         VerifyPushBody();
         VerifyCast();
+        VerifyDialoguePlacement();
         VerifyLightning();
 
         VerifyPanoramaAudio();
+
+        void VerifyDialoguePlacement()
+        {
+            foreach (var (asset, text, playerX) in new[]
+            {
+                ("ages-npc-0039-2510-4868", (byte)0x10, (ushort)0x5b00),
+                ("seasons-npc-0098-0c02-4974", (byte)0x02, (ushort)0x6700),
+            })
+            {
+                for (var speed = 0; speed < 5; speed++)
+                {
+                    var suffix = speed == 2 ? "" : $"-speed-{speed}";
+                    using var file = Open(asset + suffix + ".ordg");
+                    var box = NativeTextbox.Read(file, text);
+                    Check(box.FollowsPlayer && box.WorldPosition(new(playerX, 0x4700), default) == (8, 80) &&
+                          box.WorldPosition(new(playerX, 0x4800), default) == (8, 8),
+                        $"{asset} uses the native one-pixel upper/lower threshold at message speed {speed}");
+                    Check(box.WorldPosition(new(playerX, 0x4b00), new(3, 4)) == (5, 84) &&
+                          box.WorldPosition(new(playerX, 0x4c00), new(3, 4)) == (5, 12),
+                        $"{asset} thresholds in camera space and snaps to the background grid");
+                }
+            }
+        }
 
         void VerifyPanoramaAudio()
         {

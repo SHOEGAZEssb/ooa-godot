@@ -6,7 +6,7 @@ import zlib
 
 import numpy as np
 
-from capture_treasure_presentation import capture_textbox, capture_textbox_audio
+from capture_treasure_presentation import capture_textbox, capture_textbox_audio, mark_player_placed
 from native_sound_queue import pack_text_audio
 from native_lookup import NativeLookup, PINS
 
@@ -153,5 +153,8 @@ if __name__ == "__main__":
             for speed in (range(5) if args.speed is None else (args.speed,)):
                 suffix = "" if speed == 2 else f"-speed-{speed}"
                 path = args.assets / f"{args.game}-text-{line:04x}-name-{length}{suffix}.ordg"
-                store(path, template(args.game, args.rom, line, y, length, alphabet, speed=speed))
+                data = template(args.game, args.rom, line, y, length, alphabet, speed=speed)
+                if args.game == "seasons" and line in (0x0c04, 0x0c06):
+                    data = mark_player_placed(data)
+                store(path, data)
                 print(f"{path.name}: native name positions and modal timing", flush=True)

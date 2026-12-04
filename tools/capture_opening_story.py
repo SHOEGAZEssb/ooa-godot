@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 import struct
 
-from capture_treasure_presentation import capture_textbox
+from capture_treasure_presentation import capture_textbox, mark_player_placed
 from capture_room_load_patch import overworld_load, native_room_background, native_room_palette_indices, read_collision, pack_difference, isolated_actor_sprite
 from native_lookup import NativeLookup, PINS
 
@@ -30,12 +30,15 @@ def capture_dialogue(native, text, player_y, speed=2):
     return capture_textbox(native, text)
 
 
-def store_dialogue(game, rom, assets, key, text, player_y):
+def store_dialogue(game, rom, assets, key, text, player_y, *, follows_player=False):
     """Keep the original publication clock for each saved message speed."""
     for speed in range(5):
         suffix = "" if speed == 2 else f"-speed-{speed}"
         with NativeLookup(game, rom, PINS[game]) as speech:
-            store(assets, key + suffix + ".ordg", capture_dialogue(speech, text, player_y, speed))
+            data = capture_dialogue(speech, text, player_y, speed)
+            if follows_player:
+                data = mark_player_placed(data)
+            store(assets, key + suffix + ".ordg", data)
 
 
 def capture_edges(native, rom, assets):
@@ -159,10 +162,10 @@ def capture_cast(native, rom, assets, room, hidden_flag):
         payload = b"ORNA\x01" + bytes((x, y, ry, rx, loops[i], len(frames), len(poses))) + frames + b"".join(poses) + grid
         store(assets, key + ".orna", payload)
         if 0xc00 <= text <= 0xc03:
-            store_dialogue("seasons", rom, assets, key, text, y + 12)
-    store_dialogue("seasons", rom, assets, "seasons-text-0c05", 0x0c05, 104)
+            store_dialogue("seasons", rom, assets, key, text, y + 12, follows_player=True)
+    store_dialogue("seasons", rom, assets, "seasons-text-0c05", 0x0c05, 104, follows_player=True)
     line = after_all[2]
-    store_dialogue("seasons", rom, assets, f"seasons-text-{line:04x}", line, 42)
+    store_dialogue("seasons", rom, assets, f"seasons-text-{line:04x}", line, 42, follows_player=True)
     with NativeLookup("seasons", rom, PINS["seasons"]) as aftermath:
         records.extend(capture_post_intro_impa(aftermath, rom, assets))
     store(assets, "seasons.orns", b"ORNS\x08\x02\x02" + records)
@@ -187,7 +190,7 @@ def capture_post_intro_impa(native, rom, assets):
         raise ValueError(f"Original landed Impa has unexpected geometry {(x, y, rx, ry)}.")
     text = 0x2503
     key = f"seasons-npc-00{room:02x}-{text:04x}-{y:02x}{x:02x}"
-    store_dialogue("seasons", rom, assets, key, text, y + 12)
+    store_dialogue("seasons", rom, assets, key, text, y + 12, follows_player=True)
     image = isolated_actor_sprite(native, slot, x, y)
     grid = bytes(int(abs(dx) < rx and abs(dy) < ry)
                  for _ in range(4) for dy in range(-9, 10) for dx in range(-9, 10))
@@ -377,7 +380,7 @@ def capture_meadow_cast(native, rom, assets):
         geometry = (x, y, ry, rx)
         store(assets, key + ".orna", actor_artwork(native, slot, geometry))
         if text:
-            store_dialogue("ages", rom, assets, key, text, player_y)
+            store_dialogue("ages", rom, assets, key, text, player_y, follows_player=True)
         if kind == 0x5d:
             # A fresh-file native trace starts motion 25 updates after A.
             # applyspeed first consumes its setup update: 31 half-pixel steps,
@@ -386,7 +389,7 @@ def capture_meadow_cast(native, rom, assets):
             native.run("interactionSetAnimation", object_page=slot >> 8, argument=bear[2])
             store(assets, key + "-cue-walk.orna", actor_artwork(native, slot, geometry))
             for line, py in ((0x5703, 56), (0x5706, 56)):
-                store_dialogue("ages", rom, assets, f"ages-text-{line:04x}", line, py)
+                store_dialogue("ages", rom, assets, f"ages-text-{line:04x}", line, py, follows_player=line == 0x5703)
     print("ages: native meadow cast with five conversation cues and the bear's pre-text move")
     return bytes(records)
 
