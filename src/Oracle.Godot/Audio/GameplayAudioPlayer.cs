@@ -9,6 +9,7 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
     private static readonly StringName MusicBus = "GameplayMusic";
     private static readonly StringName EffectsBus = "GameplayEffects";
     private readonly Dictionary<byte, AudioStreamWav?> _clips = [];
+    private readonly Dictionary<byte, long> _activeEffectVoices = [];
     private readonly AudioStreamPlayer _music = new() { Bus = MusicBus };
     private readonly AudioStreamPlayer _effects = new() { Bus = EffectsBus, Stream = new AudioStreamPolyphonic { Polyphony = 8 } };
     private readonly List<(int Bus, AudioEffectCapture Capture, string Name)> _verification = [];
@@ -53,11 +54,20 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
         if (command >= 0xf0 || _effects.GetStreamPlayback() is not AudioStreamPlaybackPolyphonic voices ||
             Find(command) is not { } clip)
             return;
+        // The native driver retriggers a cue on the same channels. Do not mix
+        // a second copy of its recorded tail on top of it (especially text).
+        var replaced = _activeEffectVoices.TryGetValue(command, out var previous) && voices.IsStreamPlaying(previous);
+        if (replaced)
+            voices.StopStream(previous);
         var id = voices.PlayStream(clip);
+        if (id >= 0)
+            _activeEffectVoices[command] = id;
+        else
+            _activeEffectVoices.Remove(command);
         if (verify)
         {
             var origin = textbox ? "TEXTBOX_SOUND" : "SOUND";
-            GD.Print($"ORACLE_GAMEPLAY_{origin} {game} command=${command:x2} voice={id}");
+            GD.Print($"ORACLE_GAMEPLAY_{origin} {game} command=${command:x2} voice={id} retrigger={replaced}");
         }
     }
 
