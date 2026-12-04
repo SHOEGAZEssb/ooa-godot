@@ -69,6 +69,8 @@ public sealed partial class LogicalRoomWalk
                         _pushControlLock = value != 0;
                     else if (effect == RoomSceneEffect.FacePlayer)
                         Facing = value;
+                    else if (effect == RoomSceneEffect.PlaySound)
+                        Audio.Submit((byte)value);
                     else
                         throw new InvalidDataException("Unsupported push scene effect.");
                 });
@@ -194,6 +196,8 @@ public sealed partial class LogicalRoomWalk
                 var tile = ((body.Position.Y >> 12) << 4) | (body.Position.X >> 12);
                 _tiles.Replace(tile, 0, 15);
                 _progress.Merge(_pushRoom, body.Direction == ScreenEdge.Left ? episode.LeftFlag : episode.RightFlag);
+                Audio.Submit(episode.SettleControl);
+                Audio.Submit(episode.SettleSound);
                 return true;
             default:
                 throw new InvalidDataException("Unknown push scene motion.");
@@ -202,11 +206,12 @@ public sealed partial class LogicalRoomWalk
 
     private WalkingPosition TickPushBody(WalkingPosition candidate, DPad buttons, ItemButtons items)
     {
-        if (_pushBody is not { } body)
+        if (_pushBody is not { } body || _pushEpisode is not { } episode)
             return candidate;
         var safe = body.Separate(candidate);
-        body.TryPress(safe, buttons, Facing, items != ItemButtons.None,
-            allowed: _pushScript is not null && !_pushControlLock && !_pushEpisodeFinished);
+        if (body.TryPress(safe, buttons, Facing, items != ItemButtons.None,
+                allowed: _pushScript is not null && !_pushControlLock && !_pushEpisodeFinished))
+            Audio.Submit(episode.SlideSound);
         return safe;
     }
 }

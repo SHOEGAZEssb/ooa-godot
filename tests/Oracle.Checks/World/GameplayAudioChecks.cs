@@ -30,6 +30,11 @@ internal static class GameplayAudioChecks
             soundtrack.Submit(0x4d);
             soundtrack.Submit(0x6c);
             Check(soundtrack.Effects.SequenceEqual(new byte[] { 0x4d, 0x6c }), "native command order and one hit per clip");
+            soundtrack.Submit(RoomAudio.StopEffectsCommand);
+            soundtrack.Submit(0x4d);
+            Check(soundtrack.Effects.SequenceEqual(new byte[] { 0x4d, 0x6c, RoomAudio.StopEffectsCommand, 0x4d })
+                && soundtrack.Music == 0x36 && soundtrack.MusicRevision == 2,
+                "stop-effects preserves music and the order of the next sound command");
             soundtrack.Submit(3);
             soundtrack.BeginUpdate();
             soundtrack.EnterRoom(cave);
@@ -123,6 +128,17 @@ internal static class GameplayAudioChecks
             overlapping.Start(page, 0, 101);
             Check(confirmation.Where(voice => overlapping.CanStart(voice, 1, out _)).Select(voice => voice.Channel)
                 .SequenceEqual(new byte[] { 3 }), "page blip suppresses only the confirmation's first square");
+
+            var scrape = VerifyEffectMix(0xb2, [new(2, 1, 141), new(7, 1, 195)]);
+            var solved = VerifyEffectMix(0x5b, [new(2, 12, 79), new(3, 12, 101)]);
+            var stop = new EffectVoices();
+            foreach (var voice in scrape)
+                stop.Start(voice, 0, voice.Channel);
+            var streams = new List<long>();
+            stop.Reset(streams.Add);
+            Check(streams.SequenceEqual(new long[] { 2, 7 }) && !stop.IsHeld(2, 64) && !stop.IsHeld(7, 64)
+                && solved.All(voice => stop.CanStart(voice, 64, out var previous) && previous == -1),
+                "native stop-effects frees the playing channels before the next cue takes over");
 
             VerifyMusicVoices(8);
             if (game == Game.Ages)

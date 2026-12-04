@@ -3,6 +3,9 @@ namespace Oracle.Core;
 /// <summary>One audio command path for room music, gameplay actions, and native scene scripts.</summary>
 public sealed class RoomAudio
 {
+    /// <summary>Release all effect voices without stopping the music.</summary>
+    public const byte StopEffectsCommand = 0xf1;
+
     private RoomMusicCatalog? _catalog;
     private LayoutAddress? _room;
     private OpeningMusic? _opening;
@@ -58,7 +61,9 @@ public sealed class RoomAudio
             return;
         if (command < NativeSoundClip.FirstEffect)
             SetMusic(command);
-        else if (command < 0xf0 && !_effects.Contains(command))
+        else if (command == StopEffectsCommand)
+            _effects.Add(command);
+        else if (command < 0xf0 && _effects.LastIndexOf(command) <= _effects.LastIndexOf(StopEffectsCommand))
             _effects.Add(command);
     }
 

@@ -107,7 +107,14 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
 
     private void PlayEffect(byte command, bool textbox)
     {
-        if (command >= 0xf0 || _effects.GetStreamPlayback() is not AudioStreamPlaybackPolyphonic voices)
+        if (_effects.GetStreamPlayback() is not AudioStreamPlaybackPolyphonic voices)
+            return;
+        if (command == RoomAudio.StopEffectsCommand)
+        {
+            StopEffects(voices);
+            return;
+        }
+        if (command >= 0xf0)
             return;
         if (FindEffectMix(command) is { } tracks)
         {
@@ -116,6 +123,23 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
         }
         else if (Find(command) is { } clip)
             PlayVoice(command, textbox, voices, clip);
+    }
+
+    private void StopEffects(AudioStreamPlaybackPolyphonic voices)
+    {
+        _nativeVoices.Reset(Stop);
+        foreach (var stream in _activeEffectVoices.Values)
+            Stop(stream);
+        _activeEffectVoices.Clear();
+        SetVoiceInterrupted(Array.IndexOf(HardwareEffectChannels, 5), false);
+        if (verify)
+            GD.Print($"ORACLE_GAMEPLAY_STOP_EFFECTS {game}");
+
+        void Stop(long stream)
+        {
+            if (voices.IsStreamPlaying(stream))
+                voices.StopStream(stream);
+        }
     }
 
     private void PlayVoice(byte command, bool textbox, AudioStreamPlaybackPolyphonic voices, Playback clip)

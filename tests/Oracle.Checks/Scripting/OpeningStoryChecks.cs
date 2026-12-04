@@ -428,6 +428,7 @@ internal static class OpeningStoryChecks
             Reach(DPad.Left, () => walk.Room.Address.Index == 0x59 && walk.Position.X >> 8 <= 129, "Ages westward crossing into the stone room");
             Reach(DPad.Up, () => walk.Position.Y >> 8 <= 79, "Ages steps into the original approach band");
             Reach(DPad.Left, () => walk.RoomFollower?.Following == false, "Ages original encounter bounds start the shared interpreter");
+            Check(walk.Audio.Effects.SequenceEqual(new byte[] { 0x50 }), "Impa's original stone alert issues its clink on arrival");
             var sceneLines = new List<ushort>();
             for (var tick = 0; tick < 2600; tick++)
             {
@@ -444,9 +445,15 @@ internal static class OpeningStoryChecks
             Reach(DPad.Up, () => walk.Position.Y >> 8 <= 39, "Ages lines up beside the stone");
             for (var step = 0; step < 20; step++)
                 walk.Tick(DPad.Right);
-            Check(walk.ScenePushBody?.Phase == PushBodyPhase.Sliding, "the native stone starts after real continuous input");
-            for (var step = 0; step < 70; step++)
+            Check(walk.ScenePushBody?.Phase == PushBodyPhase.Sliding &&
+                  walk.Audio.Effects.SequenceEqual(new byte[] { 0xb2 }),
+                "the stone starts after real continuous input and issues its native scrape");
+            for (var step = 1; step <= 64; step++)
+            {
                 walk.Tick(DPad.None);
+                Check(step == 64 ? walk.Audio.Effects.SequenceEqual(new byte[] { RoomAudio.StopEffectsCommand, 0x5b })
+                    : walk.Audio.Effects.Count == 0, $"original stone effect boundary on slide tick {step}");
+            }
             Check(walk.ScenePushBody is { Phase: PushBodyPhase.Settled } && (walk.RoomFlags & 0x80) != 0 &&
                   walk.Collisions[0x24] == 15 && walk.Collisions[0x23] == 0,
                 "the original right placement publishes its destination tile and room flag");

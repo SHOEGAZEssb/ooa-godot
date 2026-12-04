@@ -7,8 +7,8 @@ from capture_opening_story import store_dialogue, store
 from capture_room_load_patch import isolated_actor_sprite, overworld_load
 from native_lookup import NativeLookup, PINS
 
-AWAIT_SIGNAL, WAIT, TEXT, END, MOTION, EFFECT = 0, 2, 3, 4, 10, 15
-CONTROL_LOCK, FACE_PLAYER, PUSH_STARTED, PUSH_LEFT, BRANCH_SIGNAL = 9, 14, 64, 128, 20
+REQUIRE_SIGNAL, WAIT, TEXT, END, MOTION, EFFECT = 12, 2, 3, 4, 10, 15
+PLAY_SOUND, CONTROL_LOCK, FACE_PLAYER, PUSH_STARTED, PUSH_LEFT, BRANCH_SIGNAL = 2, 9, 14, 64, 128, 20
 
 
 def capture(native, rom, assets):
@@ -38,6 +38,10 @@ def capture(native, rom, assets):
     assert move == bytes.fromhex("d5d0cf038f02f3980106f68f0189188b148c21f6980107f68c21f6980108f691d0cf0400")
     room, x, y = trigger[4], room_source[4], room_source[3]
     left, right = settle[32], settle[36]
+    assert startled[28] == 0x3e and startled[30:33] == bytes.fromhex("cd980c")
+    assert slide[-5] == settle[-10] == settle[-5] == 0x3e
+    assert slide[-3:] == settle[-3:] == bytes.fromhex("c3980c") and settle[-8:-5] == bytes.fromhex("cd980c")
+    displacement_audio = bytes((slide[-4], settle[-9], settle[-4]))
     # The source body moves at SPEED_40, one-quarter pixel per update.
     body = struct.pack("<BBBBBBBHBBB", x, y, init[18], init[15], 0x30, press[-6],
                        slide[17], 0x40, press[12] - 1, 4, press[19])
@@ -61,13 +65,13 @@ def capture(native, rom, assets):
         (5, 0x20, 0, -0x80),
     )
     commands = [
-        word(WAIT, startled[23]), word(MOTION, 0), word(WAIT, startled[109]), word(TEXT, lines[0]),
+        struct.pack("<BBH", EFFECT, PLAY_SOUND, startled[29]), word(WAIT, startled[23]), word(MOTION, 0), word(WAIT, startled[109]), word(TEXT, lines[0]),
         word(WAIT, first[5]), word(MOTION, 1), word(WAIT, 2 * second[5]), word(MOTION, 2),
         word(WAIT, second[31]), word(TEXT, lines[1]), word(WAIT, second[38]), word(MOTION, 3),
         word(WAIT, 78), word(TEXT, lines[2]), word(WAIT, 30), word(MOTION, 4),
         word(WAIT, 30), word(TEXT, lines[3]), word(WAIT, 30), word(MOTION, 5),
         word(WAIT, 30), word(TEXT, lines[4]), word(WAIT, 30), effect(0),
-        bytes((AWAIT_SIGNAL, PUSH_STARTED)), effect(1), word(MOTION, 6),
+        bytes((REQUIRE_SIGNAL, PUSH_STARTED)), effect(1), word(MOTION, 6),
     ]
     # The left-facing push gives the observer the alternate route around
     # the stone; both branches rejoin the ordinary follower system.
@@ -92,9 +96,9 @@ def capture(native, rom, assets):
     slot, = (p for p in range(0xd240, 0xdf41, 0x100) if memory[1, p] and memory[1, p + 1] == 0x34)
     assert (memory[1, slot + 0x0d], memory[1, slot + 0x0b]) == (x, y)
     art = isolated_actor_sprite(native, slot, x, y)
-    data = bytes((0, room, trigger[24], trigger[18])) + body + bytes((left, right, len(commands))) + b"".join(commands)
+    data = bytes((0, room, trigger[24], trigger[18])) + body + bytes((left, right)) + displacement_audio + bytes((len(commands),)) + b"".join(commands)
     data += bytes((len(motions),)) + b"".join(struct.pack("<BBBh", *motion) for motion in motions)
-    store(assets, "ages.orpo", b"ORPO\x02\x01" + data + art)
+    store(assets, "ages.orpo", b"ORPO\x03\x01" + data + art)
     for index, text in enumerate(lines):
         store_dialogue("ages", rom, assets, f"ages-text-{text:04x}", text, 79 if index < 2 else 72)
 

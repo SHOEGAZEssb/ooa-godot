@@ -18,6 +18,15 @@ public sealed class EffectVoices
     public bool IsHeld(int channel, ulong update)
         => _channels[channel] is { } owner && update < owner.ReleasedAt;
 
+    /// <summary>Clear the driver's effect voice owners and stop their streams.</summary>
+    public void Reset(Action<long> stop)
+    {
+        foreach (var channel in _channels)
+            if (channel is { } owner)
+                stop(owner.Stream);
+        Array.Clear(_channels);
+    }
+
     /// <summary>Claim a channel after the playback stream starts successfully.</summary>
     public void Start(NativeSoundClip.Voice cue, ulong update, long stream)
         => _channels[cue.Channel] = new Owner(cue.Priority, update + cue.HeldUpdates, stream);

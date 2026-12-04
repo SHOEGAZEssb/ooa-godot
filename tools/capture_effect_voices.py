@@ -6,7 +6,7 @@ import zlib
 
 from capture_music_voices import reconstruction_error, route_voice
 from capture_selector_audio import NativeAudioCapture
-from capture_world_audio import (DEFAULT_SOUNDS, EFFECT_CHANNELS, effect_channels, save, text_commands)
+from capture_world_audio import (DEFAULT_SOUNDS, EFFECT_CHANNELS, EFFECT_CAPTURE_UPDATES, effect_channels, save, text_commands)
 from native_lookup import NativeLookup, PINS
 
 
@@ -16,7 +16,7 @@ def record(game, rom, core, cue, observe=()):
         native.post(game, cue)
         samples = bytearray()
         occupancy = [[] for _ in observe]
-        for _ in range(180):
+        for _ in range(EFFECT_CAPTURE_UPDATES):
             native.tick()
             samples.extend(native.audio)
             if observe:
