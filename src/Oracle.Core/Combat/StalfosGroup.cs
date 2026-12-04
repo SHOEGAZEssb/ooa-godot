@@ -8,11 +8,11 @@ public sealed class StalfosGroup
     private readonly BodyContact? _body;
     private readonly bool _fixedSlots;
 
-    internal StalfosGroup(ActorMotion motion, RoomCollision collision, OracleRandom random, ScreenEdge direction,
+    internal StalfosGroup(ActorMotion motion, RoomCollision collision, OracleRandom random, EnemyRoomArrival arrival,
         RandomEnemyRule rule, Func<byte, bool> tileAllowed, byte defeated, BodyContact body)
     {
         (_collision, _random, _body) = (collision, random, body);
-        Actors = new RandomEnemyPlacement(random).PlaceGroupWithSlots(rule, direction, large: true, tileAllowed, defeated)
+        Actors = new RandomEnemyPlacement(random).PlaceGroupWithSlots(rule, arrival, large: true, tileAllowed, defeated)
             .Select(spawn => new Stalfos(new(rule.Room, 0, rule.Enemy, rule.Subtype,
                 (byte)(spawn.Position.Y >> 8), (byte)(spawn.Position.X >> 8)), motion, spawn.Slot)).ToArray();
     }

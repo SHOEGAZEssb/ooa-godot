@@ -788,11 +788,19 @@ public partial class LayoutView : Node2D
                 throw new ArgumentException("Use --fixture-sword with --room-actors.");
             if (actors && !walkLogical)
                 throw new ArgumentException("Use --room-actors with --play-room.");
+            byte? fixtureWarpArrival = null;
+            if (Option(args, "--fixture-warp-arrival=") is { } arrivalIndex)
+            {
+                if (!actors || Option(args, "--spawn-tile=") is not null || arrivalIndex.Length != 2 ||
+                    !byte.TryParse(arrivalIndex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var index))
+                    throw new ArgumentException("Use --fixture-warp-arrival=II (hex) with --room-actors, without --spawn-tile.");
+                fixtureWarpArrival = index;
+            }
             ushort roomSeed = 0x715a;
             if (Option(args, "--fixture-drop-seed=") is { } seed)
             {
-                if (!fixtureSword || !ushort.TryParse(seed, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out roomSeed))
-                    throw new ArgumentException("Use --fixture-drop-seed=XXXX (hex) with --fixture-sword.");
+                if ((!fixtureSword && fixtureWarpArrival is null) || !ushort.TryParse(seed, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out roomSeed))
+                    throw new ArgumentException("Use --fixture-drop-seed=XXXX (hex) with a sword or warp-arrival fixture.");
             }
             byte? spawnTile = null;
             if (Option(args, "--spawn-tile=") is { } tile)
@@ -833,9 +841,23 @@ public partial class LayoutView : Node2D
                             ParseSeason(Option(args, "--season=")), args.Contains("--layout-swap"), _logicalAddress.Value);
                         var initial = assets.Admit(_logicalAddress.Value)
                             ?? throw new InvalidOperationException("The selected room is unsupported or lacks its native atlas and property packs.");
+                        var warpCatalog = WarpCatalog.Read(warps, _game);
+                        using var warpTiles = TryOpenPack(gameName, "orws");
+                        var warpSurfaces = warpTiles is null ? null : WarpSurfaces.Read(warpTiles, _game);
+                        DirectRoomLanding? fixtureLanding = null;
+                        if (fixtureWarpArrival is byte index)
+                        {
+                            var address = initial.Ground.Address;
+                            if (warpSurfaces is null || _game == Game.Seasons && address.Group == 2 ||
+                                warpCatalog.Resolve(new(address.Group, index, 0)) is not { Tile: < 0xf0, Kind: 1 or 4 } arrival ||
+                                arrival.Room != address.Index ||
+                                DirectRoomLanding.FromTiles(arrival.Tile, new(initial.Layout, initial.CollisionIndex), warpSurfaces) is not { } landing)
+                                throw new ArgumentException("The selected warp record does not land at an explicit tile in this room.");
+                            fixtureLanding = landing;
+                        }
                         var play = new LogicalRoomWalkPreview { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                         play.Initialize(_game, initial, assets.Admit, GroundWalking.Read(walk, _game),
-                            OverworldEdges.Read(edges, _game), WarpCatalog.Read(warps, _game), LinkWalkSprite.Read(link, _game), spawnTile, assets.AdmitSideView, roomSeed);
+                            OverworldEdges.Read(edges, _game), warpCatalog, LinkWalkSprite.Read(link, _game), spawnTile, assets.AdmitSideView, roomSeed, fixtureLanding);
                         using var dungeonFloors = TryOpenPack(gameName, "ordl");
                         if (dungeonFloors is not null)
                             play.EnableDungeonFloors(DungeonLayoutCatalog.Read(dungeonFloors, _game));
@@ -861,9 +883,8 @@ public partial class LayoutView : Node2D
                         }
                         if (fixtureKey)
                             play.GrantFixtureKey();
-                        using var warpTiles = TryOpenPack(gameName, "orws");
-                        if (warpTiles is not null)
-                            play.EnableTileDoorways(WarpSurfaces.Read(warpTiles, _game));
+                        if (warpSurfaces is not null)
+                            play.EnableTileDoorways(warpSurfaces);
                         if (actors)
                         {
                             using var dropRules = OpenPack(gameName, "orir");

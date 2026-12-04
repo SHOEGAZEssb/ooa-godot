@@ -43,7 +43,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private Func<LogicalRoomGround, DungeonDoorSetup?>? _doorSetup;
     private byte _dungeonVramOriginY;
     private int _frame;
-    private Func<LogicalRoomGround, ScreenEdge?, byte, RoomEnemyActors>? _admitEnemies;
+    private Func<LogicalRoomGround, EnemyRoomArrival, byte, RoomEnemyActors>? _admitEnemies;
     private readonly RoomEnemyMemory _enemyMemory = new();
     private BodyContact _enemyBody;
     private byte _previousButtons;
@@ -283,16 +283,22 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     /// <summary>Attach the room's supported enemies and the native body-contact profile.</summary>
     public void EnableEnemies(Func<LogicalRoomGround, ScreenEdge?, byte, RoomEnemyActors> factory, BodyContact body,
         ScreenEdge? incoming = null)
+        => EnableEnemiesWithArrival((room, arrival, defeated) => factory(room, arrival.Edge, defeated), body,
+            incoming is { } direction ? EnemyRoomArrival.FromScroll(direction) : default);
+
+    /// <summary>Bind actors to the native room entrance context, including explicit tile landings.</summary>
+    public void EnableEnemiesWithArrival(Func<LogicalRoomGround, EnemyRoomArrival, byte, RoomEnemyActors> factory,
+        BodyContact body, EnemyRoomArrival arrival = default)
     {
         (_admitEnemies, _enemyBody) = (factory, body);
-        EnterEnemies(incoming);
+        EnterEnemies(arrival);
     }
 
-    private void EnterEnemies(ScreenEdge? incoming)
+    private void EnterEnemies(EnemyRoomArrival arrival)
     {
         if (_admitEnemies is { } factory)
         {
-            Enemies = factory(Room, incoming, _enemyMemory.Enter(Room.Address.Index));
+            Enemies = factory(Room, arrival, _enemyMemory.Enter(Room.Address.Index));
             _loot.BindParts(Enemies);
         }
     }
@@ -414,7 +420,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
                 Position = tileWarp.Landing.LandAt(Position);
                 Facing = tileWarp.Landing.Facing;
                 AdjacentWalls = 0;
-                Enter(tileWarp.Destination, null);
+                Enter(tileWarp.Destination, null, warpArrivalTile: tileWarp.Landing.Tile);
                 _enteredWarpTile = tileWarp.Landing.Tile;
                 _tileWarp = null;
                 _weaponContact.Clear();
@@ -643,7 +649,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         Pit?.RememberEntrance(Position);
     }
 
-    private void Enter(LogicalRoomGround destination, ScreenEdge? incoming, bool keepVramOrigin = false, DungeonDoorVisit? staged = null)
+    private void Enter(LogicalRoomGround destination, ScreenEdge? incoming, bool keepVramOrigin = false, DungeonDoorVisit? staged = null,
+        byte? warpArrivalTile = null)
     {
         if (!keepVramOrigin)
         {
@@ -659,7 +666,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         EnterRewards();
         EnterChest();
         EnterGroundTreasure();
-        EnterEnemies(incoming);
+        EnterEnemies(warpArrivalTile is { } tile ? EnemyRoomArrival.FromWarp(tile) :
+            incoming is { } direction ? EnemyRoomArrival.FromScroll(direction) : default);
     }
 
     private bool TryStartTileWarp()
@@ -671,15 +679,10 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
 
         if (plan.Target.Kind == 1)
         {
-            if (_warpGround?.Invoke(target) is not { } destination)
+            if (_warpGround?.Invoke(target) is not { } destination ||
+                DirectRoomLanding.FromTiles(plan.Target.Tile, destination, surfaces) is not { } landing)
                 return false;
-            var tile = plan.Target.Tile;
-            var x = tile & 15;
-            var y = tile >> 4;
-            if (x >= destination.Layout.Width || y >= destination.Layout.Height ||
-                surfaces.ArrivalFacing(destination.CollisionIndex, destination.Layout.TileAt(x, y)) is not { } facing)
-                return false;
-            _tileWarp = (target, new(tile, (byte)facing));
+            _tileWarp = (target, landing);
             _tileWarpHandoff = default;
             return true;
         }

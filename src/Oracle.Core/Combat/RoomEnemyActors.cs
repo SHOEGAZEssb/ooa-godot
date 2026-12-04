@@ -33,11 +33,13 @@ public sealed class RoomEnemyActors
     public static RoomEnemyActors Admit(LayoutAddress room, IEnumerable<RoomObjectRecord> objects, ActorMotion motion,
         RoomCollision collision, OracleRandom random, ScreenEdge? incomingDirection = null, byte defeated = 0,
         Func<byte, bool>? tileAllowed = null, BodyContact? stalfosBody = null, ItemDropRules? itemDrops = null, DarknutCapture? darknut = null, bool hasRedDarknut = false,
-        Func<int, byte>? metatileAt = null, BodyContact? archerBody = null, SwordMoblinResources? swordMoblin = null, TektiteResources? tektite = null, SwordMoblinResources? redMoblin = null)
+        Func<int, byte>? metatileAt = null, BodyContact? archerBody = null, SwordMoblinResources? swordMoblin = null, TektiteResources? tektite = null, SwordMoblinResources? redMoblin = null, byte? warpArrivalTile = null)
     {
+        var arrival = warpArrivalTile is { } tile ? EnemyRoomArrival.FromWarp(tile) :
+            incomingDirection is { } direction ? EnemyRoomArrival.FromScroll(direction) : default;
         var records = objects.ToArray();
         if (FixedEnemyVisit.Admit(room, records, motion.Game == Game.Seasons ? darknut?.Motion : null,
-                collision, random, defeated, hasRedDarknut, metatileAt, motion, swordMoblin, archerBody, tektite, redMoblin, incomingDirection, tileAllowed) is { } fixedVisit)
+                collision, random, defeated, hasRedDarknut, metatileAt, motion, swordMoblin, archerBody, tektite, redMoblin, arrival, tileAllowed) is { } fixedVisit)
             return new(itemDrops: itemDrops, fixedVisit: fixedVisit);
 
         var fixedKeese = new List<PositionedEnemyPlacement>();
@@ -52,9 +54,9 @@ public sealed class RoomEnemyActors
                 room.Group is 4 or 5 && stalfosBody is not null)
                 fixedStalfos.Add(actor.FixedEnemyIn(room.Index));
             else if (actor is { Kind: RoomObjectKind.RandomEnemy, Subtype: 0 } &&
-                randomGroup is null && room.Group >= 4 && incomingDirection is not null &&
+                randomGroup is null && arrival.Known && room.Group < 6 &&
                 (actor.Id == 0x32 && (actor.Flags & 4) != 0 ||
-                    (actor.Flags & 7) == 0 && tileAllowed is not null &&
+                    room.Group >= 4 && (actor.Flags & 7) == 0 && tileAllowed is not null &&
                     (actor.Id == 0x43 && motion.Game == Game.Ages || actor.Id == 0x31 && stalfosBody is not null)))
                 randomGroup = new(room.Index, actor.Flags, actor.Id, actor.Subtype);
             else if (actor.Kind is RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or RoomObjectKind.ParameterizedEnemy or RoomObjectKind.ItemDrop)
@@ -67,13 +69,13 @@ public sealed class RoomEnemyActors
         if (unknown || fixedCount > 8 || fixedCount != 0 && randomGroup is not null ||
             fixedKeese.Count != 0 && fixedStalfos.Count != 0)
             return new(hasUnsupportedEnemies: true);
-        if (randomGroup is { } rule && incomingDirection is { } edge)
+        if (randomGroup is { } rule)
             return rule.Enemy switch
             {
-                0x32 => new(keese: new KeeseFlock(motion, collision, random, edge, rule, defeated), itemDrops: itemDrops),
-                0x31 => new(stalfos: new StalfosGroup(motion, collision, random, edge, rule, tileAllowed!, defeated,
+                0x32 => new(keese: new KeeseFlock(motion, collision, random, arrival, rule, room.Group >= 4, defeated), itemDrops: itemDrops),
+                0x31 => new(stalfos: new StalfosGroup(motion, collision, random, arrival, rule, tileAllowed!, defeated,
                     stalfosBody!.Value)),
-                0x43 => new(gels: new GelGroup(motion, random, edge, rule, tileAllowed!, defeated), itemDrops: itemDrops),
+                0x43 => new(gels: new GelGroup(motion, random, arrival, rule, tileAllowed!, defeated), itemDrops: itemDrops),
                 _ => throw new InvalidOperationException("Unsupported random enemy admitted."),
             };
         if (fixedStalfos.Count != 0)

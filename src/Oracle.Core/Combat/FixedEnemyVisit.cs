@@ -56,7 +56,7 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
     internal static FixedEnemyVisit? Admit(LayoutAddress address, IEnumerable<RoomObjectRecord> records, DarknutMotion? motion,
         RoomCollision collision, OracleRandom random, byte defeated, bool redArtwork, Func<int, byte>? metatileAt,
         ActorMotion actorMotion, SwordMoblinResources? moblin, BodyContact? archerBody, TektiteResources? tektite,
-        SwordMoblinResources? redMoblin, ScreenEdge? incoming, Func<byte, bool>? tileAllowed)
+        SwordMoblinResources? redMoblin, EnemyRoomArrival arrival, Func<byte, bool>? tileAllowed)
     {
         var rows = records.ToArray();
         var sources = rows.Where(actor => actor.Kind is RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or
@@ -79,7 +79,7 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
             if (source.Kind == RoomObjectKind.RandomEnemy)
             {
                 var rule = new RandomEnemyRule(address.Index, source.Flags, source.Id, source.Subtype);
-                var spawns = placement!.PlaceGroupWithSlots(rule, incoming!.Value, address.Group >= 4, tileAllowed, defeated, ordinal);
+                var spawns = placement!.PlaceGroupWithSlots(rule, arrival, address.Group >= 4, tileAllowed, defeated, ordinal);
                 var expected = Enumerable.Range(ordinal + 1, rule.Count).Count(index => (defeated & (1 << index)) == 0);
                 if (spawns.Length != expected)
                     return null; // No partial or falsely cleared encounter when a native placement cannot be reproduced.
@@ -114,7 +114,7 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
         {
             if (actor.Kind == RoomObjectKind.RandomEnemy)
                 return actor is { Id: 0x30, Subtype: <= 1 } && actor.Flags >> 5 != 0 && (actor.Flags & 0x1f) == 0 &&
-                    actorMotion.Game == Game.Ages && incoming is not null && tileAllowed is not null && tektite is not null;
+                    actorMotion.Game == Game.Ages && arrival.Known && tileAllowed is not null && tektite is not null;
             return actor.Kind == RoomObjectKind.FixedEnemy && actor.Id switch
             {
                 0x59 => actor.Flags is 0 or 2 && actor.Subtype <= 0x0f,

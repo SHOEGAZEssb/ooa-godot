@@ -46,6 +46,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private Texture2D? _holdPose;
     private readonly Dictionary<byte, Texture2D?> _treasureArt = [];
     private int _tileRevision;
+    private DirectRoomLanding? _fixtureLanding;
     private Texture2D[,]? _swordPoses;
     private Texture2D[,]? _smokePoses;
     private Texture2D[]? _grassDebris, _seasonalGrassDebris;
@@ -56,16 +57,18 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     internal void Initialize(Game game, LogicalRoomVisual initial, Func<LayoutAddress, LogicalRoomVisual?> admit,
         GroundWalking walking, OverworldEdges edges, WarpCatalog warps, LinkWalkSprite link, byte? spawnTile,
-        Func<LayoutAddress, LogicalRoomVisual?>? admitSideView = null, ushort roomSeed = 0x715a)
+        Func<LayoutAddress, LogicalRoomVisual?>? admitSideView = null, ushort roomSeed = 0x715a, DirectRoomLanding? fixtureLanding = null)
     {
         _game = game;
         _roomRandom = new(roomSeed);
+        _fixtureLanding = fixtureLanding;
         _admit = address => admit(address) ?? admitSideView?.Invoke(address);
         Bind(ItemA, Key.Z, JoyButton.A);
         Bind(ItemB, Key.X, JoyButton.B);
-        var position = spawnTile is byte tile ? PositionAt(initial, tile) : FindStart(initial);
+        var position = fixtureLanding?.Position ?? (spawnTile is byte tile ? PositionAt(initial, tile) : FindStart(initial));
+        int facing = fixtureLanding?.Facing ?? 2;
         _walk = new(walking, edges, warps, address => admit(address)?.Ground, initial.Ground, position);
-        _walk.EnableGroundEffects();
+        _walk.EnableGroundEffects(facing);
         if (admitSideView is not null)
             _walk.EnableSideViewStairs(address => admitSideView(address)?.Ground);
         _pitPoses = Enumerable.Range(0, 3).Select(frame =>
@@ -82,7 +85,9 @@ public partial class LogicalRoomWalkPreview : Node2D
                 Image.Format.Rgba8, link.RenderRgba(direction, frame));
             _link[direction, frame] = ImageTexture.CreateFromImage(image);
         }
-        _pose = new LinkWalkPose(link, 2);
+        _pose = new LinkWalkPose(link, facing);
+        if (fixtureLanding is { } arrival)
+            GD.Print($"LOGICAL_ROOM_WARP_FIXTURE {game} {initial.Ground.Address} tile={arrival.Tile:x2} facing={arrival.Facing} seed={roomSeed:x4}");
         GD.Print($"LOGICAL_ROOM_WALK_OK {game} {initial.Ground.Address} x={position.X:x4} y={position.Y:x4}");
     }
 
@@ -204,17 +209,17 @@ public partial class LogicalRoomWalkPreview : Node2D
             _darknutPoses.Add(subtype, posesForSubtype);
         }
         var firstAdmission = true;
-        _walk.EnableEnemies((room, incoming, defeated) =>
+        _walk.EnableEnemiesWithArrival((room, arrival, defeated) =>
         {
             var visual = _admit(room.Address)!;
             if (firstAdmission)
                 defeated |= initialDefeatFixture;
             firstAdmission = false;
             var enemies = RoomEnemyActors.Admit(room.Address, objects.Select(room.Address.Group, room.Address.Index, mode),
-                motion, room.Collision, _roomRandom, incoming, defeated,
+                motion, room.Collision, _roomRandom, arrival.Edge, defeated,
                 surfaces is null ? null : tile => surfaces.CanSpawn(visual.CollisionIndex,
                     visual.Layout, room.Collision, tile), stalfos?.Contact, itemDrops, darknut, hasRedDarknut: redDarknut is not null,
-                metatileAt: tile => _walk.ChangedTiles.TryGetValue(tile, out var changed) ? changed : visual.Layout.TileAt(tile & 15, tile >> 4), archerBody: archer?.Body, swordMoblin: swordMoblin, tektite: tektite, redMoblin: redMoblin);
+                metatileAt: tile => _walk.ChangedTiles.TryGetValue(tile, out var changed) ? changed : visual.Layout.TileAt(tile & 15, tile >> 4), archerBody: archer?.Body, swordMoblin: swordMoblin, tektite: tektite, redMoblin: redMoblin, warpArrivalTile: arrival.WarpTile);
             if (enemies.TileDropProducers.Count > 0)
                 GD.Print($"LOGICAL_ROOM_DROP_PRODUCERS {_game} {room.Address} count={enemies.TileDropProducers.Count}");
             if (enemies.Archers.Count > 0)
@@ -226,13 +231,19 @@ public partial class LogicalRoomWalkPreview : Node2D
             if (enemies.Darknuts.Count > 0)
                 GD.Print($"LOGICAL_ROOM_DARKNUT {_game} {room.Address} count={enemies.Darknuts.Count} subtype={enemies.Darknuts[0].Subtype}");
             if (enemies.Keese is { } flock)
+            {
                 GD.Print($"LOGICAL_ROOM_KEESE {_game} {room.Address} count={flock.Actors.Count}");
+                if (arrival.WarpTile is not null)
+                    GD.Print($"LOGICAL_ROOM_WARP_KEESE {_game} {room.Address} " +
+                        string.Join(" ", flock.Actors.Select(actor => $"{actor.RoomSlot}:{actor.Position.X >> 8:x2},{actor.Position.Y >> 8:x2}")) +
+                        $" rng={_roomRandom.State:x4}");
+            }
             if (enemies.Stalfos is { } group)
                 GD.Print($"LOGICAL_ROOM_STALFOS {_game} {room.Address} count={group.Actors.Count}");
             if (enemies.Gels is { } gelGroup)
                 GD.Print($"LOGICAL_ROOM_GELS {_game} {room.Address} count={gelGroup.Actors.Count}");
             return enemies;
-        }, body, ScreenEdge.Up); // preview starts as if arriving from the south
+        }, body, _fixtureLanding is { } landing ? EnemyRoomArrival.FromWarp(landing.Tile) : EnemyRoomArrival.FromScroll(ScreenEdge.Up));
         _walk.EnableRewards((room, tiles) => new(scripts, objects.Select(room.Address.Group, room.Address.Index, mode),
             tiles, _admit(room.Address)!.Metatiles, room.DungeonIndex));
     }

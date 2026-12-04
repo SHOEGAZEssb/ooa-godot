@@ -801,7 +801,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         }
     }
 
-    private void AdmitEnemies()
+    private void AdmitEnemies(byte? warpArrivalTile = null)
     {
         _weaponContact.Clear();
         var defeated = _rememberedEnemies.Enter(Room);
@@ -810,7 +810,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             enemyObjects?.Invoke(Room) is { } objects
             ? RoomEnemyActors.Admit(new(4, Room), objects, actorMotion, collision, _enemyRandom, _scrollDirection, defeated,
                 canSpawnOnTile is null ? null : tile => canSpawnOnTile(Room, tile),
-                stalfosContact, itemDrops)
+                stalfosContact, itemDrops, warpArrivalTile: warpArrivalTile)
             : null;
         _loot.BindParts(_ordinaryEnemies);
     }
@@ -885,7 +885,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 if (InDungeon && road!.TryGetValue(Room, out var collision))
                 {
                     ResetFloorOnWarp(collision);
-                    AdmitEnemies();
+                    AdmitEnemies(_warp.SuppressTile);
                 }
                 RestoreTileSequence();
                 CompleteWarp();

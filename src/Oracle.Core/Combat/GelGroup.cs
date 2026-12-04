@@ -8,9 +8,15 @@ public sealed class GelGroup
 
     public GelGroup(ActorMotion motion, OracleRandom random, ScreenEdge incoming, RandomEnemyRule rule,
         Func<byte, bool> tileAllowed, byte defeated = 0)
+        : this(motion, random, EnemyRoomArrival.FromScroll(incoming), rule, tileAllowed, defeated)
+    {
+    }
+
+    internal GelGroup(ActorMotion motion, OracleRandom random, EnemyRoomArrival arrival, RandomEnemyRule rule,
+        Func<byte, bool> tileAllowed, byte defeated)
     {
         _random = random;
-        _actors = new RandomEnemyPlacement(random).PlaceGroupWithSlots(rule, incoming, large: true, tileAllowed, defeated)
+        _actors = new RandomEnemyPlacement(random).PlaceGroupWithSlots(rule, arrival, large: true, tileAllowed, defeated)
             .Select(spawn => new Gel(spawn.Position, motion, spawn.Slot)).ToArray();
     }
 

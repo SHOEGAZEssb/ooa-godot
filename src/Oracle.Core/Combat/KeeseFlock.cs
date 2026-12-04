@@ -10,11 +10,17 @@ public sealed class KeeseFlock
 
     public KeeseFlock(ActorMotion motion, RoomCollision room, OracleRandom random,
         ScreenEdge direction, RandomEnemyRule rule, byte defeated = 0)
+        : this(motion, room, random, EnemyRoomArrival.FromScroll(direction), rule, large: true, defeated)
+    {
+    }
+
+    internal KeeseFlock(ActorMotion motion, RoomCollision room, OracleRandom random,
+        EnemyRoomArrival arrival, RandomEnemyRule rule, bool large, byte defeated)
     {
         if (rule.Enemy != 0x32 || rule.Subtype != 0 || !rule.CanSpawnOnSolids)
             throw new NotSupportedException("This flying actor profile requires ordinary Keese with unrestricted tiles.");
         (_room, _random, _motion) = (room, random, motion);
-        Actors = new RandomEnemyPlacement(random).PlaceGroupWithSlots(rule, direction, large: true, defeated: defeated)
+        Actors = new RandomEnemyPlacement(random).PlaceGroupWithSlots(rule, arrival, large, defeated: defeated)
             .Select(spawn => new Keese(spawn.Position, motion, spawn.Slot)).ToArray();
     }
 

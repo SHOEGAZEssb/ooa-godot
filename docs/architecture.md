@@ -964,9 +964,16 @@ The ordinary logical-room runner resolves both explicit tile destinations
 directly from the bulk ORWP/ORWS tables. It shares the one-update source
 handoff and fractional landing with the story route, and restores facing
 from the destination metatile. Landing suppresses the entered tile until
-Link leaves it, and room actors are admitted without an edge direction.
-Random placement relative to a warp landing, hardware fades, and story
-actor admission in the logical-room preview are separate.
+Link leaves it, and room actors receive the explicit landing tile rather
+than an invented scroll direction. Random placement uses the same shuffled
+tile stream, fixed reservations, and defeat slots as scroll admission; a
+warp rejects candidates less than three tiles away on both axes. Native
+offscreen positions use the northward-scroll bounds. The diagnostic
+`--fixture-warp-arrival=08` with `--game=ages --logical-room=0525
+--play-room --room-actors --fixture-drop-seed=99b3` starts after the
+original destination record. It verifies the first Keese positions
+without pretending to execute the side-view source transition. Hardware
+fades and story actor admission in the logical-room preview are separate.
 
 The connected proof covers 237 walking updates to the north stair,
 its immediate source handoff, the native landing and facing, and the

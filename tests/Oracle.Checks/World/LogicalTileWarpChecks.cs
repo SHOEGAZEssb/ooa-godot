@@ -28,12 +28,12 @@ internal static class LogicalTileWarpChecks
         Require(header.SequenceEqual("ORPT\x01"u8), "Wrong native tile warp trace.");
         var runner = Begin(new(0x093e, 0x883e), admitDestination: true);
         var camera = RoomCamera.CenterAt(runner.Position, RoomLayout.LargePixelWidth, RoomLayout.LargePixelHeight);
-        var visits = new List<(LayoutAddress Address, ScreenEdge? Incoming)>();
+        var visits = new List<(LayoutAddress Address, EnemyRoomArrival Arrival)>();
         using var motionBytes = Open("ages.orfl");
         var motion = ActorMotion.Read(motionBytes, game);
-        runner.EnableEnemies((room, incoming, _) =>
+        runner.EnableEnemiesWithArrival((room, arrival, _) =>
         {
-            visits.Add((room.Address, incoming));
+            visits.Add((room.Address, arrival));
             return RoomEnemyActors.Admit(room.Address, [], motion, room.Collision, new OracleRandom(0x715a));
         }, default);
         Span<byte> frame = stackalloc byte[12];
@@ -55,7 +55,7 @@ internal static class LogicalTileWarpChecks
                 camera == new RoomCamera(frame[7], frame[8]),
                 $"Native logical tile warp diverged at {tick}: {runner.Room.Address} {runner.Position} facing {runner.Facing} camera {camera} warp {runner.DoorwayActive}; expected {expectedRoom} {expectedPosition} facing {frame[9]} camera {frame[7]},{frame[8]} phase {frame[11]}.");
         }
-        Require(capture.ReadByte() == -1 && visits.SequenceEqual([(road, (ScreenEdge?)null), (tree, null), (road, null)]),
+        Require(capture.ReadByte() == -1 && visits.SequenceEqual([(road, default), (tree, EnemyRoomArrival.FromWarp(0x52)), (road, EnemyRoomArrival.FromWarp(0x17))]),
             "The actual arrivals should admit each room once without pretending to be an edge scroll.");
         var unloaded = Begin(new(0x7800, 0x2500), admitDestination: false);
         for (var tick = 0; tick < 30; tick++)
