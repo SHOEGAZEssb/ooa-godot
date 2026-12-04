@@ -182,18 +182,24 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
 
     private DungeonDoorVisit PrepareDoors(LogicalRoomGround room, RoomTileState tiles, ScreenEdge? travel, WalkingPosition landing)
     {
+        RestoreCrackedPassages(room, tiles);
         if (room.Outdoors || !room.Large || room.DungeonIndex == 0xff || _doorSetup?.Invoke(room) is not { } setup)
             return new(tiles);
 
-        DungeonUnlocks? memory = null;
-        if (setup.KeyDoors.Count != 0 && !_doorMemory.TryGetValue(room.DungeonIndex, out memory))
-        {
-            memory = new((index, direction) => _dungeons?.Neighbor(
-                new(room.Address.Group, index), room.DungeonIndex, direction)?.Index);
-            _doorMemory.Add(room.DungeonIndex, memory);
-        }
+        var memory = setup.KeyDoors.Count == 0 ? null : DoorMemoryFor(room);
         return DungeonDoorVisit.Prepare(tiles, room.Address.Index, room.DungeonIndex, setup, memory,
             DungeonItems.Keys, travel, landing, DungeonItems.HasBossKey);
+    }
+
+    private DungeonUnlocks DoorMemoryFor(LogicalRoomGround room)
+    {
+        if (_doorMemory.TryGetValue(room.DungeonIndex, out var memory))
+            return memory;
+        var group = room.Address.Group;
+        memory = new((index, direction) => _dungeons?.Neighbor(new(group, index), room.DungeonIndex, direction)?.Index,
+            index => _progress.FlagsAt(new(group, index)), (index, flags) => _progress.Merge(new(group, index), flags));
+        _doorMemory.Add(room.DungeonIndex, memory);
+        return memory;
     }
 
     /// <summary>Admit ordinary floor blocks without replacing Link's movement or pit state.</summary>
@@ -1000,7 +1006,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var landing = Room.Large
             ? DungeonScroll.AtTick(Position, DungeonScroll.DurationFor(direction), direction, _dungeonVramOriginY).Position
             : SmallRoomScroll.AtTick(Position, SmallRoomScroll.DurationFor(direction), direction).Position;
-        var stagedTiles = Room.Large && _doorSetup is not null ? new RoomTileState(proposed.Collision) : null;
+        var stagedTiles = Room.Large && (_doorSetup is not null || _crackedPassages is not null) ? new RoomTileState(proposed.Collision) : null;
         var stagedDoors = stagedTiles is null ? null : PrepareDoors(proposed, stagedTiles, direction, landing);
         var collision = stagedTiles is null ? proposed.Collision.Tiles : stagedTiles.Collisions;
         if (!GroundWalking.IsOrdinaryGround(landing, collision))

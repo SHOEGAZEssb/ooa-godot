@@ -1044,6 +1044,9 @@ public partial class LayoutView : Node2D
                         {
                             play.EnableImportedBombs(OracleBombRules.Read(bombRules, _game), tileRules,
                                 bombArt is null ? null : OracleBombArtwork.Read(bombArt, _game));
+                            using var breakEdges = TryOpenPack(gameName, "orbe");
+                            if (breakEdges is not null)
+                                play.EnableDungeonBreakEdges(DungeonBreakEdges.Read(breakEdges, _game));
                             if (fixtureBomb)
                                 play.EquipFixtureBombs();
                         }

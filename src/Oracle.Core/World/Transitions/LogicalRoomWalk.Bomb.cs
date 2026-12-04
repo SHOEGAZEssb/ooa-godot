@@ -81,8 +81,8 @@ public sealed partial class LogicalRoomWalk
         if (x >= floor.Layout.Width || y >= floor.Layout.Height)
             return;
         var tile = _tiles.MetatileOr(cell, floor.Layout.TileAt(x, y));
-        // Ordinary floor replacement; scripted cracked passages have separate room-state effects.
-        if (breakable.Find(floor.CollisionIndex, tile, source: 4) is not { Effect: 0, Replacement: not 0 } rule)
+        if (breakable.Find(floor.CollisionIndex, tile, source: 4) is not { Replacement: not 0 } rule ||
+            rule.Effect != 0 && !OpenCrackedPassage(floor.CollisionIndex, tile, rule))
             return;
         _tiles.Replace(cell, rule.Replacement, floor.Metatiles.CollisionFor(rule.Replacement));
         if (_loot.Enabled && _loot.HasRules && rule.DropTable != 0)

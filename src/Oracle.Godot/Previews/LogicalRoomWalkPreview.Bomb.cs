@@ -19,6 +19,8 @@ public partial class LogicalRoomWalkPreview
             .Select(index => Texture(artwork.Frame(index), OracleBombArtwork.Size)).ToArray();
     }
 
+    internal void EnableDungeonBreakEdges(DungeonBreakEdges rules) => _walk.EnableDungeonBreakEdges(rules);
+
     internal void EquipFixtureBombs()
     {
         _walk.Inventory.Grant(InventoryItem.Bomb, 1);

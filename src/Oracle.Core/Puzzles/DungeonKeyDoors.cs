@@ -14,20 +14,29 @@ public sealed record DungeonDoorSetup(IReadOnlyList<DungeonKeyDoorPlacement> Key
     bool EnemyCountIsPartial = false, IReadOnlyList<TriggerShutterPlacement>? TriggerGates = null);
 
 /// <summary>Persistent directional flags for dungeon key doors, kept on both sides of the dungeon floor edge.</summary>
-public sealed class DungeonUnlocks(Func<byte, ScreenEdge, byte?> neighbor)
+public sealed class DungeonUnlocks(Func<byte, ScreenEdge, byte?> neighbor,
+    Func<byte, byte>? readFlags = null, Action<byte, byte>? setFlags = null)
 {
     private readonly Dictionary<byte, byte> _rooms = [];
 
     public DungeonUnlocks(DungeonFloor floor) : this(floor.Neighbor) { }
 
-    public byte Edges(byte room) => _rooms.GetValueOrDefault(room);
+    public byte Edges(byte room) => (byte)((readFlags?.Invoke(room) ?? _rooms.GetValueOrDefault(room)) & 15);
     public bool IsOpen(byte room, ScreenEdge edge) => (Edges(room) & (1 << (int)edge)) != 0;
 
     public void Unlock(byte room, ScreenEdge edge)
     {
-        _rooms[room] = (byte)(Edges(room) | (1 << (int)edge));
+        Set(room, (byte)(1 << (int)edge));
         if (neighbor(room, edge) is { } next)
-            _rooms[next] = (byte)(Edges(next) | (1 << ((int)edge ^ 2)));
+            Set(next, (byte)(1 << ((int)edge ^ 2)));
+    }
+
+    private void Set(byte room, byte flag)
+    {
+        if (setFlags is null)
+            _rooms[room] = (byte)(Edges(room) | flag);
+        else
+            setFlags(room, flag);
     }
 }
 

@@ -395,6 +395,27 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0461 --play-room 
 Face up and press X. The fixture supplies the Satchel and two Ember
 Seeds; it does not grant them through the story.
 
+### Test cracked dungeon passages
+
+The two sides of a cracked dungeon passage now use the same persistent
+room-edge flags as key doors. The importer reads the original directional
+flags and replacement tile. In Ages `$048d` to `$0487` and Seasons
+`$0410` to `$040c`, native item update 118 opens the north passage and
+sets the corresponding south flag in the neighboring room. The runtime
+check walks both directions after opening it.
+
+```sh
+python3 tools/verify_cracked_passages.py ages /path/to/ages.gbc
+python3 tools/verify_cracked_passages.py seasons /path/to/seasons.gbc
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --cracked-passages
+godot --path src/Oracle.Godot -- --game=ages --logical-room=048d --play-room --spawn-tile=12 --fixture-bomb
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0410 --play-room --spawn-tile=17 --fixture-bomb
+```
+
+Face north, press X twice with a short pause between presses, and wait
+for the passage to open. Walk through and back without using another item.
+This covers paired dungeon passages, not overworld cave or story flags.
+
 ### Test ordinary Oracle bomb-item drops
 
 Both games use the same inventory-item controller for lifting, stationary
