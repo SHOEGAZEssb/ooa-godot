@@ -582,6 +582,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var alreadyScrolling = incoming is not null;
         var alive = _walk.Enemies?.Keese?.Actors.Count(actor => actor.Health > 0);
         var count = _walk.Enemies?.EnemyCount;
+        var roomEnemyCount = _walk.RoomEnemyCount;
         var oldBracelet = _walk.BraceletStage;
         var oldSwimming = _walk.Swimming;
         var oldPegasus = _walk.PegasusTime;
@@ -624,12 +625,14 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_replaySideContact || _replaySideSword)
             (buttons, items) = (SideContactReplay.Input(_walk.Frame + 1),
                 _replaySideSword && _walk.Frame + 1 == SideContactReplay.SwordTick ? ItemButtons.B : ItemButtons.None);
+        ApplyRecordedInput(ref buttons, ref items);
         TickTorchRevealFixture();
         var previousShopStage = _walk.Shop?.Stage;
         var previousSeedStock = _walk.EmberSeeds;
         var hangingSeeds = _walk.TreeSeeds.Count(seed => seed.Phase == TreeSeedPhase.Hanging);
         textClosed |= TickShopChoice(ref buttons, ref items);
         _walk.Tick(buttons, items, textClosed);
+        ObserveReplayCompletion();
         ObserveShop(previousShopStage);
         if (!owlWasOpen && _walk.OwlTextLine is ushort owlLine)
             GD.Print($"LOGICAL_ROOM_OWL_OPEN {_game} {room} line={owlLine:x4} seeds={_walk.MysterySeeds}");
@@ -729,6 +732,10 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_PERSISTENT_REVEAL {_game} {room}");
         if (room == _walk.Room.Address && !chestWasVisible && _walk.RoomScriptChestVisible)
             GD.Print($"LOGICAL_ROOM_SCRIPT_CHEST_VISIBLE {_game} {room} frame={_walk.Frame}");
+        if (room == _walk.Room.Address && roomEnemyCount is > 0 && _walk.RoomEnemyCount == 0)
+            GD.Print($"LOGICAL_ROOM_ENCOUNTER_CLEAR {_game} {room} frame={_walk.Frame}");
+        if (room == _walk.Room.Address && !gatesWereOpen && _walk.EnemyGates?.AllPassable == true)
+            GD.Print($"LOGICAL_ROOM_ENEMY_GATE_OPEN {_game} {room} frame={_walk.Frame}");
         if (_walk.FloorTriggerTarget == FloorBlockTriggerTarget.EnemyShutter && !gatesWereOpen && _walk.EnemyGates?.AllPassable == true)
             GD.Print($"LOGICAL_ROOM_BLOCK_GATE_OPEN {_game} {room}");
         if (room == _walk.Room.Address && !triggerGatesWereOpen && _walk.TriggerGates?.AllPassable == true)

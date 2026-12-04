@@ -8,7 +8,7 @@ public sealed class EnemyGateShutters
         public ShutterPlacement Placement { get; } = placement;
         public DungeonShutter Door { get; } = new(tiles, placement.Tile, placement.Closed, placement.Open);
         public bool ClearedProximity { get; set; }
-        public bool Initialized { get; set; }
+        public int InitializationLeft { get; set; } = 5;
     }
 
     private readonly RoomTileState _tiles;
@@ -55,10 +55,10 @@ public sealed class EnemyGateShutters
             var door = gate.Door;
             var placement = gate.Placement;
             door.Tick();
-            // Initialization consumes its own update before the position check.
-            if (!gate.Initialized)
+            // The common enemy-door script initializes before the proximity check.
+            if (gate.InitializationLeft > 0)
             {
-                gate.Initialized = true;
+                gate.InitializationLeft--;
                 continue;
             }
 

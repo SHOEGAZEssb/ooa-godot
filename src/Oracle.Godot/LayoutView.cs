@@ -841,6 +841,9 @@ public partial class LayoutView : Node2D
             var entry = Option(args, "--entry=");
             var logical = Option(args, "--logical-room=");
             var walkLogical = args.Contains("--play-room");
+            var roomInput = Option(args, "--room-input-replay=");
+            if (roomInput is not null && (!walkLogical || logical is null))
+                throw new ArgumentException("Use --room-input-replay=PATH with --play-room and --logical-room.");
             var assembled = walkLogical || args.Contains("--atlas");
             int? spawnFacing = null;
             if (Option(args, "--spawn-facing=") is { } facingOption)
@@ -1069,6 +1072,11 @@ public partial class LayoutView : Node2D
                                 sharedBracelet ? (new WalkingPosition(0x7800, 0x4200), 0) :
                                 directSideReward ? (checkLadderStart ? new WalkingPosition(0x2800, 0x0800) : new WalkingPosition(0x6800, 0x4900), checkLadderStart ? 2 : 1) :
                                 sharedAdultTree ? (new WalkingPosition(0x5000, 0x6800), 2) : null), spawnFacing: spawnFacing);
+                        if (roomInput is not null)
+                        {
+                            using var input = File.OpenRead(roomInput);
+                            play.LoadInputReplay(input);
+                        }
                         using var iceMotion = TryOpenPack(gameName, "oric");
                         if (iceMotion is not null)
                             play.EnableImportedIce(IceMotion.Read(iceMotion, _game));

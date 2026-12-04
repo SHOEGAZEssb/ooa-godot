@@ -1715,3 +1715,26 @@ The spawn flags place Link on the original dry tile facing right.
 Press X to pull out a test-equipped bomb, then press X again to drop
 it. The deterministic check presses it again 23 updates after the
 first press. Standing next to the explosion can hurt Link.
+
+### Clear both Pols Voice rooms
+
+The full encounter replays plant and drop two bombs in each game.
+The ordinary enemy count falls only after each defeat puff, not when
+the explosion hits. In Ages, the imported north shutter closes at
+the start, then opens after the second count change. The original shows
+the open tile six updates before it becomes passable. The replay walks
+up to the fence for a view of that shutter, not through the exit.
+
+```sh
+python3 tools/verify_pols_voice.py ages /path/to/ages.gbc --room-clear --replay-input /tmp/ages-room-clear.input
+python3 tools/verify_pols_voice.py seasons /path/to/seasons.gbc --room-clear --replay-input /tmp/seasons-room-clear.input
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --pols-room-clear
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0457 --play-room --room-actors --spawn-tile=58 --spawn-facing=1 --fixture-bomb --fixture-actor-seed=5070 --room-input-replay=/tmp/ages-room-clear.input
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0459 --play-room --room-actors --spawn-tile=56 --spawn-facing=1 --fixture-bomb --fixture-actor-seed=5070 --room-input-replay=/tmp/seasons-room-clear.input
+```
+
+The optional room input trace feeds one byte per update into ordinary
+walking and item handling: the D-pad occupies the high four bits, and
+A/B use bits 0/1. It does not change enemy states, open doors, or move
+Link directly. Live controls resume when the trace ends. The two
+fixtures start on dry floor with test-equipped bombs and a seeded RNG.
