@@ -64,7 +64,7 @@ public sealed class RoomEntryCatalog
         for (var y = 0; y < layout.Height; y++)
             for (var x = 0; x < layout.Width; x++)
                 if (_floorBlockTiles.TryGetValue(layout.TileAt(x, y), out var tile))
-                    yield return new BlockPushRule(y * layout.Stride + x, tile.Allowed, tile.Floor, tile.Settled);
+                    yield return new BlockPushRule(y * layout.Stride + x, tile.Allowed, tile.Floor, tile.Settled, tile.Metatile);
     }
 
     /// <summary>Discover locked dungeon doors by their native layout metatiles.</summary>

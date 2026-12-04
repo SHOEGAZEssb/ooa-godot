@@ -1618,6 +1618,9 @@ public partial class LayoutView : Node2D
                                 using var blockPack = TryOpenPack($"{gameName}-floor-parts", "orba");
                                 var art = blockPack is null ? null : FloorPartArtwork.Read(blockPack, _game);
                                 play.EnableFloorBlocks(entries, roomObjects, mode, dungeonScripts, art);
+                                using var movingMetatile = TryOpenPack($"{gameName}-repeat-statue", "orqa");
+                                if (movingMetatile is not null)
+                                    play.LoadMovingMetatileArt(movingMetatile);
                             }
                         }
                         if (fixtureKey)

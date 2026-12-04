@@ -41,6 +41,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private Texture2D? _movingBlockArt;
     private Texture2D[] _revealPuffPoses = [];
     private string? _blockArtTileset;
+    private readonly Dictionary<(string Tileset, byte Metatile), Texture2D> _movingMetatileArt = new();
     private readonly Dictionary<(TilesetAtlas Atlas, byte Tile), Texture2D> _blockMetatiles = [];
     private Texture2D? _changedBackground, _scrollBackground;
     private readonly Dictionary<ushort, NativeTextbox?> _chestText = [];
@@ -170,7 +171,8 @@ public partial class LogicalRoomWalkPreview : Node2D
                 return null;
             var heldTiles = objects.BlockGatesIn(room.Address, mode).Select(gate => (int)gate.Tile).ToHashSet();
             return new(rooms.FloorBlocksIn(visual.Layout).ToArray(), heldTiles,
-                objects.InitialFloorBlockTrigger(room.Address, visual.Layout, mode, scripts, visual.Dungeon));
+                objects.InitialFloorBlockTrigger(room.Address, visual.Layout, mode, scripts, visual.Dungeon),
+                cell => (visual.Layout.TileAt(cell & 15, cell >> 4), visual.Ground.Collision.Tiles[cell]));
         });
     }
 
@@ -937,11 +939,27 @@ public partial class LogicalRoomWalkPreview : Node2D
         QueueRedraw();
     }
 
-    private (Texture2D Art, Vector2 Anchor) BlockTexture(LogicalRoomVisual visual, int source)
+    internal void LoadMovingMetatileArt(Stream source)
     {
-        if (_movingBlockArt is { } art && TilesetAtlas.Key(visual.Ground.Tileset) == _blockArtTileset)
+        const int size = 24;
+        using var pack = new BinaryReader(source);
+        if (!pack.ReadBytes(5).AsSpan().SequenceEqual("ORQA\x01"u8))
+            throw new InvalidDataException("Invalid moving metatile artwork.");
+        var tile = pack.ReadByte();
+        var key = pack.ReadBytes(6);
+        var pixels = pack.ReadBytes(size * size * 4);
+        if (key.Length != 6 || pixels.Length != size * size * 4 || source.ReadByte() != -1)
+            throw new InvalidDataException("Invalid moving metatile artwork size.");
+        _movingMetatileArt[(Convert.ToHexString(key).ToLowerInvariant(), tile)] = Texture(pixels, size);
+    }
+
+    private (Texture2D Art, Vector2 Anchor) BlockTexture(LogicalRoomVisual visual, MovingFloorBlock block)
+    {
+        var tile = block.Metatile ?? visual.Layout.TileAt(block.Source & 15, block.Source >> 4);
+        if (_movingMetatileArt.GetValueOrDefault((TilesetAtlas.Key(visual.Ground.Tileset), tile)) is { } native)
+            return (native, native.GetSize() / 2);
+        if (tile is >= 0x18 and <= 0x1c && _movingBlockArt is { } art && TilesetAtlas.Key(visual.Ground.Tileset) == _blockArtTileset)
             return (art, art.GetSize() / 2);
-        var tile = visual.Layout.TileAt(source & 15, source >> 4);
         var key = (visual.Atlas, tile);
         if (!_blockMetatiles.TryGetValue(key, out var texture))
         {
@@ -1104,7 +1122,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_walk.MovingBlock is { } block)
         {
             var point = new Vector2(block.Position.X >> 8, block.Position.Y >> 8);
-            var (blockArt, anchor) = BlockTexture(current, block.Source);
+            var (blockArt, anchor) = BlockTexture(current, block);
             DrawClipped(blockArt, sourceOrigin + point - camera - anchor);
         }
         if (_revealPuffPoses.Length != 0 && TilesetAtlas.Key(current.Ground.Tileset) == _blockArtTileset)

@@ -1,17 +1,17 @@
 namespace Oracle.Core;
 
 /// <summary>The reserved moving floor-block actor and its original packed tile.</summary>
-public readonly record struct MovingFloorBlock(int Source, WalkingPosition Position);
+public readonly record struct MovingFloorBlock(int Source, WalkingPosition Position, byte? Metatile = null);
 
 /// <summary>Native block metatiles and positions whose additional trigger has not been admitted.</summary>
 public sealed record FloorBlockAdmission(IReadOnlyList<BlockPushRule> Rules, IReadOnlySet<int>? HeldTiles = null,
-    FloorBlockTriggerBinding? Trigger = null);
+    FloorBlockTriggerBinding? Trigger = null, Func<int, (byte Tile, byte Collision)?>? OriginalFloor = null);
 
 /// <summary>One room visit's ordinary floor blocks. Movement and scripts can share this collection.</summary>
 internal sealed class FloorBlockSet(RoomTileState room, RoomTerrain? terrain, IReadOnlyList<BlockPushRule> rules,
-    IReadOnlySet<int>? heldTiles = null)
+    IReadOnlySet<int>? heldTiles = null, Func<int, (byte Tile, byte Collision)?>? originalFloor = null)
 {
-    private readonly PushBlock[] _blocks = rules.Select(rule => new PushBlock(rule, room, terrain)).ToArray();
+    private readonly PushBlock[] _blocks = rules.Select(rule => new PushBlock(rule, room, terrain, originalFloor)).ToArray();
 
     public int? LockedBlock { get; set; }
     public bool SlotFree => Moving is null;
@@ -25,7 +25,7 @@ internal sealed class FloorBlockSet(RoomTileState room, RoomTerrain? terrain, IR
         {
             foreach (var block in _blocks)
                 if (block.Sprite is { } position)
-                    return new(block.Source, position);
+                    return new(block.Source, position, block.Metatile);
             return null;
         }
     }

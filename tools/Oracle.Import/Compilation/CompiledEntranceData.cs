@@ -263,21 +263,7 @@ internal static class CompiledEntranceData
             var pastMaku = dungeonLayouts.Floor(0x0d, 0) ?? throw new InvalidDataException("Ages: missing past Maku Road floor.");
             presentMaku.Rooms.CopyTo(floors);
             pastMaku.Rooms.CopyTo(floors.AsSpan(DungeonFloor.CellCount));
-            // Five ordinary floor blocks share one movement interaction. The tile
-            // parameter is directional unless bit 7 allows all four directions.
-            var floorBlocks = new FloorBlockTile[5];
-            for (var index = 0; index < floorBlocks.Length; index++)
-            {
-                var replacement = rom.AsSpan(0x20544 + index * 4, 4);
-                var interaction = rom.AsSpan(0x183cf + index * 2, 2);
-                var expected = (byte)(0x18 + index);
-                if (replacement[0] != expected || replacement[3] != 1 || interaction[0] != expected ||
-                    interaction[1] != (index == 4 ? 0x80 : index << 4))
-                    throw new InvalidDataException("Ages: unexpected ordinary floor-block tile records.");
-                var allowed = (interaction[1] & 0x80) != 0
-                    ? DPad.Up | DPad.Right | DPad.Down | DPad.Left : BlockPushRule.Button((ScreenEdge)(interaction[1] >> 4));
-                floorBlocks[index] = new FloorBlockTile(expected, allowed, replacement[1], replacement[2]);
-            }
+            var floorBlocks = ReadFloorBlocks(rom, game);
             var keyDoorTiles = ReadDoorTiles(rom, game);
             return new RoomEntryCatalog(game, [],
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
@@ -343,7 +329,7 @@ internal static class CompiledEntranceData
             throw new InvalidDataException("Seasons: unexpected Hero's Cave position warp.");
         var entranceTiles = roomTilesets.SeasonsRoom(caveSource.Request.Group, caveArrival.Room, Season.Winter).Tileset;
         return new RoomEntryCatalog(game, rom.AsSpan(0x3890, 4), choices.Concat([swordChamber, returnTiles, entranceTiles]),
-            chests: chests, keyDoorTiles: ReadDoorTiles(rom, game), scriptedChest: swordEvent, firstSwordEntrance: new(caveSource.Selector, 0x78, 0xb0, 0));
+            floorBlockTiles: ReadFloorBlocks(rom, game), chests: chests, keyDoorTiles: ReadDoorTiles(rom, game), scriptedChest: swordEvent, firstSwordEntrance: new(caveSource.Selector, 0x78, 0xb0, 0));
 
         TileWarpPlacement PositionWarp(byte group, byte room, byte tile, byte transition, byte targetGroup,
             byte targetRoom, byte targetTile, byte facing)
@@ -389,6 +375,27 @@ internal static class CompiledEntranceData
             return fields with { UniqueGraphics = (byte)(fields.UniqueGraphics | (assignment & 0x80)) };
         }
     }
+    private static FloorBlockTile[] ReadFloorBlocks(byte[] rom, Game game)
+    {
+        var replacements = game == Game.Ages ? 0x20544 : 0x20402;
+        var interactions = game == Game.Ages ? 0x183cf : 0x183c9;
+        byte[] sourceTiles = [0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x2a];
+        var floorBlocks = new FloorBlockTile[sourceTiles.Length];
+        for (var index = 0; index < sourceTiles.Length; index++)
+        {
+            var replacement = rom.AsSpan(replacements + index * 4, 4);
+            var interaction = rom.AsSpan(interactions + index * 2, 2);
+            var metatile = sourceTiles[index];
+            if (replacement[0] != metatile || replacement[3] != 1 || interaction[0] != metatile ||
+                interaction[1] != (index >= 4 ? 0x80 : index << 4))
+                throw new InvalidDataException($"{game}: unexpected floor-block tile records.");
+            var allowed = (interaction[1] & 0x80) != 0
+                ? DPad.Up | DPad.Right | DPad.Down | DPad.Left : BlockPushRule.Button((ScreenEdge)(interaction[1] >> 4));
+            floorBlocks[index] = new(metatile, allowed, replacement[1], replacement[2]);
+        }
+        return floorBlocks;
+    }
+
     private static TimedTileRecipe ReadAgesGateSequence(byte[] rom, byte group, byte room, bool past)
     {
         const int routineBase = 0x0a * 0x4000;

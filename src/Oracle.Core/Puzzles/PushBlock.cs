@@ -4,8 +4,10 @@ namespace Oracle.Core;
 public readonly record struct FloorBlockTile(byte Metatile, DPad Allowed, byte Floor, byte Settled);
 
 /// <summary>Source tile, allowed directions, and metatiles published by a one-tile floor push.</summary>
-public readonly record struct BlockPushRule(int Source, DPad Allowed, byte Floor, byte Settled)
+public readonly record struct BlockPushRule(int Source, DPad Allowed, byte Floor, byte Settled, byte? Metatile = null)
 {
+    internal bool Repeatable => Metatile == Settled;
+
     public BlockPushRule(int source, ScreenEdge direction, byte Floor, byte Settled)
         : this(source, Button(direction), Floor, Settled) { }
 
@@ -29,7 +31,8 @@ public readonly record struct BlockPushRule(int Source, DPad Allowed, byte Floor
 }
 
 /// <summary>A one-tile floor block with original ground push timing, independent of room scripts.</summary>
-internal sealed class PushBlock(BlockPushRule rule, RoomTileState room, RoomTerrain? terrain)
+internal sealed class PushBlock(BlockPushRule rule, RoomTileState room, RoomTerrain? terrain,
+    Func<int, (byte Tile, byte Collision)?>? originalFloor = null)
 {
     private const int HoldUpdates = 20;
     private const int SlideUpdates = 32;
@@ -49,18 +52,22 @@ internal sealed class PushBlock(BlockPushRule rule, RoomTileState room, RoomTerr
     private ScreenEdge _travel;
     private DirectionHold _hold = new(HoldUpdates);
     private int _slid;
+    private int _cell = rule.Source;
+    private bool _hasMoved;
+    private bool _fell;
 
     public int Source => rule.Source;
-    public bool HasMoved => _slid != 0;
+    public byte? Metatile => rule.Metatile;
+    public bool HasMoved => _hasMoved;
     public bool Settled => _slid == SlideUpdates;
-    public WalkingPosition? Sprite => HasMoved && !Settled ? AtStep(_slid) : null;
+    public WalkingPosition? Sprite => _slid is > 0 and < SlideUpdates ? AtStep(_slid) : null;
 
     /// <summary>Consume the last contact sample, update the block, and resolve this tick's overlap with Link.</summary>
     public WalkingPosition Tick(WalkingPosition before, WalkingPosition moved, DPad buttons, byte angle, int facing, byte walls)
     {
-        if (Settled)
+        if (_fell || Settled && !rule.Repeatable)
             return moved;
-        if (!HasMoved)
+        if (Sprite is null)
         {
             var direction = (ScreenEdge)facing;
             var forward = Forward(direction);
@@ -74,23 +81,32 @@ internal sealed class PushBlock(BlockPushRule rule, RoomTileState room, RoomTerr
                 return moved;
             _hold.Reset();
             _travel = pressure!.Value;
-            var destination = rule.DestinationFor(_travel);
+            var destination = Destination;
             if ((uint)destination >= room.Collisions.Length || (room.Collisions[destination] & 15) != 0)
                 return moved;
-            room.Replace(rule.Source, rule.Floor, 0);
+            var uncovered = rule.Repeatable && originalFloor?.Invoke(_cell) is { } original &&
+                (original.Collision == 0 || original.Collision >= 16) ? original : (rule.Floor, (byte)0);
+            room.Replace(_cell, uncovered.Item1, uncovered.Item2);
+            if (rule.Repeatable)
+                _contact = null;
+            _hasMoved = true;
+            _slid = 0;
         }
 
         ++_slid;
         var separated = ContactGeometry.Separate(AtStep(_slid), moved, ActorSeparation, ActorSeparation);
         if (Settled)
         {
-            var destination = rule.DestinationFor(_travel);
+            _cell = Destination;
             // The original moving actor disappears into a pit instead of leaving a solid tile.
-            if (terrain?.At(destination) != LinkTerrain.Pit)
-                room.Replace(destination, rule.Settled, 15);
+            _fell = terrain?.At(_cell) == LinkTerrain.Pit;
+            if (!_fell)
+                room.Replace(_cell, rule.Settled, 15);
         }
         return separated;
     }
+
+    private int Destination => _cell + rule.DestinationFor(_travel) - rule.Source;
 
     private bool AtFace(WalkingPosition link, ScreenEdge direction)
     {
@@ -99,15 +115,15 @@ internal sealed class PushBlock(BlockPushRule rule, RoomTileState room, RoomTerr
         var offsets = Forward(direction);
         var tile = (((y + offsets.FaceY) & 0xf0) | ((x + offsets.FaceX) >> 4));
         // The native probe only rejects a corner: either axis can be centered.
-        return tile == rule.Source && ((x & 15) is >= 3 and <= 13 || (y & 15) is >= 3 and <= 13);
+        return tile == _cell && ((x & 15) is >= 3 and <= 13 || (y & 15) is >= 3 and <= 13);
     }
 
     private WalkingPosition AtStep(int step)
     {
         var forward = Forward(_travel);
-        var x = ((rule.Source & 15) * 16 + 8) * 256 + forward.X * step * Speed;
+        var x = ((_cell & 15) * 16 + 8) * 256 + forward.X * step * Speed;
         // The native actor sits two pixels above the center of the metatile.
-        var y = ((rule.Source >> 4) * 16 + 6) * 256 + forward.Y * step * Speed;
+        var y = ((_cell >> 4) * 16 + 6) * 256 + forward.Y * step * Speed;
         return new((ushort)x, (ushort)y);
     }
 
