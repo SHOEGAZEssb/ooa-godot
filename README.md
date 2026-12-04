@@ -366,6 +366,25 @@ dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/o
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0454 --play-room --room-actors
 ```
 
+### Test ordinary dungeon Compass and Boss Key chests
+
+The shared chest runner grants either item to the current dungeon,
+keeps the original overhead or rising presentation, and restores the
+open tile without granting again. Native tests cover five chests
+across Ages and Seasons, including a separate guard that leaves the
+Grotto orb-triggered Compass chest hidden until its room logic reveals it.
+
+```sh
+python3 tools/verify_dungeon_treasure.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_dungeon_treasure.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --dungeon-treasure
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0450 --play-room --room-actors --spawn-tile=38
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=044d --play-room --room-actors --spawn-tile=67
+```
+
+Walk up to the chest and press Z. This covers the awards, not the
+dungeon map display or boss-door unlocking.
+
 ### Test Moonlit Grotto's four crystal switches
 
 The room loader admits the same sword-sensitive part in all four

@@ -295,7 +295,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     {
         Chest = null;
         if (_admitChest?.Invoke(Room) is not { } entry ||
-            (!entry.Placement.CanAwardDungeonMap && !entry.Placement.CanAwardDungeonKey))
+            entry.Placement.Reward is null || entry.Dungeon >= 16)
             return;
 
         Chest = _progress.AdmitChest(Room.Address, _tiles, entry.Placement,
@@ -644,7 +644,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             chest.TryOpen(Position, (byte)Facing, walking.ScanWalls(Position, _tiles.Collisions), aPressed))
         {
             _progress.OpenedChest(Room.Address);
-            chest.Tick(); // Native interaction initialization runs on the opening update.
+            chest.TickOpeningUpdate();
             PoseAngle = 0xff;
             return;
         }

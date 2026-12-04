@@ -1,13 +1,21 @@
 namespace Oracle.Core;
 
+public enum DungeonReward : byte { SmallKey = 0x30, BossKey, Compass, Map }
+
 /// <summary>A native chest table row and its resolved item presentation.</summary>
 public readonly record struct ChestPlacement(byte Tile, byte Treasure, byte Subtype, byte Presentation, byte Parameter, byte Text, byte Graphics)
 {
-    public const byte SmallKey = 0x30;
-    public const byte DungeonMap = 0x33;
+    public const byte SmallKey = (byte)DungeonReward.SmallKey;
+    public const byte DungeonMap = (byte)DungeonReward.Map;
     public int SpawnMode => (Presentation >> 4) & 7;
-    public bool CanAwardDungeonKey => Treasure == SmallKey && SpawnMode == 3;
-    public bool CanAwardDungeonMap => Treasure == DungeonMap && SpawnMode == 6;
+    public DungeonReward? Reward => ((DungeonReward)Treasure, SpawnMode) switch
+    {
+        (DungeonReward.SmallKey or DungeonReward.BossKey, 3) or (DungeonReward.Compass or DungeonReward.Map, 6)
+            => (DungeonReward)Treasure,
+        _ => null,
+    };
+    public bool CanAwardDungeonKey => Reward == DungeonReward.SmallKey;
+    public bool CanAwardDungeonMap => Reward == DungeonReward.Map;
     public ushort TextId => (ushort)(0x0400 | Text);
 }
 
@@ -70,6 +78,13 @@ public sealed class TreasureChest(RoomTileState tiles, ChestPlacement placement,
         _age = 0;
         _opener = position;
         return true;
+    }
+
+    internal void TickOpeningUpdate()
+    {
+        // Rising treasure initializes invisibly; overhead treasure includes this update in its delay.
+        if (placement.SpawnMode == 6)
+            Tick();
     }
 
     /// <summary>Advance the native acquisition presentation and award once.</summary>

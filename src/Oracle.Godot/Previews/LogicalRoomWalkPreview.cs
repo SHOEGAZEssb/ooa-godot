@@ -604,7 +604,10 @@ public partial class LogicalRoomWalkPreview : Node2D
         {
             _activeItemText = newBox;
             newBox.Open();
-            GD.Print($"LOGICAL_ROOM_CHEST_TEXT {_game} {room} text=${chest.Placement.TextId:x4} map={_walk.DungeonItems.HasMap(_admit(room)!.Dungeon)}");
+            var dungeon = _admit(room)!.Dungeon;
+            GD.Print($"LOGICAL_ROOM_CHEST_TEXT {_game} {room} text=${chest.Placement.TextId:x4} " +
+                $"map={_walk.DungeonItems.HasMap(dungeon)} compass={_walk.DungeonItems.HasCompass(dungeon)} " +
+                $"bossKey={_walk.DungeonItems.HasBossKey(dungeon)}");
         }
         if (!latched && _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true)
             GD.Print($"LOGICAL_ROOM_GEL_ATTACHED {_game} {room} health={_walk.Vitality.Health}");
