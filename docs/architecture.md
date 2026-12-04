@@ -799,6 +799,10 @@ clearing its collected item or wallet.
 The connected route no longer keeps separate enemy placement rows in
 the entrance pack. It resolves ordered OROB groups for Keese and Gels
 and fixed Stalfos from the same object catalog as the generic loader.
+Those encounters share `RoomEnemyActors` for movement, weapon contact,
+restrictions, and defeat memory. The route preserves its visit-relative
+Keese clock and the absolute clock used by Gel attachment and smoke.
+Scripted story actors remain separate.
 
 ### Fixed ground treasure
 

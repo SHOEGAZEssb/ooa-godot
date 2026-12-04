@@ -57,10 +57,13 @@ public sealed class KeeseFlock
         return false;
     }
 
-    internal void RememberDefeats(RoomEnemyMemory memory, byte room)
+    internal void RememberDefeats(RoomEnemyMemory memory, byte room, ulong? dropProbability = null)
     {
         foreach (var actor in Actors)
+        {
             actor.Defeat.Remember(memory, room);
+            actor.Defeat.ConsumeDropRoll(_random, dropProbability);
+        }
     }
 
     public void Tick() => Tick(_frame++);

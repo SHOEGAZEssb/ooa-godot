@@ -6,7 +6,7 @@ public enum MakuWarpPhase : byte { Walking, Leaving, Entering, Scrolling }
 public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCollision lynna,
     RoomTerrain? townTerrain = null, IReadOnlyDictionary<byte, RoomCollision>? road = null, RoomTerrain? northStairs = null,
     bool past = false, DungeonFloor? floor = null, IReadOnlyDictionary<byte, (RoomTerrain Terrain, BlockShutterRule Rule)>? shutters = null,
-    IReadOnlyDictionary<byte, RandomEnemyRule>? randomEnemies = null, ActorMotion? actorMotion = null, ushort seed = 0x715a,
+    Func<byte, IEnumerable<RoomObjectRecord>>? enemyObjects = null, ActorMotion? actorMotion = null, ushort seed = 0x715a,
     BodyContact? flyingContact = null, LinkSwordArtwork? sword = null,
     IReadOnlyDictionary<byte, (RoomTerrain Terrain, BlockPushRule[] Rules)>? floorBlocks = null,
     Func<byte, int, bool>? canSpawnOnTile = null,
@@ -15,7 +15,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     Func<byte, byte, ChestPlacement?>? chests = null, byte dungeonIndex = 0,
     IReadOnlyDictionary<byte, SmallKeyDoorPlacement[]>? keyDoors = null,
     IReadOnlyDictionary<byte, EntryShutterPlacement[]>? entryShutters = null, Func<byte, BlockStairAdmission?>? blockStairs = null,
-    SideRoomPassage? sidePassage = null, Func<byte, IEnumerable<PositionedEnemyPlacement>>? positionedEnemies = null,
+    SideRoomPassage? sidePassage = null,
     BodyContact? stalfosContact = null, Func<byte, FloorBlockTriggerBinding?>? blockGates = null,
     Func<byte, byte, GroundTreasurePlacement?>? groundTreasures = null,
     IReadOnlyDictionary<byte, RoomTerrain>? dungeonTerrain = null, RoomTerrain? treeTerrain = null,
@@ -146,14 +146,10 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public EnemyGateShutters? EnemyShutters { get; private set; }
     public EnemyGateShutters? ScrollingShutters { get; private set; }
     public PushBlockGround? FloorBlocks { get; private set; }
-    public KeeseFlock? FlyingEnemies { get; private set; }
-    private GelGroup? _gels;
-    public IReadOnlyList<Gel> Gels => _gels?.Actors ?? [];
-    // Retain original slots for actors not yet supported so enemy shutters
-    // never report an unimplemented encounter as cleared.
-    public IReadOnlyList<PositionedEnemyPlacement> PendingActors { get; private set; } = [];
-    private StalfosGroup? _stalfos;
-    public IReadOnlyList<Stalfos> Stalfos => _stalfos?.Actors ?? [];
+    private RoomEnemyActors? _ordinaryEnemies;
+    public KeeseFlock? FlyingEnemies => _ordinaryEnemies?.Keese;
+    public IReadOnlyList<Gel> Gels => _ordinaryEnemies?.Gels?.Actors ?? [];
+    public IReadOnlyList<Stalfos> Stalfos => _ordinaryEnemies?.Stalfos?.Actors ?? [];
     public IReadOnlyList<CardinalArcher> Archers { get; private set; } = [];
     private readonly RoomProjectiles _projectiles = new();
     public IEnumerable<EnemyArrow> EnemyArrows => _projectiles.Arrows;
@@ -227,9 +223,9 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
     public ushort RoomRandomState => _enemyRandom.State;
     public byte DefeatedEnemySlots => _rememberedEnemies.DefeatedSlots(Room);
-    private int ActiveEnemies => CountedGels + (FlyingEnemies?.EnemyCount ?? 0) + PendingActors.Count + (_stalfos?.EnemyCount ?? 0);
+    private int ActiveEnemies => _ordinaryEnemies?.EnemyCount ?? (_ordinaryEnemies is null ? 0 : 1);
     public int EnemyCount => ActiveEnemies + (_blockGate?.EnemyCount ?? 0);
-    public int CountedGels => _gels?.EnemyCount ?? 0;
+    public int CountedGels => _ordinaryEnemies?.Gels?.EnemyCount ?? 0;
     public byte? SuppressedWarpTile => _suppressedWarpTile;
     public bool IsPast { get; } = past;
     public byte DungeonEntryRoom => IsPast ? PastPathRoom : PathRoom;
@@ -420,40 +416,19 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
                 Respawn = gateSet.Tick(Position, Respawn, EnemyCount);
             if (_blockGate is { AfterShutters: true } lateTrigger)
                 lateTrigger.Tick(ActiveEnemies);
-            if (FlyingEnemies is { } flock)
+            Restrictions = LinkRestrictions.None;
+            if (_ordinaryEnemies is { } ordinary)
             {
-                flock.Tick();
-                if (flyingContact is { } profile)
+                ordinary.Tick(FrameCounter - 1, Position, groundCollision, newButtons, requestedAngle, visitKeeseClock: true);
+                Restrictions = ordinary.Restrictions;
+                if (ordinary.Keese is null || flyingContact is not null)
                 {
                     if (Sword.Active && sword is not null)
-                        flock.TrySword(sword.BladeAt(Position, Facing, Sword.Phase), Position, profile);
-                    flock.TryContact(profile, Vitality, Position);
+                        ordinary.TrySword(sword.BladeAt(Position, Facing, Sword.Phase), Position, flyingContact ?? default);
+                    ordinary.TryContact(flyingContact ?? default, Vitality, Position);
                 }
+                ordinary.RememberDefeats(_rememberedEnemies, Room, dropProbability?.Invoke(0x32));
             }
-            if (_stalfos is { } stalfos)
-            {
-                stalfos.Tick(Position, groundCollision);
-                if (Sword.Active && sword is not null)
-                    stalfos.TrySword(sword.BladeAt(Position, Facing, Sword.Phase), Position);
-                stalfos.TryContact(Vitality, Position);
-                stalfos.RememberDefeats(_rememberedEnemies, Room);
-            }
-            Restrictions = LinkRestrictions.None;
-            if (_gels is { } gels)
-            {
-                gels.Tick(Position, groundCollision, FrameCounter, newButtons, requestedAngle);
-                Restrictions = gels.Restrictions;
-                if (Sword.Active && sword is not null)
-                    gels.TrySword(sword.BladeAt(Position, Facing, Sword.Phase));
-                gels.TryAttach(Position);
-                gels.RememberDefeats(_rememberedEnemies, Room, dropProbability?.Invoke(0x43));
-            }
-            if (FlyingEnemies is { } flying)
-                foreach (var keese in flying.Actors)
-                {
-                    keese.Defeat.Remember(_rememberedEnemies, Room);
-                    keese.Defeat.ConsumeDropRoll(_enemyRandom, dropProbability?.Invoke(0x32));
-                }
             if (RoomTreasure is { } treasure && blockGround?.Pit.ControlsLocked != true && Vitality.Knockback == 0)
             {
                 treasure.Tick(Position);
@@ -863,33 +838,21 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
     private void AdmitEnemies()
     {
-        var placements = positionedEnemies?.Invoke(Room).ToArray() ?? [];
         var defeated = _rememberedEnemies.Enter(Room);
-        var fixedActors = placements.Select((placement, index) => (Placement: placement, Slot: index + 1))
-            .Where(actor => actor.Slot > 7 || (defeated & (1 << actor.Slot)) == 0).ToArray();
-        _stalfos = actorMotion is not null && road?.TryGetValue(Room, out var collision) == true && placements.Length != 0
-            ? StalfosGroup.AdmitFixed(actorMotion, collision, _enemyRandom, placements, defeated, stalfosContact, dropProbability?.Invoke(0x31))
-            : null;
-        PendingActors = fixedActors.Where(actor => !Stalfos.Any(stalfos => stalfos.Placement == actor.Placement))
-            .Select(actor => actor.Placement).ToArray();
-        FlyingEnemies = null;
-        _gels = null;
         Restrictions = LinkRestrictions.None;
-        if (actorMotion is null || randomEnemies?.TryGetValue(Room, out var rule) != true)
-            return;
-
-        if (rule is { Enemy: 0x32, Subtype: 0 })
-            FlyingEnemies = new KeeseFlock(actorMotion, road![Room], _enemyRandom, _scrollDirection, rule, defeated);
-        else if (rule is { Enemy: 0x43, Subtype: 0 } && canSpawnOnTile is not null)
-            _gels = new GelGroup(actorMotion, _enemyRandom, _scrollDirection, rule,
-                tile => canSpawnOnTile(Room, tile), defeated);
+        _ordinaryEnemies = actorMotion is not null && road?.TryGetValue(Room, out var collision) == true &&
+            enemyObjects?.Invoke(Room) is { } objects
+            ? RoomEnemyActors.Admit(new(4, Room), objects, actorMotion, collision, _enemyRandom, _scrollDirection, defeated,
+                canSpawnOnTile is null ? null : tile => canSpawnOnTile(Room, tile),
+                stalfosContact, dropProbability?.Invoke(0x43), dropProbability?.Invoke(0x31))
+            : null;
     }
 
     private void BeginWarp(Warp warp)
     {
         Chest = null;
         RoomTreasure = null;
-        _stalfos = null;
+        _ordinaryEnemies = null;
         Archers = [];
         BattleDialogue = null;
         _battleVictoryText = null;
@@ -901,7 +864,6 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         Opening = null;
         _projectiles.Clear();
         _screenShake.Clear();
-        PendingActors = [];
         _blockGate = null;
         KeyDoors = null;
         EnteredShutter = null;

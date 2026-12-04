@@ -335,7 +335,6 @@ public partial class LayoutView : Node2D
                 var entryShutters = new Dictionary<byte, EntryShutterPlacement[]>();
                 LinkSwordArtwork? sword = null;
                 DeathPuffArtwork? puff = null;
-                var randomEnemies = new Dictionary<byte, RandomEnemyRule>();
                 if (pastRoad)
                 {
                     var pastTree = catalog.PastMakuTree();
@@ -503,10 +502,6 @@ public partial class LayoutView : Node2D
                         var locks = catalog.SmallKeyDoorsIn(roomLayout).ToArray();
                         if (locks.Length != 0)
                             keyDoors.Add(admittedRoom.Layout.Index, locks);
-                        var spawnGroups = pastObjects.RandomEnemyGroups(new(4, admittedRoom.Layout.Index)).Take(2).ToArray();
-                        if (spawnGroups is [{ Subtype: 0 } group] &&
-                            (group is { Enemy: 0x32, CanSpawnOnSolids: true } || group.Enemy == 0x43 && (group.Flags & 7) == 0))
-                            randomEnemies.Add(group.Room, group);
                         if (catalog.BlockShutterFor(admittedRoom.Layout.Index) is not null)
                             continue;
                         var roomAddress = new LayoutAddress(4, admittedRoom.Layout.Index);
@@ -660,10 +655,10 @@ public partial class LayoutView : Node2D
                 using var titleBytes = OpenPack(pastRoad ? "ages-maku-past-title" : "ages-maku-title", "ordg");
                 var walk = new MakuWalk(movement, treeCollision,
                     LoadCollision(lynna), LoadTerrain(lynna), road, past: pastRoad, floor: catalog.MakuRoadFloor(pastRoad),
-                    shutters: shutters, randomEnemies: randomEnemies, actorMotion: actorMotion, flyingContact: keese?.Contact, sword: sword,
+                    shutters: shutters, enemyObjects: pastObjects is null ? null : index => pastObjects.Select(4, index), actorMotion: actorMotion, flyingContact: keese?.Contact, sword: sword,
                     floorBlocks: floorBlocks, canSpawnOnTile: (room, tile) => catalog.CanSpawnOnDungeonTile(tile, roomLayouts[room], road[room]),
                     enemyShutters: enemyShutters, dropProbability: catalog.EnemyDropProbability, triggerRewards: triggerRewards,
-                    chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0, keyDoors: keyDoors, entryShutters: entryShutters, blockStairs: blockStairs, sidePassage: sidePassage, positionedEnemies: pastObjects is null ? null : room => pastObjects.FixedEnemies(4, room, 0x31, 0), stalfosContact: stalfos?.Contact, blockGates: room => roomLayouts.TryGetValue(room, out var layout)
+                    chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0, keyDoors: keyDoors, entryShutters: entryShutters, blockStairs: blockStairs, sidePassage: sidePassage, stalfosContact: stalfos?.Contact, blockGates: room => roomLayouts.TryGetValue(room, out var layout)
                         ? pastObjects?.InitialFloorBlockTrigger(new(4, room), layout) : null, groundTreasures: heartText is null ? null : (group, room) => pastObjects?.FixedHeartPiece(new(group, room)),
                     dungeonTerrain: dungeonTerrain, treeTerrain: treeTerrain, tileWarps: catalog.TileWarpsIn, roomNpcs: roomNpc is null ? null : catalog.NpcTalkIn, tileSequences: catalog.TileSequenceIn, edgeWarps: catalog.EdgeWarpsIn,
                     encounter: catalog.EncounterIn, archerContact: archer?.Body, encounterStoryState: playableRescue ? (byte)1 : null,

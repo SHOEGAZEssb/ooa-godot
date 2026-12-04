@@ -99,9 +99,9 @@ public sealed class RoomEnemyActors
     public bool TryContact(BodyContact profile, LinkVitality link, WalkingPosition position)
         => Keese?.TryContact(profile, link, position) ?? Stalfos?.TryContact(link, position) ?? Gels?.TryAttach(position) ?? false;
 
-    internal void RememberDefeats(RoomEnemyMemory memory, byte room)
+    internal void RememberDefeats(RoomEnemyMemory memory, byte room, ulong? keeseDropProbability = null)
     {
-        Keese?.RememberDefeats(memory, room);
+        Keese?.RememberDefeats(memory, room, keeseDropProbability);
         Stalfos?.RememberDefeats(memory, room);
         Gels?.RememberDefeats(memory, room, _gelDropProbability);
         foreach (var darknut in Darknuts)
@@ -117,9 +117,12 @@ public sealed class RoomEnemyActors
 
     /// <summary>Advance admitted actors once in native producer order.</summary>
     public void Tick(int frame, WalkingPosition target = default, ReadOnlySpan<byte> collision = default,
-        bool pressed = false, byte angle = 0xff)
+        bool pressed = false, byte angle = 0xff, bool visitKeeseClock = false)
     {
-        Keese?.Tick(frame);
+        if (visitKeeseClock)
+            Keese?.Tick();
+        else
+            Keese?.Tick(frame);
         foreach (var darknut in Darknuts)
             darknut.Tick(target, collision);
         Stalfos?.Tick(target, collision);
