@@ -2,7 +2,7 @@ using Oracle.Core;
 
 internal static class FiredTorchRouteChecks
 {
-    internal static void Verify(string directory)
+    internal static void Verify(string directory, byte? gashaStock = null)
     {
         const Game game = Game.Ages;
         var address = new LayoutAddress(4, 0x55);
@@ -57,6 +57,14 @@ internal static class FiredTorchRouteChecks
             Check(walk.ChangedTiles.ContainsKey(0x4c) == (tick >= 461), "chest appearance");
             Check(walk.EmberSeeds == (tick < 272 ? 5 : tick < 407 ? 4 : 3), "Ember stock");
             Check(walk.Vitality.Health == 12, "walkable route");
+        }
+
+        if (gashaStock is byte stock)
+        {
+            var placement = entries.ChestIn(address.Group, address.Index)
+                ?? throw new InvalidDataException("Ages Grotto Gasha chest was not imported.");
+            GashaChestChecks.VerifyAward(directory, game, walk, new(placement, 0xa3, choice.DungeonIndex),
+                stock, expectedPosition: new(200 << 8, 82 << 8), (DPad.Right, 16), (DPad.Up, 42));
         }
 
         void Check(bool success, string field)

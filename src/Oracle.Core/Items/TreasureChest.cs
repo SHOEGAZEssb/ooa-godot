@@ -14,6 +14,7 @@ public readonly record struct ChestPlacement(byte Tile, byte Treasure, byte Subt
             => (DungeonReward)Treasure,
         _ => null,
     };
+    public byte GashaSeedCount => (Treasure, SpawnMode) == (0x34, 3) ? Parameter : (byte)0;
     public bool CanAwardDungeonKey => Reward == DungeonReward.SmallKey;
     public bool CanAwardDungeonMap => Reward == DungeonReward.Map;
     public ushort TextId => (ushort)(0x0400 | Text);

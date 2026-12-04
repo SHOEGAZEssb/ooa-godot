@@ -5,7 +5,7 @@ public enum ItemButtons : byte { None = 0, A = 1, B = 2 }
 
 public enum InventoryItem : byte { None = 0, Shield = 1, Bomb = 3, Sword = 5, Boomerang = 6, SeedShooter = 0x0f, Slingshot = 0x13, Shovel = 0x15, Bracelet = 0x16, Feather = 0x17, SeedSatchel = 0x19 }
 
-/// <summary>Session equipment, using the native B, A, then storage order for an item grant.</summary>
+/// <summary>Session items, including equipped gear and unequippable stock.</summary>
 public sealed class ItemInventory
 {
     public const int StorageCapacity = 16;
@@ -15,6 +15,10 @@ public sealed class ItemInventory
     public InventoryItem A { get; private set; }
     public InventoryItem B { get; private set; }
     public ReadOnlySpan<InventoryItem> Storage => _storage;
+    public byte GashaSeeds { get; private set; }
+
+    /// <summary>Add Gasha Seeds up to the original two-digit inventory limit.</summary>
+    public void AddGashaSeeds(byte count) => GashaSeeds = (byte)Math.Min(99, GashaSeeds + count);
 
     public byte Level(InventoryItem item) => _levels.GetValueOrDefault(item);
 

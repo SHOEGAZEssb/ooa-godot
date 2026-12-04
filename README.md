@@ -740,6 +740,23 @@ godot --path src/Oracle.Godot -- --game=ages --logical-room=0455 --play-room --r
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0465 --play-room --room-actors --spawn-tile=94 --spawn-facing=3 --fixture-ranged-ember=5 --room-input-replay=/tmp/seasons-torches.input
 ```
 
+### Collect a Gasha Seed from a chest
+
+The same chest and inventory logic handles the Gasha Seed in Ages'
+Moonlit Grotto and Seasons' Poison Moth's Lair. The original seed sprite
+rises from the opened chest, then the original text appears and the seed
+is added once. Checks include the original 9-to-10 stock change, the
+99-seed cap, and seeing an open chest on re-entry. Planting and harvesting
+are separate mechanics.
+
+```sh
+python3 tools/verify_gasha_chests.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle --replay-input /tmp/ages-gasha.input
+python3 tools/verify_gasha_chests.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle --replay-input /tmp/seasons-gasha.input
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --gasha-chests
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0455 --play-room --room-actors --spawn-tile=7c --spawn-facing=3 --fixture-ranged-ember=5 --room-input-replay=/tmp/ages-gasha.input
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0444 --play-room --room-actors --spawn-tile=96 --spawn-facing=0 --room-input-replay=/tmp/seasons-gasha.input
+```
+
 ### Test torch-triggered chest reveals
 
 The shared room interpreter reads the torch condition and reveal sequence

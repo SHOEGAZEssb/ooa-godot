@@ -303,12 +303,15 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     private void EnterChest()
     {
         Chest = null;
-        if (_admitChest?.Invoke(Room) is not { } entry ||
-            entry.Placement.Reward is null || entry.Dungeon >= 16)
+        if (_admitChest?.Invoke(Room) is not { } entry)
             return;
 
-        Chest = _progress.AdmitChest(Room.Address, _tiles, entry.Placement,
-            placement => DungeonItems.TryGrant(entry.Dungeon, placement), entry.BaseMetatile);
+        if (entry.Placement.GashaSeedCount != 0)
+            Chest = _progress.AdmitChest(Room.Address, _tiles, entry.Placement,
+                placement => Inventory.AddGashaSeeds(placement.GashaSeedCount), entry.BaseMetatile);
+        else if (entry.Placement.Reward is not null && entry.Dungeon < 16)
+            Chest = _progress.AdmitChest(Room.Address, _tiles, entry.Placement,
+                placement => DungeonItems.TryGrant(entry.Dungeon, placement), entry.BaseMetatile);
     }
 
     /// <summary>Admit supported fixed-position ground treasures from the room's object stream.</summary>
