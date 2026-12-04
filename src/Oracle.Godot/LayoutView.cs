@@ -992,6 +992,9 @@ public partial class LayoutView : Node2D
             var fixtureShovel = args.Contains("--fixture-shovel");
             if (fixtureShovel && !walkLogical)
                 throw new ArgumentException("Use --fixture-shovel with --play-room.");
+            var fixtureDimitri = args.Contains("--fixture-dimitri");
+            if (fixtureDimitri && (!walkLogical || logical is null || !actors))
+                throw new ArgumentException("Use --fixture-dimitri with --play-room, --room-actors and --logical-room.");
             var fixtureBracelet = args.Contains("--fixture-bracelet");
             if (fixtureBracelet && !walkLogical)
                 throw new ArgumentException("Use --fixture-bracelet with --play-room.");
@@ -1438,6 +1441,15 @@ public partial class LayoutView : Node2D
                         }
                         if (seedTreeFixture.HasValue && !play.HasSeedTree)
                             throw new InvalidDataException("This seed-tree fixture needs an admitted Ember tree and native seed artwork.");
+                        if (fixtureDimitri && roomObjects is not null)
+                        {
+                            using var presets = OpenPack($"{gameName}-companion-presets", "orcj");
+                            using var companionMotion = OpenPack(gameName, "orfl");
+                            using var companionHazards = OpenPack(gameName, "orhz");
+                            using var companionArt = OpenPack($"{gameName}-dimitri", "orcm");
+                            play.EnableCompanionFixture(CompanionPresets.Read(presets, _game), roomObjects, mode,
+                                ActorMotion.Read(companionMotion, _game), ObjectWaterHazards.Read(companionHazards, _game), companionArt);
+                        }
                         if (roomObjects is not null)
                         {
                             using var treasureSource = TryOpenPack($"{gameName}-flippers-source", "rgba");

@@ -636,6 +636,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         Vitality.BeginTick(applyQueuedDamage: !ControlsLocked);
         if (resumesFromEncounter)
             Vitality.ProtectAfterCutscene();
+        if (TickCompanion(requestedAngle, (ItemButtons)(pressed & 3)))
+            return;
         if (!ControlsLocked && Vitality.Health > 0 && Vitality.Knockback == 0 && !Sword.LocksMovement && !Sword.HoldingSword &&
             (Restrictions & LinkRestrictions.Movement) == 0 && _npcVisit.TryTalk(Room.Address, Position, (byte)Facing, aPressed))
         {
@@ -1026,6 +1028,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterBoomerangRoom();
         EnterCrystalSwitchRoom();
         EnterMinecartRoom(changedDungeon);
+        EnterCompanionRoom();
         EnterRailDoors(incoming);
         EnterDungeonSpinners();
         EnterBreakableSwitch();

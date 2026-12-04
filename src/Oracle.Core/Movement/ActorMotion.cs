@@ -45,11 +45,13 @@ public sealed class ActorMotion
         => StepAtNativeSpeed(position, angle, LegacySpeedCodes[speed]);
 
     private WalkingPosition StepAtNativeSpeed(WalkingPosition position, int angle, byte speedCode)
+        => AddVelocity(position, VelocityAtNativeSpeed(speedCode).Slice(angle * 4, 4));
+
+    internal ReadOnlySpan<byte> VelocityAtNativeSpeed(byte speedCode)
     {
         if (speedCode % 5 != 0 || speedCode / 5 >= SpeedRows)
             throw new ArgumentOutOfRangeException(nameof(speedCode));
-        var velocity = 6 + ProbeBytes + (speedCode / 5 * Angles + angle) * 4;
-        return AddVelocity(position, _tables.AsSpan(velocity, 4));
+        return _tables.AsSpan(6 + ProbeBytes + speedCode / 5 * Angles * 4, Angles * 4);
     }
 
     internal static WalkingPosition AddVelocity(WalkingPosition position, ReadOnlySpan<byte> nativeVelocity)
