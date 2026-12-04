@@ -21,7 +21,9 @@ internal static class NorthChamberChecks
             throw new InvalidDataException("The north room entry background differs from the original CGB.");
         using var collisionBytes = Open("ages-collision-18.orcl");
         var roomCollision = RoomCollision.Read(collisionBytes, Game.Ages, room);
-        var gates = new EnemyGateShutters(roomCollision, entries.EnemyShuttersIn(6), ScreenEdge.Up, new(0x7800, 0xa600));
+        using var shutterPack = Open("ages.ores");
+        var shutterRules = DungeonShutterRules.Read(shutterPack);
+        var gates = new EnemyGateShutters(roomCollision, shutterRules.In(new(4, 6), objects.Select(4, 6)), ScreenEdge.Up, new(0x7800, 0xa600));
         if (gates.MetatileAt(0xa7) != 0xa0 || gates.Collisions[0xa7] != 0 ||
             gates.MetatileAt(0x8e) != 0x79 || gates.Collisions[0x8e] != 15)
             throw new InvalidDataException("The native entrance must open only the south shutter.");

@@ -12,21 +12,19 @@ internal static class EnemyShutterChecks
         Require(entries.EnemyDropProbability(0x32) == 0x6cc68f81ccaae3b2ul &&
             entries.EnemyDropProbability(0x43) == 0xd2b2998824495049ul,
             "The original Keese and Gel drop-roll masks differ.");
-        var placements = entries.EnemyShuttersIn(room.Layout.Index).ToArray();
-        Require(placements.SequenceEqual(new ShutterPlacement[]
-        {
-            new(0x0b, 7, ScreenEdge.Up, 0x78, 0xa0, 10, 8),
-            new(0x0b, 0x50, ScreenEdge.Left, 0x7b, 0xa0, 8, 10),
-        }), "Original enemy gate data differs.");
-
         using var rulesPack = Open("ages.ores");
         using var objectPack = Open("ages.orob");
         var rules = DungeonShutterRules.Read(rulesPack);
         var objects = RoomObjectCatalog.Read(objectPack, Game.Ages);
         var address = new LayoutAddress(4, room.Layout.Index);
         var records = objects.Select(address.Group, address.Index).ToArray();
-        var resolved = rules.In(address, records).ToArray();
-        Require(resolved.SequenceEqual(placements), "The general shutter resolver did not reconstruct the native placement.");
+        var placements = rules.In(address, records).ToArray();
+        Require(placements.SequenceEqual(new ShutterPlacement[]
+        {
+            new(0x0b, 7, ScreenEdge.Up, 0x78, 0xa0, 10, 8),
+            new(0x0b, 0x50, ScreenEdge.Left, 0x7b, 0xa0, 8, 10),
+        }), "Original enemy gate data differs.");
+
         var additional = new LayoutAddress(4, 0x0c);
         Require(rules.In(additional, objects.Select(additional.Group, additional.Index)).Single() ==
             new ShutterPlacement(0x0c, 7, ScreenEdge.Up, 0x78, 0xa0, 10, 8),
@@ -57,6 +55,10 @@ internal static class EnemyShutterChecks
         using var warpPack = Open("ages.orwp");
         using var edgePack = Open("ages.orst");
         using var motionPack = Open("ages.orfl");
+        using var tilePack = Open("ages.orat");
+        using var surfacesPack = Open("ages.orsp");
+        var selected = RoomTilesetCatalog.Read(tilePack, Game.Ages).AgesRoom(address.Group, address.Index);
+        var surfaces = EnemySpawnSurfaces.Read(surfacesPack, Game.Ages);
         var layout = LayoutPack.Read(layoutPack, Game.Ages).Get(room.Layout);
         var ground = new LogicalRoomGround(address, room.Tileset, collision, RoomTerrain.Read(terrainPack, Game.Ages, room))
         {
@@ -72,10 +74,10 @@ internal static class EnemyShutterChecks
         void VerifyLogicalDoors(bool partial)
         {
             var walk = new LogicalRoomWalk(walking, edges, warps, _ => null, ground, new(0x0900, 0x5200));
-            walk.EnableDungeonDoors(_ => new([], entries.EntryShuttersIn(layout).ToArray(), resolved, partial), ScreenEdge.Right);
+            walk.EnableDungeonDoors(_ => new([], entries.EntryShuttersIn(layout).ToArray(), placements, partial), ScreenEdge.Right);
             var random = new OracleRandom(0xa2e3);
             walk.EnableEnemies((_, edge, defeated) => RoomEnemyActors.Admit(address, records, motion, collision,
-                random, edge, defeated, tile => entries.CanSpawnOnDungeonTile(tile, layout, collision)), default, ScreenEdge.Right);
+                random, edge, defeated, tile => surfaces.CanSpawn(selected.CollisionIndex, layout, collision, tile)), default, ScreenEdge.Right);
             var gates = walk.EnemyGates!;
             for (var tick = 1; tick <= 30; tick++)
             {

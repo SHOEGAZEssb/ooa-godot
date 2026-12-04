@@ -329,6 +329,7 @@ public partial class LayoutView : Node2D
                 GelArtwork? gels = null;
                 var roomLayouts = new Dictionary<byte, RoomLayout>();
                 RoomObjectCatalog? pastObjects = null;
+                Func<byte, int, bool>? spawnAllowed = null;
                 var enemyShutters = new Dictionary<byte, ShutterPlacement[]>();
                 var keyDoors = new Dictionary<byte, SmallKeyDoorPlacement[]>();
                 var entryShutters = new Dictionary<byte, EntryShutterPlacement[]>();
@@ -473,6 +474,10 @@ public partial class LayoutView : Node2D
                     using var triggerTilesetBytes = OpenPack(gameName, "orat");
                     var triggerScripts = DungeonScriptCatalog.Read(triggerScriptBytes, _game);
                     var triggerTilesets = RoomTilesetCatalog.Read(triggerTilesetBytes, _game);
+                    using var spawnPack = OpenPack(gameName, "orsp");
+                    var spawnSurfaces = EnemySpawnSurfaces.Read(spawnPack, _game);
+                    spawnAllowed = (room, tile) => spawnSurfaces.CanSpawn(triggerTilesets.AgesRoom(4, room).CollisionIndex,
+                        roomLayouts[room], road[room], tile);
                     blockStairs = room =>
                     {
                         var selected = triggerTilesets.AgesRoom(4, room);
@@ -647,7 +652,7 @@ public partial class LayoutView : Node2D
                 var walk = new MakuWalk(movement, treeCollision,
                     LoadCollision(lynna), LoadTerrain(lynna), road, past: pastRoad, floor: catalog.MakuRoadFloor(pastRoad),
                     enemyObjects: pastObjects is null ? null : index => pastObjects.Select(4, index), actorMotion: actorMotion, flyingContact: keese?.Contact, sword: sword,
-                    floorBlocks: floorBlocks, canSpawnOnTile: (room, tile) => catalog.CanSpawnOnDungeonTile(tile, roomLayouts[room], road[room]),
+                    floorBlocks: floorBlocks, canSpawnOnTile: spawnAllowed,
                     enemyShutters: enemyShutters, dropProbability: catalog.EnemyDropProbability, triggerRewards: triggerRewards,
                     chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0, keyDoors: keyDoors, entryShutters: entryShutters, blockStairs: blockStairs, sidePassage: sidePassage, stalfosContact: stalfos?.Contact, blockGates: room => roomLayouts.TryGetValue(room, out var layout)
                         ? pastObjects?.InitialFloorBlockTrigger(new(4, room), layout) : null, groundTreasures: heartText is null ? null : (group, room) => pastObjects?.FixedHeartPiece(new(group, room)),

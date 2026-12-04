@@ -274,42 +274,6 @@ internal static class CompiledEntranceData
                     ? DPad.Up | DPad.Right | DPad.Down | DPad.Left : BlockPushRule.Button((ScreenEdge)(interaction[1] >> 4));
                 floorBlocks[index] = new FloorBlockTile(expected, allowed, replacement[1], replacement[2]);
             }
-            // The object-pointer target supplies flags, enemy ID, then subtype.
-            if (BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(0xb923, 2)) != 0x7932 || rom[0xb958] != 0)
-                throw new InvalidDataException("Ages: unexpected enemy spawn filter table.");
-            var blocked = new byte[19];
-            for (var index = 0; index < blocked.Length; index++)
-            {
-                var entry = rom.AsSpan(0xb932 + index * 2, 2);
-                if (entry[0] == 0 || entry[1] != 1)
-                    throw new InvalidDataException("Ages: invalid enemy spawn filter entry.");
-                blocked[index] = entry[0];
-            }
-            // Room objects reference the common enemy gate by direction; read both original controllers.
-            var gelObjects = rom.AsSpan(0x4a582, 13);
-            if (!gelObjects.SequenceEqual(new byte[] { 0xf2, 0x1e, 8, 7, 0, 0x1e, 0x0b, 0x50, 0, 0xf3, 0x6b, 0x47, 0xff }))
-                throw new InvalidDataException("Ages: unexpected enemy-gated door objects.");
-            var boneRoomObjects = rom.AsSpan(0x4a53e, 21);
-            if (!boneRoomObjects.SequenceEqual(new byte[] { 0xf2, 0x1e, 0x0a, 0xa7, 0, 0x1e, 9, 0x8e, 0, 0x13, 1, 0x78, 0xa8,
-                    0xdc, 7, 0x38, 0x48, 0xf3, 0x4c, 0x47, 0xff }))
-                throw new InvalidDataException("Ages: unexpected Stalfos chamber object list.");
-            var boneGate = new BlockGatePlacement(6, (byte)((boneRoomObjects[11] & 0xf0) | (boneRoomObjects[12] >> 4)), boneRoomObjects[10]);
-            var enemyShutters = new ShutterPlacement[4];
-            for (var index = 0; index < enemyShutters.Length; index++)
-            {
-                var room = index < 2 ? (byte)0x0b : (byte)6;
-                var objects = index < 2 ? gelObjects : boneRoomObjects;
-                var at = (index & 1) * 4;
-                var subtype = objects[2 + at];
-                var edge = (ScreenEdge)(subtype - 8);
-                var doorTile = objects[3 + at];
-                var palette = rom.AsSpan(0x20828 + (subtype - 8) * 2, 2);
-                var script = rom.AsSpan(0x306fe + (subtype - 8) * 10, 5);
-                if (palette[0] != 0xa0 || palette[1] != 0x78 + (int)edge ||
-                    script[0] != 0x8d || script[3] != 0x89 || script[4] != 0x10 + (int)edge * 2)
-                    throw new InvalidDataException("Ages: unexpected directional shutter tile replacements.");
-                enemyShutters[index] = new(room, doorTile, edge, palette[1], palette[0], script[1], script[2]);
-            }
             // The death part rolls 0..63 against this ROM bitfield, then rolls a set entry on success.
             const int dropBank = 0x3e * 0x4000;
             var probabilities = new Dictionary<byte, ulong>();
@@ -327,7 +291,7 @@ internal static class CompiledEntranceData
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, floorBlocks, blocked, enemyShutters, probabilities, chests, keyDoorTiles, [boneGate], positionWarps, [savedSprout, presentAdvice], [gateSequence], [southExit, northReturn], [rescueEncounter]);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, floorBlocks, probabilities, chests, keyDoorTiles, positionWarps, [savedSprout, presentAdvice], [gateSequence], [southExit, northReturn], [rescueEncounter]);
         }
 
         // Ordinary admissions come from the bulk catalog; story-only overrides stay separate.

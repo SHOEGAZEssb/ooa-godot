@@ -22,6 +22,15 @@ public sealed class EnemySpawnSurfaces
         => collisionProfile < ProfileCount && collision == 0 &&
             _excluded[collisionProfile * TilesPerProfile + metatile] == 0;
 
+    /// <summary>Evaluate an enemy spawn cell in the native 16-byte row address space.</summary>
+    public bool CanSpawn(byte collisionProfile, RoomLayout layout, RoomCollision collision, int cell)
+    {
+        var x = cell & 15;
+        var y = cell >> 4;
+        return x < layout.Width && (uint)y < layout.Height &&
+            CanSpawn(collisionProfile, layout.TileAt(x, y), collision.Tiles[cell]);
+    }
+
     public void Write(Stream destination)
     {
         destination.Write("ORSP"u8);

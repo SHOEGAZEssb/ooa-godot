@@ -465,6 +465,10 @@ There is no separate room controller or entrance-pack puzzle table.
 The original 250 room updates and the connected 517-update route still
 serve as regression fixtures.
 
+The connected route and generic room loader both use ORSP for ground-enemy
+spawn surfaces and OROB and ORES for block gates and enemy shutters. The
+entrance pack no longer carries a second copy of those rules.
+
 Both room runtimes resolve trigger-controlled shutter placements from
 OROB interaction $1e subtypes $04–$07 and apply the shared direction
 rules imported in ORES v2. Both ROMs supply their native indexed script
