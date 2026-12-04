@@ -395,6 +395,26 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0461 --play-room 
 Face up and press X. The fixture supplies the Satchel and two Ember
 Seeds; it does not grant them through the story.
 
+### Test ordinary equipment assignment
+
+The shared inventory keeps B, A and 16 storage slots in native grant
+order. The equipment cursor wraps with the ROM's original offsets.
+Assigning an ordinary item exchanges it with the chosen button, even
+when a slot is empty. The room preview pauses while the menu is open.
+
+```sh
+python3 tools/verify_equipment_menu.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_equipment_menu.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --equipment-menu
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0010 --play-room --spawn-tile=11 --fixture-equipment
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0010 --play-room --spawn-tile=53 --fixture-equipment
+```
+
+Open the equipment screen with Enter or controller Start. Use arrows to
+move and X/Z to assign to B/A. The fixture stocks ordinary items so
+pressing X on the first storage slot equips the boomerang. This covers
+the equipment grid, not the other inventory pages or seed/tune selectors.
+
 ### Test northbound minecart doors
 
 A rail continuation requests the original door transition. The rail

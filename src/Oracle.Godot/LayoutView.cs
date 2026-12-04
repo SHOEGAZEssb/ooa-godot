@@ -875,6 +875,9 @@ public partial class LayoutView : Node2D
                     throw new ArgumentException("Use --fixture-heart-pieces=N with --play-room, where N is 0 through 3.");
                 fixtureHeartPieces = count;
             }
+            var fixtureEquipment = args.Contains("--fixture-equipment");
+            if (fixtureEquipment && !walkLogical)
+                throw new ArgumentException("Use --fixture-equipment with --play-room.");
             var fixtureBoomerang = args.Contains("--fixture-boomerang");
             if (fixtureBoomerang && !walkLogical)
                 throw new ArgumentException("Use --fixture-boomerang with --play-room.");
@@ -898,7 +901,7 @@ public partial class LayoutView : Node2D
                 throw new ArgumentException("Use --fixture-encounter with --room-actors.");
             var replaySideSword = args.Contains("--replay-room-side-sword");
             var fixtureSword = replaySideSword || checkEncounterContinuous || args.Contains("--fixture-sword");
-            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb, fixtureFeather, fixturePegasus, fixtureRunningJump, fixtureBoomerang }.Count(enabled => enabled) > 1)
+            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb, fixtureFeather, fixturePegasus, fixtureRunningJump, fixtureBoomerang, fixtureEquipment }.Count(enabled => enabled) > 1)
                 throw new ArgumentException("Choose only one equipment fixture.");
             var fixtureKey = args.Contains("--fixture-key");
             var fixtureBossKey = args.Contains("--fixture-boss-key");
@@ -1127,6 +1130,16 @@ public partial class LayoutView : Node2D
                             play.EnableImportedMinecarts(DungeonStaticObjects.Read(staticDungeonObjects, _game),
                                 MinecartRules.Read(minecartRules, _game), ActorMotion.Read(motion, _game), minecartArt);
                         }
+                        using var equipmentRules = TryOpenPack(gameName, "orem");
+                        using var equipmentArt = TryOpenPack($"{gameName}-equipment", "orev");
+                        if (equipmentRules is not null && equipmentArt is not null)
+                        {
+                            play.EnableImportedEquipment(EquipmentMenuRules.Read(equipmentRules, _game), equipmentArt);
+                            if (fixtureEquipment)
+                                play.SeedEquipmentFixture();
+                        }
+                        else if (fixtureEquipment)
+                            throw new InvalidDataException("Generate the native equipment rules and art to use this fixture.");
                         using var itemTerrainPack = TryOpenPack(gameName, "orer");
                         var rangedRules = itemTerrainPack is null ? null : RangedEmberRules.Read(itemTerrainPack, _game);
                         using var boomerangPack = TryOpenPack(gameName, "orbm");

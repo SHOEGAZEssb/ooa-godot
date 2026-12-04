@@ -8,10 +8,13 @@ public enum InventoryItem : byte { None = 0, Bomb = 3, Sword = 5, Boomerang = 6,
 /// <summary>Session equipment, using the native B, A, then storage order for an item grant.</summary>
 public sealed class ItemInventory
 {
+    public const int StorageCapacity = 16;
     private readonly Dictionary<InventoryItem, byte> _levels = [];
+    private readonly InventoryItem[] _storage = new InventoryItem[StorageCapacity];
 
     public InventoryItem A { get; private set; }
     public InventoryItem B { get; private set; }
+    public ReadOnlySpan<InventoryItem> Storage => _storage;
 
     public byte Level(InventoryItem item) => _levels.GetValueOrDefault(item);
 
@@ -28,6 +31,26 @@ public sealed class ItemInventory
             B = item;
         else if (A == InventoryItem.None)
             A = item;
+        else
+        {
+            var slot = Array.IndexOf(_storage, InventoryItem.None);
+            if (slot < 0)
+                throw new InvalidOperationException("The inventory is full.");
+            _storage[slot] = item;
+        }
+    }
+
+    /// <summary>Exchange an ordinary storage item with the requested button, including empty slots.</summary>
+    internal void Equip(int slot, ItemButtons button)
+    {
+        if ((uint)slot >= _storage.Length)
+            throw new ArgumentOutOfRangeException(nameof(slot));
+        if (button == ItemButtons.B)
+            (B, _storage[slot]) = (_storage[slot], B);
+        else if (button == ItemButtons.A)
+            (A, _storage[slot]) = (_storage[slot], A);
+        else
+            throw new ArgumentOutOfRangeException(nameof(button));
     }
 
     public bool IsHeld(InventoryItem item, ItemButtons buttons)
