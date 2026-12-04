@@ -101,15 +101,16 @@ public partial class LogicalRoomWalkPreview : Node2D
     }
 
     internal void EnableFloorBlocks(RoomEntryCatalog rooms, RoomObjectCatalog objects, byte mode, DungeonScriptCatalog? scripts,
-        string? artTileset, byte[]? pixels, IEnumerable<byte[]>? puffs)
+        FloorPartArtwork? artwork)
     {
-        _blockArtTileset = artTileset;
-        if (pixels is not null)
+        _blockArtTileset = artwork?.BlockTileset;
+        if (artwork is not null)
         {
-            using var image = Image.CreateFromData(MakuPushCapture.ActorSize, MakuPushCapture.ActorSize, false, Image.Format.Rgba8, pixels);
+            using var image = Image.CreateFromData(FloorPartArtwork.Size, FloorPartArtwork.Size, false,
+                Image.Format.Rgba8, artwork.BlockRgba);
             _movingBlockArt = ImageTexture.CreateFromImage(image);
         }
-        _revealPuffPoses = puffs?.Select(frame =>
+        _revealPuffPoses = artwork?.RevealPuffRgba.Select(frame =>
         {
             using var image = Image.CreateFromData(RoomRevealPuff.Size, RoomRevealPuff.Size, false, Image.Format.Rgba8, frame);
             return (Texture2D)ImageTexture.CreateFromImage(image);

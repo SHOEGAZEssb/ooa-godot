@@ -559,9 +559,8 @@ public partial class LayoutView : Node2D
                         using var returnBytes = OpenPack("ages-chest-return", "orcr");
                         chestReturn = ChestReturnReplay.Read(returnBytes);
                     }
-                    using var stairArtBytes = OpenPack("ages-maku-push", "orpb");
-                    var stairArtwork = MakuPushCapture.Read(stairArtBytes);
-                    revealPuffArt = stairArtwork.RevealPuffRgba;
+                    using var floorArt = OpenPack("ages-floor-parts", "orba");
+                    revealPuffArt = FloorPartArtwork.Read(floorArt, _game).RevealPuffRgba;
                     if (playableRescue || makuReplay == MakuReplay.PastSouthGate || rescueGate)
                     {
                         using var tileBytes = OpenPack("ages-south-gate", "orgt");
@@ -569,7 +568,11 @@ public partial class LayoutView : Node2D
                             ?? throw new InvalidDataException("Missing the native proof's timed tile sequence.");
                         tileReplay = TileSequenceReplay.Read(tileBytes, recipe, revealPuffArt);
                     }
-                    stairTile = stairArtwork.PatchesRgb[2];
+                    if (blockStairs(west.Layout.Index) is { } stair)
+                    {
+                        using var westAtlas = OpenPack($"ages-atlas-{TilesetAtlas.Key(west.Tileset)}", "orta");
+                        stairTile = TilesetAtlas.Read(westAtlas, _game, west.Tileset).RenderMetatileRgb(stair.Rule.RevealedTile);
+                    }
                     if (makuReplay is MakuReplay.None or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece or MakuReplay.PastTree or MakuReplay.PastSprout or MakuReplay.PastSouthGate or MakuReplay.PastMoblin or MakuReplay.PastMoblinSword)
                     {
                         var rewardRoom = catalog.MakuRupeeRoom();
@@ -851,11 +854,9 @@ public partial class LayoutView : Node2D
                             play.EnableDungeonDoors(entries);
                             if (roomObjects is not null)
                             {
-                                using var blockPack = _game == Game.Ages ? TryOpenPack("ages-maku-push", "orpb") : null;
-                                var art = blockPack is null ? null : MakuPushCapture.Read(blockPack);
-                                var artTileset = art is null ? null : TilesetAtlas.Key(entries.MakuPushRoom().Tileset);
-                                play.EnableFloorBlocks(entries, roomObjects, mode, dungeonScripts, artTileset,
-                                    art?.ActorsRgba[0], art?.RevealPuffRgba);
+                                using var blockPack = TryOpenPack($"{gameName}-floor-parts", "orba");
+                                var art = blockPack is null ? null : FloorPartArtwork.Read(blockPack, _game);
+                                play.EnableFloorBlocks(entries, roomObjects, mode, dungeonScripts, art);
                             }
                         }
                         if (fixtureKey)

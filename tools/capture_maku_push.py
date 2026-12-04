@@ -10,6 +10,8 @@ import tempfile
 
 from pyboy import PyBoy
 
+from capture_tileset_atlas import FIELDS
+
 ROM_MD5 = "c4639cc61c049e5a085526bb6cac03bb"
 PROGRAM, LINK, BLOCK = 0xc2c0, 0xd000, 0xd140
 HUD, ANCHOR, SIZE = 16, 12, 24
@@ -692,7 +694,8 @@ def capture(rom, symbols, room=9, verify_reward_route=False, verify_east=False, 
         if arrival is None:
             raise RuntimeError("Missing native descent arrival.")
         print("Native stair arrival:", arrival.hex())
-        return b"ORPB" + bytes((1, 4, 9, len(inputs))) + image + trace + arrival
+        tileset = bytes(read(field) for field in FIELDS)
+        return b"ORPB" + bytes((1, 4, 9, len(inputs))) + image + trace + arrival, tileset
     finally:
         emulator.stop(save=False)
 
@@ -713,25 +716,27 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "ages.gbc"
         rom.write_bytes(source)
-        pack = capture(rom, symbols, verify_reward_route=args.verify_reward_route)
+        pack, tileset = capture(rom, symbols, verify_reward_route=args.verify_reward_route)
         north = capture(rom, symbols, room=8)
         button, chest_puff = capture(rom, symbols, room=8, capture_button=True)
         stair_puff_start = 8 + 3*16*16*3 + SIZE*SIZE*4
         if chest_puff != pack[stair_puff_start:stair_puff_start+len(chest_puff)]:
             raise RuntimeError("The original chest and stair reveal puffs differ.")
         print("Native shared reveal puff SHA-256:", sha256(chest_puff).hexdigest())
+        shared_art = b"ORBA\x01\x01" + tileset + pack[8 + 3*16*16*3:stair_puff_start] + chest_puff
+        print("Native floor part tileset:", tileset.hex())
         shutter = capture(rom, symbols, room=0x0c)
         keese, puff = capture(rom, symbols, room=0x0a)
         gels = capture(rom, symbols, room=0x0b)
         doors = capture(rom, symbols, room=0x0b, capture_doors=True)
         if args.verify_east_route:
             east_art = capture(rom, symbols, room=0x0a, verify_east=True)
-            shared_art = shutter[8:8+2*16*16*3] + shutter[8+3*16*16*3:8+3*16*16*3+SIZE*SIZE*4]
-            if east_art != shared_art:
-                raise RuntimeError(f"Native east floor-block art differs: {sha256(east_art).hexdigest()} vs {sha256(shared_art).hexdigest()}.")
+            east_reference = shutter[8:8+2*16*16*3] + shutter[8+3*16*16*3:8+3*16*16*3+SIZE*SIZE*4]
+            if east_art != east_reference:
+                raise RuntimeError(f"Native east floor-block art differs: {sha256(east_art).hexdigest()} vs {sha256(east_reference).hexdigest()}.")
             print("Native east floor block shares both metatile patches and moving OBJ pixels.")
     args.output.mkdir(parents=True, exist_ok=True)
-    for name, content in (("ages-maku-push.orpb", pack), ("ages-maku-push-north.ornp", north),
+    for name, content in (("ages-floor-parts.orba", shared_art), ("ages-maku-push.orpb", pack), ("ages-maku-push-north.ornp", north),
                           ("ages-maku-shutter.orgw", shutter), ("ages-keese.orke", keese), ("ages-enemy-defeat.ordp", puff), ("ages-gels.orge", gels), ("ages-dungeon-shutters.orsh", doors), ("ages-pressure-chest.orpc", button)):
         target = args.output / name
         temporary = target.with_suffix(".tmp")

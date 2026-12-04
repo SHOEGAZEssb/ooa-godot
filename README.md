@@ -586,6 +586,13 @@ base tileset metadata matches. Generated packs stay local. Coverage here
 means the base room can be composed, not that every room mechanic or
 transition is implemented.
 
+The Ages importer command `tools/capture_maku_push.py` also emits
+`ages-floor-parts.orba`. This is the runtime artwork for the moving
+block and reveal puff. The moving block sprite is selected by its
+native tileset, and tile changes use the room's atlas. The old
+`ages-maku-push.orpb` replay pack is only needed by the original
+push fixture and regression checks.
+
 Start the connected stair and Rupee preview with actors enabled (the room
 script produces the stair):
 
