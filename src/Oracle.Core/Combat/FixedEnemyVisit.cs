@@ -17,7 +17,8 @@ internal sealed class FixedEnemyVisit(OracleRandom random, Func<int, byte>? meta
         RoomCollision collision, OracleRandom random, byte defeated, bool redArtwork, Func<int, byte>? metatileAt)
     {
         var sources = records.Where(actor => actor.Kind is RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or
-            RoomObjectKind.ParameterizedEnemy or RoomObjectKind.ItemDrop).ToArray();
+            RoomObjectKind.ParameterizedEnemy or RoomObjectKind.ItemDrop)
+            .Select(Normalize).ToArray();
         if (sources.Length is 0 or > 7 || sources.Any(actor => actor.Kind != RoomObjectKind.FixedEnemy ||
                 !Supported(actor)))
             return null;
@@ -45,6 +46,13 @@ internal sealed class FixedEnemyVisit(OracleRandom random, Func<int, byte>? meta
             _ => false,
         };
     }
+
+    // Ages op $fa creates the same fixed $59 actor but never increments the enemy count.
+    // Flags that bypass the native placement-bit cursor are not admitted yet.
+    private static RoomObjectRecord Normalize(RoomObjectRecord actor)
+        => actor is { Kind: RoomObjectKind.ItemDrop, Flags: 0 or 2 }
+            ? actor with { Kind = RoomObjectKind.FixedEnemy, Id = 0x59, Subtype = actor.Id, Flags = 2 }
+            : actor;
 
     internal void Tick(WalkingPosition target, ReadOnlySpan<byte> collision,
         Func<byte, bool>? dropAvailable, Func<TileProducedDrop, bool>? allocateDrop)

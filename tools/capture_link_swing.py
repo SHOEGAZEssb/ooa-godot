@@ -155,7 +155,16 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
             run(("loadCommonGraphics", 0), ("updateGrassAnimationModifier", 0))
             print(f"Native grass palette modifier: {read('wGrassAnimationModifier'):02x}")
         if cut_heart:
+            if game == "ages":
+                # Ordinary Ages room admission enables enemy pointer loading.
+                write("wcc05", read("wcc05") | 2)
             run(("loadCommonGraphics", 0), ("refreshObjectGfx", 0), ("parseObjectData", 0))
+            producers = [
+                (memory[1, address] >> 4 & 7, memory[1, address + 2], memory[1, address + 13], memory[1, address + 11])
+                for address in range(0xd080, 0xe000, 0x100)
+                if memory[1, address] and memory[1, address + 1] == 0x59
+            ]
+            print("Native producers:", producers)
             write("wLinkHealth", 4)
             write("wc608", 0xff)
         run(("animateLinkStanding", 0))
@@ -312,8 +321,8 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--trace", action="store_true", help="print the press, redirect, and recovery trace")
     parser.add_argument("--tile-break", action="store_true", help="trace an original outdoor tile cut")
-    parser.add_argument("--cut-heart", action="store_true", help="trace the original Seasons cut-to-heart path")
-    parser.add_argument("--heart-art", action="store_true", help="capture the original Seasons heart part")
+    parser.add_argument("--cut-heart", action="store_true", help="trace the original outdoor cut-to-heart path")
+    parser.add_argument("--heart-art", action="store_true", help="capture the native heart part")
     parser.add_argument("--cut-debris", action="store_true", help="trace the original cut grass interaction")
     parser.add_argument("--debris-art", action="store_true", help="capture the native debris poses")
     seasons = ("spring", "summer", "autumn", "winter")
@@ -334,16 +343,15 @@ def main():
         rom = Path(work) / f"{args.game}.gbc"
         rom.write_bytes(data)
         if args.cut_heart or args.heart_art:
-            if args.game != "seasons":
-                parser.error("The ground-heart fixture uses Seasons.")
-            poses, _ = capture(rom, symbols, 1, [1] + [0] * 44, game=args.game, tile_break=True, cut_heart=True,
-                               render=args.heart_art)
+            poses, _ = capture(rom, symbols, int(args.game == "seasons"), [1] + [0] * 44, game=args.game,
+                               tile_break=True, cut_heart=True, render=args.heart_art)
             if args.heart_art:
                 pixels, = poses
-                target = args.output / "seasons-ground-heart.orip"
+                target = args.output / f"{args.game}-ground-heart.orip"
                 target.parent.mkdir(parents=True, exist_ok=True)
                 temporary = target.with_suffix(".tmp")
-                temporary.write_bytes(b"ORIP\x01\x02\x01" + pixels)
+                game_id = 1 if args.game == "ages" else 2
+                temporary.write_bytes(b"ORIP\x01" + bytes((game_id, 1)) + pixels)
                 temporary.replace(target)
                 print(f"Native heart part: {sha256(pixels).hexdigest()}")
             return

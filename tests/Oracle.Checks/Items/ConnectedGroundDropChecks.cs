@@ -5,10 +5,19 @@ internal static class ConnectedGroundDropChecks
 {
     internal static void Verify(string directory)
     {
-        const Game game = Game.Seasons;
-        var address = new LayoutAddress(0, 0x1d);
+        Verify(directory, Game.Ages, 0x63, 0x47, 0x37, 0xc8, 0, 2, 2,
+            "DBC0568D961CF8C3927FDFCA5956537EF08BEA47E05CCCAE8999E72E7A5C3C99");
+        Verify(directory, Game.Seasons, 0x1d, 0x56, 0x57, 0xe5, 1, 3, 1,
+            "A7BA429367A91048BAF311EF609522D582B2B468D39C3EF37C46DB0930DECD51");
+    }
+
+    private static void Verify(string directory, Game game, byte index, byte start, byte cut, byte metatile,
+        int facing, int producers, byte killedSlot, string expectedHash)
+    {
+        var address = new LayoutAddress(0, index);
         using var pack = Open(".orat");
-        var selected = RoomTilesetCatalog.Read(pack, game).SeasonsRoom(address.Group, address.Index, Season.Spring);
+        var rooms = RoomTilesetCatalog.Read(pack, game);
+        var selected = game == Game.Ages ? rooms.AgesRoom(0, index) : rooms.SeasonsRoom(0, index, Season.Spring);
         using var layouts = Open(".orly");
         var layout = LayoutPack.Read(layouts, game).Get(selected.Layout);
         using var metatiles = Open($"-metatiles-{MetatileProperties.Key(selected)}.ormt");
@@ -25,18 +34,23 @@ internal static class ConnectedGroundDropChecks
         using var art = Open("-ground-heart.orip");
 
         var walk = new LogicalRoomWalk(GroundWalking.Read(walking, game), OverworldEdges.Read(edges, game),
-            WarpCatalog.Read(warps, game), _ => ground, ground, new(0x6800, 0x5800));
-        walk.EnableGroundEffects(initialFacing: 1);
-        walk.EnableSword(LinkSwordArtwork.Read(sword, game), initialFacing: 1);
+            WarpCatalog.Read(warps, game), _ => ground, ground, Center(start));
+        walk.EnableGroundEffects(initialFacing: facing);
+        walk.EnableSword(LinkSwordArtwork.Read(sword, game), initialFacing: facing);
         walk.Inventory.Grant(InventoryItem.Sword, 1);
         var cuts = new SwordTerrainCuts(BreakableTiles.Read(breakable, game), layout, props, selected.CollisionIndex);
         walk.EnableSwordTerrain(_ => cuts);
         var objects = RoomObjectCatalog.Read(objectPack, game);
         var motion = ActorMotion.Read(motionPack, game);
-        walk.EnableEnemies((room, direction, dropped) => RoomEnemyActors.Admit(room.Address,
-            objects.Select(room.Address.Group, room.Address.Index), motion, room.Collision, new(0x1234), direction,
-            defeated: dropped, metatileAt: tile => walk.ChangedTiles.TryGetValue(tile, out var changed)
-                ? changed : layout.TileAt(tile & 15, tile >> 4)), default);
+        RoomEnemyActors Admit(LogicalRoomGround room, ScreenEdge? direction, byte dropped) =>
+            RoomEnemyActors.Admit(room.Address, objects.Select(room.Address.Group, room.Address.Index), motion,
+                room.Collision, new(0x1234), direction, defeated: dropped,
+                metatileAt: tile => walk.ChangedTiles.TryGetValue(tile, out var changed)
+                    ? changed : layout.TileAt(tile & 15, tile >> 4));
+        walk.EnableEnemies(Admit, default);
+        if (walk.Enemies is not { EnemyCount: 0 } enemies || enemies.TileDropProducers.Count != producers ||
+            enemies.TileDropProducers.Any(producer => producer.Kind != 1))
+            throw new InvalidDataException($"{game} native uncounted heart producer admission differs.");
         walk.EnableGroundHeartDrops();
         walk.Vitality.QueueHit(new(0xf0, 0, 0, 0, EnemyContact.Body));
 
@@ -45,7 +59,7 @@ internal static class ConnectedGroundDropChecks
         for (var tick = 1; tick <= 34; tick++)
         {
             walk.Tick(DPad.None, tick == 1 ? ItemButtons.B : ItemButtons.None);
-            writer.Write(walk.ChangedTiles.GetValueOrDefault(0x57, (byte)0xe5));
+            writer.Write(walk.ChangedTiles.GetValueOrDefault((int)cut, metatile));
             writer.Write((byte)walk.Vitality.Health);
             if (walk.GroundDrops.SingleOrDefault() is not { } drop)
                 writer.Write(new byte[9]);
@@ -63,21 +77,24 @@ internal static class ConnectedGroundDropChecks
 
         // Projection of the connected native tool trace before moving into the heart.
         var hash = Convert.ToHexString(SHA256.HashData(trace.ToArray()));
-        if (hash != "A7BA429367A91048BAF311EF609522D582B2B468D39C3EF37C46DB0930DECD51")
-            throw new InvalidDataException($"Native cut-to-heart trace differs: {hash} ({Convert.ToHexString(trace.ToArray())}).");
+        if (hash != expectedHash)
+            throw new InvalidDataException($"{game} native cut-to-heart trace differs: {hash} ({Convert.ToHexString(trace.ToArray())}).");
         var heart = walk.GroundDrops.Single();
-        if (heart is not { Slot: 0, Position: { X: 0x7800, Y: 0x5800 } } ||
-            walk.Enemies?.TileDropProducers.Count(producer => producer.RememberDefeat) != 1)
+        var remembered = enemies.TileDropProducers.Single(producer => producer.RememberDefeat);
+        if (heart.Slot != 0 || heart.Position != Center(cut) || remembered.RoomSlot != killedSlot ||
+            Admit(ground, null, (byte)(1 << remembered.RoomSlot)).TileDropProducers.Count != producers - 1)
             throw new InvalidDataException("A fresh cut did not allocate and remember the one native producer.");
 
         for (var tick = 0; tick < 120 && walk.Vitality.Health == 4; tick++)
-            walk.Tick(DPad.Right);
+            walk.Tick(facing == 0 ? DPad.Up : DPad.Right);
         if (walk.Vitality.Health != 8 || walk.GroundDrops.Any())
             throw new InvalidDataException("Walking toward the native dropped heart did not restore its original health amount.");
         var pixels = GroundHeartArtwork.Read(art, game);
         if (Convert.ToHexString(SHA256.HashData(pixels)) != "BD7C5E191C1E38C57A65A5E6582FFFDDE32AEE1FECEA3E27E526DFDA41FEA0EA")
             throw new InvalidDataException("Native heart pixels differ.");
 
-        Stream Open(string suffix) => File.OpenRead(Path.Combine(directory, "seasons" + suffix));
+        Stream Open(string suffix) => File.OpenRead(Path.Combine(directory, game.ToString().ToLowerInvariant() + suffix));
+        static WalkingPosition Center(byte cell)
+            => new((ushort)(((cell & 15) * 16 + 8) << 8), (ushort)(((cell >> 4) * 16 + 8) << 8));
     }
 }

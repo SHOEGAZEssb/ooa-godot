@@ -621,8 +621,10 @@ placement for room re-entry. Four native traces cover Seasons `$0024`
 and `$05b3`, including availability, a full part pool, and the original
 counts and RNG. The core accepts inventory and allocation callbacks.
 The supported heart producer now allocates a shared item part on dry
-outdoor ground. Seasons `$001d` cuts its tile on update seven and the
-original producer allocates its heart on update eight. The drop uses
+outdoor ground. Ages `$0063` supplies short op `$fa` records; Seasons
+`$001d` places the same `$59` actor explicitly. Both rooms use
+uncounted producers and the same part system. The sword cuts on update seven
+and the original producer allocates its heart on update eight. The drop uses
 native bounce, pickup height, half-rate flicker and expiry in both ROMs.
 The preview draws original OBJ pixels and collects four internal health
 units. Other drop kinds, hazards, ring effects and arbitration with

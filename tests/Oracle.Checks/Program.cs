@@ -145,7 +145,7 @@ if (flags.Contains("--chest-catalog"))
 if (flags.Contains("--room-objects"))
 {
     checks.Add(("Stationary heart parts match native bounce, pickup and expiry", GroundItemDropChecks.Verify));
-    checks.Add(("A native terrain cut allocates and collects an imported heart", () => ConnectedGroundDropChecks.Verify(args[0])));
+    checks.Add(("Ages and Seasons share imported cut-to-heart pickups", () => ConnectedGroundDropChecks.Verify(args[0])));
     checks.Add(("All logical room object lists import with native state and pointer filtering", () => RoomObjectChecks.Verify(args[0])));
 }
 
