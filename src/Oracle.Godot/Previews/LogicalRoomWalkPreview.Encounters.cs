@@ -15,15 +15,18 @@ public partial class LogicalRoomWalkPreview
     private ContinuousRescueCapture? _continuityCheck;
     private EncounterObserverCapture? _observerCheck;
     private bool _showEncounterObserver;
+    private RoomRevisitCapture? _revisitCheck;
+    private bool _showEncounterRevisit;
 
     internal void EnableEncounterOpeningCheck(EncounterOpeningCapture capture, ContinuousRescueCapture? continuity,
-        EncounterObserverCapture? observer, bool showObserver)
+        EncounterObserverCapture? observer, RoomRevisitCapture? revisit, bool showObserver, bool showRevisit)
     {
         if (_walk.OpeningEncounter is not { } opening || _admit(_walk.Room.Address) is not { } room)
             throw new InvalidOperationException("The selected room does not admit the opening fixture.");
         var tile = opening.Recipe.Tile;
         _initialOpeningTile = room.Layout.TileAt(tile & 15, tile >> 4);
         (_openingCheck, _continuityCheck, _observerCheck, _showEncounterObserver) = (capture, continuity, observer, showObserver);
+        (_revisitCheck, _showEncounterRevisit) = (revisit, showRevisit);
         if (continuity is not null)
         {
             // The original connected route reaches the encounter after a two-unit hit.
@@ -38,7 +41,27 @@ public partial class LogicalRoomWalkPreview
             return false;
         try
         {
-            if (capture.Complete && _continuityCheck is { } continuity)
+            if (_continuityCheck?.Complete == true && _revisitCheck is { } revisit)
+            {
+                _walk.Tick(revisit.Direction, revisit.Confirm ? ItemButtons.A : ItemButtons.None);
+                revisit.VerifyTick(_walk);
+                if (revisit.Complete)
+                {
+                    if (_showEncounterRevisit)
+                    {
+                        for (var age = 0; age < 360 && _walk.NpcText is { AwaitsInput: false } box; age++)
+                            box.Tick(false, false, _walk.Frame + age);
+                        _pose.SetFacing(_walk.Facing);
+                        QueueRedraw();
+                        GD.Print($"LOGICAL_ROOM_ENCOUNTER_REVISIT_ON_SCREEN {_walk.Room.Address}");
+                    }
+                    else
+                        GetTree().Quit();
+                    GD.Print($"LOGICAL_ROOM_ENCOUNTER_REVISIT_OK {_walk.Room.Address} frames={RoomRevisitCapture.Frames}");
+                    SetPhysicsProcess(false);
+                }
+            }
+            else if (capture.Complete && _continuityCheck is { } continuity)
             {
                 var input = continuity.Input;
                 _walk.Tick((DPad)(input & 0xf0), (input & 1) != 0);
@@ -58,8 +81,11 @@ public partial class LogicalRoomWalkPreview
                 if (continuity.Complete)
                 {
                     GD.Print($"LOGICAL_ROOM_ENCOUNTER_CONTINUOUS_OK {_walk.Room.Address} frames={ContinuousRescueCapture.Frames}");
-                    SetPhysicsProcess(false);
-                    GetTree().Quit();
+                    if (_revisitCheck is null)
+                    {
+                        SetPhysicsProcess(false);
+                        GetTree().Quit();
+                    }
                 }
             }
             else
@@ -90,10 +116,12 @@ public partial class LogicalRoomWalkPreview
 
     internal void EnableImportedEncounters(RoomEntryCatalog rooms, ActorMotion motion, BodyContact body,
         ItemDropRules drops, IReadOnlySet<byte> storyFlags, Func<LayoutAddress, Stream?> loadOpening,
-        Func<LayoutAddress, Stream?> loadObserver, Func<LayoutAddress, ushort, Stream?> loadText)
+        Func<LayoutAddress, Stream?> loadObserver, Func<LayoutAddress, ushort, Stream?> loadText, bool requireOpening)
     {
         _walk.EnableEncounterOpenings(Admit, motion, _roomRandom, body, drops, storyFlags);
         _walk.EnableVerticalWarpWalks(room => rooms.EdgeWarpsIn(room.Group, room.Index));
+        if (requireOpening && _walk.OpeningEncounter is null)
+            throw new InvalidDataException("The playable rescue requires the generated room encounter artwork and dialogue packs.");
 
         ScriptedEncounter? Admit(LayoutAddress room)
         {

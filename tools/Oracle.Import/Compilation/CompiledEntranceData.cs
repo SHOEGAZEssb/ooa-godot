@@ -114,9 +114,11 @@ internal static class CompiledEntranceData
                 new(SceneOp.End)));
             var rescueEnd = rom.AsSpan(0x56c4e, 62);
             var rescuePath = rom.AsSpan(0x1b775, 7);
+            var layoutSwap = rom.AsSpan(0x56b8a, 11);
             if (!rescueEnd.SequenceEqual(Convert.FromHexString(
                     "f6bde0b20cf5e3c8f5e3c8f5e3c8f6e1b16b00f0d501d000f69805d3f68476010000b080776cf06c70f7b63f9805d691e7c6d6b612e0533ee08a6be4ffbe")) ||
-                !rescuePath.SequenceEqual(new byte[] { 0, 0x38, 1, 0x50, 0, 0x38, 0xff }))
+                !rescuePath.SequenceEqual(new byte[] { 0, 0x38, 1, 0x50, 0, 0x38, 0xff }) ||
+                !layoutSwap.SequenceEqual(Convert.FromHexString("2138c7cb862148c8cbc6c9")))
                 throw new InvalidDataException("Ages: unexpected post-battle rescue script or walking preset.");
             var waypoints = new AxisWaypoint[3];
             for (var index = 0; index < waypoints.Length; index++)
@@ -143,6 +145,8 @@ internal static class CompiledEntranceData
                 new(SceneOp.ApplyEffect, Value: rescueEnd[46], Effect: SceneEffect.SetPastMapAdvice),
                 new(SceneOp.ApplyEffect, Value: rescueEnd[52], Effect: SceneEffect.SetStoryFlag),
                 new(SceneOp.ApplyEffect, Effect: SceneEffect.AdvancePastStoryStage),
+                new(SceneOp.ApplyRoomEffect, Value: layoutSwap[1], RoomEffect: RoomSceneEffect.ClearLayoutSwap),
+                new(SceneOp.ApplyRoomEffect, Value: (ushort)(0x0100 | layoutSwap[6]), RoomEffect: RoomSceneEffect.SetLayoutSwap),
                 new(SceneOp.Yield),
                 new(SceneOp.ApplyEffect, Effect: SceneEffect.SetControlLock),
                 new(SceneOp.End)), rescueEnd[52]);

@@ -12,11 +12,12 @@ internal sealed class EncounterSceneVisit
     internal bool DepartureLocksTransitions => Departure is { Complete: false };
 
     internal void Start(EncounterDialogueRecipe? dialogue, SceneProgram? aftermath, SceneProgram? departure,
-        Action<SceneEffect, byte>? applyEffect = null, Func<byte, bool>? walk = null)
+        Action<SceneEffect, byte>? applyEffect = null, Func<byte, bool>? walk = null,
+        Action<RoomSceneEffect, ushort>? applyRoomEffect = null)
     {
         Dialogue = dialogue is null ? null : new SceneScript(dialogue.Program);
         _victoryText = dialogue?.ClearedText;
-        Aftermath = aftermath is null ? null : new SceneScript(aftermath, applyEffect, walk);
+        Aftermath = aftermath is null ? null : new SceneScript(aftermath, applyEffect, walk, applyRoomEffect);
         Departure = aftermath is not null && departure is not null ? new SceneScript(departure) : null;
     }
 

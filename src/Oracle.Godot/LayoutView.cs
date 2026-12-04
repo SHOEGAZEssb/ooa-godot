@@ -217,7 +217,7 @@ public partial class LayoutView : Node2D
                 return;
             }
 
-            var playableRescue = args.Contains("--maku-rescue");
+            var sharedMakuRescue = args.Contains("--maku-rescue");
             var gelLoot = args.Contains("--check-maku-gel-loot-route") ? GelLootReplay.CheckRoute
                 : args.Contains("--replay-maku-gel-heart") ? GelLootReplay.ShowHeart
                 : args.Contains("--check-maku-gel-loot") ? GelLootReplay.CheckRupee
@@ -271,9 +271,16 @@ public partial class LayoutView : Node2D
                 : args.Contains("--check-maku-doorway") ? MakuReplay.Doorway
                 : args.Contains("--check-maku-crossing") ? MakuReplay.Tree
                 : MakuReplay.None;
-            if (playableRescue && makuReplay != MakuReplay.None)
-                throw new ArgumentException("Choose either the playable rescue or a replay.");
-            var swordPreview = playableRescue || makuReplay is MakuReplay.PastKeeseSword or MakuReplay.PastGelSword or MakuReplay.PastGelClear or MakuReplay.PastPressureReveal or MakuReplay.PastChestKey or MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece or MakuReplay.PastTree or MakuReplay.PastSprout or MakuReplay.PastSouthGate or MakuReplay.PastMoblin or MakuReplay.PastMoblinSword ||
+            if (sharedMakuRescue)
+            {
+                if (_game != Game.Ages || makuReplay != MakuReplay.None || args.Any(arg =>
+                    arg.StartsWith("--entry=", StringComparison.Ordinal) || arg.StartsWith("--room=", StringComparison.Ordinal) ||
+                    arg.StartsWith("--logical-room=", StringComparison.Ordinal) || arg.StartsWith("--spawn-tile=", StringComparison.Ordinal) ||
+                    arg.StartsWith("--fixture-", StringComparison.Ordinal) || arg is "--layout-swap" or "--maku-past-road" or "--maku-crossing"))
+                    throw new ArgumentException("The playable Maku rescue starts at the Ages stair arrival, without another room or replay.");
+                args = [.. args, "--logical-room=0138", "--play-room", "--room-actors", "--fixture-encounter", "--fixture-sword"];
+            }
+            var swordPreview = makuReplay is MakuReplay.PastKeeseSword or MakuReplay.PastGelSword or MakuReplay.PastGelClear or MakuReplay.PastPressureReveal or MakuReplay.PastChestKey or MakuReplay.PastChestReturn or MakuReplay.PastKeyDoor or MakuReplay.PastWestStairs or MakuReplay.PastConnectedRupees or MakuReplay.PastNorthSwitch or MakuReplay.PastStalfos or MakuReplay.PastStalfosEast or MakuReplay.PastHeartPiece or MakuReplay.PastTree or MakuReplay.PastSprout or MakuReplay.PastSouthGate or MakuReplay.PastMoblin or MakuReplay.PastMoblinSword ||
                 args.Contains("--maku-sword") || args.Contains("--maku-keese-sword");
             var pastRoad = swordPreview || MakuCrossingProbe.IsPastReplay(makuReplay) || args.Contains("--maku-past-road");
             if (makuReplay != MakuReplay.None || args.Contains("--maku-crossing") || pastRoad)
@@ -362,19 +369,19 @@ public partial class LayoutView : Node2D
                         npcArt = NpcIdleArtwork.Read(actorBytes, placement);
                         roomNpc = new(placement, NativeTextbox.Read(talkBytes, expectedIndex: (byte)placement.Text));
                     }
-                    if ((playableRescue || rescueRevisit) && roomNpc is null)
+                    if ((rescueRevisit) && roomNpc is null)
                         throw new IOException("Generate the original saved Sprout animation and textbox first.");
-                    if (playableRescue || makuReplay is MakuReplay.PastMoblin or MakuReplay.PastMoblinSword)
+                    if (makuReplay is MakuReplay.PastMoblin or MakuReplay.PastMoblinSword)
                     {
                         using var actorBytes = OpenPack("ages-masked-moblin", "ormb");
                         archer = CardinalArcherCapture.Read(actorBytes);
                         using var arrowBytes = OpenPack("ages-enemy-arrows", "orar");
                         arrows = EnemyArrowCapture.Read(arrowBytes);
-                        if (playableRescue || rescueBattle)
+                        if (rescueBattle)
                         {
                             var dialogue = catalog.EncounterIn(1, MakuWalk.TreeRoom)?.Dialogue
                                 ?? throw new InvalidDataException("Missing rescue battle dialogue.");
-                            if (!playableRescue && !continuousRescue)
+                            if (!continuousRescue)
                             {
                                 using var proofBytes = OpenPack("ages-rescue-battle", "orbd");
                                 rescueReplay = EncounterDialogueCapture.Read(proofBytes);
@@ -387,11 +394,11 @@ public partial class LayoutView : Node2D
                                 [dialogue.LastEnemyText] = NativeTextbox.Read(warningBytes, (byte)dialogue.LastEnemyText),
                                 [dialogue.ClearedText] = NativeTextbox.Read(clearBytes, (byte)dialogue.ClearedText)
                             };
-                            if (playableRescue || rescueGate)
+                            if (rescueGate)
                             {
                                 var aftermath = catalog.EncounterIn(1, MakuWalk.TreeRoom)?.Aftermath
                                     ?? throw new InvalidDataException("Missing rescue aftermath recipe.");
-                                if (!playableRescue && !continuousRescue)
+                                if (!continuousRescue)
                                 {
                                     using var aftermathBytes = OpenPack("ages-rescue-gate", "orrg");
                                     aftermathReplay = EncounterAftermathCapture.Read(aftermathBytes);
@@ -400,11 +407,11 @@ public partial class LayoutView : Node2D
                                 using var farewellBytes = OpenPack("ages-rescue-farewell", "ordg");
                                 battleText[aftermath.ThanksText] = NativeTextbox.Read(thanksBytes, (byte)aftermath.ThanksText);
                                 battleText[aftermath.FarewellText] = NativeTextbox.Read(farewellBytes, (byte)aftermath.FarewellText);
-                                if (playableRescue || rescueExit)
+                                if (rescueExit)
                                 {
                                     var departure = catalog.EncounterIn(1, MakuWalk.TreeRoom)?.Departure
                                         ?? throw new InvalidDataException("Missing rescue departure recipe.");
-                                    if (!playableRescue && !continuousRescue)
+                                    if (!continuousRescue)
                                     {
                                         using var departureBytes = OpenPack("ages-rescue-exit", "orre");
                                         departureReplay = RoomDepartureCapture.Read(departureBytes);
@@ -415,7 +422,7 @@ public partial class LayoutView : Node2D
                                 }
                             }
                         }
-                        if (playableRescue || rescueIntro)
+                        if (rescueIntro)
                         {
                             var opening = catalog.EncounterIn(1, MakuWalk.TreeRoom)?.Opening
                                 ?? throw new InvalidDataException("Missing rescue opening recipe.");
@@ -443,14 +450,14 @@ public partial class LayoutView : Node2D
                                     revisitReplay = RoomRevisitCapture.Read(revisitBytes);
                                 }
                             }
-                            if (playableRescue || continuousRescue)
+                            if (continuousRescue)
                             {
                                 using var observerBytes = OpenPack("ages-rescue-sprout", "orsp");
                                 observerReplay = EncounterObserverCapture.Read(observerBytes);
                             }
                         }
                         // The isolated combat fixtures do not populate the ordinary NPCs.
-                        if (!playableRescue && !continuousRescue)
+                        if (!continuousRescue)
                             (roomNpc, npcArt) = (null, null);
                     }
                     if (makuReplay == MakuReplay.PastSprout)
@@ -567,7 +574,7 @@ public partial class LayoutView : Node2D
                     }
                     using var floorArt = OpenPack("ages-floor-parts", "orba");
                     revealPuffArt = FloorPartArtwork.Read(floorArt, _game).RevealPuffRgba;
-                    if (playableRescue || makuReplay == MakuReplay.PastSouthGate || rescueGate)
+                    if (makuReplay == MakuReplay.PastSouthGate || rescueGate)
                     {
                         using var tileBytes = OpenPack("ages-south-gate", "orgt");
                         var recipe = catalog.TileSequenceIn(1, MakuWalk.TreeRoom)
@@ -673,20 +680,17 @@ public partial class LayoutView : Node2D
                     chests: chestText is not null ? catalog.ChestIn : null, dungeonIndex: pastRoad ? (byte)13 : (byte)0, keyDoors: keyDoors, entryShutters: entryShutters, blockStairs: blockStairs, sidePassage: sidePassage, stalfosContact: stalfos?.Contact, blockGates: room => roomLayouts.TryGetValue(room, out var layout)
                         ? pastObjects?.InitialFloorBlockTrigger(new(4, room), layout) : null, groundTreasures: heartText is null ? null : (group, room) => pastObjects?.FixedHeartPiece(new(group, room)),
                     dungeonTerrain: dungeonTerrain, treeTerrain: treeTerrain, tileWarps: catalog.TileWarpsIn, roomNpcs: roomNpc is null ? null : catalog.NpcTalkIn, tileSequences: catalog.TileSequenceIn, edgeWarps: catalog.EdgeWarpsIn,
-                    encounter: catalog.EncounterIn, archerContact: archer?.Body, encounterStoryState: playableRescue ? (byte)1 : null,
-                    initialStoryFlags: !playableRescue && !continuousRescue && roomNpc is { Placement.RequiredStoryFlag: not 0 } savedNpc
+                    encounter: catalog.EncounterIn, archerContact: archer?.Body,
+                    initialStoryFlags: !continuousRescue && roomNpc is { Placement.RequiredStoryFlag: not 0 } savedNpc
                         ? [savedNpc.Placement.RequiredStoryFlag] : null,
                     triggerGates: triggerGates,
                     floorSwitches: pastObjects is null ? null : (index, tiles) => roomLayouts.TryGetValue(index, out var layout)
                         ? RoomFloorSwitches.Admit(tiles, pastObjects.Select(4, index), tile => layout.TileAt(tile & 15, tile >> 4)) : null);
-                if (playableRescue)
-                    walk.StartAtTileArrival(catalog.TileWarpsIn(4, 7)
-                        .Single(warp => warp.DestinationGroup == 1 && warp.DestinationRoom == MakuWalk.TreeRoom));
                 var title = NativeTextbox.Read(titleBytes, expectedIndex: pastRoad ? (byte)0x0d : (byte)0);
                 var probe = new MakuCrossingProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                 probe.Initialize(walk, LinkWalkSprite.Read(sprite, _game), rooms, artwork, advice, title, makuReplay, shutter, keese, sword, puff, gels, shutterTiles, pressureArt, revealPuffArt, stayOpen: args.Contains("--replay-maku-east") || args.Contains("--replay-maku-gels") || args.Contains("--replay-maku-gel-latch") || args.Contains("--replay-maku-gel-sword") || args.Contains("--replay-maku-gel-clear") || args.Contains("--replay-maku-pressure-chest") || args.Contains("--replay-maku-chest-key") || args.Contains("--replay-maku-chest-return") || args.Contains("--replay-maku-key-door") || args.Contains("--replay-maku-west-stairs") || args.Contains("--replay-maku-connected-rupees") || args.Contains("--replay-maku-north-switch") || args.Contains("--replay-maku-stalfos") || args.Contains("--replay-maku-stalfos-east") || args.Contains("--replay-maku-heart-piece") || args.Contains("--replay-maku-past-tree") || args.Contains("--replay-maku-saved-sprout") || args.Contains("--replay-maku-south-gate") || args.Contains("--replay-maku-masked-moblin") || args.Contains("--replay-maku-moblin-sword") || args.Contains("--replay-maku-arrows") || args.Contains("--replay-maku-arrow-deflect") || args.Contains("--replay-maku-rescue-battle") || showcaseGate || showcaseFarewell || args.Contains("--replay-maku-rescue-intro") || args.Contains("--replay-maku-rescue-continuous") || showcaseObserver || showcaseRevisit,
-                    chestText: chestText, chestArt: chestArt, chestReturn: chestReturn, keyDoor: keyDoor, westStairs: westStairs, stairTile: stairTile, rewardArt: rewardArt, connectedRupees: connectedRupees, northSwitch: northSwitch, stalfos: stalfos, stalfosEast: stalfosEast, heartReplay: heartReplay, heartArt: heartArt, heartText: heartText, treeReplay: treeReplay, roomNpc: roomNpc, npcArt: npcArt, npcReplay: npcReplay, tileReplay: tileReplay, archer: archer, arrows: arrows, arrowScenario: arrowScenario, battleReplay: rescueReplay, battleText: battleText, aftermathReplay: aftermathReplay, departureReplay: departureReplay, openingCapture: openingCapture, openingArt: openingArt, playableRescue: playableRescue, continuousReplay: continuousReplay, revisitReplay: revisitReplay, observerReplay: observerReplay, showcaseObserver: showcaseObserver, showcaseFarewell: showcaseFarewell, showcaseGate: showcaseGate);
-                if (playableRescue || showcaseGelLoot)
+                    chestText: chestText, chestArt: chestArt, chestReturn: chestReturn, keyDoor: keyDoor, westStairs: westStairs, stairTile: stairTile, rewardArt: rewardArt, connectedRupees: connectedRupees, northSwitch: northSwitch, stalfos: stalfos, stalfosEast: stalfosEast, heartReplay: heartReplay, heartArt: heartArt, heartText: heartText, treeReplay: treeReplay, roomNpc: roomNpc, npcArt: npcArt, npcReplay: npcReplay, tileReplay: tileReplay, archer: archer, arrows: arrows, arrowScenario: arrowScenario, battleReplay: rescueReplay, battleText: battleText, aftermathReplay: aftermathReplay, departureReplay: departureReplay, openingCapture: openingCapture, openingArt: openingArt, continuousReplay: continuousReplay, revisitReplay: revisitReplay, observerReplay: observerReplay, showcaseObserver: showcaseObserver, showcaseFarewell: showcaseFarewell, showcaseGate: showcaseGate);
+                if (showcaseGelLoot)
                     probe.EnableGroundDrops(ReadGroundDropArt(gameName), gelLoot);
                 AddChild(probe);
                 return;
@@ -796,7 +800,9 @@ public partial class LayoutView : Node2D
             var assembled = walkLogical || args.Contains("--atlas");
             var actors = args.Contains("--room-actors");
             var showcaseEncounterObserver = args.Contains("--replay-encounter-observer");
-            var checkEncounterContinuous = showcaseEncounterObserver || args.Contains("--check-encounter-continuous");
+            var checkEncounterRevisit = args.Contains("--check-encounter-revisit") || args.Contains("--replay-encounter-revisit");
+            var showcaseEncounterRevisit = args.Contains("--replay-encounter-revisit");
+            var checkEncounterContinuous = checkEncounterRevisit || showcaseEncounterObserver || args.Contains("--check-encounter-continuous");
             var checkEncounterOpening = checkEncounterContinuous || args.Contains("--check-encounter-opening");
             var checkEncounterDelayed = args.Contains("--check-encounter-opening-delayed");
             var fixtureEncounter = args.Contains("--fixture-encounter") || checkEncounterOpening || checkEncounterDelayed;
@@ -888,6 +894,12 @@ public partial class LayoutView : Node2D
                         using var warpTiles = TryOpenPack(gameName, "orws");
                         var warpSurfaces = warpTiles is null ? null : WarpSurfaces.Read(warpTiles, _game);
                         DirectRoomLanding? fixtureLanding = null;
+                        if (sharedMakuRescue)
+                        {
+                            using var startCatalog = OpenPack(gameName, "orad");
+                            var start = RoomEntryCatalog.Read(startCatalog, _game).TileArrivalsTo(initial.Ground.Address).Single();
+                            fixtureLanding = new(start.DestinationTile, start.ArrivalFacing);
+                        }
                         if (fixtureWarpArrival is byte index)
                         {
                             var address = initial.Ground.Address;
@@ -909,6 +921,7 @@ public partial class LayoutView : Node2D
                             OverworldEdges.Read(edges, _game), warpCatalog, LinkWalkSprite.Read(link, _game), spawnTile, assets.AdmitSideView,
                             roomSeed, fixtureLanding, fixtureStart: openingCheck is not null ? (openingCheck.InitialPosition, openingCheck.InitialFacing) :
                                 ordinaryTemplePreview ? (new WalkingPosition(0x9680, 0x3880), 1) : null);
+                        assets.BindRoomFlags(play.RoomFlagsAt);
                         using var dungeonFloors = TryOpenPack(gameName, "ordl");
                         if (dungeonFloors is not null)
                             play.EnableDungeonFloors(DungeonLayoutCatalog.Read(dungeonFloors, _game));
@@ -995,14 +1008,17 @@ public partial class LayoutView : Node2D
                                 play.EnableImportedEncounters(entries, motionData, archerData.Body, itemDrops, storyFlags,
                                     room => TryOpenPack($"{gameName}-{EncounterOpeningArtwork.ResourceKey(room)}", "oroa"),
                                     room => TryOpenPack($"{gameName}-{EncounterObserverArtwork.ResourceKey(room)}", "orvo"),
-                                    (room, line) => TryOpenPack($"{gameName}-{EncounterOpeningArtwork.TextResourceKey(room, line)}", "ordg"));
+                                    (room, line) => TryOpenPack($"{gameName}-{EncounterOpeningArtwork.TextResourceKey(room, line)}", "ordg"),
+                                    requireOpening: sharedMakuRescue);
                                 if (openingCheck is not null)
                                 {
                                     using var continuity = checkEncounterContinuous ? OpenPack("ages-rescue-continuous", "orrc") : null;
                                     using var observer = checkEncounterContinuous ? OpenPack("ages-rescue-sprout", "orsp") : null;
+                                    using var revisit = checkEncounterRevisit ? OpenPack("ages-rescue-revisit", "orrv") : null;
                                     play.EnableEncounterOpeningCheck(openingCheck,
                                         continuity is null ? null : ContinuousRescueCapture.Read(continuity),
-                                        observer is null ? null : EncounterObserverCapture.Read(observer), showcaseEncounterObserver);
+                                        observer is null ? null : EncounterObserverCapture.Read(observer),
+                                        revisit is null ? null : RoomRevisitCapture.Read(revisit), showcaseEncounterObserver, showcaseEncounterRevisit);
                                 }
                             }
                             using var rupeeCatalog = _game == Game.Ages ? TryOpenPack(gameName, "orur") : null;
@@ -1047,7 +1063,8 @@ public partial class LayoutView : Node2D
                             using var sword = OpenPack($"{gameName}-link-swing", "orsw");
                             using var smoke = OpenPack(_game == Game.Ages ? "ages-enemy-defeat" : "seasons-temple-defeat", "ordp");
                             play.EquipFixtureSword(LinkSwordArtwork.Read(sword, _game), DeathPuffArtwork.Read(smoke, _game),
-                                facing: openingCheck?.InitialFacing ?? (ordinaryTemplePreview ? 1 : fixtureEncounter ? 2 : 0), swordShortcutOnA: ordinaryTemplePreview);
+                                facing: openingCheck?.InitialFacing ?? (sharedMakuRescue ? fixtureLanding?.Facing : null) ?? (ordinaryTemplePreview ? 1 : fixtureEncounter ? 2 : 0),
+                                swordShortcutOnA: ordinaryTemplePreview || sharedMakuRescue);
                             using var breakable = TryOpenPack(gameName, "orbk");
                             if (breakable is not null)
                                 play.EnableSwordTerrain(BreakableTiles.Read(breakable, _game));

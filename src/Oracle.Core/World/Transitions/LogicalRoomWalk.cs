@@ -34,6 +34,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         => _verticalWarps = lookup;
     private EdgeDeparture? _edgeDeparture;
     private int _edgeDepartureTick;
+    internal byte EdgeWarpProofPhase => _edgeDeparture is null ? (byte)0
+        : _edgeDepartureTick < VerticalWarpWalk.SourceUpdates ? (byte)1 : (byte)2;
     private (LogicalRoomGround Destination, DirectRoomLanding Landing)? _tileWarp;
     private InstantWarpHandoff _tileWarpHandoff;
     private Transition? _transition;

@@ -449,10 +449,11 @@ godot --path src/Oracle.Godot -- --game=ages --logical-room=0138 --play-room --r
 godot --headless --path src/Oracle.Godot -- --game=ages --logical-room=0138 --play-room --room-actors --check-encounter-opening
 godot --headless --path src/Oracle.Godot -- --game=ages --logical-room=0138 --play-room --room-actors --check-encounter-opening-delayed
 godot --headless --path src/Oracle.Godot -- --game=ages --logical-room=0138 --play-room --room-actors --check-encounter-continuous
+godot --headless --path src/Oracle.Godot -- --game=ages --logical-room=0138 --play-room --room-actors --check-encounter-revisit
 ```
 
 X swings the supplied sword in this shared-room fixture; Z or X advances text.
-The original route below remains available for the full return-visit diagnostic.
+The revisit check walks back through the open gate and talks to the saved Sprout.
 
 ### Play the Maku Sprout rescue
 
@@ -466,8 +467,8 @@ This preview starts at the original stair arrival in the past Maku Tree
 room. Use the arrow keys or D-pad to move, Z to swing the supplied L1 sword,
 and Z or X to advance dialogue (controller A or B). After the opening lines,
 walk up to trigger the challenge. The preview does not feed replay input or
-write a save. The separate `--check-maku-rescue-continuous` still verifies the
-complete route against the ROM. After arriving in past Lynna Village,
+write a save. This shortcut uses the shared room engine; the original
+`--check-maku-rescue-*` commands remain available as reference diagnostics. After arriving in past Lynna Village,
 head back north through the opened gate. The Sprout then has her ordinary
 repeatable conversation. This state lasts for the session, not across launches.
 The shared encounter runner uses room data to publish the opening tile change,

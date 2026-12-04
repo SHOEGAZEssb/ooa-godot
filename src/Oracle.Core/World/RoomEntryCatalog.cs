@@ -93,6 +93,9 @@ public sealed class RoomEntryCatalog
     public IEnumerable<TileWarpPlacement> TileWarpsIn(byte group, byte room)
         => _tileWarps.Where(row => row.SourceGroup == group && row.SourceRoom == room);
 
+    public IEnumerable<TileWarpPlacement> TileArrivalsTo(LayoutAddress room)
+        => _tileWarps.Where(row => row.DestinationGroup == room.Group && row.DestinationRoom == room.Index);
+
     public IEnumerable<EntryShutterPlacement> EntryShuttersIn(RoomLayout layout)
     {
         if (!layout.IsLarge)

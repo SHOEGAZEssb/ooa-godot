@@ -86,7 +86,6 @@ public partial class MakuCrossingProbe : Node2D
     private EncounterAftermathCapture? _aftermathReplay;
     private RoomDepartureCapture? _departureReplay;
     private EncounterOpeningCapture? _openingReplay;
-    private bool _playableRescue;
     private ContinuousRescueCapture? _continuousReplay;
     private EncounterObserverCapture? _observerReplay;
     private Texture2D[]? _observerPoses;
@@ -209,7 +208,7 @@ public partial class MakuCrossingProbe : Node2D
         RupeeRewardCapture? rewardArt = null, ConnectedRupeeReplay? connectedRupees = null, NorthSwitchReplay? northSwitch = null, StalfosCapture? stalfos = null, StalfosEastReplay? stalfosEast = null,
         GroundTreasureReplay? heartReplay = null, GroundTreasureArtwork? heartArt = null, NativeTextbox? heartText = null, TileWarpReplay? treeReplay = null, NpcDialogue? roomNpc = null, NpcIdleArtwork? npcArt = null, NpcTalkReplay? npcReplay = null, TileSequenceReplay? tileReplay = null, CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, int arrowScenario = -1, EncounterDialogueCapture? battleReplay = null,
         IReadOnlyDictionary<ushort, NativeTextbox>? battleText = null, EncounterAftermathCapture? aftermathReplay = null,
-        RoomDepartureCapture? departureReplay = null, EncounterOpeningCapture? openingCapture = null, EncounterOpeningArtwork? openingArt = null, bool playableRescue = false, ContinuousRescueCapture? continuousReplay = null,
+        RoomDepartureCapture? departureReplay = null, EncounterOpeningCapture? openingCapture = null, EncounterOpeningArtwork? openingArt = null, ContinuousRescueCapture? continuousReplay = null,
         RoomRevisitCapture? revisitReplay = null, EncounterObserverCapture? observerReplay = null, bool showcaseObserver = false, bool showcaseFarewell = false, bool showcaseGate = false)
     {
         (_walk, _rooms, _replay) = (walk, rooms, replay);
@@ -231,8 +230,7 @@ public partial class MakuCrossingProbe : Node2D
         _arrows = arrows;
         _arrowScenario = arrowScenario;
         (_battleReplay, _battleText, _aftermathReplay, _departureReplay) = (battleReplay, battleText, aftermathReplay, departureReplay);
-        _playableRescue = playableRescue;
-        _openingReplay = playableRescue ? null : openingCapture;
+        _openingReplay = openingCapture;
         _continuousReplay = continuousReplay;
         _revisitReplay = revisitReplay;
         _observerReplay = observerReplay;
@@ -1667,10 +1665,6 @@ public partial class MakuCrossingProbe : Node2D
             _ when _battleReplay is not null => "Rescue battle dialogue",
             _ when _arrowScenario == 2 => "Enemy arrow deflection",
             _ when _arrowScenario >= 0 => "Enemy arrow flight",
-            _ when _playableRescue && _walk.Opening?.ReadyToApproach == true => "Move closer to the Sprout",
-            _ when _playableRescue && _walk.Opening is not null => "Maku Sprout rescue",
-            _ when _playableRescue && _walk.ActiveArchers > 0 => "Z: Sword • Defeat the Moblins",
-            _ when _playableRescue && tree => "Head south to Lynna Village",
             _ when _walk.ActiveArchers != 0 => "Masked Moblin movement preview",
             _ when tree && _walk.IsPast => "The stair leads back to Maku Road",
             _ when tree => "Walk south to Lynna City",

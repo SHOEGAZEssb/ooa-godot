@@ -18,6 +18,19 @@ internal sealed class RoomProgress
         _rooms[room] = state with { Flags = (byte)(state.Flags | flags) };
     }
 
+    internal void ApplyLayoutSwap(RoomSceneEffect effect, ushort target)
+    {
+        var address = new LayoutAddress((byte)(target >> 8), (byte)target);
+        var state = _rooms.GetValueOrDefault(address);
+        var flags = effect switch
+        {
+            RoomSceneEffect.SetLayoutSwap => state.Flags | 1,
+            RoomSceneEffect.ClearLayoutSwap => state.Flags & ~1,
+            _ => throw new InvalidOperationException($"Unsupported layout effect {effect}."),
+        };
+        _rooms[address] = state with { Flags = (byte)flags };
+    }
+
     internal void OpenedChest(LayoutAddress room)
         => _rooms[room] = _rooms.GetValueOrDefault(room) with { ChestOpened = true };
 

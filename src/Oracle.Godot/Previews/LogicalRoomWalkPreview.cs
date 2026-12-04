@@ -94,6 +94,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         GD.Print($"LOGICAL_ROOM_WALK_OK {game} {initial.Ground.Address} x={position.X:x4} y={position.Y:x4}");
     }
 
+    internal byte RoomFlagsAt(LayoutAddress address) => _walk.RoomFlagsAt(address);
+
     internal void EnableDungeonFloors(DungeonLayoutCatalog floors) => _walk.EnableDungeonFloors(floors);
 
     internal void EnableDungeonDoors(RoomEntryCatalog rooms, DungeonShutterRules? enemyDoors = null,
@@ -462,7 +464,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var alreadyScrolling = incoming is not null;
         var alive = _walk.Enemies?.Keese?.Actors.Count(actor => actor.Health > 0);
         var count = _walk.Enemies?.EnemyCount;
-        var items = (Input.IsActionPressed(ItemA) ? (_swordShortcutOnA ? ItemButtons.B : ItemButtons.A) : ItemButtons.None)
+        var items = (Input.IsActionPressed(ItemA) ? (_swordShortcutOnA && _walk.Npcs.Count == 0 ? ItemButtons.B : ItemButtons.A) : ItemButtons.None)
             | (Input.IsActionPressed(ItemB) ? ItemButtons.B : ItemButtons.None);
         var textClosed = false;
         if (_activeItemText is { } box)

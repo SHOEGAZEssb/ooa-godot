@@ -39,4 +39,24 @@ public sealed class RoomRevisitCapture
                 $"position {walk.Position}/{position}, phase {(byte)walk.Phase}/{row[3]}, flags {walk.RoomFlags:x2}/{row[11]:x2}, " +
                 $"facing {walk.Facing}/{row[10]}, text {text:x4}/{expectedText:x4}.");
     }
+
+    public void VerifyTick(LogicalRoomWalk walk)
+    {
+        var row = _data.AsSpan(5 + _step++ * RowBytes, RowBytes);
+        var position = new WalkingPosition(BinaryPrimitives.ReadUInt16LittleEndian(row[6..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(row[4..]));
+        var expectedText = BinaryPrimitives.ReadUInt16LittleEndian(row[13..]);
+        var text = walk.NpcText is { } box ? walk.Npcs.Single(npc => ReferenceEquals(npc.Box, box)).Placement.Text : 0;
+        var flags = walk.RoomFlags;
+        if (walk.Room.Address != new LayoutAddress(row[1], row[2]) || walk.EdgeWarpProofPhase != row[3] ||
+            walk.Position != position || walk.Facing != row[10] || (flags & 0x80) != (row[11] & 0x80) ||
+            walk.EncounterArchers.Count != 0 || walk.OpeningEncounter is not null || walk.EncounterObserver is not null ||
+            walk.EncounterText is not null || text != expectedText)
+            throw new InvalidDataException($"Logical revisit update {_step}: room {walk.Room.Address}/{row[1]:x2}{row[2]:x2}, " +
+                $"position {walk.Position}/{position}, phase {walk.EdgeWarpProofPhase}/{row[3]}, flags {flags:x2}/{row[11]:x2}, " +
+                $"facing {walk.Facing}/{row[10]}, text {text:x4}/{expectedText:x4}.");
+        if (Complete && (!walk.Collisions[0x73..0x77].SequenceEqual(new byte[4]) ||
+            !Enumerable.Range(0x73, 4).All(tile => walk.ChangedTiles.GetValueOrDefault(tile) == 0xf9)))
+            throw new InvalidDataException("The saved gate did not restore its four native open tiles.");
+    }
 }

@@ -76,12 +76,12 @@ public sealed class ContinuousRescueCapture
         var count = walk.EncounterArchers.Count(actor => actor.Defeat.CountsAsEnemy);
         var story = 1 + walk.EncounterStoryAdvances;
         var flags = (walk.HasStoryFlag(0x12) ? 1 : 0) | (walk.HasStoryFlag(0x3f) ? 2 : 0);
-        if (address != new LayoutAddress(row[1], row[2]) || walk.Position != position || walk.Facing != row[10] ||
+        if (address != new LayoutAddress(row[1], row[2]) || walk.EdgeWarpProofPhase != row[3] || walk.Position != position || walk.Facing != row[10] ||
             walk.Vitality.Health != row[11] || count != row[16] || walk.EncounterTransitionsLocked != (row[18] != 0) ||
             story != row[20] || walk.EncounterMapAdvice != row[21] || flags != row[22] || (walk.EncounterText ?? 0) != text)
             throw new InvalidDataException($"Logical rescue update {_step + 381}: " +
                 $"room {address}/{row[1]:x2}{row[2]:x2}, position {walk.Position}/{position}, " +
-                $"facing {walk.Facing}/{row[10]}, HP {walk.Vitality.Health}/{row[11]}, count {count}/{row[16]}, " +
+                $"phase {walk.EdgeWarpProofPhase}/{row[3]}, facing {walk.Facing}/{row[10]}, HP {walk.Vitality.Health}/{row[11]}, count {count}/{row[16]}, " +
                 $"lock {walk.EncounterTransitionsLocked}/{row[18]}, story {story}/{row[20]}, " +
                 $"advice {walk.EncounterMapAdvice:x2}/{row[21]:x2}, flags {flags}/{row[22]}, text {walk.EncounterText:x4}/{text:x4}.");
 

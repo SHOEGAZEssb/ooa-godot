@@ -74,7 +74,7 @@ public sealed partial class LogicalRoomWalk
         {
             _encounterPath = recipe.Aftermath?.Path;
             _encounterScene.Start(recipe.Dialogue, recipe.Aftermath?.Program, recipe.Departure,
-                ApplyEncounterEffect, AdvanceEncounterPath);
+                ApplyEncounterEffect, AdvanceEncounterPath, _progress.ApplyLayoutSwap);
         }
     }
 

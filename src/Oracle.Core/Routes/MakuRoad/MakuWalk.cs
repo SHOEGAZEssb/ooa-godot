@@ -205,7 +205,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         var dialogue = enableDialogue ? recipe.Dialogue : null;
         var aftermath = enableDialogue && enableAftermath ? recipe.Aftermath : null;
         _scenePath = aftermath?.Path;
-        _encounterScene.Start(dialogue, aftermath?.Program, recipe.Departure, ApplySceneEffect, AdvanceScenePath);
+        _encounterScene.Start(dialogue, aftermath?.Program, recipe.Departure, ApplySceneEffect, AdvanceScenePath, _progress.ApplyLayoutSwap);
     }
 
     public ushort RoomRandomState => _enemyRandom.State;

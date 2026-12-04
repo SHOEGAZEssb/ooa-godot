@@ -18,6 +18,7 @@ public enum SceneEffect : byte
 public enum RoomSceneEffect : byte
 {
     SetCollisionRadii, SpawnTreasure, PlaySound, SpawnPuff, SetTile, IncrementState, OrRoomFlags,
+    SetLayoutSwap, ClearLayoutSwap,
 }
 
 public readonly record struct SceneBounds(byte Left, byte Top, byte Width, byte Height)
@@ -90,6 +91,7 @@ public sealed class SceneProgram
             RoomSceneEffect.SetCollisionRadii or RoomSceneEffect.SpawnTreasure => command.Value != 0,
             RoomSceneEffect.PlaySound or RoomSceneEffect.SetTile => command.Value <= byte.MaxValue,
             RoomSceneEffect.OrRoomFlags => command.Value is > 0 and <= byte.MaxValue,
+            RoomSceneEffect.SetLayoutSwap or RoomSceneEffect.ClearLayoutSwap => command.Value < 0x0200,
             RoomSceneEffect.SpawnPuff or RoomSceneEffect.IncrementState => command.Value == 0,
             _ => false,
         },
