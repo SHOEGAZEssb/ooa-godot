@@ -4,7 +4,7 @@ internal interface IEnemyRoomProjectile
 {
     bool Active { get; }
     void Tick(ActorMotion motion, ReadOnlySpan<byte> collision);
-    void CheckContact(SwordBlade blade, WalkingPosition target, LinkVitality link, ActorMotion motion);
+    void CheckContact(SwordBlade blade, WalkingPosition target, LinkVitality link, ActorMotion motion, ShieldGuard? shield = null);
 }
 
 /// <summary>Room-local projectile slots, allocated and updated in native order.</summary>
@@ -48,14 +48,14 @@ internal sealed class RoomProjectiles
         }
     }
 
-    public void CheckContacts(SwordBlade blade, WalkingPosition target, LinkVitality link, ActorMotion motion)
+    public void CheckContacts(SwordBlade blade, WalkingPosition target, LinkVitality link, ActorMotion motion, ShieldGuard? shield = null)
     {
         foreach (var part in _parts)
-            part?.CheckContact(blade, target, link, motion);
+            part?.CheckContact(blade, target, link, motion, shield);
     }
 
-    internal void CheckContactAt(int slot, SwordBlade blade, WalkingPosition target, LinkVitality link, ActorMotion motion)
-        => _parts[slot]?.CheckContact(blade, target, link, motion);
+    internal void CheckContactAt(int slot, SwordBlade blade, WalkingPosition target, LinkVitality link, ActorMotion motion, ShieldGuard? shield = null)
+        => _parts[slot]?.CheckContact(blade, target, link, motion, shield);
 
     public void Clear()
     {

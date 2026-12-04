@@ -3,7 +3,7 @@ using Oracle.Core;
 
 internal static class GroundOctorokChecks
 {
-    internal static void Verify(string directory)
+    internal static void Verify(string directory, bool verifyShield = false)
     {
         Verify(Game.Ages, new(0, 0x64), 1, 162, "87baba4675835162168a559362c9b801166c2cbec4a6e63a19316a84dda1c485");
         Verify(Game.Seasons, new(0, 0xd4), 2, 67, "4f9721d44408bdd6b377103e19ca057ba0d881c24711b9abf352e5f8697984e8");
@@ -33,6 +33,12 @@ internal static class GroundOctorokChecks
             var warps = WarpCatalog.Read(warpBytes, game);
             var ground = new LogicalRoomGround(room, choice.Tileset, collisions, terrain);
             var start = new WalkingPosition(0x8800, 0x6800);
+
+            if (verifyShield)
+            {
+                VerifyShield();
+                return;
+            }
 
             var random = new OracleRandom(0x5070);
             var walk = new LogicalRoomWalk(walking, edges, warps, _ => null, ground, start);
@@ -101,6 +107,43 @@ internal static class GroundOctorokChecks
                     link.KnockbackAngle == 8 && link.Knockback == 0x0f, "contact response differs");
                 enemies.Tick(updates + 1, target, collisions.Tiles);
                 Check(!projectile || !enemies.OctorokStones.Any(), "stone survived a hit on Link");
+            }
+
+            void VerifyShield()
+            {
+                // Both native rooms fire the same stone with the original RNG;
+                // select the collision instant independently of player movement.
+                var cases = new[] { (3, ItemButtons.B, true, true), (1, ItemButtons.B, true, false),
+                    (3, ItemButtons.None, true, false), (3, ItemButtons.B, false, false) };
+                foreach (var (facing, held, usable, blocked) in cases)
+                {
+                    var enemies = Admit(new OracleRandom(0x5070));
+                    for (var tick = 1; tick <= firstShot + 8; tick++)
+                        enemies.Tick(tick, start, collisions.Tiles);
+                    var stone = enemies.OctorokStones.Single();
+                    var origin = stone.Position;
+                    var target = new WalkingPosition((ushort)(origin.X + 0x600), (ushort)(origin.Y + 0x600));
+                    var equipment = new ItemInventory();
+                    equipment.Grant(InventoryItem.Shield, 1);
+                    var shield = ShieldGuard.FromInput(equipment, held, target, facing, usable);
+                    var link = new LinkVitality();
+                    enemies.ResolveCombat(default, target, null, link, new RoomWeaponContact(), true, shield);
+                    enemies.Tick(firstShot + 9, target, collisions.Tiles);
+                    if (blocked)
+                    {
+                        Check(link.PendingDamage == 0 && link.Invulnerability == 0 && link.Knockback == 0,
+                            "shield block applied damage or recoil to Link");
+                        Check(stone.Active && stone.ShieldDeflected && stone.State == 3 && stone.Angle == 24 &&
+                            stone.BounceRemaining == 32 && stone.Position == origin, "shield didn't start the native rebound");
+                        enemies.Tick(firstShot + 10, target, collisions.Tiles);
+                        Check(stone.Position.X == origin.X - 0x40 && stone.Z == -0xe0, "rebound fraction or height differs");
+                    }
+                    else
+                    {
+                        Check(link.PendingDamage == 0xfc && link.KnockbackAngle == 12 && link.Knockback == 15 &&
+                            link.Invulnerability == 34 && !stone.Active, "a missed block didn't match native contact");
+                    }
+                }
             }
 
             void Check(bool success, string failure)

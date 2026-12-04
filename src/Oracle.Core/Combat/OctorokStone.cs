@@ -3,7 +3,9 @@ namespace Oracle.Core;
 /// <summary>Ordinary Octorok stone (native part $18), separate from the creature that emits it.</summary>
 public sealed class OctorokStone : IEnemyRoomProjectile
 {
-    private bool _hitLink;
+    private enum Impact : byte { None, Link, Shield }
+
+    private Impact _impact;
     private ProjectileBounce _bounce;
     public WalkingPosition Position { get; private set; }
     public byte Angle { get; private set; }
@@ -12,6 +14,7 @@ public sealed class OctorokStone : IEnemyRoomProjectile
     public short Z => _bounce.Height;
     public int BounceRemaining => _bounce.Remaining;
     public bool Active { get; private set; } = true;
+    public bool ShieldDeflected { get; private set; }
 
     internal OctorokStone(WalkingPosition origin, byte angle, byte slot)
     {
@@ -23,11 +26,16 @@ public sealed class OctorokStone : IEnemyRoomProjectile
     {
         if (!Active)
             return;
-        if (_hitLink)
+        if (_impact == Impact.Link)
         {
             Active = false;
             return;
         }
+
+        ShieldDeflected = _impact == Impact.Shield;
+        if (ShieldDeflected)
+            State = 2;
+        _impact = Impact.None;
 
         switch (State)
         {
@@ -63,11 +71,18 @@ public sealed class OctorokStone : IEnemyRoomProjectile
         }
     }
 
-    public void CheckContact(SwordBlade blade, WalkingPosition target, LinkVitality link, ActorMotion motion)
+    public void CheckContact(SwordBlade blade, WalkingPosition target, LinkVitality link, ActorMotion motion, ShieldGuard? shield = null)
     {
-        if (!Active || State == 3 || _hitLink || !ContactGeometry.Overlaps(Position, target, 8, 8))
+        if (!Active || State == 3 || _impact != Impact.None || !link.CanBeHit)
             return;
-        _hitLink = link.QueueHit(new(0xfc, ContactGeometry.AngleToward(Position, target, motion.ContactAngles),
-            0x22, 0x0f, EnemyContact.Projectile));
+        if (shield is { } guard && guard.Blocks(Position, 2, 2))
+        {
+            _impact = Impact.Shield;
+            return;
+        }
+        if (ContactGeometry.Overlaps(Position, target, 8, 8) &&
+            link.QueueHit(new(0xfc, ContactGeometry.AngleToward(Position, target, motion.ContactAngles),
+                0x22, 0x0f, EnemyContact.Projectile)))
+            _impact = Impact.Link;
     }
 }

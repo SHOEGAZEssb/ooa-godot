@@ -1370,3 +1370,25 @@ dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --gro
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0064 --play-room --room-actors --spawn-tile=68 --fixture-actor-seed=5070
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=00d4 --play-room --room-actors --spawn-tile=68 --fixture-actor-seed=5070
 ```
+
+### Ordinary wooden shield
+
+Hold the equipped wooden shield button on the ground to project a small
+guard in Link's facing direction. The same guard in Ages and Seasons can
+deflect an ordinary Octorok stone before it touches Link. The stone reverses
+into the shared bounce arc without harming or moving Link. Facing away or
+releasing the shield lets the same stone hit; swimming prevents raising the
+shield. This slice covers that projectile interaction and the raised stance,
+not other shield tiers or all enemy attacks.
+
+```sh
+python3 tools/verify_wooden_shield.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_wooden_shield.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --wooden-shield
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0064 --play-room --room-actors --fixture-wooden-shield=6d6e --fixture-actor-seed=5070
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=00d4 --play-room --room-actors --fixture-wooden-shield=653e --fixture-actor-seed=5070
+```
+
+The preview equips the shield on B. Hold X while the original room actors
+fire; the fixture sets Link's starting position and facing, not the enemy
+or projectile positions.

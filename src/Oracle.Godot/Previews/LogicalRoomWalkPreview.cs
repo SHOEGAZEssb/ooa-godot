@@ -613,6 +613,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         _walk.Tick(buttons, items, textClosed);
         ObserveShop(previousShopStage);
         ObserveOctorokStones();
+        ObserveWoodenShield();
         AdmitEncounterText();
         ObservePegasus(oldPegasus);
         ObserveLava(lavaPhase);
@@ -1021,7 +1022,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                 : _link[_pose.Direction, _pose.Frame];
         var (x, y) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
         var position = new Vector2(x, _walk.LeavingSideView && y >= 0xf0 ? y - 256 : y);
-        var toolPose = LavaPose() ?? FeatherPose() ?? BraceletPose() ?? ShovelPose() ?? SwimPose();
+        var toolPose = LavaPose() ?? FeatherPose() ?? BraceletPose() ?? ShovelPose() ?? SwimPose() ?? WoodenShieldPose();
         var linkPosition = position + new Vector2(0, (_walk.ActiveMinecart?.RiderElevation ?? _walk.FeatherElevation) >> 8);
         var drewMinecart = DrawRiddenMinecart(sourceOrigin + position - camera, DrawClipped);
         if (!drewMinecart && toolPose is not null)

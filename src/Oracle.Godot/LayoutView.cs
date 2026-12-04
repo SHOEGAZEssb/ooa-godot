@@ -875,6 +875,15 @@ public partial class LayoutView : Node2D
                     throw new ArgumentException("Use --fixture-heart-pieces=N with --play-room, where N is 0 through 3.");
                 fixtureHeartPieces = count;
             }
+            (WalkingPosition Position, int Facing)? shieldFixture = null;
+            if (Option(args, "--fixture-wooden-shield=") is { } shieldStart)
+            {
+                if (!walkLogical || !actors || Option(args, "--spawn-tile=") is not null || shieldStart.Length != 4 ||
+                    !ushort.TryParse(shieldStart, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var point) ||
+                    point >> 8 >= RoomBackground.Width || (point & 255) >= RoomBackground.Height)
+                    throw new ArgumentException("Use --fixture-wooden-shield=XXYY (hex) with --play-room and --room-actors, without --spawn-tile.");
+                shieldFixture = (new((ushort)(point & 0xff00), (ushort)(point << 8)), 3);
+            }
             var fixtureShop = args.Contains("--fixture-shop");
             if (fixtureShop && (!walkLogical || Option(args, "--spawn-tile=") is not null))
                 throw new ArgumentException("Use --fixture-shop with --play-room and without --spawn-tile.");
@@ -904,7 +913,7 @@ public partial class LayoutView : Node2D
                 throw new ArgumentException("Use --fixture-encounter with --room-actors.");
             var replaySideSword = args.Contains("--replay-room-side-sword");
             var fixtureSword = replaySideSword || checkEncounterContinuous || args.Contains("--fixture-sword");
-            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb, fixtureFeather, fixturePegasus, fixtureRunningJump, fixtureBoomerang, fixtureEquipment }.Count(enabled => enabled) > 1)
+            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb, fixtureFeather, fixturePegasus, fixtureRunningJump, fixtureBoomerang, fixtureEquipment, shieldFixture.HasValue }.Count(enabled => enabled) > 1)
                 throw new ArgumentException("Choose only one equipment fixture.");
             var fixtureKey = args.Contains("--fixture-key");
             var fixtureBossKey = args.Contains("--fixture-boss-key");
@@ -1028,13 +1037,13 @@ public partial class LayoutView : Node2D
                         var linkSprite = LinkWalkSprite.Read(link, _game);
                         play.Initialize(_game, initial, assets.Admit, GroundWalking.Read(walk, _game),
                             OverworldEdges.Read(edges, _game), warpCatalog, linkSprite, spawnTile, assets.AdmitSideView,
-                            roomSeed, fixtureLanding, fixtureStart: openingCheck is not null ? (openingCheck.InitialPosition, openingCheck.InitialFacing) :
+                            roomSeed, fixtureLanding, fixtureStart: shieldFixture ?? (openingCheck is not null ? (openingCheck.InitialPosition, openingCheck.InitialFacing) :
                                 fixtureShop ? (new WalkingPosition(0x8000, 0x3800), 0) :
                                 ordinaryTemplePreview ? (new WalkingPosition(0x9680, 0x3880), 1) :
                                 sharedStairFixture ? (pitStart ? new WalkingPosition(0x9880, 0x8280) : new WalkingPosition(0x9600, 0x2800), 1) :
                                 sharedBracelet ? (new WalkingPosition(0x7800, 0x4200), 0) :
                                 directSideReward ? (checkLadderStart ? new WalkingPosition(0x2800, 0x0800) : new WalkingPosition(0x6800, 0x4900), checkLadderStart ? 2 : 1) :
-                                sharedAdultTree ? (new WalkingPosition(0x5000, 0x6800), 2) : null);
+                                sharedAdultTree ? (new WalkingPosition(0x5000, 0x6800), 2) : null));
                         if (adultTreeState is byte spriteState)
                         {
                             play.SeedRoomFlags(rescuedTownFlagRoom, 1);
@@ -1044,6 +1053,13 @@ public partial class LayoutView : Node2D
                                 return source is null ? null : RoomSpriteArtwork.Read(source, address, spriteState);
                             });
                         }
+                        using var shieldArt = TryOpenPack($"{gameName}-wooden-shield", "orwd");
+                        if (shieldArt is not null)
+                            play.LoadWoodenShieldArt(shieldArt);
+                        else if (shieldFixture.HasValue)
+                            throw new InvalidDataException("Capture the native wooden shield poses to use this fixture.");
+                        if (shieldFixture.HasValue)
+                            play.EquipFixtureWoodenShield();
                         assets.BindProgress(play.RoomFlagsAt, flag => storyFlags.Contains(flag) || play.HasStoryFlag(flag));
                         using var tileRulePack = TryOpenPack(gameName, "orbk");
                         var tileRules = tileRulePack is null ? null : BreakableTiles.Read(tileRulePack, _game);

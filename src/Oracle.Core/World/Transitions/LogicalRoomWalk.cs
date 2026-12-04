@@ -387,6 +387,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     private void TickCore(DPad buttons, ItemButtons items, bool itemTextClosed, bool? directSword)
     {
         RewardCues = [];
+        RaisedShield = null;
         if (HasFlippers && !InSideView && Room.Terrain.At(RoomTerrain.TileUnder(Position)) == LinkTerrain.Water)
             items = ItemButtons.None;
         var requestedAngle = PoseAngle = AngleFor(buttons);
@@ -698,6 +699,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             TickCrystalSwitches();
             TickEmber((ItemButtons)(pressed & 3));
             ObserveDungeonSpinners();
+            UpdateShield(items);
             TickEnemies(frame, newButtons, requestedAngle, litTorchesBeforeParts);
             TickEncounterActors();
             if (Room.Outdoors && Sword.Active && Sword.Phase == SwordTerrainCuts.StrikePhase &&
@@ -995,7 +997,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var blade = Sword.Active && _swordArtwork is { } sword ? sword.BladeAt(Position, Facing, Sword.Phase) : default;
         if (DarknutContactAllowed)
             _breakableSwitch?.Strike(blade, _switchRadiusY, _switchRadiusX);
-        Enemies?.ResolveCombat(blade, Position, _enemyBody, Vitality, _weaponContact, DarknutContactAllowed);
+        Enemies?.ResolveCombat(blade, Position, _enemyBody, Vitality, _weaponContact, DarknutContactAllowed, RaisedShield);
     }
 
     private void UpdateCheckpoint(WalkingPosition? next)

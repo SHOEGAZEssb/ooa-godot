@@ -72,7 +72,7 @@ public sealed class EnemyArrow : IEnemyRoomProjectile
             Position = motion.Step(Position, Angle, speed: 4); // $200
     }
 
-    public void CheckContact(SwordBlade blade, WalkingPosition target, LinkVitality link, ActorMotion motion)
+    public void CheckContact(SwordBlade blade, WalkingPosition target, LinkVitality link, ActorMotion motion, ShieldGuard? shield = null)
     {
         if (!Active || BounceRemaining != 0 || _impact != Impact.None)
             return;
