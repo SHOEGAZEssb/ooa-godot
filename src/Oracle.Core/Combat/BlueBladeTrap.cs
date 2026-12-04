@@ -57,10 +57,10 @@ public sealed class BlueBladeTrap(WalkingPosition position, ActorMotion motion)
         }
     }
 
-    internal void TryContact(WalkingPosition target, LinkVitality link)
+    internal void TryContact(WalkingPosition target, LinkVitality link, byte? activeRing = null)
     {
         if (Visible && link.CanBeHit && Body.Hit(Position, target, motion.ContactAngles) is { } hit)
-            link.QueueHit(hit);
+            link.QueueHit(RingContactEffects.BladeTrap(hit, activeRing));
     }
 
     private bool Obstructed(int dx, int dy, ReadOnlySpan<byte> collision)

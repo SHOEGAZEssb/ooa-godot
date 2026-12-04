@@ -1319,6 +1319,20 @@ public partial class LayoutView : Node2D
                         }
                         else if (fixtureEquipment)
                             throw new InvalidDataException("Generate the native equipment rules and art to use this fixture.");
+                        using var ringEquipmentRules = TryOpenPack($"{gameName}-ring-equipment", "orer");
+                        using var ringEquipmentArt = TryOpenPack($"{gameName}-ring-equipment", "orea");
+                        var fixtureRingEquipment = args.Contains("--fixture-ring-equipment");
+                        if (ringEquipmentRules is not null && ringEquipmentArt is not null)
+                        {
+                            using var equipmentHud = TryOpenPack($"{gameName}-hud", "orhb");
+                            play.EnableRingEquipment(RingEquipmentRules.Read(ringEquipmentRules, _game), ringEquipmentArt,
+                                equipmentHud is null ? null : StatusBarArt.Read(equipmentHud, _game),
+                                ring => TryOpenPack($"{gameName}-ring-inventory-{ring:x2}", "orie"));
+                            if (fixtureRingEquipment)
+                                play.SeedRingEquipment();
+                        }
+                        else if (fixtureRingEquipment)
+                            throw new InvalidDataException("Generate the native Ring Box equipment rules and art to use this fixture.");
                         using var lavaTiming = TryOpenPack($"{gameName}-lava-fall", "orla");
                         using var lavaArt = TryOpenPack($"{gameName}-lava-fall", "orlv");
                         if (lavaTiming is not null)

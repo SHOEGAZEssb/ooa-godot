@@ -1112,7 +1112,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         StrikeGashaNut(blade);
         if (DarknutContactAllowed)
             _breakableSwitch?.Strike(blade, _switchRadiusY, _switchRadiusX);
-        Enemies?.ResolveCombat(blade, Position, _enemyBody, Vitality, _weaponContact, DarknutContactAllowed, RaisedShield, Bomb?.Blast);
+        Enemies?.ResolveCombat(blade, Position, _enemyBody, Vitality, _weaponContact, DarknutContactAllowed, RaisedShield, Bomb?.Blast, RingBox.Active);
     }
 
     private void CountEnemyDefeats(RoomEnemyActors? enemies)

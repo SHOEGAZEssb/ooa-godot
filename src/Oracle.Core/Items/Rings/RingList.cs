@@ -10,6 +10,7 @@ public sealed class RingList(RingCollection collection, RingBox box)
     public int Page => _cursor.Page;
     public int Cursor => _cursor.Index;
     public byte BoxLevel => box.Level;
+    public byte? Worn => box.Active;
     public ReadOnlySpan<byte> Carried => box.Slots;
     public byte Highlighted => SelectingRing ? (byte)_cursor.AbsoluteIndex : box.Slots[BoxIndex];
 
@@ -34,7 +35,10 @@ public sealed class RingList(RingCollection collection, RingBox box)
                 _cursor.Move(direction);
         }
         else if (cancel)
+        {
+            box.RefreshActive();
             Closed = true;
+        }
         else if (accept)
             SelectingRing = true;
         else if (direction == DPad.Right && BoxIndex + 1 < box.Capacity)

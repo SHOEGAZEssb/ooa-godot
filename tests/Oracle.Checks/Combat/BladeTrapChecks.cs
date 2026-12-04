@@ -83,10 +83,18 @@ internal static class BladeTrapChecks
             ResolveContact(offset: 9);
             Check(hit.PendingDamage == 0xfc && hit.Invulnerability == 0x22 &&
                 hit.KnockbackAngle == 8 && hit.Knockback == 0xf, "contact response differs");
+            hit.BeginTick();
+            Check(hit.Health == 10, "ordinary trap loses half a heart");
+            hit = new LinkVitality();
+            ResolveContact(offset: 9, active: RingContactEffects.GreenLuck);
+            Check(hit.PendingDamage == 0xfe && hit.Invulnerability == 0x22 &&
+                hit.KnockbackAngle == 8 && hit.Knockback == 0xf, "ring protection changed recoil or damage");
+            hit.BeginTick();
+            Check(hit.Health == 11, "equipped ring halves the actual trap contact");
 
-            void ResolveContact(int offset) => group.ResolveCombat(default,
+            void ResolveContact(int offset, byte? active = null) => group.ResolveCombat(default,
                 contact with { X = (ushort)((contact.X & 0xff00) + (offset << 8)) }, null, hit, new RoomWeaponContact(),
-                darknutContactAllowed: true);
+                darknutContactAllowed: true, activeRing: active);
 
             Stream Open(string suffix, string infix = "")
                 => File.OpenRead(Path.Combine(directory, name + infix + "." + suffix));

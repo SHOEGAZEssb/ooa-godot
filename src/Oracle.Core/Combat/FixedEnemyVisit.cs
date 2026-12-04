@@ -229,7 +229,7 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
     }
 
     internal void ResolveCombat(SwordBlade blade, WalkingPosition target, LinkVitality vitality,
-        RoomWeaponContact weapon, bool swordEnemyContactAllowed, ShieldGuard? shield, BombBlast? blast)
+        RoomWeaponContact weapon, bool swordEnemyContactAllowed, ShieldGuard? shield, BombBlast? blast, byte? activeRing = null)
     {
         // Original collision order: each body in enemy slot order, then each part in part slot order.
         foreach (var actor in actors)
@@ -250,7 +250,7 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
                     vitality.QueueHit(hit);
             }
             else if (swordEnemyContactAllowed && actor.BladeTrap is { } trap)
-                trap.TryContact(target, vitality);
+                trap.TryContact(target, vitality, activeRing);
             else if (swordEnemyContactAllowed && actor.Beetle is { } beetle)
                 beetle.ResolveCombat(blade, target, vitality, shield);
             else if (actor.Pols is { } pols)

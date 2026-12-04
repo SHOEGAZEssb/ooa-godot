@@ -63,7 +63,11 @@ public partial class LogicalRoomWalkPreview
         DrawTexture(art.Shells[list.BoxLevel - 1], Vector2.Zero);
         for (var index = 0; index < list.Carried.Length; index++)
             if (list.Carried[index] is < 64 and var carried)
+            {
                 DrawTexture(ring.Rings[carried], new(40 + index * 24, 0));
+                if (carried == list.Worn && _wornRingMark is { } mark)
+                    DrawTexture(mark, new(48 + index * 24, 0));
+            }
         for (var index = 0; index < 16; index++)
         {
             var id = (byte)(list.Page * 16 + index);

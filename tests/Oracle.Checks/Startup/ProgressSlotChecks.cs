@@ -40,6 +40,13 @@ internal static class ProgressSlotChecks
                 Check(ringRoundTrip.RingCollection == withRings.RingCollection && ringRoundTrip.RingBox == withRings.RingBox &&
                     ringRoundTrip.Rings.SequenceEqual(withRings.Rings));
                 Reject<InvalidDataException>(() => GameplayProgress.Decode(ringBytes[..^1], game));
+                var worn = new GameplayProgress(game, legacy.Landing, legacy.StoryFlags, legacy.Rooms,
+                    legacy.Inventory, legacy.Dungeons, legacy.Trees, legacy.Hero, legacy.GashaKills,
+                    ringCollection: new(1, 1), ringBox: new(1, 1, 1));
+                var wornBytes = worn.Encode();
+                Check(wornBytes[4] == 6 && GameplayProgress.Decode(wornBytes, game).RingBox == worn.RingBox);
+                Reject<InvalidDataException>(() => GameplayProgress.Decode(wornBytes[..^1], game));
+
 
                 var first = Checkpoint(game, 21);
                 Reject<InvalidOperationException>(() => files.SaveProgress(2, first));

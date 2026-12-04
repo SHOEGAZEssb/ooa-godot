@@ -67,6 +67,8 @@ public partial class LogicalRoomWalkPreview
                 _overworldMap = world;
                 GD.Print($"LOGICAL_ROOM_OVERWORLD_MAP_OPEN {_game} {_walk.Room.Address} cursor={world.Cursor:x2}");
             }
+            else
+                return false; // another modal screen can handle Select
             QueueRedraw();
             return true;
         }

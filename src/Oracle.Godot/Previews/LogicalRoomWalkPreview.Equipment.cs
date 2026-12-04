@@ -46,6 +46,7 @@ public partial class LogicalRoomWalkPreview
             if (menu.IsOpen)
             {
                 menu.Close();
+                _ringEquipment?.Close();
                 GD.Print($"LOGICAL_ROOM_EQUIPMENT_CLOSED {_game} {_walk.Room.Address} B={_walk.Inventory.B} A={_walk.Inventory.A}");
             }
             else if (!_walk.ControlsLocked && _walk.Scrolling is null && _walk.ActiveMinecart is null && _activeItemText is null)
@@ -58,12 +59,28 @@ public partial class LogicalRoomWalkPreview
         }
         if (!menu.IsOpen)
             return false;
+        if (_ringEquipment is { } ringPage && Input.IsActionJustPressed(MapAction))
+        {
+            if (ringPage.IsOpen)
+                ringPage.Close();
+            else
+                ringPage.Open();
+            GD.Print($"LOGICAL_ROOM_RING_PAGE {_game} {_walk.Room.Address} opened={ringPage.IsOpen} box={ringPage.Level}");
+            QueueRedraw();
+            return true;
+        }
         var directions = DPad.None;
         foreach (var (action, mask) in Directions)
             if (Input.IsActionJustPressed(action))
                 directions |= mask;
         var items = (Input.IsActionJustPressed(ItemA) ? ItemButtons.A : ItemButtons.None)
             | (Input.IsActionJustPressed(ItemB) ? ItemButtons.B : ItemButtons.None);
+        if (_ringEquipment is { IsOpen: true } activeRingPage)
+        {
+            TickRingEquipment(activeRingPage, directions, items);
+            QueueRedraw();
+            return true;
+        }
         menu.Tick(directions, items);
         if (items != ItemButtons.None)
             GD.Print($"LOGICAL_ROOM_EQUIPMENT_SWAP {_game} slot={menu.Cursor} B={_walk.Inventory.B} A={_walk.Inventory.A}");
@@ -75,6 +92,8 @@ public partial class LogicalRoomWalkPreview
     {
         if (_equipmentMenu is not { IsOpen: true } menu || _equipmentField is not { } field)
             return false;
+        if (_ringEquipment is { IsOpen: true } rings)
+            return DrawRingEquipment(rings);
         DrawTexture(field, new Vector2(0, 16));
         DrawStartupPresentation(Vector2.Zero);
         for (var index = 0; index < _walk.Inventory.Storage.Length; index++)
@@ -87,7 +106,7 @@ public partial class LogicalRoomWalkPreview
         }
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} • equipment", fontSize: 12);
         DrawString(ThemeDB.FallbackFont, new Vector2(0, 142), $"B: {_walk.Inventory.B}   A: {_walk.Inventory.A}", fontSize: 10);
-        DrawString(ThemeDB.FallbackFont, new Vector2(0, 154), "X / Z: equip • Enter: back", fontSize: 10);
+        DrawString(ThemeDB.FallbackFont, new Vector2(0, 154), _ringEquipment is null ? "X / Z: equip • Enter: back" : "X / Z: equip • M: Ring Box • Enter: back", fontSize: 10);
         return true;
 
         static Vector2 Slot(int index) => new(24 + (index & 3) * 32, 24 + (index >> 2) * 24);

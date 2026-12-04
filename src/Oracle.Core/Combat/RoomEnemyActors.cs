@@ -121,11 +121,11 @@ public sealed class RoomEnemyActors
 
     /// <summary>Dispatch sword, body and projectile contact for the admitted room actors.</summary>
     internal void ResolveCombat(SwordBlade blade, WalkingPosition target, BodyContact? flyingBody, LinkVitality vitality,
-        RoomWeaponContact weapon, bool darknutContactAllowed, ShieldGuard? shield = null, BombBlast? blast = null)
+        RoomWeaponContact weapon, bool darknutContactAllowed, ShieldGuard? shield = null, BombBlast? blast = null, byte? activeRing = null)
     {
         if (_fixedVisit is { } fixedVisit)
         {
-            fixedVisit.ResolveCombat(blade, target, vitality, weapon, darknutContactAllowed, shield, blast);
+            fixedVisit.ResolveCombat(blade, target, vitality, weapon, darknutContactAllowed, shield, blast, activeRing);
             return;
         }
         if (Keese is not null && flyingBody is null)

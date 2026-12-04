@@ -73,10 +73,11 @@ public sealed class GameplayProgress
     {
         using var buffer = new MemoryStream();
         using var output = new BinaryWriter(buffer, System.Text.Encoding.UTF8, leaveOpen: true);
+        var hasActiveRing = RingBox.ActiveCode != 0;
         var hasCollection = RingCollection != default || RingBox != default;
         var extended = hasCollection || GashaRewards != default;
         var hasHarvest = extended || FirstGashaHarvestDone || Rings.Length != 0;
-        output.Write(hasCollection ? "ORGP\x05"u8 : extended ? "ORGP\x04"u8 : hasHarvest ? "ORGP\x03"u8 : "ORGP\x02"u8);
+        output.Write(hasActiveRing ? "ORGP\x06"u8 : hasCollection ? "ORGP\x05"u8 : extended ? "ORGP\x04"u8 : hasHarvest ? "ORGP\x03"u8 : "ORGP\x02"u8);
         output.Write((byte)Game);
         WriteRoom(Landing.Room);
         output.Write(Landing.Position.X);
@@ -147,6 +148,8 @@ public sealed class GameplayProgress
             output.Write(RingCollection.AppraisalCount);
             output.Write(RingBox.Level);
             output.Write(RingBox.Packed);
+            if (hasActiveRing)
+                output.Write(RingBox.ActiveCode);
         }
         return buffer.ToArray();
 
@@ -165,7 +168,7 @@ public sealed class GameplayProgress
         {
             var signature = ReadBytes(4);
             var version = input.ReadByte();
-            if (!signature.AsSpan().SequenceEqual("ORGP"u8) || version is not (1 or 2 or 3 or 4 or 5) || input.ReadByte() != (byte)game)
+            if (!signature.AsSpan().SequenceEqual("ORGP"u8) || version is not (1 or 2 or 3 or 4 or 5 or 6) || input.ReadByte() != (byte)game)
                 throw new InvalidDataException("The gameplay checkpoint uses a different game or save version.");
             var landing = new PrologueLanding(ReadRoom(), new(input.ReadUInt16(), input.ReadUInt16()), input.ReadByte(), input.ReadByte());
             var story = ReadBytes(input.ReadByte());
@@ -196,7 +199,7 @@ public sealed class GameplayProgress
             var rings = version >= 3 ? ReadBytes(input.ReadByte()) : null;
             var rewards = version >= 4 ? new GashaRewardProgress(input.ReadUInt16(), ReadFlag(), ReadFlag()) : default;
             var collection = version >= 5 ? new RingCollectionProgress(input.ReadUInt64(), input.ReadByte()) : default;
-            var box = version >= 5 ? new RingBoxProgress(input.ReadByte(), input.ReadUInt64()) : default;
+            var box = version >= 5 ? new RingBoxProgress(input.ReadByte(), input.ReadUInt64(), version >= 6 ? input.ReadByte() : (byte)0) : default;
             if (stream.Position != stream.Length)
                 throw new InvalidDataException("Unexpected bytes after the gameplay checkpoint.");
             return new(game, landing, story, rooms, new(inventoryA, inventoryB, seedCount, storage, levels), dungeons, trees, hero, kills, harvested, rings, rewards, collection, box);
