@@ -513,6 +513,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         var titleWasOpen = _walk.DungeonTitleBox is not null;
         var bossDoorWasOpen = _walk.KeyDoors?.BossDoorPassable == true;
         var keyHintWasOpen = _walk.KeyDoorHint is not null;
+        var spinnerWasActive = _walk.DungeonSpinners.Any(actor => actor.State >= 2);
+        var spinnerWasTurning = _walk.DungeonSpinners.Any(actor => actor.Pose >= 4);
         var switchWasBroken = _walk.SwitchBroken;
         var switchBox = _walk.SwitchText;
         var wasSideView = _walk.InSideView;
@@ -560,6 +562,10 @@ public partial class LogicalRoomWalkPreview : Node2D
                 _replaySideSword && _walk.Frame + 1 == SideContactReplay.SwordTick ? ItemButtons.B : ItemButtons.None);
         _walk.Tick(buttons, items, textClosed);
         AdmitEncounterText();
+        if (!spinnerWasTurning && _walk.DungeonSpinners.Any(actor => actor.Pose >= 4))
+            GD.Print($"LOGICAL_ROOM_SPINNER_TURN {_game} {_walk.Room.Address}");
+        if (spinnerWasActive && _walk.Room.Address == room && !_walk.DungeonSpinners.Any(actor => actor.State >= 2))
+            GD.Print($"LOGICAL_ROOM_SPINNER_EXIT {_game} {room} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
         if (!switchWasBroken && _walk.SwitchBroken)
             GD.Print($"LOGICAL_ROOM_BREAKABLE_SWITCH {_game} {_walk.Room.Address} tile={_walk.BreakableSwitch?.Tile:x2}");
         if (switchBox != _walk.SwitchText && _walk.SwitchText is not null)
@@ -885,6 +891,14 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawGels(aboveLink: false);
         DrawTektites(aboveLink: false);
         DrawMoldorms();
+        if (_walk.Scrolling is null && _spinnerPoses.Length != 0)
+            foreach (var spinner in _walk.DungeonSpinners)
+            {
+                var spinnerArt = _spinnerPoses[spinner.Red ? 1 : 0][spinner.Pose];
+                var center = spinner.Placement.Center;
+                var point = sourceOrigin + new Vector2(center.X >> 8, center.Y >> 8) - camera;
+                DrawClipped(spinnerArt, point - spinnerArt.GetSize() / 2);
+            }
         if (_walk.Scrolling is null && _walk.BreakableSwitch is { } placed && _switchPoses.Length != 0)
         {
             var part = _switchPoses[_walk.SwitchBroken ? 1 : 0];
@@ -982,6 +996,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _braceletArt is not null ? "Z: grab or throw • Pull back to lift"
             : _swordShortcutOnA ? $"Arrow keys / D-pad • Z: sword • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
+            : _walk.DungeonSpinners.Count != 0 ? "Arrow keys / D-pad • dungeon turnstile"
             : _walk.SideViewReward?.Text.IsOpen == true ? $"Z / X: continue • Rupees: {_walk.Rupees}"
             : _directSideReward ? $"Arrows: move • R: reload • Rupees: {_walk.Rupees}"
             : _walk.InSideView && _walk.SideViewReward is null ? $"Arrow keys / D-pad • Side-view • health {_walk.Vitality.Health}/12"

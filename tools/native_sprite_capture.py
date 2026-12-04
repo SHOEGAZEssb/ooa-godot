@@ -1,17 +1,24 @@
-"""Capture an isolated native 24x24 CGB object with its original graphics."""
+"""Capture isolated native CGB objects with their original graphics."""
 from io import BytesIO
 
 def capture_sprite(native, slot, x=0x78, y=0x58):
+    return capture_sprites(native, (slot,), x, y)
+
+
+def capture_sprites(native, slots, x=0x78, y=0x58, size=24):
     memory = native.memory
     snapshot = BytesIO()
     native.emulator.save_state(snapshot)
     oam = native.labels["wOam"][1]
+    anchor = slots[0]
+    dx, dy = x - memory[1, anchor+13], y - memory[1, anchor+11]
     for obj in range(0xd000, 0xe000, 0x40):
-        if obj != slot:
+        if obj not in slots:
             memory[1, obj] = 0
-    memory[1, slot+13] = x
-    memory[1, slot+11] = y
-    memory[1, slot+15] = 0
+    for slot in slots:
+        memory[1, slot+13] = (memory[1, slot+13] + dx) & 255
+        memory[1, slot+11] = (memory[1, slot+11] + dy) & 255
+        memory[1, slot+15] = 0
     for label in ("hCameraX", "hCameraY", "hOamTail"):
         native.write(label, 0)
     memory[oam:oam+160] = [0]*160
@@ -34,11 +41,12 @@ def capture_sprite(native, slot, x=0x78, y=0x58):
     rgb = native.emulator.screen.ndarray[:, :, :3]
     mask = (rgb != (248, 0, 248)).any(axis=2)
     ys, xs = mask.nonzero()
-    if not len(xs) or len(xs) > 400:
+    if not len(xs) or len(xs) > size * size:
         raise RuntimeError(f"Native OBJ artwork mask was invalid ({len(xs)} pixels).")
     cx, cy = x, y + 16
-    pixels = rgb[cy-12:cy+12, cx-12:cx+12].tobytes()
-    if xs.min() < cx-12 or xs.max() >= cx+12 or ys.min() < cy-12 or ys.max() >= cy+12:
+    half = size // 2
+    pixels = rgb[cy-half:cy+half, cx-half:cx+half].tobytes()
+    if xs.min() < cx-half or xs.max() >= cx+half or ys.min() < cy-half or ys.max() >= cy+half:
         raise RuntimeError(f"Native OBJ outside crop: {xs.min()}, {ys.min()}, {xs.max()}, {ys.max()}")
     rgba = b"".join(bytes(4) if pixels[i:i+3] == b"\xf8\0\xf8" else pixels[i:i+3]+b"\xff"
                     for i in range(0, len(pixels), 3))

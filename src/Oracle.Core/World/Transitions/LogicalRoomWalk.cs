@@ -455,7 +455,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
 
-        if (TickKeyDoorHint(pressed, frame) || TickDungeonTitle(pressed, frame))
+        if (TickKeyDoorHint(pressed, frame) || TickDungeonTitle(pressed, frame) || TickDungeonSpinner())
             return;
         if (_transition is null && !DoorwayActive && TickBreakableSwitch(pressed, frame))
         {
@@ -659,6 +659,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         _bracelet?.Finish(_tiles, Position, Facing, buttons);
         if (_transition is null && !DoorwayActive)
         {
+            ObserveDungeonSpinners();
             TickEnemies(frame, newButtons, requestedAngle);
             TickEncounterActors();
             if (Room.Outdoors && Sword.Active && Sword.Phase == SwordTerrainCuts.StrikePhase &&
@@ -839,6 +840,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterRewards();
         EnterChest();
         EnterGroundTreasure();
+        EnterDungeonSpinners();
         EnterBreakableSwitch();
         EnterEnemies(warpArrivalTile is { } tile ? EnemyRoomArrival.FromWarp(tile) :
             incoming is { } direction ? EnemyRoomArrival.FromScroll(direction) : default);

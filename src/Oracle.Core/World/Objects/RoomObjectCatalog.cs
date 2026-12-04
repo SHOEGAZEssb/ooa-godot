@@ -47,6 +47,12 @@ public sealed class RoomObjectCatalog
             (row.Event == RoomObjectEvent.Any || row.Event == activeEvent) && (includePointers || !row.FromPointer));
     }
 
+    /// <summary>Spinner objects store a short tile position and color mask instead of ordinary coordinates.</summary>
+    public IEnumerable<DungeonSpinnerPlacement> SpinnersIn(LayoutAddress address, byte mode = 0)
+        => Select(address.Group, address.Index, mode).Where(row =>
+            row is { Kind: RoomObjectKind.PositionedInteraction, Id: 0x7d, Subtype: <= 1, Y: < 0xb0, X: > 0 } &&
+            (row.Y & 15) < 15).Select(row => new DungeonSpinnerPlacement(row.Y, row.X));
+
     /// <summary>Resolve the native one-time heart-piece producer in an Ages room.</summary>
     public GroundTreasurePlacement? FixedHeartPiece(LayoutAddress address, byte mode = 0, bool afterEvent = false)
     {

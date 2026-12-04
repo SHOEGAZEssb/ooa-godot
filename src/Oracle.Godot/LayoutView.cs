@@ -1018,6 +1018,11 @@ public partial class LayoutView : Node2D
                         if (roomObjects is not null)
                         {
                             play.EnableFloorSwitches(roomObjects, mode);
+                            using var spinnerRules = TryOpenPack(gameName, "orsu");
+                            using var spinnerArt = TryOpenPack($"{gameName}-dungeon-spinner", "orsv");
+                            if (spinnerRules is not null && spinnerArt is not null)
+                                play.EnableImportedSpinners(roomObjects, DungeonSpinnerRules.Read(spinnerRules, _game),
+                                    DungeonSpinnerArtwork.Read(spinnerArt, _game), mode);
                             using var switchScripts = TryOpenPack(gameName, "orcx");
                             using var switchArt = TryOpenPack($"{gameName}-breakable-switch", "orca");
                             if (switchScripts is not null && switchArt is not null)

@@ -375,6 +375,27 @@ dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/o
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0454 --play-room --room-actors
 ```
 
+### Test ordinary dungeon turnstiles
+
+Ages `$059c` and Seasons `$0426` use the same spinner controller. Both
+colors and all four entry directions match each original ROM's 51-update
+traces, including Link's rotation, forced exit, and color reversal.
+Native room data provides the placement and color bit; the importer
+extracts the turn geometry, animation clock, and per-dungeon initial states.
+Story-driven relocation of the Moonlit Grotto spinner is separate.
+
+```sh
+python3 tools/verify_dungeon_spinners.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_dungeon_spinners.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --dungeon-spinners
+godot --path src/Oracle.Godot -- --game=ages --logical-room=059c --play-room --spawn-tile=47
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0426 --play-room --spawn-tile=47
+```
+
+Wait briefly for initialization, then walk down into the turnstile.
+The initial red turn sends Link right in Ages; the blue turn sends Link left
+in the Seasons fixture.
+
 ### Test ordinary dungeon Boss Key doors
 
 Ages room `$0412` and Seasons room `$0418` use the same push, hint, and
