@@ -545,7 +545,7 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (TickDungeonMap() || TickEquipment() || TickEncounterOpeningCheck() || TickRewardRoutePrefix())
+        if (TickSaveMenu() || TickDungeonMap() || TickEquipment() || TickEncounterOpeningCheck() || TickRewardRoutePrefix())
             return;
         var buttons = DPad.None;
         foreach (var (action, mask) in Directions)
@@ -938,7 +938,7 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     public override void _Draw()
     {
-        if (_walk is null || DrawDungeonMap() || DrawEquipment() || _admit(_walk.Room.Address) is not { } current)
+        if (_walk is null || DrawSaveMenu() || DrawDungeonMap() || DrawEquipment() || _admit(_walk.Room.Address) is not { } current)
             return;
         var view = new Rect2(0, 0, RoomBackground.Width, RoomBackground.Height);
         var (shakeX, shakeY) = _walk.ScreenShakeOffset;

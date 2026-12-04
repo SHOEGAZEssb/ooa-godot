@@ -69,7 +69,36 @@ public sealed class ItemInventory
             throw new ArgumentOutOfRangeException(nameof(button));
     }
 
+    internal ItemInventoryState Snapshot() => new(A, B, GashaSeeds, [.. _storage],
+        _levels.OrderBy(pair => pair.Key).Select(pair => new ItemLevel(pair.Key, pair.Value)).ToArray());
+
+    internal void Restore(ItemInventoryState state)
+    {
+        if (state.Storage.Length != StorageCapacity || state.GashaSeeds > 99)
+            throw new InvalidDataException("Invalid saved equipment inventory.");
+        var levels = new Dictionary<InventoryItem, byte>();
+        foreach (var entry in state.Levels)
+            if (!Supports(entry.Item) || entry.Level == 0 || !levels.TryAdd(entry.Item, entry.Level))
+                throw new InvalidDataException("Invalid saved item level.");
+        var owned = new HashSet<InventoryItem>();
+        foreach (var item in state.Storage.Prepend(state.B).Prepend(state.A))
+            if (item != InventoryItem.None && (!levels.ContainsKey(item) || !owned.Add(item)))
+                throw new InvalidDataException("Invalid saved button or storage assignment.");
+        if (owned.Count != levels.Count)
+            throw new InvalidDataException("A saved item has no equipment or storage position.");
+
+        _levels.Clear();
+        foreach (var (item, level) in levels)
+            _levels.Add(item, level);
+        state.Storage.CopyTo(_storage, 0);
+        (A, B, GashaSeeds) = (state.A, state.B, state.GashaSeeds);
+    }
+
     public bool IsHeld(InventoryItem item, ItemButtons buttons)
         => item != InventoryItem.None &&
             (A == item && (buttons & ItemButtons.A) != 0 || B == item && (buttons & ItemButtons.B) != 0);
 }
+
+internal readonly record struct ItemLevel(InventoryItem Item, byte Level);
+internal sealed record ItemInventoryState(InventoryItem A, InventoryItem B, byte GashaSeeds,
+    InventoryItem[] Storage, ItemLevel[] Levels);

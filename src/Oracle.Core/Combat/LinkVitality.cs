@@ -13,6 +13,14 @@ public sealed class LinkVitality
     public int Health { get; private set; } = BaseHealth;
     public int MaxHealth { get; private set; } = BaseHealth;
 
+    internal void RestoreHealth(int health, int maximum)
+    {
+        if (maximum < BaseHealth || maximum > 80 || maximum % 4 != 0 || health <= 0 || health > maximum)
+            throw new InvalidDataException("Invalid saved health.");
+        (Health, MaxHealth) = (health, maximum);
+        (PendingDamage, Invulnerability, KnockbackAngle, Knockback) = (0, 0, 0, 0);
+    }
+
     /// <summary>Apply a normal recovery item without exceeding the current health capacity.</summary>
     internal void Heal(byte amount)
     {

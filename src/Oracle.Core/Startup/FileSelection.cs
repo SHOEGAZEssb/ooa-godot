@@ -5,7 +5,7 @@ namespace Oracle.Core;
 [Flags]
 public enum FrontendInput : byte { None = 0, A = 1, B = 2, Select = 4, Start = 8, Right = 16, Left = 32, Up = 64, Down = 128 }
 public enum FileSelectionScreen : byte { Files, NewFileOptions, Name, MessageSpeed, LaunchFade }
-public enum UnavailableFileAction : byte { None, Copy, Erase, Secrets, GameLink }
+public enum UnavailableFileAction : byte { None, Copy, Erase, Secrets, GameLink, UnreadableSlot }
 
 /// <summary>New-file seed state, separate from a running room's mutable state.</summary>
 public readonly record struct StartupFile(string Name, byte MessageSpeed)
@@ -24,13 +24,28 @@ public interface IStartupFiles
 }
 
 /// <summary>Original US new-file navigation and first-launch choices, independent of graphics and saves.</summary>
-public sealed class FileSelection(IStartupFiles saves)
+public sealed class FileSelection
 {
     private const byte Directions = 0xf0;
     private const int DefaultMessageSpeed = 2;
     private const int FirstRepeat = 40;
     private const int RepeatPeriod = 4;
-    private readonly StartupFile?[] _files = Enumerable.Range(0, Slots).Select(saves.Read).ToArray();
+    private readonly IStartupFiles _saves;
+    private readonly StartupFile?[] _files = new StartupFile?[Slots];
+    private readonly bool[] _unreadable = new bool[Slots];
+
+    public FileSelection(IStartupFiles saves)
+    {
+        _saves = saves;
+        for (var slot = 0; slot < Slots; slot++)
+        {
+            try { _files[slot] = saves.Read(slot); }
+            catch (Exception error) when (IsReadError(error)) { _unreadable[slot] = true; }
+        }
+    }
+
+    private static bool IsReadError(Exception error)
+        => error is IOException or InvalidDataException or UnauthorizedAccessException;
     private readonly char[] _name = [' ', ' ', ' ', ' ', ' '];
     private byte _previous;
     private int _heldDirectionUpdates;
@@ -56,6 +71,16 @@ public sealed class FileSelection(IStartupFiles saves)
     public UnavailableFileAction UnavailableAction { get; private set; }
     public int FadeUpdate => _fade;
     public StartupFile? FileAt(int slot) => _files[slot];
+    public bool UnreadableSlot(int slot) => _unreadable[slot];
+
+    public void RejectLaunch()
+    {
+        _unreadable[SelectedSlot] = true;
+        _files[SelectedSlot] = null;
+        LaunchRequested = null;
+        Screen = FileSelectionScreen.Files;
+        Selection = SelectedSlot;
+    }
 
     public void Tick(FrontendInput buttons)
     {
@@ -85,7 +110,7 @@ public sealed class FileSelection(IStartupFiles saves)
             if (name.Length != 0)
             {
                 var file = new StartupFile(name, DefaultMessageSpeed);
-                saves.Create(SelectedSlot, file);
+                _saves.Create(SelectedSlot, file);
                 _files[SelectedSlot] = file;
             }
             _enterNext = FileSelectionScreen.Files;
@@ -111,7 +136,9 @@ public sealed class FileSelection(IStartupFiles saves)
                 else if (Confirm(pressed))
                 {
                     SelectedSlot = Selection;
-                    if (_files[SelectedSlot] is { } file)
+                    if (_unreadable[SelectedSlot])
+                        UnavailableAction = UnavailableFileAction.UnreadableSlot;
+                    else if (_files[SelectedSlot] is { } file)
                     {
                         MessageSpeed = file.MessageSpeed;
                         Screen = FileSelectionScreen.MessageSpeed;
@@ -149,10 +176,19 @@ public sealed class FileSelection(IStartupFiles saves)
                     MessageSpeed = Math.Max(0, MessageSpeed - 1);
                 else if (Confirm(pressed))
                 {
-                    saves.SetMessageSpeed(SelectedSlot, (byte)MessageSpeed);
-                    _files[SelectedSlot] = saves.Read(SelectedSlot);
-                    Screen = FileSelectionScreen.LaunchFade;
-                    _fade = 0;
+                    try
+                    {
+                        _saves.SetMessageSpeed(SelectedSlot, (byte)MessageSpeed);
+                        _files[SelectedSlot] = _saves.Read(SelectedSlot)
+                            ?? throw new InvalidDataException("This slot no longer has a save.");
+                        Screen = FileSelectionScreen.LaunchFade;
+                        _fade = 0;
+                    }
+                    catch (Exception error) when (IsReadError(error) || error is InvalidOperationException)
+                    {
+                        RejectLaunch();
+                        UnavailableAction = UnavailableFileAction.UnreadableSlot;
+                    }
                 }
                 break;
             case FileSelectionScreen.LaunchFade:

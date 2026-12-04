@@ -444,6 +444,17 @@ internal static class OpeningStoryChecks
                 "Ages unlocks menus with its actual landing and sword, after retiring the opening cast");
             walk.Tick(DPad.None);
             Check(!walk.ControlsLocked, "Ages hands input back to the admitted room");
+            var saved = GameplayProgress.Decode(walk.CaptureProgress().Encode(), Game.Ages);
+            Check(saved.Landing == new PrologueLanding(new(0, 0x8a), new(0x4800, 0x3800), 0, 0),
+                "Ages uses the native post-intro reload entrance");
+            var resumedSession = Build(Game.Ages, [0x8a], saved.Landing.Position);
+            resumedSession.EnableGroundEffects(initialFacing: saved.Landing.Facing);
+            resumedSession.RestoreProgress(saved);
+            resumedSession.Tick(DPad.None);
+            Check(resumedSession.Room.Address == saved.Landing.Room && resumedSession.Inventory.B == InventoryItem.Sword &&
+                  resumedSession.HasStoryFlag(0x0a) && resumedSession.RoomFlagsAt(new(0, 0x39)) == 0xf8,
+                "Ages restores inventory, completed story and meadow changes into the real reload room");
+
             using (var loadRuleBytes = Open("ages.orlr"))
             using (var world = Open("ages.orly"))
             {
@@ -824,6 +835,17 @@ internal static class OpeningStoryChecks
                 $"Seasons unlocks on the native post-Impa update {walk.Frame - final} in the real room");
             walk.Tick(DPad.None);
             Check(!walk.ControlsLocked, "Seasons hands input back to the admitted room");
+            var saved = GameplayProgress.Decode(walk.CaptureProgress().Encode(), Game.Seasons);
+            Check(saved.Landing == new PrologueLanding(new(0, 0xb6), new(0x7800, 0x4800), 2, 3),
+                "Seasons reloads at the original winter house spawn point");
+            var resumed = Build(Game.Seasons, [0xb6], saved.Landing.Position);
+            resumed.EnableGroundEffects(initialFacing: saved.Landing.Facing);
+            resumed.RestoreProgress(saved);
+            resumed.Tick(DPad.None);
+            Check(resumed.Room.Address == saved.Landing.Room && resumed.SceneSeason == Season.Winter &&
+                  resumed.HasStoryFlag(0x0a) && resumed.RoomFlagsAt(new(0, 0x98)) == 0xd0,
+                "Seasons restores the winter handoff, finished story and camp progression");
+
 
             var motionProof = new[]
             {

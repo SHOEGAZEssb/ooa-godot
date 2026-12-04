@@ -3,16 +3,18 @@ using Oracle.Core;
 
 namespace Oracle.Desktop;
 
+internal sealed record StartupSession(StartupSaveDirectory Files, int Slot, StartupFile Profile, GameplayProgress? Resume);
+
 /// <summary>Owns the frontend scene transitions; the same room engine receives both games' landings.</summary>
 internal sealed partial class StartupHost : Node2D
 {
     private Game _game;
     private string _gameName = null!;
     private Func<string, string, Stream> _open = null!;
-    private IStartupFiles _files = null!;
-    internal event Action<ProloguePresentation, StartupFile>? PlayRequested;
+    private StartupSaveDirectory _files = null!;
+    internal event Action<ProloguePresentation, StartupSession>? PlayRequested;
 
-    internal void Initialize(Game game, Func<string, string, Stream> open, IStartupFiles files)
+    internal void Initialize(Game game, Func<string, string, Stream> open, StartupSaveDirectory files)
     {
         (_game, _open, _files) = (game, open, files);
         _gameName = game.ToString().ToLowerInvariant();
@@ -36,23 +38,41 @@ internal sealed partial class StartupHost : Node2D
             var menu = new FileSelectView { TextureFilter = TextureFilterEnum.Nearest };
             var music = FileMenuMusic.Read(_open($"{_gameName}-file-menu", "orms"), _game);
             menu.Initialize(art, _files, music);
-            menu.LaunchRequested += (_, file) => OpenPrologue(menu, file);
+            menu.LaunchRequested += (slot, file) => OpenPrologue(menu, slot, file);
             AddChild(menu);
             attract.QueueFree();
         });
     }
 
-    private void OpenPrologue(FileSelectView menu, StartupFile file)
+    private void OpenPrologue(FileSelectView menu, int slot, StartupFile file)
     {
+        GameplayProgress? progress;
+        try
+        {
+            progress = _files.Load(slot, file);
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            GD.PushWarning(error.Message);
+            menu.RejectLaunch();
+            return;
+        }
         Transition(() =>
         {
             var prefix = $"{_gameName}-prologue-{file.MessageSpeed}";
             var presentation = ProloguePresentation.Read(_open(prefix, "orpr"), _game, file.MessageSpeed);
+            var session = new StartupSession(_files, slot, file, progress);
+            if (progress is not null)
+            {
+                menu.QueueFree();
+                PlayRequested?.Invoke(presentation with { Landing = progress.Landing }, session);
+                return;
+            }
             var view = new PrologueView { TextureFilter = TextureFilterEnum.Nearest };
             view.Initialize(presentation,
                 part => new StartupClip(_open($"{prefix}-{part}", "orsv"), _game, part),
                 part => StartupAttractView.LoadSound(_open($"{prefix}-{part}", "wav")));
-            view.PlayRequested += landing => PlayRequested?.Invoke(landing, file);
+            view.PlayRequested += landing => PlayRequested?.Invoke(landing, session);
             AddChild(view);
             menu.QueueFree();
         });

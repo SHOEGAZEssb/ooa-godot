@@ -97,6 +97,16 @@ public sealed class DungeonKeys
     public byte Count(byte dungeon) => _counts.GetValueOrDefault(dungeon);
     public void Grant(byte dungeon) => _counts[dungeon] = unchecked((byte)(Count(dungeon) + 1));
 
+    internal void Restore(byte dungeon, byte count)
+    {
+        if (dungeon >= 16)
+            throw new InvalidDataException("Invalid saved dungeon key index.");
+        if (count == 0)
+            _counts.Remove(dungeon);
+        else
+            _counts[dungeon] = count;
+    }
+
     public bool TrySpend(byte dungeon)
     {
         var keys = Count(dungeon);

@@ -34,6 +34,20 @@ internal sealed class RoomProgress
     internal void OpenedChest(LayoutAddress room)
         => _rooms[room] = _rooms.GetValueOrDefault(room) with { ChestOpened = true };
 
+    internal RoomProgressState[] Snapshot() => _rooms.OrderBy(pair => pair.Key.Group).ThenBy(pair => pair.Key.Index)
+        .Select(pair => new RoomProgressState(pair.Key, pair.Value.Flags, pair.Value.ChestOpened)).ToArray();
+
+    internal void Restore(IEnumerable<RoomProgressState> rooms)
+    {
+        var states = new Dictionary<LayoutAddress, State>();
+        foreach (var room in rooms)
+            if (room.Address.Group >= 8 || !states.TryAdd(room.Address, new(room.Flags, room.ChestOpened)))
+                throw new InvalidDataException("Invalid or duplicate saved room progress.");
+        _rooms.Clear();
+        foreach (var (address, state) in states)
+            _rooms.Add(address, state);
+    }
+
     internal TreasureChest AdmitChest(LayoutAddress room, RoomTileState tiles, ChestPlacement placement,
         Action<ChestPlacement> award, byte baseTile = 0)
     {
@@ -51,3 +65,5 @@ internal sealed class RoomProgress
         return cues;
     }
 }
+
+internal readonly record struct RoomProgressState(LayoutAddress Address, byte Flags, bool ChestOpened);

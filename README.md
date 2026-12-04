@@ -26,6 +26,15 @@ any game-exclusive behavior or remaining coverage gaps.
 
 ## Play from the original opening
 
+With no command-line options, the launcher shows the Ages and Seasons
+previews and each game's Options button. Up/Down changes the game, Right
+selects Options, and Enter or A confirms. Click or tap a panel or its
+Options button to do the same. Options selects one of three slots for
+the current game and imports or exports a portable rewrite save
+(`.oraclesave`). Import checks the game and integrity before asking for
+confirmation; another game's saves and the old main-branch `.sav` format
+are not accepted. The old port and original ROM save locations are untouched.
+
 The shared frontend boots through the Nintendo/CAPCOM software logo, the
 release-specific attract movie, title, file picker, name entry and message
 speed prompt. The original file-select music continues through the whole
@@ -37,10 +46,9 @@ Use Enter or controller Start on the title (Start also skips the attract
 movie), arrows or D-pad to select, and Z / controller A to confirm. X /
 controller B backs out of the supported menus. On the name grid, Enter
 moves to OK. Press A or B to dismiss the opening dialogue when it stops.
-New-file names and message speed persist in separate clean-room slots;
-in-game progress and copy, erase, secrets and Game Link are not implemented
-by this frontend. From the first playable room, Ages supports the northward
-call for help, the scripted crossing, and Impa’s first conversation. Impa
+New-file names and message speed persist in separate clean-room slots.
+Copy, erase, secrets and Game Link are not implemented by this frontend.
+From the first playable room, Ages supports the northward call for help, the scripted crossing, and Impa’s first conversation. Impa
 joins Link, follows him across overworld screens, and the original lateral
 stone push lets them continue toward Nayru. Seasons
 supports entering the troupe camp and speaking with its members, Impa and Din.
@@ -49,8 +57,14 @@ conversations and talking to Din again opens the original dance illustration
 and continues through Onox, the temple collapse, and Impa’s return. Ages
 continues from Nayru's song through the cutaways and Impa's sword grant.
 The same scene interpreter hands control back and unlocks Start and Select
-at the original story gates. The save menu and in-game progress persistence
-are not implemented.
+at the original story gates. Once the opening story finishes, press Start
+and Select together (Enter and M on keyboard) for the original three-choice
+save prompt. The selected file stores one atomic checkpoint including
+the hero's equipment, inventory, and persistent world state. Reload uses
+the original first post-intro spawn for each game; later world-dependent
+respawn presets are not implemented. The in-game status strip uses native
+artwork for the equipped items, their levels and stock, health and rupees.
+Special dungeon and alternate-currency HUD layouts are not implemented.
 
 After [building the reference ROMs](#build-and-run), generate these local packs
 alongside the room importer output using a Gambatte
@@ -74,7 +88,17 @@ done
 python3 tools/capture_room_performance.py external/oracles-disasm/seasons.gbc "$assets" --gambatte /path/to/gambatte_libretro.so
 python3 tools/capture_push_episode.py external/oracles-disasm/ages.gbc "$assets"
 python3 tools/capture_meadow_performance.py external/oracles-disasm/ages.gbc "$assets" --gambatte /path/to/gambatte_libretro.so
-dotnet run -c Release --project tests/Oracle.Checks -- "$assets" --startup-attract --file-selection --prologue --opening-story --named-dialogue
+for game in ages seasons; do
+  python3 tools/capture_story_panorama.py "external/oracles-disasm/$game.gbc" "$assets" --game "$game" --gambatte /path/to/gambatte_libretro.so
+  python3 tools/capture_save_menu.py "$game" "external/oracles-disasm/$game.gbc" "$assets" --gambatte /path/to/gambatte_libretro.so
+  python3 tools/capture_selector_logo.py "$game" "external/oracles-disasm/$game.gbc" "$assets" --gambatte /path/to/gambatte_libretro.so
+  python3 tools/capture_selector_controls.py "$game" "external/oracles-disasm/$game.gbc" "$assets"
+  python3 tools/capture_selector_audio.py "$game" "external/oracles-disasm/$game.gbc" /path/to/gambatte_libretro.so "$assets"
+  python3 tools/capture_status_bar.py "$game" "external/oracles-disasm/$game.gbc" /path/to/gambatte_libretro.so "$assets"
+done
+dotnet run -c Release --project tests/Oracle.Checks -- "$assets" --game-selector --startup-attract --file-selection --prologue --opening-story --named-dialogue --save-menu --progress-slot
+godot --path src/Oracle.Godot
+# To bypass the selector for development:
 godot --path src/Oracle.Godot -- --game=ages
 godot --path src/Oracle.Godot -- --game=seasons
 ```
@@ -93,8 +117,11 @@ python3 tools/capture_story_panorama.py external/oracles-disasm/ages.gbc "$asset
 ```
 
 
-With no game argument the frontend starts Ages. For the layout inspector
-and gameplay diagnostics, pass the explicit room and check options below.
+With no game argument the frontend opens the stacked game selector. Up and
+Down change games; Z, Enter or controller A/Start launch the selected game.
+Click either game panel to launch it. An explicit `--game=ages` or
+`--game=seasons` bypasses the selector. For the layout inspector and gameplay
+diagnostics, pass the explicit room and check options below.
 
 ## Build and run
 

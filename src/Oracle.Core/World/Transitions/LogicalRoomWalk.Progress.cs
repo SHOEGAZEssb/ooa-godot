@@ -1,0 +1,45 @@
+namespace Oracle.Core;
+
+public sealed partial class LogicalRoomWalk
+{
+    public bool CanSaveProgress => HasStoryFlag(GameplayProgress.OpeningStoryComplete) && !ControlsLocked &&
+        !InSideView && Vitality.Health > 0 && Vitality.PendingDamage == 0 && Vitality.Knockback == 0 &&
+        !Sword.Active && _featherJump is null && _bracelet?.OwnsAction != true && !BombOwnsAction &&
+        _heartPieces.AwardNumber == 0 && Swimming == FlipperStage.Dry;
+
+    public GameplayProgress CaptureProgress()
+    {
+        if (!CanSaveProgress)
+            throw new InvalidOperationException("The player is not available to save progress.");
+        var hero = new HeroProgress(checked((ushort)Rupees), checked((byte)Vitality.Health), checked((byte)Vitality.MaxHealth),
+            checked((byte)HeartPieces), checked((byte)BombStock), checked((byte)EmberSeeds), checked((byte)PegasusSeeds),
+            checked((byte)GaleSeeds), checked((byte)MysterySeeds), SelectedSatchelSeed, HasFlippers, _plantedGashaSpots);
+        return new(warps.Game, GameplayProgress.OpeningResume(warps.Game), _storyFlags.Order().ToArray(),
+            _progress.Snapshot(), Inventory.Snapshot(), DungeonItems.Snapshot(), _treeGrowth.Snapshot(), hero);
+    }
+
+    /// <summary>Restore a validated checkpoint before beginning a new room visit.</summary>
+    public void RestoreProgress(GameplayProgress progress)
+    {
+        if (_frame != 0 || Room.Address != progress.Landing.Room || Position != progress.Landing.Position)
+            throw new InvalidOperationException("Only a new session at the saved entry point can restore progress.");
+        if (progress.Landing != GameplayProgress.OpeningResume(warps.Game))
+            throw new InvalidDataException("The saved entry point is not supported by this game.");
+
+        _storyFlags.UnionWith(progress.StoryFlags);
+        _progress.Restore(progress.Rooms);
+        Inventory.Restore(progress.Inventory);
+        DungeonItems.Restore(progress.Dungeons);
+        _treeGrowth.Restore(progress.Trees);
+        var hero = progress.Hero;
+        Vitality.RestoreHealth(hero.Health, hero.MaxHealth);
+        _wallet.Load(hero.Rupees);
+        _heartPieces.Load(hero.HeartPieces);
+        (BombStock, EmberSeeds, PegasusSeeds, GaleSeeds, MysterySeeds) = (hero.Bombs, hero.Ember, hero.Pegasus, hero.Gale, hero.Mystery);
+        (SelectedSatchelSeed, HasFlippers, _plantedGashaSpots) = (hero.SeedChoice, hero.Flippers, hero.PlantedSoil);
+        if (warps.Game == Game.Seasons)
+            SceneSeason = (Season)progress.Landing.Variant;
+        _presentationShown = true;
+        RememberFloorEntrance();
+    }
+}

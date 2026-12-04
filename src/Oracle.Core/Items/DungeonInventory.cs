@@ -21,6 +21,31 @@ public sealed class DungeonInventory
         _artifacts.Add((dungeon, reward));
     }
 
+    internal DungeonProgress[] Snapshot() => Enumerable.Range(0, 16).Select(index =>
+    {
+        var dungeon = (byte)index;
+        var flags = (HasMap(dungeon) ? 1 : 0) | (HasCompass(dungeon) ? 2 : 0) | (HasBossKey(dungeon) ? 4 : 0);
+        return new DungeonProgress(Keys.Count(dungeon), (byte)flags);
+    }).ToArray();
+
+    internal void Restore(DungeonProgress[] entries)
+    {
+        if (entries.Length != 16 || entries.Any(entry => entry.Rewards > 7))
+            throw new InvalidDataException("Invalid saved dungeon inventory.");
+        _artifacts.Clear();
+        for (byte dungeon = 0; dungeon < entries.Length; dungeon++)
+        {
+            var entry = entries[dungeon];
+            Keys.Restore(dungeon, entry.Keys);
+            if ((entry.Rewards & 1) != 0)
+                GrantMap(dungeon);
+            if ((entry.Rewards & 2) != 0)
+                GrantCompass(dungeon);
+            if ((entry.Rewards & 4) != 0)
+                GrantBossKey(dungeon);
+        }
+    }
+
     internal bool TryGrant(byte dungeon, ChestPlacement placement)
     {
         if (dungeon >= 16 || placement.Reward is not { } reward)
@@ -32,3 +57,5 @@ public sealed class DungeonInventory
         return true;
     }
 }
+
+internal readonly record struct DungeonProgress(byte Keys, byte Rewards);

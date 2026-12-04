@@ -18,10 +18,25 @@ public partial class LayoutView : Node2D
 
     public override void _Ready() => Open(OS.GetCmdlineUserArgs());
 
-    private void Open(string[] args, ProloguePresentation? prologue = null, StartupFile? profile = null)
+    private void Open(string[] args, ProloguePresentation? prologue = null, StartupSession? session = null)
     {
         try
         {
+            if (args.Length == 0 && prologue is null)
+            {
+                var selector = new GameSelectorView();
+                var saves = ProjectSettings.GlobalizePath("user://clean-room-startup-v1");
+                var ages = new StartupSaveDirectory(saves, Game.Ages);
+                var seasons = new StartupSaveDirectory(saves, Game.Seasons);
+                selector.Initialize(OpenStartupPack, game => game == Game.Ages ? ages : seasons);
+                selector.GameSelected += game =>
+                {
+                    selector.QueueFree();
+                    Open([$"--game={game.ToString().ToLowerInvariant()}"]);
+                };
+                AddChild(selector);
+                return;
+            }
             _game = ParseGame(Option(args, "--game=") ?? "ages");
             var gameName = _game.ToString().ToLowerInvariant();
             if (prologue is null && (args.Contains("--startup-preview") || args.All(arg => arg.StartsWith("--game=", StringComparison.Ordinal))))
@@ -1041,7 +1056,7 @@ public partial class LayoutView : Node2D
                 _address = ParseRoom(logical ?? physical ?? "0000");
                 if (logical is not null)
                 {
-                    var playerName = profile?.Name ?? "Link";
+                    var playerName = session?.Profile.Name ?? "Link";
                     using var fontBytes = TryOpenPack(gameName, "ornf");
                     var dialogueFont = fontBytes is null ? null : DialogueFont.Read(fontBytes, _game);
                     NativeTextbox? ReadStoryText(ushort line) => ReadNamedStoryText(line) ?? ReadPlainStoryText(line);
@@ -1079,7 +1094,9 @@ public partial class LayoutView : Node2D
                         var assets = new LogicalRoomAssets(_game, pack, tilesets,
                             (name, extension) => TryOpenPack($"{gameName}-{name}", extension),
                             season, args.Contains("--layout-swap"), _logicalAddress.Value, loadRules);
-                        assets.BindProgress(address => sharedAdultTree && address == rescuedTownFlagRoom ? (byte)1 : (byte)0, storyFlags.Contains);
+                        assets.BindProgress(address => session?.Resume?.RoomFlagsAt(address) ??
+                            (sharedAdultTree && address == rescuedTownFlagRoom ? (byte)1 : (byte)0),
+                            flag => session?.Resume?.HasStoryFlag(flag) == true || storyFlags.Contains(flag));
                         var initial = (directSideReward ? assets.AdmitSideView(_logicalAddress.Value) : assets.Admit(_logicalAddress.Value))
                             ?? throw new InvalidOperationException("The selected room is unsupported or lacks its native atlas and property packs.");
                         var warpCatalog = WarpCatalog.Read(warps, _game);
@@ -1124,6 +1141,8 @@ public partial class LayoutView : Node2D
                                 sharedBracelet ? (new WalkingPosition(0x7800, 0x4200), 0) :
                                 directSideReward ? (checkLadderStart ? new WalkingPosition(0x2800, 0x0800) : new WalkingPosition(0x6800, 0x4900), checkLadderStart ? 2 : 1) :
                                 sharedAdultTree ? (new WalkingPosition(0x5000, 0x6800), 2) : null), spawnFacing: spawnFacing);
+                        if (session?.Resume is { } resumed)
+                            play.RestoreStartupProgress(resumed);
                         if (followerFixture is not null)
                         {
                             var address = initial.Ground.Address;
@@ -1649,8 +1668,20 @@ public partial class LayoutView : Node2D
                         {
                             _startupPlay = true;
                             QueueRedraw();
-                            play.UseStartupPresentation(prologue.Hud);
-                            using var sceneBytes = TryOpenPack(gameName, "orcp");
+                            using var status = OpenStartupPack($"{gameName}-hud", "orhb");
+                            play.UseStartupPresentation(StatusBarArt.Read(status, _game));
+                            if (session is not null && TryOpenPack($"{gameName}-save-menu", "orsm") is { } menuBytes)
+                            {
+                                using (menuBytes)
+                                    play.EnableSaveMenu(SaveMenuArt.Read(menuBytes), session, () =>
+                                    {
+                                        play.QueueFree();
+                                        Open([$"--game={gameName}"]);
+                                    });
+                            }
+                            if (session?.Resume is not null)
+                                GD.Print($"ORACLE_STARTUP_RESUMED {_game} {logical}");
+                            using var sceneBytes = session?.Resume is null ? TryOpenPack(gameName, "orcp") : null;
                             if (sceneBytes is not null)
                             {
                                 var scene = RoomPresentation.Read(sceneBytes, _game);

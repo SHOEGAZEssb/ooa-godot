@@ -82,12 +82,21 @@ internal sealed partial class FileSelectView : Node2D
             }
             Redraw();
         }
-        catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException)
         {
             _finished = true;
             _audio.Stop();
             GD.PushError($"Could not access a clean-room save slot: {error.Message}");
         }
+    }
+
+    internal void RejectLaunch()
+    {
+        _menu.RejectLaunch();
+        _finished = false;
+        _acceptInput = false;
+        _audio.Play();
+        Redraw();
     }
 
     internal static FrontendInput SampleInput()

@@ -1,0 +1,174 @@
+namespace Oracle.Core;
+
+/// <summary>A versioned, validated clean-room checkpoint. Room-level transient actors are recreated on admission.</summary>
+public sealed class GameplayProgress
+{
+    internal const byte OpeningStoryComplete = 0x0a;
+    internal Game Game { get; }
+    public PrologueLanding Landing { get; }
+    internal byte[] StoryFlags { get; }
+    internal RoomProgressState[] Rooms { get; }
+    internal ItemInventoryState Inventory { get; }
+    internal DungeonProgress[] Dungeons { get; }
+    internal DepletedTree[] Trees { get; }
+    internal HeroProgress Hero { get; }
+
+    internal GameplayProgress(Game game, PrologueLanding landing, byte[] story, RoomProgressState[] rooms,
+        ItemInventoryState inventory, DungeonProgress[] dungeons, DepletedTree[] trees, HeroProgress hero)
+    {
+        if (game is not (Game.Ages or Game.Seasons) || landing != OpeningResume(game) ||
+            !story.Contains(OpeningStoryComplete) || story.Distinct().Count() != story.Length ||
+            story.Length > 255 || rooms.Length > 2048 || trees.Length > 255 ||
+            hero.HeartPieces > 3 || hero.Rupees > 999 ||
+            hero.SeedChoice is not (SatchelSeed.Ember or SatchelSeed.Pegasus or SatchelSeed.Gale or SatchelSeed.Mystery))
+            throw new InvalidDataException("Invalid clean-room gameplay checkpoint.");
+
+        new ItemInventory().Restore(inventory);
+        new DungeonInventory().Restore(dungeons);
+        new SeedTreeGrowth().Restore(trees);
+        new RoomProgress().Restore(rooms);
+        new LinkVitality().RestoreHealth(hero.Health, hero.MaxHealth);
+        (Game, Landing, StoryFlags, Rooms, Inventory, Dungeons, Trees, Hero) =
+            (game, landing, story, rooms, inventory, dungeons, trees, hero);
+    }
+
+    /// <summary>The original first post-intro resume presets, independently observed in both US ROMs.</summary>
+    internal static PrologueLanding OpeningResume(Game game) => game switch
+    {
+        Game.Ages => new(new(0, 0x8a), new(0x4800, 0x3800), 0, 0),
+        Game.Seasons => new(new(0, 0xb6), new(0x7800, 0x4800), 2, (byte)Season.Winter),
+        _ => throw new ArgumentOutOfRangeException(nameof(game)),
+    };
+
+    public bool HasStoryFlag(byte flag) => StoryFlags.Contains(flag);
+
+    public byte RoomFlagsAt(LayoutAddress address)
+    {
+        var room = Array.Find(Rooms, item => item.Address == address);
+        return (byte)(room.Flags | (room.ChestOpened ? GroundTreasure.ItemObtained : 0));
+    }
+
+    public byte[] Encode()
+    {
+        using var buffer = new MemoryStream();
+        using var output = new BinaryWriter(buffer, System.Text.Encoding.UTF8, leaveOpen: true);
+        output.Write("ORGP\x01"u8);
+        output.Write((byte)Game);
+        WriteRoom(Landing.Room);
+        output.Write(Landing.Position.X);
+        output.Write(Landing.Position.Y);
+        output.Write(Landing.Facing);
+        output.Write(Landing.Variant);
+        output.Write((byte)StoryFlags.Length);
+        output.Write(StoryFlags);
+        output.Write((ushort)Rooms.Length);
+        foreach (var room in Rooms)
+        {
+            WriteRoom(room.Address);
+            output.Write(room.Flags);
+            output.Write(room.ChestOpened);
+        }
+        output.Write((byte)Inventory.A);
+        output.Write((byte)Inventory.B);
+        output.Write(Inventory.GashaSeeds);
+        foreach (var item in Inventory.Storage)
+            output.Write((byte)item);
+        output.Write((byte)Inventory.Levels.Length);
+        foreach (var entry in Inventory.Levels)
+        {
+            output.Write((byte)entry.Item);
+            output.Write(entry.Level);
+        }
+        foreach (var dungeon in Dungeons)
+        {
+            output.Write(dungeon.Keys);
+            output.Write(dungeon.Rewards);
+        }
+        output.Write((byte)Trees.Length);
+        foreach (var tree in Trees)
+        {
+            output.Write(tree.Id);
+            WriteRoom(tree.Room);
+            output.Write((byte)tree.Visited.Length);
+            output.Write(tree.Visited);
+        }
+        output.Write(Hero.Rupees);
+        output.Write(Hero.Health);
+        output.Write(Hero.MaxHealth);
+        output.Write(Hero.HeartPieces);
+        output.Write(Hero.Bombs);
+        output.Write(Hero.Ember);
+        output.Write(Hero.Pegasus);
+        output.Write(Hero.Gale);
+        output.Write(Hero.Mystery);
+        output.Write((byte)Hero.SeedChoice);
+        output.Write(Hero.Flippers);
+        output.Write(Hero.PlantedSoil);
+        return buffer.ToArray();
+
+        void WriteRoom(LayoutAddress room)
+        {
+            output.Write(room.Group);
+            output.Write(room.Index);
+        }
+    }
+
+    public static GameplayProgress Decode(byte[] payload, Game game)
+    {
+        using var stream = new MemoryStream(payload, writable: false);
+        using var input = new BinaryReader(stream);
+        try
+        {
+            if (!ReadBytes(5).AsSpan().SequenceEqual("ORGP\x01"u8) || input.ReadByte() != (byte)game)
+                throw new InvalidDataException("The gameplay checkpoint uses a different game or save version.");
+            var landing = new PrologueLanding(ReadRoom(), new(input.ReadUInt16(), input.ReadUInt16()), input.ReadByte(), input.ReadByte());
+            var story = ReadBytes(input.ReadByte());
+            var roomCount = input.ReadUInt16();
+            if (roomCount > 2048)
+                throw new InvalidDataException("Too many saved room records.");
+            var rooms = new RoomProgressState[roomCount];
+            for (var index = 0; index < rooms.Length; index++)
+                rooms[index] = new(ReadRoom(), input.ReadByte(), ReadFlag());
+            var inventoryA = (InventoryItem)input.ReadByte();
+            var inventoryB = (InventoryItem)input.ReadByte();
+            var seedCount = input.ReadByte();
+            var storage = ReadBytes(ItemInventory.StorageCapacity).Select(item => (InventoryItem)item).ToArray();
+            var levels = new ItemLevel[input.ReadByte()];
+            for (var index = 0; index < levels.Length; index++)
+                levels[index] = new((InventoryItem)input.ReadByte(), input.ReadByte());
+            var dungeons = new DungeonProgress[16];
+            for (var index = 0; index < dungeons.Length; index++)
+                dungeons[index] = new(input.ReadByte(), input.ReadByte());
+            var trees = new DepletedTree[input.ReadByte()];
+            for (var index = 0; index < trees.Length; index++)
+                trees[index] = new(input.ReadByte(), ReadRoom(), ReadBytes(input.ReadByte()));
+            var hero = new HeroProgress(input.ReadUInt16(), input.ReadByte(), input.ReadByte(), input.ReadByte(),
+                input.ReadByte(), input.ReadByte(), input.ReadByte(), input.ReadByte(), input.ReadByte(),
+                (SatchelSeed)input.ReadByte(), ReadFlag(), input.ReadUInt16());
+            if (stream.Position != stream.Length)
+                throw new InvalidDataException("Unexpected bytes after the gameplay checkpoint.");
+            return new(game, landing, story, rooms, new(inventoryA, inventoryB, seedCount, storage, levels), dungeons, trees, hero);
+        }
+        catch (EndOfStreamException error)
+        {
+            throw new InvalidDataException("Truncated gameplay checkpoint.", error);
+        }
+
+        LayoutAddress ReadRoom() => new(input.ReadByte(), input.ReadByte());
+        bool ReadFlag() => input.ReadByte() switch
+        {
+            0 => false,
+            1 => true,
+            _ => throw new InvalidDataException("Invalid saved flag."),
+        };
+        byte[] ReadBytes(int count)
+        {
+            var data = new byte[count];
+            stream.ReadExactly(data);
+            return data;
+        }
+    }
+}
+
+internal readonly record struct HeroProgress(ushort Rupees, byte Health, byte MaxHealth, byte HeartPieces,
+    byte Bombs, byte Ember, byte Pegasus, byte Gale, byte Mystery, SatchelSeed SeedChoice, bool Flippers, ushort PlantedSoil);

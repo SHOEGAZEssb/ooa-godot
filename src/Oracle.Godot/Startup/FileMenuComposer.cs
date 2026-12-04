@@ -28,7 +28,9 @@ internal sealed class FileMenuComposer(FileMenuArt art)
             : new Vector2I(24 + selection.LowerChoice * 56, 122);
         art.Patch(menu, Source.FilesDown, chosen, chosen.Position);
         for (var slot = 0; slot < files.Count; slot++)
-            if (files[slot] is { } file)
+            if (selection.UnreadableSlot(slot))
+                DrawLetters(menu, "ERROR", new Vector2I(24, 54 + slot * 24), dark: false);
+            else if (files[slot] is { } file)
                 DrawLetters(menu, file.Name, new Vector2I(24, 54 + slot * 24), dark: false);
         if (index < files.Count && files[index] is not null)
         {
