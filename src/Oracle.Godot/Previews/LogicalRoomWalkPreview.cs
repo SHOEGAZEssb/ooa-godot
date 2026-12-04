@@ -494,6 +494,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         var incoming = _walk.Scrolling;
         var enteringDoorway = _walk.DoorwayActive;
         var titleWasOpen = _walk.DungeonTitleBox is not null;
+        var switchWasBroken = _walk.SwitchBroken;
+        var switchBox = _walk.SwitchText;
         var wasSideView = _walk.InSideView;
         var sideTextWasOpen = _walk.SideViewReward?.Text.IsOpen == true;
         var npcTextWasOpen = _walk.NpcText is not null;
@@ -539,6 +541,10 @@ public partial class LogicalRoomWalkPreview : Node2D
                 _replaySideSword && _walk.Frame + 1 == SideContactReplay.SwordTick ? ItemButtons.B : ItemButtons.None);
         _walk.Tick(buttons, items, textClosed);
         AdmitEncounterText();
+        if (!switchWasBroken && _walk.SwitchBroken)
+            GD.Print($"LOGICAL_ROOM_BREAKABLE_SWITCH {_game} {_walk.Room.Address} tile={_walk.BreakableSwitch?.Tile:x2}");
+        if (switchBox != _walk.SwitchText && _walk.SwitchText is not null)
+            GD.Print($"LOGICAL_ROOM_SWITCH_TEXT {_game} {_walk.Room.Address}");
         if (!titleWasOpen && _walk.DungeonTitleBox is not null)
             GD.Print($"LOGICAL_ROOM_DUNGEON_TITLE {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
         else if (titleWasOpen && _walk.DungeonTitleBox is null)
@@ -853,6 +859,12 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawGels(aboveLink: false);
         DrawTektites(aboveLink: false);
         DrawMoldorms();
+        if (_walk.Scrolling is null && _walk.BreakableSwitch is { } placed && _switchPoses.Length != 0)
+        {
+            var part = _switchPoses[_walk.SwitchBroken ? 1 : 0];
+            var point = sourceOrigin + new Vector2(placed.Position.X >> 8, placed.Position.Y >> 8) - camera;
+            DrawClipped(part, point - part.GetSize() / 2);
+        }
         if (_roomSprite is { Animation.Pose: { } actorPose } ambient)
             DrawClipped(ambient.Poses[actorPose], sourceOrigin + ambient.Offset - camera);
         DrawNpcs(behindLink: true);
@@ -908,7 +920,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_walk.Chest is { DisplayPosition: { } held } chest &&
             _treasureArt.GetValueOrDefault(chest.Placement.Graphics) is { } art)
             DrawClipped(art, new Vector2(held.X >> 8, held.Y >> 8) - camera - art.GetSize() / 2);
-        if ((_walk.DungeonTitleBox ?? _activeEncounterText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
+        if ((_walk.DungeonTitleBox ?? _walk.SwitchText ?? _activeEncounterText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
         {
             if (!_itemTextImages.TryGetValue((text, index), out var texture))
             {
@@ -932,7 +944,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
         var activeDarknut = _walk.Enemies?.Darknuts.FirstOrDefault(enemy => !enemy.Removed);
         var activeSwordMoblin = _walk.Enemies?.SwordMoblins.FirstOrDefault(enemy => enemy.Visible);
-        var label = _walk.DungeonTitleBox is not null || _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
+        var label = _walk.DungeonTitleBox is not null || _walk.SwitchText is not null || _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
             : _walk.Npcs.Count > 0 ? "Arrow keys / D-pad • Z: talk"
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"

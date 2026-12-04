@@ -26,6 +26,8 @@ SCENES = {
     "cave-keese": (4, 4, 0, 0, None),
     "past-title": (0x0d, 4, 6, 0x0d, 8),
     "moonlit-title": (0x66, 4, 6, 0x03, 8),
+    "crystal-break": (0x5d, 4, 0x16, 0x00, None),
+    "crystal-finale": (0x63, 4, 0x16, 0x01, None),
     "rupees": (5, 4, 4, 5, 79),
     "small-key": (8, 4, 4, 0x1a, 78),
     "heart-piece": (6, 4, 4, 0x17, None),
@@ -91,7 +93,7 @@ def capture(rom, symbols, scene, return_only=False):
             emulator.tick(1, False)
             if emulator.register_file.PC == PROGRAM + len(code) - 2:
                 return
-        raise RuntimeError(f"Native Maku object call did not return: {routines}")
+        raise RuntimeError(f"Native dialogue fixture call did not return: {routines}")
 
     def text_pixels(top, camera_x, camera_y):
         bank, palette_at = labels["w2TilesetBgPalettes"]
@@ -721,7 +723,7 @@ def capture(rom, symbols, scene, return_only=False):
             reward = heart_piece_interaction()
         elif scene == "saved-sprout":
             reward = saved_sprout_interaction()
-        elif scene.startswith("rescue-"):
+        elif scene.startswith(("rescue-", "crystal-")):
             run(("showText", (text_high - 4) << 8 | text_low))
         elif scene in ("title", "past-title", "moonlit-title"):
             snapshot = BytesIO()
@@ -814,7 +816,7 @@ def capture(rom, symbols, scene, return_only=False):
             timeline.append((index, gate, arrow))
         else:
             raise RuntimeError("The native advice sequence did not finish.")
-        print(f"Native Maku text ${text_high - 4:02x}{text_low:02x}: {len(timeline)} ticks, {len(frames)} images; gates " +
+        print(f"Native text ${text_high - 4:02x}{text_low:02x}: {len(timeline)} ticks, {len(frames)} images; gates " +
               str([tick for tick, (_, gate, _) in enumerate(timeline) if gate]))
         print("Native timeline SHA-256:", sha256(b"".join(struct.pack("<HB", *row[:2]) for row in timeline)).hexdigest())
         print("Native textbox RGB SHA-256:", sha256(b"".join(frames)).hexdigest())
@@ -837,6 +839,7 @@ def main():
     parser.add_argument("--rescue-gate-only", action="store_true")
     parser.add_argument("--rescue-exit-only", action="store_true")
     parser.add_argument("--moonlit-title-only", action="store_true")
+    parser.add_argument("--crystal-text-only", action="store_true")
     parser.add_argument("--rescue-intro-only", action="store_true")
     parser.add_argument("--first-sword-only", action="store_true", help="capture the route from the Seasons ROM")
     args = parser.parse_args()
@@ -861,6 +864,14 @@ def main():
                 temporary = path.with_suffix(".tmp")
                 temporary.write_bytes(pack)
                 temporary.replace(path)
+            return
+        if args.crystal_text_only:
+            for index, scene in enumerate(("crystal-break", "crystal-finale")):
+                box, _ = capture(rom, symbols, scene)
+                target = args.output / f"ages-room-script-12{index:02x}.ordg"
+                temporary = target.with_suffix(".tmp")
+                temporary.write_bytes(box)
+                temporary.replace(target)
             return
         if args.moonlit_title_only:
             box, _ = capture(rom, symbols, "moonlit-title")

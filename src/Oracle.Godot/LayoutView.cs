@@ -1017,6 +1017,15 @@ public partial class LayoutView : Node2D
                         if (roomObjects is not null)
                         {
                             play.EnableFloorSwitches(roomObjects, mode);
+                            using var switchScripts = TryOpenPack(gameName, "orcx");
+                            using var switchArt = TryOpenPack($"{gameName}-breakable-switch", "orca");
+                            if (switchScripts is not null && switchArt is not null)
+                                play.EnableImportedBreakableSwitches(roomObjects, BreakableSwitchScripts.Read(switchScripts),
+                                    BreakableSwitchArtwork.Read(switchArt), mode, line =>
+                                    {
+                                        using var source = TryOpenPack($"{gameName}-room-script-{line:x4}", "ordg");
+                                        return source is null ? null : NativeTextbox.Read(source, (byte)line);
+                                    });
                             using var titles = TryOpenPack(gameName, "ordn");
                             if (titles is not null)
                                 play.EnableImportedDungeonTitles(roomObjects, DungeonEntryTitles.Read(titles, _game), mode, line =>

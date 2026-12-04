@@ -366,6 +366,25 @@ dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/o
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0454 --play-room --room-actors
 ```
 
+### Test Moonlit Grotto's four crystal switches
+
+The room loader admits the same sword-sensitive part in all four
+rooms. The compiled ROM scripts lock movement, shake the room, open
+the original textbox, and save the room flag on dismissal. Completing
+the group runs the separate native finale and sets its story flag.
+The spinner and the rest of the surrounding dungeon progression are
+not covered by this test.
+
+```sh
+python3 tools/capture_breakable_switches.py /path/to/ages.gbc --art src/Oracle.Godot/assets/oracle
+python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --crystal-text-only
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --breakable-switches
+godot --path src/Oracle.Godot -- --game=ages --logical-room=045d --play-room --room-actors --fixture-sword --spawn-tile=22
+```
+
+Face right and press X to break the first crystal. The L1 sword is
+provided by the preview fixture, not through the story inventory.
+
 ### Test ordinary outdoor terrain cuts
 
 Generate the native debris art and run the shared room preview. The Ages

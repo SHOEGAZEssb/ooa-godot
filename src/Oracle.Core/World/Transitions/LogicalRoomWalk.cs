@@ -142,7 +142,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     /// <summary>The supported native item parts still active in the room.</summary>
     public IEnumerable<GroundItemDrop> GroundDrops => _loot.Active;
     public TimedTileSequence? TileSequence => _tileSequenceVisit.Sequence;
-    public (int X, int Y) ScreenShakeOffset => _tileSequenceVisit.ShakeOffset;
+    public (int X, int Y) ScreenShakeOffset => _switchShake.Offset != default ? _switchShake.Offset : _tileSequenceVisit.ShakeOffset;
     public IReadOnlyDictionary<int, byte> ChangedTiles => _tiles.ChangedTiles;
     public IReadOnlyDictionary<int, byte>? DestinationTileChanges => _transition?.Doors?.Tiles.ChangedTiles;
     public IReadOnlyList<RoomRewardCue> RewardCues { get; private set; } = [];
@@ -457,6 +457,14 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
 
         if (TickDungeonTitle(pressed, frame))
             return;
+        if (_transition is null && !DoorwayActive && TickBreakableSwitch(pressed, frame))
+        {
+            ControlsLocked = _breakableSwitch?.Locked == true || SwitchText is not null;
+            PoseAngle = 0xff;
+            if (ControlsLocked)
+                Sword.Tick(false, available: false);
+            return;
+        }
 
         if (_doorway is { } doorway)
         {
@@ -830,6 +838,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterRewards();
         EnterChest();
         EnterGroundTreasure();
+        EnterBreakableSwitch();
         EnterEnemies(warpArrivalTile is { } tile ? EnemyRoomArrival.FromWarp(tile) :
             incoming is { } direction ? EnemyRoomArrival.FromScroll(direction) : default);
         EnterEncounter();
@@ -929,11 +938,10 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             RewardCues = _progress.TickRewards(Room.Address, rewards, RoomEnemyCount, FloorSwitches?.ActiveTriggers);
         // Interactions see the previous trigger byte; floor parts update afterward.
         FloorSwitches?.Observe(Position, grounded: Pit?.ControlsLocked != true);
-        if (Enemies is { } enemies)
-        {
-            var blade = Sword.Active && _swordArtwork is { } sword ? sword.BladeAt(Position, Facing, Sword.Phase) : default;
-            enemies.ResolveCombat(blade, Position, _enemyBody, Vitality, _weaponContact, DarknutContactAllowed);
-        }
+        var blade = Sword.Active && _swordArtwork is { } sword ? sword.BladeAt(Position, Facing, Sword.Phase) : default;
+        if (DarknutContactAllowed)
+            _breakableSwitch?.Strike(blade, _switchRadiusY, _switchRadiusX);
+        Enemies?.ResolveCombat(blade, Position, _enemyBody, Vitality, _weaponContact, DarknutContactAllowed);
     }
 
     private void UpdateCheckpoint(WalkingPosition? next)
