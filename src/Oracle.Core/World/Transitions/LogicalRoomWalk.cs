@@ -109,6 +109,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     public byte RoomFlags => RoomFlagsAt(Room.Address);
     public IReadOnlyList<NpcDialogue> Npcs => _npcVisit.Npcs;
     public NativeTextbox? NpcText => _npcVisit.Text;
+    public ushort? NpcTextId => _npcVisit.TextId;
     public int NpcAge => _npcVisit.Age;
     public byte RoomFlagsAt(LayoutAddress address) => _progress.FlagsAt(address);
 
@@ -583,7 +584,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
 
-        if (TickApproachCue(ref buttons, pressed, frame))
+        if (TickArrivalCue(pressed, frame) || TickApproachCue(ref buttons, pressed, frame))
             return;
 
         var protectedAtStart = Vitality.Invulnerability != 0;

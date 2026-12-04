@@ -10,7 +10,7 @@ internal sealed partial class StartupHost : Node2D
     private string _gameName = null!;
     private Func<string, string, Stream> _open = null!;
     private IStartupFiles _files = null!;
-    internal event Action<ProloguePresentation>? PlayRequested;
+    internal event Action<ProloguePresentation, StartupFile>? PlayRequested;
 
     internal void Initialize(Game game, Func<string, string, Stream> open, IStartupFiles files)
     {
@@ -52,7 +52,7 @@ internal sealed partial class StartupHost : Node2D
             view.Initialize(presentation,
                 part => new StartupClip(_open($"{prefix}-{part}", "orsv"), _game, part),
                 part => StartupAttractView.LoadSound(_open($"{prefix}-{part}", "wav")));
-            view.PlayRequested += landing => PlayRequested?.Invoke(landing);
+            view.PlayRequested += landing => PlayRequested?.Invoke(landing, file);
             AddChild(view);
             menu.QueueFree();
         });

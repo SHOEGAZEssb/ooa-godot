@@ -5,6 +5,7 @@ internal sealed class RoomNpcVisit
 {
     private NpcDialogue? _talk;
     internal IReadOnlyList<NpcDialogue> Npcs { get; private set; } = [];
+    internal ushort? TextId => Text is null ? null : _talk?.CurrentTextId;
     internal NativeTextbox? Text => _talk?.Box?.IsOpen == true ? _talk.Box : null;
     internal int Age { get; private set; }
 
@@ -39,7 +40,8 @@ internal sealed class RoomNpcVisit
     internal WalkingPosition Separate(WalkingPosition position)
     {
         foreach (var npc in Npcs)
-            position = npc.Placement.Separate(position);
+            if (npc.Placement.VisibleUpdates == 0 || Age < npc.Placement.VisibleUpdates)
+                position = npc.Placement.Separate(position);
         return position;
     }
 }

@@ -108,6 +108,9 @@ public partial class LogicalRoomWalkPreview : Node2D
     internal void EnableApproachCues(IEnumerable<RoomApproachCue> cues, Func<ushort, NativeTextbox?> textFactory)
         => _walk.EnableApproachCues(cues, textFactory);
 
+    internal void EnableArrivalCues(IEnumerable<RoomArrivalCue> cues, Func<ushort, NativeTextbox?> textFactory)
+        => _walk.EnableArrivalCues(cues, textFactory);
+
     internal void EnableImportedVerticalWarps(RoomEntryCatalog rooms)
         => _walk.EnableVerticalWarpWalks(address => rooms.EdgeWarpsIn(address.Group, address.Index));
 
@@ -198,7 +201,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         => _walk.EnableTileSequences(room => rooms.TileSequenceIn(room.Group, room.Index), _roomRandom);
 
     internal void EnableNpcTalk(RoomEntryCatalog rooms, IReadOnlySet<byte> storyFlags,
-        Func<NpcTalkPlacement, (NpcIdleArtwork? Idle, NativeTextbox? Text)?> load, RoomNpcSpawnCatalog? spawns = null)
+        Func<NpcTalkPlacement, (NpcIdleArtwork? Idle, NativeTextbox? Text, NativeTextbox? Repeat)?> load, RoomNpcSpawnCatalog? spawns = null)
     {
         _walk.EnableNpcs(room => Admit(room).ToArray(), storyFlags.Contains);
 
@@ -221,7 +224,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                     _npcArt.Add(placement, (idle, poses));
                 }
                 GD.Print($"LOGICAL_ROOM_NPC {_game} {room.Address} text={placement.Text:x4}");
-                yield return new(placement, assets.Text);
+                yield return new(placement, assets.Text, assets.Repeat);
             }
         }
     }
@@ -581,6 +584,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var signAwaitedInput = _walk.SignText?.AwaitsInput == true;
         var npcTextWasOpen = _walk.NpcText is not null;
         var approachTextWasOpen = _walk.ApproachText is not null;
+        var arrivalTextWasOpen = _walk.ArrivalText is not null;
         var wasEnteringSideView = _walk.EnteringSideView;
         var lavaPhase = _walk.LavaPhase;
         var priorPit = _walk.Pit?.Phase;
@@ -788,12 +792,14 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_SWORD_HIT {_game} {room}");
         if (_walk.Enemies?.EnemyCount is int after && count is int before && after < before && room == _walk.Room.Address)
             GD.Print($"LOGICAL_ROOM_ENEMY_DEFEATED {_game} {room} count={after}");
+        if (!arrivalTextWasOpen && _walk.ArrivalText is not null)
+            GD.Print($"LOGICAL_ROOM_ARRIVAL_TEXT {_game} {_walk.Room.Address} opened");
         if (!approachTextWasOpen && _walk.ApproachText is not null)
             GD.Print($"LOGICAL_ROOM_APPROACH_TEXT_OPEN {_game} {_walk.Room.Address}");
         if (approachTextWasOpen && _walk.ApproachText is null)
             GD.Print($"LOGICAL_ROOM_APPROACH_TEXT_CLOSED {_game} {_walk.Room.Address}");
         if (!npcTextWasOpen && _walk.NpcText is not null)
-            GD.Print($"LOGICAL_ROOM_NPC_TEXT {_game} {_walk.Room.Address} opened");
+            GD.Print($"LOGICAL_ROOM_NPC_TEXT {_game} {_walk.Room.Address} opened text={_walk.NpcTextId:x4}");
         if (npcTextWasOpen && _walk.NpcText is null)
             GD.Print($"LOGICAL_ROOM_NPC_TEXT {_game} {_walk.Room.Address} closed");
         if (!sideTextWasOpen && _walk.SideViewReward?.Text.IsOpen == true)
@@ -1132,7 +1138,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_walk.Chest is { DisplayPosition: { } held } chest &&
             _treasureArt.GetValueOrDefault(chest.Placement.Graphics) is { } art)
             DrawClipped(art, new Vector2(held.X >> 8, held.Y >> 8) - camera - art.GetSize() / 2);
-        if (!DrawGashaChoice(_camera, DrawClipped) && (_walk.DungeonTitleBox ?? _walk.GashaText ?? _walk.OwlText ?? _walk.SignText ?? _walk.KeyDoorHint ?? _walk.SwitchText ?? _activeEncounterText ?? _walk.ApproachText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
+        if (!DrawGashaChoice(_camera, DrawClipped) && (_walk.DungeonTitleBox ?? _walk.GashaText ?? _walk.OwlText ?? _walk.SignText ?? _walk.KeyDoorHint ?? _walk.SwitchText ?? _activeEncounterText ?? _walk.ArrivalText ?? _walk.ApproachText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
         {
             if (!_itemTextImages.TryGetValue((text, index), out var texture))
             {
@@ -1142,7 +1148,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             }
             // The original chooses the opposite portion of the screen
             // from Link, then aligns the textbox to the background grid.
-            if (text == _walk.NpcText || text == _walk.ApproachText || text == _walk.DungeonTitleBox)
+            if (text == _walk.NpcText || text == _walk.ArrivalText || text == _walk.ApproachText || text == _walk.DungeonTitleBox)
                 DrawClipped(texture, new Vector2(text.Left, text.Top));
             else
             {
@@ -1298,10 +1304,15 @@ public partial class LogicalRoomWalkPreview : Node2D
             foreach (var npc in _walk.Npcs)
             {
                 var placement = npc.Placement;
-                if ((placement.Y <= (_walk.Position.Y >> 8)) != behindLink || !_npcArt.TryGetValue(placement, out var art))
+                var age = _walk.NpcAge;
+                if (placement.VisibleUpdates != 0 && age >= placement.VisibleUpdates)
                     continue;
-                var sprite = art.Sprites[art.Idle.PoseAt(Math.Max(0, _walk.NpcAge - 2))];
-                DrawClipped(sprite, sourceOrigin + new Vector2(placement.X, placement.Y) - camera - sprite.GetSize() / 2);
+                var movement = Math.Max(0, age - placement.MoveAfter);
+                var point = new Vector2(placement.X + movement * placement.MoveX, placement.Y + movement * placement.MoveY);
+                if ((point.Y <= (_walk.Position.Y >> 8)) != behindLink || !_npcArt.TryGetValue(placement, out var art))
+                    continue;
+                var sprite = art.Sprites[art.Idle.PoseAt(Math.Max(0, age - 2))];
+                DrawClipped(sprite, sourceOrigin + point - camera - sprite.GetSize() / 2);
             }
         }
 

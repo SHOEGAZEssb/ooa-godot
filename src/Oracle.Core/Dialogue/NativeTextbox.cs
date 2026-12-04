@@ -62,13 +62,15 @@ public sealed class NativeTextbox
             _tick = -1;
     }
 
-    public static NativeTextbox Read(Stream source, byte expectedIndex)
+    public static NativeTextbox Read(Stream source, byte expectedIndex, DialogueFont? font = null, string? name = null)
     {
         using var header = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
         try
         {
-            if (!header.ReadBytes(4).AsSpan().SequenceEqual("ORDG"u8) || header.ReadByte() != 2 ||
-                header.ReadByte() != 8)
+            if (!header.ReadBytes(4).AsSpan().SequenceEqual("ORDG"u8))
+                throw new InvalidDataException("Not a native Oracle textbox capture.");
+            var format = header.ReadByte();
+            if (format is not (2 or 3) || header.ReadByte() != 8)
                 throw new InvalidDataException("Not a native Oracle textbox capture.");
 
             var top = header.ReadByte();
@@ -81,6 +83,8 @@ public sealed class NativeTextbox
             if (ticks is 0 or > 4096 || images is 0 or > 512)
                 throw new InvalidDataException("Invalid textbox capture size.");
 
+            if (format == 3 && (font is null || name is null || name.Length != header.ReadByte() || !new StartupFile(name, 0).IsValid))
+                throw new InvalidDataException("The named textbox does not match the file name or font.");
             using var expanded = new ZLibStream(source, CompressionMode.Decompress, leaveOpen: true);
             using var reader = new BinaryReader(expanded);
             var timeline = new DialogueFrame[ticks];
@@ -101,6 +105,23 @@ public sealed class NativeTextbox
                 if (frames[index].Length != PixelBytes)
                     throw new InvalidDataException("Truncated textbox image.");
             }
+            if (format == 3)
+                foreach (var frame in frames)
+                {
+                    var substitutions = reader.ReadByte();
+                    if (substitutions > 32)
+                        throw new InvalidDataException("Invalid number of name slots in a textbox frame.");
+                    for (var glyph = 0; glyph < substitutions; glyph++)
+                    {
+                        var character = reader.ReadByte();
+                        var x = reader.ReadByte();
+                        var y = reader.ReadSByte();
+                        var ink = reader.ReadBytes(3);
+                        if (character >= name!.Length || x > Width - 8 || x % 8 != 0 || y is < -15 or >= Height || ink.Length != 3)
+                            throw new InvalidDataException("Invalid name character position in a textbox frame.");
+                        font!.Draw(name[character], ink, frame, x, y);
+                    }
+                }
             if (expanded.ReadByte() != -1)
                 throw new InvalidDataException("Unexpected bytes after the textbox capture.");
             return new NativeTextbox(frames, timeline, top);

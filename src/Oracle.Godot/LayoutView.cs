@@ -18,7 +18,7 @@ public partial class LayoutView : Node2D
 
     public override void _Ready() => Open(OS.GetCmdlineUserArgs());
 
-    private void Open(string[] args, ProloguePresentation? prologue = null)
+    private void Open(string[] args, ProloguePresentation? prologue = null, StartupFile? profile = null)
     {
         try
         {
@@ -29,10 +29,10 @@ public partial class LayoutView : Node2D
                 var startup = new StartupHost { TextureFilter = TextureFilterEnum.Nearest };
                 var directory = ProjectSettings.GlobalizePath("user://clean-room-startup-v1");
                 startup.Initialize(_game, OpenStartupPack, new StartupSaveDirectory(directory, _game));
-                startup.PlayRequested += presentation =>
+                startup.PlayRequested += (presentation, startupFile) =>
                 {
                     startup.QueueFree();
-                    Open([$"--game={gameName}"], presentation);
+                    Open([$"--game={gameName}"], presentation, startupFile);
                 };
                 AddChild(startup);
                 return;
@@ -1037,6 +1037,9 @@ public partial class LayoutView : Node2D
                 _address = ParseRoom(logical ?? physical ?? "0000");
                 if (logical is not null)
                 {
+                    var playerName = profile?.Name ?? "Link";
+                    using var fontBytes = TryOpenPack(gameName, "ornf");
+                    var dialogueFont = fontBytes is null ? null : DialogueFont.Read(fontBytes, _game);
                     _logicalAddress = _address;
                     using var tilesetBytes = OpenPack(gameName, "orat");
                     var tilesets = RoomTilesetCatalog.Read(tilesetBytes, _game);
@@ -1428,13 +1431,33 @@ public partial class LayoutView : Node2D
                                 var resource = $"{gameName}-npc-{placement.ArtworkKey}";
                                 using var npcArt = TryOpenPack(resource, "orna");
                                 using var npcText = TryOpenPack(resource, "ordg");
+                                var talk = ReadNamedStoryText(placement.Text) ??
+                                    (npcText is not null ? NativeTextbox.Read(npcText, (byte)placement.Text) : ReadPlainStoryText(placement.Text));
+                                var repeat = placement.RepeatText == 0 ? null : ReadStoryText(placement.RepeatText);
                                 if (sharedAdultTree && new LayoutAddress(placement.Group, placement.Room) == _logicalAddress.Value)
-                                    return adultTreeState == 4 && npcText is not null
-                                        ? (null, NativeTextbox.Read(npcText, (byte)placement.Text)) : null;
-                                return npcArt is not null && (npcText is not null || placement.Text == 0)
-                                    ? (NpcIdleArtwork.Read(npcArt, placement), npcText is null ? null : NativeTextbox.Read(npcText, (byte)placement.Text))
-                                    : null;
+                                    return adultTreeState == 4 && talk is not null ? (null, talk, repeat) : null;
+                                return npcArt is not null && (talk is not null || placement.Text == 0)
+                                    ? (NpcIdleArtwork.Read(npcArt, placement), talk, repeat) : null;
                             }, npcSpawns);
+
+                            using var entryScenes = TryOpenPack(gameName, "orar");
+                            if (entryScenes is not null)
+                                play.EnableArrivalCues(RoomArrivalCue.Read(entryScenes, _game), ReadStoryText);
+
+                            NativeTextbox? ReadStoryText(ushort line) => ReadNamedStoryText(line) ?? ReadPlainStoryText(line);
+
+                            NativeTextbox? ReadNamedStoryText(ushort line)
+                            {
+                                using var named = line == 0 || dialogueFont is null ? null :
+                                    TryOpenPack($"{gameName}-text-{line:x4}-name-{playerName.Length}", "ordg");
+                                return named is null ? null : NativeTextbox.Read(named, (byte)line, dialogueFont, playerName);
+                            }
+
+                            NativeTextbox? ReadPlainStoryText(ushort line)
+                            {
+                                using var normal = line == 0 ? null : TryOpenPack($"{gameName}-text-{line:x4}", "ordg");
+                                return normal is null ? null : NativeTextbox.Read(normal, (byte)line);
+                            }
                             if (roomObjects is not null)
                             {
                                 using var blockPack = TryOpenPack($"{gameName}-floor-parts", "orba");

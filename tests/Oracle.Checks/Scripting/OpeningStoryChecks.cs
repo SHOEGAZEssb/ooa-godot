@@ -15,6 +15,11 @@ internal static class OpeningStoryChecks
                 "Ages native edge trigger");
             var walk = Build(Game.Ages, [0x8a, 0x7a, 0x6a], new(0x4800, 0x3800));
             walk.EnableApproachCues([cue], id => NativeTextbox.Read(Open($"ages-text-{id:x4}.ordg"), (byte)id));
+            using var arrivalPack = Open("ages.orar");
+            using var fontPack = Open("ages.ornf");
+            var font = DialogueFont.Read(fontPack, Game.Ages);
+            walk.EnableArrivalCues(RoomArrivalCue.Read(arrivalPack, Game.Ages), id => NativeTextbox.Read(
+                Open($"ages-text-{id:x4}-name-3.ordg"), (byte)id, font, "Tim"));
             for (var i = 0; i < 250 && walk.ApproachText is null; i++)
                 walk.Tick(DPad.Up);
             Check(walk.Room.Address == cue.Room && walk.ApproachText is not null &&
@@ -33,6 +38,10 @@ internal static class OpeningStoryChecks
             Check(walk.Room.Address == new LayoutAddress(0, 0x6a) &&
                   walk.Position == new WalkingPosition(0x4800, 0x7600) &&
                   (walk.RoomFlagsAt(cue.Room) & 0x40) != 0, "Ages one-time cue automatically walks and scrolls north");
+            for (var i = 0; i < 360 && walk.ArrivalText is null; i++)
+                walk.Tick(DPad.None);
+            Check(walk.ArrivalText is not null && walk.ControlsLocked && walk.Facing == 0 &&
+                  walk.Position == new WalkingPosition(0x4800, 0x4800), "Ages entry scene walks to the original named conversation");
         }
 
         void VerifyCast()
@@ -42,18 +51,27 @@ internal static class OpeningStoryChecks
             var room = new LayoutAddress(0, 0x98);
             var castInCamp = cast.In(room, 0).ToArray();
             Check(castInCamp.Select(placement => placement.Text).SequenceEqual(
-                new ushort[] { 0xc00, 0xc01, 0xc02, 0xc03, 0, 0, 0 }) &&
+                new ushort[] { 0xc00, 0xc01, 0xc02, 0xc03, 0xc04, 0, 0xc06 }) &&
                   !cast.In(room, 0x40).Any(), "Seasons native cast and removal flag");
             using var patchStream = Open("seasons-room-vram-0098-0.orvp");
             var patch = RoomVramPatch.Read(patchStream, Game.Seasons, room, 0);
             Check(patch.IsActive(0, _ => false) && !patch.IsActive(0x40, _ => false), "camp graphics use the same condition");
             var walk = Build(Game.Seasons, [0x97, 0x98], new(0x4800, 0x4800), patch);
             var first = castInCamp[0];
+            using var fontBytes = Open("seasons.ornf");
+            var font = DialogueFont.Read(fontBytes, Game.Seasons);
             walk.EnableNpcs(ground => cast.In(ground.Address, walk.RoomFlagsAt(ground.Address)).Select(placement =>
             {
                 var key = $"seasons-npc-{placement.ArtworkKey}";
                 NpcIdleArtwork.Read(Open(key + ".orna"), placement);
-                return new NpcDialogue(placement, placement.Text == 0 ? null : NativeTextbox.Read(Open(key + ".ordg"), (byte)placement.Text));
+                NativeTextbox? text = placement.Text switch
+                {
+                    0 => null,
+                    0x0c04 or 0x0c06 => NativeTextbox.Read(Open($"seasons-text-{placement.Text:x4}-name-3.ordg"), (byte)placement.Text, font, "Tim"),
+                    _ => NativeTextbox.Read(Open(key + ".ordg"), (byte)placement.Text),
+                };
+                return new NpcDialogue(placement, text, placement.RepeatText == 0 ? null : NativeTextbox.Read(
+                    Open($"seasons-text-{placement.RepeatText:x4}.ordg"), (byte)placement.RepeatText));
             }));
             for (var i = 0; i < 180 && (walk.Room.Address != room || walk.Position.X < 0x1700); i++)
                 walk.Tick(DPad.Right);

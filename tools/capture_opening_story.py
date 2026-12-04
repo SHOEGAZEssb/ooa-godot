@@ -67,9 +67,8 @@ def capture_camp(native, rom, assets):
 
 
 def capture_cast(native, rom, assets, room, hidden_flag):
-    # objectData7e4e creates seven actors. The first four conversations
-    # contain no name substitution. Impa and Din's conversation chains and
-    # the nearby silent actor are presently composed with sprite-only data.
+    # objectData7e4e creates the seven actors. Only subtype 5 is silent;
+    # named text for Impa and Din comes from the shared named-dialogue importer.
     objects = native.rom[0x47e4e:0x47e6c]
     if objects[0] != 0xf2 or objects[-1] != 0xff or any(
             objects[1 + i * 4:3 + i * 4] != bytes((0x4e, i)) for i in range(7)):
@@ -90,9 +89,9 @@ def capture_cast(native, rom, assets, room, hidden_flag):
         actor, y, x = objects[2 + i * 4:5 + i * 4]
         ry, rx = memory[1, slot + 0x26:slot + 0x28]
         assert memory[1, slot + 2] == actor and (memory[1, slot + 11], memory[1, slot + 13]) == (y, x)
-        text = 0xc00 + i if i < 4 else 0
-        cue = 1 << i if i < 4 else 0
-        records.extend(struct.pack("<BBBBHB", y, x, ry, rx, text, cue))
+        text = 0 if i == 5 else 0xc00 + i
+        cue = 0 if i == 5 else 0x20 if i == 6 else 1 << i
+        records.extend(struct.pack("<BBBBHBH", y, x, ry, rx, text, cue, 0x0c05 if i == 4 else 0))
         tracks.append((slot, y, x, ry, rx, text, {}, [], bytearray()))
     loops = {}
     for tick in range(255):
@@ -121,11 +120,65 @@ def capture_cast(native, rom, assets, room, hidden_flag):
                      for _ in range(4) for dy in range(-9, 10) for dx in range(-9, 10))
         payload = b"ORNA\x01" + bytes((x, y, ry, rx, loops[i], len(frames), len(poses))) + frames + b"".join(poses) + grid
         store(assets, key + ".orna", payload)
-        if text != 0:
+        if 0xc00 <= text <= 0xc03:
             with NativeLookup("seasons", rom, PINS["seasons"]) as speech:
                 store(assets, key + ".ordg", capture_dialogue(speech, text, player_y=y + 12))
-    store(assets, "seasons.orns", b"ORNS\x01\x02\x01" + records)
-    print("seasons: seven native actors, four first conversations and their script cues")
+    with NativeLookup("seasons", rom, PINS["seasons"]) as speech:
+        store(assets, "seasons-text-0c05.ordg", capture_dialogue(speech, 0x0c05, player_y=104))
+    store(assets, "seasons.orns", b"ORNS\x02\x02\x01" + records)
+    print("seasons: seven native actors, six first conversations and their script cues")
+
+
+def capture_arrival(native, assets):
+    # Ages specialObject $08/01, the original walking program and Impa script.
+    walker = native.rom[0x1b1d3:0x1b1e6]
+    north_step = native.rom[0x1b228:0x1b241]
+    script = native.rom[0x311bb:0x311cd]
+    if (walker[:8] != bytes.fromhex("cd93741e063e7812") or
+            north_step[:11] != bytes.fromhex("cdd623c0362ecdef232e09") or
+            script != bytes.fromhex("d5d0cf01d7d29f010203f68b14ee20b14000")):
+        raise ValueError("Unexpected native approach-to-Impa sequence.")
+    room = 0x6a
+    # The control handoff is 44 updates after the native room loader
+    # starts; measure the remaining wait from first normal-room update.
+    arrival = struct.pack("<BBBBBBHHB", 0, room, script[16], 87, 0x48, 0x76 - north_step[5],
+                          script[5], int.from_bytes(script[7:9], "big"), 30 + script[14])
+    store(assets, "ages.orar", b"ORAR\x01\x01\x01" + arrival)
+
+    base_actor = native.rom[0x49c41:0x49c46]
+    actors = native.rom[0x4b7e6:0x4b7fa]
+    if base_actor[:3] != bytes.fromhex("f23100") or actors[:2] != bytes.fromhex("f900") or actors[-1] != 255:
+        raise ValueError("Unexpected introduction cast.")
+    overworld_load(native, 0, room, 0, 0)
+    native.write("wcc05", 1)  # standard room entry requests object parsing
+    for routine in ("loadCommonGraphics", "initializeRoomBoundaryAndLoadAnimations", "initializeRoom"):
+        native.run(routine)
+    native.write("wDisabledObjects", 0)
+    for _ in range(3):
+        native.run("updateInteractions")
+    memory = native.memory
+    slots = [slot for slot in range(0xd240, 0xdf41, 0x100)
+             if memory[1, slot] and memory[1, slot + 1] in (0x31, 0x32)]
+    if len(slots) != 4:
+        raise ValueError("The original scene did not spawn Impa and her three actors.")
+
+    records = bytearray((0, room, script[16], len(slots)))
+    # Native first motion and offscreen endpoints measured from the real
+    # name-scene arrival (390); the actors run at 3 pixels per update.
+    doses = ((0, 0, 0, 0), (246, 233, 0, -3), (236, 213, -3, 0), (272, 243, 0, -3))
+    for i, slot in enumerate(slots):
+        y, x = memory[1, slot + 11], memory[1, slot + 13]
+        expected = tuple(base_actor[-2:]) if i == 0 else tuple(actors[2 + 6 * (i - 1) + 3:2 + 6 * (i - 1) + 5])
+        if (y, x) != expected:
+            raise ValueError("Native entry placement differs from the original object stream.")
+        ry, rx = memory[1, slot + 0x26:slot + 0x28]
+        records.extend(struct.pack("<BBBBHBHHHbb", y, x, max(1, ry), max(1, rx),
+                                   0, 0, 0, *doses[i]))
+        art = isolated_actor_sprite(native, slot, x, y)
+        key = f"ages-npc-00{room:02x}-0000-{y:02x}{x:02x}.orna"
+        store(assets, key, b"ORNA\x01" + bytes((x, y, max(1, ry), max(1, rx), 0, 1, 1, 0)) + art + bytes(19 * 19 * 4))
+    store(assets, "ages.orns", b"ORNS\x04\x01\x01" + records)
+    print("ages: native first Impa entry program and its source actors")
 
 
 if __name__ == "__main__":
@@ -138,5 +191,7 @@ if __name__ == "__main__":
     with NativeLookup(args.game, args.rom, PINS[args.game]) as native:
         if args.game == "ages":
             capture_edges(native, args.assets)
+            with NativeLookup("ages", args.rom, PINS["ages"]) as arrival:
+                capture_arrival(arrival, args.assets)
         else:
             capture_camp(native, args.rom, args.assets)

@@ -1,7 +1,7 @@
 namespace Oracle.Core;
 
 /// <summary>A sourced standing NPC placement and its ordinary A-button response.</summary>
-public readonly record struct NpcTalkPlacement(byte Group, byte Room, byte Y, byte X, byte RadiusY, byte RadiusX, ushort Text, byte RequiredStoryFlag = 0, SceneProgram? Script = null)
+public readonly record struct NpcTalkPlacement(byte Group, byte Room, byte Y, byte X, byte RadiusY, byte RadiusX, ushort Text, byte RequiredStoryFlag = 0, SceneProgram? Script = null, ushort RepeatText = 0, ushort VisibleUpdates = 0, ushort MoveAfter = 0, sbyte MoveX = 0, sbyte MoveY = 0)
 {
     public WalkingPosition Position => new((ushort)(X << 8), (ushort)(Y << 8));
 
@@ -39,10 +39,12 @@ internal static class AButtonReach
 }
 
 /// <summary>Ordinary talk admission and the existing modal textbox.</summary>
-public sealed class NpcDialogue(NpcTalkPlacement placement, NativeTextbox? box)
+public sealed class NpcDialogue(NpcTalkPlacement placement, NativeTextbox? box, NativeTextbox? repeat = null)
 {
     public NpcTalkPlacement Placement { get; } = placement;
-    public NativeTextbox? Box { get; } = box;
+    private bool _heard;
+    public NativeTextbox? Box { get; private set; } = box;
+    internal ushort CurrentTextId => repeat is not null && ReferenceEquals(repeat, Box) ? Placement.RepeatText : Placement.Text;
     public byte? MapAdvice { get; private set; }
     public byte Cues { get; private set; }
     private SceneScript? _conversation;
@@ -53,6 +55,12 @@ public sealed class NpcDialogue(NpcTalkPlacement placement, NativeTextbox? box)
         if (Box is not { IsOpen: false } text || group != Placement.Group || room != Placement.Room || !canTalk ||
             !aPressed || !Placement.CanTalkFrom(position, facing))
             return false;
+        if (_heard && repeat is not null)
+        {
+            Box = repeat;
+            repeat.Open();
+            return true;
+        }
         if (Placement.Script is { } program)
         {
             _conversation = new SceneScript(program, PublishEffect);
@@ -60,6 +68,7 @@ public sealed class NpcDialogue(NpcTalkPlacement placement, NativeTextbox? box)
             if (_conversation.Text != Placement.Text)
                 throw new InvalidDataException("The NPC script did not open its imported text.");
         }
+        _heard = true;
         text.Open();
         return true;
     }
