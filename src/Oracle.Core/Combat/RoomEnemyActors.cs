@@ -21,7 +21,6 @@ public sealed class RoomEnemyActors
     public IReadOnlyList<DarknutPatrol> Darknuts => _fixedVisit?.Darknuts ?? [];
     public IReadOnlyList<CardinalArcher> Archers => _archery?.Group.Actors ?? [];
     public IEnumerable<EnemyArrow> Arrows => _archery?.Group.Arrows ?? [];
-    internal bool HasArchery => _archery is not null;
     internal void BindPartSlots(RoomPartSlots slots) => _archery?.Group.BindSlots(slots);
 
     internal void TickProjectiles(ReadOnlySpan<byte> collision)
@@ -111,10 +110,30 @@ public sealed class RoomEnemyActors
     public bool TryContact(BodyContact profile, LinkVitality link, WalkingPosition position)
         => Keese?.TryContact(profile, link, position) ?? Stalfos?.TryContact(link, position) ?? Gels?.TryAttach(position) ?? false;
 
-    internal void ResolveArchery(SwordBlade blade, WalkingPosition target, LinkVitality vitality)
+    /// <summary>Dispatch sword, body and projectile contact for the admitted room actors.</summary>
+    internal void ResolveCombat(SwordBlade blade, WalkingPosition target, BodyContact? flyingBody, LinkVitality vitality,
+        RoomWeaponContact weapon, bool darknutContactAllowed)
     {
         if (_archery is { } archery)
+        {
             archery.Group.ResolveContacts(archery.Motion, archery.Body, blade, target, vitality);
+            return;
+        }
+        if (Darknuts is { Count: > 0 } darknuts)
+        {
+            if (darknutContactAllowed)
+                foreach (var darknut in darknuts)
+                {
+                    var impact = weapon.Strike(darknut, blade, target);
+                    RoomWeaponContact.Touch(darknut, target, vitality, impact);
+                }
+            return;
+        }
+        if (Keese is not null && flyingBody is null)
+            return;
+        if (blade.Damage != 0)
+            TrySword(blade, target, flyingBody ?? default);
+        TryContact(flyingBody ?? default, vitality, target);
     }
 
     internal IEnumerable<EnemyLootSource> LootSources()

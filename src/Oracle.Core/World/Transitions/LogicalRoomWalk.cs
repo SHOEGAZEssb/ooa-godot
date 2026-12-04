@@ -62,8 +62,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private readonly Dictionary<LayoutAddress, byte> _roomFlags = [];
     private bool _aHeld;
     private int _floorEntranceFacing;
-    private byte _queuedClash;
-    private byte _queuedClashAngle;
+    private readonly RoomWeaponContact _weaponContact = new();
 
     public LogicalRoomGround Room { get; private set; } = initial;
     public WalkingPosition Position { get; private set; } = start;
@@ -281,35 +280,16 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         _floorEntranceFacing = Facing = initialFacing;
     }
 
+    private bool DarknutContactAllowed => Scrolling is null && !DoorwayActive && Pit?.ControlsLocked != true;
+
     public EnemyContact? ApplyEnemyContact(DarknutPatrol darknut, SwordImpact outgoing = SwordImpact.None)
-    {
-        if (Scrolling is not null || DoorwayActive || Pit?.ControlsLocked == true || !Vitality.CanBeHit ||
-            darknut.ContactWith(Position, outgoing) is not { } hit)
-            return null;
-        return Vitality.QueueHit(hit) ? hit.Source : null;
-    }
+        => DarknutContactAllowed ? RoomWeaponContact.Touch(darknut, Position, Vitality, outgoing) : null;
 
     public SwordImpact ResolveSword(LinkSwordArtwork artwork, DarknutPatrol darknut)
-    {
-        if (!Sword.Active || Scrolling is not null || DoorwayActive || Pit?.ControlsLocked == true)
-            return SwordImpact.None;
-        var impact = darknut.ReceiveSword(artwork.BladeAt(Position, Facing, Sword.Phase), Position,
-            out var recoilTicks, out var recoilAngle);
-        if (recoilTicks != 0)
-        {
-            _queuedClash = recoilTicks;
-            _queuedClashAngle = recoilAngle;
-        }
-        return impact;
-    }
+        => Sword.Active && DarknutContactAllowed
+            ? _weaponContact.Strike(darknut, artwork.BladeAt(Position, Facing, Sword.Phase), Position) : SwordImpact.None;
 
-    public void UpdateWeapon()
-    {
-        if (_queuedClash == 0)
-            return;
-        Vitality.ApplyWeaponRecoil(_queuedClashAngle, _queuedClash);
-        _queuedClash = 0;
-    }
+    public void UpdateWeapon() => _weaponContact.Update(Vitality);
 
     /// <summary>Resolve ordinary sword terrain rules from the currently admitted outdoor room.</summary>
     public void EnableSwordTerrain(Func<LogicalRoomGround, SwordTerrainCuts?> factory) => _terrainCuts = factory;
@@ -604,7 +584,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         _enteredWarpTile = null;
         Enter(active.Destination, active.Direction, keepVramOrigin, active.Doors);
         CompletedCrossings++;
-        _queuedClash = 0;
+        _weaponContact.Clear();
         RememberFloorEntrance();
     }
 
@@ -701,24 +681,10 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         }
         // Interactions see the previous trigger byte; floor parts update afterward.
         FloorSwitches?.Observe(Position, grounded: Pit?.ControlsLocked != true);
-        if (Enemies is { HasArchery: true } archers)
+        if (Enemies is { } enemies)
         {
             var blade = Sword.Active && _swordArtwork is { } sword ? sword.BladeAt(Position, Facing, Sword.Phase) : default;
-            archers.ResolveArchery(blade, Position, Vitality);
-        }
-        else if (Enemies?.Darknuts is { Count: > 0 } darknuts)
-        {
-            foreach (var darknut in darknuts)
-            {
-                var impact = _swordArtwork is { } darknutSword ? ResolveSword(darknutSword, darknut) : SwordImpact.None;
-                ApplyEnemyContact(darknut, impact);
-            }
-        }
-        else
-        {
-            if (Sword.Active && _swordArtwork is { } artwork)
-                Enemies?.TrySword(artwork.BladeAt(Position, Facing, Sword.Phase), Position, _enemyBody);
-            Enemies?.TryContact(_enemyBody, Vitality, Position);
+            enemies.ResolveCombat(blade, Position, _enemyBody, Vitality, _weaponContact, DarknutContactAllowed);
         }
     }
 

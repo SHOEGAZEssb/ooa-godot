@@ -158,6 +158,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     public EnemyGateShutters? ScrollingShutters => _scrollDoors?.Gates;
     public PushBlockGround? FloorBlocks { get; private set; }
     private RoomEnemyActors? _ordinaryEnemies;
+    private readonly RoomWeaponContact _weaponContact = new();
     public KeeseFlock? FlyingEnemies => _ordinaryEnemies?.Keese;
     public IReadOnlyList<Gel> Gels => _ordinaryEnemies?.Gels?.Actors ?? [];
     public IReadOnlyList<Stalfos> Stalfos => _ordinaryEnemies?.Stalfos?.Actors ?? [];
@@ -421,17 +422,16 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             Restrictions = LinkRestrictions.None;
             if (_ordinaryEnemies is { } ordinary)
             {
+                if (ordinary.Darknuts.Count > 0)
+                    _weaponContact.Update(Vitality);
                 ordinary.Tick(FrameCounter - 1, Position, groundCollision, newButtons, requestedAngle, visitKeeseClock: true,
                     deferProjectiles: _loot.Enabled && _visitTiles is not null);
                 if (_loot.Enabled && _visitTiles is { } lootTiles)
                     _loot.TickAfterActors(FrameCounter, Position, Vitality, _wallet, ordinary, lootTiles, roadTerrain, rollEnemyLoot: true);
                 Restrictions = ordinary.Restrictions;
-                if (ordinary.Keese is null || flyingContact is not null)
-                {
-                    if (Sword.Active && sword is not null)
-                        ordinary.TrySword(sword.BladeAt(Position, Facing, Sword.Phase), Position, flyingContact ?? default);
-                    ordinary.TryContact(flyingContact ?? default, Vitality, Position);
-                }
+                var blade = Sword.Active && sword is not null ? sword.BladeAt(Position, Facing, Sword.Phase) : default;
+                ordinary.ResolveCombat(blade, Position, flyingContact, Vitality, _weaponContact,
+                    darknutContactAllowed: grounded);
                 ordinary.RememberDefeats(_rememberedEnemies, Room);
             }
             if (RoomTreasure is { } treasure && blockGround?.Pit.ControlsLocked != true && Vitality.Knockback == 0)
@@ -825,6 +825,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
 
     private void AdmitEnemies()
     {
+        _weaponContact.Clear();
         var defeated = _rememberedEnemies.Enter(Room);
         Restrictions = LinkRestrictions.None;
         _ordinaryEnemies = actorMotion is not null && road?.TryGetValue(Room, out var collision) == true &&

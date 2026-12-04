@@ -143,7 +143,10 @@ Ordinary fixed-position Stalfos use the same group controller as the
 story route and the generic walk. Native room object order supplies
 their slots; a defeated slot does not renumber later actors. They use
 the current room collision buffer, the common body/sword hit checks,
-and the existing defeat and drop timing. Encounters that mix unmodeled
+and the existing defeat and drop timing. The story route and generic room runner
+dispatch those contacts through the same room actor collection. Sword clashes
+queue recoil there for the next weapon update; the hosts still control when
+to run the contact pass relative to room interactions. Encounters that mix unmodeled
 producers do not report a cleared room.
 
 The logical room walker and story route use the same dungeon door admission.
