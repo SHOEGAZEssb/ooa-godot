@@ -76,6 +76,7 @@ public partial class LogicalRoomWalkPreview
         if (_equipmentMenu is not { IsOpen: true } menu || _equipmentField is not { } field)
             return false;
         DrawTexture(field, new Vector2(0, 16));
+        DrawStartupPresentation(Vector2.Zero);
         for (var index = 0; index < _walk.Inventory.Storage.Length; index++)
         {
             var position = Slot(index);

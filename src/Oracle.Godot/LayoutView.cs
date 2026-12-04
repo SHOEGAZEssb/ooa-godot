@@ -41,6 +41,7 @@ public partial class LayoutView : Node2D
             var gameName = _game.ToString().ToLowerInvariant();
             if (prologue is null && (args.Contains("--startup-preview") || args.All(arg => arg.StartsWith("--game=", StringComparison.Ordinal))))
             {
+                HandheldDisplay.Fit(GetWindow());
                 var startup = new StartupHost { TextureFilter = TextureFilterEnum.Nearest };
                 var directory = ProjectSettings.GlobalizePath("user://clean-room-startup-v1");
                 startup.Initialize(_game, OpenStartupPack, new StartupSaveDirectory(directory, _game));
@@ -1127,7 +1128,7 @@ public partial class LayoutView : Node2D
                         }
                         var play = new LogicalRoomWalkPreview
                         {
-                            Position = landing is null ? new(8, 24) : new(48, 48),
+                            Position = landing is null ? new(8, 24) : new(0, ProloguePresentation.HudHeight),
                             TextureFilter = TextureFilterEnum.Nearest,
                         };
                         var linkSprite = LinkWalkSprite.Read(link, _game);
@@ -1787,7 +1788,7 @@ public partial class LayoutView : Node2D
     {
         if (_startupPlay)
         {
-            DrawRect(new Rect2(0, 0, 256, 208), Colors.Black);
+            DrawRect(HandheldDisplay.Bounds, Colors.Black);
             return;
         }
         if (_layout is not { } layout)

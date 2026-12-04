@@ -141,10 +141,10 @@ internal sealed partial class FileSelectView : Node2D
 
     public override void _Draw()
     {
-        DrawRect(new Rect2(0, 0, 256, 208), Colors.Black);
+        DrawRect(HandheldDisplay.Bounds, Colors.Black);
         if (_whiteUpdates > 0)
-            DrawRect(new Rect2(48, 32, StartupClip.Width, StartupClip.Height), Colors.White);
+            DrawRect(HandheldDisplay.Bounds, Colors.White);
         else if (_texture is not null)
-            DrawTexture(_texture, new Vector2(48, 32));
+            DrawTexture(_texture, Vector2.Zero);
     }
 }

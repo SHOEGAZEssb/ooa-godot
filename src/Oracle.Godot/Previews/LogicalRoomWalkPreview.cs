@@ -938,7 +938,13 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     public override void _Draw()
     {
-        if (_walk is null || DrawSaveMenu() || DrawDungeonMap() || DrawEquipment() || _admit(_walk.Room.Address) is not { } current)
+        if (_walk is null || DrawSaveMenu())
+            return;
+        // These menus are full handheld frames, not part of the room beneath the HUD.
+        DrawSetTransform(MenuScreenOffset);
+        var menuVisible = DrawDungeonMap() || DrawEquipment();
+        DrawSetTransform(Vector2.Zero);
+        if (menuVisible || _admit(_walk.Room.Address) is not { } current)
             return;
         var view = new Rect2(0, 0, RoomBackground.Width, RoomBackground.Height);
         var (shakeX, shakeY) = _walk.ScreenShakeOffset;

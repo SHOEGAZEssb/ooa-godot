@@ -7,8 +7,11 @@ internal sealed partial class GameSelectorView
 {
     private Rect2 OptionsBoard()
     {
-        var physical = GetWindow().Size.X / Size.X;
-        var scale = Math.Max(1f, Mathf.Floor(Math.Min(Size.X / 160, Size.Y / 144) * physical)) / physical;
+        var window = GetWindow().Size;
+        var physical = Math.Min(window.X / Size.X, window.Y / Size.Y);
+        var fit = Math.Min(Size.X / 160, Size.Y / 144);
+        var wholePixels = Mathf.Floor(fit * physical);
+        var scale = wholePixels >= 1 ? wholePixels / physical : fit;
         var size = new Vector2(160, 144) * scale;
         return new((Size - size) / 2, size);
     }

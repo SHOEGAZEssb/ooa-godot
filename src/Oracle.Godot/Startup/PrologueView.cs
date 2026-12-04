@@ -122,9 +122,9 @@ internal sealed partial class PrologueView : Node2D
 
     public override void _Draw()
     {
-        DrawRect(new Rect2(0, 0, 256, 208), Colors.Black);
+        DrawRect(HandheldDisplay.Bounds, Colors.Black);
         if (_texture is not null)
-            DrawTexture(_texture, new Vector2(48, 32));
+            DrawTexture(_texture, Vector2.Zero);
     }
 
     public override void _ExitTree() => _active?.Dispose();

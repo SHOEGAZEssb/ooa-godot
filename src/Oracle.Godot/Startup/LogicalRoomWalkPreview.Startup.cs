@@ -20,7 +20,9 @@ public partial class LogicalRoomWalkPreview
 
     internal void UseStartupPresentation(StatusBarArt art) => _statusBar = art;
 
-    private bool DrawStartupPresentation()
+    private Vector2 MenuScreenOffset => _statusBar is null ? Vector2.Zero : new(0, -ProloguePresentation.HudHeight);
+
+    private bool DrawStartupPresentation(Vector2? position = null)
     {
         if (_statusBar is null)
             return false;
@@ -42,7 +44,7 @@ public partial class LogicalRoomWalkPreview
                 _startupHud.Update(image);
             _drawnHud = state;
         }
-        DrawTexture(_startupHud!, new Vector2(0, -ProloguePresentation.HudHeight));
+        DrawTexture(_startupHud!, position ?? MenuScreenOffset);
         return true;
 
         SatchelSeed Seed(InventoryItem item) => item == InventoryItem.SeedSatchel ? _walk.SelectedSatchelSeed : SatchelSeed.Ember;

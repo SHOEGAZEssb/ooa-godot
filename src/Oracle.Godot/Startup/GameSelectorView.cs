@@ -96,7 +96,7 @@ internal sealed partial class GameSelectorView : Control
         _window = GetWindow();
         (_previousScale, _previousAspect) = (_window.ContentScaleSize, _window.ContentScaleAspect);
         _window.ContentScaleSize = LauncherScale;
-        _window.ContentScaleAspect = Window.ContentScaleAspectEnum.Expand;
+        _window.ContentScaleAspect = Window.ContentScaleAspectEnum.Keep;
         GetViewport().SizeChanged += Resize;
         Resize();
         GD.Print("ORACLE_GAME_SELECTOR_READY");
