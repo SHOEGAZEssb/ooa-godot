@@ -363,6 +363,9 @@ public partial class LogicalRoomWalkPreview : Node2D
         => _walk.EnableCrystalSwitches(rules, objects, mode, room => _admit(room.Address) is { } visual
             ? new(visual.Layout, visual.CollisionIndex, visual.Metatiles) : null);
 
+    internal void EnableImportedSigns(SignTextCatalog signs, Func<ushort, NativeTextbox?> text)
+        => _walk.EnableSigns(signs, address => _admit(address)?.Layout, text);
+
     internal void EnableImportedGroundTreasure(RoomObjectCatalog objects, byte mode, GroundTreasureArtwork artwork,
         NativeTextbox[] texts, HeartPieceAwardTiming timing)
     {
@@ -550,6 +553,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         var switchBox = _walk.SwitchText;
         var wasSideView = _walk.InSideView;
         var sideTextWasOpen = _walk.SideViewReward?.Text.IsOpen == true;
+        var signWasOpen = _walk.SignText is not null;
+        var signAwaitedInput = _walk.SignText?.AwaitsInput == true;
         var npcTextWasOpen = _walk.NpcText is not null;
         var wasEnteringSideView = _walk.EnteringSideView;
         var lavaPhase = _walk.LavaPhase;
@@ -614,6 +619,12 @@ public partial class LogicalRoomWalkPreview : Node2D
         textClosed |= TickShopChoice(ref buttons, ref items);
         _walk.Tick(buttons, items, textClosed);
         ObserveShop(previousShopStage);
+        if (!signWasOpen && _walk.SignTextLine is ushort signLine)
+            GD.Print($"LOGICAL_ROOM_SIGN_OPEN {_game} {room} line={signLine:x4} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
+        else if (!signAwaitedInput && _walk.SignText?.AwaitsInput == true)
+            GD.Print($"LOGICAL_ROOM_SIGN_WAITING {_game} {room}");
+        else if (signWasOpen && _walk.SignText is null)
+            GD.Print($"LOGICAL_ROOM_SIGN_CLOSED {_game} {room}");
         ObserveSeedTree(previousSeedStock, hangingSeeds);
         ObserveOctorokStones();
         ObserveWoodenShield();
@@ -1060,7 +1071,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_walk.Chest is { DisplayPosition: { } held } chest &&
             _treasureArt.GetValueOrDefault(chest.Placement.Graphics) is { } art)
             DrawClipped(art, new Vector2(held.X >> 8, held.Y >> 8) - camera - art.GetSize() / 2);
-        if ((_walk.DungeonTitleBox ?? _walk.KeyDoorHint ?? _walk.SwitchText ?? _activeEncounterText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
+        if ((_walk.DungeonTitleBox ?? _walk.SignText ?? _walk.KeyDoorHint ?? _walk.SwitchText ?? _activeEncounterText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
         {
             if (!_itemTextImages.TryGetValue((text, index), out var texture))
             {
@@ -1075,7 +1086,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             else
             {
                 var fieldY = (_walk.Position.Y >> 8) - _camera.Y;
-                var top = unchecked((byte)(fieldY - 16)) < 0x48 ? 80 : 8;
+                var top = unchecked((byte)(fieldY - (text == _walk.SignText ? 0 : 16))) < 0x48 ? 80 : 8;
                 DrawClipped(texture, new Vector2(text.Left + GridOffset(_camera.X), top + GridOffset(_camera.Y)));
             }
         }
@@ -1084,7 +1095,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
         var activeDarknut = _walk.Enemies?.Darknuts.FirstOrDefault(enemy => !enemy.Removed);
         var activeSwordMoblin = _walk.Enemies?.SwordMoblins.FirstOrDefault(enemy => enemy.Visible);
-        var label = ShopControls() ?? SeedTreeControls() ?? (_walk.DungeonTitleBox is not null || _walk.KeyDoorHint is not null || _walk.SwitchText is not null || _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
+        var label = ShopControls() ?? SeedTreeControls() ?? (_walk.DungeonTitleBox is not null || _walk.SignText is not null || _walk.KeyDoorHint is not null || _walk.SwitchText is not null || _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
             : _walk.Npcs.Count > 0 ? "Arrow keys / D-pad • Z: talk"
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}"

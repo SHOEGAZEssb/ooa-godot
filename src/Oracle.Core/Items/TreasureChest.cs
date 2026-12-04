@@ -22,26 +22,12 @@ public readonly record struct ChestPlacement(byte Tile, byte Treasure, byte Subt
 /// <summary>Imported chest information and the tile visible before any room scripts run.</summary>
 public readonly record struct RoomChestAdmission(ChestPlacement Placement, byte BaseMetatile, byte Dungeon);
 
-/// <summary>Original room-tile probe used by Link's adjacent interactions.</summary>
-public static class AdjacentTile
-{
-    internal static byte InFront(WalkingPosition position, byte facing)
-    {
-        var (dx, dy) = facing switch
-        {
-            0 => (0, -4), 1 => (7, 0), 2 => (0, 8), 3 => (-8, 0),
-            _ => throw new ArgumentOutOfRangeException(nameof(facing))
-        };
-        return (byte)((((position.Y >> 8) + dy) & 0xf0) | ((((position.X >> 8) + dx) >> 4) & 15));
-    }
-}
-
 /// <summary>Original interaction and tile publication, independent of how a chest rewards Link.</summary>
 public static class ChestContact
 {
     public static bool TryOpen(RoomTileState tiles, byte tile, WalkingPosition position, byte facing, byte walls, bool aPressed, byte baseTile = 0)
     {
-        if (!aPressed || facing != 0 || (walls & 0xc0) != 0xc0 || AdjacentTile.InFront(position, facing) != tile ||
+        if (!aPressed || facing != 0 || !AdjacentTile.FacesWall(facing, walls) || AdjacentTile.InFront(position, facing) != tile ||
             tiles.MetatileOr(tile, baseTile) != TreasureChest.ClosedMetatile)
             return false;
         OpenTile(tiles, tile);

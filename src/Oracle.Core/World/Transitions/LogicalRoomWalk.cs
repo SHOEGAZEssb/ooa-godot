@@ -397,7 +397,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         _previousButtons = held;
         ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
             SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || ShopBlocksControl || ActiveMinecart is not null || LavaPhase != LavaFallPhase.None ||
-            NpcText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
+            NpcText is not null || SignText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         var frame = _frame++;
         _tiles.TickDebris();
@@ -438,6 +438,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             PoseAngle = 0xff;
             return;
         }
+        if (TickSignText(pressed, frame))
+            return;
         if (NpcText is { } dialogue)
         {
             PoseAngle = 0xff;
@@ -574,6 +576,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             ControlsLocked = true;
             return;
         }
+        if (aPressed && Vitality.Health > 0 && Vitality.Knockback == 0 && _featherJump is null &&
+            (Restrictions & LinkRestrictions.Movement) == 0 && TryReadSign())
+            return;
         var braceletBlocksWalk = _transition is null && Pit?.ControlsLocked != true && !BeginBraceletAction(buttons, items);
         var swordAvailable = ShovelFrame is null && !BombOwnsAction && !ControlsLocked && Vitality.Health > 0 && _bracelet?.OwnsAction != true &&
             (Restrictions & LinkRestrictions.Sword) == 0;

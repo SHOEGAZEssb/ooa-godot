@@ -1418,3 +1418,25 @@ With the fixture, walk north to the tree, then press X to swing. Link starts
 with three Ember Seeds and
 both the sword and satchel. The three seeds in the tree are not fixture
 objects: their positions come from the original rooms.
+
+### Ordinary sign reading
+
+The original sign tables are imported for both games. One rule handles
+walking up to a sign and pressing A: read its room text from below, or show
+the original message when approached from the wrong side. Unmapped signs
+use the native fallback. The existing textbox system handles the original
+pages, dismissal, and reading the same sign again. Ship only source; cook
+the 33 Ages and 30 Seasons sign texts, plus their fallbacks, locally.
+
+```sh
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 002a
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 004d
+python3 tools/verify_room_signs.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle --all-text
+python3 tools/verify_room_signs.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle --all-text
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --room-signs
+godot --path src/Oracle.Godot -- --game=ages --logical-room=002a --play-room --spawn-tile=45
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=004d --play-room --spawn-tile=62
+```
+
+Walk north until Link reaches the sign, then press Z. Z or X advances
+the textbox. Both example rooms start on ordinary ground.

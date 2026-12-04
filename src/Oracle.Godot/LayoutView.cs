@@ -1197,6 +1197,18 @@ public partial class LayoutView : Node2D
                         var entries = roomCatalog is null ? null : RoomEntryCatalog.Read(roomCatalog, _game);
                         var roomObjects = objectPack is null ? null : RoomObjectCatalog.Read(objectPack, _game);
                         var mode = _game == Game.Ages ? (byte)0 : (byte)ParseSeason(Option(args, "--season="));
+                        using var signPack = TryOpenPack(gameName, "orsg");
+                        if (signPack is not null)
+                        {
+                            var signText = new Dictionary<ushort, NativeTextbox?>();
+                            play.EnableImportedSigns(SignTextCatalog.Read(signPack, _game), line =>
+                            {
+                                if (signText.TryGetValue(line, out var cached))
+                                    return cached;
+                                using var box = TryOpenPack($"{gameName}-text-{line:x4}", "ordg");
+                                return signText[line] = box is null ? null : NativeTextbox.Read(box, (byte)line);
+                            });
+                        }
                         using var shopPack = TryOpenPack(gameName, "orhs");
                         using var shopArt = TryOpenPack($"{gameName}-ordinary-shop", "orhq");
                         if (fixtureShop)
