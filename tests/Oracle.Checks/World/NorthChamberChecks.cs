@@ -9,8 +9,10 @@ internal static class NorthChamberChecks
         using var entryPack = Open("ages.orad");
         var entries = RoomEntryCatalog.Read(entryPack, Game.Ages);
         var room = entries.PastMakuInterior(6);
+        using var objectPack = Open("ages.orob");
+        var objects = RoomObjectCatalog.Read(objectPack, Game.Ages);
         if (entries.MakuRoadFloor(past: true).Neighbor(9, ScreenEdge.Up) != 6 ||
-            !entries.PositionedEnemiesIn(6).SequenceEqual([new(6, 0, 0x31, 0, 0x68, 0x68), new(6, 0, 0x31, 0, 0x68, 0x98)]))
+            !objects.FixedEnemies(4, 6, 0x31, 0).SequenceEqual([new(6, 0, 0x31, 0, 0x68, 0x68), new(6, 0, 0x31, 0, 0x68, 0x98)]))
             throw new InvalidDataException("Ages north chamber layout or original actor placement changed.");
         using var backgroundBytes = Open("ages-bg-18.orbg");
         var pixels = RoomBackground.Read(backgroundBytes, Game.Ages, room).RenderRgb();

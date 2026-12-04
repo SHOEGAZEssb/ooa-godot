@@ -33,7 +33,7 @@ internal static class StalfosChecks
             var random = new OracleRandom(seed);
             var encounter = Admit(random);
             var actors = encounter.Stalfos?.Actors ?? throw new InvalidDataException("Fixed native enemies did not admit through the shared room actor group.");
-            Require(actors.Select(actor => actor.Placement).SequenceEqual(entries.PositionedEnemiesIn(address.Index)) &&
+            Require(actors.Select(actor => actor.Placement).SequenceEqual(objects.FixedEnemies(address.Group, address.Index, 0x31, 0)) &&
                 encounter.EnemyCount == 2, "Native fixed placement order or count changed.");
             for (var frame = 0; frame < StalfosCapture.Frames; frame++)
             {
@@ -71,7 +71,7 @@ internal static class StalfosChecks
         }
 
         var remembered = Admit(new OracleRandom(0xc27e), defeated: 1 << 1);
-        Require(remembered.EnemyCount == 1 && remembered.Stalfos?.Actors.Single().Placement == entries.PositionedEnemiesIn(6).Last(),
+        Require(remembered.EnemyCount == 1 && remembered.Stalfos?.Actors.Single().Placement == objects.FixedEnemies(address.Group, address.Index, 0x31, 0).Last(),
             "Native fixed slot masking removed the wrong enemy after re-entry.");
         var unknown = new RoomObjectRecord(RoomObjectKind.FixedEnemy, 0x7f, 0, 0x58, 0x78, 0, 0, 0xff, RoomObjectEvent.Any, false);
         var mixed = RoomEnemyActors.Admit(address, records.Append(unknown), motion, room, new OracleRandom(0xc27e),

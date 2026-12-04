@@ -287,16 +287,6 @@ internal static class CompiledEntranceData
             var push = new BlockPushRule((roomObjects[3] & 0xf0) | (roomObjects[4] >> 4), tile.Allowed, tile.Floor, tile.Settled);
             var shutter = new BlockShutterRule(0x0c, push, tile.Metatile, 0xa0, roomObjects[7], doorTiles[1], doorTiles[0]);
             // The object-pointer target supplies flags, enemy ID, then subtype.
-            // $64 is the flags byte (three actors, solidity ignored), not the ID.
-            var enemy = rom.AsSpan(0x48766, 5);
-            if (!enemy.SequenceEqual(new byte[] { 0xf6, 0x64, 0x32, 0, 0xfe }))
-                throw new InvalidDataException("Ages: unexpected Keese placement record.");
-            var randomEnemy = new RandomEnemyRule(0x0a, enemy[1], enemy[2], enemy[3]);
-            var gelEnemy = rom.AsSpan(0x4876b, 5);
-            if (!gelEnemy.SequenceEqual(new byte[] { 0xf6, 0x60, 0x43, 0, 0xfe }))
-                throw new InvalidDataException("Ages: unexpected Gel placement record.");
-            var gels = new RandomEnemyRule(0x0b, gelEnemy[1], gelEnemy[2], gelEnemy[3]);
-            // Dungeon non-solid exceptions: original kind pointer and key/value table.
             if (BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(0xb923, 2)) != 0x7932 || rom[0xb958] != 0)
                 throw new InvalidDataException("Ages: unexpected enemy spawn filter table.");
             var blocked = new byte[19];
@@ -332,19 +322,10 @@ internal static class CompiledEntranceData
                     throw new InvalidDataException("Ages: unexpected directional shutter tile replacements.");
                 enemyShutters[index] = new(room, doorTile, edge, palette[1], palette[0], script[1], script[2]);
             }
-            var positions = rom.AsSpan(0x4874c, 11);
-            if (positions[0] != 0xf7 || positions[^1] != 0xfe)
-                throw new InvalidDataException("Ages: unexpected positioned enemy object.");
-            var positioned = new PositionedEnemyPlacement[2];
-            for (var index = 0; index < positioned.Length; index++)
-            {
-                var spawnRow = positions[(2 + index * 4)..];
-                positioned[index] = new(6, positions[1], spawnRow[0], spawnRow[1], spawnRow[2], spawnRow[3]);
-            }
             // The death part rolls 0..63 against this ROM bitfield, then rolls a set entry on success.
             const int dropBank = 0x3e * 0x4000;
             var probabilities = new Dictionary<byte, ulong>();
-            foreach (var kind in positioned.Select(actor => actor.Enemy).Append(randomEnemy.Enemy).Append(gels.Enemy).Append(spawnEnemy[5]).Distinct())
+            foreach (var kind in new byte[] { 0x31, 0x32, 0x43, spawnEnemy[5] }.Distinct())
             {
                 var descriptor = rom[dropBank + 0x4a46 + kind];
                 if (descriptor == 0xff)
@@ -358,7 +339,7 @@ internal static class CompiledEntranceData
                 [AgesTileset(normal), AgesTileset(unchecked((byte)(normal + 2))),
                  AgesTileset(swapped), AgesTileset(unchecked((byte)(swapped + 2))), AgesTileset(Assigned(0, 0x48)),
                  AgesTileset(roadAssignment), AgesTileset(Assigned(4, 5)), AgesTileset(Assigned(4, 9)),
-                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, [shutter], [randomEnemy, gels], floorBlocks, blocked, enemyShutters, probabilities, chests, keyDoorTiles, positioned, [boneGate], positionWarps, [savedSprout, presentAdvice], [gateSequence], [southExit, northReturn], [rescueEncounter]);
+                 AgesTileset(Assigned(3, 0x48)), AgesTileset(Assigned(4, MakuWalk.PastPathRoom)), AgesTileset(Assigned(1, MakuWalk.TreeRoom))], floors, [shutter], floorBlocks, blocked, enemyShutters, probabilities, chests, keyDoorTiles, [boneGate], positionWarps, [savedSprout, presentAdvice], [gateSequence], [southExit, northReturn], [rescueEncounter]);
         }
 
         // Ordinary admissions come from the bulk catalog; story-only overrides stay separate.

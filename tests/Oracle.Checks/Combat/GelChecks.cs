@@ -10,7 +10,6 @@ internal static class GelChecks
         using var entries = Open("ages.orad");
         var catalog = RoomEntryCatalog.Read(entries, Game.Ages);
         var entry = catalog.PastMakuInterior(0x0b);
-        var rule = catalog.RandomEnemiesIn(entry.Layout.Index).Single();
         using var layouts = Open("ages.orly");
         var layout = LayoutPack.Read(layouts, Game.Ages).Get(entry.Layout);
         using var collisions = Open($"ages-collision-{entry.Variant}.orcl");
@@ -32,6 +31,7 @@ internal static class GelChecks
         var surfaces = EnemySpawnSurfaces.Read(surfacePack, Game.Ages);
         var random = new OracleRandom(0xa2e3);
         var address = new LayoutAddress(4, entry.Layout.Index);
+        var rule = objects.RandomEnemyGroups(address).Single();
         var ground = new LogicalRoomGround(address, entry.Tileset, room, RoomTerrain.Read(terrainPack, Game.Ages, entry));
         var walking = GroundWalking.Read(walkingPack, Game.Ages);
         var edges = OverworldEdges.Read(edgePack, Game.Ages);

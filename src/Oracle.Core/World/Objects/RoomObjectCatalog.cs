@@ -66,6 +66,12 @@ public sealed class RoomObjectCatalog
         return pickup;
     }
 
+    /// <summary>Return native random spawn groups in resolved room-object order.</summary>
+    public IEnumerable<RandomEnemyRule> RandomEnemyGroups(LayoutAddress address, byte mode = 0, bool afterEvent = false)
+        => Select(address.Group, address.Index, mode, afterEvent)
+            .Where(record => record.Kind == RoomObjectKind.RandomEnemy)
+            .Select(record => new RandomEnemyRule(address.Index, record.Flags, record.Id, record.Subtype));
+
     /// <summary>Return ordinary fixed placements of a given native enemy type.</summary>
     public IEnumerable<PositionedEnemyPlacement> FixedEnemies(byte group, byte room, byte enemy, byte subtype,
         byte mode = 0, bool afterEvent = false)

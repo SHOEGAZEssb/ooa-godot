@@ -8,7 +8,8 @@ internal static class KeeseChecks
         using var catalogBytes = Open("ages.orad");
         var catalog = RoomEntryCatalog.Read(catalogBytes, Game.Ages);
         var entry = catalog.PastMakuInterior(0x0a);
-        var rule = catalog.RandomEnemiesIn(entry.Layout.Index).Single();
+        using var nativeObjects = Open("ages.orob");
+        var rule = RoomObjectCatalog.Read(nativeObjects, Game.Ages).RandomEnemyGroups(new(4, entry.Layout.Index)).Single();
         Require(rule is { Count: 3, Enemy: 0x32, Subtype: 0, CanSpawnOnSolids: true },
             "The original random object slot did not import three common Keese.");
         using var collisions = Open($"ages-collision-{entry.Variant}.orcl");
@@ -147,7 +148,8 @@ internal static class KeeseChecks
         using var entryPack = Open("ages.orad");
         var catalog = RoomEntryCatalog.Read(entryPack, Game.Ages);
         var room = catalog.PastMakuInterior(0x0a);
-        var rule = catalog.RandomEnemiesIn(room.Layout.Index).Single();
+        using var nativeObjects = Open("ages.orob");
+        var rule = RoomObjectCatalog.Read(nativeObjects, Game.Ages).RandomEnemyGroups(new(4, room.Layout.Index)).Single();
         using var collisionPack = Open($"ages-collision-{room.Variant}.orcl");
         using var motionPack = Open("ages.orfl");
         using var keesePack = Open("ages-keese.orke");

@@ -796,6 +796,10 @@ use the same two-update descent and the same side-view visit for movement,
 native textbox blocking, and upward departure. Reentering a chamber resets the movement state without
 clearing its collected item or wallet.
 
+The connected route no longer keeps separate enemy placement rows in
+the entrance pack. It resolves ordered OROB groups for Keese and Gels
+and fixed Stalfos from the same object catalog as the generic loader.
+
 ### Fixed ground treasure
 
 The Piece of Heart in `$0406` and the side-view 30 Rupee reward share
