@@ -19,13 +19,13 @@ public sealed class FeatherMotion
     {
         Span<byte> data = stackalloc byte[9];
         source.ReadExactly(data);
-        if (!data[..5].SequenceEqual("ORJM\x01"u8) || data[5] != (byte)game ||
+        if (!data[..5].SequenceEqual("ORJM\x02"u8) || data[5] != (byte)game ||
             data[8] == 0)
             throw new InvalidDataException("Invalid Roc's Feather movement data.");
         var speed = BinaryPrimitives.ReadInt16LittleEndian(data[6..]);
         if (speed >= 0)
             throw new InvalidDataException("A feather jump must go up.");
-        var velocities = new byte[8 * RowSize];
+        var velocities = new byte[12 * RowSize];
         source.ReadExactly(velocities);
         if (source.ReadByte() != -1)
             throw new InvalidDataException("Unexpected bytes after the Roc's Feather data.");

@@ -20,11 +20,11 @@ internal static class CompiledFeatherMotion
         if (impulse < 0 || gravity < 0)
             throw new InvalidDataException($"{game}: could not locate the native Level 1 jump rules.");
         using var pack = new MemoryStream();
-        pack.Write("ORJM\x01"u8);
+        pack.Write("ORJM\x02"u8);
         pack.WriteByte((byte)game);
         pack.Write(feather.Slice(impulse + 1, 2));
         pack.WriteByte(airborne[gravity + 1]);
-        for (byte speed = 5; speed <= 40; speed += 5)
+        for (byte speed = 5; speed <= 60; speed += 5)
             CompiledWalkingData.WriteOffsets(pack, rom, speed);
         return pack.ToArray();
     }

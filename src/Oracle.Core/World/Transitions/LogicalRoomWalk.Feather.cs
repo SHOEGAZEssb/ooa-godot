@@ -22,7 +22,7 @@ public sealed partial class LogicalRoomWalk
             !_rangedStance.OwnsMovement && _bracelet?.OwnsAction != true &&
             (Restrictions & LinkRestrictions.Movement) == 0 &&
             Room.Terrain.At(RoomTerrain.TileUnder(Position)) is LinkTerrain.Normal or LinkTerrain.Stairs)
-            _featherJump = new(motion, direction);
+            _featherJump = new(motion, direction, PegasusTime > 0 && _pegasus is { } boost ? boost.RunningSpeedSteps : 8);
 
         if (_featherJump is not { } jump)
             return false;

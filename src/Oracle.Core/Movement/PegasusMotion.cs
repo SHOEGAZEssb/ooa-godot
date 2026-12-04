@@ -9,6 +9,9 @@ public sealed class PegasusMotion
     private readonly byte[] _velocities;
     internal ushort Duration { get; }
 
+    // One cardinal eastward step records the exact 8.8 native running speed.
+    internal int RunningSpeedSteps => BinaryPrimitives.ReadInt16LittleEndian(_velocities.AsSpan(2 * RowSize + 8 * 4 + 2, 2)) >> 5;
+
     private PegasusMotion(ushort duration, byte[] velocities) => (Duration, _velocities) = (duration, velocities);
 
     public static PegasusMotion Read(Stream source, Game game)

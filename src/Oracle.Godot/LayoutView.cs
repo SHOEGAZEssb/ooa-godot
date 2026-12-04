@@ -856,6 +856,9 @@ public partial class LayoutView : Node2D
             }
             if (fixtureEmber && !walkLogical)
                 throw new ArgumentException("Use --fixture-ember with --play-room.");
+            var fixtureRunningJump = args.Contains("--fixture-running-jump");
+            if (fixtureRunningJump && !walkLogical)
+                throw new ArgumentException("Use --fixture-running-jump with --play-room.");
             var fixturePegasus = args.Contains("--fixture-pegasus");
             if (fixturePegasus && !walkLogical)
                 throw new ArgumentException("Use --fixture-pegasus with --play-room.");
@@ -885,7 +888,7 @@ public partial class LayoutView : Node2D
                 throw new ArgumentException("Use --fixture-encounter with --room-actors.");
             var replaySideSword = args.Contains("--replay-room-side-sword");
             var fixtureSword = replaySideSword || checkEncounterContinuous || args.Contains("--fixture-sword");
-            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb, fixtureFeather, fixturePegasus }.Count(enabled => enabled) > 1)
+            if (new[] { fixtureBracelet, fixtureSword, fixtureEmber, fixtureRangedEmber, fixtureShovel, fixtureBomb, fixtureFeather, fixturePegasus, fixtureRunningJump }.Count(enabled => enabled) > 1)
                 throw new ArgumentException("Choose only one equipment fixture.");
             var fixtureKey = args.Contains("--fixture-key");
             var fixtureBossKey = args.Contains("--fixture-boss-key");
@@ -1072,24 +1075,24 @@ public partial class LayoutView : Node2D
                         }
                         using var featherMotion = TryOpenPack(gameName, "orjm");
                         using var featherArtwork = TryOpenPack($"{gameName}-roc-feather-east", "orjf");
-                        if (fixtureFeather && (featherMotion is null || featherArtwork is null))
+                        if ((fixtureFeather || fixtureRunningJump) && (featherMotion is null || featherArtwork is null))
                             throw new InvalidDataException("Generate native Roc's Feather movement and artwork to use this fixture.");
                         if (featherMotion is not null)
                         {
                             play.EnableImportedFeather(FeatherMotion.Read(featherMotion, _game),
                                 featherArtwork is null ? null : FeatherArtwork.Read(featherArtwork, _game));
-                            if (fixtureFeather)
+                            if (fixtureFeather || fixtureRunningJump)
                                 play.EquipFixtureFeather();
                         }
                         using var pegasusMotion = TryOpenPack(gameName, "orpg");
                         using var pegasusArtwork = TryOpenPack($"{gameName}-pegasus-start", "orpx");
-                        if (fixturePegasus && (pegasusMotion is null || pegasusArtwork is null))
+                        if ((fixturePegasus || fixtureRunningJump) && (pegasusMotion is null || pegasusArtwork is null))
                             throw new InvalidDataException("Generate native Pegasus Seed motion and artwork to use this fixture.");
                         if (pegasusMotion is not null)
                         {
                             play.EnableImportedPegasus(PegasusMotion.Read(pegasusMotion, _game),
                                 pegasusArtwork is null ? null : PegasusStartArtwork.Read(pegasusArtwork, _game));
-                            if (fixturePegasus)
+                            if (fixturePegasus || fixtureRunningJump)
                                 play.EquipFixturePegasus();
                         }
                         if (sharedStairFixture)

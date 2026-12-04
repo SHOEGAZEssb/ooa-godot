@@ -412,7 +412,7 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0010 --play-room 
 
 Press X and move. The fixture supplies the Satchel, three Pegasus Seeds,
 and the native activation cloud. This check covers ordinary dry ground,
-not ring effects, boosted jumps or the later footstep dust.
+not ring effects or the later footstep dust.
 
 ### Test Level 1 Roc's Feather jumps
 
@@ -432,6 +432,22 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0402 --play-room 
 Hold right and press X to clear the pit. This proof includes the native
 east-facing jump sprite. The Roc's Cape, side-view jumping and special
 airborne interactions are separate.
+
+### Test Pegasus-assisted Roc's Feather jumps
+
+The same jump controller uses boosted walking speed at takeoff when Pegasus
+is active. Ages and Seasons each have a native 62-update replay over a
+two-tile gap, plus an unboosted attempt that falls short.
+
+```sh
+python3 tools/verify_pegasus_jump.py ages /path/to/ages.gbc
+python3 tools/verify_pegasus_jump.py seasons /path/to/seasons.gbc
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --running-jump
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0412 --play-room --spawn-tile=95 --fixture-running-jump
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=042b --play-room --spawn-tile=63 --fixture-running-jump
+```
+
+Press Z to start the boost, then hold Right and press X to jump.
 
 ### Test ordinary flipper swimming
 

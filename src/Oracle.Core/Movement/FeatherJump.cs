@@ -1,12 +1,11 @@
 namespace Oracle.Core;
 
 /// <summary>One ordinary Level 1 top-down jump, with locked ascent and steerable descent.</summary>
-internal sealed class FeatherJump(FeatherMotion motion, byte input)
+internal sealed class FeatherJump(FeatherMotion motion, byte input, int maximumSpeed)
 {
     private const byte Stopped = 0xff;
-    private const int MaximumSpeed = 8;
     private byte _angle = input < 32 ? input : Stopped;
-    private int _speed = input < 32 ? MaximumSpeed : 0;
+    private int _speed = input < 32 ? maximumSpeed : 0;
     private short _vertical = motion.Impulse;
 
     internal short Z { get; private set; }
@@ -28,7 +27,7 @@ internal sealed class FeatherJump(FeatherMotion motion, byte input)
         else
         {
             var (turn, speedDelta) = NativeSteering.Adjust(ref _angle, requested);
-            _speed = Math.Clamp(_speed + speedDelta, 0, MaximumSpeed);
+            _speed = Math.Clamp(_speed + speedDelta, 0, maximumSpeed);
             _angle = _speed == 0 ? Stopped : (byte)((_angle + turn) & 31);
         }
         return true;

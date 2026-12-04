@@ -1034,6 +1034,9 @@ public partial class LogicalRoomWalkPreview : Node2D
             : BraceletEquipped ? "Z: grab or throw • Pull back to lift"
             : _walk.Inventory.Level(InventoryItem.Shovel) > 0 ? "X: dig with the Shovel"
             : _walk.Inventory.Level(InventoryItem.Bomb) > 0 ? $"X: pick up or drop • {_walk.BombStock} bombs left"
+            : _walk.Inventory.B == InventoryItem.Feather && _walk.Inventory.A == InventoryItem.SeedSatchel &&
+                _walk.SelectedSatchelSeed == SatchelSeed.Pegasus
+                ? (_walk.PegasusTime > 0 ? "Pegasus boost active • X: Roc's Feather" : "Z: Pegasus Seed • X: Roc's Feather")
             : _walk.Inventory.Level(InventoryItem.Feather) > 0 ? "Arrow keys / D-pad • X: Roc's Feather"
             : _walk.HasFlippers ? "Arrow keys / D-pad • Flippers equipped"
             : _swordShortcutOnA ? $"Arrow keys / D-pad • Z: sword • health {_walk.Vitality.Health}/12"
