@@ -10,8 +10,8 @@ public sealed class GroundWalking
     private const int DirectionTable = HeaderSize + Angles * 6;
     private const int CollisionTable = DirectionTable + 16;
     private const int PitOffsets = CollisionTable + 16;
-    private const int StairOffsets = PitOffsets + Angles * 4;
-    private const int KnockbackOffsets = StairOffsets + Angles * 4;
+    private const int HalfSpeedOffsets = PitOffsets + Angles * 4;
+    private const int KnockbackOffsets = HalfSpeedOffsets + Angles * 4;
     private readonly byte[] _tables;
     private readonly Game _game;
 
@@ -68,12 +68,15 @@ public sealed class GroundWalking
         => StepAtSpeed(position, angle, walls, terrain switch
         {
             LinkTerrain.Pit => PitOffsets,
-            LinkTerrain.Stairs => StairOffsets,
+            LinkTerrain.Stairs => HalfSpeedOffsets,
             _ => HeaderSize + 2 * Angles,
         });
 
     internal WalkingFrame StepKnockback(WalkingPosition position, byte angle, byte walls)
         => StepAtSpeed(position, angle, walls, KnockbackOffsets);
+
+    internal WalkingFrame StepAtHalfSpeed(WalkingPosition position, byte angle, byte walls)
+        => StepAtSpeed(position, angle, walls, HalfSpeedOffsets);
 
     public BoundaryFrame MoveInRoom(byte room, bool large, bool outdoors, ReadOnlySpan<byte> collision,
         WalkingPosition position, byte angle, out byte walls, RoomTerrain? terrain = null, bool allowWater = false, ReadOnlySpan<byte> velocity = default, bool allowLava = false)

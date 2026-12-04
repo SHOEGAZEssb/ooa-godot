@@ -23,6 +23,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private Texture2D[] _pitPoses = [];
     private bool _moved;
     private bool _iceWasCoasting;
+    private bool _beltWasCarrying;
     private bool _pauseOnFirstArrow;
     private bool _pauseOnTektiteLeap;
     private Texture2D[] _tektitePoses = [];
@@ -806,6 +807,10 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (coasting && !_iceWasCoasting)
             GD.Print($"LOGICAL_ROOM_ICE_COAST {_game} {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
         _iceWasCoasting = coasting;
+        var beltCarrying = buttons == DPad.None && _walk.ConveyorMoved;
+        if (beltCarrying && !_beltWasCarrying)
+            GD.Print($"LOGICAL_ROOM_CONVEYOR_CARRY {_game} {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
+        _beltWasCarrying = beltCarrying;
 
         if (!_walk.InSideView && _walk.Pit?.Phase == PitPhase.Recovering)
             _pose.Reset(_walk.Facing);
@@ -1113,6 +1118,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var activeSwordMoblin = _walk.Enemies?.SwordMoblins.FirstOrDefault(enemy => enemy.Visible);
         var label = ShopControls() ?? SeedTreeControls() ?? (_walk.DungeonTitleBox is not null || _walk.OwlText is not null || _walk.SignText is not null || _walk.KeyDoorHint is not null || _walk.SwitchText is not null || _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
             : _iceWasCoasting ? "Ice • Sliding after release"
+            : _beltWasCarrying ? "Conveyor • Moving without input"
             : _walk.Npcs.Count > 0 ? "Arrow keys / D-pad • Z: talk"
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}"

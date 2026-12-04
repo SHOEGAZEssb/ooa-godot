@@ -7,6 +7,15 @@ internal readonly struct RoomGroundMotion(GroundWalking walking, byte room, bool
     internal readonly record struct Sample(LinkTerrain Surface, byte Walls);
     internal readonly record struct Step(WalkingPosition Position, byte Walls, ScreenEdge? Request);
 
+    internal (WalkingPosition Position, LinkTerrain Surface) ApplyConveyor(WalkingPosition position, byte previousWalls)
+    {
+        var surface = terrain?.At(RoomTerrain.TileUnder(position)) ?? LinkTerrain.Normal;
+        if (surface is not (>= LinkTerrain.ConveyorUp and <= LinkTerrain.ConveyorLeft))
+            return (position, LinkTerrain.Normal);
+        var angle = (byte)(((byte)surface - (byte)LinkTerrain.ConveyorUp) << 3);
+        return (walking.StepAtHalfSpeed(position, angle, previousWalls).Position, surface);
+    }
+
     // Probe after the native pit pull, not at the original position.
     internal Sample SampleFloor(ref WalkingPosition position, OrdinaryPit pit)
     {

@@ -130,6 +130,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     public byte DefeatedSlots => _enemyMemory.DefeatedSlots(Room.Address.Index);
     public RoomEnemyActors? Enemies { get; private set; }
     public LinkRestrictions Restrictions => (Enemies?.Restrictions ?? LinkRestrictions.None) | EncounterRestrictions;
+    public byte ConveyorSurface { get; private set; }
+    public bool ConveyorMoved { get; private set; }
     public MovingFloorBlock? MovingBlock => _floorBlocks?.Moving;
     public bool HasFloorTrigger => _floorTrigger is not null;
     public FloorBlockTriggerTarget? FloorTriggerTarget => _floorTrigger?.Target;
@@ -400,6 +402,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || ShopBlocksControl || ActiveMinecart is not null || LavaPhase != LavaFallPhase.None ||
             NpcText is not null || SignText is not null || OwlText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
+        ConveyorSurface = 0;
+        ConveyorMoved = false;
         var frame = _frame++;
         _tiles.TickDebris();
         var aHeld = (items & ItemButtons.A) != 0;
@@ -649,6 +653,14 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         }
 
         RoomGroundMotion.Sample? surface = null;
+        if (!featherAirborne && !Room.SideView && Swimming == FlipperStage.Dry)
+        {
+            // the ROM applies the belt before refreshing wall probes for ordinary input
+            var belt = GroundMotion.ApplyConveyor(Position, AdjacentWalls);
+            ConveyorSurface = (byte)belt.Surface;
+            ConveyorMoved = Position != belt.Position;
+            Position = belt.Position;
+        }
         if (!featherAirborne && Pit is { } pit)
         {
             var position = Position;

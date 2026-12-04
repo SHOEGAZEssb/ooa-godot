@@ -1565,3 +1565,25 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0578 --play-room 
 With the normal ROM import complete, start on the dry tile, walk right
 for about a third of a second, then release the D-pad. No equipment,
 terrain change, or staged slide is required.
+
+### Ordinary top-down conveyor belts
+
+A conveyor reads the room's native terrain type and applies its
+half-speed push before the normal walking update. It can carry Link
+with no D-pad input, and pushing against it combines both movements.
+The paired checks match 138 original updates, including a change of
+belt direction in Seasons. Water currents and the Quicksand Ring
+are not covered by this test.
+
+```sh
+python3 tools/verify_conveyor_motion.py ages /path/to/ages.gbc
+python3 tools/verify_conveyor_motion.py seasons /path/to/seasons.gbc
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0456
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 0450
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --conveyors
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0456 --play-room --spawn-tile=75
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0450 --play-room --spawn-tile=46
+```
+
+Walk down to the belt in Ages or up to the belt in Seasons, then
+release the D-pad. No equipment or staged movement is needed.
