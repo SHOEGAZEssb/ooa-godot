@@ -5,12 +5,16 @@ public sealed partial class LogicalRoomWalk
     private readonly SurfaceSwim _surfaceSwim = new();
     private const byte ZoraRing = 0x3c;
     private FlipperMotion? _flippers;
-    private bool _swimButtonWasHeld;
+    private const byte SwimmersRing = 0x15;
+    private ItemButtons _swimItemsWasHeld;
     private const int SplashUpdates = 13;
     private readonly List<(WalkingPosition Origin, int Frame)> _swimSplashes = [];
     public bool HasFlippers { get; private set; }
     public FlipperStage Swimming => _surfaceSwim.Stage;
     public int SwimmingVisualFrame { get; private set; }
+    public int FlipperSpeed => _surfaceSwim.Speed;
+    public int FlipperStrokePhase => _surfaceSwim.StrokePhase;
+    public bool BeganFlipperStroke => _surfaceSwim.BeganStroke && Swimming == FlipperStage.Swimming;
     public bool Submerged => _surfaceSwim.Submerged;
     public int DiveVisualFrame => _surfaceSwim.DiveAge;
     public int SurfacingVisualFrame => _surfaceSwim.SurfacingAge;
@@ -34,13 +38,15 @@ public sealed partial class LogicalRoomWalk
     /// <summary>Grant the passive flippers without changing either equipment slot.</summary>
     public void GrantFlippers() => HasFlippers = true;
 
-    private RoomGroundMotion.Step? MoveWithFlippers(WalkingPosition before, DPad buttons, byte angle, bool divePressed)
+    private RoomGroundMotion.Step? MoveWithFlippers(WalkingPosition before, DPad buttons, byte angle, ItemButtons swimPressed)
     {
         if (!HasFlippers || _flippers is not { } data || Room.SideView)
             return null;
         var active = Room.Terrain.At(RoomTerrain.TileUnder(before)) == LinkTerrain.Water;
         var old = Swimming;
-        if (_surfaceSwim.Tick(active, angle, divePressed, RingBox.Active == ZoraRing) is not { } swim)
+        if (_surfaceSwim.Tick(active, angle, (swimPressed & ItemButtons.B) != 0, RingBox.Active == ZoraRing,
+                data.SupportsStrokes && (swimPressed & ItemButtons.A) != 0,
+                data.SupportsStrokes && RingBox.Active == SwimmersRing, (byte)Facing) is not { } swim)
         {
             SwimmingVisualFrame = 0;
             Vitality.SuppressContact(false);

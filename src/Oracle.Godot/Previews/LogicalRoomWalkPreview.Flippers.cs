@@ -20,11 +20,11 @@ public partial class LogicalRoomWalkPreview
             .Select(frame => Texture(artwork.Pose(frame), FlipperArtwork.Size)).ToArray();
     }
 
-    internal void EquipFixtureFlippers(bool zoraRing = false)
+    internal void EquipFixtureFlippers(byte? ring = null)
     {
         _walk.GrantFlippers();
-        if (zoraRing)
-            _walk.SeedFixtureRing(0x3c, worn: true);
+        if (ring is byte carried)
+            _walk.SeedFixtureRing(carried, worn: true);
     }
 
     internal void EnableImportedDiving(FlipperDiveArtwork artwork)

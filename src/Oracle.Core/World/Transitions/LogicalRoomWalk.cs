@@ -411,9 +411,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     {
         RewardCues = [];
         RaisedShield = null;
-        var swimButton = (items & ItemButtons.B) != 0;
-        var divePressed = swimButton && !_swimButtonWasHeld;
-        _swimButtonWasHeld = swimButton;
+        var swimPressed = items & ~_swimItemsWasHeld;
+        _swimItemsWasHeld = items;
         AdvanceSwimSplashes();
         if (HasFlippers && !InSideView && Room.Terrain.At(RoomTerrain.TileUnder(Position)) == LinkTerrain.Water)
             items = ItemButtons.None;
@@ -771,7 +770,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             !braceletBlocksWalk && Swimming == FlipperStage.Dry;
         if (!featherAirborne && mayMove && Vitality.Health > 0 && (directSword is null || !Sword.Active) && Pit?.CanSteer != false &&
             (surface is null || OnIce || Swimming != FlipperStage.Dry || (PoseAngle & 0x80) == 0))
-            MoveOnGround(surface, Sword.Active ? DPad.None : buttons, currentGround, items, divePressed);
+            MoveOnGround(surface, Sword.Active ? DPad.None : buttons, currentGround, items, swimPressed);
         else
         {
             if (!OnIce)
@@ -1163,7 +1162,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             OpenKeyDoorHint(text);
     }
 
-    private void MoveOnGround(RoomGroundMotion.Sample? surface, DPad buttons, LinkTerrain currentGround, ItemButtons items, bool divePressed)
+    private void MoveOnGround(RoomGroundMotion.Sample? surface, DPad buttons, LinkTerrain currentGround, ItemButtons items, ItemButtons swimPressed)
     {
         var before = Position;
         var motionAngle = PoseAngle;
@@ -1175,7 +1174,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             motionAngle = ice.Speed > 0 ? ice.Angle : (byte)0xff;
             velocity = ice.Velocity;
         }
-        var move = MoveWithFlippers(before, buttons, PoseAngle, divePressed) ?? GroundMotion.Move(before, surface is { } floor ? floor with { Walls = AdjacentWalls } : null,
+        var move = MoveWithFlippers(before, buttons, PoseAngle, swimPressed) ?? GroundMotion.Move(before, surface is { } floor ? floor with { Walls = AdjacentWalls } : null,
             buttons, motionAngle, Facing, _floorBlocks, allowWater: HasFlippers && _flippers is not null, velocity: velocity, allowLava: _lavaFall is not null,
                 additionalGround: _minecartTracks is { } tracks ? tracks.IsPlatform : null);
         if (!OnIce)

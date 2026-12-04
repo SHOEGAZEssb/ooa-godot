@@ -54,9 +54,9 @@ internal static class CompiledWalkingData
     internal static byte[] ImportFlipperMotion(byte[] rom, Game game)
     {
         using var pack = new MemoryStream();
-        pack.Write("ORFI\x01"u8);
+        pack.Write("ORFI\x02"u8);
         pack.WriteByte((byte)game);
-        for (byte speed = 5; speed <= 20; speed += 5)
+        for (byte speed = 5; speed <= 55; speed += 5)
             WriteOffsets(pack, rom, speed);
         return pack.ToArray();
     }

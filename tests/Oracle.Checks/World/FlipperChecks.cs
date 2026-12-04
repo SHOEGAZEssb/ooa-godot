@@ -3,7 +3,7 @@ using Oracle.Core;
 
 internal static class FlipperChecks
 {
-    internal static void Verify(string directory, bool diving = false)
+    internal static void Verify(string directory, bool diving = false, bool strokes = false)
     {
         Verify(Game.Ages, 0x56, 0x32, "23435f8dae1c80ed67306636f8a4e1f4be94ed579a78eaffc328783fdbc750fc",
             "837c2ff6798d7fad605dd8f9cbba306f02861bf31e2cd0b438e65da012bf3d5a");
@@ -30,12 +30,48 @@ internal static class FlipperChecks
             var warps = WarpCatalog.Read(warpBytes, game);
             using var swimBytes = Open("orfi");
             var swim = FlipperMotion.Read(swimBytes, game);
-            if (diving)
+            if (strokes)
+                Strokes();
+            else if (diving)
                 Dive();
             else
             {
                 Run(false, continuous);
                 Run(true, paused);
+            }
+
+            void Strokes()
+            {
+                using var capture = Open("orzu", "-flipper-strokes");
+                using var native = new BinaryReader(capture);
+                if (!native.ReadBytes(5).AsSpan().SequenceEqual("ORZU\x01"u8) ||
+                    native.ReadByte() != (byte)game || native.ReadByte() != 4)
+                    throw new InvalidDataException("Invalid flipper stroke trace.");
+                for (var index = 0; index < 4; index++)
+                {
+                    var ring = native.ReadByte();
+                    var updates = native.ReadUInt16();
+                    var walk = BuildWalk();
+                    if (ring != 0xff)
+                        walk.SeedFixtureRing(ring, worn: true);
+                    for (var tick = 1; tick <= updates; tick++)
+                    {
+                        var keys = native.ReadByte();
+                        var expected = native.ReadByte();
+                        var phase = native.ReadByte();
+                        var speed = native.ReadByte();
+                        var position = new WalkingPosition(Y: native.ReadUInt16(), X: native.ReadUInt16());
+                        walk.Tick((DPad)(keys & 0xf0), (ItemButtons)(keys & 3));
+                        var actual = (byte)((byte)walk.Swimming | (walk.Submerged ? 0x80 : 0));
+                        if (actual != expected || walk.FlipperStrokePhase != phase ||
+                            walk.Swimming == FlipperStage.Swimming && walk.FlipperSpeed != speed || walk.Position != position)
+                            throw new InvalidDataException($"{game} native stroke scenario {index}, update {tick}: " +
+                                $"state {actual:x2}/{expected:x2}, stroke {walk.FlipperStrokePhase}/{phase}, speed {walk.FlipperSpeed}/{speed}, " +
+                                $"position {walk.Position}/{position}.");
+                    }
+                }
+                if (capture.ReadByte() >= 0)
+                    throw new InvalidDataException("Trailing data after the native stroke trace.");
             }
 
             void Dive()

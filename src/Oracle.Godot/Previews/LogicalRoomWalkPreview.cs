@@ -617,6 +617,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var oldBracelet = _walk.BraceletStage;
         var oldSwimming = _walk.Swimming;
         var wasSubmerged = _walk.Submerged;
+        var oldStroke = _walk.FlipperStrokePhase;
         var oldPegasus = _walk.PegasusTime;
         var jumping = _walk.FeatherFrame is not null;
         var wasDigging = _walk.ShovelDirt is not null;
@@ -676,6 +677,9 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (priorPushText != _walk.PushSceneTextId)
             GD.Print($"LOGICAL_ROOM_PUSH_TEXT {_game} {_walk.Room.Address} text={_walk.PushSceneTextId:x4}");
         ObserveReplayCompletion();
+        if (oldStroke != _walk.FlipperStrokePhase)
+            GD.Print($"LOGICAL_ROOM_SWIM_STROKE {_game} {_walk.Room.Address} phase={_walk.FlipperStrokePhase} " +
+                $"frame={_walk.Frame} speed={_walk.FlipperSpeed} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
         if (wasSubmerged != _walk.Submerged)
             GD.Print($"LOGICAL_ROOM_DIVE {_game} {_walk.Room.Address} submerged={_walk.Submerged} " +
                 $"frame={_walk.Frame} x={_walk.Position.X:x4} y={_walk.Position.Y:x4} contact={_walk.Vitality.CanBeHit}");
@@ -1257,8 +1261,8 @@ public partial class LogicalRoomWalkPreview : Node2D
                 _walk.SelectedSatchelSeed == SatchelSeed.Pegasus
                 ? (_walk.PegasusTime > 0 ? "Pegasus boost active • X: Roc's Feather" : "Z: Pegasus Seed • X: Roc's Feather")
             : _walk.Inventory.Level(InventoryItem.Feather) > 0 ? "Arrow keys / D-pad • X: Roc's Feather"
-            : _walk.Submerged ? "Arrow keys / D-pad • X: surface"
-            : _walk.Swimming == FlipperStage.Swimming ? "Arrow keys / D-pad • X: dive"
+            : _walk.Submerged ? "Z: stroke • X: surface"
+            : _walk.Swimming == FlipperStage.Swimming ? "Z: stroke • X: dive"
             : _walk.HasFlippers ? "Arrow keys / D-pad • Flippers equipped"
             : _swordShortcutOnA ? $"Arrow keys / D-pad • Z: sword • health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
