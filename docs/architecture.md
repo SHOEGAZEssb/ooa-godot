@@ -598,8 +598,9 @@ terrain changes. The same cut spawns the native grass interaction one
 update before its first visible frame. Eight poses run for four updates
 each; the last pose is held for the terminal update and disappears on
 update 41. The `ORDB` capture contains original grass OBJ pixels for Ages
-and each Seasons season. Drops, cut audio, indoors, and other tools
-remain separate.
+and each Seasons season. Cut audio, indoors, and other tools remain
+separate. Plain cuts do not roll random drops; an imported fixed drop
+producer can still respond to the changed tile.
 
 ## Darknut in southern Temple Remains
 
@@ -618,9 +619,14 @@ item part after that tile changes and the item is available. If no part
 slot is free it retries; only a successful allocation marks the original
 placement for room re-entry. Four native traces cover Seasons `$0024`
 and `$05b3`, including availability, a full part pool, and the original
-counts and RNG. The core accepts inventory and allocation callbacks;
-the Godot room uses admission and initialization but does not yet
-connect tile-breaking, item-part motion or pickup for this producer.
+counts and RNG. The core accepts inventory and allocation callbacks.
+The supported heart producer now allocates a shared item part on dry
+outdoor ground. Seasons `$001d` cuts its tile on update seven and the
+original producer allocates its heart on update eight. The drop uses
+native bounce, pickup height, half-rate flicker and expiry in both ROMs.
+The preview draws original OBJ pixels and collects four internal health
+units. Other drop kinds, hazards, ring effects and arbitration with
+other native part pools are still separate.
 
 `capture_temple_enemy.py` runs the original room object loader with all
 four season settings and verifies slot re-admission. It initializes the

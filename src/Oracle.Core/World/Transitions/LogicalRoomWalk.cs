@@ -49,6 +49,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private byte _previousButtons;
     private LinkSwordArtwork? _swordArtwork;
     private Func<LogicalRoomGround, SwordTerrainCuts?>? _terrainCuts;
+    private readonly RoomGroundDrops _groundDrops = new();
+    private bool _allowGroundHearts;
     private RoomTileState _tiles = new(initial.Collision);
     private Func<LogicalRoomGround, FloorBlockAdmission?>? _admitFloorBlocks;
     private FloorBlockSet? _floorBlocks;
@@ -114,6 +116,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public ReadOnlySpan<byte> Collisions => _tiles.Collisions;
     public int TileRevision => _tiles.Revision;
     public IReadOnlyList<GrassDebris> TileDebris => _tiles.CutGrass;
+    /// <summary>The supported native item parts still active in the room.</summary>
+    public IEnumerable<GroundItemDrop> GroundDrops => _groundDrops.Active;
     public IReadOnlyDictionary<int, byte> ChangedTiles => _tiles.ChangedTiles;
     public IReadOnlyDictionary<int, byte>? DestinationTileChanges => _transition?.Doors?.Tiles.ChangedTiles;
     public IReadOnlyList<RoomRewardCue> RewardCues { get; private set; } = [];
@@ -317,6 +321,10 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
 
     /// <summary>Resolve ordinary sword terrain rules from the currently admitted outdoor room.</summary>
     public void EnableSwordTerrain(Func<LogicalRoomGround, SwordTerrainCuts?> factory) => _terrainCuts = factory;
+
+    /// <summary>Allow native heart producers to allocate an ordinary item part on dry outdoor ground.</summary>
+    public void EnableGroundHeartDrops() => _allowGroundHearts = true;
+
 
     public void EnableSword(LinkSwordArtwork artwork, int initialFacing = 2)
     {
@@ -563,6 +571,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             Room = entry.Destination;
             _sideVisit = new(walking, Room, entry.Link, _admitSideViewReward?.Invoke(Room), RoomFlags, _wallet);
             _tiles = new(Room.Collision);
+            _groundDrops.Reset();
             _rewards = null;
             FloorSwitches = null;
             _floorBlocks = null;
@@ -618,6 +627,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             LargeScrollFrame = null;
         }
         Room = destination;
+        _groundDrops.Reset();
         BindDoors(staged ?? PrepareDoors(destination, new RoomTileState(destination.Collision), null, Position));
         EnterFloorBlocks();
         FloorSwitches = _admitFloorSwitches?.Invoke(Room, _tiles);
@@ -662,6 +672,14 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         return true;
     }
 
+    private bool TryAllocateGroundDrop(TileProducedDrop source)
+    {
+        // Other native parts and hazard surfaces are not part of this stationary drop slice.
+        var cell = ((source.Position.Y >> 8) & 0xf0) | (source.Position.X >> 12);
+        return (uint)cell < _tiles.Collisions.Length && _tiles.Collisions[cell] == 0 &&
+            Room.Terrain.Types[cell] == 0 && _groundDrops.TryAllocate(source);
+    }
+
     private void TickEnemies(int frame, bool pressed, byte angle)
     {
         if (_floorTrigger is { AfterShutters: false } earlyTrigger)
@@ -678,7 +696,14 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             lateTrigger.Tick(Enemies?.EnemyCount);
         if (Enemies?.Darknuts.Count > 0)
             UpdateWeapon();
-        Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle);
+        if (_allowGroundHearts && Room.Outdoors)
+        {
+            Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle, dropAvailable: _ => true,
+                allocateDrop: TryAllocateGroundDrop);
+            _groundDrops.Tick(frame + 1, Position, Vitality);
+        }
+        else
+            Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle);
         Enemies?.RememberDefeats(_enemyMemory, Room.Address.Index);
         // Original interaction updates run after the enemies and before fresh hit events.
         if (_rewards is { } rewards)

@@ -143,7 +143,11 @@ if (flags.Contains("--chest-catalog"))
     checks.Add(("All 4,096 native chest lookups and 239 treasure descriptors match", () => TreasureChestChecks.VerifyCatalog(args[0])));
 
 if (flags.Contains("--room-objects"))
+{
+    checks.Add(("Stationary heart parts match native bounce, pickup and expiry", GroundItemDropChecks.Verify));
+    checks.Add(("A native terrain cut allocates and collects an imported heart", () => ConnectedGroundDropChecks.Verify(args[0])));
     checks.Add(("All logical room object lists import with native state and pointer filtering", () => RoomObjectChecks.Verify(args[0])));
+}
 
 if (flags.Contains("--fixed-keese"))
     checks.Add(("Four fixed Keese match flight, slot order, and room re-entry", () => KeeseChecks.VerifyFixed(args[0])));

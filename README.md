@@ -290,6 +290,7 @@ python3 tools/capture_link_swing.py /path/to/ages.gbc src/Oracle.Godot/assets/or
 for season in spring summer autumn winter; do
     python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --debris-art --debris-season "$season"
 done
+python3 tools/capture_link_swing.py /path/to/seasons.gbc src/Oracle.Godot/assets/oracle --heart-art
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0063 --play-room --room-actors --fixture-sword --spawn-tile=47
 godot --path src/Oracle.Godot -- --game=seasons --season=autumn --logical-room=001d --play-room --room-actors --fixture-sword --spawn-tile=56
 ```

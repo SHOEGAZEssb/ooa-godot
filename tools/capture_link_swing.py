@@ -20,7 +20,7 @@ PUFF_SIZE = 32
 PUFF_ANCHOR = 16
 
 
-def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, defeat=False, game="seasons", tile_break=False, cut_debris=False, season=0):
+def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, defeat=False, game="seasons", tile_break=False, cut_debris=False, season=0, cut_heart=False):
     labels = {}
     for line in symbols.splitlines():
         fields = line.split()
@@ -154,6 +154,10 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
         if cut_debris and render:
             run(("loadCommonGraphics", 0), ("updateGrassAnimationModifier", 0))
             print(f"Native grass palette modifier: {read('wGrassAnimationModifier'):02x}")
+        if cut_heart:
+            run(("loadCommonGraphics", 0), ("refreshObjectGfx", 0), ("parseObjectData", 0))
+            write("wLinkHealth", 4)
+            write("wc608", 0xff)
         run(("animateLinkStanding", 0))
         parent = labels["w1ParentItem2"][1]
         weapon = labels["w1WeaponItem"][1]
@@ -166,6 +170,11 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
         for tick, buttons in enumerate(inputs):
             if defeat:
                 write("wFrameCounter", tick)
+            if cut_heart:
+                write("wFrameCounter", (tick + 1) & 255)
+                if tick == 34:
+                    memory[1, LINK + 11] = (target & 0xf0) | 8
+                    memory[1, LINK + 13] = ((target & 15) << 4) | 8
             write("wKeysPressed", buttons)
             if duel:
                 run(("updateSpecialObjects", 0), ("updateItems", 0), ("setEnemyTargetToLinkPosition", 0))
@@ -178,7 +187,10 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
                 run(("updateParts", 0), ("loadLinkAndCompanionAnimationFrame", 0), ("updateItemsPost", 0))
                 run(("checkEnemyAndPartCollisionsIfTextInactive", 0))
             else:
-                interactions = (("updateInteractions", 0),) if cut_debris else ()
+                if cut_heart:
+                    interactions = (("updateEnemies", 0), ("updateInteractions", 0), ("updateParts", 0))
+                else:
+                    interactions = (("updateInteractions", 0),) if cut_debris else ()
                 run(("updateSpecialObjects", 0), ("updateItems", 0), *interactions,
                     ("loadLinkAndCompanionAnimationFrame", 0), ("updateItemsPost", 0))
             p = bytes(memory[1, parent:parent + 0x40])
@@ -188,10 +200,32 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
             trace.extend(link[0x0a:0x0e] + bytes((link[8], phase, p[0x20] if active else 0,
                                                 int(bool(read("wLinkImmobilized"))))))
             blade = bytes(memory[1, weapon:weapon + 64])
-            if cut_debris:
+            if cut_heart:
+                parts = []
+                for address in range(0xd0c0, 0xe000, 0x100):
+                    data = bytes(memory[1, address + offset] for offset in range(0x40))
+                    if data[0] and data[1] == 1:
+                        parts.append((address, data))
+                details = " ".join(
+                    f"{address:04x} " + bytes(data[i] for i in
+                        (0, 1, 2, 4, 6, 11, 13, 14, 15, 20, 21, 0x1a, 0x24)).hex()
+                    for address, data in parts)
+                print(f"{tick + 1:02d} {memory[tile_at]:02x} {read('wLinkHealth'):02x} {details}")
+                if render and parts and tick == 7:
+                    (_, heart), = parts
+                    visible = [labels[name][1] for name in ("w1Link.visible", "w1WeaponItem.visible")]
+                    visible += [address + 0x1a for address in range(0xd240, 0xe000, 0x100)
+                                if memory[1, address] and memory[1, address + 1] == 0]
+                    saved = [memory[1, address] for address in visible]
+                    for address in visible:
+                        memory[1, address] = 0
+                    poses.append(picture(heart[13], heart[11], size=16, anchor=8))
+                    for address, value in zip(visible, saved):
+                        memory[1, address] = value
+            elif cut_debris:
                 effects = []
                 for address in range(0xd240, 0xe000, 0x100):
-                    data = bytes(memory[1, address:address + 0x40])
+                    data = bytes(memory[1, address + offset] for offset in range(0x40))
                     if data[0] and data[1] == 0:
                         effects.append((address, data))
                 details = " ".join(
@@ -244,7 +278,7 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
                       f"{link[0x2c]:02x}{link[0x2d]:02x}", "BODY", slot[0x0a:0x0e].hex(),
                       f"{slot[0x25]:02x}{slot[0x29]:02x}{slot[0x2a]:02x}{slot[0x2b]:02x}{slot[0x2c]:02x}{slot[0x2d]:02x}",
                       "WEAPON", blade[0x0a:0x0e].hex(), f"{blade[0x24]:02x}{blade[0x26]:02x}{blade[0x27]:02x}{blade[0x28]:02x}{blade[0x2a]:02x}{blade[0x2c]:02x}{blade[0x2d]:02x}")
-            if render and not cut_debris and active and not defeat:
+            if render and not (cut_debris or cut_heart) and active and not defeat:
                 if phase == len(poses):
                     hitbox = bytes(((blade[0x0b] - link[0x0b]) & 255, (blade[0x0d] - link[0x0d]) & 255,
                                     blade[0x26], blade[0x27], blade[0x28]))
@@ -278,6 +312,8 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--trace", action="store_true", help="print the press, redirect, and recovery trace")
     parser.add_argument("--tile-break", action="store_true", help="trace an original outdoor tile cut")
+    parser.add_argument("--cut-heart", action="store_true", help="trace the original Seasons cut-to-heart path")
+    parser.add_argument("--heart-art", action="store_true", help="capture the original Seasons heart part")
     parser.add_argument("--cut-debris", action="store_true", help="trace the original cut grass interaction")
     parser.add_argument("--debris-art", action="store_true", help="capture the native debris poses")
     seasons = ("spring", "summer", "autumn", "winter")
@@ -297,6 +333,20 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / f"{args.game}.gbc"
         rom.write_bytes(data)
+        if args.cut_heart or args.heart_art:
+            if args.game != "seasons":
+                parser.error("The ground-heart fixture uses Seasons.")
+            poses, _ = capture(rom, symbols, 1, [1] + [0] * 44, game=args.game, tile_break=True, cut_heart=True,
+                               render=args.heart_art)
+            if args.heart_art:
+                pixels, = poses
+                target = args.output / "seasons-ground-heart.orip"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                temporary = target.with_suffix(".tmp")
+                temporary.write_bytes(b"ORIP\x01\x02\x01" + pixels)
+                temporary.replace(target)
+                print(f"Native heart part: {sha256(pixels).hexdigest()}")
+            return
         if args.tile_break or args.cut_debris or args.debris_art:
             debris = args.cut_debris or args.debris_art
             season = 0 if args.game == "ages" else seasons.index(args.debris_season)
