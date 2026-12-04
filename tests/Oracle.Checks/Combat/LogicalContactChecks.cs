@@ -103,6 +103,42 @@ internal static class LogicalContactChecks
             }
             if (fight.DefeatedSlots != 2)
                 throw new InvalidDataException("A verified sword defeat did not enter the logical room's remembered slot.");
+
+            if (game != Game.Seasons)
+                return;
+            var lootRandom = new OracleRandom(1); // Original fixed point of the RNG makes the heart roll reproducible.
+            using var lootPack = Open(".orir");
+            var loot = new LogicalRoomWalk(walking, edges, warps, _ => null, room, new(0x3880, 0x1880));
+            loot.EnableEnemies((ground, incoming, defeated) => RoomEnemyActors.Admit(ground.Address, single,
+                motion, ground.Collision, lootRandom, incoming, defeated), body, ScreenEdge.Up);
+            loot.EnableGroundItemDrop(1);
+            loot.EnableItemDropRules(ItemDropRules.Read(lootPack, game), lootRandom);
+            loot.Enemies!.Tick(0);
+            using var swordForLoot = Open("-link-swing.orsw");
+            loot.EnableSword(LinkSwordArtwork.Read(swordForLoot, game), initialFacing: 1);
+            loot.Inventory.Grant(InventoryItem.Sword, 1);
+            var victim = loot.Enemies.Keese!.Actors.Single();
+            for (var tick = 0; tick < 60; tick++)
+            {
+                loot.Tick(DPad.None, tick == 0 ? ItemButtons.B : ItemButtons.None);
+                if (victim.Defeat.Age < EnemyDefeatPuff.Duration && loot.GroundDrops.Any())
+                    throw new InvalidDataException("The ordinary enemy dropped its item before the smoke finished.");
+                if (!victim.Defeat.FinishedThisUpdate)
+                    continue;
+                if (loot.GroundDrops.SingleOrDefault() is not { Kind: 1, State: 0, Slot: 0 } drop ||
+                    drop.Position != victim.Position || loot.Enemies.EnemyCount != 0 || !victim.Defeat.OwnsDropPart)
+                {
+                    var cell = ((victim.Position.Y >> 8) & 0xf0) | (victim.Position.X >> 12);
+                    throw new InvalidDataException($"The shared sword fight failed to convert its smoke slot to a heart: "
+                        + $"pos={victim.Position} cell={cell:x2} collision={loot.Collisions[cell]} terrain={loot.Room.Terrain.Types[cell]} "
+                        + $"rng={lootRandom.State:x4} count={loot.Enemies.EnemyCount} part={victim.Defeat.OwnsDropPart} drops={loot.GroundDrops.Count()}.");
+                }
+                loot.Tick(DPad.None);
+                if (!drop.Visible || drop.State != 1)
+                    throw new InvalidDataException("The enemy heart must initialize on the next part update.");
+                return;
+            }
+            throw new InvalidDataException("The common enemy did not reach its native smoke-to-item transition.");
         }
     }
 }

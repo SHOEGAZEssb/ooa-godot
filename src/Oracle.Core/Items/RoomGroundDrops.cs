@@ -1,9 +1,14 @@
 namespace Oracle.Core;
 
+internal readonly record struct EnemyLootSource(byte Enemy, WalkingPosition Position, EnemyDefeatPuff Puff);
+
 /// <summary>Room-local slots for the ordinary item parts supported by the ground engine.</summary>
 internal sealed class RoomGroundDrops
 {
-    private readonly GroundItemDrop?[] _slots = new GroundItemDrop?[16];
+    private const int SlotCount = 16;
+    private readonly GroundItemDrop?[] _slots = new GroundItemDrop?[SlotCount];
+    private readonly object?[] _linkedParts = new object?[SlotCount];
+    private readonly EnemyLootSource?[] _smoke = new EnemyLootSource?[SlotCount];
 
     internal IEnumerable<GroundItemDrop> Active => _slots.OfType<GroundItemDrop>();
 
@@ -11,17 +16,50 @@ internal sealed class RoomGroundDrops
     {
         if (!GroundItemDrop.Supports(source.Kind))
             return false;
-        var slot = Array.IndexOf(_slots, null);
+        var slot = FindFreeSlot();
         if (slot < 0)
             return false;
         _slots[slot] = new(source.Kind, source.Position, (byte)slot);
         return true;
     }
 
-    internal void Tick(int frame, WalkingPosition link, LinkVitality vitality, RupeeWallet wallet)
+    internal void ReserveLinkedPart(object owner)
+    {
+        if (Array.IndexOf(_linkedParts, owner) < 0 && FindFreeSlot() is >= 0 and var slot)
+            _linkedParts[slot] = owner;
+    }
+
+    internal void ReleaseLinkedPart(object owner)
+    {
+        if (Array.IndexOf(_linkedParts, owner) is >= 0 and var slot)
+            _linkedParts[slot] = null;
+    }
+
+    internal void AddSmoke(EnemyLootSource source)
+    {
+        if (FindFreeSlot() is not (>= 0 and var slot))
+            return;
+        _smoke[slot] = source;
+        source.Puff.OwnsDropPart = true;
+    }
+
+    internal void Tick(int frame, WalkingPosition link, LinkVitality vitality, RupeeWallet wallet,
+        Func<EnemyLootSource, byte?>? rollEnemyLoot = null)
     {
         for (var index = 0; index < _slots.Length; index++)
         {
+            if (_smoke[index] is { } smoke)
+            {
+                if (smoke.Puff.FinishedThisUpdate)
+                {
+                    _smoke[index] = null;
+                    if (rollEnemyLoot?.Invoke(smoke) is { } kind)
+                        _slots[index] = new(kind, smoke.Position, (byte)index);
+                }
+                // A replacement part starts initialization on the following update.
+                continue;
+            }
+
             if (_slots[index] is not { } drop)
                 continue;
             if (drop.Tick(frame, link))
@@ -36,5 +74,18 @@ internal sealed class RoomGroundDrops
         }
     }
 
-    internal void Reset() => Array.Clear(_slots);
+    internal void Reset()
+    {
+        Array.Clear(_slots);
+        Array.Clear(_linkedParts);
+        Array.Clear(_smoke);
+    }
+
+    private int FindFreeSlot()
+    {
+        for (var index = 0; index < SlotCount; index++)
+            if (_slots[index] is null && _linkedParts[index] is null && _smoke[index] is null)
+                return index;
+        return -1;
+    }
 }

@@ -82,6 +82,25 @@ public sealed class RoomEnemyActors
     public bool TryContact(BodyContact profile, LinkVitality link, WalkingPosition position)
         => Keese?.TryContact(profile, link, position) ?? Stalfos?.TryContact(link, position) ?? Gels?.TryAttach(position) ?? false;
 
+    internal IEnumerable<EnemyLootSource> LootSources()
+    {
+        if (Keese is { } keese)
+            foreach (var actor in keese.Actors)
+                if (actor.Defeat.Age == 0)
+                    yield return new(0x32, actor.Position, actor.Defeat);
+        if (Stalfos is { } stalfos)
+            foreach (var actor in stalfos.Actors)
+                if (actor.Defeat.Age == 0)
+                    yield return new(0x31, actor.Position, actor.Defeat);
+        if (Gels is { } gels)
+            foreach (var actor in gels.Actors)
+                if (actor.Defeat.Age == 0)
+                    yield return new(0x43, actor.Position, actor.Defeat);
+        foreach (var actor in Darknuts)
+            if (actor.Defeat.Age == 0)
+                yield return new(0x48, actor.Position, actor.Defeat);
+    }
+
     internal void RememberDefeats(RoomEnemyMemory memory, byte room, ulong? keeseDropProbability = null)
     {
         Keese?.RememberDefeats(memory, room, keeseDropProbability);

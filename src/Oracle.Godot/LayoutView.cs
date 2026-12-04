@@ -932,7 +932,7 @@ public partial class LayoutView : Node2D
                                 play.EnableSwordTerrain(BreakableTiles.Read(breakable, _game));
                             using var dropRules = TryOpenPack(gameName, "orir");
                             if (dropRules is not null)
-                                play.EnableTerrainDropRules(ItemDropRules.Read(dropRules, _game));
+                                play.EnableItemDropRules(ItemDropRules.Read(dropRules, _game));
                             var debrisSeason = _game == Game.Ages ? Season.Spring : ParseSeason(Option(args, "--season="));
                             var greenDebrisName = _game == Game.Ages ? "ages-cut-grass" : "seasons-cut-grass-spring";
                             using var greenDebris = TryOpenPack(greenDebrisName, "ordb");

@@ -38,6 +38,7 @@ public sealed class DarknutPatrol
     public bool Removed => PuffAge >= 0;
     public bool CountsAsEnemy => _defeat.CountsAsEnemy;
     private readonly EnemyDefeatPuff _defeat = new();
+    internal EnemyDefeatPuff Defeat => _defeat;
     public int PuffAge => _defeat.Age;
     public int? PuffFrame => _defeat.Frame;
     public int PuffPalette(int frameCounter) => _defeat.Palette(frameCounter);

@@ -610,7 +610,14 @@ and a miss. The random heart allocates on the strike update and begins
 bouncing on the next part update. One- and five-Rupee outcomes
 use the same item-part motion and the room session's wallet, with original
 sprites and native payout traces in Ages `$0006` and Seasons `$0068`.
-Other kinds and enemy death drops are not wired into this allocator.
+Other item kinds are not wired into this allocator.
+Shared enemy defeats now reserve a smoke part and turn it into eligible
+loot in the same slot instead of allocating a second part. The original
+Darknut trace shows the sword occupying slot zero through recoil, so the
+smoke and its heart both use slot one even after slot zero is free. The
+ordinary Keese sword route also exercises the shared transform. Native
+parts outside the modeled swords, smoke and pickups are not yet
+represented in this pool.
 
 ## Darknut in southern Temple Remains
 

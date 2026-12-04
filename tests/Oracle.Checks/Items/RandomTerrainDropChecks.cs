@@ -59,7 +59,7 @@ internal static class RandomTerrainDropChecks
             walk.EnableGroundItemDrop(1);
             walk.EnableGroundItemDrop(2);
             walk.EnableGroundItemDrop(3);
-            walk.EnableTerrainDropRules(rules, random);
+            walk.EnableItemDropRules(rules, random);
             walk.Vitality.QueueHit(new(0xf0, 0, 0, 0, EnemyContact.Body));
 
             using var trace = new MemoryStream();

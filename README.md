@@ -300,6 +300,8 @@ godot --path src/Oracle.Godot -- --game=ages --logical-room=0063 --play-room --r
 godot --path src/Oracle.Godot -- --game=seasons --season=autumn --logical-room=001d --play-room --room-actors --fixture-sword --spawn-tile=56
 # Fixed seed for the native random-heart hit. Face right and press X.
 godot --path src/Oracle.Godot -- --game=ages --logical-room=0006 --play-room --room-actors --fixture-sword --fixture-drop-seed=011a --spawn-tile=22
+# Fixed seed and one native Keese for the smoke-to-item transition. Face right and press X.
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0404 --play-room --room-actors --fixture-sword --fixture-defeated=16 --fixture-drop-seed=0001 --spawn-tile=13
 ```
 
 ### Test the Ages sword against Keese and Gels

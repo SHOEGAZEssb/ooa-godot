@@ -50,6 +50,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private LinkSwordArtwork? _swordArtwork;
     private Func<LogicalRoomGround, SwordTerrainCuts?>? _terrainCuts;
     private Action<byte, WalkingPosition>? _rollTerrainDrop;
+    private Func<EnemyLootSource, byte?>? _rollEnemyLoot;
     private readonly RoomGroundDrops _groundDrops = new();
     private int _allowedGroundDrops;
     private RoomTileState _tiles = new(initial.Collision);
@@ -331,13 +332,19 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         _allowedGroundDrops |= 1 << kind;
     }
 
-    /// <summary>Use the shared room RNG and native item selector for ordinary terrain cuts.</summary>
-    public void EnableTerrainDropRules(ItemDropRules rules, OracleRandom random)
+    /// <summary>Use the shared room RNG for eligible enemy and terrain drop rolls.</summary>
+    public void EnableItemDropRules(ItemDropRules rules, OracleRandom random)
     {
+        _rollEnemyLoot = source =>
+        {
+            var result = rules.RollEnemy(source.Enemy, random, IsDropEligible);
+            return result is { } kind && CanShowDrop(kind, source.Position) ? kind : null;
+        };
+
         _rollTerrainDrop = (selector, position) =>
         {
             // Basic drops are eligible; inventory- and region-specific items are not connected here.
-            var result = rules.RollTerrain(selector, random, item => item is <= 3 or 0x0f);
+            var result = rules.RollTerrain(selector, random, IsDropEligible);
             if (result is { } kind)
                 TryAllocateGroundDrop(new(kind, position));
         };
@@ -692,13 +699,18 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         return true;
     }
 
+    private static bool IsDropEligible(byte kind) => kind is <= 3 or 0x0f;
+
     private bool TryAllocateGroundDrop(TileProducedDrop source)
+        => CanShowDrop(source.Kind, source.Position) && _groundDrops.TryAllocate(source);
+
+    private bool CanShowDrop(byte kind, WalkingPosition position)
     {
-        // Other native parts and hazard surfaces are not part of this stationary drop slice.
-        var cell = ((source.Position.Y >> 8) & 0xf0) | (source.Position.X >> 12);
-        return (1 << source.Kind & _allowedGroundDrops) != 0 &&
+        // Hazards and unsupported item kinds are outside the stationary item-part slice.
+        var cell = ((position.Y >> 8) & 0xf0) | (position.X >> 12);
+        return (1 << kind & _allowedGroundDrops) != 0 &&
             (uint)cell < _tiles.Collisions.Length && _tiles.Collisions[cell] == 0 &&
-            Room.Terrain.Types[cell] == 0 && _groundDrops.TryAllocate(source);
+            Room.Terrain.Types[cell] == 0;
     }
 
     private void TickEnemies(int frame, bool pressed, byte angle)
@@ -717,11 +729,27 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             lateTrigger.Tick(Enemies?.EnemyCount);
         if (Enemies?.Darknuts.Count > 0)
             UpdateWeapon();
-        if (_allowedGroundDrops != 0 && Room.Outdoors)
+        var enemyLoot = warps.Game == Game.Ages || Room.Address.Group != 1 ? _rollEnemyLoot : null;
+        if (_allowedGroundDrops != 0 && (Room.Outdoors || enemyLoot is not null))
         {
-            Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle, dropAvailable: _ => true,
-                allocateDrop: TryAllocateGroundDrop);
-            _groundDrops.Tick(frame + 1, Position, Vitality, _wallet);
+            if (Room.Outdoors)
+                Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle, dropAvailable: _ => true,
+                    allocateDrop: TryAllocateGroundDrop);
+            else
+                Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle);
+            if (enemyLoot is not null && Enemies is { } activeEnemies)
+            {
+                // Darknut swords share the native part pool and persist through recoil.
+                foreach (var darknut in activeEnemies.Darknuts)
+                    if (darknut.State != 0 && !darknut.Removed)
+                        _groundDrops.ReserveLinkedPart(darknut);
+                foreach (var source in activeEnemies.LootSources())
+                    _groundDrops.AddSmoke(source);
+                foreach (var darknut in activeEnemies.Darknuts)
+                    if (darknut.Removed)
+                        _groundDrops.ReleaseLinkedPart(darknut);
+            }
+            _groundDrops.Tick(frame + 1, Position, Vitality, _wallet, enemyLoot);
         }
         else
             Enemies?.Tick(frame, Position, _tiles.Collisions, pressed, angle);

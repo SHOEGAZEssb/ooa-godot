@@ -6,6 +6,7 @@ public sealed class EnemyDefeatPuff(byte roomSlot = 0)
     public const int Duration = 19;
     public int Age { get; private set; } = -1;
     public bool FinishedThisUpdate { get; private set; }
+    internal bool OwnsDropPart { get; set; }
     public bool CountsAsEnemy => Age < Duration;
     public int? Frame => Age switch
     {
@@ -38,7 +39,7 @@ public sealed class EnemyDefeatPuff(byte roomSlot = 0)
     /// <summary>Advance the native drop-selection RNG even when item spawning is not available.</summary>
     internal void ConsumeDropRoll(OracleRandom random, ulong? probability)
     {
-        if (!FinishedThisUpdate || probability is not { } allowed)
+        if (OwnsDropPart || !FinishedThisUpdate || probability is not { } allowed)
             return;
         var index = random.Next().Output & 63;
         if (((allowed >> index) & 1) != 0)

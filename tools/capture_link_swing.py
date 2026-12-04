@@ -20,7 +20,7 @@ PUFF_SIZE = 32
 PUFF_ANCHOR = 16
 
 
-def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, defeat=False, game="seasons", tile_break=False, cut_debris=False, season=0, cut_heart=False, terrain_seed=None, terrain_loot_kind=1):
+def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, defeat=False, game="seasons", tile_break=False, cut_debris=False, season=0, cut_heart=False, terrain_seed=None, terrain_loot_kind=1, enemy_drop=False):
     labels = {}
     for line in symbols.splitlines():
         fields = line.split()
@@ -154,6 +154,8 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
             memory[1, enemy + 0x29] = 1  # Start one rear sword hit away from defeat.
             write("hRng1", 0x34)
             write("hRng2", 0x12)
+        if enemy_drop:
+            write("wc608", 0xff)
         if cut_debris and render:
             run(("loadCommonGraphics", 0), ("updateGrassAnimationModifier", 0))
             print(f"Native grass palette modifier: {read('wGrassAnimationModifier'):02x}")
@@ -185,6 +187,7 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
         defeat_trace = bytearray()
         puff_poses = {}
         puff_frames = {}
+        enemy_drop_seeded = False
         for tick, buttons in enumerate(inputs):
             if defeat:
                 write("wFrameCounter", tick)
@@ -202,6 +205,13 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
                     run(("updateEnemies", 0))
                 else:
                     run(("swordDarknut_updateEnemyCollisionMode", 0), slot_page=0xd1)
+                if enemy_drop and not enemy_drop_seeded and any(
+                        memory[1, address] and memory[1, address + 1] == 2
+                        for address in range(0xd0c0, 0xe000, 0x100)):
+                    # Seed the original death-part roll, after unrelated room RNG has run.
+                    write("hRng1", 0x17)
+                    write("hRng2", 0x01)
+                    enemy_drop_seeded = True
                 run(("updateParts", 0), ("loadLinkAndCompanionAnimationFrame", 0), ("updateItemsPost", 0))
                 run(("checkEnemyAndPartCollisionsIfTextInactive", 0))
             else:
@@ -275,7 +285,15 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
                     poses.append(rgba)
             elif tile_break:
                 print(f"{tick + 1:02d} {phase:02x} {memory[tile_at]:02x} {memory[collision_at]:02x}")
-            if defeat:
+            if enemy_drop:
+                slots = []
+                for address in range(0xd0c0, 0xe000, 0x100):
+                    data = bytes(memory[1, address + offset] for offset in range(64))
+                    if data[0] and data[1] in (1, 2):
+                        slots.append(f"{address:04x} " + bytes(data[offset] for offset in
+                            (0, 1, 2, 4, 6, 7, 11, 13, 14, 15, 20, 21, 0x1a, 0x24)).hex())
+                print(f"{tick + 1:02d} {read('wNumEnemies'):02x} {read('hRng2'):02x}{read('hRng1'):02x} " + " ".join(slots))
+            elif defeat:
                 slot = bytes(memory[1, enemy:enemy + 64])
                 # The death part takes the first free slot; the Darknut sword vacates its slot that tick.
                 address = next((i + 0xc0 for i in range(0xd000, 0xe000, 0x100)
@@ -315,6 +333,8 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
                     poses.append((p[0x20], hitbox, picture()))
                 elif phase >= len(poses):
                     raise RuntimeError("The sword phases arrived out of order.")
+        if enemy_drop:
+            return poses, bytes(trace)
         if defeat:
             # Eight other newly added rooms overwrite the initial room entry.
             for room in (0x14, 0x24, 0x14, 0x15, 0x25, 0x34, 0x35, 0x36, 0x37, 0x38, 0x24):
@@ -355,6 +375,7 @@ def main():
     parser.add_argument("--duel", choices=("front", "rear", "miss"))
     parser.add_argument("--distance", type=int, default=17)
     parser.add_argument("--defeat", action="store_true", help="print the lethal rear swing and room re-entry trace")
+    parser.add_argument("--enemy-drop", action="store_true", help="trace the original defeat part becoming a loot part")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -418,6 +439,11 @@ def main():
                 temporary.write_bytes(b"ORDB\x01" + bytes((game_id, season)) + pixels)
                 temporary.replace(path)
                 print(f"Native grass debris poses: {sha256(pixels).hexdigest()}")
+            return
+        if args.enemy_drop:
+            if args.game != "seasons":
+                parser.error("--enemy-drop uses the Seasons native Darknut fixture.")
+            capture(rom, symbols, 1, [1] + [0] * 55, duel="rear", defeat=True, enemy_drop=True)
             return
         if args.defeat:
             capture(rom, symbols, 1, [1] + [0] * 40, render=True, duel="rear", defeat=True)

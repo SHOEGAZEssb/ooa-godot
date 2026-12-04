@@ -276,7 +276,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : null);
     }
 
-    internal void EnableTerrainDropRules(ItemDropRules rules) => _walk.EnableTerrainDropRules(rules, _roomRandom);
+    internal void EnableItemDropRules(ItemDropRules rules) => _walk.EnableItemDropRules(rules, _roomRandom);
 
     internal void EnableGroundItemDrop(byte kind, byte[] pixels)
     {
