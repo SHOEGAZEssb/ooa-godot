@@ -4,8 +4,8 @@ namespace Oracle.Core;
 
 [Flags]
 public enum FrontendInput : byte { None = 0, A = 1, B = 2, Select = 4, Start = 8, Right = 16, Left = 32, Up = 64, Down = 128 }
-public enum FileSelectionScreen : byte { Files, NewFileOptions, Name, MessageSpeed, LaunchFade, CopySource, CopyTarget, CopyConfirm }
-public enum UnavailableFileAction : byte { None, Erase, Secrets, GameLink, UnreadableSlot, EmptyCopySource, CopySlotChanged }
+public enum FileSelectionScreen : byte { Files, NewFileOptions, Name, MessageSpeed, LaunchFade, CopySource, CopyTarget, CopyConfirm, EraseSelect, EraseConfirm, EraseDrain }
+public enum UnavailableFileAction : byte { None, Erase, Secrets, GameLink, UnreadableSlot, EmptyCopySource, CopySlotChanged, EraseSlotChanged }
 
 /// <summary>New-file seed state, separate from a running room's mutable state.</summary>
 public readonly record struct StartupFile(string Name, byte MessageSpeed)
@@ -25,12 +25,22 @@ public interface IPendingSlotWrite
     void Confirm();
 }
 
+public readonly record struct StartupFileSummary(StartupFile File, int HeartQuarters);
+
+public interface IPendingSlotErase
+{
+    StartupFileSummary? Summary { get; }
+    void Confirm();
+}
+
 public interface IStartupFiles
 {
     StartupFile? Read(int slot);
+    StartupFileSummary? Inspect(int slot);
     void Create(int slot, StartupFile file);
     void SetMessageSpeed(int slot, byte speed);
     IPendingSlotWrite PrepareCopy(int source, int destination);
+    IPendingSlotErase PrepareErase(int slot);
 }
 
 /// <summary>Original US new-file navigation and first-launch choices, independent of graphics and saves.</summary>
@@ -43,10 +53,12 @@ public sealed partial class FileSelection
     private readonly IStartupFiles _saves;
     private readonly StartupFile?[] _files = new StartupFile?[Slots];
     private readonly bool[] _unreadable = new bool[Slots];
+    private readonly int[] _healthCapacity = new int[Slots];
+    private readonly bool _supportsErase;
 
-    public FileSelection(IStartupFiles saves)
+    public FileSelection(IStartupFiles saves, bool supportsErase = true)
     {
-        _saves = saves;
+        (_saves, _supportsErase) = (saves, supportsErase);
         for (var slot = 0; slot < Slots; slot++)
             RefreshSlot(slot);
     }
@@ -55,12 +67,15 @@ public sealed partial class FileSelection
     {
         try
         {
-            _files[slot] = _saves.Read(slot);
+            var summary = _saves.Inspect(slot);
+            _files[slot] = summary?.File;
+            _healthCapacity[slot] = summary?.HeartQuarters ?? 0;
             _unreadable[slot] = false;
         }
         catch (Exception error) when (IsReadError(error))
         {
             _files[slot] = null;
+            _healthCapacity[slot] = 0;
             _unreadable[slot] = true;
         }
     }
@@ -93,6 +108,7 @@ public sealed partial class FileSelection
     public int FadeUpdate => _fade;
     public StartupFile? FileAt(int slot) => _files[slot];
     public bool UnreadableSlot(int slot) => _unreadable[slot];
+    public int HeartCapacityAt(int slot) => _healthCapacity[slot];
 
     public void RejectLaunch()
     {
@@ -107,6 +123,7 @@ public sealed partial class FileSelection
     {
         UnavailableAction = UnavailableFileAction.None;
         CopiedSlots = null;
+        ErasedSlot = null;
         var held = (byte)buttons;
         var pressed = (FrontendInput)(held & ~_previous);
         var sharedDirection = (held & _previous & Directions) != 0;
@@ -133,7 +150,7 @@ public sealed partial class FileSelection
             {
                 var file = new StartupFile(name, DefaultMessageSpeed);
                 _saves.Create(SelectedSlot, file);
-                _files[SelectedSlot] = file;
+                RefreshSlot(SelectedSlot);
             }
             _enterNext = FileSelectionScreen.Files;
             return;
@@ -156,6 +173,8 @@ public sealed partial class FileSelection
                     {
                         if (_lower == 0)
                             OpenCopy();
+                        else if (_supportsErase)
+                            OpenErase();
                         else
                             UnavailableAction = UnavailableFileAction.Erase;
                     }
@@ -178,6 +197,11 @@ public sealed partial class FileSelection
             case FileSelectionScreen.CopyTarget:
             case FileSelectionScreen.CopyConfirm:
                 TickCopy(pressed);
+                break;
+            case FileSelectionScreen.EraseSelect:
+            case FileSelectionScreen.EraseConfirm:
+            case FileSelectionScreen.EraseDrain:
+                TickErase(pressed);
                 break;
             case FileSelectionScreen.NewFileOptions:
                 if ((pressed & FrontendInput.Down) != 0)

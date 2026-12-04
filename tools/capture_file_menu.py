@@ -162,6 +162,87 @@ def capture_copy(core, rom, game):
     return quit_cursor, first_cursor
 
 
+def capture_erase(core, rom, game):
+    """Sample Erase art and verify the original confirmation, countdown, and storage."""
+    def tap(native, *keys):
+        for key in keys:
+            native.tick(key)
+            native.tick(key)
+            for _ in range(22):
+                native.tick()
+
+    def state(native):
+        r = native.memory()
+        return r[0xBB3], r[0xBB4], r[0xBBC], r[0xBBD]
+
+    def enter(native):
+        tap(native, "up", "right", "a")
+        assert state(native)[:3] == (4, 1, 3)
+
+    with NativeStartup(core, rom) as native:
+        for tick in range(1, 5470):
+            native.tick(*("start",) if tick == 5200 else ())
+        enter(native)
+        quit_cursor = native.screen
+        tap(native, "down")
+        assert state(native)[:3] == (4, 1, 0)
+        empty_cursor = native.screen
+
+    with NativeStartup(core, rom) as native:
+        for tick in range(1, 5470):
+            native.tick(*([INPUT[tick]] if tick in INPUT else ()))
+        # Retain another real file to verify that Erase is isolated to its chosen slot.
+        tap(native, "down", "a", "a", "right", "a", "start", "a")
+        assert state(native)[:3] == (1, 1, 0)
+        before = native.memory(0)
+        assert before[0x10 + 0x52] == ord("A") and before[0x560 + 0x52] == ord("B")
+        enter(native)
+        tap(native, "down")
+        occupied = native.screen
+        tap(native, "a")
+        assert state(native) == (4, 2, 0, 0)
+        tap(native, "b")
+        assert state(native)[:3] == (4, 1, 0)
+        tap(native, "a", "a")
+        assert state(native)[:3] == (1, 1, 0)
+        assert native.memory(0) == before
+
+        enter(native)
+        tap(native, "down", "a", "right")
+        assert state(native) == (4, 2, 0, 1)
+        native.tick("a")
+        assert state(native)[:3] == (4, 3, 0)
+        start = native.memory()[0xBB6]
+        frames = {}
+        for _ in range(120):
+            ram = native.memory()
+            if ram[0xBB3] != 4:
+                break
+            frames[ram[0x4782]] = native.screen
+            assert native.memory(0) == before, "the native file was erased during the heart countdown"
+            native.tick()
+        else:
+            raise ValueError(f"{game}: the native erase countdown did not finish")
+        assert (native.memory()[0xBB6] - start) & 255 == 26
+        assert set(frames) == set(range(13))
+        expected = bytearray(before)
+        for offset in (0x10, 0x1000):
+            expected[offset:offset + 0x550] = bytes(0x550)
+        assert native.memory(0) == expected, "native erase must clear only the confirmed file and backup"
+
+    # Capture the five native fill levels from the rightmost heart, independent
+    # of the name, cursor, character animation and other UI elements.
+    hearts = bytearray(NativeStartup.WIDTH * NativeStartup.HEIGHT * 2)
+    for count in range(5):
+        original = frames[8 + count]
+        for row in range(8):
+            src = ((80 + row) * NativeStartup.WIDTH + 96) * 2
+            dst = (row * NativeStartup.WIDTH + count * 8) * 2
+            hearts[dst:dst + 16] = original[src:src + 16]
+    print(f"{game}: native Erase preserves all slots until explicit confirmation and a 26-update countdown")
+    return quit_cursor, empty_cursor, occupied, hearts
+
+
 def capture(core, rom, game, assets):
     if md5(rom.read_bytes(), usedforsecurity=False).hexdigest() != PINS[game]:
         raise ValueError(f"{game}: ROM does not match the pinned build.")
@@ -205,9 +286,10 @@ def capture(core, rom, game, assets):
     assets.mkdir(parents=True, exist_ok=True)
     pack = assets / f"{game}-file-menu.orfm"
     copy_frames = capture_copy(core, rom, game)
-    head = struct.pack("<4sBBH", b"ORFM", 2, 2, len(pictures) + len(copy_frames))
+    erase_frames = capture_erase(core, rom, game)
+    head = struct.pack("<4sBBH", b"ORFM", 3, 2, len(pictures) + len(copy_frames) + len(erase_frames))
     frames = (pictures[key] for key in (*CAPTURES.values(), *alternates))
-    compressed = zlib.compress(b"".join((*frames, *copy_frames)), 8)
+    compressed = zlib.compress(b"".join((*frames, *copy_frames, *erase_frames)), 8)
     temporary = pack.with_suffix(".tmp")
     temporary.write_bytes(head + compressed)
     temporary.replace(pack)

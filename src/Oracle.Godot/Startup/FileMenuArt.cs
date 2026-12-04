@@ -6,20 +6,25 @@ namespace Oracle.Desktop;
 
 internal sealed class FileMenuArt
 {
-    internal enum Source : byte { Files, New, Name, NameOne, Filled, Speed, FilesDown, NewDown, NameRight, SpeedRight, CopyQuit, CopyFirst }
+    internal enum Source : byte { Files, New, Name, NameOne, Filled, Speed, FilesDown, NewDown, NameRight, SpeedRight, CopyQuit, CopyFirst, EraseQuit, EraseFirst, EraseOccupied, EraseHearts }
     private readonly byte[][] _art;
 
     private FileMenuArt(byte[][] art) => _art = art;
+
+    internal bool SupportsErase => _art.Length > (int)Source.EraseHearts;
 
     internal static FileMenuArt Read(Stream source)
     {
         using (source)
         using (var header = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true))
         {
-            if (!header.ReadBytes(4).AsSpan().SequenceEqual("ORFM"u8) || header.ReadByte() != 2 || header.ReadByte() != 2)
+            if (!header.ReadBytes(4).AsSpan().SequenceEqual("ORFM"u8))
                 throw new InvalidDataException("Invalid native file menu art.");
+            var version = header.ReadByte();
+            if (version is not (2 or 3) || header.ReadByte() != 2)
+                throw new InvalidDataException("Unsupported native file menu art.");
             var count = header.ReadUInt16();
-            if (count != Enum.GetValues<Source>().Length)
+            if (count != (version == 2 ? (int)Source.EraseQuit : Enum.GetValues<Source>().Length))
                 throw new InvalidDataException("Missing native menu art.");
             using var frames = new ZLibStream(source, CompressionMode.Decompress, leaveOpen: true);
             var art = new byte[count][];

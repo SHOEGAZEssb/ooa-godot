@@ -14,6 +14,7 @@ internal sealed class FileMenuComposer(FileMenuArt art)
             FileSelectionScreen.NewFileOptions => DrawOptions(selection.Selection),
             FileSelectionScreen.Name => DrawName(selection),
             FileSelectionScreen.CopySource or FileSelectionScreen.CopyTarget or FileSelectionScreen.CopyConfirm => DrawCopy(selection, files),
+            FileSelectionScreen.EraseSelect or FileSelectionScreen.EraseConfirm or FileSelectionScreen.EraseDrain => DrawErase(selection, files),
             _ => DrawFiles(selection, files)
         };
     }
@@ -105,6 +106,48 @@ internal sealed class FileMenuComposer(FileMenuArt art)
                 menu[pixel + 2] = 248;
             }
         }
+    }
+
+    private byte[] DrawErase(FileSelection selection, IReadOnlyList<StartupFile?> files)
+    {
+        var menu = art.Copy(Source.EraseQuit);
+        var acorn = new Rect2I(8, 52, 8, 16);
+        var quit = new Vector2I(34, 122);
+        art.Patch(menu, Source.EraseFirst, new Rect2I(quit, acorn.Size), quit);
+        for (var slot = 0; slot < files.Count; slot++)
+        {
+            var name = selection.UnreadableSlot(slot) ? "ERROR" : files[slot]?.Name;
+            if (name is not null)
+                DrawLetters(menu, name, new Vector2I(24, 54 + slot * 24), dark: false);
+        }
+
+        var index = selection.Selection;
+        if (index == FileSelection.FileActions)
+        {
+            art.DrawButtonAcorn(menu, quit);
+            return menu;
+        }
+
+        if (files[index] is not null)
+        {
+            var portrait = new Rect2I(73, 57, 78, 46);
+            art.Patch(menu, Source.EraseOccupied, portrait, portrait.Position);
+            var hearts = new Rect2I(80, 80, 64, 16);
+            art.Patch(menu, Source.EraseFirst, hearts, hearts.Position);
+            var capacity = selection.HeartCapacityAt(index);
+            var remaining = selection.Screen == FileSelectionScreen.EraseDrain ? selection.EraseDisplayedQuarters : capacity;
+            var columns = capacity > 56 ? 8 : 7;
+            for (var heart = 0; heart < Math.Min(capacity / 4, columns * 2); heart++)
+            {
+                var quarters = Math.Clamp(remaining - heart * 4, 0, 4);
+                art.Patch(menu, Source.EraseHearts, new Rect2I(quarters * 8, 0, 8, 8),
+                    hearts.Position + new Vector2I((heart % columns) * 8, (heart / columns) * 8));
+            }
+        }
+        Stamp(menu, Source.EraseFirst, Source.EraseQuit, acorn, new(8, 52 + index * 24));
+        if (selection.Screen != FileSelectionScreen.EraseSelect)
+            art.DrawButtonAcorn(menu, quit + new Vector2I(56 * selection.LowerChoice, 0));
+        return menu;
     }
 
     private byte[] DrawOptions(int index)

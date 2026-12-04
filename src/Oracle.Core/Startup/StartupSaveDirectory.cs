@@ -25,21 +25,39 @@ public sealed class StartupSaveDirectory(string directory, Game game) : IStartup
 
         public void Confirm()
         {
-            if (sourceSlot is int from && !Matches(from, source))
+            if (sourceSlot is int from && !directory.SlotMatches(from, source))
                 throw new InvalidOperationException("The source slot changed. Select it again.");
-            if (!Matches(slot, previous))
+            if (!directory.SlotMatches(slot, previous))
                 throw new InvalidOperationException("The target slot changed. Select it again.");
             directory.WriteSlot(slot, entry, overwrite: previous is not null);
         }
+    }
 
-        private bool Matches(int index, byte[]? expected)
+    private sealed class PendingSlotErase(StartupSaveDirectory directory, int slot,
+        StartupFileSummary? summary, byte[]? previous) : IPendingSlotErase
+    {
+        public StartupFileSummary? Summary => summary;
+
+        public void Confirm()
         {
-            var current = ReadBounded(directory.PathForSlot(index));
-            return current is null ? expected is null : expected is not null && current.AsSpan().SequenceEqual(expected);
+            if (!directory.SlotMatches(slot, previous))
+                throw new InvalidOperationException("The selected slot changed. Select it again.");
+            if (previous is not null)
+                File.Delete(directory.PathForSlot(slot));
         }
     }
 
+    private bool SlotMatches(int slot, byte[]? expected)
+    {
+        var current = ReadBounded(PathForSlot(slot));
+        return current is null ? expected is null : expected is not null && current.AsSpan().SequenceEqual(expected);
+    }
+
     public StartupFile? Read(int slot) => ReadSlot(slot)?.File;
+    public StartupFileSummary? Inspect(int slot) => ReadSlot(slot) is { } entry ? Summary(entry) : null;
+
+    private static StartupFileSummary Summary(SlotContents entry) =>
+        new(entry.File, entry.Progress?.Hero.MaxHealth ?? 12);
 
     public void Create(int slot, StartupFile file) => WriteSlot(slot, new(file, null), overwrite: false);
 
@@ -96,6 +114,13 @@ public sealed class StartupSaveDirectory(string directory, Game game) : IStartup
         var from = ReadBounded(PathForSlot(source)) ?? throw new InvalidOperationException("The source slot is empty.");
         var (previous, target) = ReadTarget(destination);
         return new PendingSlotWrite(this, destination, Decode(from, (byte)source), previous, target, source, from);
+    }
+
+    /// <summary>Stage erasure of a rewrite slot only; do not write before confirmation.</summary>
+    public IPendingSlotErase PrepareErase(int slot)
+    {
+        var raw = ReadBounded(PathForSlot(slot));
+        return new PendingSlotErase(this, slot, raw is null ? null : Summary(Decode(raw, (byte)slot)), raw);
     }
 
     private (byte[]? Raw, StartupFile? File) ReadTarget(int slot)

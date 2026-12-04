@@ -247,6 +247,7 @@ if (flags.Contains("--file-selection"))
 {
     checks.Add(("Native file selection and isolated slot persistence match both games", FileSelectionChecks.Verify));
     checks.Add(("Both original Copy File flows preserve the source and verify the target", FileCopyChecks.Verify));
+    checks.Add(("Both original Erase File flows confirm, drain hearts and clear only one slot", FileEraseChecks.Verify));
     checks.Add(("Original file menu music and loop match both ROMs", () => FileMenuMusicChecks.Verify(args[0])));
 }
 if (flags.Contains("--startup-attract"))

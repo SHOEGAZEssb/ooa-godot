@@ -117,7 +117,7 @@ public sealed partial class FileSelection
             try
             {
                 copy.Confirm();
-                _files[Selection] = copy.File;
+                RefreshSlot(Selection);
                 CopiedSlots = (CopySourceSlot!.Value, Selection);
             }
             catch (Exception error) when (IsReadError(error) || error is InvalidOperationException)

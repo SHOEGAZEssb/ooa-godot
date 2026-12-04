@@ -19,7 +19,7 @@ internal sealed partial class FileSelectView : Node2D
 
     internal void Initialize(FileMenuArt art, IStartupFiles files, FileMenuMusic music)
     {
-        _menu = new(files);
+        _menu = new(files, supportsErase: art.SupportsErase);
         _composer = new(art);
         _music = music;
     }
@@ -73,6 +73,8 @@ internal sealed partial class FileSelectView : Node2D
                     GD.Print($"ORACLE_FILE_OPTION_UNAVAILABLE {_menu.UnavailableAction}");
                 if (_menu.CopiedSlots is { } copy)
                     GD.Print($"ORACLE_FILE_COPIED source={copy.Source + 1} target={copy.Destination + 1}");
+                if (_menu.ErasedSlot is { } erased)
+                    GD.Print($"ORACLE_FILE_ERASED slot={erased + 1}");
                 if (_menu.LaunchRequested is { } file)
                 {
                     _finished = true;
@@ -122,7 +124,7 @@ internal sealed partial class FileSelectView : Node2D
         if (_whiteUpdates > 0)
             return;
         StartupFile?[] files = [_menu.FileAt(0), _menu.FileAt(1), _menu.FileAt(2)];
-        var state = $"{_menu.Screen}:{_menu.Selection}:{_menu.CopySourceSlot}:{_menu.NameColumn}:{_menu.NameRow}:{_menu.NameOffset}:{_menu.LowerChoice}:{_menu.MessageSpeed}:{_menu.FadeUpdate / 8}:{new string(_menu.Name)}:{files[0]}:{files[1]}:{files[2]}";
+        var state = $"{_menu.Screen}:{_menu.Selection}:{_menu.CopySourceSlot}:{_menu.EraseDisplayedQuarters}:{_menu.NameColumn}:{_menu.NameRow}:{_menu.NameOffset}:{_menu.LowerChoice}:{_menu.MessageSpeed}:{_menu.FadeUpdate / 8}:{new string(_menu.Name)}:{files[0]}:{files[1]}:{files[2]}";
         if (state == _lastFrame)
             return;
         if (_lastFrame is null || !_lastFrame.StartsWith(_menu.Screen + ":", StringComparison.Ordinal))
