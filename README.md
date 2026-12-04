@@ -24,29 +24,43 @@ in each running game and compare it with that game's original ROM. A
 build passing for the second game is not behavior verification. Document
 any game-exclusive behavior or remaining coverage gaps.
 
-## Preview the original boot and attract sequence
+## Play from the original opening
 
-The shared startup preview plays the Nintendo/CAPCOM software logo, the
-game-specific attract movie, and the original title display and idle loop
-with their original audio. Enter or controller Start skips the movie
-to the title. Start on the title requests file selection; this preview
-does not yet display the file menu or start gameplay. It does not include
-the hardware Game Boy Color firmware logo.
+The shared frontend boots through the Nintendo/CAPCOM software logo, the
+release-specific attract movie, title, file picker, name entry and message
+speed prompt. A confirmed file plays the release's original new-game story
+and puts control in the same room and position as the original. The hardware
+Game Boy Color firmware logo is not included.
 
-Generate the local startup packs using a Gambatte libretro core built
-for RGB565 (tested with revision
-`b14881d382d251c75dcf465ccc9e0f1e1bb39ca9`). The core is used only
-by the offline capture tool, not by Godot. It runs the pinned ROM from
-cold boot without modifying the ROM or any existing save files.
+Use Enter or controller Start on the title (Start also skips the attract
+movie), arrows or D-pad to select, and Z / controller A to confirm. X /
+controller B backs out of the supported menus. On the name grid, Enter
+moves to OK. Press A or B to dismiss the opening dialogue when it stops.
+New-file names and message speed persist in separate clean-room slots;
+in-game progress and copy, erase, secrets and Game Link are not implemented
+by this frontend. This flow stops being a fidelity claim after first control:
+later gameplay remains limited to the engine mechanics documented below.
+
+Generate these local packs alongside the room importer output using a Gambatte
+libretro core built for RGB565 (tested with revision
+`b14881d382d251c75dcf465ccc9e0f1e1bb39ca9`). It is used only offline to extract and
+check the original presentation, not by Godot. No original save is opened
+or modified.
 
 ```sh
-python3 tools/capture_startup.py ages /path/to/ages.gbc --gambatte /path/to/gambatte_libretro.so --assets src/Oracle.Godot/assets/oracle
-python3 tools/capture_startup.py seasons /path/to/seasons.gbc --gambatte /path/to/gambatte_libretro.so --assets src/Oracle.Godot/assets/oracle
-dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --startup-attract
-godot --path src/Oracle.Godot -- --game=ages --startup-preview
-godot --path src/Oracle.Godot -- --game=seasons --startup-preview
+assets=src/Oracle.Godot/assets/oracle
+for game in ages seasons; do
+  for stage in startup file_menu prologue; do
+    python3 "tools/capture_${stage}.py" "$game" "/path/to/$game.gbc" --gambatte /path/to/gambatte_libretro.so --assets "$assets"
+  done
+done
+dotnet run -c Release --project tests/Oracle.Checks -- "$assets" --startup-attract --file-selection --prologue
+godot --path src/Oracle.Godot -- --game=ages
+godot --path src/Oracle.Godot -- --game=seasons
 ```
 
+With no game argument the frontend starts Ages. For the layout inspector
+and gameplay diagnostics, pass the explicit room and check options below.
 
 ## Build and run
 

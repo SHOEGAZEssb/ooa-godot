@@ -13,13 +13,15 @@ public sealed class StartupClip : IDisposable
     private readonly ZLibStream _frames;
     private readonly byte[] _pixels = new byte[FrameBytes];
 
-    public StartupClip(Stream source, Game game, StartupStage stage)
+    public StartupClip(Stream source, Game game, StartupStage stage) : this(source, game, (byte)stage) { }
+
+    public StartupClip(Stream source, Game game, byte segment)
     {
         try
         {
             using var header = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
             if (!header.ReadBytes(4).AsSpan().SequenceEqual("ORSV"u8) || header.ReadByte() != 1 ||
-                header.ReadByte() != (byte)game || header.ReadByte() != (byte)stage || header.ReadByte() != 2 ||
+                header.ReadByte() != (byte)game || header.ReadByte() != segment || header.ReadByte() != 2 ||
                 header.ReadUInt16() != Width || header.ReadUInt16() != Height)
                 throw new InvalidDataException("Invalid Oracle startup clip.");
             Length = header.ReadInt32();
@@ -59,9 +61,17 @@ public sealed class StartupClip : IDisposable
     {
         if (rgb.Length != Width * Height * 3)
             throw new ArgumentException("Expected a complete RGB frame.", nameof(rgb));
-        for (int i = 0, j = 0; i < _pixels.Length; i += 2, j += 3)
+        DecodeRgb565(_pixels, rgb);
+    }
+
+    /// <summary>Decode original full or partial RGB565 scanlines for display.</summary>
+    public static void DecodeRgb565(ReadOnlySpan<byte> pixels, Span<byte> rgb)
+    {
+        if ((pixels.Length & 1) != 0 || rgb.Length != pixels.Length / 2 * 3)
+            throw new ArgumentException("Expected an RGB destination matching the packed pixels.", nameof(rgb));
+        for (int i = 0, j = 0; i < pixels.Length; i += 2, j += 3)
         {
-            var value = _pixels[i] | _pixels[i + 1] << 8;
+            var value = pixels[i] | pixels[i + 1] << 8;
             var r = (value >> 11) & 31;
             var g = (value >> 5) & 63;
             var b = value & 31;

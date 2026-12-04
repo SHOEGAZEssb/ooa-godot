@@ -8,7 +8,8 @@ namespace Oracle.Desktop;
 internal sealed class LogicalRoomAssets(Game game, LayoutPack layouts, RoomTilesetCatalog tilesets,
     Func<string, string, Stream?> open, Season season, bool initialLayoutSwap, LayoutAddress initialRoom, RoomLoadRules? rules)
 {
-    private readonly Dictionary<(LayoutAddress Address, bool SideView, bool LayoutSwap, uint ActiveRules), LogicalRoomVisual?> _rooms = [];
+    private readonly Dictionary<(LayoutAddress Address, bool SideView, bool LayoutSwap, uint ActiveRules, bool Patched), LogicalRoomVisual?> _rooms = [];
+    private readonly Dictionary<LayoutAddress, RoomVramPatch?> _vramPatches = [];
     private Func<LayoutAddress, byte> _roomFlags = _ => 0;
     private Func<byte, bool> _storyFlags = _ => false;
 
@@ -23,7 +24,20 @@ internal sealed class LogicalRoomAssets(Game game, LayoutPack layouts, RoomTiles
         var layoutSwap = game == Game.Ages && ((initialLayoutSwap && room == initialRoom) ||
             (_roomFlags(room) & 1) != 0);
         var active = rules?.ActiveMask(room, _roomFlags, _storyFlags) ?? 0;
-        var request = (room, sideView, layoutSwap, active);
+        RoomVramPatch? patch = null;
+        if (!sideView && room.Group < 4)
+        {
+            if (!_vramPatches.TryGetValue(room, out patch))
+            {
+                var variant = game == Game.Seasons && room.Group == 0 ? (byte)season : (byte)0;
+                using var source = open($"room-vram-{room.Group:x2}{room.Index:x2}-{variant}", "orvp");
+                patch = source is null ? null : RoomVramPatch.Read(source, game, room, variant);
+                _vramPatches.Add(room, patch);
+            }
+            if (patch is not null && _storyFlags(patch.InactiveAfterStoryFlag))
+                patch = null;
+        }
+        var request = (room, sideView, layoutSwap, active, patch is not null);
         if (_rooms.TryGetValue(request, out var cached))
             return cached;
         var selected = game == Game.Ages
@@ -43,16 +57,19 @@ internal sealed class LogicalRoomAssets(Game game, LayoutPack layouts, RoomTiles
             return Missing(request);
         var atlas = TilesetAtlas.Read(graphics, game, selected.Tileset);
         var pixels = atlas.RenderRgb(layout);
+        patch?.ApplyRgb(pixels, layout.Width * 16, layout.Height * 16);
         using var image = Image.CreateFromData(layout.Width * 16, layout.Height * 16, false, Image.Format.Rgb8, pixels);
         var metatiles = MetatileProperties.Read(properties, game, selected);
         var (collision, terrain) = metatiles.Compose(layout, room.Group >= 4);
-        var visual = new LogicalRoomVisual(new LogicalRoomGround(room, selected.Tileset, collision, terrain) { DungeonIndex = selected.DungeonIndex }, layout, ImageTexture.CreateFromImage(image), atlas, metatiles, selected.CollisionIndex, selected.DungeonIndex);
+        if (patch is not null)
+            collision = patch.ApplyCollision(collision);
+        var visual = new LogicalRoomVisual(new LogicalRoomGround(room, selected.Tileset, collision, terrain) { DungeonIndex = selected.DungeonIndex }, layout, ImageTexture.CreateFromImage(image), atlas, metatiles, selected.CollisionIndex, selected.DungeonIndex) { VramPatch = patch };
         _rooms.Add(request, visual);
         GD.Print($"TILESET_ATLAS_OK {game} layout={selected.Layout} key={key} {Convert.ToHexString(SHA256.HashData(pixels)).ToLowerInvariant()}");
         return visual;
     }
 
-    private LogicalRoomVisual? Missing((LayoutAddress Address, bool SideView, bool LayoutSwap, uint ActiveRules) request)
+    private LogicalRoomVisual? Missing((LayoutAddress Address, bool SideView, bool LayoutSwap, uint ActiveRules, bool Patched) request)
     {
         _rooms.Add(request, null);
         return null;

@@ -1,0 +1,67 @@
+using System.IO.Compression;
+using Godot;
+using Oracle.Core;
+
+namespace Oracle.Desktop;
+
+internal sealed class FileMenuArt
+{
+    internal enum Source : byte { Files, New, Name, NameOne, Filled, Speed, FilesDown, NewDown, NameRight, SpeedRight }
+    private readonly byte[][] _art;
+
+    private FileMenuArt(byte[][] art) => _art = art;
+
+    internal static FileMenuArt Read(Stream source)
+    {
+        using (source)
+        using (var header = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            if (!header.ReadBytes(4).AsSpan().SequenceEqual("ORFM"u8) || header.ReadByte() != 1 || header.ReadByte() != 2)
+                throw new InvalidDataException("Invalid native file menu art.");
+            var count = header.ReadUInt16();
+            if (count != Enum.GetValues<Source>().Length)
+                throw new InvalidDataException("Missing native menu art.");
+            using var frames = new ZLibStream(source, CompressionMode.Decompress, leaveOpen: true);
+            var art = new byte[count][];
+            for (var index = 0; index < count; index++)
+            {
+                var rgb565 = new byte[StartupClip.FrameBytes];
+                frames.ReadExactly(rgb565);
+                art[index] = new byte[StartupClip.Width * StartupClip.Height * 3];
+                StartupClip.DecodeRgb565(rgb565, art[index]);
+            }
+            if (frames.ReadByte() != -1)
+                throw new InvalidDataException("Extra native menu frames.");
+            return new(art);
+        }
+    }
+
+    internal byte[] Copy(Source source) => (byte[])_art[(byte)source].Clone();
+
+    internal void Patch(byte[] rgb, Source source, Rect2I area, Vector2I to)
+        => Blit(_art[(byte)source], rgb, area, to);
+
+    internal static void Blit(byte[] from, byte[] to, Rect2I area, Vector2I target)
+    {
+        for (var row = 0; row < area.Size.Y; row++)
+        {
+            var start = Offset(area.Position.X, area.Position.Y + row);
+            Buffer.BlockCopy(from, start, to, Offset(target.X, target.Y + row), area.Size.X * 3);
+        }
+    }
+
+    internal bool IsDifferent(Source first, Source second, int x, int y)
+    {
+        var offset = Offset(x, y);
+        return !_art[(byte)first].AsSpan(offset, 3).SequenceEqual(_art[(byte)second].AsSpan(offset, 3));
+    }
+
+    internal void CopyPixel(byte[] target, Source source, int x, int y, int dx, int dy)
+        => _art[(byte)source].AsSpan(Offset(x, y), 3).CopyTo(target.AsSpan(Offset(dx, dy), 3));
+
+    internal byte Value(Source source, int x, int y, int channel)
+        => _art[(byte)source][Offset(x, y) + channel];
+
+    internal static int Offset(int x, int y) => (y * StartupClip.Width + x) * 3;
+
+}

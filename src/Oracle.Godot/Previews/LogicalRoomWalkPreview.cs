@@ -4,7 +4,10 @@ using Oracle.Core;
 namespace Oracle.Desktop;
 
 internal sealed record LogicalRoomVisual(LogicalRoomGround Ground, RoomLayout Layout, Texture2D Background,
-    TilesetAtlas Atlas, MetatileProperties Metatiles, byte CollisionIndex, byte Dungeon);
+    TilesetAtlas Atlas, MetatileProperties Metatiles, byte CollisionIndex, byte Dungeon)
+{
+    internal RoomVramPatch? VramPatch { get; init; }
+}
 
 /// <summary>Movement and scroll probe assembled from logical layouts, atlases, and metatile properties.</summary>
 public partial class LogicalRoomWalkPreview : Node2D
@@ -874,6 +877,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private static Texture2D RenderBackground(LogicalRoomVisual visual, IReadOnlyDictionary<int, byte> changes)
     {
         var pixels = visual.Atlas.RenderRgb(visual.Layout, changes);
+        visual.VramPatch?.ApplyRgb(pixels, visual.Layout.Width * 16, visual.Layout.Height * 16);
         using var image = Image.CreateFromData(visual.Layout.Width * 16, visual.Layout.Height * 16, false, Image.Format.Rgb8, pixels);
         return ImageTexture.CreateFromImage(image);
     }
@@ -1141,6 +1145,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             _sideRewardArt?.DrawText(this);
         if (_walk.GaleFade > 0)
             DrawRect(view, new Color(1, 1, 1, Math.Min(_walk.GaleFade, 31) / 31f));
+        if (DrawStartupPresentation())
+            return;
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
         var activeDarknut = _walk.Enemies?.Darknuts.FirstOrDefault(enemy => !enemy.Removed);
         var activeSwordMoblin = _walk.Enemies?.SwordMoblins.FirstOrDefault(enemy => enemy.Visible);

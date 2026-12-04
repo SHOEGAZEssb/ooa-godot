@@ -14,20 +14,26 @@ public partial class LayoutView : Node2D
     private LayoutAddress? _logicalAddress;
     private bool _assembledBackground;
     private Game _game;
+    private bool _startupPlay;
 
-    public override void _Ready()
+    public override void _Ready() => Open(OS.GetCmdlineUserArgs());
+
+    private void Open(string[] args, ProloguePresentation? prologue = null)
     {
         try
         {
-            var args = OS.GetCmdlineUserArgs();
             _game = ParseGame(Option(args, "--game=") ?? "ages");
             var gameName = _game.ToString().ToLowerInvariant();
-            if (args.Contains("--startup-preview"))
+            if (prologue is null && (args.Contains("--startup-preview") || args.All(arg => arg.StartsWith("--game=", StringComparison.Ordinal))))
             {
-                var startup = new StartupAttractView { TextureFilter = TextureFilterEnum.Nearest };
-                startup.Initialize(_game,
-                    stage => new StartupClip(OpenPack($"{gameName}-startup-{(byte)stage}", "orsv"), _game, stage),
-                    stage => StartupAttractView.LoadSound(OpenPack($"{gameName}-startup-{(byte)stage}", "wav")));
+                var startup = new StartupHost { TextureFilter = TextureFilterEnum.Nearest };
+                var directory = ProjectSettings.GlobalizePath("user://clean-room-startup-v1");
+                startup.Initialize(_game, OpenPack, new StartupSaveDirectory(directory, _game));
+                startup.PlayRequested += presentation =>
+                {
+                    startup.QueueFree();
+                    Open([$"--game={gameName}"], presentation);
+                };
                 AddChild(startup);
                 return;
             }
@@ -848,8 +854,9 @@ public partial class LayoutView : Node2D
             using var layoutBytes = OpenPack(gameName, "orly");
             var pack = LayoutPack.Read(layoutBytes, _game);
             var entry = Option(args, "--entry=");
-            var logical = Option(args, "--logical-room=");
-            var walkLogical = args.Contains("--play-room");
+            var landing = prologue?.Landing;
+            var logical = landing is { } startRoom ? $"{startRoom.Room.Group:x2}{startRoom.Room.Index:x2}" : Option(args, "--logical-room=");
+            var walkLogical = landing is not null || args.Contains("--play-room");
             var roomInput = Option(args, "--room-input-replay=");
             if (roomInput is not null && (!walkLogical || logical is null))
                 throw new ArgumentException("Use --room-input-replay=PATH with --play-room and --logical-room.");
@@ -862,7 +869,7 @@ public partial class LayoutView : Node2D
                     throw new ArgumentException("Use --spawn-facing=0..3 with an ordinary --spawn-tile.");
                 spawnFacing = direction;
             }
-            var actors = args.Contains("--room-actors");
+            var actors = landing is not null || args.Contains("--room-actors");
             var fixtureOverworldMap = args.Contains("--fixture-overworld-map");
             if (fixtureOverworldMap && !walkLogical)
                 throw new ArgumentException("Use --fixture-overworld-map with --play-room.");
@@ -1033,9 +1040,11 @@ public partial class LayoutView : Node2D
                     _logicalAddress = _address;
                     using var tilesetBytes = OpenPack(gameName, "orat");
                     var tilesets = RoomTilesetCatalog.Read(tilesetBytes, _game);
+                    var season = landing is { } origin && _game == Game.Seasons
+                        ? (Season)origin.Variant : ParseSeason(Option(args, "--season="));
                     var selection = _game == Game.Ages
                         ? tilesets.AgesRoom(_address.Group, _address.Index, args.Contains("--layout-swap"))
-                        : tilesets.SeasonsRoom(_address.Group, _address.Index, ParseSeason(Option(args, "--season=")));
+                        : tilesets.SeasonsRoom(_address.Group, _address.Index, season);
                     _address = selection.Layout;
                     GD.Print($"LOGICAL_ROOM_OK {_game} {logical} layout={_address} mapping=${selection.Tileset.Mapping:x2}");
                     if (walkLogical)
@@ -1048,7 +1057,7 @@ public partial class LayoutView : Node2D
                         var loadRules = loadRulesPack is null ? null : RoomLoadRules.Read(loadRulesPack, _game);
                         var assets = new LogicalRoomAssets(_game, pack, tilesets,
                             (name, extension) => TryOpenPack($"{gameName}-{name}", extension),
-                            ParseSeason(Option(args, "--season=")), args.Contains("--layout-swap"), _logicalAddress.Value, loadRules);
+                            season, args.Contains("--layout-swap"), _logicalAddress.Value, loadRules);
                         assets.BindProgress(address => sharedAdultTree && address == rescuedTownFlagRoom ? (byte)1 : (byte)0, storyFlags.Contains);
                         var initial = (directSideReward ? assets.AdmitSideView(_logicalAddress.Value) : assets.Admit(_logicalAddress.Value))
                             ?? throw new InvalidOperationException("The selected room is unsupported or lacks its native atlas and property packs.");
@@ -1068,9 +1077,9 @@ public partial class LayoutView : Node2D
                             if (warpSurfaces is null || _game == Game.Seasons && address.Group == 2 ||
                                 warpCatalog.Resolve(new(address.Group, index, 0)) is not { Tile: < 0xf0, Kind: 1 or 4 } arrival ||
                                 arrival.Room != address.Index ||
-                                DirectRoomLanding.FromTiles(arrival.Tile, new(initial.Layout, initial.CollisionIndex), warpSurfaces) is not { } landing)
+                                DirectRoomLanding.FromTiles(arrival.Tile, new(initial.Layout, initial.CollisionIndex), warpSurfaces) is not { } warpLanding)
                                 throw new ArgumentException("The selected warp record does not land at an explicit tile in this room.");
-                            fixtureLanding = landing;
+                            fixtureLanding = warpLanding;
                         }
                         EncounterOpeningCapture? openingCheck = null;
                         if (checkEncounterOpening || checkEncounterDelayed)
@@ -1078,11 +1087,16 @@ public partial class LayoutView : Node2D
                             using var capture = OpenPack(checkEncounterDelayed ? "ages-rescue-opening-delayed" : "ages-rescue-opening", "orri");
                             openingCheck = EncounterOpeningCapture.Read(capture);
                         }
-                        var play = new LogicalRoomWalkPreview { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
+                        var play = new LogicalRoomWalkPreview
+                        {
+                            Position = landing is null ? new(8, 24) : new(48, 48),
+                            TextureFilter = TextureFilterEnum.Nearest,
+                        };
                         var linkSprite = LinkWalkSprite.Read(link, _game);
                         play.Initialize(_game, initial, assets.Admit, GroundWalking.Read(walk, _game),
                             OverworldEdges.Read(edges, _game), warpCatalog, linkSprite, spawnTile, assets.AdmitSideView,
-                            roomSeed, fixtureLanding, fixtureStart: seedTreeFixture ?? (openingCheck is not null ? (openingCheck.InitialPosition, openingCheck.InitialFacing) :
+                            roomSeed, fixtureLanding, fixtureStart: landing is { } spawn ? (spawn.Position, spawn.Facing) :
+                                seedTreeFixture ?? (openingCheck is not null ? (openingCheck.InitialPosition, openingCheck.InitialFacing) :
                                 fixtureShop ? (new WalkingPosition(0x8000, 0x3800), 0) :
                                 ordinaryTemplePreview ? (new WalkingPosition(0x9680, 0x3880), 1) :
                                 sharedStairFixture ? (pitStart ? new WalkingPosition(0x9880, 0x8280) : new WalkingPosition(0x9600, 0x2800), 1) :
@@ -1542,7 +1556,7 @@ public partial class LayoutView : Node2D
                             using var breakable = TryOpenPack(gameName, "orbk");
                             if (breakable is not null)
                                 play.EnableSwordTerrain(BreakableTiles.Read(breakable, _game));
-                            var debrisSeason = _game == Game.Ages ? Season.Spring : ParseSeason(Option(args, "--season="));
+                            var debrisSeason = _game == Game.Ages ? Season.Spring : season;
                             var greenDebrisName = _game == Game.Ages ? "ages-cut-grass" : "seasons-cut-grass-spring";
                             using var greenDebris = TryOpenPack(greenDebrisName, "ordb");
                             if (greenDebris is not null)
@@ -1564,6 +1578,13 @@ public partial class LayoutView : Node2D
                             play.ReplayPartOverlap();
                         if (replaySideContact || replaySideSword)
                             play.ReplaySideContact(sword: replaySideSword);
+                        if (prologue is not null)
+                        {
+                            _startupPlay = true;
+                            QueueRedraw();
+                            play.UseStartupPresentation(prologue.Hud);
+                            GD.Print($"ORACLE_STARTUP_PLAYABLE {_game} {logical}");
+                        }
                         AddChild(play);
                         if (args.Contains("--check"))
                             GetTree().Quit();
@@ -1651,6 +1672,11 @@ public partial class LayoutView : Node2D
 
     public override void _Draw()
     {
+        if (_startupPlay)
+        {
+            DrawRect(new Rect2(0, 0, 256, 208), Colors.Black);
+            return;
+        }
         if (_layout is not { } layout)
             return;
 
