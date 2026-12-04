@@ -537,6 +537,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var alive = _walk.Enemies?.Keese?.Actors.Count(actor => actor.Health > 0);
         var count = _walk.Enemies?.EnemyCount;
         var oldBracelet = _walk.BraceletStage;
+        var oldSwimming = _walk.Swimming;
         var wasDigging = _walk.ShovelDirt is not null;
         var oldBombStage = _walk.Bomb?.Stage;
         var heldBomb = _walk.Bomb?.Held == true;
@@ -606,6 +607,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_BOMB_TERRAIN {_game} {room} count={_walk.ChangedTiles.Count}");
         if (!wasDigging && _walk.ShovelDirt is { } dig)
             GD.Print($"LOGICAL_ROOM_SHOVEL_DIG {_game} {_walk.Room.Address} tile={(dig.Y & 0xf0) | dig.X >> 4:x2}");
+        if (oldSwimming != _walk.Swimming)
+            GD.Print($"LOGICAL_ROOM_FLIPPERS {_game} {room} stage={_walk.Swimming} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
         if (oldBracelet != _walk.BraceletStage)
             GD.Print($"LOGICAL_ROOM_BRACELET_STAGE {_walk.Room.Address} stage={_walk.BraceletStage} tile={_walk.HeldBraceletMetatile:x2}");
         if (!hadBraceletDebris && _walk.StoneDebris is not null)
@@ -961,7 +964,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                 : _link[_pose.Direction, _pose.Frame];
         var (x, y) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
         var position = new Vector2(x, _walk.LeavingSideView && y >= 0xf0 ? y - 256 : y);
-        var toolPose = BraceletPose() ?? ShovelPose();
+        var toolPose = BraceletPose() ?? ShovelPose() ?? SwimPose();
         if (toolPose is not null)
             DrawClipped(toolPose, sourceOrigin + position - camera - toolPose.GetSize() / 2);
         else if (!_walk.InSideView && _walk.Pit is { Phase: PitPhase.Falling } falling)
@@ -1022,6 +1025,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : BraceletEquipped ? "Z: grab or throw • Pull back to lift"
             : _walk.Inventory.Level(InventoryItem.Shovel) > 0 ? "X: dig with the Shovel"
             : _walk.Inventory.Level(InventoryItem.Bomb) > 0 ? $"X: pick up or drop • {_walk.BombStock} bombs left"
+            : _walk.HasFlippers ? "Arrow keys / D-pad • Flippers equipped"
             : _swordShortcutOnA ? $"Arrow keys / D-pad • Z: sword • health {_walk.Vitality.Health}/12"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"
             : _walk.Inventory.Level(_walk.RangedSeedLauncher) != 0

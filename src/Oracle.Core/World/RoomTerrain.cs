@@ -55,4 +55,5 @@ internal enum LinkTerrain : byte
     Normal = 0,
     Pit = 1,
     Stairs = 6,
+    Water = 7,
 }

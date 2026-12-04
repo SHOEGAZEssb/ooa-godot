@@ -2,9 +2,9 @@ using Oracle.Core;
 using System.Security.Cryptography;
 
 var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
-if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs" or "--temple-enemy" or "--link-swing" or "--maku-crossing" or "--maku-path" or "--maku-bracelet" or "--maku-road" or "--maku-rupee" or "--maku-push" or "--stalfos" or "--random-stalfos" or "--logical-chest" or "--logical-doorway" or "--logical-dungeon-scroll" or "--logical-key-door" or "--fixed-keese" or "--room-objects" or "--chest-catalog" or "--warp-catalog" or "--dungeon-scripts" or "--room-admission" or "--tileset-atlas" or "--bulk-atlas" or "--logical-scroll" or "--logical-contact" or "--moldorm" or "--breakable-switches" or "--dungeon-treasure" or "--boss-key-doors" or "--dungeon-spinners" or "--ember-torches" or "--torch-rewards" or "--ranged-ember" or "--bracelet-pots" or "--shovel" or "--oracle-bomb" or "--cracked-passages")))
+if (args.Length == 0 || flags.Any(flag => flag is not ("--entrances" or "--backgrounds" or "--walking" or "--room-walking" or "--boundaries" or "--temple-crossing" or "--link-walk" or "--temple-pit" or "--temple-stairs" or "--temple-enemy" or "--link-swing" or "--maku-crossing" or "--maku-path" or "--maku-bracelet" or "--maku-road" or "--maku-rupee" or "--maku-push" or "--stalfos" or "--random-stalfos" or "--logical-chest" or "--logical-doorway" or "--logical-dungeon-scroll" or "--logical-key-door" or "--fixed-keese" or "--room-objects" or "--chest-catalog" or "--warp-catalog" or "--dungeon-scripts" or "--room-admission" or "--tileset-atlas" or "--bulk-atlas" or "--logical-scroll" or "--logical-contact" or "--moldorm" or "--breakable-switches" or "--dungeon-treasure" or "--boss-key-doors" or "--dungeon-spinners" or "--ember-torches" or "--torch-rewards" or "--ranged-ember" or "--bracelet-pots" or "--shovel" or "--oracle-bomb" or "--cracked-passages" or "--flippers")))
 {
-    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs] [--temple-enemy] [--link-swing] [--maku-crossing] [--maku-path] [--maku-bracelet] [--maku-road] [--maku-rupee] [--maku-push] [--stalfos] [--random-stalfos] [--logical-chest] [--logical-doorway] [--logical-dungeon-scroll] [--logical-key-door] [--fixed-keese] [--room-objects] [--chest-catalog] [--warp-catalog] [--dungeon-scripts] [--room-admission] [--tileset-atlas] [--bulk-atlas] [--logical-scroll] [--logical-contact] [--moldorm] [--breakable-switches] [--dungeon-treasure] [--boss-key-doors] [--dungeon-spinners] [--ember-torches] [--torch-rewards] [--ranged-ember] [--bracelet-pots] [--shovel] [--oracle-bomb] [--cracked-passages]");
+    Console.Error.WriteLine("Usage: Oracle.Checks <generated-pack-directory> [--entrances] [--backgrounds] [--walking] [--room-walking] [--boundaries] [--temple-crossing] [--link-walk] [--temple-pit] [--temple-stairs] [--temple-enemy] [--link-swing] [--maku-crossing] [--maku-path] [--maku-bracelet] [--maku-road] [--maku-rupee] [--maku-push] [--stalfos] [--random-stalfos] [--logical-chest] [--logical-doorway] [--logical-dungeon-scroll] [--logical-key-door] [--fixed-keese] [--room-objects] [--chest-catalog] [--warp-catalog] [--dungeon-scripts] [--room-admission] [--tileset-atlas] [--bulk-atlas] [--logical-scroll] [--logical-contact] [--moldorm] [--breakable-switches] [--dungeon-treasure] [--boss-key-doors] [--dungeon-spinners] [--ember-torches] [--torch-rewards] [--ranged-ember] [--bracelet-pots] [--shovel] [--oracle-bomb] [--cracked-passages] [--flippers]");
     return 2;
 }
 
@@ -155,6 +155,9 @@ if (flags.Contains("--warp-catalog"))
 
 if (flags.Contains("--chest-catalog"))
     checks.Add(("All 4,096 native chest lookups and 239 treasure descriptors match", () => TreasureChestChecks.VerifyCatalog(args[0])));
+
+if (flags.Contains("--flippers"))
+    checks.Add(("Flipper shore and inertia traces match both ROMs", () => FlipperChecks.Verify(args[0])));
 
 if (flags.Contains("--cracked-passages"))
     checks.Add(("Cracked passages open and stay open in both games", () => CrackedPassageChecks.Verify(args[0])));

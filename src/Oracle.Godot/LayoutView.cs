@@ -856,6 +856,9 @@ public partial class LayoutView : Node2D
             }
             if (fixtureEmber && !walkLogical)
                 throw new ArgumentException("Use --fixture-ember with --play-room.");
+            var fixtureFlippers = args.Contains("--fixture-flippers");
+            if (fixtureFlippers && !walkLogical)
+                throw new ArgumentException("Use --fixture-flippers with --play-room.");
             var fixtureBomb = args.Contains("--fixture-bomb");
             if (fixtureBomb && !walkLogical)
                 throw new ArgumentException("Use --fixture-bomb with --play-room.");
@@ -1049,6 +1052,17 @@ public partial class LayoutView : Node2D
                                 play.EnableDungeonBreakEdges(DungeonBreakEdges.Read(breakEdges, _game));
                             if (fixtureBomb)
                                 play.EquipFixtureBombs();
+                        }
+                        using var flipperMotion = TryOpenPack(gameName, "orfi");
+                        using var flipperArtwork = TryOpenPack($"{gameName}-flippers-east", "orfw");
+                        if (fixtureFlippers && (flipperMotion is null || flipperArtwork is null))
+                            throw new InvalidDataException("Generate native flipper movement and artwork to use this fixture.");
+                        if (flipperMotion is not null)
+                        {
+                            play.EnableImportedFlippers(FlipperMotion.Read(flipperMotion, _game),
+                                flipperArtwork is null ? null : FlipperArtwork.Read(flipperArtwork, _game));
+                            if (fixtureFlippers)
+                                play.EquipFixtureFlippers();
                         }
                         if (sharedStairFixture)
                             play.SeedStairRewardFixture();

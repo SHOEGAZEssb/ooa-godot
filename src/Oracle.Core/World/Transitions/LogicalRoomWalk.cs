@@ -388,6 +388,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     private void TickCore(DPad buttons, ItemButtons items, bool itemTextClosed, bool? directSword)
     {
         RewardCues = [];
+        if (HasFlippers && !InSideView && Room.Terrain.At(RoomTerrain.TileUnder(Position)) == LinkTerrain.Water)
+            items = ItemButtons.None;
         var requestedAngle = PoseAngle = AngleFor(buttons);
         var held = (byte)((byte)buttons | (byte)items | (directSword == true ? 1 : 0));
         var pressed = (byte)(held & ~_previousButtons);
@@ -659,7 +661,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
         if (mayMove && Vitality.Health > 0 && (directSword is null || !Sword.Active) && Pit?.CanSteer != false &&
-            (surface is null || (PoseAngle & 0x80) == 0))
+            (surface is null || Swimming != FlipperStage.Dry || (PoseAngle & 0x80) == 0))
             MoveOnGround(surface, Sword.Active ? DPad.None : buttons);
         else
         {
@@ -863,6 +865,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterBraceletRoom();
         EnterShovelGround();
         EnterBombRoom();
+        _surfaceSwim.Reset();
     }
 
     private bool TryStartTileWarp()
@@ -988,8 +991,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     private void MoveOnGround(RoomGroundMotion.Sample? surface, DPad buttons)
     {
         var before = Position;
-        var move = GroundMotion.Move(before, surface is { } floor ? floor with { Walls = AdjacentWalls } : null,
-            buttons, PoseAngle, Facing, _floorBlocks);
+        var move = MoveWithFlippers(before, buttons, PoseAngle) ?? GroundMotion.Move(before, surface is { } floor ? floor with { Walls = AdjacentWalls } : null,
+            buttons, PoseAngle, Facing, _floorBlocks, allowWater: HasFlippers && _flippers is not null);
         (Position, AdjacentWalls) = (_npcVisit.Separate(move.Position), move.Walls);
         TickKeyDoors(before, PoseAngle);
         if (EncounterTransitionsLocked || TryStartTileWarp())

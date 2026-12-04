@@ -395,6 +395,27 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0461 --play-room 
 Face up and press X. The fixture supplies the Satchel and two Ember
 Seeds; it does not grant them through the story.
 
+### Test ordinary flipper swimming
+
+Ages and Seasons share one surface-swimming controller. The imported
+movement table supplies the original velocities. Each game's tests walk
+into two tiles of ordinary water, swim to shore, and repeat with a pause
+and restart in the middle. They compare 110 updates per run for position
+and the native dry, entry and swimming states.
+
+```sh
+python3 tools/verify_flippers.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_flippers.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --flippers
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0056 --play-room --spawn-tile=32 --fixture-flippers
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=002c --play-room --spawn-tile=35 --fixture-flippers
+```
+
+Walk right into the water and keep going to the opposite bank. The fixture
+grants only the passive flippers. Verification covers ordinary surface
+swimming and the east-facing sprite; it does not cover dives, button
+boosts, dangerous water, the Mermaid Suit, or acquiring the flippers.
+
 ### Test cracked dungeon passages
 
 The two sides of a cracked dungeon passage now use the same persistent

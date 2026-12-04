@@ -76,25 +76,29 @@ public sealed class GroundWalking
         => StepAtSpeed(position, angle, walls, KnockbackOffsets);
 
     public BoundaryFrame MoveInRoom(byte room, bool large, bool outdoors, ReadOnlySpan<byte> collision,
-        WalkingPosition position, byte angle, out byte walls, RoomTerrain? terrain = null)
+        WalkingPosition position, byte angle, out byte walls, RoomTerrain? terrain = null, bool allowWater = false)
     {
         walls = ScanWalls(position, collision);
         var surface = terrain?.At(RoomTerrain.TileUnder(position)) ?? LinkTerrain.Normal;
-        return MoveFromFloor(room, large, outdoors, collision, position, angle, walls, surface, terrain);
+        return MoveFromFloor(room, large, outdoors, collision, position, angle, walls, surface, terrain, allowWater: allowWater);
     }
 
     internal BoundaryFrame MoveFromFloor(byte room, bool large, bool outdoors, ReadOnlySpan<byte> collision,
-        WalkingPosition position, byte angle, byte walls, LinkTerrain surface, RoomTerrain? terrain, bool allowPits = false)
+        WalkingPosition position, byte angle, byte walls, LinkTerrain surface, RoomTerrain? terrain, bool allowPits = false, bool allowWater = false)
     {
         var moved = StepOnTerrain(position, angle, walls, surface);
         var edge = RoomBoundary.Check(_game, room, large, outdoors, moved.Position, angle, delay: 0);
         return IsOrdinaryGround(edge.Position, collision) ||
             (allowPits && terrain?.At(RoomTerrain.TileUnder(edge.Position)) == LinkTerrain.Pit) ||
+            (allowWater && terrain?.At(RoomTerrain.TileUnder(edge.Position)) == LinkTerrain.Water) ||
             terrain?.At(RoomTerrain.TileAt(edge.Position)) == LinkTerrain.Stairs
             ? edge : new BoundaryFrame(position, 0, null);
     }
 
     private WalkingFrame StepAtSpeed(WalkingPosition position, byte angle, byte walls, int offsets)
+        => StepAtVelocity(position, angle, walls, _tables.AsSpan(offsets, Angles * 4));
+
+    internal WalkingFrame StepAtVelocity(WalkingPosition position, byte angle, byte walls, ReadOnlySpan<byte> velocity)
     {
         if ((angle & 0x80) != 0)
             return new WalkingFrame(position, walls, 0);
@@ -110,9 +114,9 @@ public sealed class GroundWalking
         }
 
         var blocked = walls & _tables[HeaderSize + angle];
-        var offset = offsets + 4 * angle;
-        var dy = (blocked & 0xf0) == 0 ? BinaryPrimitives.ReadInt16LittleEndian(_tables.AsSpan(offset, 2)) : 0;
-        var dx = (blocked & 0x0f) == 0 ? BinaryPrimitives.ReadInt16LittleEndian(_tables.AsSpan(offset + 2, 2)) : 0;
+        var offset = 4 * angle;
+        var dy = (blocked & 0xf0) == 0 ? BinaryPrimitives.ReadInt16LittleEndian(velocity.Slice(offset, 2)) : 0;
+        var dx = (blocked & 0x0f) == 0 ? BinaryPrimitives.ReadInt16LittleEndian(velocity.Slice(offset + 2, 2)) : 0;
         var moved = (byte)((dy != 0 ? 1 : 0) | (dx != 0 ? 2 : 0));
         return new WalkingFrame(new WalkingPosition(
             unchecked((ushort)(position.X + dx)), unchecked((ushort)(position.Y + dy))), originalWalls, moved);
