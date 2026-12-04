@@ -405,7 +405,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         _previousButtons = held;
         ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
             SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || ShopBlocksControl || ActiveMinecart is not null || LavaPhase != LavaFallPhase.None ||
-            NpcText is not null || SignText is not null || OwlText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
+            NpcText is not null || GashaTextActive || SignText is not null || OwlText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         ConveyorSurface = 0;
         ConveyorMoved = false;
@@ -455,7 +455,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             PoseAngle = 0xff;
             return;
         }
-        if (TickSignText(pressed, frame) || TickOwlText(pressed, frame))
+        if (TickSignText(pressed, frame) || TickOwlText(pressed, frame) || TickGashaText(pressed, frame))
             return;
         if (NpcText is { } dialogue)
         {
@@ -595,7 +595,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
         if (aPressed && Vitality.Health > 0 && Vitality.Knockback == 0 && _featherJump is null &&
-            (Restrictions & LinkRestrictions.Movement) == 0 && TryReadSign())
+            (Restrictions & LinkRestrictions.Movement) == 0 && (TryStartGashaPlanting() || TryReadSign()))
             return;
         var braceletBlocksWalk = _transition is null && Pit?.ControlsLocked != true && !BeginBraceletAction(buttons, items);
         var swordAvailable = ShovelFrame is null && !BombOwnsAction && !ControlsLocked && Vitality.Health > 0 && _bracelet?.OwnsAction != true &&
@@ -948,6 +948,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         _loot.Reset();
         BindDoors(staged ?? PrepareDoors(destination, new RoomTileState(destination.Collision), null, Position));
         RestoreTileSequence();
+        EnterGashaSoil();
         EnterFloorBlocks();
         FloorSwitches = _admitFloorSwitches?.Invoke(Room, _tiles);
         EnterRewards();

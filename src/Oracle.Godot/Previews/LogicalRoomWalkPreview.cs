@@ -490,6 +490,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             _smokePoses[frame, palette] = Texture(smoke.RenderRgba(frame, palette), DeathPuffArtwork.Size);
     }
 
+    private static int GridOffset(int camera) => ((camera + 4) & ~7) - camera;
+
     private static WalkingPosition PositionAt(LogicalRoomVisual room, byte tile)
     {
         if ((tile & 15) >= room.Layout.Width || (tile >> 4) >= room.Layout.Height ||
@@ -563,6 +565,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         var switchBox = _walk.SwitchText;
         var wasSideView = _walk.InSideView;
         var sideTextWasOpen = _walk.SideViewReward?.Text.IsOpen == true;
+        var priorGashaSeeds = _walk.Inventory.GashaSeeds;
+        var wasChoosingGasha = _walk.GashaPrompt?.IsChoosing == true;
         var owlWasOpen = _walk.OwlText is not null;
         var owlAwaitedInput = _walk.OwlText?.AwaitsInput == true;
         var signWasOpen = _walk.SignText is not null;
@@ -634,6 +638,10 @@ public partial class LogicalRoomWalkPreview : Node2D
         _walk.Tick(buttons, items, textClosed);
         ObserveReplayCompletion();
         ObserveShop(previousShopStage);
+        if (!wasChoosingGasha && _walk.GashaPrompt?.IsChoosing == true)
+            GD.Print($"LOGICAL_ROOM_GASHA_CHOICE {_game} {room} frame={_walk.Frame}");
+        if (_walk.Inventory.GashaSeeds < priorGashaSeeds)
+            GD.Print($"LOGICAL_ROOM_GASHA_PLANTED {_game} {room} seeds={_walk.Inventory.GashaSeeds} frame={_walk.Frame}");
         if (!owlWasOpen && _walk.OwlTextLine is ushort owlLine)
             GD.Print($"LOGICAL_ROOM_OWL_OPEN {_game} {room} line={owlLine:x4} seeds={_walk.MysterySeeds}");
         else if (!owlAwaitedInput && _walk.OwlText?.AwaitsInput == true)
@@ -1110,7 +1118,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_walk.Chest is { DisplayPosition: { } held } chest &&
             _treasureArt.GetValueOrDefault(chest.Placement.Graphics) is { } art)
             DrawClipped(art, new Vector2(held.X >> 8, held.Y >> 8) - camera - art.GetSize() / 2);
-        if ((_walk.DungeonTitleBox ?? _walk.OwlText ?? _walk.SignText ?? _walk.KeyDoorHint ?? _walk.SwitchText ?? _activeEncounterText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
+        if (!DrawGashaChoice(_camera, DrawClipped) && (_walk.DungeonTitleBox ?? _walk.GashaText ?? _walk.OwlText ?? _walk.SignText ?? _walk.KeyDoorHint ?? _walk.SwitchText ?? _activeEncounterText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
         {
             if (!_itemTextImages.TryGetValue((text, index), out var texture))
             {
@@ -1136,7 +1144,9 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
         var activeDarknut = _walk.Enemies?.Darknuts.FirstOrDefault(enemy => !enemy.Removed);
         var activeSwordMoblin = _walk.Enemies?.SwordMoblins.FirstOrDefault(enemy => enemy.Visible);
-        var label = ShopControls() ?? SeedTreeControls() ?? (_walk.DungeonTitleBox is not null || _walk.OwlText is not null || _walk.SignText is not null || _walk.KeyDoorHint is not null || _walk.SwitchText is not null || _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
+        var label = ShopControls() ?? SeedTreeControls() ?? (_walk.GashaPrompt?.IsChoosing == true ? "Left / Right: choose · Z: confirm"
+            : _walk.GashaText?.IsOpen == true ? "Z / X: continue"
+            : _walk.DungeonTitleBox is not null || _walk.OwlText is not null || _walk.SignText is not null || _walk.KeyDoorHint is not null || _walk.SwitchText is not null || _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
             : _iceWasCoasting ? "Ice • Sliding after release"
             : _beltWasCarrying ? "Conveyor • Moving without input"
             : _walk.Npcs.Count > 0 ? "Arrow keys / D-pad • Z: talk"
@@ -1253,8 +1263,6 @@ public partial class LogicalRoomWalkPreview : Node2D
                 }
             }
         }
-
-        static int GridOffset(int camera) => ((camera + 4) & ~7) - camera;
 
         void DrawEncounterObserver(bool behindLink)
         {

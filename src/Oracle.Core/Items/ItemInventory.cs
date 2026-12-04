@@ -20,6 +20,14 @@ public sealed class ItemInventory
     /// <summary>Add Gasha Seeds up to the original two-digit inventory limit.</summary>
     public void AddGashaSeeds(byte count) => GashaSeeds = (byte)Math.Min(99, GashaSeeds + count);
 
+    internal bool TrySpendGashaSeed()
+    {
+        if (GashaSeeds == 0)
+            return false;
+        GashaSeeds--;
+        return true;
+    }
+
     public byte Level(InventoryItem item) => _levels.GetValueOrDefault(item);
 
     public void Grant(InventoryItem item, byte level)

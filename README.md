@@ -757,6 +757,26 @@ godot --path src/Oracle.Godot -- --game=ages --logical-room=0455 --play-room --r
 godot --path src/Oracle.Godot -- --game=seasons --logical-room=0444 --play-room --room-actors --spawn-tile=96 --spawn-facing=0 --room-input-replay=/tmp/seasons-gasha.input
 ```
 
+### Plant a Gasha Seed
+
+Exposed soft-soil spots come from the original `$b6` object records and
+live room tiles. Both games show the original Yes/No prompt and refuse
+planting without seeds. A confirmed Yes spends one seed and restores the
+sprout on re-entry. No leaves the soil and inventory unchanged. Hidden
+soil, tree growth and harvesting have separate behavior.
+
+```sh
+python3 tools/verify_gasha_planting.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_gasha_planting.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --gasha-planting
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0155 --play-room --room-actors --spawn-tile=22 --spawn-facing=3 --fixture-gasha-stock=10
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=001f --play-room --room-actors --spawn-tile=41 --spawn-facing=0 --fixture-gasha-stock=10
+```
+
+Walk west in Ages or north in Seasons, then press Z near the soil.
+Left/Right changes the selection; X moves the cursor to No, and Z
+confirms. The fixture stocks ten seeds; it does not plant them.
+
 ### Test torch-triggered chest reveals
 
 The shared room interpreter reads the torch condition and reveal sequence

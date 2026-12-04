@@ -15,6 +15,12 @@ public readonly record struct NpcTalkPlacement(byte Group, byte Room, byte Y, by
         => ContactGeometry.Separate(Position, position, RadiusY + 6, RadiusX + 6);
 
     public bool CanTalkFrom(WalkingPosition position, byte facing)
+        => AButtonReach.Contains(position, facing, X, Y, RadiusX, RadiusY);
+}
+
+internal static class AButtonReach
+{
+    internal static bool Contains(WalkingPosition position, byte facing, int x, int y, int radiusX, int radiusY)
     {
         const int reach = 10;
         var (dx, dy) = facing switch
@@ -28,7 +34,7 @@ public readonly record struct NpcTalkPlacement(byte Group, byte Room, byte Y, by
         var px = ((position.X >> 8) + dx) & 255;
         var py = ((position.Y >> 8) + dy) & 255;
         // The native A-button list compares absolute distances strictly.
-        return Math.Abs(px - X) < RadiusX && Math.Abs(py - Y) < RadiusY;
+        return Math.Abs(px - x) < radiusX && Math.Abs(py - y) < radiusY;
     }
 }
 

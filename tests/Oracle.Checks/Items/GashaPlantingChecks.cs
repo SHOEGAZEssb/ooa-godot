@@ -1,0 +1,97 @@
+using Oracle.Core;
+
+internal static class GashaPlantingChecks
+{
+    internal static void Verify(string directory)
+    {
+        Verify(Game.Ages, new(1, 0x55), 0x21, 0x22, 3, DPad.Left, 4, 0xd2);
+        Verify(Game.Seasons, new(0, 0x1f), 0x21, 0x41, 0, DPad.Up, 16, 0xe0);
+
+        void Verify(Game game, LayoutAddress address, byte soil, byte start, int facing, DPad movement, int approach, byte emptyArt)
+        {
+            var name = game.ToString().ToLowerInvariant();
+            using var objects = Open("orob");
+            var catalog = RoomObjectCatalog.Read(objects, game);
+            using var tilePack = Open("orat");
+            var tilesets = RoomTilesetCatalog.Read(tilePack, game);
+            var choice = game == Game.Ages ? tilesets.AgesRoom(address.Group, address.Index)
+                : tilesets.SeasonsRoom(address.Group, address.Index, Season.Spring);
+            using var layoutBytes = Open("orly");
+            var layout = LayoutPack.Read(layoutBytes, game).Get(choice.Layout);
+            using var metatileBytes = Open("ormt", $"-metatiles-{MetatileProperties.Key(choice)}");
+            var properties = MetatileProperties.Read(metatileBytes, game, choice);
+            var (collisions, terrain) = properties.Compose(layout, false);
+            var ground = new LogicalRoomGround(address, choice.Tileset, collisions, terrain);
+            using var walkingBytes = Open("orwk");
+            using var edgeBytes = Open("orst");
+            using var warpBytes = Open("orwp");
+            var walking = GroundWalking.Read(walkingBytes, game);
+            var edges = OverworldEdges.Read(edgeBytes, game);
+            var warps = WarpCatalog.Read(warpBytes, game);
+            foreach (bool? plant in new bool?[] { null, false, true })
+            {
+                var walk = new LogicalRoomWalk(walking, edges, warps, _ => null, ground, RoomTileState.CellCenter(start));
+                walk.EnableGroundEffects(initialFacing: facing);
+                using var intro = Open("ordg", "-text-3900");
+                using var cursor = Open("orcp", "-choice-3900");
+                using var refusal = Open("ordg", "-text-3909");
+                var prompt = NativeChoicePrompt.Read(NativeTextbox.Read(intro, 0), cursor);
+                var noSeeds = NativeTextbox.Read(refusal, 9);
+                walk.EnableGashaPlanting(catalog, 0, _ => new(layout, choice.CollisionIndex, properties), prompt, noSeeds);
+                if (plant is not null)
+                    walk.Inventory.AddGashaSeeds(10);
+                for (var tick = 0; tick < approach; tick++)
+                    walk.Tick(movement);
+                walk.Tick(DPad.None, ItemButtons.A);
+                Check(walk.GashaText == (plant is null ? noSeeds : prompt.Introduction), "opened original input prompt");
+                var position = walk.Position;
+                var textUpdates = 0;
+                while (walk.GashaText is { IsOpen: true } box && textUpdates < 700)
+                {
+                    if (box.AwaitsInput)
+                        walk.Tick(DPad.None);
+                    walk.Tick(DPad.None, box.AwaitsInput ? ItemButtons.A : ItemButtons.None);
+                    textUpdates++;
+                    Check(walk.Position == position, "modal input lock");
+                }
+                Check(textUpdates == (plant is null ? 315 : 340), $"original typing timeline ({textUpdates})");
+                if (plant is not null)
+                {
+                    Check(walk.GashaPrompt is { IsChoosing: true, AcceptSelected: true }, "default cursor");
+                    if (plant == false)
+                    {
+                        walk.Tick(DPad.None, ItemButtons.B);
+                        Check(walk.GashaPrompt is { IsChoosing: true, AcceptSelected: false }, "B selects No without confirming");
+                    }
+                    walk.Tick(DPad.None);
+                    walk.Tick(DPad.None, ItemButtons.A);
+                    Check(walk.GashaPrompt?.CloseFrames == 3 && walk.Inventory.GashaSeeds == 10, "confirmation delay");
+                    for (var tick = 0; tick < 3; tick++)
+                        walk.Tick(DPad.None);
+                }
+                Check(walk.Inventory.GashaSeeds == (plant == true ? 9 : plant == false ? 10 : 0), "seed stock");
+                Check(walk.ChangedTiles.GetValueOrDefault(soil, emptyArt) == (plant == true ? 0xf5 : emptyArt) &&
+                    walk.Collisions[soil] == 0, "live soil presentation");
+                var freshTiles = new RoomTileState(collisions);
+                walk.RestorePlantedGashaSoil(freshTiles);
+                Check(freshTiles.MetatileOr(soil, emptyArt) == (plant == true ? 0xf5 : emptyArt) &&
+                    freshTiles.Collisions[soil] == 0, "room-load restoration");
+                if (plant == true)
+                {
+                    walk.EnableGashaPlanting(catalog, 0, _ => new(layout, choice.CollisionIndex, properties), prompt, noSeeds);
+                    walk.Tick(DPad.None, ItemButtons.A);
+                    Check(walk.GashaText is null && walk.Inventory.GashaSeeds == 9, "no double planting");
+                }
+            }
+
+            void Check(bool success, string detail)
+            {
+                if (!success)
+                    throw new InvalidDataException($"Native {game} {address} Gasha soil differs: {detail}.");
+            }
+
+            Stream Open(string extension, string infix = "")
+                => File.OpenRead(Path.Combine(directory, name + infix + "." + extension));
+        }
+    }
+}

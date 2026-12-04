@@ -19,7 +19,12 @@ def capture_textbox_stills(native, text, *, choice=False, field_height=128):
     return _capture(native, text, None, stills="choice" if choice else "notice", field_height=field_height)
 
 
-def _capture(native, text, observe, stills=None, field_height=128):
+def capture_choice_textbox(native, text):
+    """Capture the original intro and both choice cursor positions."""
+    return _capture(native, text, None, choose=True)
+
+
+def _capture(native, text, observe, stills=None, field_height=128, choose=False):
     memory, labels = native.memory, native.labels
     native.run("resetCamera")
     native.run("loadCommonGraphics")
@@ -53,6 +58,7 @@ def _capture(native, text, observe, stills=None, field_height=128):
         return not timed and state in (2, 4, 10) and flags & 3 == 2 and (column == 16 or memory[7, line + column] == 0)
 
     frames, timeline = [], []
+    cursor = None
     def add_frame():
         image = pixels()
         if image not in frames:
@@ -61,14 +67,17 @@ def _capture(native, text, observe, stills=None, field_height=128):
 
     for _ in range(4096):
         before = memory[7, state_address]
-        if stills == "choice" and native.read("wTextDisplayMode") == 1 and before == 2:
+        if (stills == "choice" or choose) and native.read("wTextDisplayMode") == 1 and before == 2:
             yes = pixels()
             native.write("wKeysJustPressed", 0x10)
             native.run("updateTextbox")
             no = pixels()
             if yes == no:
                 raise RuntimeError(f"Native choice ${text:04x} did not move its cursor.")
-            return yes + no
+            if stills == "choice":
+                return yes + no
+            cursor = yes + no
+            break
         if stills == "notice" and (before in (5, 15) or at_stop(before)):
             return pixels()
         native.write("wKeysJustPressed", int(before in (5, 15) or at_stop(before)))
@@ -102,7 +111,12 @@ def _capture(native, text, observe, stills=None, field_height=128):
         raise RuntimeError(f"Native text ${text:04x} did not reach a {stills} gate.")
     expanded = b"".join(struct.pack("<HBH", *row) for row in timeline) + b"".join(frames)
     print(f"Native text ${text:04x}: {len(timeline)} updates, {len(frames)} images, SHA256={sha256(expanded).hexdigest()}")
-    return b"ORDG" + bytes((2, LEFT, top, WIDTH, HEIGHT, text & 255)) + struct.pack("<HH", len(timeline), len(frames)) + zlib.compress(expanded)
+    pack = b"ORDG" + bytes((2, LEFT, top, WIDTH, HEIGHT, text & 255)) + struct.pack("<HH", len(timeline), len(frames)) + zlib.compress(expanded)
+    if choose:
+        if cursor is None:
+            raise RuntimeError(f"Native choice ${text:04x} did not expose a cursor.")
+        return pack, cursor
+    return pack
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

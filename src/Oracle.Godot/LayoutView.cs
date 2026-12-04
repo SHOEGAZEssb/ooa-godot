@@ -866,6 +866,10 @@ public partial class LayoutView : Node2D
             var fixtureMystery = args.Contains("--fixture-mystery");
             if (fixtureMystery && !walkLogical)
                 throw new ArgumentException("Use --fixture-mystery with --play-room.");
+            var fixtureGashaStock = Option(args, "--fixture-gasha-stock=");
+            byte stockOfGashaSeeds = 0;
+            if (fixtureGashaStock is not null && (!walkLogical || !byte.TryParse(fixtureGashaStock, out stockOfGashaSeeds) || stockOfGashaSeeds > 99))
+                throw new ArgumentException("Use --fixture-gasha-stock=0..99 with --play-room.");
             var fixtureEmber = args.Contains("--fixture-ember");
             var rangedEmberStock = Option(args, "--fixture-ranged-ember=");
             var fixtureRangedEmber = args.Contains("--fixture-ranged-ember") || rangedEmberStock is not null;
@@ -1347,6 +1351,15 @@ public partial class LayoutView : Node2D
                             if (spinnerRules is not null && spinnerArt is not null)
                                 play.EnableImportedSpinners(roomObjects, DungeonSpinnerRules.Read(spinnerRules, _game),
                                     DungeonSpinnerArtwork.Read(spinnerArt, _game), mode);
+                            using var gashaPrompt = TryOpenPack($"{gameName}-text-3900", "ordg");
+                            using var gashaCursor = TryOpenPack($"{gameName}-choice-3900", "orcp");
+                            using var gashaNoStock = TryOpenPack($"{gameName}-text-3909", "ordg");
+                            if (gashaPrompt is not null && gashaCursor is not null && gashaNoStock is not null)
+                                play.EnableImportedGashaSoil(roomObjects, mode,
+                                    NativeChoicePrompt.Read(NativeTextbox.Read(gashaPrompt, 0), gashaCursor),
+                                    NativeTextbox.Read(gashaNoStock, 9));
+                            if (stockOfGashaSeeds != 0)
+                                play.SeedGashaFixture(stockOfGashaSeeds);
                             using var switchScripts = TryOpenPack(gameName, "orcx");
                             using var switchArt = TryOpenPack($"{gameName}-breakable-switch", "orca");
                             if (switchScripts is not null && switchArt is not null)
