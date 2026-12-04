@@ -7,7 +7,9 @@ public sealed class ActorMotion
 {
     private const int Angles = 32;
     private const int ProbeBytes = 64;
-    private const int SpeedRows = 6;
+    private const int SpeedRows = 7;
+    internal const int SpeedC0 = 3;
+    internal const int Speed180 = 6;
     private const int AngleTable = 6 + ProbeBytes + SpeedRows * Angles * 4;
     private const int CollisionTables = AngleTable + 64;
     private const int TopDownProbeTable = CollisionTables + 32;
@@ -30,7 +32,7 @@ public sealed class ActorMotion
         }
 
         if (source.ReadByte() != -1 || !data.AsSpan(0, 4).SequenceEqual("ORFL"u8) ||
-            data[4] != 5 || data[5] != (byte)game)
+            data[4] != 6 || data[5] != (byte)game)
             throw new InvalidDataException("Invalid actor motion table header.");
         return new ActorMotion(data);
     }
@@ -63,8 +65,15 @@ public sealed class ActorMotion
 
     /// <summary>Ordinary native $80 ground movement for top-down creatures, treating holes as walls.</summary>
     internal WalkingPosition WalkTopDownUntilBlocked(WalkingPosition position, int angle, ReadOnlySpan<byte> collision, out bool progressed)
-        => StepWithWalls(position, angle, Step(position, angle, speed: 2), collision, holesAreWalls: true,
-            out progressed, topDownProfile: true);
+        => MoveTopDown(position, angle, 2, collision, out progressed);
+
+    internal bool TopDownBlocked(WalkingPosition position, int angle, ReadOnlySpan<byte> collision)
+        => Scan(position, angle, collision, boundariesOnly: false, holesAreWalls: true, topDownProfile: true) != 0;
+
+    internal WalkingPosition MoveTopDown(WalkingPosition position, int angle, int speed,
+        ReadOnlySpan<byte> collision, out bool progressed)
+        => StepWithWalls(position, angle, Step(position, angle, speed), collision, holesAreWalls: true,
+            out progressed, topDownProfile: true, fastMovement: speed == Speed180);
 
     internal WalkingPosition RecoilOnGround(WalkingPosition position, int angle,
         ReadOnlySpan<byte> collision, out bool progressed)
@@ -75,7 +84,7 @@ public sealed class ActorMotion
         => StepWithWalls(position, angle, Step(position, angle, speed), collision, holesAreWalls, out progressed);
 
     internal WalkingPosition StepWithWalls(WalkingPosition position, int angle, WalkingPosition moved,
-        ReadOnlySpan<byte> collision, bool holesAreWalls, out bool progressed, bool topDownProfile = false)
+        ReadOnlySpan<byte> collision, bool holesAreWalls, out bool progressed, bool topDownProfile = false, bool fastMovement = false)
     {
         var walls = Scan(position, angle, collision, boundariesOnly: false, holesAreWalls, topDownProfile);
         var (x, y) = (position.X, position.Y);
@@ -85,15 +94,15 @@ public sealed class ActorMotion
         {
             case 0:
                 y = moved.Y;
-                progressed = RecoilProgress(moved.Y, position.Y, dy);
+                progressed = MotionProgress(moved.Y, position.Y, dy, fastMovement);
                 break;
             case 8 when angle <= 16:
                 x = unchecked((ushort)(x + 0x60));
-                progressed = true;
+                progressed = !fastMovement;
                 break;
             case 4 when (angle ^ 16) <= 16:
                 x = unchecked((ushort)(x - 0x60));
-                progressed = true;
+                progressed = !fastMovement;
                 break;
         }
         switch (walls & 3)
@@ -101,24 +110,23 @@ public sealed class ActorMotion
             case 0:
                 var beforeX = x;
                 x = unchecked((ushort)(x + dx));
-                progressed |= RecoilProgress(x, beforeX, dx);
+                progressed |= MotionProgress(x, beforeX, dx, fastMovement);
                 break;
             case 2 when ((angle + 8) & 31) <= 16:
                 y = unchecked((ushort)(y + 0x60));
-                progressed = true;
+                progressed |= !fastMovement;
                 break;
             case 1 when ((angle - 8) & 31) <= 16:
                 y = unchecked((ushort)(y - 0x60));
-                progressed = true;
+                progressed |= !fastMovement;
                 break;
         }
         return new(x, y);
     }
 
-    // Ordinary-speed actors keep recoiling when a component crosses a pixel
-    // boundary or its fractional byte reaches the native minimum.
-    private static bool RecoilProgress(ushort after, ushort before, short velocity)
-        => (after >> 8) != (before >> 8) || unchecked((byte)velocity) >= 0x20;
+    // Native fast movement requires a larger fractional step to count and ignores slide-only progress.
+    private static bool MotionProgress(ushort after, ushort before, short velocity, bool fastMovement)
+        => (after >> 8) != (before >> 8) || unchecked((byte)velocity) >= (fastMovement ? 0x60 : 0x20);
 
     internal static byte TileCollision(WalkingPosition position, ReadOnlySpan<byte> collision)
     {

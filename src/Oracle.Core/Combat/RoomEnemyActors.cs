@@ -20,6 +20,7 @@ public sealed class RoomEnemyActors
     public IReadOnlyList<Moldorm> Moldorms => _fixedVisit?.Moldorms ?? [];
     public IReadOnlyList<CardinalArcher> Archers => _fixedVisit?.Archers ?? [];
     public IReadOnlyList<GroundOctorok> Octoroks => _fixedVisit?.Octoroks ?? [];
+    public IReadOnlyList<BlueBladeTrap> BladeTraps => _fixedVisit?.BladeTraps ?? [];
     public IEnumerable<OctorokStone> OctorokStones => _fixedVisit?.Stones ?? [];
     public IEnumerable<EnemyArrow> Arrows => _fixedVisit?.Arrows ?? [];
     internal void BindPartSlots(RoomPartSlots slots) => _fixedVisit?.BindPartSlots(slots);
@@ -36,7 +37,7 @@ public sealed class RoomEnemyActors
     public static RoomEnemyActors Admit(LayoutAddress room, IEnumerable<RoomObjectRecord> objects, ActorMotion motion,
         RoomCollision collision, OracleRandom random, ScreenEdge? incomingDirection = null, byte defeated = 0,
         Func<byte, bool>? tileAllowed = null, BodyContact? stalfosBody = null, ItemDropRules? itemDrops = null, DarknutCapture? darknut = null, bool hasRedDarknut = false,
-        Func<int, byte>? metatileAt = null, BodyContact? archerBody = null, SwordMoblinResources? swordMoblin = null, TektiteResources? tektite = null, SwordMoblinResources? redMoblin = null, byte? warpArrivalTile = null, MoldormResources? moldorm = null, bool enableGroundOctoroks = false)
+        Func<int, byte>? metatileAt = null, BodyContact? archerBody = null, SwordMoblinResources? swordMoblin = null, TektiteResources? tektite = null, SwordMoblinResources? redMoblin = null, byte? warpArrivalTile = null, MoldormResources? moldorm = null, bool enableGroundOctoroks = false, bool enableBladeTraps = false)
     {
         var arrival = warpArrivalTile is { } tile ? EnemyRoomArrival.FromWarp(tile) :
             incomingDirection is { } direction ? EnemyRoomArrival.FromScroll(direction) : default;
@@ -48,7 +49,7 @@ public sealed class RoomEnemyActors
                 RoomObjectKind.ParameterizedEnemy or RoomObjectKind.ItemDrop && !IsOrdinarySideViewKeese(actor)))
             return new(hasUnsupportedEnemies: true);
         if (FixedEnemyVisit.Admit(room, records, motion.Game == Game.Seasons ? darknut?.Motion : null,
-                collision, random, defeated, hasRedDarknut, metatileAt, motion, swordMoblin, archerBody, tektite, redMoblin, arrival, tileAllowed, moldorm, enableGroundOctoroks) is { } fixedVisit)
+                collision, random, defeated, hasRedDarknut, metatileAt, motion, swordMoblin, archerBody, tektite, redMoblin, arrival, tileAllowed, moldorm, enableGroundOctoroks, enableBladeTraps) is { } fixedVisit)
             return new(itemDrops: itemDrops, fixedVisit: fixedVisit);
 
         var fixedKeese = new List<PositionedEnemyPlacement>();
@@ -77,7 +78,7 @@ public sealed class RoomEnemyActors
         var fixedCount = fixedKeese.Count + fixedStalfos.Count;
         if (unknown || fixedCount > 8 || fixedCount != 0 && randomGroup is not null ||
             fixedKeese.Count != 0 && fixedStalfos.Count != 0)
-            return new(hasUnsupportedEnemies: true);
+            return new(hasUnsupportedEnemies: true, fixedVisit: AdmitNonCountingHazards());
         if (randomGroup is { } rule)
             return rule.Enemy switch
             {
@@ -90,6 +91,16 @@ public sealed class RoomEnemyActors
         if (fixedStalfos.Count != 0)
             return new(stalfos: StalfosGroup.AdmitFixed(motion, collision, random, fixedStalfos, defeated, stalfosBody), itemDrops: itemDrops);
         return new(keese: fixedKeese.Count == 0 ? null : new KeeseFlock(motion, collision, random, fixedKeese, defeated), itemDrops: itemDrops);
+
+        // Non-counting hazards have independent player targeting and no ongoing RNG decisions.
+        // They still work in partially supported rooms, without reporting the room cleared.
+        FixedEnemyVisit? AdmitNonCountingHazards()
+            => enableBladeTraps && room.Group is 4 or 5
+                ? FixedEnemyVisit.Admit(room, records.Where(FixedEnemyVisit.IsBlueBladeTrap),
+                    null, collision, random, 0, false, null, motion, null, null, null, null,
+                    arrival, null, null, enableGroundOctoroks: false, enableBladeTraps: true)
+                : null;
+
     }
 
     private static bool IsOrdinarySideViewKeese(RoomObjectRecord actor)

@@ -1587,3 +1587,30 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0450 --play-room 
 
 Walk down to the belt in Ages or up to the belt in Seasons, then
 release the D-pad. No equipment or staged movement is needed.
+
+### Blue blade traps
+
+The fixed-enemy importer supplies the placements. A shared trap actor
+checks alignment and room collisions, charges toward the center of the
+room, and retracts before a 16-update cooldown. The native and headless
+tests cover a normal walk-in and retreat in each game, plus a blocked
+trigger lane, body contact, and the edge of the contact box. These non-counting hazards can run even if a room
+has unsupported enemies; they don't make it count as cleared. Other
+blade trap subtypes and the other enemies in these test rooms are not
+covered here.
+
+Regenerate the standard ROM packs for the updated actor velocity table,
+then capture the room atlases and the trap sprite from both originals:
+
+```sh
+python3 tools/verify_blade_traps.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_blade_traps.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0470
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 040e
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --blade-traps
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0470 --play-room --room-actors --spawn-tile=33
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=040e --play-room --room-actors --spawn-tile=44
+```
+
+From either dry start, nudge left briefly to trigger the pair of traps,
+then step right to retreat. No equipment is needed.
