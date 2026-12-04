@@ -103,8 +103,8 @@ def effect_channels(lookup, command):
 
 def effect_voice(lookup, command):
     channels = effect_channels(lookup, command)
-    # A mixed PCM asset cannot be partially preempted. Leave effects with
-    # multiple native channels unchanged until we can play separate voices.
+    # Compound commands store channel ownership in the separate ORFX pack.
+    # The mixed fallback can only claim a voice when there is exactly one.
     if len(channels) == 1 and channels[0][0] in EFFECT_CHANNELS:
         return channels[0]
     return None

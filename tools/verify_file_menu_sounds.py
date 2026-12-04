@@ -18,6 +18,10 @@ ACTIONS = {
     5570: ("right", b"\x84"), 5600: ("left", b"\x84"), 5650: ("a", b"\x56"),
 }
 
+# Real move, confirm, and backspace presses; each takes over square 1 only.
+EFFECT_PRIORITIES = {5265: 1, 5300: 1, 5430: 10}
+
+
 
 def verify(game, rom, core):
     if md5(rom.read_bytes(), usedforsecurity=False).hexdigest() != PINS[game]:
@@ -39,8 +43,11 @@ def verify(game, rom, core):
                 tail = (tail + 1) & 0xaf
             expected = action[1] if action else b"\x11" if tick == 5237 else b""
             assert new == expected, (game, tick, action, new.hex())
+            if tick in EFFECT_PRIORITIES:
+                owners = tuple(ram[0x6d + slot] for slot in (2, 3, 5, 7))
+                assert owners == (EFFECT_PRIORITIES[tick], 0, 0, 0), (game, tick, owners)
         assert (ram[0xbb3], ram[0xbb4]) == (1, 3), (game, "launch fade did not start")
-    print(f"{game}: original file route matches all {len(ACTIONS)} controller cue frames")
+    print(f"{game}: original file route matches all {len(ACTIONS)} controller cue frames and square-channel priority")
 
 
 if __name__ == "__main__":

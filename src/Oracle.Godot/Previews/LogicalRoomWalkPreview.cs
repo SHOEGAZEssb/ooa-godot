@@ -67,7 +67,7 @@ public partial class LogicalRoomWalkPreview : Node2D
     private static readonly StringName ItemB = "logical_item_b";
 
 
-    private GameplayAudioPlayer? _gameplayAudio;
+    private NativeAudioPlayer? _gameplayAudio;
 
     internal void PlayTextboxCommand(byte command) => _gameplayAudio?.PlayTextboxCommand(command);
 

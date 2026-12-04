@@ -98,16 +98,9 @@ def enqueue(native, game, *commands):
 
 
 def capture(core, rom, game, command):
-    with NativeStartup(core, rom) as native:
-        # The file menu has initialized the audio driver. Stop its music and
-        # wait for the mixer to settle before isolating the requested effect.
-        for tick in range(1, 5240):
-            native.tick(*("start",) if tick == 5200 else ())
-        enqueue(native, game, 0xF0, 0xF1)
-        for _ in range(60):
-            native.tick()
-        assert max(abs(sample) for sample, in struct.iter_unpack("<h", native.audio)) < 8, "capture is not silent"
-        enqueue(native, game, command)
+    with NativeAudioCapture(core, rom) as native:
+        native.warm_up(game)
+        native.post(game, command)
         raw = bytearray()
         for _ in range(60):
             native.tick()

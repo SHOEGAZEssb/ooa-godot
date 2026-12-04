@@ -52,16 +52,8 @@ public partial class LayoutView : Node2D
                 HandheldDisplay.Fit(GetWindow());
                 var startup = new StartupHost { TextureFilter = TextureFilterEnum.Nearest };
                 var directory = ProjectSettings.GlobalizePath("user://clean-room-startup-v1");
-                startup.Initialize(_game, OpenStartupPack, new StartupSaveDirectory(directory, _game), OpenFrontendSound);
-                AudioStreamWav? OpenFrontendSound(FileMenuSound effect)
-                {
-                    using var pack = TryOpenPack($"{gameName}-sound-{(byte)effect:x2}", "orau");
-                    if (pack is not null)
-                        return GameplayAudioPlayer.CreateStream(NativeSoundClip.Read(pack, _game, (byte)effect));
-                    var selector = effect is FileMenuSound.Confirm ? "confirm" : effect is FileMenuSound.Move ? "move" : null;
-                    using var wav = selector is null ? null : TryOpenPack($"{gameName}-selector-{selector}", "wav");
-                    return wav is null ? null : StartupAttractView.LoadSound(wav);
-                }
+                startup.Initialize(_game, OpenStartupPack, TryOpenPack,
+                    new StartupSaveDirectory(directory, _game), verifyGameplayAudio);
                 startup.PlayRequested += (presentation, startupFile) =>
                 {
                     startup.QueueFree();

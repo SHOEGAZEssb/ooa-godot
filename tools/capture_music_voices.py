@@ -99,6 +99,16 @@ def reconstruction_error(mix, voices):
     return peak, sqrt(squares / len(decoded[0]))
 
 
+def encode_voices(game_id, cue, start, end, voices, note_positions):
+    pack = struct.pack("<4sBBBii", b"ORAV", 1, game_id, cue, start, end)
+    for voice, starts in zip(voices, note_positions, strict=True):
+        starts = [sample for sample in starts if sample < end]
+        pack += struct.pack("<H", len(starts)) + struct.pack(f"<{len(starts)}I", *starts)
+        compressed = zlib.compress(voice, 6)
+        pack += struct.pack("<I", len(compressed)) + compressed
+    return pack
+
+
 def build(game, rom, core, directory, cues):
     lookup = NativeLookup(game, rom, PINS[game])
     game_id = 1 if game == "ages" else 2
@@ -122,12 +132,7 @@ def build(game, rom, core, directory, cues):
                 raise ValueError(detail)
             print(f"{detail} Keeping this song on its combined recording.", flush=True)
             continue
-        pack = struct.pack("<4sBBBii", b"ORAV", 1, game_id, cue, start, end)
-        for voice, starts in zip(voices, note_starts.positions, strict=True):
-            starts = [sample for sample in starts if sample < end]
-            pack += struct.pack("<H", len(starts)) + struct.pack(f"<{len(starts)}I", *starts)
-            compressed = zlib.compress(voice, 6)
-            pack += struct.pack("<I", len(compressed)) + compressed
+        pack = encode_voices(game_id, cue, start, end, voices, note_starts.positions)
         save(directory / f"{game}-music-{cue:02x}.orav", pack)
         print(f"{game}: ${cue:02x} aligned native voices at {start}:{end}, peak error {peak}, RMS {rms:.2f}", flush=True)
 

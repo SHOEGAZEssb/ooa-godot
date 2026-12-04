@@ -5,7 +5,9 @@ from pathlib import Path
 import struct
 import zlib
 
-from native_lookup import PINS
+from capture_music_voices import HARDWARE_VOICES, NoteStarts, encode_voices, reconstruction_error, route_voice
+from capture_world_audio import save, state_key
+from native_lookup import NativeLookup, PINS
 from native_startup import NativeStartup
 
 # First naturally reachable title after the full intro. All controls are physical
@@ -28,7 +30,7 @@ MUSIC_PERIOD = 448
 MUSIC_CHANNELS = (0, 1, 4, 6)
 
 
-def capture_music(core, rom, game, assets):
+def record_music(core, rom, notes=None):
     def music_state(ram):
         return tuple(ram[base + channel]
                      for base in (0x6d, 0x75, 0x7d) for channel in MUSIC_CHANNELS)
@@ -46,17 +48,42 @@ def capture_music(core, rom, game, assets):
             if tick == MUSIC_LOOP:
                 loop_sample = len(audio) // 4
             if MUSIC_START <= tick < MUSIC_LOOP + MUSIC_PERIOD:
+                if notes is not None:
+                    notes.observe(native, len(audio) // 4, state_key(native))
                 audio.extend(native.audio)
 
     assert all(states[tick] == states[tick + MUSIC_PERIOD] for tick in range(MUSIC_LOOP, MUSIC_LOOP + MUSIC_PERIOD))
     assert loop_sample and 240000 < len(audio) // 4 - loop_sample < 252000
-    header = struct.pack("<4sBBII", b"ORMS", 1, 1 if game == "ages" else 2, loop_sample, len(audio) // 4)
-    path = assets / f"{game}-file-menu.orms"
-    temp = path.with_suffix(".tmp")
-    temp.write_bytes(header + zlib.compress(audio, 6))
-    temp.replace(path)
+    return loop_sample, bytes(audio)
+
+
+def capture_music(core, rom, game, assets):
+    lookup = NativeLookup(game, rom, PINS[game])
+    notes = NoteStarts(lookup)
+    loop_sample, audio = record_music(core, rom)
+    end = len(audio) // 4
+    # Reading driver snapshots can change the emulator's resampling slightly.
+    # Trace note boundaries separately from every PCM recording.
+    observed_start, observed = record_music(core, rom, notes)
+    if observed_start != loop_sample or len(observed) != len(audio):
+        raise ValueError(f"{game}: file menu note trace lost its native alignment.")
+    game_id = 1 if game == "ages" else 2
+    voices = []
+    for mask in HARDWARE_VOICES:
+        with route_voice(lookup, mask) as routed:
+            start, pcm = record_music(core, routed)
+            if start != loop_sample or len(pcm) != len(audio):
+                raise ValueError(f"{game}: file menu voice lost its native alignment.")
+            voices.append(pcm)
+    peak, rms = reconstruction_error(audio, voices)
+    if peak > 128 or rms > 4:
+        raise ValueError(f"{game}: file menu voices differ from the original mix (peak {peak}, RMS {rms:.2f}).")
+    header = struct.pack("<4sBBII", b"ORMS", 1, game_id, loop_sample, end)
+    save(assets / f"{game}-file-menu.orms", header + zlib.compress(audio, 6))
+    save(assets / f"{game}-file-menu.orav", encode_voices(game_id, 0x11, loop_sample, end, voices, notes.positions))
     print(f"{game}: file select music repeats after {MUSIC_PERIOD} validated updates "
-          f"(PCM samples {loop_sample}–{len(audio) // 4})")
+          f"(PCM samples {loop_sample}–{end}; reconstruction peak {peak}, RMS {rms:.2f})")
+
 
 def verify_copy_acorn(quit_cursor, first_cursor, confirm_cursor):
     """Match the native Copy button using the sprite mask visible on two backgrounds."""

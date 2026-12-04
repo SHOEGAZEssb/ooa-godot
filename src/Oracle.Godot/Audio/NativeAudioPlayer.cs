@@ -4,8 +4,8 @@ using Oracle.Core;
 namespace Oracle.Desktop;
 
 /// <summary>Mixes the runtime's native audio commands without depending on individual rooms or items.</summary>
-internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Func<byte, Stream?> open, bool verify,
-    Func<byte, Stream?>? openVoices = null, Func<byte, Stream?>? openEffectMix = null) : Node
+internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func<byte, Stream?> open, bool verify,
+    Func<byte, Stream?>? openVoices = null, Func<byte, Stream?>? openEffectMix = null, Func<byte, AudioStreamWav?>? fallback = null) : Node
 {
     private static readonly int[] HardwareEffectChannels = [2, 3, 5, 7];
     private static readonly StringName MusicBus = "GameplayMusic";
@@ -75,13 +75,21 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
             GD.Print($"ORACLE_GAMEPLAY_MUSIC_VOICE {game} voice={voice} interrupted={interrupted} sample={_scoreSample}");
     }
 
+    internal void SetMusic(byte command)
+    {
+        if (command == 0)
+            state.StopMusic();
+        else
+            state.Submit(command);
+        RefreshMusic();
+    }
+
+    internal void PlayCue(byte command) => PlayEffect(command, textbox: false);
+
     internal void PlayTextboxCommand(byte command)
     {
         if (command < NativeSoundClip.FirstEffect)
-        {
-            state.Submit(command);
-            RefreshMusic();
-        }
+            SetMusic(command);
         else
             PlayEffect(command, textbox: true);
     }
@@ -257,7 +265,7 @@ internal sealed partial class GameplayAudioPlayer(Game game, RoomAudio state, Fu
             return cached;
         using var pack = open(command);
         if (pack is null)
-            return _clips[command] = null;
+            return _clips[command] = fallback?.Invoke(command) is { } stream ? new Playback(stream, null) : null;
         var clip = NativeSoundClip.Read(pack, game, command);
         return _clips[command] = new Playback(CreateStream(clip), clip.EffectVoice);
     }

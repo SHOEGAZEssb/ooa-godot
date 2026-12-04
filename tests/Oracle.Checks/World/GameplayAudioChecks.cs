@@ -89,9 +89,9 @@ internal static class GameplayAudioChecks
             }
 
             var text = Voice(0x66, new(2, 1, 4));
-            using (var source = File.OpenRead(Path.Combine(directory, name + "-sound-66.orau")))
+            using (var textClip = File.OpenRead(Path.Combine(directory, name + "-sound-66.orau")))
             {
-                var clip = NativeSoundClip.Read(source, game, 0x66);
+                var clip = NativeSoundClip.Read(textClip, game, 0x66);
                 var attack = 0;
                 for (var index = 0; index < 128; index += 2)
                     attack = Math.Max(attack, Math.Abs((int)BinaryPrimitives.ReadInt16LittleEndian(clip.Pcm.AsSpan(index, 2))));

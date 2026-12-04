@@ -62,6 +62,9 @@ public sealed class RoomAudio
             _effects.Add(command);
     }
 
+    /// <summary>Silence the current score without cutting an effect short.</summary>
+    public void StopMusic() => SetMusic(0);
+
     internal void Sound(GameplaySound sound) => Submit((byte)sound);
 
     private void SetMusic(byte track)

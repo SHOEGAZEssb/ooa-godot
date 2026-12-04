@@ -105,7 +105,9 @@ done
 
 To regenerate just gameplay sound effects for an existing build, rerun
 `capture_world_audio.py` for both games with `--songs` and no song IDs,
-then rerun `capture_effect_voices.py` for both games.
+then rerun `capture_effect_voices.py` for both games. To refresh existing
+startup packs too, rerun `capture_file_menu.py` and `capture_selector_audio.py`
+for both games using the commands above.
 To regenerate music voices for selected tracks, pass their hexadecimal command
 IDs to `capture_music_voices.py` after the assets path.
 

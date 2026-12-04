@@ -8,10 +8,8 @@ internal sealed partial class FileSelectView : Node2D
     private FileSelection _menu = null!;
     private FileMenuComposer _composer = null!;
     private ImageTexture? _texture;
-    private AudioStreamPlayer _audio = null!;
-    private FileMenuMusic _music = null!;
-    private readonly AudioStreamPlayer _cue = new();
-    private readonly Dictionary<FileMenuSound, AudioStreamWav?> _cues = [];
+    internal const byte MusicCommand = 0x11;
+    private NativeAudioPlayer _audio = null!;
     private double _updates;
     private int _whiteUpdates = 12;
     private bool _acceptInput;
@@ -19,35 +17,18 @@ internal sealed partial class FileSelectView : Node2D
     private bool _finished;
     internal event Action<int, StartupFile>? LaunchRequested;
 
-    internal void Initialize(FileMenuArt art, IStartupFiles files, FileMenuMusic music,
-        Func<FileMenuSound, AudioStreamWav?> openSound)
+    internal void Initialize(FileMenuArt art, IStartupFiles files, NativeAudioPlayer audio)
     {
         _menu = new(files, supportsErase: art.SupportsErase);
         _composer = new(art);
-        _music = music;
-        foreach (var sound in Enum.GetValues<FileMenuSound>().Where(sound => sound != FileMenuSound.None))
-            _cues.Add(sound, openSound(sound));
+        _audio = audio;
     }
 
     public override void _Ready()
     {
-        _audio = new AudioStreamPlayer
-        {
-            Stream = new AudioStreamWav
-            {
-                MixRate = FileMenuMusic.SampleRate,
-                Format = AudioStreamWav.FormatEnum.Format16Bits,
-                Stereo = true,
-                Data = _music.Pcm,
-                LoopMode = AudioStreamWav.LoopModeEnum.Forward,
-                LoopBegin = _music.LoopStart,
-                LoopEnd = _music.Samples,
-            },
-        };
         AddChild(_audio);
-        AddChild(_cue);
-        _audio.Play();
-        GD.Print($"ORACLE_FILE_MUSIC loop={_music.LoopStart}..{_music.Samples}");
+        _audio.SetMusic(MusicCommand);
+        GD.Print("ORACLE_FILE_MUSIC command=$11");
         Redraw();
     }
 
@@ -75,10 +56,9 @@ internal sealed partial class FileSelectView : Node2D
                     continue;
                 }
                 _menu.Tick(input);
-                if (_cues.GetValueOrDefault(_menu.Sound) is { } clip)
+                if (_menu.Sound != FileMenuSound.None)
                 {
-                    _cue.Stream = clip;
-                    _cue.Play();
+                    _audio.PlayCue((byte)_menu.Sound);
                     GD.Print($"ORACLE_FILE_SOUND command=${(byte)_menu.Sound:x2}");
                 }
                 if (_menu.UnavailableAction != UnavailableFileAction.None)
@@ -90,7 +70,7 @@ internal sealed partial class FileSelectView : Node2D
                 if (_menu.LaunchRequested is { } file)
                 {
                     _finished = true;
-                    _audio.Stop();
+                    _audio.SetMusic(0);
                     GD.Print($"ORACLE_FILE_LAUNCH slot={_menu.SelectedSlot + 1} speed={file.MessageSpeed + 1}");
                     LaunchRequested?.Invoke(_menu.SelectedSlot, file);
                     break;
@@ -101,7 +81,7 @@ internal sealed partial class FileSelectView : Node2D
         catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException)
         {
             _finished = true;
-            _audio.Stop();
+            _audio.SetMusic(0);
             GD.PushError($"Could not access a clean-room save slot: {error.Message}");
         }
     }
@@ -111,7 +91,7 @@ internal sealed partial class FileSelectView : Node2D
         _menu.RejectLaunch();
         _finished = false;
         _acceptInput = false;
-        _audio.Play();
+        _audio.SetMusic(MusicCommand);
         Redraw();
     }
 

@@ -12,14 +12,42 @@ internal sealed partial class StartupHost : Node2D
     private string _gameName = null!;
     private Func<string, string, Stream> _open = null!;
     private StartupSaveDirectory _files = null!;
-    private Func<FileMenuSound, AudioStreamWav?> _openSound = null!;
+    private Func<string, string, Stream?> _tryOpen = null!;
+    private bool _verifyAudio;
     internal event Action<ProloguePresentation, StartupSession>? PlayRequested;
 
-    internal void Initialize(Game game, Func<string, string, Stream> open, StartupSaveDirectory files,
-        Func<FileMenuSound, AudioStreamWav?> openSound)
+    internal void Initialize(Game game, Func<string, string, Stream> open, Func<string, string, Stream?> tryOpen,
+        StartupSaveDirectory files, bool verifyAudio)
     {
-        (_game, _open, _files, _openSound) = (game, open, files, openSound);
+        (_game, _open, _tryOpen, _files, _verifyAudio) = (game, open, tryOpen, files, verifyAudio);
         _gameName = game.ToString().ToLowerInvariant();
+    }
+
+    private Stream? OpenEffect(byte command) => _tryOpen($"{_gameName}-sound-{command:x2}", "orau");
+
+    private AudioStreamWav? OpenSelectorEffect(byte command)
+    {
+        var label = (FileMenuSound)command switch { FileMenuSound.Confirm => "confirm", FileMenuSound.Move => "move", _ => null };
+        if (label is null)
+            return null;
+        using var fallback = _tryOpen($"{_gameName}-selector-{label}", "wav");
+        return fallback is null ? null : StartupAttractView.LoadSound(fallback);
+    }
+
+    private AudioStreamWav? OpenTitleConfirm()
+    {
+        using var source = OpenEffect((byte)FileMenuSound.Confirm);
+        return source is null ? OpenSelectorEffect((byte)FileMenuSound.Confirm) :
+            NativeAudioPlayer.CreateStream(NativeSoundClip.Read(source, _game, (byte)FileMenuSound.Confirm));
+    }
+
+    private AudioStreamWav? OpenMenuFallback(byte command)
+    {
+        if (command != FileSelectView.MusicCommand)
+            return OpenSelectorEffect(command);
+        using var source = _open($"{_gameName}-file-menu", "orms");
+        var music = FileMenuMusic.Read(source, _game);
+        return NativeAudioPlayer.CreateStream(new(music.LoopStart, music.Pcm));
     }
 
     public override void _Ready() => Transition(() =>
@@ -28,7 +56,7 @@ internal sealed partial class StartupHost : Node2D
         attract.Initialize(_game,
             stage => new StartupClip(_open($"{_gameName}-startup-{(byte)stage}", "orsv"), _game, stage),
             stage => StartupAttractView.LoadSound(_open($"{_gameName}-startup-{(byte)stage}", "wav")),
-            _openSound(FileMenuSound.Confirm));
+            OpenTitleConfirm());
         attract.FileSelectRequested += () => OpenFiles(attract);
         AddChild(attract);
     });
@@ -39,8 +67,10 @@ internal sealed partial class StartupHost : Node2D
         {
             var art = FileMenuArt.Read(_open($"{_gameName}-file-menu", "orfm"));
             var menu = new FileSelectView { TextureFilter = TextureFilterEnum.Nearest };
-            var music = FileMenuMusic.Read(_open($"{_gameName}-file-menu", "orms"), _game);
-            menu.Initialize(art, _files, music, _openSound);
+            var audio = new NativeAudioPlayer(_game, new RoomAudio(), OpenEffect, _verifyAudio,
+                id => id == FileSelectView.MusicCommand ? _tryOpen($"{_gameName}-file-menu", "orav") : null,
+                id => _tryOpen($"{_gameName}-effect-{id:x2}", "orfx"), OpenMenuFallback);
+            menu.Initialize(art, _files, audio);
             menu.LaunchRequested += (slot, file) => OpenPrologue(menu, slot, file);
             AddChild(menu);
             attract.QueueFree();
