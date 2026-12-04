@@ -38,7 +38,7 @@ internal static class CompiledWalkingData
     {
         using var pack = new MemoryStream();
         pack.Write("ORFL"u8);
-        pack.WriteByte(4);
+        pack.WriteByte(5);
         pack.WriteByte((byte)game);
         // Shared side-view enemy shape, used by native flying boundary reflection.
         pack.Write(rom.AsSpan(0x3425e, 64));
@@ -47,6 +47,7 @@ internal static class CompiledWalkingData
         pack.Write(rom.AsSpan(game == Game.Ages ? 0x1f05 : 0x1ec3, 64));
         pack.Write(rom.AsSpan(game == Game.Ages ? 0x14e8 : 0x14d6, 16));
         pack.Write(rom.AsSpan(game == Game.Ages ? 0x1519 : 0x1507, 16));
+        pack.Write(rom.AsSpan(0x3429e, 64)); // Common top-down terrain probe offsets.
         return pack.ToArray();
     }
 

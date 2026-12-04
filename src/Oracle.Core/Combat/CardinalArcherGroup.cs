@@ -17,15 +17,12 @@ internal sealed class CardinalArcherGroup
             TickArrows(motion, collision);
     }
 
-    internal void TickActor(CardinalArcher actor, OracleRandom random, WalkingPosition target, ReadOnlySpan<byte> collision)
+    private void TickActor(CardinalArcher actor, OracleRandom random, WalkingPosition target, ReadOnlySpan<byte> collision)
     {
         actor.Tick(random, target, collision);
         if (actor.ArrowRequested)
             _projectiles.SpawnArrow(actor.Position, actor.Angle);
     }
-
-    internal void ResolveArrowContact(int slot, ActorMotion motion, SwordBlade blade, WalkingPosition target, LinkVitality vitality)
-        => _projectiles.CheckContactAt(slot, blade, target, vitality, motion);
 
     internal void TickArrows(ActorMotion motion, ReadOnlySpan<byte> collision) => _projectiles.Tick(motion, collision);
 

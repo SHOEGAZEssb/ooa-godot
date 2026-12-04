@@ -226,7 +226,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DungeonScriptCatalog scripts, EnemySpawnSurfaces? surfaces, StalfosArtwork? stalfos, byte initialDefeatFixture = 0,
         GelArtwork? gels = null, ItemDropRules? itemDrops = null,
         DarknutCapture? darknut = null, byte[][]? redDarknut = null,
-        CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, SwordMoblinResources? swordMoblin = null, TektiteResources? tektite = null, SwordMoblinResources? redMoblin = null, MoldormResources? moldorm = null)
+        CardinalArcherCapture? archer = null, EnemyArrowCapture? arrows = null, SwordMoblinResources? swordMoblin = null, TektiteResources? tektite = null, SwordMoblinResources? redMoblin = null, MoldormResources? moldorm = null, GroundOctorokArtwork? octorok = null)
     {
         _keesePoses = poses.Select(pixels =>
         {
@@ -261,6 +261,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (moldorm is not null)
             _moldormPoses = Enumerable.Range(0, MoldormResources.PoseCount).Select(pose =>
                 SpriteTexture(moldorm.Pose(pose), MoldormResources.Size)).ToArray();
+        if (octorok is not null)
+            LoadGroundOctorokArt(octorok);
         static Texture2D SpriteTexture(byte[] pixels, int size)
         {
             using var image = Image.CreateFromData(size, size, false, Image.Format.Rgba8, pixels);
@@ -294,13 +296,15 @@ public partial class LogicalRoomWalkPreview : Node2D
                 motion, room.Collision, _roomRandom, arrival.Edge, defeated,
                 surfaces is null ? null : tile => surfaces.CanSpawn(visual.CollisionIndex,
                     visual.Layout, room.Collision, tile), stalfos?.Contact, itemDrops, darknut, hasRedDarknut: redDarknut is not null,
-                metatileAt: tile => _walk.ChangedTiles.TryGetValue(tile, out var changed) ? changed : visual.Layout.TileAt(tile & 15, tile >> 4), archerBody: archer?.Body, swordMoblin: swordMoblin, tektite: tektite, redMoblin: redMoblin, warpArrivalTile: arrival.WarpTile, moldorm: moldorm);
+                metatileAt: tile => _walk.ChangedTiles.TryGetValue(tile, out var changed) ? changed : visual.Layout.TileAt(tile & 15, tile >> 4), archerBody: archer?.Body, swordMoblin: swordMoblin, tektite: tektite, redMoblin: redMoblin, warpArrivalTile: arrival.WarpTile, moldorm: moldorm, enableGroundOctoroks: octorok is not null);
             if (enemies.TileDropProducers.Count > 0)
                 GD.Print($"LOGICAL_ROOM_DROP_PRODUCERS {_game} {room.Address} count={enemies.TileDropProducers.Count}");
             if (enemies.Archers.Count > 0)
                 GD.Print($"LOGICAL_ROOM_ARCHERS {_game} {room.Address} count={enemies.Archers.Count}");
             if (enemies.Tektites.Count != 0)
                 GD.Print($"LOGICAL_ROOM_TEKTITES {_game} {room.Address} count={enemies.Tektites.Count}");
+            if (enemies.Octoroks.Count != 0)
+                GD.Print($"LOGICAL_ROOM_OCTOROKS {_game} {room.Address} count={enemies.Octoroks.Count}");
             if (enemies.Moldorms.Count != 0)
                 GD.Print($"LOGICAL_ROOM_MOLDORM {_game} {room.Address} count={enemies.Moldorms.Count}");
             if (enemies.SwordMoblins.Count > 0)
@@ -608,6 +612,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         textClosed |= TickShopChoice(ref buttons, ref items);
         _walk.Tick(buttons, items, textClosed);
         ObserveShop(previousShopStage);
+        ObserveOctorokStones();
         AdmitEncounterText();
         ObservePegasus(oldPegasus);
         ObserveLava(lavaPhase);
@@ -972,6 +977,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawGels(aboveLink: false);
         DrawTektites(aboveLink: false);
         DrawMoldorms();
+        DrawGroundOctoroks(sourceOrigin - camera, DrawClipped);
         DrawEmber(sourceOrigin - camera, DrawClipped);
         DrawBoomerang(sourceOrigin - camera, DrawClipped);
         DrawParkedMinecarts(sourceOrigin - camera, DrawClipped);

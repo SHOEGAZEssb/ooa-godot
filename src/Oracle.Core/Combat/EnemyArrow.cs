@@ -1,7 +1,7 @@
 namespace Oracle.Core;
 
 /// <summary>Native enemy arrow part ($1a, subtype 0), independent of the actor that fires it.</summary>
-public sealed class EnemyArrow
+public sealed class EnemyArrow : IEnemyRoomProjectile
 {
     private enum Impact : byte { None = 0, Link = 0x80, Weapon = 0x84 }
 
@@ -12,12 +12,12 @@ public sealed class EnemyArrow
     private readonly int _radiusX;
     private Impact _impact;
     private bool _new = true;
-    private short _verticalSpeed;
+    private ProjectileBounce _bounce;
     public WalkingPosition Position { get; private set; }
     public byte Slot { get; }
     public byte Angle { get; private set; }
-    public short Z { get; private set; }
-    public int BounceRemaining { get; private set; }
+    public short Z => _bounce.Height;
+    public int BounceRemaining => _bounce.Remaining;
     public bool Active { get; private set; } = true;
     public int Pose => BounceRemaining != 0 ? 4 + ((32 - BounceRemaining) / 6 & 3) : Angle >> 3;
     public byte PendingImpact => (byte)_impact;
@@ -52,13 +52,9 @@ public sealed class EnemyArrow
         }
         if (BounceRemaining != 0)
         {
-            if (--BounceRemaining == 0)
-            {
-                Active = false;
-                return;
-            }
-            (Z, _verticalSpeed) = ObjectElevation.Advance(Z, _verticalSpeed, 0x0e);
-            Position = motion.Step(Position, Angle, speed: 1); // $40
+            Active = _bounce.Advance();
+            if (Active)
+                Position = motion.Step(Position, Angle, speed: 1); // $40
             return;
         }
 
@@ -92,8 +88,7 @@ public sealed class EnemyArrow
 
     private void Bounce()
     {
-        BounceRemaining = 32;
-        _verticalSpeed = -0xe0;
+        _bounce.Begin();
         Angle ^= 0x10;
     }
 }

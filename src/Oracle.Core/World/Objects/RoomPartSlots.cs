@@ -1,6 +1,6 @@
 namespace Oracle.Core;
 
-/// <summary>One room visit's native 16 part slots, shared by arrows, smoke and items.</summary>
+/// <summary>One room visit's native 16 part slots, shared by projectiles, smoke and items.</summary>
 internal sealed class RoomPartSlots
 {
     internal const int Capacity = 16;

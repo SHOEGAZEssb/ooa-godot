@@ -938,6 +938,11 @@ public partial class LayoutView : Node2D
                 storyFlags.Add(0x12);
             var rescuedTownFlagRoom = new LayoutAddress(1, 0x48);
             ushort roomSeed = checkEncounterContinuous ? (ushort)0x4f3a : (ushort)0x715a;
+            if (Option(args, "--fixture-actor-seed=") is { } actorSeed)
+            {
+                if (!actors || !ushort.TryParse(actorSeed, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out roomSeed))
+                    throw new ArgumentException("Use --fixture-actor-seed=XXXX (hex) with --room-actors.");
+            }
             if (Option(args, "--fixture-drop-seed=") is { } seed)
             {
                 if ((!fixtureSword && fixtureWarpArrival is null) || !ushort.TryParse(seed, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out roomSeed))
@@ -1316,6 +1321,7 @@ public partial class LayoutView : Node2D
                             using var redMoblinArt = _game == Game.Ages ? TryOpenPack("ages-sword-moblin-red", "orsm") : null;
                             using var tektiteArt = _game == Game.Ages ? TryOpenPack("ages-tektite", "ortk") : null;
                             using var moldormArt = _game == Game.Ages ? TryOpenPack("ages-moldorm", "ormo") : null;
+                            using var octorokArt = TryOpenPack($"{gameName}-ground-octorok", "orok");
                             var motionData = ActorMotion.Read(motion, _game);
                             var archerData = archerArt is not null && arrowArt is not null ? CardinalArcherCapture.Read(archerArt) : null;
                             play.EnableImportedActors(roomObjects, motionData, poses, body, mode,
@@ -1328,7 +1334,8 @@ public partial class LayoutView : Node2D
                                 swordMoblinArt is null ? null : SwordMoblinResources.Read(swordMoblinArt, _game),
                                 tektiteArt is null ? null : TektiteResources.Read(tektiteArt, _game),
                                 redMoblinArt is null ? null : SwordMoblinResources.Read(redMoblinArt, _game),
-                                moldormArt is null ? null : MoldormResources.Read(moldormArt, _game));
+                                moldormArt is null ? null : MoldormResources.Read(moldormArt, _game),
+                                octorokArt is null ? null : GroundOctorokArtwork.Read(octorokArt, _game));
                             play.EnableItemDropRules(itemDrops);
                             if (fixtureEncounter)
                             {

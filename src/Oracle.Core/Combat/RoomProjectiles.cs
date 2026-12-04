@@ -1,16 +1,24 @@
 namespace Oracle.Core;
 
+internal interface IEnemyRoomProjectile
+{
+    bool Active { get; }
+    void Tick(ActorMotion motion, ReadOnlySpan<byte> collision);
+    void CheckContact(SwordBlade blade, WalkingPosition target, LinkVitality link, ActorMotion motion);
+}
+
 /// <summary>Room-local projectile slots, allocated and updated in native order.</summary>
 internal sealed class RoomProjectiles
 {
-    private readonly EnemyArrow?[] _arrows = new EnemyArrow?[RoomPartSlots.Capacity];
+    private readonly IEnemyRoomProjectile?[] _parts = new IEnemyRoomProjectile?[RoomPartSlots.Capacity];
     private RoomPartSlots _slots = new();
-    public IEnumerable<EnemyArrow> Arrows => _arrows.OfType<EnemyArrow>();
+    public IEnumerable<EnemyArrow> Arrows => _parts.OfType<EnemyArrow>();
+    public IEnumerable<OctorokStone> Stones => _parts.OfType<OctorokStone>();
 
     internal void BindSlots(RoomPartSlots slots)
     {
-        if (Arrows.Any())
-            throw new InvalidOperationException("Bind the projectile pool before admitting any arrows.");
+        if (_parts.Any(part => part is not null))
+            throw new InvalidOperationException("Bind the projectile pool before admitting any projectiles.");
         _slots = slots;
     }
 
@@ -18,40 +26,47 @@ internal sealed class RoomProjectiles
     {
         var slot = _slots.Reserve();
         if (slot >= 0)
-            _arrows[slot] = new EnemyArrow(origin, angle, (byte)slot);
+            _parts[slot] = new EnemyArrow(origin, angle, (byte)slot);
+    }
+
+    public void SpawnStone(WalkingPosition origin, byte angle)
+    {
+        var slot = _slots.Reserve();
+        if (slot >= 0)
+            _parts[slot] = new OctorokStone(origin, angle, (byte)slot);
     }
 
     public void Tick(ActorMotion motion, ReadOnlySpan<byte> collision)
     {
-        for (var index = 0; index < _arrows.Length; index++)
+        for (var index = 0; index < _parts.Length; index++)
         {
-            if (_arrows[index] is not { } arrow)
+            if (_parts[index] is not { } part)
                 continue;
-            arrow.Tick(motion, collision);
-            if (!arrow.Active)
+            part.Tick(motion, collision);
+            if (!part.Active)
                 Release(index);
         }
     }
 
     public void CheckContacts(SwordBlade blade, WalkingPosition target, LinkVitality link, ActorMotion motion)
     {
-        foreach (var arrow in Arrows)
-            arrow.CheckContact(blade, target, link, motion);
+        foreach (var part in _parts)
+            part?.CheckContact(blade, target, link, motion);
     }
 
     internal void CheckContactAt(int slot, SwordBlade blade, WalkingPosition target, LinkVitality link, ActorMotion motion)
-        => _arrows[slot]?.CheckContact(blade, target, link, motion);
+        => _parts[slot]?.CheckContact(blade, target, link, motion);
 
     public void Clear()
     {
-        for (var index = 0; index < _arrows.Length; index++)
-            if (_arrows[index] is not null)
+        for (var index = 0; index < _parts.Length; index++)
+            if (_parts[index] is not null)
                 Release(index);
     }
 
     private void Release(int index)
     {
-        _arrows[index] = null;
+        _parts[index] = null;
         _slots.Release(index);
     }
 }

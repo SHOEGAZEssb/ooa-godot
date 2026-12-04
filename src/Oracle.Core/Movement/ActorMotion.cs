@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 
 namespace Oracle.Core;
 
-/// <summary>Native actor velocities and side-profile wall probes in fixed-point coordinates.</summary>
+/// <summary>Native actor velocities and side/top-down wall probes in fixed-point coordinates.</summary>
 public sealed class ActorMotion
 {
     private const int Angles = 32;
@@ -10,6 +10,7 @@ public sealed class ActorMotion
     private const int SpeedRows = 6;
     private const int AngleTable = 6 + ProbeBytes + SpeedRows * Angles * 4;
     private const int CollisionTables = AngleTable + 64;
+    private const int TopDownProbeTable = CollisionTables + 32;
     private readonly byte[] _tables;
     internal Game Game => (Game)_tables[5];
     internal ReadOnlySpan<byte> ContactAngles => _tables.AsSpan(AngleTable, 64);
@@ -18,7 +19,7 @@ public sealed class ActorMotion
 
     public static ActorMotion Read(Stream source, Game game)
     {
-        var data = new byte[CollisionTables + 32];
+        var data = new byte[TopDownProbeTable + ProbeBytes];
         try
         {
             source.ReadExactly(data);
@@ -29,7 +30,7 @@ public sealed class ActorMotion
         }
 
         if (source.ReadByte() != -1 || !data.AsSpan(0, 4).SequenceEqual("ORFL"u8) ||
-            data[4] != 4 || data[5] != (byte)game)
+            data[4] != 5 || data[5] != (byte)game)
             throw new InvalidDataException("Invalid actor motion table header.");
         return new ActorMotion(data);
     }
@@ -60,6 +61,11 @@ public sealed class ActorMotion
     internal WalkingPosition WalkUntilBlocked(WalkingPosition position, int angle, ReadOnlySpan<byte> collision, out bool progressed)
         => StepWithWalls(position, angle, 2, collision, holesAreWalls: true, out progressed);
 
+    /// <summary>Ordinary native $80 ground movement for top-down creatures, treating holes as walls.</summary>
+    internal WalkingPosition WalkTopDownUntilBlocked(WalkingPosition position, int angle, ReadOnlySpan<byte> collision, out bool progressed)
+        => StepWithWalls(position, angle, Step(position, angle, speed: 2), collision, holesAreWalls: true,
+            out progressed, topDownProfile: true);
+
     internal WalkingPosition RecoilOnGround(WalkingPosition position, int angle,
         ReadOnlySpan<byte> collision, out bool progressed)
         => StepWithWalls(position, angle, 4, collision, holesAreWalls: false, out progressed);
@@ -69,9 +75,9 @@ public sealed class ActorMotion
         => StepWithWalls(position, angle, Step(position, angle, speed), collision, holesAreWalls, out progressed);
 
     internal WalkingPosition StepWithWalls(WalkingPosition position, int angle, WalkingPosition moved,
-        ReadOnlySpan<byte> collision, bool holesAreWalls, out bool progressed)
+        ReadOnlySpan<byte> collision, bool holesAreWalls, out bool progressed, bool topDownProfile = false)
     {
-        var walls = Scan(position, angle, collision, boundariesOnly: false, holesAreWalls);
+        var walls = Scan(position, angle, collision, boundariesOnly: false, holesAreWalls, topDownProfile);
         var (x, y) = (position.X, position.Y);
         var (dx, dy) = ((short)(moved.X - x), (short)(moved.Y - y));
         progressed = false;
@@ -123,9 +129,9 @@ public sealed class ActorMotion
     internal bool BlocksProjectile(WalkingPosition position, byte collision)
         => RoomCollision.BlocksProbe(collision, position.X >> 8, position.Y >> 8, _tables.AsSpan(CollisionTables, 16));
 
-    private int Scan(WalkingPosition origin, int angle, ReadOnlySpan<byte> collision, bool boundariesOnly, bool holesAreWalls)
+    private int Scan(WalkingPosition origin, int angle, ReadOnlySpan<byte> collision, bool boundariesOnly, bool holesAreWalls, bool topDownProfile = false)
     {
-        var probe = 6 + ((angle & 7) == 0 ? angle * 2 : (angle * 2 & 0xf0) + 8);
+        var probe = (topDownProfile ? TopDownProbeTable : 6) + ((angle & 7) == 0 ? angle * 2 : (angle * 2 & 0xf0) + 8);
         var (x, y) = (origin.X >> 8, origin.Y >> 8);
         var walls = 0;
         var stripes = _tables.AsSpan(CollisionTables + (holesAreWalls ? 16 : 0), 16);

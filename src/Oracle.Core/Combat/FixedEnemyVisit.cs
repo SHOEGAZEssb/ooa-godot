@@ -5,10 +5,10 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
     FixedEnemyVisit.Actor[] actors, ActorMotion actorMotion, BodyContact? archerBody)
 {
     private RoomPartSlots _parts = new();
-    private readonly CardinalArcherGroup _archery = new();
+    private readonly RoomProjectiles _projectiles = new();
 
     internal readonly record struct Actor(DarknutPatrol? Darknut, TileDropProducer? Producer, bool Counted,
-        SwordMoblin? Moblin = null, CardinalArcher? Archer = null, Tektite? Tektite = null, Moldorm? Moldorm = null);
+        SwordMoblin? Moblin = null, CardinalArcher? Archer = null, Tektite? Tektite = null, Moldorm? Moldorm = null, GroundOctorok? Octorok = null);
 
     internal IReadOnlyList<DarknutPatrol> Darknuts { get; } = actors
         .Where(actor => actor.Darknut is not null).Select(actor => actor.Darknut!).ToArray();
@@ -20,7 +20,10 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
         .Where(actor => actor.Moldorm is not null).Select(actor => actor.Moldorm!).ToArray();
     internal IReadOnlyList<CardinalArcher> Archers { get; } = actors
         .Where(actor => actor.Archer is not null).Select(actor => actor.Archer!).ToArray();
-    internal IEnumerable<EnemyArrow> Arrows => _archery.Arrows;
+    internal IReadOnlyList<GroundOctorok> Octoroks { get; } = actors
+        .Where(actor => actor.Octorok is not null).Select(actor => actor.Octorok!).ToArray();
+    internal IEnumerable<EnemyArrow> Arrows => _projectiles.Arrows;
+    internal IEnumerable<OctorokStone> Stones => _projectiles.Stones;
     internal IEnumerable<EnemyLootSource> LootSources()
     {
         foreach (var actor in actors)
@@ -35,20 +38,22 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
                 yield return new(0x30, tektite.Position, tektite.Defeat, tektite.Z);
             if (actor.Moldorm is { Defeat.Age: 0 } moldorm)
                 yield return new(0x4f, moldorm.Position, moldorm.Defeat);
+            if (actor.Octorok is { Defeat.Age: 0 } octorok)
+                yield return new(0x09, octorok.Position, octorok.Defeat);
         }
     }
 
     internal void BindPartSlots(RoomPartSlots slots)
     {
         _parts = slots;
-        _archery.BindSlots(slots);
+        _projectiles.BindSlots(slots);
     }
 
     internal void AdvanceParts(ReadOnlySpan<byte> collision)
     {
         foreach (var actor in SwordMoblins)
             actor.AdvanceLinkedPart(_parts);
-        _archery.TickArrows(actorMotion, collision.IsEmpty ? room.Tiles : collision);
+        _projectiles.Tick(actorMotion, collision.IsEmpty ? room.Tiles : collision);
     }
 
     internal IReadOnlyList<TileDropProducer> Producers { get; } = actors
@@ -59,12 +64,12 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
     internal int EnemyCount => Moldorms.Count(actor => actor.Visible) * 2 + actors.Count(actor =>
         actor.Counted && actor.Darknut?.CountsAsEnemy != false && actor.Moblin?.Defeat.CountsAsEnemy != false &&
         actor.Archer?.Defeat.CountsAsEnemy != false && actor.Tektite?.Defeat.CountsAsEnemy != false &&
-        actor.Moldorm?.Defeat.CountsAsEnemy != false);
+        actor.Moldorm?.Defeat.CountsAsEnemy != false && actor.Octorok?.Defeat.CountsAsEnemy != false);
 
     internal static FixedEnemyVisit? Admit(LayoutAddress address, IEnumerable<RoomObjectRecord> records, DarknutMotion? motion,
         RoomCollision collision, OracleRandom random, byte defeated, bool redArtwork, Func<int, byte>? metatileAt,
         ActorMotion actorMotion, SwordMoblinResources? moblin, BodyContact? archerBody, TektiteResources? tektite,
-        SwordMoblinResources? redMoblin, EnemyRoomArrival arrival, Func<byte, bool>? tileAllowed, MoldormResources? moldorm)
+        SwordMoblinResources? redMoblin, EnemyRoomArrival arrival, Func<byte, bool>? tileAllowed, MoldormResources? moldorm, bool enableGroundOctoroks)
     {
         var rows = records.ToArray();
         var sources = rows.Where(actor => actor.Kind is RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or
@@ -112,6 +117,7 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
                 0x4a => new(null, null, counted, new(at, source.Subtype, (source.Subtype == 0 ? redMoblin : moblin)!,
                     actorMotion, random, fixedSlot)),
                 0x30 => new(null, null, counted, Tektite: new(at, source.Subtype, tektite!, actorMotion, fixedSlot)),
+                0x09 => new(null, null, counted, Octorok: new(at, actorMotion, fixedSlot)),
                 0x4f => new(null, null, counted, Moldorm: new(at, moldorm!, actorMotion, fixedSlot)),
                 _ => new(null, null, counted, Archer: new(source.FixedEnemyIn(address.Index), actorMotion, fixedSlot)),
             });
@@ -128,6 +134,7 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
                     actorMotion.Game == Game.Ages && arrival.Known && tileAllowed is not null && tektite is not null;
             return actor.Kind == RoomObjectKind.FixedEnemy && actor.Id switch
             {
+                0x09 => enableGroundOctoroks && address.Group == 0 && actor is { Flags: 0, Subtype: 0 },
                 0x59 => actor.Flags is 0 or 2 or 3 && actor.Subtype <= 0x0f,
                 0x48 => actor.Flags == 0 && motion is not null && (actor.Subtype == 1 || actor.Subtype == 0 && redArtwork),
                 0x20 => actor.Flags == 0 && actor.Subtype == 0 && actorMotion.Game == Game.Ages && archerBody is not null,
@@ -176,7 +183,17 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
             else if (actor.Moblin is { } moblin)
                 moblin.Tick(target, collision, _parts);
             else if (actor.Archer is { } archer)
-                _archery.TickActor(archer, random, target, collision);
+            {
+                archer.Tick(random, target, collision);
+                if (archer.ArrowRequested)
+                    _projectiles.SpawnArrow(archer.Position, archer.Angle);
+            }
+            else if (actor.Octorok is { } octorok)
+            {
+                octorok.Tick(random, target, collision);
+                if (octorok.StoneRequested)
+                    _projectiles.SpawnStone(octorok.Position, octorok.Angle);
+            }
             else if (actor.Tektite is { } hopper)
                 hopper.Tick(random, target, collision);
             else if (actor.Moldorm is { } moldorm)
@@ -207,6 +224,8 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
                 if (!hopper.TrySword(blade, target) && vitality.CanBeHit && hopper.ContactWith(target) is { } hit)
                     vitality.QueueHit(hit);
             }
+            else if (swordEnemyContactAllowed && actor.Octorok is { } octorok)
+                octorok.ResolveCombat(blade, target, vitality);
             else if (swordEnemyContactAllowed && actor.Moldorm is { } moldorm)
             {
                 if (!moldorm.TrySword(blade, target))
@@ -232,7 +251,7 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
                     vitality.QueueHit(sword);
             }
             else
-                _archery.ResolveArrowContact(slot, actorMotion, blade, target, vitality);
+                _projectiles.CheckContactAt(slot, blade, target, vitality, actorMotion);
         }
     }
 
@@ -258,6 +277,11 @@ internal sealed class FixedEnemyVisit(OracleRandom random, RoomCollision room, F
             {
                 moldorm.Defeat.Remember(memory, room);
                 moldorm.Defeat.ConsumeDropRoll(random, itemDrops, 0x4f);
+            }
+            if (actor.Octorok is { } octorok)
+            {
+                octorok.Defeat.Remember(memory, room);
+                octorok.Defeat.ConsumeDropRoll(random, itemDrops, 0x09);
             }
             if (actor.Archer is { } archer)
             {

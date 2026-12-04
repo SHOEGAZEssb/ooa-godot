@@ -1348,3 +1348,25 @@ The preview starts by the heart shelf with 15 rupees and one heart of health.
 Pick the heart up with Z or X. Approach the Ages keeper from below or the
 Seasons keeper from the right, and press Z to talk. Use the arrow keys to
 select an answer and Z to confirm.
+
+### Ordinary ground Octoroks
+
+The same fixed-enemy loader admits the red ground Octoroks placed by Ages and
+Seasons. They use shared RNG and native top-down ground probes. Their stones
+occupy the same room part slots as arrows and other transient objects and
+reuse the ordinary rebound arc. A 205-update check in Ages `0064` and spring
+Seasons `00d4` compares actor movement, facing, animation timing, the stone's
+flight and tile rebound, plus separate ordinary contact checks. This covers
+fixed red subtype 0 overworld cohorts, not other variants, random spawn
+groups, or sword and shield deflection. Regenerate the actor motion packs with the
+importer for the new top-down probe data.
+
+```sh
+python3 tools/capture_tileset_atlas.py ages /path/to/ages.gbc src/Oracle.Godot/assets/oracle 0064
+python3 tools/capture_tileset_atlas.py seasons /path/to/seasons.gbc src/Oracle.Godot/assets/oracle 00d4
+python3 tools/verify_ground_octoroks.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_ground_octoroks.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --ground-octoroks
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0064 --play-room --room-actors --spawn-tile=68 --fixture-actor-seed=5070
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=00d4 --play-room --room-actors --spawn-tile=68 --fixture-actor-seed=5070
+```
