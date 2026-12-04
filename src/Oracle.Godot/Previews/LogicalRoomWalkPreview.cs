@@ -616,6 +616,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var roomEnemyCount = _walk.RoomEnemyCount;
         var oldBracelet = _walk.BraceletStage;
         var oldSwimming = _walk.Swimming;
+        var wasSubmerged = _walk.Submerged;
         var oldPegasus = _walk.PegasusTime;
         var jumping = _walk.FeatherFrame is not null;
         var wasDigging = _walk.ShovelDirt is not null;
@@ -675,6 +676,9 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (priorPushText != _walk.PushSceneTextId)
             GD.Print($"LOGICAL_ROOM_PUSH_TEXT {_game} {_walk.Room.Address} text={_walk.PushSceneTextId:x4}");
         ObserveReplayCompletion();
+        if (wasSubmerged != _walk.Submerged)
+            GD.Print($"LOGICAL_ROOM_DIVE {_game} {_walk.Room.Address} submerged={_walk.Submerged} " +
+                $"frame={_walk.Frame} x={_walk.Position.X:x4} y={_walk.Position.Y:x4} contact={_walk.Vitality.CanBeHit}");
         ObserveShop(previousShopStage);
         if (!wasChoosingGasha && _walk.GashaPrompt?.IsChoosing == true)
             GD.Print($"LOGICAL_ROOM_GASHA_CHOICE {_game} {room} frame={_walk.Frame}");
@@ -982,6 +986,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         }
 
         DrawClipped(_changedBackground ?? current.Background, sourceOrigin - camera);
+        var drewUnderwaterSwimmer = DrawUnderwaterSwimmer(sourceOrigin - camera, DrawClipped);
         DrawGashaTreeShrink(current.Atlas, sourceOrigin - camera, DrawClipped);
         DrawRailDoor(current, sourceOrigin - camera, DrawClipped);
         if (_walk.Scrolling is null && _walk.Enemies?.Keese is { } flock)
@@ -1168,13 +1173,14 @@ public partial class LogicalRoomWalkPreview : Node2D
         var toolPose = RingGiftPose() ?? LavaPose() ?? FeatherPose() ?? BraceletPose() ?? ShovelPose() ?? SwimPose() ?? WoodenShieldPose();
         var linkPosition = position + new Vector2(0, (_walk.GaleElevation ?? _walk.ActiveMinecart?.RiderElevation ?? _walk.FeatherElevation) >> 8);
         var drewMinecart = DrawRiddenMinecart(sourceOrigin + position - camera, DrawClipped);
-        var drawOrdinaryLink = !drewMinecart && !stageActors.Any(pose => pose.Actor.Anchor == StageActor.Player);
+        var drawOrdinaryLink = !drewMinecart && !drewUnderwaterSwimmer && !stageActors.Any(pose => pose.Actor.Anchor == StageActor.Player);
         if (drawOrdinaryLink && toolPose is not null)
             DrawClipped(toolPose, sourceOrigin + linkPosition - camera - toolPose.GetSize() / 2);
         else if (drawOrdinaryLink && !_walk.InSideView && _walk.Pit is { Phase: PitPhase.Falling } falling)
             DrawClipped(_pitPoses[falling.FallFrame], sourceOrigin + position - camera - sprite.GetSize() / 2);
         else if (drawOrdinaryLink && _walk.LavaPhase != LavaFallPhase.Hidden && (_walk.InSideView || _walk.Pit?.Phase != PitPhase.Hidden))
             DrawClipped(sprite, sourceOrigin + linkPosition - camera - sprite.GetSize() / 2);
+        DrawSwimSplashes(sourceOrigin - camera, DrawClipped);
         DrawGashaHeldPrize(sourceOrigin - camera, DrawClipped);
         DrawShop(sourceOrigin - camera, position, DrawClipped);
         DrawRingCounter(sourceOrigin - camera, DrawClipped);
@@ -1251,6 +1257,8 @@ public partial class LogicalRoomWalkPreview : Node2D
                 _walk.SelectedSatchelSeed == SatchelSeed.Pegasus
                 ? (_walk.PegasusTime > 0 ? "Pegasus boost active • X: Roc's Feather" : "Z: Pegasus Seed • X: Roc's Feather")
             : _walk.Inventory.Level(InventoryItem.Feather) > 0 ? "Arrow keys / D-pad • X: Roc's Feather"
+            : _walk.Submerged ? "Arrow keys / D-pad • X: surface"
+            : _walk.Swimming == FlipperStage.Swimming ? "Arrow keys / D-pad • X: dive"
             : _walk.HasFlippers ? "Arrow keys / D-pad • Flippers equipped"
             : _swordShortcutOnA ? $"Arrow keys / D-pad • Z: sword • health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}"
             : _swordPoses is not null ? $"Z: open chest · X: L1 sword • enemies {_walk.Enemies?.EnemyCount?.ToString() ?? "?"}"

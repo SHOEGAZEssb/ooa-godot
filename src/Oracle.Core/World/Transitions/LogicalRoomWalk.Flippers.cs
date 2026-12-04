@@ -3,10 +3,30 @@ namespace Oracle.Core;
 public sealed partial class LogicalRoomWalk
 {
     private readonly SurfaceSwim _surfaceSwim = new();
+    private const byte ZoraRing = 0x3c;
     private FlipperMotion? _flippers;
+    private bool _swimButtonWasHeld;
+    private const int SplashUpdates = 13;
+    private readonly List<(WalkingPosition Origin, int Frame)> _swimSplashes = [];
     public bool HasFlippers { get; private set; }
     public FlipperStage Swimming => _surfaceSwim.Stage;
     public int SwimmingVisualFrame { get; private set; }
+    public bool Submerged => _surfaceSwim.Submerged;
+    public int DiveVisualFrame => _surfaceSwim.DiveAge;
+    public int SurfacingVisualFrame => _surfaceSwim.SurfacingAge;
+    public IReadOnlyList<(WalkingPosition Origin, int Frame)> SwimSplashes => _swimSplashes;
+
+    private void AdvanceSwimSplashes()
+    {
+        for (var index = _swimSplashes.Count - 1; index >= 0; index--)
+        {
+            var (origin, frame) = _swimSplashes[index];
+            if (frame + 1 == SplashUpdates)
+                _swimSplashes.RemoveAt(index);
+            else
+                _swimSplashes[index] = (origin, frame + 1);
+        }
+    }
 
     /// <summary>Enable native surface swimming movement for ordinary water.</summary>
     public void EnableFlipperMotion(FlipperMotion motion) => _flippers = motion;
@@ -14,17 +34,21 @@ public sealed partial class LogicalRoomWalk
     /// <summary>Grant the passive flippers without changing either equipment slot.</summary>
     public void GrantFlippers() => HasFlippers = true;
 
-    private RoomGroundMotion.Step? MoveWithFlippers(WalkingPosition before, DPad buttons, byte angle)
+    private RoomGroundMotion.Step? MoveWithFlippers(WalkingPosition before, DPad buttons, byte angle, bool divePressed)
     {
         if (!HasFlippers || _flippers is not { } data || Room.SideView)
             return null;
         var active = Room.Terrain.At(RoomTerrain.TileUnder(before)) == LinkTerrain.Water;
         var old = Swimming;
-        if (_surfaceSwim.Tick(active, angle) is not { } swim)
+        if (_surfaceSwim.Tick(active, angle, divePressed, RingBox.Active == ZoraRing) is not { } swim)
         {
             SwimmingVisualFrame = 0;
+            Vitality.SuppressContact(false);
             return null;
         }
+        if (DiveVisualFrame == 0)
+            _swimSplashes.Add((before, 0));
+        Vitality.SuppressContact(Submerged);
         SwimmingVisualFrame = old == FlipperStage.Dry ? 0 : SwimmingVisualFrame + 1;
         var walls = walking.ScanWalls(before, _tiles.Collisions);
         var moved = swim.Speed == 0 ? before

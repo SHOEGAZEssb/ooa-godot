@@ -411,6 +411,10 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     {
         RewardCues = [];
         RaisedShield = null;
+        var swimButton = (items & ItemButtons.B) != 0;
+        var divePressed = swimButton && !_swimButtonWasHeld;
+        _swimButtonWasHeld = swimButton;
+        AdvanceSwimSplashes();
         if (HasFlippers && !InSideView && Room.Terrain.At(RoomTerrain.TileUnder(Position)) == LinkTerrain.Water)
             items = ItemButtons.None;
         var previousAngle = PoseAngle;
@@ -767,7 +771,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             !braceletBlocksWalk && Swimming == FlipperStage.Dry;
         if (!featherAirborne && mayMove && Vitality.Health > 0 && (directSword is null || !Sword.Active) && Pit?.CanSteer != false &&
             (surface is null || OnIce || Swimming != FlipperStage.Dry || (PoseAngle & 0x80) == 0))
-            MoveOnGround(surface, Sword.Active ? DPad.None : buttons, currentGround, items);
+            MoveOnGround(surface, Sword.Active ? DPad.None : buttons, currentGround, items, divePressed);
         else
         {
             if (!OnIce)
@@ -1011,6 +1015,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterShovelGround();
         EnterBombRoom();
         _surfaceSwim.Reset();
+        _swimSplashes.Clear();
+        Vitality.SuppressContact(false);
         _featherJump = null;
     }
 
@@ -1112,7 +1118,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         StrikeGashaNut(blade);
         if (DarknutContactAllowed)
             _breakableSwitch?.Strike(blade, _switchRadiusY, _switchRadiusX);
-        Enemies?.ResolveCombat(blade, Position, _enemyBody, Vitality, _weaponContact, DarknutContactAllowed, RaisedShield, Bomb?.Blast, RingBox.Active);
+        if (!Submerged)
+            Enemies?.ResolveCombat(blade, Position, _enemyBody, Vitality, _weaponContact, DarknutContactAllowed, RaisedShield, Bomb?.Blast, RingBox.Active);
     }
 
     private void CountEnemyDefeats(RoomEnemyActors? enemies)
@@ -1156,7 +1163,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             OpenKeyDoorHint(text);
     }
 
-    private void MoveOnGround(RoomGroundMotion.Sample? surface, DPad buttons, LinkTerrain currentGround, ItemButtons items)
+    private void MoveOnGround(RoomGroundMotion.Sample? surface, DPad buttons, LinkTerrain currentGround, ItemButtons items, bool divePressed)
     {
         var before = Position;
         var motionAngle = PoseAngle;
@@ -1168,14 +1175,14 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             motionAngle = ice.Speed > 0 ? ice.Angle : (byte)0xff;
             velocity = ice.Velocity;
         }
-        var move = MoveWithFlippers(before, buttons, PoseAngle) ?? GroundMotion.Move(before, surface is { } floor ? floor with { Walls = AdjacentWalls } : null,
+        var move = MoveWithFlippers(before, buttons, PoseAngle, divePressed) ?? GroundMotion.Move(before, surface is { } floor ? floor with { Walls = AdjacentWalls } : null,
             buttons, motionAngle, Facing, _floorBlocks, allowWater: HasFlippers && _flippers is not null, velocity: velocity, allowLava: _lavaFall is not null,
                 additionalGround: _minecartTracks is { } tracks ? tracks.IsPlatform : null);
         if (!OnIce)
             _iceMomentum?.ObserveDry(PoseAngle, currentGround, moved: move.Position != before, boosted);
         else if (motionAngle < 0x80 && move.Position == before && move.Request is null)
             _iceMomentum?.Obstructed();
-        (Position, AdjacentWalls) = (TickPushBody(_npcVisit.Separate(move.Position), buttons, items), move.Walls);
+        (Position, AdjacentWalls) = (TickPushBody(Submerged ? move.Position : _npcVisit.Separate(move.Position), buttons, items), move.Walls);
         TickKeyDoors(before, PoseAngle);
         if (EncounterTransitionsLocked || TryStartTileWarp())
             return;

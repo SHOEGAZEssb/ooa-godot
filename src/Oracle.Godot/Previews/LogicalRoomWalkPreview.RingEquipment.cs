@@ -37,7 +37,7 @@ public partial class LogicalRoomWalkPreview
     {
         if (_ringEquipment is null)
             throw new InvalidDataException("This fixture needs the native Item Screen.");
-        _walk.SeedGreenLuckRing();
+        _walk.SeedFixtureRing(0x1a);
     }
 
     private void TickRingEquipment(RingEquipmentMenu menu, DPad directions, ItemButtons items)

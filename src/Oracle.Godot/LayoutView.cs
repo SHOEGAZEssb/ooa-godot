@@ -943,8 +943,9 @@ public partial class LayoutView : Node2D
             if (fixtureFeather && !walkLogical)
                 throw new ArgumentException("Use --fixture-feather with --play-room.");
             var fixtureFlippers = args.Contains("--fixture-flippers");
-            if (fixtureFlippers && !walkLogical)
-                throw new ArgumentException("Use --fixture-flippers with --play-room.");
+            var fixtureZoraRing = args.Contains("--fixture-zora-ring");
+            if (fixtureFlippers && !walkLogical || fixtureZoraRing && !fixtureFlippers)
+                throw new ArgumentException("Use --fixture-flippers with --play-room, optionally with --fixture-zora-ring.");
             int? fixtureHeartPieces = null;
             if (Option(args, "--fixture-heart-pieces=") is { } heartPieceCount)
             {
@@ -1241,8 +1242,11 @@ public partial class LayoutView : Node2D
                         {
                             play.EnableImportedFlippers(FlipperMotion.Read(flipperMotion, _game),
                                 flipperArtwork is null ? null : FlipperArtwork.Read(flipperArtwork, _game));
+                            using var diveArt = TryOpenPack($"{gameName}-flipper-diving", "orda");
+                            if (diveArt is not null)
+                                play.EnableImportedDiving(FlipperDiveArtwork.Read(diveArt, _game));
                             if (fixtureFlippers)
-                                play.EquipFixtureFlippers();
+                                play.EquipFixtureFlippers(fixtureZoraRing);
                         }
                         using var featherMotion = TryOpenPack(gameName, "orjm");
                         using var featherArtwork = TryOpenPack($"{gameName}-roc-feather-east", "orjf");

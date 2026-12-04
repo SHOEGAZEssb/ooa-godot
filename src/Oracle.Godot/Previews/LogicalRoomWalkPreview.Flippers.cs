@@ -7,6 +7,8 @@ public partial class LogicalRoomWalkPreview
 {
     private FlipperArtwork? _flipperArtwork;
     private Texture2D[] _swimPoses = [];
+    private FlipperDiveArtwork? _diveArtwork;
+    private Texture2D[] _divePoses = [];
 
     internal void EnableImportedFlippers(FlipperMotion motion, FlipperArtwork? artwork)
     {
@@ -18,9 +20,55 @@ public partial class LogicalRoomWalkPreview
             .Select(frame => Texture(artwork.Pose(frame), FlipperArtwork.Size)).ToArray();
     }
 
-    internal void EquipFixtureFlippers() => _walk.GrantFlippers();
+    internal void EquipFixtureFlippers(bool zoraRing = false)
+    {
+        _walk.GrantFlippers();
+        if (zoraRing)
+            _walk.SeedFixtureRing(0x3c, worn: true);
+    }
+
+    internal void EnableImportedDiving(FlipperDiveArtwork artwork)
+    {
+        _diveArtwork = artwork;
+        _divePoses = Enumerable.Range(0, artwork.PoseCount)
+            .Select(frame => Texture(artwork.Pose(frame), FlipperArtwork.Size)).ToArray();
+    }
 
     private Texture2D? SwimPose()
-        => _walk.Swimming != FlipperStage.Dry && _walk.Facing == 1 && _flipperArtwork is { } artwork
+    {
+        if (_walk.Swimming == FlipperStage.Dry)
+            return null;
+        if (_diveArtwork is { } diving)
+        {
+            if (_walk.Submerged)
+                return _divePoses[diving.Dive(_walk.Facing, _walk.DiveVisualFrame)];
+            if (_walk.SurfacingVisualFrame >= 0)
+                return _divePoses[diving.Swim(_walk.Facing, _walk.SurfacingVisualFrame)];
+            if (_walk.Facing != 1)
+                return _divePoses[diving.Swim(_walk.Facing, _walk.SwimmingVisualFrame)];
+        }
+        return _walk.Facing == 1 && _flipperArtwork is { } artwork
             ? _swimPoses[artwork.AtUpdate(_walk.SwimmingVisualFrame)] : null;
+    }
+
+    private bool DrawUnderwaterSwimmer(Vector2 origin, Action<Texture2D, Vector2> draw)
+    {
+        if (!_walk.Submerged || _walk.Scrolling is not null || SwimPose() is not { } bubbles)
+            return false;
+        draw(bubbles, origin + Point(_walk.Position) - bubbles.GetSize() / 2);
+        return true;
+    }
+
+    private void DrawSwimSplashes(Vector2 origin, Action<Texture2D, Vector2> draw)
+    {
+        if (_diveArtwork is not { } artwork || _walk.Scrolling is not null)
+            return;
+        foreach (var splash in _walk.SwimSplashes)
+        {
+            var sprite = _divePoses[artwork.Splash(splash.Frame)];
+            draw(sprite, origin + Point(splash.Origin) - sprite.GetSize() / 2);
+        }
+    }
+
+    private static Vector2 Point(WalkingPosition position) => new(position.X >> 8, position.Y >> 8);
 }

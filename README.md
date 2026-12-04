@@ -71,6 +71,7 @@ for game in ages seasons; do
   python3 tools/capture_status_bar.py "$game" "$rom" "$gambatte" "$assets"
   python3 tools/verify_equipment_menu.py "$game" "$rom" --art-directory "$assets"
   python3 tools/verify_ring_equipment.py "$game" "$rom" --art-directory "$assets"
+  python3 tools/verify_flipper_diving.py "$game" "$rom" --art-directory "$assets"
   python3 tools/verify_overworld_map.py "$game" "$rom" --art-directory "$assets"
 done
 

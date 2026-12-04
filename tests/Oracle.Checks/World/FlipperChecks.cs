@@ -3,7 +3,7 @@ using Oracle.Core;
 
 internal static class FlipperChecks
 {
-    internal static void Verify(string directory)
+    internal static void Verify(string directory, bool diving = false)
     {
         Verify(Game.Ages, 0x56, 0x32, "23435f8dae1c80ed67306636f8a4e1f4be94ed579a78eaffc328783fdbc750fc",
             "837c2ff6798d7fad605dd8f9cbba306f02861bf31e2cd0b438e65da012bf3d5a");
@@ -30,15 +30,81 @@ internal static class FlipperChecks
             var warps = WarpCatalog.Read(warpBytes, game);
             using var swimBytes = Open("orfi");
             var swim = FlipperMotion.Read(swimBytes, game);
-            Run(false, continuous);
-            Run(true, paused);
+            if (diving)
+                Dive();
+            else
+            {
+                Run(false, continuous);
+                Run(true, paused);
+            }
 
-            void Run(bool interrupted, string expected)
+            void Dive()
+            {
+                using var capture = Open("ordf", "-flipper-diving");
+                using var native = new BinaryReader(capture);
+                if (!native.ReadBytes(5).AsSpan().SequenceEqual("ORDF\x01"u8) ||
+                    native.ReadByte() != (byte)game || native.ReadByte() != 4)
+                    throw new InvalidDataException("Invalid flipper dive trace.");
+                using var artBytes = Open("orda", "-flipper-diving");
+                var art = FlipperDiveArtwork.Read(artBytes, game);
+                if (art.PoseCount < 10 || art.Dive(1, 0) == art.Dive(1, 16) || art.Swim(0, 0) == art.Swim(1, 0))
+                    throw new InvalidDataException("Native dive bubbles or directional swimming artwork missing.");
+
+                for (var index = 0; index < 4; index++)
+                {
+                    var ring = native.ReadByte();
+                    var updates = native.ReadUInt16();
+                    var walk = BuildWalk();
+                    if (ring != 0xff)
+                    {
+                        walk.RingCollection.Add(ring);
+                        walk.RingBox.Grant();
+                        walk.RingBox.Put(0, ring);
+                        walk.RingBox.Toggle(0);
+                    }
+                    var started = 0;
+                    var age = -1;
+                    for (var tick = 1; tick <= updates; tick++)
+                    {
+                        var keys = native.ReadByte();
+                        var expected = native.ReadByte();
+                        var touchable = native.ReadBoolean();
+                        var position = new WalkingPosition(Y: native.ReadUInt16(), X: native.ReadUInt16());
+                        walk.Tick((DPad)(keys & 0xf0), (ItemButtons)(keys & 3));
+                        var actual = (byte)((byte)walk.Swimming | (walk.Submerged ? 0x80 : 0));
+                        if (actual != expected || walk.Vitality.CanBeHit != touchable || walk.Position != position)
+                            throw new InvalidDataException($"{game} native dive scenario {index}, update {tick}: " +
+                                $"state {actual:x2}/{expected:x2}, contact {walk.Vitality.CanBeHit}/{touchable}, " +
+                                $"position {walk.Position}/{position}.");
+                        if (walk.DiveVisualFrame == 0)
+                        {
+                            started++;
+                            age = 0;
+                        }
+                        else if (age >= 0)
+                            age++;
+                        if (walk.SwimSplashes.Count != (age is >= 0 and < 13 ? 1 : 0))
+                            throw new InvalidDataException($"{game}: original dive splash duration changed.");
+                    }
+                    if (started != (index == 0 ? 2 : 1))
+                        throw new InvalidDataException("Ordinary shore exit or button edge generated an incorrect dive count.");
+                }
+                if (capture.ReadByte() >= 0)
+                    throw new InvalidDataException("Trailing data after the native dive trace.");
+            }
+
+            LogicalRoomWalk BuildWalk()
             {
                 var walk = new LogicalRoomWalk(walking, edges, warps, _ => null, ground, RoomTileState.CellCenter(start));
                 walk.EnableGroundEffects(initialFacing: 1);
                 walk.EnableFlipperMotion(swim);
                 walk.GrantFlippers();
+                return walk;
+            }
+
+            void Run(bool interrupted, string expected)
+            {
+                var walk = BuildWalk();
                 using var buffer = new MemoryStream();
                 using var writer = new BinaryWriter(buffer);
                 for (var tick = 1; tick <= 110; tick++)

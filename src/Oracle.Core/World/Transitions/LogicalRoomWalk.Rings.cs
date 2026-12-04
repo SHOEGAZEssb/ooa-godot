@@ -29,14 +29,16 @@ public sealed partial class LogicalRoomWalk
         _wallet.Load(40);
     }
 
-    /// <summary>Seed a carried but unequipped Green Luck Ring for the native Item Screen check.</summary>
-    public void SeedGreenLuckRing()
+    /// <summary>Seed a collected, carried ring in a fresh diagnostic session.</summary>
+    public void SeedFixtureRing(byte ring, bool worn = false)
     {
-        if (_frame != 0)
-            throw new InvalidOperationException("The ring equipment fixture needs a new session.");
-        RingCollection.Add(RingContactEffects.GreenLuck);
+        if (_frame != 0 || RingBox.Level != 0)
+            throw new InvalidOperationException("The ring fixture needs a new session and empty Ring Box.");
+        RingCollection.Add(ring);
         RingBox.Grant();
-        RingBox.Put(0, RingContactEffects.GreenLuck);
+        RingBox.Put(0, ring);
+        if (worn)
+            RingBox.Toggle(0);
     }
 
     private void EnterRingCounter() => RingCounter = Room.SideView ? null : _ringCounter?.Invoke(Room);

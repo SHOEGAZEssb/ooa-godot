@@ -31,14 +31,19 @@ internal sealed class SurfaceSwim
 {
     private const byte Stopped = 0xff;
     private const int MaximumSpeed = 4;
+    private const int DiveDuration = 0x78;
+    private int _diveRemaining;
     private int _entry;
     private int _steer;
     private int _speed;
     private byte _angle = Stopped;
     private byte _dryAngle = Stopped;
     internal FlipperStage Stage { get; private set; }
+    internal bool Submerged { get; private set; }
+    internal int DiveAge { get; private set; } = -1;
+    internal int SurfacingAge { get; private set; } = -1;
 
-    internal (byte Angle, int Speed)? Tick(bool water, byte input)
+    internal (byte Angle, int Speed)? Tick(bool water, byte input, bool divePressed = false, bool zoraRing = false)
     {
         if ((input & 0x80) != 0)
             input = Stopped;
@@ -60,6 +65,7 @@ internal sealed class SurfaceSwim
         if (Stage == FlipperStage.Entering && --_entry > 0)
             return (_angle, _speed);
         Stage = FlipperStage.Swimming;
+        UpdateDive(divePressed, zoraRing);
         if (_angle == Stopped)
         {
             _angle = input;
@@ -80,9 +86,35 @@ internal sealed class SurfaceSwim
         return (_angle, _speed);
     }
 
+    private void UpdateDive(bool pressed, bool zoraRing)
+    {
+        if (pressed)
+        {
+            Submerged = !Submerged;
+            _diveRemaining = DiveDuration;
+            DiveAge = Submerged ? 0 : -1;
+            SurfacingAge = Submerged ? -1 : 0;
+        }
+        else if (Submerged)
+        {
+            if (!zoraRing && --_diveRemaining == 0)
+            {
+                Submerged = false;
+                DiveAge = -1;
+                SurfacingAge = 0;
+            }
+            else
+                DiveAge++;
+        }
+        else if (SurfacingAge >= 0)
+            SurfacingAge++;
+    }
+
     internal void Reset()
     {
         Stage = FlipperStage.Dry;
         _dryAngle = Stopped;
+        Submerged = false;
+        (DiveAge, SurfacingAge) = (-1, -1);
     }
 }

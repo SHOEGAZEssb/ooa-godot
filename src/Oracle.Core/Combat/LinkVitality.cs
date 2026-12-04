@@ -42,7 +42,10 @@ public sealed class LinkVitality
     public int Invulnerability { get; private set; }
     public byte KnockbackAngle { get; private set; }
     public int Knockback { get; private set; }
-    public bool CanBeHit => Health > 0 && PendingDamage == 0 && Invulnerability == 0 && Knockback == 0;
+    private bool _contactSuppressed;
+    public bool CanBeHit => !_contactSuppressed && Health > 0 && PendingDamage == 0 && Invulnerability == 0 && Knockback == 0;
+
+    internal void SuppressContact(bool suppressed) => _contactSuppressed = suppressed;
 
     public bool QueueHit(LinkHit hit)
     {
