@@ -119,7 +119,7 @@ public sealed class RoomObjectCatalog
         if (stairs is not [var stair] || stair.PersistentTile(0x80) is not byte revealed ||
             stair.X >> 4 >= layout.Width || stair.Y >> 4 >= layout.Height)
             return null;
-        return new(new(room.Index, trigger.Placement.Tile, stair.Tile, revealed), stair);
+        return new(new(room.Index, trigger.Placement.Tile, stair.Tile, revealed), stair, trigger);
     }
 
     private static bool IsEnemyShutter(RoomObjectRecord record)

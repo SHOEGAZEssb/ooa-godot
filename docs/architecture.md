@@ -472,9 +472,11 @@ coordinate, stair coordinate, metatile, or timer in the entrance pack.
 The isolated fixture and connected story route use that same binding.
 The entry shutter's ordinary controller
 waits until Link has cleared its proximity, updates his checkpoint at
-room tick 17, and closes at 26. The stair script and isolated fixture now
-share `BlockStairReveal`, the generic push detector, and the same puff
-art used by other tile reveals.
+room tick 17, and closes at 26. The connected route, isolated fixture and
+generic room walker use the same floor-block trigger. That trigger owns
+the movement lock, temporary block metatile, and pseudo-enemy count.
+The stair script runs in the common interpreter and uses the same puff
+art as other tile reveals.
 
 The connected Godot replay follows actual entry at `($e7,$52)`. It
 pushes `$38` east, `$28` north, then the puzzle block `$2a` east;

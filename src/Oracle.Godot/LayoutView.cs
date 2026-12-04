@@ -114,8 +114,8 @@ public partial class LayoutView : Node2D
                 var ground = new LogicalRoomGround(passage.Source, pushRoom.Tileset, puzzleCollision, puzzleTerrain);
                 var blocks = catalog.FloorBlocksIn(layout).ToArray();
                 var drawDestination = blocks.Single(block => block.Source == rule.Block).DestinationFor(ScreenEdge.Right);
-                var walk = new StairPuzzleWalk(ground, layout, motion, blocks, rule,
-                    () => blockStairs(pushRoom.Layout.Index)?.Script
+                var walk = new StairPuzzleWalk(ground, layout, motion, blocks,
+                    () => blockStairs(pushRoom.Layout.Index)
                         ?? throw new InvalidDataException("Rebuild the room script pack to load the native staircase script."), passage,
                     pitStart ? new(0x9880, 0x8280) : new(0x9600, 0x2800), (int)ScreenEdge.Right, roomFlags: 0x10);
                 var probe = new MakuPushProbe { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };

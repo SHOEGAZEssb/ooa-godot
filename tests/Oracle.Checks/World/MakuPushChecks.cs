@@ -107,8 +107,8 @@ internal static class MakuPushChecks
         if (passage.ReturnAt(0x28) is not { Tile: 0x1a, Facing: 1 } || passage.ReturnAt(0x88) is not null)
             throw new InvalidDataException("The native exit is confined to the up-left quadrant.");
         var room = new LogicalRoomGround(passage.Source, entry.Tileset, collision, terrain);
-        return (new(room, layout, walking, entries.FloorBlocksIn(layout).ToArray(), rule,
-            () => BindStair().Script, passage,
+        return (new(room, layout, walking, entries.FloorBlocksIn(layout).ToArray(),
+            BindStair, passage,
             start ?? new(0x9600, 0x2800), (int)ScreenEdge.Right, roomFlags: 0x10), collision);
 
         BlockStairAdmission BindStair() => objects.BlockStairIn(address, layout, scripts, dungeon)

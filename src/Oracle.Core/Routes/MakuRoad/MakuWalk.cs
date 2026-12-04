@@ -395,7 +395,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             {
                 if (!stairs.Restored)
                 {
-                    stairs.Tick(blockGround.HasMovedFrom(stairs.Rule.Block));
+                    stairs.Tick(ActiveEnemies);
                     if (stairs.Solved)
                         _solvedStairs.Add(Room);
                 }
@@ -853,8 +853,8 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         TriggerRewards = triggerRewards?.Invoke(Room, tileState);
         StairReveal = null;
         TriggerShutters = triggerGates?.Invoke(Room) is { Length: > 0 } gates ? new TriggerShutters(tileState, gates) : null;
-        if (blockStairs?.Invoke(Room) is { } puzzle)
-            StairReveal = new BlockStairReveal(tileState, puzzle.Rule, puzzle.Script, _solvedStairs.Contains(Room));
+        if (FloorBlocks is { } stairFloor && blockStairs?.Invoke(Room) is { } puzzle)
+            StairReveal = new BlockStairReveal(tileState, stairFloor.Blocks, puzzle, _solvedStairs.Contains(Room));
         RoomTreasure = groundTreasures?.Invoke(RoomGroup, Room) is { Kind: 0x2b, Subtype: 0 } pickup
             ? new GroundTreasure(pickup.Position,
                 (byte)(RoomFlags & GroundTreasure.ItemObtained), () => HeartPieces++)
