@@ -50,10 +50,10 @@ public partial class LogicalRoomWalkPreview
         => _walk.EnableRangedSeeds(rules, room => _admit(room.Address) is { } visual
             ? new(visual.Layout, visual.CollisionIndex) : null);
 
-    internal void EquipFixtureRangedSeeds()
+    internal void EquipFixtureRangedSeeds(int count)
     {
         _walk.Inventory.Grant(_walk.RangedSeedLauncher, 1);
-        _walk.SetEmberSeeds(2);
+        _walk.SetEmberSeeds(count);
     }
 
     private void DrawEmber(Vector2 origin, Action<Texture2D, Vector2> draw)

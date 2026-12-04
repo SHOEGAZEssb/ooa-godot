@@ -79,7 +79,7 @@ public sealed class GroundWalking
         => StepAtSpeed(position, angle, walls, HalfSpeedOffsets);
 
     public BoundaryFrame MoveInRoom(byte room, bool large, bool outdoors, ReadOnlySpan<byte> collision,
-        WalkingPosition position, byte angle, out byte walls, RoomTerrain? terrain = null, bool allowWater = false, ReadOnlySpan<byte> velocity = default, bool allowLava = false)
+        WalkingPosition position, byte angle, out byte walls, RoomTerrain? terrain = null, bool allowWater = false, ReadOnlySpan<byte> velocity = default, bool allowLava = false, Func<WalkingPosition, bool>? additionalGround = null)
     {
         walls = ScanWalls(position, collision);
         var surface = terrain?.At(RoomTerrain.TileUnder(position)) ?? LinkTerrain.Normal;
@@ -87,12 +87,12 @@ public sealed class GroundWalking
     }
 
     internal BoundaryFrame MoveFromFloor(byte room, bool large, bool outdoors, ReadOnlySpan<byte> collision,
-        WalkingPosition position, byte angle, byte walls, LinkTerrain surface, RoomTerrain? terrain, bool allowPits = false, bool allowWater = false, ReadOnlySpan<byte> velocity = default, bool allowLava = false)
+        WalkingPosition position, byte angle, byte walls, LinkTerrain surface, RoomTerrain? terrain, bool allowPits = false, bool allowWater = false, ReadOnlySpan<byte> velocity = default, bool allowLava = false, Func<WalkingPosition, bool>? additionalGround = null)
     {
         var moved = velocity.IsEmpty ? StepOnTerrain(position, angle, walls, surface)
             : StepAtVelocity(position, angle, walls, velocity);
         var edge = RoomBoundary.Check(_game, room, large, outdoors, moved.Position, angle, delay: 0);
-        return IsOrdinaryGround(edge.Position, collision) ||
+        return IsOrdinaryGround(edge.Position, collision) || additionalGround?.Invoke(edge.Position) == true ||
             (allowPits && terrain?.At(RoomTerrain.TileUnder(edge.Position)) == LinkTerrain.Pit) ||
             (allowWater && terrain?.At(RoomTerrain.TileUnder(edge.Position)) == LinkTerrain.Water) ||
             (allowLava && (terrain?.At(RoomTerrain.TileUnder(edge.Position)) == LinkTerrain.Lava ||

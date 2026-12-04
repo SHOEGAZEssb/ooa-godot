@@ -9,6 +9,8 @@ public sealed partial class LogicalRoomWalk
     private readonly List<DungeonMinecart> _dungeonCarts = [];
     private DungeonMinecart[] _roomCarts = [];
     private MinecartTracks? _minecartTracks;
+    private int _riderAimFacing;
+    private bool CanFireFromMinecart => _transition is null && ActiveMinecart is { Phase: MinecartPhase.Riding };
 
     public IReadOnlyList<DungeonMinecart> Minecarts => _roomCarts;
     public DungeonMinecart? ActiveMinecart { get; private set; }
@@ -57,6 +59,7 @@ public sealed partial class LogicalRoomWalk
                 continue;
             ActiveMinecart = cart;
             ControlsLocked = true;
+            _riderAimFacing = Facing;
             break;
         }
     }

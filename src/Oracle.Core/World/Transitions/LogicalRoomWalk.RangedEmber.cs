@@ -34,17 +34,17 @@ public sealed partial class LogicalRoomWalk
             return null;
 
         var equipment = RangedSeedLauncher;
-        var canUse = ShovelFrame is null && !BombOwnsAction && Inventory.Level(equipment) == 1 && !ControlsLocked && !Sword.Active &&
+        var canUse = ShovelFrame is null && !BombOwnsAction && Inventory.Level(equipment) == 1 && (!ControlsLocked || CanFireFromMinecart) && !Sword.Active &&
             Vitality.Knockback == 0 && Vitality.Health > 0 && _bracelet?.OwnsAction != true;
-        var launch = _rangedStance.Tick(rules, Facing, direction, (newButtons & 0xf0) != 0,
+        var launch = _rangedStance.Tick(rules, CanFireFromMinecart ? _riderAimFacing : Facing, direction, (newButtons & 0xf0) != 0,
             Inventory.IsHeld(equipment, held), Inventory.IsHeld(equipment, (ItemButtons)(newButtons & 3)),
             canUse, EmberSeeds > 0 && Ember is null && RangedSeed is null);
-        if (_rangedStance.OwnsMovement)
+        if (_rangedStance.OwnsMovement && !CanFireFromMinecart)
             Facing = LinkWalkPose.FacingFromAngle(Facing, (byte)_rangedStance.AimAngle);
         return launch;
     }
 
-    private void TickRangedSeed(int? launch)
+    private void TickRangedSeed(int? launch, WalkingPosition? origin = null)
     {
         if (_rangedTerrain is not { } room || _rangedRules is not { } rules)
             return;
@@ -56,7 +56,7 @@ public sealed partial class LogicalRoomWalk
         }
         else if (launch is int angle && _emberRules is { } ember && _emberMotion is { } motion)
         {
-            RangedSeed = new(Position, angle, rules, ember, motion);
+            RangedSeed = new(origin ?? Position, angle, rules, ember, motion);
             RangedSeed.Scan(_roomTorches);
             EmberSeeds--;
         }

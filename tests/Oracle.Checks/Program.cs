@@ -230,6 +230,10 @@ if (flags.Contains("--bracelet-pots"))
 
 if (flags.Contains("--ranged-ember"))
     checks.Add(("Ranged Ember flight and torch contact match both ROMs", () => RangedEmberChecks.Verify(args[0])));
+if (flags.Contains("--ranged-ember"))
+    checks.Add(("Grotto room complete ranged torch replay", () => FiredTorchRouteChecks.Verify(args[0])));
+if (flags.Contains("--ranged-ember"))
+    checks.Add(("Dancing Dragon room complete rail torch replay", () => RailTorchRouteChecks.Verify(args[0])));
 
 if (flags.Contains("--torch-rewards"))
     checks.Add(("Native torch-gated chest timing matches both games", () => TorchRevealChecks.Verify(args[0])));

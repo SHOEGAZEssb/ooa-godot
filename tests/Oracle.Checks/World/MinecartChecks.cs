@@ -65,6 +65,34 @@ internal static class MinecartChecks
             if (hash != expected)
                 throw new InvalidDataException($"{game} {address} minecart trace differs: {hash}.");
 
+            if (game == Game.Ages)
+            {
+                walker = new LogicalRoomWalk(walking, edges, warps, _ => null, ground, RoomTileState.CellCenter(start));
+                walker.EnableGroundEffects(initialFacing: 0);
+                using var freshMotion = Open("orfl");
+                var motion = ActorMotion.Read(freshMotion, game);
+                walker.EnableMinecarts(placements, rules, motion, _ => layout);
+                using var ember = Open("oret");
+                using var ranged = Open("orer");
+                walker.EnableEmberSeeds(EmberSeedRules.Read(ember, game), motion);
+                walker.EnableRangedSeeds(RangedEmberRules.Read(ranged, game), _ => new(layout, choice.CollisionIndex));
+                walker.Inventory.Grant(walker.RangedSeedLauncher, 1);
+                walker.SetEmberSeeds(5);
+                for (var tick = 1; tick <= 57; tick++)
+                {
+                    var aim = tick is >= 40 and <= 42;
+                    walker.Tick(tick <= 34 ? direction : aim ? DPad.Right : DPad.None,
+                        aim ? ItemButtons.B : ItemButtons.None);
+                    if (tick >= 35 && (walker.ActiveMinecart is not { Direction: 3, Phase: MinecartPhase.Riding } ||
+                        walker.Position != new WalkingPosition((ushort)((155 - tick) << 8), 136 << 8)) ||
+                        walker.EmberSeeds != (tick < 43 ? 5 : 4) ||
+                        (tick >= 43 ? walker.RangedSeed is not { Angle: 8 } seed ||
+                            seed.Position != new WalkingPosition((ushort)((125 + (tick - 43) * 3) << 8), 133 << 8)
+                            : walker.RangedSeed is not null))
+                        throw new InvalidDataException($"Native Ages minecart Seed Shooter differs at update {tick}.");
+                }
+            }
+
             Stream Open(string extension, string infix = "")
                 => File.OpenRead(Path.Combine(directory, name + infix + "." + extension));
         }

@@ -9,6 +9,7 @@ public sealed class DungeonMinecart
     private readonly ActorMotion _actors;
     private short _vertical;
     private byte _riderAngle;
+    private int _ridePoseUpdate;
 
     public MinecartPhase Phase { get; private set; }
     public WalkingPosition Position { get; internal set; }
@@ -17,6 +18,18 @@ public sealed class DungeonMinecart
     public int PushTime { get; private set; }
     public int RideUpdates { get; private set; }
     public byte Room { get; internal set; }
+    // Both native cart animations alternate six-update frames. The second frame
+    // offsets Link left on vertical rails, or one pixel down on horizontal rails.
+    internal WalkingPosition RiderProjectileOrigin
+    {
+        get
+        {
+            var secondFrame = _ridePoseUpdate >= 6;
+            return new(unchecked((ushort)(Position.X - (secondFrame && (Direction & 1) == 0 ? 0x100 : 0))),
+                unchecked((ushort)(Position.Y - (secondFrame && (Direction & 1) != 0 ? 0x800 : 0x900))));
+        }
+    }
+
     internal int? DoorAhead { get; private set; }
 
     internal DungeonMinecart(DungeonStaticObject placement, MinecartRules rules, ActorMotion actors)
@@ -64,6 +77,7 @@ public sealed class DungeonMinecart
                 RiderElevation = 0;
                 Phase = MinecartPhase.Riding;
                 RideUpdates = 0;
+                _ridePoseUpdate = 0;
                 return Position;
             case MinecartPhase.Riding:
                 var (direction, dismount, door) = tracks.Route(Position, Direction);
@@ -78,7 +92,10 @@ public sealed class DungeonMinecart
                     _vertical = _rules.Impulse;
                     return AdvanceJump(Position with { Y = (ushort)(Position.Y + 0x500) });
                 }
+                if (Direction != direction)
+                    _ridePoseUpdate = 0;
                 Direction = direction;
+                _ridePoseUpdate = (_ridePoseUpdate + 1) % 12;
                 Position = _actors.Step(Position, Direction * 8, speed: 5);
                 RideUpdates++;
                 return Position;

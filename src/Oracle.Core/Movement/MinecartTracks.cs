@@ -3,6 +3,8 @@ namespace Oracle.Core;
 /// <summary>Interprets the original rail table against live room tiles.</summary>
 internal sealed class MinecartTracks(MinecartRules rules, RoomLayout layout, RoomTileState tiles)
 {
+    internal bool IsPlatform(WalkingPosition position) => Tile(RoomTerrain.TileAt(position)) == rules.Platform;
+
     internal int InitialDirection(WalkingPosition position)
     {
         var tile = RoomTerrain.TileAt(position);

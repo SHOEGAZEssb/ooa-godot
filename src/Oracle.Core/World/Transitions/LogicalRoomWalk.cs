@@ -609,6 +609,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
                 _encounterRandom!.Next();
         }
         TickPegasus((ItemButtons)(pressed & 3));
+        var ridingBeforeMovement = CanFireFromMinecart;
+        if (ridingBeforeMovement)
+            _riderAimFacing = LinkWalkPose.FacingFromAngle(_riderAimFacing, requestedAngle);
         var rangedLaunch = PrepareRangedSeed(items, pressed, requestedAngle);
         TickShovel((ItemButtons)(pressed & 3), requestedAngle);
         var bombStarted = PrepareBomb((ItemButtons)(pressed & 3), requestedAngle);
@@ -640,8 +643,18 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
 
+        var riderOrigin = ridingBeforeMovement ? ActiveMinecart?.RiderProjectileOrigin : null;
         if (TickMinecartMotion())
+        {
+            if (ridingBeforeMovement && _transition is null)
+            {
+                // The rider aims independently of the cart; the projectile uses the rider's
+                // position from the previous update, before the cart advances.
+                TickRangedSeed(rangedLaunch, riderOrigin);
+                TickRoomRewardScripts();
+            }
             return;
+        }
 
         var featherAirborne = TickFeather((ItemButtons)(pressed & 3), requestedAngle);
         if (TickLavaFall(featherAirborne))
@@ -733,7 +746,6 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         _bracelet?.Finish(_tiles, Position, Facing, buttons);
         if (_transition is null && !DoorwayActive)
         {
-            var litTorchesBeforeParts = _roomTorches?.LitCount;
             TickBomb(bombStarted);
             TickRangedSeed(rangedLaunch);
             PrepareCrystalSwitches();
@@ -746,7 +758,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
                 return;
             ObserveDungeonSpinners();
             UpdateShield(items);
-            TickEnemies(frame, newButtons, requestedAngle, litTorchesBeforeParts);
+            TickEnemies(frame, newButtons, requestedAngle);
             TickEncounterActors();
             if (Room.Outdoors && Sword.Active && Sword.Phase == SwordTerrainCuts.StrikePhase &&
                 priorSwordPhase != Sword.Phase && Vitality.Knockback == 0 && Pit?.ControlsLocked != true)
@@ -1021,7 +1033,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         RememberFloorEntrance();
     }
 
-    private void TickEnemies(int frame, bool pressed, byte angle, int? litTorchesBeforeParts = null)
+    private void TickEnemies(int frame, bool pressed, byte angle)
     {
         if (_floorTrigger is { AfterShutters: false } earlyTrigger)
             earlyTrigger.Tick(Enemies?.EnemyCount);
@@ -1047,8 +1059,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             _loot.TickAfterActors(frame + 1, Position, Vitality, _wallet, Enemies, _tiles, Room.Terrain, enemyLoot);
         Enemies?.RememberDefeats(_enemyMemory, Room.Address.Index);
         // Original interaction updates run after the enemies and before fresh hit events.
-        if (_rewards is { } rewards)
-            RewardCues = _progress.TickRewards(Room.Address, rewards, RoomEnemyCount, FloorSwitches?.ActiveTriggers, litTorchesBeforeParts ?? _roomTorches?.LitCount);
+        TickRoomRewardScripts();
         // Interactions see the previous trigger byte; floor parts update afterward.
         FloorSwitches?.Observe(Position, grounded: Pit?.ControlsLocked != true && _featherJump is null);
         var blade = Sword.Active && _swordArtwork is { } sword ? sword.BladeAt(Position, Facing, Sword.Phase) : default;
@@ -1056,6 +1067,12 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (DarknutContactAllowed)
             _breakableSwitch?.Strike(blade, _switchRadiusY, _switchRadiusX);
         Enemies?.ResolveCombat(blade, Position, _enemyBody, Vitality, _weaponContact, DarknutContactAllowed, RaisedShield, Bomb?.Blast);
+    }
+
+    private void TickRoomRewardScripts()
+    {
+        if (_rewards is { } rewards)
+            RewardCues = _progress.TickRewards(Room.Address, rewards, RoomEnemyCount, FloorSwitches?.ActiveTriggers, _roomTorches?.LitCount);
     }
 
     private void UpdateCheckpoint(WalkingPosition? next)
@@ -1092,7 +1109,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             velocity = ice.Velocity;
         }
         var move = MoveWithFlippers(before, buttons, PoseAngle) ?? GroundMotion.Move(before, surface is { } floor ? floor with { Walls = AdjacentWalls } : null,
-            buttons, motionAngle, Facing, _floorBlocks, allowWater: HasFlippers && _flippers is not null, velocity: velocity, allowLava: _lavaFall is not null);
+            buttons, motionAngle, Facing, _floorBlocks, allowWater: HasFlippers && _flippers is not null, velocity: velocity, allowLava: _lavaFall is not null,
+                additionalGround: _minecartTracks is { } tracks ? tracks.IsPlatform : null);
         if (!OnIce)
             _iceMomentum?.ObserveDry(PoseAngle, currentGround, moved: move.Position != before, boosted);
         else if (motionAngle < 0x80 && move.Position == before && move.Request is null)

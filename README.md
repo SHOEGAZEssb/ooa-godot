@@ -720,6 +720,26 @@ must fire the seed and hit the torch. Launcher stance artwork, the Hyper
 Slingshot, other seeds, enemy interactions and the full puzzle routes are
 outside this check.
 
+### Replay the two ranged torch puzzles
+
+Start on ordinary dungeon floor with test-equipped launchers and five
+Ember Seeds. Ages pushes the three east blocks into the pit and ricochets
+two shots to reveal Moonlit Grotto's chest. Seasons boards in room
+`$0465`, rides west to `$0464`, and lights three torches from the
+moving cart to reveal the Dancing Dragon chest. The original and engine
+agree on torch order, reveal timing, and the Seasons solved flag.
+Mounted aiming is also verified in Ages: the shooter fires east while
+the cart keeps moving west. These are puzzle replays, not tests of
+collecting the chests or defeating the Grotto enemy roster.
+
+```sh
+python3 tools/verify_fired_torch_routes.py ages /path/to/ages.gbc --replay-input /tmp/ages-torches.input
+python3 tools/verify_fired_torch_routes.py seasons /path/to/seasons.gbc --replay-input /tmp/seasons-torches.input
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --ranged-ember --minecarts
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0455 --play-room --room-actors --spawn-tile=7c --spawn-facing=3 --fixture-ranged-ember=5 --room-input-replay=/tmp/ages-torches.input
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0465 --play-room --room-actors --spawn-tile=94 --spawn-facing=3 --fixture-ranged-ember=5 --room-input-replay=/tmp/seasons-torches.input
+```
+
 ### Test torch-triggered chest reveals
 
 The shared room interpreter reads the torch condition and reveal sequence

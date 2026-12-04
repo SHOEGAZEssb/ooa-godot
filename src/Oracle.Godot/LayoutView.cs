@@ -867,7 +867,11 @@ public partial class LayoutView : Node2D
             if (fixtureMystery && !walkLogical)
                 throw new ArgumentException("Use --fixture-mystery with --play-room.");
             var fixtureEmber = args.Contains("--fixture-ember");
-            var fixtureRangedEmber = args.Contains("--fixture-ranged-ember");
+            var rangedEmberStock = Option(args, "--fixture-ranged-ember=");
+            var fixtureRangedEmber = args.Contains("--fixture-ranged-ember") || rangedEmberStock is not null;
+            var rangedEmberCount = 2;
+            if (rangedEmberStock is not null && (!int.TryParse(rangedEmberStock, out rangedEmberCount) || rangedEmberCount is < 1 or > 99))
+                throw new ArgumentException("Use --fixture-ranged-ember=1..99 to set the starting Ember Seed count.");
             if (fixtureRangedEmber && (!walkLogical || fixtureEmber))
                 throw new ArgumentException("Use --fixture-ranged-ember with --play-room, without the Satchel fixture.");
             byte[]? fixtureTorchReveal = null;
@@ -1331,7 +1335,7 @@ public partial class LayoutView : Node2D
                                 {
                                     if (rangedRules is null)
                                         throw new InvalidDataException("Generate the native ranged seed rules to use this fixture.");
-                                    play.EquipFixtureRangedSeeds();
+                                    play.EquipFixtureRangedSeeds(rangedEmberCount);
                                 }
                                 else if (fixtureEmber)
                                     play.EquipFixtureEmberSeeds();
