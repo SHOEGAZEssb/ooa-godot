@@ -5,12 +5,7 @@ public readonly record struct TileWarpPlacement(byte SourceGroup, byte SourceRoo
     byte DestinationGroup, byte DestinationRoom, byte DestinationTile, byte ArrivalFacing)
 {
     internal WalkingPosition LandAt(WalkingPosition from)
-    {
-        // Position warps write only the pixel bytes of Link's coordinates.
-        var x = ((DestinationTile & 15) * 16 + 8) << 8;
-        var y = ((DestinationTile >> 4) * 16 + 8) << 8;
-        return new((ushort)(x | (from.X & 255)), (ushort)(y | (from.Y & 255)));
-    }
+        => new DirectRoomLanding(DestinationTile, ArrivalFacing).LandAt(from);
 
     internal static bool Accepts(WalkingPosition position, byte tile, bool partiallySolid, bool suppressed)
     {

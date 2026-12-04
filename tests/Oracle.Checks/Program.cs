@@ -77,7 +77,10 @@ if (flags.Contains("--logical-key-door"))
 if (flags.Contains("--logical-dungeon-scroll"))
     checks.Add(("Imported dungeon floors match 200 native horizontal and vertical scroll updates", () => LogicalDungeonScrollChecks.Verify(args[0])));
 if (flags.Contains("--logical-doorway"))
+{
     checks.Add(("Imported doorways match native Ages and Seasons round-trip traces", () => LogicalDoorwayChecks.Verify(args[0])));
+    checks.Add(("Ordinary rooms follow native explicit tile warps in both directions", () => LogicalTileWarpChecks.Verify(args[0])));
+}
 if (flags.Contains("--logical-chest"))
     checks.Add(("Native dungeon map chest opens, awards after 16 updates, and unlocks after text", () => LogicalChestChecks.Verify(args[0])));
 if (flags.Contains("--random-stalfos"))

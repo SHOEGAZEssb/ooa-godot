@@ -29,6 +29,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private sealed record EdgeDeparture(LogicalRoomGround Destination, DirectRoomLanding Landing, WalkingPosition Start);
     private EdgeDeparture? _edgeDeparture;
     private int _edgeDepartureTick;
+    private (LogicalRoomGround Destination, DirectRoomLanding Landing)? _tileWarp;
+    private InstantWarpHandoff _tileWarpHandoff;
     private Transition? _transition;
     private RoomDoorway? _doorway;
     private LogicalRoomGround? _doorwayTarget;
@@ -71,8 +73,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     public byte PoseAngle { get; private set; } = 0xff;
     public byte AdjacentWalls { get; private set; }
     public ScreenEdge? Scrolling => _transition?.Direction;
-    public LayoutAddress? Destination => _transition?.Destination.Address ?? _doorwayTarget?.Address ?? _edgeDeparture?.Destination.Address;
-    public bool DoorwayActive => _doorway is not null || _edgeDeparture is not null;
+    public LayoutAddress? Destination => _transition?.Destination.Address ?? _doorwayTarget?.Address ?? _tileWarp?.Destination.Address ?? _edgeDeparture?.Destination.Address;
+    internal byte? EnteredWarpTile => _enteredWarpTile;
+    public bool DoorwayActive => _doorway is not null || _tileWarp is not null || _edgeDeparture is not null;
     public bool EnteringSideView => _sideEntry is not null && _sideVisit is null;
     public bool InSideView => _sideVisit is not null;
     public bool LeavingSideView => _sideVisit?.Departing == true;
@@ -214,7 +217,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         if (surfaces.Game != warps.Game)
             throw new ArgumentException("The tile warp data belongs to a different game.", nameof(surfaces));
         (_warpSurfaces, _warpGround) = (surfaces, lookup);
-        _enteredWarpTile = (byte)RoomTerrain.TileAt(Position, yOffset: 4);
+        var tile = (byte)RoomTerrain.TileAt(Position, yOffset: 4);
+        _enteredWarpTile = lookup(Room) is { } ground && TileDoorways.SurfaceAt(ground, _tiles, surfaces, tile) != WarpSurface.None
+            ? tile : null;
     }
 
     /// <summary>Admit correctly composed side-view rooms for supported reciprocal stair warps.</summary>
@@ -394,6 +399,25 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             {
                 _doorway = null;
                 _doorwayTarget = null;
+                RememberFloorEntrance();
+            }
+            return;
+        }
+
+        if (_tileWarp is { } tileWarp)
+        {
+            PoseAngle = 0xff;
+            // The first update hands off the source state; the next loads
+            // the room and returns control without a walk-in animation.
+            if (_tileWarpHandoff.Advance())
+            {
+                Position = tileWarp.Landing.LandAt(Position);
+                Facing = tileWarp.Landing.Facing;
+                AdjacentWalls = 0;
+                Enter(tileWarp.Destination, null);
+                _enteredWarpTile = tileWarp.Landing.Tile;
+                _tileWarp = null;
+                _weaponContact.Clear();
                 RememberFloorEntrance();
             }
             return;
@@ -619,7 +643,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         Pit?.RememberEntrance(Position);
     }
 
-    private void Enter(LogicalRoomGround destination, ScreenEdge incoming, bool keepVramOrigin = false, DungeonDoorVisit? staged = null)
+    private void Enter(LogicalRoomGround destination, ScreenEdge? incoming, bool keepVramOrigin = false, DungeonDoorVisit? staged = null)
     {
         if (!keepVramOrigin)
         {
@@ -638,15 +662,31 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         EnterEnemies(incoming);
     }
 
-    private bool TryStartDoorway()
+    private bool TryStartTileWarp()
     {
         if (_warpSurfaces is not { } surfaces || _warpGround?.Invoke(Room) is not { } ground ||
             TileDoorways.Find(Room.Address, ground, _tiles, Position, surfaces, warps, ref _enteredWarpTile) is not { } plan ||
             admit(plan.Address) is not { } target)
             return false;
 
+        if (plan.Target.Kind == 1)
+        {
+            if (_warpGround?.Invoke(target) is not { } destination)
+                return false;
+            var tile = plan.Target.Tile;
+            var x = tile & 15;
+            var y = tile >> 4;
+            if (x >= destination.Layout.Width || y >= destination.Layout.Height ||
+                surfaces.ArrivalFacing(destination.CollisionIndex, destination.Layout.TileAt(x, y)) is not { } facing)
+                return false;
+            _tileWarp = (target, new(tile, (byte)facing));
+            _tileWarpHandoff = default;
+            return true;
+        }
+
         _doorwayTarget = target;
-        _doorway = new(plan.Placement, suppressed: false);
+        _doorway = new(new(plan.SourceTile, target.Large ? (byte)0x78 : (byte)0x50,
+            target.Large ? (byte)0xb0 : (byte)0x80, Angle: 0), suppressed: false);
         _doorway.Begin();
         return true;
     }
@@ -734,7 +774,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             buttons, PoseAngle, Facing, _floorBlocks);
         (Position, AdjacentWalls) = (move.Position, move.Walls);
         TickKeyDoors(before, PoseAngle);
-        if (TryStartDoorway())
+        if (TryStartTileWarp())
             return;
         if (move.Request is not { } direction || TryStartEdgeDeparture(direction))
             return;

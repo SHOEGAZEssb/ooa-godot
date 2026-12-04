@@ -45,6 +45,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         bool Instant = false, bool WalkIn = true, byte? SuppressTile = null);
     private Warp _warp;
     private int _warpTick;
+    private InstantWarpHandoff _instantWarp;
     private byte? _suppressedWarpTile;
     private WalkingPosition _scrollStart;
     private ScreenEdge _scrollDirection;
@@ -833,6 +834,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
         if (TileSequence is null)
             _visitTiles = null;
         _warp = warp;
+        _instantWarp = default;
         _warpTick = -1;
         Phase = MakuWarpPhase.Leaving;
         OnStairs = false;
@@ -845,10 +847,15 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
             Angle = _warp.Angle;
             Facing = (byte)(Angle >> 3);
         }
+        if (_warp.Instant && _warpTick < 0 && !_instantWarp.Advance())
+        {
+            Phase = MakuWarpPhase.Entering;
+            return;
+        }
         if (Phase == MakuWarpPhase.Leaving)
         {
             _warpTick++;
-            if (_warp.Instant || _warpTick >= ExitFrames)
+            if (_warpTick >= ExitFrames)
             {
                 Phase = MakuWarpPhase.Entering;
                 _warpTick = -1;
