@@ -180,7 +180,10 @@ public partial class LogicalRoomWalkPreview : Node2D
             var enemies = RoomEnemyActors.Admit(room.Address, objects.Select(room.Address.Group, room.Address.Index, mode),
                 motion, room.Collision, _roomRandom, incoming, defeated,
                 surfaces is null ? null : tile => surfaces.CanSpawn(visual.CollisionIndex,
-                    visual.Layout, room.Collision, tile), stalfos?.Contact, gelDropProbability, stalfosDropProbability, darknut, hasRedDarknut: redDarknut is not null);
+                    visual.Layout, room.Collision, tile), stalfos?.Contact, gelDropProbability, stalfosDropProbability, darknut, hasRedDarknut: redDarknut is not null,
+                metatileAt: tile => _walk.ChangedTiles.TryGetValue(tile, out var changed) ? changed : visual.Layout.TileAt(tile & 15, tile >> 4));
+            if (enemies.TileDropProducers.Count > 0)
+                GD.Print($"LOGICAL_ROOM_DROP_PRODUCERS {_game} {room.Address} count={enemies.TileDropProducers.Count}");
             if (enemies.Darknuts.Count > 0)
                 GD.Print($"LOGICAL_ROOM_DARKNUT {_game} {room.Address} count={enemies.Darknuts.Count} subtype={enemies.Darknuts[0].Subtype}");
             if (enemies.Keese is { } flock)

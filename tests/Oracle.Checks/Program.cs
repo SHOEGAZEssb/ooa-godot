@@ -1300,6 +1300,7 @@ if (flags.Contains("--temple-crossing"))
 if (flags.Contains("--temple-enemy"))
 {
     checks.Add(("The fixed Darknut pair shares native actor order and RNG", () => DarknutGroupChecks.Verify(args[0])));
+    checks.Add(("Fixed item producers share native admission, drop allocation and RNG", () => TileDropProducerChecks.Verify(args[0])));
     var captured = File.ReadAllBytes(Path.Combine(args[0], "seasons-temple-darknut.orde"));
     checks.Add(("Native Darknut slot, initial body and sword, and winter exclusion match", () =>
     {
@@ -1373,7 +1374,7 @@ if (flags.Contains("--temple-enemy"))
             objects.Select(address.Group, address.Index, (byte)season), motion, room, new OracleRandom(0x1234), defeated: defeated, darknut: actors);
         Equal<DarknutPatrol?>(null, Admit(Season.Winter).Darknuts.SingleOrDefault());
         Equal<DarknutPatrol?>(null, Admit(Season.Spring, defeated: 1 << 2).Darknuts.SingleOrDefault());
-        Equal<int?>(0, Admit(Season.Spring, defeated: 1 << 2).EnemyCount);
+        Equal<int?>(1, Admit(Season.Spring, defeated: 1 << 2).EnemyCount);
         foreach (var (target, digest) in new[]
         {
             (new WalkingPosition(0x6800, 0x0900), "fd776156d0239c062221624d3467438c3b13cca58656600821b0fbb7a30f3d4a"),
@@ -1383,7 +1384,7 @@ if (flags.Contains("--temple-enemy"))
             var visit = Admit(Season.Spring);
             var patrol = visit.Darknuts.SingleOrDefault() ?? throw new InvalidDataException("The native Darknut was not admitted from the room objects.");
             Equal(new WalkingPosition(0x1800, 0x6800), patrol.Position);
-            Equal<int?>(1, visit.EnemyCount);
+            Equal<int?>(2, visit.EnemyCount);
             using var trace = new MemoryStream();
             using var writer = new BinaryWriter(trace);
             for (var tick = 1; tick <= 384; tick++)

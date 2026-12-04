@@ -5,31 +5,34 @@ public sealed class RoomEnemyActors
 {
     private RoomEnemyActors(KeeseFlock? keese = null, StalfosGroup? stalfos = null, GelGroup? gels = null,
         ulong? gelDropProbability = null, bool hasUnsupportedEnemies = false,
-        IReadOnlyList<DarknutPatrol>? darknuts = null)
-        => (Keese, Stalfos, Gels, _gelDropProbability, HasUnsupportedEnemies, Darknuts) =
-            (keese, stalfos, gels, gelDropProbability, hasUnsupportedEnemies, darknuts ?? []);
+        FixedEnemyVisit? fixedVisit = null)
+        => (Keese, Stalfos, Gels, _gelDropProbability, HasUnsupportedEnemies, _fixedVisit) =
+            (keese, stalfos, gels, gelDropProbability, hasUnsupportedEnemies, fixedVisit);
 
     private readonly ulong? _gelDropProbability;
+    private readonly FixedEnemyVisit? _fixedVisit;
 
     public KeeseFlock? Keese { get; }
     public StalfosGroup? Stalfos { get; }
     public GelGroup? Gels { get; }
-    public IReadOnlyList<DarknutPatrol> Darknuts { get; }
+    public IReadOnlyList<DarknutPatrol> Darknuts => _fixedVisit?.Darknuts ?? [];
+    public IReadOnlyList<TileDropProducer> TileDropProducers => _fixedVisit?.Producers ?? [];
     public bool HasUnsupportedEnemies { get; }
     public LinkRestrictions Restrictions => Gels?.Restrictions ?? LinkRestrictions.None;
 
     /// <summary>Only publish a count when every native enemy producer can be represented.</summary>
-    public int? EnemyCount => HasUnsupportedEnemies ? null : Keese?.EnemyCount ?? Stalfos?.EnemyCount ?? Gels?.EnemyCount ?? Darknuts.Count(darknut => darknut.CountsAsEnemy);
+    public int? EnemyCount => HasUnsupportedEnemies ? null : Keese?.EnemyCount ?? Stalfos?.EnemyCount ?? Gels?.EnemyCount ?? _fixedVisit?.EnemyCount ?? 0;
 
     public static RoomEnemyActors Admit(LayoutAddress room, IEnumerable<RoomObjectRecord> objects, ActorMotion motion,
         RoomCollision collision, OracleRandom random, ScreenEdge? incomingDirection = null, byte defeated = 0,
         Func<byte, bool>? tileAllowed = null, BodyContact? stalfosBody = null, ulong? gelDropProbability = null,
-        ulong? stalfosDropProbability = null, DarknutCapture? darknut = null, bool hasRedDarknut = false)
+        ulong? stalfosDropProbability = null, DarknutCapture? darknut = null, bool hasRedDarknut = false,
+        Func<int, byte>? metatileAt = null)
     {
         var records = objects.ToArray();
-        if (motion.Game == Game.Seasons && darknut is not null &&
-            TryAdmitDarknut(records, darknut, collision, random, defeated, hasRedDarknut) is { } darknutRoom)
-            return darknutRoom;
+        if (FixedEnemyVisit.Admit(records, motion.Game == Game.Seasons ? darknut?.Motion : null,
+                collision, random, defeated, hasRedDarknut, metatileAt) is { } fixedVisit)
+            return new(fixedVisit: fixedVisit);
 
         var fixedKeese = new List<PositionedEnemyPlacement>();
         var fixedStalfos = new List<PositionedEnemyPlacement>();
@@ -73,26 +76,6 @@ public sealed class RoomEnemyActors
         return new(keese: fixedKeese.Count == 0 ? null : new KeeseFlock(motion, collision, random, fixedKeese, defeated));
     }
 
-    private static RoomEnemyActors? TryAdmitDarknut(RoomObjectRecord[] records, DarknutCapture capture,
-        RoomCollision collision, OracleRandom random, byte defeated, bool hasRedDarknut)
-    {
-        var enemies = records.Where(actor => actor.Kind is RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or
-            RoomObjectKind.ParameterizedEnemy or RoomObjectKind.ItemDrop).ToArray();
-        if (enemies is [{ Kind: RoomObjectKind.FixedEnemy, Id: 0x59, Subtype: 8, Flags: 0 },
-                { Kind: RoomObjectKind.FixedEnemy, Id: 0x48, Subtype: 1, Flags: 0 } guarded])
-            return new(darknuts: (defeated & (1 << 2)) == 0 ? [Create(guarded, 2, (defeated & 2) == 0)] : []);
-        if (!hasRedDarknut || enemies.Length is 0 or > 7 || enemies.Any(actor => actor is not
-                { Kind: RoomObjectKind.FixedEnemy, Id: 0x48, Subtype: 0, Flags: 0 }))
-            return null;
-        return new(darknuts: enemies.Select((actor, index) => (actor, slot: index + 1))
-            .Where(item => (defeated & (1 << item.slot)) == 0)
-            .Select(item => Create(item.actor, (byte)item.slot, false)).ToArray());
-
-        DarknutPatrol Create(RoomObjectRecord actor, byte slot, bool leadingProducer)
-            => new(capture.Motion, collision, new((ushort)(actor.X << 8), (ushort)(actor.Y << 8)),
-                random, leadingProducer, actor.Subtype, slot);
-    }
-
     public bool TrySword(SwordBlade blade, WalkingPosition position, BodyContact body)
         => Keese?.TrySword(blade, position, body) ?? Stalfos?.TrySword(blade, position) ?? Gels?.TrySword(blade) ?? false;
 
@@ -104,9 +87,7 @@ public sealed class RoomEnemyActors
         Keese?.RememberDefeats(memory, room, keeseDropProbability);
         Stalfos?.RememberDefeats(memory, room);
         Gels?.RememberDefeats(memory, room, _gelDropProbability);
-        foreach (var darknut in Darknuts)
-            if (darknut.PuffAge == 0)
-                memory.Defeat(room, darknut.RoomSlot);
+        _fixedVisit?.RememberDefeats(memory, room);
     }
 
     internal void OnSwordStarted()
@@ -117,14 +98,14 @@ public sealed class RoomEnemyActors
 
     /// <summary>Advance admitted actors once in native producer order.</summary>
     public void Tick(int frame, WalkingPosition target = default, ReadOnlySpan<byte> collision = default,
-        bool pressed = false, byte angle = 0xff, bool visitKeeseClock = false)
+        bool pressed = false, byte angle = 0xff, bool visitKeeseClock = false,
+        Func<byte, bool>? dropAvailable = null, Func<TileProducedDrop, bool>? allocateDrop = null)
     {
         if (visitKeeseClock)
             Keese?.Tick();
         else
             Keese?.Tick(frame);
-        foreach (var darknut in Darknuts)
-            darknut.Tick(target, collision);
+        _fixedVisit?.Tick(target, collision, dropAvailable, allocateDrop);
         Stalfos?.Tick(target, collision);
         if (!collision.IsEmpty)
             Gels?.Tick(target, collision, frame + 1, pressed, angle);

@@ -585,16 +585,22 @@ the destination position becomes room-local.
 
 The generic Seasons room loader admits the Darknut from its OROB actor
 record and season mask. It shares the existing species movement, sword
-guard and hit model with the reference fixture. The supported encounter
-is one ordinary fixed Darknut preceded by the native item-drop producer;
-that record supplies allocation/RNG ordering, not a fully implemented
-breakable-tile item drop. Capture data supplies motion and art, never
-the generic room's placement or visibility. Ordinary fixed red Darknut
-groups share the same controller with subtype-specific health, cooldown,
-and independently captured native palette poses. The original pair in
-Seasons `$04cc` shares one RNG in native slot order, and its 384-frame
-motion trace covers both actors. Other mixed enemy families and
-simultaneous multi-enemy sword outcomes are not inferred.
+guard and hit model with the reference fixture. Fixed Darknuts and
+item-drop producers are independent actors in their original slot order.
+The Darknut never advances RNG on behalf of another actor. The original
+red pair in Seasons `$04cc` shares one RNG in slot order, and its 384-frame
+motion trace covers both actors. Capture data supplies motion and art,
+not placement. Mixed encounters involving unsupported enemy families
+and simultaneous multi-enemy sword outcomes are not inferred.
+
+The reusable `$59` producer remembers its metatile, then requests an
+item part after that tile changes and the item is available. If no part
+slot is free it retries; only a successful allocation marks the original
+placement for room re-entry. Four native traces cover Seasons `$0024`
+and `$05b3`, including availability, a full part pool, and the original
+counts and RNG. The core accepts inventory and allocation callbacks;
+the Godot room uses admission and initialization but does not yet
+connect tile-breaking, item-part motion or pickup for this producer.
 
 `capture_temple_enemy.py` runs the original room object loader with all
 four season settings and verifies slot re-admission. It initializes the

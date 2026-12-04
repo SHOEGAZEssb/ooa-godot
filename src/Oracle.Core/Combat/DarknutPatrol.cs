@@ -6,20 +6,14 @@ public sealed class DarknutPatrol
     private readonly DarknutMotion _motion;
     private readonly RoomCollision _room;
     private readonly OracleRandom _rng;
-    private readonly bool _hasLeadingDropProducer;
     private bool _justStruck;
     private int _swordProtection;
     private int? _queuedSwordAngle;
 
-    internal DarknutPatrol(DarknutMotion motion, RoomCollision room, DarknutSpawn spawn, ushort seed, byte? startingHealth = null)
-        : this(motion, room, new((ushort)(spawn.X << 8), (ushort)(spawn.Y << 8)), new(seed), true, spawn.SubId,
-            spawn.Placement, startingHealth) { }
-
     internal DarknutPatrol(DarknutMotion motion, RoomCollision room, WalkingPosition position, OracleRandom random,
-        bool hasLeadingDropProducer, byte subtype, byte roomSlot, byte? startingHealth = null)
+        byte subtype, byte roomSlot, byte? startingHealth = null)
     {
-        (_motion, _room, Position, _rng, _hasLeadingDropProducer, Subtype, RoomSlot) =
-            (motion, room, position, random, hasLeadingDropProducer, subtype, roomSlot);
+        (_motion, _room, Position, _rng, Subtype, RoomSlot) = (motion, room, position, random, subtype, roomSlot);
         Health = startingHealth ?? (subtype == 0 ? 6 : motion.InitialHealth);
     }
 
@@ -154,10 +148,7 @@ public sealed class DarknutPatrol
         switch (State)
         {
             case 0:
-                // The room's item-drop producer and Darknut each draw once in
-                // enemyStandardUpdate before the Darknut chooses its heading.
-                if (_hasLeadingDropProducer)
-                    _rng.Next();
+                // Standard initialization consumes one draw before choosing a heading.
                 _rng.Next();
                 Angle = _rng.Next().Output & 0x18;
                 FaceAngle();

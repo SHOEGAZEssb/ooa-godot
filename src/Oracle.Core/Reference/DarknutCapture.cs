@@ -26,11 +26,20 @@ public sealed class DarknutCapture
         => _poses.AsSpan((direction * 2 + frame) * Size * Size * 4, Size * Size * 4).ToArray();
 
     public DarknutPatrol CreatePatrol(DarknutSpawn spawn, RoomCollision room, ushort seed = 0x1234)
-        => new(Motion, room, spawn, seed);
+        => CreateFixturePatrol(spawn, room, seed);
 
     /// <summary>A wounded, stationary target for the native lethal-strike fixture.</summary>
     public DarknutPatrol CreateDefeatFixture(DarknutSpawn spawn, RoomCollision room)
-        => new(Motion, room, spawn with { X = 0x40 }, 8, startingHealth: 1);
+        => CreateFixturePatrol(spawn with { X = 0x40 }, room, 8, startingHealth: 1);
+
+    private DarknutPatrol CreateFixturePatrol(DarknutSpawn spawn, RoomCollision room, ushort seed, byte? startingHealth = null)
+    {
+        // The isolated native capture omits the prior fixed actor, but includes its initialization draw.
+        var random = new OracleRandom(seed);
+        random.Next();
+        return new(Motion, room, new((ushort)(spawn.X << 8), (ushort)(spawn.Y << 8)), random,
+            spawn.SubId, spawn.Placement, startingHealth);
+    }
 
     /// <summary>Read the native rendered poses for an additional subtype, independent of placement.</summary>
     public static byte[][] ReadVariantPoses(Stream source, byte subtype)

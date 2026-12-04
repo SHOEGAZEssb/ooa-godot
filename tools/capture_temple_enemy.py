@@ -19,7 +19,7 @@ ANCHOR = 16
 MASK = bytes((248, 0, 248))
 
 
-def capture(rom, symbols, season, trace_target=None, contact_case=None, pair_trace=False, pair_art=False):
+def capture(rom, symbols, season, trace_target=None, contact_case=None, pair_trace=False, pair_art=False, producer_case=None):
     labels = {}
     for line in symbols.splitlines():
         fields = line.split()
@@ -52,8 +52,11 @@ def capture(rom, symbols, season, trace_target=None, contact_case=None, pair_tra
         memory[PROGRAM:PROGRAM + len(code)] = code
         if boot:
             def start(_):
-                write("wActiveGroup", 4 if pair_trace or pair_art else 0)
-                write("wActiveRoom", 0xcc if pair_trace or pair_art else ROOM)
+                group, room = (4, 0xcc) if pair_trace or pair_art else (0, ROOM)
+                if producer_case == "cave":
+                    group, room = 5, 0xb3
+                write("wActiveGroup", group)
+                write("wActiveRoom", room)
                 write("wRoomStateModifier", season)
                 write("wLinkObjectIndex", 0xd0)
                 emulator.register_file.PC = PROGRAM
@@ -116,6 +119,45 @@ def capture(rom, symbols, season, trace_target=None, contact_case=None, pair_tra
         if [item[:2] for item in reloaded] != [item[:2] for item in enemies]:
             raise RuntimeError(f"Native season {season} enemy slots changed after reloading the same room.")
         actors = [(index, data) for index, data in enemies if data[1] == DARKNUT]
+        if producer_case:
+            producers = [(index, data) for index, data in enemies if data[1] == 0x59]
+            expected = (0, 0x38, 0x58) if producer_case == "cave" else (8, 0x18, 0x48)
+            if [(data[2], data[13], data[11]) for _, data in producers] != [expected]:
+                raise RuntimeError("The original room did not admit the expected item-drop producer.")
+            index, producer = producers[0]
+            tile = (producer[11] & 0xf0) | (producer[13] >> 4)
+            tile_at = labels["wRoomLayout"][1] + tile
+            killed = labels["wEnemiesKilledList"][1]
+            room = labels["wActiveRoom"][1]
+            memory[killed:killed + 2] = [memory[room], 0]
+            treasure = labels["wObtainedTreasureFlags"][1] + 0x23 // 8
+            memory[treasure] = 0 if producer_case == "unavailable" else 1 << (0x23 & 7)
+            write("wc608", 0xff)
+            write("wScrollMode", 1)
+            write("hRng1", 0x34)
+            write("hRng2", 0x12)
+            initial = memory[tile_at]
+            rows = bytearray()
+            for tick in range(1, 6):
+                if tick == 3:
+                    memory[tile_at] = initial ^ 1
+                if tick == 5 and producer_case == "blocked":
+                    run(("clearParts", 0))
+                run(("updateEnemies", 0))
+                data = slot(index)
+                parts = [(memory[1, base + 2], memory[1, base + 13], memory[1, base + 11])
+                    for page in range(16) if memory[1, (base := SLOT_BASE + page * 0x100 + 0xc0)]
+                    and memory[1, base + 1] == 1]
+                row = bytes((data[0], data[4], data[0x30], memory[killed + 1],
+                    memory[labels["wNumEnemies"][1]], memory[labels["hRng1"][1]],
+                    memory[labels["hRng2"][1]], len(parts), *(value for part in parts for value in part)))
+                rows += row
+                print(f"{tick:03d} {row.hex()}")
+                if tick == 2 and producer_case == "blocked":
+                    for page in range(16):
+                        memory[1, SLOT_BASE + page * 0x100 + 0xc0] = 1
+            print(f"Native tile-change producer ({producer_case}): {sha256(rows).hexdigest()}")
+            return b"", None, None
         if pair_trace:
             expected = [(0, 0x78, 0x78), (0, 0xd8, 0x18)]
             if [(actor[2], actor[13], actor[11]) for _, actor in actors] != expected:
@@ -255,6 +297,8 @@ def main():
     parser.add_argument("--contact", choices=("body", "sword", "overlap", "miss"))
     parser.add_argument("--pair-trace", action="store_true", help="trace the original subtype-0 pair in Seasons $04cc")
     parser.add_argument("--pair-art", action="store_true", help="capture all eight subtype-0 poses from Seasons $04cc")
+    parser.add_argument("--producer", choices=("unavailable", "eligible", "blocked", "cave"),
+                        help="trace an original tile-change producer through allocation")
     args = parser.parse_args()
     if version("pyboy") != "2.9.0":
         raise RuntimeError("Install the pinned PyBoy 2.9.0 dependency.")
@@ -265,6 +309,9 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / "seasons.gbc"
         rom.write_bytes(data)
+        if args.producer:
+            capture(rom, symbols, 0, producer_case=args.producer)
+            return
         if args.pair_trace:
             capture(rom, symbols, 0, pair_trace=True)
             return
