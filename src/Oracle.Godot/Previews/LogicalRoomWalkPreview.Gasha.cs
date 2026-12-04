@@ -7,6 +7,10 @@ public partial class LogicalRoomWalkPreview
 {
     private Texture2D[] _gashaChoices = [];
     private Texture2D? _gashaNut;
+    private Texture2D? _gashaHoldPose;
+    private Texture2D? _gashaHeldRing;
+    private GashaHarvestArtwork? _gashaHarvestArt;
+    private readonly Dictionary<(TilesetAtlas Atlas, byte Variant, int Frame), Texture2D> _gashaShrink = [];
 
     internal void EnableImportedGashaSoil(RoomObjectCatalog objects, byte mode, NativeChoicePrompt choice, NativeTextbox noSeeds, GashaGrowthRules? growth)
         => _walk.EnableGashaPlanting(objects, mode, room => _admit(room.Address) is { } visual
@@ -19,6 +23,37 @@ public partial class LogicalRoomWalkPreview
         _gashaNut = ImageTexture.CreateFromImage(pixels);
     }
 
+    internal void EnableImportedGashaHarvest(GashaHarvestRules rules, ActorMotion motion,
+        GashaHarvestArtwork artwork, NativeTextbox pickup, NativeTextbox ring)
+    {
+        _walk.EnableGashaHarvest(rules, motion, _roomRandom, pickup, ring);
+        _gashaHarvestArt = artwork;
+        _gashaHoldPose = Texture(artwork.Link);
+        _gashaHeldRing = Texture(artwork.Ring);
+
+        static Texture2D Texture(ReadOnlySpan<byte> rgba)
+        {
+            using var image = Image.CreateFromData(GashaHarvestArtwork.Size, GashaHarvestArtwork.Size, false,
+                Image.Format.Rgba8, rgba.ToArray());
+            return ImageTexture.CreateFromImage(image);
+        }
+    }
+
+    private void DrawGashaTreeShrink(TilesetAtlas atlas, Vector2 origin, Action<Texture2D, Vector2> draw)
+    {
+        if (_gashaHarvestArt is not { } art || _walk.GashaTreeShrink is not { } shrink)
+            return;
+        var frame = art.ShrinkFrame(shrink.Variant, shrink.Age);
+        var key = (atlas, shrink.Variant, frame);
+        if (!_gashaShrink.TryGetValue(key, out var texture))
+        {
+            using var image = Image.CreateFromData(GashaHarvestArtwork.TreeSize, GashaHarvestArtwork.TreeSize, false,
+                Image.Format.Rgb8, atlas.RenderPaletteIndices(art.ShrinkPixels(shrink.Variant, frame)));
+            _gashaShrink.Add(key, texture = ImageTexture.CreateFromImage(image));
+        }
+        draw(texture, origin + new Vector2(shrink.Origin.X >> 8, shrink.Origin.Y >> 8));
+    }
+
     private void DrawGashaNuts(Vector2 origin, Action<Texture2D, Vector2> draw)
     {
         if (_gashaNut is not { } texture || _walk.Scrolling is not null || _walk.InSideView)
@@ -28,6 +63,19 @@ public partial class LogicalRoomWalkPreview
             var point = new Vector2(nut.Position.X >> 8, nut.Position.Y >> 8);
             draw(texture, origin + point - texture.GetSize() / 2);
         }
+        if (_walk.FlyingGashaNut is { } flying)
+        {
+            var point = new Vector2(flying.Position.X >> 8, (flying.Position.Y >> 8) + (flying.Z >> 8));
+            draw(texture, origin + point - texture.GetSize() / 2);
+        }
+    }
+
+    private void DrawGashaHeldRing(Vector2 origin, Action<Texture2D, Vector2> draw)
+    {
+        if (!_walk.HoldingGashaRing || _gashaHeldRing is not { } ring)
+            return;
+        var point = new Vector2(_walk.Position.X >> 8, (_walk.Position.Y >> 8) - 13);
+        draw(ring, origin + point - ring.GetSize() / 2);
     }
 
     internal void SeedGashaFixture(byte stock) => _walk.Inventory.AddGashaSeeds(stock);

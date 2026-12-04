@@ -22,4 +22,18 @@ internal static class CompiledGashaGrowth
         return [.. "ORGG\x02"u8, (byte)game, rom[routine + 23], rom[routine + 8], .. rom.AsSpan(tree + 2, 8),
             rom[ripening + 7], rom[ripening + 40], rom[ripening + 33]];
     }
+
+    internal static byte[] ImportHarvest(byte[] rom, Game game)
+    {
+        // ringTierTable@tier3, used for the guaranteed first harvest's prize pool.
+        var (rings, variants) = game switch
+        {
+            Game.Ages => (0xfc7b4, 0x2c897),
+            Game.Seasons => (0xfc7d3, 0x28b14),
+            _ => throw new ArgumentOutOfRangeException(nameof(game)),
+        };
+        // Seasons does not overwrite the logical tree tiles during the shrink's terminal update.
+        ReadOnlySpan<byte> finalSoil = game == Game.Ages ? rom.AsSpan(0x2c6eb, 16) : [];
+        return [.. "ORGH\x01"u8, (byte)game, .. rom.AsSpan(rings, 8), .. rom.AsSpan(variants, 16), .. finalSoil];
+    }
 }

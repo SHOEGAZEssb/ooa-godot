@@ -1447,6 +1447,15 @@ public partial class LayoutView : Node2D
                             using var gashaNut = TryOpenPack($"{gameName}-gasha-nut", "orgn");
                             if (gashaNut is not null)
                                 play.EnableGashaNutArtwork(GashaNutArtwork.Read(gashaNut, _game));
+                            using var harvestRules = TryOpenPack(gameName, "orgh");
+                            using var harvestArt = TryOpenPack($"{gameName}-gasha-harvest", "orha");
+                            if (harvestRules is not null && harvestArt is not null &&
+                                ReadStoryText(0x3901) is { } pickedNut && ReadStoryText(0x3904) is { } wonRing)
+                            {
+                                using var motion = OpenPack(gameName, "orfl");
+                                play.EnableImportedGashaHarvest(GashaHarvestRules.Read(harvestRules, _game), ActorMotion.Read(motion, _game),
+                                    GashaHarvestArtwork.Read(harvestArt, _game), pickedNut, wonRing);
+                            }
                             if (fixtureGashaGrowth is not null)
                                 play.SeedGashaGrowthFixture(plot, kills);
                             if (stockOfGashaSeeds != 0)

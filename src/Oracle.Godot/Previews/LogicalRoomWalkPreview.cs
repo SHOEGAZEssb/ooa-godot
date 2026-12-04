@@ -597,6 +597,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         var npcTextWasOpen = _walk.NpcText is not null;
         var approachTextWasOpen = _walk.ApproachText is not null;
         var arrivalTextWasOpen = _walk.ArrivalText is not null;
+        var harvestText = _walk.GashaHarvestText;
+        var harvesting = _walk.GashaTreeShrink is not null && _walk.ControlsLocked;
         var wasEnteringSideView = _walk.EnteringSideView;
         var lavaPhase = _walk.LavaPhase;
         var priorPit = _walk.Pit?.Phase;
@@ -814,6 +816,11 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_SWORD_HIT {_game} {room}");
         if (_walk.Enemies?.EnemyCount is int after && count is int before && after < before && room == _walk.Room.Address)
             GD.Print($"LOGICAL_ROOM_ENEMY_DEFEATED {_game} {room} count={after}");
+        if (!ReferenceEquals(harvestText, _walk.GashaHarvestText) && _walk.GashaHarvestText is not null)
+            GD.Print($"LOGICAL_ROOM_GASHA_HARVEST {_game} {_walk.Room.Address} " +
+                (_walk.HoldingGashaRing ? $"ring={_walk.Rings.Rings[^1]:x2}" : "picked up"));
+        if (harvesting && !_walk.ControlsLocked)
+            GD.Print($"LOGICAL_ROOM_GASHA_HARVEST_COMPLETE {_game} {_walk.Room.Address}");
         if (!arrivalTextWasOpen && _walk.ArrivalText is not null)
             GD.Print($"LOGICAL_ROOM_ARRIVAL_TEXT {_game} {_walk.Room.Address} opened");
         if (!approachTextWasOpen && _walk.ApproachText is not null)
@@ -973,6 +980,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         }
 
         DrawClipped(_changedBackground ?? current.Background, sourceOrigin - camera);
+        DrawGashaTreeShrink(current.Atlas, sourceOrigin - camera, DrawClipped);
         DrawRailDoor(current, sourceOrigin - camera, DrawClipped);
         if (_walk.Scrolling is null && _walk.Enemies?.Keese is { } flock)
             foreach (var actor in flock.Actors)
@@ -1148,7 +1156,8 @@ public partial class LogicalRoomWalkPreview : Node2D
                 }
         }
         var holdingGroundTreasure = _walk.RoomTreasure?.TextRequested == true;
-        var sprite = holdingGroundTreasure && _groundTreasureArt is { } groundSprite ? groundSprite.Holding
+        var sprite = _walk.HoldingGashaRing && _gashaHoldPose is not null ? _gashaHoldPose
+            : holdingGroundTreasure && _groundTreasureArt is { } groundSprite ? groundSprite.Holding
             : _walk.Chest is { TextRequested: true, Placement.SpawnMode: 6 } && _holdPose is not null ? _holdPose
             : _walk.Sword.Active && _swordPoses is { } swords ? swords[_walk.Facing, _walk.Sword.Phase]
                 : _link[_pose.Direction, _pose.Frame];
@@ -1164,6 +1173,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             DrawClipped(_pitPoses[falling.FallFrame], sourceOrigin + position - camera - sprite.GetSize() / 2);
         else if (drawOrdinaryLink && _walk.LavaPhase != LavaFallPhase.Hidden && (_walk.InSideView || _walk.Pit?.Phase != PitPhase.Hidden))
             DrawClipped(sprite, sourceOrigin + linkPosition - camera - sprite.GetSize() / 2);
+        DrawGashaHeldRing(sourceOrigin - camera, DrawClipped);
         DrawShop(sourceOrigin - camera, position, DrawClipped);
         DrawBraceletObjects(sourceOrigin - camera, position, toolPose is not null, DrawClipped);
         DrawPegasusStart(sourceOrigin - camera, DrawClipped);
@@ -1194,7 +1204,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_walk.Chest is { DisplayPosition: { } held } chest &&
             _treasureArt.GetValueOrDefault(chest.Placement.Graphics) is { } art)
             DrawClipped(art, new Vector2(held.X >> 8, held.Y >> 8) - camera - art.GetSize() / 2);
-        if (!DrawGashaChoice(_camera, DrawClipped) && (_walk.DungeonTitleBox ?? _walk.GashaText ?? _walk.OwlText ?? _walk.SignText ?? _walk.KeyDoorHint ?? _walk.SwitchText ?? _activeEncounterText ?? _walk.PushSceneText ?? _walk.PresentationText ?? _walk.ArrivalText ?? _walk.ApproachText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
+        if (!DrawGashaChoice(_camera, DrawClipped) && (_walk.DungeonTitleBox ?? _walk.GashaHarvestText ?? _walk.GashaText ?? _walk.OwlText ?? _walk.SignText ?? _walk.KeyDoorHint ?? _walk.SwitchText ?? _activeEncounterText ?? _walk.PushSceneText ?? _walk.PresentationText ?? _walk.ArrivalText ?? _walk.ApproachText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
         {
             var texture = TextboxTexture(text, index);
             // The original chooses the opposite portion of the screen
@@ -1219,7 +1229,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var activeDarknut = _walk.Enemies?.Darknuts.FirstOrDefault(enemy => !enemy.Removed);
         var activeSwordMoblin = _walk.Enemies?.SwordMoblins.FirstOrDefault(enemy => enemy.Visible);
         var label = ShopControls() ?? SeedTreeControls() ?? (_walk.GashaPrompt?.IsChoosing == true ? "Left / Right: choose · Z: confirm"
-            : _walk.GashaText?.IsOpen == true ? "Z / X: continue"
+            : _walk.GashaText?.IsOpen == true || _walk.GashaHarvestText?.IsOpen == true ? "Z / X: continue"
             : _walk.DungeonTitleBox is not null || _walk.OwlText is not null || _walk.SignText is not null || _walk.KeyDoorHint is not null || _walk.SwitchText is not null || _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
             : _iceWasCoasting ? "Ice • Sliding after release"
             : _beltWasCarrying ? "Conveyor • Moving without input"

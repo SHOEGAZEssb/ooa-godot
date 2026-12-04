@@ -57,6 +57,18 @@ public sealed class TilesetAtlas
         return pixels;
     }
 
+    /// <summary>Apply this room's palette to an indexed native background region.</summary>
+    public byte[] RenderPaletteIndices(ReadOnlySpan<byte> indices)
+    {
+        if (indices.ContainsAnyExceptInRange((byte)0, (byte)31))
+            throw new ArgumentException("Expected 5-bit CGB palette indices.", nameof(indices));
+        var palettes = _bytes.AsSpan(MapBytes + PatternBytes, PaletteBytes);
+        var pixels = new byte[indices.Length * 3];
+        for (var index = 0; index < indices.Length; index++)
+            CgbTileRaster.WriteRgb(palettes, indices[index], pixels.AsSpan(index * 3, 3));
+        return pixels;
+    }
+
     private void DrawMetatile(byte id, byte[] pixels, int width, int x, int y, ReadOnlySpan<byte> palette = default)
     {
         var patterns = _bytes.AsSpan(MapBytes, PatternBytes);

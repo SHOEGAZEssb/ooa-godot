@@ -16,6 +16,8 @@ internal sealed class GashaGrowth
         _kills[id] = 0;
     }
 
+    internal void Clear(byte id) => Planted &= (ushort)~(1 << id);
+
     internal void CountEnemyDefeat()
     {
         for (var id = 0; id < _kills.Length; id++)

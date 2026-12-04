@@ -121,6 +121,74 @@ internal static class GashaPlantingChecks
                 Check(!expectNut || walk.GashaNuts is [{ PartSlot: 0 }], "reloading the entry does not duplicate its part");
             }
 
+            VerifyFirstHarvest();
+
+            void VerifyFirstHarvest()
+            {
+                var spawn = game == Game.Ages ? new WalkingPosition(0x3600, 0x2400) : new WalkingPosition(0x2000, 0x3200);
+                var direction = game == Game.Ages ? 3 : 0;
+                var walk = new LogicalRoomWalk(walking, edges, warps, _ => null, ground, spawn);
+                using var swordBytes = Open("orsw", "-link-swing");
+                using var motionBytes = Open("orfl");
+                using var drops = Open("orir");
+                using var rules = Open("orgh");
+                using var intro = Open("ordg", "-text-3900");
+                using var cursor = Open("orcp", "-choice-3900");
+                using var refusal = Open("ordg", "-text-3909");
+                using var pickup = Open("ordg", "-text-3901");
+                using var ring = Open("ordg", "-text-3904");
+                var motion = ActorMotion.Read(motionBytes, game);
+                var random = new OracleRandom(0x5070);
+                walk.EnableSword(LinkSwordArtwork.Read(swordBytes, game), direction);
+                walk.EnableEncounterOpenings(_ => null, motion, random, default, ItemDropRules.Read(drops, game),
+                    [GameplayProgress.OpeningStoryComplete]);
+                walk.EnableGashaPlanting(catalog, 0, _ => new(layout, choice.CollisionIndex, properties),
+                    NativeChoicePrompt.Read(NativeTextbox.Read(intro, 0), cursor), NativeTextbox.Read(refusal, 9), growth);
+                walk.EnableGashaHarvest(GashaHarvestRules.Read(rules, game), motion, random,
+                    NativeTextbox.Read(pickup, 1), NativeTextbox.Read(ring, 4));
+                var counters = new byte[GashaGrowth.SpotCount];
+                counters[plot] = 40;
+                walk.RestoreGashaPlots((ushort)(1 << plot), counters);
+
+                using var trace = new BinaryReader(Open("orhf", "-gasha-first-harvest"));
+                Check(trace.ReadBytes(5).AsSpan().SequenceEqual("ORHF\x01"u8) && trace.ReadByte() == (byte)game,
+                    "native first-cut trace header");
+                var launch = trace.ReadByte();
+                var caught = trace.ReadByte();
+                for (var tick = 0; tick <= caught; tick++)
+                {
+                    var state = trace.ReadByte();
+                    var position = new WalkingPosition(trace.ReadUInt16(), trace.ReadUInt16());
+                    var z = trace.ReadInt16();
+                    walk.Tick(DPad.None, swordHeld: tick == 0);
+                    Check(walk.Position == spawn, $"Link holds position throughout native sword pickup update {tick}");
+                    Check(walk.ControlsLocked == (tick >= launch), $"native pickup lock update {tick}");
+                    Check(state switch
+                    {
+                        3 => walk.GashaNuts.Count == 1 && walk.FlyingGashaNut is null,
+                        4 => walk.GashaNuts.Count == 0 && walk.FlyingGashaNut == (position, z),
+                        5 => walk.GashaNuts.Count == 0 && walk.FlyingGashaNut is null && walk.GashaHarvestText is { IsOpen: true },
+                        _ => false,
+                    }, $"native first-cut actor state {state} at {tick}: {walk.FlyingGashaNut} versus {position}/{z}");
+                }
+
+                for (var tick = 0; tick < 1000 && !walk.HoldingGashaRing; tick++)
+                    walk.Tick(DPad.None, tick % 2 == 0 && walk.GashaHarvestText?.AwaitsInput == true ? ItemButtons.A : ItemButtons.None);
+                Check(walk.HoldingGashaRing && walk.Rings.Rings.SequenceEqual(new byte[] { 0x2c }) && random.State == 0xf161,
+                    "one real ring from the native first-harvest table");
+                for (var tick = 0; tick < 1000 && walk.GashaHarvestText is not null; tick++)
+                    walk.Tick(DPad.None, tick % 2 == 0 && walk.GashaHarvestText?.AwaitsInput == true ? ItemButtons.A : ItemButtons.None);
+                for (var tick = 0; tick < 80; tick++)
+                {
+                    Check(walk.ControlsLocked, $"native tree shrink lock {tick}");
+                    walk.Tick(DPad.None);
+                }
+                Check(walk.CanSaveProgress && walk.GashaNuts.Count == 0, "tree removal clears the room lock");
+                var saved = GameplayProgress.Decode(walk.CaptureProgress().Encode(), game);
+                Check(saved.FirstGashaHarvestDone && saved.Hero.PlantedSoil == 0 &&
+                    saved.Rings.SequenceEqual(new byte[] { 0x2c }), "native ring and harvested plot survive a checkpoint");
+            }
+
             void Check(bool success, string detail)
             {
                 if (!success)

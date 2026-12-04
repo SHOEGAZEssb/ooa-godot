@@ -417,7 +417,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         _previousButtons = held;
         ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
             SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || ShopBlocksControl || ActiveMinecart is not null || LavaPhase != LavaFallPhase.None ||
-            _npcVisit.HoldsControl || GashaTextActive || SignText is not null || OwlText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
+            _npcVisit.HoldsControl || GashaTextActive || GashaHarvestLocks || SignText is not null || OwlText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         ConveyorSurface = 0;
         ConveyorMoved = false;
@@ -471,7 +471,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             PoseAngle = 0xff;
             return;
         }
-        if (TickSignText(pressed, frame) || TickOwlText(pressed, frame) || TickGashaText(pressed, frame))
+        if (TickSignText(pressed, frame) || TickOwlText(pressed, frame) || TickGashaText(pressed, frame) || TickGashaHarvest(pressed, frame))
             return;
         if (NpcText is { } dialogue)
         {
@@ -976,6 +976,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         LeaveSeedTree();
         ReleaseOwlParts();
         ReleaseGashaNuts();
+        (_gashaFlight, _gashaShrinkAge) = (null, -1);
         _loot.Reset();
         BindDoors(staged ?? PrepareDoors(destination, new RoomTileState(destination.Collision), null, Position));
         RestoreTileSequence();
@@ -1100,6 +1101,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         FloorSwitches?.Observe(Position, grounded: Pit?.ControlsLocked != true && _featherJump is null);
         var blade = Sword.Active && _swordArtwork is { } sword ? sword.BladeAt(Position, Facing, Sword.Phase) : default;
         TickSeedTree(blade);
+        StrikeGashaNut(blade);
         if (DarknutContactAllowed)
             _breakableSwitch?.Strike(blade, _switchRadiusY, _switchRadiusX);
         Enemies?.ResolveCombat(blade, Position, _enemyBody, Vitality, _weaponContact, DarknutContactAllowed, RaisedShield, Bomb?.Blast);
