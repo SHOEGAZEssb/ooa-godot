@@ -38,6 +38,12 @@ public sealed class RoomEnemyActors
         var arrival = warpArrivalTile is { } tile ? EnemyRoomArrival.FromWarp(tile) :
             incomingDirection is { } direction ? EnemyRoomArrival.FromScroll(direction) : default;
         var records = objects.ToArray();
+        // Side-view visits currently run the common flying actors only.
+        // Leave encounters with unsupported producers intact rather than showing a partial flock.
+        if (room.Group >= 6 && records.Any(actor => actor.Kind is
+                RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or
+                RoomObjectKind.ParameterizedEnemy or RoomObjectKind.ItemDrop && !IsOrdinarySideViewKeese(actor)))
+            return new(hasUnsupportedEnemies: true);
         if (FixedEnemyVisit.Admit(room, records, motion.Game == Game.Seasons ? darknut?.Motion : null,
                 collision, random, defeated, hasRedDarknut, metatileAt, motion, swordMoblin, archerBody, tektite, redMoblin, arrival, tileAllowed) is { } fixedVisit)
             return new(itemDrops: itemDrops, fixedVisit: fixedVisit);
@@ -54,9 +60,9 @@ public sealed class RoomEnemyActors
                 room.Group is 4 or 5 && stalfosBody is not null)
                 fixedStalfos.Add(actor.FixedEnemyIn(room.Index));
             else if (actor is { Kind: RoomObjectKind.RandomEnemy, Subtype: 0 } &&
-                randomGroup is null && arrival.Known && room.Group < 6 &&
+                randomGroup is null && arrival.Known &&
                 (actor.Id == 0x32 && (actor.Flags & 4) != 0 ||
-                    room.Group >= 4 && (actor.Flags & 7) == 0 && tileAllowed is not null &&
+                    room.Group is 4 or 5 && (actor.Flags & 7) == 0 && tileAllowed is not null &&
                     (actor.Id == 0x43 && motion.Game == Game.Ages || actor.Id == 0x31 && stalfosBody is not null)))
                 randomGroup = new(room.Index, actor.Flags, actor.Id, actor.Subtype);
             else if (actor.Kind is RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or RoomObjectKind.ParameterizedEnemy or RoomObjectKind.ItemDrop)
@@ -82,6 +88,14 @@ public sealed class RoomEnemyActors
             return new(stalfos: StalfosGroup.AdmitFixed(motion, collision, random, fixedStalfos, defeated, stalfosBody), itemDrops: itemDrops);
         return new(keese: fixedKeese.Count == 0 ? null : new KeeseFlock(motion, collision, random, fixedKeese, defeated), itemDrops: itemDrops);
     }
+
+    private static bool IsOrdinarySideViewKeese(RoomObjectRecord actor)
+        => actor is { Id: 0x32, Subtype: 0 } && actor.Kind switch
+        {
+            RoomObjectKind.FixedEnemy => actor.Flags == 0,
+            RoomObjectKind.RandomEnemy => (actor.Flags & 0x1f) == 4 && actor.Flags >> 5 != 0,
+            _ => false,
+        };
 
     public bool TrySword(SwordBlade blade, WalkingPosition position, BodyContact body)
         => Keese?.TrySword(blade, position, body) ?? Stalfos?.TrySword(blade, position) ?? Gels?.TrySword(blade) ?? false;

@@ -46,6 +46,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private Func<LogicalRoomGround, EnemyRoomArrival, byte, RoomEnemyActors>? _admitEnemies;
     private readonly RoomEnemyMemory _enemyMemory = new();
     private BodyContact _enemyBody;
+    private bool _admitSideViewEnemies;
     private byte _previousButtons;
     private LinkSwordArtwork? _swordArtwork;
     private Func<LogicalRoomGround, SwordTerrainCuts?>? _terrainCuts;
@@ -288,9 +289,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
 
     /// <summary>Bind actors to the native room entrance context, including explicit tile landings.</summary>
     public void EnableEnemiesWithArrival(Func<LogicalRoomGround, EnemyRoomArrival, byte, RoomEnemyActors> factory,
-        BodyContact body, EnemyRoomArrival arrival = default)
+        BodyContact body, EnemyRoomArrival arrival = default, bool admitSideView = false)
     {
-        (_admitEnemies, _enemyBody) = (factory, body);
+        (_admitEnemies, _enemyBody, _admitSideViewEnemies) = (factory, body, admitSideView);
         EnterEnemies(arrival);
     }
 
@@ -615,6 +616,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             _hasNativeFloorTrigger = false;
             _partialEnemyCount = false;
             (Enemies, KeyDoors, EnemyGates, TriggerGates, Chest, RoomTreasure) = (null, null, null, null, null, null);
+            if (_admitSideViewEnemies)
+                EnterEnemies(EnemyRoomArrival.FromWarp(entry.Link.Entrance.Tile));
         }
         else if (_sideVisit.Tick(buttons, confirm, directionPressed, _frame) is { } landing)
         {
@@ -630,6 +633,8 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
             RememberFloorEntrance();
             return;
         }
+        else if (!_sideVisit.Departing && _sideVisit.Reward?.Text.IsOpen != true)
+            Enemies?.Keese?.Tick(_frame - 1);
 
         if (_sideVisit.Reward is { } reward)
             _progress.Merge(Room.Address, reward.Walk.Reward.RoomFlags);

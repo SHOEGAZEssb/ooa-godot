@@ -243,7 +243,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             if (enemies.Gels is { } gelGroup)
                 GD.Print($"LOGICAL_ROOM_GELS {_game} {room.Address} count={gelGroup.Actors.Count}");
             return enemies;
-        }, body, _fixtureLanding is { } landing ? EnemyRoomArrival.FromWarp(landing.Tile) : EnemyRoomArrival.FromScroll(ScreenEdge.Up));
+        }, body, _fixtureLanding is { } landing ? EnemyRoomArrival.FromWarp(landing.Tile) : EnemyRoomArrival.FromScroll(ScreenEdge.Up),
+            admitSideView: true);
         _walk.EnableRewards((room, tiles) => new(scripts, objects.Select(room.Address.Group, room.Address.Index, mode),
             tiles, _admit(room.Address)!.Metatiles, room.DungeonIndex));
     }

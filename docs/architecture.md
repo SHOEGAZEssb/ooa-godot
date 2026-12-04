@@ -987,7 +987,11 @@ connects to `$0710` using the ordinary warp tile, and only the native
 left exit quadrant returns up the ladder. A 78-update native movement
 trace verifies both handoffs and preserved fractional coordinates.
 The return admits the top-down actors using the real landing tile.
-Side-view enemies are not yet part of this movement-only room visit.
+The corridor also admits its three ordinary Keese from the same
+layout, placement rules, RNG stream, and flight model used above ground.
+The pinned ROM matches 650 actor updates covering launch, movement,
+animation, and boundary reflection. Side-view weapon and damage
+handling and other side-view enemies remain separate work.
 
 
 ### Ordinary NPC conversations and solid actors
