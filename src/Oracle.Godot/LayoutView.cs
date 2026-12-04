@@ -1015,7 +1015,16 @@ public partial class LayoutView : Node2D
                         var roomObjects = objectPack is null ? null : RoomObjectCatalog.Read(objectPack, _game);
                         var mode = _game == Game.Ages ? (byte)0 : (byte)ParseSeason(Option(args, "--season="));
                         if (roomObjects is not null)
+                        {
                             play.EnableFloorSwitches(roomObjects, mode);
+                            using var titles = TryOpenPack(gameName, "ordn");
+                            if (titles is not null)
+                                play.EnableImportedDungeonTitles(roomObjects, DungeonEntryTitles.Read(titles, _game), mode, line =>
+                                {
+                                    using var source = TryOpenPack($"{gameName}-dungeon-title-{line:x4}", "ordg");
+                                    return source is null ? null : NativeTextbox.Read(source, (byte)line);
+                                });
+                        }
                         if (entries is not null)
                         {
                             play.EnableDungeonDoors(entries);

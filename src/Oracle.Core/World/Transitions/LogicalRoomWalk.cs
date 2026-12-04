@@ -389,7 +389,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         _previousButtons = held;
         ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
             SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true ||
-            NpcText is not null || !InSideView && Pit?.ControlsLocked == true;
+            NpcText is not null || DungeonTitleBox is not null || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         var frame = _frame++;
         _tiles.TickDebris();
@@ -455,6 +455,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
 
+        if (TickDungeonTitle(pressed, frame))
+            return;
+
         if (_doorway is { } doorway)
         {
             var loaded = doorway.Loaded;
@@ -467,13 +470,18 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
                 // original saved entered-position is the disabled sentinel.
                 _enteredWarpTile = null;
                 Facing = 0;
+                AdmitDungeonTitle();
             }
             if (doorway.Loaded)
+            {
                 Enemies?.Tick(frame, Position);
+                ObserveDungeonTitle();
+            }
             if (!doorway.BlocksControl)
             {
                 _doorway = null;
                 _doorwayTarget = null;
+                _pendingDungeonTitle = null;
                 RememberFloorEntrance();
             }
             return;

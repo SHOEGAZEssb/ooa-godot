@@ -539,6 +539,24 @@ verification compares original actor timing, position, item flag and
 both textbox input gates. Save files and the route into this room are
 outside the fixture.
 
+### Enter Moonlit Grotto
+
+The shared room player admits the thirty native room backgrounds and
+collisions listed on Moonlit Grotto's two dungeon floors. Start outside
+the entrance and press Up to reach the original walk-in, title, and
+checkpoint. Press Z or X when the title waits for input. The south exit
+returns to the same door without immediately warping back in.
+
+```sh
+python3 tools/capture_maku_advice.py /path/to/ages.gbc src/Oracle.Godot/assets/oracle --moonlit-title-only
+godot --path src/Oracle.Godot -- --game=ages --logical-room=00ba --play-room --spawn-tile=65
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --logical-doorway
+```
+
+This verifies room assets and the entrance/exit, not a complete dungeon run.
+Crystal progression, the rotating room, and several native enemies still
+need their gameplay systems.
+
 ### Walk through three spring Temple Remains rooms
 
 Generate the background/collision captures and the Seasons Link walk pack.

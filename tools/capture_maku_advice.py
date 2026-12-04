@@ -25,6 +25,7 @@ SCENES = {
     "title": (4, 4, 6, 0, 8),
     "cave-keese": (4, 4, 0, 0, None),
     "past-title": (0x0d, 4, 6, 0x0d, 8),
+    "moonlit-title": (0x66, 4, 6, 0x03, 8),
     "rupees": (5, 4, 4, 5, 79),
     "small-key": (8, 4, 4, 0x1a, 78),
     "heart-piece": (6, 4, 4, 0x17, None),
@@ -722,7 +723,7 @@ def capture(rom, symbols, scene, return_only=False):
             reward = saved_sprout_interaction()
         elif scene.startswith("rescue-"):
             run(("showText", (text_high - 4) << 8 | text_low))
-        elif scene in ("title", "past-title"):
+        elif scene in ("title", "past-title", "moonlit-title"):
             snapshot = BytesIO()
             emulator.save_state(snapshot)
             if title_interaction(8) is not None:
@@ -835,6 +836,7 @@ def main():
     parser.add_argument("--rescue-battle-only", action="store_true")
     parser.add_argument("--rescue-gate-only", action="store_true")
     parser.add_argument("--rescue-exit-only", action="store_true")
+    parser.add_argument("--moonlit-title-only", action="store_true")
     parser.add_argument("--rescue-intro-only", action="store_true")
     parser.add_argument("--first-sword-only", action="store_true", help="capture the route from the Seasons ROM")
     args = parser.parse_args()
@@ -859,6 +861,13 @@ def main():
                 temporary = path.with_suffix(".tmp")
                 temporary.write_bytes(pack)
                 temporary.replace(path)
+            return
+        if args.moonlit_title_only:
+            box, _ = capture(rom, symbols, "moonlit-title")
+            target = args.output / "ages-dungeon-title-0203.ordg"
+            temporary = target.with_suffix(".tmp")
+            temporary.write_bytes(box)
+            temporary.replace(target)
             return
         for scene, name in (("advice", "ages-maku-advice"), ("title", "ages-maku-title"), ("past-title", "ages-maku-past-title"),
                             ("rupees", "ages-maku-rupee"), ("small-key", "ages-small-key"), ("heart-piece", "ages-heart-piece"), ("saved-sprout", "ages-saved-sprout"),
