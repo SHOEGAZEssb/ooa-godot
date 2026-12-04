@@ -3,8 +3,6 @@ using Oracle.Core;
 
 namespace Oracle.Desktop;
 
-internal sealed record StartupSession(StartupSaveDirectory Files, int Slot, StartupFile Profile, GameplayProgress? Resume);
-
 /// <summary>Owns the frontend scene transitions; the same room engine receives both games' landings.</summary>
 internal sealed partial class StartupHost : Node2D
 {
@@ -14,11 +12,13 @@ internal sealed partial class StartupHost : Node2D
     private StartupSaveDirectory _files = null!;
     private Func<string, string, Stream?> _tryOpen = null!;
     private bool _verifyAudio;
-    internal event Action<ProloguePresentation, StartupSession>? PlayRequested;
+    internal event Action<ProloguePresentation, GameplaySession>? PlayRequested;
 
     internal void Initialize(Game game, Func<string, string, Stream> open, Func<string, string, Stream?> tryOpen,
         StartupSaveDirectory files, bool verifyAudio)
     {
+        if (files.Game != game)
+            throw new ArgumentException("The startup slot directory belongs to a different game.", nameof(files));
         (_game, _open, _tryOpen, _files, _verifyAudio) = (game, open, tryOpen, files, verifyAudio);
         _gameName = game.ToString().ToLowerInvariant();
     }
@@ -83,10 +83,10 @@ internal sealed partial class StartupHost : Node2D
 
     private void OpenPrologue(FileSelectView menu, int slot, StartupFile file)
     {
-        GameplayProgress? progress;
+        GameplaySession session;
         try
         {
-            progress = _files.Load(slot, file);
+            session = _files.OpenSession(slot, file);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -98,8 +98,7 @@ internal sealed partial class StartupHost : Node2D
         {
             var prefix = $"{_gameName}-prologue-{file.MessageSpeed}";
             var presentation = ProloguePresentation.Read(_open(prefix, "orpr"), _game, file.MessageSpeed);
-            var session = new StartupSession(_files, slot, file, progress);
-            if (progress is not null)
+            if (session.Resume is { } progress)
             {
                 menu.QueueFree();
                 PlayRequested?.Invoke(presentation with { Landing = progress.Landing }, session);

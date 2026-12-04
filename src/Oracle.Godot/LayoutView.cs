@@ -17,12 +17,6 @@ public partial class LayoutView : Node2D
     private Game _game;
     private bool _startupPlay;
 
-    private LogicalRoomWalkPreview? _textboxAudioSink;
-
-    private NativeTextbox ReadTextbox(Stream source, byte expectedIndex, DialogueFont? font = null, string? name = null)
-        => NativeTextbox.Read(source, expectedIndex, font, name,
-            command => _textboxAudioSink?.PlayTextboxCommand(command));
-
     public override void _Ready() => OpenSafely(() => Launch(OS.GetCmdlineUserArgs()));
 
     private void Launch(string[] args)
@@ -39,7 +33,7 @@ public partial class LayoutView : Node2D
             case LaunchRoute.Diagnostic:
                 _game = request.Game;
                 var router = new LayoutDiagnosticRouter(_game, preview => AddChild(preview), OpenPack,
-                    LoadBackground, (source, index) => ReadTextbox(source, index), ReadGroundDropArt);
+                    LoadBackground, (source, index) => NativeTextbox.Read(source, index), ReadGroundDropArt);
                 if (router.Open(args) is { } room)
                     OpenRoom(room.Arguments, request.VerifyAudio, room.Options);
                 break;
@@ -91,8 +85,14 @@ public partial class LayoutView : Node2D
     }
 
     private void OpenRoom(string[] args, bool verifyGameplayAudio, DiagnosticRoomOptions fixtures,
-        ProloguePresentation? prologue = null, StartupSession? session = null)
+        ProloguePresentation? prologue = null, GameplaySession? session = null)
     {
+        if ((prologue is null) != (session is null) || (session is not null && session.Game != _game))
+            throw new ArgumentException("Normal gameplay requires a selected session for this game.");
+        Action<byte>? textboxAudio = null;
+        NativeTextbox ReadTextbox(Stream source, byte expectedIndex, DialogueFont? font = null, string? name = null) =>
+            NativeTextbox.Read(source, expectedIndex, font, name, command => textboxAudio?.Invoke(command));
+
         var gameName = _game.ToString().ToLowerInvariant();
         var (showcaseSharedReward, checkSharedReward, pitStart, sharedStairFixture, checkLadderStart,
             directSideReward, sharedBracelet, sharedMakuRescue, sharedAdultTree, adultTreeState, ordinaryTemplePreview) = fixtures;
@@ -428,8 +428,8 @@ public partial class LayoutView : Node2D
                             sharedBracelet ? (new WalkingPosition(0x7800, 0x4200), 0) :
                             directSideReward ? (checkLadderStart ? new WalkingPosition(0x2800, 0x0800) : new WalkingPosition(0x6800, 0x4900), checkLadderStart ? 2 : 1) :
                             sharedAdultTree ? (new WalkingPosition(0x5000, 0x6800), 2) : null), spawnFacing: spawnFacing);
-                    if (session?.Resume is { } resumed)
-                        play.RestoreStartupProgress(resumed);
+                    if (session is not null)
+                        play.BindSession(session);
                     if (followerFixture is not null)
                     {
                         var address = initial.Ground.Address;
@@ -1082,10 +1082,10 @@ public partial class LayoutView : Node2D
                         if (session is not null && TryOpenPack($"{gameName}-save-menu", "orsm") is { } menuBytes)
                         {
                             using (menuBytes)
-                                play.EnableSaveMenu(SaveMenuArt.Read(menuBytes), session, () =>
+                                play.EnableSaveMenu(SaveMenuArt.Read(menuBytes), () =>
                                 {
                                     play.QueueFree();
-                                    OpenSafely(() => StartGame(_game, verifyAudio: false));
+                                    OpenSafely(() => StartGame(session.Game, verifyAudio: false));
                                 });
                         }
                         if (session?.Resume is not null)
@@ -1116,7 +1116,7 @@ public partial class LayoutView : Node2D
                             id => TryOpenPack($"{gameName}-effect-{id:x2}", "orfx"));
                     else if (verifyGameplayAudio)
                         throw new InvalidDataException("Generate the native gameplay audio packs before checking playback.");
-                    _textboxAudioSink = play;
+                    textboxAudio = play.PlayTextboxCommand;
                     AddChild(play);
                     if (args.Contains("--check"))
                         GetTree().Quit();

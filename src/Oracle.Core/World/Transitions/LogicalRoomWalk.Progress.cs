@@ -2,6 +2,19 @@ namespace Oracle.Core;
 
 public sealed partial class LogicalRoomWalk
 {
+    private bool _claimedBySession;
+
+    internal void ClaimSession(Game game, GameplayProgress? checkpoint)
+    {
+        if (warps.Game != game)
+            throw new ArgumentException("The room simulation belongs to a different game.", nameof(game));
+        if (_claimedBySession || _frame != 0)
+            throw new InvalidOperationException("A gameplay session requires a fresh, unowned room simulation.");
+        if (checkpoint is not null)
+            RestoreProgress(checkpoint);
+        _claimedBySession = true;
+    }
+
     public bool CanSaveProgress => HasStoryFlag(GameplayProgress.OpeningStoryComplete) && !ControlsLocked &&
         !InSideView && Chest?.BlocksControl != true && Vitality.Health > 0 && Vitality.PendingDamage == 0 && Vitality.Knockback == 0 &&
         !Sword.LocksMovement && !Sword.HoldingSword && _featherJump is null && _bracelet?.OwnsAction != true && !BombOwnsAction &&
@@ -22,9 +35,9 @@ public sealed partial class LogicalRoomWalk
     /// <summary>Restore a validated checkpoint before beginning a new room visit.</summary>
     public void RestoreProgress(GameplayProgress progress)
     {
-        if (_frame != 0 || Room.Address != progress.Landing.Room || Position != progress.Landing.Position)
+        if (_claimedBySession || _frame != 0 || Room.Address != progress.Landing.Room || Position != progress.Landing.Position)
             throw new InvalidOperationException("Only a new session at the saved entry point can restore progress.");
-        if (progress.Landing != GameplayProgress.OpeningResume(warps.Game))
+        if (progress.Game != warps.Game || progress.Landing != GameplayProgress.OpeningResume(warps.Game))
             throw new InvalidDataException("The saved entry point is not supported by this game.");
 
         _storyFlags.UnionWith(progress.StoryFlags);

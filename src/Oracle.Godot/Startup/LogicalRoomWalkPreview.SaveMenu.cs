@@ -5,17 +5,31 @@ namespace Oracle.Desktop;
 
 public partial class LogicalRoomWalkPreview
 {
-    private StartupSession? _saveSession;
+    private GameplaySession? _session;
     private readonly Dictionary<int, Texture2D> _saveScreens = [];
     private SaveMenu? _saveMenu;
     private Action? _returnFromSave;
     private string? _saveError;
 
-    internal void RestoreStartupProgress(GameplayProgress progress) => _walk.RestoreProgress(progress);
-
-    internal void EnableSaveMenu(SaveMenuArt art, StartupSession session, Action returnToTitle)
+    internal void BindSession(GameplaySession session)
     {
-        (_saveSession, _returnFromSave) = (session, returnToTitle);
+        if (_session is not null)
+            throw new InvalidOperationException("This view already belongs to a gameplay session.");
+        session.BindRoom(_walk);
+        _session = session;
+    }
+
+    public override void _ExitTree()
+    {
+        _session?.Retire();
+        _gameplayAudio = null;
+    }
+
+    internal void EnableSaveMenu(SaveMenuArt art, Action returnToTitle)
+    {
+        if (_session is null)
+            throw new InvalidOperationException("The save menu needs a bound gameplay session.");
+        _returnFromSave = returnToTitle;
         for (var index = 0; index < 4; index++)
         {
             var pixels = new byte[StartupClip.Width * StartupClip.Height * 3];
@@ -27,7 +41,7 @@ public partial class LogicalRoomWalkPreview
 
     private bool TickSaveMenu()
     {
-        if (_saveSession is not { } session)
+        if (_session is not { } session || _returnFromSave is null)
             return false;
         if (_saveMenu is null)
         {
@@ -54,7 +68,7 @@ public partial class LogicalRoomWalkPreview
             {
                 try
                 {
-                    session.Files.SaveProgress(session.Slot, _walk.CaptureProgress());
+                    session.Save();
                     _saveError = null;
                     GD.Print($"ORACLE_GAME_SAVED {_game} slot={session.Slot + 1}");
                 }

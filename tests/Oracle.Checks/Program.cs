@@ -242,7 +242,10 @@ if (flags.Contains("--save-menu"))
     checks.Add(("Shared gameplay status bars match native equipment, health and rupee pixels", () => StatusBarChecks.Verify(args[0])));
 }
 if (flags.Contains("--progress-slot"))
+{
     checks.Add(("Clean-room progress slots preserve identity, metadata and valid disk data", ProgressSlotChecks.Verify));
+    checks.Add(("A running session owns one room and writes only its unchanged selected slot", () => GameplaySessionChecks.Verify(args[0])));
+}
 if (flags.Contains("--opening-story"))
     checks.Add(("Native opening approach cues, outdoor transitions and troupe conversation match", () => OpeningStoryChecks.Verify(args[0])));
 if (flags.Contains("--prologue"))

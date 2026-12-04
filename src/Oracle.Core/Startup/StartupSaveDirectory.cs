@@ -15,6 +15,9 @@ public sealed class StartupSaveDirectory(string directory, Game game) : IStartup
     private const int DigestBytes = SHA256.HashSizeInBytes;
     private readonly string _directory = Path.GetFullPath(directory);
 
+    /// <summary>The game identity used in this directory’s slot names and headers.</summary>
+    public Game Game => game;
+
     private sealed record SlotContents(StartupFile File, GameplayProgress? Progress);
 
     private sealed class PendingSlotWrite(StartupSaveDirectory directory, int slot,
@@ -71,12 +74,33 @@ public sealed class StartupSaveDirectory(string directory, Game game) : IStartup
     /// <summary>Read a clean-room checkpoint without changing the selected file.</summary>
     public GameplayProgress? ReadProgress(int slot) => ReadSlot(slot)?.Progress;
 
-    public GameplayProgress? Load(int slot, StartupFile expected)
+    public GameplayProgress? Load(int slot, StartupFile expected) => ReadSelectedSlot(slot, expected).Entry.Progress;
+
+    /// <summary>Open a selected slot and retain its exact contents for later write validation.</summary>
+    public GameplaySession OpenSession(int slot, StartupFile expected)
     {
-        var entry = ReadSlot(slot);
-        if (entry is null || entry.File != expected)
+        var (entry, raw) = ReadSelectedSlot(slot, expected);
+        return new(this, slot, entry.File, entry.Progress, raw);
+    }
+
+    private (SlotContents Entry, byte[] Raw) ReadSelectedSlot(int slot, StartupFile expected)
+    {
+        var raw = ReadBounded(PathForSlot(slot));
+        if (raw is null)
             throw new InvalidDataException("This save changed after it was selected.");
-        return entry.Progress;
+        var entry = Decode(raw, (byte)slot);
+        if (entry.File != expected)
+            throw new InvalidDataException("This save changed after it was selected.");
+        return (entry, raw);
+    }
+
+    internal byte[] SaveOwnedProgress(int slot, StartupFile file, GameplayProgress progress, byte[] expected)
+    {
+        if (progress.Game != game)
+            throw new ArgumentException("Cannot save progress from another game.", nameof(progress));
+        if (!SlotMatches(slot, expected))
+            throw new InvalidOperationException("This slot changed after the game started.");
+        return WriteSlot(slot, new(file, progress), overwrite: true);
     }
 
     /// <summary>Atomically replace a clean-room checkpoint and retain the file's metadata.</summary>
@@ -202,8 +226,12 @@ public sealed class StartupSaveDirectory(string directory, Game game) : IStartup
         return Path.Combine(_directory, $"{game.ToString().ToLowerInvariant()}-slot-{slot + 1}.orfs");
     }
 
-    private void WriteSlot(int slot, SlotContents entry, bool overwrite)
-        => WriteAtomically(PathForSlot(slot), Encode(entry, (byte)slot), overwrite);
+    private byte[] WriteSlot(int slot, SlotContents entry, bool overwrite)
+    {
+        var contents = Encode(entry, (byte)slot);
+        WriteAtomically(PathForSlot(slot), contents, overwrite);
+        return contents;
+    }
 
     private static void WriteAtomically(string path, ReadOnlySpan<byte> data, bool overwrite)
     {
