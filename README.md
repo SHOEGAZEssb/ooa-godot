@@ -438,6 +438,22 @@ godot --headless --path src/Oracle.Godot -- --game=ages --check-maku-heart-piece
 python3 tests/trace_maku_path.py /path/to/ages.gbc --past-gel-clear
 ```
 
+### Exercise an imported encounter in the shared room player
+
+Generate the rescue packs above, then launch the past Tree with the shared
+room player's encounter and sword fixtures. The data selects the opening,
+fight, reacting Sprout, closing script and the flag-gated walk to Lynna.
+
+```sh
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0138 --play-room --room-actors --fixture-encounter --fixture-sword --spawn-tile=52
+godot --headless --path src/Oracle.Godot -- --game=ages --logical-room=0138 --play-room --room-actors --check-encounter-opening
+godot --headless --path src/Oracle.Godot -- --game=ages --logical-room=0138 --play-room --room-actors --check-encounter-opening-delayed
+godot --headless --path src/Oracle.Godot -- --game=ages --logical-room=0138 --play-room --room-actors --check-encounter-continuous
+```
+
+X swings the supplied sword in this shared-room fixture; Z or X advances text.
+The original route below remains available for the full return-visit diagnostic.
+
 ### Play the Maku Sprout rescue
 
 Generate the Ages rescue assets with the commands above, then launch:

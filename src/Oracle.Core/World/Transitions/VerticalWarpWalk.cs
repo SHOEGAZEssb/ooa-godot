@@ -4,6 +4,7 @@ namespace Oracle.Core;
 internal static class VerticalWarpWalk
 {
     internal const int SourceUpdates = 17;
+    internal const int DestinationUpdates = 28;
 
     private static int Delta(byte angle) => angle == 16 ? 0x100 : -0x100;
 

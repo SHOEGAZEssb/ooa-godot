@@ -14,7 +14,10 @@ public sealed class EncounterOpeningCapture
     private int _step;
     public int PoseCount { get; }
     public bool Complete => _step == Frames;
-    public DPad Direction => (DPad)_data[TileBytes + PoseCount * PoseBytes + _step * RowBytes];
+    private ReadOnlySpan<byte> Record => _data.AsSpan(TileBytes + PoseCount * PoseBytes + _step * RowBytes, RowBytes);
+    public DPad Direction => (DPad)Record[0];
+    public WalkingPosition InitialPosition => Position(_data.AsSpan(TileBytes + PoseCount * PoseBytes + 1));
+    public byte InitialFacing => _data[TileBytes + PoseCount * PoseBytes + 5];
     public ReadOnlySpan<byte> TilePatch => _data.AsSpan(0, TileBytes);
     public ReadOnlySpan<byte> Pose(int index) => _data.AsSpan(TileBytes + index * PoseBytes, PoseBytes);
 
@@ -37,24 +40,41 @@ public sealed class EncounterOpeningCapture
 
     public void VerifyTick(MakuWalk walk)
     {
-        var row = _data.AsSpan(TileBytes + PoseCount * PoseBytes + _step++ * RowBytes, RowBytes);
         var opening = walk.Opening ?? throw new InvalidDataException("The original encounter opening did not start.");
+        VerifyTick(opening, walk.Position, walk.Facing, walk.Restrictions, walk.TransitionsLocked, walk.Archers,
+            walk.FloorMetatile(opening.Recipe.Tile, 0xdc), walk.MetatileCollision(opening.Recipe.Tile), walk.EncounterText);
+    }
+
+    public void VerifyTick(LogicalRoomWalk walk, byte initialTile)
+    {
+        var opening = walk.OpeningEncounter ?? throw new InvalidDataException("The room encounter opening did not start.");
+        VerifyTick(opening, walk.Position, walk.Facing, walk.Restrictions, walk.EncounterTransitionsLocked, walk.EncounterArchers,
+            walk.ChangedTiles.GetValueOrDefault((int)opening.Recipe.Tile, initialTile),
+            walk.Collisions[opening.Recipe.Tile], walk.EncounterText);
+    }
+
+    private void VerifyTick(EncounterOpening opening, WalkingPosition actual, int facing, LinkRestrictions restrictions,
+        bool transitionsLocked, IReadOnlyList<CardinalArcher> archers, byte tile, byte collision, ushort? actualText)
+    {
+        var row = Record;
+        _step++;
         var position = Position(row[1..]);
         var text = BinaryPrimitives.ReadUInt16LittleEndian(row[12..]);
-        if (walk.Position != position || walk.Facing != row[5] || opening.State != row[6] ||
-            (walk.Restrictions != LinkRestrictions.None) != (row[7] != 0) || walk.TransitionsLocked != (row[8] != 0) ||
-            walk.ActiveArchers != row[9] || walk.FloorMetatile(opening.Recipe.Tile, 0xdc) != row[10] ||
-            walk.MetatileCollision(opening.Recipe.Tile) != row[11] || (walk.EncounterText ?? 0) != text)
-            throw new InvalidDataException($"Native opening update {_step}: Link {walk.Position}/{position}, facing {walk.Facing}/{row[5]}, " +
-                $"scene {opening.State}/{row[6]}, tile {walk.FloorMetatile(opening.Recipe.Tile, 0xdc):x2}/{row[10]:x2}, text {walk.EncounterText:x4}/{text:x4}.");
+        if (actual != position || facing != row[5] || opening.State != row[6] ||
+            (restrictions != LinkRestrictions.None) != (row[7] != 0) || transitionsLocked != (row[8] != 0) ||
+            archers.Count(actor => actor.Defeat.CountsAsEnemy) != row[9] || tile != row[10] ||
+            collision != row[11] || (actualText ?? 0) != text)
+            throw new InvalidDataException($"Native opening update {_step}: Link {actual}/{position}, facing {facing}/{row[5]}, " +
+                $"scene {opening.State}/{row[6]}, tile {tile:x2}/{row[10]:x2}, text {actualText:x4}/{text:x4}, " +
+                $"collision {collision:x2}/{row[11]:x2}, lock {restrictions}/{row[7]}, actors {archers.Count}/{row[9]}.");
         VerifySprite(opening.Npc, row[14..], "NPC");
         VerifySprite(opening.RightActor, row[23..], "right actor");
         VerifySprite(opening.LeftActor, row[32..], "left actor");
         VerifySprite(opening.Effect, row[41..], "puff");
-        if (Complete && (!opening.Handoff || walk.Archers.Count != 2 ||
-                         walk.Archers[0].State != 8 || walk.Archers[1].State != 0 ||
-                         walk.Archers[0].Position != opening.LeftActor.Position ||
-                         walk.Archers[1].Position != opening.RightActor.Position))
+        if (Complete && (!opening.Handoff || archers.Count != 2 ||
+                         archers[0].State != 8 || archers[1].State != 0 ||
+                         archers[0].Position != opening.LeftActor.Position ||
+                         archers[1].Position != opening.RightActor.Position))
             throw new InvalidDataException("The original enemy handoff did not preserve initialization order and position.");
     }
 

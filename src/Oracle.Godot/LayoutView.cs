@@ -795,8 +795,15 @@ public partial class LayoutView : Node2D
             var walkLogical = args.Contains("--play-room");
             var assembled = walkLogical || args.Contains("--atlas");
             var actors = args.Contains("--room-actors");
+            var showcaseEncounterObserver = args.Contains("--replay-encounter-observer");
+            var checkEncounterContinuous = showcaseEncounterObserver || args.Contains("--check-encounter-continuous");
+            var checkEncounterOpening = checkEncounterContinuous || args.Contains("--check-encounter-opening");
+            var checkEncounterDelayed = args.Contains("--check-encounter-opening-delayed");
+            var fixtureEncounter = args.Contains("--fixture-encounter") || checkEncounterOpening || checkEncounterDelayed;
+            if (fixtureEncounter && !actors)
+                throw new ArgumentException("Use --fixture-encounter with --room-actors.");
             var replaySideSword = args.Contains("--replay-room-side-sword");
-            var fixtureSword = replaySideSword || args.Contains("--fixture-sword");
+            var fixtureSword = replaySideSword || checkEncounterContinuous || args.Contains("--fixture-sword");
             var fixtureKey = args.Contains("--fixture-key");
             if (fixtureKey && !walkLogical)
                 throw new ArgumentException("Use --fixture-key with --play-room.");
@@ -824,7 +831,7 @@ public partial class LayoutView : Node2D
                     else
                         storyFlags.Add(value);
             }
-            ushort roomSeed = 0x715a;
+            ushort roomSeed = checkEncounterContinuous ? (ushort)0x4f3a : (ushort)0x715a;
             if (Option(args, "--fixture-drop-seed=") is { } seed)
             {
                 if ((!fixtureSword && fixtureWarpArrival is null) || !ushort.TryParse(seed, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out roomSeed))
@@ -891,10 +898,17 @@ public partial class LayoutView : Node2D
                                 throw new ArgumentException("The selected warp record does not land at an explicit tile in this room.");
                             fixtureLanding = landing;
                         }
+                        EncounterOpeningCapture? openingCheck = null;
+                        if (checkEncounterOpening || checkEncounterDelayed)
+                        {
+                            using var capture = OpenPack(checkEncounterDelayed ? "ages-rescue-opening-delayed" : "ages-rescue-opening", "orri");
+                            openingCheck = EncounterOpeningCapture.Read(capture);
+                        }
                         var play = new LogicalRoomWalkPreview { Position = new Vector2(8, 24), TextureFilter = TextureFilterEnum.Nearest };
                         play.Initialize(_game, initial, assets.Admit, GroundWalking.Read(walk, _game),
                             OverworldEdges.Read(edges, _game), warpCatalog, LinkWalkSprite.Read(link, _game), spawnTile, assets.AdmitSideView,
-                            roomSeed, fixtureLanding, fixtureStart: ordinaryTemplePreview ? (new WalkingPosition(0x9680, 0x3880), 1) : null);
+                            roomSeed, fixtureLanding, fixtureStart: openingCheck is not null ? (openingCheck.InitialPosition, openingCheck.InitialFacing) :
+                                ordinaryTemplePreview ? (new WalkingPosition(0x9680, 0x3880), 1) : null);
                         using var dungeonFloors = TryOpenPack(gameName, "ordl");
                         if (dungeonFloors is not null)
                             play.EnableDungeonFloors(DungeonLayoutCatalog.Read(dungeonFloors, _game));
@@ -961,17 +975,36 @@ public partial class LayoutView : Node2D
                             using var swordMoblinArt = TryOpenPack($"{gameName}-sword-moblin", "orsm");
                             using var redMoblinArt = _game == Game.Ages ? TryOpenPack("ages-sword-moblin-red", "orsm") : null;
                             using var tektiteArt = _game == Game.Ages ? TryOpenPack("ages-tektite", "ortk") : null;
-                            play.EnableImportedActors(roomObjects, ActorMotion.Read(motion, _game), poses, body, mode,
+                            var motionData = ActorMotion.Read(motion, _game);
+                            var archerData = archerArt is not null && arrowArt is not null ? CardinalArcherCapture.Read(archerArt) : null;
+                            play.EnableImportedActors(roomObjects, motionData, poses, body, mode,
                                 dungeonScripts!, surfaces is null ? null : EnemySpawnSurfaces.Read(surfaces, _game),
                                 stalfosArtwork,
                                 Option(args, "--fixture-defeated=") is { } mask ? Convert.ToByte(mask, 16) : (byte)0,
                                 gelArt is null ? null : GelArtwork.Read(gelArt), itemDrops, darknut, redDarknut,
-                                archerArt is not null && arrowArt is not null ? CardinalArcherCapture.Read(archerArt) : null,
+                                archerData,
                                 arrowArt is null ? null : EnemyArrowCapture.Read(arrowArt),
                                 swordMoblinArt is null ? null : SwordMoblinResources.Read(swordMoblinArt, _game),
                                 tektiteArt is null ? null : TektiteResources.Read(tektiteArt, _game),
                                 redMoblinArt is null ? null : SwordMoblinResources.Read(redMoblinArt, _game));
                             play.EnableItemDropRules(itemDrops);
+                            if (fixtureEncounter)
+                            {
+                                if (archerData is null)
+                                    throw new InvalidDataException("This encounter fixture requires the archer motion and artwork packs.");
+                                play.EnableImportedEncounters(entries, motionData, archerData.Body, itemDrops, storyFlags,
+                                    room => TryOpenPack($"{gameName}-{EncounterOpeningArtwork.ResourceKey(room)}", "oroa"),
+                                    room => TryOpenPack($"{gameName}-{EncounterObserverArtwork.ResourceKey(room)}", "orvo"),
+                                    (room, line) => TryOpenPack($"{gameName}-{EncounterOpeningArtwork.TextResourceKey(room, line)}", "ordg"));
+                                if (openingCheck is not null)
+                                {
+                                    using var continuity = checkEncounterContinuous ? OpenPack("ages-rescue-continuous", "orrc") : null;
+                                    using var observer = checkEncounterContinuous ? OpenPack("ages-rescue-sprout", "orsp") : null;
+                                    play.EnableEncounterOpeningCheck(openingCheck,
+                                        continuity is null ? null : ContinuousRescueCapture.Read(continuity),
+                                        observer is null ? null : EncounterObserverCapture.Read(observer), showcaseEncounterObserver);
+                                }
+                            }
                             using var rupeeCatalog = _game == Game.Ages ? TryOpenPack(gameName, "orur") : null;
                             if (rupeeCatalog is not null)
                                 play.EnableImportedSideRewards(roomObjects, dungeonScripts!, RupeeTreasureCatalog.Read(rupeeCatalog), mode, text =>
@@ -1014,7 +1047,7 @@ public partial class LayoutView : Node2D
                             using var sword = OpenPack($"{gameName}-link-swing", "orsw");
                             using var smoke = OpenPack(_game == Game.Ages ? "ages-enemy-defeat" : "seasons-temple-defeat", "ordp");
                             play.EquipFixtureSword(LinkSwordArtwork.Read(sword, _game), DeathPuffArtwork.Read(smoke, _game),
-                                facing: ordinaryTemplePreview ? 1 : 0, swordShortcutOnA: ordinaryTemplePreview);
+                                facing: openingCheck?.InitialFacing ?? (ordinaryTemplePreview ? 1 : fixtureEncounter ? 2 : 0), swordShortcutOnA: ordinaryTemplePreview);
                             using var breakable = TryOpenPack(gameName, "orbk");
                             if (breakable is not null)
                                 play.EnableSwordTerrain(BreakableTiles.Read(breakable, _game));

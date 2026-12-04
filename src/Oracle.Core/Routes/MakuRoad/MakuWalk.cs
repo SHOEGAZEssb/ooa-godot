@@ -40,7 +40,7 @@ public sealed class MakuWalk(GroundWalking walking, RoomCollision? tree, RoomCol
     private const byte NorthDoor = 0x07;
     private const byte TreeDoor = 0x52;
     private const int ExitFrames = VerticalWarpWalk.SourceUpdates - 1;
-    private const int EntryFrames = 28;
+    private const int EntryFrames = VerticalWarpWalk.DestinationUpdates;
     private readonly record struct Warp(byte Destination, byte Angle, WalkingPosition Entrance,
         bool Instant = false, bool WalkIn = true, byte? SuppressTile = null);
     private Warp _warp;

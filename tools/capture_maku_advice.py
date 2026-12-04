@@ -887,7 +887,7 @@ def main():
                 # Ordinary NPC resources use logical room, text id and position.
                 x, y = reward[5:7]
                 names.append(f"ages-npc-0138-05{box[5]:02x}-{y:02x}{x:02x}")
-            if scene.startswith("rescue-opening-"):
+            if scene.startswith("rescue-"):
                 room, group, text_high, text_low, _ = SCENES[scene]
                 names.append(f"ages-encounter-opening-{group:02x}{room:02x}-{text_high - 4:02x}{text_low:02x}")
             for destination in names:

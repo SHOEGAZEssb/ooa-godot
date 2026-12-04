@@ -155,7 +155,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         {
             foreach (var placement in rooms.NpcTalkIn(room.Address.Group, room.Address.Index))
             {
-                if (placement.RequiredStoryFlag != 0 && !storyFlags.Contains(placement.RequiredStoryFlag) ||
+                if (placement.RequiredStoryFlag != 0 && !storyFlags.Contains(placement.RequiredStoryFlag) && !_walk.HasStoryFlag(placement.RequiredStoryFlag) ||
                     load(placement) is not { } assets)
                     continue;
                 if (!_npcArt.ContainsKey(placement))
@@ -435,6 +435,8 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     public override void _PhysicsProcess(double delta)
     {
+        if (TickEncounterOpeningCheck())
+            return;
         var buttons = DPad.None;
         foreach (var (action, mask) in Directions)
             if (Input.IsActionPressed(action))
@@ -478,6 +480,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                 _activeItemText = null;
             }
         }
+        textClosed |= TickEncounterText();
         var wasOpen = _walk.Chest?.IsOpen ?? false;
         var keys = _walk.DungeonItems.Keys.Count(_walk.Room.DungeonIndex);
         if (_replayPartOverlap)
@@ -486,6 +489,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             (buttons, items) = (SideContactReplay.Input(_walk.Frame + 1),
                 _replaySideSword && _walk.Frame + 1 == SideContactReplay.SwordTick ? ItemButtons.B : ItemButtons.None);
         _walk.Tick(buttons, items, textClosed);
+        AdmitEncounterText();
         if (_replayPartOverlap && _walk.Enemies?.Arrows.FirstOrDefault() is { } flyingArrow &&
             _walk.GroundDrops.FirstOrDefault(drop => drop.Visible) is { } activeDrop)
         {
@@ -733,9 +737,9 @@ public partial class LogicalRoomWalkPreview : Node2D
                 }
             }
 
-        if (_walk.Scrolling is null && _walk.Enemies is { } archeryRoom)
+        if (_walk.Scrolling is null)
         {
-            foreach (var archer in archeryRoom.Archers)
+            foreach (var archer in (_walk.Enemies?.Archers ?? []).Concat(_walk.EncounterArchers))
             {
                 var pixel = sourceOrigin + new Vector2(archer.Position.X >> 8, archer.Position.Y >> 8) - camera;
                 if (archer.Visible && _archerPoses.Length != 0)
@@ -750,7 +754,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                 }
             }
             if (_arrowPoses.Length != 0)
-                foreach (var arrow in archeryRoom.Arrows)
+                foreach (var arrow in (_walk.Enemies?.Arrows ?? []).Concat(_walk.EncounterArrows))
                 {
                     var texture = _arrowPoses[arrow.Pose];
                     var pixel = sourceOrigin + new Vector2(arrow.Position.X >> 8, (arrow.Position.Y >> 8) + (arrow.Z >> 8)) - camera;
@@ -793,6 +797,20 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawGels(aboveLink: false);
         DrawTektites(aboveLink: false);
         DrawNpcs(behindLink: true);
+        DrawEncounterObserver(behindLink: true);
+        if (_walk.OpeningEncounter is { } opening && _encounterVisuals.GetValueOrDefault(_walk.Room.Address) is { } scene)
+        {
+            if (opening.PatchPublished)
+                DrawClipped(scene.Patch, sourceOrigin + new Vector2((opening.Recipe.Tile & 15) * 16,
+                    (opening.Recipe.Tile >> 4) * 16) - camera);
+            foreach (var actor in new[] { opening.Npc, opening.RightActor, opening.LeftActor, opening.Effect })
+                if (actor.Pose is { } pose)
+                {
+                    var image = scene.Poses[pose];
+                    var pixel = new Vector2(actor.Position.X >> 8, (actor.Position.Y >> 8) + (actor.Z >> 8));
+                    DrawClipped(image, sourceOrigin + pixel - camera - image.GetSize() / 2);
+                }
+        }
         var holdingGroundTreasure = _walk.RoomTreasure?.TextRequested == true;
         var sprite = holdingGroundTreasure && _groundTreasureArt is { } groundSprite ? groundSprite.Holding
             : _walk.Chest is { TextRequested: true, Placement.SpawnMode: 6 } && _holdPose is not null ? _holdPose
@@ -805,6 +823,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         else if (_walk.InSideView || _walk.Pit?.Phase != PitPhase.Hidden)
             DrawClipped(sprite, sourceOrigin + position - camera - sprite.GetSize() / 2);
         DrawNpcs(behindLink: false);
+        DrawEncounterObserver(behindLink: false);
         DrawGels(aboveLink: true);
         DrawTektites(aboveLink: true);
         if (_walk.Scrolling is null && _groundTreasureArt is { } treasureArt && _walk.RoomTreasure is { } groundTreasure)
@@ -819,7 +838,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_walk.Chest is { DisplayPosition: { } held } chest &&
             _treasureArt.GetValueOrDefault(chest.Placement.Graphics) is { } art)
             DrawClipped(art, new Vector2(held.X >> 8, held.Y >> 8) - camera - art.GetSize() / 2);
-        if ((_walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
+        if ((_activeEncounterText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
         {
             if (!_itemTextImages.TryGetValue((text, index), out var texture))
             {
@@ -843,7 +862,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawString(ThemeDB.FallbackFont, new Vector2(0, -8), $"{_game} {_walk.Room.Address} • shared room walk", fontSize: 12);
         var activeDarknut = _walk.Enemies?.Darknuts.FirstOrDefault(enemy => !enemy.Removed);
         var activeSwordMoblin = _walk.Enemies?.SwordMoblins.FirstOrDefault(enemy => enemy.Visible);
-        var label = _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
+        var label = _activeEncounterText is not null || _activeItemText is not null || _walk.NpcText is not null ? "Z / X: continue"
             : _walk.Npcs.Count > 0 ? "Arrow keys / D-pad • Z: talk"
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/12"
@@ -909,6 +928,17 @@ public partial class LogicalRoomWalkPreview : Node2D
         }
 
         static int GridOffset(int camera) => ((camera + 4) & ~7) - camera;
+
+        void DrawEncounterObserver(bool behindLink)
+        {
+            if (_walk.Scrolling is not null || _walk.OpeningEncounter is not null ||
+                _walk.EncounterObserver is not { } observer || (observer.Position.Y <= _walk.Position.Y) != behindLink ||
+                !_encounterVisuals.TryGetValue(_walk.Room.Address, out var art))
+                return;
+            var sprite = art.Observer[observer.Pose];
+            var pixel = new Vector2(observer.Position.X >> 8, observer.Position.Y >> 8);
+            DrawClipped(sprite, sourceOrigin + pixel - camera - sprite.GetSize() / 2);
+        }
 
         void DrawNpcs(bool behindLink)
         {
