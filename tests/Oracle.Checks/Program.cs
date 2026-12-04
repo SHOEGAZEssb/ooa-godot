@@ -125,7 +125,10 @@ if (flags.Contains("--logical-scroll"))
 if (flags.Contains("--bulk-atlas"))
     checks.Add(("All 10,304 base room variants have their native art and property packs", () => BulkAtlasInventoryChecks.Verify(args[0])));
 if (flags.Contains("--tileset-atlas"))
+{
+    checks.Add(("Breakable metatiles and L1 cuts match both ROMs", () => BreakableTilesChecks.Verify(args[0])));
     checks.Add(("Reusable tileset atlases reproduce native room pixels", () => TilesetAtlasChecks.Verify(args[0])));
+}
 
 if (flags.Contains("--room-admission"))
     checks.Add(("10,752 room and tileset admissions match the original room loader", () => RoomTilesetChecks.Verify(args[0])));

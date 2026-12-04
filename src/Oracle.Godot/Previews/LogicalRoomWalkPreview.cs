@@ -266,6 +266,13 @@ public partial class LogicalRoomWalkPreview : Node2D
         InputMap.ActionAddEvent(action, new InputEventJoypadButton { ButtonIndex = joy });
     }
 
+    internal void EnableSwordTerrain(BreakableTiles rules)
+    {
+        _walk.EnableSwordTerrain(room => _admit(room.Address) is { } visual
+            ? new(rules, visual.Layout, visual.Metatiles, visual.CollisionIndex)
+            : null);
+    }
+
     internal void EquipFixtureSword(LinkSwordArtwork sword, DeathPuffArtwork smoke)
     {
         _walk.EnableSword(sword, initialFacing: 0);

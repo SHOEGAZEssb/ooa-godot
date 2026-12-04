@@ -48,6 +48,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
     private BodyContact _enemyBody;
     private byte _previousButtons;
     private LinkSwordArtwork? _swordArtwork;
+    private Func<LogicalRoomGround, SwordTerrainCuts?>? _terrainCuts;
     private RoomTileState _tiles = new(initial.Collision);
     private Func<LogicalRoomGround, FloorBlockAdmission?>? _admitFloorBlocks;
     private FloorBlockSet? _floorBlocks;
@@ -313,6 +314,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         _queuedClash = 0;
     }
 
+    /// <summary>Resolve ordinary sword terrain rules from the currently admitted outdoor room.</summary>
+    public void EnableSwordTerrain(Func<LogicalRoomGround, SwordTerrainCuts?> factory) => _terrainCuts = factory;
+
     public void EnableSword(LinkSwordArtwork artwork, int initialFacing = 2)
     {
         if ((uint)initialFacing > 3)
@@ -413,6 +417,7 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
 
         Vitality.BeginTick(applyQueuedDamage: !ControlsLocked);
         var swordAvailable = !ControlsLocked && Vitality.Health > 0 && (Restrictions & LinkRestrictions.Sword) == 0;
+        var priorSwordPhase = Sword.Phase;
         var started = directSword is bool swordHeld
             ? Sword.Tick(swordHeld, swordAvailable && (Vitality.Knockback == 0 || Sword.Active))
             : Sword.Tick(Inventory.IsHeld(InventoryItem.Sword, items),
@@ -508,6 +513,9 @@ public sealed class LogicalRoomWalk(GroundWalking walking, OverworldEdges edges,
         if (_transition is null && !DoorwayActive)
         {
             TickEnemies(frame, newButtons, requestedAngle);
+            if (Room.Outdoors && Sword.Active && Sword.Phase == SwordTerrainCuts.StrikePhase &&
+                priorSwordPhase != Sword.Phase && Vitality.Knockback == 0 && Pit?.ControlsLocked != true)
+                _terrainCuts?.Invoke(Room)?.TryCut(_tiles, Position, Facing);
             if (RoomTreasure is { } treasure && Pit?.ControlsLocked != true && Vitality.Knockback == 0)
             {
                 treasure.Tick(Position);

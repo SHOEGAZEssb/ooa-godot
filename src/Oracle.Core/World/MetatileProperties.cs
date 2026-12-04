@@ -25,6 +25,9 @@ public sealed class MetatileProperties
     /// <summary>Resolve the native collision bits when a script changes a metatile.</summary>
     public byte CollisionFor(byte metatile) => _values[metatile];
 
+    /// <summary>Resolve the native terrain classification for a metatile.</summary>
+    public byte TerrainFor(byte metatile) => _values[256 + metatile];
+
     /// <summary>Compose the native 16-column working buffers from an imported layout.</summary>
     public (RoomCollision Collision, RoomTerrain Terrain) Compose(RoomLayout layout, bool largeLogicalGroup)
     {

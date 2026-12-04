@@ -20,7 +20,7 @@ PUFF_SIZE = 32
 PUFF_ANCHOR = 16
 
 
-def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, defeat=False, game="seasons"):
+def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, defeat=False, game="seasons", tile_break=False):
     labels = {}
     for line in symbols.splitlines():
         fields = line.split()
@@ -56,7 +56,10 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
         memory[PROGRAM:PROGRAM + len(code)] = code
         if boot:
             def start(_):
-                if game == "ages":
+                if tile_break:
+                    write("wActiveRoom", 0x63 if game == "ages" else 0x1d)
+                    write("wLoadedTilesetLayout", 0xff)
+                elif game == "ages":
                     write("wActiveGroup", 4)
                     write("wActiveRoom", 0x0a)
                     write("wLoadedTilesetLayout", 0xff)
@@ -103,7 +106,7 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
 
     try:
         emulator.set_emulation_speed(0)
-        dungeon = (("loadDungeonLayout", 0),) if game == "ages" else ()
+        dungeon = (("loadDungeonLayout", 0),) if game == "ages" and not tile_break else ()
         run(("loadPaletteHeader", 0x0f if game == "ages" else 9),
             ("loadScreenMusicAndSetRoomPack", 0), ("loadTilesetData", 0), ("loadTilesetGraphics", 0),
             *dungeon, ("loadTilesetAndRoomLayout", 0), ("loadRoomCollisions", 0), ("generateVramTilesWithRoomChanges", 0),
@@ -112,6 +115,16 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
                              ("collisionType", 0x80), ("collisionRadiusY", 6), ("collisionRadiusX", 6),
                              ("health", 1), ("yh", Y), ("xh", X)):
             memory[1, labels["w1Link." + field][1]] = value
+        if tile_break:
+            start, target, original = (0x47, 0x37, 0xc8) if game == "ages" else (0x56, 0x57, 0xe5)
+            memory[1, LINK + 11] = (start & 0xf0) | 8
+            memory[1, LINK + 13] = ((start & 15) << 4) | 8
+            tile_at = labels["wRoomLayout"][1] + target
+            collision_at = labels["wRoomCollisions"][1] + target
+            if memory[tile_at] != original or memory[labels["wRoomCollisions"][1] + start] != 0:
+                raise RuntimeError(f"Native room did not load expected breakable tile and approach: "
+                                   f"{memory[tile_at]:02x}/{memory[labels['wRoomCollisions'][1] + start]:02x}.")
+            print(f"Native initial tile {target:02x}: {memory[tile_at]:02x} {memory[collision_at]:02x}")
         write("wScrollMode", 1)
         write("wSwordLevel", 1)
         write("wInventoryA", 5)
@@ -170,6 +183,8 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
             trace.extend(link[0x0a:0x0e] + bytes((link[8], phase, p[0x20] if active else 0,
                                                 int(bool(read("wLinkImmobilized"))))))
             blade = bytes(memory[1, weapon:weapon + 64])
+            if tile_break:
+                print(f"{tick + 1:02d} {phase:02x} {memory[tile_at]:02x} {memory[collision_at]:02x}")
             if defeat:
                 slot = bytes(memory[1, enemy:enemy + 64])
                 # The death part takes the first free slot; the Darknut sword vacates its slot that tick.
@@ -236,6 +251,7 @@ def main():
     parser.add_argument("--game", choices=("ages", "seasons"), default="seasons")
     parser.add_argument("output", type=Path)
     parser.add_argument("--trace", action="store_true", help="print the press, redirect, and recovery trace")
+    parser.add_argument("--tile-break", action="store_true", help="trace an original outdoor tile cut")
     parser.add_argument("--duel", choices=("front", "rear", "miss"))
     parser.add_argument("--distance", type=int, default=17)
     parser.add_argument("--defeat", action="store_true", help="print the lethal rear swing and room re-entry trace")
@@ -251,6 +267,9 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         rom = Path(work) / f"{args.game}.gbc"
         rom.write_bytes(data)
+        if args.tile_break:
+            capture(rom, symbols, int(args.game == "seasons"), [1] + [0] * 20, game=args.game, tile_break=True)
+            return
         if args.defeat:
             capture(rom, symbols, 1, [1] + [0] * 40, render=True, duel="rear", defeat=True)
             return

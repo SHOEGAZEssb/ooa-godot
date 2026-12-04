@@ -915,6 +915,9 @@ public partial class LayoutView : Node2D
                             using var sword = OpenPack($"{gameName}-link-swing", "orsw");
                             using var smoke = OpenPack(_game == Game.Ages ? "ages-enemy-defeat" : "seasons-temple-defeat", "ordp");
                             play.EquipFixtureSword(LinkSwordArtwork.Read(sword, _game), DeathPuffArtwork.Read(smoke, _game));
+                            using var breakable = TryOpenPack(gameName, "orbk");
+                            if (breakable is not null)
+                                play.EnableSwordTerrain(BreakableTiles.Read(breakable, _game));
                         }
                         AddChild(play);
                         if (args.Contains("--check"))

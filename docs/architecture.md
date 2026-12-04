@@ -581,6 +581,22 @@ includes the hardware SCY offset for the 16-pixel HUD. Input is locked until
 the destination position becomes room-local.
 
 
+## Shared breakable terrain
+
+The importer reads the original breakable-tile lists for all six
+collision profiles, followed by each game's operation masks, effects,
+drop selectors and replacement tiles. `ORBK` keeps those tables separate
+from individual room layouts. A native non-mutating query checks all
+256 metatiles and 20 operations in each profile, 61,440 queries total.
+
+The shared outdoor L1 sword now changes supported plain tiles on the
+third swing phase (update seven). Ages `$0063` cuts `$c8` to `$3a`;
+Seasons `$001d` cuts `$e5` to `$04`. In both traces, the tile and
+collision change together; the source layout is not edited. This first
+slice handles explicit replacements without drops, puzzle effects or
+terrain changes. Visual cut debris, drops, indoors, and other tools
+are separate.
+
 ## Darknut in southern Temple Remains
 
 The generic Seasons room loader admits the Darknut from its OROB actor
