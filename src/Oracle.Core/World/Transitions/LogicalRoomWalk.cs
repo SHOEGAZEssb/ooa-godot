@@ -86,9 +86,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     public byte PoseAngle { get; private set; } = 0xff;
     public byte AdjacentWalls { get; private set; }
     public ScreenEdge? Scrolling => _transition?.Direction;
-    public LayoutAddress? Destination => _transition?.Destination.Address ?? _doorwayTarget?.Address ?? _tileWarp?.Destination.Address ?? _edgeDeparture?.Destination.Address;
+    public LayoutAddress? Destination => _depthWarp?.Room.Address ?? _transition?.Destination.Address ?? _doorwayTarget?.Address ?? _tileWarp?.Destination.Address ?? _edgeDeparture?.Destination.Address;
     internal byte? EnteredWarpTile => _enteredWarpTile;
-    public bool DoorwayActive => _doorway is not null || _tileWarp is not null || _edgeDeparture is not null;
+    public bool DoorwayActive => DepthTransition || _doorway is not null || _tileWarp is not null || _edgeDeparture is not null;
     public bool EnteringSideView => _sideEntry is not null && _sideVisit is null;
     public bool InSideView => _sideVisit is not null;
     public bool LeavingSideView => _sideVisit?.Departing == true;
@@ -414,7 +414,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var swimPressed = items & ~_swimItemsWasHeld;
         _swimItemsWasHeld = items;
         AdvanceSwimSplashes();
-        if (HasFlippers && !InSideView && Room.Terrain.At(RoomTerrain.TileUnder(Position)) == LinkTerrain.Water)
+        if (HasFlippers && !InSideView && IsSurfaceSwimWater(Position))
             items = ItemButtons.None;
         var previousAngle = PoseAngle;
         var requestedAngle = PoseAngle = AngleFor(buttons);
@@ -433,7 +433,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var aHeld = (items & ItemButtons.A) != 0;
         var aPressed = aHeld && !_aHeld;
         _aHeld = aHeld;
-        if (TickGaleTransition())
+        if (TickDepthWarp() || TickGaleTransition())
             return;
         if (GaleSeed?.CarriesLink == true)
         {
@@ -769,8 +769,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         OnIce = currentGround == LinkTerrain.Ice && _iceMomentum is not null && !featherAirborne &&
             !braceletBlocksWalk && Swimming == FlipperStage.Dry;
         if (!featherAirborne && mayMove && Vitality.Health > 0 && (directSword is null || !Sword.Active) && Pit?.CanSteer != false &&
-            (surface is null || OnIce || Swimming != FlipperStage.Dry || (PoseAngle & 0x80) == 0))
-            MoveOnGround(surface, Sword.Active ? DPad.None : buttons, currentGround, items, swimPressed);
+            (surface is null || OnIce || Underwater || Swimming != FlipperStage.Dry ||
+                HasMermaidSuit && IsSurfaceSwimWater(Position) || (PoseAngle & 0x80) == 0))
+            MoveOnGround(surface, Sword.Active ? DPad.None : buttons, currentGround, items, swimPressed, (pressed & 0xf0) != 0);
         else
         {
             if (!OnIce)
@@ -1014,6 +1015,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterShovelGround();
         EnterBombRoom();
         _surfaceSwim.Reset();
+        _mermaidMotion.Reset();
         _swimSplashes.Clear();
         Vitality.SuppressContact(false);
         _featherJump = null;
@@ -1162,9 +1164,11 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             OpenKeyDoorHint(text);
     }
 
-    private void MoveOnGround(RoomGroundMotion.Sample? surface, DPad buttons, LinkTerrain currentGround, ItemButtons items, ItemButtons swimPressed)
+    private void MoveOnGround(RoomGroundMotion.Sample? surface, DPad buttons, LinkTerrain currentGround, ItemButtons items, ItemButtons swimPressed, bool directionPressed)
     {
         var before = Position;
+        if (TryStartDepthWarp(before, (swimPressed & ItemButtons.B) != 0))
+            return;
         var motionAngle = PoseAngle;
         var boosted = PegasusTime > 0;
         var velocity = GroundBoost(before);
@@ -1174,9 +1178,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             motionAngle = ice.Speed > 0 ? ice.Angle : (byte)0xff;
             velocity = ice.Velocity;
         }
-        var move = MoveWithFlippers(before, buttons, PoseAngle, swimPressed) ?? GroundMotion.Move(before, surface is { } floor ? floor with { Walls = AdjacentWalls } : null,
+        var move = MoveWithFlippers(before, buttons, PoseAngle, swimPressed, directionPressed) ?? GroundMotion.Move(before, surface is { } floor ? floor with { Walls = AdjacentWalls } : null,
             buttons, motionAngle, Facing, _floorBlocks, allowWater: HasFlippers && _flippers is not null, velocity: velocity, allowLava: _lavaFall is not null,
-                additionalGround: _minecartTracks is { } tracks ? tracks.IsPlatform : null);
+                additionalGround: HasMermaidSuit ? IsMermaidAccess : _minecartTracks is { } tracks ? tracks.IsPlatform : null);
         if (!OnIce)
             _iceMomentum?.ObserveDry(PoseAngle, currentGround, moved: move.Position != before, boosted);
         else if (motionAngle < 0x80 && move.Position == before && move.Request is null)
@@ -1224,6 +1228,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         else
             ScrollFrame = SmallRoomScroll.AtTick(Position, 0, direction);
     }
+
+    private bool IsMermaidAccess(WalkingPosition position)
+        => IsSurfaceSwimWater(position) || _minecartTracks?.IsPlatform(position) == true;
 
     private LayoutAddress? DungeonNeighbor(ScreenEdge direction)
     {

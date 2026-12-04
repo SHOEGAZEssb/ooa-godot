@@ -942,7 +942,10 @@ public partial class LayoutView : Node2D
             var fixtureFeather = args.Contains("--fixture-feather");
             if (fixtureFeather && !walkLogical)
                 throw new ArgumentException("Use --fixture-feather with --play-room.");
-            var fixtureFlippers = args.Contains("--fixture-flippers");
+            var fixtureMermaid = args.Contains("--fixture-mermaid-suit");
+            var fixtureFlippers = args.Contains("--fixture-flippers") || fixtureMermaid;
+            if (fixtureMermaid && _game != Game.Ages)
+                throw new ArgumentException("The Mermaid Suit is only available in Ages.");
             var fixtureZoraRing = args.Contains("--fixture-zora-ring");
             var fixtureSwimmersRing = args.Contains("--fixture-swimmers-ring");
             if (fixtureFlippers && !walkLogical || (fixtureZoraRing || fixtureSwimmersRing) && !fixtureFlippers ||
@@ -1247,8 +1250,16 @@ public partial class LayoutView : Node2D
                             using var diveArt = TryOpenPack($"{gameName}-flipper-diving", "orda");
                             if (diveArt is not null)
                                 play.EnableImportedDiving(FlipperDiveArtwork.Read(diveArt, _game));
+                            using var depthRules = TryOpenPack(gameName, "orde");
+                            if (depthRules is not null)
+                            {
+                                using var mermaidArt = TryOpenPack($"{gameName}-mermaid", "orma");
+                                play.EnableDepthTransitions(UnderwaterSurfaceRules.Read(depthRules, _game),
+                                    mermaidArt is null ? null : MermaidArtwork.Read(mermaidArt));
+                            }
                             if (fixtureFlippers)
-                                play.EquipFixtureFlippers(fixtureZoraRing ? (byte)0x3c : fixtureSwimmersRing ? (byte)0x15 : null);
+                                play.EquipFixtureFlippers(fixtureZoraRing ? (byte)0x3c : fixtureSwimmersRing ? (byte)0x15 : null,
+                                    fixtureMermaid);
                         }
                         using var featherMotion = TryOpenPack(gameName, "orjm");
                         using var featherArtwork = TryOpenPack($"{gameName}-roc-feather-east", "orjf");

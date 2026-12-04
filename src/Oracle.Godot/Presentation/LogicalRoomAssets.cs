@@ -52,7 +52,7 @@ internal sealed class LogicalRoomAssets(Game game, LayoutPack layouts, RoomTiles
         var original = layouts.Get(selected.Layout);
         var layout = rules?.Apply(original, active) ?? original;
         var flags = selected.Tileset.Flags;
-        if (((flags & 0x20) != 0) != sideView || game == Game.Ages && (flags & 0x40) != 0 || layout.IsLarge != (room.Group >= 4))
+        if (((flags & 0x20) != 0) != sideView || layout.IsLarge != (room.Group >= 4))
             return Missing(request);
         var key = sideView ? TilesetAtlas.SideViewKey(selected.Tileset) : TilesetAtlas.Key(selected.Tileset);
         using var graphics = open($"atlas-{key}", "orta");

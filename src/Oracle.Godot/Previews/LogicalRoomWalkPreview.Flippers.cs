@@ -9,6 +9,8 @@ public partial class LogicalRoomWalkPreview
     private Texture2D[] _swimPoses = [];
     private FlipperDiveArtwork? _diveArtwork;
     private Texture2D[] _divePoses = [];
+    private MermaidArtwork? _mermaidArtwork;
+    private Texture2D[] _mermaidPoses = [];
 
     internal void EnableImportedFlippers(FlipperMotion motion, FlipperArtwork? artwork)
     {
@@ -20,9 +22,22 @@ public partial class LogicalRoomWalkPreview
             .Select(frame => Texture(artwork.Pose(frame), FlipperArtwork.Size)).ToArray();
     }
 
-    internal void EquipFixtureFlippers(byte? ring = null)
+    internal void EnableDepthTransitions(UnderwaterSurfaceRules rules, MermaidArtwork? artwork)
     {
-        _walk.GrantFlippers();
+        _walk.EnableUnderwaterSurfaceRules(rules);
+        if (artwork is null)
+            return;
+        _mermaidArtwork = artwork;
+        _mermaidPoses = Enumerable.Range(0, artwork.PoseCount)
+            .Select(frame => Texture(artwork.Pose(frame), FlipperArtwork.Size)).ToArray();
+    }
+
+    internal void EquipFixtureFlippers(byte? ring = null, bool mermaid = false)
+    {
+        if (mermaid)
+            _walk.GrantMermaidSuit();
+        else
+            _walk.GrantFlippers();
         if (ring is byte carried)
             _walk.SeedFixtureRing(carried, worn: true);
     }
@@ -36,6 +51,8 @@ public partial class LogicalRoomWalkPreview
 
     private Texture2D? SwimPose()
     {
+        if (_walk.Underwater && _mermaidArtwork is { } mermaid)
+            return _mermaidPoses[mermaid.At(_walk.Facing, _walk.PoseAngle < 0x80 ? _walk.Frame : -1)];
         if (_walk.Swimming == FlipperStage.Dry)
             return null;
         if (_diveArtwork is { } diving)

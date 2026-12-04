@@ -53,9 +53,9 @@ class NativeLookup:
     def write(self, label, value):
         self.memory[self.labels[label][1]] = value
 
-    def run(self, label, suffix=(), object_page=0xd0, argument=None):
+    def run(self, label, suffix=(), object_page=0xd0, argument=None, ram_bank=1):
         bank, address = self.labels[label]
-        code = [0xf3, 0x31, 0x10, 0xc1, 0xaf, 0xe0, 0x40, 0x3e, 1, 0xe0, 0x70]
+        code = [0xf3, 0x31, 0x10, 0xc1, 0xaf, 0xe0, 0x40, 0x3e, ram_bank, 0xe0, 0x70]
         code.extend((0x3e, bank or 1, 0xe0, 0x97, 0xea, 0, 0x20, 0x16, object_page))
         if argument is not None:
             code.extend((0x3e, argument))

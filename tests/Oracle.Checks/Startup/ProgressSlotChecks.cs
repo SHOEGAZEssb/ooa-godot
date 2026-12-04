@@ -46,6 +46,16 @@ internal static class ProgressSlotChecks
                 var wornBytes = worn.Encode();
                 Check(wornBytes[4] == 6 && GameplayProgress.Decode(wornBytes, game).RingBox == worn.RingBox);
                 Reject<InvalidDataException>(() => GameplayProgress.Decode(wornBytes[..^1], game));
+                if (game == Game.Ages)
+                {
+                    var suit = new GameplayProgress(game, legacy.Landing, legacy.StoryFlags, legacy.Rooms,
+                        legacy.Inventory, legacy.Dungeons, legacy.Trees, legacy.Hero with { Flippers = true },
+                        mermaidSuit: true);
+                    var suitBytes = suit.Encode();
+                    Check(suitBytes[4] == 7 && GameplayProgress.Decode(suitBytes, game).MermaidSuit);
+                    Reject<InvalidDataException>(() => GameplayProgress.Decode(suitBytes[..^1], game));
+                }
+
 
 
                 var first = Checkpoint(game, 21);

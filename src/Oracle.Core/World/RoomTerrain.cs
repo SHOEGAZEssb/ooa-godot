@@ -74,4 +74,6 @@ internal enum LinkTerrain : byte
     Spikes = 0x0d,
     Ice = 0x0f,
     Lava = 0x10,
+    SeaWater = 0x17,
+    Whirlpool = 0x18,
 }

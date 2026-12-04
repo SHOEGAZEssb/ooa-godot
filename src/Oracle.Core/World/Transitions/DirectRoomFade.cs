@@ -18,15 +18,18 @@ public readonly record struct DirectRoomLanding(byte Tile, byte Facing)
         (ushort)(Position.Y | (source.Y & 255)));
 }
 
-/// <summary>Divisor-four white exit and ordinary white entry for a direct scene warp.</summary>
-public sealed class DirectRoomFade
+/// <summary>A white exit and ordinary white entry for a direct room handoff.</summary>
+public sealed class DirectRoomFade(int stepsPerShade = 4)
 {
     private int _age;
     public const int OutUpdates = 125;
     public const int InUpdates = 33;
-    public int WhiteAmount => _age < OutUpdates ? (_age + 3) / 4 : Math.Clamp(32 - (_age - OutUpdates), 0, 31);
-    public bool Landed => _age >= OutUpdates;
-    public bool Complete => _age >= OutUpdates + InUpdates;
+    private readonly int _stepsPerShade = stepsPerShade > 0 ? stepsPerShade : throw new ArgumentOutOfRangeException(nameof(stepsPerShade));
+    private int DepartureUpdates => 31 * _stepsPerShade + 1;
+    public int WhiteAmount => _age < DepartureUpdates ? (_age + _stepsPerShade - 1) / _stepsPerShade
+        : Math.Clamp(32 - (_age - DepartureUpdates), 0, 31);
+    public bool Landed => _age >= DepartureUpdates;
+    public bool Complete => _age >= DepartureUpdates + InUpdates;
 
     public void Tick()
     {

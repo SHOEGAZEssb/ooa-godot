@@ -618,6 +618,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var oldSwimming = _walk.Swimming;
         var wasSubmerged = _walk.Submerged;
         var oldStroke = _walk.FlipperStrokePhase;
+        var depthWasPending = _walk.DepthTransition;
         var oldPegasus = _walk.PegasusTime;
         var jumping = _walk.FeatherFrame is not null;
         var wasDigging = _walk.ShovelDirt is not null;
@@ -677,6 +678,9 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (priorPushText != _walk.PushSceneTextId)
             GD.Print($"LOGICAL_ROOM_PUSH_TEXT {_game} {_walk.Room.Address} text={_walk.PushSceneTextId:x4}");
         ObserveReplayCompletion();
+        if (depthWasPending != _walk.DepthTransition)
+            GD.Print($"LOGICAL_ROOM_WATER_DEPTH {_game} {_walk.Room.Address} " +
+                $"pending={_walk.DepthTransition} dest={_walk.Destination} frame={_walk.Frame}");
         if (oldStroke != _walk.FlipperStrokePhase)
             GD.Print($"LOGICAL_ROOM_SWIM_STROKE {_game} {_walk.Room.Address} phase={_walk.FlipperStrokePhase} " +
                 $"frame={_walk.Frame} speed={_walk.FlipperSpeed} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
@@ -1233,8 +1237,9 @@ public partial class LogicalRoomWalkPreview : Node2D
         }
         if (_walk.SideViewReward is not null)
             _sideRewardArt?.DrawText(this);
-        if (_walk.GaleFade > 0)
-            DrawRect(view, new Color(1, 1, 1, Math.Min(_walk.GaleFade, 31) / 31f));
+        var whiteFade = Math.Max(_walk.DepthFade, _walk.GaleFade);
+        if (whiteFade > 0)
+            DrawRect(view, new Color(1, 1, 1, Math.Min(whiteFade, 31) / 31f));
         var startupPresentation = DrawStartupPresentation();
         if (DrawRoomPresentation() || startupPresentation)
             return;
@@ -1261,6 +1266,8 @@ public partial class LogicalRoomWalkPreview : Node2D
                 _walk.SelectedSatchelSeed == SatchelSeed.Pegasus
                 ? (_walk.PegasusTime > 0 ? "Pegasus boost active • X: Roc's Feather" : "Z: Pegasus Seed • X: Roc's Feather")
             : _walk.Inventory.Level(InventoryItem.Feather) > 0 ? "Arrow keys / D-pad • X: Roc's Feather"
+            : _walk.Underwater ? "Tap direction: swim • X: surface"
+            : _walk.HasMermaidSuit && _walk.Swimming == FlipperStage.Swimming ? "Tap direction: swim • X: dive"
             : _walk.Submerged ? "Z: stroke • X: surface"
             : _walk.Swimming == FlipperStage.Swimming ? "Z: stroke • X: dive"
             : _walk.HasFlippers ? "Arrow keys / D-pad • Flippers equipped"

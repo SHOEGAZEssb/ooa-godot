@@ -38,16 +38,37 @@ public sealed partial class LogicalRoomWalk
     /// <summary>Grant the passive flippers without changing either equipment slot.</summary>
     public void GrantFlippers() => HasFlippers = true;
 
-    private RoomGroundMotion.Step? MoveWithFlippers(WalkingPosition before, DPad buttons, byte angle, ItemButtons swimPressed)
+    private bool IsSurfaceSwimWater(WalkingPosition position)
     {
-        if (!HasFlippers || _flippers is not { } data || Room.SideView)
+        if (Underwater)
+            return false;
+        var kind = _tiles.EffectiveTerrain(Room.Terrain)!.At(RoomTerrain.TileUnder(position));
+        return kind == LinkTerrain.Water || HasMermaidSuit && kind == LinkTerrain.SeaWater;
+    }
+
+    private RoomGroundMotion.Step? MoveWithFlippers(WalkingPosition before, DPad buttons, byte angle,
+        ItemButtons swimPressed, bool directionPressed)
+    {
+        if (_flippers is not { } data || Room.SideView)
             return null;
-        var active = Room.Terrain.At(RoomTerrain.TileUnder(before)) == LinkTerrain.Water;
-        var old = Swimming;
-        if (_surfaceSwim.Tick(active, angle, (swimPressed & ItemButtons.B) != 0, RingBox.Active == ZoraRing,
-                data.SupportsStrokes && (swimPressed & ItemButtons.A) != 0,
-                data.SupportsStrokes && RingBox.Active == SwimmersRing, (byte)Facing) is not { } swim)
+        var ring = data.SupportsStrokes && RingBox.Active == SwimmersRing;
+        if (Underwater && data.SupportsStrokes)
         {
+            if (!_mermaidMotion.Active)
+                _mermaidMotion.Start(angle: 0); // native room reload clears the object's angle before normal movement
+            return MoveInWater(before, buttons, data, _mermaidMotion.Tick(angle, directionPressed, ring));
+        }
+        if (!HasFlippers)
+            return null;
+
+        var active = IsSurfaceSwimWater(before);
+        var old = Swimming;
+        var mermaid = HasMermaidSuit && data.SupportsStrokes;
+        var heldAngle = _surfaceSwim.TravelAngle;
+        if (_surfaceSwim.Tick(active, angle, (swimPressed & ItemButtons.B) != 0, RingBox.Active == ZoraRing,
+                !mermaid && data.SupportsStrokes && (swimPressed & ItemButtons.A) != 0, ring, (byte)Facing, mermaid) is not { } swim)
+        {
+            _mermaidMotion.Reset();
             SwimmingVisualFrame = 0;
             Vitality.SuppressContact(false);
             return null;
@@ -56,6 +77,17 @@ public sealed partial class LogicalRoomWalk
             _swimSplashes.Add((before, 0));
         Vitality.SuppressContact(Submerged);
         SwimmingVisualFrame = old == FlipperStage.Dry ? 0 : SwimmingVisualFrame + 1;
+        if (mermaid && Swimming == FlipperStage.Swimming)
+        {
+            if (!_mermaidMotion.Active)
+                _mermaidMotion.Start(heldAngle, ring ? 7 : 4);
+            swim = _mermaidMotion.Tick(angle, directionPressed, ring);
+        }
+        return MoveInWater(before, buttons, data, swim);
+    }
+
+    private RoomGroundMotion.Step MoveInWater(WalkingPosition before, DPad buttons, FlipperMotion data, (byte Angle, int Speed) swim)
+    {
         var walls = walking.ScanWalls(before, _tiles.Collisions);
         var moved = swim.Speed == 0 ? before
             : walking.StepAtVelocity(before, swim.Angle, walls, data.Velocity(swim.Speed)).Position;

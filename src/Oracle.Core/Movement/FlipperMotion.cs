@@ -45,11 +45,12 @@ internal sealed class SurfaceSwim
     internal int DiveAge { get; private set; } = -1;
     internal int SurfacingAge { get; private set; } = -1;
     internal bool BeganStroke { get; private set; }
+    internal byte TravelAngle => _angle;
     internal int Speed => Stage == FlipperStage.Swimming ? _speed * 5 : 0;
     internal int StrokePhase => Stage == FlipperStage.Swimming ? _strokePhase : 0;
 
     internal (byte Angle, int Speed)? Tick(bool water, byte input, bool divePressed = false, bool zoraRing = false,
-        bool strokePressed = false, bool swimmersRing = false, byte facing = 0)
+        bool strokePressed = false, bool swimmersRing = false, byte facing = 0, bool mermaidSuit = false)
     {
         BeganStroke = false;
         var baseSpeed = swimmersRing ? RingSpeed : OrdinarySpeed;
@@ -64,7 +65,7 @@ internal sealed class SurfaceSwim
         if (Stage == FlipperStage.Dry)
         {
             Stage = FlipperStage.Entering;
-            _entry = 10;
+            _entry = mermaidSuit ? 2 : 10;
             _steer = 0;
             _speed = _speedLimit = baseSpeed;
             (_strokePhase, _strokeCounter) = (0, 0);

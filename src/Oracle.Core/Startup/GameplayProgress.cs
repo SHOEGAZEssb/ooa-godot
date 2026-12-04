@@ -18,16 +18,18 @@ public sealed class GameplayProgress
     internal GashaRewardProgress GashaRewards { get; }
     internal RingCollectionProgress RingCollection { get; }
     internal RingBoxProgress RingBox { get; }
+    internal bool MermaidSuit { get; }
 
     internal GameplayProgress(Game game, PrologueLanding landing, byte[] story, RoomProgressState[] rooms,
         ItemInventoryState inventory, DungeonProgress[] dungeons, DepletedTree[] trees, HeroProgress hero, byte[]? gashaKills = null,
         bool firstGashaHarvestDone = false, byte[]? rings = null, GashaRewardProgress gashaRewards = default,
-        RingCollectionProgress ringCollection = default, RingBoxProgress ringBox = default)
+        RingCollectionProgress ringCollection = default, RingBoxProgress ringBox = default,
+        bool mermaidSuit = false)
     {
         if (game is not (Game.Ages or Game.Seasons) || landing != OpeningResume(game) ||
             !story.Contains(OpeningStoryComplete) || story.Distinct().Count() != story.Length ||
             story.Length > 255 || rooms.Length > 2048 || trees.Length > 255 ||
-            hero.HeartPieces > 3 || hero.Rupees > 999 ||
+            hero.HeartPieces > 3 || hero.Rupees > 999 || mermaidSuit && (game != Game.Ages || !hero.Flippers) ||
             hero.SeedChoice is not (SatchelSeed.Ember or SatchelSeed.Pegasus or SatchelSeed.Gale or SatchelSeed.Mystery))
             throw new InvalidDataException("Invalid clean-room gameplay checkpoint.");
 
@@ -38,6 +40,7 @@ public sealed class GameplayProgress
         GashaRewards = gashaRewards;
         RingCollection = ringCollection;
         RingBox = ringBox;
+        MermaidSuit = mermaidSuit;
         var known = new RingCollection();
         known.Restore(ringCollection);
         new RingBox().Restore(ringBox, known);
@@ -73,11 +76,11 @@ public sealed class GameplayProgress
     {
         using var buffer = new MemoryStream();
         using var output = new BinaryWriter(buffer, System.Text.Encoding.UTF8, leaveOpen: true);
-        var hasActiveRing = RingBox.ActiveCode != 0;
-        var hasCollection = RingCollection != default || RingBox != default;
+        var hasActiveRing = MermaidSuit || RingBox.ActiveCode != 0;
+        var hasCollection = hasActiveRing || RingCollection != default || RingBox != default;
         var extended = hasCollection || GashaRewards != default;
         var hasHarvest = extended || FirstGashaHarvestDone || Rings.Length != 0;
-        output.Write(hasActiveRing ? "ORGP\x06"u8 : hasCollection ? "ORGP\x05"u8 : extended ? "ORGP\x04"u8 : hasHarvest ? "ORGP\x03"u8 : "ORGP\x02"u8);
+        output.Write(MermaidSuit ? "ORGP\x07"u8 : hasActiveRing ? "ORGP\x06"u8 : hasCollection ? "ORGP\x05"u8 : extended ? "ORGP\x04"u8 : hasHarvest ? "ORGP\x03"u8 : "ORGP\x02"u8);
         output.Write((byte)Game);
         WriteRoom(Landing.Room);
         output.Write(Landing.Position.X);
@@ -151,6 +154,8 @@ public sealed class GameplayProgress
             if (hasActiveRing)
                 output.Write(RingBox.ActiveCode);
         }
+        if (MermaidSuit)
+            output.Write(MermaidSuit);
         return buffer.ToArray();
 
         void WriteRoom(LayoutAddress room)
@@ -168,7 +173,7 @@ public sealed class GameplayProgress
         {
             var signature = ReadBytes(4);
             var version = input.ReadByte();
-            if (!signature.AsSpan().SequenceEqual("ORGP"u8) || version is not (1 or 2 or 3 or 4 or 5 or 6) || input.ReadByte() != (byte)game)
+            if (!signature.AsSpan().SequenceEqual("ORGP"u8) || version is not (1 or 2 or 3 or 4 or 5 or 6 or 7) || input.ReadByte() != (byte)game)
                 throw new InvalidDataException("The gameplay checkpoint uses a different game or save version.");
             var landing = new PrologueLanding(ReadRoom(), new(input.ReadUInt16(), input.ReadUInt16()), input.ReadByte(), input.ReadByte());
             var story = ReadBytes(input.ReadByte());
@@ -200,9 +205,10 @@ public sealed class GameplayProgress
             var rewards = version >= 4 ? new GashaRewardProgress(input.ReadUInt16(), ReadFlag(), ReadFlag()) : default;
             var collection = version >= 5 ? new RingCollectionProgress(input.ReadUInt64(), input.ReadByte()) : default;
             var box = version >= 5 ? new RingBoxProgress(input.ReadByte(), input.ReadUInt64(), version >= 6 ? input.ReadByte() : (byte)0) : default;
+            var mermaid = version >= 7 && ReadFlag();
             if (stream.Position != stream.Length)
                 throw new InvalidDataException("Unexpected bytes after the gameplay checkpoint.");
-            return new(game, landing, story, rooms, new(inventoryA, inventoryB, seedCount, storage, levels), dungeons, trees, hero, kills, harvested, rings, rewards, collection, box);
+            return new(game, landing, story, rooms, new(inventoryA, inventoryB, seedCount, storage, levels), dungeons, trees, hero, kills, harvested, rings, rewards, collection, box, mermaid);
         }
         catch (EndOfStreamException error)
         {
