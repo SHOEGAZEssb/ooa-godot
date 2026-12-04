@@ -646,7 +646,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             textClosed = !box.IsOpen;
             if (textClosed)
             {
-                var kind = _walk.RoomTreasure?.TextRequested == true ? "GROUND_TREASURE" : "CHEST";
+                var kind = _walk.TreasureSource?.Text is not null ? "TREASURE_SOURCE"
+                    : _walk.RoomTreasure?.TextRequested == true ? "GROUND_TREASURE" : "CHEST";
                 GD.Print($"LOGICAL_ROOM_{kind}_TEXT_CLOSED {_game} {room}");
                 _activeItemText = null;
             }
@@ -667,6 +668,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         textClosed |= TickShopChoice(ref buttons, ref items);
         textClosed |= TickRingCounterText(buttons, items);
         _walk.Tick(buttons, items, textClosed);
+        PublishTreasureSourceText();
         if (panoramaWasOpen != (_walk.PanoramaFrame is not null))
             GD.Print($"LOGICAL_ROOM_PRESENTATION {_game} {_walk.Room.Address} {(panoramaWasOpen ? "closed" : "opened")}");
         if (performanceTextWasOpen != (_walk.PresentationText is not null))
@@ -1178,7 +1180,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                 : _link[_pose.Direction, _pose.Frame];
         var (x, y) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
         var position = new Vector2(x, _walk.LeavingSideView && y >= 0xf0 ? y - 256 : y);
-        var toolPose = RingGiftPose() ?? LavaPose() ?? FeatherPose() ?? BraceletPose() ?? ShovelPose() ?? SwimPose() ?? WoodenShieldPose();
+        var toolPose = TreasureSourceHoldPose() ?? RingGiftPose() ?? LavaPose() ?? FeatherPose() ?? BraceletPose() ?? ShovelPose() ?? SwimPose() ?? WoodenShieldPose();
         var linkPosition = position + new Vector2(0, (_walk.GaleElevation ?? _walk.ActiveMinecart?.RiderElevation ?? _walk.FeatherElevation) >> 8);
         var drewMinecart = DrawRiddenMinecart(sourceOrigin + position - camera, DrawClipped);
         var drawOrdinaryLink = !drewMinecart && !drewUnderwaterSwimmer && !stageActors.Any(pose => pose.Actor.Anchor == StageActor.Player);
@@ -1192,6 +1194,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawGashaHeldPrize(sourceOrigin - camera, DrawClipped);
         DrawShop(sourceOrigin - camera, position, DrawClipped);
         DrawRingCounter(sourceOrigin - camera, DrawClipped);
+        DrawTreasureSource(sourceOrigin - camera, position, DrawClipped);
         DrawBraceletObjects(sourceOrigin - camera, position, toolPose is not null, DrawClipped);
         DrawPegasusStart(sourceOrigin - camera, DrawClipped);
         DrawBomb(sourceOrigin - camera, DrawClipped, held: true);

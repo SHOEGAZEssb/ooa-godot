@@ -3,7 +3,7 @@ namespace Oracle.Core;
 public enum DungeonReward : byte { SmallKey = 0x30, BossKey, Compass, Map }
 
 /// <summary>Permanent movement upgrades, using the native treasure IDs.</summary>
-public enum MovementTreasure : byte { MermaidSuit = 0x4a }
+public enum MovementTreasure : byte { Flippers = 0x2e, MermaidSuit = 0x4a }
 
 /// <summary>A native chest table row and its resolved item presentation.</summary>
 public readonly record struct ChestPlacement(byte Tile, byte Treasure, byte Subtype, byte Presentation, byte Parameter, byte Text, byte Graphics)

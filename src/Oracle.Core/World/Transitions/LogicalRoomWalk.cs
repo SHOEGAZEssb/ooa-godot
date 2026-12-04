@@ -313,9 +313,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (entry.Placement.GashaSeedCount != 0)
             Chest = _progress.AdmitChest(Room.Address, _tiles, entry.Placement,
                 placement => Inventory.AddGashaSeeds(placement.GashaSeedCount), entry.BaseMetatile);
-        else if (entry.Placement.MovementUpgrade == MovementTreasure.MermaidSuit && warps.Game == Game.Ages)
+        else if (entry.Placement.MovementUpgrade is { } upgrade && warps.Game == Game.Ages)
             Chest = _progress.AdmitChest(Room.Address, _tiles, entry.Placement,
-                _ => GrantMermaidSuit(), entry.BaseMetatile);
+                _ => GrantMovementTreasure(upgrade), entry.BaseMetatile);
         else if (entry.Placement.Reward is not null && entry.Dungeon < 16)
             Chest = _progress.AdmitChest(Room.Address, _tiles, entry.Placement,
                 placement => DungeonItems.TryGrant(entry.Dungeon, placement), entry.BaseMetatile);
@@ -426,7 +426,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var newButtons = pressed != 0;
         _previousButtons = held;
         ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
-            SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || ShopBlocksControl || RingCounter?.Active == true || ActiveMinecart is not null || LavaPhase != LavaFallPhase.None ||
+            SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || ShopBlocksControl || RingCounter?.Active == true || TreasureSource?.Active == true || ActiveMinecart is not null || LavaPhase != LavaFallPhase.None ||
             _npcVisit.HoldsControl || GashaTextActive || GashaHarvestLocks || SignText is not null || OwlText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         ConveyorSurface = 0;
@@ -517,7 +517,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
 
-        if (TickRingCounter(aPressed, itemTextClosed))
+        if (TickTreasureSource(aPressed, itemTextClosed) || TickRingCounter(aPressed, itemTextClosed))
             return;
         if (TryShopInput((ItemButtons)(pressed & 3), itemTextClosed))
             return;
@@ -806,6 +806,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
                 _terrainCuts?.Invoke(Room)?.TryCut(_tiles, Position, Facing,
                     _loot.Enabled && _loot.HasRules && (warps.Game == Game.Ages || Room.Address.Group == 0)
                         ? (selector, position) => _loot.RollTerrain(selector, position, _tiles, Room.Terrain) : null, _gashaGrowth.Mature);
+            if (Pit?.ControlsLocked != true && TickTreasureSource(false, false, pickupOnly: true))
+                return;
             if (RoomTreasure is { } treasure && Pit?.ControlsLocked != true && Vitality.Knockback == 0)
             {
                 treasure.Tick(Position);
@@ -1002,6 +1004,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterGroundTreasure();
         EnterShop();
         EnterRingCounter();
+        EnterTreasureSource();
         EnterSeedTree();
         EnterTorches();
         EnterOwls();
@@ -1188,7 +1191,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             _iceMomentum?.ObserveDry(PoseAngle, currentGround, moved: move.Position != before, boosted);
         else if (motionAngle < 0x80 && move.Position == before && move.Request is null)
             _iceMomentum?.Obstructed();
-        (Position, AdjacentWalls) = (TickPushBody(Submerged ? move.Position : _npcVisit.Separate(move.Position), buttons, items), move.Walls);
+        var separated = Submerged ? move.Position : _npcVisit.Separate(TreasureSource?.Separate(move.Position) ?? move.Position);
+        (Position, AdjacentWalls) = (TickPushBody(separated, buttons, items), move.Walls);
         TickKeyDoors(before, PoseAngle);
         if (EncounterTransitionsLocked || TryStartTileWarp())
             return;
