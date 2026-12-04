@@ -32,7 +32,7 @@ public sealed partial class LogicalRoomWalk
         if (ShovelDirt is { } dirt)
             ShovelDirt = dirt.Frame == 14 ? null : dirt with { Frame = dirt.Frame + 1 };
         var interrupted = ControlsLocked || Vitality.Health == 0 || Vitality.Knockback != 0;
-        var ready = !interrupted && !Sword.Active && !BombOwnsAction && !_rangedStance.OwnsMovement && _bracelet?.OwnsAction != true &&
+        var ready = !interrupted && !Sword.LocksMovement && !BombOwnsAction && !_rangedStance.OwnsMovement && _bracelet?.OwnsAction != true &&
             (Restrictions & LinkRestrictions.Movement) == 0 &&
             Room.Terrain.At(RoomTerrain.TileUnder(Position)) == LinkTerrain.Normal;
         var action = Inventory.IsHeld(InventoryItem.Shovel, pressed);

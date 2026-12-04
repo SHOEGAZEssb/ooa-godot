@@ -1,37 +1,67 @@
 namespace Oracle.Core;
 
-/// <summary>Ordinary L1 sword taps. A new press can redirect and restart an active swing.</summary>
+/// <summary>Level-one sword taps, held charge, and grounded spin recovery.</summary>
 public sealed class LinkSwordSwing
 {
     internal static ReadOnlySpan<byte> Durations => [3, 3, 8, 3];
     private bool _wasHeld;
+    private int _chargeAge = -1;
 
     public bool Active => TicksRemaining > 0;
+    public bool HoldingSword => _chargeAge >= 0;
+    public bool LocksMovement => Active || SpinningTick >= 0;
+    public int SpinningTick { get; private set; } = -1;
+    public int ChargedTick { get; private set; } = -1;
     public int Phase { get; private set; }
     public int TicksRemaining { get; private set; }
 
-    /// <summary>Advance the tap latch and report when a new swing starts.</summary>
-    public bool Tick(bool held, bool available, bool canStart = true)
+    /// <summary>Advance the weapon and report when a new ordinary swing starts.</summary>
+    public bool Tick(bool held, bool available, bool canStart = true, SwordSpinArtwork? spin = null)
     {
         var pressed = held && !_wasHeld;
         _wasHeld = held;
         if (!available)
         {
             TicksRemaining = 0;
+            _chargeAge = ChargedTick = SpinningTick = -1;
             return false;
         }
-
+        if (SpinningTick >= 0)
+        {
+            if (spin is null || ++SpinningTick >= spin.SpinTicks)
+                SpinningTick = -1;
+            return false;
+        }
+        if (HoldingSword)
+        {
+            if (spin is not null && held)
+            {
+                if (_chargeAge < spin.ChargeTicks)
+                    _chargeAge++;
+                if (_chargeAge == spin.ChargeTicks)
+                    ChargedTick = ChargedTick == int.MaxValue ? 0 : ChargedTick + 1;
+            }
+            else
+            {
+                if (spin is not null && canStart && ChargedTick >= 0)
+                    SpinningTick = 0;
+                _chargeAge = ChargedTick = -1;
+            }
+            return false;
+        }
         if (pressed && canStart)
         {
             Phase = 0;
             TicksRemaining = Durations[Phase];
             return true;
         }
-        if (Active && --TicksRemaining == 0 && ++Phase < Durations.Length)
+        if (Active && --TicksRemaining == 0)
         {
-            TicksRemaining = Durations[Phase];
+            if (++Phase < Durations.Length)
+                TicksRemaining = Durations[Phase];
+            else if (held && spin is not null)
+                _chargeAge = 0;
         }
-
         return false;
     }
 }

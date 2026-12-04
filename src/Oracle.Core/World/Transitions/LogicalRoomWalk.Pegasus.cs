@@ -35,7 +35,7 @@ public sealed partial class LogicalRoomWalk
         PegasusTime = Math.Max(0, PegasusTime - 2);
         if (PegasusTime != 0 || _pegasus is not { } motion || PegasusSeeds == 0 ||
             SelectedSatchelSeed != SatchelSeed.Pegasus || !Inventory.IsHeld(InventoryItem.SeedSatchel, pressed) ||
-            ControlsLocked || Sword.Active || Vitality.Health == 0 || Vitality.Knockback != 0 ||
+            ControlsLocked || Sword.LocksMovement || Vitality.Health == 0 || Vitality.Knockback != 0 ||
             Swimming != FlipperStage.Dry || _featherJump is not null || _bracelet?.OwnsAction == true || BombOwnsAction)
             return;
         PegasusTime = motion.Duration;

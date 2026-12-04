@@ -78,7 +78,7 @@ public sealed partial class LogicalRoomWalk
         }
         else if (Owls.Count != 0 && SelectedSatchelSeed == SatchelSeed.Mystery && MysterySeeds > 0 &&
             _owlSeedRules is { } rules && _owlSeedMotion is { } motion &&
-            Inventory.IsHeld(InventoryItem.SeedSatchel, pressed) && !ControlsLocked && !Sword.Active &&
+            Inventory.IsHeld(InventoryItem.SeedSatchel, pressed) && !ControlsLocked && !Sword.LocksMovement &&
             Vitality.Health > 0 && Vitality.Knockback == 0 && Swimming == FlipperStage.Dry &&
             _featherJump is null && _bracelet?.OwnsAction != true && !BombOwnsAction)
         {

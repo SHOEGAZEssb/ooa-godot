@@ -36,7 +36,7 @@ public sealed partial class LogicalRoomWalk
             return true;
         var facing = Facing;
         var held = Inventory.IsHeld(InventoryItem.Bracelet, items) &&
-            Vitality.Knockback == 0 && Vitality.Health > 0 && !Sword.Active && ShovelFrame is null && !BombOwnsAction &&
+            Vitality.Knockback == 0 && Vitality.Health > 0 && !Sword.LocksMovement && ShovelFrame is null && !BombOwnsAction &&
             (Restrictions & LinkRestrictions.Movement) == 0;
         var moves = action.Begin(walking, _tiles, Position, ref facing, buttons, held);
         Facing = facing;

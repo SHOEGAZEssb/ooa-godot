@@ -54,7 +54,7 @@ public sealed partial class LogicalRoomWalk
         foreach (var cart in _roomCarts)
         {
             Position = cart.Push(Position, requestedAngle, items == ItemButtons.None && !ControlsLocked &&
-                Vitality.Health > 0 && Vitality.Knockback == 0 && !Sword.Active && _bracelet?.OwnsAction != true);
+                Vitality.Health > 0 && Vitality.Knockback == 0 && !Sword.LocksMovement && _bracelet?.OwnsAction != true);
             if (cart.Phase != MinecartPhase.Boarding)
                 continue;
             ActiveMinecart = cart;

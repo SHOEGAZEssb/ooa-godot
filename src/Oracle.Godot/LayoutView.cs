@@ -1755,6 +1755,15 @@ public partial class LayoutView : Node2D
                                     play.EnableGrassDebris(GrassDebrisArtwork.Read(seasonalDebris, _game, debrisSeason), seasonal: true);
                             }
                         }
+                        if (!fixtureSword)
+                        {
+                            using var ordinarySword = TryOpenPack($"{gameName}-link-swing", "orsw");
+                            if (ordinarySword is not null)
+                                play.LoadSword(LinkSwordArtwork.Read(ordinarySword, _game));
+                        }
+                        using var spinArt = TryOpenPack($"{gameName}-sword-spin", "orqv");
+                        if (spinArt is not null)
+                            play.EnableSwordSpin(SwordSpinArtwork.Read(spinArt, _game));
                         if (directSideReward)
                             play.StartSideViewRoom(checkLadderStart ? (byte)0 : (byte)0x10, checkLadderStart);
                         if (args.Contains("--replay-room-arrow"))

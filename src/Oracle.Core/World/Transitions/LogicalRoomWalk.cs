@@ -56,6 +56,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     private bool _admitSideViewEnemies;
     private byte _previousButtons;
     private LinkSwordArtwork? _swordArtwork;
+    private SwordSpinArtwork? _swordSpin;
     private Func<LogicalRoomGround, SwordTerrainCuts?>? _terrainCuts;
     private readonly RoomLootSession _loot = new();
     private RoomTileState _tiles = new(initial.Collision);
@@ -377,8 +378,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         => DarknutContactAllowed ? RoomWeaponContact.Touch(darknut, Position, Vitality, outgoing) : null;
 
     public SwordImpact ResolveSword(LinkSwordArtwork artwork, DarknutPatrol darknut)
-        => Sword.Active && DarknutContactAllowed
-            ? _weaponContact.Strike(darknut, artwork.BladeAt(Position, Facing, Sword.Phase), Position) : SwordImpact.None;
+        => Sword.LocksMovement && DarknutContactAllowed
+            ? _weaponContact.Strike(darknut, CurrentSwordBlade(artwork), Position) : SwordImpact.None;
 
     public void UpdateWeapon() => _weaponContact.Update(Vitality);
 
@@ -397,6 +398,13 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             throw new ArgumentOutOfRangeException(nameof(initialFacing));
         (_swordArtwork, Facing) = (artwork, initialFacing);
     }
+
+    /// <summary>Install the native ground-only charged sword tables.</summary>
+    public void EnableSwordSpin(SwordSpinArtwork spin) => _swordSpin = spin;
+
+    private SwordBlade CurrentSwordBlade(LinkSwordArtwork? tap = null)
+        => Sword.SpinningTick >= 0 && _swordSpin is { } spin ? spin.BladeAt(Position, Facing, Sword.SpinningTick).Blade
+        : Sword.Active && (tap ?? _swordArtwork) is { } artwork ? artwork.BladeAt(Position, Facing, Sword.Phase) : default;
 
     public void Tick(DPad buttons, ItemButtons items = ItemButtons.None, bool itemTextClosed = false)
         => TickCore(buttons, items, itemTextClosed, directSword: null);
@@ -627,7 +635,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         Vitality.BeginTick(applyQueuedDamage: !ControlsLocked);
         if (resumesFromEncounter)
             Vitality.ProtectAfterCutscene();
-        if (!ControlsLocked && Vitality.Health > 0 && Vitality.Knockback == 0 && !Sword.Active &&
+        if (!ControlsLocked && Vitality.Health > 0 && Vitality.Knockback == 0 && !Sword.LocksMovement && !Sword.HoldingSword &&
             (Restrictions & LinkRestrictions.Movement) == 0 && _npcVisit.TryTalk(Room.Address, Position, (byte)Facing, aPressed))
         {
             PoseAngle = 0xff;
@@ -635,16 +643,17 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
         if (aPressed && Vitality.Health > 0 && Vitality.Knockback == 0 && _featherJump is null &&
-            (Restrictions & LinkRestrictions.Movement) == 0 && (TryStartGashaPlanting() || TryReadSign()))
+            Sword.SpinningTick < 0 && (Restrictions & LinkRestrictions.Movement) == 0 && (TryStartGashaPlanting() || TryReadSign()))
             return;
         var braceletBlocksWalk = _transition is null && Pit?.ControlsLocked != true && !BeginBraceletAction(buttons, items);
         var swordAvailable = ShovelFrame is null && !BombOwnsAction && !ControlsLocked && Vitality.Health > 0 && _bracelet?.OwnsAction != true &&
             (Restrictions & LinkRestrictions.Sword) == 0;
         var priorSwordPhase = Sword.Phase;
+        var spin = !Room.SideView && !Underwater && Swimming == FlipperStage.Dry && _featherJump is null ? _swordSpin : null;
         var started = directSword is bool swordHeld
             ? Sword.Tick(swordHeld, swordAvailable && (Vitality.Knockback == 0 || Sword.Active))
             : Sword.Tick(Inventory.IsHeld(InventoryItem.Sword, items),
-                swordAvailable && _swordArtwork is not null && Inventory.Level(InventoryItem.Sword) == 1, Vitality.Knockback == 0);
+                swordAvailable && _swordArtwork is not null && Inventory.Level(InventoryItem.Sword) == 1, Vitality.Knockback == 0, spin);
         if (started)
         {
             Enemies?.OnSwordStarted();
@@ -660,7 +669,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var bombStarted = PrepareBomb((ItemButtons)(pressed & 3), requestedAngle);
         var mayMove = (Restrictions & LinkRestrictions.Movement) == 0 && !braceletBlocksWalk &&
             !_rangedStance.OwnsMovement && ShovelFrame is null && !BombOwnsMovement;
-        if (started || mayMove && directSword is null && !Sword.Active && _transition is null && Vitality.Knockback == 0)
+        if (started || mayMove && directSword is null && !Sword.LocksMovement && !Sword.HoldingSword && _transition is null && Vitality.Knockback == 0)
             Facing = LinkWalkPose.FacingFromAngle(Facing, PoseAngle);
         if (_transition is { } active)
         {
@@ -761,9 +770,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
 
         if (mayMove && directSword is not null && !Sword.Active)
             Facing = LinkWalkPose.FacingFromAngle(Facing, PoseAngle);
-        if (!mayMove || directSword is null && Sword.Active && !started)
+        if (!mayMove || directSword is null && Sword.LocksMovement && !started)
             PoseAngle = 0xff;
-        if (!featherAirborne && mayMove && aPressed && !Sword.Active && Vitality.Health > 0 && Chest is { } chest &&
+        if (!featherAirborne && mayMove && aPressed && !Sword.LocksMovement && !Sword.HoldingSword && Vitality.Health > 0 && Chest is { } chest &&
             chest.TryOpen(Position, (byte)Facing, walking.ScanWalls(Position, _tiles.Collisions), aPressed))
         {
             _progress.OpenedChest(Room.Address);
@@ -777,7 +786,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (!featherAirborne && mayMove && Vitality.Health > 0 && (directSword is null || !Sword.Active) && Pit?.CanSteer != false &&
             (surface is null || OnIce || Underwater || Swimming != FlipperStage.Dry ||
                 HasMermaidSuit && IsSurfaceSwimWater(Position) || (PoseAngle & 0x80) == 0))
-            MoveOnGround(surface, Sword.Active ? DPad.None : buttons, currentGround, items, swimPressed, (pressed & 0xf0) != 0);
+            MoveOnGround(surface, Sword.LocksMovement ? DPad.None : buttons, currentGround, items, swimPressed, (pressed & 0xf0) != 0);
         else
         {
             if (!OnIce)
@@ -1123,7 +1132,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         TickRoomRewardScripts();
         // Interactions see the previous trigger byte; floor parts update afterward.
         FloorSwitches?.Observe(Position, grounded: Pit?.ControlsLocked != true && _featherJump is null);
-        var blade = Sword.Active && _swordArtwork is { } sword ? sword.BladeAt(Position, Facing, Sword.Phase) : default;
+        var blade = CurrentSwordBlade();
         TickSeedTree(blade);
         StrikeGashaNut(blade);
         if (DarknutContactAllowed)

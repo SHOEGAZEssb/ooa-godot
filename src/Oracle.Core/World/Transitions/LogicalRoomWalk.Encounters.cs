@@ -83,7 +83,7 @@ public sealed partial class LogicalRoomWalk
         if (EncounterArchers.Count == 0 || _encounterMotion is not { } motion || _encounterRandom is not { } random)
             return;
         _encounterArchers.Tick(motion, random, Position, _tiles.Collisions);
-        var blade = Sword.Active && _swordArtwork is { } sword ? sword.BladeAt(Position, Facing, Sword.Phase) : default;
+        var blade = CurrentSwordBlade();
         _encounterArchers.ResolveContacts(motion, _encounterBody, blade, Position, Vitality);
         foreach (var actor in EncounterArchers)
         {

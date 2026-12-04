@@ -488,14 +488,19 @@ public partial class LogicalRoomWalkPreview : Node2D
     internal void EquipFixtureSword(LinkSwordArtwork sword, DeathPuffArtwork smoke, int facing = 0, bool swordShortcutOnA = false)
     {
         _swordShortcutOnA = swordShortcutOnA;
-        _walk.EnableSword(sword, initialFacing: facing);
+        LoadSword(sword, facing);
         _walk.Inventory.Grant(InventoryItem.Sword, 1);
         _pose.Reset(_walk.Facing);
+        LoadEnemyDefeatArt(smoke);
+    }
+
+    internal void LoadSword(LinkSwordArtwork sword, int? facing = null)
+    {
+        _walk.EnableSword(sword, initialFacing: facing ?? _walk.Facing);
         _swordPoses = new Texture2D[4, 4];
         for (var direction = 0; direction < 4; direction++)
         for (var phase = 0; phase < 4; phase++)
             _swordPoses[direction, phase] = Texture(sword.RenderRgba(direction, phase), LinkSwordArtwork.Size);
-        LoadEnemyDefeatArt(smoke);
     }
 
     internal void LoadEnemyDefeatArt(DeathPuffArtwork smoke)
@@ -667,7 +672,13 @@ public partial class LogicalRoomWalkPreview : Node2D
         var hangingSeeds = _walk.TreeSeeds.Count(seed => seed.Phase == TreeSeedPhase.Hanging);
         textClosed |= TickShopChoice(ref buttons, ref items);
         textClosed |= TickRingCounterText(buttons, items);
+        var wasSpinning = _walk.Sword.SpinningTick >= 0;
+        var wasSwordReady = _walk.Sword.ChargedTick >= 0;
         _walk.Tick(buttons, items, textClosed);
+        if (!wasSwordReady && _walk.Sword.ChargedTick >= 0)
+            GD.Print($"LOGICAL_ROOM_SWORD_CHARGED {_game} {room} frame={_walk.Frame}");
+        if (wasSpinning != (_walk.Sword.SpinningTick >= 0))
+            GD.Print($"LOGICAL_ROOM_SWORD_SPIN {_game} {room} active={!wasSpinning} frame={_walk.Frame}");
         PublishTreasureSourceText();
         if (panoramaWasOpen != (_walk.PanoramaFrame is not null))
             GD.Print($"LOGICAL_ROOM_PRESENTATION {_game} {_walk.Room.Address} {(panoramaWasOpen ? "closed" : "opened")}");
@@ -1180,7 +1191,7 @@ public partial class LogicalRoomWalkPreview : Node2D
                 : _link[_pose.Direction, _pose.Frame];
         var (x, y) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
         var position = new Vector2(x, _walk.LeavingSideView && y >= 0xf0 ? y - 256 : y);
-        var toolPose = TreasureSourceHoldPose() ?? RingGiftPose() ?? LavaPose() ?? FeatherPose() ?? BraceletPose() ?? ShovelPose() ?? SwimPose() ?? WoodenShieldPose();
+        var toolPose = SwordSpinPose() ?? TreasureSourceHoldPose() ?? RingGiftPose() ?? LavaPose() ?? FeatherPose() ?? BraceletPose() ?? ShovelPose() ?? SwimPose() ?? WoodenShieldPose();
         var linkPosition = position + new Vector2(0, (_walk.GaleElevation ?? _walk.ActiveMinecart?.RiderElevation ?? _walk.FeatherElevation) >> 8);
         var drewMinecart = DrawRiddenMinecart(sourceOrigin + position - camera, DrawClipped);
         var drawOrdinaryLink = !drewMinecart && !drewUnderwaterSwimmer && !stageActors.Any(pose => pose.Actor.Anchor == StageActor.Player);

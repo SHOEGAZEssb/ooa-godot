@@ -20,7 +20,7 @@ PUFF_SIZE = 32
 PUFF_ANCHOR = 16
 
 
-def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, defeat=False, game="seasons", tile_break=False, cut_debris=False, season=0, cut_heart=False, terrain_seed=None, terrain_loot_kind=1, enemy_drop=False):
+def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, defeat=False, game="seasons", tile_break=False, cut_debris=False, season=0, cut_heart=False, terrain_seed=None, terrain_loot_kind=1, enemy_drop=False, observe=None):
     labels = {}
     for line in symbols.splitlines():
         fields = line.split()
@@ -189,7 +189,7 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
         puff_frames = {}
         enemy_drop_seeded = False
         for tick, buttons in enumerate(inputs):
-            if defeat:
+            if defeat or observe is not None:
                 write("wFrameCounter", tick)
             if cut_heart or terrain_seed is not None:
                 write("wFrameCounter", (tick + 1) & 255)
@@ -238,6 +238,8 @@ def capture(rom, symbols, facing, inputs, render=False, duel=None, distance=17, 
             trace.extend(link[0x0a:0x0e] + bytes((link[8], phase, p[0x20] if active else 0,
                                                 int(bool(read("wLinkImmobilized"))))))
             blade = bytes(memory[1, weapon:weapon + 64])
+            if observe is not None:
+                observe(tick, p, link, blade, read("wLinkImmobilized"), picture)
             if cut_heart or terrain_seed is not None:
                 parts = []
                 for address in range(0xd0c0, 0xe000, 0x100):

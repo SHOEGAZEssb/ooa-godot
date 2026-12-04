@@ -4,7 +4,7 @@ public sealed partial class LogicalRoomWalk
 {
     public bool CanSaveProgress => HasStoryFlag(GameplayProgress.OpeningStoryComplete) && !ControlsLocked &&
         !InSideView && Chest?.BlocksControl != true && Vitality.Health > 0 && Vitality.PendingDamage == 0 && Vitality.Knockback == 0 &&
-        !Sword.Active && _featherJump is null && _bracelet?.OwnsAction != true && !BombOwnsAction &&
+        !Sword.LocksMovement && !Sword.HoldingSword && _featherJump is null && _bracelet?.OwnsAction != true && !BombOwnsAction &&
         _heartPieces.AwardNumber == 0 && Swimming == FlipperStage.Dry;
 
     public GameplayProgress CaptureProgress()

@@ -35,7 +35,7 @@ public sealed partial class LogicalRoomWalk
     {
         if (_bombRecovery > 0)
             _bombRecovery--;
-        if (_bombFloor is null || _bombRules is not { } rules || ControlsLocked || Sword.Active || ShovelFrame is not null ||
+        if (_bombFloor is null || _bombRules is not { } rules || ControlsLocked || Sword.LocksMovement || ShovelFrame is not null ||
             _rangedStance.OwnsMovement || _bracelet?.OwnsAction == true ||
             Vitality.Knockback != 0 || Vitality.Health == 0 ||
             (Restrictions & LinkRestrictions.Movement) != 0)

@@ -49,6 +49,8 @@ gambatte=/path/to/gambatte_libretro.so
 for game in ages seasons; do
   rom="$disasm/$game.gbc"
   python3 tools/capture_tileset_atlas.py "$game" "$rom" "$assets" --all-base
+  python3 tools/capture_link_swing.py "$rom" "$assets/$game-link-swing.orsw" --game "$game"
+  python3 tools/capture_sword_spin.py "$game" "$rom" --art-directory "$assets"
   python3 tools/capture_link_walk.py "$rom" "$assets" --game "$game"
   for stage in startup file_menu prologue; do
     python3 "tools/capture_${stage}.py" "$game" "$rom" --gambatte "$gambatte" --assets "$assets"

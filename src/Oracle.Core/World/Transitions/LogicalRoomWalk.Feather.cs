@@ -17,7 +17,7 @@ public sealed partial class LogicalRoomWalk
             return false;
 
         if (_featherJump is null && Inventory.IsHeld(InventoryItem.Feather, pressed) &&
-            Inventory.Level(InventoryItem.Feather) == 1 && !ControlsLocked && !Sword.Active &&
+            Inventory.Level(InventoryItem.Feather) == 1 && !ControlsLocked && !Sword.LocksMovement &&
             Vitality.Health > 0 && Vitality.Knockback == 0 && !BombOwnsAction && ShovelFrame is null &&
             !_rangedStance.OwnsMovement && _bracelet?.OwnsAction != true &&
             (Restrictions & LinkRestrictions.Movement) == 0 &&

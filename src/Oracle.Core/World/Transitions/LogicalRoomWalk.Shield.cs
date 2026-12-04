@@ -9,7 +9,7 @@ public sealed partial class LogicalRoomWalk
     {
         var usable = !ControlsLocked && !InSideView && (Room.Tileset.Flags & 0x40) == 0 &&
             Swimming == FlipperStage.Dry && _featherJump is null && Vitality.Health > 0 &&
-            Vitality.Knockback == 0 && !Sword.Active && _bracelet?.OwnsAction != true &&
+            Vitality.Knockback == 0 && !Sword.LocksMovement && _bracelet?.OwnsAction != true &&
             !BombOwnsAction && Boomerang is null && !_rangedStance.OwnsMovement && ShovelFrame is null;
         RaisedShield = ShieldGuard.FromInput(Inventory, items, Position, Facing, usable);
     }

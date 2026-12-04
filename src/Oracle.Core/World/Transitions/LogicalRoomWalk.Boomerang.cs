@@ -38,7 +38,7 @@ public sealed partial class LogicalRoomWalk
 
         if (_boomerangRules is not { } rules || _boomerangActors is not { } actors ||
             Inventory.Level(InventoryItem.Boomerang) != 1 || !Inventory.IsHeld(InventoryItem.Boomerang, pressed) ||
-            ControlsLocked || Swimming != FlipperStage.Dry || Sword.Active || ShovelFrame is not null ||
+            ControlsLocked || Swimming != FlipperStage.Dry || Sword.LocksMovement || ShovelFrame is not null ||
             BombOwnsAction || _rangedStance.OwnsMovement || _bracelet?.OwnsAction == true ||
             Vitality.Knockback != 0 || Vitality.Health == 0)
             return;
