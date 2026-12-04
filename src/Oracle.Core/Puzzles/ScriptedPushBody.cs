@@ -1,0 +1,64 @@
+namespace Oracle.Core;
+
+/// <summary>A sourced pushable room actor. Story code decides when pressure is admitted and what a settled push unlocks.</summary>
+public readonly record struct PushBodyRecipe(byte X, byte Y, byte RadiusX, byte RadiusY, DPad Directions,
+    byte PressureUpdates, byte SlideUpdates, ushort SlideSpeed, byte ReachX, byte CenterTolerance, byte MaxPlayerY);
+
+public enum PushBodyPhase : byte { Still, Sliding, Settled }
+
+/// <summary>Solid actor contact, held pressure and fixed-point displacement, independent of story sequencing.</summary>
+public sealed class ScriptedPushBody(PushBodyRecipe recipe)
+{
+    private DirectionHold _hold = new(recipe.PressureUpdates);
+    private int _slide;
+    public PushBodyRecipe Recipe { get; } = recipe;
+    public PushBodyPhase Phase { get; private set; }
+    public ScreenEdge? Direction { get; private set; }
+    public WalkingPosition Position { get; private set; } = new((ushort)(recipe.X << 8), (ushort)(recipe.Y << 8));
+
+    public WalkingPosition Separate(WalkingPosition player)
+        => ContactGeometry.Separate(Position, player, Recipe.RadiusY + 6, Recipe.RadiusX + 6);
+
+    /// <summary>Read the player's post-contact sample. A movement command alone is not contact.</summary>
+    public bool TryPress(WalkingPosition player, DPad buttons, int facing, bool itemHeld, bool allowed)
+    {
+        if (Phase != PushBodyPhase.Still)
+            return false;
+        var px = player.X >> 8;
+        var py = player.Y >> 8;
+        var dx = px - Recipe.X;
+        var dy = py - Recipe.Y;
+        var face = (ScreenEdge)facing;
+        var button = BlockPushRule.Button(face);
+        var pushesAcross = face is ScreenEdge.Left or ScreenEdge.Right;
+        var contact = pushesAcross
+            ? Math.Abs(dx) >= Recipe.RadiusX + 6 && Math.Abs(dx) <= Recipe.ReachX &&
+              Math.Abs(dy) <= Recipe.CenterTolerance && (dx < 0) == (face == ScreenEdge.Right)
+            : Math.Abs(dy) >= Recipe.RadiusY + 6 && Math.Abs(dy) <= Recipe.RadiusY + 7 &&
+              Math.Abs(dx) <= Recipe.CenterTolerance && (dy < 0) == (face == ScreenEdge.Down);
+        if (!_hold.Advance(allowed && !itemHeld && py < Recipe.MaxPlayerY &&
+                          (buttons & Recipe.Directions & button) != 0 && contact ? face : null))
+            return false;
+
+        Direction = face;
+        Phase = PushBodyPhase.Sliding;
+        return true;
+    }
+
+    public void Advance()
+    {
+        if (Phase != PushBodyPhase.Sliding)
+            return;
+        _slide++;
+        var (dx, dy) = Direction switch
+        {
+            ScreenEdge.Up => (0, -1), ScreenEdge.Right => (1, 0),
+            ScreenEdge.Down => (0, 1), ScreenEdge.Left => (-1, 0),
+            _ => throw new InvalidOperationException("A sliding actor needs a direction."),
+        };
+        var distance = _slide * Recipe.SlideSpeed;
+        Position = new((ushort)((Recipe.X << 8) + dx * distance), (ushort)((Recipe.Y << 8) + dy * distance));
+        if (_slide == Recipe.SlideUpdates)
+            Phase = PushBodyPhase.Settled;
+    }
+}

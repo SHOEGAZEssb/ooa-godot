@@ -1,0 +1,93 @@
+"""Measure the shared Impa/Rosa path queue in both pinned original ROMs."""
+import argparse
+from pathlib import Path
+import struct
+
+from capture_opening_story import capture_follower_walk, store
+from capture_room_load_patch import overworld_load
+from native_lookup import NativeLookup, PINS
+
+
+def capture(native):
+    memory = native.memory
+    leader, follower = 0xd000, 0xd240
+    rows = bytearray()
+
+    def place(x, y, facing):
+        memory[1, leader + 0x0d] = x
+        memory[1, leader + 0x0b] = y
+        memory[1, leader + 0x08] = facing
+
+    def append(op, x, y, facing):
+        rows.extend((op, x, y, facing, memory[1, follower + 0x0d],
+                     memory[1, follower + 0x0b], memory[1, follower + 0x08]))
+
+    place(72, 72, 0)
+    memory[1, follower + 0x08] = 0
+    native.write("hActiveObjectType", 0x40)
+    native.write("hActiveObject", 0xd2)
+    native.run("makeActiveObjectFollowLink")
+    append(0, 72, 72, 0)
+    assert rows[-3:] == bytes((72, 72, 0))
+
+    def observe(x, y, facing):
+        place(x, y, facing)
+        native.run("checkUpdateFollowingLinkObject")
+        append(1, x, y, facing)
+
+    for x in range(71, 46, -1):
+        observe(x, 72, 3)
+    for _ in range(20):
+        observe(47, 72, 3)
+    observe(47, 72, 0)
+    for y in range(71, 55, -1):
+        observe(47, y, 0)
+
+    landings = ((20, 118), (9, 64), (72, 6), (150, 88))
+    steps = ((0, -1), (1, 0), (0, 1), (-1, 0))
+    for direction, ((x, y), (dx, dy)) in enumerate(zip(landings, steps)):
+        place(x, y, direction)
+        native.write("wScreenTransitionDirection", direction)
+        native.run("resetFollowingLinkObjectPosition")
+        append(2 + direction, x, y, direction)
+        for i in range(21):
+            observe(x + dx * i, y + dy * i, direction)
+    print(f"{native.name}: {len(rows) // 7} original shared follower updates.")
+    return b"ORFT\x01" + struct.pack("<BH", 1 if native.name == "ages" else 2, len(rows) // 7) + rows
+
+
+def capture_rosa(native, assets):
+    # The Subrosian room spawns the ordinary date interaction. Run its
+    # actual subid-1 initialization to verify the native follower admission.
+    group, room = 1, 0x77
+    overworld_load(native, group, room, 0, 0)
+    for routine in ("loadCommonGraphics", "initializeRoomBoundaryAndLoadAnimations", "initializeRoom"):
+        native.run(routine)
+    native.write("wDisabledObjects", 0)
+    native.run("updateInteractions")
+    memory = native.memory
+    slot, = (p for p in range(0xd240, 0xdf41, 0x100)
+             if memory[1, p] and bytes(memory[1, p + 1:p + 3]) == b"\x31\x00")
+    y, x = memory[1, slot + 0x0b], memory[1, slot + 0x0d]
+    assert (x, y) == (0x48, 0x48)
+    memory[1, 0xd00b], memory[1, 0xd00d], memory[1, 0xd008] = y, x, 0
+    memory[1, slot + 0x02] = 1
+    memory[1, slot + 0x04] = 0
+    native.run("updateInteractions")
+    assert native.read("wFollowingLinkObject") == slot >> 8
+    capture_follower_walk(native, slot, x, y, assets, group, room)
+    print("seasons: the original Rosa date actor uses the captured shared trail.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("game", choices=tuple(PINS))
+    parser.add_argument("rom", type=Path)
+    parser.add_argument("assets", type=Path)
+    args = parser.parse_args()
+    args.assets.mkdir(parents=True, exist_ok=True)
+    with NativeLookup(args.game, args.rom, PINS[args.game]) as native:
+        store(args.assets, f"{args.game}.orft", capture(native))
+    if args.game == "seasons":
+        with NativeLookup(args.game, args.rom, PINS[args.game]) as rosa:
+            capture_rosa(rosa, args.assets)

@@ -860,6 +860,10 @@ public partial class LayoutView : Node2D
             var roomInput = Option(args, "--room-input-replay=");
             if (roomInput is not null && (!walkLogical || logical is null))
                 throw new ArgumentException("Use --room-input-replay=PATH with --play-room and --logical-room.");
+            var followerFixture = Option(args, "--fixture-follower=");
+            if (followerFixture is not null && (!walkLogical || logical is null || landing is not null ||
+                followerFixture.Length != 4 || !followerFixture.All(Uri.IsHexDigit)))
+                throw new ArgumentException("Use --fixture-follower=YYXX (hex) with --logical-room and --play-room.");
             var assembled = walkLogical || args.Contains("--atlas");
             int? spawnFacing = null;
             if (Option(args, "--spawn-facing=") is { } facingOption)
@@ -1106,6 +1110,13 @@ public partial class LayoutView : Node2D
                                 sharedBracelet ? (new WalkingPosition(0x7800, 0x4200), 0) :
                                 directSideReward ? (checkLadderStart ? new WalkingPosition(0x2800, 0x0800) : new WalkingPosition(0x6800, 0x4900), checkLadderStart ? 2 : 1) :
                                 sharedAdultTree ? (new WalkingPosition(0x5000, 0x6800), 2) : null), spawnFacing: spawnFacing);
+                        if (followerFixture is not null)
+                        {
+                            var address = initial.Ground.Address;
+                            var artworkKey = $"{address.Group:x2}{address.Index:x2}-{followerFixture.ToLowerInvariant()}";
+                            using var companion = OpenStartupPack($"{gameName}-follower-{artworkKey}", "orfa");
+                            play.SeedFollowerFixture(artworkKey, FollowerArtwork.Read(companion));
+                        }
                         if (roomInput is not null)
                         {
                             using var input = File.OpenRead(roomInput);
@@ -1442,7 +1453,27 @@ public partial class LayoutView : Node2D
 
                             using var entryScenes = TryOpenPack(gameName, "orar");
                             if (entryScenes is not null)
-                                play.EnableArrivalCues(RoomArrivalCue.Read(entryScenes, _game), ReadStoryText);
+                            {
+                                var cues = RoomArrivalCue.Read(entryScenes, _game);
+                                foreach (var cue in cues)
+                                {
+                                    if (cue.Follower is not { } follower)
+                                        continue;
+                                    var key = follower.ArtworkKey(cue.Room);
+                                    using var sprites = OpenStartupPack($"{gameName}-follower-{key}", "orfa");
+                                    play.EnableFollowerArtwork(key, FollowerArtwork.Read(sprites));
+                                }
+                                play.EnableArrivalCues(cues, ReadStoryText);
+                            }
+
+                            using var pushEpisodeBytes = TryOpenPack(gameName, "orpo");
+                            if (pushEpisodeBytes is not null)
+                            {
+                                var episode = RoomPushEpisode.Read(pushEpisodeBytes, _game);
+                                var lines = episode.Program.TextIds.Distinct().ToDictionary(line => line,
+                                    line => ReadStoryText(line) ?? throw new InvalidDataException("A story push episode is missing dialogue."));
+                                play.EnablePushEpisode(episode, lines);
+                            }
 
                             NativeTextbox? ReadStoryText(ushort line) => ReadNamedStoryText(line) ?? ReadPlainStoryText(line);
 

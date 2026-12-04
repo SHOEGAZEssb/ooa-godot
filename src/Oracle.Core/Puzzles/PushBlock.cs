@@ -46,9 +46,8 @@ internal sealed class PushBlock(BlockPushRule rule, RoomTileState room, RoomTerr
     };
 
     private ScreenEdge? _contact;
-    private ScreenEdge? _pressure;
     private ScreenEdge _travel;
-    private int _held;
+    private DirectionHold _hold = new(HoldUpdates);
     private int _slid;
 
     public int Source => rule.Source;
@@ -71,11 +70,9 @@ internal sealed class PushBlock(BlockPushRule rule, RoomTileState room, RoomTerr
 
             // The held count belongs to one face; changing faces must reprime it.
             var pressure = prior is { } face && angle == (byte)((int)face << 3) && AtFace(before, face) ? prior : null;
-            _held = pressure is null ? 0 : pressure == _pressure ? _held + 1 : 1;
-            _pressure = pressure;
-            if (_held != HoldUpdates)
+            if (!_hold.Advance(pressure))
                 return moved;
-            _held = 0;
+            _hold.Reset();
             _travel = pressure!.Value;
             var destination = rule.DestinationFor(_travel);
             if ((uint)destination >= room.Collisions.Length || (room.Collisions[destination] & 15) != 0)

@@ -37,6 +37,9 @@ internal sealed class RoomNpcVisit
         return false;
     }
 
+    internal void Detach(byte x, byte y)
+        => Npcs = Npcs.Where(npc => npc.Placement.X != x || npc.Placement.Y != y).ToArray();
+
     internal WalkingPosition Separate(WalkingPosition position)
     {
         foreach (var npc in Npcs)

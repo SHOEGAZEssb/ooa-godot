@@ -4,21 +4,21 @@ namespace Oracle.Core;
 public enum SceneSignal : byte
 {
     None = 0, EncounterFinished = 1, FirstActorLanded = 2, SecondActorLanded = 4,
-    PlayerApproached = 8, BothActorsReady = 16, ChestOpened = 32,
+    PlayerApproached = 8, BothActorsReady = 16, ChestOpened = 32, PushStarted = 64, PushLeft = 128,
 }
 
-public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, ApplyEffect, BranchOnEnemyCount, Jump, AwaitEnemyCount, AwaitRoomFlags, WalkAxisPath, Yield, RequireSignal, AdvanceTreasureMotion, EndIfRoomFlags, ApplyRoomEffect, AwaitTriggerValue, AwaitLitTorches, BranchOnRoomFlags }
+public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, ApplyEffect, BranchOnEnemyCount, Jump, AwaitEnemyCount, AwaitRoomFlags, WalkAxisPath, Yield, RequireSignal, AdvanceTreasureMotion, EndIfRoomFlags, ApplyRoomEffect, AwaitTriggerValue, AwaitLitTorches, BranchOnRoomFlags, BranchOnSignal = 20 }
 
 public enum SceneEffect : byte
 {
     SetPresentMapAdvice, SetPastMapAdvice, SetControlLock, RestoreActorMovement,
-    StartRoomTileSequence, SetStoryFlag, AdvancePastStoryStage, PublishCue, SetTreasureVisible, GrantTreasure, StartTreasurePresentation, SetRoomFlag, RequestRoomWarp,
+    StartRoomTileSequence, SetStoryFlag, AdvancePastStoryStage, PublishCue, SetTreasureVisible, GrantTreasure, StartTreasurePresentation, SetRoomFlag, RequestRoomWarp, BeginFollowing,
 }
 
 public enum RoomSceneEffect : byte
 {
     SetCollisionRadii, SpawnTreasure, PlaySound, SpawnPuff, SetTile, IncrementState, OrRoomFlags,
-    SetLayoutSwap, ClearLayoutSwap, SetControlLock, SetStoryFlag, ShakeScreenX, ShakeMagnitude,
+    SetLayoutSwap, ClearLayoutSwap, SetControlLock, SetStoryFlag, ShakeScreenX, ShakeMagnitude, FacePlayer = 14,
 }
 
 public readonly record struct SceneBounds(byte Left, byte Top, byte Width, byte Height)
@@ -73,7 +73,8 @@ public sealed class SceneProgram
     {
         SceneOp.AwaitSignal or SceneOp.RequireSignal => command.Signal != SceneSignal.None &&
             (command.Signal & ~(SceneSignal.EncounterFinished | SceneSignal.FirstActorLanded | SceneSignal.SecondActorLanded |
-                SceneSignal.PlayerApproached | SceneSignal.BothActorsReady | SceneSignal.ChestOpened)) == 0,
+                SceneSignal.PlayerApproached | SceneSignal.BothActorsReady | SceneSignal.ChestOpened | SceneSignal.PushStarted | SceneSignal.PushLeft)) == 0,
+        SceneOp.BranchOnSignal => command.Signal != SceneSignal.None && command.Target < length,
         SceneOp.AwaitOutside => command.Bounds.IsValid,
         SceneOp.WaitFrames or SceneOp.ShowText => command.Value != 0,
         SceneOp.AwaitEnemyCount or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue => command.Value <= byte.MaxValue,
@@ -84,7 +85,7 @@ public sealed class SceneProgram
             SceneEffect.SetPresentMapAdvice or SceneEffect.SetPastMapAdvice or SceneEffect.PublishCue => command.Value <= byte.MaxValue,
             SceneEffect.SetControlLock or SceneEffect.SetTreasureVisible => command.Value <= 1,
             SceneEffect.SetStoryFlag or SceneEffect.GrantTreasure or SceneEffect.SetRoomFlag => command.Value is > 0 and <= byte.MaxValue,
-            SceneEffect.RestoreActorMovement or SceneEffect.StartRoomTileSequence or SceneEffect.AdvancePastStoryStage or SceneEffect.StartTreasurePresentation or SceneEffect.RequestRoomWarp => command.Value == 0,
+            SceneEffect.RestoreActorMovement or SceneEffect.StartRoomTileSequence or SceneEffect.AdvancePastStoryStage or SceneEffect.StartTreasurePresentation or SceneEffect.RequestRoomWarp or SceneEffect.BeginFollowing => command.Value == 0,
             _ => false,
         },
         SceneOp.ApplyRoomEffect => command.RoomEffect switch
@@ -92,6 +93,7 @@ public sealed class SceneProgram
             RoomSceneEffect.SetCollisionRadii or RoomSceneEffect.SpawnTreasure => command.Value != 0,
             RoomSceneEffect.PlaySound or RoomSceneEffect.SetTile or RoomSceneEffect.ShakeScreenX => command.Value <= byte.MaxValue,
             RoomSceneEffect.ShakeMagnitude => command.Value <= 2,
+            RoomSceneEffect.FacePlayer => command.Value <= 3,
             RoomSceneEffect.SetControlLock => command.Value <= 1,
             RoomSceneEffect.OrRoomFlags or RoomSceneEffect.SetStoryFlag => command.Value is > 0 and <= byte.MaxValue,
             RoomSceneEffect.SetLayoutSwap or RoomSceneEffect.ClearLayoutSwap => command.Value < 0x0200,
@@ -115,6 +117,10 @@ public sealed class SceneProgram
             {
                 case SceneOp.AwaitSignal or SceneOp.RequireSignal:
                     writer.Write((byte)instruction.Signal);
+                    break;
+                case SceneOp.BranchOnSignal:
+                    writer.Write((byte)instruction.Signal);
+                    writer.Write(instruction.Target);
                     break;
                 case SceneOp.AwaitOutside:
                     var bounds = instruction.Bounds;
@@ -163,6 +169,7 @@ public sealed class SceneProgram
             instructions[index] = op switch
             {
                 SceneOp.AwaitSignal or SceneOp.RequireSignal => new(op, Signal: (SceneSignal)reader.ReadByte()),
+                SceneOp.BranchOnSignal => new(op, Signal: (SceneSignal)reader.ReadByte(), Target: reader.ReadByte()),
                 SceneOp.AwaitOutside => new(op, Bounds: new(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte())),
                 SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue or SceneOp.AwaitLitTorches
                     => new(op, Value: reader.ReadUInt16()),
@@ -228,6 +235,9 @@ public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>?
                         return;
                     }
                     _instruction++;
+                    continue;
+                case SceneOp.BranchOnSignal:
+                    _instruction = (signals & command.Signal) == command.Signal ? command.Target : _instruction + 1;
                     continue;
                 case SceneOp.BranchOnRoomFlags:
                     _instruction = (roomFlags & command.Value) == command.Value ? command.Target : _instruction + 1;

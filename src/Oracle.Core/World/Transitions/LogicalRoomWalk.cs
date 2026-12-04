@@ -394,6 +394,14 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
 
     private void TickCore(DPad buttons, ItemButtons items, bool itemTextClosed, bool? directSword)
     {
+        var crossings = CompletedCrossings;
+        TickRoom(buttons, items, itemTextClosed, directSword);
+        if (CompletedCrossings == crossings)
+            TickFollower();
+    }
+
+    private void TickRoom(DPad buttons, ItemButtons items, bool itemTextClosed, bool? directSword)
+    {
         RewardCues = [];
         RaisedShield = null;
         if (HasFlippers && !InSideView && Room.Terrain.At(RoomTerrain.TileUnder(Position)) == LinkTerrain.Water)
@@ -431,6 +439,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         }
 
         _npcVisit.Tick(Position);
+        if (TickPushEpisode(pressed, frame))
+            return;
         if (EncounterText is not null)
         {
             ControlsLocked = true;
@@ -740,7 +750,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             !braceletBlocksWalk && Swimming == FlipperStage.Dry;
         if (!featherAirborne && mayMove && Vitality.Health > 0 && (directSword is null || !Sword.Active) && Pit?.CanSteer != false &&
             (surface is null || OnIce || Swimming != FlipperStage.Dry || (PoseAngle & 0x80) == 0))
-            MoveOnGround(surface, Sword.Active ? DPad.None : buttons, currentGround);
+            MoveOnGround(surface, Sword.Active ? DPad.None : buttons, currentGround, items);
         else
         {
             if (!OnIce)
@@ -846,6 +856,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             PoseAngle = 0xff;
             if (!_sideDescent.Advance())
                 return;
+            ReleaseFollower();
             Room = entry.Destination;
             _npcVisit.Enter(Room.Address, null, null);
             _sideVisit = new(walking, Room, entry.Link, _admitSideViewReward?.Invoke(Room), RoomFlags, _wallet, Position);
@@ -917,6 +928,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         _enteredWarpTile = null;
         Enter(active.Destination, active.Direction, keepVramOrigin, active.Doors);
         CompletedCrossings++;
+        CrossScreenWithFollower(active.Direction);
         _weaponContact.Clear();
         RememberFloorEntrance();
     }
@@ -939,6 +951,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var changedDungeon = Room.DungeonIndex != destination.DungeonIndex;
         if (changedDungeon)
             CrystalSwitchBits = 0;
+        if (incoming is null)
+            ReleaseFollower();
         Room = destination;
         _crackedFloor.Reset();
         ResetIceMotion();
@@ -1104,7 +1118,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             OpenKeyDoorHint(text);
     }
 
-    private void MoveOnGround(RoomGroundMotion.Sample? surface, DPad buttons, LinkTerrain currentGround)
+    private void MoveOnGround(RoomGroundMotion.Sample? surface, DPad buttons, LinkTerrain currentGround, ItemButtons items)
     {
         var before = Position;
         var motionAngle = PoseAngle;
@@ -1123,7 +1137,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             _iceMomentum?.ObserveDry(PoseAngle, currentGround, moved: move.Position != before, boosted);
         else if (motionAngle < 0x80 && move.Position == before && move.Request is null)
             _iceMomentum?.Obstructed();
-        (Position, AdjacentWalls) = (_npcVisit.Separate(move.Position), move.Walls);
+        (Position, AdjacentWalls) = (TickPushBody(_npcVisit.Separate(move.Position), buttons, items), move.Walls);
         TickKeyDoors(before, PoseAngle);
         if (EncounterTransitionsLocked || TryStartTileWarp())
             return;

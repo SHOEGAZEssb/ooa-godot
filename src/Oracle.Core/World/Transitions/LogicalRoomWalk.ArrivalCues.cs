@@ -25,16 +25,22 @@ public sealed partial class LogicalRoomWalk
                 (RoomFlags & cue.DoneFlag) != 0 || _arrivalTextFactory?.Invoke(cue.Text) is not { } box)
                 return false;
             _pendingArrivalText = box;
+            _approachTick = 0;
             var room = Room.Address;
             var path = new ScriptedAxisWalk([new(true, cue.TargetX), new(false, cue.TargetY)]);
             Facing = 0;
             _arrivalScene = new(cue.Program(), (effect, value) =>
             {
-                if (effect != SceneEffect.SetRoomFlag)
+                if (effect == SceneEffect.SetRoomFlag)
+                    _progress.Merge(room, value);
+                else if (effect == SceneEffect.BeginFollowing && cue.Follower is { } actor)
+                    BeginFollower(actor.ArtworkKey(cue.Room));
+                else
                     throw new InvalidDataException("Unsupported entry-scene effect.");
-                _progress.Merge(room, value);
-            }, _ =>
+            }, motion =>
             {
+                if (motion == 1 && cue.Follower is { } actor)
+                    return ApproachFollower(cue, actor);
                 var facing = (byte)Facing;
                 Position = path.Tick(Position, ref facing, out var angle);
                 (Facing, PoseAngle) = (facing, angle);

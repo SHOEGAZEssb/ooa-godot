@@ -582,6 +582,9 @@ public partial class LogicalRoomWalkPreview : Node2D
         var owlAwaitedInput = _walk.OwlText?.AwaitsInput == true;
         var signWasOpen = _walk.SignText is not null;
         var signAwaitedInput = _walk.SignText?.AwaitsInput == true;
+        var priorPushPhase = _walk.ScenePushBody?.Phase;
+        var priorPushText = _walk.PushSceneTextId;
+        var followingBefore = _walk.RoomFollower?.Following == true;
         var npcTextWasOpen = _walk.NpcText is not null;
         var approachTextWasOpen = _walk.ApproachText is not null;
         var arrivalTextWasOpen = _walk.ArrivalText is not null;
@@ -649,6 +652,12 @@ public partial class LogicalRoomWalkPreview : Node2D
         var hangingSeeds = _walk.TreeSeeds.Count(seed => seed.Phase == TreeSeedPhase.Hanging);
         textClosed |= TickShopChoice(ref buttons, ref items);
         _walk.Tick(buttons, items, textClosed);
+        if (followingBefore != (_walk.RoomFollower?.Following == true))
+            GD.Print($"LOGICAL_ROOM_FOLLOWER {_game} {_walk.Room.Address} {(followingBefore ? "released" : "joined")}");
+        if (priorPushPhase != _walk.ScenePushBody?.Phase)
+            GD.Print($"LOGICAL_ROOM_SCRIPTED_PUSH {_game} {_walk.Room.Address} {_walk.ScenePushBody?.Phase}");
+        if (priorPushText != _walk.PushSceneTextId)
+            GD.Print($"LOGICAL_ROOM_PUSH_TEXT {_game} {_walk.Room.Address} text={_walk.PushSceneTextId:x4}");
         ObserveReplayCompletion();
         ObserveShop(previousShopStage);
         if (!wasChoosingGasha && _walk.GashaPrompt?.IsChoosing == true)
@@ -1083,6 +1092,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_roomSprite is { Animation.Pose: { } actorPose } ambient)
             DrawClipped(ambient.Poses[actorPose], sourceOrigin + ambient.Offset - camera);
         DrawNpcs(behindLink: true);
+        DrawFollower(true, sourceOrigin - camera, DrawClipped);
+        DrawPushEpisodeProp(true, sourceOrigin - camera, DrawClipped);
         DrawEncounterObserver(behindLink: true);
         if (_walk.OpeningEncounter is { } opening && _encounterVisuals.GetValueOrDefault(_walk.Room.Address) is { } scene)
         {
@@ -1118,6 +1129,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawPegasusStart(sourceOrigin - camera, DrawClipped);
         DrawBomb(sourceOrigin - camera, DrawClipped, held: true);
         DrawNpcs(behindLink: false);
+        DrawFollower(false, sourceOrigin - camera, DrawClipped);
+        DrawPushEpisodeProp(false, sourceOrigin - camera, DrawClipped);
         DrawEncounterObserver(behindLink: false);
         DrawGels(aboveLink: true);
         DrawTektites(aboveLink: true);
@@ -1138,7 +1151,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (_walk.Chest is { DisplayPosition: { } held } chest &&
             _treasureArt.GetValueOrDefault(chest.Placement.Graphics) is { } art)
             DrawClipped(art, new Vector2(held.X >> 8, held.Y >> 8) - camera - art.GetSize() / 2);
-        if (!DrawGashaChoice(_camera, DrawClipped) && (_walk.DungeonTitleBox ?? _walk.GashaText ?? _walk.OwlText ?? _walk.SignText ?? _walk.KeyDoorHint ?? _walk.SwitchText ?? _activeEncounterText ?? _walk.ArrivalText ?? _walk.ApproachText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
+        if (!DrawGashaChoice(_camera, DrawClipped) && (_walk.DungeonTitleBox ?? _walk.GashaText ?? _walk.OwlText ?? _walk.SignText ?? _walk.KeyDoorHint ?? _walk.SwitchText ?? _activeEncounterText ?? _walk.PushSceneText ?? _walk.ArrivalText ?? _walk.ApproachText ?? _walk.NpcText ?? _activeItemText) is { ImageIndex: int index } text)
         {
             if (!_itemTextImages.TryGetValue((text, index), out var texture))
             {
@@ -1148,7 +1161,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             }
             // The original chooses the opposite portion of the screen
             // from Link, then aligns the textbox to the background grid.
-            if (text == _walk.NpcText || text == _walk.ArrivalText || text == _walk.ApproachText || text == _walk.DungeonTitleBox)
+            if (text == _walk.NpcText || text == _walk.PushSceneText || text == _walk.ArrivalText || text == _walk.ApproachText || text == _walk.DungeonTitleBox)
                 DrawClipped(texture, new Vector2(text.Left, text.Top));
             else
             {

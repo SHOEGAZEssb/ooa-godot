@@ -40,7 +40,9 @@ moves to OK. Press A or B to dismiss the opening dialogue when it stops.
 New-file names and message speed persist in separate clean-room slots;
 in-game progress and copy, erase, secrets and Game Link are not implemented
 by this frontend. From the first playable room, Ages supports the northward
-call for help, the scripted crossing, and Impa’s first conversation. Seasons
+call for help, the scripted crossing, and Impa’s first conversation. Impa
+joins Link, follows him across overworld screens, and the original lateral
+stone push lets them continue toward Nayru. Seasons
 supports entering the troupe camp and speaking with its members, Impa and Din.
 These exchanges use the name from the selected file. Later story scenes and
 the save menu they unlock are not implemented.
@@ -60,11 +62,20 @@ for game in ages seasons; do
   python3 tools/capture_opening_story.py "$game" "/path/to/$game.gbc" "$assets"
   python3 tools/capture_named_dialogue.py "$game" "/path/to/$game.gbc" "$assets"
   python3 tools/trace_opening_routes.py "$game" "/path/to/$game.gbc" --gambatte /path/to/gambatte_libretro.so
+  python3 tools/capture_follower_trace.py "$game" "/path/to/$game.gbc" "$assets"
 done
+python3 tools/capture_push_episode.py /path/to/ages.gbc "$assets"
 dotnet run -c Release --project tests/Oracle.Checks -- "$assets" --startup-attract --file-selection --prologue --opening-story --named-dialogue
 godot --path src/Oracle.Godot -- --game=ages
 godot --path src/Oracle.Godot -- --game=seasons
 ```
+
+The shared follower can also be inspected in Seasons without staging the
+unimplemented Ribbon handoff. This explicitly starts after Rosa has joined:
+```sh
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0177 --play-room --spawn-tile=44 --spawn-facing=0 --fixture-follower=4848
+```
+Walk east on the beach to see Rosa consume Link’s same native movement trail.
 
 With no game argument the frontend starts Ages. For the layout inspector
 and gameplay diagnostics, pass the explicit room and check options below.

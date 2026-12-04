@@ -129,6 +129,29 @@ def capture_cast(native, rom, assets, room, hidden_flag):
     print("seasons: seven native actors, six first conversations and their script cues")
 
 
+def capture_follower_walk(native, slot, x, y, assets, group, room):
+    payload = bytearray(b"ORFA\x01")
+    memory = native.memory
+    for direction in range(4):
+        native.run("interactionSetAnimation", object_page=slot >> 8, argument=direction)
+        poses, previous, frames = [], {}, bytearray()
+        for tick in range(255):
+            marker = bytes(memory[1, slot + 0x1d:slot + 0x24])
+            if marker in previous:
+                loop = previous[marker]
+                break
+            previous[marker] = tick
+            picture = isolated_actor_sprite(native, slot, x, y)
+            if picture not in poses:
+                poses.append(picture)
+            frames.append(poses.index(picture))
+            native.run("interactionAnimate", object_page=slot >> 8)
+        else:
+            raise ValueError("The follower animation did not loop.")
+        payload.extend(bytes((loop, len(frames), len(poses))) + frames + b"".join(poses))
+    store(assets, f"{native.name}-follower-{group:02x}{room:02x}-{y:02x}{x:02x}.orfa", payload)
+
+
 def capture_arrival(native, assets):
     # Ages specialObject $08/01, the original walking program and Impa script.
     walker = native.rom[0x1b1d3:0x1b1e6]
@@ -142,8 +165,9 @@ def capture_arrival(native, assets):
     # The control handoff is 44 updates after the native room loader
     # starts; measure the remaining wait from first normal-room update.
     arrival = struct.pack("<BBBBBBHHB", 0, room, script[16], 87, 0x48, 0x76 - north_step[5],
-                          script[5], int.from_bytes(script[7:9], "big"), 30 + script[14])
-    store(assets, "ages.orar", b"ORAR\x01\x01\x01" + arrival)
+                          script[5], int.from_bytes(script[7:9], "big"), 30)
+    # SPEED_080 is $0080 fixed point, 0.5 px/update along the source south move.
+    assert script[13] == 0xee and script[14] == 32
 
     base_actor = native.rom[0x49c41:0x49c46]
     actors = native.rom[0x4b7e6:0x4b7fa]
@@ -175,6 +199,10 @@ def capture_arrival(native, assets):
         records.extend(struct.pack("<BBBBHBHHHbb", y, x, max(1, ry), max(1, rx),
                                    0, 0, 0, *doses[i]))
         art = isolated_actor_sprite(native, slot, x, y)
+        if i == 0:
+            arrival += struct.pack("<BBBBBh", 1, x, y, 2, script[14], 0x80)
+            store(assets, "ages.orar", b"ORAR\x02\x01\x01" + arrival)
+            capture_follower_walk(native, slot, x, y, assets, 0, room)
         key = f"ages-npc-00{room:02x}-0000-{y:02x}{x:02x}.orna"
         store(assets, key, b"ORNA\x01" + bytes((x, y, max(1, ry), max(1, rx), 0, 1, 1, 0)) + art + bytes(19 * 19 * 4))
     store(assets, "ages.orns", b"ORNS\x04\x01\x01" + records)
