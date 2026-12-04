@@ -1115,6 +1115,15 @@ public partial class LayoutView : Node2D
                         using var dungeonFloors = TryOpenPack(gameName, "ordl");
                         if (dungeonFloors is not null)
                             play.EnableDungeonFloors(DungeonLayoutCatalog.Read(dungeonFloors, _game));
+                        using var staticDungeonObjects = TryOpenPack(gameName, "orsd");
+                        using var minecartRules = TryOpenPack(gameName, "ormc");
+                        using var minecartArt = TryOpenPack($"{gameName}-minecart", "ormv");
+                        if (staticDungeonObjects is not null && minecartRules is not null)
+                        {
+                            using var motion = OpenPack(gameName, "orfl");
+                            play.EnableImportedMinecarts(DungeonStaticObjects.Read(staticDungeonObjects, _game),
+                                MinecartRules.Read(minecartRules, _game), ActorMotion.Read(motion, _game), minecartArt);
+                        }
                         using var itemTerrainPack = TryOpenPack(gameName, "orer");
                         var rangedRules = itemTerrainPack is null ? null : RangedEmberRules.Read(itemTerrainPack, _game);
                         using var boomerangPack = TryOpenPack(gameName, "orbm");

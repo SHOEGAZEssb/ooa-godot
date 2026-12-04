@@ -395,7 +395,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var newButtons = pressed != 0;
         _previousButtons = held;
         ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
-            SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true ||
+            SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || ActiveMinecart is not null ||
             NpcText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         var frame = _frame++;
@@ -611,6 +611,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
 
+        if (TickMinecartMotion())
+            return;
+
         var featherAirborne = TickFeather((ItemButtons)(pressed & 3), requestedAngle);
         if (Pit?.ControlsLocked == true)
         {
@@ -672,6 +675,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             TickFloorBlocks(Position);
             TickKeyDoors(Position, 0xff);
         }
+        if (!featherAirborne && !DoorwayActive && _transition is null)
+            PushMinecarts(requestedAngle, items);
         _bracelet?.Finish(_tiles, Position, Facing, buttons);
         if (_transition is null && !DoorwayActive)
         {
@@ -852,7 +857,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             _dungeonVramOriginY = 0;
             LargeScrollFrame = null;
         }
-        if (Room.DungeonIndex != destination.DungeonIndex)
+        var changedDungeon = Room.DungeonIndex != destination.DungeonIndex;
+        if (changedDungeon)
             CrystalSwitchBits = 0;
         Room = destination;
         KeyDoorHint = null;
@@ -868,6 +874,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         EnterTorches();
         EnterBoomerangRoom();
         EnterCrystalSwitchRoom();
+        EnterMinecartRoom(changedDungeon);
         EnterDungeonSpinners();
         EnterBreakableSwitch();
         EnterEnemies(warpArrivalTile is { } tile ? EnemyRoomArrival.FromWarp(tile) :

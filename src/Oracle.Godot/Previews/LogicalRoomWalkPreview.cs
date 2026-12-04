@@ -529,6 +529,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         var rangedSeed = _walk.RangedSeed;
         var boomerangState = _walk.Boomerang?.State ?? 0;
         var crystalBits = _walk.CrystalSwitchBits;
+        var cartPhase = _walk.ActiveMinecart?.Phase ?? MinecartPhase.Parked;
         var aimingSeed = _walk.AimingRangedSeed;
         var spinnerWasActive = _walk.DungeonSpinners.Any(actor => actor.State >= 2);
         var spinnerWasTurning = _walk.DungeonSpinners.Any(actor => actor.Pose >= 4);
@@ -597,6 +598,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         AdmitEncounterText();
         ObservePegasus(oldPegasus);
         ObserveBoomerang(boomerangState);
+        ObserveMinecart(cartPhase);
         if (crystalBits != _walk.CrystalSwitchBits)
             GD.Print($"LOGICAL_ROOM_CRYSTAL_SWITCH {_game} {_walk.Room.Address} bits={_walk.CrystalSwitchBits:x2} frame={_walk.Frame}");
         if (!aimingSeed && _walk.AimingRangedSeed)
@@ -957,6 +959,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         DrawMoldorms();
         DrawEmber(sourceOrigin - camera, DrawClipped);
         DrawBoomerang(sourceOrigin - camera, DrawClipped);
+        DrawParkedMinecarts(sourceOrigin - camera, DrawClipped);
         DrawShovelDirt(sourceOrigin - camera, DrawClipped);
         DrawBomb(sourceOrigin - camera, DrawClipped, held: false);
         if (_walk.Scrolling is null && _spinnerPoses.Length != 0)
@@ -998,12 +1001,13 @@ public partial class LogicalRoomWalkPreview : Node2D
         var (x, y) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
         var position = new Vector2(x, _walk.LeavingSideView && y >= 0xf0 ? y - 256 : y);
         var toolPose = FeatherPose() ?? BraceletPose() ?? ShovelPose() ?? SwimPose();
-        var linkPosition = position + new Vector2(0, _walk.FeatherElevation >> 8);
-        if (toolPose is not null)
+        var linkPosition = position + new Vector2(0, (_walk.ActiveMinecart?.RiderElevation ?? _walk.FeatherElevation) >> 8);
+        var drewMinecart = DrawRiddenMinecart(sourceOrigin + position - camera, DrawClipped);
+        if (!drewMinecart && toolPose is not null)
             DrawClipped(toolPose, sourceOrigin + linkPosition - camera - toolPose.GetSize() / 2);
-        else if (!_walk.InSideView && _walk.Pit is { Phase: PitPhase.Falling } falling)
+        else if (!drewMinecart && !_walk.InSideView && _walk.Pit is { Phase: PitPhase.Falling } falling)
             DrawClipped(_pitPoses[falling.FallFrame], sourceOrigin + position - camera - sprite.GetSize() / 2);
-        else if (_walk.InSideView || _walk.Pit?.Phase != PitPhase.Hidden)
+        else if (!drewMinecart && (_walk.InSideView || _walk.Pit?.Phase != PitPhase.Hidden))
             DrawClipped(sprite, sourceOrigin + linkPosition - camera - sprite.GetSize() / 2);
         DrawBraceletObjects(sourceOrigin - camera, position, toolPose is not null, DrawClipped);
         DrawPegasusStart(sourceOrigin - camera, DrawClipped);
@@ -1058,6 +1062,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.Enemies?.Gels?.Actors.Any(gel => gel.Phase == GelPhase.Attached) == true ? "Gel attached • Tap buttons to shake it off"
             : _walk.Enemies?.Gels is { } gels ? $"Gels: {gels.EnemyCount} • health {_walk.Vitality.Health}/{_walk.Vitality.MaxHealth}"
             : BraceletEquipped ? "Z: grab or throw • Pull back to lift"
+            : _walk.ActiveMinecart is { Phase: MinecartPhase.Riding } ? "Riding minecart"
+            : _walk.Minecarts.Count > 0 ? "Arrow keys / D-pad • Push against the cart to board"
             : _walk.Inventory.Level(InventoryItem.Boomerang) > 0 ? "Arrow keys / D-pad • X: throw boomerang"
             : _walk.Inventory.Level(InventoryItem.Shovel) > 0 ? "X: dig with the Shovel"
             : _walk.Inventory.Level(InventoryItem.Bomb) > 0 ? $"X: pick up or drop • {_walk.BombStock} bombs left"

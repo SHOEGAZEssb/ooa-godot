@@ -395,6 +395,25 @@ godot --path src/Oracle.Godot -- --game=seasons --logical-room=0461 --play-room 
 Face up and press X. The fixture supplies the Satchel and two Ember
 Seeds; it does not grant them through the story.
 
+### Test boarding and riding minecarts
+
+The native dungeon-static object tables provide the cart positions.
+Pushing against a cart mounts it after the original contact delay and
+hop. One rail controller then interprets the original track table against
+the room's current tiles. The two replays validate boarding and the
+first in-room rail segment, including a corner in Ages. This does not
+verify whole routes, minecart doors, or dismount timing.
+
+```sh
+python3 tools/verify_minecart.py ages /path/to/ages.gbc --art-directory src/Oracle.Godot/assets/oracle
+python3 tools/verify_minecart.py seasons /path/to/seasons.gbc --art-directory src/Oracle.Godot/assets/oracle
+dotnet run -c Release --project tests/Oracle.Checks -- src/Oracle.Godot/assets/oracle --minecarts
+godot --path src/Oracle.Godot -- --game=ages --logical-room=0478 --play-room --spawn-tile=97
+godot --path src/Oracle.Godot -- --game=seasons --logical-room=0415 --play-room --spawn-tile=28
+```
+
+Hold Up in Ages or Left in Seasons to board. No fixture places the cart.
+
 ### Test fixed Pieces of Heart
 
 The two original room-object encodings feed the same ground pickup and
