@@ -17,6 +17,7 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
     private readonly Dictionary<byte, Playback[]?> _effectMixes = [];
     private readonly Dictionary<byte, long> _activeEffectVoices = [];
     private readonly List<long> _releasedEffectTails = [];
+    private readonly ulong[] _voiceQueuedAtUsec = new ulong[8];
     private readonly EffectVoices _nativeVoices = new();
     private readonly AudioStreamPlayer _music = new() { Bus = MusicBus };
     private readonly AudioStreamPlayer _effects = new() { Bus = EffectsBus, Stream = new AudioStreamPolyphonic { Polyphony = 8 + ReleasedTailBudget } };
@@ -195,17 +196,21 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
                     GD.Print($"ORACLE_GAMEPLAY_{origin} {game} command=${command:x2} suppressed=True channel={effect.Channel}");
                 return;
             }
-            keepReleasedTail = !_nativeVoices.IsHeld(effect.Channel, update);
+            keepReleasedTail = previous >= 0 && !_nativeVoices.IsHeld(effect.Channel, update) &&
+                HasMixedSince(_voiceQueuedAtUsec[effect.Channel]);
         }
         else if (_activeEffectVoices.TryGetValue(command, out var sameCommand))
             previous = sameCommand;
         var replaced = previous >= 0 && voices.IsStreamPlaying(previous);
         _releasedEffectTails.RemoveAll(stream => !voices.IsStreamPlaying(stream));
         // A new waveform can preempt an active hardware voice. After
-        // release, the output filter still carries the preceding decay.
+        // release, the output filter still carries the preceding decay, but only
+        // if the previous stream has reached the mixer. With a long audio buffer
+        // or catch-up updates, two unplayed attacks must not start together.
         var letDecay = replaced && keepReleasedTail && _releasedEffectTails.Count < ReleasedTailBudget;
         if (replaced && !letDecay)
             voices.StopStream(previous);
+        var queuedAt = Time.GetTicksUsec();
         var id = voices.PlayStream(clip.Stream);
         if (id >= 0)
         {
@@ -214,6 +219,7 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
             if (clip.Effect is { } metadata)
             {
                 _nativeVoices.Start(metadata, update, id);
+                _voiceQueuedAtUsec[metadata.Channel] = queuedAt;
                 var voice = Array.IndexOf(HardwareEffectChannels, metadata.Channel);
                 if (voice >= 0)
                     SetVoiceInterrupted(voice, true);
@@ -225,6 +231,12 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
         {
             GD.Print($"ORACLE_GAMEPLAY_{origin} {game} command=${command:x2} voice={id} retrigger={replaced} channel={clip.Effect?.Channel} releasedTail={letDecay && id >= 0}");
         }
+    }
+
+    private static bool HasMixedSince(ulong queuedAt)
+    {
+        var sinceMix = AudioServer.GetTimeSinceLastMix();
+        return Time.GetTicksUsec() - queuedAt > sinceMix * 1_000_000;
     }
 
     private Playback[]? FindEffectMix(byte command)
