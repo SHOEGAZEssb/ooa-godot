@@ -1133,6 +1133,7 @@ if (flags.Contains("--backgrounds"))
 
 if (flags.Contains("--walking"))
 {
+    checks.Add(("Walking into and out of native grass matches both originals", () => GrassWalkingChecks.Verify(args[0])));
     foreach (var game in new[] { Game.Ages, Game.Seasons })
     {
         var path = Path.Combine(args[0], game.ToString().ToLowerInvariant() + ".orwk");

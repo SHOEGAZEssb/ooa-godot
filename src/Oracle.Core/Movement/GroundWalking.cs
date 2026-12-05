@@ -9,8 +9,8 @@ public sealed class GroundWalking
     private const int HeaderSize = 6;
     private const int DirectionTable = HeaderSize + Angles * 6;
     private const int CollisionTable = DirectionTable + 16;
-    private const int PitOffsets = CollisionTable + 16;
-    private const int HalfSpeedOffsets = PitOffsets + Angles * 4;
+    private const int ThreeQuarterSpeedOffsets = CollisionTable + 16;
+    private const int HalfSpeedOffsets = ThreeQuarterSpeedOffsets + Angles * 4;
     private const int KnockbackOffsets = HalfSpeedOffsets + Angles * 4;
     private readonly byte[] _tables;
     private readonly Game _game;
@@ -67,7 +67,7 @@ public sealed class GroundWalking
     internal WalkingFrame StepOnTerrain(WalkingPosition position, byte angle, byte walls, LinkTerrain terrain)
         => StepAtSpeed(position, angle, walls, terrain switch
         {
-            LinkTerrain.Pit => PitOffsets,
+            LinkTerrain.Grass or LinkTerrain.Pit => ThreeQuarterSpeedOffsets,
             LinkTerrain.Stairs => HalfSpeedOffsets,
             _ => HeaderSize + 2 * Angles,
         });

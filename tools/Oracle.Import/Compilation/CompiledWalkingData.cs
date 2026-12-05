@@ -28,7 +28,7 @@ internal static class CompiledWalkingData
         // On these builds the last index falls through to $af, also a stop angle.
         pack.Write(rom.AsSpan(directions, 16));
         pack.Write(rom.AsSpan(collisionStripes, 16));
-        // The slow entries apply to pits and ordinary slopes/stairs.
+        // The slow entries apply to grass/pits and ordinary slopes/stairs.
         WriteOffsets(pack, rom, rom[speedRow + 2]);
         WriteOffsets(pack, rom, rom[speedRow + 3]);
         WriteOffsets(pack, rom, 0x32); // Native Link knockback speed $140.
