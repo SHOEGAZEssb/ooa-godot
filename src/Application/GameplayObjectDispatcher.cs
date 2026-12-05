@@ -11,7 +11,7 @@ internal sealed class GameplayObjectDispatcher(
 
     internal void Cancel() { Suspended = false; _nativeItemPostPending = false; }
 
-    internal void Advance(double delta)
+    internal void Advance(double delta, RoomTransitionController transitions)
     {
         if (Suspended)
             throw new InvalidOperationException("A yielded object pass must resume before starting another update.");
@@ -27,35 +27,43 @@ internal sealed class GameplayObjectDispatcher(
             phases.SampleSimulatedInput() : null;
         Input.PublishGameKeys(memory, simulatedKeys, player.IsDying);
         entities.UpdateSpecialObjectsBeforePlayer(player);
-        phases.UpdateLink();
+        phases.BeforeLinkUpdate();
+        transitions.BeginLinkUpdate();
+        if (!phases.HandleSpecialLinkUpdate())
+            player.AdvanceApplicationUpdate(advanceElectricShock: phases.AdvanceShockDuringLinkUpdate);
         // specialObjects.s decrements this after Link, including frozen Link visits.
         byte instrumentLock = memory.ReadField("wInstrumentsDisabledCounter");
         if (instrumentLock != 0) memory.SetField("wInstrumentsDisabledCounter", (byte)(instrumentLock - 1));
         phases.AfterLinkUpdate();
         entities.ClearSignalsAfterPlayer();
-        _nativeItemPostPending = phases.PrepareEntityUpdate(delta);
+        if (phases.AdvanceWarpEffects) transitions.UpdateWarpAndEffects(delta);
+        _nativeItemPostPending = phases.EntityUpdatesAllowed;
         if (_nativeItemPostPending) entities.UpdateObjects(delta, player);
         if (!phases.UpdateRoomInteractions(delta, resuming: false))
         {
             Suspended = true;
             return;
         }
-        Finish(delta);
+        Finish(delta, transitions);
     }
 
-    internal void Resume(double delta)
+    internal void Resume(double delta, RoomTransitionController transitions)
     {
         if (!Suspended)
             throw new InvalidOperationException("A room interaction yielded outside the shared object pass.");
         Input.UseGameKeys(rooms.RuntimeState);
         if (!phases.UpdateRoomInteractions(delta, resuming: true)) return;
         Suspended = false;
-        Finish(delta);
+        Finish(delta, transitions);
     }
 
-    private void Finish(double delta)
+    private void Finish(double delta, RoomTransitionController transitions)
     {
         phases.BeforeObjectTail(delta);
+        if (phases.CanSampleRoomExit && !transitions.IsTransitioning) transitions.SampleRoomExit(player);
+        // bank0.updateAllObjects calls bank1.func_4000 after interactions and
+        // before rider copies. A scroll opened during this pass waits one update.
+        if (phases.ScrollOwnedUpdate) transitions.UpdateScroll(delta);
         entities.SynchronizeCompanionRiderAfterObjects(player);
         entities.UpdateHeldObjectPosition(player);
         player.PublishNativeWalkAnimation();
@@ -63,7 +71,7 @@ internal sealed class GameplayObjectDispatcher(
         if (_nativeItemPostPending)
         {
             _nativeItemPostPending = false;
-            entities.UpdateNativeItemsPost();
+            entities.UpdateNativeItemsPost(player);
         }
         if (phases.TileGraphicsUpdateAllowed)
             rooms.UpdateChangedTileGraphics(rooms.RuntimeState.ReadField("wScrollMode"));

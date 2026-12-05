@@ -162,11 +162,11 @@ public sealed partial class ValidationRoot
                 session.Link.WarpTo(new(40, 104));
                 app.Step(2,Vector2.Zero);
                 app.Step(1,Vector2.Zero,held:["attack"],pressed:["attack"]);
-                FailIf(!session.Link.IsUsingRodOfSeasons || session.Memory.ReadWramByte(0xd200) != 0xff,
-                    "Off a stump, the Rod must retain the original $ff parent priority.");
+                FailIf(!session.Link.IsUsingRodOfSeasons || session.Memory.ReadWramByte(0xd200) != 0x31,
+                    "Off a stump, the Rod must retain its allocated $31 parent priority.");
                 app.Step(1,Vector2.Zero,held:["item"],pressed:["item"]);
-                FailIf(!session.Link.IsUsingRodOfSeasons || session.Link.IsAttacking,
-                    "An off-stump Rod must reject the lower-priority Sword reservation.");
+                FailIf(session.Link.IsUsingRodOfSeasons || !session.Link.IsAttacking,
+                    "Off a stump, Sword priority $61 must replace the Rod's $31 parent.");
                 app.Step(35,Vector2.Zero,batched:batched);
                 FailIf(session.Transitions.IsTransitioning || session.Memory.ReadWramByte(0xd600) != 0,
                     "An ordinary ground swing must retire its reserved child without a season change.");
@@ -176,8 +176,8 @@ public sealed partial class ValidationRoot
                     $"The actual $0:99 stump must be mountable from below; XY={session.Link.Position}, Z={session.Link.EnemyContactZ}.");
                 app.Step(8, Vector2.Zero, batched: batched);
                 app.Step(1, Vector2.Zero, held: ["attack"], pressed: ["attack"]);
-                FailIf(!session.Link.IsUsingRodOfSeasons || session.Memory.ReadWramByte(0xd200) != 0x31 ||
-                    session.Memory.ReadWramByte(0xd606) != 0x10, $"Rod parent/child initialization must retain native $31/$d6 and a full $10-update trigger delay: parent=${session.Memory.ReadWramByte(0xd200):x2}:${session.Memory.ReadWramByte(0xd201):x2}, child=${session.Memory.ReadWramByte(0xd600):x2}:${session.Memory.ReadWramByte(0xd606):x2}, terrain=${session.Memory.ReadField("wActiveTileType"):x2}, XY={session.Link.Position}, Z={session.Link.EnemyContactZ}, A=${session.Inventory.EquippedA:x2}, disabled={session.Link.World.ItemUsageDisabled}/{session.Link.World.SwordDisabled}, state=${session.Memory.ReadWramByte(0xd004):x2}, air=${session.Memory.ReadField("wLinkInAir"):x2}.");
+                FailIf(!session.Link.IsUsingRodOfSeasons || session.Memory.ReadWramByte(0xd200) != 0xff ||
+                    session.Memory.ReadWramByte(0xd606) != 0x10, "On a stump the Rod claims ParentItem2 with $ff and initializes its $10-update trigger delay.");
                 if (DisplayServer.GetName() != "headless")
                 {
                     await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
@@ -190,8 +190,8 @@ public sealed partial class ValidationRoot
                 app.Step(1,Vector2.Zero,held:["attack"],pressed:["attack"]);
                 app.Step(2,Vector2.Zero);
                 app.Step(1,Vector2.Zero,held:["item"],pressed:["item"]);
-                FailIf(session.Link.IsUsingRodOfSeasons || !session.Link.IsAttacking,
-                    "On a stump, Sword priority $61 must replace the Rod's $31 parent.");
+                FailIf(!session.Link.IsUsingRodOfSeasons || session.Link.IsAttacking,
+                    "On a stump, the Rod's $ff parent must reject the Sword reservation.");
                 app.Step(40,Vector2.Zero,batched:batched);
                 app.Step(1,Vector2.Zero,held:["attack"],pressed:["attack"]);
                 session.Memory.SetField("wSwordDisabledCounter",2); app.Step(1,Vector2.Zero);

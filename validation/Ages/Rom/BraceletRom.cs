@@ -341,10 +341,10 @@ internal sealed class BraceletRom
     }
     internal void Update(int angle = 0xff, bool held = false, bool pressed = false,
         bool primary = true, bool moveLink = false, bool otherPressed = false, bool updateEnemies = false,
-        bool updateInteractions = false, int item = ItemId.Bracelet, bool updateParts = false)
+        bool updateInteractions = false, int item = ItemId.Bracelet, bool updateParts = false, int otherEquipped = 0)
     {
         this[primary ? 0xc689 : 0xc688] = (byte)item;
-        this[primary ? 0xc688 : 0xc689] = 0;
+        this[primary ? 0xc688 : 0xc689] = checked((byte)otherEquipped);
         byte button = (byte)(primary ? 1 : 2);
         int directionKey = angle switch { 0 => 0x40, 8 => 0x10, 16 => 0x80, 24 => 0x20, _ => 0 };
         this[0xcc29] = (byte)(directionKey | (held ? button : 0));

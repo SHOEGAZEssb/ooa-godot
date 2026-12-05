@@ -44,6 +44,7 @@ public sealed partial class ValidationRoot
                         native.Update(item: ItemId.RodOfSeasons, held: press, pressed: press);
                         string context = $"ITEM$07 direction{direction}, stump={stump}, batch={batched}, update{updates++}";
                         CompareParentAnimationPublicationRom(player, native.ReadNativeByte, context);
+                        FailIf(memory.ReadWramByte(0xd200) != native[0xd200], context + ": parent priority differs.");
                         FailIf(player.IsUsingRodOfSeasons != (native[0xd200] != 0), context + ": parent lifetime differs.");
                         var weapon = session.WorldRoot.GetChildren().OfType<RodOfSeasonsWeapon>().SingleOrDefault();
                         if (!player.IsUsingRodOfSeasons)

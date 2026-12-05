@@ -390,30 +390,24 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     int? IGameplayObjectPhases.SampleSimulatedInput() => _roomEvents.SampleSimulatedInput();
 
 
-    void IGameplayObjectPhases.UpdateLink()
+    void IGameplayObjectPhases.BeforeLinkUpdate()
     {
         _objectPass = _objectPass with
         {
             ScrollOwnedUpdate = _transitions.ScrollActive,
             RoomTransitionOwnedUpdate = IsTransitioning
         };
-        _transitions.BeginLinkUpdate();
-        // warpTransitionB's final initialization returns before Link movement.
-        if (!_objectPass.InitializingArrival)
-            _player.AdvanceApplicationUpdate(advanceElectricShock: false);
     }
 
+    // warpTransitionB's final initialization returns before Link movement.
+    bool IGameplayObjectPhases.HandleSpecialLinkUpdate() => _objectPass.InitializingArrival;
     void IGameplayObjectPhases.AfterLinkUpdate() => _roomEvents.UpdateSpecialObjects();
 
-    bool IGameplayObjectPhases.PrepareEntityUpdate(double delta)
-    {
-        // A different main-thread cutscene does not replace a live Link's
-        // state-$0a arrival. updateAllObjects still dispatches that object.
-        bool linkArrival = _transitions.LinkArrivalActive && !_roomEvents.DisablesLink && !_player.NativeCutsceneControlled;
-        if ((!_objectPass.NativeCutsceneOwnedUpdate || linkArrival) && !_objectArrivalPaletteAdvanced)
-            _transitions.UpdateWarpAndEffects(delta);
-        return !_transitions.TimeWarpActive;
-    }
+    // A native cutscene can still dispatch Link's live state-$0a arrival.
+    bool IGameplayObjectPhases.AdvanceWarpEffects => !_objectArrivalPaletteAdvanced &&
+        (!_objectPass.NativeCutsceneOwnedUpdate ||
+         _transitions.LinkArrivalActive && !_roomEvents.DisablesLink && !_player.NativeCutsceneControlled);
+    bool IGameplayObjectPhases.EntityUpdatesAllowed => !_transitions.TimeWarpActive;
 
     bool IGameplayObjectPhases.UpdateRoomInteractions(double delta, bool resuming)
     {
@@ -435,16 +429,13 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         GameplayObjectPass pass = _objectPass;
         _entities.SwitchHook?.UpdatePost(_player);
         _entities.Somaria?.UpdatePost(_player);
-        _entities.Biggoron?.UpdatePost(_player);
         if (!pass.ArrivalOwnsUpdate && !pass.ToggleOwnedUpdate && !pass.RoomTransitionOwnedUpdate && !pass.NativeCutsceneOwnedUpdate)
             _roomView.UpdateUnderwaterWave(_rooms.CurrentRoom, _entities.FrameCounter);
-        if (!pass.ArrivalOwnsUpdate && !IsTransitioning && !pass.NativeCutsceneOwnedUpdate && !_roomEvents.NativeCutsceneActive)
-            _transitions.SampleRoomExit(_player);
-        // bank0.updateAllObjects calls bank1.func_4000 after interactions,
-        // before rider copies and updateItemsPost. Destination AI already froze.
-        if (pass.ScrollOwnedUpdate) _transitions.UpdateScroll(delta);
     }
 
+    bool IGameplayObjectPhases.CanSampleRoomExit => !_objectPass.ArrivalOwnsUpdate &&
+        !_objectPass.NativeCutsceneOwnedUpdate && !_roomEvents.NativeCutsceneActive;
+    bool IGameplayObjectPhases.ScrollOwnedUpdate => _objectPass.ScrollOwnedUpdate;
     bool IGameplayObjectPhases.TileGraphicsUpdateAllowed => !_transitions.TimeWarpActive;
 
     void IGameplayObjectPhases.AfterObjectTail(double delta)

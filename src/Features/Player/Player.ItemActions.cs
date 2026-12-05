@@ -232,10 +232,12 @@ public partial class Player
 			IsUsingSwitchHook?TreasureId.SwitchHook:IsAttacking?TreasureId.Sword:
 			IsUsingSeedShooter?TreasureId.Shooter:_world.BombParentActive?TreasureId.Bombs:
 			IsUsingShovel?TreasureId.Shovel:_world.BraceletParentActive?TreasureId.Bracelet:IsUsingSomaria?TreasureId.CaneOfSomaria:0;
-		Span<ParentItemSlotState> slots=stackalloc ParentItemSlotState[4]; slots.Clear();
+		Span<ParentItemSlotState> slots=stackalloc ParentItemSlotState[4];
+		CollectFreeItemParents(slots);
 		if(current!=0) slots[0]=new((byte)(current is TreasureId.BiggoronSword or TreasureId.Punch?0xff:
 			_parentItemUsage.Item(current).Enabled),(byte)current);
 		if(_parentItemUsage.ChooseSlot(TreasureId.BiggoronSword,slots)!=2) return;
+		if (IsUsingRodOfSeasons) _world.ClearRodOfSeasonsParent();
 		CancelSwordAttack(); CancelPunchAction();
 		_usingShovel=false; _shovelFrame=0; _shovelFrameAccumulator=0; _shovelChildContactPending=false;
 		if(_world.SwordDisabled || _world.SwordJinxed)

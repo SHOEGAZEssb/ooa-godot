@@ -50,17 +50,12 @@ public sealed class AgesPlayerWorld : PlayerWorld, IPlayerWorld
         (SideScrollActiveTiles.ActiveType & SideScrollTileType.Water) != 0 ||
         _entities.RaftSpecialObjectPresent;
     public bool SomariaActive => _entities.Somaria?.Active==true;
-    public bool BiggoronActive => _entities.Biggoron?.Active==true;
-    public void BeginBiggoron(Player player)
+    protected override void InterruptGameItemsForBiggoron()
     {
-        Bombs.Interrupt(player,discard:false); Bracelet.ClearParent(player);
-        _seedShooter.InterruptShooter(); _entities.SwitchHook?.ClearParent(); CancelSomaria();
-        _entities.Biggoron!.Begin(player);
+        _seedShooter.InterruptShooter();
+        _entities.SwitchHook?.ClearParent();
+        CancelSomaria();
     }
-    public void UpdateBiggoronParent(bool prohibited) => _entities.Biggoron?.UpdateParent(prohibited);
-    public void CancelBiggoron() => _entities.Biggoron?.Cancel();
-    public (Texture2D Texture, Vector2 Offset)? BiggoronLinkBody(Player player, bool damagePalette) =>
-        _entities.Biggoron?.LinkBody(player, damagePalette);
     public int SomariaAnimationMode => _entities.Somaria?.Parent?.Mode??0;
     public int SomariaAnimationFrame => _entities.Somaria?.Parent?.Frame??0;
     public void BeginSomaria(Player player,bool underwater) => _entities.Somaria!.Begin(player,underwater);
@@ -136,24 +131,12 @@ public sealed class AgesPlayerWorld : PlayerWorld, IPlayerWorld
         _seedShooter.InterruptShooter();
         _entities.SwitchHook?.ClearParent();
         _entities.Somaria?.ClearParent();
-        _entities.Biggoron?.ClearParent();
     }
     protected override bool UpdateNativeTileContact(byte handler,Vector2 position,Vector2I facing,Vector2 input) =>
         _keyholes.UpdatePushAttempt(position,facing,input);
     public void BeginFallDownHoleWarp(Player player, int packedPosition) =>
         _transitions.ApplyDungeonHoleWarp(player, packedPosition);
-    public void DeactivateWarpAtPlayerPosition(Player player) =>
-        _transitions.DeactivateWarpAtPlayerPosition(player);
-    public bool CheckTileWarp(Player player)
-    {
-        if (RidingObject) return false;
-        if (!player.ApplicationUpdateOwned)
-            return _transitions.CheckTileWarp(player);
-        // cutscene01 calls func_60e9 after all objects and toggle selection.
-        // Record eligibility here, then inspect the final position there.
-        _transitions.RequestTileWarpCheck();
-        return false;
-    }
+    public override bool CheckTileWarp(Player player) => !RidingObject && base.CheckTileWarp(player);
     public void CheckRoomExit(Player player)
     {
         // The application samples screenTransitionState2 once, after objects.

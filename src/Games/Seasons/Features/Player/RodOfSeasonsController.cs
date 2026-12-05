@@ -12,7 +12,8 @@ internal sealed class RodOfSeasonsController(SeasonsOpeningSession session)
     internal void Begin(Player player)
     {
         Cancel();
-        Memory.SetWramByte(0xd200, Memory.ReadField("wActiveTileType") == (int)TerrainType.Stump ? (byte)_parents.Item(ItemId.RodOfSeasons).Enabled : (byte)0xff);
+        Memory.SetWramByte(0xd200, Memory.ReadField("wActiveTileType") == (int)TerrainType.Stump
+            ? (byte)0xff : (byte)_parents.Item(ItemId.RodOfSeasons).Enabled);
         Memory.SetWramByte(0xd204, 1);
         Memory.SetWramByte(0xd218, 0);
         Memory.SetWramByte(0xd219, 0xd6);

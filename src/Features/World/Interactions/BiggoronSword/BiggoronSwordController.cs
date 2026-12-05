@@ -23,7 +23,7 @@ internal sealed class BiggoronSwordController(Node world,RoomEntityManager entit
     internal void UpdateItem() => Weapon?.Initialize(sound);
     internal void UpdatePost(Player player)
     {
-        Weapon?.UpdatePost(Parent,player,unchecked((sbyte)entities.RuntimeState.ReadField("wLinkRaisedFloorOffset")),
+        Weapon?.UpdatePost(Parent,player,player.World.RaisedFloorOffset,
             sector=>combat.ApplyBiggoronTileHit(player,sector));
         if(Weapon is {Finished:false} weapon)
             entities.ApplySwordHit(weapon.Bounds,player.Position,weapon.Damage,EnemyKnockbackStrength.High,

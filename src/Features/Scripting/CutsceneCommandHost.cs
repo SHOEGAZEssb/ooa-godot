@@ -24,7 +24,7 @@ internal abstract class CutsceneCommandHost : ICutsceneCommandHost
     public virtual bool GateOpen(string gate) =>
         throw UnsupportedCommand($"read gate '{gate}'");
     public virtual bool MemoryEquals(string binding, int value) =>
-        throw UnsupportedCommand($"compare '{binding}' with ${value:x2}");
+        ReadMemory(binding) == value;
     public virtual int ReadMemory(string binding) =>
         throw UnsupportedCommand($"read '{binding}'");
     public virtual bool RoomFlagSet(int flag) =>

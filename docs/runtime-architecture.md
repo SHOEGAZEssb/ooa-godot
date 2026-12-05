@@ -48,14 +48,17 @@ native room-pack, navigation and sequence rules around the ordinary lifecycle.
 The active foreground session selects the current camera; the transition owner
 publishes camera coordinates and their canvas transform in the same update.
 
-The object tail advances the source screen-transition handler after interactions
-and before rider/held-object copies and native item post updates. The final scroll
+The shared object dispatcher samples eligible room exits after interactions
+and advances a scroll that already owned the update on entry. Both steps run
+before rider/held-object copies and native item post updates. The final scroll
 tick still freezes destination AI earlier in that pass. A yielded interaction
 retains the pending item post pass until the same object dispatch resumes.
 
 The common player world owns Bomb and Bracelet input and their lift/carry/throw
 parents, and Satchel input with its live Pegasus counter, for both games.
-Link movement, dust and item input read that same counter owner. The common entity factory constructs Bomb and physical
+Link movement, dust and item input read that same counter owner. The player
+world also binds the Biggoron Sword parent and its reserved weapon to the
+selected game's animation, graphics and arc tables. The common entity factory constructs Bomb and physical
 seed children, including attached burning effects, from the selected pack;
 lifted tiles and Shovel children advance in the shared reserved-item pass.
 Shovel's terrain transaction and independently colliding child also belong to

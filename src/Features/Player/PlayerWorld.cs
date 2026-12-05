@@ -99,12 +99,28 @@ public abstract class PlayerWorld
     }
     public bool UpdateBoomerangParent(Player player) => _entities.BoomerangParent.UpdateControl(player);
     public void ClearBoomerangParent() => _entities.BoomerangParent.Clear();
+    private readonly BiggoronSwordController _biggoron;
+    public bool BiggoronActive => _biggoron.Active;
+    public void BeginBiggoron(Player player)
+    {
+        Bombs.Interrupt(player, discard: false);
+        Bracelet.ClearParent(player);
+        InterruptGameItemsForBiggoron();
+        _biggoron.Begin(player);
+    }
+    protected virtual void InterruptGameItemsForBiggoron() { }
+    public void UpdateBiggoronParent(bool prohibited) => _biggoron.UpdateParent(prohibited);
+    public void CancelBiggoron() => _biggoron.Cancel();
+    public (Texture2D Texture, Vector2 Offset)? BiggoronLinkBody(Player player, bool damagePalette) =>
+        _biggoron.LinkBody(player, damagePalette);
+
     public virtual void ClearItemParents(Player player)
     {
         Bombs.Interrupt(player, discard: false);
         Bracelet.ClearParent(player);
         ClearBombchuParent();
         ClearBoomerangParent();
+        _biggoron.ClearParent();
     }
 
     protected PlayerWorld(RoomSession rooms, RoomTransitionController transitions, RoomEntityManager entities,
@@ -132,6 +148,7 @@ public abstract class PlayerWorld
         if (entities.Bracelet is not null)
             throw new InvalidOperationException("Player world requires sole ownership of the Bracelet controller.");
         entities.Bracelet = Bracelet;
+        entities.Biggoron = _biggoron = new(scene.WorldRoot, entities, combat, sound.PlaySound);
         Shovel = new(rooms, breakables, scene.RoomView,
             entities, rooms.SaveData, sound.PlaySound, entities.AnimationTick);
         Satchel = new(entities.Inventory ?? throw new InvalidOperationException("Satchel input requires live inventory."),
@@ -149,6 +166,14 @@ public abstract class PlayerWorld
     public bool IsTransitioning => _roomTransitions.IsTransitioning;
     public bool ScreenScrolling => _roomTransitions.ScrollActive;
     public bool RoomExitPending => _roomTransitions.RoomExitPending;
+    public void DeactivateWarpAtPlayerPosition(Player player) => _roomTransitions.DeactivateWarpAtPlayerPosition(player);
+    public virtual bool CheckTileWarp(Player player)
+    {
+        if (!player.ApplicationUpdateOwned) return _roomTransitions.CheckTileWarp(player);
+        // cutscene01 checks Link's final position after objects and toggle selection.
+        _roomTransitions.RequestTileWarpCheck();
+        return false;
+    }
     public bool RidingObject => _entities.PlayerRidingObject;
     public Vector2? MountedCompanionPosition => _entities.MountedCompanionPosition;
     public Vector2? MountedRaftPosition => _entities.MountedRaftPosition;

@@ -3,8 +3,9 @@ namespace Oracles;
 
 public sealed partial class RoomEntityManager
 {
-    internal void UpdateNativeItemsPost()
+    internal void UpdateNativeItemsPost(Player player)
     {
+        Biggoron?.UpdatePost(player);
         RodOfSeasons?.UpdatePost();
         // bank0.updateAllObjects: after bank1.func_4000, rider/held-object
         // copies and any yielded interactions, independently of main-item gates.

@@ -242,32 +242,25 @@ internal partial class SeasonsOpeningSession : GameplaySceneGraph, IGameplayObje
         return true;
     }
 
-    void IGameplayObjectPhases.UpdateLink()
+    bool IGameplayObjectPhases.HandleSpecialLinkUpdate()
     {
-        Transitions.BeginLinkUpdate();
-        if (Transitions.ScrollActive) return;
-        if (_nativeLink.Active) _nativeLink.AdvanceFrame();
-        else Link.AdvanceApplicationUpdate(advanceElectricShock: Phase is not (
-            SeasonsOpeningPhase.Forest or SeasonsOpeningPhase.Troupe or
-            SeasonsOpeningPhase.Aftermath or SeasonsOpeningPhase.Complete));
-    }
-
-    bool IGameplayObjectPhases.PrepareEntityUpdate(double delta)
-    {
-        if (!_arrivalPaletteAdvanced) Transitions.UpdateWarpAndEffects(delta);
+        if (Transitions.ScrollActive) return true;
+        if (!_nativeLink.Active) return false;
+        _nativeLink.AdvanceFrame();
         return true;
     }
+    bool IGameplayObjectPhases.AdvanceShockDuringLinkUpdate => Phase is not (
+        SeasonsOpeningPhase.Forest or SeasonsOpeningPhase.Troupe or
+        SeasonsOpeningPhase.Aftermath or SeasonsOpeningPhase.Complete);
+    bool IGameplayObjectPhases.AdvanceWarpEffects => !_arrivalPaletteAdvanced;
     bool IGameplayObjectPhases.UpdateRoomInteractions(double delta, bool resuming)
     {
         Interactions.Update(delta, Link);
         _essenceEvent?.UpdateFrame();
         return true;
     }
-    void IGameplayObjectPhases.BeforeObjectTail(double delta)
-    {
-        if (!_foregroundTransition && !Transitions.IsTransitioning) CheckRoomExit();
-        if (_foregroundScroll) Transitions.UpdateScroll(delta);
-    }
+    bool IGameplayObjectPhases.CanSampleRoomExit => !_foregroundTransition && RoomExitsEnabled;
+    bool IGameplayObjectPhases.ScrollOwnedUpdate => _foregroundScroll;
     void IGameplayObjectPhases.AfterObjectTail(double delta)
     {
         if (!_foregroundTransition) UpdateRoomAnimation();
@@ -443,9 +436,10 @@ internal partial class SeasonsOpeningSession : GameplaySceneGraph, IGameplayObje
     internal void SetCrystalFlash(bool white) => _actorLayer.Visible = !white;
     private bool HasNeighbor(Vector2 sample) => Phase is SeasonsOpeningPhase.Troupe or SeasonsOpeningPhase.Complete &&
         Transitions.HasNeighborFor(sample);
+    private bool RoomExitsEnabled => Phase is SeasonsOpeningPhase.Troupe or SeasonsOpeningPhase.Complete;
     internal void CheckRoomExit()
     {
-        if (Phase is SeasonsOpeningPhase.Troupe or SeasonsOpeningPhase.Complete)
+        if (RoomExitsEnabled)
             Transitions.SampleRoomExit(Link);
     }
 

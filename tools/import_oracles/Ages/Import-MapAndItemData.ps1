@@ -186,8 +186,6 @@ $itemCommonCode2Source = Read-ImportText (
     Join-Path $Disassembly 'object_code\common\items\commonCode2.s')
 $itemCommonCode1Source = Read-ImportText (
     Join-Path $Disassembly 'object_code\common\items\commonCode1.s')
-$specialObjectOamDataSource = Read-ImportText (
-    Join-Path $Disassembly 'data\ages\specialObjectOamData.s')
 $braceletParentSource = Read-ImportText (
     Join-Path $Disassembly 'object_code\common\itemParents\bombsBraceletParent.s')
 $parentItemCommonSource = Read-ImportText (
@@ -630,74 +628,6 @@ Export-SomariaParentAnimations
 # ITEM_BIGGORON_SWORD ($0c) has a distinct eight-sector arc. Both normal
 # ($23) and mounted ($27) parents end on bit7 before the next animation step.
 # Retain animation aliases and literal tables through the shared source model.
-$biggoronParentFrames = [Collections.Generic.List[object]]::new()
-function Export-BiggoronSwordData {
-    $animationsPath = Join-Path $Disassembly 'data/itemAnimations.s'
-    $tables = Read-AssemblyDwTables $animationsPath 'item[0-9a-f]{2}Animations' 'itemAnimation[0-9a-f]+'
-    $pointers = Read-AssemblyDwTables $animationsPath 'item[0-9a-f]{2}OamDataPointers' 'itemOamData[0-9a-f]+'
-    $definitions = Read-AssemblyAnimationDefinitions $animationsPath 'itemAnimation[0-9a-f]+(?:Loop)?' $true
-    $gfx = @(Read-AssemblyLiteralValues (Join-Path $Disassembly 'data/ages/itemData.s') 'itemData')
-    $attributes = @(Read-AssemblyLiteralValues (Join-Path $Disassembly 'data/ages/itemAttributes.s') 'itemAttributes')
-    if ($tables['item0cAnimations'].Count -ne 8 -or $pointers['item0cOamDataPointers'].Count -ne 8 -or
-        $gfx.Count -lt 39 -or $attributes.Count -lt 52 -or
-        $uncmpGfxHeadersSource -notmatch '(?ms)^uncmpGfxHeader1b:\s*m_GfxHeader spr_swords, \$8521, \$0e, \$a0') {
-        throw 'ITEM$0c animation aliases, attributes or weapon graphics extent changed.'
-    }
-    $rows = [Collections.Generic.List[string]]::new()
-    $rows.Add("# animation`tsprite`ttile-base`toam-flags`tsource-offset`tcollision`tradius-y`tradius-x`tdamage`thealth`tsound`tframes`tsource")
-    for ($animation = 0; $animation -lt 8; $animation++) {
-        $label = $tables['item0cAnimations'][$animation]
-        $frames = @($definitions[$label].Frames)
-        if ($frames.Count -ne 1 -or $frames[0].Duration -ne 0x7f) {
-            throw "ITEM`$0c $label must retain its inert one-frame pose."
-        }
-        $frame = $frames[0]
-        $oamIndex = [int]($frame.PointerOffset / 2)
-        if (($frame.PointerOffset -band 1) -ne 0 -or $oamIndex -ge 8) {
-            throw "ITEM`$0c $label references invalid OAM offset $($frame.PointerOffset)."
-        }
-        $encoded = "$($frame.Duration),$($frame.Parameter)@$(Read-ItemOamComposition $pointers['item0cOamDataPointers'][$oamIndex])"
-        $radius = $attributes[0x0c * 4 + 1]
-        $rows.Add("$animation`tspr_swords`t$($gfx[0x0c*3+1].ToString('x2'))`t$($gfx[0x0c*3+2].ToString('x2'))`t160`t$($attributes[0x0c*4].ToString('x2'))`t$($radius -shr 4)`t$($radius -band 15)`t$($attributes[0x0c*4+2].ToString('x2'))`t$($attributes[0x0c*4+3].ToString('x2'))`t$($soundIds['SND_BIGSWORD'].ToString('x2'))`t$encoded`tdata/itemAnimations.s:$label;data/ages/itemAttributes.s:ITEM_BIGGORON_SWORD;data/ages/uncmpGfxHeaders.s:uncmpGfxHeader1b")
-    }
-    Write-GeneratedTable((Join-Path $destination 'metadata/biggoron_sword_animations.tsv'), $rows)
-    $arc = @(Read-AssemblyLiteralValues (Join-Path $Disassembly 'object_code/common/items/postUpdate.s') 'biggoronSwordArcData')
-    if ($arc.Count -ne 32) { throw 'biggoronSwordArcData requires eight ordered four-byte sectors.' }
-    $rows = [Collections.Generic.List[string]]::new()
-    $rows.Add("# index`tradius-y`tradius-x`toffset-y`toffset-x`tsource")
-    for ($index = 0; $index -lt 8; $index++) {
-        $offset = $index * 4
-        $rows.Add("$index`t$($arc[$offset])`t$($arc[$offset+1])`t$(Convert-SignedLinkItemByte $arc[$offset+2])`t$(Convert-SignedLinkItemByte $arc[$offset+3])`tobject_code/common/items/postUpdate.s:biggoronSwordArcData+$offset")
-    }
-    Write-GeneratedTable((Join-Path $destination 'metadata/biggoron_sword_arcs.tsv'), $rows)
-    $path = Join-Path $Disassembly 'data/ages/specialObjectAnimationData.s'
-    $parents = Read-AssemblyDwTables $path 'specialObject(?:00|09)AnimationDataPointers' 'animationData\w+'
-    $nodes = @(Read-AssemblyNodes $path)
-    $rows = [Collections.Generic.List[string]]::new()
-    $rows.Add("# mode`tframe`tduration`tgraphic`tparameter`tsource")
-    foreach ($mode in @(0x23, 0x27)) {
-        $label = $parents['specialObject00AnimationDataPointers'][$mode]
-        $start = @($nodes | Where-Object { $_.Kind -eq 'Label' -and $_.Name -eq $label })
-        if ($start.Count -ne 1) { throw "ITEM`$0c parent mode $mode cannot resolve $label." }
-        $index = 0; $ended = $false
-        foreach ($node in $nodes) {
-            if ($node.Offset -le $start[0].Offset -or $node.Kind -in @('Label', 'Blank', 'Comment')) { continue }
-            if ($node.Kind -ne 'Data' -or $node.Name -ne '.db' -or $node.Operands.Count -ne 3) {
-                throw "ITEM`$0c ${label}: unsupported $($node.Kind)/$($node.Name) before bit7 terminal."
-            }
-            $bytes = @($node.Operands | ForEach-Object {
-                if ($_ -notmatch '^\$[0-9a-f]{2}$') { throw "ITEM`$0c ${label}: non-byte animation operand $_." }
-                [Convert]::ToInt32($_.Substring(1), 16)
-            })
-            $rows.Add("$($mode.ToString('x2'))`t$index`t$($bytes[0])`t$($bytes[1].ToString('x2'))`t$($bytes[2].ToString('x2'))`tdata/ages/specialObjectAnimationData.s:$label+$index")
-            $biggoronParentFrames.Add([pscustomobject]@{ Mode=$mode; Frame=$index; Graphic=$bytes[1] })
-            $index++
-            if (($bytes[2] -band 0x80) -ne 0) { $ended=$true; break }
-        }
-        if (-not $ended -or $index -ne 6) { throw "ITEM`$0c $label lacks its six-frame terminal stream." }
-    }
-    Write-GeneratedTable((Join-Path $destination 'metadata/biggoron_sword_parent_animations.tsv'), $rows)
-}
 
 
 $somariaPush = [regex]::Match($somariaSource,
@@ -845,12 +775,6 @@ Write-GeneratedTable(
     (Join-Path $destination 'metadata\seed_shooter.tsv'),
     $seedShooterRows)
 
-# Ages' Biggoron producer still needs Link OAM composition; ordinary Link/item
-# tables are owned by Shared/Import-LinkItemData.ps1.
-function Convert-SignedLinkItemByte([int]$value) {
-    if ($value -ge 0x80) { return $value - 0x100 }
-    return $value
-}
 
 function Read-HexBytes([string]$text) {
     return @([regex]::Matches($text, '\$(?<value>[0-9a-f]{2})') |
@@ -859,67 +783,6 @@ function Read-HexBytes([string]$text) {
         })
 }
 
-$specialObjectOamPointers = [regex]::Match(
-    $specialObjectAnimationsSource,
-    '(?ms)^specialObject00OamDataPointers:.*?\r?\n(?<body>.*?)(?=^specialObject02GfxPointers:)')
-$specialObjectOamLabels = if ($specialObjectOamPointers.Success) {
-    @([regex]::Matches(
-        $specialObjectOamPointers.Groups['body'].Value,
-        '(?m)^\s*\.dw\s+(?<label>oamData[0-9a-f]+)') |
-        ForEach-Object { $_.Groups['label'].Value })
-} else { @() }
-if ($specialObjectOamLabels.Count -ne 48) {
-    throw "Expected 48 Link OAM pointers, parsed $($specialObjectOamLabels.Count)."
-}
-
-function Read-SpecialObjectOamComposition([int]$index) {
-    if ($index -lt 0 -or $index -ge $specialObjectOamLabels.Count) {
-        throw "Link graphics referenced invalid OAM index `$$($index.ToString('x2'))."
-    }
-    $label = $specialObjectOamLabels[$index]
-    $block = [regex]::Match(
-        $specialObjectOamDataSource,
-        "(?ms)^${label}:\s*(?<body>.*?)(?=^oamData[0-9a-f]+:|\z)")
-    if (-not $block.Success) { throw "Could not resolve Link OAM label $label." }
-    $bytes = @(Read-HexBytes $block.Groups['body'].Value)
-    if ($bytes.Count -lt 1 -or $bytes.Count -ne 1 + $bytes[0] * 4) {
-        throw "Malformed Link OAM composition $label."
-    }
-    $parts = [Collections.Generic.List[string]]::new()
-    for ($part = 0; $part -lt $bytes[0]; $part++) {
-        $offset = 1 + $part * 4
-        $parts.Add(
-            "$($bytes[$offset]),$($bytes[$offset + 1]),$($bytes[$offset + 2]),$($bytes[$offset + 3])")
-    }
-    return $parts -join ';'
-}
-
-function Add-LinkGraphicRow(
-    [Collections.Generic.List[string]]$rows,
-    [string]$kind,
-    [int]$variant,
-    [int]$phase,
-    [int]$direction,
-    [int]$graphicsIndex) {
-    if ($graphicsIndex -lt 0 -or $graphicsIndex -ge $linkGfxEntries.Count) {
-        throw "$kind referenced invalid Link graphics index `$$($graphicsIndex.ToString('x2'))."
-    }
-    $entry = $linkGfxEntries[$graphicsIndex]
-    $oamIndex = [Convert]::ToInt32($entry.Groups['oam'].Value, 16)
-    $byteOffset = [Convert]::ToInt32($entry.Groups['offset'].Value, 16)
-    $rows.Add(
-        "$kind`t$variant`t$phase`t$direction`t$($graphicsIndex.ToString('x2'))`t$($oamIndex.ToString('x2'))`t$($byteOffset.ToString('x4'))`t$(Read-SpecialObjectOamComposition $oamIndex)`tdata/ages/specialObjectAnimationData.s:specialObject00GfxPointers")
-}
-
-Export-BiggoronSwordData
-$biggoronLinkRows = [Collections.Generic.List[string]]::new()
-$biggoronLinkRows.Add("# kind`tvariant`tphase`tdirection`tgraphics-index`toam-index`tbyte-offset`toam`tsource")
-foreach ($frame in $biggoronParentFrames) {
-    for ($direction = 0; $direction -lt 4; $direction++) {
-        Add-LinkGraphicRow $biggoronLinkRows 'biggoron' $frame.Mode $frame.Frame $direction ($frame.Graphic + $direction)
-    }
-}
-Write-GeneratedTable((Join-Path $destination 'metadata/biggoron_sword_link_graphics.tsv'), $biggoronLinkRows)
 
 # The same native macro stream supplies both games' treasure catalogs.
 $catalog = Read-TreasureObjectCatalog 'ages' $romBytes $agesSymbols $allTexts

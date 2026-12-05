@@ -6,11 +6,16 @@ internal interface IGameplayObjectPhases
 {
     bool PrepareObjectUpdate(double delta) => true;
     int? SampleSimulatedInput() => null;
-    void UpdateLink();
+    void BeforeLinkUpdate() { }
+    bool HandleSpecialLinkUpdate();
+    bool AdvanceShockDuringLinkUpdate => false;
     void AfterLinkUpdate() { }
-    bool PrepareEntityUpdate(double delta) => true;
+    bool AdvanceWarpEffects { get; }
+    bool EntityUpdatesAllowed => true;
     bool UpdateRoomInteractions(double delta, bool resuming) => true;
     void BeforeObjectTail(double delta) { }
+    bool CanSampleRoomExit { get; }
+    bool ScrollOwnedUpdate { get; }
     bool TileGraphicsUpdateAllowed => true;
     void AfterObjectTail(double delta);
 }

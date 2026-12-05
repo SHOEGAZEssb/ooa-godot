@@ -174,7 +174,7 @@ internal sealed class GameplaySession : IDisposable
         const double delta = ApplicationFixedUpdateScheduler.UpdateDelta;
         if (_phases.ObjectUpdateSuspended)
         {
-            _objects.Resume(delta);
+            _objects.Resume(delta, Transitions);
             return;
         }
         _objects.Cancel();
@@ -195,7 +195,7 @@ internal sealed class GameplaySession : IDisposable
             if (objects == GameplayObjectUpdateMode.Handled) return;
             if (objects == GameplayObjectUpdateMode.ForegroundOnly) { CompleteObjects(delta); return; }
         }
-        _objects.Advance(delta);
+        _objects.Advance(delta, Transitions);
     }
 
     private void CompleteObjects(double delta)

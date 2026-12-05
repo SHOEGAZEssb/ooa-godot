@@ -33,13 +33,6 @@ internal sealed class SeasonsOpeningWorld(SeasonsOpeningSession session)
     public bool NativePaletteChanging => session.Fading;
     public bool TryInteract(Player player) => session.TryTalk();
     public bool TrySecondaryInteract(Player player) => session.Interactions.TrySecondaryInteract(player);
-    public void DeactivateWarpAtPlayerPosition(Player player) => session.Transitions.DeactivateWarpAtPlayerPosition(player);
-    public bool CheckTileWarp(Player player)
-    {
-        if (!player.ApplicationUpdateOwned) return session.Transitions.CheckTileWarp(player);
-        session.Transitions.RequestTileWarpCheck();
-        return false;
-    }
     public void CheckRoomExit(Player player)
     {
         if (!player.ApplicationUpdateOwned) session.CheckRoomExit();

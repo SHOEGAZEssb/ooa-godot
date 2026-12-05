@@ -244,11 +244,69 @@ foreach ($pack in @(
 
         $graphics = [Collections.Generic.List[string]]::new()
         $graphics.Add('# kind`tvariant`tphase`tdirection`tgraphics-index`toam-index`tbyte-offset`toam`tsource')
-        function Add-NativeLinkGraphic([string]$kind, [int]$variant, [int]$phase, [int]$direction, [int]$index) {
+        function Add-NativeLinkGraphic([string]$kind, [int]$variant, [int]$phase, [int]$direction, [int]$index, $outputRows = $graphics) {
             if ($index -lt 0 -or $index -ge $entries.Count) { throw "${source}: unsupported $kind graphic `$$($index.ToString('x2'))." }
             $entry = $entries[$index]
-            $graphics.Add("$kind`t$variant`t$phase`t$direction`t$($index.ToString('x2'))`t$($entry.Oam.ToString('x2'))`t$($entry.Offset.ToString('x4'))`t$(Read-LinkOam $entry.Oam)`t${source}:specialObject00GfxPointers")
+            $outputRows.Add("$kind`t$variant`t$phase`t$direction`t$($index.ToString('x2'))`t$($entry.Oam.ToString('x2'))`t$($entry.Offset.ToString('x4'))`t$(Read-LinkOam $entry.Oam)`t${source}:specialObject00GfxPointers")
         }
+        $parentRows = [Collections.Generic.List[string]]::new()
+        $parentRows.Add("# mode`tframe`tduration`tgraphic`tparameter`tsource")
+        $bodyRows = [Collections.Generic.List[string]]::new()
+        $bodyRows.Add("# kind`tvariant`tphase`tdirection`tgraphics-index`toam-index`tbyte-offset`toam`tsource")
+        foreach ($mode in @(0x23,0x27)) {
+            $frames = Read-LinkAnimation $mode
+            if ($frames.Count -ne 6) { throw "${source}: ITEM`$0c mode $mode requires six frames." }
+            for ($i = 0; $i -lt $frames.Count; $i++) {
+                $frame = $frames[$i]
+                if ((($frame.Parameter -band 0x80) -ne 0) -ne ($i -eq 5)) { throw "${source}: invalid Biggoron terminal frame in mode $mode." }
+                $parentRows.Add("$($mode.ToString('x2'))`t$i`t$($frame.Duration)`t$($frame.Graphic.ToString('x2'))`t$($frame.Parameter.ToString('x2'))`t${source}:$($animationPointers[$mode].Operands[0])+$i")
+                for ($direction = 0; $direction -lt 4; $direction++) {
+                    Add-NativeLinkGraphic 'biggoron' $mode $i $direction ($frame.Graphic + $direction) $bodyRows
+                }
+            }
+        }
+        Write-GeneratedTable((Join-Path $pack.Root 'metadata/biggoron_sword_parent_animations.tsv'), $parentRows)
+        Write-GeneratedTable((Join-Path $pack.Root 'metadata/biggoron_sword_link_graphics.tsv'), $bodyRows)
+
+        $itemPath = Join-Path $Disassembly 'data/itemAnimations.s'
+        # item0cAnimations aliases the table whose directives follow item27Animations.
+        $poses = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$itemPath`0item27Animations`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
+        $oams = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$itemPath`0item0cOamDataPointers`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
+        $posePointers = Read-MenuRomBytes $pack 'item0cAnimations' 16
+        $oamPointers = Read-MenuRomBytes $pack 'item0cOamDataPointers' 16
+        $upload = Read-MenuRomBytes $pack 'uncmpGfxHeader1b' 6
+        $swords = $pack.Symbols['spr_swords']
+        $offset = (([int]$upload[1] -shl 8) + $upload[2]) - (($swords -band 0x3fff) + 0x4000)
+        if ($poses.Count -ne 8 -or $oams.Count -ne 8 -or $upload[0] -ne ($swords -shr 14) -or
+            $upload[3] -ne 0x85 -or $upload[4] -ne 0x21 -or $upload[5] -ne 0x0d -or $offset -ne 0xa0) {
+            throw "$($pack.Name) uncmpGfxHeader1b: invalid Biggoron weapon graphics or animation tables."
+        }
+        $item = Read-MenuRomBytes $pack 'itemData' (13 * 3)
+        $attributes = Read-MenuRomBytes $pack 'itemAttributes' (13 * 4)
+        $poseRows = [Collections.Generic.List[string]]::new()
+        $poseRows.Add("# animation`tsprite`ttile-base`toam-flags`tsource-offset`tcollision`tradius-y`tradius-x`tdamage`thealth`tsound`tframes`tsource")
+        for ($i = 0; $i -lt 8; $i++) {
+            $label = $poses[$i].Operands[0]
+            $pose = Read-MenuRomBytes $pack $label 3
+            $oamIndex = $pose[1] -shr 1
+            if ($pose[0] -ne 0x7f -or ($pose[1] -band 1) -or $oamIndex -ge 8 -or
+                [BitConverter]::ToUInt16($posePointers,2*$i) -ne (0x4000 + ($pack.Symbols[$label] -band 0x3fff))) { throw "$($pack.Name) ${label}: invalid weapon pose." }
+            $oamLabel = $oams[$oamIndex].Operands[0]
+            $count = (Read-MenuRomBytes $pack $oamLabel 1)[0]
+            if ($count -lt 1 -or $count -gt 16 -or [BitConverter]::ToUInt16($oamPointers,2*$oamIndex) -ne (0x4000 + ($pack.Symbols[$oamLabel] -band 0x3fff))) { throw "$($pack.Name) ${oamLabel}: invalid weapon OAM." }
+            $bytes = Read-MenuRomBytes $pack $oamLabel (1 + 4*$count)
+            $parts = for ($j=1; $j -lt $bytes.Length; $j+=4) { $bytes[$j..($j+3)] -join ',' }
+            $poseRows.Add("$i`tspr_swords`t$($item[37].ToString('x2'))`t$($item[38].ToString('x2'))`t$offset`t$($attributes[48].ToString('x2'))`t$($attributes[49] -shr 4)`t$($attributes[49] -band 15)`t$($attributes[50].ToString('x2'))`t$($attributes[51].ToString('x2'))`t$($soundIds['SND_BIGSWORD'].ToString('x2'))`t127,$($pose[2])@$($parts -join ';')`tdata/itemAnimations.s:${label};data/$($pack.Name)/itemAttributes.s:ITEM_BIGGORON_SWORD;data/$($pack.Name)/uncmpGfxHeaders.s:uncmpGfxHeader1b")
+        }
+        Write-GeneratedTable((Join-Path $pack.Root 'metadata/biggoron_sword_animations.tsv'), $poseRows)
+        $arc = Read-MenuRomBytes $pack 'biggoronSwordArcData' 32
+        $arcRows = [Collections.Generic.List[string]]::new()
+        $arcRows.Add("# index`tradius-y`tradius-x`toffset-y`toffset-x`tsource")
+        for ($i=0; $i -lt 8; $i++) {
+            $j = 4*$i
+            $arcRows.Add("$i`t$($arc[$j])`t$($arc[$j+1])`t$(Convert-LinkSignedByte $arc[$j+2])`t$(Convert-LinkSignedByte $arc[$j+3])`tobject_code/common/items/postUpdate.s:biggoronSwordArcData+$j")
+        }
+        Write-GeneratedTable((Join-Path $pack.Root 'metadata/biggoron_sword_arcs.tsv'), $arcRows)
         for ($phase = 0; $phase -lt 3; $phase++) {
             for ($direction = 0; $direction -lt 4; $direction++) { Add-NativeLinkGraphic 'attack' 0 $phase $direction ($swing[$phase].Graphic + $direction) }
         }
