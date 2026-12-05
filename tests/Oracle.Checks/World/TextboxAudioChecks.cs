@@ -102,10 +102,37 @@ internal static class TextboxAudioChecks
                     "the native shortcut stops at the next page, not at an automatic line boundary");
             }
 
-            NativeTextbox OpenShortcutTextbox(string path, Action<byte>? sound = null)
+            // The first native prompt follows an automatic line change in these conversations.
+            var npcLine = ages ? (byte)0x14 : (byte)0x02;
+            var npcPath = Path.Combine(directory, ages ? "ages-npc-0039-3214-2c48.ordg" : "seasons-npc-0098-0c02-4974.ordg");
+            var npcCues = new List<byte>();
+            var acceleratedNpc = OpenShortcutTextbox(npcPath, npcCues.Add, npcLine);
+            var unacceleratedNpc = OpenShortcutTextbox(npcPath, line: npcLine);
+            for (var update = 0; update < 10; update++)
+                acceleratedNpc.Tick(false);
+            npcCues.Clear();
+            acceleratedNpc.Tick(true);
+            for (var elapsed = 1; elapsed < 9; elapsed++)
+            {
+                Check(!acceleratedNpc.AwaitsInput, "an NPC shortcut must still show the original automatic line change");
+                acceleratedNpc.Tick(false);
+            }
+            var expectedGate = ages ? 105 : 109;
+            for (var update = 0; update < expectedGate; update++)
+                unacceleratedNpc.Tick(false);
+            Check(acceleratedNpc.AwaitsInput && acceleratedNpc.PublicationIndex == expectedGate && unacceleratedNpc.AwaitsInput &&
+                acceleratedNpc.ImageIndex == unacceleratedNpc.ImageIndex && npcCues.SequenceEqual(new byte[] { 0x66 }),
+                "the NPC shortcut reaches the original first prompt with its native pixels and sound");
+            for (var held = 0; held < 8; held++)
+                acceleratedNpc.Tick(false);
+            Check(acceleratedNpc.PublicationIndex == expectedGate, "the NPC prompt waits for another fresh press");
+            acceleratedNpc.Tick(true);
+            Check(acceleratedNpc.PublicationIndex == expectedGate + 1, "the fresh press advances to the next page");
+
+            NativeTextbox OpenShortcutTextbox(string path, Action<byte>? sound = null, byte line = 0)
             {
                 using var source = File.OpenRead(path);
-                var textbox = NativeTextbox.Read(source, 0, playSound: sound);
+                var textbox = NativeTextbox.Read(source, line, playSound: sound);
                 textbox.Open();
                 return textbox;
             }
