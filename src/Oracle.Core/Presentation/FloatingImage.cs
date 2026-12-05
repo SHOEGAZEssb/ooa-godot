@@ -39,13 +39,19 @@ public sealed class FloatingImageArtwork(byte life, byte left, byte right, byte 
 /// <summary>A transient non-colliding image that drifts with the original fixed-point velocity.</summary>
 public sealed class FloatingImage(FloatingImageArtwork image, ActorMotion motion, WalkingPosition start, bool veerRight)
 {
+    private bool _initialized;
     private int _remaining = image.Lifetime;
     public WalkingPosition Position { get; private set; } = start;
-    public bool Visible => _remaining > 0;
+    public bool Visible => _initialized && _remaining > 0;
 
-    /// <summary>Advance the image once, using the global oscillation phase.</summary>
+    /// <summary>Initialize on the first update, then drift with the global oscillation phase.</summary>
     public void Tick(int frame)
     {
+        if (!_initialized)
+        {
+            _initialized = true;
+            return;
+        }
         if (_remaining > 0 && --_remaining > 0)
             Position = image.Step(motion, Position, veerRight, frame);
     }

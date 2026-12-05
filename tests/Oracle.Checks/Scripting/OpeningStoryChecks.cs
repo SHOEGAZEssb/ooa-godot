@@ -200,7 +200,11 @@ internal static class OpeningStoryChecks
                 foreach (var phase in new[] { 0, 7, 23, 63 })
                 foreach (var veer in new[] { false, true })
                 {
-                    var image = new FloatingImage(art, motion, new(0x5000, 0x4000), veer);
+                    var start = new WalkingPosition(0x5000, 0x4000);
+                    var image = new FloatingImage(art, motion, start, veer);
+                    Check(!image.Visible, $"{game} native image has no sprite until initialized");
+                    image.Tick(phase);
+                    Check(image.Visible && image.Position == start, $"{game} initialization holds the spawn position");
                     using var bytes = new MemoryStream();
                     using var trace = new BinaryWriter(bytes);
                     for (var age = 1; age <= 70; age++)
@@ -283,10 +287,10 @@ internal static class OpeningStoryChecks
             using var singerArtBytes = Open($"ages-npc-{singer.ArtworkKey}.orna");
             var singerArt = NpcIdleArtwork.Read(singerArtBytes, singer);
             Check(Enumerable.Range(0, 180).Where(tick => singerArt.FloatingImageCueAt(tick) is not null)
-                    .SequenceEqual(new[] { 43, 88, 133, 178 }) &&
-                  singerArt.FloatingImageCueAt(43) == (8, -4, true) &&
-                  singerArt.FloatingImageCueAt(88) == (-6, -4, false),
-                "the singer alternates note directions at the original animation cues");
+                    .SequenceEqual(new[] { 0, 44, 89, 134, 179 }) &&
+                  singerArt.FloatingImageCueAt(0) == (-6, -4, false) &&
+                  singerArt.FloatingImageCueAt(44) == (8, -4, true),
+                "the singer starts with the original first note and alternates directions");
         }
 
         void VerifySprite(string game, NpcTalkPlacement actor, bool allPoses, params string[] nativePoses)

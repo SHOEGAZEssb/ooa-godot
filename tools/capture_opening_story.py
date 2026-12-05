@@ -427,6 +427,13 @@ def capture_meadow_cast(native, rom, assets):
                                    int.from_bytes(bear[-2:], "big") if kind == 0x5d else 0, kind == 0x5d))
         key = f"ages-npc-00{room:02x}-{text:04x}-{y:02x}{x:02x}"
         geometry = (x, y, ry, rx)
+        if kind == 0x36:
+            # General cast initialization runs several updates to settle the
+            # room. Rewind the singer to the first ordinary interaction update;
+            # otherwise those setup ticks consume the first note.
+            native.run("nayruState0@setSingingAnimation", object_page=slot >> 8)
+            native.run("refreshLoadedTreeGfx")
+            native.run("interactionAnimate", object_page=slot >> 8)
         store(assets, key + ".orna", actor_artwork(native, slot, geometry, note_offsets=note_offsets if kind == 0x36 else None))
         if text:
             _store_opening_dialogue("ages", rom, assets, key, text, player_y, follows_player=True)

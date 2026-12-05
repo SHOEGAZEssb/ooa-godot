@@ -20,6 +20,7 @@ public partial class LogicalRoomWalkPreview
         {
             _emitterClocks.Clear();
             _floatingImages.Clear();
+            return;
         }
 
         foreach (var image in _floatingImages)
