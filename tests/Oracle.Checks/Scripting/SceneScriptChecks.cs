@@ -128,6 +128,19 @@ internal static class SceneScriptChecks
         service.Tick(SceneSignal.None, inside);
         Require(service.Text == 0x3008, "Dialogue resumes after the service closes.");
 
+        var admits = false;
+        var condition = new SceneScript(new SceneProgram(
+            new(SceneOp.AwaitCondition, Value: 12),
+            new(SceneOp.ShowText, Value: text),
+            new(SceneOp.End)),
+            testCondition: id => id == 12 && admits);
+        condition.Tick(SceneSignal.None, inside);
+        Require(condition.Text is null, "A false host condition must yield.");
+        admits = true;
+        condition.Tick(SceneSignal.None, inside);
+        Require(condition.Text == text, "A true host condition must advance on that same update.");
+        Reject(new SceneInstruction(SceneOp.AwaitCondition, Value: 256), new SceneInstruction(SceneOp.End));
+
         static void Reject(params SceneInstruction[] commands)
         {
             try { _ = new SceneProgram(commands); }

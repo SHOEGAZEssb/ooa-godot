@@ -6,7 +6,7 @@ namespace Oracle.Import;
 /// <summary>Translate the native room-counter gate and shared chest reveal routine.</summary>
 internal static class CompiledTorchRevealScripts
 {
-    internal static void Import(byte[] rom, Game game, Dictionary<RoomScriptKey, SceneProgram> programs)
+    internal static void Import(byte[] rom, Game game, Dictionary<RoomScriptKey, DungeonScriptDefinition> programs)
     {
         var (dungeon, dispatch, bank, torchCounter) = game switch
         {
@@ -55,7 +55,7 @@ internal static class CompiledTorchRevealScripts
         steps.Add(new(SceneOp.WaitFrames, Value: 15));
         steps.Add(new(SceneOp.ApplyRoomEffect, Value: rom[reveal + 5], RoomEffect: RoomSceneEffect.SetTile));
         steps.Add(new(SceneOp.End));
-        programs.Add(new(0x20, 2, (byte)dungeon), new(steps.ToArray()));
+        programs.Add(new(0x20, 2, (byte)dungeon), new(new(steps.ToArray())));
 
         void AddCounter(int at)
         {

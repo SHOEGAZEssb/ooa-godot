@@ -3,10 +3,42 @@ namespace Oracle.Core;
 /// <summary>Native interaction table entry that selects one compiled room script.</summary>
 public readonly record struct RoomScriptKey(byte Interaction, byte Subtype, byte Dungeon = 0xff);
 
-/// <summary>Compiled shared dungeon scripts indexed by their native interaction and subtype.</summary>
-public sealed class DungeonScriptCatalog(Game game, IReadOnlyDictionary<RoomScriptKey, SceneProgram> programs)
+/// <summary>A room program and the world conditions its host supplies.</summary>
+public readonly record struct DungeonScriptDefinition(SceneProgram Program, SpinTilePattern? SpinPattern = null)
 {
-    private readonly Dictionary<RoomScriptKey, SceneProgram> _programs = programs.ToDictionary();
+    public const byte SpinCondition = 0;
+
+    internal bool IsValid
+    {
+        get
+        {
+            var conditions = Program.Instructions.Where(step => step.Op == SceneOp.AwaitCondition).ToArray();
+            return SpinPattern is { IsValid: true }
+                ? conditions is [{ Value: SpinCondition }]
+                : SpinPattern is null && conditions.Length == 0;
+        }
+    }
+
+    internal byte? PersistentTile(byte roomFlags)
+    {
+        var steps = Program.Instructions;
+        if (steps[0] is not { Op: SceneOp.EndIfRoomFlags } guard || (roomFlags & guard.Value) == 0)
+            return null;
+
+        var writesSolveFlag = steps.Any(step => step is { Op: SceneOp.ApplyRoomEffect, RoomEffect: RoomSceneEffect.OrRoomFlags } &&
+            step.Value == guard.Value);
+        // Spin puzzles restore their terrain by the collected-item flag, not the transient solve flag.
+        var replacement = SpinPattern is not null ? steps.LastOrDefault(IsTileWrite) : steps[^2];
+        return (SpinPattern is not null || writesSolveFlag) && IsTileWrite(replacement) ? (byte)replacement.Value : null;
+
+        static bool IsTileWrite(SceneInstruction step) => step is { Op: SceneOp.ApplyRoomEffect, RoomEffect: RoomSceneEffect.SetTile };
+    }
+}
+
+/// <summary>Compiled shared dungeon scripts indexed by their native interaction and subtype.</summary>
+public sealed class DungeonScriptCatalog(Game game, IReadOnlyDictionary<RoomScriptKey, DungeonScriptDefinition> programs)
+{
+    private readonly Dictionary<RoomScriptKey, DungeonScriptDefinition> _programs = programs.ToDictionary();
 
     public bool Supports(RoomScriptKey key) => _programs.ContainsKey(key);
 
@@ -39,7 +71,7 @@ public sealed class DungeonScriptCatalog(Game game, IReadOnlyDictionary<RoomScri
     {
         using var writer = new BinaryWriter(destination, System.Text.Encoding.UTF8, leaveOpen: true);
         writer.Write("ORSC"u8);
-        writer.Write((byte)4);
+        writer.Write((byte)5);
         writer.Write((byte)game);
         writer.Write(checked((byte)_programs.Count));
         foreach (var (key, program) in _programs.OrderBy(entry => entry.Key.Interaction).ThenBy(entry => entry.Key.Dungeon).ThenBy(entry => entry.Key.Subtype))
@@ -47,7 +79,15 @@ public sealed class DungeonScriptCatalog(Game game, IReadOnlyDictionary<RoomScri
             writer.Write(key.Interaction);
             writer.Write(key.Subtype);
             writer.Write(key.Dungeon);
-            program.Write(writer);
+            if (!program.IsValid)
+                throw new InvalidDataException("A dungeon script has an invalid condition binding.");
+            writer.Write(program.SpinPattern?.RequiredTiles ?? (byte)0);
+            if (program.SpinPattern is { } pattern)
+            {
+                writer.Write(pattern.FirstMetatile);
+                writer.Write(pattern.SecondMetatile);
+            }
+            program.Program.Write(writer);
         }
     }
 
@@ -58,18 +98,23 @@ public sealed class DungeonScriptCatalog(Game game, IReadOnlyDictionary<RoomScri
         {
             var header = reader.ReadBytes(4);
             var version = reader.ReadByte();
-            if (!header.AsSpan().SequenceEqual("ORSC"u8) || version is not (1 or 2 or 3 or 4) || reader.ReadByte() != (byte)game)
+            if (!header.AsSpan().SequenceEqual("ORSC"u8) || version is not (1 or 2 or 3 or 4 or 5) || reader.ReadByte() != (byte)game)
                 throw new InvalidDataException("Invalid shared dungeon script header.");
             var count = reader.ReadByte();
             if (count is 0 or > 64)
                 throw new InvalidDataException("Invalid number of dungeon scripts.");
-            var programs = new Dictionary<RoomScriptKey, SceneProgram>();
+            var programs = new Dictionary<RoomScriptKey, DungeonScriptDefinition>();
             for (var index = 0; index < count; index++)
             {
                 var interaction = version == 1 ? (byte)0x12 : reader.ReadByte();
                 var subtype = reader.ReadByte();
                 var dungeon = version >= 3 ? reader.ReadByte() : (byte)0xff;
-                var program = SceneProgram.Read(reader);
+                var required = version >= 5 ? reader.ReadByte() : (byte)0;
+                SpinTilePattern? pattern = required == 0 ? null : new(reader.ReadByte(), reader.ReadByte(), required);
+                var script = SceneProgram.Read(reader, version < 5 ? ReadLegacyCondition : null);
+                var program = new DungeonScriptDefinition(script, pattern);
+                if (!program.IsValid)
+                    throw new InvalidDataException("A dungeon script has an invalid condition binding.");
                 if (version == 2 && game == Game.Ages && interaction == 0x20 && subtype == 1)
                 {
                     Add(new(interaction, subtype, 0), program);
@@ -77,12 +122,21 @@ public sealed class DungeonScriptCatalog(Game game, IReadOnlyDictionary<RoomScri
                 }
                 else
                     Add(new(interaction, subtype, dungeon), program);
+
+                SceneInstruction? ReadLegacyCondition(byte opcode, BinaryReader payload)
+                {
+                    const byte legacySpinTileOpcode = 25;
+                    if (opcode != legacySpinTileOpcode || pattern is not null)
+                        return null;
+                    pattern = new(payload.ReadByte(), payload.ReadByte(), payload.ReadByte());
+                    return new(SceneOp.AwaitCondition, Value: DungeonScriptDefinition.SpinCondition);
+                }
             }
             if (source.ReadByte() != -1)
                 throw new InvalidDataException("Unexpected end of shared dungeon script data.");
             return new(game, programs);
 
-            void Add(RoomScriptKey key, SceneProgram program)
+            void Add(RoomScriptKey key, DungeonScriptDefinition program)
             {
                 if (!programs.TryAdd(key, program))
                     throw new InvalidDataException("Duplicate shared dungeon script key.");
@@ -101,7 +155,9 @@ public readonly record struct DungeonScriptOutput(RoomSceneEffect Effect, ushort
 public sealed class DungeonScriptActor
 {
     private readonly SceneScript _script;
-    private readonly SceneProgram _program;
+    private readonly DungeonScriptDefinition _definition;
+    private readonly SpinTileGate? _spinGate;
+    private bool _spinCondition;
     private readonly List<DungeonScriptOutput> _outputs = [];
     public byte Interaction { get; }
     public byte Subtype { get; }
@@ -113,19 +169,20 @@ public sealed class DungeonScriptActor
     public byte RadiusX { get; private set; }
     public bool Complete => _script.Complete;
 
-    internal DungeonScriptActor(byte interaction, byte subtype, byte x, byte y, SceneProgram program)
+    internal DungeonScriptActor(byte interaction, byte subtype, byte x, byte y, DungeonScriptDefinition definition)
     {
         Interaction = interaction;
         Subtype = subtype;
         X = x;
         Y = y;
-        _program = program;
-        _script = new(program, applyRoomEffect: ApplyEffect);
+        _definition = definition;
+        _spinGate = definition.SpinPattern is { } pattern ? new(pattern) : null;
+        _script = new(definition.Program, applyRoomEffect: ApplyEffect, testCondition: TestCondition);
     }
 
-    internal ushort? ImmediateGroundTreasure => _program.ImmediateGroundTreasure;
-    internal bool ReadsRoomTriggers => _program.ReadsRoomTriggers;
-    internal byte? PersistentTile(byte roomFlags) => _program.PersistentRoomTile(roomFlags);
+    internal ushort? ImmediateGroundTreasure => _definition.Program.ImmediateGroundTreasure;
+    internal bool ReadsRoomTriggers => _definition.Program.ReadsRoomTriggers;
+    internal byte? PersistentTile(byte roomFlags) => _definition.PersistentTile(roomFlags);
 
     /// <summary>Advance this object's script; an unknown enemy count cannot satisfy a clear check.</summary>
     public IReadOnlyList<DungeonScriptOutput> Tick(int? enemyCount, byte roomFlags, bool roomReady = true, bool scriptPaused = false, byte? activeTriggers = null, int? litTorches = null,
@@ -137,11 +194,20 @@ public sealed class DungeonScriptActor
         if (State == 0)
             State = 1;
         if (!scriptPaused)
-            _script.Tick(SceneSignal.None, default, enemyCount ?? -1, roomFlags, activeTriggers, litTorches, terrainHit, swordSpinning);
+        {
+            _spinCondition = _spinGate?.Observe(terrainHit, swordSpinning) ?? false;
+            _script.Tick(SceneSignal.None, default, enemyCount ?? -1, roomFlags, activeTriggers, litTorches);
+        }
         if (Complete)
             (State, RadiusY, RadiusX) = (0, 0, 0);
         return _outputs;
     }
+
+    private bool TestCondition(byte condition) => condition switch
+    {
+        DungeonScriptDefinition.SpinCondition when _spinGate is not null => _spinCondition,
+        _ => throw new InvalidOperationException($"Unknown room script condition {condition}."),
+    };
 
     private void ApplyEffect(RoomSceneEffect effect, ushort value)
     {

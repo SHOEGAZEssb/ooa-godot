@@ -14,10 +14,10 @@ internal static class CompiledDungeonScripts
             Game.Seasons => (0x0b, 0x466c, 0x4672),
             _ => throw new ArgumentOutOfRangeException(nameof(game)),
         };
-        var programs = new Dictionary<RoomScriptKey, SceneProgram>
+        var programs = new Dictionary<RoomScriptKey, DungeonScriptDefinition>
         {
-            [new(0x12, 1)] = Decode(rom, bank, drop),
-            [new(0x12, 2)] = Decode(rom, bank, reveal),
+            [new(0x12, 1)] = new(Decode(rom, bank, drop)),
+            [new(0x12, 2)] = new(Decode(rom, bank, reveal)),
         };
         if (game == Game.Ages)
         {
@@ -33,7 +33,7 @@ internal static class CompiledDungeonScripts
                 var address = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(codeBank + list + subtype * 2, 2));
                 if (address != expected)
                     throw new InvalidDataException("Ages: unexpected dungeon interaction script dispatch.");
-                programs.Add(new(0x20, subtype, dungeon), Decode(rom, bank, address));
+                programs.Add(new(0x20, subtype, dungeon), new(Decode(rom, bank, address)));
             }
         }
         if (game == Game.Seasons)
@@ -44,16 +44,17 @@ internal static class CompiledDungeonScripts
             var dispatch = handler.IndexOf(new byte[] { 0x21, 0xf3, 0x66, 0xcd, 0xfe, 0x24 });
             if (pair < 0 || count < 0 || dispatch < 0)
                 throw new InvalidDataException("Unexpected original statue-spin interaction.");
-            programs.Add(new(0x6b, 0x0e), Decode(rom, bank, 0x66f3,
+            var pattern = new SpinTilePattern(handler[pair + 2], handler[pair + 6], (byte)(handler[count + 2] - 0x6f));
+            var program = Decode(rom, bank, 0x66f3, immediatePuff: true,
                 new(SceneOp.EndIfRoomFlags, Value: 0x20),
-                new(SceneOp.AwaitDistinctSwordTiles, Value: (ushort)(handler[pair + 6] << 8 | handler[pair + 2]),
-                    Target: (byte)(handler[count + 2] - 0x6f))));
+                new(SceneOp.AwaitCondition, Value: DungeonScriptDefinition.SpinCondition));
+            programs.Add(new(0x6b, 0x0e), new(program, pattern));
         }
         CompiledTorchRevealScripts.Import(rom, game, programs);
         return new(game, programs);
     }
 
-    private static SceneProgram Decode(byte[] rom, int bank, int address, params SceneInstruction[] initial)
+    private static SceneProgram Decode(byte[] rom, int bank, int address, bool immediatePuff = false, params SceneInstruction[] initial)
     {
         ReadOnlySpan<byte> delays = [1, 4, 8, 10, 15, 20, 30, 40, 60, 90, 120, 180, 240];
         var program = new List<SceneInstruction>(initial);
@@ -108,7 +109,7 @@ internal static class CompiledDungeonScripts
                     break;
                 case 0xe2:
                     Apply(RoomSceneEffect.SpawnPuff,
-                        initial.Any(step => step.Op == SceneOp.AwaitDistinctSwordTiles) ? (ushort)1 : (ushort)0, yield: true);
+                        immediatePuff ? (ushort)1 : (ushort)0, yield: true);
                     break;
                 case 0xe3:
                     Apply(RoomSceneEffect.PlaySound, Read(), yield: true);

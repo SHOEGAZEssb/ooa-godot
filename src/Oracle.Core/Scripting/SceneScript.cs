@@ -7,7 +7,7 @@ public enum SceneSignal : byte
     PlayerApproached = 8, BothActorsReady = 16, ChestOpened = 32, PushStarted = 64, PushLeft = 128,
 }
 
-public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, ApplyEffect, BranchOnEnemyCount, Jump, AwaitEnemyCount, AwaitRoomFlags, WalkAxisPath, Yield, RequireSignal, AdvanceTreasureMotion, EndIfRoomFlags, ApplyRoomEffect, AwaitTriggerValue, AwaitLitTorches, BranchOnRoomFlags, PlayPresentation, BranchOnSignal, ShowChoice, BranchOnChoice, RunService, BranchOnCondition, AwaitDistinctSwordTiles }
+public enum SceneOp : byte { AwaitSignal, AwaitOutside, WaitFrames, ShowText, End, ApplyEffect, BranchOnEnemyCount, Jump, AwaitEnemyCount, AwaitRoomFlags, WalkAxisPath, Yield, RequireSignal, AdvanceTreasureMotion, EndIfRoomFlags, ApplyRoomEffect, AwaitTriggerValue, AwaitLitTorches, BranchOnRoomFlags, PlayPresentation, BranchOnSignal, ShowChoice, BranchOnChoice, RunService, BranchOnCondition, AwaitCondition = 26 }
 
 public enum SceneEffect : byte
 {
@@ -51,26 +51,9 @@ public sealed class SceneProgram
          { Op: SceneOp.ApplyRoomEffect, RoomEffect: RoomSceneEffect.SpawnTreasure } spawn,
          { Op: SceneOp.Yield }, { Op: SceneOp.End }] ? spawn.Value : null;
 
-    internal bool ReadsSwordTerrain => _instructions.Any(step => step.Op == SceneOp.AwaitDistinctSwordTiles);
+    internal IReadOnlyList<SceneInstruction> Instructions => _instructions;
 
     internal bool ReadsRoomTriggers => _instructions.Any(step => step.Op == SceneOp.AwaitTriggerValue);
-
-    internal byte? PersistentRoomTile(byte roomFlags)
-    {
-        if (_instructions[0] is not { Op: SceneOp.EndIfRoomFlags } guard || (roomFlags & guard.Value) == 0)
-            return null;
-        if (ReadsSwordTerrain)
-        {
-            // The collected-item flag, not the transient solve flag, restores this terrain.
-            var replacement = _instructions.LastOrDefault(step => step.Op == SceneOp.ApplyRoomEffect && step.RoomEffect == RoomSceneEffect.SetTile);
-            return replacement.Op == SceneOp.ApplyRoomEffect ? (byte)replacement.Value : null;
-        }
-        if (!_instructions.Any(step => step.Op == SceneOp.ApplyRoomEffect && step.RoomEffect == RoomSceneEffect.OrRoomFlags &&
-                step.Value == guard.Value) ||
-            _instructions[^2] is not { Op: SceneOp.ApplyRoomEffect, RoomEffect: RoomSceneEffect.SetTile } tile)
-            return null;
-        return (byte)tile.Value;
-    }
 
     public SceneProgram(params SceneInstruction[] instructions)
     {
@@ -89,9 +72,8 @@ public sealed class SceneProgram
         SceneOp.AwaitOutside => command.Bounds.IsValid,
         SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.ShowChoice => command.Value != 0,
         SceneOp.BranchOnChoice or SceneOp.BranchOnCondition => command.Value <= byte.MaxValue && command.Target < length,
-        SceneOp.RunService => command.Value <= byte.MaxValue,
+        SceneOp.RunService or SceneOp.AwaitCondition => command.Value <= byte.MaxValue,
         SceneOp.AwaitEnemyCount or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue => command.Value <= byte.MaxValue,
-        SceneOp.AwaitDistinctSwordTiles => command.Target is > 0 and <= 8 && (command.Value >> 8) != 0 && (byte)command.Value != 0,
         SceneOp.AwaitLitTorches => command.Value is > 0 and <= byte.MaxValue,
         SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags => command.Value is > 0 and <= byte.MaxValue,
         SceneOp.ApplyEffect => command.Effect switch
@@ -154,9 +136,8 @@ public sealed class SceneProgram
                 case SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.ShowChoice or SceneOp.RunService or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue or SceneOp.AwaitLitTorches or SceneOp.PlayPresentation:
                     writer.Write(instruction.Value);
                     break;
-                case SceneOp.AwaitDistinctSwordTiles:
-                    writer.Write(instruction.Value);
-                    writer.Write(instruction.Target);
+                case SceneOp.AwaitCondition:
+                    writer.Write((byte)instruction.Value);
                     break;
                 case SceneOp.ApplyEffect:
                     writer.Write((byte)instruction.Effect);
@@ -177,16 +158,16 @@ public sealed class SceneProgram
         }
     }
 
-    internal static SceneProgram Read(BinaryReader reader)
+    internal static SceneProgram Read(BinaryReader reader, Func<byte, BinaryReader, SceneInstruction?>? readLegacy = null)
     {
-        try { return ReadInstructions(reader); }
+        try { return ReadInstructions(reader, readLegacy); }
         catch (EndOfStreamException error)
         {
             throw new InvalidDataException("Truncated event script.", error);
         }
     }
 
-    private static SceneProgram ReadInstructions(BinaryReader reader)
+    private static SceneProgram ReadInstructions(BinaryReader reader, Func<byte, BinaryReader, SceneInstruction?>? readLegacy)
     {
         var count = reader.ReadByte();
         if (count is 0 or > MaximumInstructions)
@@ -202,13 +183,14 @@ public sealed class SceneProgram
                 SceneOp.AwaitOutside => new(op, Bounds: new(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte())),
                 SceneOp.WaitFrames or SceneOp.ShowText or SceneOp.ShowChoice or SceneOp.RunService or SceneOp.AwaitEnemyCount or SceneOp.AwaitRoomFlags or SceneOp.EndIfRoomFlags or SceneOp.WalkAxisPath or SceneOp.AdvanceTreasureMotion or SceneOp.AwaitTriggerValue or SceneOp.AwaitLitTorches or SceneOp.PlayPresentation
                     => new(op, Value: reader.ReadUInt16()),
-                SceneOp.AwaitDistinctSwordTiles => new(op, Value: reader.ReadUInt16(), Target: reader.ReadByte()),
+                SceneOp.AwaitCondition => new(op, Value: reader.ReadByte()),
                 SceneOp.ApplyEffect => ReadEffect(reader),
                 SceneOp.ApplyRoomEffect => ReadRoomEffect(reader),
                 SceneOp.BranchOnEnemyCount or SceneOp.BranchOnRoomFlags or SceneOp.BranchOnChoice or SceneOp.BranchOnCondition => new(op, Value: reader.ReadByte(), Target: reader.ReadByte()),
                 SceneOp.Jump => new(op, Target: reader.ReadByte()),
                 SceneOp.End or SceneOp.Yield => new(op),
-                _ => throw new InvalidDataException($"Unsupported event script opcode {(byte)op}."),
+                _ => readLegacy?.Invoke((byte)op, reader) ??
+                    throw new InvalidDataException($"Unsupported event script opcode {(byte)op}."),
             };
         }
         return new SceneProgram(instructions);
@@ -237,11 +219,9 @@ public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>?
     public ushort? Text { get; private set; }
     public ushort? Choice { get; private set; }
     private byte? _choice;
-    private HashSet<byte>? _hitTiles;
     public bool Complete { get; private set; }
 
-    public void Tick(SceneSignal signals, WalkingPosition position, int enemyCount = -1, byte roomFlags = 0, byte? activeTriggers = null, int? litTorches = null,
-        SwordTerrainHit? terrainHit = null, bool swordSpinning = false)
+    public void Tick(SceneSignal signals, WalkingPosition position, int enemyCount = -1, byte roomFlags = 0, byte? activeTriggers = null, int? litTorches = null)
     {
         if (Complete || Text is not null || Choice is not null)
             return;
@@ -275,9 +255,7 @@ public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>?
                     _instruction = _choice == command.Value ? command.Target : _instruction + 1;
                     continue;
                 case SceneOp.BranchOnCondition:
-                    if (testCondition is null)
-                        throw new InvalidOperationException("The event host does not support script conditions.");
-                    _instruction = testCondition((byte)command.Value) ? command.Target : _instruction + 1;
+                    _instruction = Condition((byte)command.Value) ? command.Target : _instruction + 1;
                     continue;
                 case SceneOp.RunService:
                     if (runService is null)
@@ -303,20 +281,7 @@ public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>?
                 case SceneOp.Jump:
                     _instruction = command.Target;
                     break;
-                case SceneOp.AwaitDistinctSwordTiles:
-                    if (!swordSpinning)
-                        _hitTiles?.Clear();
-                    else if (terrainHit is { } hit &&
-                        (hit.Metatile == (byte)command.Value || hit.Metatile == (byte)(command.Value >> 8)))
-                    {
-                        (_hitTiles ??= []).Add(hit.Tile);
-                        if (_hitTiles.Count >= command.Target)
-                        {
-                            _instruction++;
-                            continue;
-                        }
-                    }
-                    return;
+                case SceneOp.AwaitCondition when Condition((byte)command.Value):
                 case SceneOp.RequireSignal when (signals & command.Signal) == command.Signal:
                 case SceneOp.AwaitTriggerValue when activeTriggers == command.Value:
                 case SceneOp.AwaitLitTorches when litTorches == command.Value:
@@ -350,6 +315,9 @@ public sealed class SceneScript(SceneProgram program, Action<SceneEffect, byte>?
             return;
         }
     }
+
+    private bool Condition(byte index)
+        => testCondition?.Invoke(index) ?? throw new InvalidOperationException("The event host does not support script conditions.");
 
     private bool AdvanceMotion(byte index)
         => advanceMotion?.Invoke(index) ?? throw new InvalidOperationException("The event host does not support scripted motion.");
