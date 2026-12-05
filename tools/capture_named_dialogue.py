@@ -17,11 +17,12 @@ WIDTH, HEIGHT = 144, 40
 IMAGE_BYTES = WIDTH * HEIGHT * 3
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 OPENING_LINES = {
-    "ages": ((0x0102, 72), (0x0110, 103), (0x0115, 103), (0x0117, 103), (0x2a00, 48)),
+    "ages": ((0x0102, 72), (0x0106, 72), (0x0110, 103), (0x0115, 103), (0x0117, 103),
+             (0x1d22, 48), (0x2a00, 48), (0x2a22, 48), (0x5601, 48)),
     "seasons": ((0x0c04, 90), (0x0c06, 28), (0x0c14, 94), (0x0c17, 48), (0x2500, 72)),
 }
 # Named variants of these lines must retain the plain capture's A/B shortcuts.
-TIMED_INPUT_LINES = {"ages": {0x0102, 0x2a00}, "seasons": {0x0c04, 0x0c17}}
+TIMED_INPUT_LINES = {"ages": {0x0102, 0x2a00, 0x2a22}, "seasons": {0x0c04, 0x0c17}}
 
 
 def store(path, data):

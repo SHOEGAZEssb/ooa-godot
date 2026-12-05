@@ -10,6 +10,7 @@ internal static class NamedDialogueChecks
         VerifyLine(Game.Ages, 0x0102, "I", 1466, "d3c90970d7f8cd07e6ff4f24e79de4db5afa1d33c2e7836ce4ca7280833209d6");
         VerifyLine(Game.Ages, 0x0102, "Tim", 1482, "472d247a0d22828e864211f491b122dc8d6bcc6016c5b3d459252fc61504fc29");
         VerifyLine(Game.Ages, 0x0102, "iiiii", 1498, "9d5f248075b9d6618b0b6f5347f51fd3770720ddc310f1101c5753df5aa78f58");
+        VerifyLine(Game.Ages, 0x0106, "A", 147, "94de62dd38848284c9c5c788cabaae1a83d6d2a656a58a4c82c5de9f99fe5c5b");
         VerifyLine(Game.Seasons, 0x0c04, "I", 832, "2e94f657940312a8ef6ab99774227bb0d25140d08c7272b2b301f143ad4cefe9");
         VerifyLine(Game.Seasons, 0x0c04, "Tim", 840, "37f1037258d4fb96d62279224e23ec2656c8800706e5d7682f28cd106b91930a");
         VerifyLine(Game.Seasons, 0x0c06, "Tim", 1154, "4a143a0b540e0735044c257058adc4275a99770ec13d4d516bba9e54d3bf881a");
@@ -20,6 +21,9 @@ internal static class NamedDialogueChecks
         VerifyLine(Game.Seasons, 0x0c17, "A", 1140, "e77894b310fb8d2145145e26a06282bbda30ff3ee5cfa29cb8a03515280bdc66", fastInput: true);
         VerifyLine(Game.Ages, 0x2a00, "ABCDE", 384, "bf71c985c04798a3671187b5b7d042a7290931bca9a904e378dde55ea69900d4", speed: 4);
         VerifyLine(Game.Seasons, 0x0c17, "ABCDE", 618, "61969ea85cbd7feae305def615fdf329e7c2a08d7637b1a6ee8d9448f4637bde", speed: 4);
+        VerifyLine(Game.Ages, 0x2a22, "A", 483, "b2472c0df07f91e407c36204a2bd35af17ca428ee0fa8562eccee3649a19bd07", fastInput: true);
+        VerifyLine(Game.Ages, 0x1d22, "A", 559, "2cd9f37849bc08a3385066bde4a3431597c2b4c034949125ca2472f7d0b88c77");
+        VerifyLine(Game.Ages, 0x5601, "A", 553, "0b69773caedfcd6eb26d169b7b5c17a83fa226aa7142c2069475ecf46bb12783");
 
         void VerifyLine(Game game, ushort line, string player, int frames, string hash, bool fastInput = false, int speed = 2)
         {
