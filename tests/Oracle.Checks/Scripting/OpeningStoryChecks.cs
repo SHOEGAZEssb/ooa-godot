@@ -357,7 +357,11 @@ internal static class OpeningStoryChecks
                         $"Impa's original fixed-point approach from {origin}");
                 }
             }
-            foreach (var (direction, x, target) in new[] { (ScreenEdge.Right, 40, 72), (ScreenEdge.Left, 72, 40) })
+            foreach (var (direction, x, target, nativeTrace) in new[]
+                     {
+                         (ScreenEdge.Right, 40, 72, "64bd3f9fa3733d29e34f31d19213c63ec2ee1c302b0f2772ed0e547451a97728"),
+                         (ScreenEdge.Left, 72, 40, "4a9b363fe151cc15764901d5a36a8db280eca5b392c452753a6e855f8a6728b4"),
+                     })
             {
                 var body = new ScriptedPushBody(episode.Body);
                 var contact = new WalkingPosition((ushort)(x << 8), 0x2700);
@@ -370,14 +374,25 @@ internal static class OpeningStoryChecks
                 for (var i = 1; i <= 20; i++)
                     Check(body.TryPress(contact, button, (int)direction, itemHeld: false, allowed: true) == (i == 20),
                         $"Ages native pressure reaches {direction} threshold exactly");
+                var pusher = contact;
+                using var pushTrace = new MemoryStream();
+                using var samples = new BinaryWriter(pushTrace);
                 for (var i = 1; i <= 64; i++)
                 {
-                    body.Advance();
-                    var expected = (56 << 8) + (direction == ScreenEdge.Right ? 1 : -1) * i * 0x40;
-                    Check(body.Position == new WalkingPosition((ushort)expected, 0x2600) &&
-                          body.Phase == (i == 64 ? PushBodyPhase.Settled : PushBodyPhase.Sliding),
+                    pusher = body.AdvanceWithPusher(pusher);
+                    samples.Write(body.Position.X);
+                    samples.Write(body.Position.Y);
+                    samples.Write(pusher.X);
+                    samples.Write(pusher.Y);
+                    var sign = direction == ScreenEdge.Right ? 1 : -1;
+                    var expected = (56 << 8) + sign * i * 0x40;
+                    Check((i == 64 || body.Position == new WalkingPosition((ushort)expected, 0x2600)) &&
+                           body.Phase == (i == 64 ? PushBodyPhase.Settled : PushBodyPhase.Sliding),
                         $"Ages native {direction} stone advances a quarter pixel at update {i}");
                 }
+                if (episode.Body.NativePusherStep != 0)
+                    Check(Convert.ToHexStringLower(SHA256.HashData(pushTrace.ToArray())) == nativeTrace,
+                        $"Ages {direction} stone and Link positions agree for all 64 updates");
                 Check(body.Position.X >> 8 == target, "Ages native destination for the chosen face");
             }
         }

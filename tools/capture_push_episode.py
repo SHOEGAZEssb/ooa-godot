@@ -29,6 +29,7 @@ def capture(native, rom, assets):
     press = original(8, 0x6481, 0x64c7)
     slide = original(8, 0x6452, 0x6481)
     settle = original(8, 0x64c7, 0x64fc)
+    actor_push = original(6, 0x74d6, 0x74ec)
     startled = original(8, 0x5bdf, 0x5c4e)
     first = original(8, 0x5c4e, 0x5c68)
     approach = original(8, 0x5c68, 0x5c92)
@@ -54,9 +55,10 @@ def capture(native, rom, assets):
     assert slide[-5] == settle[-10] == settle[-5] == 0x3e
     assert slide[-3:] == settle[-3:] == bytes.fromhex("c3980c") and settle[-8:-5] == bytes.fromhex("cd980c")
     displacement_audio = bytes((slide[-4], settle[-9], settle[-4]))
-    # The source body moves at SPEED_40, one-quarter pixel per update.
-    body = struct.pack("<BBBBBBBHBBB", x, y, init[18], init[15], 0x30, press[-6],
-                       slide[17], 0x40, press[12] - 1, 4, press[19])
+    # The pusher advances by SPEED_80 before contact with the SPEED_40 body.
+    assert actor_push[3:7] == bytes.fromhex("2e103614") and settle[19:22] == bytes.fromhex("2e4d70")
+    body = struct.pack("<BBBBBBBHBBBH", x, y, init[18], init[15], 0x30, press[-6],
+                       slide[17], 0x40, press[12] - 1, 4, press[19], 0x80)
 
     word = lambda op, operand: struct.pack("<BH", op, operand)
     effect = lambda value: struct.pack("<BBH", EFFECT, CONTROL_LOCK, value)
@@ -116,7 +118,7 @@ def capture(native, rom, assets):
     art = isolated_actor_sprite(native, slot, x, y)
     data = bytes((0, room, trigger[24], trigger[18])) + body + bytes((left, right)) + displacement_audio + struct.pack("<BBH", east, south, leave_text) + bytes((len(commands),)) + b"".join(commands)
     data += bytes((len(motions),)) + b"".join(struct.pack("<BBBhB", *motion, approach[10] if motion[0] == 6 else 0) for motion in motions)
-    store(assets, "ages.orpo", b"ORPO\x06\x01" + data + art)
+    store(assets, "ages.orpo", b"ORPO\x07\x01" + data + art)
     for index, text in enumerate(lines):
         store_dialogue("ages", rom, assets, f"ages-text-{text:04x}", text, 79 if index < 2 else 72)
     store_dialogue("ages", rom, assets, f"ages-text-{leave_text:04x}", leave_text, south, follows_player=True, timed_input=True)

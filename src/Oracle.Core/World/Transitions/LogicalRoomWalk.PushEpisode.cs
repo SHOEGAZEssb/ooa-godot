@@ -205,8 +205,7 @@ public sealed partial class LogicalRoomWalk
                 return ++_pushMotionAge >= motion.X;
             case PushSceneMotionKind.Slide:
                 var body = _pushBody!;
-                var before = body.Position;
-                body.Advance();
+                Position = body.AdvanceWithPusher(Position);
                 if (body.Direction == ScreenEdge.Left && _pushMotionAge++ >= motion.X)
                     _followerFrame = actor with
                     {
@@ -214,9 +213,6 @@ public sealed partial class LogicalRoomWalk
                         Facing = 2,
                         AnimationAge = actor.AnimationAge + 1,
                     };
-                var separation = (body.Recipe.RadiusX + 6) << 8;
-                var side = body.Direction == ScreenEdge.Left ? separation : -separation;
-                Position = Position with { X = (ushort)(before.X + side) };
                 if (body.Phase != PushBodyPhase.Settled)
                     return false;
                 var tile = ((body.Position.Y >> 12) << 4) | (body.Position.X >> 12);

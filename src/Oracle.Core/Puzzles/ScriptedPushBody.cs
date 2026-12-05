@@ -2,7 +2,8 @@ namespace Oracle.Core;
 
 /// <summary>A sourced pushable room actor. Story code decides when pressure is admitted and what a settled push unlocks.</summary>
 public readonly record struct PushBodyRecipe(byte X, byte Y, byte RadiusX, byte RadiusY, DPad Directions,
-    byte PressureUpdates, byte SlideUpdates, ushort SlideSpeed, byte ReachX, byte CenterTolerance, byte MaxPlayerY);
+    byte PressureUpdates, byte SlideUpdates, ushort SlideSpeed, byte ReachX, byte CenterTolerance, byte MaxPlayerY,
+    ushort NativePusherStep = 0);
 
 public enum PushBodyPhase : byte { Still, Sliding, Settled }
 
@@ -45,10 +46,27 @@ public sealed class ScriptedPushBody(PushBodyRecipe recipe)
         return true;
     }
 
+    internal WalkingPosition AdvanceWithPusher(WalkingPosition player)
+    {
+        if (Phase != PushBodyPhase.Sliding)
+            return player;
+        var sign = Direction == ScreenEdge.Left ? -1 : 1;
+        if (Recipe.NativePusherStep != 0)
+        {
+            // The player moves first; native contact changes only the integer position.
+            player = Separate(player with { X = (ushort)(player.X + sign * Recipe.NativePusherStep) });
+        }
+        else
+            player = player with { X = (ushort)(Position.X - sign * ((Recipe.RadiusX + 6) << 8)) };
+        Advance();
+        return player;
+    }
+
     public void Advance()
     {
         if (Phase != PushBodyPhase.Sliding)
             return;
+        var before = Position;
         _slide++;
         var (dx, dy) = Direction switch
         {
@@ -58,7 +76,15 @@ public sealed class ScriptedPushBody(PushBodyRecipe recipe)
         };
         var distance = _slide * Recipe.SlideSpeed;
         Position = new((ushort)((Recipe.X << 8) + dx * distance), (ushort)((Recipe.Y << 8) + dy * distance));
-        if (_slide == Recipe.SlideUpdates)
-            Phase = PushBodyPhase.Settled;
+        if (_slide != Recipe.SlideUpdates)
+            return;
+
+        if (Recipe.NativePusherStep != 0)
+        {
+            // The final update writes the destination's high byte instead of moving.
+            Position = new((ushort)((Position.X & 0xff00) | (before.X & 0xff)),
+                (ushort)((Position.Y & 0xff00) | (before.Y & 0xff)));
+        }
+        Phase = PushBodyPhase.Settled;
     }
 }

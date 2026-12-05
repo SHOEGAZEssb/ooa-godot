@@ -15,18 +15,19 @@ public sealed record RoomPushEpisode(LayoutAddress Room, SceneBounds Approach, P
         if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORPO"u8))
             throw new InvalidDataException("Invalid room push episode.");
         var version = reader.ReadByte();
-        if (version is not (2 or 3 or 4 or 5 or 6) || reader.ReadByte() != (byte)game)
+        if (version is not (2 or 3 or 4 or 5 or 6 or 7) || reader.ReadByte() != (byte)game)
             throw new InvalidDataException("Invalid room push episode.");
         var room = new LayoutAddress(reader.ReadByte(), reader.ReadByte());
         var bounds = new SceneBounds(0, 0, reader.ReadByte(), reader.ReadByte());
         var body = new PushBodyRecipe(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte(),
             (DPad)reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadUInt16(),
-            reader.ReadByte(), reader.ReadByte(), reader.ReadByte());
+            reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), version >= 7 ? reader.ReadUInt16() : (ushort)0);
         var left = reader.ReadByte();
         var right = reader.ReadByte();
         if (room.Group > 3 || !bounds.IsValid || body.X >= 160 || body.Y >= 128 ||
             body.RadiusX == 0 || body.RadiusY == 0 || body.PressureUpdates == 0 || body.SlideUpdates == 0 ||
             body.SlideSpeed == 0 || body.SlideSpeed * body.SlideUpdates != 0x1000 ||
+            (version >= 7 && body.NativePusherStep is 0 or > 0x100) ||
             body.Directions is not (DPad.Left | DPad.Right) || left == 0 || right == 0 || (left & right) != 0)
             throw new InvalidDataException("Invalid push actor geometry or timing.");
         byte slideSound = 0, settleControl = 0, settleSound = 0;
