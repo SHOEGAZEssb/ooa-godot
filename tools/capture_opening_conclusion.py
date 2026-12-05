@@ -7,6 +7,7 @@ from trace_camp_conversations import at_gate
 INTRO_DONE = 0x0a
 AGES_LINES = (0x2a02, 0x2a03, 0x2a04, 0x2a05, 0x2a06, 0x0110, 0x0112, 0x0115, 0x001c, 0x0117)
 SEASONS_LINES = (0x2500,)
+ITEM_FANFARE = 0x4c
 
 
 def room_actors(ram, kinds):
@@ -15,17 +16,15 @@ def room_actors(ram, kinds):
             for i, kind in enumerate(kinds) if (kind == 0 and ram[0x1000]) or kind in slots}
 
 
-def motion_sounds(queue, ram):
-    if queue is None:
-        return ()
-    # Keep dialogue beeps and the item fanfare out of these non-modal tracks.
-    # The fanfare straddles the opening of a textbox.
-    return (command for command in queue.read(ram) if command not in (0x4c, 0x66, 0x89))
+def motion_sounds(commands):
+    # The item fanfare belongs to the textbox that opens on the same update.
+    return (command for command in commands if command not in (ITEM_FANFARE, 0x66, 0x89))
 
 
 def capture_conclusion(native, lines, symbols, kinds, flag_address, queue):
     tracks = []
     audio = []
+    text_audio = {}
     verified = None
 
     def intro_done(ram):
@@ -40,15 +39,18 @@ def capture_conclusion(native, lines, symbols, kinds, flag_address, queue):
         cues = []
         for age in range(1800):
             ram = native.memory()
-            commands = motion_sounds(queue, ram)
+            commands = queue.read(ram) if queue is not None else ()
+            motion = tuple(motion_sounds(commands))
             if ram[0xba0] or intro_done(ram):
-                if tuple(commands):
+                if motion:
                     raise ValueError("A conclusion cue falls outside its non-modal scene beat.")
                 actual = int.from_bytes(ram[0xba2:0xba4], "little") - 0x400 if ram[0xba0] else None
                 if actual != target or (target is None and not intro_done(ram)):
                     raise ValueError(f"Original opening expected line {target}, got {actual}.")
                 break
-            cues.extend((age, command) for command in commands)
+            if ITEM_FANFARE in commands:
+                raise ValueError("An item fanfare did not coincide with a conclusion textbox.")
+            cues.extend((age, command) for command in motion)
             art = StageBackground.from_native(native)
             split = (ram[0x497], 16) if art.lcdc & 0x80 and (art.scy & 7) == 0 and ram[0x49c] == 15 else None
             track.record(art, split)
@@ -68,32 +70,40 @@ def capture_conclusion(native, lines, symbols, kinds, flag_address, queue):
               f"player {(ram[0x100d], ram[0x100b], ram[0x1008])}, verified viewport={verified}.")
         if target is None:
             break
-        for _ in range(5000):
+        fanfare = []
+        for age in range(5000):
             ram = native.memory()
-            if queue is not None:
-                queue.read(ram)
+            if age and queue is not None:
+                commands = queue.read(ram)
             if not ram[0xba0]:
                 break
+            fanfare.extend((age, command) for command in commands if command == ITEM_FANFARE)
             native.tick(*(("a",) if at_gate(ram) and clock % 8 == 0 else ()))
             clock += 1
         else:
             raise ValueError(f"Original opening text did not close at {target:04x}.")
+        if fanfare:
+            text_audio[target] = tuple(fanfare)
         native.tick()
         clock += 1
     if verified is None:
         raise ValueError("The opening conclusion did not reproduce a lit original viewport.")
-    return tracks, audio
+    return tracks, audio, text_audio
 
 
 def capture_ages_conclusion(native, *, include_audio=False):
     symbols = ((0xffff, 88, 56, 32, 16), (0xff31, 56, 104, 32, 16),
                (0xff37, 72, 40, 32, 16), (0xff60, 73, 103, 32, 16))
     queue = LiveSoundQueue(native, "ages") if include_audio else None
-    tracks, audio = capture_conclusion(native, AGES_LINES, symbols, (0, 0x31, 0x37, 0x60), 0x6d0, queue)
+    tracks, audio, text_audio = capture_conclusion(native, AGES_LINES, symbols, (0, 0x31, 0x37, 0x60), 0x6d0, queue)
     end = native.memory()
     if (end[0x100d], end[0x100b], end[0x1008], end[0x688], end[0x6b2]) != (73, 103, 3, 5, 1):
         raise ValueError("Unexpected original Ages ending, sword ownership or equipment.")
-    return tracks, end[0x739], audio
+    if include_audio:
+        if text_audio != {0x001c: ((0, ITEM_FANFARE), (2, ITEM_FANFARE))}:
+            raise ValueError(f"Unexpected original sword award cue sequence: {text_audio}")
+        print(f"Ages: original sword award cues {text_audio[0x001c]}.")
+    return tracks, end[0x739], audio, text_audio
 
 
 def capture_seasons_conclusion(native, *, include_audio=False):
@@ -101,7 +111,7 @@ def capture_seasons_conclusion(native, *, include_audio=False):
     landing_audio = []
     for delay in range(100):
         ram = native.memory()
-        landing_audio.extend((delay, command) for command in motion_sounds(queue, ram))
+        landing_audio.extend((delay, command) for command in motion_sounds(queue.read(ram) if queue is not None else ()))
         if ram[0x2ef] == 1 and ram[0xc4c] != 0:
             break
         native.tick()
@@ -111,7 +121,9 @@ def capture_seasons_conclusion(native, *, include_audio=False):
     if (delay, landing) != (57, (0x00b6, 0x5848, 0)):
         raise ValueError(f"Unexpected native Seasons landing: {delay} {landing}.")
     symbols = ((0xffff, 88, 72, 32, 16), (0xff9d, 40, 40, 32, 16))
-    tracks, audio = capture_conclusion(native, SEASONS_LINES, symbols, (0, 0x9d), 0x6ca, queue)
+    tracks, audio, text_audio = capture_conclusion(native, SEASONS_LINES, symbols, (0, 0x9d), 0x6ca, queue)
+    if text_audio:
+        raise ValueError("Unexpected treasure in the original Seasons opening conclusion.")
     end = native.memory()
     if (end[0x100d], end[0x100b], end[0x1008], end[0x680]) != (88, 72, 3, 0):
         raise ValueError("Unexpected original Seasons ending.")

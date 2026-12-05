@@ -22,7 +22,7 @@ def update_cast(native):
     native.run("refreshLoadedTreeGfx")
 
 
-def capture_dialogue(native, text, player_y, speed=2, *, timed_input=False):
+def capture_dialogue(native, text, player_y, speed=2, *, timed_input=False, scene_audio=()):
     native.run("getChestData")
     native.run("loadPaletteHeader", argument=0x0f)
     native.write("wTextSpeed", speed)
@@ -38,15 +38,15 @@ def capture_dialogue(native, text, player_y, speed=2, *, timed_input=False):
     native.run("showText")
     if not native.read("wTextIsActive"):
         raise ValueError(f"Native dialogue {text:04x} failed to open.")
-    return capture_textbox(native, text, timed_input=timed_input)
+    return capture_textbox(native, text, timed_input=timed_input, scene_audio=scene_audio)
 
 
-def store_dialogue(game, rom, assets, key, text, player_y, *, follows_player=False, timed_input=False):
+def store_dialogue(game, rom, assets, key, text, player_y, *, follows_player=False, timed_input=False, scene_audio=()):
     """Keep the original publication clock for each saved message speed."""
     for speed in range(5):
         suffix = "" if speed == 2 else f"-speed-{speed}"
         with NativeLookup(game, rom, PINS[game]) as speech:
-            data = capture_dialogue(speech, text, player_y, speed, timed_input=timed_input)
+            data = capture_dialogue(speech, text, player_y, speed, timed_input=timed_input, scene_audio=scene_audio)
             if follows_player:
                 data = mark_player_placed(data)
             store(assets, key + suffix + ".ordg", data)

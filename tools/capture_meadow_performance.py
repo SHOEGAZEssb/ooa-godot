@@ -152,7 +152,7 @@ if __name__ == "__main__":
     parser.add_argument("rom", type=Path)
     parser.add_argument("assets", type=Path)
     parser.add_argument("--gambatte", type=Path, required=True)
-    parser.add_argument("--scene-only", action="store_true", help="Refresh ORCP against existing current artwork and dialogue packs.")
+    parser.add_argument("--scene-only", action="store_true", help="Refresh ORCP and its scene-specific text audio against existing artwork and dialogue packs.")
     args = parser.parse_args()
     rom = args.rom.read_bytes()
     if hashlib.md5(rom, usedforsecurity=False).hexdigest() != PINS["ages"]:
@@ -162,12 +162,12 @@ if __name__ == "__main__":
         panorama, approach, approach_audio = capture_approach(replay, include_audio=True, split_release=True)
         conflict, conflict_audio = capture_conflict(replay, include_audio=True)
         cuts, stage_casts = capture_cutaways(replay)
-        end, room_flags, ending_audio = capture_ages_conclusion(replay, include_audio=True)
-    if not args.scene_only:
-        texts = [(line, 48) for line in (0x2a00, *LINES)] + [(line, y) for _, _, line, y in end if line is not None]
-        for line, y in texts:
+        end, room_flags, ending_audio, text_audio = capture_ages_conclusion(replay, include_audio=True)
+    texts = [(line, 48) for line in (0x2a00, *LINES)] + [(line, y) for _, _, line, y in end if line is not None]
+    for line, y in texts:
+        if not args.scene_only or line in text_audio:
             store_dialogue("ages", args.rom, args.assets, f"ages-text-{line:04x}", line, y,
-                           timed_input=line in (0x2a00, 0x1d00, 0x2a22))
+                           timed_input=line in (0x2a00, 0x1d00, 0x2a22), scene_audio=text_audio.get(line, ()))
     conclusion = [(cast, None) for cast in stage_casts] + [(cast, line) for _, cast, line, _ in end]
     store(args.assets, "ages.orcp", compile_performance(rom, panorama, (approach, approach_audio), conflict, conclusion, room_flags, conflict_audio,
         [[] for _ in stage_casts] + ending_audio))

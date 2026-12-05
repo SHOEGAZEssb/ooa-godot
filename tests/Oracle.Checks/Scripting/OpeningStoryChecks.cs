@@ -799,7 +799,11 @@ internal static class OpeningStoryChecks
                 return StageBackdrop.Read(source);
             }).ToArray();
             walk.EnableRoomPresentation(song, song.TextIds.ToDictionary(id => id,
-                id => NativeTextbox.Read(Open($"ages-text-{id:x4}.ordg"), (byte)id)),
+                id => NativeTextbox.Read(Open($"ages-text-{id:x4}.ordg"), (byte)id, playSound: command =>
+                {
+                    if (command == (byte)GameplaySound.GetTreasure)
+                        walk.Audio.Submit(command);
+                })),
                 SceneLightningArtwork.Read(meadowLightning, Game.Ages), cutaways);
 
             Reach(DPad.Up, () => walk.Room.Address.Index == 0x49, "Ages exits the stone passage on foot");
@@ -1068,8 +1072,24 @@ internal static class OpeningStoryChecks
                 if (line is 0x0115 or 0x001c)
                     Check(walk.Inventory.B == (line == 0x001c ? InventoryItem.Sword : InventoryItem.None),
                         "Impa grants the level-one sword on the original item text, not before");
+                var fanfare = new List<int>();
+                var opened = walk.Frame;
+                RecordFanfare();
                 for (var tick = 0; tick < 2400 && walk.PresentationText is not null; tick++)
+                {
                     walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+                    if (line == 0x001c)
+                        RecordFanfare();
+                }
+                Check(fanfare.SequenceEqual(line == 0x001c ? [0, 2] : []),
+                    $"Ages native sword fanfare at textbox ages 0 and 2, actual {string.Join(",", fanfare)}");
+
+                void RecordFanfare()
+                {
+                    foreach (var command in walk.Audio.Effects)
+                        if (command == (byte)GameplaySound.GetTreasure)
+                            fanfare.Add(walk.Frame - opened);
+                }
                 finish = walk.Frame;
             }
             for (var age = 1; age <= 201 && !walk.HasStoryFlag(0x0a); age++)

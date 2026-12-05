@@ -21,8 +21,9 @@ def mark_player_placed(data):
     return data[:6] + bytes((data[6] | 0x80,)) + data[7:]
 
 
-def capture_textbox(native, text, observe=None, *, field_height=128, timed_input=False):
-    return _capture(native, text, observe, field_height=field_height, timed_input=timed_input)
+def capture_textbox(native, text, observe=None, *, field_height=128, timed_input=False, scene_audio=()):
+    return _capture(native, text, observe, field_height=field_height, timed_input=timed_input,
+                    scene_audio=scene_audio)
 
 
 def capture_textbox_audio(native, text, *, field_height=128, timed_input=False):
@@ -45,7 +46,7 @@ def capture_choice_textbox(native, text):
     return _capture(native, text, None, choose=True)
 
 
-def _capture(native, text, observe, stills=None, field_height=128, choose=False, option_paths=((), (0x10,)), audio_only=False, timed_input=False):
+def _capture(native, text, observe, stills=None, field_height=128, choose=False, option_paths=((), (0x10,)), audio_only=False, timed_input=False, scene_audio=()):
     memory, labels = native.memory, native.labels
     native.run("resetCamera")
     native.run("loadCommonGraphics")
@@ -210,6 +211,13 @@ def _capture(native, text, observe, stills=None, field_height=128, choose=False,
             return audio
         return audio, {source: (target, [cues for _, cues in branch])
                        for source, (target, branch) in shortcuts.items()}
+
+    # Opening cues dispatched by the room script are not present when the
+    # native textbox is run in isolation. Keep them on the same modal clock.
+    for age, command in scene_audio:
+        if not 0 <= age < len(audio) or (timed_input and age >= min(shortcuts)):
+            raise ValueError("A scene cue lies outside the fixed textbox opening.")
+        audio[age] += bytes((command,))
 
     encoded_shortcuts = b""
     if shortcuts:
