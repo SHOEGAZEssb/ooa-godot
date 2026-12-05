@@ -16,6 +16,8 @@ public partial class LogicalRoomWalkPreview
             return (Texture2D)ImageTexture.CreateFromImage(image);
         }).ToArray()).ToArray();
         _followerArt.Add(key, (artwork, images));
+        if (artwork.Cadence is { } cadence)
+            _walk.EnableFollowerCadence(key, cadence);
     }
 
     internal void SeedFollowerFixture(string key, FollowerArtwork artwork)
@@ -41,7 +43,8 @@ public partial class LogicalRoomWalkPreview
             : y <= SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling).Y;
         if (drawsBehind != behindLink)
             return;
-        var pose = sprites.Poses[follower.Facing][sprites.Art.PoseAt(follower.Facing, follower.AnimationAge)];
+        var facing = follower.PoseFacing;
+        var pose = sprites.Poses[facing][sprites.Art.PoseAt(facing, follower.AnimationAge)];
         draw(pose, origin + new Vector2(Pixel(follower.Position.X), y + (follower.Elevation >> 8)) - pose.GetSize() / 2);
     }
 }

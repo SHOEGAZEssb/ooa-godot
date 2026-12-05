@@ -22,12 +22,16 @@ public sealed partial class LogicalRoomWalk
         return ++_approachTick >= cue.Duration;
     }
 
+    /// <summary>Bind the imported animation clock for this follower rig.</summary>
+    public void EnableFollowerCadence(string key, FollowerAnimationCadence cadence) => _follower.BindCadence(key, cadence);
+
     internal void BeginFollower(string artworkKey) => _follower.BeginFollowing(artworkKey, LeaderPose);
 
     /// <summary>Starts an imported companion in an explicitly staged room preview.</summary>
     public void SeedFollowerFixture(string artworkKey) => BeginFollower(artworkKey);
 
-    private void TickFollower() => _follower.Observe(LeaderPose);
+    private void TickFollower()
+        => _follower.Observe(LeaderPose, _transition?.Timing?.AdvancesFollowerPose(_scrollTick) ?? true);
 
     private void CrossScreenWithFollower(ScreenEdge direction) => _follower.CrossScreen(LeaderPose, direction);
 

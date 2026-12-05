@@ -22,6 +22,7 @@ class Scroll:
     release: int | None = None
     music_cue: tuple[int, int, int] | None = None
     arrival_delay: int = 0
+    follower_resume: int | None = None
 
     def timing(self):
         aftermath = self.release - self.arrival
@@ -39,13 +40,16 @@ class Scroll:
         if not 0 <= finish <= 16 or not 0 <= aftermath <= 32 or self.camera[:stop] != expected:
             raise ValueError(f"Unexpected native opening camera or handoff for ${self.source:02x} → ${self.destination:02x}.")
         return (self.source, self.destination, self.direction, start, finish, aftermath,
-                *(self.music_cue or (0xff, 3, 0)), self.arrival_delay)
+                *(self.music_cue or (0xff, 3, 0)), self.arrival_delay,
+                0xff if self.follower_resume is None else self.follower_resume)
 
 
 def capture(game, core, rom):
     receipts = {}
     crossed = set()
-    volume_offset = NativeLookup(game, rom, PINS[game]).labels["wMusicVolume"][1] & 0x1fff
+    labels = NativeLookup(game, rom, PINS[game]).labels
+    volume_offset = labels["wMusicVolume"][1] & 0x1fff
+    follower_offset = labels["wFollowingLinkObject"][1] & 0x1fff
 
     class Probe(NativeAudioCapture):
         queue = None
@@ -53,6 +57,7 @@ def capture(game, core, rom):
         mode = None
         scroll = None
         previous_volume = 3
+        previous_follower = None
 
         def tick(self, *buttons):
             super().tick(*buttons)
@@ -63,6 +68,10 @@ def capture(game, core, rom):
                 self.queue = LiveSoundQueue(self, game)
             scores = [command for command in self.queue.read(ram) if command < FIRST_EFFECT] if self.queue else []
             volume = ram[volume_offset]
+            follower = None
+            if self.queue is not None and ram[follower_offset - 1] == 0x40 and 0xd2 <= ram[follower_offset] <= 0xdf:
+                slot = (ram[follower_offset] - 0xc0) * 0x100 + 0x40
+                follower = ram[slot + 0x1d:slot + 0x24]
             group, room, *_ = position
             current, direction = ram[0xd00], ram[0xd02] & 3
             if (self.mode == 1 and current == 8 and group == 0 and self.previous_address is not None
@@ -79,7 +88,14 @@ def capture(game, core, rom):
                             if self.scroll.music_cue is not None or len(scores) > 1:
                                 raise ValueError("A scroll issued multiple music changes.")
                             self.scroll.music_cue = len(self.scroll.camera), volume, scores[0] if scores else 0
-                        self.scroll.camera.append(io[0x143 if self.scroll.direction & 1 else 0x142])
+                        camera = io[0x143 if self.scroll.direction & 1 else 0x142]
+                        # Read the first advancing follower pose while the camera is still held.
+                        # The entry update itself still belongs to the normal room.
+                        if (self.scroll.camera and camera == self.scroll.camera[0] and self.scroll.follower_resume is None
+                                and follower is not None and self.previous_follower is not None
+                                and follower != self.previous_follower):
+                            self.scroll.follower_resume = len(self.scroll.camera)
+                        self.scroll.camera.append(camera)
                     elif current == 1:
                         self.scroll.arrival = len(self.scroll.camera)
                         self.scroll.camera.append(0)
@@ -103,6 +119,7 @@ def capture(game, core, rom):
                     self.scroll = None
             self.mode, self.previous_address = current, (group, room)
             self.previous_volume = volume
+            self.previous_follower = follower
 
     with Probe(core, rom) as native:
         (meadow if game == "ages" else camp)(native, revisit=True)
@@ -110,11 +127,12 @@ def capture(game, core, rom):
         raise ValueError(f"{game}: expected an original scroll during the opening.")
     rows = [key + timing for key, timing in sorted(receipts.items())
             if not key[-1] or timing != receipts[(*key[:3], 0)]]
-    for source, target, direction, visit, setup, finish, release, update, volume, track, delay in rows:
+    for source, target, direction, visit, setup, finish, release, update, volume, track, delay, follower in rows:
         music = "-" if update == 0xff else f"+{update}: volume={volume}, track=${track:02x}"
         print(f"{game} ${source:02x} → ${target:02x} ({direction}, visit={visit}): setup={setup}, settle={finish}, "
-              f"resume={release}, music={music}, arrival emitter +{delay}")
-    return b"ORHT" + bytes((4, 1 if game == "ages" else 2, len(rows))) + b"".join(bytes(row) for row in rows)
+              f"resume={release}, music={music}, arrival emitter +{delay}, "
+              f"follower={follower if follower != 0xff else '-'}")
+    return b"ORHT" + bytes((5, 1 if game == "ages" else 2, len(rows))) + b"".join(bytes(row) for row in rows)
 
 
 if __name__ == "__main__":

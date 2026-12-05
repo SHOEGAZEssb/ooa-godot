@@ -3,9 +3,12 @@ namespace Oracle.Core;
 /// <summary>A native gain change during the scroll, optionally starting a new score.</summary>
 public readonly record struct RoomScrollMusicCue(byte Update, byte Volume, byte Track = 0);
 
-/// <summary>Original room preparation, camera settle, input release, and optional music handoff.</summary>
+/// <summary>Original room preparation, camera settle, input release, and optional actor and music handoffs.</summary>
 public readonly record struct RoomScrollTiming(byte Setup, byte Settle, byte Release,
-    RoomScrollMusicCue? MusicCue = null, byte ArrivalMusicDelay = 0);
+    RoomScrollMusicCue? MusicCue = null, byte ArrivalMusicDelay = 0, byte? FollowerResume = null)
+{
+    internal bool AdvancesFollowerPose(int update) => update == 0 || FollowerResume is not { } resume || update >= resume;
+}
 
 /// <summary>Imported timings for the measured opening scrolls. Rooms without records use the ordinary schedule.</summary>
 public sealed class RoomScrollTimings
@@ -30,7 +33,7 @@ public sealed class RoomScrollTimings
         if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORHT"u8))
             throw new InvalidDataException("Invalid opening scroll timing pack.");
         var version = reader.ReadByte();
-        if (version is not (1 or 2 or 3 or 4) || reader.ReadByte() != (byte)game)
+        if (version is not (1 or 2 or 3 or 4 or 5) || reader.ReadByte() != (byte)game)
             throw new InvalidDataException("The opening scroll timing pack does not match the game.");
         var length = reader.ReadByte();
         var rows = new Dictionary<Edge, Schedule>();
@@ -45,13 +48,15 @@ public sealed class RoomScrollTimings
             var volume = version >= 4 ? reader.ReadByte() : (byte)3;
             var track = version >= 4 ? reader.ReadByte() : (byte)0;
             var arrivalDelay = version >= 4 ? reader.ReadByte() : (byte)0;
+            var follower = version >= 5 ? reader.ReadByte() : byte.MaxValue;
             if (edge > 3 || visit > 1 || setup is 0 or > 32 || settle is 0 or > 16 || release > 32 ||
                 volume > 3 || track >= NativeSoundClip.FirstEffect || arrivalDelay > 32 ||
+                (follower != byte.MaxValue && (follower == 0 || follower > setup)) ||
                 (cueUpdate == byte.MaxValue ? track != 0 : cueUpdate >= setup + settle + (edge % 2 == 0 ? 32 : 40)))
                 throw new InvalidDataException("Invalid opening scroll timing.");
             var key = new Edge(from, to, (ScreenEdge)edge);
             RoomScrollMusicCue? cue = cueUpdate == byte.MaxValue ? null : new(cueUpdate, volume, track);
-            var timing = new RoomScrollTiming(setup, settle, release, cue, arrivalDelay);
+            var timing = new RoomScrollTiming(setup, settle, release, cue, arrivalDelay, follower == byte.MaxValue ? null : follower);
             if (visit == 0)
             {
                 if (!rows.TryAdd(key, new(timing, null)))

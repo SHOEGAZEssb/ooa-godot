@@ -216,10 +216,16 @@ def capture_post_intro_impa(native, rom, assets):
         "<BBBBHBHHHbbBBHB", y, x, ry, rx, text, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
 def capture_follower_walk(native, slot, x, y, assets, group, room):
-    payload = bytearray(b"ORFA\x01")
+    # The native Impa routine calls interactionAnimate twice; Rosa calls it once.
+    # Their vertical branches retain the comparison byte from the actor update.
+    rate, vertical = (2, 0xc0) if native.name == "ages" else (1, 0x20)
+    payload = bytearray(b"ORFA\x02") + bytes((rate, vertical))
+    turn = bytearray()
+    animations = bytearray()
     memory = native.memory
     for direction in range(4):
         native.run("interactionSetAnimation", object_page=slot >> 8, argument=direction)
+        turn.append(native.emulator.register_file.C)
         poses, previous, frames = [], {}, bytearray()
         for tick in range(255):
             marker = bytes(memory[1, slot + 0x1d:slot + 0x24])
@@ -234,8 +240,8 @@ def capture_follower_walk(native, slot, x, y, assets, group, room):
             native.run("interactionAnimate", object_page=slot >> 8)
         else:
             raise ValueError("The follower animation did not loop.")
-        payload.extend(bytes((loop, len(frames), len(poses))) + frames + b"".join(poses))
-    store(assets, f"{native.name}-follower-{group:02x}{room:02x}-{y:02x}{x:02x}.orfa", payload)
+        animations.extend(bytes((loop, len(frames), len(poses))) + frames + b"".join(poses))
+    store(assets, f"{native.name}-follower-{group:02x}{room:02x}-{y:02x}{x:02x}.orfa", payload + turn + animations)
 
 
 def capture_arrival(native, assets):

@@ -1,8 +1,11 @@
 namespace Oracle.Core;
 
 /// <summary>A source NPC moving into position or consuming the player's trail.</summary>
-public readonly record struct RoomFollowerFrame(string ArtworkKey, WalkingPosition Position, int Facing, int AnimationAge, bool Following, short Elevation = 0)
+public readonly record struct RoomFollowerFrame(string ArtworkKey, WalkingPosition Position, int Facing, int AnimationAge,
+    bool Following, short Elevation = 0, int? AnimationFacing = null)
 {
+    public int PoseFacing => AnimationFacing ?? Facing;
+
     /// <summary>Whether the native follower priority puts it behind ordinary Link.</summary>
     public bool IsBehindLink(WalkingPosition link)
     {
@@ -18,6 +21,12 @@ public readonly record struct RoomFollowerFrame(string ArtworkKey, WalkingPositi
 internal sealed class RoomFollowerSession
 {
     private FollowerTrail? _trail;
+    private readonly Dictionary<string, FollowerAnimationCadence> _cadences = [];
+    private FollowerAnimationCadence? _cadence;
+    private byte _animationX;
+    private byte _animationY;
+
+    internal void BindCadence(string key, FollowerAnimationCadence cadence) => _cadences.Add(key, cadence);
 
     internal RoomFollowerFrame? Current { get; private set; }
 
@@ -32,7 +41,7 @@ internal sealed class RoomFollowerSession
         if (Current is not { Following: true } actor)
             return false;
         _trail = null;
-        Current = actor with { Following = false, Facing = facing, AnimationAge = 0 };
+        Current = actor with { Following = false, Facing = facing, AnimationAge = 0, AnimationFacing = null };
         return true;
     }
 
@@ -48,30 +57,59 @@ internal sealed class RoomFollowerSession
     {
         _trail = new(leader);
         var previous = Current is { } actor && actor.ArtworkKey == artworkKey ? actor.Position : default;
-        Current = new(artworkKey, FromTrail(leader, previous), leader.Facing, 0, true);
+        _cadence = _cadences.TryGetValue(artworkKey, out var cadence) ? cadence : null;
+        (_animationX, _animationY) = (leader.X, leader.Y);
+        Current = new(artworkKey, FromTrail(leader, previous), leader.Facing, 0, true,
+            AnimationFacing: _cadence is null ? null : leader.Facing);
     }
 
-    internal void Observe(FollowerPose leader)
+    internal void Observe(FollowerPose leader, bool advanceAnimation = true)
     {
         if (_trail is not { } trail || Current is not { } actor)
             return;
-        // The native queue consumes changed integer coordinates during the scroll.
+        // Interactions update before the path queue publishes the next position.
+        if (advanceAnimation)
+            actor = AnimateCurrentPose(actor);
         trail.Observe(leader);
         var pose = trail.Pose;
         var position = FromTrail(pose, actor.Position);
-        var age = actor.Facing == pose.Facing ? actor.AnimationAge : 0;
-        if (actor.Position != position)
-            age += 2;
-        Current = actor with { Position = position, Facing = pose.Facing, AnimationAge = age };
+        if (_cadence is null)
+        {
+            var age = actor.Facing == pose.Facing ? actor.AnimationAge : 0;
+            if (actor.Position != position)
+                age += 2;
+            actor = actor with { AnimationAge = age };
+        }
+        Current = actor with { Position = position, Facing = pose.Facing };
     }
 
     internal void CrossScreen(FollowerPose leader, ScreenEdge direction)
     {
         if (_trail is not { } trail || Current is not { } actor)
             return;
+        actor = AnimateCurrentPose(actor);
         trail.CrossScreen(leader, direction);
         // Rebase at the new edge without counting the wrap as a step.
         Current = actor with { Position = FromTrail(trail.Pose, actor.Position) };
+    }
+
+    private RoomFollowerFrame AnimateCurrentPose(RoomFollowerFrame actor)
+    {
+        if (_cadence is not { } native)
+            return actor;
+        var pose = FollowerPose.At(actor.Position, actor.Facing);
+        var turning = actor.AnimationFacing != pose.Facing;
+        var age = turning ? 0 : actor.AnimationAge;
+        if (pose.X != _animationX || pose.Y != _animationY)
+        {
+            // The original vertical branch can leave the X comparison pending
+            // until the next interaction update, even after the actor stops.
+            _animationX = pose.Y == _animationY ? pose.X
+                : turning ? native.TurnComparison(pose.Facing) : native.VerticalComparisonX;
+            _animationY = pose.Y;
+            age += native.StepsPerMotionUpdate;
+        }
+        return actor with { AnimationFacing = pose.Facing, AnimationAge = age };
     }
 
     internal void Release()

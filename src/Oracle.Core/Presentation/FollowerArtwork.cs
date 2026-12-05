@@ -7,16 +7,28 @@ public sealed class FollowerArtwork
     public const int Size = 24;
     public IReadOnlyList<byte[][]> Poses { get; }
 
-    private FollowerArtwork(byte[][][] poses, SpritePoseTimeline[] animations)
-        => (Poses, _animations) = (poses, animations);
+    /// <summary>The native movement-driven animation clock, absent from legacy artwork.</summary>
+    public FollowerAnimationCadence? Cadence { get; }
+
+    private FollowerArtwork(byte[][][] poses, SpritePoseTimeline[] animations, FollowerAnimationCadence? cadence)
+        => (Poses, _animations, Cadence) = (poses, animations, cadence);
 
     public int PoseAt(int facing, int age) => _animations[facing].PoseAt(age);
 
     public static FollowerArtwork Read(Stream source)
     {
         using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
-        if (!reader.ReadBytes(5).AsSpan().SequenceEqual("ORFA\x01"u8))
+        if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORFA"u8))
             throw new InvalidDataException("Invalid follower artwork.");
+        FollowerAnimationCadence? cadence = reader.ReadByte() switch
+        {
+            1 => null,
+            2 => new FollowerAnimationCadence(reader.ReadByte(), reader.ReadByte(),
+                reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte()),
+            _ => throw new InvalidDataException("Unsupported follower artwork version."),
+        };
+        if (cadence is { StepsPerMotionUpdate: 0 or > 8 })
+            throw new InvalidDataException("Invalid follower animation cadence.");
         var poses = new byte[4][][];
         var animations = new SpritePoseTimeline[4];
         for (var direction = 0; direction < 4; direction++)
@@ -39,6 +51,6 @@ public sealed class FollowerArtwork
         }
         if (source.ReadByte() != -1)
             throw new InvalidDataException("Unexpected follower artwork payload.");
-        return new(poses, animations);
+        return new(poses, animations, cadence);
     }
 }

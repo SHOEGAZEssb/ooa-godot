@@ -5,6 +5,8 @@ internal static class OpeningStoryChecks
 {
     internal static void Verify(string directory)
     {
+        VerifyFollowerAnimation();
+        VerifyFollowerScrollPreparation();
         VerifyApproachCue(westward: false);
         VerifyApproachCue(westward: true);
         VerifyFollowerTrails();
@@ -437,6 +439,62 @@ internal static class OpeningStoryChecks
                         $"{game} exact session follower position and facing at update {index}: {actual}/{expected}");
                 }
                 Check(records.BaseStream.ReadByte() == -1, $"{game} complete native follower data");
+            }
+        }
+
+        void VerifyFollowerAnimation()
+        {
+            foreach (var (game, key) in new[] { (Game.Ages, "006a-3848"), (Game.Seasons, "0177-4848") })
+            {
+                var name = game.ToString().ToLowerInvariant();
+                using var artwork = Open($"{name}-follower-{key}.orfa");
+                var rig = FollowerArtwork.Read(artwork);
+                var cadence = rig.Cadence ?? throw new InvalidDataException("Regenerate the follower motion artwork.");
+                using var native = new BinaryReader(Open(name + ".orfm"));
+                Check(native.ReadBytes(5).AsSpan().SequenceEqual("ORFM\x01"u8) &&
+                    native.ReadByte() == (byte)game, $"{game} original follower animation sample header");
+                var count = native.ReadUInt16();
+                Check(count == 113, $"{game} original follower animation sample length");
+                var loops = Enumerable.Range(0, 4).Select(_ => (Length: native.ReadByte(), Loop: native.ReadByte())).ToArray();
+                var follower = new RoomFollowerSession();
+                follower.BindCadence(key, cadence);
+                follower.BeginFollowing(key, new(72, 72, 0));
+                for (var index = 0; index < count; index++)
+                {
+                    follower.Observe(new(native.ReadByte(), native.ReadByte(), native.ReadByte()));
+                    var position = new FollowerPose(native.ReadByte(), native.ReadByte(), native.ReadByte());
+                    var facing = native.ReadByte();
+                    var phase = native.ReadByte();
+                    var frame = follower.Current!.Value;
+                    var (length, loop) = loops[facing];
+                    var actual = frame.AnimationAge < length ? frame.AnimationAge : loop + (frame.AnimationAge - loop) % (length - loop);
+                    Check(FollowerPose.At(frame.Position, frame.Facing) == position && frame.PoseFacing == facing && actual == phase,
+                        $"{game} native ordinary follower step {index}, phase {actual}/{phase}");
+                }
+                Check(native.BaseStream.ReadByte() == -1, $"{game} complete native follower appearance trace");
+            }
+        }
+
+        void VerifyFollowerScrollPreparation()
+        {
+            const string key = "006a-3848";
+            using var artwork = Open($"ages-follower-{key}.orfa");
+            var cadence = FollowerArtwork.Read(artwork).Cadence ?? throw new InvalidDataException("Missing native follower clock.");
+            var walk = Build(Game.Ages, [0x49, 0x39], new(0x3700, 0x2700));
+            using var timings = Open("ages.orht");
+            walk.EnableOpeningScrollTimings(RoomScrollTimings.Read(timings, Game.Ages));
+            walk.EnableFollowerCadence(key, cadence);
+            walk.BeginFollower(key);
+            for (var update = 0; update < 80 && walk.Scrolling is null; update++)
+                walk.Tick(DPad.Up);
+            var entry = walk.RoomFollower!.Value;
+            Check(walk.Scrolling == ScreenEdge.Up && entry.PoseFacing == 0, "ordinary approach into the original meadow");
+            for (var age = 1; age <= 4; age++)
+            {
+                walk.Tick(DPad.None);
+                var frame = walk.RoomFollower!.Value;
+                Check(frame.Following && frame.Position == entry.Position && frame.AnimationAge == entry.AnimationAge + (age < 4 ? 0 : 2),
+                    $"follower stays visible and advances only on the original preparation update: {age}");
             }
         }
 

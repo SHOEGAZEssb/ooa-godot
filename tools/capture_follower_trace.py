@@ -97,6 +97,64 @@ def verify_follower_priority(native):
     print(f"{native.name}: {len(cases)} native follower priority cases.")
 
 
+def capture_animation(native):
+    ages = native.name == "ages"
+    group, room = (0, 0x6a) if ages else (1, 0x77)
+    overworld_load(native, group, room, 0, 0)
+    if ages:
+        native.write("wcc05", 1)
+    for routine in ("loadCommonGraphics", "initializeRoomBoundaryAndLoadAnimations", "initializeRoom"):
+        native.run(routine)
+    native.write("wDisabledObjects", 0)
+    native.run("updateInteractions")
+    memory = native.memory
+    slot, = (p for p in range(0xd240, 0xdf41, 0x100) if memory[1, p] and memory[1, p + 1] == 0x31)
+    page = slot >> 8
+    tracker = 0x37 if ages else 0x30
+
+    def animation_state():
+        return bytes(memory[1, slot + 0x1d:slot + 0x24])
+
+    timelines = []
+    for facing in range(4):
+        native.run("interactionSetAnimation", object_page=page, argument=facing)
+        frames = []
+        while animation_state() not in frames:
+            if len(frames) == 255:
+                raise ValueError("The original follower animation did not loop.")
+            frames.append(animation_state())
+            native.run("interactionAnimate", object_page=page)
+        timelines.append((frames, frames.index(animation_state())))
+
+    def set_leader(x, y, facing):
+        memory[1, 0xd00d], memory[1, 0xd00b], memory[1, 0xd008] = x, y, facing
+
+    set_leader(72, 72, 0)
+    native.write("hActiveObjectType", 0x40)
+    native.write("hActiveObject", page)
+    start = "impaSubid0@beginFollowingLink" if ages else "interactionCode31@subid1@state0"
+    tick = "impaSubid0@substate1" if ages else "interactionCode31@subid1@state1"
+    native.run(start, object_page=page)
+    assert native.read("wFollowingLinkObject") == page
+    assert (memory[1, slot + 0x0d], memory[1, slot + 0x0b], memory[1, slot + 8]) == (72, 72, 0)
+    route = ([(72, y, 0) for y in range(71, 43, -1)] + [(72, 44, 0)] * 12
+             + [(x, 44, 1) for x in range(73, 98)] + [(97, 44, 2)] * 5
+             + [(97, y, 2) for y in range(45, 76)] + [(97, 75, 2)] * 12)
+    loops = b"".join(bytes((len(frames), again)) for frames, again in timelines)
+    trace = bytearray()
+    for x, y, facing in route:
+        set_leader(x, y, facing)
+        # Native room updates run the interaction before the Link path consumer.
+        native.run(tick, object_page=page)
+        drawn_facing = memory[1, slot + tracker + 2]
+        phase = timelines[drawn_facing][0].index(animation_state())
+        native.run("checkUpdateFollowingLinkObject")
+        trace.extend((x, y, facing, memory[1, slot + 0x0d], memory[1, slot + 0x0b],
+                      memory[1, slot + 8], drawn_facing, phase))
+    print(f"{native.name}: {len(route)} original follower appearance updates.")
+    return b"ORFM\x01" + struct.pack("<BH", 1 if ages else 2, len(route)) + loops + trace
+
+
 def capture_rosa(native, assets):
     # The Subrosian room spawns the ordinary date interaction. Run its
     # actual subid-1 initialization to verify the native follower admission.
@@ -131,6 +189,8 @@ if __name__ == "__main__":
         store(args.assets, f"{args.game}.orft", capture(native))
     with NativeLookup(args.game, args.rom, PINS[args.game]) as native:
         verify_follower_priority(native)
+    with NativeLookup(args.game, args.rom, PINS[args.game]) as native:
+        store(args.assets, f"{args.game}.orfm", capture_animation(native))
     if args.game == "seasons":
         with NativeLookup(args.game, args.rom, PINS[args.game]) as rosa:
             capture_rosa(rosa, args.assets)
