@@ -188,6 +188,7 @@ public sealed class RoomEventController
                 Array.Exists(handlers, handler => handler(target.Npc)));
         _interactionHandlers =
         [
+            NpcInteractionHandler.ForNpc("impaInCutscene.s:impaScript_waitForRockToBeMoved", impa.TryTalkWhileWaiting),
             Npc("impaInCutscene.s:$31:$07;bird.s:$4c:$04", Get<ZeldaRescueEvent>().TryInteractNpc),
             Npc("zelda.s:$ad:$00", Get<RoomOfRitesZeldaEvent>().TryInteractNpc),
             Npc("goron.s:scriptTable;goronElder.s;shootingGallery.s", Get<GoronCaveEvent>().TryInteractNpc),

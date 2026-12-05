@@ -840,6 +840,7 @@ public sealed partial class ValidationRoot
     {
         string[] expectedSources =
         [
+            "impaInCutscene.s:impaScript_waitForRockToBeMoved",
             "impaInCutscene.s:$31:$07;bird.s:$4c:$04",
             "zelda.s:$ad:$00",
             "goron.s:scriptTable;goronElder.s;shootingGallery.s",

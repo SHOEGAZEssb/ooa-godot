@@ -427,6 +427,10 @@ $stoneMessages[6] = $stoneMessages[6].Replace(
     '\jump(TX_010c)', $allTexts[0x010c])
 $stoneMessages[7] = $stoneMessages[7].Replace('\n', '')
 
+$waitingProgram = @(Read-AssemblyNpcProgramRows @((Join-Path $Disassembly 'scripts/ages/scripts.s')) @('impaScript_waitForRockToBeMoved'))
+Write-CutsceneGeneratedTable((Join-Path $destination 'cutscenes/impa_stone_waiting_commands.tsv'),
+    (ConvertTo-NpcProgramRows $waitingProgram 'Impa' @{ ([int]$stoneTextIds[7]) = $stoneMessages[7] }))
+
 $partPosition = [Convert]::ToInt32($impaStoneRoomPart.Groups['position'].Value, 16)
 $partY = (($partPosition -shr 4) * 16) + 8
 $stoneColumns = @(

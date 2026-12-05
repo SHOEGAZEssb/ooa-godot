@@ -103,6 +103,12 @@ dispatch without opening a textbox. `showloadedtext` later presents that retaine
 text and yields. Preserve this distinction when initialization and a queued
 A-button selection meet in the same eligible update.
 
+The full-text-ID form of `rungenericnpc` ($97) stores the ID and transfers
+control to the shared ROM `genericNpcScript`. That transfer consumes the
+current script call. The next call installs the actor's button hitbox. The
+loop's ROM jump can return to the A-button wait in the same call. Native
+callers that invoke the script twice per object update retain both calls.
+
 The zero-enemy check yields on its successful update. A following checked
 treasure allocation also yields on success or failure; the watcher retains its
 slot until the later script-end dispatch. Preserve these separate boundaries

@@ -1914,6 +1914,9 @@ public sealed partial class ValidationRoot
             "yield boundaries, waits, counter2 movement, or same-update $04 completion.");
 
         StepRoomEventFrames(1);
+        FailIf(follower.TextId != 0x010b || impaEvent.WaitingNpcInitialized || follower.ObjectCollisionBounds.Size != Vector2.Zero,
+            "Ages $97 must store TX_010b and yield before genericNpcScript installs its hitbox.");
+        StepRoomEventFrames(1);
         FailIf(
             !impaEvent.WaitingNpcInitialized ||
             !_entities.BlocksLink(follower.Position) ||
@@ -1933,13 +1936,19 @@ public sealed partial class ValidationRoot
 
         _player.WarpTo(follower.Position + Vector2.Right * 12);
         _player.Face(Vector2I.Left);
-        FailIf(
-            !TryInteract(_player) || !_dialogue.IsOpen ||
-            _dialogue.CurrentMessage != DialogueBox.PlainText(record.Texts.Talk.Message) ||
-            follower.Record.CanFace ||
-            follower.CurrentScriptAnimationSource != impaEvent.Database.Record.RightAnimation,
-            "Waiting Impa did not expose rungenericnpc TX_010b while holding animation $01.");
-        _dialogue.Close();
+        for (int conversation = 0; conversation < 2; conversation++)
+        {
+            FailIf(!TryInteract(_player) || _dialogue.IsOpen,
+                "Impa must consume the selected A press in her own interaction update.");
+            StepRoomEventFrames(1);
+            FailIf(!_dialogue.IsOpen || _dialogue.SourceTextId != 0x010b ||
+                _dialogue.CurrentMessage != DialogueBox.PlainText(record.Texts.Talk.Message) ||
+                follower.Record.CanFace || follower.CurrentScriptAnimationSource != impaEvent.Database.Record.RightAnimation,
+                $"Waiting Impa conversation {conversation} must show retained TX_010b while holding animation $01.");
+            _dialogue.Close();
+            StepRoomEventFrames(2);
+            FailIf(_dialogue.IsOpen, "The repeated conversation must wait for another A press.");
+        }
         _player.WarpTo(new Vector2(0x50, stone.LeaveY + 2));
         impaEvent.UpdateStoneFrame(pushing: false, downPressed: true);
         FailIf(

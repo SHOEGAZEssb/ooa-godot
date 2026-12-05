@@ -6,7 +6,7 @@ namespace Oracles;
 /// The owning host supplies only its source-specific dialogue, native helpers,
 /// and reward handoffs.
 /// </summary>
-internal abstract class NpcInteractionCommandHost : CutsceneCommandHost
+internal class NpcInteractionCommandHost : CutsceneCommandHost
 {
     private readonly ScriptActorBinding<NpcCharacter> _binding;
     private readonly CutsceneCommandRunner _runner;
@@ -22,7 +22,7 @@ internal abstract class NpcInteractionCommandHost : CutsceneCommandHost
         : this("Self", rooms, entities, dialogue, commands)
     { _native = owner; _runner = new(this, owner.Npc.NativeState); BindObject(owner.Npc); }
 
-    protected NpcInteractionCommandHost(
+    internal NpcInteractionCommandHost(
         string actorName,
         RoomSession rooms,
         RoomEntityManager entities,
@@ -226,14 +226,14 @@ internal abstract class NpcInteractionCommandHost : CutsceneCommandHost
 
     // Entity-owned lanes bind at room loading and advance only in their object
     // slot. The other conversation hosts retain their immediate talk boundary.
-    protected void BindObject(NpcCharacter npc)
+    internal void BindObject(NpcCharacter npc)
     {
         Cancel();
         _binding.Bind(npc);
         _runner.Start(Commands);
     }
 
-    protected bool QueueObjectInteraction(NpcInteractionTarget target, Player player)
+    internal bool QueueObjectInteraction(NpcInteractionTarget target, Player player)
     {
         if (!_runner.Active || InputControlHeld || !_binding.QueueButton(target.Npc))
             return false;

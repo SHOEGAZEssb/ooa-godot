@@ -153,7 +153,7 @@ $stageContracts = @(
         -functionOutputs @('ConvertTo-CutsceneCommandPayload', 'Find-CutsceneCommandSourceLine', 'Get-AssemblySourceLine', 'New-CutsceneCommandRow', 'Read-AssemblyCutsceneCommands', 'Read-AssemblyNpcProgramRows', 'Test-GeneratedCutsceneCommandStreams', 'Write-CutsceneGeneratedTable')
     New-ImportStageContract 'cutscene-normalization' 'Shared/Convert-CutsceneCommands.ps1' `
         -inputs @('cutsceneCommandHeader') `
-        -functionInputs @('New-CutsceneCommandRow') `
+        -functionInputs @('New-CutsceneCommandRow', 'Read-AssemblyNpcProgramRows') `
         -functionOutputs @('ConvertTo-CutsceneCommandRows', 'ConvertTo-NpcProgramRows')
     New-ImportStageContract 'cutscene-portals' 'Ages/Import-TimePortalData.ps1' `
         -inputs @('allTexts', 'gfxNames', 'interactionAnimationSource', 'interactionGraphics', 'mainObjectLines', 'npcAnimationTables', 'soundIds', 'treasureIds') `
@@ -184,7 +184,7 @@ $stageContracts = @(
         -functionInputs @('Write-CutsceneGeneratedTable')
     New-ImportStageContract 'cutscene-impa' 'Ages/Import-ImpaCutsceneData.ps1' `
         -inputs @('allTextPositions', 'allTexts', 'gfxNames', 'interactionGraphics', 'mainObjectLines', 'npcRows', 'paletteDataSource', 'speedSource') `
-        -functionInputs @('Export-PaletteBlock', 'Find-CutsceneCommandSourceLine', 'New-CutsceneCommandRow', 'Resolve-NpcAnimation', 'Write-CutsceneGeneratedTable') `
+        -functionInputs @('Export-PaletteBlock', 'Find-CutsceneCommandSourceLine', 'New-CutsceneCommandRow', 'Resolve-NpcAnimation', 'Write-CutsceneGeneratedTable', 'Read-AssemblyNpcProgramRows', 'ConvertTo-NpcProgramRows') `
         -functionOutputs @('Resolve-ObjectSpeed', 'Resolve-SoundConstant')
     New-ImportStageContract 'zelda-rescue' 'Ages/Import-ZeldaRescue.ps1' `
         -inputs @('allTexts', 'globalFlagValues', 'gfxNames', 'interactionGraphics', 'cutsceneCommandHeader') `

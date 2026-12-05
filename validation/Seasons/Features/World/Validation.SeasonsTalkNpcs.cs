@@ -213,9 +213,18 @@ public sealed partial class ValidationRoot
                         int expected = repeat==1?(sample.Id==0x8a?0x1d01:sample.Id==0x27?0x5209:sample.Id==0x3e&&sample.Subid==0x10?0x1401:sample.Text):sample.Text;
                         FailIf(!session.Dialogue.IsOpen || session.Dialogue.SourceTextId != expected,
                             $"Seasons ${sample.Group:x1}:{sample.Room:x2} ${sample.Id:x2}:${sample.Subid:x2} repeat {repeat}: expected TX_{expected:x4}, got {session.Dialogue.SourceTextId:x4}; Link={session.Link.Position}, NPC={actor.Npc.Position}, target={actor.FindTalkTarget(session.Link)!=null}, mask=${session.DisabledObjects:x2}.");
-                        Vector2 held = session.Link.PrecisePosition; app.Step(4, Vector2.Right, batched:batched);
+                        bool holdThroughClose = sample.Id == 0x2d && sample.Subid == 0x80 && repeat == 0;
+                        Vector2 held = session.Link.PrecisePosition;
+                        app.Step(4, Vector2.Right, held:holdThroughClose ? ["attack"] : [], batched:batched);
                         FailIf(session.Link.PrecisePosition != held, "NPC dialogue must freeze Link in both scheduler modes.");
-                        session.Dialogue.Close(); app.Step(sample.Id==0x27?48:sample.Id==0x4e?16:5, Vector2.Zero, batched:batched);
+                        session.Dialogue.Close();
+                        if (holdThroughClose)
+                        {
+                            session.Dialogue.MessageSpeed = 1;
+                            app.Step(12, Vector2.Zero, held:["attack"], batched:batched);
+                            FailIf(session.Dialogue.IsOpen, "Holding A after TX_1600 closes must leave the generic NPC waiting for a fresh press.");
+                        }
+                        app.Step(sample.Id==0x27?48:sample.Id==0x4e?16:5, Vector2.Zero, batched:batched);
                     }
                 }
             }
@@ -597,9 +606,12 @@ public sealed partial class ValidationRoot
                 EnterSeasonsNpcRoom(session, 1, 0x06); app.Step(1, Vector2.Zero, batched: batched);
                 FailIf(session.Dialogue.IsOpen || !next.Npc.IsRetired, "Room cancellation must close the retiring actor's dialogue.");
                 var bather = session.Entities.EntityAdapters<NativeNpcRoomEntity>().Single(actor => actor.Npc.Record.Id == 0x33);
-                // miscNPC_state0 calls func_572c twice: palette write, then initcollisions/checkabutton.
-                FailIf(bather.ReadByte(0x5c) != 1 || bather.ReadByte(0x66) != 6 || bather.Script!.CurrentCommandIndex != 2,
-                    "Bather $33:$80 must retain both script calls on its initialization visit.");
+                // func_572c runs the script twice. The palette write and $97 each yield.
+                FailIf(bather.ReadByte(0x5c) != 1 || bather.Npc.TextId != 0x3e05 || bather.ReadByte(0x66) != 0,
+                    $"Bather $33:$80 must retain TX_3e05 before genericNpcScript: radius={bather.ReadByte(0x66)}, command={bather.Script!.CurrentCommandIndex}.");
+                app.Step(1, Vector2.Zero, batched: batched);
+                FailIf(bather.ReadByte(0x66) != 6 || !bather.Npc.ScriptButtonSensitive,
+                    "The next $33:$80 update must register the shared $06 A-button hitbox.");
                 next.Script!.Cancel();
                 FailIf(bather.ReadByte(0x44) != 1 || bather.ReadByte(0x5c) != 1,
                     "A retired binding must not clear the replacement native allocation.");

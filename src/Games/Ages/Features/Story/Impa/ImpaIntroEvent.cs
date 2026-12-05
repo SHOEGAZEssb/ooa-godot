@@ -44,7 +44,7 @@ internal sealed class ImpaIntroEvent :
     private bool _resetFollowerAfterScroll;
     private bool _linkMovesXFirst;
     private bool _pushedRight;
-    private bool _waitingNpcInitialized;
+    private readonly NpcInteractionCommandHost _waitingNpc;
     private bool _followingLinkObjectActive;
     private Vector2I _followerScrollDirection;
     private Vector2 _followerLastPosition;
@@ -60,6 +60,7 @@ internal sealed class ImpaIntroEvent :
         _helpRunner = new CutsceneCommandRunner(this);
         _stonePrePushRunner = new CutsceneCommandRunner(this);
         _stonePostPushRunner = new CutsceneCommandRunner(this);
+        _waitingNpc = new("Impa", context.Rooms, context.Entities, context.Dialogue, _database.StoneWaitingCommands);
         _context.Transitions.ScrollingTransitionFinished += OnScrollingTransitionFinished;
     }
 
@@ -94,7 +95,10 @@ internal sealed class ImpaIntroEvent :
     internal int StonePushCounter => _stonePushCounter;
     internal int StoneMoveCounter => _stoneMoveCounter;
     internal bool WaitingNpcInitialized =>
-        _stoneStage == StoneStage.WaitingForPush && _waitingNpcInitialized;
+        _stoneStage == StoneStage.WaitingForPush && Actor?.ScriptButtonSensitive == true;
+
+    internal bool TryTalkWhileWaiting(NpcInteractionTarget target, Player player) =>
+        WaitingNpcInitialized && _waitingNpc.QueueObjectInteraction(target, player);
     internal StoneStage CurrentStoneStage => _stoneStage;
     internal ImpaIntroEventDatabase Database => _database;
     internal NpcCharacter? Actor { get; set; }
@@ -278,7 +282,7 @@ internal sealed class ImpaIntroEvent :
         _stonePushCounter = _stoneRecord.Timing.PushHoldFrames;
         _stoneMoveCounter = 0;
         _stoneLinkSubstate = -1;
-        _waitingNpcInitialized = false;
+        _waitingNpc.Cancel();
         _stoneStage = moved
             ? StoneStage.Moved
             : Following ? StoneStage.WaitingForApproach : StoneStage.Inert;
@@ -293,7 +297,7 @@ internal sealed class ImpaIntroEvent :
         _stoneStage = StoneStage.None;
         _stonePushCounter = 0;
         _stoneMoveCounter = 0;
-        _waitingNpcInitialized = false;
+        _waitingNpc.Cancel();
     }
 
     public void UpdateFrame()
@@ -385,6 +389,7 @@ internal sealed class ImpaIntroEvent :
 
     public void StopFollowing()
     {
+        _waitingNpc.Cancel();
         if (_stage == ImpaIntroEventStage.Following)
             _stage = ImpaIntroEventStage.None;
         _followingLinkObjectActive = false;
@@ -418,7 +423,7 @@ internal sealed class ImpaIntroEvent :
         _stoneStage = StoneStage.None;
         _stonePushCounter = 0;
         _stoneMoveCounter = 0;
-        _waitingNpcInitialized = false;
+        _waitingNpc.Cancel();
         // Staged event registration precedes Player.Initialize.
         _context.Entities.RuntimeState.SetField("wForceLinkPushAnimation", 0);
         if (_context.Player.IsCutsceneControlOwner(this)) _context.Player.SetCutsceneSpriteFrame(null);
@@ -814,39 +819,20 @@ internal sealed class ImpaIntroEvent :
         Actor!.SetDialogue(0, string.Empty, canFace: false);
         Actor.ClearFixedDrawPriority();
         Actor.SetBlocksLink(false);
-        _waitingNpcInitialized = false;
+        Actor.SetCollisionRadii(0, 0);
+        _waitingNpc.BindObject(Actor);
         _stonePushCounter = _stoneRecord.Timing.PushHoldFrames;
         _stoneStage = StoneStage.WaitingForPush;
     }
 
     private void UpdateWaitingImpaAsNpc()
     {
-        if (_waitingNpcInitialized)
-        {
-            // interactionAnimateAsNpc animates first, then resolves Link's
-            // overlap and updates draw priority. Animation/priority are handled
-            // by NpcCharacter.UpdateNpc immediately before this room event.
-            PreventLinkFromPassing(
-                Actor!, NpcCharacter.CollisionRadius, NpcCharacter.CollisionRadius);
-            return;
-        }
-
-        // On the first substate-$0b update, interactionAnimateAsNpc runs before
-        // genericNpcScript's initcollisions. Impa's interaction radii are still
-        // zero here, so only Link's own $06 radius participates in that one
-        // overlap check.
-        PreventLinkFromPassing(Actor!, 0.0f, 0.0f);
-
-        // rungenericnpc TX_010b redirects to genericNpcScript. Its first
-        // command is initcollisions: retain animation $01, install $06/$06,
-        // and become A-button sensitive without turning to face Link.
-        Actor!.SetCollisionRadii(NpcCharacter.CollisionRadius, NpcCharacter.CollisionRadius);
-        Actor.SetDialogue(
-            _stoneRecord.Texts.Talk.Id,
-            _stoneRecord.Texts.Talk.Message,
-            canFace: false);
-        Actor.SetBlocksLink(true);
-        _waitingNpcInitialized = true;
+        // Native substate $0b resolves collision before its script runs.
+        var actor = Actor!;
+        var radii = actor.ObjectCollisionBounds.Size / 2;
+        PreventLinkFromPassing(actor, radii.Y, radii.X);
+        _waitingNpc.AdvanceObjectUpdate(_context.Player);
+        actor.SetBlocksLink(actor.ScriptButtonSensitive);
     }
 
     private void PreventLinkFromLeavingStoneRoom(bool downPressed, bool rightPressed)
@@ -907,7 +893,7 @@ internal sealed class ImpaIntroEvent :
         // substate $0c retains that value throughout the response script.
         Actor.SetFixedDrawPriority(Actor.ZIndex);
         Actor.SetBlocksLink(false);
-        _waitingNpcInitialized = false;
+        _waitingNpc.Cancel();
         _context.Player.BeginCutsceneControl(owner: this);
         _context.Player.Face(_pushedRight ? Vector2I.Right : Vector2I.Left);
         _context.Player.SetNativePushAnimationOverride(1);

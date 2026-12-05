@@ -12,15 +12,32 @@ function ConvertTo-NpcProgramRows {
     }
     $result = [Collections.Generic.List[string]]::new()
     $result.Add($cutsceneCommandHeader)
+    $genericBody = $null
     foreach ($program in $programs.Values) {
         $expanded = [Collections.Generic.List[object]]::new()
         foreach ($command in $program) {
-            if ($command.Opcode -in @('rungenericnpc','rungenericnpclowindex')) {
-                # Both native macros retain the check/show/jump loop after collision initialization.
+            if ($command.Opcode -eq 'rungenericnpc') {
+                # $97 writes the retained text ID, then returns carry-clear with HL at genericNpcScript.
+                if ($null -eq $genericBody) {
+                    $genericBody = @(Read-AssemblyNpcProgramRows @((Join-Path $Disassembly 'scripts/common/commonScripts.s')) @('genericNpcScript') |
+                        Select-Object -Skip 1 | ForEach-Object { ,$_.Split([char]9) })
+                }
+                $prefix = '__generic' + $expanded.Count + '_'
+                $expanded.Add([pscustomobject]@{ Path=$command.Path; Script=$command.Script; Label=$command.Label
+                    Line=$command.Line; Index=$expanded.Count; Opcode='settextid'; Operands=$command.Operands; JumpTargets='' })
+                $expanded.Add([pscustomobject]@{ Path=$command.Path; Script=$command.Script; Label=$prefix+'transfer'
+                    Line=$command.Line; Index=$expanded.Count; Opcode='generictransfer'; Operands=$prefix+$genericBody[0][1]; JumpTargets='' })
+                foreach ($row in $genericBody) {
+                    $operands = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($row[5]))
+                    $op = $row[4]
+                    if ($op -eq 'scriptjump') { $op='genericromjump'; $operands=$prefix+$operands }
+                    $expanded.Add([pscustomobject]@{ Path=$row[7]; Script=$command.Script; Label=$prefix+$row[1]
+                        Line=[int]$row[3]; Index=$expanded.Count; Opcode=$op; Operands=$operands; JumpTargets='' })
+                }
+            } elseif ($command.Opcode -eq 'rungenericnpclowindex') {
                 $loop = '__generic_' + $expanded.Count
-                $show=if($command.Opcode -eq 'rungenericnpc'){'showtext'}else{'showtextlowindex'}
                 foreach ($entry in @(@('initcollisions','',$command.Label), @('checkabutton','',$loop),
-                    @($show,$command.Operands,$loop), @('scriptjump',$loop,$loop))) {
+                    @('showtextlowindex',$command.Operands,$loop), @('scriptjump',$loop,$loop))) {
                     $expanded.Add([pscustomobject]@{ Path=$command.Path; Script=$command.Script; Label=$entry[2]
                         Line=$command.Line; Index=$expanded.Count; Opcode=$entry[0]; Operands=$entry[1]; JumpTargets='' })
                 }
@@ -36,6 +53,10 @@ function ConvertTo-NpcProgramRows {
             $parts = @($c.Operands -split ',\s*')
             $binding = $null
             switch ($c.Opcode) {
+                { $_ -in @('generictransfer','genericromjump') } {
+                    if (!$targets.ContainsKey($c.Operands)) { throw "$($c.Path):$($c.Line): unresolved generic NPC target $($c.Operands)." }
+                    $binding=@{Opcode=$(if ($c.Opcode -eq 'generictransfer') {'scriptjumpyield'} else {'scriptjump'});Arg0=[string]$targets[$c.Operands]}
+                }
                 {$_ -in @('setdisabledobjectsto11','setdisabledobjectsto91')} { $binding=@{Opcode='setdisabledobjects';Arg0=$c.Opcode.Substring(20)} }
                 'enableallobjects' { $binding=@{Opcode='setdisabledobjects';Arg0='00'} }
                 { $_ -in @('jumpifmemoryeq','jumpifobjectbyteeq','jumpifglobalflagset','jumpifitemobtained') } {

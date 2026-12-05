@@ -18,6 +18,7 @@ public sealed class ImpaIntroEventDatabase
     internal IReadOnlyList<CutsceneCommand> EncounterCommands { get; }
     internal IReadOnlyList<CutsceneCommand> HelpCommands { get; }
     internal IReadOnlyList<CutsceneCommand> StonePrePushCommands { get; }
+    internal IReadOnlyList<CutsceneCommand> StoneWaitingCommands { get; }
     internal IReadOnlyList<CutsceneCommand> StonePostPushCommands { get; }
 
     public ImpaIntroEventDatabase()
@@ -143,6 +144,8 @@ public sealed class ImpaIntroEventDatabase
         StonePrePushCommands = CutsceneCommandCatalog.Load(
             AgesGameContent.AssetRoot + "cutscenes/impa_stone_prepush_commands.tsv");
         ValidateStonePrePushCommands();
+        StoneWaitingCommands = CutsceneCommandCatalog.Load(
+            AgesGameContent.AssetRoot + "cutscenes/impa_stone_waiting_commands.tsv");
         StonePostPushCommands = CutsceneCommandCatalog.Load(
             AgesGameContent.AssetRoot + "cutscenes/impa_stone_postpush_commands.tsv");
         ValidateStonePostPushCommands();
