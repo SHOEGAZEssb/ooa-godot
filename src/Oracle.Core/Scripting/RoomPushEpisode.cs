@@ -15,7 +15,7 @@ public sealed record RoomPushEpisode(LayoutAddress Room, SceneBounds Approach, P
         if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORPO"u8))
             throw new InvalidDataException("Invalid room push episode.");
         var version = reader.ReadByte();
-        if (version is not (2 or 3 or 4) || reader.ReadByte() != (byte)game)
+        if (version is not (2 or 3 or 4 or 5) || reader.ReadByte() != (byte)game)
             throw new InvalidDataException("Invalid room push episode.");
         var room = new LayoutAddress(reader.ReadByte(), reader.ReadByte());
         var bounds = new SceneBounds(0, 0, reader.ReadByte(), reader.ReadByte());
@@ -40,7 +40,7 @@ public sealed record RoomPushEpisode(LayoutAddress Room, SceneBounds Approach, P
                 throw new InvalidDataException("Invalid push actor sound commands.");
         }
         PushExitGuard? guard = null;
-        if (version == 4)
+        if (version >= 4)
         {
             guard = new(reader.ReadByte(), reader.ReadByte(), reader.ReadUInt16());
             if (guard.Value is { East: 0 or >= 160 } or { South: 0 or >= 128 } or { Text: 0 })
@@ -51,8 +51,11 @@ public sealed record RoomPushEpisode(LayoutAddress Room, SceneBounds Approach, P
         for (var i = 0; i < motions.Length; i++)
         {
             var motion = new PushSceneMotion((PushSceneMotionKind)reader.ReadByte(), reader.ReadByte(), reader.ReadByte(),
-                reader.ReadInt16());
-            if (!Enum.IsDefined(motion.Kind))
+                reader.ReadInt16(), version >= 5 ? reader.ReadByte() : (byte)0);
+            if (!Enum.IsDefined(motion.Kind) || (motion.Kind == PushSceneMotionKind.NativeApproach
+                    ? motion.Speed is <= 0 or > byte.MaxValue || !ActorMotion.SupportsNativeSpeed((byte)motion.Speed) ||
+                      motion.ArrivalRadius == 0 || motion.X >= 160 || motion.Y >= 128
+                    : motion.ArrivalRadius != 0))
                 throw new InvalidDataException("Invalid scripted actor motion.");
             motions[i] = motion;
         }
@@ -77,5 +80,5 @@ public readonly record struct PushExitGuard(byte East, byte South, ushort Text)
     }
 }
 
-public enum PushSceneMotionKind : byte { Hop, Approach, PlayerWaypoint, WalkActor, Slide, WalkActorVertical }
-public readonly record struct PushSceneMotion(PushSceneMotionKind Kind, byte X, byte Y, short Speed);
+public enum PushSceneMotionKind : byte { Hop, Approach, PlayerWaypoint, WalkActor, Slide, WalkActorVertical, NativeApproach }
+public readonly record struct PushSceneMotion(PushSceneMotionKind Kind, byte X, byte Y, short Speed, byte ArrivalRadius = 0);

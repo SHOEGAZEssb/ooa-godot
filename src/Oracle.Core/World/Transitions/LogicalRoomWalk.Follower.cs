@@ -29,7 +29,8 @@ public sealed partial class LogicalRoomWalk
     {
         var pose = FollowerPose.At(Position, Facing);
         _followerTrail = new(pose);
-        _followerFrame = new(artworkKey, FromTrail(pose), pose.Facing, 0, true);
+        var previous = _followerFrame is { } actor && actor.ArtworkKey == artworkKey ? actor.Position : default;
+        _followerFrame = new(artworkKey, FromTrail(pose, previous), pose.Facing, 0, true);
     }
 
     /// <summary>Starts an imported companion in an explicitly staged room preview.</summary>
@@ -51,15 +52,16 @@ public sealed partial class LogicalRoomWalk
             return;
         trail.CrossScreen(FollowerPose.At(Position, Facing), direction);
         // Rebase the path at the new edge without counting the wrap as a step.
-        _followerFrame = old with { Position = FromTrail(trail.Pose) };
+        _followerFrame = old with { Position = FromTrail(trail.Pose, old.Position) };
     }
 
-    private static WalkingPosition FromTrail(FollowerPose pose)
-        => new((ushort)(pose.X << 8), (ushort)(pose.Y << 8));
+    // The native path writes only the integer bytes of the follower's position.
+    private static WalkingPosition FromTrail(FollowerPose pose, WalkingPosition previous)
+        => new((ushort)((pose.X << 8) | (previous.X & 0xff)), (ushort)((pose.Y << 8) | (previous.Y & 0xff)));
 
     private void PublishFollowerPose(RoomFollowerFrame previous, FollowerPose pose)
     {
-        var now = FromTrail(pose);
+        var now = FromTrail(pose, previous.Position);
         var age = previous.Facing == pose.Facing ? previous.AnimationAge : 0;
         if (previous.Position != now)
             age += 2;

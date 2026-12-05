@@ -3,6 +3,7 @@ namespace Oracle.Core;
 public sealed partial class LogicalRoomWalk
 {
     private RoomPushEpisode? _pushEpisode;
+    private ActorMotion? _pushActorMotion;
     private ScriptedPushBody? _pushBody;
     private SceneScript? _pushScript;
     private IReadOnlyDictionary<ushort, NativeTextbox>? _pushLines;
@@ -19,11 +20,13 @@ public sealed partial class LogicalRoomWalk
     public NativeTextbox? PushSceneText { get; private set; }
     public ushort? PushSceneTextId => _pushExitWarning ? _pushEpisode?.ExitGuard?.Text : _pushScript?.Text;
 
-    public void EnablePushEpisode(RoomPushEpisode episode, IReadOnlyDictionary<ushort, NativeTextbox> lines)
+    public void EnablePushEpisode(RoomPushEpisode episode, IReadOnlyDictionary<ushort, NativeTextbox> lines, ActorMotion? actorMotion = null)
     {
         if (episode.TextIds.Any(line => !lines.ContainsKey(line)))
             throw new InvalidDataException("A push encounter is missing dialogue.");
-        (_pushEpisode, _pushLines) = (episode, lines);
+        if (episode.Motions.Any(motion => motion.Kind == PushSceneMotionKind.NativeApproach) && actorMotion is null)
+            throw new InvalidDataException("A push encounter is missing native actor motion.");
+        (_pushEpisode, _pushLines, _pushActorMotion) = (episode, lines, actorMotion);
     }
 
     private bool TickPushEpisode(byte pressed, int frame)
@@ -156,6 +159,16 @@ public sealed partial class LogicalRoomWalk
                     AnimationAge = facing == actor.Facing ? actor.AnimationAge + 3 : 0,
                 };
                 return false;
+            case PushSceneMotionKind.NativeApproach:
+                var (moved, arrived) = _pushActorMotion!.Approach(actor.Position,
+                    new((ushort)(motion.X << 8), (ushort)(motion.Y << 8)), (byte)motion.Speed, motion.ArrivalRadius);
+                _followerFrame = actor with
+                {
+                    Position = moved,
+                    Facing = arrived ? 0 : actor.Facing,
+                    AnimationAge = arrived ? 0 : actor.AnimationAge + 3,
+                };
+                return arrived;
             case PushSceneMotionKind.PlayerWaypoint:
                 _pushPlayerPath ??= new((Position.Y >> 8) <= motion.Y
                     ? [new(false, motion.Y), new(true, motion.X)]

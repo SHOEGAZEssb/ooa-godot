@@ -292,7 +292,8 @@ def capture_arrival(native, assets):
         records.extend(bytes(5))  # No conditional text or scripted movement in this visit.
         key = f"ages-npc-00{room:02x}-0000-{y:02x}{x:02x}.orna"
         if i == 0:
-            arrival += struct.pack("<BBBBBhB", 1, x, y, 2, script[14], 0x80, cue)
+            # The movement opcode consumes one setup update; the actor takes 31 half-pixel steps.
+            arrival += struct.pack("<BBBBBhB", 1, x, y, 2, script[14] - 1, 0x80, cue)
             store(assets, "ages.orar", b"ORAR\x03\x01\x01" + arrival)
             art = isolated_actor_sprite(native, slot, x, y)
             store(assets, key, b"ORNA\x01" + bytes((*geometry, 0, 1, 1, 0)) + art + bytes(19 * 19 * 4))

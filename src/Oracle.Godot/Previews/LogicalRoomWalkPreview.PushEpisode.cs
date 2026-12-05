@@ -7,12 +7,12 @@ public partial class LogicalRoomWalkPreview
 {
     private Texture2D? _scenePushSprite;
 
-    internal void EnablePushEpisode(RoomPushEpisode episode, IReadOnlyDictionary<ushort, NativeTextbox> lines)
+    internal void EnablePushEpisode(RoomPushEpisode episode, IReadOnlyDictionary<ushort, NativeTextbox> lines, ActorMotion? actorMotion)
     {
         using var image = Image.CreateFromData(RoomPushEpisode.SpriteSize, RoomPushEpisode.SpriteSize,
             false, Image.Format.Rgba8, episode.Sprite);
         _scenePushSprite = ImageTexture.CreateFromImage(image);
-        _walk.EnablePushEpisode(episode, lines);
+        _walk.EnablePushEpisode(episode, lines, actorMotion);
     }
 
     private void DrawPushEpisodeProp(bool behindLink, Vector2 origin, Action<Texture2D, Vector2> draw)

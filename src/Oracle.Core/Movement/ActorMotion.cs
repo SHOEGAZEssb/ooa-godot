@@ -47,6 +47,19 @@ public sealed class ActorMotion
     internal WalkingPosition StepAtNativeSpeed(WalkingPosition position, int angle, byte speedCode)
         => AddVelocity(position, VelocityAtNativeSpeed(speedCode).Slice(angle * 4, 4));
 
+    internal (WalkingPosition Position, bool Arrived) Approach(WalkingPosition position, WalkingPosition target,
+        byte speed, byte radius)
+    {
+        var angle = ContactGeometry.AngleToward(position, target, ContactAngles);
+        var moved = StepAtNativeSpeed(position, angle, speed);
+        var arrived = Math.Abs((target.X >> 8) - (moved.X >> 8)) <= radius &&
+            Math.Abs((target.Y >> 8) - (moved.Y >> 8)) <= radius;
+        if (arrived)
+            moved = new((ushort)((target.X & 0xff00) | (moved.X & 0xff)),
+                (ushort)((target.Y & 0xff00) | (moved.Y & 0xff)));
+        return (moved, arrived);
+    }
+
     internal static bool SupportsNativeSpeed(byte code) => code % 5 == 0 && code / 5 < SpeedRows;
 
     internal ReadOnlySpan<byte> VelocityAtNativeSpeed(byte speedCode)

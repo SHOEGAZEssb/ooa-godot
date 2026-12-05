@@ -1,4 +1,5 @@
 using Oracle.Core;
+using System.Security.Cryptography;
 
 internal static class OpeningStoryChecks
 {
@@ -296,6 +297,33 @@ internal static class OpeningStoryChecks
         {
             using var source = Open("ages.orpo");
             var episode = RoomPushEpisode.Read(source, Game.Ages);
+            if (episode.Motions.SingleOrDefault(item => item.Kind == PushSceneMotionKind.NativeApproach) is
+                { Kind: PushSceneMotionKind.NativeApproach } approach)
+            {
+                using var motionBytes = Open("ages.orfl");
+                var motion = ActorMotion.Read(motionBytes, Game.Ages);
+                foreach (var (origin, updates, expected) in new[]
+                         {
+                             (new WalkingPosition(0x8100, 0x5680), 26, "6768d021fbb8a4856c1214cb2139b912ddd7238de980eeb40be3aa98d3ca02c8"),
+                             (new WalkingPosition(0x8100, 0x4a80), 25, "6469cc74da86ac0143128e6e4d98957fd321ac3637de4c69ddfa1b97fab93e3d"),
+                         })
+                {
+                    var position = origin;
+                    using var trace = new MemoryStream();
+                    using var writer = new BinaryWriter(trace);
+                    for (var tick = 0; tick < updates; tick++)
+                    {
+                        var moved = motion.Approach(position, new((ushort)(approach.X << 8), (ushort)(approach.Y << 8)),
+                            (byte)approach.Speed, approach.ArrivalRadius);
+                        position = moved.Position;
+                        writer.Write(position.X);
+                        writer.Write(position.Y);
+                        writer.Write(moved.Arrived);
+                    }
+                    Check(Convert.ToHexStringLower(SHA256.HashData(trace.ToArray())) == expected,
+                        $"Impa's original fixed-point approach from {origin}");
+                }
+            }
             foreach (var (direction, x, target) in new[] { (ScreenEdge.Right, 40, 72), (ScreenEdge.Left, 72, 40) })
             {
                 var body = new ScriptedPushBody(episode.Body);
@@ -434,9 +462,11 @@ internal static class OpeningStoryChecks
             for (var i = 0; i < 40 && walk.RoomFollower?.Following != true; i++)
                 walk.Tick(DPad.None);
             Check(walk.RoomFollower is { Following: true, Facing: 0 } follower &&
-                  follower.Position == walk.Position && (walk.RoomFlags & 0x40) != 0,
+                  FollowerPose.At(follower.Position, follower.Facing) == FollowerPose.At(walk.Position, walk.Facing) &&
+                  (walk.RoomFlags & 0x40) != 0,
                 "Ages initial follower attaches at the original story handoff");
-            using var followerArt = Open($"ages-follower-{walk.RoomFollower!.Value.ArtworkKey}.orfa");
+            var handoffPosition = walk.RoomFollower!.Value.Position;
+            using var followerArt = Open($"ages-follower-{walk.RoomFollower.Value.ArtworkKey}.orfa");
             var rig = FollowerArtwork.Read(followerArt);
             Check(rig.Poses.All(poses => poses.Count(visible => visible.Any(pixel => pixel != 0)) > 1),
                 "Ages actual Impa walking poses are imported in all four directions");
@@ -445,16 +475,20 @@ internal static class OpeningStoryChecks
                 walk.Tick(DPad.Left);
             Check(walk.RoomFollower is { Following: true, Facing: 3 } onFoot &&
                   (onFoot.Position.X >> 8) - (walk.Position.X >> 8) == 16 &&
-                  onFoot.Position.Y == walk.Position.Y, "Ages follower visibly trails by 16 native changes");
+                  (onFoot.Position.Y >> 8) == (walk.Position.Y >> 8) &&
+                  (onFoot.Position.Y & 0xff) == (handoffPosition.Y & 0xff),
+                "Ages follower visibly trails by 16 native changes");
             for (var i = 0; i < 190 && walk.Room.Address.Index == 0x6a; i++)
                 walk.Tick(DPad.Up);
             Check(walk.Room.Address == new LayoutAddress(0, 0x5a) && walk.RoomFollower is { Following: true } followed &&
-                  followed.Position.X == walk.Position.X && (followed.Position.Y >> 8) - (walk.Position.Y >> 8) == 16,
+                  (followed.Position.X >> 8) == (walk.Position.X >> 8) && (followed.Position.Y >> 8) - (walk.Position.Y >> 8) == 16 &&
+                  (followed.Position.Y & 0xff) == (handoffPosition.Y & 0xff),
                 "Ages native north crossing reseeds the same follower behind the entry edge");
             using var episodeBytes = Open("ages.orpo");
             var episode = RoomPushEpisode.Read(episodeBytes, Game.Ages);
+            using var actorMotion = Open("ages.orfl");
             walk.EnablePushEpisode(episode, episode.TextIds.Distinct().ToDictionary(id => id,
-                id => NativeTextbox.Read(Open($"ages-text-{id:x4}.ordg"), (byte)id)));
+                id => NativeTextbox.Read(Open($"ages-text-{id:x4}.ordg"), (byte)id)), ActorMotion.Read(actorMotion, Game.Ages));
 
             void Reach(DPad direction, Func<bool> reached, string path)
             {
@@ -469,9 +503,23 @@ internal static class OpeningStoryChecks
             Reach(DPad.Left, () => walk.RoomFollower?.Following == false, "Ages original encounter bounds start the shared interpreter");
             Check(walk.Audio.Effects.SequenceEqual(new byte[] { 0x50 }), "Impa's original stone alert issues its clink on arrival");
             var sceneLines = new List<ushort>();
+            var (raised, landed, arrived, raisedAgain, landedAgain) = (-1, -1, -1, -1, -1);
             for (var tick = 0; tick < 2600; tick++)
             {
                 walk.Tick(DPad.None, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+                if (walk.RoomFollower is { } reacting)
+                {
+                    if (reacting.Elevation < 0 && raised == -1)
+                        raised = tick + 1;
+                    else if (reacting.Elevation == 0 && raised >= 0 && landed == -1)
+                        landed = tick + 1;
+                    if ((reacting.Position.X >> 8, reacting.Position.Y >> 8) == (56, 56) && arrived == -1)
+                        arrived = tick + 1;
+                    if (reacting.Elevation < 0 && arrived >= 0 && raisedAgain == -1)
+                        raisedAgain = tick + 1;
+                    else if (reacting.Elevation == 0 && raisedAgain >= 0 && landedAgain == -1)
+                        landedAgain = tick + 1;
+                }
                 if (walk.PushSceneTextId is { } line && (sceneLines.Count == 0 || sceneLines[^1] != line))
                     sceneLines.Add(line);
                 if (sceneLines.Count == 5 && !walk.ControlsLocked)
@@ -480,6 +528,9 @@ internal static class OpeningStoryChecks
             Check(sceneLines.SequenceEqual(new ushort[] { 0x0104, 0x0105, 0x0106, 0x0107, 0x0108 }) &&
                   !walk.ControlsLocked && walk.Position == new WalkingPosition(0x3800, 0x4800),
                 $"the native dialogue sequence gates the usable stone: {string.Join(",", sceneLines)} {walk.Position}");
+            if (episode.Motions.Any(item => item.Kind == PushSceneMotionKind.NativeApproach))
+                Check((raised, landed, raisedAgain - arrived, landedAgain - arrived) == (31, 59, 62, 86),
+                    $"Impa's original two hop windows: {raised}/{landed}/{arrived}/{raisedAgain}/{landedAgain}");
             if (episode.ExitGuard is { } guard)
             {
                 Check(guard == new PushExitGuard(150, 118, 0x010a), "Impa's original held-input boundaries");

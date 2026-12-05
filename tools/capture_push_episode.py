@@ -29,6 +29,7 @@ def capture(native, rom, assets):
     settle = original(8, 0x64c7, 0x64fc)
     startled = original(8, 0x5bdf, 0x5c4e)
     first = original(8, 0x5c4e, 0x5c68)
+    approach = original(8, 0x5c68, 0x5c92)
     second = original(8, 0x5c92, 0x5cd1)
     move = original(0x0c, 0x51cd, 0x51f1)
     player = original(6, 0x7281, 0x72b5)
@@ -39,6 +40,7 @@ def capture(native, rom, assets):
     assert press[-8:-5].hex() == "cc3e14" and press[11] == press[18] == 0xfe
     assert startled[22] == 0x36 and startled[33] == 1 and startled[98] == 0x20
     assert first[6] == 1 and second[6] == second[42] == 1
+    assert first[19:22] == b"\x2e\x50\x36" and approach[9:16] == bytes.fromhex("3e02e08b013838")
     assert player[13] == 0x48 and player[29] == 0x38
     assert move == bytes.fromhex("d5d0cf038f02f3980106f68f0189188b148c21f6980107f68c21f6980108f691d0cf0400")
     room, x, y = trigger[4], room_source[4], room_source[3]
@@ -58,7 +60,7 @@ def capture(native, rom, assets):
     # Records bind generic room motions to the original script's waits/locations.
     motions = (
         (0, 0, startled[98], int.from_bytes(startled[34:36], "little", signed=True)),
-        (1, startled[85], startled[84], 0x300),
+        (6, approach[14], approach[15], first[22]),
         (0, 0, second[20], int.from_bytes(second[7:9], "little", signed=True)),
         (2, player[29], player[13], 0x100),
         (3, 0x21, 0, -0x80),  # twice, at the exact source controls and speed
@@ -69,9 +71,10 @@ def capture(native, rom, assets):
         (5, 0x11, 0, -0x100),
         (5, 0x20, 0, -0x80),
     )
+    # Both original hop states spend a setup update before their first vertical step.
     commands = [
-        struct.pack("<BBH", EFFECT, PLAY_SOUND, startled[29]), word(WAIT, startled[23]), word(MOTION, 0), word(WAIT, startled[109]), word(TEXT, lines[0]),
-        word(WAIT, first[5]), word(MOTION, 1), word(WAIT, 2 * second[5]), word(MOTION, 2),
+        struct.pack("<BBH", EFFECT, PLAY_SOUND, startled[29]), word(WAIT, startled[23] + 1), word(MOTION, 0), word(WAIT, startled[109]), word(TEXT, lines[0]),
+        word(WAIT, first[5]), word(MOTION, 1), word(WAIT, 2 * second[5] + 1), word(MOTION, 2),
         word(WAIT, second[31]), word(TEXT, lines[1]), word(WAIT, second[38]), word(MOTION, 3),
         word(WAIT, 78), word(TEXT, lines[2]), word(WAIT, 30), word(MOTION, 4),
         word(WAIT, 30), word(TEXT, lines[3]), word(WAIT, 30), word(MOTION, 5),
@@ -102,8 +105,8 @@ def capture(native, rom, assets):
     assert (memory[1, slot + 0x0d], memory[1, slot + 0x0b]) == (x, y)
     art = isolated_actor_sprite(native, slot, x, y)
     data = bytes((0, room, trigger[24], trigger[18])) + body + bytes((left, right)) + displacement_audio + struct.pack("<BBH", east, south, leave_text) + bytes((len(commands),)) + b"".join(commands)
-    data += bytes((len(motions),)) + b"".join(struct.pack("<BBBh", *motion) for motion in motions)
-    store(assets, "ages.orpo", b"ORPO\x04\x01" + data + art)
+    data += bytes((len(motions),)) + b"".join(struct.pack("<BBBhB", *motion, approach[10] if motion[0] == 6 else 0) for motion in motions)
+    store(assets, "ages.orpo", b"ORPO\x05\x01" + data + art)
     for index, text in enumerate(lines):
         store_dialogue("ages", rom, assets, f"ages-text-{text:04x}", text, 79 if index < 2 else 72)
     store_dialogue("ages", rom, assets, f"ages-text-{leave_text:04x}", leave_text, south, follows_player=True, timed_input=True)

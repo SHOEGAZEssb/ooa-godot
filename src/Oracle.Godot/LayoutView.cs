@@ -504,7 +504,9 @@ public partial class LayoutView : Node2D
                             var episode = RoomPushEpisode.Read(pushEpisodeBytes, _game);
                             var lines = episode.TextIds.Distinct().ToDictionary(line => line,
                                 line => dialogue.Read(line) ?? throw new InvalidDataException("A story push episode is missing dialogue."));
-                            play.EnablePushEpisode(episode, lines);
+                            using var motion = episode.Motions.Any(item => item.Kind == PushSceneMotionKind.NativeApproach)
+                                ? OpenPack(gameName, "orfl") : null;
+                            play.EnablePushEpisode(episode, lines, motion is null ? null : ActorMotion.Read(motion, _game));
                         }
 
                         if (roomObjects is not null)
