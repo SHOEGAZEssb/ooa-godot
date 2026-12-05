@@ -216,8 +216,12 @@ public sealed class NativeTextbox
                 prefix = expanded.ReadByte();
                 if (prefix != -1)
                 {
-                    if (prefix != 'O' || !reader.ReadBytes(3).AsSpan().SequenceEqual("RDK"u8))
+                    var inputKind = reader.ReadBytes(3);
+                    var namedInput = namedAudio && inputKind.AsSpan().SequenceEqual("RDN"u8);
+                    if (prefix != 'O' || !(namedInput || inputKind.AsSpan().SequenceEqual("RDK"u8)))
                         throw new InvalidDataException("Unexpected bytes after textbox audio.");
+                    var inputVariants = namedInput ? variants : 1;
+                    var inputSelected = namedInput ? selected : 0;
                     var entries = reader.ReadUInt16();
                     if (entries is 0 || entries > ticks)
                         throw new InvalidDataException("Invalid timed textbox input count.");
@@ -241,7 +245,12 @@ public sealed class NativeTextbox
                             var image = reader.ReadUInt16();
                             if (image >= images)
                                 throw new InvalidDataException("Invalid timed textbox input image.");
-                            updates[age] = new InputUpdate(image, ReadSounds());
+                            for (var variant = 0; variant < inputVariants; variant++)
+                            {
+                                var commands = ReadSounds();
+                                if (variant == inputSelected)
+                                    updates[age] = new InputUpdate(image, commands);
+                            }
                         }
                         if (updates[^1].Image != timeline[target].Image)
                             throw new InvalidDataException("Timed textbox input does not match its destination.");

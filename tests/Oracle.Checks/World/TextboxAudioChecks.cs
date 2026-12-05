@@ -1,4 +1,5 @@
 using Oracle.Core;
+using System.Security.Cryptography;
 
 internal static class TextboxAudioChecks
 {
@@ -139,6 +140,38 @@ internal static class TextboxAudioChecks
 
             Check(PublicationLength($"{name}-text-{namedId:x4}-name-2-speed-3", (ushort)namedId, "Al") == (ages ? 1125 : 638),
                 "native named opening dialogue at speed 4");
+
+            // The same native prompt has different ink and a different input
+            // blip when the pending name character was a space.
+            var shortcutSource = ages ? 383 : 379;
+            var shortcutTarget = ages ? 419 : 415;
+            foreach (var player in new[] { "Link", "Li k" })
+            {
+                var cues = new List<byte>();
+                using var pack = File.OpenRead(Path.Combine(directory, $"{name}-text-{namedId:x4}-name-4.ordg"));
+                var named = NativeTextbox.Read(pack, (byte)namedId, font, player, cues.Add);
+                named.Open();
+                for (var update = 0; update < shortcutSource; update++)
+                    named.Tick(named.AwaitsInput);
+                Check(!named.AwaitsInput, "the native name is still printing");
+                cues.Clear();
+                named.Tick(true);
+                Check(named.AwaitsInput && named.PublicationIndex == shortcutTarget && named.ImageIndex is not null,
+                    "named shortcut stops at the original prompt");
+                var pixels = named.RenderRgb(named.ImageIndex!.Value);
+                var actual = Convert.ToHexStringLower(SHA256.HashData(pixels));
+                var expected = (ages, player) switch
+                {
+                    (true, "Link") => "8cbabcbcae579968e84a2c1ed0f0ca03d70cbd0469dad9b12f0509fac9c45b62",
+                    (true, _) => "13844829c70c9b1a097d672092e9bddee45224b8e232b0d68dc25e46d184e369",
+                    (false, "Link") => "84be3990908a7351a5a4ae9596a163ff15e1267424deec0d6781a0e27ec9169f",
+                    _ => "0f4ee526d84190f7fee5297a01d3a7a2c91d8de3da152af90f91d2528e055e65",
+                };
+                Check(actual == expected && cues.SequenceEqual(player.Contains(' ') ? new byte[] { 0x66 } : []),
+                    "named shortcut matches original glyphs and space-sensitive cue");
+                named.Tick(false);
+                Check(named.PublicationIndex == shortcutTarget, "named shortcut cannot dismiss the prompt");
+            }
 
             int PublicationLength(string key, ushort line, string? player = null)
             {

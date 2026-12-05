@@ -162,17 +162,22 @@ def scripted_commands(game, directory):
             end = offset + 1 + data[offset]
             result.update(data[offset+1:end])
             offset = end
-        if data[offset:offset+4] == b"ORDK":
+        input_marker = data[offset:offset+4]
+        if input_marker in (b"ORDK", b"ORDN"):
+            input_variants = variants if input_marker == b"ORDN" else 1
+            if input_marker == b"ORDN" and marker != b"ORDM":
+                raise ValueError(f"{path.name}: named textbox inputs require named audio.")
             entries, = struct.unpack_from("<H", data, offset + 4)
             offset += 6
             for _ in range(entries):
                 _, _, updates = struct.unpack_from("<HHH", data, offset)
                 offset += 6
                 for _ in range(updates):
-                    _, count = struct.unpack_from("<HB", data, offset)
-                    offset += 3
-                    result.update(data[offset:offset+count])
-                    offset += count
+                    offset += 2  # shared image index
+                    for _ in range(input_variants):
+                        count = data[offset]
+                        result.update(data[offset+1:offset+1+count])
+                        offset += 1 + count
         if offset != len(data):
             raise ValueError(f"{path.name}: incomplete textbox audio capture.")
     return result

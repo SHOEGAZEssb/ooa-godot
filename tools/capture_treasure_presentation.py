@@ -25,9 +25,9 @@ def capture_textbox(native, text, observe=None, *, field_height=128, timed_input
     return _capture(native, text, observe, field_height=field_height, timed_input=timed_input)
 
 
-def capture_textbox_audio(native, text, *, field_height=128):
+def capture_textbox_audio(native, text, *, field_height=128, timed_input=False):
     """Measure only native audio and gates; skip the expensive PPU screenshots."""
-    return _capture(native, text, None, field_height=field_height, audio_only=True)
+    return _capture(native, text, None, field_height=field_height, audio_only=True, timed_input=timed_input)
 
 
 def capture_textbox_stills(native, text, *, choice=False, field_height=128):
@@ -108,7 +108,7 @@ def _capture(native, text, observe, stills=None, field_height=128, choose=False,
                 memory[7, flags] & 0xfe, memory[7, status], memory[7, pointer], memory[7, pointer + 1])
 
     def capture_departure(index, gate, image):
-        state_keys.append(advance_key(gate, frames[image]))
+        state_keys.append(advance_key(gate, None if audio_only else frames[image]))
         stage = memory[7, state_address]
         slowdown = memory[7, labels["w7TextSlowdownTimer"][1]]
         if gate or stage not in (2, 4, 10) or slowdown > 1:
@@ -124,8 +124,10 @@ def _capture(native, text, observe, stills=None, field_height=128, choose=False,
                 native.run("updateTextbox")
                 cues = sound.commands(native)
                 branch_gate, _ = text_gate()
-                image_bytes = pixels()
-                picture = shortcut_images.setdefault(image_bytes, image_bytes)
+                picture = None
+                if not audio_only:
+                    image_bytes = pixels()
+                    picture = shortcut_images.setdefault(image_bytes, image_bytes)
                 branch.append((picture, cues))
                 if branch_gate:
                     departures.append((index, advance_key(branch_gate, picture), branch))
@@ -186,32 +188,45 @@ def _capture(native, text, observe, stills=None, field_height=128, choose=False,
         raise RuntimeError(f"Native textbox ${text:04x} exceeded {MAX_TEXT_UPDATES} updates.")
     if stills:
         raise RuntimeError(f"Native text ${text:04x} did not reach a {stills} gate.")
-    if audio_only:
-        return audio
-    shortcuts = b""
+    shortcuts = {}
     if timed_input:
-        edges = []
-        pictures = {frame: index for index, frame in enumerate(frames)}
+        # A first explicit stop is the only supported branch destination. The
+        # alternate track may include automatic line changes, never another press.
+        next_gate = {}
+        target = None
+        for index in reversed(range(len(timeline))):
+            next_gate[index] = target
+            if timeline[index][1]:
+                target = index
         for source, key, branch in departures:
-            # Never cross the first gate on the ordinary path. The alternate
-            # track can carry automatic line transitions but not a second press.
-            target = next((index for index in range(source + 1, len(timeline)) if timeline[index][1]), None)
-            if target is None or key != state_keys[target]:
-                continue
-            encoded = bytearray(struct.pack("<HHH", source, target, len(branch)))
+            target = next_gate[source]
+            if target is not None and key == state_keys[target]:
+                shortcuts[source] = target, branch
+        if not shortcuts:
+            raise RuntimeError(f"No supported native text shortcuts for ${text:04x}.")
+
+    if audio_only:
+        if not timed_input:
+            return audio
+        return audio, {source: (target, [cues for _, cues in branch])
+                       for source, (target, branch) in shortcuts.items()}
+
+    encoded_shortcuts = b""
+    if shortcuts:
+        edges = bytearray()
+        pictures = {frame: index for index, frame in enumerate(frames)}
+        for source, (target, branch) in shortcuts.items():
+            edges.extend(struct.pack("<HHH", source, target, len(branch)))
             for picture, cues in branch:
                 if picture not in pictures:
                     pictures[picture] = len(frames)
                     frames.append(picture)
-                encoded.extend(struct.pack("<HB", pictures[picture], len(cues)))
-                encoded.extend(cues)
-            edges.append(encoded)
-        if not edges:
-            raise RuntimeError(f"No supported native text shortcuts for ${text:04x}.")
-        shortcuts = b"ORDK" + struct.pack("<H", len(edges)) + b"".join(edges)
-        print(f"Native text ${text:04x}: {len(edges)} timed input edges verified")
+                edges.extend(struct.pack("<HB", pictures[picture], len(cues)))
+                edges.extend(cues)
+        encoded_shortcuts = b"ORDK" + struct.pack("<H", len(shortcuts)) + edges
+        print(f"Native text ${text:04x}: {len(shortcuts)} timed input edges verified")
     expanded = (b"".join(struct.pack("<HBH", *row) for row in timeline) + b"".join(frames)
-                + sound.pack_text_audio(audio) + shortcuts)
+                + sound.pack_text_audio(audio) + encoded_shortcuts)
     print(f"Native text ${text:04x}: {len(timeline)} updates, {len(frames)} images, SHA256={sha256(expanded).hexdigest()}")
     pack = b"ORDG" + bytes((2, LEFT, top, WIDTH, HEIGHT, text & 255)) + struct.pack("<HH", len(timeline), len(frames)) + zlib.compress(expanded)
     if choose:
