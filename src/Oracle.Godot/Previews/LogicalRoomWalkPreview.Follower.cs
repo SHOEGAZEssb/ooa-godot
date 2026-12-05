@@ -37,8 +37,9 @@ public partial class LogicalRoomWalkPreview
         }
 
         var y = Pixel(follower.Position.Y);
-        var (_, linkY) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
-        if ((y <= linkY) != behindLink)
+        var drawsBehind = follower.Following ? follower.IsBehindLink(_walk.Position)
+            : y <= SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling).Y;
+        if (drawsBehind != behindLink)
             return;
         var pose = sprites.Poses[follower.Facing][sprites.Art.PoseAt(follower.Facing, follower.AnimationAge)];
         draw(pose, origin + new Vector2(Pixel(follower.Position.X), y + (follower.Elevation >> 8)) - pose.GetSize() / 2);

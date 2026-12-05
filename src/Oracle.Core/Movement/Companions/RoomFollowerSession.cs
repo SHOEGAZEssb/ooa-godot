@@ -1,7 +1,18 @@
 namespace Oracle.Core;
 
 /// <summary>A source NPC moving into position or consuming the player's trail.</summary>
-public readonly record struct RoomFollowerFrame(string ArtworkKey, WalkingPosition Position, int Facing, int AnimationAge, bool Following, short Elevation = 0);
+public readonly record struct RoomFollowerFrame(string ArtworkKey, WalkingPosition Position, int Facing, int AnimationAge, bool Following, short Elevation = 0)
+{
+    /// <summary>Whether the native follower priority puts it behind ordinary Link.</summary>
+    public bool IsBehindLink(WalkingPosition link)
+    {
+        var height = unchecked((byte)(Elevation >> 8));
+        // The native actor comparison adds eleven to Link's Y in one byte,
+        // so the comparison still uses wrapped coordinates during scrolling.
+        var linkLimit = unchecked((byte)((link.Y >> 8) + 11));
+        return height is >= 1 and <= 16 || (Position.Y >> 8) <= linkLimit;
+    }
+}
 
 /// <summary>Owns the follower's trail and pose across free movement and scripted scenes.</summary>
 internal sealed class RoomFollowerSession

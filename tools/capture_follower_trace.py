@@ -77,6 +77,26 @@ def capture(native):
     return b"ORFT\x02" + struct.pack("<BH", 1 if native.name == "ages" else 2, len(rows) // 7) + rows
 
 
+def verify_follower_priority(native):
+    # Both ordinary follower scripts use this native priority routine.
+    # Check its inclusive threshold, unsigned wrapping, and height guard.
+    native.write("wLinkObjectIndex", 0xd0)
+    native.write("hActiveObjectType", 0x40)
+    memory = native.memory
+    cases = (
+        (64, 64, 0, 2), (64, 75, 0, 2), (64, 76, 0, 1),
+        (253, 5, 0, 2), (253, 8, 0, 2), (253, 9, 0, 1),
+        (64, 90, 1, 3), (64, 90, 16, 3), (64, 90, 17, 1), (64, 90, 0xff, 1),
+    )
+    for link_y, follower_y, height, expected in cases:
+        memory[1, 0xd00b] = link_y
+        memory[1, 0xd24b] = follower_y
+        memory[1, 0xd24f] = height
+        native.run("objectSetPriorityRelativeToLink_withTerrainEffects", object_page=0xd2)
+        assert memory[1, 0xd25a] == 0xc0 | expected, (native.name, link_y, follower_y, height)
+    print(f"{native.name}: {len(cases)} native follower priority cases.")
+
+
 def capture_rosa(native, assets):
     # The Subrosian room spawns the ordinary date interaction. Run its
     # actual subid-1 initialization to verify the native follower admission.
@@ -109,6 +129,8 @@ if __name__ == "__main__":
     args.assets.mkdir(parents=True, exist_ok=True)
     with NativeLookup(args.game, args.rom, PINS[args.game]) as native:
         store(args.assets, f"{args.game}.orft", capture(native))
+    with NativeLookup(args.game, args.rom, PINS[args.game]) as native:
+        verify_follower_priority(native)
     if args.game == "seasons":
         with NativeLookup(args.game, args.rom, PINS[args.game]) as rosa:
             capture_rosa(rosa, args.assets)

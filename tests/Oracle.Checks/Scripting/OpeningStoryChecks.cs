@@ -9,6 +9,7 @@ internal static class OpeningStoryChecks
         VerifyApproachCue(westward: true);
         VerifyFollowerTrails();
         VerifyFollowerOwnership();
+        VerifyFollowerPriority();
         VerifyRosaRoom();
         VerifyPushBody();
         VerifyCast();
@@ -434,6 +435,22 @@ internal static class OpeningStoryChecks
                         $"{game} exact session follower position and facing at update {index}: {actual}/{expected}");
                 }
                 Check(records.BaseStream.ReadByte() == -1, $"{game} complete native follower data");
+            }
+        }
+
+        static void VerifyFollowerPriority()
+        {
+            foreach (var (link, follower, height, behind) in new (int, int, int, bool)[]
+                     {
+                         (64, 64, 0, true), (64, 75, 0, true), (64, 76, 0, false),
+                         (253, 5, 0, true), (253, 8, 0, true), (253, 9, 0, false),
+                         (64, 90, 1, true), (64, 90, 16, true), (64, 90, 17, false), (64, 90, 0xff, false),
+                     })
+            {
+                var actor = new RoomFollowerFrame("follower", new(0, (ushort)(follower << 8)), 0, 0, true,
+                    unchecked((short)(height << 8)));
+                Check(actor.IsBehindLink(new(0, (ushort)(link << 8))) == behind,
+                    $"native follower priority at Link y={link}, follower y={follower}, height={height}");
             }
         }
 
