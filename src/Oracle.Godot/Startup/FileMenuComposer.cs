@@ -7,6 +7,16 @@ namespace Oracle.Desktop;
 /// <summary>Composes real menu artwork from the current input and file state.</summary>
 internal sealed class FileMenuComposer(FileMenuArt art)
 {
+    internal int PortraitPhase(FileSelection selection, IReadOnlyList<StartupFile?> files)
+    {
+        var index = MainSlot(selection);
+        var main = selection.Screen is FileSelectionScreen.Files or FileSelectionScreen.MessageSpeed or FileSelectionScreen.LaunchFade;
+        return art.SupportsPortraits && main && index < files.Count && files[index] is not null ? selection.PortraitPhase : 0;
+    }
+
+    private static int MainSlot(FileSelection selection) => selection.Screen is
+        FileSelectionScreen.MessageSpeed or FileSelectionScreen.LaunchFade ? selection.SelectedSlot : selection.Selection;
+
     internal byte[] Draw(FileSelection selection, IReadOnlyList<StartupFile?> files)
     {
         return selection.Screen switch
@@ -24,7 +34,7 @@ internal sealed class FileMenuComposer(FileMenuArt art)
         var menu = art.Copy(Source.Files);
         var chosen = new Rect2I(8, 54, 7, 12);
         var hasSpeed = selection.Screen is FileSelectionScreen.MessageSpeed or FileSelectionScreen.LaunchFade;
-        var index = hasSpeed ? selection.SelectedSlot : selection.Selection;
+        var index = MainSlot(selection);
         var pointer = index < FileSelection.Slots
             ? new Vector2I(8, 54 + index * 24)
             : new Vector2I(34 + selection.LowerChoice * 56, 122);
@@ -38,9 +48,13 @@ internal sealed class FileMenuComposer(FileMenuArt art)
         {
             var portrait = new Rect2I(73, 57, 78, 46);
             art.Patch(menu, Source.Filled, portrait, portrait.Position);
+            art.DrawFilePortrait(menu, PortraitPhase(selection, files), actions: false);
         }
         if (index == FileSelection.FileActions)
+        {
+            art.DrawFilePortrait(menu, 0, actions: true);
             art.DrawButtonAcorn(menu, pointer);
+        }
         else
             Stamp(menu, Source.Files, Source.FilesDown, chosen, pointer);
         if (hasSpeed)

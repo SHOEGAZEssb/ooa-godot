@@ -18,6 +18,7 @@ CAPTURES = {5280: "files", 5330: "new", 5370: "name", 5390: "name-one", 5460: "f
 MENU = 0xcbb3
 SUBSTATE = 0xcbb4
 CURSOR = 0xcbbc
+PORTRAIT_CLOCK = 0xcbb6
 OUTPUT = 0xcbbe
 
 
@@ -286,14 +287,26 @@ def verify_launch_palette(baseline, frame, age):
         assert actual == expected, ("native launch palette", age, x, y, actual, expected)
 
 
+def portrait_pixels(frame):
+    # The unlinked file's sprite pieces occupy native (80, 62) to (95, 77).
+    stride = NativeStartup.WIDTH * 2
+    return b"".join(frame[row * stride + 80 * 2:row * stride + 96 * 2] for row in range(62, 78))
+
+
 def capture(core, rom, game, assets):
     if md5(rom.read_bytes(), usedforsecurity=False).hexdigest() != PINS[game]:
         raise ValueError(f"{game}: ROM does not match the pinned build.")
     pictures = {}
+    portraits = {}
     launch_start = None
     with NativeStartup(core, rom) as native:
         for tick in range(1, 6237):
             native.tick(*([INPUT[tick]] if tick in INPUT else []))
+            if 5437 <= tick <= 5498:
+                # The framebuffer shows the preceding OAM publication.
+                phase = ((native.read(PORTRAIT_CLOCK) - 1) & 16) >> 4
+                portrait = portrait_pixels(native.screen)
+                assert portraits.setdefault(phase, portrait) == portrait, (game, tick, "portrait phase")
             if tick == 6202:
                 launch_start = native.screen
             if 6203 <= tick <= 6236 and launch_start is not None:
@@ -322,22 +335,29 @@ def capture(core, rom, game, assets):
         "new-down": (5320, "down", 5330),
         "name-right": (5360, "right", 5370),
         "speed-right": (5530, "right", 5550),
+        "file-actions": (5260, "up", 5280),
     }
     for label, (at, button, end) in alternates.items():
         with NativeStartup(core, rom) as native:
             for tick in range(1, end + 1):
                 key = button if tick == at else INPUT.get(tick)
                 native.tick(*([key] if key else []))
-            pictures[label] = native.screen
+            if label == "file-actions":
+                assert native.read(CURSOR) == 3, (game, "file action selection")
+                portraits[2] = portrait_pixels(native.screen)
+            else:
+                pictures[label] = native.screen
     # Isolate graphics: keep source frames local, with cursor/name compositing left
     # to the engine instead of replaying the recorded menu choices.
     assets.mkdir(parents=True, exist_ok=True)
     pack = assets / f"{game}-file-menu.orfm"
     copy_frames = capture_copy(core, rom, game)
     erase_frames = capture_erase(core, rom, game)
-    head = struct.pack("<4sBBH", b"ORFM", 3, 2, len(pictures) + len(copy_frames) + len(erase_frames))
-    frames = (pictures[key] for key in (*CAPTURES.values(), *alternates))
-    compressed = zlib.compress(b"".join((*frames, *copy_frames, *erase_frames)), 8)
+    assert len(set(portraits.values())) == 3, (game, "native portrait samples")
+    head = struct.pack("<4sBBH", b"ORFM", 4, 2, len(pictures) + len(copy_frames) + len(erase_frames))
+    frames = (pictures[key] for key in (*CAPTURES.values(), *alternates) if key != "file-actions")
+    compressed = zlib.compress(b"".join((*frames, *copy_frames, *erase_frames,
+                                        *(portraits[index] for index in range(3)))), 8)
     temporary = pack.with_suffix(".tmp")
     temporary.write_bytes(head + compressed)
     temporary.replace(pack)

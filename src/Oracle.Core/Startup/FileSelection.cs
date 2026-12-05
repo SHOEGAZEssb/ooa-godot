@@ -90,6 +90,7 @@ public sealed partial class FileSelection
     private FileSelectionScreen? _enterNext;
     private bool _saveNext;
     private int _fade;
+    private int _portraitClock;
     private int _column;
     private int _row;
     private int _lower;
@@ -110,6 +111,9 @@ public sealed partial class FileSelection
     public FileMenuSound Sound { get; private set; }
     public int FadeUpdate => _fade;
 
+    /// <summary>The native file-menu portrait flips after sixteen updates without restarting on selection.</summary>
+    public int PortraitPhase => _portraitClock >> 4;
+
     /// <summary>The native palette is visible two updates after the launch press.</summary>
     public int LaunchWhiteOffset => Math.Clamp(_fade - 2, 0, 31);
     public StartupFile? FileAt(int slot) => _files[slot];
@@ -127,6 +131,7 @@ public sealed partial class FileSelection
 
     public void Tick(FrontendInput buttons)
     {
+        _portraitClock = (_portraitClock + 1) & 31;
         UnavailableAction = UnavailableFileAction.None;
         Sound = FileMenuSound.None;
         CopiedSlots = null;

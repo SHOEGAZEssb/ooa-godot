@@ -11,6 +11,13 @@ internal static class FileSelectionChecks
             {
                 var files = new StartupSaveDirectory(root, game);
                 var menu = new FileSelection(files);
+                var portraitClock = new FileSelection(files);
+                for (var tick = 0; tick <= 48; tick++)
+                {
+                    Check(portraitClock.PortraitPhase == ((tick >> 4) & 1), "native portrait clock across submenus");
+                    portraitClock.Tick(tick == 7 ? FrontendInput.A : FrontendInput.None);
+                }
+
                 Check(files.Read(0) is null && files.Read(1) is null && files.Read(2) is null, "isolated empty save slots");
                 Tap(FrontendInput.Down, FileMenuSound.Move);
                 Tap(FrontendInput.Up, FileMenuSound.Move);

@@ -7,10 +7,13 @@ namespace Oracle.Desktop;
 internal sealed class FileMenuArt
 {
     internal enum Source : byte { Files, New, Name, NameOne, Filled, Speed, FilesDown, NewDown, NameRight, SpeedRight, CopyQuit, CopyFirst, EraseQuit, EraseFirst, EraseOccupied, EraseHearts }
+    private static readonly Rect2I PortraitArea = new(80, 62, 16, 16);
     private readonly byte[][] _art;
+    private readonly byte[][] _portraits;
 
-    private FileMenuArt(byte[][] art) => _art = art;
+    private FileMenuArt(byte[][] art, byte[][] portraits) => (_art, _portraits) = (art, portraits);
 
+    internal bool SupportsPortraits => _portraits.Length != 0;
     internal bool SupportsErase => _art.Length > (int)Source.EraseHearts;
 
     internal static FileMenuArt Read(Stream source)
@@ -21,7 +24,7 @@ internal sealed class FileMenuArt
             if (!header.ReadBytes(4).AsSpan().SequenceEqual("ORFM"u8))
                 throw new InvalidDataException("Invalid native file menu art.");
             var version = header.ReadByte();
-            if (version is not (2 or 3) || header.ReadByte() != 2)
+            if (version is not (2 or 3 or 4) || header.ReadByte() != 2)
                 throw new InvalidDataException("Unsupported native file menu art.");
             var count = header.ReadUInt16();
             if (count != (version == 2 ? (int)Source.EraseQuit : Enum.GetValues<Source>().Length))
@@ -29,15 +32,34 @@ internal sealed class FileMenuArt
             using var frames = new ZLibStream(source, CompressionMode.Decompress, leaveOpen: true);
             var art = new byte[count][];
             for (var index = 0; index < count; index++)
-            {
-                var rgb565 = new byte[StartupClip.FrameBytes];
-                frames.ReadExactly(rgb565);
-                art[index] = new byte[StartupClip.Width * StartupClip.Height * 3];
-                StartupClip.DecodeRgb565(rgb565, art[index]);
-            }
+                art[index] = ReadPixels(StartupClip.Width * StartupClip.Height);
+            var portraits = new byte[version == 4 ? 3 : 0][];
+            for (var index = 0; index < portraits.Length; index++)
+                portraits[index] = ReadPixels(PortraitArea.Size.X * PortraitArea.Size.Y);
             if (frames.ReadByte() != -1)
                 throw new InvalidDataException("Extra native menu frames.");
-            return new(art);
+            return new(art, portraits);
+
+            byte[] ReadPixels(int count)
+            {
+                var packed = new byte[count * 2];
+                frames.ReadExactly(packed);
+                var rgb = new byte[count * 3];
+                StartupClip.DecodeRgb565(packed, rgb);
+                return rgb;
+            }
+        }
+    }
+
+    internal void DrawFilePortrait(byte[] menu, int phase, bool actions)
+    {
+        if (!SupportsPortraits)
+            return;
+        var pixels = _portraits[actions ? 2 : phase];
+        for (var row = 0; row < PortraitArea.Size.Y; row++)
+        {
+            var bytes = PortraitArea.Size.X * 3;
+            Buffer.BlockCopy(pixels, row * bytes, menu, Offset(PortraitArea.Position.X, PortraitArea.Position.Y + row), bytes);
         }
     }
 
