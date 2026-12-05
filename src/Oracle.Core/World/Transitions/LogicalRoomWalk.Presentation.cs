@@ -9,6 +9,7 @@ public sealed partial class LogicalRoomWalk
     private int _modalActorStart;
     private PanoramaTimeline? _panorama;
     private int? _panoramaReturnFrame;
+    private int? _backgroundAnimationReloadAt;
     private IReadOnlyList<StageBackdrop> _backdrops = [];
     private int _backdropIndex = -1;
     private int _backdropAge;
@@ -44,8 +45,8 @@ public sealed partial class LogicalRoomWalk
         _panoramaReturnFrame is int start && _presentation?.PanoramaReturnHold is byte hold
             ? PanoramaTimeline.ReturnWhite(Frame - start, hold) : 0);
     /// <summary>The room begins showing its reloaded tile graphics.</summary>
-    public bool ReloadPresentationBackground => _panoramaReturnFrame is int start &&
-        _presentation?.PanoramaReturnHold is byte hold && Frame - start == hold;
+    public bool ReloadPresentationBackground => Frame == _backgroundAnimationReloadAt ||
+        _panoramaReturnFrame is int start && _presentation?.PanoramaReturnHold is byte hold && Frame - start == hold;
     public NativeTextbox? PresentationText { get; private set; }
     public ushort? PresentationTextId => _presentationScene?.Text;
     /// <summary>A sourced field textbox uses the room below the native status bar.</summary>
@@ -224,6 +225,9 @@ public sealed partial class LogicalRoomWalk
                     throw new InvalidDataException("No imported room palette animation.");
                 StagePaletteFrame = 0;
                 _animateStagePalette = true;
+                break;
+            case RoomSceneEffect.ReloadBackgroundAnimation:
+                _backgroundAnimationReloadAt = Frame + value;
                 break;
             case RoomSceneEffect.StartFieldTextbox:
                 _advanceFieldBackdrop = value != HoldCurrentFieldStage;

@@ -54,7 +54,7 @@ def motion_sounds(commands):
     return (command for command in commands if command not in (ITEM_FANFARE, 0x66, 0x89))
 
 
-def capture_conclusion(native, lines, symbols, kinds, flag_address, queue, field_text=(), modal_actor=None):
+def capture_conclusion(native, lines, symbols, kinds, flag_address, queue, field_text=(), modal_actor=None, observe=None):
     tracks = []
     audio = []
     text_audio = {}
@@ -88,6 +88,8 @@ def capture_conclusion(native, lines, symbols, kinds, flag_address, queue, field
                 raise ValueError("An item fanfare did not coincide with a conclusion textbox.")
             cues.extend((age, command) for command in motion)
             art = StageBackground.from_native(native)
+            if observe is not None and target == lines[0]:
+                observe(age, art)
             split = (ram[0x497], 16) if art.lcdc & 0x80 and (art.scy & 7) == 0 and ram[0x49c] == 15 else None
             track.record(art, split)
             cast.record(native, ram, art, room_actors(ram, kinds), delivered_roles=delivered_roles)
@@ -143,7 +145,7 @@ def capture_conclusion(native, lines, symbols, kinds, flag_address, queue, field
     return tracks, audio, text_audio, text_stages, text_actors
 
 
-def capture_ages_conclusion(native, *, include_audio=False, include_field_text=False):
+def capture_ages_conclusion(native, *, include_audio=False, include_field_text=False, observe=None):
     portal = (0xffe1, 40, 40, 24, 16)
     symbols = ((0xffff, 88, 56, 32, 16), (0xff31, 56, 104, 32, 16),
                (0xff37, 72, 40, 32, 16), (0xff60, 73, 103, 32, 16), portal)
@@ -151,7 +153,7 @@ def capture_ages_conclusion(native, *, include_audio=False, include_field_text=F
     tracks, audio, text_audio, text_stages, text_actors = capture_conclusion(
         native, AGES_LINES, symbols, (0, 0x31, 0x37, 0x60, 0xe1), 0x6d0, queue,
         field_text=(0x001c,) if include_field_text else (),
-        modal_actor=(0xe1, portal, 6) if include_field_text else None)
+        modal_actor=(0xe1, portal, 6) if include_field_text else None, observe=observe)
     end = native.memory()
     if (end[0x100d], end[0x100b], end[0x1008], end[0x688], end[0x6b2]) != (73, 103, 3, 5, 1):
         raise ValueError("Unexpected original Ages ending, sword ownership or equipment.")

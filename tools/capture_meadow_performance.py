@@ -12,6 +12,7 @@ from capture_story_panorama import capture_nayru
 from capture_meadow_conflict import CAST, LINES, capture_conflict, pack_beat, record_frame, separate_warp_audio
 from capture_meadow_cutaways import capture_cutaways
 from capture_stage_background import pack_backdrop
+from capture_tileset_animation import capture_group, pattern_plane, phase_at_landing
 from native_lookup import NativeLookup, PINS
 from capture_selector_audio import NativeAudioCapture
 from capture_stage_audio import APPLY_ROOM, START_AUDIO_TRACK, StageAudioTrace, pack_audio_tracks, pack_stage_audio
@@ -24,9 +25,28 @@ RETURN_CAST = tuple((anchor, kind, x, y, 64 if kind == 0x37 else size)
 
 
 RELEASE_FOLLOWER = 25
+RELOAD_BACKGROUND_ANIMATION = 27
 
 
-def compile_performance(rom, panorama, approach, conflict, conclusion, room_flags, conflict_audio, conclusion_audio, field_text, text_actors):
+def meadow_animation_delay(rom, view):
+    """Match the first ordinary flower cycle after the meadow reloads."""
+    group, loop, frames, base = capture_group("ages", rom, (0, 0, 0x39))
+    # CGB bank 1 signed background tiles $8a/$8b are the meadow flowers.
+    tiles = (266, 267)
+    if group != 0 or not set(tiles).issubset(set().union(*frames)):
+        raise ValueError("Unexpected meadow tile animation group.")
+    for age in range(len(view) - 59):
+        try:
+            phase = phase_at_landing(loop, frames, base, view[age:age + 60], tiles=tiles)
+        except ValueError:
+            continue
+        if phase == 0:
+            print(f"Ages: the returning meadow restarts flower animation at update {age}.")
+            return age
+    raise ValueError("The original meadow did not publish its reload animation phase.")
+
+
+def compile_performance(rom, panorama, approach, conflict, conclusion, room_flags, conflict_audio, conclusion_audio, field_text, text_actors, reload_delay):
     # Object $5d/00's approach gate, its last dialogue script, and the
     # panorama handler's original hold/skip length and scroll divider.
     bear = rom[0x26de6:0x26e01]
@@ -70,6 +90,8 @@ def compile_performance(rom, panorama, approach, conflict, conclusion, room_flag
         if cues:
             program.append(struct.pack("<BBH", APPLY_ROOM, START_AUDIO_TRACK, len(tracks)))
             tracks.append(cues)
+        if line == 0x2a02:
+            program.append(struct.pack("<BBH", APPLY_ROOM, RELOAD_BACKGROUND_ANIMATION, reload_delay))
         program.append(command(19, stage_start + index))
         if line == 0x001c:
             # giveitem TREASURE_SWORD, $00 in the unlinked native Impa script.
@@ -171,8 +193,13 @@ if __name__ == "__main__":
         meadow_text_actors = {}
         conflict, conflict_audio = capture_conflict(replay, include_audio=True, modal_actors=meadow_text_actors)
         cuts, stage_casts = capture_cutaways(replay)
+        meadow_view = []
+        def observe_meadow(age, art):
+            if age < 110:
+                meadow_view.append(pattern_plane(art.vram))
         end, room_flags, ending_audio, text_audio, field_text, text_actors = capture_ages_conclusion(
-            replay, include_audio=True, include_field_text=True)
+            replay, include_audio=True, include_field_text=True, observe=observe_meadow)
+    reload_delay = meadow_animation_delay(args.rom, meadow_view)
     texts = [(line, 48) for line in (0x2a00, *LINES)] + [(line, y) for _, _, line, y in end if line is not None]
     for line, y in texts:
         if not args.scene_only or line in text_audio:
@@ -180,7 +207,7 @@ if __name__ == "__main__":
                            timed_input=line in (0x2a00, 0x1d00, 0x2a22), scene_audio=text_audio.get(line, ()))
     conclusion = [(cast, None) for cast in stage_casts] + [(cast, line) for _, cast, line, _ in end]
     store(args.assets, "ages.orcp", compile_performance(rom, panorama, (approach, approach_audio), conflict, conclusion, room_flags, conflict_audio,
-        [[] for _ in stage_casts] + ending_audio, field_text, meadow_text_actors | text_actors))
+        [[] for _ in stage_casts] + ending_audio, field_text, meadow_text_actors | text_actors, reload_delay))
     if not args.scene_only:
         for index, cut in enumerate([*cuts, *(cut for cut, _, _, _ in end)]):
             store(args.assets, f"ages-stage-0039-{index:02x}.orsb", pack_backdrop(*cut))

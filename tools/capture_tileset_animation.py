@@ -85,8 +85,9 @@ def read_landing(core, rom, game, speed=2):
         return ram[0xd25], source
 
 
-def phase_at_landing(loop, frames, base, actual):
-    tiles = sorted(set().union(*frames))
+def phase_at_landing(loop, frames, base, actual, *, tiles=None):
+    if tiles is None:
+        tiles = sorted(set().union(*frames))
     if not tiles:
         return 0
     sl = lambda plane, tile: plane[tile*TILE_BYTES:(tile+1)*TILE_BYTES]

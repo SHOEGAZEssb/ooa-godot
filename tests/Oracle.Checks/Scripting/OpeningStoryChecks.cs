@@ -1250,12 +1250,35 @@ internal static class OpeningStoryChecks
                 (0x0110, 529), (0x0112, 62), (0x0115, 32), (0x001c, 34), (0x0117, 62),
             };
             var finish = walk.Frame;
+            using var meadowAnimationBytes = Open("ages-tile-animation-00.ortn");
+            var meadowAnimation = RoomTileAnimation.Read(meadowAnimationBytes, Game.Ages, 0);
+            var meadowClock = new RoomTileAnimationClock();
+            meadowClock.Start(meadowAnimation, fromOpening: true);
+            using var meadowFlowerFrames = new MemoryStream();
+            var meadowReloads = new List<int>();
+            var meadowPatterns = new byte[8192];
             foreach (var (line, updates) in finale)
             {
                 for (var age = 0; age < updates; age++)
                 {
                     walk.Tick(DPad.Right);
                     Check(!walk.HasStoryFlag(0x0a) && walk.ControlsLocked, "Ages menus stay locked before native intro completion");
+                    if (line == 0x2a02)
+                    {
+                        if (walk.ReloadPresentationBackground)
+                        {
+                            meadowReloads.Add(age);
+                            meadowClock.Start(meadowAnimation);
+                        }
+                        else
+                            meadowClock.Tick(meadowAnimation, scrolling: false);
+                        if (meadowReloads.Count == 1 && meadowFlowerFrames.Length < 70 * 32)
+                        {
+                            meadowClock.Current!.Overlay(meadowPatterns);
+                            // The two visible meadow flower patterns live in signed bank 1 tiles $8a/$8b.
+                            meadowFlowerFrames.Write(meadowPatterns.AsSpan(266 * 16, 32));
+                        }
+                    }
                     if (line == 0x2a06)
                         Check(walk.Audio.Effects.Contains((byte)0x78) == (age == 58),
                             "Ages finale keeps the native boomerang cue at update 59");
@@ -1319,6 +1342,10 @@ internal static class OpeningStoryChecks
                 }
                 finish = walk.Frame;
             }
+            Check(meadowReloads.SequenceEqual([29]) &&
+                  Convert.ToHexStringLower(SHA256.HashData(meadowFlowerFrames.ToArray())) ==
+                  "8e0da66a829d8bc59abedbfae9c3006b7c0c4546b1b5f8236d80e57d6229a8d9",
+                $"Ages reloads the field clock once and publishes 70 original flower frames: {string.Join(",", meadowReloads)}");
             for (var age = 1; age <= 201 && !walk.HasStoryFlag(0x0a); age++)
             {
                 walk.Tick(DPad.Right);

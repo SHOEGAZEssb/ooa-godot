@@ -19,7 +19,7 @@ public enum RoomSceneEffect : byte
 {
     // These values are written into imported scene packs; append new effects.
     SetCollisionRadii, SpawnTreasure, PlaySound, SpawnPuff, SetTile, IncrementState, OrRoomFlags,
-    SetLayoutSwap, ClearLayoutSwap, SetControlLock, SetStoryFlag, ShakeScreenX, ShakeMagnitude, PlacePlayer, FacePlayer, LaunchLightning, StartBackgroundPalette, SetStagePose, ContinueStageAnimation, FadeStageToWhite, EnterRoom, GrantEquipment, SetSeason, StartStageAudio, FaceActor, ReleaseFollower, StartFieldTextbox,
+    SetLayoutSwap, ClearLayoutSwap, SetControlLock, SetStoryFlag, ShakeScreenX, ShakeMagnitude, PlacePlayer, FacePlayer, LaunchLightning, StartBackgroundPalette, SetStagePose, ContinueStageAnimation, FadeStageToWhite, EnterRoom, GrantEquipment, SetSeason, StartStageAudio, FaceActor, ReleaseFollower, StartFieldTextbox, ReloadBackgroundAnimation,
 }
 
 public readonly record struct SceneBounds(byte Left, byte Top, byte Width, byte Height)
@@ -97,7 +97,7 @@ public sealed class SceneProgram
             RoomSceneEffect.LaunchLightning => command.Value <= byte.MaxValue,
             RoomSceneEffect.StartStageAudio => command.Value < 16,
             RoomSceneEffect.StartBackgroundPalette or RoomSceneEffect.ContinueStageAnimation or RoomSceneEffect.ReleaseFollower => command.Value == 0,
-            RoomSceneEffect.SetStagePose or RoomSceneEffect.StartFieldTextbox => command.Value <= byte.MaxValue,
+            RoomSceneEffect.SetStagePose or RoomSceneEffect.StartFieldTextbox or RoomSceneEffect.ReloadBackgroundAnimation => command.Value <= byte.MaxValue,
             RoomSceneEffect.FadeStageToWhite => command.Value is > 0 and <= byte.MaxValue,
             RoomSceneEffect.SetControlLock => command.Value <= 1,
             RoomSceneEffect.OrRoomFlags or RoomSceneEffect.SetStoryFlag => command.Value is > 0 and <= byte.MaxValue,
