@@ -8,6 +8,7 @@ import zlib
 
 from capture_file_menu import INPUT
 from capture_startup import ClipCapture
+from capture_stage_background import StageBackground
 from native_lookup import PINS
 from native_startup import NativeStartup
 
@@ -70,6 +71,12 @@ def record(game, core, rom, directory, speed):
             if (prior == EXPECTED_START[game] and before[0x2ef] == 1 and not disabled & 0x81 and
                     before[0xba0] == 0 and before[0x4ab] == 0):
                 handoff = native.screen
+                field = None
+                if game == "seasons" and speed == 2:
+                    # At handoff the last scanline uses the world tile map.
+                    # Compose only that plane; transient OAM is not room art.
+                    stage = StageBackground.from_native(native)
+                    field = stage.render(stage.scx, stage.scy + 16, 160, 128)
                 native.tick("right")
                 after, _, _ = location(native.memory(), game)
                 assert after[:4] == (*prior[:2], prior[2] + 1, prior[3]), (game, speed, frame, prior, after)
@@ -106,9 +113,9 @@ def record(game, core, rom, directory, speed):
         pixels = bytearray()
         for left, top, width, height in rects:
             header += bytes((left, top, width, height))
-            for row in range(top + 16, top + 16 + height):
+            for row in range(top, top + height):
                 start = (row * NativeStartup.WIDTH + left) * 2
-                pixels.extend(handoff[start:start + width * 2])
+                pixels.extend(field[start:start + width * 2])
         for cell in cells:
             header += bytes((cell, before[0xe00 + cell]))
         write_atomic(directory / f"{game}-room-vram-{group:02x}{room:02x}-{variant}.orvp",

@@ -1,4 +1,5 @@
 using Oracle.Core;
+using System.Security.Cryptography;
 
 internal static class PrologueChecks
 {
@@ -52,9 +53,13 @@ internal static class PrologueChecks
             Game.Seasons, new(0, 0x97), 0);
         var screen = new byte[160 * 128 * 3];
         wagon.ApplyRgb(screen, 160, 128);
+        var background = Convert.ToHexStringLower(SHA256.HashData(screen));
         if (wagon.InactiveAfterStoryFlag != 0x0a ||
-            !screen.AsSpan(40 * 3, 40 * 3).ContainsAnyExcept((byte)0) ||
-            !screen.AsSpan((80 * 160 + 80) * 3, 32 * 3).ContainsAnyExcept((byte)0))
-            throw new InvalidDataException("Missing the native conditional pre-intro wagon graphics.");
+            background != "2b6eb24c2019269a7a6e1088ef7a511e1bfe28a0f2e9d2e9e362dd0122900d0d")
+            throw new InvalidDataException("The wagon patch must match native background tiles without transient sprites.");
+        var collisions = wagon.ApplyCollision(RoomCollision.FromTiles(new byte[192]));
+        foreach (var cell in new[] { 0x55, 0x56, 0x65, 0x66 })
+            if (collisions.Tiles[cell] != 15)
+                throw new InvalidDataException("The wagon must keep its original four solid cells.");
     }
 }
