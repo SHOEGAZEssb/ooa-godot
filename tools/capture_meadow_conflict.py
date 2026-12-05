@@ -26,6 +26,8 @@ STAGED_CAST = tuple((anchor, kind, x, y, 64 if kind == 0x37 else size)
                     for anchor, kind, x, y, size in CAST)
 WARP_LINE = 0x5607
 WARP_START = 0x95
+# Ralph changes facing as his first reply opens, after the approach beat ends.
+MODAL_POSES = {0x1d00: (0x8830, 3)}
 LINES = (0x1d00, 0x2a22, 0x1d22, 0x5600, 0x5606, 0x5601, 0x5602,
          0x2a01, 0x5603, 0x5604, 0x5605, 0x5607)
 
@@ -85,22 +87,39 @@ def pack_beat(rows, line=0, launch=False, *, cast=CAST):
     return Beat(packed, [palette for _, palette in rows], line, launch)
 
 
-def capture_conflict(native, *, include_audio=False):
+def capture_conflict(native, *, include_audio=False, modal_actors=None):
     beats, palettes, timings = [], [], []
     lightning, born, visible, struck = None, None, None, None
     clock = 734
     audio = StageAudioTrace(native, "ages", score_commands=(0xfa, 0x2f, 0x1d)) if include_audio else None
+    prior_line, previous = 0x2a00, None
     for line in LINES:
+        modal = MODAL_POSES.get(prior_line) if modal_actors is not None else None
+        samples = []
+        if modal is not None:
+            anchor, duration = modal
+            spec, = (actor for actor in STAGED_CAST if actor[0] == anchor)
         for tick in range(3000):
             ram = native.memory()
             if audio is not None:
                 audio.frame(ram)
             if not ram[0xba0]:
                 break
+            if modal is not None and tick < duration + 5:
+                cast, _ = record_frame(native, ram, cast=(spec,), prior_ram=previous)
+                samples.extend(cast)
+            previous = ram
             native.tick(*(("a",) if at_gate(ram) and clock % 8 == 0 else ()))
             clock += 1
         else:
             raise ValueError(f"Native dialogue did not close before {line:04x}.")
+
+        if modal is not None:
+            held = samples[duration - 1]
+            if held[2] is None or any(sample != held for sample in samples[duration:]):
+                raise ValueError(f"Native modal pose ${anchor:04x} does not settle after {duration} updates.")
+            _, _, x, y, size = spec
+            modal_actors[prior_line] = duration, 0xffff, pack_actor_samples(anchor, x, y, size, samples[:duration])
 
         rows = []
         previous = ram
@@ -138,6 +157,7 @@ def capture_conflict(native, *, include_audio=False):
             raise ValueError(f"The original did not open {line:04x}.")
         beats.append(pack_beat(rows, line, launch_in_beat, cast=STAGED_CAST))
         timings.append((line, clock - start, clock))
+        prior_line = line
     if lightning != (40, 36, 1) or born is None or visible is None or struck is None:
         raise ValueError(f"Unexpected native lightning source {lightning}.")
     delay = visible - born

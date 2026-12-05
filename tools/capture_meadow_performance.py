@@ -168,7 +168,8 @@ if __name__ == "__main__":
     args.assets.mkdir(parents=True, exist_ok=True)
     with NativeAudioCapture(args.gambatte, args.rom) as replay:
         panorama, approach, approach_audio = capture_approach(replay, include_audio=True, split_release=True)
-        conflict, conflict_audio = capture_conflict(replay, include_audio=True)
+        meadow_text_actors = {}
+        conflict, conflict_audio = capture_conflict(replay, include_audio=True, modal_actors=meadow_text_actors)
         cuts, stage_casts = capture_cutaways(replay)
         end, room_flags, ending_audio, text_audio, field_text, text_actors = capture_ages_conclusion(
             replay, include_audio=True, include_field_text=True)
@@ -179,7 +180,7 @@ if __name__ == "__main__":
                            timed_input=line in (0x2a00, 0x1d00, 0x2a22), scene_audio=text_audio.get(line, ()))
     conclusion = [(cast, None) for cast in stage_casts] + [(cast, line) for _, cast, line, _ in end]
     store(args.assets, "ages.orcp", compile_performance(rom, panorama, (approach, approach_audio), conflict, conclusion, room_flags, conflict_audio,
-        [[] for _ in stage_casts] + ending_audio, field_text, text_actors))
+        [[] for _ in stage_casts] + ending_audio, field_text, meadow_text_actors | text_actors))
     if not args.scene_only:
         for index, cut in enumerate([*cuts, *(cut for cut, _, _, _ in end)]):
             store(args.assets, f"ages-stage-0039-{index:02x}.orsb", pack_backdrop(*cut))

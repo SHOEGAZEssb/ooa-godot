@@ -1200,6 +1200,23 @@ internal static class OpeningStoryChecks
                     $"original Ages stage effects before {line:x4}: {string.Join(",", possession)}");
                 Check(walk.PresentationTextId == line && walk.Frame - close == updates,
                     $"native Ages line {line:x4} opens after {updates} updates: {walk.PresentationTextId:x4}/{walk.Frame - close}");
+                if (line == 0x1d00)
+                {
+                    string[] expected =
+                    [
+                        "79aaac553e36608936683731546ed960bd47f53077097afcff00da2088a6c49d",
+                        "4b0615879ccb27ded9bf783da164172828b7dae202dd69ff5f66ead89c7d5315",
+                        "16f2f3beb551ce2e0b6a5480bef44fd8f0603cbd1f164a759056929adbe9e1bd",
+                    ];
+                    for (var age = 0; age < 8; age++)
+                    {
+                        var ralph = walk.PresentationActors.Single(pose => pose.Actor.Anchor == 0x8830);
+                        var digest = ralph.Visible ? Convert.ToHexStringLower(SHA256.HashData(ralph.Actor.Frames[ralph.Index])) : "hidden";
+                        Check(walk.PresentationTextId == line && ralph.OamOrder == 16 && digest == expected[Math.Min(age, 2)],
+                            $"Ralph turns and holds the original facing during his reply at update {age}: OBJ {ralph.OamOrder}, {digest}");
+                        walk.Tick(DPad.None);
+                    }
+                }
             }
             Check(strikeUpdate == 62 && visibleUpdate == 64 && tileUpdate == 66 && walk.PresentationEffectCues == 0xff,
                 $"original Ages lightning and room effect: launched {strikeUpdate}, visible {visibleUpdate}, tile {tileUpdate}");
