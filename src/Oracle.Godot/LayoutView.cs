@@ -38,7 +38,11 @@ public partial class LayoutView : Node2D
                 var router = new LayoutDiagnosticRouter(_game, preview => AddChild(preview), OpenPack,
                     LoadBackground, (source, index) => NativeTextbox.Read(source, index), ReadGroundDropArt);
                 if (router.Open(args) is { } room)
-                    OpenRoom(RoomOpeningOptions.Parse(_game, room.Arguments, room.Options), request.VerifyAudio);
+                {
+                    var options = RoomOpeningOptions.Parse(_game, room.Arguments, room.Options);
+                    var diagnostics = new DiagnosticRoomSetup(options, _game, OpenPack, TryOpenPack, OpenStartupPack);
+                    OpenRoom(options, request.VerifyAudio, diagnostics: diagnostics);
+                }
                 break;
         }
     }
@@ -97,11 +101,11 @@ public partial class LayoutView : Node2D
 
     private void OpenRoom(RoomOpeningOptions options, bool verifyGameplayAudio,
         ProloguePresentation? prologue = null, GameplaySession? session = null, NativeAudioPlayer? openingAudio = null,
-        OpeningScenePreparation? openingScene = null, Action<Action>? onPrepared = null)
+        OpeningScenePreparation? openingScene = null, Action<Action>? onPrepared = null,
+        DiagnosticRoomSetup? diagnostics = null)
     {
         if ((prologue is null) != (session is null) || (session is not null && session.Game != _game))
             throw new ArgumentException("Normal gameplay requires a selected session for this game.");
-        var diagnostics = new DiagnosticRoomSetup(options, _game, OpenPack, TryOpenPack, OpenStartupPack);
         Action<byte>? textboxAudio = null;
         NativeTextbox ReadTextbox(Stream source, byte expectedIndex, DialogueFont? font = null, string? name = null) =>
             NativeTextbox.Read(source, expectedIndex, font, name, command => textboxAudio?.Invoke(command));
@@ -155,23 +159,25 @@ public partial class LayoutView : Node2D
                     var warpCatalog = WarpCatalog.Read(warps, _game);
                     using var warpTiles = TryOpenPack(gameName, "orws");
                     var warpSurfaces = warpTiles is null ? null : WarpSurfaces.Read(warpTiles, _game);
-                    var (fixtureLanding, openingCheck) = diagnostics.ResolveEntry(initial, warpCatalog, warpSurfaces);
+                    var (fixtureLanding, openingCheck) = diagnostics?.ResolveEntry(initial, warpCatalog, warpSurfaces) ?? default;
                     var play = new LogicalRoomWalkPreview
                     {
                         Position = landing is null ? new(8, 24) : new(0, ProloguePresentation.HudHeight),
                         TextureFilter = TextureFilterEnum.Nearest,
                     };
+                    var start = landing is { } spawn ? (spawn.Position, spawn.Facing) :
+                        diagnostics?.StartPosition(openingCheck);
                     var linkSprite = LinkWalkSprite.Read(link, _game);
                     play.Initialize(_game, initial, assets.Admit, GroundWalking.Read(walk, _game),
                         OverworldEdges.Read(edges, _game), warpCatalog, linkSprite, options.SpawnTile, assets.AdmitSideView,
-                        options.RoomSeed, fixtureLanding, fixtureStart: diagnostics.StartPosition(landing, openingCheck), spawnFacing: options.SpawnFacing);
+                        options.RoomSeed, fixtureLanding, fixtureStart: start, spawnFacing: options.SpawnFacing);
                     if (session is not null)
                         play.BindSession(session);
-                    diagnostics.ConfigureEntryPresentation(play, initial.Ground.Address);
+                    diagnostics?.ApplyInitialState(play, initial.Ground.Address);
                     using var iceMotion = TryOpenPack(gameName, "oric");
                     if (iceMotion is not null)
                         play.EnableImportedIce(IceMotion.Read(iceMotion, _game));
-                    diagnostics.ConfigureRoomFixtureArt(play);
+                    diagnostics?.ConfigureRoomFixtureArt(play);
                     using var shieldArt = TryOpenPack($"{gameName}-wooden-shield", "orwd");
                     if (shieldArt is not null)
                         play.LoadWoodenShieldArt(shieldArt);
@@ -238,7 +244,7 @@ public partial class LayoutView : Node2D
                         play.EnableImportedPegasus(PegasusMotion.Read(pegasusMotion, _game),
                             pegasusArtwork is null ? null : PegasusStartArtwork.Read(pegasusArtwork, _game));
                     }
-                    diagnostics.ConfigureRewardChecks(play);
+                    diagnostics?.ConfigureRewardChecks(play);
                     using var worldMapArt = TryOpenPack($"{gameName}-ordinary-overworld", "orov");
                     if (worldMapArt is not null)
                         play.EnableOverworldMap(worldMapArt);
@@ -332,10 +338,10 @@ public partial class LayoutView : Node2D
                     }
                     using var shopPack = TryOpenPack(gameName, "orhs");
                     using var shopArt = TryOpenPack($"{gameName}-ordinary-shop", "orhq");
-                    diagnostics.SeedShop(play);
+                    diagnostics?.SeedShop(play);
                     if (roomObjects is not null && shopPack is not null)
                         play.EnableImportedShops(ShopStock.Read(shopPack, _game), roomObjects, mode, shopArt);
-                    diagnostics.VerifyShop(play, shopArt is not null);
+                    diagnostics?.VerifyShop(play, shopArt is not null);
                     using var ringArtwork = TryOpenPack($"{gameName}-ring-appraisal", "orve");
                     using var ringListArtwork = TryOpenPack($"{gameName}-ring-list", "orbl");
                     using var ringGiftArtwork = TryOpenPack($"{gameName}-ring-gifts", "orrg");
@@ -346,7 +352,7 @@ public partial class LayoutView : Node2D
                             (key, extension) => TryOpenPack($"{gameName}-{key}", extension),
                             ringHud is null ? null : StatusBarArt.Read(ringHud, _game));
                     }
-                    diagnostics.ConfigureRingCounter(play);
+                    diagnostics?.ConfigureRingCounter(play);
                     using var seedTreeRules = TryOpenPack(gameName, "orut");
                     using var seedTreeArt = TryOpenPack($"{gameName}-ember-tree", "oruv");
                     if (roomObjects is not null && seedTreeRules is not null && seedTreeArt is not null)
@@ -355,14 +361,14 @@ public partial class LayoutView : Node2D
                         play.EnableImportedSeedTrees(SeedTreeRules.Read(seedTreeRules, _game), ActorMotion.Read(actorMotion, _game),
                             roomObjects, mode, seedTreeArt);
                     }
-                    diagnostics.ConfigureCompanions(play, roomObjects, mode, companionTilesets);
+                    diagnostics?.ConfigureCompanions(play, roomObjects, mode, companionTilesets);
                     if (roomObjects is not null)
                     {
                         using var treasureSource = TryOpenPack($"{gameName}-flippers-source", "rgba");
                         using var flipperAward = TryOpenPack($"{gameName}-treasure-31", "orti");
                         using var flipperHold = TryOpenPack($"{gameName}-flippers-hold", "orlp");
                         if (treasureSource is not null && flipperAward is not null && flipperHold is not null)
-                            play.EnableImportedTreasureSources(roomObjects, mode, options.FixtureDiverEssence, options.FixtureDiverTrade,
+                            play.EnableImportedTreasureSources(roomObjects, mode,
                                 treasureSource, flipperAward, flipperHold, index =>
                                 {
                                     var captureIndex = index == 0x0431 ? 0x0031 : index;
@@ -386,7 +392,7 @@ public partial class LayoutView : Node2D
                         if (nativeCrystals is not null)
                             play.EnableImportedCrystalSwitches(roomObjects, mode, CrystalSwitchRules.Read(nativeCrystals, _game));
                         play.EnableImportedTorches(roomObjects, mode);
-                        diagnostics.ConfigureTorchReveal(play);
+                        diagnostics?.ConfigureTorchReveal(play);
                         using var emberRules = TryOpenPack(gameName, "oret");
                         using var emberArt = TryOpenPack($"{gameName}-ember-satchel", "orse");
                         if (emberRules is not null && emberArt is not null)
@@ -437,7 +443,7 @@ public partial class LayoutView : Node2D
                             play.EnableImportedGashaHarvest(GashaHarvestRules.Read(harvestRules, _game), ActorMotion.Read(motion, _game),
                                 artwork, pickedNut, rewards, heartTexts, gashaHeartTiming is null ? null : HeartPieceAwardTiming.Read(gashaHeartTiming, _game));
                         }
-                        diagnostics.ConfigureGasha(play);
+                        diagnostics?.ConfigureGasha(play);
                         using var switchScripts = TryOpenPack(gameName, "orcx");
                         using var switchArt = TryOpenPack($"{gameName}-breakable-switch", "orca");
                         if (switchScripts is not null && switchArt is not null)
@@ -528,7 +534,7 @@ public partial class LayoutView : Node2D
                             using var waterPack = TryOpenPack(gameName, "orhz");
                             var objectWater = waterPack is null ? null : ObjectWaterHazards.Read(waterPack, _game);
                             play.EnableFloorBlocks(entries, roomObjects, mode, dungeonScripts, art, objectWater);
-                            diagnostics.ConfigureBlockWater(play, objectWater is not null);
+                            diagnostics?.ConfigureBlockWater(play, objectWater is not null);
                             using var movingMetatile = TryOpenPack($"{gameName}-repeat-statue", "orqa");
                             if (movingMetatile is not null)
                                 play.LoadMovingMetatileArt(movingMetatile);
@@ -595,7 +601,7 @@ public partial class LayoutView : Node2D
                             beetleArt is null ? null : SpikedBeetleArtwork.Read(beetleArt, _game),
                             polsArt is null ? null : PolsVoiceArtwork.Read(polsArt, _game));
                         play.EnableItemDropRules(itemDrops);
-                        diagnostics.ConfigureEncounter(play, entries, motionData, archerData, itemDrops, openingCheck);
+                        diagnostics?.ConfigureEncounter(play, entries, motionData, archerData, itemDrops, openingCheck);
                         using var rupeeCatalog = _game == Game.Ages ? TryOpenPack(gameName, "orur") : null;
                         if (rupeeCatalog is not null)
                             play.EnableImportedSideRewards(roomObjects, dungeonScripts!, RupeeTreasureCatalog.Read(rupeeCatalog), mode, text =>
@@ -645,8 +651,8 @@ public partial class LayoutView : Node2D
                         if (seasonalDebris is not null)
                             play.EnableGrassDebris(GrassDebrisArtwork.Read(seasonalDebris, _game, debrisSeason), seasonal: true);
                     }
-                    diagnostics.ApplyLoadouts(play, fixtureLanding, openingCheck);
-                    diagnostics.ActivateReplays(play);
+                    diagnostics?.ApplyLoadouts(play, fixtureLanding, openingCheck);
+                    diagnostics?.ActivateReplays(play);
                     using var gameplayMusic = TryOpenPack($"{gameName}-room-music", "ormu");
                     var music = gameplayMusic is null ? null : RoomMusicCatalog.Read(gameplayMusic, _game);
 

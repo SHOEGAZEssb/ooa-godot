@@ -38,10 +38,9 @@ internal sealed class DiagnosticRoomSetup(RoomOpeningOptions options, Game game,
         return (fixtureLanding, openingCheck);
     }
 
-    internal (WalkingPosition Position, int Facing)? StartPosition(PrologueLanding? landing, EncounterOpeningCapture? openingCheck)
+    internal (WalkingPosition Position, int Facing)? StartPosition(EncounterOpeningCapture? openingCheck)
     {
-        return landing is { } spawn ? (spawn.Position, spawn.Facing) :
-            options.MountedStart ?? options.SeedTreeFixture ?? (openingCheck is not null ? (openingCheck.InitialPosition, openingCheck.InitialFacing) :
+        return options.MountedStart ?? options.SeedTreeFixture ?? (openingCheck is not null ? (openingCheck.InitialPosition, openingCheck.InitialFacing) :
             options.FixtureShop ? (new WalkingPosition(0x8000, 0x3800), 0) :
             options.OrdinaryTemplePreview ? (new WalkingPosition(0x9680, 0x3880), 1) :
             options.SharedStairFixture ? (options.PitStart ? new WalkingPosition(0x9880, 0x8280) : new WalkingPosition(0x9600, 0x2800), 1) :
@@ -50,7 +49,7 @@ internal sealed class DiagnosticRoomSetup(RoomOpeningOptions options, Game game,
             options.SharedAdultTree ? (new WalkingPosition(0x5000, 0x6800), 2) : null);
     }
 
-    internal void ConfigureEntryPresentation(LogicalRoomWalkPreview play, LayoutAddress address)
+    internal void ApplyInitialState(LogicalRoomWalkPreview play, LayoutAddress address)
     {
         if (options.FollowerFixture is not null)
         {
@@ -63,6 +62,10 @@ internal sealed class DiagnosticRoomSetup(RoomOpeningOptions options, Game game,
             using var input = File.OpenRead(options.RoomInput);
             play.LoadInputReplay(input);
         }
+        if (options.FixtureDiverEssence)
+            play.SeedFixtureEssence(3);
+        if (options.FixtureDiverTrade)
+            play.SeedFixtureQuestTreasure(QuestTreasure.MastersPlaque);
     }
 
     internal void ConfigureRoomFixtureArt(LogicalRoomWalkPreview play)

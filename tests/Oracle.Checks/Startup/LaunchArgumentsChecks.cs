@@ -19,7 +19,8 @@ internal static class LaunchArgumentsChecks
             var landing = GameplayProgress.OpeningResume(game);
             var normal = RoomOpeningOptions.ForSession(landing);
             if (!normal.WalkLogical || !normal.Actors || normal.Logical != landing.Room.ToString()[1..] ||
-                normal.FixtureEquipment || normal.FixtureFeather || normal.FixtureSword)
+                normal.FixtureEquipment || normal.FixtureFeather || normal.FixtureSword ||
+                normal.FixtureDiverEssence || normal.FixtureDiverTrade)
                 throw new InvalidDataException("A normal saved game was treated as a diagnostic loadout.");
 
             var test = RoomOpeningOptions.Parse(game,
@@ -27,6 +28,16 @@ internal static class LaunchArgumentsChecks
             if (!test.FixtureRunningJump || test.FixtureSword || test.FixtureEquipment || test.Logical != "0039")
                 throw new InvalidDataException("The diagnostic setup was not isolated from normal startup.");
         }
+
+        string[] diver = ["--game=seasons", "--logical-room=05bd", "--play-room", "--room-actors"];
+        Check([.. diver, "--fixture-diver-trade"], LaunchRoute.Diagnostic, Game.Seasons);
+        var withoutPrerequisites = RoomOpeningOptions.Parse(Game.Seasons, diver, default);
+        var withEssence = RoomOpeningOptions.Parse(Game.Seasons, [.. diver, "--fixture-diver-essence"], default);
+        var withTrade = RoomOpeningOptions.Parse(Game.Seasons, [.. diver, "--fixture-diver-trade"], default);
+        if (withoutPrerequisites.FixtureDiverEssence || withoutPrerequisites.FixtureDiverTrade ||
+            !withEssence.FixtureDiverEssence || withEssence.FixtureDiverTrade ||
+            !withTrade.FixtureDiverEssence || !withTrade.FixtureDiverTrade)
+            throw new InvalidDataException("Diver prerequisites must be explicit diagnostic state.");
 
         try
         {

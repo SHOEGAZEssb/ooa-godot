@@ -8,7 +8,7 @@ public partial class LogicalRoomWalkPreview
     private Texture2D? _treasureSourceSprite, _treasureSourceHeld, _treasureSourceHoldPose;
     private readonly Dictionary<ushort, NativeTextbox> _treasureSourceTexts = new();
 
-    internal void EnableImportedTreasureSources(RoomObjectCatalog objects, byte mode, bool thirdEssence, bool tradeItem,
+    internal void EnableImportedTreasureSources(RoomObjectCatalog objects, byte mode,
         Stream sourceSprite, Stream heldSprite, Stream heldPose, Func<ushort, NativeTextbox?> text)
     {
         const int spriteSize = TreasureArtwork.Size;
@@ -26,12 +26,12 @@ public partial class LogicalRoomWalkPreview
         _treasureSourceSprite = Texture(pixels, spriteSize);
         _treasureSourceHeld = Texture(TreasureArtwork.Read(heldSprite, 0x31), spriteSize);
         _treasureSourceHoldPose = Texture(HeldItemPose.Read(heldPose), HeldItemPose.Size);
-        if (thirdEssence)
-            _walk.GrantEssence(3);
-        if (tradeItem)
-            _walk.SeedQuestTreasure(QuestTreasure.MastersPlaque);
         _walk.EnableTreasureSources(objects, mode);
     }
+
+    internal void SeedFixtureEssence(byte ordinal) => _walk.GrantEssence(ordinal);
+
+    internal void SeedFixtureQuestTreasure(QuestTreasure treasure) => _walk.SeedQuestTreasure(treasure);
 
     private void PublishTreasureSourceText()
     {
