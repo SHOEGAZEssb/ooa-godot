@@ -4,8 +4,11 @@ public sealed partial class LogicalRoomWalk
 {
     private readonly RoomFollowerSession _follower = new();
     private int _approachTick;
+    private RoomFollowerFrame? _publishedScrollFollower;
 
     public RoomFollowerFrame? RoomFollower => _follower.Current;
+    /// <summary>The follower in the same published frame as the scroll viewport.</summary>
+    public RoomFollowerFrame? DisplayRoomFollower => HasPublishedScrollFrame ? _publishedScrollFollower : RoomFollower;
 
     private FollowerPose LeaderPose => FollowerPose.At(Position, Facing);
 
@@ -31,7 +34,11 @@ public sealed partial class LogicalRoomWalk
     public void SeedFollowerFixture(string artworkKey) => BeginFollower(artworkKey);
 
     private void TickFollower()
-        => _follower.Observe(LeaderPose, _transition?.Timing?.AdvancesFollowerPose(_scrollTick) ?? true);
+    {
+        if (HasPublishedScrollFrame)
+            _publishedScrollFollower = _follower.Current;
+        _follower.Observe(LeaderPose, _transition?.Timing?.AdvancesFollowerPose(_scrollTick) ?? true);
+    }
 
     private void CrossScreenWithFollower(ScreenEdge direction) => _follower.CrossScreen(LeaderPose, direction);
 

@@ -2,9 +2,10 @@ namespace Oracle.Core;
 
 /// <summary>One fixed-tick sample in an ordinary small-room crossing.</summary>
 public readonly record struct SmallRoomScrollFrame(byte CameraX, WalkingPosition Position, byte State, byte ScrollMode,
-    byte CameraY = 0)
+    byte CameraY = 0, WalkingPosition? PublishedPosition = null)
 {
     public bool IsComplete => State == 2;
+    public WalkingPosition DisplayPosition => PublishedPosition ?? Position;
 }
 
 /// <summary>Shared small-room scroll and handoff, after destination admission.</summary>
@@ -44,9 +45,12 @@ public static class SmallRoomScroll
         var extent = motion.MoveTicks * ScrollMotion.CameraSpeed;
         var camera = (byte)((motion.Sign == 1 ? 0 : extent) + motion.CameraDisplacement);
         var finished = tick == duration;
-        var position = motion.MoveLink(origin, finished ? extent : 0);
+        var wrap = finished ? extent : 0;
+        var lead = timing?.ActorLead ?? 0;
+        var position = ScrollMotion.At(direction, tick + lead, setup).MoveLink(origin, wrap);
+        WalkingPosition? published = lead != 0 && !finished ? motion.MoveLink(origin, wrap) : null;
         var state = tick switch { 0 => 3, 1 => 4, _ when finished => 2, _ => 5 };
         return new SmallRoomScrollFrame(motion.Vertical ? (byte)0 : camera, position, (byte)state,
-            (byte)(finished ? 1 : 8), motion.Vertical ? camera : (byte)0);
+            (byte)(finished ? 1 : 8), motion.Vertical ? camera : (byte)0, published);
     }
 }

@@ -53,6 +53,11 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     /// <summary>Whether the native room loader still owns input after the camera settles.</summary>
     public bool HasScrollHandoff => _scrollRelease > 0;
 
+    /// <summary>Link's published position, which can trail simulation by one update during a scroll.</summary>
+    public WalkingPosition DisplayPosition => HasPublishedScrollFrame ? ScrollFrame.DisplayPosition : Position;
+
+    private bool HasPublishedScrollFrame => _transition?.Timing is { ActorLead: > 0 };
+
     /// <summary>Use captured setup and release timings until the opening story finishes.</summary>
     public void EnableOpeningScrollTimings(RoomScrollTimings timings)
     {

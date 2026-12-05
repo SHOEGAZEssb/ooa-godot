@@ -18,11 +18,39 @@ class Scroll:
     destination: int
     direction: int
     camera: list[int] = field(default_factory=list)
+    positions: list[tuple[int, int]] = field(default_factory=list)
+    visible_link: list[set[tuple[int, int]]] = field(default_factory=list)
     arrival: int | None = None
     release: int | None = None
     music_cue: tuple[int, int, int] | None = None
     arrival_delay: int = 0
     follower_resume: int | None = None
+
+    def actor_lead(self, setup, steps, sign, extent):
+        axis = 0 if self.direction & 1 else 1
+        velocity = 0x60 if axis == 0 else 0x80
+        origin = self.positions[0]
+        first_step = next(age for age, position in enumerate(self.positions) if position != origin)
+        lead = setup + 1 - first_step
+        if lead not in (0, 1):
+            raise ValueError("The opening actor and viewport advanced on unexpected updates.")
+        for age, position in enumerate(self.positions):
+            updates = min(steps, max(0, age - first_step + 1))
+            delta = sign * (updates * velocity - (extent << 8 if age == self.arrival else 0))
+            expected = list(origin)
+            expected[axis] = (expected[axis] + delta) & 0xffff
+            if position != tuple(expected):
+                raise ValueError("Unexpected fixed-point Link position during the opening scroll.")
+            if age == self.arrival or self.camera[age] == self.camera[0]:
+                continue
+            # The displayed OAM belongs to the same update as the displayed
+            # camera, not to the subsequent coordinates already in work RAM.
+            drawn = self.positions[age - lead]
+            pixel = [drawn[0] >> 8, (drawn[1] >> 8) + 24]
+            pixel[axis] -= self.camera[age] - self.camera[0]
+            if tuple(value & 255 for value in pixel) not in self.visible_link[age]:
+                raise ValueError("The opening Link sprite was not published with the visible camera.")
+        return lead
 
     def timing(self):
         aftermath = self.release - self.arrival
@@ -41,7 +69,8 @@ class Scroll:
             raise ValueError(f"Unexpected native opening camera or handoff for ${self.source:02x} → ${self.destination:02x}.")
         return (self.source, self.destination, self.direction, start, finish, aftermath,
                 *(self.music_cue or (0xff, 3, 0)), self.arrival_delay,
-                0xff if self.follower_resume is None else self.follower_resume)
+                0xff if self.follower_resume is None else self.follower_resume,
+                self.actor_lead(start, steps, sign, extent))
 
 
 def capture(game, core, rom):
@@ -72,7 +101,7 @@ def capture(game, core, rom):
             if self.queue is not None and ram[follower_offset - 1] == 0x40 and 0xd2 <= ram[follower_offset] <= 0xdf:
                 slot = (ram[follower_offset] - 0xc0) * 0x100 + 0x40
                 follower = ram[slot + 0x1d:slot + 0x24]
-            group, room, *_ = position
+            group, room, x, y, _ = position
             current, direction = ram[0xd00], ram[0xd02] & 3
             if (self.mode == 1 and current == 8 and group == 0 and self.previous_address is not None
                     and self.previous_address[0] == 0):
@@ -82,8 +111,11 @@ def capture(game, core, rom):
                     self.scroll = Scroll(previous, room, direction)
             if self.scroll is not None:
                 if self.scroll.arrival is None:
+                    self.scroll.positions.append(((x << 8) | ram[0x100c], (y << 8) | ram[0x100a]))
                     if current == 8:
                         io = self.state_sections("hram")["hram"]
+                        self.scroll.visible_link.append({(io[i + 1], io[i]) for i in range(0, 160, 4)
+                                                         if 0x70 <= io[i + 2] <= 0x77})
                         if volume != self.previous_volume or scores:
                             if self.scroll.music_cue is not None or len(scores) > 1:
                                 raise ValueError("A scroll issued multiple music changes.")
@@ -127,12 +159,12 @@ def capture(game, core, rom):
         raise ValueError(f"{game}: expected an original scroll during the opening.")
     rows = [key + timing for key, timing in sorted(receipts.items())
             if not key[-1] or timing != receipts[(*key[:3], 0)]]
-    for source, target, direction, visit, setup, finish, release, update, volume, track, delay, follower in rows:
+    for source, target, direction, visit, setup, finish, release, update, volume, track, delay, follower, lead in rows:
         music = "-" if update == 0xff else f"+{update}: volume={volume}, track=${track:02x}"
         print(f"{game} ${source:02x} → ${target:02x} ({direction}, visit={visit}): setup={setup}, settle={finish}, "
               f"resume={release}, music={music}, arrival emitter +{delay}, "
-              f"follower={follower if follower != 0xff else '-'}")
-    return b"ORHT" + bytes((5, 1 if game == "ages" else 2, len(rows))) + b"".join(bytes(row) for row in rows)
+              f"follower={follower if follower != 0xff else '-'}, actor lead={lead}")
+    return b"ORHT" + bytes((6, 1 if game == "ages" else 2, len(rows))) + b"".join(bytes(row) for row in rows)
 
 
 if __name__ == "__main__":

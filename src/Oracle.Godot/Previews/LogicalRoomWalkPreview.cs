@@ -1213,7 +1213,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : _walk.Chest is { TextRequested: true, Placement.SpawnMode: 6 } && _holdPose is not null ? _holdPose
             : _walk.Sword.Active && _swordPoses is { } swords ? swords[_walk.Facing, _walk.Sword.Phase]
                 : GroundLinkPose();
-        var (x, y) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
+        var (x, y) = SmallRoomScroll.PixelPosition(_walk.DisplayPosition, _walk.Scrolling);
         var position = new Vector2(x, _walk.LeavingSideView && y >= 0xf0 ? y - 256 : y);
         var toolPose = SwordSpinPose() ?? TreasureSourceHoldPose() ?? RingGiftPose() ?? LavaPose() ?? CompanionAirPose() ?? FeatherPose() ?? BraceletPose() ?? ShovelPose() ?? SwimPose() ?? WoodenShieldPose();
         var linkPosition = position + new Vector2(0, (_walk.GaleElevation ?? _walk.ActiveMinecart?.RiderElevation ?? _walk.Companion?.LinkElevation ?? _walk.FeatherElevation) >> 8);
@@ -1376,7 +1376,7 @@ public partial class LogicalRoomWalkPreview : Node2D
 
             void DrawCast(IReadOnlyList<NpcDialogue> cast, Vector2 roomOrigin, int age, bool incoming)
             {
-                var (_, linkY) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
+                var (_, linkY) = SmallRoomScroll.PixelPosition(_walk.DisplayPosition, _walk.Scrolling);
                 foreach (var npc in cast)
                 {
                     var placement = npc.Placement;

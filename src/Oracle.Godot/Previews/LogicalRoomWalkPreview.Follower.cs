@@ -28,7 +28,7 @@ public partial class LogicalRoomWalkPreview
 
     private void DrawFollower(bool behindLink, Vector2 origin, Action<Texture2D, Vector2> draw)
     {
-        if (_walk.RoomFollower is not { } follower ||
+        if (_walk.DisplayRoomFollower is not { } follower ||
             !_followerArt.TryGetValue(follower.ArtworkKey, out var sprites))
             return;
 
@@ -39,8 +39,8 @@ public partial class LogicalRoomWalkPreview
         }
 
         var y = Pixel(follower.Position.Y);
-        var drawsBehind = follower.Following ? follower.IsBehindLink(_walk.Position)
-            : y <= SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling).Y;
+        var drawsBehind = follower.Following ? follower.IsBehindLink(_walk.DisplayPosition)
+            : y <= SmallRoomScroll.PixelPosition(_walk.DisplayPosition, _walk.Scrolling).Y;
         if (drawsBehind != behindLink)
             return;
         var facing = follower.PoseFacing;
