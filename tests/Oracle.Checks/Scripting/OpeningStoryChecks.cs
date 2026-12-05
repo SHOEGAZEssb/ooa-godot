@@ -14,11 +14,44 @@ internal static class OpeningStoryChecks
         VerifyMeadowSprites();
         VerifyFloatingImages();
         VerifyDialoguePlacement();
+        VerifyPerformanceDialogueInput();
         VerifyLightning();
 
         VerifyPanoramaAudio();
         VerifyLaterStageClips(Game.Ages, 0x1d, [0x67, 0x6a, 0x75, 0x8d, 0xab, 0xb8]);
         VerifyLaterStageClips(Game.Seasons, 0x1c, [0x70, 0xd2]);
+
+        void VerifyPerformanceDialogueInput()
+        {
+            foreach (var (game, line, prompt, art) in new[]
+                     {
+                         ("ages", 0x2a00, 109, "5f43b2a8d570a32789c25a47f026b6f84812cfeac0e2eeac9c81c0ffaefc0015"),
+                         ("seasons", 0x0c08, 113, "7dde380f4c50f6a974ebd945df45204930a6ab954e6f741a142e24931c39d0f2"),
+                     })
+            {
+                var sounds = new List<byte>();
+                using var source = Open($"{game}-text-{line:x4}.ordg");
+                var dialogue = NativeTextbox.Read(source, (byte)line, playSound: sounds.Add);
+                dialogue.Open();
+                for (var age = 0; age < 10; age++)
+                    dialogue.Tick(false);
+                sounds.Clear();
+                dialogue.Tick(true);
+                for (var age = 1; age < 9; age++)
+                {
+                    Check(!dialogue.AwaitsInput, $"{game} keeps the original automatic line transition");
+                    dialogue.Tick(false);
+                }
+                Check(dialogue.AwaitsInput && dialogue.PublicationIndex == prompt && dialogue.ImageIndex is { } image &&
+                    Convert.ToHexStringLower(SHA256.HashData(dialogue.RenderRgb(image))) == art &&
+                    sounds.SequenceEqual(new byte[] { 0x66 }),
+                    $"{game} stage B press stops at the original prompt, pixels, and cue");
+                dialogue.Tick(false);
+                Check(dialogue.PublicationIndex == prompt, $"{game} prompt waits for another press");
+                dialogue.Tick(true);
+                Check(dialogue.PublicationIndex != prompt, $"{game} next press advances the performance");
+            }
+        }
 
         void VerifyLaterStageClips(Game game, byte score, byte[] effects)
         {

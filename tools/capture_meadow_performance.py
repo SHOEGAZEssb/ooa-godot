@@ -149,7 +149,8 @@ if __name__ == "__main__":
         end, room_flags = capture_ages_conclusion(replay)
     texts = [(line, 48) for line in (0x2a00, *LINES)] + [(line, y) for _, _, line, y in end if line is not None]
     for line, y in texts:
-        store_dialogue("ages", args.rom, args.assets, f"ages-text-{line:04x}", line, y)
+        store_dialogue("ages", args.rom, args.assets, f"ages-text-{line:04x}", line, y,
+                       timed_input=line in (0x2a00, 0x1d00, 0x2a22))
     conclusion = [(cast, None) for cast in stage_casts] + [(cast, line) for _, cast, line, _ in end]
     store(args.assets, "ages.orcp", compile_performance(rom, panorama, actors, conflict, conclusion, room_flags, approach_audio + conflict_audio))
     for index, cut in enumerate([*cuts, *(cut for cut, _, _, _ in end)]):
