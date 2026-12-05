@@ -13,7 +13,7 @@ internal sealed partial class StartupHost : Node2D
     private Func<string, string, Stream?> _tryOpen = null!;
     private bool _verifyAudio;
     private NativeAudioPlayer? _prologueAudio;
-    internal event Action<ProloguePresentation, GameplaySession, NativeAudioPlayer?>? PlayRequested;
+    internal event Action<ProloguePresentation, GameplaySession, NativeAudioPlayer?, OpeningScenePreparation?>? PlayRequested;
 
     internal void Initialize(Game game, Func<string, string, Stream> open, Func<string, string, Stream?> tryOpen,
         StartupSaveDirectory files, bool verifyAudio)
@@ -102,7 +102,7 @@ internal sealed partial class StartupHost : Node2D
             if (session.Resume is { } progress)
             {
                 menu.QueueFree();
-                PlayRequested?.Invoke(presentation with { Landing = progress.Landing }, session, null);
+                PlayRequested?.Invoke(presentation with { Landing = progress.Landing }, session, null, null);
                 return;
             }
             using var audioPack = _tryOpen(prefix, "orpa");
@@ -121,11 +121,12 @@ internal sealed partial class StartupHost : Node2D
             view.Initialize(presentation,
                 part => new StartupClip(_open($"{prefix}-{part}", "orsv"), _game, part),
                 part => StartupAttractView.LoadSound(_open($"{prefix}-{part}", "wav")), timeline, _prologueAudio);
+            var scene = new OpeningScenePreparation(_game, file, _tryOpen);
             view.PlayRequested += landing =>
             {
                 var player = _prologueAudio;
                 _prologueAudio = null;
-                PlayRequested?.Invoke(landing, session, player);
+                PlayRequested?.Invoke(landing, session, player, scene);
             };
             AddChild(view);
             menu.QueueFree();
