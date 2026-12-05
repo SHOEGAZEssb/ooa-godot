@@ -15,6 +15,7 @@ public sealed class ScriptedPushBody(PushBodyRecipe recipe)
     public PushBodyRecipe Recipe { get; } = recipe;
     public PushBodyPhase Phase { get; private set; }
     public ScreenEdge? Direction { get; private set; }
+    public bool Pressing { get; private set; }
     public WalkingPosition Position { get; private set; } = new((ushort)(recipe.X << 8), (ushort)(recipe.Y << 8));
 
     public WalkingPosition Separate(WalkingPosition player)
@@ -37,8 +38,8 @@ public sealed class ScriptedPushBody(PushBodyRecipe recipe)
               Math.Abs(dy) <= Recipe.CenterTolerance && (dx < 0) == (face == ScreenEdge.Right)
             : Math.Abs(dy) >= Recipe.RadiusY + 6 && Math.Abs(dy) <= Recipe.RadiusY + 7 &&
               Math.Abs(dx) <= Recipe.CenterTolerance && (dy < 0) == (face == ScreenEdge.Down);
-        if (!_hold.Advance(allowed && !itemHeld && py < Recipe.MaxPlayerY &&
-                          (buttons & Recipe.Directions & button) != 0 && contact ? face : null))
+        Pressing = allowed && !itemHeld && py < Recipe.MaxPlayerY && (buttons & Recipe.Directions & button) != 0 && contact;
+        if (!_hold.Advance(Pressing ? face : null))
             return false;
 
         Direction = face;
@@ -66,6 +67,7 @@ public sealed class ScriptedPushBody(PushBodyRecipe recipe)
     {
         if (Phase != PushBodyPhase.Sliding)
             return;
+        Pressing = false;
         var before = Position;
         _slide++;
         var (dx, dy) = Direction switch

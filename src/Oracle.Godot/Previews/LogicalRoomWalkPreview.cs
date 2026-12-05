@@ -1406,7 +1406,9 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     private Texture2D GroundLinkPose()
     {
-        var pushing = _pose.Pushing && !_walk.ControlsLocked && !_walk.InSideView;
+        if (_walk.ScenePushPlayerPose is { } forced)
+            return _link[(forced.Pushing ? 4 : 0) + forced.Facing, forced.Frame];
+        var pushing = (_pose.Pushing || _walk.ScenePushBody?.Pressing == true) && !_walk.ControlsLocked && !_walk.InSideView;
         return _link[(pushing ? 4 : 0) + _pose.Direction, _pose.Frame];
     }
 }

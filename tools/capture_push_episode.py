@@ -61,6 +61,19 @@ def capture(native, rom, assets):
     assert slide[-5] == settle[-10] == settle[-5] == 0x3e
     assert slide[-3:] == settle[-3:] == bytes.fromhex("c3980c") and settle[-8:-5] == bytes.fromhex("cd980c")
     displacement_audio = bytes((slide[-4], settle[-9], settle[-4]))
+    # The cutscene uses the same horizontal push sprites with its own clock.
+    assert actor_push[7:17] == bytes.fromhex("06162e097efe08280206")
+    bank, address = native.labels["specialObject08AnimationDataPointers"]
+    modes = original(bank, address + 2 * 0x15, address + 2 * 0x17)
+    animations = [original(bank, start, start + 11) for start in struct.unpack("<HH", modes)]
+    assert animations[0] == bytes.fromhex("026700069300066700fff9")
+    assert animations[1] == bytes.fromhex("026500069100066500fff9")
+    bank, address = native.labels["linkCutscene6@substate1"]
+    rest = original(bank, address, address + 14)
+    assert rest.hex() == "fad0cffe07c0cdef233e02c30a2b"
+    # Both original on-foot routes measure release from the start of pressure handoff.
+    player_animation = struct.pack("<BBBHH", animations[0][0] - 1, animations[0][3], rest[10], 236, 266)
+
     # The pusher advances by SPEED_80 before contact with the SPEED_40 body.
     assert actor_push[3:7] == bytes.fromhex("2e103614") and settle[19:22] == bytes.fromhex("2e4d70")
     body = struct.pack("<BBBBBBBHBBBH", x, y, init[18], init[15], 0x30, press[-6],
@@ -122,9 +135,11 @@ def capture(native, rom, assets):
     slot, = (p for p in range(0xd240, 0xdf41, 0x100) if memory[1, p] and memory[1, p + 1] == 0x34)
     assert (memory[1, slot + 0x0d], memory[1, slot + 0x0b]) == (x, y)
     art = isolated_actor_sprite(native, slot, x, y)
-    data = bytes((0, room, trigger[24], trigger[18])) + body + bytes((left, right)) + displacement_audio + struct.pack("<BBH", east, south, leave_text) + struct.pack("<BBH", 6, 6, idle_text) + bytes((len(commands),)) + b"".join(commands)
+    data = (bytes((0, room, trigger[24], trigger[18])) + body + bytes((left, right)) + displacement_audio
+            + struct.pack("<BBH", east, south, leave_text) + struct.pack("<BBH", 6, 6, idle_text)
+            + player_animation + bytes((len(commands),)) + b"".join(commands))
     data += bytes((len(motions),)) + b"".join(struct.pack("<BBBhB", *motion, approach[10] if motion[0] == 6 else 0) for motion in motions)
-    store(assets, "ages.orpo", b"ORPO\x08\x01" + data + art)
+    store(assets, "ages.orpo", b"ORPO\x09\x01" + data + art)
     for index, text in enumerate(lines):
         store_dialogue("ages", rom, assets, f"ages-text-{text:04x}", text, 79 if index < 2 else 72)
     store_dialogue("ages", rom, assets, f"ages-text-{leave_text:04x}", leave_text, south, follows_player=True, timed_input=True)

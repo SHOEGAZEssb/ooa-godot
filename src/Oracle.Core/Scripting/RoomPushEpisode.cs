@@ -3,7 +3,7 @@ namespace Oracle.Core;
 /// <summary>A scripted actor and pushable prop, with source-derived commands and motion operands.</summary>
 public sealed record RoomPushEpisode(LayoutAddress Room, SceneBounds Approach, PushBodyRecipe Body, byte LeftFlag,
     byte RightFlag, SceneProgram Program, IReadOnlyList<PushSceneMotion> Motions, byte[] Sprite,
-    byte SlideSound = 0, byte SettleControl = 0, byte SettleSound = 0, PushExitGuard? ExitGuard = null, PushActorTalk? IdleTalk = null)
+    byte SlideSound = 0, byte SettleControl = 0, byte SettleSound = 0, PushExitGuard? ExitGuard = null, PushActorTalk? IdleTalk = null, PushPlayerAnimation? PlayerAnimation = null)
 {
     public const int SpriteSize = 24;
 
@@ -26,7 +26,7 @@ public sealed record RoomPushEpisode(LayoutAddress Room, SceneBounds Approach, P
         if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORPO"u8))
             throw new InvalidDataException("Invalid room push episode.");
         var version = reader.ReadByte();
-        if (version is not (2 or 3 or 4 or 5 or 6 or 7 or 8) || reader.ReadByte() != (byte)game)
+        if (version is not (2 or 3 or 4 or 5 or 6 or 7 or 8 or 9) || reader.ReadByte() != (byte)game)
             throw new InvalidDataException("Invalid room push episode.");
         var room = new LayoutAddress(reader.ReadByte(), reader.ReadByte());
         var bounds = new SceneBounds(0, 0, reader.ReadByte(), reader.ReadByte());
@@ -69,6 +69,18 @@ public sealed record RoomPushEpisode(LayoutAddress Room, SceneBounds Approach, P
                 idleTalk = talk;
             }
         }
+        PushPlayerAnimation? playerAnimation = null;
+        if (version >= 9)
+        {
+            var animation = new PushPlayerAnimation(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadUInt16(), reader.ReadUInt16());
+            if (animation != default)
+            {
+                if (animation is { LeadUpdates: 0 } or { LoopFrameUpdates: 0 } or { RestFacing: > 3 } ||
+                    animation.RestAfterRight <= body.SlideUpdates || animation.RestAfterLeft <= body.SlideUpdates)
+                    throw new InvalidDataException("Invalid push scene player animation.");
+                playerAnimation = animation;
+            }
+        }
         var script = SceneProgram.Read(reader);
         var motions = new PushSceneMotion[reader.ReadByte()];
         for (var i = 0; i < motions.Length; i++)
@@ -89,7 +101,7 @@ public sealed record RoomPushEpisode(LayoutAddress Room, SceneBounds Approach, P
         source.ReadExactly(pixels);
         if (source.ReadByte() != -1)
             throw new InvalidDataException("Unexpected push episode payload.");
-        return new(room, bounds, body, left, right, script, motions, pixels, slideSound, settleControl, settleSound, guard, idleTalk);
+        return new(room, bounds, body, left, right, script, motions, pixels, slideSound, settleControl, settleSound, guard, idleTalk, playerAnimation);
     }
 }
 
@@ -108,6 +120,23 @@ public readonly record struct PushExitGuard(byte East, byte South, ushort Text)
 
 /// <summary>Ordinary talk enabled for the scripted actor while awaiting a push.</summary>
 public readonly record struct PushActorTalk(byte RadiusY, byte RadiusX, ushort Text);
+
+/// <summary>Original player pose timings for the scripted part of a push.</summary>
+public readonly record struct PushPlayerAnimation(byte LeadUpdates, byte LoopFrameUpdates, byte RestFacing,
+    ushort RestAfterRight, ushort RestAfterLeft)
+{
+    internal PushPlayerPose At(ScreenEdge direction, int age, int slideUpdates)
+    {
+        if (age >= (direction == ScreenEdge.Left ? RestAfterLeft : RestAfterRight))
+            return new(RestFacing, 0, false);
+        // The last moving pose stays visible until the scene cues the rest pose.
+        var movingAge = Math.Min(age, slideUpdates);
+        var frame = movingAge <= LeadUpdates ? 0 : 1 - ((movingAge - LeadUpdates - 1) / LoopFrameUpdates % 2);
+        return new((int)direction, frame, true);
+    }
+}
+
+public readonly record struct PushPlayerPose(int Facing, int Frame, bool Pushing);
 
 public enum PushSceneMotionKind : byte { Hop, Approach, PlayerWaypoint, WalkActor, Slide, WalkActorVertical, NativeApproach, AnimateActor, HopHoldingPose }
 public readonly record struct PushSceneMotion(PushSceneMotionKind Kind, byte X, byte Y, short Speed, byte ArrivalRadius = 0);

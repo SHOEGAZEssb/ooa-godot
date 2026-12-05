@@ -11,6 +11,7 @@ public sealed partial class LogicalRoomWalk
     private bool _pushEpisodeFinished;
     private bool _pushExitWarning;
     private NpcDialogue? _pushIdleNpc;
+    private int _pushPlayerAge;
     private int _pushMotion = -1;
     private int _pushMotionAge;
     private ScriptedHop? _pushHop;
@@ -18,6 +19,10 @@ public sealed partial class LogicalRoomWalk
     private LayoutAddress _pushRoom;
 
     public ScriptedPushBody? ScenePushBody => _pushBody;
+    public PushPlayerPose? ScenePushPlayerPose => _pushControlLock && _pushPlayerAge > 0 &&
+        _pushBody is { Direction: { } direction } body && _pushEpisode?.PlayerAnimation is { } animation
+        ? animation.At(direction, _pushPlayerAge, body.Recipe.SlideUpdates) : null;
+
     public NativeTextbox? PushSceneText { get; private set; }
     public ushort? PushSceneTextId => _pushExitWarning ? _pushEpisode?.ExitGuard?.Text : _pushScript?.Text;
 
@@ -86,6 +91,9 @@ public sealed partial class LogicalRoomWalk
                         throw new InvalidDataException("Unsupported push scene effect.");
                 });
         }
+
+        if (_pushBody.Direction is not null)
+            _pushPlayerAge++;
 
         if (PushSceneText is { } dialogue)
         {
@@ -274,6 +282,7 @@ public sealed partial class LogicalRoomWalk
                 _npcVisit.Detach(idle);
                 _pushIdleNpc = null;
             }
+            _pushPlayerAge = 0;
             Audio.Submit(episode.SlideSound);
         }
         return safe;

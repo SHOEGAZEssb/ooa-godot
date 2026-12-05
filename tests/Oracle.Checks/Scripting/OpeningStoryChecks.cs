@@ -363,13 +363,24 @@ internal static class OpeningStoryChecks
                          (ScreenEdge.Left, 72, 40, "4a9b363fe151cc15764901d5a36a8db280eca5b392c452753a6e855f8a6728b4"),
                      })
             {
+                if (episode.PlayerAnimation is { } animation)
+                {
+                    var rest = direction == ScreenEdge.Right ? 236 : 266;
+                    for (var age = 1; age <= rest; age++)
+                    {
+                        var slideAge = Math.Min(age, 64);
+                        var expected = age == rest ? new PushPlayerPose(2, 0, false)
+                            : new PushPlayerPose((int)direction, slideAge == 1 ? 0 : 1 - (slideAge - 2) / 6 % 2, true);
+                        Check(animation.At(direction, age, 64) == expected, $"original {direction} push sprite at {age}");
+                    }
+                }
                 var body = new ScriptedPushBody(episode.Body);
                 var contact = new WalkingPosition((ushort)(x << 8), 0x2700);
                 var button = BlockPushRule.Button(direction);
                 for (var i = 0; i < 10; i++)
-                    Check(!body.TryPress(contact, button, (int)direction, itemHeld: false, allowed: true),
+                    Check(!body.TryPress(contact, button, (int)direction, itemHeld: false, allowed: true) && body.Pressing,
                         "partial pressure does not move the body");
-                Check(!body.TryPress(contact, button, (int)direction, itemHeld: true, allowed: true),
+                Check(!body.TryPress(contact, button, (int)direction, itemHeld: true, allowed: true) && !body.Pressing,
                     "holding an item resets native object pressure");
                 for (var i = 1; i <= 20; i++)
                     Check(body.TryPress(contact, button, (int)direction, itemHeld: false, allowed: true) == (i == 20),
@@ -645,6 +656,9 @@ internal static class OpeningStoryChecks
             for (var step = 1; step <= 64; step++)
             {
                 walk.Tick(DPad.None);
+                if (episode.PlayerAnimation is { } animation)
+                    Check(walk.ScenePushPlayerPose == animation.At(ScreenEdge.Right, step, 64),
+                        $"the shared room publishes the original scripted pose at update {step}");
                 Check(step == 64 ? walk.Audio.Effects.SequenceEqual(new byte[] { RoomAudio.StopEffectsCommand, 0x5b })
                     : walk.Audio.Effects.Count == 0, $"original stone effect boundary on slide tick {step}");
             }
@@ -656,6 +670,9 @@ internal static class OpeningStoryChecks
             {
                 walk.Tick(DPad.None, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
                 heardAftermath |= walk.PushSceneTextId == 0x0109;
+                if (episode.PlayerAnimation is { } animation && walk.RoomFollower?.Following != true)
+                    Check(walk.ScenePushPlayerPose == animation.At(ScreenEdge.Right, tick + 65, 64),
+                        $"the shared room holds the finished pose and switches to rest at update {tick + 65}");
             }
             Check(heardAftermath && walk.RoomFollower is { Following: true, Facing: 2 } resumed &&
                   FollowerPose.At(resumed.Position, resumed.Facing) == FollowerPose.At(walk.Position, walk.Facing) && !walk.ControlsLocked,
