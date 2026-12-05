@@ -28,6 +28,14 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
     private readonly bool[] _scoreInterrupted = new bool[NativeMusicVoices.Count];
     private int _scoreSample;
 
+    internal RoomAudio State => state;
+
+    internal void VerifyHandoff()
+    {
+        if (verify)
+            GD.Print($"ORACLE_PROLOGUE_AUDIO_HANDOFF {game} command=${state.Music:x2} volume={state.MusicVolume} revision={_revision} position={_music.GetPlaybackPosition():F4}");
+    }
+
     public override void _Ready()
     {
         if (verify)

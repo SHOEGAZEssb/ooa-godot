@@ -62,10 +62,10 @@ public partial class LayoutView : Node2D
         var directory = ProjectSettings.GlobalizePath("user://clean-room-startup-v1");
         startup.Initialize(game, OpenStartupPack, TryOpenPack,
             new StartupSaveDirectory(directory, game), verifyAudio);
-        startup.PlayRequested += (presentation, startupFile) =>
+        startup.PlayRequested += (presentation, startupFile, audio) =>
         {
             startup.QueueFree();
-            OpenSafely(() => OpenRoom(RoomOpeningOptions.ForSession(presentation.Landing), verifyAudio, presentation, startupFile));
+            OpenSafely(() => OpenRoom(RoomOpeningOptions.ForSession(presentation.Landing), verifyAudio, presentation, startupFile, audio));
         };
         AddChild(startup);
     }
@@ -84,7 +84,7 @@ public partial class LayoutView : Node2D
     }
 
     private void OpenRoom(RoomOpeningOptions options, bool verifyGameplayAudio,
-        ProloguePresentation? prologue = null, GameplaySession? session = null)
+        ProloguePresentation? prologue = null, GameplaySession? session = null, NativeAudioPlayer? openingAudio = null)
     {
         if ((prologue is null) != (session is null) || (session is not null && session.Game != _game))
             throw new ArgumentException("Normal gameplay requires a selected session for this game.");
@@ -702,8 +702,8 @@ public partial class LayoutView : Node2D
                             id => TryOpenPack($"{gameName}-sound-{id:x2}", "orau"), verifyGameplayAudio,
                             prologue is not null && session?.Resume is null ? roomObjects : null, mode,
                             id => TryOpenPack($"{gameName}-music-{id:x2}", "orav"),
-                            id => TryOpenPack($"{gameName}-effect-{id:x2}", "orfx"));
-                    else if (verifyGameplayAudio)
+                            id => TryOpenPack($"{gameName}-effect-{id:x2}", "orfx"), openingAudio);
+                    else if (verifyGameplayAudio || openingAudio is not null)
                         throw new InvalidDataException("Generate the native gameplay audio packs before checking playback.");
                     textboxAudio = play.PlayTextboxCommand;
                     AddChild(play);

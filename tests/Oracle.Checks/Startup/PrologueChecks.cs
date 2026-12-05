@@ -28,6 +28,43 @@ internal static class PrologueChecks
                     while (clip.Position < clip.Length)
                         clip.Advance();
                 }
+                using (var audioBytes = File.OpenRead(prefix + ".orpa"))
+                {
+                    var track = PrologueAudio.Read(audioBytes, game, speed, presentation.SegmentCount);
+                    track.ValidateLengths(lengths);
+                    var state = new RoomAudio();
+                    var letters = 0;
+                    for (var frame = 1; frame <= lengths[0]; frame++)
+                    {
+                        track.Apply(state, 0, frame);
+                        Check(state.Music == (frame < 4 ? 0 : 0x0d), "original rolling prologue score");
+                        letters += state.Effects.Count(command => command == 0x66);
+                        if (frame > gateFrames[speed])
+                            Check(state.Effects.Count == 0, "the native wait does not replay textbox effects");
+                    }
+                    Check(state.MusicRevision == 1 && letters == (speed <= 2 ? 20 : 11), "one score start and all native letter blips");
+                    var soundUpdates = new List<(int, byte)>();
+                    for (var frame = 1; frame <= lengths[1]; frame++)
+                    {
+                        track.Apply(state, 1, frame);
+                        Check(frame >= 125 || state.Music == 0x0d && state.MusicRevision == 1,
+                            "confirmation does not restart the score");
+                        soundUpdates.AddRange(state.Effects.Select(command => (frame, command)));
+                        if (frame == 125)
+                            Check(state.Music == 0 && state.MusicRevision == 2, "native prologue score stop");
+                    }
+                    Check(soundUpdates.SequenceEqual(ages
+                        ? new[] { (3, (byte)0x91), (142, (byte)0x95), (325, (byte)0x87) }
+                        : new[] { (3, (byte)0x91), (140, (byte)0x95), (532, (byte)0x50), (575, (byte)0x53) }),
+                        "native post-confirmation sound timing");
+                    Check(ages ? state.Music == 0 : state is { Music: 8, MusicVolume: 1, MusicRevision: 3 },
+                        "native soundtrack state entering the first room");
+                    foreach (var command in track.SoundAssets)
+                    {
+                        using var sound = File.OpenRead(Path.Combine(directory, $"{name}-sound-{command:x2}.orau"));
+                        _ = NativeSoundClip.Read(sound, game, command);
+                    }
+                }
                 var firstPress = new PrologueSequence(lengths);
                 var gateFrame = gateFrames[speed];
                 for (var i = 0; i < gateFrame - 1; i++)

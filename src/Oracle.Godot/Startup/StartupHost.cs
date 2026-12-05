@@ -12,7 +12,8 @@ internal sealed partial class StartupHost : Node2D
     private StartupSaveDirectory _files = null!;
     private Func<string, string, Stream?> _tryOpen = null!;
     private bool _verifyAudio;
-    internal event Action<ProloguePresentation, GameplaySession>? PlayRequested;
+    private NativeAudioPlayer? _prologueAudio;
+    internal event Action<ProloguePresentation, GameplaySession, NativeAudioPlayer?>? PlayRequested;
 
     internal void Initialize(Game game, Func<string, string, Stream> open, Func<string, string, Stream?> tryOpen,
         StartupSaveDirectory files, bool verifyAudio)
@@ -101,18 +102,43 @@ internal sealed partial class StartupHost : Node2D
             if (session.Resume is { } progress)
             {
                 menu.QueueFree();
-                PlayRequested?.Invoke(presentation with { Landing = progress.Landing }, session);
+                PlayRequested?.Invoke(presentation with { Landing = progress.Landing }, session, null);
                 return;
+            }
+            using var audioPack = _tryOpen(prefix, "orpa");
+            var timeline = audioPack is null ? null : PrologueAudio.Read(audioPack, _game, file.MessageSpeed, presentation.SegmentCount);
+            if (timeline is not null && timeline.SoundAssets.All(HasSound))
+            {
+                var open = _tryOpen;
+                var gameName = _gameName;
+                _prologueAudio = new(_game, session.Audio, id => open($"{gameName}-sound-{id:x2}", "orau"), _verifyAudio,
+                    id => open($"{gameName}-music-{id:x2}", "orav"),
+                    id => open($"{gameName}-effect-{id:x2}", "orfx"));
+                // Remain in the tree until the playable room relinquishes the same mixer.
+                GetParent().AddChild(_prologueAudio);
             }
             var view = new PrologueView { TextureFilter = TextureFilterEnum.Nearest };
             view.Initialize(presentation,
                 part => new StartupClip(_open($"{prefix}-{part}", "orsv"), _game, part),
-                part => StartupAttractView.LoadSound(_open($"{prefix}-{part}", "wav")));
-            view.PlayRequested += landing => PlayRequested?.Invoke(landing, session);
+                part => StartupAttractView.LoadSound(_open($"{prefix}-{part}", "wav")), timeline, _prologueAudio);
+            view.PlayRequested += landing =>
+            {
+                var player = _prologueAudio;
+                _prologueAudio = null;
+                PlayRequested?.Invoke(landing, session, player);
+            };
             AddChild(view);
             menu.QueueFree();
         });
     }
+
+    private bool HasSound(byte command)
+    {
+        using var source = OpenEffect(command);
+        return source is not null;
+    }
+
+    public override void _ExitTree() => _prologueAudio?.QueueFree();
 
     private void Transition(Action open)
     {

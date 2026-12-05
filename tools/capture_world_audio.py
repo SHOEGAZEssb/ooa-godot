@@ -10,6 +10,7 @@ import zlib
 from capture_selector_audio import NativeAudioCapture, enqueue
 from native_lookup import NativeLookup, PINS
 from native_startup import NativeStartup
+from prologue_audio import cue_ids as prologue_cue_ids
 
 CHANNELS = (0, 1, 4, 6)
 EFFECT_CHANNELS = (2, 3, 5, 7)
@@ -138,9 +139,9 @@ def capture_effect(native, command, voice):
     return len(pcm) // 4, pcm, bytes((channel, priority, release + 1))
 
 
-def text_commands(game, directory):
-    """Include voices and explicitly scripted sounds present in this game's generated text."""
-    result = set()
+def scripted_commands(game, directory):
+    """Include commands used in imported dialogue and the prologue."""
+    result = prologue_cue_ids(game, directory)
     for path in directory.glob(f"{game}-*.ordg"):
         pack = path.read_bytes()
         if pack[:4] != b"ORDG" or pack[4] not in (2, 3):
@@ -178,7 +179,7 @@ def build(game, rom, core, directory, songs, effects):
     table = rooms(game, rom)
     save(directory / f"{game}-room-music.ormu", b"ORMU\x01" + bytes((game_id,)) + table)
     if songs is None:
-        cues = text_commands(game, directory)
+        cues = scripted_commands(game, directory)
         songs = gameplay_music_commands(game, table, cues)
         effects = set(effects) | {cue for cue in cues if 0x4c <= cue < 0xf0}
     lookup = NativeLookup(game, rom, PINS[game])

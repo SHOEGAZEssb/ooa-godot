@@ -15,11 +15,13 @@ internal sealed partial class PrologueView : Node2D
     private StartupClip? _active;
     private ImageTexture? _texture;
     private AudioStreamPlayer? _audio;
+    private PrologueAudio? _audioTimeline;
+    private NativeAudioPlayer? _nativeAudio;
     private double _updates;
     private bool _finished;
     internal event Action<ProloguePresentation>? PlayRequested;
 
-    internal void Initialize(ProloguePresentation presentation, Func<byte, StartupClip> open, Func<byte, AudioStreamWav> sound)
+    internal void Initialize(ProloguePresentation presentation, Func<byte, StartupClip> open, Func<byte, AudioStreamWav> sound, PrologueAudio? audioTimeline, NativeAudioPlayer? nativeAudio)
     {
         (_presentation, _open, _sound) = (presentation, open, sound);
         var lengths = new int[presentation.SegmentCount];
@@ -29,12 +31,17 @@ internal sealed partial class PrologueView : Node2D
             lengths[i] = clip.Length;
         }
         _flow = new(lengths);
+        (_audioTimeline, _nativeAudio) = (audioTimeline, nativeAudio);
+        _audioTimeline?.ValidateLengths(lengths);
     }
 
     public override void _Ready()
     {
-        _audio = new AudioStreamPlayer();
-        AddChild(_audio);
+        if (_nativeAudio is null)
+        {
+            _audio = new AudioStreamPlayer();
+            AddChild(_audio);
+        }
         OpenSegment();
     }
 
@@ -44,16 +51,20 @@ internal sealed partial class PrologueView : Node2D
         _tail.Clear();
         var index = (byte)_flow.Segment;
         _active = _open(index);
-        var sound = _sound(index);
-        if (index + 1 < _presentation.SegmentCount)
+        if (_audio is { } player)
         {
-            // Continue playing the captured waiting tail, rather than restart the whole scene.
-            sound.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
-            sound.LoopEnd = sound.Data.Length / 4;
-            sound.LoopBegin = Math.Max(0, sound.LoopEnd - (int)(NativeSoundClip.SampleRate * CursorCycleFrames / StartupAttract.UpdatesPerSecond));
+            var sound = _sound(index);
+            if (index + 1 < _presentation.SegmentCount)
+            {
+                // Older packs retain the mixed recording and its waiting tail.
+                sound.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
+                sound.LoopEnd = sound.Data.Length / 4;
+                sound.LoopBegin = Math.Max(0, sound.LoopEnd - (int)(NativeSoundClip.SampleRate * CursorCycleFrames /
+                    StartupAttract.UpdatesPerSecond));
+            }
+            player.Stream = sound;
+            player.Play();
         }
-        _audio!.Stream = sound;
-        _audio.Play();
         GD.Print($"ORACLE_PROLOGUE_SEGMENT {index + 1}/{_presentation.SegmentCount}");
     }
 
@@ -73,7 +84,7 @@ internal sealed partial class PrologueView : Node2D
             if (_flow.Complete)
             {
                 _finished = true;
-                _audio!.Stop();
+                _audio?.Stop();
                 PlayRequested?.Invoke(_presentation);
                 return;
             }
@@ -100,6 +111,12 @@ internal sealed partial class PrologueView : Node2D
 
     private void AdvanceFrame()
     {
+        if (_nativeAudio is { } audio)
+        {
+            _audioTimeline!.Apply(audio.State, _flow.Segment, _flow.Frame);
+            audio.UpdateAudio();
+        }
+
         var clip = _active!;
         var changed = clip.Advance();
         if (clip.Length - clip.Position < CursorCycleFrames && _flow.Segment + 1 < _presentation.SegmentCount)

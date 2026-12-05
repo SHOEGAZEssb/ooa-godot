@@ -429,7 +429,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         => Sword.SpinningTick >= 0 && _swordSpin is { } spin ? spin.BladeAt(Position, Facing, Sword.SpinningTick).Blade
         : Sword.Active && (tap ?? _swordArtwork) is { } artwork ? artwork.BladeAt(Position, Facing, Sword.Phase) : default;
 
-    public RoomAudio Audio { get; } = new();
+    public RoomAudio Audio { get; private set; } = new();
 
     public void EnableAudio(RoomMusicCatalog music, RoomObjectCatalog? freshOpening = null, byte mode = 0)
         => Audio.Enable(music, Room.Address, freshOpening is null ? null : new(freshOpening, mode, RoomFlagsAt));

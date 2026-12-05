@@ -4,7 +4,7 @@ public sealed partial class LogicalRoomWalk
 {
     private bool _claimedBySession;
 
-    internal void ClaimSession(Game game, GameplayProgress? checkpoint)
+    internal void ClaimSession(Game game, GameplayProgress? checkpoint, RoomAudio audio)
     {
         if (warps.Game != game)
             throw new ArgumentException("The room simulation belongs to a different game.", nameof(game));
@@ -12,6 +12,7 @@ public sealed partial class LogicalRoomWalk
             throw new InvalidOperationException("A gameplay session requires a fresh, unowned room simulation.");
         if (checkpoint is not null)
             RestoreProgress(checkpoint);
+        Audio = audio;
         _claimedBySession = true;
     }
 

@@ -8,8 +8,11 @@ import zlib
 
 from capture_file_menu import INPUT
 from capture_startup import ClipCapture
+from capture_selector_audio import NativeAudioCapture
+from capture_stage_audio import LiveSoundQueue
+from prologue_audio import encode as encode_audio
 from capture_stage_background import StageBackground
-from native_lookup import PINS
+from native_lookup import NativeLookup, PINS
 from native_startup import NativeStartup
 
 # First playable coordinates are assertions, not a way to jump ahead in the ROM.
@@ -53,16 +56,21 @@ def write_clip(directory, game, base, clip, index):
     temporary.replace(sound)
 
 
-def record(game, core, rom, directory, speed):
+def record(game, core, rom, directory, speed, audio_only=False):
     base = f"{game}-prologue-{speed}"
     parts = [ClipCapture()]
+    audio = [[]]
+    lookup = NativeLookup(game, rom, PINS[game])
+    volume_offset = lookup.labels["wMusicVolume"][1] & 0x1fff
     changes = {5530 + n * 24: "left" if speed < 2 else "right" for n in range(abs(speed - 2))}
-    with NativeStartup(core, rom) as native:
+    with NativeAudioCapture(core, rom) as native:
         # The file begins erased, and name and message speed are entered entirely through the joypad.
         for frame in range(1, 6236):
             key = changes.get(frame, INPUT.get(frame))
             native.tick(*([key] if key else []))
         assert native.read(0xc629) == speed
+        queue = LiveSoundQueue(native, game)
+        queue.read(native.memory())
         wait = 0
         # Probe physical control as soon as the engine enters normal play. Landing
         # must include the final transition after the prologue, not an earlier
@@ -74,7 +82,7 @@ def record(game, core, rom, directory, speed):
                     before[0xba0] == 0 and before[0x4ab] == 0):
                 handoff = native.screen
                 field = None
-                if game == "seasons" and speed == 2:
+                if game == "seasons" and speed == 2 and not audio_only:
                     # At handoff the last scanline uses the world tile map.
                     # Compose only that plane; transient OAM is not room art.
                     stage = StageBackground.from_native(native)
@@ -89,14 +97,24 @@ def record(game, core, rom, directory, speed):
                 if wait == CAPTURED_WAIT_FRAMES + 1:
                     assert parts[-1].frames > 0
                     parts.append(ClipCapture())
+                    audio.append([])
                     key = "a"
             else:
                 wait = 0
             native.tick(*([key] if key else []))
             assert native.pixel_format == 2
-            parts[-1].tick(native.screen, native.audio)
+            ram = native.memory()
+            audio[-1].append((ram[volume_offset], queue.read(ram)))
+            if audio_only:
+                parts[-1].frames += 1
+            else:
+                parts[-1].tick(native.screen, native.audio)
         else:
             raise ValueError(f"{game}: did not reach the first controllable room: {prior}, flags {disabled:02x}, text {before[0xba0]:02x}/{before[0x70c0]:02x}, phase {before[0x2ef]:02x}, palette {before[0x4ab]:02x}, gates {len(parts) - 1}.")
+    write_atomic(directory / f"{base}.orpa", encode_audio(game, speed, audio))
+    if audio_only:
+        print(f"{game}: prologue audio speed {speed + 1}, {[len(part) for part in audio]} updates", flush=True)
+        return
     group, room, x, y, facing = prior
     _, variant, _ = location(before, game)
     # First 16 display lines are the native empty-inventory HUD (3 hearts, 000 rupees).
@@ -104,7 +122,7 @@ def record(game, core, rom, directory, speed):
     write_atomic(directory / f"{base}.orpr",
                  struct.pack("<4sBBBBBBBBBB", b"ORPR", 1, GAME_ID[game], speed, len(parts), group, room, x, y,
                              facing, variant) + zlib.compress(hud, 8))
-    if game == "seasons" and speed == 2:
+    if game == "seasons" and speed == 2 and not audio_only:
         # Bank 4 room-load rule $0e overlays the caravan before GLOBALFLAG_INTRO_DONE.
         # The wagon uses special VRAM tiles, replacing pixels without replacing
         # the underlying metatile IDs. Its four collision cells change as well.
@@ -129,12 +147,12 @@ def record(game, core, rom, directory, speed):
           f"clips {[part.frames for part in parts]}", flush=True)
 
 
-def capture(game, core, rom, directory):
+def capture(game, core, rom, directory, audio_only=False):
     if md5(rom.read_bytes(), usedforsecurity=False).hexdigest() != PINS[game]:
         raise ValueError(f"{game}: ROM does not match the pinned build.")
     directory.mkdir(parents=True, exist_ok=True)
     for speed in range(5):
-        record(game, core, rom, directory, speed)
+        record(game, core, rom, directory, speed, audio_only)
 
 
 if __name__ == "__main__":
@@ -143,5 +161,6 @@ if __name__ == "__main__":
     parser.add_argument("rom", type=Path)
     parser.add_argument("--gambatte", type=Path, required=True)
     parser.add_argument("--assets", type=Path, required=True)
+    parser.add_argument("--audio-only", action="store_true", help="refresh only the audio command timelines")
     args = parser.parse_args()
-    capture(args.game, args.gambatte, args.rom, args.assets)
+    capture(args.game, args.gambatte, args.rom, args.assets, args.audio_only)

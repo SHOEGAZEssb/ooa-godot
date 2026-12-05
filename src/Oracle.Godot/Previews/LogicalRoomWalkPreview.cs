@@ -74,11 +74,22 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     internal void EnableAudio(RoomMusicCatalog music, Func<byte, Stream?> open, bool verify,
         RoomObjectCatalog? freshOpening = null, byte mode = 0, Func<byte, Stream?>? openVoices = null,
-        Func<byte, Stream?>? openEffectMix = null)
+        Func<byte, Stream?>? openEffectMix = null, NativeAudioPlayer? openingAudio = null)
     {
         _walk.EnableAudio(music, freshOpening, mode);
-        _gameplayAudio = new(_game, _walk.Audio, open, verify, openVoices, openEffectMix);
-        AddChild(_gameplayAudio);
+        if (openingAudio is not null)
+        {
+            if (!ReferenceEquals(_walk.Audio, openingAudio.State))
+                throw new InvalidOperationException("The prologue audio belongs to another gameplay session.");
+            _gameplayAudio = openingAudio;
+            TreeExiting += openingAudio.QueueFree;
+            openingAudio.VerifyHandoff();
+        }
+        else
+        {
+            _gameplayAudio = new(_game, _walk.Audio, open, verify, openVoices, openEffectMix);
+            AddChild(_gameplayAudio);
+        }
     }
 
     internal void Initialize(Game game, LogicalRoomVisual initial, Func<LayoutAddress, LogicalRoomVisual?> admit,

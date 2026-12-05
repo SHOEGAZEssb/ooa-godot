@@ -115,6 +115,8 @@ startup packs too, rerun `capture_startup.py`, `capture_file_menu.py`, and
 To refresh scene sound timing without rebuilding the existing scene art and
 dialogue, run `python3 tools/update_opening_stage_audio.py "$game" "$disasm/$game.gbc" "$assets" --gambatte "$gambatte"`
 for each game after generating the opening scene packs.
+For existing prologue visuals, rerun `capture_prologue.py` for both games
+with `--audio-only`, then rerun the three audio capture commands above.
 To regenerate music voices for selected tracks, pass their hexadecimal command
 IDs to `capture_music_voices.py` after the assets path.
 

@@ -11,7 +11,7 @@ import tempfile
 import zlib
 
 from capture_selector_audio import enqueue
-from capture_world_audio import CHANNELS, capture_song, gameplay_music_commands, rooms, save, silent_checkpoint, text_commands
+from capture_world_audio import CHANNELS, capture_song, gameplay_music_commands, rooms, save, silent_checkpoint, scripted_commands
 from native_lookup import NativeLookup, PINS
 from native_startup import NativeStartup
 
@@ -119,7 +119,7 @@ def build(game, rom, core, directory, cues):
     directory.mkdir(parents=True, exist_ok=True)
     all_songs = not cues
     if all_songs:
-        cues = gameplay_music_commands(game, rooms(game, rom), text_commands(game, directory))
+        cues = gameplay_music_commands(game, rooms(game, rom), scripted_commands(game, directory))
     for cue in cues:
         if not 0 < cue < 0x4c:
             raise ValueError(f"${cue:02x} is not a music command.")

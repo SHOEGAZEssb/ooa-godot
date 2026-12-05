@@ -31,7 +31,11 @@ public sealed class RoomAudio
         _catalog = catalog;
         _opening = opening;
         _room = null;
+        // The first room may take over a score already playing in the prologue.
+        var existingVolume = MusicVolume;
         EnterRoom(room);
+        if (opening is not null && Music != 0)
+            SetMusicVolume(existingVolume);
     }
 
     internal void EnterRoom(LayoutAddress room)

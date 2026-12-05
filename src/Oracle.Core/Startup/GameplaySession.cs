@@ -23,12 +23,15 @@ public sealed class GameplaySession
     /// <summary>The checkpoint selected at launch, or null for a new file.</summary>
     public GameplayProgress? Resume { get; }
 
+    /// <summary>The audio state shared by the opening presentation and this run.</summary>
+    public RoomAudio Audio { get; } = new();
+
     /// <summary>Bind the only simulation for this run and restore its selected checkpoint, if any.</summary>
     public void BindRoom(LogicalRoomWalk room)
     {
         if (_retired || _room is not null)
             throw new InvalidOperationException("This gameplay session cannot take another room simulation.");
-        room.ClaimSession(Game, Resume);
+        room.ClaimSession(Game, Resume, Audio);
         _room = room;
     }
 
