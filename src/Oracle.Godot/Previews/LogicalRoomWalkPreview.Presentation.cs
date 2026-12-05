@@ -105,11 +105,18 @@ public partial class LogicalRoomWalkPreview
         if (_walk.StageBackdropFrame is { } stage)
         {
             DrawStageBackdrop(screen, stage);
+            // Once the native HUD has refreshed, draw its live inventory and
+            // OBJ icons rather than the backdrop's background tiles alone.
+            if (_walk.StageUsesLiveStatusBar)
+                DrawStartupPresentation(screen.Position);
             var actors = _walk.PresentationActors.ToArray();
             DrawStageActors(actors, true, screen.Position, DrawInStage, stage.Cue);
             DrawStageActors(actors, false, screen.Position, DrawInStage, stage.Cue);
-            if (_walk.PresentationText is { ImageIndex: int index } text)
-                DrawInStage(TextboxTexture(text, index), screen.Position + new Vector2(text.Left, text.Top));
+            if (_walk.PresentationTextVisible && _walk.PresentationText is { ImageIndex: int index } text)
+            {
+                var fieldY = _walk.PresentationTextUsesField ? ProloguePresentation.HudHeight : 0;
+                DrawInStage(TextboxTexture(text, index), screen.Position + new Vector2(text.Left, text.Top + fieldY));
+            }
         }
         else if (_walk.PanoramaFrame is { } shot && _picture is { } art)
         {

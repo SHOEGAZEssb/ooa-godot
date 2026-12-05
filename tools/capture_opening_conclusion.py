@@ -8,6 +8,29 @@ INTRO_DONE = 0x0a
 AGES_LINES = (0x2a02, 0x2a03, 0x2a04, 0x2a05, 0x2a06, 0x0110, 0x0112, 0x0115, 0x001c, 0x0117)
 SEASONS_LINES = (0x2500,)
 ITEM_FANFARE = 0x4c
+START_FIELD_TEXT = 26
+FIELD_TEXT_UPDATES = 8
+
+
+def record_field_text(native, ram, track, cast, kinds):
+    art = StageBackground.from_native(native)
+    if art.scx & 7 or art.scy & 7:
+        raise ValueError("Field textbox requires a tile-aligned camera.")
+    split = (ram[0x497], 16) if art.lcdc & 0x80 and ram[0x49c] == 15 else None
+    if split is None:
+        raise ValueError("Field textbox did not retain the native status bar.")
+    track.record(art, split)
+    cast.record(native, ram, art, room_actors(ram, kinds))
+    # The scene shows the real HUD, including equipment changes, but the
+    # interpreter owns textbox pixels and input. Preserve the unobscured room
+    # tiles underneath the top-aligned 144x40 field textbox.
+    if len(track.frames) > 1:
+        if track.samples[-1][:2] != track.samples[0][:2]:
+            raise ValueError("Field textbox camera changed during its opening.")
+        covered = {((art.scy // 8 + row) & 31) * 32 + ((art.scx // 8 + col) & 31)
+                   for row in range(3, 8) for col in range(1, 19)}
+        track.frames[-1] = tuple(track.frames[0][i] if i in covered else tile
+                                 for i, tile in enumerate(track.frames[-1]))
 
 
 def room_actors(ram, kinds):
@@ -21,10 +44,11 @@ def motion_sounds(commands):
     return (command for command in commands if command not in (ITEM_FANFARE, 0x66, 0x89))
 
 
-def capture_conclusion(native, lines, symbols, kinds, flag_address, queue):
+def capture_conclusion(native, lines, symbols, kinds, flag_address, queue, field_text=()):
     tracks = []
     audio = []
     text_audio = {}
+    text_stages = {}
     verified = None
 
     def intro_done(ram):
@@ -71,31 +95,41 @@ def capture_conclusion(native, lines, symbols, kinds, flag_address, queue):
         if target is None:
             break
         fanfare = []
+        field = (StageTrack(), StageCast(symbols)) if target in field_text else None
         for age in range(5000):
             ram = native.memory()
             if age and queue is not None:
                 commands = queue.read(ram)
             if not ram[0xba0]:
                 break
+            if field is not None and age < FIELD_TEXT_UPDATES:
+                record_field_text(native, ram, *field, kinds)
             fanfare.extend((age, command) for command in commands if command == ITEM_FANFARE)
             native.tick(*(("a",) if at_gate(ram) and clock % 8 == 0 else ()))
             clock += 1
         else:
             raise ValueError(f"Original opening text did not close at {target:04x}.")
+        if field is not None:
+            track, cast = field
+            if len(track.samples) != FIELD_TEXT_UPDATES:
+                raise ValueError("The original textbox closes before its staged opening completes.")
+            text_stages[target] = track.backdrops(), cast.make_beat()
         if fanfare:
             text_audio[target] = tuple(fanfare)
         native.tick()
         clock += 1
     if verified is None:
         raise ValueError("The opening conclusion did not reproduce a lit original viewport.")
-    return tracks, audio, text_audio
+    return tracks, audio, text_audio, text_stages
 
 
-def capture_ages_conclusion(native, *, include_audio=False):
+def capture_ages_conclusion(native, *, include_audio=False, include_field_text=False):
     symbols = ((0xffff, 88, 56, 32, 16), (0xff31, 56, 104, 32, 16),
                (0xff37, 72, 40, 32, 16), (0xff60, 73, 103, 32, 16))
     queue = LiveSoundQueue(native, "ages") if include_audio else None
-    tracks, audio, text_audio = capture_conclusion(native, AGES_LINES, symbols, (0, 0x31, 0x37, 0x60), 0x6d0, queue)
+    tracks, audio, text_audio, text_stages = capture_conclusion(
+        native, AGES_LINES, symbols, (0, 0x31, 0x37, 0x60), 0x6d0, queue,
+        field_text=(0x001c,) if include_field_text else ())
     end = native.memory()
     if (end[0x100d], end[0x100b], end[0x1008], end[0x688], end[0x6b2]) != (73, 103, 3, 5, 1):
         raise ValueError("Unexpected original Ages ending, sword ownership or equipment.")
@@ -103,10 +137,10 @@ def capture_ages_conclusion(native, *, include_audio=False):
         if text_audio != {0x001c: ((0, ITEM_FANFARE), (2, ITEM_FANFARE))}:
             raise ValueError(f"Unexpected original sword award cue sequence: {text_audio}")
         print(f"Ages: original sword award cues {text_audio[0x001c]}.")
-    return tracks, end[0x739], audio, text_audio
+    return tracks, end[0x739], audio, text_audio, text_stages
 
 
-def capture_seasons_conclusion(native, *, include_audio=False):
+def capture_seasons_conclusion(native, *, include_audio=False, include_field_text=False):
     queue = LiveSoundQueue(native, "seasons") if include_audio else None
     landing_audio = []
     for delay in range(100):
@@ -121,10 +155,12 @@ def capture_seasons_conclusion(native, *, include_audio=False):
     if (delay, landing) != (57, (0x00b6, 0x5848, 0)):
         raise ValueError(f"Unexpected native Seasons landing: {delay} {landing}.")
     symbols = ((0xffff, 88, 72, 32, 16), (0xff9d, 40, 40, 32, 16))
-    tracks, audio, text_audio = capture_conclusion(native, SEASONS_LINES, symbols, (0, 0x9d), 0x6ca, queue)
+    tracks, audio, text_audio, text_stages = capture_conclusion(
+        native, SEASONS_LINES, symbols, (0, 0x9d), 0x6ca, queue,
+        field_text=SEASONS_LINES if include_field_text else ())
     if text_audio:
         raise ValueError("Unexpected treasure in the original Seasons opening conclusion.")
     end = native.memory()
     if (end[0x100d], end[0x100b], end[0x1008], end[0x680]) != (88, 72, 3, 0):
         raise ValueError("Unexpected original Seasons ending.")
-    return delay, landing, tracks, (end[0x798], end[0x7b6], end[0xc4e]), [landing_audio, *audio]
+    return delay, landing, tracks, (end[0x798], end[0x7b6], end[0xc4e]), [landing_audio, *audio], text_stages

@@ -10,6 +10,7 @@ public sealed partial class LogicalRoomWalk
     private IReadOnlyList<StageBackdrop> _backdrops = [];
     private int _backdropIndex = -1;
     private int _backdropAge;
+    private bool _fieldTextbox;
     private int _stageFadeAge;
     private int _stageFadeDuration;
     private bool _presentationConfirm;
@@ -42,6 +43,12 @@ public sealed partial class LogicalRoomWalk
         _presentation?.PanoramaReturnHold is byte hold && Frame - start == hold;
     public NativeTextbox? PresentationText { get; private set; }
     public ushort? PresentationTextId => _presentationScene?.Text;
+    /// <summary>A sourced field textbox uses the room below the native status bar.</summary>
+    public bool PresentationTextUsesField => _fieldTextbox || StageUsesLiveStatusBar;
+    /// <summary>The staged field displays the live HUD after the native refresh.</summary>
+    public bool StageUsesLiveStatusBar { get; private set; }
+    /// <summary>Field textbox tiles first reach the native display two updates after opening.</summary>
+    public bool PresentationTextVisible => !_fieldTextbox || _backdropAge >= 2;
     public IEnumerable<RoomActorPose> PresentationActors => _stageBeat < 0 || _presentation is null
         ? [] : _presentation.Beats[_stageBeat].Actors.Select(actor => actor.At(_stageAge));
 
@@ -70,10 +77,17 @@ public sealed partial class LogicalRoomWalk
         PoseAngle = 0xff;
         if (PresentationText is { } dialogue)
         {
+            if (_fieldTextbox)
+            {
+                if (_backdropAge + 1 < _backdrops[_backdropIndex].Duration)
+                    _stageAge = ++_backdropAge;
+                StageUsesLiveStatusBar = _backdropAge >= 2;
+            }
             dialogue.Tick((pressed & 3) != 0, (pressed & 0xf0) != 0, frame);
             if (!dialogue.IsOpen)
             {
                 PresentationText = null;
+                _fieldTextbox = false;
                 _presentationScene!.CloseText();
             }
             return true;
@@ -129,6 +143,7 @@ public sealed partial class LogicalRoomWalk
             _backdropIndex = -1;
             _stageFadeDuration = 0;
             StagePaletteFrame = -1;
+            StageUsesLiveStatusBar = false;
             _animateStagePalette = false;
             (_presentationScene, _stageBeat, _presentationShown) = (null, -1, true);
             if (_presentationRefreshNpcs)
@@ -157,6 +172,7 @@ public sealed partial class LogicalRoomWalk
                 SceneSeason = (Season)value;
                 break;
             case RoomSceneEffect.EnterRoom:
+                StageUsesLiveStatusBar = false;
                 var address = new LayoutAddress((byte)(value >> 8), (byte)value);
                 var destination = admit(address);
                 if (destination is null || destination.SideView)
@@ -190,6 +206,11 @@ public sealed partial class LogicalRoomWalk
                     throw new InvalidDataException("No imported room palette animation.");
                 StagePaletteFrame = 0;
                 _animateStagePalette = true;
+                break;
+            case RoomSceneEffect.StartFieldTextbox:
+                StartBackdrop(_presentation!, value);
+                _fieldTextbox = true;
+                StageUsesLiveStatusBar = false;
                 break;
             case RoomSceneEffect.SetStagePose:
                 if (_presentation is null || value >= _presentation.Beats.Length)
@@ -235,6 +256,7 @@ public sealed partial class LogicalRoomWalk
         var beat = index - 1;
         if (beat >= presentation.Beats.Length)
             return AdvanceBackdrop(presentation, beat - presentation.Beats.Length);
+        StageUsesLiveStatusBar = false;
         _animateStageBetweenBeats = false;
         if (_stageBeat != beat)
             (_stageBeat, _stageAge) = (beat, 0);
@@ -248,22 +270,22 @@ public sealed partial class LogicalRoomWalk
         return false;
     }
 
-    private bool AdvanceBackdrop(RoomPresentation presentation, int index)
+    private void StartBackdrop(RoomPresentation presentation, int index)
     {
         if (index >= _backdrops.Count)
             throw new InvalidDataException("Unknown staged background.");
+        (_backdropIndex, _backdropAge) = (index, 0);
+        (_stageBeat, _stageAge) = (presentation.BackdropActors[index], 0);
+        _stageFadeDuration = 0;
+        _animateStageBetweenBeats = false;
+    }
+
+    private bool AdvanceBackdrop(RoomPresentation presentation, int index)
+    {
         if (_backdropIndex != index)
-        {
-            (_backdropIndex, _backdropAge) = (index, 0);
-            (_stageBeat, _stageAge) = (presentation.BackdropActors[index], 0);
-            _stageFadeDuration = 0;
-            _animateStageBetweenBeats = false;
-        }
+            StartBackdrop(presentation, index);
         else if (_backdropAge + 1 < _backdrops[index].Duration)
-        {
-            _backdropAge++;
-            _stageAge = _backdropAge;
-        }
+            _stageAge = ++_backdropAge;
         else
             return true;
         return false;

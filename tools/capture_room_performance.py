@@ -11,7 +11,8 @@ from capture_story_panorama import capture_dance
 from capture_scene_motion import KEEP_ANIMATION, UNKNOWN_OAM_ORDER, frame_at, matching_object_oam, move_clip, oam_order, pack_actor_samples, sprite_pixels, timed_clip
 from capture_onox_backdrops import record_crystal_reveal, record_gems, record_intro, store_backdrops
 from capture_temple_collapse import record_temple_collapse
-from capture_opening_conclusion import INTRO_DONE, capture_seasons_conclusion
+from capture_stage_background import pack_backdrop
+from capture_opening_conclusion import INTRO_DONE, START_FIELD_TEXT, capture_seasons_conclusion
 from native_lookup import NativeLookup, PINS
 from capture_selector_audio import NativeAudioCapture
 from capture_stage_audio import START_AUDIO_TRACK, StageAudioTrace, pack_audio_tracks, pack_stage_audio
@@ -287,7 +288,7 @@ def capture(native, rom, assets, panorama, dance_cast, resumed_cast, storm_tiles
                                    for role, (clip, path) in enumerate(zip(actors, beat))))
                   for beat in scatter_rows)
     backdrop_beats = []
-    for beat in backdrop_casts:
+    for beat in (*backdrop_casts, *(cast for _, cast in resumption[-1].values())):
         if beat:
             tracks.append(beat)
         backdrop_beats.append(len(tracks) if beat else 0)
@@ -322,7 +323,7 @@ def capture(native, rom, assets, panorama, dance_cast, resumed_cast, storm_tiles
         commands += [short(WAIT, 10), short(TEXT, line)]
     commands.extend((stage(2), short(TEXT, 0x1e05), stage(3), stage(4), short(TEXT, 0x1e06),
                      stage(5), stage(6), short(TEXT, 0x1e04), stage(7)))
-    delay, (room_address, position, facing), conclusion, (camp_flags, room_flags, season), conclusion_audio = resumption
+    delay, (room_address, position, facing), conclusion, (camp_flags, room_flags, season), conclusion_audio, field_text = resumption
     audio_tracks = [storm_audio, castle_audio]
 
     def start_audio(cues):
@@ -337,6 +338,8 @@ def capture(native, rom, assets, panorama, dance_cast, resumed_cast, storm_tiles
         start_audio(cues)
         commands.append(stage(8 + index))
         if line is not None:
+            if line in field_text:
+                commands.append(effect(START_FIELD_TEXT, len(backdrop_casts) + tuple(field_text).index(line)))
             commands.append(short(TEXT, line))
     commands += [effect(FACE, 3), effect(ROOM_FLAGS, room_flags), effect(STORY_FLAG, INTRO_DONE), bytes((END,))]
     content = bytes((len(commands),)) + b"".join(commands) + bytes((len(tracks),))
@@ -399,7 +402,7 @@ if __name__ == "__main__":
         gems, actors_gems = record_gems(replay)
         reveal, actors_reveal = record_crystal_reveal(replay)
         stages, stage_casts = zip(*record_temple_collapse(replay))
-        resumption = capture_seasons_conclusion(replay, include_audio=True)
+        resumption = capture_seasons_conclusion(replay, include_audio=True, include_field_text=True)
     ending = resumption[2]
     with NativeLookup("seasons", args.rom, PINS["seasons"]) as native:
         capture(native, args.rom, args.assets, panorama, dance_cast, resumed_cast, storm_tiles, palettes, phase_offsets, held_actors, storm_audio, scatter, castle_audio,
@@ -407,3 +410,6 @@ if __name__ == "__main__":
                 resumption, scene_only=args.scene_only)
     if not args.scene_only:
         store_backdrops(args.assets, (*backdrops, gems, *reveal, *stages, *(cut for cut, _, _, _ in ending)))
+
+    for index, (track, _) in enumerate(resumption[-1].values(), start=len(backdrops) + 1 + len(reveal) + len(stages) + len(ending)):
+        store(args.assets, f"seasons-stage-0098-{index:02x}.orsb", pack_backdrop(*track))

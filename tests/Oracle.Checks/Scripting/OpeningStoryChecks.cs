@@ -88,6 +88,63 @@ internal static class OpeningStoryChecks
             }
         }
 
+        void VerifyFieldTextbox(LogicalRoomWalk walk, StageBackdrop backdrop, int age, Game game)
+        {
+            Check(walk.PresentationTextUsesField && walk.PresentationTextVisible == (age >= 2) &&
+                  walk.StageUsesLiveStatusBar == (age >= 2) &&
+                  walk.PresentationText is { Top: 8 } && walk.StageBackdropFrame is { } stage &&
+                  stage.Artwork == backdrop && stage.Cue == backdrop.At(Math.Min(age, 7)),
+                $"{game} field dialogue exposes the native HUD and text layers at update {age}");
+            var cast = walk.PresentationActors.ToArray();
+            if (game == Game.Ages)
+            {
+                var link = cast.Single(actor => actor.Actor.Anchor == StageActor.Player);
+                var held = cast.Single(actor => actor.Actor.Anchor == 0xff60);
+                Check(link.Position == new WalkingPosition(0x4900, 0x6700) && link.Index == (age < 5 ? 0 : 1) &&
+                      held.Position == (age < 2 ? link.Position : new WalkingPosition(0x4500, 0x5900)) &&
+                      held.OamOrder == (age < 3 ? 6 : 4),
+                    $"Ages Link and the sword match native fixed-point motion and OBJ order at update {age}");
+            }
+            else
+                Check(cast.Select(actor => (actor.Position.X, actor.Position.Y, actor.OamOrder)).SequenceEqual(
+                      new (ushort X, ushort Y, byte Order)[] { (0x5800, 0x4800, 6), (0x4700, 0x4700, 10) }),
+                    $"Seasons keeps original Link and Impa in the winter field textbox at update {age}");
+
+            if (age is not (0 or 2 or 60))
+                return;
+            var hud = new byte[160 * 16 * 3];
+            if (age >= 2)
+            {
+                var name = game.ToString().ToLowerInvariant();
+                using var originalStatusBar = Open($"{name}-hud.orhb");
+                var pixels = new byte[160 * 16 * 2];
+                var inventory = walk.Inventory;
+                StatusBarArt.Read(originalStatusBar, game).Draw(pixels, new StatusBarState(
+                    walk.HudHealth, walk.Vitality.MaxHealth, walk.HudRupees,
+                    inventory.B, inventory.Level(inventory.B), inventory.A, inventory.Level(inventory.A)));
+                StartupClip.DecodeRgb565(pixels, hud);
+            }
+            else
+            {
+                var frame = walk.StageBackdropFrame!.Value;
+                var rgb = new byte[backdrop.Width * backdrop.Height * 3];
+                backdrop.CopyRgb(frame.Cue, rgb);
+                for (var y = 0; y < 16; y++)
+                for (var x = 0; x < 160; x++)
+                {
+                    var source = ((((frame.Cue.ScrollY + y) & 255) * backdrop.Width) + ((frame.Cue.ScrollX + x) & 255)) * 3;
+                    rgb.AsSpan(source, 3).CopyTo(hud.AsSpan((y * 160 + x) * 3, 3));
+                }
+            }
+            for (var channel = 0; channel < hud.Length; channel++)
+                hud[channel] &= 0xf8;
+            var expected = game == Game.Ages && age >= 2
+                ? "a0d2466079387fa86d61536b48284ae2f7e3004c7d262c81b71e0a06de60119f"
+                : "6a70bd3eb437e6525727410894787e38e1d8c1ff72c22d1e6b3fdc06390f7500";
+            Check(Convert.ToHexStringLower(SHA256.HashData(hud)) == expected,
+                $"{game} field dialogue status bar matches original pixels at update {age}");
+        }
+
         void VerifyLaterStageClips(Game game, byte score, byte[] effects)
         {
             var name = game.ToString().ToLowerInvariant();
@@ -1028,7 +1085,7 @@ internal static class OpeningStoryChecks
 
             for (var tick = 0; tick < 2400 && walk.PresentationText is not null; tick++)
                 walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
-            Check(walk.PresentationText is null && cutaways.Length == 15, "Ages aftermath gates the four cutaways and their native conclusion");
+            Check(walk.PresentationText is null && cutaways.Length == 16, "Ages aftermath gates the four cutaways and their native conclusion");
             var cutawayFrames = new int[4];
             var cutawayUpdates = cutaways.Take(4).Sum(cut => cut.Duration);
             var activePlanes = new HashSet<ushort>();
@@ -1066,6 +1123,8 @@ internal static class OpeningStoryChecks
                     $"Ages finale line {line:x4} opens after {updates} updates, got {walk.PresentationTextId:x4}");
                 if (line == 0x2a02)
                     Check(walk.Audio.Music == 0x1f, "Nayru's finale starts the original Sadness score");
+                if (line == 0x0117)
+                    Check(walk.StageUsesLiveStatusBar, "Ages keeps the equipped sword in the HUD after the award text closes");
                 if (line == 0x0110)
                     Check(walk.Audio.Music == 0 && walk.Audio.MasterLevel == 0,
                         "the native medium fade has finished before Impa speaks");
@@ -1075,11 +1134,17 @@ internal static class OpeningStoryChecks
                 var fanfare = new List<int>();
                 var opened = walk.Frame;
                 RecordFanfare();
+                if (line == 0x001c)
+                    VerifyFieldTextbox(walk, cutaways[^1], 0, Game.Ages);
                 for (var tick = 0; tick < 2400 && walk.PresentationText is not null; tick++)
                 {
                     walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
                     if (line == 0x001c)
+                    {
                         RecordFanfare();
+                        if (walk.Frame - opened is <= 8 or 60)
+                            VerifyFieldTextbox(walk, cutaways[^1], walk.Frame - opened, Game.Ages);
+                    }
                 }
                 Check(fanfare.SequenceEqual(line == 0x001c ? [0, 2] : []),
                     $"Ages native sword fanfare at textbox ages 0 and 2, actual {string.Join(",", fanfare)}");
@@ -1195,7 +1260,7 @@ internal static class OpeningStoryChecks
                 using var source = Open($"seasons-stage-0098-{index:x2}.orsb");
                 return StageBackdrop.Read(source);
             }).ToArray();
-            Check(backdrops.Length == 10, "the native castle and exterior backdrops are admitted");
+            Check(backdrops.Length == 11, "the native castle and exterior backdrops are admitted");
             const string exteriorTiming = "d09ed5b2e3eebdd6bda85a64ec3186db54f04a96238dfb27c616defce445048b";
             const string interiorTiming = "8bb6eb24b5cf04f8abc9ea4067259614413cb465a033284e8b0609eb996ba1c8";
             VerifyBackdrop(backdrops[0], 417, exteriorTiming,
@@ -1449,7 +1514,7 @@ internal static class OpeningStoryChecks
                 (242, 0xd2), (248, 0xd2), (254, 0xd2), (461, 0x70), (482, 0x70), (504, 0x70),
                 (526, 0x70), (548, 0x70) }), $"native castle effects: {string.Join(",", castleAudio)}");
             var inside = walk.PresentationActors.ToDictionary(actor => actor.Actor.Anchor);
-            Check(walk.PresentationTextId == 0x1e00 && backdropUpdates.SequenceEqual(new[] { 417, 195, 0, 0, 0, 0, 0, 0, 0, 0 }) &&
+            Check(walk.PresentationTextId == 0x1e00 && backdropUpdates.SequenceEqual(new[] { 417, 195, 0, 0, 0, 0, 0, 0, 0, 0, 0 }) &&
                   walk.Frame - departure == 998 && walk.StageBackdropFrame is { Cue: { ScrollX: 48, ScrollY: 16 } } &&
                   inside[0xff00] is { Visible: true, Position.Y: 0x5300 } &&
                   inside[0xff01] is { Visible: true, Position.Y: 0x8900 },
@@ -1511,7 +1576,7 @@ internal static class OpeningStoryChecks
                     heldCrystal = true;
             }
             Check(heldCrystal && walk.PresentationTextId == 0x1e06 && walk.Frame - reveal == 374 &&
-                  backdropUpdates.SequenceEqual(new[] { 0, 0, 0, 312, 61, 0, 0, 0, 0, 0 }) &&
+                  backdropUpdates.SequenceEqual(new[] { 0, 0, 0, 312, 61, 0, 0, 0, 0, 0, 0 }) &&
                   walk.StageBackdropFrame is { Cue: { ScrollX: 0, ScrollY: 0 } },
                 $"the crystal resolves before the original exterior line at {walk.Frame - reveal}: {string.Join(",", backdropUpdates)}");
 
@@ -1526,7 +1591,7 @@ internal static class OpeningStoryChecks
             }
             Check(walk.PresentationTextId == 0x1e04 && walk.Frame - collapse == 1176 &&
                   ReferenceEquals(walk.StageBackdropFrame?.Artwork, backdrops[6]) &&
-                  backdrops.Skip(5).Select(track => track.Duration).SequenceEqual([61, 1114, 122, 499, 128]),
+                  backdrops.Skip(5).Take(5).Select(track => track.Duration).SequenceEqual([61, 1114, 122, 499, 128]),
                 $"the original temple collapse reaches Onox's line after {walk.Frame - collapse} updates");
 
             for (var tick = 0; tick < 2400 && walk.PresentationText is not null; tick++)
@@ -1548,8 +1613,13 @@ internal static class OpeningStoryChecks
                 $"Seasons enters the native room at {arrival}, then Impa speaks at {walk.Frame - black}");
             Check(walk.Audio.Music == 0x1f, "Impa arrives with the native Sadness score");
             Check(impaJump == arrival + 405, $"native Impa approach jump after 405 updates, got {impaJump - arrival}");
+            VerifyFieldTextbox(walk, backdrops[^1], 0, Game.Seasons);
             for (var tick = 0; tick < 5000 && walk.PresentationText is not null; tick++)
+            {
                 walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+                if (tick + 1 is <= 8 or 60)
+                    VerifyFieldTextbox(walk, backdrops[^1], tick + 1, Game.Seasons);
+            }
             var final = walk.Frame;
             while (walk.Frame - final < 140 && !walk.HasStoryFlag(0x0a))
             {
