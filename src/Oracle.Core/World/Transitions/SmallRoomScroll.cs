@@ -32,10 +32,12 @@ public static class SmallRoomScroll
     public static int DurationFor(ScreenEdge direction) => Setup + ScrollMotion.At(direction, 0, Setup).MoveTicks + Finish;
 
     /// <summary>Return the native coordinates and transition state after an update, or at admission (tick zero).</summary>
-    public static SmallRoomScrollFrame AtTick(WalkingPosition origin, int tick, ScreenEdge direction = ScreenEdge.Right)
+    public static SmallRoomScrollFrame AtTick(WalkingPosition origin, int tick, ScreenEdge direction = ScreenEdge.Right,
+        RoomScrollTiming? timing = null)
     {
-        var motion = ScrollMotion.At(direction, tick, Setup);
-        var duration = Setup + motion.MoveTicks + Finish;
+        var setup = timing?.Setup ?? Setup;
+        var motion = ScrollMotion.At(direction, tick, setup);
+        var duration = setup + motion.MoveTicks + (timing?.Settle ?? Finish);
         if ((uint)tick > duration)
             throw new ArgumentOutOfRangeException(nameof(tick));
 

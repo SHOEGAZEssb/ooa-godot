@@ -14,7 +14,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     Func<LayoutAddress, LogicalRoomGround?> admit, LogicalRoomGround initial, WalkingPosition start)
 {
     private sealed record Transition(ScreenEdge Direction, LogicalRoomGround Destination, WalkingPosition Start,
-        DungeonDoorVisit? Doors, IReadOnlyList<NpcDialogue> IncomingNpcs, RoomEnemyActors? IncomingEnemies = null);
+        DungeonDoorVisit? Doors, IReadOnlyList<NpcDialogue> IncomingNpcs, RoomEnemyActors? IncomingEnemies = null,
+        RoomScrollTiming? Timing = null);
     private bool _partialEnemyCount;
     private WalkingPosition _checkpoint = start;
     private sealed record SideEntry(LogicalRoomGround Source, LogicalRoomGround Destination, SideViewStairLink Link);
@@ -45,6 +46,14 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     private WarpSurfaces? _warpSurfaces;
     private byte? _enteredWarpTile;
     private int _scrollTick;
+    private RoomScrollTimings? _openingScrollTimings;
+    private int _scrollRelease;
+
+    /// <summary>Whether the native room loader still owns input after the camera settles.</summary>
+    public bool HasScrollHandoff => _scrollRelease > 0;
+
+    /// <summary>Use captured setup and release timings until the opening story finishes.</summary>
+    public void EnableOpeningScrollTimings(RoomScrollTimings timings) => _openingScrollTimings = timings;
     private DungeonLayoutCatalog? _dungeons;
     private readonly Dictionary<byte, DungeonUnlocks> _doorMemory = [];
     private Func<LogicalRoomGround, DungeonDoorSetup?>? _doorSetup;
@@ -465,6 +474,14 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var pressed = (byte)(held & ~_previousButtons);
         var newButtons = pressed != 0;
         _previousButtons = held;
+        if (_scrollRelease > 0)
+        {
+            _scrollRelease--;
+            _frame++;
+            ControlsLocked = true;
+            PoseAngle = 0xff;
+            return;
+        }
         ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
             SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || ShopBlocksControl || RingCounter?.Active == true || TreasureSource?.Active == true || ActiveMinecart is not null || LavaPhase != LavaFallPhase.None ||
             _npcVisit.HoldsControl || _rewards?.ControlsLocked == true || GashaTextActive || GashaHarvestLocks || SignText is not null || OwlText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
@@ -744,7 +761,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             }
             else
             {
-                ScrollFrame = SmallRoomScroll.AtTick(active.Start, _scrollTick, active.Direction);
+                ScrollFrame = SmallRoomScroll.AtTick(active.Start, _scrollTick, active.Direction, active.Timing);
                 Position = ScrollFrame.Position;
                 if (ScrollFrame.IsComplete)
                     FinishScroll(active);
@@ -1010,6 +1027,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     private void FinishScroll(Transition active, bool keepVramOrigin = false)
     {
         _transition = null;
+        _scrollRelease = active.Timing?.Release ?? 0;
         _enteredWarpTile = null;
         Enter(active.Destination, active.Direction, keepVramOrigin, active.Doors,
             stagedNpcs: active.IncomingNpcs, stagedEnemies: active.IncomingEnemies);
@@ -1303,7 +1321,9 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
 
     private void BeginScroll(ScreenEdge direction, LogicalRoomGround target, DungeonDoorVisit? doors)
     {
-        var transition = new Transition(direction, target, Position, doors, PrepareNpcs(target));
+        var timing = !Room.Large && !HasStoryFlag(GameplayProgress.OpeningStoryComplete)
+            ? _openingScrollTimings?.Find(Room.Address, target.Address, direction) : null;
+        var transition = new Transition(direction, target, Position, doors, PrepareNpcs(target), Timing: timing);
         _transition = transition;
         var enemies = _admitEnemies?.Invoke(target, EnemyRoomArrival.FromScroll(direction), _enemyMemory.DefeatedSlots(target.Address.Index));
         if (enemies is not null)
@@ -1316,7 +1336,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (Room.Large)
             LargeScrollFrame = DungeonScroll.AtTick(Position, 0, direction, _dungeonVramOriginY);
         else
-            ScrollFrame = SmallRoomScroll.AtTick(Position, 0, direction);
+            ScrollFrame = SmallRoomScroll.AtTick(Position, 0, direction, timing);
     }
 
     private bool IsMermaidAccess(WalkingPosition position)

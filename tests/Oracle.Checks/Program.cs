@@ -134,7 +134,10 @@ if (flags.Contains("--logical-contact"))
     checks.Add(("Generic rooms match original Keese contact and sword defeat in both games", () => LogicalContactChecks.Verify(args[0])));
 
 if (flags.Contains("--logical-scroll"))
+{
     checks.Add(("Catalog-built rooms match the native bidirectional small-room scrolls", () => LogicalRoomScrollChecks.Verify(args[0])));
+    checks.Add(("Native opening scrolls preserve load, camera, and release timing", () => OpeningScrollTimingChecks.Verify(args[0])));
+}
 
 if (flags.Contains("--bulk-atlas"))
     checks.Add(("All 10,304 base room variants have their native art and property packs", () => BulkAtlasInventoryChecks.Verify(args[0])));

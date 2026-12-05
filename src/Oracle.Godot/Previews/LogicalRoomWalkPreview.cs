@@ -119,6 +119,8 @@ public partial class LogicalRoomWalkPreview : Node2D
         GD.Print($"LOGICAL_ROOM_WALK_OK {game} {initial.Ground.Address} x={position.X:x4} y={position.Y:x4}");
     }
 
+    internal void EnableOpeningScrollTimings(RoomScrollTimings timings) => _walk.EnableOpeningScrollTimings(timings);
+
     internal byte RoomFlagsAt(LayoutAddress address) => _walk.RoomFlagsAt(address);
     internal void EnableImportedIce(IceMotion motion) => _walk.EnableIceMotion(motion);
     internal bool HasStoryFlag(byte flag) => _walk.HasStoryFlag(flag);
@@ -901,7 +903,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (room == _walk.Room.Address && _walk.DungeonItems.Keys.Count(_walk.Room.DungeonIndex) < keys)
             GD.Print($"LOGICAL_ROOM_KEY_SPENT {_game} {room}");
         var currentVisual = _admit(_walk.Room.Address);
-        _tileAnimation.Tick(currentVisual?.TileAnimation, alreadyScrolling || _walk.Scrolling is not null);
+        _tileAnimation.Tick(currentVisual?.TileAnimation, alreadyScrolling || _walk.Scrolling is not null || _walk.HasScrollHandoff);
         var animatedTiles = _tileAnimation.Current;
         if (!alreadyScrolling && _walk.Scrolling is { } direction)
         {
