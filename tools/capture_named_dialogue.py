@@ -17,10 +17,11 @@ WIDTH, HEIGHT = 144, 40
 IMAGE_BYTES = WIDTH * HEIGHT * 3
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 OPENING_LINES = {
-    "ages": ((0x0102, 72), (0x0110, 103), (0x0115, 103), (0x0117, 103)),
-    "seasons": ((0x0c04, 90), (0x0c06, 28), (0x0c14, 94), (0x2500, 72)),
+    "ages": ((0x0102, 72), (0x0110, 103), (0x0115, 103), (0x0117, 103), (0x2a00, 48)),
+    "seasons": ((0x0c04, 90), (0x0c06, 28), (0x0c14, 94), (0x0c17, 48), (0x2500, 72)),
 }
-TIMED_INPUT_LINES = {"ages": 0x0102, "seasons": 0x0c04}
+# Named variants of these lines must retain the plain capture's A/B shortcuts.
+TIMED_INPUT_LINES = {"ages": {0x0102, 0x2a00}, "seasons": {0x0c04, 0x0c17}}
 
 
 def store(path, data):
@@ -224,7 +225,7 @@ if __name__ == "__main__":
                     suffix = "" if speed == 2 else f"-speed-{speed}"
                     path = args.assets / f"{args.game}-text-{line:04x}-name-{length}{suffix}.ordg"
                     data = template(args.game, args.rom, line, y, length, alphabet, speed=speed,
-                                    timed_input=line == TIMED_INPUT_LINES[args.game], run=run)
+                                    timed_input=line in TIMED_INPUT_LINES[args.game], run=run)
                     if args.game == "seasons" and line in (0x0c04, 0x0c06):
                         data = mark_player_placed(data)
                     store(path, data)

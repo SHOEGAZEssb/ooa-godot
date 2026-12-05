@@ -16,17 +16,39 @@ internal static class NamedDialogueChecks
         VerifyLine(Game.Seasons, 0x0c06, "WWWWW", 1178, "b22d1f77e2b10adaaf3a34d7df3aba6fb4b1612d67499fe1e0c14436b87022d2");
 
         VerifyLine(Game.Seasons, 0x0c14, "Tim", 43, "c53038a66c7a645fe981217fb4e8413be59e399d02c808e925abcbcdc4093489");
+        VerifyLine(Game.Ages, 0x2a00, "A", 714, "394a4abc583b9d591b877d3db71f486ff638b2347b9286cbeb2dc89788b007e2", fastInput: true);
+        VerifyLine(Game.Seasons, 0x0c17, "A", 1140, "e77894b310fb8d2145145e26a06282bbda30ff3ee5cfa29cb8a03515280bdc66", fastInput: true);
+        VerifyLine(Game.Ages, 0x2a00, "ABCDE", 384, "bf71c985c04798a3671187b5b7d042a7290931bca9a904e378dde55ea69900d4", speed: 4);
+        VerifyLine(Game.Seasons, 0x0c17, "ABCDE", 618, "61969ea85cbd7feae305def615fdf329e7c2a08d7637b1a6ee8d9448f4637bde", speed: 4);
 
-        void VerifyLine(Game game, ushort line, string player, int frames, string hash)
+        void VerifyLine(Game game, ushort line, string player, int frames, string hash, bool fastInput = false, int speed = 2)
         {
             var name = game.ToString().ToLowerInvariant();
+            var suffix = speed == 2 ? "" : $"-speed-{speed}";
             using var fontBytes = File.OpenRead(Path.Combine(directory, name + ".ornf"));
-            using var template = File.OpenRead(Path.Combine(directory, $"{name}-text-{line:x4}-name-{player.Length}.ordg"));
+            using var template = File.OpenRead(Path.Combine(directory, $"{name}-text-{line:x4}-name-{player.Length}{suffix}.ordg"));
             var font = DialogueFont.Read(fontBytes, game);
             var textbox = NativeTextbox.Read(template, (byte)line, font, player);
             if (textbox.FollowsPlayer != (game == Game.Seasons && line is 0x0c04 or 0x0c06))
                 throw new InvalidDataException($"Named {game} text {line:x4} uses the wrong placement rule.");
             VerifyFrames(textbox, frames, hash, $"Named {game} text {line:x4}/{player.Length}");
+            if (!fastInput)
+                return;
+
+            textbox.Open();
+            while (textbox.IsOpen && !textbox.AwaitsInput)
+                textbox.Tick(false);
+            var prompt = textbox.PublicationIndex;
+            var promptImage = textbox.ImageIndex;
+            textbox.Open();
+            for (var age = 0; age < 10; age++)
+                textbox.Tick(false);
+            var updates = 0;
+            while (!textbox.AwaitsInput && updates < 32)
+                textbox.Tick(updates++ == 0);
+            if (!textbox.AwaitsInput || textbox.PublicationIndex != prompt || textbox.ImageIndex != promptImage ||
+                prompt <= 10 + updates)
+                throw new InvalidDataException($"Named {game} text {line:x4} doesn't preserve its native prompt shortcut.");
         }
     }
 
