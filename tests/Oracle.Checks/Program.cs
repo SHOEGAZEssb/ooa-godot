@@ -240,6 +240,8 @@ if (flags.Contains("--bracelet-pots"))
 
 if (flags.Contains("--named-dialogue"))
 {
+    checks.Add(("Named opening shortcuts preserve the original prompts in Ages and Seasons", () =>
+        NamedDialogueChecks.VerifyOpeningShortcuts(args[0])));
     checks.Add(("Native named dialogue publishes exact frames for both games", () => NamedDialogueChecks.Verify(args[0])));
     checks.Add(("Slow opening dialogue matches both ROMs, including 5,431 updates in Seasons", () =>
         NamedDialogueChecks.VerifySlowOpeningDialogue(args[0])));

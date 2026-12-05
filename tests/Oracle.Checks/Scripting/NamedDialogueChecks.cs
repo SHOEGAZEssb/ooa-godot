@@ -13,7 +13,7 @@ internal static class NamedDialogueChecks
         VerifyLine(Game.Ages, 0x0106, "A", 147, "94de62dd38848284c9c5c788cabaae1a83d6d2a656a58a4c82c5de9f99fe5c5b");
         VerifyLine(Game.Seasons, 0x0c04, "I", 832, "2e94f657940312a8ef6ab99774227bb0d25140d08c7272b2b301f143ad4cefe9");
         VerifyLine(Game.Seasons, 0x0c04, "Tim", 840, "37f1037258d4fb96d62279224e23ec2656c8800706e5d7682f28cd106b91930a");
-        VerifyLine(Game.Seasons, 0x0c06, "Tim", 1154, "4a143a0b540e0735044c257058adc4275a99770ec13d4d516bba9e54d3bf881a");
+        VerifyLine(Game.Seasons, 0x0c06, "Tim", 1154, "4a143a0b540e0735044c257058adc4275a99770ec13d4d516bba9e54d3bf881a", fastInput: true);
         VerifyLine(Game.Seasons, 0x0c06, "WWWWW", 1178, "b22d1f77e2b10adaaf3a34d7df3aba6fb4b1612d67499fe1e0c14436b87022d2");
 
         VerifyLine(Game.Seasons, 0x0c14, "Tim", 43, "c53038a66c7a645fe981217fb4e8413be59e399d02c808e925abcbcdc4093489");
@@ -53,6 +53,36 @@ internal static class NamedDialogueChecks
             if (!textbox.AwaitsInput || textbox.PublicationIndex != prompt || textbox.ImageIndex != promptImage ||
                 prompt <= 10 + updates)
                 throw new InvalidDataException($"Named {game} text {line:x4} doesn't preserve its native prompt shortcut.");
+        }
+    }
+
+    internal static void VerifyOpeningShortcuts(string directory)
+    {
+        Verify(Game.Ages, 0x0106, 9, 113, [0x66], "6dc94c3c86d49598751e4b50040c51ebdd8bad578595f0f003d9e941191dd3b3");
+        Verify(Game.Seasons, 0x0c06, 1, 65, [], "39cbc3510caabd9f74b03e27a85c11867ba82494260db87474c99b47639dd861");
+
+        void Verify(Game game, ushort line, int updates, int prompt, byte[] cues, string pixels)
+        {
+            var name = game.ToString().ToLowerInvariant();
+            using var font = File.OpenRead(Path.Combine(directory, name + ".ornf"));
+            using var template = File.OpenRead(Path.Combine(directory, $"{name}-text-{line:x4}-name-1.ordg"));
+            var sounds = new List<byte>();
+            var textbox = NativeTextbox.Read(template, (byte)line, DialogueFont.Read(font, game), "A", sounds.Add);
+            textbox.Open();
+            for (var age = 0; age < 10; age++)
+                textbox.Tick(false);
+            sounds.Clear();
+            if (textbox.AwaitsInput)
+                throw new InvalidDataException($"Named {game} text {line:x4} reached its prompt before the press.");
+            for (var age = 0; age < updates; age++)
+            {
+                textbox.Tick(age == 0);
+                if (textbox.AwaitsInput != (age == updates - 1))
+                    throw new InvalidDataException($"Named {game} text {line:x4} missed the original shortcut timing.");
+            }
+            if (textbox.PublicationIndex != prompt || !sounds.SequenceEqual(cues) || textbox.ImageIndex is not int image ||
+                Convert.ToHexStringLower(SHA256.HashData(textbox.RenderRgb(image))) != pixels)
+                throw new InvalidDataException($"Named {game} text {line:x4} reached the wrong native prompt.");
         }
     }
 
