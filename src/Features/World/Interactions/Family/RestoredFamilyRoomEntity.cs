@@ -127,7 +127,6 @@ internal sealed class RestoredFamilyRoomEntity : RoomCutsceneCommandHost,IRoomEn
     // pass can write this interaction's pressed-A byte.
     public override bool TryConsumeActorButton(CutsceneActorId actor)=>false;
     public override int ReadMemory(string binding)=>binding=="RestorationSignal"?Read(0xcfd1):throw UnsupportedCommand(binding);
-    public override bool MemoryEquals(string binding,int value)=>ReadMemory(binding)==value;
     public override void SetActorAnimation(string actor,int index,string animation)=>_actor.SetScriptAnimation(animation);
     public override void SetActorMovementAnimation(string actor,int angle,string animation)=>_actor.SetScriptAnimation(animation);
     public override void MoveActorAtSpeed(string actor,int speed,int angle)=>_actor.Position=NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState,ref _precise,speed,angle);

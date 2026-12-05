@@ -13,7 +13,6 @@ internal sealed class DefeatedMoblinScriptHost(DefeatedMoblinEvent owner,NpcChar
     internal CutsceneCommandRunner Runner=>_runner??=new(this);
     public override RoomEventContext Context=>owner.Context;
     public override bool HasActorBinding(CutsceneActorId id)=>id.Value=="Actor";
-    public override bool MemoryEquals(string binding,int value)=>ReadMemory(binding)==value;
     public override int ReadMemory(string binding)=>binding=="MoblinSignal"?Context.Entities.RuntimeState.ReadWramByte(0xcfd0):throw UnsupportedCommand(binding);
     public override void WriteMemory(string binding,int value)
     {

@@ -87,7 +87,6 @@ internal sealed class PickaxeWorkerCreditsRoomEntity : RoomCutsceneCommandHost,I
     public override bool HasActorBinding(CutsceneActorId actor)=>actor.Value=="Actor";
     public override bool GateOpen(string gate)=>gate=="PaletteDone"?!Context.Transitions.NativePaletteFadeActive:throw UnsupportedCommand(gate);
     public override int ReadMemory(string binding)=>binding=="CreditsSignal"?Signal:throw UnsupportedCommand(binding);
-    public override bool MemoryEquals(string binding,int value)=>ReadMemory(binding)==value;
     public override void WriteMemory(string binding,int value)=>Context.Entities.RuntimeState.SetWramByte(binding switch {"CreditsSignal"=>0xcfc0,"CreditsDone"=>0xcfdf,_=>throw UnsupportedCommand(binding)},(byte)value);
     public override void SetActorAnimation(string actor,int index,string animation)=>_actor.SetScriptAnimation(animation);
     public override void MoveActorAtSpeed(string actor,int speed,int angle)

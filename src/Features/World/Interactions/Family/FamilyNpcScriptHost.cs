@@ -82,8 +82,6 @@ internal sealed class FamilyNpcScriptHost : NpcInteractionCommandHost
         _ => throw UnsupportedCommand($"read {binding}")
     };
 
-    public override bool MemoryEquals(string binding, int value) =>
-        ReadMemory(binding) == value;
 
     public override void RunNativeHandler(string handler)
     {

@@ -110,7 +110,6 @@ internal sealed class BlackTowerPossessionActor : RoomCutsceneCommandHost,IRoomE
     public override void SetInputEnabled(bool enabled)=>_owner.Input(enabled);
     public override int ReadMemory(string binding)=>binding switch
     {"GhostSignal"=>Context.Entities.RuntimeState.ReadWramByte(0xcfc0)&1,"BossShutters"=>Context.Entities.BossEntrySignal,_=>throw UnsupportedCommand(binding)};
-    public override bool MemoryEquals(string binding,int value)=>ReadMemory(binding)==value;
     public override void MoveActorAtSpeed(string actor,int speed,int angle)=>_actor.Position=NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState,ref _precise,speed,angle);
     public override void SetActorMovementAnimation(string actor,int angle,string encodedAnimation)=>_actor.SetScriptAnimation(encodedAnimation);
     public override void ShowText(int id,string message,int? position)=>Context.ShowDialogue(message,position,sourceTextId:id);

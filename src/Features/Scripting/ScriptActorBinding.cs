@@ -35,6 +35,12 @@ internal sealed class ScriptActorBinding<TActor>(string name) where TActor : Npc
 
     public void EnableButton() => Require(name).SetScriptButtonSensitive(true);
 
+    public void SetText(string actor, int id, string message)
+    {
+        TActor npc = Require(actor);
+        npc.SetDialogue(id, message, npc.Record.CanFace);
+    }
+
     public bool QueueButton(NpcCharacter actor)
     {
         if (!ButtonSensitive || !ReferenceEquals(actor, Actor))

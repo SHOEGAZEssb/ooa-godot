@@ -122,7 +122,6 @@ internal sealed class MonkeyRoomEntity : CutsceneCommandHost, IRoomEntity, IFixe
         "Interaction.zh" => unchecked((byte)(_z >> 8)),
         "GLOBALFLAG_FINISHEDGAME" => _save.HasGlobalFlag(AgesGlobalFlag.FinishedGame) ? 1 : 0,
         _ => throw UnsupportedCommand(binding) };
-    public override bool MemoryEquals(string binding, int value) => ReadMemory(binding) == value;
     public override void RunNativeHandler(string handler)
     {
         if (handler != "scriptHelp.monkey_decideTextIndex") throw UnsupportedCommand(handler);

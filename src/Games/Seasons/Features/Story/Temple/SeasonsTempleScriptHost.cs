@@ -32,7 +32,6 @@ internal sealed class SeasonsTempleScriptHost : NpcInteractionCommandHost
         _palette = true;
     }
     public override void ScriptEnded() => Completed = true;
-    public override bool MemoryEquals(string binding, int value) => ReadMemory(binding) == value;
     public override int ReadMemory(string binding)
     {
         if (binding == "w1Link.state") return ScriptPlayer.NativeNormalStateForInteraction ? 1 : 0;

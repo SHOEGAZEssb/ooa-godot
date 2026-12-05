@@ -254,7 +254,6 @@ internal sealed class PostD7ActorRoomEntity : CutsceneCommandHost, IRoomEntity, 
     public override void ShowText(int id, string message) => ShowText(id, message, null);
     public override void ShowText(int id, string message, int? position) => _context.ShowDialogue(message, position, sourceTextId: id);
     public override void ScriptEnded() => _scriptEnded = true;
-    public override bool MemoryEquals(string binding, int value) => ReadMemory(binding) == value;
     public override int ReadMemory(string binding) => binding switch
     {
         "SharedState" => Read(0xcfc0), "StoneSignal" => Read(0xcfd1), "SceneDone" => Read(0xcfdf), "BoyCatchCount" => _catchCount,

@@ -202,7 +202,6 @@ internal sealed class PalacePossessionRoomEntity : CutsceneCommandHost, IRoomEnt
     public override bool HasActorBinding(CutsceneActorId actor) => actor.Value=="Actor";
     public override int ReadMemory(string binding) => binding switch { "GhostSignal" => GhostSignal,
         "RescueSignal" => _owner.RuntimeState.ReadWramByte(0xcfd0), _ => throw UnsupportedCommand(binding) };
-    public override bool MemoryEquals(string binding,int value) => ReadMemory(binding)==value;
     public override void WriteMemory(string binding,int value)
     {
         if (binding=="RescueSignal") _owner.RuntimeState.SetWramByte(0xcfd0,(byte)value);

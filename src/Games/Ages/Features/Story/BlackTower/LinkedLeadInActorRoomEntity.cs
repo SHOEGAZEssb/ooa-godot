@@ -78,7 +78,6 @@ internal sealed class LinkedLeadInActorRoomEntity : RoomCutsceneCommandHost,IRoo
     public override bool HasActorBinding(CutsceneActorId actor)=>actor.Value=="Actor";
     public override void SetActorAnimation(string actor,int animation,string encodedAnimation)=>_actor.SetScriptAnimation(encodedAnimation);
     public override void SetActorMovementAnimation(string actor,int angle,string encodedAnimation)=>_actor.SetScriptAnimation(encodedAnimation);
-    public override bool MemoryEquals(string binding,int value)=>ReadMemory(binding)==value;
     public override int ReadMemory(string binding)=>binding.StartsWith("Bit:",StringComparison.Ordinal)?(Read(0xcfc0)>>int.Parse(binding[4..]))&1:
         binding=="EndingSignal"?Read(0xcfd0):throw UnsupportedCommand(binding);
     public override void WriteMemory(string binding,int value)

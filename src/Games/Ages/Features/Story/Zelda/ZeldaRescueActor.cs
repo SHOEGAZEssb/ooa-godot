@@ -153,7 +153,6 @@ internal sealed class ZeldaRescueActor : RoomCutsceneCommandHost, IRoomEntity, I
         _ when binding.StartsWith("Flag:", System.StringComparison.Ordinal) => Flag(System.Convert.ToInt32(binding[5..], 16)) ? 1 : 0,
         _ => throw UnsupportedCommand(binding)
     };
-    public override bool MemoryEquals(string binding, int value) => ReadMemory(binding) == value;
     public override void WriteMemory(string binding, int value)
     {
         switch (binding)

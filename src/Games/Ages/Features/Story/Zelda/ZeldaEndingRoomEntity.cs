@@ -40,7 +40,6 @@ internal sealed class ZeldaEndingRoomEntity : RoomCutsceneCommandHost,IRoomEntit
     public override void SetActorMovementAnimation(string actor,int angle,string encoded)=>SetActorAnimation(actor,(angle&0x18)>>3,encoded);
     public override void MoveActorAtSpeed(string actor,int speed,int angle)=>_actor.Position=NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState,ref _position,speed,angle);
     public override int ReadMemory(string binding)=>Context.Entities.RuntimeState.ReadWramByte(binding switch{"CreditsSignal"=>0xcfc0,"CreditsDone"=>0xcfdf,_=>throw UnsupportedCommand(binding)});
-    public override bool MemoryEquals(string binding,int value)=>ReadMemory(binding)==value;
     public override void WriteMemory(string binding,int value)=>Context.Entities.RuntimeState.SetWramByte(binding switch{"CreditsSignal"=>0xcfc0,"CreditsDone"=>0xcfdf,_=>throw UnsupportedCommand(binding)},(byte)value);
     public override void WriteObjectByte(string actor,int address,int value)
     {if(address!=0x79)throw UnsupportedCommand($"zelda.s object byte ${address:x2}");_animationStopped=value!=0;}

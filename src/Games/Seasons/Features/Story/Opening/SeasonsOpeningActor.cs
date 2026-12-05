@@ -13,10 +13,9 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
     internal NpcCharacter Node { get; }
     internal CutsceneCommandRunner Runner { get; }
     internal byte[] Bytes { get; } = new byte[256];
-    internal int TextId, RadiusY = 6, RadiusX = 6;
+    internal ScriptActorBinding<NpcCharacter> Binding { get; } = new("Self");
     internal bool Initialized { get; private set; }
     internal bool AlwaysUpdate => (Id == 0x4e && Subid == 7) || Id == 0x88;
-    internal bool ButtonPressed;
     internal int ZFixed, SpeedZ;
     internal int State { get; private set; }
     private int _counter, _counter2, _savedX, _angle, _speed, _lightningRow;
@@ -61,6 +60,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
         Node.SetWorldToScreen(point => session.NativeScreen.Visible
             ? point - new Vector2(session.NativeScreen.CameraX, session.NativeScreen.CameraY) : point,
             () => session.Scrolling);
+        Binding.Bind(Node);
         Runner = new(new SeasonsOpeningScriptHost(session, this));
         Node.Hide();
     }
@@ -75,8 +75,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
     internal bool TryTalk()
     {
         if (!(Id == 0x9d || Id == 0x4e && Subid is >= 0 and <= 4 or 6)) return false;
-        if (!Initialized || !Node.CanScriptTalkTo(_session.Link, RadiusY, RadiusX, NpcCharacter.AButtonPointOffset)) return false;
-        ButtonPressed = true; return true;
+        return Initialized && Node.CanScriptTalkTo(_session.Link) && Binding.QueueButton(Node);
     }
     private void Script(string name)
     {
@@ -86,7 +85,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
         _scriptStarted = true;
     }
     private bool Tick() { _counter = (_counter - 1) & 0xff; return _counter == 0; }
-    private void Delete() { _deleted = true; Runner.Clear(); Node.Hide(); _session.Delete(this); }
+    private void Delete() { _deleted = true; Runner.Clear(); Binding.Clear(); Node.Hide(); _session.Delete(this); }
     internal void AdvanceFrame()
     {
         if (Id == 0x85) { MusicController(); return; }

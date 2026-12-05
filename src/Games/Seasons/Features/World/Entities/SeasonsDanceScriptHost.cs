@@ -19,7 +19,6 @@ internal sealed class SeasonsDanceScriptHost : NpcInteractionCommandHost
     }
     public override bool TextOptionEquals(int value)
     { Dialogue.TryTakeChoiceResult(out _); return Dialogue.SelectedChoice == value; }
-    public override bool MemoryEquals(string binding, int value) => ReadMemory(binding) == value;
     public override int ReadMemory(string binding) => binding.StartsWith('$')
         ? _session.Memory.ReadWramByte(Hex(binding)) : base.ReadMemory(binding);
     public override void WriteMemory(string binding, int value)

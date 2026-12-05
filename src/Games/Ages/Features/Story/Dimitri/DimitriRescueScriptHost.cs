@@ -34,7 +34,6 @@ internal sealed class DimitriRescueScriptHost : CutsceneCommandHost
             _=>throw UnsupportedCommand($"read '{binding}'")
         };
     }
-    public override bool MemoryEquals(string binding,int value)=>ReadMemory(binding)==value;
     public override void WriteMemory(string binding,int value)
     {
         if(binding!="CompanionButton"||value!=0)throw UnsupportedCommand($"write '{binding}'=${value:x2}");

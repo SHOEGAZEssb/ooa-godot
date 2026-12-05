@@ -13,7 +13,6 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
         ? _session.StatusBar.DisplayedRupees == _session.Inventory.Rupees : base.GateOpen(gate);
     public override void OrRoomFlag(int flag) => Rooms.SaveData.SetRoomFlag(Rooms.ActiveGroup, Rooms.CurrentRoom.Id, checked((byte)flag));
     public override bool IsLinkedGame => _session.Memory.ReadField("wIsLinkedGame")!=0;
-    public override bool MemoryEquals(string binding, int value) => ReadMemory(binding) == value;
     public override int ReadMemory(string binding)
     {
         if(binding.Length==3 && binding[0]=='$')return _owner.ReadByte(Hex(binding));

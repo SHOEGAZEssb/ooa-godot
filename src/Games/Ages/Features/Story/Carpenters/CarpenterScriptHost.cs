@@ -80,7 +80,6 @@ internal sealed class CarpenterScriptHost(CarpenterEvent owner, CarpenterRoomEnt
         if (value != 0) throw UnsupportedCommand($"set disabled objects ${value:x2}");
         owner.SetInputEnabled(true);
     }
-    public override bool MemoryEquals(string binding, int value) => ReadMemory(binding) == value;
     public override int ReadMemory(string binding)
     {
         if (binding == "SearchState") return owner.SearchState;

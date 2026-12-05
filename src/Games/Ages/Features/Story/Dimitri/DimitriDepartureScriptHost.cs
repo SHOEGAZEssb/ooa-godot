@@ -21,7 +21,6 @@ internal sealed class DimitriDepartureScriptHost : CutsceneCommandHost
     public override bool ScriptExecutionBlocked=>_entities.IsScriptTextActive();
     public override bool IsLinkedGame=>_rooms.SaveData.IsLinkedGame;
     public override int FrameCounter=>_entities.FrameCounter;
-    public override bool MemoryEquals(string binding,int value)=>ReadMemory(binding)==value;
     public override int ReadMemory(string binding)=>binding switch
     {
         "LinkObject"=>_slot.Memory.ReadField("wLinkObjectIndex"),

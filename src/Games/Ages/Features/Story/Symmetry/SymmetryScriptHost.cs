@@ -69,7 +69,6 @@ internal sealed class SymmetryScriptHost : RoomCutsceneCommandHost, ICutsceneCom
     private byte RoomFlags => Context.Rooms.SaveData.GetRoomFlags(Context.Rooms.ActiveGroup, Context.Rooms.CurrentRoom.Id);
     public override void OrRoomFlag(int flag) => Context.Rooms.SaveData.SetRoomFlag(
         Context.Rooms.ActiveGroup, Context.Rooms.CurrentRoom.Id, checked((byte)flag));
-    public override bool MemoryEquals(string binding, int value) => ReadMemory(binding) == value;
     public override int ReadMemory(string binding)
     {
         if (binding.StartsWith("Global:", StringComparison.Ordinal) && int.TryParse(binding.AsSpan(7), out int flag))

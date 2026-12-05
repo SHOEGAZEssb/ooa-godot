@@ -81,7 +81,6 @@ internal sealed class BlackTowerConfrontationActor : RoomCutsceneCommandHost, IR
         return parts[0] switch { "Bit" => (Read(0xcfc0) >> int.Parse(parts[1])) & 1,
             "Flag" => (Read(0xcddb) & Convert.ToInt32(parts[1], 16)) != 0 ? 1 : 0, _ => throw UnsupportedCommand(binding) };
     }
-    public override bool MemoryEquals(string binding, int value) => ReadMemory(binding) == value;
     public override void SetActorAnimation(string actor, int index, string encodedAnimation) => _actor.SetScriptAnimation(encodedAnimation);
     public override void SetActorMovementAnimation(string actor, int angle, string encodedAnimation) => _actor.SetScriptAnimation(encodedAnimation);
     public override void SetActorCoordinates(string actor, int y, int x)

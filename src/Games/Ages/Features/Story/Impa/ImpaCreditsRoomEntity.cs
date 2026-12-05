@@ -96,7 +96,6 @@ internal sealed class ImpaCreditsRoomEntity : RoomCutsceneCommandHost,IRoomEntit
     {_actor.Position=NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState,ref _position,speed,angle);}
     public override bool GateOpen(string gate)=>gate=="PaletteDone"?!Context.Transitions.NativePaletteFadeActive:throw UnsupportedCommand(gate);
     public override int ReadMemory(string binding)=>binding switch {"CreditsSignal"=>Read(0xcfc0),"AnimationParameter"=>_actor.CurrentAnimationParameter,_=>throw UnsupportedCommand(binding)};
-    public override bool MemoryEquals(string binding,int value)=>ReadMemory(binding)==value;
     public override void WriteMemory(string binding,int value)
     {if(binding!="CreditsSignal")throw UnsupportedCommand(binding);Write(0xcfc0,value);}
     public override void RunNativeHandler(string handler)

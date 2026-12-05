@@ -7,10 +7,9 @@ internal sealed class SeasonsOpeningScriptHost(SeasonsOpeningSession session, Se
     public override bool DialogueOpen => session.Dialogue.IsOpen;
     public override bool IsLinkedGame => false;
     public override int FrameCounter => session.FrameCounter;
-    public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "Self";
+    public override bool HasActorBinding(CutsceneActorId actor) => owner.Binding.Matches(actor);
     public override void SetInputEnabled(bool enabled) => NativeScriptInputControl.SetEnabled(session.Memory, session.Link, enabled);
     public override void SetDisabledObjects(int value) => session.DisabledObjects = (byte)value;
-    public override bool MemoryEquals(string binding, int value) => ReadMemory(binding) == value;
     public override int ReadMemory(string binding) => binding switch
     {
         "LinkZ" => session.Link.ObjectZHigh,
@@ -22,20 +21,18 @@ internal sealed class SeasonsOpeningScriptHost(SeasonsOpeningSession session, Se
     public override bool RoomFlagSet(int flag) => session.RoomFlag(flag);
     public override bool TryConsumeActorButton(CutsceneActorId actor)
     {
-        if (!owner.ButtonPressed) return false;
-        owner.ButtonPressed = false; return true;
+        owner.Binding.Require(actor.Value);
+        return owner.Binding.ConsumeButton();
     }
     public override void ShowText(int textId, string message) => session.ShowText(textId);
     public override void ShowText(int textId, string message, int? textboxPosition) => session.ShowText(textId, textboxPosition);
-    public override void ShowLoadedText() => session.ShowText(owner.TextId);
-    public override void SetActorTextId(string actor, int textId, string message) => owner.TextId = textId;
+    public override void ShowLoadedText() => session.ShowText(owner.Node.TextId);
+    public override void SetActorTextId(string actor, int textId, string message) => owner.Binding.SetText(actor, textId, message);
     public override void SetActorAnimation(string actor, int animation, string encodedAnimation) => owner.SetAnimation(animation);
     public override void SetActorMovementAnimation(string actor, int angle, string encodedAnimation) => owner.SetAnimation(angle / 8);
-    public override void SetActorCollisionRadii(string actor, int radiusY, int radiusX)
-    {
-        owner.RadiusY = radiusY; owner.RadiusX = radiusX; owner.Node.SetCollisionRadii(radiusY, radiusX);
-    }
-    public override void SetActorButtonSensitive(string actor) => owner.Node.SetScriptButtonSensitive(true);
+    public override void SetActorCollisionRadii(string actor, int radiusY, int radiusX) =>
+        owner.Binding.Require(actor).SetCollisionRadii(radiusY, radiusX);
+    public override void SetActorButtonSensitive(string actor) => owner.Binding.EnableButton();
     public override void InitializeActorCollisionRadii(string actor) => SetActorCollisionRadii(actor, 6, 6);
     public override void MoveActorAtSpeed(string actor, int speed, int angle) => owner.Move(speed, angle);
     public override void SetActorCoordinates(string actor, int y, int x) => owner.Node.Position = new(x, y);
@@ -67,7 +64,8 @@ internal sealed class SeasonsOpeningScriptHost(SeasonsOpeningSession session, Se
                 switch (helper)
                 {
                     case "dinDancingEvent_setTextAdd_0a_ifLinked":
-                        owner.TextId = Convert.ToInt32(operands[1].Replace("<TX_", "", StringComparison.Ordinal), 16); return;
+                        int id = Convert.ToInt32(operands[1].Replace("<TX_", "", StringComparison.Ordinal), 16);
+                        owner.Binding.SetText("Self", id, session.Data.Text(id)); return;
                     case "dinDancing_spinLink":
                         int direction = session.Link.FacingVector == Vector2I.Up ? 0 : session.Link.FacingVector == Vector2I.Right ? 1 : session.Link.FacingVector == Vector2I.Down ? 2 : 3;
                         owner.SetAnimation((direction ^ 2) + 9); return;

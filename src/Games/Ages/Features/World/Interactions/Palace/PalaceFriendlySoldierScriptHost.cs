@@ -22,7 +22,6 @@ internal sealed class PalaceFriendlySoldierScriptHost(NpcCharacter actor, Palace
         "TimeWarp" => runtime.ReadWramByte(AgesWramAddress.wcde0),
         _ => throw UnsupportedCommand($"read soldier byte '{binding}'")
     };
-    public override bool MemoryEquals(string binding, int value) => ReadMemory(binding) == value;
     public override bool TryConsumeActorButton(CutsceneActorId binding)
     {
         bool pressed = _pressed; _pressed = false; return pressed;

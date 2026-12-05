@@ -23,7 +23,6 @@ internal sealed class BlackTowerBlockerScriptHost : NpcInteractionCommandHost
         MatchesAndPrepare(target.Npc) && QueueObjectInteraction(target, player);
     public override int ReadMemory(string binding) => binding == "BlockerDirection" ? _slot.Direction :
         throw UnsupportedCommand($"read '{binding}'");
-    public override bool MemoryEquals(string binding, int value) => ReadMemory(binding) == value;
     public override void ShowLoadedText() => ShowDialogue(ScriptActor.Message, choice: false);
     public override void SetActorAnimation(string actor, int animation, string encodedAnimation) =>
         RequireActor(actor).SetScriptAnimation(encodedAnimation);

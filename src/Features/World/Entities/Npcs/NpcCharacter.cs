@@ -363,6 +363,9 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     /// script actors. Link probes ten pixels in his facing direction and the
     /// object's collision radii use strict high-byte comparisons.
     /// </summary>
+    internal bool CanScriptTalkTo(Player player) =>
+        CanScriptTalkTo(player, _collisionRadiusY, _collisionRadiusX, AButtonPointOffset);
+
     internal bool CanScriptTalkTo(
         Player player,
         float collisionRadiusY,

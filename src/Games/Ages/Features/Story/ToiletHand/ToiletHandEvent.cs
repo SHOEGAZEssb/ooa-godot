@@ -126,8 +126,6 @@ internal sealed class ToiletHandEvent :
         _pendingHoleReaction = -1;
     }
 
-    public override bool MemoryEquals(string binding, int value) =>
-        ReadMemory(binding) == value;
 
     public override int ReadMemory(string binding) => binding switch
     {

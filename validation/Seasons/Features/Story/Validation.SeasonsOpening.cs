@@ -420,7 +420,8 @@ public sealed partial class ValidationRoot
         bool InRange(Vector2I point, Vector2I facing)
         {
             Vector2 probe = (Vector2)point + (Vector2)facing * 10;
-            return Math.Abs(actor.Node.Position.X - probe.X) < actor.RadiusX && Math.Abs(actor.Node.Position.Y - probe.Y) < actor.RadiusY;
+            Vector2 radii = actor.Node.ObjectCollisionBounds.Size / 2;
+            return Math.Abs(actor.Node.Position.X - probe.X) < radii.X && Math.Abs(actor.Node.Position.Y - probe.Y) < radii.Y;
         }
         WalkSeasons(application, session, point => facings.Any(facing => InRange(point, facing)));
         Vector2I facing = facings.First(value => InRange((Vector2I)session.Link.Position, value));

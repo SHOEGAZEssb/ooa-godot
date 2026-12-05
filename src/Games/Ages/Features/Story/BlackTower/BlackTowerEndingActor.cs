@@ -82,7 +82,6 @@ internal sealed class BlackTowerEndingActor : RoomCutsceneCommandHost, IRoomEnti
     }
     public override bool HasActorBinding(CutsceneActorId actor)=>actor.Value=="Actor";
     public override int ReadMemory(string binding)=>binding switch {"EndingSignal"=>Read(0xcfd0),"EndingJump"=>_jump,"CreditsSignal"=>Read(0xcfc0),_=>throw UnsupportedCommand(binding)};
-    public override bool MemoryEquals(string binding,int value)=>ReadMemory(binding)==value;
     public override void WriteMemory(string binding,int value)
     {
         Context.Entities.RuntimeState.SetWramByte(binding switch {"EndingSignal"=>0xcfd0,"CreditsSignal"=>0xcfc0,_=>throw UnsupportedCommand(binding)},(byte)value);

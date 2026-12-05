@@ -151,7 +151,6 @@ internal sealed class FairyHidingMinigameRoomEntity : RoomCutsceneCommandHost,
     }
 
     public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "FairyExit";
-    public override bool MemoryEquals(string binding, int value) => ReadMemory(binding) == value;
     public override int ReadMemory(string binding) => binding == "FairySignal"
         ? _memory.ReadWramByte(_data.Event.SignalAddress) : throw UnsupportedCommand($"read '{binding}'");
     public override void WriteMemory(string binding, int value)

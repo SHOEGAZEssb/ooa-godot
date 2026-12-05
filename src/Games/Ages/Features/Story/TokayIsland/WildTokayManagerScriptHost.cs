@@ -78,7 +78,6 @@ internal sealed class WildTokayManagerScriptHost : CutsceneCommandHost
         _ when binding.StartsWith("Global:",StringComparison.Ordinal)=>Context.Rooms.SaveData.HasGlobalFlag(int.Parse(binding.AsSpan(7)))?1:0,
         _=>throw UnsupportedCommand(binding)
     };
-    public override bool MemoryEquals(string binding,int value)=>ReadMemory(binding)==value;
     public override void SetGlobalFlag(int flag)=>Context.Rooms.SaveData.SetGlobalFlag(flag);
     public override void SetInputEnabled(bool enabled)
     {NativeScriptInputControl.SetEnabled(Context.Entities.RuntimeState,Context.Player,enabled);_ownsInput=!enabled;}

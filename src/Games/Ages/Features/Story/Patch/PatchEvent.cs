@@ -402,7 +402,6 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     public override void SetActorAnimation(string actor, int animation, string encodedAnimation) => _patch!.SetScriptAnimation(encodedAnimation);
     public override void SetActorMovementAnimation(string actor, int angle, string encodedAnimation) => _patch!.SetScriptAnimation(encodedAnimation);
     public override void MoveActorAtSpeed(string actor, int speed, int angle) => _patch!.Position = NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState, ref _patchPosition, speed, angle);
-    public override bool MemoryEquals(string binding, int value) => ReadMemory(binding) == value;
     public override int ReadMemory(string binding) => binding switch
     {
         "MetPatch" => (Context.Rooms.SaveData.GetRoomFlags(1, 0xbe) & 6) != 0 ? 1 : 0,

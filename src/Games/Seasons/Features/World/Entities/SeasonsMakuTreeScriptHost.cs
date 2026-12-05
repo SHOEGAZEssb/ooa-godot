@@ -11,7 +11,6 @@ internal sealed class SeasonsMakuTreeScriptHost : NpcInteractionCommandHost
     {_owner=owner;_session=session;_data=data;}
     public override void PlaySound(int sound)=>_session.Sound.PlaySound(sound);
     public override void OrRoomFlag(int flag)=>_session.Save.SetRoomFlag(_session.Rooms.ActiveGroup,_session.RoomId,(byte)flag);
-    public override bool MemoryEquals(string binding,int value)=>ReadMemory(binding)==value;
     public override int ReadMemory(string binding)=>binding switch
     {
         "cfc0bit7"=>(_session.Memory.ReadWramByte(0xcfc0)>>7)&1,

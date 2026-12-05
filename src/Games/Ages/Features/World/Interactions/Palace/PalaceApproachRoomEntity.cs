@@ -111,7 +111,6 @@ internal sealed class PalaceApproachRoomEntity : CutsceneCommandHost, IRoomEntit
         "Landed" => _landed ? 1 : 0,
         _ => throw UnsupportedCommand($"read palace approach '{binding}'")
     };
-    public override bool MemoryEquals(string binding, int value) => ReadMemory(binding) == value;
     public override void WriteMemory(string binding, int value)
     {
         if (binding != "ApproachSignal") throw UnsupportedCommand($"write palace approach '{binding}'");

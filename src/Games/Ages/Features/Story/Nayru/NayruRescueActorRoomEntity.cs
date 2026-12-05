@@ -289,7 +289,6 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
     public override void ScriptEnded() => _scriptEnded=true;
     public override int ReadMemory(string binding) => binding switch {"RescueSignal"=>Read(0xcfd0),"EscapeSignal"=>Read(0xcbb5),"Linked"=>IsLinkedGame?1:0,
         "EndingJump"=>_endingJump,"EndingLinkY"=>(int)_context.Player.Position.Y,"EndingInput"=>Read(0xcbc3),"CreditsSignal"=>Read(0xcfc0),_=>throw UnsupportedCommand(binding)};
-    public override bool MemoryEquals(string binding,int value) => ReadMemory(binding)==value;
     public override void WriteMemory(string binding,int value)
     {
         switch(binding)

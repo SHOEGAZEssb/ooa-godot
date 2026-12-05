@@ -35,8 +35,6 @@ internal sealed class HardhatShovelScriptHost : NpcInteractionCommandHost
         return ScriptActor.Record.Var03;
     }
 
-    public override bool MemoryEquals(string binding, int value) =>
-        ReadMemory(binding) == value;
 
     public override bool RoomFlagSet(int flag)
     {

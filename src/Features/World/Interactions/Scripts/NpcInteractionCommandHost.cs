@@ -201,11 +201,8 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
     public override void MoveActorAtSpeed(string actor, int speed, int angle) =>
         (_native ?? throw UnsupportedCommand("move native NPC")).Move(speed, angle);
     public override void ScriptEnded() => (_native ?? throw UnsupportedCommand("delete native NPC")).Delete();
-    public override void SetActorTextId(string actor, int textId, string message)
-    {
-        NpcCharacter npc = RequireActor(actor);
-        npc.SetDialogue(textId, message, npc.Record.CanFace);
-    }
+    public override void SetActorTextId(string actor, int textId, string message) =>
+        _binding.SetText(actor, textId, message);
 
     protected virtual void BeforeAdvanceFrame()
     {

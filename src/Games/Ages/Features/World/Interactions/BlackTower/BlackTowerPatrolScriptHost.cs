@@ -27,7 +27,6 @@ internal sealed class BlackTowerPatrolScriptHost : NpcInteractionCommandHost
         "PatrolZeroFlag" => Entities.RuntimeState.ReadWramByte(0xcddb) & 0x80,
         _ => throw UnsupportedCommand($"read '{binding}'")
     };
-    public override bool MemoryEquals(string binding, int value) => ReadMemory(binding) == value;
     public override void ShowLoadedText() => ShowDialogue(ScriptActor.Message, choice: false);
     public override void WriteObjectByte(string actor, int address, int value)
     {

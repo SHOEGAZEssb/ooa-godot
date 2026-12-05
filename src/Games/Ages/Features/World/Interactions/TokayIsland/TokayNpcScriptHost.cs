@@ -114,7 +114,6 @@ internal sealed class TokayNpcScriptHost : NpcInteractionCommandHost
             (CompanionRuntimeState.ReadScriptSignals(Entities.RuntimeState)&Convert.ToInt32(binding.AsSpan(14).ToString(),16))!=0?1:0,
         _=>throw UnsupportedCommand($"read '{binding}'")
     };
-    public override bool MemoryEquals(string binding,int value)=>ReadMemory(binding)==value;
     public override bool RoomFlagSet(int flag) =>
         Rooms.SaveData.HasRoomFlag(Rooms.ActiveGroup, Rooms.CurrentRoom.Id, checked((byte)flag));
     public override void OrRoomFlag(int flag) =>
