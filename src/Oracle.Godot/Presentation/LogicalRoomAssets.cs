@@ -68,7 +68,7 @@ internal sealed class LogicalRoomAssets(Game game, LayoutPack layouts, RoomTiles
         var (collision, terrain) = metatiles.Compose(layout, room.Group >= 4);
         if (patch is not null)
             collision = patch.ApplyCollision(collision);
-        var visual = new LogicalRoomVisual(new LogicalRoomGround(room, selected.Tileset, collision, terrain) { DungeonIndex = selected.DungeonIndex }, layout, ImageTexture.CreateFromImage(image), atlas, metatiles, selected.CollisionIndex, selected.DungeonIndex) { VramPatch = patch, TileAnimation = LoadAnimation(selected.Tileset.Animation) };
+        var visual = new LogicalRoomVisual(new LogicalRoomGround(room, selected.Tileset, collision, terrain) { DungeonIndex = selected.DungeonIndex }, layout, ImageTexture.CreateFromImage(image), atlas, metatiles, selected.CollisionIndex, selected.DungeonIndex) { VramPatch = patch, TileAnimation = LoadAnimation(selected.Tileset.Animation), OverworldSeason = (Season)variant };
         _rooms.Add(request, visual);
         GD.Print($"TILESET_ATLAS_OK {game} layout={selected.Layout} key={key} {Convert.ToHexString(SHA256.HashData(pixels)).ToLowerInvariant()}");
         return visual;

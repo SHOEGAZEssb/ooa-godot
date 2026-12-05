@@ -8,6 +8,7 @@ internal sealed record LogicalRoomVisual(LogicalRoomGround Ground, RoomLayout La
 {
     internal RoomVramPatch? VramPatch { get; init; }
     internal RoomTileAnimation? TileAnimation { get; init; }
+    internal Season OverworldSeason { get; init; }
 }
 
 /// <summary>Movement and scroll probe assembled from logical layouts, atlases, and metatile properties.</summary>
@@ -1226,6 +1227,8 @@ public partial class LogicalRoomWalkPreview : Node2D
             DrawClipped(_pitPoses[falling.FallFrame], sourceOrigin + position - camera - sprite.GetSize() / 2);
         else if (drawOrdinaryLink && _walk.LavaPhase != LavaFallPhase.Hidden && (_walk.InSideView || _walk.Pit?.Phase != PitPhase.Hidden))
             DrawClipped(sprite, sourceOrigin + linkPosition - camera - sprite.GetSize() / 2);
+        if (drawOrdinaryLink)
+            DrawGrassCover(current, position, sourceOrigin - camera, DrawClipped);
         DrawSwimSplashes(sourceOrigin - camera, DrawClipped);
         DrawGashaHeldPrize(sourceOrigin - camera, DrawClipped);
         DrawShop(sourceOrigin - camera, position, DrawClipped);

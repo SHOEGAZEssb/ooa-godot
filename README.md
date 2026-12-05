@@ -55,6 +55,7 @@ for game in ages seasons; do
   python3 tools/capture_tileset_animation.py "$game" "$rom" "$assets" --gambatte "$gambatte"
   python3 tools/capture_link_swing.py "$rom" "$assets" --game "$game"
   python3 tools/capture_room_actors.py "$game" "$rom" "$assets"
+  python3 tools/capture_grass_cover.py "$game" "$rom" "$assets"
   python3 tools/verify_repeatable_statues.py "$game" "$rom" --art-directory "$assets"
   python3 tools/capture_sword_spin.py "$game" "$rom" --art-directory "$assets"
   python3 tools/capture_link_walk.py "$rom" "$assets" --game "$game"

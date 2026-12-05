@@ -640,6 +640,9 @@ public partial class LayoutView : Node2D
                     using var breakable = TryOpenPack(gameName, "orbk");
                     if (breakable is not null)
                         play.EnableSwordTerrain(BreakableTiles.Read(breakable, _game));
+                    using var grassCover = TryOpenPack(gameName, "orgc");
+                    if (grassCover is not null)
+                        play.EnableGrassCover(GrassCoverArtwork.Read(grassCover, _game));
                     var debrisSeason = _game == Game.Ages ? Season.Spring : season;
                     var greenDebrisName = _game == Game.Ages ? "ages-cut-grass" : "seasons-cut-grass-spring";
                     using var greenDebris = TryOpenPack(greenDebrisName, "ordb");
