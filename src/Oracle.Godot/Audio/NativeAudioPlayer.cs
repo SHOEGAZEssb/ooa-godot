@@ -10,6 +10,7 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
     private static readonly int[] HardwareEffectChannels = [2, 3, 5, 7];
     private static readonly StringName MusicBus = "GameplayMusic";
     private static readonly StringName EffectsBus = "GameplayEffects";
+    private static bool _scoreOutputConfigured;
     private sealed record Playback(AudioStreamWav Stream, NativeSoundClip.Voice? Effect);
     private readonly Dictionary<byte, Playback?> _clips = [];
     private readonly Dictionary<byte, Playback[]?> _effectMixes = [];
@@ -29,6 +30,25 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
     private int _scoreSample;
 
     internal RoomAudio State => state;
+
+    internal static void ConfigureScoreOutput()
+    {
+        if (_scoreOutputConfigured || AudioServer.GetMixRate() <= NativeSoundClip.SampleRate)
+            return;
+        var bus = AudioServer.GetBusIndex(MusicBus);
+        if (bus < 0)
+            throw new InvalidOperationException($"Missing gameplay audio bus {MusicBus}.");
+        _scoreOutputConfigured = true;
+        // WAV score streams resample on the device clock. Reject the resulting
+        // images above the original PCM band without changing effects or cue timing.
+        // These are the four biquad sections of an eighth-order Butterworth filter.
+        foreach (var resonance in new[] { .5097956f, .6013449f, .8999762f, 2.5629154f })
+            AudioServer.AddBusEffect(bus, new AudioEffectLowPassFilter
+            {
+                CutoffHz = NativeSoundClip.SampleRate / 2f,
+                Resonance = resonance,
+            });
+    }
 
     internal void VerifyHandoff()
     {

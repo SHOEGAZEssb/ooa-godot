@@ -16,7 +16,11 @@ public partial class LayoutView : Node2D
     private Game _game;
     private bool _startupPlay;
 
-    public override void _Ready() => OpenSafely(() => Launch(OS.GetCmdlineUserArgs()));
+    public override void _Ready() => OpenSafely(() =>
+    {
+        NativeAudioPlayer.ConfigureScoreOutput();
+        Launch(OS.GetCmdlineUserArgs());
+    });
 
     private void Launch(string[] args)
     {
