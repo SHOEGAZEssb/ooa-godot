@@ -24,7 +24,7 @@ def actors_in_castle(ram):
     return slots
 
 
-def record_intro(native):
+def record_intro(native, *, audio=None):
     shots = {1: ("exterior", 80), 3: ("interior", 490)}
     exterior, interior = [], []
     verified = {}
@@ -37,7 +37,10 @@ def record_intro(native):
             if line != 0x1e00:
                 raise ValueError(f"Unexpected first Onox dialogue: {line:04x}.")
             break
-        if main == 7 and stage in (1, 2, 3):
+        active = main == 7 and stage in (1, 2, 3)
+        if audio is not None:
+            audio.frame(ram, 0 if active else None, len(exterior) + len(interior))
+        if active:
             art = StageBackground.from_native(native)
             sample = (art.scx, art.scy, art.palettes)
             if stage != 3:

@@ -16,6 +16,20 @@ internal static class OpeningStoryChecks
         VerifyLightning();
 
         VerifyPanoramaAudio();
+        VerifyLaterStageClips(Game.Ages, 0x1d, [0x67, 0x6a, 0x75, 0x8d, 0xab, 0xb8]);
+        VerifyLaterStageClips(Game.Seasons, 0x1c, [0x70, 0xd2]);
+
+        void VerifyLaterStageClips(Game game, byte score, byte[] effects)
+        {
+            var name = game.ToString().ToLowerInvariant();
+            foreach (var command in effects.Prepend(score))
+            {
+                using var source = Open($"{name}-sound-{command:x2}.orau");
+                var clip = NativeSoundClip.Read(source, game, command);
+                Check(clip.Loops == (command == score) && clip.Samples > 1024,
+                    $"{game} timed command ${command:x2} has an original playable recording");
+            }
+        }
 
         void VerifyFloatingImages()
         {
@@ -597,6 +611,7 @@ internal static class OpeningStoryChecks
                     walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
                 Check(walk.PresentationText is null, "Ages story movement waits for the current text to close");
                 var close = walk.Frame;
+                var possession = new List<(int Age, byte Command)>();
                 while (walk.Frame - close <= updates + 8 && walk.PresentationText is null)
                 {
                     walk.Tick(DPad.Right);
@@ -611,6 +626,11 @@ internal static class OpeningStoryChecks
                         Check(walk.Audio.MasterLevel == expectedLevel && walk.Audio.Music == expectedMusic,
                             $"original Ages possession score at {age}: level {walk.Audio.MasterLevel}, track ${walk.Audio.Music:x2}");
                     }
+                    if (line == 0x5601)
+                        Check(walk.Audio.Music == (age >= 208 ? 0x1d : 0x2f),
+                            $"original Ages possession score change at {age}: ${walk.Audio.Music:x2}");
+                    if (line is 0x5601 or 0x5602 or 0x2a01 or 0x5605)
+                        possession.AddRange(walk.Audio.Effects.Select(command => (age, command)));
                     if (line == 0x5607)
                         Check(walk.Audio.Effects.SequenceEqual(age == 81 ? new byte[] { 0x95 } : []),
                             $"original Ages warp sound at age {age}: {string.Join(",", walk.Audio.Effects)}");
@@ -627,6 +647,19 @@ internal static class OpeningStoryChecks
                     if (tileUpdate == 0 && walk.ChangedTiles.GetValueOrDefault(0x22) == 0xd7)
                         tileUpdate = age;
                 }
+                (int Age, byte Command)[] expectedEffects = line switch
+                {
+                    0x5601 => [(87, 0x67), (360, 0x75), (361, 0x75), (385, 0x75), (396, 0x75),
+                        (481, 0x6b), (525, 0x6b), (609, 0x6b), (657, 0x6b), (717, 0x6b), (751, 0x6b),
+                        (817, 0x8d), (938, 0xab)],
+                    0x5602 => [(93, 0x8d)],
+                    0x2a01 => [.. Enumerable.Range(0, 14).Select(i => (42 + i * 16, (byte)0xb8)),
+                        (256, 0x6b), (294, 0x73), (883, 0xab), (1147, 0x74)],
+                    0x5605 => [(64, 0xd2), (73, 0x73), (77, 0x73), (235, 0x6b), (342, 0x6a)],
+                    _ => [],
+                };
+                Check(possession.SequenceEqual(expectedEffects),
+                    $"original Ages stage effects before {line:x4}: {string.Join(",", possession)}");
                 Check(walk.PresentationTextId == line && walk.Frame - close == updates,
                     $"native Ages line {line:x4} opens after {updates} updates: {walk.PresentationTextId:x4}/{walk.Frame - close}");
             }
@@ -984,6 +1017,7 @@ internal static class OpeningStoryChecks
             Check(walk.PresentationText is null, "Din's last camp dialogue gates the castle cut");
             var departure = walk.Frame;
             var departureAudio = new List<(int Age, byte Command)>();
+            var castleAudio = new List<(int Age, byte Command)>();
             var backdropUpdates = new int[backdrops.Length];
             while (walk.Frame - departure < 1020 && walk.PresentationText is null)
             {
@@ -995,12 +1029,19 @@ internal static class OpeningStoryChecks
                 if (walk.StageBackdropFrame is not { } shown || walk.PresentationText is not null)
                     continue;
                 var index = Array.IndexOf(backdrops, shown.Artwork);
+                var castleAge = backdropUpdates[0] + backdropUpdates[1];
+                castleAudio.AddRange(walk.Audio.Effects.Select(command => (castleAge, command)));
+                Check(walk.Audio.Music == (castleAge < 8 ? 0x21 : 0x1c),
+                    $"original Onox score at {castleAge}: ${walk.Audio.Music:x2}");
                 Check(index >= 0 && shown.Cue == shown.Artwork.At(backdropUpdates[index]++),
                     "the stage interpreter advances source camera and palette at every update");
             }
             Check(departureAudio.SequenceEqual(new (int, byte)[] { (30, 0x53), (48, 0xd3),
                 (112, 0xd3), (176, 0xd3), (240, 0xd3) }),
                 $"native camp scene sound timing before the castle: {string.Join(",", departureAudio)}");
+            Check(castleAudio.SequenceEqual(new (int, byte)[] { (104, 0xd2), (112, 0xd2), (236, 0xd2),
+                (242, 0xd2), (248, 0xd2), (254, 0xd2), (461, 0x70), (482, 0x70), (504, 0x70),
+                (526, 0x70), (548, 0x70) }), $"native castle effects: {string.Join(",", castleAudio)}");
             var inside = walk.PresentationActors.ToDictionary(actor => actor.Actor.Anchor);
             Check(walk.PresentationTextId == 0x1e00 && backdropUpdates.SequenceEqual(new[] { 417, 195, 0, 0, 0, 0, 0, 0, 0, 0 }) &&
                   walk.Frame - departure == 998 && walk.StageBackdropFrame is { Cue: { ScrollX: 48, ScrollY: 16 } } &&

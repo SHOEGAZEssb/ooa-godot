@@ -7,9 +7,10 @@ import struct
 
 from capture_meadow_performance import capture_approach
 from capture_meadow_conflict import WARP_LINE, capture_conflict, separate_warp_audio
-from capture_room_performance import PALETTE, PLAY, SCATTER_START_BEAT, SOUND, TEXT, WAIT, capture_scatter, capture_storm_tiles
+from capture_onox_backdrops import record_intro
+from capture_room_performance import FADE, PALETTE, PLAY, SCATTER_START_BEAT, SOUND, TEXT, WAIT, capture_scatter, capture_storm_tiles
 from capture_selector_audio import NativeAudioCapture
-from capture_stage_audio import APPLY_ROOM, START_AUDIO_TRACK, pack_audio_tracks, pack_stage_audio
+from capture_stage_audio import APPLY_ROOM, START_AUDIO_TRACK, StageAudioTrace, pack_audio_tracks, pack_stage_audio
 from capture_story_panorama import capture_dance
 from capture_world_audio import save
 from native_lookup import PINS
@@ -48,10 +49,15 @@ def update(game, rom, directory, core):
         else:
             capture_dance(native)
             *_, storm = capture_storm_tiles(native, include_audio=True)
-            tracks = pack_audio_tracks([storm])
-            track_count = len(storm)
             _, _, scatter = capture_scatter(native, include_audio=True)
             cues = [(SCATTER_START_BEAT + beat, age, command) for beat, age, command in scatter]
+            castle = StageAudioTrace(native, game, score_commands=(0x1c,))
+            record_intro(native, audio=castle)
+            castle_audio = [(age, command) for _, age, command in castle.cues]
+            if not castle_audio or castle_audio[0][1] != 0x1c:
+                raise ValueError("The original castle score was not captured.")
+            tracks = pack_audio_tracks([storm, castle_audio])
+            track_count = len(storm) + len(castle_audio)
     # Add an audio start at the existing script boundary without moving the
     # surrounding actor, dialogue, palette, or lightning instructions.
     start_audio = struct.pack("<BBH", APPLY_ROOM, START_AUDIO_TRACK, 0)
@@ -77,6 +83,18 @@ def update(game, rom, directory, core):
                 break
         else:
             raise ValueError(f"{game}: expected timed audio anchor not found in the stage script.")
+    if game == "seasons":
+        bridge = struct.pack("<BBHBH", APPLY_ROOM, FADE, 32, WAIT, 32)
+        castle_start = struct.pack("<BBHB", APPLY_ROOM, START_AUDIO_TRACK, 1, PLAY)
+        end = payload.find(bridge, search_begin, search_end)
+        if end < 0:
+            raise ValueError("The original stage pack has no fade before the castle entrance.")
+        end += len(bridge)
+        if payload[end:end+len(castle_start)] != castle_start:
+            if payload[end] != PLAY:
+                raise ValueError("Expected the castle exterior after the camp fade.")
+            payload = (payload[:program_start] + bytes((payload[program_start] + 1,))
+                       + payload[search_begin:end] + castle_start[:-1] + payload[end:])
     save(path, pack[:6] + zlib.compress(payload + pack_stage_audio(cues) + tracks, 9))
     print(f"{game}: updated {len(cues) + track_count} timed audio cues; kept existing artwork and text.")
 

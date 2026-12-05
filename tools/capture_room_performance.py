@@ -202,7 +202,7 @@ def capture_scatter(replay, *, include_audio=False):
     return rows, frames, cues
 
 
-def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets, held_actors, storm_audio, scatter, backdrop_casts, resumption):
+def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets, held_actors, storm_audio, scatter, castle_audio, backdrop_casts, resumption):
 
     lx, ly, dx, dy, link_dance, din_dance, link_still, din_still, first, second, still, text, wait, again = scene_source(native.rom)
     _, (prerequisites, completion, _) = camp_dialogue_sources(native.rom)
@@ -279,7 +279,7 @@ def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets,
     commands += [short(TEXT, storm_line), effect(LIGHTNING, len(strikes)),
                  short(PLAY, 6), short(TEXT, 0x0c09), short(PLAY, 7), short(TEXT, 0x0c14),
                  short(PLAY, 8), effect(FADE, 32), short(WAIT, 32),
-                 stage(0), stage(1), short(TEXT, 0x1e00)]
+                 effect(START_AUDIO_TRACK, 1), stage(0), stage(1), short(TEXT, 0x1e00)]
     for line in (0x1e02, 0x1e03, 0x1e04):
         commands += [short(WAIT, 10), short(TEXT, line)]
     commands.extend((stage(2), short(TEXT, 0x1e05), stage(3), stage(4), short(TEXT, 0x1e06),
@@ -320,7 +320,7 @@ def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets,
         store_dialogue("seasons", rom, assets, f"seasons-text-{line:04x}", line, y)
     # The scene includes the native room-to-cutscene prelude (11 updates) before cutscene 6 queues its cue.
     cue = b"ORPS" + bytes((12, 0x55))
-    store(assets, "seasons.orcp", b"ORCP\x06\x02" + zlib.compress(header + pixels + content + cue + audio + pack_audio_tracks([storm_audio]), 9))
+    store(assets, "seasons.orcp", b"ORCP\x06\x02" + zlib.compress(header + pixels + content + cue + audio + pack_audio_tracks([storm_audio, castle_audio]), 9))
 
 
 if __name__ == "__main__":
@@ -334,14 +334,16 @@ if __name__ == "__main__":
         panorama = capture_dance(replay)
         storm_tiles, palettes, phase_offsets, held_actors, storm_audio = capture_storm_tiles(replay, include_audio=True)
         scatter = capture_scatter(replay, include_audio=True)
-        backdrops, actors_inside = record_intro(replay)
+        castle = StageAudioTrace(replay, "seasons", score_commands=(0x1c,))
+        backdrops, actors_inside = record_intro(replay, audio=castle)
+        castle_audio = [(age, command) for _, age, command in castle.cues]
         gems, actors_gems = record_gems(replay)
         reveal, actors_reveal = record_crystal_reveal(replay)
         stages, stage_casts = zip(*record_temple_collapse(replay))
         resumption = capture_seasons_conclusion(replay)
     ending = resumption[2]
     with NativeLookup("seasons", args.rom, PINS["seasons"]) as native:
-        capture(native, args.rom, args.assets, panorama, storm_tiles, palettes, phase_offsets, held_actors, storm_audio, scatter,
+        capture(native, args.rom, args.assets, panorama, storm_tiles, palettes, phase_offsets, held_actors, storm_audio, scatter, castle_audio,
                 (None, actors_inside, actors_gems, *actors_reveal, *stage_casts, *(cast for _, cast, _, _ in ending)),
                 resumption)
     store_backdrops(args.assets, (*backdrops, gems, *reveal, *stages, *(cut for cut, _, _, _ in ending)))

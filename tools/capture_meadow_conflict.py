@@ -89,7 +89,7 @@ def capture_conflict(native, *, include_audio=False):
     beats, palettes, timings = [], [], []
     lightning, born, visible, struck = None, None, None, None
     clock = 734
-    audio = StageAudioTrace(native, "ages", score_commands=(0xfa, 0x2f)) if include_audio else None
+    audio = StageAudioTrace(native, "ages", score_commands=(0xfa, 0x2f, 0x1d)) if include_audio else None
     for line in LINES:
         for tick in range(3000):
             ram = native.memory()
@@ -153,10 +153,7 @@ def capture_conflict(native, *, include_audio=False):
     result = beats, palettes, (*lightning, 2 - delay), tile
     if audio is None:
         return result
-    # Keep this slice to the second jump and the first score transition.
-    # Later possession and combat sequences need a separate comparison.
-    cues = [cue for cue in audio.cues if cue[2] in (0x53, WARP_START) or cue[2] in audio.score_commands]
-    return result, cues
+    return result, audio.cues
 
 
 def separate_warp_audio(conflict, cues):

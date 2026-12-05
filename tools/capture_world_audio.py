@@ -21,7 +21,8 @@ DEFAULT_SOUNDS = (0x4c, 0x4d, 0x4e, 0x4f, 0x50, 0x51, 0x52, 0x53, 0x55, 0x56, 0x
 
 
 def default_effects(game):
-    return (*DEFAULT_SOUNDS, 0x98 if game == "seasons" else 0x95)
+    opening = (0x70, 0x98) if game == "seasons" else (0x67, 0x6a, 0x75, 0x8d, 0x95, 0xab, 0xb8)
+    return (*DEFAULT_SOUNDS, *opening)
 
 
 def save(path, data):
@@ -166,7 +167,7 @@ def text_commands(game, directory):
 
 
 def gameplay_music_commands(game, table, text_cues):
-    opening = {8, 0x0f, 0x2f} if game == "ages" else {8, 0x21}
+    opening = {8, 0x0f, 0x1d, 0x2f} if game == "ages" else {8, 0x1c, 0x21}
     return sorted((set(table) | opening | {cue for cue in text_cues if cue < 0x4c}) - {0})
 
 
