@@ -235,7 +235,11 @@ if (flags.Contains("--bracelet-pots"))
     checks.Add(("Power Bracelet pot lift and drop match both ROMs", () => BraceletPotChecks.Verify(args[0])));
 
 if (flags.Contains("--named-dialogue"))
+{
     checks.Add(("Native named dialogue publishes exact frames for both games", () => NamedDialogueChecks.Verify(args[0])));
+    checks.Add(("Slow opening dialogue matches both ROMs, including 5,431 updates in Seasons", () =>
+        NamedDialogueChecks.VerifySlowOpeningDialogue(args[0])));
+}
 if (flags.Contains("--save-menu"))
 {
     checks.Add(("In-game save prompt matches both original games", () => SaveMenuChecks.Verify(args[0])));

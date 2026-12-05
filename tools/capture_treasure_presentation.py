@@ -10,6 +10,7 @@ from native_lookup import NativeLookup, PINS
 import native_sound_queue as sound
 
 LEFT, WIDTH, HEIGHT = 8, 144, 40
+MAX_TEXT_UPDATES = 8192
 
 
 def mark_player_placed(data):
@@ -86,7 +87,7 @@ def _capture(native, text, observe, stills=None, field_height=128, choose=False,
             frames.append(image)
         return frames.index(image)
 
-    for _ in range(4096):
+    for _ in range(MAX_TEXT_UPDATES):
         before = memory[7, state_address]
         if (stills == "choice" or choose) and native.read("wTextDisplayMode") == 1 and before == 2:
             checkpoint = BytesIO()
@@ -135,7 +136,7 @@ def _capture(native, text, observe, stills=None, field_height=128, choose=False,
             native.emulator.load_state(checkpoint)
         timeline.append((image, gate, arrow))
     else:
-        raise RuntimeError("The original textbox did not finish in the capture budget.")
+        raise RuntimeError(f"Native textbox ${text:04x} exceeded {MAX_TEXT_UPDATES} updates.")
     if stills:
         raise RuntimeError(f"Native text ${text:04x} did not reach a {stills} gate.")
     if audio_only:

@@ -7,6 +7,7 @@ public sealed class NativeTextbox
 {
     public const int Width = 144;
     public const int Height = 40;
+    private const int MaximumUpdates = 8192;
     private const int PixelBytes = Width * Height * 3;
 
     private readonly byte[][] _art;
@@ -110,7 +111,7 @@ public sealed class NativeTextbox
 
             var ticks = header.ReadUInt16();
             var images = header.ReadUInt16();
-            if (ticks is 0 or > 4096 || images is 0 or > 1024)
+            if (ticks is 0 or > MaximumUpdates || images is 0 or > 1024)
                 throw new InvalidDataException("Invalid textbox capture size.");
 
             if (format == 3 && (font is null || name is null || name.Length != header.ReadByte() || !new StartupFile(name, 0).IsValid))

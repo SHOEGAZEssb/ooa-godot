@@ -28,6 +28,10 @@ def capture_dialogue(native, text, player_y, speed=2):
     native.write("wTextboxPosition", 0)
     native.write("wTextboxFlags", 0)
     native.memory[1, 0xd00b] = player_y
+    # A cold fixture has no file name. The original name insertion expects a
+    # populated, terminated save field, even when building a plain fallback.
+    name = native.labels["wLinkName"][1]
+    native.memory[name:name + 6] = list(b"Link\x00\x00")
     native.emulator.register_file.B = text >> 8
     native.emulator.register_file.C = text & 255
     native.run("showText")

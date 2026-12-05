@@ -15,7 +15,7 @@ IMAGE_BYTES = WIDTH * HEIGHT * 3
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 OPENING_LINES = {
     "ages": ((0x0102, 72), (0x0110, 103), (0x0115, 103), (0x0117, 103)),
-    "seasons": ((0x0c04, 90), (0x0c06, 28), (0x2500, 72)),
+    "seasons": ((0x0c04, 90), (0x0c06, 28), (0x0c14, 94), (0x2500, 72)),
 }
 
 

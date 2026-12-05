@@ -15,6 +15,8 @@ internal static class NamedDialogueChecks
         VerifyLine(Game.Seasons, 0x0c06, "Tim", 1154, "4a143a0b540e0735044c257058adc4275a99770ec13d4d516bba9e54d3bf881a");
         VerifyLine(Game.Seasons, 0x0c06, "WWWWW", 1178, "b22d1f77e2b10adaaf3a34d7df3aba6fb4b1612d67499fe1e0c14436b87022d2");
 
+        VerifyLine(Game.Seasons, 0x0c14, "Tim", 43, "c53038a66c7a645fe981217fb4e8413be59e399d02c808e925abcbcdc4093489");
+
         void VerifyLine(Game game, ushort line, string player, int frames, string hash)
         {
             var name = game.ToString().ToLowerInvariant();
@@ -24,18 +26,41 @@ internal static class NamedDialogueChecks
             var textbox = NativeTextbox.Read(template, (byte)line, font, player);
             if (textbox.FollowsPlayer != (game == Game.Seasons && line is 0x0c04 or 0x0c06))
                 throw new InvalidDataException($"Named {game} text {line:x4} uses the wrong placement rule.");
-            using var trace = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            textbox.Open();
-            var ticks = 0;
-            while (textbox.ImageIndex is int index)
-            {
-                trace.AppendData(textbox.RenderRgb(index));
-                textbox.Tick(textbox.AwaitsInput);
-                ticks++;
-            }
-            var actual = Convert.ToHexStringLower(trace.GetHashAndReset());
-            if (ticks != frames || actual != hash)
-                throw new InvalidDataException($"Named {game} text {line:x4}/{player.Length} differs: {ticks} native frames, hash {actual}.");
+            VerifyFrames(textbox, frames, hash, $"Named {game} text {line:x4}/{player.Length}");
         }
+    }
+
+    internal static void VerifySlowOpeningDialogue(string directory)
+    {
+        VerifyFallback("ages", 0x0110, 354, "e99b3340da8c1c551b870d3e9091c1a6e2cb1818315c8d3de6a29e9879964763");
+        VerifyFallback("seasons", 0x2500, 5431, "6dd6136f1e1eb32b6377f49a0464f003c476c8ccbd0ba480559dc3f8ff7cfc13");
+
+        using var fontBytes = File.OpenRead(Path.Combine(directory, "seasons.ornf"));
+        using var namedSource = File.OpenRead(Path.Combine(directory, "seasons-text-2500-name-3-speed-0.ordg"));
+        var named = NativeTextbox.Read(namedSource, 0, DialogueFont.Read(fontBytes, Game.Seasons), "Tim");
+        VerifyFrames(named, 5417, "4a535fdba102850d7d49d2c3ea823c4991e182e0d49526bb2dc2b7f2e9daabee",
+            "Seasons slow named dialogue $2500");
+
+        void VerifyFallback(string game, ushort line, int frames, string hash)
+        {
+            using var source = File.OpenRead(Path.Combine(directory, $"{game}-text-{line:x4}-speed-0.ordg"));
+            VerifyFrames(NativeTextbox.Read(source, (byte)line), frames, hash, $"{game} slow fallback ${line:x4}");
+        }
+    }
+
+    private static void VerifyFrames(NativeTextbox textbox, int frames, string hash, string name)
+    {
+        using var trace = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        textbox.Open();
+        var ticks = 0;
+        while (textbox.ImageIndex is int index)
+        {
+            trace.AppendData(textbox.RenderRgb(index));
+            textbox.Tick(textbox.AwaitsInput);
+            ticks++;
+        }
+        var actual = Convert.ToHexStringLower(trace.GetHashAndReset());
+        if (ticks != frames || actual != hash)
+            throw new InvalidDataException($"{name} differs: {ticks} native frames, hash {actual}.");
     }
 }
