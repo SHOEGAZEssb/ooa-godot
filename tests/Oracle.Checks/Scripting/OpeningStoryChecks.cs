@@ -8,6 +8,7 @@ internal static class OpeningStoryChecks
         VerifyApproachCue(westward: false);
         VerifyApproachCue(westward: true);
         VerifyFollowerTrails();
+        VerifyFollowerOwnership();
         VerifyRosaRoom();
         VerifyPushBody();
         VerifyCast();
@@ -411,24 +412,52 @@ internal static class OpeningStoryChecks
                       records.ReadByte() == (byte)game, $"{game} native follower trace format");
                 var total = records.ReadUInt16();
                 Check(total == 395, $"{game} native follower trace count");
-                FollowerTrail? trail = null;
+                var follower = new RoomFollowerSession();
                 for (var index = 0; index < total; index++)
                 {
                     var op = records.ReadByte();
                     var leader = new FollowerPose(records.ReadByte(), records.ReadByte(), records.ReadByte());
                     var expected = new FollowerPose(records.ReadByte(), records.ReadByte(), records.ReadByte());
                     if ((index == 0 && op == 0) || op == 6)
-                        trail = new(leader);
+                        follower.BeginFollowing("native", leader);
                     else if (op == 1)
-                        trail!.Observe(leader);
+                        follower.Observe(leader);
                     else if (op is >= 2 and <= 5)
-                        trail!.CrossScreen(leader, (ScreenEdge)(op - 2));
+                        follower.CrossScreen(leader, (ScreenEdge)(op - 2));
                     else
                         throw new InvalidDataException("Invalid follower sample.");
-                    Check(trail!.Pose == expected, $"{game} exact trail position and facing at update {index}: {trail.Pose}/{expected}");
+                    var actor = follower.Current!.Value;
+                    var actual = FollowerPose.At(actor.Position, actor.Facing);
+                    Check(actor.Following && actual == expected,
+                        $"{game} exact session follower position and facing at update {index}: {actual}/{expected}");
                 }
                 Check(records.BaseStream.ReadByte() == -1, $"{game} complete native follower data");
             }
+        }
+
+        void VerifyFollowerOwnership()
+        {
+            var follower = new RoomFollowerSession();
+            var initial = new WalkingPosition(0x4823, 0x4845);
+            follower.AdmitStaged("actor", initial, 0);
+            Check(!follower.TrySuspendForScene(2), "a scene cannot take the same follower twice");
+            follower.PoseStaged(initial, 2, 12, -0x120);
+            follower.ResumeFollowing(new(72, 72, 1));
+            Check(follower.Current == new RoomFollowerFrame("actor", initial, 1, 0, true),
+                "returning the actor to its trail keeps the native fractional bytes");
+            Check(follower.TrySuspendForScene(3), "taking the follower clears the trail atomically");
+            var staged = follower.Current;
+            follower.Observe(new(110, 75, 2));
+            follower.CrossScreen(new(110, 118, 0), ScreenEdge.Down);
+            Check(staged == follower.Current && follower.Current is { Following: false, Facing: 3, AnimationAge: 0 },
+                "leader motion and scroll do not write to a staged follower");
+            follower.PoseStaged(new(0x6023, 0x5645), 2, 3);
+            follower.ResumeFollowing(new(82, 71, 0));
+            Check(follower.Current is { Following: true, Position: { X: 0x5223, Y: 0x4745 } },
+                "the scene returns one actor to a freshly seeded stage-to-trail handoff");
+            follower.Release();
+            follower.Observe(new(90, 71, 1));
+            Check(follower.Current is null, "released followers cannot be revived by movement");
         }
 
         void VerifyRosaRoom()

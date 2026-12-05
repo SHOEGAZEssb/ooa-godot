@@ -62,18 +62,18 @@ public sealed partial class LogicalRoomWalk
 
         if (_pushScript is null)
         {
-            if (ControlsLocked || _followerFrame is not { Following: true } actor || !episode.Approach.Contains(Position))
+            if (ControlsLocked || !episode.Approach.Contains(Position) ||
+                RoomFollower is not { Following: true } actor ||
+                !_follower.TrySuspendForScene(FacingToward(actor.Position, _pushBody.Position)))
                 return false;
-            _followerTrail = null;
-            _followerFrame = actor with { Following = false, Facing = FacingToward(actor.Position, _pushBody.Position), AnimationAge = 0 };
             Facing = FacingToward(Position, _pushBody.Position);
             _pushControlLock = true;
             _pushMotion = -1;
             _pushScript = new(episode.Program, applyEffect: (effect, _) =>
                 {
-                    if (effect != SceneEffect.BeginFollowing || _followerFrame is not { } follower)
+                    if (effect != SceneEffect.BeginFollowing)
                         throw new InvalidDataException("Unsupported push scene actor handoff.");
-                    BeginFollower(follower.ArtworkKey);
+                    _follower.ResumeFollowing(LeaderPose);
                 }, advanceMotion: id => AdvancePushMotion(episode, id),
                 applyRoomEffect: (effect, value) =>
                 {
@@ -85,8 +85,8 @@ public sealed partial class LogicalRoomWalk
                     }
                     else if (effect == RoomSceneEffect.FacePlayer)
                         Facing = value;
-                    else if (effect == RoomSceneEffect.FaceActor && _followerFrame is { } staged)
-                        _followerFrame = staged with { Facing = value, AnimationAge = 0 };
+                    else if (effect == RoomSceneEffect.FaceActor && RoomFollower is { } staged)
+                        _follower.PoseStaged(staged.Position, value, 0);
                     else if (effect == RoomSceneEffect.PlaySound)
                         Audio.Submit((byte)value);
                     else
@@ -133,7 +133,7 @@ public sealed partial class LogicalRoomWalk
     private void AdmitIdlePushActor(RoomPushEpisode episode)
     {
         if (_pushIdleNpc is not null || episode.IdleTalk is not { } talk ||
-            _followerFrame is not { Following: false } actor)
+            RoomFollower is not { Following: false } actor)
             return;
 
         // The scene continues to render the actor; the visit owns talk admission and contact.
@@ -162,21 +162,18 @@ public sealed partial class LogicalRoomWalk
             _pushHop = null;
             _pushPlayerPath = null;
         }
-        var actor = _followerFrame ?? throw new InvalidOperationException("The scripted actor has not arrived.");
+        var actor = RoomFollower ?? throw new InvalidOperationException("The scripted actor has not arrived.");
         switch (motion.Kind)
         {
             case PushSceneMotionKind.AnimateActor:
-                _followerFrame = actor with { AnimationAge = actor.AnimationAge + 1 };
+                _follower.PoseStaged(actor.Position, actor.Facing, actor.AnimationAge + 1);
                 return ++_pushMotionAge >= motion.X;
             case PushSceneMotionKind.Hop:
             case PushSceneMotionKind.HopHoldingPose:
                 _pushHop ??= new(motion.Speed, motion.Y);
                 _pushHop.Tick();
-                _followerFrame = actor with
-                {
-                    Elevation = _pushHop.Z,
-                    AnimationAge = actor.AnimationAge + (motion.Kind == PushSceneMotionKind.Hop ? 1 : 0),
-                };
+                _follower.PoseStaged(actor.Position, actor.Facing,
+                    actor.AnimationAge + (motion.Kind == PushSceneMotionKind.Hop ? 1 : 0), _pushHop.Z);
                 return _pushHop.Landed;
             case PushSceneMotionKind.Approach:
                 var target = new WalkingPosition((ushort)(motion.X << 8), (ushort)(motion.Y << 8));
@@ -184,27 +181,18 @@ public sealed partial class LogicalRoomWalk
                 var distance = Math.Sqrt((long)dx * dx + (long)dy * dy);
                 if (distance <= motion.Speed)
                 {
-                    _followerFrame = actor with { Position = target, Facing = 0, AnimationAge = 0 };
+                    _follower.PoseStaged(target, 0, 0);
                     return true;
                 }
                 var facing = FacingToward(actor.Position, target);
-                _followerFrame = actor with
-                {
-                    Position = new((ushort)(actor.Position.X + (int)(dx * motion.Speed / distance)),
-                        (ushort)(actor.Position.Y + (int)(dy * motion.Speed / distance))),
-                    Facing = facing,
-                    AnimationAge = facing == actor.Facing ? actor.AnimationAge + 3 : 0,
-                };
+                _follower.PoseStaged(new((ushort)(actor.Position.X + (int)(dx * motion.Speed / distance)),
+                    (ushort)(actor.Position.Y + (int)(dy * motion.Speed / distance))),
+                    facing, facing == actor.Facing ? actor.AnimationAge + 3 : 0);
                 return false;
             case PushSceneMotionKind.NativeApproach:
                 var (moved, arrived) = _pushActorMotion!.Approach(actor.Position,
                     new((ushort)(motion.X << 8), (ushort)(motion.Y << 8)), (byte)motion.Speed, motion.ArrivalRadius);
-                _followerFrame = actor with
-                {
-                    Position = moved,
-                    Facing = arrived ? 0 : actor.Facing,
-                    AnimationAge = arrived ? 0 : actor.AnimationAge + 3,
-                };
+                _follower.PoseStaged(moved, arrived ? 0 : actor.Facing, arrived ? 0 : actor.AnimationAge + 3);
                 return arrived;
             case PushSceneMotionKind.PlayerWaypoint:
                 _pushPlayerPath ??= new((Position.Y >> 8) <= motion.Y
@@ -217,31 +205,19 @@ public sealed partial class LogicalRoomWalk
                     Facing = 0;
                 return _pushPlayerPath.Complete;
             case PushSceneMotionKind.WalkActor:
-                _followerFrame = actor with
-                {
-                    Position = actor.Position with { X = (ushort)(actor.Position.X + motion.Speed) },
-                    Facing = motion.ActorFacing(actor.Facing, motion.Speed < 0 ? 3 : 1),
-                    AnimationAge = actor.AnimationAge + 1,
-                };
+                _follower.PoseStaged(actor.Position with { X = (ushort)(actor.Position.X + motion.Speed) },
+                    motion.ActorFacing(actor.Facing, motion.Speed < 0 ? 3 : 1), actor.AnimationAge + 1);
                 return ++_pushMotionAge >= motion.X;
             case PushSceneMotionKind.WalkActorVertical:
-                _followerFrame = actor with
-                {
-                    Position = actor.Position with { Y = (ushort)(actor.Position.Y + motion.Speed) },
-                    Facing = motion.ActorFacing(actor.Facing, motion.Speed < 0 ? 0 : 2),
-                    AnimationAge = actor.AnimationAge + 1,
-                };
+                _follower.PoseStaged(actor.Position with { Y = (ushort)(actor.Position.Y + motion.Speed) },
+                    motion.ActorFacing(actor.Facing, motion.Speed < 0 ? 0 : 2), actor.AnimationAge + 1);
                 return ++_pushMotionAge >= motion.X;
             case PushSceneMotionKind.Slide:
                 var body = _pushBody!;
                 Position = body.AdvanceWithPusher(Position);
                 if (body.Direction == ScreenEdge.Left && _pushMotionAge++ >= motion.X)
-                    _followerFrame = actor with
-                    {
-                        Position = actor.Position with { Y = (ushort)(actor.Position.Y + motion.Speed) },
-                        Facing = motion.ActorFacing(actor.Facing, 2),
-                        AnimationAge = actor.AnimationAge + 1,
-                    };
+                    _follower.PoseStaged(actor.Position with { Y = (ushort)(actor.Position.Y + motion.Speed) },
+                        motion.ActorFacing(actor.Facing, 2), actor.AnimationAge + 1);
                 if (body.Phase != PushBodyPhase.Settled)
                     return false;
                 var tile = ((body.Position.Y >> 12) << 4) | (body.Position.X >> 12);
