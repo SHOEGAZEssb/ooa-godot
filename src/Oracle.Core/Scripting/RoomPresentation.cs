@@ -197,7 +197,7 @@ public sealed class RoomPresentation
         if (!header.ReadBytes(4).AsSpan().SequenceEqual("ORCP"u8))
             throw new InvalidDataException("Invalid room scene header.");
         var version = header.ReadByte();
-        if (version is not (4 or 5 or 6 or 7 or 8) || header.ReadByte() != (byte)game)
+        if (version is not (4 or 5 or 6 or 7 or 8 or 9) || header.ReadByte() != (byte)game)
             throw new InvalidDataException("Invalid room scene header.");
         using var zip = new ZLibStream(source, CompressionMode.Decompress, leaveOpen: true);
         using var data = new BinaryReader(zip);

@@ -43,10 +43,16 @@ public partial class LogicalRoomWalkPreview
             }).ToArray());
     }
 
-    private void DrawStageActors(IEnumerable<RoomActorPose> actors, bool behindLink, Vector2 origin, Action<Texture2D, Vector2> draw,
+    private void DrawStageActors(IReadOnlyList<RoomActorPose> actors, bool behindLink, Vector2 origin, Action<Texture2D, Vector2> draw,
         StageBackdropCue? camera = null)
     {
-        foreach (var pose in actors)
+        var ordered = actors.Any(pose => pose.Visible && pose.OamOrder != StageActor.UnknownOamOrder);
+        var includesPlayer = actors.Any(pose => pose.Actor.Anchor == StageActor.Player);
+        var drawTogether = ordered && (includesPlayer || camera is not null);
+        if (drawTogether && behindLink)
+            return;
+        var poses = ordered ? RoomActorPose.BackToFront(actors) : actors;
+        foreach (var pose in poses)
         {
             if (!pose.Visible)
                 continue;
@@ -54,7 +60,7 @@ public partial class LogicalRoomWalkPreview
             var x = pose.Position.X >> 8;
             var y = pose.Position.Y >> 8;
             var drawsBehind = actor.Anchor != StageActor.Player && y <= (_walk.Position.Y >> 8);
-            if (drawsBehind != behindLink)
+            if (!drawTogether && drawsBehind != behindLink)
                 continue;
             var texture = _stageClips[actor][pose.Index];
             if (camera is { } view)
@@ -99,7 +105,7 @@ public partial class LogicalRoomWalkPreview
         if (_walk.StageBackdropFrame is { } stage)
         {
             DrawStageBackdrop(screen, stage);
-            var actors = _walk.PresentationActors;
+            var actors = _walk.PresentationActors.ToArray();
             DrawStageActors(actors, true, screen.Position, DrawInStage, stage.Cue);
             DrawStageActors(actors, false, screen.Position, DrawInStage, stage.Cue);
             if (_walk.PresentationText is { ImageIndex: int index } text)

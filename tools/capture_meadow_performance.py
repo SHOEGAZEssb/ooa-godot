@@ -12,7 +12,7 @@ from capture_meadow_conflict import LINES, capture_conflict, separate_warp_audio
 from capture_meadow_cutaways import capture_cutaways
 from capture_stage_background import pack_backdrop
 from native_lookup import NativeLookup, PINS
-from capture_scene_motion import KEEP_ANIMATION, frame_at, move_clip, sprite_pixels, timed_clip
+from capture_scene_motion import KEEP_ANIMATION, UNKNOWN_OAM_ORDER, frame_at, move_clip, oam_order, sprite_pixels, timed_clip
 from capture_selector_audio import NativeAudioCapture
 from capture_stage_audio import APPLY_ROOM, START_AUDIO_TRACK, StageAudioTrace, pack_audio_tracks, pack_stage_audio
 
@@ -75,7 +75,7 @@ def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags,
     # Native cutscene 6 queues its transition cue at update 1, before the illustration is loaded.
     cue = b"ORPS" + bytes((1, 0x55))
     compiled = header + pixels + bytes((len(program),)) + b"".join(program) + sections + cue + pack_stage_audio(stage_audio) + pack_audio_tracks([audio_track])
-    return b"ORCP\x08\x01" + zlib.compress(compiled, 9)
+    return b"ORCP\x09\x01" + zlib.compress(compiled, 9)
 
 
 
@@ -97,7 +97,7 @@ def capture_approach(replay, *, include_audio=False):
         oam = tuple(struct.iter_unpack("4B", parts["hram"][:160]))
         for role, slot in enumerate((0x1000, impa)):
             x, y, visible = frame_at(ram, slot)
-            pose = KEEP_ANIMATION
+            pose, order = KEEP_ANIMATION, UNKNOWN_OAM_ORDER
             if visible:
                 px, py = x >> 8, y >> 8
                 base = ram[slot + 0x1d] & 0xfe
@@ -109,7 +109,8 @@ def capture_approach(replay, *, include_audio=False):
                     if pixels not in poses[role]:
                         poses[role].append(pixels)
                     pose = poses[role].index(pixels)
-            paths[role].append((x, y, visible, pose))
+                    order = oam_order(oam, near)
+            paths[role].append((x, y, visible, pose, order))
 
     panorama = capture_nayru(replay, observe)
     for _ in range(110):

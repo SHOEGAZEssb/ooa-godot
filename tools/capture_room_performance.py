@@ -8,7 +8,7 @@ import zlib
 from capture_opening_story import camp_dialogue_sources, store_dialogue, store
 from capture_room_load_patch import isolated_actor_sprite, overworld_load
 from capture_story_panorama import capture_dance
-from capture_scene_motion import KEEP_ANIMATION, frame_at, move_clip, sprite_pixels, timed_clip
+from capture_scene_motion import KEEP_ANIMATION, UNKNOWN_OAM_ORDER, frame_at, move_clip, oam_order, sprite_pixels, timed_clip
 from capture_onox_backdrops import record_crystal_reveal, record_gems, record_intro, store_backdrops
 from capture_temple_collapse import record_temple_collapse
 from capture_opening_conclusion import INTRO_DONE, capture_seasons_conclusion
@@ -157,7 +157,13 @@ def capture_scatter(replay, *, include_audio=False):
                     visible = False
                 else:
                     x, y, visible = frame_at(ram, slot)
-                pose = KEEP_ANIMATION
+                pose, order = KEEP_ANIMATION, UNKNOWN_OAM_ORDER
+                if visible and role not in frames:
+                    px, py = x >> 8, y >> 8
+                    base = ram[slot + 0x1d]
+                    sprites = [entry for entry in oam if entry[0] and base <= entry[2] < base + 16
+                               and abs(entry[1] - px - 8) <= 12 and abs(entry[0] - py - 24) <= 12]
+                    order = oam_order(oam, sprites)
                 if role in frames and visible:
                     if role == 6:
                         # Din switches from the post-dance body tiles to a
@@ -183,9 +189,10 @@ def capture_scatter(replay, *, include_audio=False):
                         if pixels not in frames[role]:
                             frames[role].append(pixels)
                         pose = frames[role].index(pixels)
+                        order = oam_order(oam, selected)
                     else:
                         visible = False
-                rows[phase][role].append((x, y, visible, pose))
+                rows[phase][role].append((x, y, visible, pose, order))
                 prior[role] = (x, y, visible)
         replay.tick(*(("a",) if at_gate(ram) and tick % 8 == 0 else ()))
     lengths = [len(stage[8]) for stage in rows]
@@ -294,7 +301,7 @@ def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets,
     commands += [effect(FACE, 3), effect(ROOM_FLAGS, room_flags), effect(STORY_FLAG, INTRO_DONE), bytes((END,))]
     content = bytes((len(commands),)) + b"".join(commands) + bytes((len(tracks),))
     for duration, *actors in tracks:
-        content += struct.pack("<HB", duration, len(actors)) + b"".join(actors)
+        content += struct.pack("<HB", duration, len(actors)) + b"".join(actors) + b"\0"
     content += bytes((len(strikes) + 1,)) + b"".join(struct.pack("<BBBb", x, y, cue, phase_offsets[x, y, cue])
                                                      for _, cue, y, x in strikes)
     # The post-text strike supplies the source trigger for the next beat.
@@ -302,7 +309,8 @@ def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets,
     assert cue == 0x10
     content += struct.pack("<BBBb", x, y, cue, 0)
     content += bytes((len(storm_tiles),)) + b"".join(bytes(tile) for tile in storm_tiles)
-    content += bytes((len(palettes),)) + b"".join(palettes) + bytes((len(backdrop_beats), *backdrop_beats))
+    content += struct.pack("<H", len(palettes)) + b"".join(palettes)
+    content += bytes((len(backdrop_beats), *backdrop_beats, 0))  # no approach bounds
     magic, version, width, height = struct.unpack_from("<4sBHH", panorama)
     assert (magic, version, width, height) == (b"ORPN", 1, 200, 144)
     pixels = zlib.decompress(panorama[9:])
@@ -321,7 +329,7 @@ def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets,
                        timed_input=line in (storm_line, 0x0c09))
     # The scene includes the native room-to-cutscene prelude (11 updates) before cutscene 6 queues its cue.
     cue = b"ORPS" + bytes((12, 0x55))
-    store(assets, "seasons.orcp", b"ORCP\x06\x02" + zlib.compress(header + pixels + content + cue + audio + pack_audio_tracks([storm_audio, castle_audio]), 9))
+    store(assets, "seasons.orcp", b"ORCP\x09\x02" + zlib.compress(header + pixels + content + cue + audio + pack_audio_tracks([storm_audio, castle_audio]), 9))
 
 
 if __name__ == "__main__":

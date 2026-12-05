@@ -6,6 +6,7 @@ public sealed class StageActor
     public const ushort Player = ushort.MaxValue;
     public const ushort Follower = 0xfffd;
     public const int DefaultSize = 24;
+    public const byte UnknownOamOrder = byte.MaxValue;
     private readonly byte _loop;
     private readonly byte[] _timing;
     private readonly StageMovement[] _motion;
@@ -20,6 +21,7 @@ public sealed class StageActor
     public int Size { get; }
     public IReadOnlyList<byte[]> Frames { get; }
     internal bool HasMotion => _motion.Length != 0;
+    internal bool HasOamOrdering => _motion.Any(sample => sample.Order != UnknownOamOrder);
 
     internal static StageActor Read(BinaryReader data, byte version)
     {
@@ -52,9 +54,11 @@ public sealed class StageActor
             var dy = data.ReadInt16();
             var visible = data.ReadByte();
             var pose = data.ReadByte();
-            if (duration == 0 || visible > 1 || pose != byte.MaxValue && pose >= count)
+            var order = version >= 9 ? data.ReadByte() : UnknownOamOrder;
+            if (duration == 0 || visible > 1 || pose != byte.MaxValue && pose >= count ||
+                order >= 40 && order != UnknownOamOrder)
                 throw new InvalidDataException("Invalid staged motion segment.");
-            motion[i] = new(duration, position, dx, dy, visible != 0, pose);
+            motion[i] = new(duration, position, dx, dy, visible != 0, pose, order);
         }
         return new(anchor, x, y, size, loop, timing, frames, motion);
     }
@@ -68,11 +72,11 @@ public sealed class StageActor
         foreach (var motion in _motion.AsSpan()[..^1])
         {
             if (age < motion.Duration)
-                return new(this, motion.Pose == byte.MaxValue ? frame : motion.Pose, motion.At(age), motion.Visible);
+                return new(this, motion.Pose == byte.MaxValue ? frame : motion.Pose, motion.At(age), motion.Visible, motion.Order);
             age -= motion.Duration;
         }
         var last = _motion[^1];
-        return new(this, last.Pose == byte.MaxValue ? frame : last.Pose, last.At(Math.Min(age, last.Duration - 1)), last.Visible);
+        return new(this, last.Pose == byte.MaxValue ? frame : last.Pose, last.At(Math.Min(age, last.Duration - 1)), last.Visible, last.Order);
     }
 
     private int PoseAt(int age)
@@ -87,11 +91,16 @@ public sealed class StageActor
         return i;
     }
 
-    private readonly record struct StageMovement(ushort Duration, WalkingPosition Position, short Dx, short Dy, bool Visible, byte Pose)
+    private readonly record struct StageMovement(ushort Duration, WalkingPosition Position, short Dx, short Dy, bool Visible, byte Pose, byte Order)
     {
         internal WalkingPosition At(int age) => new(unchecked((ushort)(Position.X + age * Dx)),
             unchecked((ushort)(Position.Y + age * Dy)));
     }
 }
 
-public readonly record struct RoomActorPose(StageActor Actor, int Index, WalkingPosition Position, bool Visible);
+public readonly record struct RoomActorPose(StageActor Actor, int Index, WalkingPosition Position, bool Visible, byte OamOrder = StageActor.UnknownOamOrder)
+{
+    /// <summary>CGB uses lower OAM indices in front. Scene rendering submits these actors last.</summary>
+    public static IEnumerable<RoomActorPose> BackToFront(IEnumerable<RoomActorPose> actors)
+        => actors.OrderByDescending(pose => pose.OamOrder);
+}

@@ -2,6 +2,7 @@
 import struct
 
 KEEP_ANIMATION = 0xff
+UNKNOWN_OAM_ORDER = 0xff
 
 
 def signed_step(a, b):
@@ -9,19 +10,20 @@ def signed_step(a, b):
 
 
 def pack_motion(samples):
-    """Compress (x8.8, y8.8, visible, pose) updates into constant-velocity runs."""
+    """Compress native position, pose, and OAM order into constant-velocity runs."""
+    samples = [(*sample, UNKNOWN_OAM_ORDER) if len(sample) == 4 else sample for sample in samples]
     runs = []
     at = 0
     while at < len(samples):
-        x, y, visible, pose = samples[at]
+        x, y, visible, pose, order = samples[at]
         end, dx, dy = at + 1, 0, 0
-        if end < len(samples) and samples[end][2:] == (visible, pose):
+        if end < len(samples) and samples[end][2:] == (visible, pose, order):
             dx = signed_step(x, samples[end][0])
             dy = signed_step(y, samples[end][1])
             while end < len(samples) and end - at < 0xffff and samples[end] == (
-                    (x + (end - at) * dx) & 0xffff, (y + (end - at) * dy) & 0xffff, visible, pose):
+                    (x + (end - at) * dx) & 0xffff, (y + (end - at) * dy) & 0xffff, visible, pose, order):
                 end += 1
-        runs.append(struct.pack("<HHHhhBB", end - at, x, y, dx, dy, visible, pose))
+        runs.append(struct.pack("<HHHhhBBB", end - at, x, y, dx, dy, visible, pose, order))
         at = end
     return struct.pack("<H", len(runs)) + b"".join(runs)
 
@@ -59,6 +61,11 @@ def sprite_pixels(sections, sprites, actor_x, actor_y, size):
     return bytes(rgba)
 
 
+def oam_order(oam, sprites):
+    """Lower hardware OBJ indices win overlap in CGB mode."""
+    return min((oam.index(sprite) for sprite in sprites), default=UNKNOWN_OAM_ORDER)
+
+
 def move_clip(clip, samples=(), size=24):
     """Add geometry and an optional independent motion track to an authored clip."""
     return clip[:6] + bytes((size,)) + clip[6:] + pack_motion(samples)
@@ -91,7 +98,7 @@ class StageCast:
         for role, (_, _, _, size, bound) in enumerate(self.specs):
             slot = slots.get(role)
             x, y = self.previous[role]
-            visible, pose = False, KEEP_ANIMATION
+            visible, pose, order = False, KEEP_ANIMATION, UNKNOWN_OAM_ORDER
             if slot is not None:
                 x, y, visible = frame_at(ram, slot)
                 self.previous[role] = (x, y)
@@ -106,7 +113,8 @@ class StageCast:
                     if pixels not in self.images[role]:
                         self.images[role].append(pixels)
                     pose = self.images[role].index(pixels)
-            self.paths[role].append((x, y, visible, pose))
+                    order = oam_order(oam, sprites)
+            self.paths[role].append((x, y, visible, pose, order))
 
     def make_beat(self):
         actors = []

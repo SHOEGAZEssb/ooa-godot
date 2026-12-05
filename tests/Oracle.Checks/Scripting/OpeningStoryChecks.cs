@@ -15,12 +15,46 @@ internal static class OpeningStoryChecks
         VerifyMeadowSprites();
         VerifyFloatingImages();
         VerifyDialoguePlacement();
+        VerifyStagedActorOrder();
         VerifyPerformanceDialogueInput();
         VerifyLightning();
 
         VerifyPanoramaAudio();
         VerifyLaterStageClips(Game.Ages, 0x1d, [0x67, 0x6a, 0x75, 0x8d, 0xab, 0xb8]);
         VerifyLaterStageClips(Game.Seasons, 0x1c, [0x70, 0xd2]);
+
+        void VerifyStagedActorOrder()
+        {
+            using var agesSource = Open("ages.orcp");
+            using var seasonsSource = Open("seasons.orcp");
+            var agesStage = RoomPresentation.Read(agesSource, Game.Ages);
+            var seasonsStage = RoomPresentation.Read(seasonsSource, Game.Seasons);
+            if (agesStage.Actors.Any(actor => actor.HasOamOrdering))
+            {
+                var crossing = agesStage.Beats.SelectMany(beat => Enumerable.Range(0, beat.Duration).Select(age => beat.Actors
+                        .Select(actor => actor.At(age)).Where(pose => pose.Visible &&
+                            (pose.Position.X >> 8, pose.Position.Y >> 8) == (54, 102) &&
+                            pose.Actor.Anchor is StageActor.Follower or 0xfffc).ToArray()))
+                    .First(actors => actors.Length == 2);
+                var sorted = RoomActorPose.BackToFront(crossing).ToArray();
+                Check(sorted[0].Actor.Anchor == 0xfffc && sorted[1].Actor.Anchor == StageActor.Follower &&
+                      sorted[1].OamOrder < sorted[0].OamOrder && sorted[0].OamOrder < 40,
+                    "Impa covers Veran at the native possession overlap, despite sharing a Y coordinate");
+            }
+            if (seasonsStage.Actors.Any(actor => actor.HasOamOrdering))
+            {
+                var collapse = seasonsStage.Beats.Single(beat => beat.Duration == 1114);
+                var rocks = RoomActorPose.BackToFront(collapse.Actors.Where(actor => actor.Anchor is 0xff12 or 0xff14)
+                    .Select(actor => actor.At(158))).ToArray();
+                Check(rocks.Length == 2 && rocks.All(pose => pose.Visible) &&
+                      rocks.Select(pose => (pose.Actor.Anchor, pose.Position.X >> 8,
+                          pose.Position.Y >> 8, pose.OamOrder)).SequenceEqual(new[]
+                      {
+                          ((ushort)0xff14, 91, 127, (byte)8),
+                          ((ushort)0xff12, 66, 122, (byte)5),
+                      }), "Seasons collapse draws the lower OAM index in front, not the lower Y");
+            }
+        }
 
         void VerifyPerformanceDialogueInput()
         {

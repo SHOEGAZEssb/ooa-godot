@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import hashlib
 import struct
 
-from capture_scene_motion import KEEP_ANIMATION, frame_at, move_clip, sprite_pixels, timed_clip
+from capture_scene_motion import KEEP_ANIMATION, UNKNOWN_OAM_ORDER, frame_at, move_clip, oam_order, sprite_pixels, timed_clip
 from trace_camp_conversations import at_gate
 from capture_stage_audio import StageAudioTrace
 
@@ -47,10 +47,10 @@ def record_frame(native, ram):
     for _, kind, start_x, start_y, size in CAST:
         slot = 0x1000 if kind is None else slots.get(kind)
         if slot is None:
-            actors.append((start_x << 8, start_y << 8, None))
+            actors.append((start_x << 8, start_y << 8, None, UNKNOWN_OAM_ORDER))
             continue
         x, y, visible = frame_at(ram, slot)
-        pixels = None
+        pixels, order = None, UNKNOWN_OAM_ORDER
         if visible:
             px, py = x >> 8, y >> 8
             base = ram[slot + 0x1d] & 0xfe
@@ -62,7 +62,8 @@ def record_frame(native, ram):
                 image = sprite_pixels(parts, sprites, px, py, size)
                 if any(image[3::4]):
                     pixels = image
-        actors.append((x, y, pixels))
+                    order = oam_order(oam, sprites)
+        actors.append((x, y, pixels, order))
     return actors, parts["bgp"]
 
 
@@ -71,13 +72,13 @@ def pack_beat(rows, line=0, launch=False):
     for role, (anchor, _, x, y, size) in enumerate(CAST):
         unique, path = [], []
         for actors, _ in rows:
-            px, py, picture = actors[role]
+            px, py, picture, order = actors[role]
             pose = KEEP_ANIMATION
             if picture is not None:
                 if picture not in unique:
                     unique.append(picture)
                 pose = unique.index(picture)
-            path.append((px, py, picture is not None, pose))
+            path.append((px, py, picture is not None, pose, order))
         # A transparent binding also suppresses the old stationary sprite
         # while an actor has left the room or is deliberately hidden.
         clip = timed_clip(anchor, x, y, unique or [bytes(size * size * 4)])
