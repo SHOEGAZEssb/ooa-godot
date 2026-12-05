@@ -17,6 +17,11 @@ def capture(native, rom, assets):
         return native.rom[base + first:base + last]
 
     trigger = original(8, 0x5fac, 0x5fc8)
+    bank, address = native.labels["impaPreventLinkFromLeavingStoneScreen"]
+    leave = original(bank, address, address + 0x24)
+    assert leave.hex() == "210bd07e0676b83807fa81c4e680200d2e0d7e0696b8d8fa81c4e610c870010a01c37218"
+    south, east = leave[5], leave[20]
+    leave_text = int.from_bytes(leave[31:33], "little")
     room_source = original(0x12, 0x5bc8, 0x5bd2)
     init = original(8, 0x6427, 0x6448)
     press = original(8, 0x6481, 0x64c7)
@@ -96,11 +101,12 @@ def capture(native, rom, assets):
     slot, = (p for p in range(0xd240, 0xdf41, 0x100) if memory[1, p] and memory[1, p + 1] == 0x34)
     assert (memory[1, slot + 0x0d], memory[1, slot + 0x0b]) == (x, y)
     art = isolated_actor_sprite(native, slot, x, y)
-    data = bytes((0, room, trigger[24], trigger[18])) + body + bytes((left, right)) + displacement_audio + bytes((len(commands),)) + b"".join(commands)
+    data = bytes((0, room, trigger[24], trigger[18])) + body + bytes((left, right)) + displacement_audio + struct.pack("<BBH", east, south, leave_text) + bytes((len(commands),)) + b"".join(commands)
     data += bytes((len(motions),)) + b"".join(struct.pack("<BBBh", *motion) for motion in motions)
-    store(assets, "ages.orpo", b"ORPO\x03\x01" + data + art)
+    store(assets, "ages.orpo", b"ORPO\x04\x01" + data + art)
     for index, text in enumerate(lines):
         store_dialogue("ages", rom, assets, f"ages-text-{text:04x}", text, 79 if index < 2 else 72)
+    store_dialogue("ages", rom, assets, f"ages-text-{leave_text:04x}", leave_text, south, follows_player=True, timed_input=True)
 
 
 if __name__ == "__main__":

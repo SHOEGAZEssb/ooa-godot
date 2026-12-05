@@ -502,7 +502,7 @@ public partial class LayoutView : Node2D
                         if (pushEpisodeBytes is not null)
                         {
                             var episode = RoomPushEpisode.Read(pushEpisodeBytes, _game);
-                            var lines = episode.Program.TextIds.Distinct().ToDictionary(line => line,
+                            var lines = episode.TextIds.Distinct().ToDictionary(line => line,
                                 line => dialogue.Read(line) ?? throw new InvalidDataException("A story push episode is missing dialogue."));
                             play.EnablePushEpisode(episode, lines);
                         }

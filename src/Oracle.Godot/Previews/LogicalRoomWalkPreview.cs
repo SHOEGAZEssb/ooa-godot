@@ -1264,7 +1264,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             var texture = TextboxTexture(text, index);
             // The original chooses the opposite portion of the screen
             // from Link, then aligns the textbox to the background grid.
-            if (text == _walk.NpcText)
+            if (text == _walk.NpcText || (text == _walk.PushSceneText && text.FollowsPlayer))
             {
                 var (left, top) = text.WorldPosition(_walk.Position, _camera);
                 DrawClipped(texture, new Vector2(left, top));

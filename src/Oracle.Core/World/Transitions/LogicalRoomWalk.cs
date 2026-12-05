@@ -1282,7 +1282,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var separated = Submerged ? move.Position : _npcVisit.Separate(TreasureSource?.Separate(move.Position) ?? move.Position);
         (Position, AdjacentWalls) = (TickPushBody(separated, buttons, items), move.Walls);
         TickKeyDoors(before, PoseAngle);
-        if (EncounterTransitionsLocked || TryStartTileWarp())
+        if (TryWarnAtPushExit(buttons) || EncounterTransitionsLocked || TryStartTileWarp())
             return;
         if (move.Request is not { } direction || TryStartEdgeDeparture(direction))
             return;

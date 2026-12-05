@@ -8,6 +8,7 @@ public sealed partial class LogicalRoomWalk
     private IReadOnlyDictionary<ushort, NativeTextbox>? _pushLines;
     private bool _pushControlLock;
     private bool _pushEpisodeFinished;
+    private bool _pushExitWarning;
     private int _pushMotion = -1;
     private int _pushMotionAge;
     private ScriptedHop? _pushHop;
@@ -16,11 +17,11 @@ public sealed partial class LogicalRoomWalk
 
     public ScriptedPushBody? ScenePushBody => _pushBody;
     public NativeTextbox? PushSceneText { get; private set; }
-    public ushort? PushSceneTextId => _pushScript?.Text;
+    public ushort? PushSceneTextId => _pushExitWarning ? _pushEpisode?.ExitGuard?.Text : _pushScript?.Text;
 
     public void EnablePushEpisode(RoomPushEpisode episode, IReadOnlyDictionary<ushort, NativeTextbox> lines)
     {
-        if (episode.Program.TextIds.Any(line => !lines.ContainsKey(line)))
+        if (episode.TextIds.Any(line => !lines.ContainsKey(line)))
             throw new InvalidDataException("A push encounter is missing dialogue.");
         (_pushEpisode, _pushLines) = (episode, lines);
     }
@@ -34,6 +35,7 @@ public sealed partial class LogicalRoomWalk
                 _pushBody = null;
                 _pushScript = null;
                 _pushEpisodeFinished = false;
+                _pushExitWarning = false;
                 PushSceneText = null;
             }
             return false;
@@ -82,7 +84,10 @@ public sealed partial class LogicalRoomWalk
             if (!dialogue.IsOpen)
             {
                 PushSceneText = null;
-                _pushScript.CloseText();
+                if (_pushExitWarning)
+                    _pushExitWarning = false;
+                else
+                    _pushScript.CloseText();
             }
             ControlsLocked = true;
             PoseAngle = 0xff;
@@ -202,6 +207,22 @@ public sealed partial class LogicalRoomWalk
             default:
                 throw new InvalidDataException("Unknown push scene motion.");
         }
+    }
+
+    private bool TryWarnAtPushExit(DPad buttons)
+    {
+        if (_pushScript is null || _pushEpisodeFinished || _pushControlLock ||
+            _pushBody?.Phase != PushBodyPhase.Still || _pushEpisode?.ExitGuard is not { } guard ||
+            guard.Constrain(Position, buttons) is not { } constrained)
+            return false;
+
+        Position = constrained;
+        PoseAngle = 0xff;
+        ControlsLocked = true;
+        _pushExitWarning = true;
+        PushSceneText = _pushLines![guard.Text];
+        PushSceneText.Open();
+        return true;
     }
 
     private WalkingPosition TickPushBody(WalkingPosition candidate, DPad buttons, ItemButtons items)

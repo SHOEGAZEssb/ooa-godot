@@ -3,9 +3,11 @@ namespace Oracle.Core;
 /// <summary>A scripted actor and pushable prop, with source-derived commands and motion operands.</summary>
 public sealed record RoomPushEpisode(LayoutAddress Room, SceneBounds Approach, PushBodyRecipe Body, byte LeftFlag,
     byte RightFlag, SceneProgram Program, IReadOnlyList<PushSceneMotion> Motions, byte[] Sprite,
-    byte SlideSound = 0, byte SettleControl = 0, byte SettleSound = 0)
+    byte SlideSound = 0, byte SettleControl = 0, byte SettleSound = 0, PushExitGuard? ExitGuard = null)
 {
     public const int SpriteSize = 24;
+
+    public IEnumerable<ushort> TextIds => ExitGuard is { } guard ? Program.TextIds.Append(guard.Text) : Program.TextIds;
 
     public static RoomPushEpisode Read(Stream source, Game game)
     {
@@ -13,7 +15,7 @@ public sealed record RoomPushEpisode(LayoutAddress Room, SceneBounds Approach, P
         if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORPO"u8))
             throw new InvalidDataException("Invalid room push episode.");
         var version = reader.ReadByte();
-        if (version is not (2 or 3) || reader.ReadByte() != (byte)game)
+        if (version is not (2 or 3 or 4) || reader.ReadByte() != (byte)game)
             throw new InvalidDataException("Invalid room push episode.");
         var room = new LayoutAddress(reader.ReadByte(), reader.ReadByte());
         var bounds = new SceneBounds(0, 0, reader.ReadByte(), reader.ReadByte());
@@ -28,7 +30,7 @@ public sealed record RoomPushEpisode(LayoutAddress Room, SceneBounds Approach, P
             body.Directions is not (DPad.Left | DPad.Right) || left == 0 || right == 0 || (left & right) != 0)
             throw new InvalidDataException("Invalid push actor geometry or timing.");
         byte slideSound = 0, settleControl = 0, settleSound = 0;
-        if (version == 3)
+        if (version >= 3)
         {
             slideSound = reader.ReadByte();
             settleControl = reader.ReadByte();
@@ -36,6 +38,13 @@ public sealed record RoomPushEpisode(LayoutAddress Room, SceneBounds Approach, P
             if (slideSound is < NativeSoundClip.FirstEffect or >= 0xf0 || settleControl != RoomAudio.StopEffectsCommand ||
                 settleSound is < NativeSoundClip.FirstEffect or >= 0xf0)
                 throw new InvalidDataException("Invalid push actor sound commands.");
+        }
+        PushExitGuard? guard = null;
+        if (version == 4)
+        {
+            guard = new(reader.ReadByte(), reader.ReadByte(), reader.ReadUInt16());
+            if (guard.Value is { East: 0 or >= 160 } or { South: 0 or >= 128 } or { Text: 0 })
+                throw new InvalidDataException("Invalid push episode exit warning.");
         }
         var script = SceneProgram.Read(reader);
         var motions = new PushSceneMotion[reader.ReadByte()];
@@ -51,7 +60,20 @@ public sealed record RoomPushEpisode(LayoutAddress Room, SceneBounds Approach, P
         source.ReadExactly(pixels);
         if (source.ReadByte() != -1)
             throw new InvalidDataException("Unexpected push episode payload.");
-        return new(room, bounds, body, left, right, script, motions, pixels, slideSound, settleControl, settleSound);
+        return new(room, bounds, body, left, right, script, motions, pixels, slideSound, settleControl, settleSound, guard);
+    }
+}
+
+/// <summary>Original exit limits while a scripted actor waits for a push.</summary>
+public readonly record struct PushExitGuard(byte East, byte South, ushort Text)
+{
+    internal WalkingPosition? Constrain(WalkingPosition position, DPad buttons)
+    {
+        if ((buttons & DPad.Down) != 0 && (position.Y >> 8) >= South)
+            return position with { Y = (ushort)((South << 8) | (position.Y & 0xff)) };
+        if ((buttons & DPad.Right) != 0 && (position.X >> 8) >= East)
+            return position with { X = (ushort)((East << 8) | (position.X & 0xff)) };
+        return null;
     }
 }
 

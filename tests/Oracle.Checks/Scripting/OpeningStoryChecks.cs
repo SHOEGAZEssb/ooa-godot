@@ -453,7 +453,7 @@ internal static class OpeningStoryChecks
                 "Ages native north crossing reseeds the same follower behind the entry edge");
             using var episodeBytes = Open("ages.orpo");
             var episode = RoomPushEpisode.Read(episodeBytes, Game.Ages);
-            walk.EnablePushEpisode(episode, episode.Program.TextIds.Distinct().ToDictionary(id => id,
+            walk.EnablePushEpisode(episode, episode.TextIds.Distinct().ToDictionary(id => id,
                 id => NativeTextbox.Read(Open($"ages-text-{id:x4}.ordg"), (byte)id)));
 
             void Reach(DPad direction, Func<bool> reached, string path)
@@ -480,6 +480,28 @@ internal static class OpeningStoryChecks
             Check(sceneLines.SequenceEqual(new ushort[] { 0x0104, 0x0105, 0x0106, 0x0107, 0x0108 }) &&
                   !walk.ControlsLocked && walk.Position == new WalkingPosition(0x3800, 0x4800),
                 $"the native dialogue sequence gates the usable stone: {string.Join(",", sceneLines)} {walk.Position}");
+            if (episode.ExitGuard is { } guard)
+            {
+                Check(guard == new PushExitGuard(150, 118, 0x010a), "Impa's original held-input boundaries");
+                foreach (var (outward, back, expected, updates) in new[]
+                         {
+                             (DPad.Down, DPad.Up, new WalkingPosition(0x3800, 0x7600), 46),
+                             (DPad.Right, DPad.Left, new WalkingPosition(0x9600, 0x4800), 94),
+                         })
+                {
+                    for (var tick = 1; tick <= updates; tick++)
+                    {
+                        walk.Tick(outward);
+                        Check((walk.PushSceneTextId == guard.Text) == (tick == updates), "original exit-warning timing");
+                    }
+                    Check(walk.Position == expected && walk.Room.Address == episode.Room && walk.ControlsLocked
+                        && walk.ScenePushBody?.Phase == PushBodyPhase.Still, "the native warning interrupts departure, not the active push");
+                    for (var tick = 0; tick < 1000 && walk.PushSceneText is not null; tick++)
+                        walk.Tick(DPad.None, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+                    Check(walk.PushSceneText is null && walk.PushSceneTextId is null, "the warning does not close the scene interpreter");
+                    Reach(back, () => walk.Position == new WalkingPosition(0x3800, 0x4800), "Link can return to the stone");
+                }
+            }
             Reach(DPad.Left, () => walk.Position.X >> 8 <= 40, "Ages approaches the left face");
             Reach(DPad.Up, () => walk.Position.Y >> 8 <= 39, "Ages lines up beside the stone");
             for (var step = 0; step < 20; step++)
