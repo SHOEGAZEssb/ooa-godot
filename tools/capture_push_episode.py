@@ -7,6 +7,8 @@ from capture_opening_story import store_dialogue, store
 from capture_room_load_patch import isolated_actor_sprite, overworld_load
 from native_lookup import NativeLookup, PINS
 
+YIELD = 11
+ANIMATE_ACTOR, HOP_HOLDING_POSE = 7, 8
 REQUIRE_SIGNAL, WAIT, TEXT, END, MOTION, EFFECT = 12, 2, 3, 4, 10, 15
 PLAY_SOUND, CONTROL_LOCK, FACE_PLAYER, PUSH_STARTED, PUSH_LEFT, BRANCH_SIGNAL = 2, 9, 14, 64, 128, 20
 
@@ -39,6 +41,9 @@ def capture(native, rom, assets):
     assert slide[10:13].hex() == "2e5036" and slide[13] == 0x0a and slide[14:17].hex() == "2e4636"
     assert press[-8:-5].hex() == "cc3e14" and press[11] == press[18] == 0xfe
     assert startled[22] == 0x36 and startled[33] == 1 and startled[98] == 0x20
+    # Standing states call animate-and-decrement; airborne states skip animation.
+    assert startled[93:97] == first[:4] == second[:4] == second[15:19] == bytes.fromhex("cdc85fc0")
+    assert second[33:37] == bytes.fromhex("cdcc23c0")
     assert first[6] == 1 and second[6] == second[42] == 1
     assert first[19:22] == b"\x2e\x50\x36" and approach[9:16] == bytes.fromhex("3e02e08b013838")
     assert player[13] == 0x48 and player[29] == 0x38
@@ -59,9 +64,9 @@ def capture(native, rom, assets):
              0x0106, 0x0107, 0x0108, 0x0109)
     # Records bind generic room motions to the original script's waits/locations.
     motions = (
-        (0, 0, startled[98], int.from_bytes(startled[34:36], "little", signed=True)),
+        (HOP_HOLDING_POSE, 0, startled[98], int.from_bytes(startled[34:36], "little", signed=True)),
         (6, approach[14], approach[15], first[22]),
-        (0, 0, second[20], int.from_bytes(second[7:9], "little", signed=True)),
+        (HOP_HOLDING_POSE, 0, second[20], int.from_bytes(second[7:9], "little", signed=True)),
         (2, player[29], player[13], 0x100),
         (3, 0x21, 0, -0x80),  # twice, at the exact source controls and speed
         (3, 0x21, 0, -0x80),
@@ -70,11 +75,16 @@ def capture(native, rom, assets):
         (3, 0x21, 0, 0x100),
         (5, 0x11, 0, -0x100),
         (5, 0x20, 0, -0x80),
+        (ANIMATE_ACTOR, startled[23], 0, 0),
+        (ANIMATE_ACTOR, startled[109], 0, 0),
+        (ANIMATE_ACTOR, second[5], 0, 0),
+        (ANIMATE_ACTOR, second[5], 0, 0),
     )
     # Both original hop states spend a setup update before their first vertical step.
     commands = [
-        struct.pack("<BBH", EFFECT, PLAY_SOUND, startled[29]), word(WAIT, startled[23] + 1), word(MOTION, 0), word(WAIT, startled[109]), word(TEXT, lines[0]),
-        word(WAIT, first[5]), word(MOTION, 1), word(WAIT, 2 * second[5] + 1), word(MOTION, 2),
+        struct.pack("<BBH", EFFECT, PLAY_SOUND, startled[29]), bytes((YIELD,)), word(MOTION, 11),
+        word(MOTION, 0), word(MOTION, 12), word(TEXT, lines[0]),
+        word(WAIT, first[5]), word(MOTION, 1), word(MOTION, 13), bytes((YIELD,)), word(MOTION, 14), word(MOTION, 2),
         word(WAIT, second[31]), word(TEXT, lines[1]), word(WAIT, second[38]), word(MOTION, 3),
         word(WAIT, 78), word(TEXT, lines[2]), word(WAIT, 30), word(MOTION, 4),
         word(WAIT, 30), word(TEXT, lines[3]), word(WAIT, 30), word(MOTION, 5),
@@ -106,7 +116,7 @@ def capture(native, rom, assets):
     art = isolated_actor_sprite(native, slot, x, y)
     data = bytes((0, room, trigger[24], trigger[18])) + body + bytes((left, right)) + displacement_audio + struct.pack("<BBH", east, south, leave_text) + bytes((len(commands),)) + b"".join(commands)
     data += bytes((len(motions),)) + b"".join(struct.pack("<BBBhB", *motion, approach[10] if motion[0] == 6 else 0) for motion in motions)
-    store(assets, "ages.orpo", b"ORPO\x05\x01" + data + art)
+    store(assets, "ages.orpo", b"ORPO\x06\x01" + data + art)
     for index, text in enumerate(lines):
         store_dialogue("ages", rom, assets, f"ages-text-{text:04x}", text, 79 if index < 2 else 72)
     store_dialogue("ages", rom, assets, f"ages-text-{leave_text:04x}", leave_text, south, follows_player=True, timed_input=True)

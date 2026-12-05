@@ -503,12 +503,23 @@ internal static class OpeningStoryChecks
             Reach(DPad.Left, () => walk.RoomFollower?.Following == false, "Ages original encounter bounds start the shared interpreter");
             Check(walk.Audio.Effects.SequenceEqual(new byte[] { 0x50 }), "Impa's original stone alert issues its clink on arrival");
             var sceneLines = new List<ushort>();
+            var checkReactionPoses = episode.Motions.Any(item => item.Kind == PushSceneMotionKind.HopHoldingPose);
             var (raised, landed, arrived, raisedAgain, landedAgain) = (-1, -1, -1, -1, -1);
             for (var tick = 0; tick < 2600; tick++)
             {
                 walk.Tick(DPad.None, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
                 if (walk.RoomFollower is { } reacting)
                 {
+                    if (checkReactionPoses)
+                    {
+                        var update = tick + 1;
+                        var sinceApproach = arrived < 0 ? -1 : update - arrived;
+                        // The original animation counter advances while grounded and holds while airborne.
+                        var age = update <= 30 ? update : update <= 59 ? 30 : update <= 70 ? Math.Min(update - 29, 40)
+                            : sinceApproach is >= 1 and <= 30 ? sinceApproach
+                            : sinceApproach is >= 31 and <= 97 ? Math.Min(sinceApproach - 1, 60) : -1;
+                        Check(age < 0 || reacting.AnimationAge == age, $"original actor animation age at {update}: {reacting.AnimationAge} != {age}");
+                    }
                     if (reacting.Elevation < 0 && raised == -1)
                         raised = tick + 1;
                     else if (reacting.Elevation == 0 && raised >= 0 && landed == -1)

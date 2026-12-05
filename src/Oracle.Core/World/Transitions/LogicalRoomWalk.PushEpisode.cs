@@ -136,10 +136,18 @@ public sealed partial class LogicalRoomWalk
         var actor = _followerFrame ?? throw new InvalidOperationException("The scripted actor has not arrived.");
         switch (motion.Kind)
         {
+            case PushSceneMotionKind.AnimateActor:
+                _followerFrame = actor with { AnimationAge = actor.AnimationAge + 1 };
+                return ++_pushMotionAge >= motion.X;
             case PushSceneMotionKind.Hop:
+            case PushSceneMotionKind.HopHoldingPose:
                 _pushHop ??= new(motion.Speed, motion.Y);
                 _pushHop.Tick();
-                _followerFrame = actor with { Elevation = _pushHop.Z, AnimationAge = actor.AnimationAge + 1 };
+                _followerFrame = actor with
+                {
+                    Elevation = _pushHop.Z,
+                    AnimationAge = actor.AnimationAge + (motion.Kind == PushSceneMotionKind.Hop ? 1 : 0),
+                };
                 return _pushHop.Landed;
             case PushSceneMotionKind.Approach:
                 var target = new WalkingPosition((ushort)(motion.X << 8), (ushort)(motion.Y << 8));
