@@ -3,13 +3,13 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private FrontendValidationRoot StartSeasonsAfterImpa(bool batched,Node? parent=null)
+    private FrontendValidationRoot StartSeasonsAfterImpa(bool batched,Node? parent=null,bool persistSaveData=false)
     {
         var root=new FrontendValidationRoot();(parent??this).AddChild(root);
         var save=OracleSaveData.CreateStandardGame(OracleGame.Seasons);
         save.SetLinkName("LINK");save.SetGlobalFlag(0x21);save.SetGlobalFlag(0x0a);
         save.SetRoomFlag(0,0xb6,0x50);save.SetDeathRespawnPoint(0,0xb6,3,2,0x48,0x78);
-        var selector=root.InitializeGameSelect();root.SeedFileSlot(0,save);
+        var selector=root.InitializeGameSelect(persistSaveData);root.SeedFileSlot(0,save);
         selector.RequestPointerSelection(OracleGame.Seasons,true);root.Step(1,batched);root.CompleteBootLoading();
         root.Step(1,batched);root.Step(1,batched,"inventory");root.Step(32,batched);
         root.Step(1,batched,"attack");root.Step(1,batched);root.Step(1,batched,"attack");root.Step(32,batched);

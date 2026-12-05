@@ -273,7 +273,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsOpeningSession session, Ro
                 owner, new(room.Group,room.Id,source.Address,DungeonObjectKind.Essence,source.Id,source.SubId,source.Y,source.X,DungeonObjectCondition.Always,source.Source),
                 Essences.Visual("essence"),Essences.Visual("pedestal"),Essences.Visual("glow"),Essences.Visual("energy-bead"),room,
                 session.Save.HasRoomFlag(room.Group,room.Id,OracleSaveData.RoomFlagItem),owner.AnimationTick,owner.OnDungeonEssenceTriggered,Essences.Essence),
-            {Id:0x6b,SubId:0x20}=>new SeasonsStaticTreasureRoomEntity(source,room,owner),
+            {Id:0x6b,SubId:0x1f or 0x20}=>new SeasonsStaticTreasureRoomEntity(source,room,owner),
             {Id:0x6b,SubId:0x26}=>new SeasonsTempleFallenTextRoomEntity(session,TalkNpcs,source,room),
             {Id:0xc6,SubId:0}=>new SeasonsHerosCaveSwordRoomEntity(session,HerosCave,
                 HerosCave.CreateSword(new(source.X,source.Y),session.Data.World.SpritePalettes)),

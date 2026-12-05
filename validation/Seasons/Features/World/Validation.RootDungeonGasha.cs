@@ -2,6 +2,71 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSeasonsHerosCaveGasha()
+    {
+        foreach (bool batched in new[] { false, true })
+        {
+            var root = StartSeasonsAfterImpa(batched, persistSaveData: true);
+            try
+            {
+                var session = root._seasonsOpening!;
+                var app = new ApplicationValidationFixture(root);
+                // Return visit after the enemies and pushblock have exposed the stairs in $4:07.
+                session.Save.SetRoomFlag(4, 7, 0x80);
+                session.DebugTravel(4, 7);
+                session.Link.WarpTo(new(136, 120));
+                root.SeedFileSlot(0, OracleSaveData.CreateStandardGame(OracleGame.Ages));
+                byte[] agesFile = root.FileSlotSnapshot(0, OracleGame.Ages);
+                int seeds = session.Inventory.GashaSeeds;
+                void Walk(Vector2 direction, Func<bool> arrived)
+                {
+                    for (int tick = 0; tick < 320 && !arrived(); tick++)
+                        app.Step(1, direction, batched: batched);
+                    FailIf(!arrived(), $"Hero's Cave Gasha route: room ${session.Rooms.ActiveGroup:x1}:${session.RoomId:x2}, Link {session.Link.Position}, input {direction}, stair ${session.Room.Layout[0x79]:x2}.");
+                }
+                void Arrive() => Walk(Vector2.Zero, () => !session.Transitions.IsTransitioning);
+                Walk(Vector2.Right, () => session.Rooms.ActiveGroup == 6);
+                Arrive();
+                FailIf(session.RoomId != 1 || !session.Link.World.SideScrolling ||
+                    session.Entities.Entities<GroundTreasurePickup>().Single().Position != new Vector2(136, 72),
+                    "The $4:07 stairs must reach the side-view $6:01 Gasha Seed at ($88,$48).");
+                Walk(Vector2.Down, () => session.Link.Position.Y >= 120);
+                Walk(Vector2.Right, () => session.Link.Position.X >= 104);
+                Walk(Vector2.Up, () => session.Link.Position.Y <= 74);
+                Walk(Vector2.Right, () => session.Inventory.GashaSeeds != seeds);
+                app.Step(3, Vector2.Zero, batched: batched);
+                FailIf(session.Inventory.GashaSeeds != seeds + 1 || !session.Save.HasRoomFlag(6, 1, 0x20) ||
+                    !session.Link.IsHoldingItemTwoHands || session.Dialogue.SourceTextId != 0x004b,
+                    "$6:01 GASHA_SEED_04 must grant one seed, present TX_004b and mark the canonical item flag.");
+                session.Dialogue.Close();
+                app.Step(80, Vector2.Zero, batched: batched);
+                Walk(Vector2.Left, () => session.Link.Position.X <= 104);
+                Walk(Vector2.Down, () => session.Link.Position.Y >= 120);
+                Walk(Vector2.Left, () => session.Link.Position.X <= 40);
+                Walk(Vector2.Up, () => session.Rooms.ActiveGroup == 4);
+                Arrive();
+                FailIf(session.RoomId != 7 || session.Link.CutsceneControlled, "The side-view ladder must return control in $4:07.");
+
+                app.Step(1, Vector2.Zero, ["inventory", "map"], ["inventory", "map"]);
+                Walk(Vector2.Zero, () => session.Menus!.Inventory.SaveMenuOpen);
+                void Press(string action) => app.Step(1, Vector2.Zero, [action], [action]);
+                Press("move_down"); Press("move_down"); Press("attack");
+                app.Step(31, Vector2.Zero, batched: batched);
+                FailIf(root._mainMenu is null, "Save and Quit must return to the title.");
+                root.Step(1, batched); root.Step(1, batched, "inventory"); root.Step(32, batched);
+                root.Step(1, batched, "attack"); root.Step(1, batched);
+                root.Step(1, batched, "attack"); root.Step(32, batched);
+                session = root._seasonsOpening!;
+                FailIf(session.Inventory.GashaSeeds != seeds + 1 || !session.Save.HasRoomFlag(6, 1, 0x20) ||
+                    !agesFile.SequenceEqual(root.FileSlotSnapshot(0, OracleGame.Ages)), "Reload must keep the Seasons reward in its own file slot.");
+                session.DebugTravel(6, 1);
+                app.Step(3, Vector2.Zero, batched: batched);
+                FailIf(session.Entities.Entities<GroundTreasurePickup>().Count != 0, "The collected $6:01 seed must stay absent on re-entry.");
+            }
+            finally { root.Free(); }
+        }
+    }
+
     private void ValidateSeasonsRootDungeonGasha()
     {
         foreach(bool batched in new[]{false,true})

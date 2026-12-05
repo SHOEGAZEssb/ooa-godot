@@ -44,7 +44,7 @@ Enemies, items and parts are dependencies rather than additional interaction IDs
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Interaction IDs `$00-$e7` | 35 | 58 | 132 | 7 | 232 |
-| Expanded placed interaction contexts | 221 | 13 | 801 | 0 | 1035 |
+| Expanded placed interaction contexts | 222 | 13 | 800 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -71,7 +71,7 @@ Shared Ages helpers and visual-only data do not close a Seasons item.
 | Scope | Status |
 | --- | --- |
 | Standard-opening character rows listed as **I** in the NPC ledger | Implemented within the stated standard-opening boundary |
-| Hero's Cave first sword | Runtime route through shared push blocks, floor buttons, key chest, door contacts, shutters and scripted sword return; optional side-view Gasha producer remains unbound |
+| Hero's Cave first sword | Runtime route through shared push blocks, floor buttons, key chest, door contacts, shutters and scripted sword return. The revealed stairs in `$4:07` lead to the optional Gasha Seed in `$6:01`, with ladder return and one-time collection across save/reload. |
 | Gnarled Root Dungeon 1 | Runtime route from `$4:1c` through the keys, map, compass, minecart/switch, torches, Bomb passage, traps, Brother Goriyas/portal, `$6:09` Seed Satchel, Floormasters, boss key, Aquamentus/heart container and `$4:13` Fertile Soil Essence, returning to `$0:96`'s first-Essence Maku message; optional Gasha/ring chests and the wise man's room are reachable |
 | First Maku Tree story and sword gate | Runtime route through gate `$22:$0a`, Maku `$87:$00` stage0, unlinked Impa/Zelda initialization, sleeping bubble, quest choice, Gnarled Key drop/pickup and repeated advice; later Maku stages remain unbound |
 | Talk-only characters, source story predicates and native child handoffs | Runtime route for 150 positioned rows; spring-boy Link launch and Mittens' trade-owner producer retain their external-system limitations |
@@ -220,7 +220,7 @@ dispatch ID is retained even when no literal placement or symbol site exists.
 | `$68` | [swordShieldMazeGrabbableIce](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeGrabbableIce.s) | `$00` | — | — | 0 | **M** — No Seasons production route. |
 | `$69` | [swordShieldMazeFreezingLavaEvent](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeFreezingLavaEvent.s) | `$00` | — | — | 4 | **M** — No Seasons production route. |
 | `$6a` | [danceHallMinigame](../../external/oracles-disasm/object_code/seasons/interactions/danceHallMinigame.s) | `$00` | `$01-$02` | `$03` | 1 | **R** — Dance hall spawner, leader, dancers, tutorial and prize scripts. |
-| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | **P** — Native `$20` side-view Seed Satchel producer and `$26` uninitialized script owner in `$1:05`; other subids and placements remain unbound. |
+| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | **P** — Native side-view Gasha Seed `$1f`, Seed Satchel `$20`, and `$26` uninitialized script owner in `$1:05`. Other subids and placements remain unbound. |
 | `$6c` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 1 | **R** — Standard overworld chase controller, spawned `$01`, first/repeat introduction, both patrol patterns, detection/escape and portal completion. |
 | `$6d` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 2 | **M** — No Seasons production route. |
 | `$6e` | [stealingFeather](../../external/oracles-disasm/object_code/seasons/interactions/stealingFeather.s) | `$01-$02` | — | — | 1 | **M** — No Seasons production route. |
@@ -608,7 +608,7 @@ An opening implementation of the same ID does not cover another room's placement
 | `1:b6` | [R] `$8b:$00/v$00` sunkenCityNpcs<br>[R] `$8b:$01/v$00` sunkenCityNpcs<br>[M] `$cd:$00/v$00` linkedMasterDiver |
 | `1:b9` | [M] `$ab:$01/v$00` moblinKeepScenes |
 | `1:ba` | [M] `$cb:$00/v$00` linkedGameGhini |
-| `4:01` | [M] `$6b:$1f/v$00` miscellaneous1 |
+| `4:01` | [R] `$6b:$1f/v$00` miscellaneous1 (side-view group `$6:01`) |
 | `4:03` | [R] `$20:$01/v$00` dungeonScript |
 | `4:04` | [R] `$12:$00/v$00` dungeonStuff |
 | `4:05` | [R] `$13:$01/v$00` pushblockTrigger<br>[R] `$1e:$08/v$00` doorController<br>[R] `$1e:$0a/v$00` doorController<br>[R] `$1e:$0b/v$00` doorController |

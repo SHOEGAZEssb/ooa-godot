@@ -18,12 +18,16 @@ foreach ($room in @((0x02..0x08) + (0x0a..0x1c))) {
     } elseif ($nodes[-1].Name -ne 'obj_End') { throw "${label}: missing Hero's Cave object-stream terminator." }
     $rows.Add("4`t$($room.ToString('x2'))`tobjects/seasons/mainData.s:$label")
 }
-$nodes=@(Read-AssemblyMacroInvocations $path 'group4Map09ObjectData')
-if($nodes.Count -ne 2 -or $nodes[0].Name -ne 'obj_Interaction' -or
-    ($nodes[0].Operands -join ',') -ne '$6b,$20,$58,$68' -or $nodes[1].Name -ne 'obj_End') {
-    throw 'group6Map09 aliases group4Map09: expected the original static Seed Satchel producer.'
+foreach ($placement in @(@('01','$6b,$1f,$48,$88'), @('09','$6b,$20,$58,$68'))) {
+    $room, $operands = $placement
+    $label = "group4Map${room}ObjectData"
+    $nodes = @(Read-AssemblyMacroInvocations $path $label)
+    if ($nodes.Count -ne 2 -or $nodes[0].Name -ne 'obj_Interaction' -or
+        ($nodes[0].Operands -join ',') -ne $operands -or $nodes[1].Name -ne 'obj_End') {
+        throw "${label}: expected the side-view static treasure placement $operands."
+    }
+    $rows.Add("6`t$room`tobjects/seasons/mainData.s:$label")
 }
-$rows.Add("6`t09`tobjects/seasons/mainData.s:group4Map09ObjectData")
 foreach ($placement in @(@(4, 0x26, 0x57), @(4, 0xb1, 0x57), @(5, 0x6f, 0x67))) {
     $group, $room, $position = $placement
     $label = 'group' + $group.ToString('x1') + 'Map' + $room.ToString('x2') + 'ObjectData'
@@ -41,16 +45,21 @@ $rows.Add("3`t95`tobjects/seasons/mainData.s:group1Map95ObjectData")
 $rows.Add("3`t91`tobjects/seasons/mainData.s:group1Map91ObjectData")
 Write-GeneratedTable((Join-Path $seasonDestination 'opening/supported_object_rooms.tsv'), $rows)
 
-$satchel=$seasonsSymbols['sidescrollingStaticSeedSatchel']
 $helper=$seasonsSymbols['misc1_spawnTreasureBCifRoomFlagBit5NotSet']
-if($null -eq $satchel -or $null -eq $helper -or
-    ($seasonsRomBytes[$satchel..($satchel+5)] -join ',') -ne
-        ('1,0,25,195,'+($helper -band 255)+','+(0x40 -bor (($helper -shr 8)-band 0x3f)))) {
-    throw 'miscellaneous1.s:sidescrollingStaticSeedSatchel must pass TREASURE_SEED_SATCHEL:$00 to the ROOMFLAG_ITEM-checked allocator.'
+$staticTreasures = [Collections.Generic.List[string]]::new()
+$staticTreasures.Add("# subid`ttreasure`ttreasure-subid`tsource")
+foreach ($producer in @(@('1f','sidescrollingStaticGashaSeed'), @('20','sidescrollingStaticSeedSatchel'))) {
+    $subId, $label = $producer
+    $address = $seasonsSymbols[$label]
+    if ($null -eq $address -or $null -eq $helper -or $seasonsRomBytes[$address] -ne 1 -or
+        ($seasonsRomBytes[($address+3)..($address+5)] -join ',') -ne
+            ('195,'+($helper -band 255)+','+(0x40 -bor (($helper -shr 8)-band 0x3f)))) {
+        throw "miscellaneous1.s:${label}: expected ld bc,treasure followed by the ROOMFLAG_ITEM-checked allocator."
+    }
+    $staticTreasures.Add(("{0}`t{1:x2}`t{2:x2}`tobject_code/seasons/interactions/miscellaneous1.s:{3}" -f
+        $subId, $seasonsRomBytes[$address+2], $seasonsRomBytes[$address+1], $label))
 }
-Write-GeneratedTable((Join-Path $seasonDestination 'objects/static_seed_satchel.tsv'),@(
-    "# subid`ttreasure`ttreasure-subid`tsource",
-    "20`t19`t00`tobject_code/seasons/interactions/miscellaneous1.s:sidescrollingStaticSeedSatchel"))
+Write-GeneratedTable((Join-Path $seasonDestination 'objects/static_treasures.tsv'), $staticTreasures)
 
 $refills = [Collections.Generic.List[string]]::new()
 $refills.Add("# index`tgroup`troom`tbit-index")

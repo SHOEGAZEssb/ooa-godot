@@ -430,6 +430,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsRootDungeonMiniboss);
         RunIsolatedValidation(ValidateSeasonsRootDungeonSatchel);
         RunIsolatedValidation(ValidateSeasonsSatchelProducerRom,requiresRom:true);
+        RunIsolatedValidation(ValidateSeasonsGashaProducerRom,requiresRom:true);
+        RunIsolatedValidation(ValidateSeasonsHerosCaveGasha);
         RunIsolatedValidation(ValidateSeasonsFloormasterRom,requiresRom:true);
         RunIsolatedValidation(ValidateSeasonsRootDungeonBossKey);
         RunIsolatedValidation(ValidateSeasonsRootDungeonHandGrab);
