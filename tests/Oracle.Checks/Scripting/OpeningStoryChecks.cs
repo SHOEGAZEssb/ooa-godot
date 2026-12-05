@@ -1270,6 +1270,13 @@ internal static class OpeningStoryChecks
                 walk.Tick(DPad.Right);
                 Check(walk.ControlsLocked && walk.Position == new WalkingPosition(0x5000, 0x3000), "the storm remains scripted");
                 var elapsed = walk.Frame - afterText;
+                if (presentation.Beats[3].Actors.Length != 2 && elapsed is 1 or 59 or 60 or 150 or 209 or 210)
+                {
+                    var poses = walk.PresentationActors.ToDictionary(actor => actor.Actor.Anchor);
+                    Check(presentation.Beats[3].Duration == 210 && poses.Count == 8 &&
+                          poses[0x5845].Visible == (elapsed < 210) && poses[StageActor.Player].Visible,
+                        $"the full native troupe continues after dialogue, then the juggler leaves at update 210: {elapsed}");
+                }
                 stormSounds.AddRange(walk.Audio.Effects.Select(command => (elapsed - 211, command)));
                 Check(walk.Audio.Music == (elapsed < 211 ? 0x08 : 0),
                     $"original Seasons score stops with the first lightning at update 211, got ${walk.Audio.Music:x2} at {elapsed}");
