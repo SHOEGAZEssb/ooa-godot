@@ -5,6 +5,7 @@ internal static class PrologueChecks
 {
     internal static void Verify(string directory)
     {
+        var gateFrames = new[] { 528, 481, 458, 435, 412 };
         foreach (var game in Enum.GetValues<Game>())
         {
             var name = game.ToString().ToLowerInvariant();
@@ -27,10 +28,20 @@ internal static class PrologueChecks
                     while (clip.Position < clip.Length)
                         clip.Advance();
                 }
+                var firstPress = new PrologueSequence(lengths);
+                var gateFrame = gateFrames[speed];
+                for (var i = 0; i < gateFrame - 1; i++)
+                    firstPress.Tick(FrontendInput.None);
+                Check(!firstPress.Waiting, "the native textbox does not accept a button one update early");
+                firstPress.Tick(FrontendInput.None);
+                Check(firstPress.Waiting && firstPress.Frame == gateFrame, "A/B enabled before the captured cursor tail");
+                firstPress.Tick(FrontendInput.A);
+                Check(firstPress.Segment == 1 && firstPress.Frame == 1, "A accepted on the first native input update");
+
                 var sequence = new PrologueSequence(lengths);
                 for (var i = 0; i < lengths[0] + 30; i++)
                     sequence.Tick(FrontendInput.A);
-                Check(sequence.Waiting && sequence.Segment == 0 && !sequence.Complete, "a held A does not skip the dialogue");
+                Check(sequence.Waiting && sequence.Segment == 0 && sequence.Frame == lengths[0] && !sequence.Complete, "a held A does not skip the dialogue");
                 sequence.Tick(FrontendInput.None);
                 sequence.Tick(FrontendInput.Start | FrontendInput.Right);
                 Check(sequence.Waiting, "non-dialogue controls do not dismiss the story");

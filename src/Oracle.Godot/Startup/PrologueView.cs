@@ -5,6 +5,7 @@ namespace Oracle.Desktop;
 
 internal sealed partial class PrologueView : Node2D
 {
+    private const int CursorCycleFrames = PrologueSequence.CapturedWaitFrames + 1;
     private readonly byte[] _rgb = new byte[StartupClip.Width * StartupClip.Height * 3];
     private readonly Queue<byte[]> _tail = new();
     private Func<byte, StartupClip> _open = null!;
@@ -49,7 +50,7 @@ internal sealed partial class PrologueView : Node2D
             // Continue playing the captured waiting tail, rather than restart the whole scene.
             sound.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
             sound.LoopEnd = sound.Data.Length / 4;
-            sound.LoopBegin = Math.Max(0, sound.LoopEnd - 32768 * 32 / 60);
+            sound.LoopBegin = Math.Max(0, sound.LoopEnd - (int)(NativeSoundClip.SampleRate * CursorCycleFrames / StartupAttract.UpdatesPerSecond));
         }
         _audio!.Stream = sound;
         _audio.Play();
@@ -84,7 +85,7 @@ internal sealed partial class PrologueView : Node2D
             else if (_flow.Frame != frame)
             {
                 AdvanceFrame();
-                if (_flow.Waiting)
+                if (!waiting && _flow.Waiting)
                     GD.Print($"ORACLE_PROLOGUE_WAIT {_flow.Segment + 1}");
             }
             else if (waiting && _tail.Count != 0)
@@ -101,7 +102,7 @@ internal sealed partial class PrologueView : Node2D
     {
         var clip = _active!;
         var changed = clip.Advance();
-        if (clip.Length - clip.Position < 32 && _flow.Segment + 1 < _presentation.SegmentCount)
+        if (clip.Length - clip.Position < CursorCycleFrames && _flow.Segment + 1 < _presentation.SegmentCount)
             _tail.Enqueue(clip.Pixels.ToArray());
         if (changed)
         {

@@ -39,13 +39,26 @@ public sealed record ProloguePresentation(byte SegmentCount, PrologueLanding Lan
 }
 
 /// <summary>Clips may wait for a fresh A/B press between native dialogue pages.</summary>
-public sealed class PrologueSequence(IReadOnlyList<int> lengths)
+public sealed class PrologueSequence
 {
+    // Prologue captures retain one full cursor cycle, but its first frame already accepts A/B.
+    public const int CapturedWaitFrames = 31;
     private const FrontendInput ConfirmButtons = FrontendInput.A | FrontendInput.B;
+    private readonly IReadOnlyList<int> _lengths;
     private FrontendInput _previous = ConfirmButtons;
+
+    public PrologueSequence(IReadOnlyList<int> lengths)
+    {
+        if (lengths.Count == 0 || lengths[^1] <= 0 ||
+            lengths.Take(lengths.Count - 1).Any(length => length <= CapturedWaitFrames))
+            throw new ArgumentException("Expected a complete prologue with captured wait frames.", nameof(lengths));
+        _lengths = lengths;
+    }
+
     public int Segment { get; private set; }
     public int Frame { get; private set; }
-    public bool Waiting => !Complete && Segment < lengths.Count - 1 && Frame == lengths[Segment];
+    public bool Waiting => !Complete && Segment < _lengths.Count - 1 &&
+        Frame >= _lengths[Segment] - CapturedWaitFrames;
     public bool Complete { get; private set; }
 
     public void Tick(FrontendInput buttons)
@@ -54,17 +67,14 @@ public sealed class PrologueSequence(IReadOnlyList<int> lengths)
         _previous = buttons;
         if (Complete)
             return;
-        if (Waiting)
+        if (Waiting && pressed != 0)
         {
-            if (pressed != 0)
-            {
-                Segment++;
-                Frame = 1;
-            }
+            Segment++;
+            Frame = 1;
         }
-        else if (Frame < lengths[Segment])
+        else if (Frame < _lengths[Segment])
             Frame++;
-        else
+        else if (!Waiting)
             Complete = true;
     }
 }

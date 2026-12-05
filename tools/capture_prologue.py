@@ -15,6 +15,8 @@ from native_startup import NativeStartup
 # First playable coordinates are assertions, not a way to jump ahead in the ROM.
 EXPECTED_START = {"ages": (0, 0x8a, 72, 56, 2), "seasons": (0, 0x97, 72, 72, 2)}
 GAME_ID = {"ages": 1, "seasons": 2}
+# ORPR v1 media keeps 31 additional wait updates for cursor playback.
+CAPTURED_WAIT_FRAMES = 31
 
 
 def write_atomic(path, data):
@@ -84,7 +86,7 @@ def record(game, core, rom, directory, speed):
             key = None
             if text_gate(before):
                 wait += 1
-                if wait == 32:
+                if wait == CAPTURED_WAIT_FRAMES + 1:
                     assert parts[-1].frames > 0
                     parts.append(ClipCapture())
                     key = "a"
