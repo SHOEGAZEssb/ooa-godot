@@ -10,18 +10,6 @@ public sealed partial class LogicalRoomWalk
     private int _approachTick;
 
     public RoomFollowerFrame? RoomFollower => _followerFrame;
-    /// <summary>The follower drifts by the same scroll displacement as Link before the trail is handed off.</summary>
-    public RoomFollowerFrame? VisibleRoomFollower
-    {
-        get
-        {
-            if (_followerFrame is not { } follower || _transition is not { } crossing)
-                return _followerFrame;
-            var x = unchecked((ushort)(follower.Position.X + Position.X - crossing.Start.X));
-            var y = unchecked((ushort)(follower.Position.Y + Position.Y - crossing.Start.Y));
-            return follower with { Position = new(x, y) };
-        }
-    }
 
     private bool ApproachFollower(RoomArrivalCue scene, RoomFollowerCue cue)
     {
@@ -41,7 +29,7 @@ public sealed partial class LogicalRoomWalk
     {
         var pose = FollowerPose.At(Position, Facing);
         _followerTrail = new(pose);
-        _followerFrame = new(artworkKey, new((ushort)(pose.X << 8), (ushort)(pose.Y << 8)), pose.Facing, 0, true);
+        _followerFrame = new(artworkKey, FromTrail(pose), pose.Facing, 0, true);
     }
 
     /// <summary>Starts an imported companion in an explicitly staged room preview.</summary>
@@ -49,9 +37,11 @@ public sealed partial class LogicalRoomWalk
 
     private void TickFollower()
     {
-        if (_followerTrail is not { } trail || _followerFrame is not { } old || Scrolling is not null)
+        if (_followerTrail is not { } trail || _followerFrame is not { } old)
             return;
         trail.Observe(FollowerPose.At(Position, Facing));
+        // The native queue consumes changed integer coordinates during the scroll,
+        // rather than adding Link's fixed-point displacement to the follower.
         PublishFollowerPose(old, trail.Pose);
     }
 
@@ -60,12 +50,16 @@ public sealed partial class LogicalRoomWalk
         if (_followerTrail is not { } trail || _followerFrame is not { } old)
             return;
         trail.CrossScreen(FollowerPose.At(Position, Facing), direction);
-        PublishFollowerPose(old, trail.Pose);
+        // Rebase the path at the new edge without counting the wrap as a step.
+        _followerFrame = old with { Position = FromTrail(trail.Pose) };
     }
+
+    private static WalkingPosition FromTrail(FollowerPose pose)
+        => new((ushort)(pose.X << 8), (ushort)(pose.Y << 8));
 
     private void PublishFollowerPose(RoomFollowerFrame previous, FollowerPose pose)
     {
-        var now = new WalkingPosition((ushort)(pose.X << 8), (ushort)(pose.Y << 8));
+        var now = FromTrail(pose);
         var age = previous.Facing == pose.Facing ? previous.AnimationAge : 0;
         if (previous.Position != now)
             age += 2;

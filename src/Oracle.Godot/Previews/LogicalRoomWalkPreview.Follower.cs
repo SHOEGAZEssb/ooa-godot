@@ -26,7 +26,7 @@ public partial class LogicalRoomWalkPreview
 
     private void DrawFollower(bool behindLink, Vector2 origin, Action<Texture2D, Vector2> draw)
     {
-        if (_walk.VisibleRoomFollower is not { } follower ||
+        if (_walk.RoomFollower is not { } follower ||
             !_followerArt.TryGetValue(follower.ArtworkKey, out var sprites))
             return;
 

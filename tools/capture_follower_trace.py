@@ -52,8 +52,29 @@ def capture(native):
         append(2 + direction, x, y, direction)
         for i in range(21):
             observe(x + dx * i, y + dy * i, direction)
+    # Feed the path consumer the original fixed-point scroll steps.  The shared
+    # ring emits an older integer coordinate, including direction changes, not
+    # the current leader displacement.  The handoff itself remains a reset.
+    bank, address = native.labels["transitionUpdateScrollAndLinkPosition@linkSpeeds"]
+    offset = address + (bank - 1) * 0x4000
+    speeds = list(struct.iter_unpack("<hh", native.rom[offset:offset+16]))
+    for direction, ((x, y), (dx, dy)) in enumerate(zip(
+            ((20, 6), (154, 72), (72, 122), (6, 88)), steps)):
+        step_y, step_x = speeds[direction]
+        updates = 40 if dx else 32
+        # Keep a whole queue of ordinary walking before entering the scroll.
+        place(x - 24 * dx, y - 24 * dy, direction)
+        memory[1, follower + 0x08] = direction
+        native.run("makeActiveObjectFollowLink")
+        append(6, x - 24 * dx, y - 24 * dy, direction)
+        for offset in range(23, -1, -1):
+            observe(x - offset * dx, y - offset * dy, direction)
+        for tick in range(1, updates + 1):
+            xx = (((x << 8) + tick * step_x) >> 8) & 255
+            yy = (((y << 8) + tick * step_y) >> 8) & 255
+            observe(xx, yy, direction)
     print(f"{native.name}: {len(rows) // 7} original shared follower updates.")
-    return b"ORFT\x01" + struct.pack("<BH", 1 if native.name == "ages" else 2, len(rows) // 7) + rows
+    return b"ORFT\x02" + struct.pack("<BH", 1 if native.name == "ages" else 2, len(rows) // 7) + rows
 
 
 def capture_rosa(native, assets):

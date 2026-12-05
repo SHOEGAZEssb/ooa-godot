@@ -91,29 +91,36 @@ internal static class OpeningStoryChecks
                 var placements = RoomNpcSpawnCatalog.Read(flags, game);
                 var walk = Build(game, path, new((ushort)(x << 8), (ushort)(y << 8)));
                 walk.EnableNpcs(room => placements.In(room.Address, 0).Select(npc => new NpcDialogue(npc, null)));
-                if (game == Game.Ages)
-                    walk.SeedFollowerFixture("test");
+                walk.SeedFollowerFixture("test");
+                FollowerPose ReadLeader() => FollowerPose.At(walk.Position, walk.Facing);
+                var verifiedQueue = new FollowerTrail(ReadLeader());
                 for (var tick = 0; tick < 120 && walk.Scrolling is null; tick++)
+                {
                     walk.Tick(direction);
-                Check(walk.Scrolling is not null, $"{game} actual edge from {path[0]:x2} to {path[1]:x2}");
+                    verifiedQueue.Observe(ReadLeader());
+                }
+                Check(walk.Scrolling is { }, $"{game} actual edge from {path[0]:x2} to {path[1]:x2}");
+                var edge = walk.Scrolling!.Value;
                 var source = walk.Npcs.ToArray();
                 var target = walk.IncomingNpcs.ToArray();
                 var sourceHasCast = path[0] is 0x39 or 0x98;
                 Check(source.Length == (sourceHasCast ? 7 : 0) && target.Length == (sourceHasCast ? 0 : 7),
                     $"{game} both NPC sets loaded before the camera moves");
                 var age = walk.NpcAge;
-                var initialPosition = walk.Position;
-                var follower = walk.RoomFollower;
-                for (var tick = 0; tick < 20; tick++)
-                    walk.Tick(direction);
-                Check(walk.NpcAge == age && walk.Npcs.SequenceEqual(source) && walk.IncomingNpcs.SequenceEqual(target) &&
-                      walk.NpcText is null && walk.ControlsLocked, $"{game} rendering never transfers dialogue control mid-scroll");
-                if (follower is { } original && walk.VisibleRoomFollower is { } visible)
-                    Check(unchecked((ushort)(visible.Position.Y - original.Position.Y)) ==
-                          unchecked((ushort)(walk.Position.Y - initialPosition.Y)),
-                        "Ages Impa follows the native transition drift");
                 for (var tick = 0; tick < 60 && walk.Scrolling is not null; tick++)
+                {
                     walk.Tick(direction);
+                    if (walk.Scrolling is not null)
+                        verifiedQueue.Observe(ReadLeader());
+                    else
+                        verifiedQueue.CrossScreen(ReadLeader(), edge);
+                    var current = walk.RoomFollower!.Value;
+                    Check(FollowerPose.At(current.Position, current.Facing) == verifiedQueue.Pose,
+                        $"{game} the game continues the verified native trail at scroll update {tick}");
+                    if (tick == 19)
+                        Check(walk.NpcAge == age && walk.Npcs.SequenceEqual(source) && walk.IncomingNpcs.SequenceEqual(target) &&
+                              walk.NpcText is null && walk.ControlsLocked, $"{game} rendering never transfers dialogue control mid-scroll");
+                }
                 Check(walk.Room.Address.Index == path[1] && walk.IncomingNpcs.Count == 0 &&
                       walk.Npcs.SequenceEqual(target), $"{game} promotes the same cast at handoff");
             }
@@ -235,17 +242,17 @@ internal static class OpeningStoryChecks
             {
                 using var file = Open($"{game.ToString().ToLowerInvariant()}.orft");
                 using var records = new BinaryReader(file);
-                Check(records.ReadBytes(5).AsSpan().SequenceEqual("ORFT\x01"u8) &&
+                Check(records.ReadBytes(5).AsSpan().SequenceEqual("ORFT\x02"u8) &&
                       records.ReadByte() == (byte)game, $"{game} native follower trace format");
                 var total = records.ReadUInt16();
-                Check(total == 151, $"{game} native follower trace count");
+                Check(total == 395, $"{game} native follower trace count");
                 FollowerTrail? trail = null;
                 for (var index = 0; index < total; index++)
                 {
                     var op = records.ReadByte();
                     var leader = new FollowerPose(records.ReadByte(), records.ReadByte(), records.ReadByte());
                     var expected = new FollowerPose(records.ReadByte(), records.ReadByte(), records.ReadByte());
-                    if (index == 0 && op == 0)
+                    if ((index == 0 && op == 0) || op == 6)
                         trail = new(leader);
                     else if (op == 1)
                         trail!.Observe(leader);
