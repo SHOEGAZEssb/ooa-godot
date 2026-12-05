@@ -68,6 +68,10 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     internal EnemyClearChestRoomEntity CreateEnemyClearChest(DungeonMechanicDatabaseRecord record)=>
         new(record,Puzzles,owner,rooms??throw new InvalidOperationException("INTERAC$12:$02 requires its active room session."));
 
+    internal PushBlockTriggerRoomEntity CreatePushBlockTrigger(DungeonMechanicDatabaseRecord record, OracleRoomData room) =>
+        new(record, room, Puzzles, () => owner.RoomEnemyCount, owner.AnimationTick,
+            owner.ClearRoomEnemyCount, owner.IsOutgoingEntity);
+
     internal DungeonTriggerChestScriptRoomEntity CreateTriggerChest(NativeObjectInstruction source,OracleRoomData room)=>
         new(new(source.X,source.Y),owner.RuntimeState,1,Puzzles.ChestPuffWait,()=>owner.ActiveTriggers,
             ()=>owner.SaveData?.HasRoomFlag(room.Group,room.Id,OracleSaveData.RoomFlagItem)==true,
@@ -107,9 +111,8 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             { Id:0x9f, SubId:0 } => CreateExclamation(new(new(source.X,source.Y),Duration:0,PlaySound:false),room),
             { Id:0x05, SubId:0 } => CreatePuff(new(new(source.X,source.Y),SoundId.SndPoof)),
             { Id:0x08, SubId:0 } => CreateKillPuff(new(new(source.X,source.Y))),
-            { Id:InteractionId.PushBlockTrigger, SubId:1 } => new PushBlockTriggerRoomEntity(
-                StreamMechanic(source,room,room.GetPackedPosition(new(source.X,source.Y))),room,Puzzles,
-                ()=>owner.RoomEnemyCount,owner.AnimationTick,owner.ClearRoomEnemyCount,owner.IsOutgoingEntity),
+            { Id:InteractionId.PushBlockTrigger, SubId:1 } => CreatePushBlockTrigger(
+                StreamMechanic(source,room,room.GetPackedPosition(new(source.X,source.Y))),room),
             {Id:InteractionId.CreateObjectAtEachTileIndex,SubId:8}=>new LightableTorchScannerRoomEntity(
                 StreamMechanic(source,room,source.Y),room,torches,LightableTorchDatabase.For(AssetRoot),owner.TryCreateLightableTorch),
             { Id:InteractionId.DoorController, SubId:>=4 and <=0x0b or >=0x14 and <=0x17 } => new DungeonDoorRoomEntity(

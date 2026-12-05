@@ -2077,9 +2077,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             return null;
         return record.Id switch
         {
-            InteractionId.PushBlockTrigger => new PushBlockTriggerRoomEntity(
-                record, room, Resources.DungeonMechanics,
-                () => owner.RoomEnemyCount, _animationTick, owner.ClearRoomEnemyCount, owner.IsOutgoingEntity),
+            InteractionId.PushBlockTrigger => _common.CreatePushBlockTrigger(record, room),
             InteractionId.DoorController => new DungeonDoorRoomEntity(
                 _runtimeState, record, room, Resources.DungeonMechanics, () => owner.RoomEnemyCount,
                 owner.TriggerIsActive, owner.ToScreen, _animationTick,

@@ -234,6 +234,58 @@ public sealed partial class ValidationRoot
         }
     }
 
+    private void ValidateSeasonsPushBlockShuttersRom()
+    {
+        foreach (bool batched in new[] { false, true })
+        {
+            var root = StartSeasonsAfterImpa(batched);
+            try
+            {
+                var session = root._seasonsOpening!;
+                var app = new ApplicationValidationFixture(root);
+                session.DebugTravel(4, 5);
+                session.Link.WarpTo(new(88, 88));
+                var room = session.Room;
+                var trigger = session.Entities.Entities<PushBlockTriggerRoomEntity>().Single();
+                var native = new BraceletRom(room, session.Link.Position, 0, session.Inventory.ActiveRing, game: OracleGame.Seasons);
+                native.LoadDungeon(0);
+                native.SetNativeByte(session.Memory.FieldAddress("wActiveGroup"), 4);
+                native.SetNativeByte(session.Memory.FieldAddress("wScrollMode"), 1);
+                native.ParseObjectAddress(NativeObjectStreamDatabase.For(SeasonsGameContent.AssetRoot).Root(4, 5));
+                int slot = 0xd040 + session.Entities.InteractionSlots.RequireIndex(trigger) * 256;
+                FailIf(native[slot + 1] != 0x13 || native[slot + 2] != 1 || native[slot + 11] != 0x48 || native[slot + 13] != 0x58,
+                    "Seasons $4:05 must allocate the $13:$01 trigger before its three shutters.");
+                byte[] doors = [0x07, 0xa7, 0x50];
+                int elapsed = 0, pushed = -1, released = -1;
+                void Step(int count, Vector2 direction) => app.Step(count, direction, batched: batched, afterUpdate: () =>
+                {
+                    elapsed++;
+                    // The native interaction pass receives the same block displacement as the port.
+                    // Link's push is driven by ordinary input, and is compared independently in the Ages motion fixture.
+                    if (native[slot + 4] == 2 && room.Layout[0x45] == 0xa0 && pushed < 0)
+                    {
+                        native[0xcf45] = 0xa0;
+                        pushed = elapsed;
+                    }
+                    native.AdvanceInteractions(session.FrameCounter);
+                    if (trigger.Finished && released < 0) released = elapsed;
+                    FailIf(trigger.Finished != (native[slot] == 0) || session.Entities.RoomEnemyCount != native[0xcdd1],
+                        $"Seasons $4:05 update {elapsed}: $13:$01 lifetime or wNumEnemies differs from ROM.");
+                    foreach (byte pos in doors)
+                        FailIf(room.Layout[pos] != native[0xcf00 + pos] || room.GetTerrainInfo(new((pos & 15) * 16 + 8, (pos >> 4) * 16 + 8)).Collision != native[0xce00 + pos],
+                            $"Seasons $4:05 update {elapsed}: shutter at ${pos:x2} differs from ROM.");
+                });
+                Step(4, Vector2.Zero);
+                FailIf(pushed >= 0 || session.Entities.RoomEnemyCount != 1, "The untouched $4:05 block must hold all three shutters.");
+                Step(80, Vector2.Up);
+                Step(20, Vector2.Zero);
+                FailIf(pushed < 0 || released != pushed + 30 || doors.Any(pos => room.Layout[pos] != 0xa0),
+                    $"Seasons $4:05: push update {pushed}, release {released}, expected a $1e-update delay and three open shutters.");
+            }
+            finally { root.Free(); }
+        }
+    }
+
     private void ValidateSeasonsFirstSwordApproach()
     {
         foreach(bool batched in new[]{false,true})
@@ -261,6 +313,14 @@ public sealed partial class ValidationRoot
                 FailIf(session.LastText!=0x0200 || session.Save.RespawnGroup!=4 || session.Save.RespawnRoom!=4,
                     "The source dungeon entrance must show TX_0200 and record its native checkpoint through actual Link collision.");
                 session.Dialogue.Close();app.Step(3,Vector2.Zero,batched:batched);
+                WalkSeasons(app,session,point => point.X == 234 && point.Y == 88);
+                app.Step(12,Vector2.Right,batched:batched);app.Step(80,Vector2.Zero,batched:batched);
+                FailIf(session.RoomId != 5, "Hero's Cave entrance must lead east into the native $4:05 pushblock room.");
+                WalkSeasons(app,session,point => point.X == 88 && point.Y == 88);
+                app.Step(80,Vector2.Up,batched:batched);app.Step(20,Vector2.Zero,batched:batched);
+                WalkSeasons(app,session,point => point.X == 120 && point.Y == 168);
+                app.Step(12,Vector2.Down,batched:batched);app.Step(80,Vector2.Zero,batched:batched);
+                FailIf(session.RoomId != 7, "The opened south shutter in $4:05 must admit Link into $4:07.");
             }
             finally {root.Free();}
         }

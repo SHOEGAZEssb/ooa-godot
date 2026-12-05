@@ -407,6 +407,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsFirstSwordBindings);
         RunIsolatedValidation(ValidateSeasonsFirstSwordApproach);
         RunIsolatedValidation(ValidateSeasonsFirstSwordPuzzles);
+        RunIsolatedValidation(ValidateSeasonsPushBlockShuttersRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeasonsFirstSwordSequence, requiresRom: true);
         RunIsolatedValidation(ValidateSeasonsFirstMakuTree);
         RunIsolatedValidation(ValidateSeasonsMakuBubbleRom, requiresRom: true);
