@@ -8,13 +8,18 @@ import zlib
 from capture_opening_story import store_dialogue, store
 from capture_opening_conclusion import INTRO_DONE, capture_ages_conclusion
 from capture_story_panorama import capture_nayru
-from capture_meadow_conflict import LINES, capture_conflict, separate_warp_audio
+from capture_meadow_conflict import CAST, LINES, capture_conflict, pack_beat, record_frame, separate_warp_audio
 from capture_meadow_cutaways import capture_cutaways
 from capture_stage_background import pack_backdrop
 from native_lookup import NativeLookup, PINS
-from capture_scene_motion import KEEP_ANIMATION, UNKNOWN_OAM_ORDER, frame_at, move_clip, oam_order, sprite_pixels, timed_clip
 from capture_selector_audio import NativeAudioCapture
 from capture_stage_audio import APPLY_ROOM, START_AUDIO_TRACK, StageAudioTrace, pack_audio_tracks, pack_stage_audio
+
+
+# Ralph's ponytail is a third OBJ at tile base + $1c; it can extend upward as he hops.
+# INTERAC_FLOATING_IMAGE supplies the real drifting note after the illustration.
+RETURN_CAST = tuple((anchor, kind, x, y, 64 if kind == 0x37 else size)
+                    for anchor, kind, x, y, size in CAST) + ((0xfffb, 0xa0, 108, 15, 24),)
 
 
 def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags, stage_audio):
@@ -84,7 +89,7 @@ def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags,
 
 
 def capture_approach(replay, *, include_audio=False):
-    poses, paths = [[], []], [[], []]
+    rows = []
     audio = None
 
     def observe(native, ram):
@@ -93,32 +98,10 @@ def capture_approach(replay, *, include_audio=False):
         if include_audio:
             if audio is None:
                 audio = StageAudioTrace(native, "ages")
-            audio.frame(ram, 0 if active else None, len(paths[0]))
-        if not active:
-            return
-        impa, = (i for i in range(0x1240, 0x1f41, 0x100) if ram[i] and ram[i + 1:i + 3] == b"\x31\x00")
-        parts = native.state_sections("hram", "vram", "objp")
-        if ram[0x4ab] == 7:
-            # The renderer applies the room's white fade to all layers together.
-            # Import the base OBJ palette, not the already brightened PPU output.
-            parts["objp"] = ram[0x2ec0:0x2f00]
-        oam = tuple(struct.iter_unpack("4B", parts["hram"][:160]))
-        for role, slot in enumerate((0x1000, impa)):
-            x, y, visible = frame_at(ram, slot)
-            pose, order = KEEP_ANIMATION, UNKNOWN_OAM_ORDER
-            if visible:
-                px, py = x >> 8, y >> 8
-                base = ram[slot + 0x1d] & 0xfe
-                near = [entry for entry in oam if 0 < entry[0] < 160 and base <= entry[2] < base + 16
-                        and abs(entry[1] - px - 8) <= 12 and abs(entry[0] - py - 24) <= 12]
-                pixels = sprite_pixels(parts, near, px, py, 24)
-                visible = any(pixels[3::4])
-                if visible:
-                    if pixels not in poses[role]:
-                        poses[role].append(pixels)
-                    pose = poses[role].index(pixels)
-                    order = oam_order(oam, near)
-            paths[role].append((x, y, visible, pose, order))
+            audio.frame(ram, 0 if active else None, len(rows))
+        if active:
+            rows.append(record_frame(native, ram, cast=RETURN_CAST, base_obj_palette=ram[0x4ab] == 7,
+                                     extra_tiles={0x37: (0x1c,)}))
 
     panorama = capture_nayru(replay, observe)
     for _ in range(110):
@@ -128,17 +111,17 @@ def capture_approach(replay, *, include_audio=False):
             break
         observe(replay, ram)
         replay.tick()
-    assert len(paths[0]) == len(paths[1]) == 101
-    motion = b"".join(struct.pack("<HHHH", *link[:2], *impa[:2]) for link, impa in zip(*paths))
-    print(f"Ages: 101 post-song actor updates, SHA-256={hashlib.sha256(motion).hexdigest()}.")
-    actors = [move_clip(timed_clip(anchor, x, y, poses[role]), paths[role])
-              for role, (anchor, x, y) in enumerate(((0xffff, 96, 56), (0xfffd, 80, 56)))]
+    beat = pack_beat(rows, cast=RETURN_CAST)
+    assert beat.duration == 101
+    motion = b"".join(struct.pack("<HHHH", *cast[0][:2], *cast[1][:2]) for cast, _ in rows)
+    print(f"Ages: {beat.duration} post-song updates for {len(beat.actors)} actors; "
+          f"Link/Impa SHA-256={hashlib.sha256(motion).hexdigest()}.")
     cues = audio.cues if audio else []
     if include_audio:
         if cues != [(0, 48, 0x53)]:
             raise ValueError("The original post-song jump cue changed.")
         print(f"Ages: original post-song sound cues {cues}.")
-    return panorama, actors, cues
+    return panorama, beat.actors, cues
 
 
 if __name__ == "__main__":

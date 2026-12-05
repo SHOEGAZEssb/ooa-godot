@@ -39,12 +39,15 @@ class Beat:
         return len(self.palettes)
 
 
-def record_frame(native, ram):
+def record_frame(native, ram, *, cast=CAST, base_obj_palette=False, extra_tiles=None):
     parts = native.state_sections("hram", "vram", "objp", "bgp")
+    if base_obj_palette:
+        # The room fade is applied separately by the shared renderer.
+        parts["objp"] = ram[0x2ec0:0x2f00]
     oam = tuple(struct.iter_unpack("4B", parts["hram"][:160]))
     slots = {ram[i + 1]: i for i in range(0x1240, 0x1f41, 0x100) if ram[i]}
     actors = []
-    for _, kind, start_x, start_y, size in CAST:
+    for _, kind, start_x, start_y, size in cast:
         slot = 0x1000 if kind is None else slots.get(kind)
         if slot is None:
             actors.append((start_x << 8, start_y << 8, None, UNKNOWN_OAM_ORDER))
@@ -56,8 +59,11 @@ def record_frame(native, ram):
             base = ram[slot + 0x1d] & 0xfe
             # Tile slots identify the actor even when another object passes
             # through the same screen coordinates.
-            sprites = [entry for entry in oam if 0 < entry[0] < 160 and base <= entry[2] < base + 16
-                       and abs(entry[1] - px - 8) <= size // 2 and abs(entry[0] - py - 24) <= size // 2]
+            extra = (extra_tiles or {}).get(kind, ())
+            width = 12 if extra else size // 2
+            sprites = [entry for entry in oam if 0 < entry[0] < 160 and
+                       (base <= entry[2] < base + 16 or entry[2] - base in extra)
+                       and abs(entry[1] - px - 8) <= width and abs(entry[0] - py - 24) <= size // 2]
             if sprites:
                 image = sprite_pixels(parts, sprites, px, py, size)
                 if any(image[3::4]):
@@ -67,9 +73,9 @@ def record_frame(native, ram):
     return actors, parts["bgp"]
 
 
-def pack_beat(rows, line=0, launch=False):
+def pack_beat(rows, line=0, launch=False, *, cast=CAST):
     packed = []
-    for role, (anchor, _, x, y, size) in enumerate(CAST):
+    for role, (anchor, _, x, y, size) in enumerate(cast):
         unique, path = [], []
         for actors, _ in rows:
             px, py, picture, order = actors[role]

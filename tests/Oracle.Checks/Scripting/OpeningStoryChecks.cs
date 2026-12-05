@@ -888,7 +888,7 @@ internal static class OpeningStoryChecks
             using var data = new BinaryWriter(track);
             for (var age = 0; age < beat.Duration; age++)
             {
-                foreach (var actor in beat.Actors)
+                foreach (var actor in beat.Actors.Where(actor => actor.Anchor is StageActor.Player or StageActor.Follower))
                 {
                     var point = actor.At(age).Position;
                     data.Write(point.X);
@@ -898,6 +898,17 @@ internal static class OpeningStoryChecks
             Check(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(track.ToArray())) ==
                   "201e152bac57c20ca74cf4cefee693b60e1fd093d3141e8547d0b23ed16bc562",
                 "every native Ages post-song Link and companion position matches");
+
+            if (beat.Actors.Length != 2)
+            {
+                var returnCast = beat.Actors.ToDictionary(actor => actor.Anchor);
+                ushort[] visible = [StageActor.Player, StageActor.Follower, 0x7818, 0x8830, 0x5838,
+                    0x7850, 0x8850, 0x6848, 0x482c, 0xfffb];
+                Check(returnCast.Count == 11 && visible.All(anchor => returnCast[anchor].At(27) is { Visible: true, OamOrder: < 40 }) &&
+                      !returnCast[0xfffc].At(27).Visible && !returnCast[0xfffb].At(beat.Duration - 1).Visible &&
+                      returnCast[0x8830].Frames.Count > 1 && returnCast[0x8830].Size == 64,
+                    "the native post-song meadow draws the whole visible cast, Ralph's jumping silhouette, and the fading note");
+            }
 
             using var palettes = new MemoryStream();
             foreach (var section in song.Beats.Skip(1))
