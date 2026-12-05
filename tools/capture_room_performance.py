@@ -248,7 +248,7 @@ def capture_scatter(replay, *, include_audio=False):
     return rows, frames, cues
 
 
-def capture(native, rom, assets, panorama, dance_cast, resumed_cast, storm_tiles, palettes, phase_offsets, held_actors, storm_audio, scatter, castle_audio, backdrop_casts, resumption):
+def capture(native, rom, assets, panorama, dance_cast, resumed_cast, storm_tiles, palettes, phase_offsets, held_actors, storm_audio, scatter, castle_audio, backdrop_casts, resumption, *, scene_only=False):
 
     lx, ly, dx, dy, first, second, still, text, wait, again = scene_source(native.rom)
     _, (prerequisites, completion, _) = camp_dialogue_sources(native.rom)
@@ -322,10 +322,19 @@ def capture(native, rom, assets, panorama, dance_cast, resumed_cast, storm_tiles
         commands += [short(WAIT, 10), short(TEXT, line)]
     commands.extend((stage(2), short(TEXT, 0x1e05), stage(3), stage(4), short(TEXT, 0x1e06),
                      stage(5), stage(6), short(TEXT, 0x1e04), stage(7)))
-    delay, (room_address, position, facing), conclusion, (camp_flags, room_flags, season) = resumption
+    delay, (room_address, position, facing), conclusion, (camp_flags, room_flags, season), conclusion_audio = resumption
+    audio_tracks = [storm_audio, castle_audio]
+
+    def start_audio(cues):
+        if cues:
+            commands.append(effect(START_AUDIO_TRACK, len(audio_tracks)))
+            audio_tracks.append(cues)
+
+    start_audio(conclusion_audio[0])
     commands += [short(WAIT, delay), effect(ROOM_FLAGS, camp_flags), effect(SEASON, season),
                  effect(PLACE, position), effect(FACE, facing), effect(ENTER, room_address)]
-    for index, (_, _, line, _) in enumerate(conclusion):
+    for index, ((_, _, line, _), cues) in enumerate(zip(conclusion, conclusion_audio[1:], strict=True)):
+        start_audio(cues)
         commands.append(stage(8 + index))
         if line is not None:
             commands.append(short(TEXT, line))
@@ -356,16 +365,17 @@ def capture(native, rom, assets, panorama, dance_cast, resumed_cast, storm_tiles
     room_fade = bytes((*range(0, 31, 3), 30, *([31] * (scene_start - 12))))
     # The Seasons camp reload has a shorter blank interval.
     room_reload = bytes((14,))
-    store_dialogue("seasons", rom, assets, f"seasons-text-{text:04x}", text, ly, timed_input=True)
-    texts = [(storm_line, ly), (0x0c09, 48), (0x0c14, 94), (0x1e00, 0),
-             (0x1e02, 0), (0x1e03, 0), (0x1e04, 0), (0x1e05, 0), (0x1e06, 0)]
-    texts.extend((line, y) for _, _, line, y in conclusion if line is not None)
-    for line, y in texts:
-        store_dialogue("seasons", rom, assets, f"seasons-text-{line:04x}", line, y,
-                       timed_input=line in (storm_line, 0x0c09))
+    if not scene_only:
+        store_dialogue("seasons", rom, assets, f"seasons-text-{text:04x}", text, ly, timed_input=True)
+        texts = [(storm_line, ly), (0x0c09, 48), (0x0c14, 94), (0x1e00, 0),
+                 (0x1e02, 0), (0x1e03, 0), (0x1e04, 0), (0x1e05, 0), (0x1e06, 0)]
+        texts.extend((line, y) for _, _, line, y in conclusion if line is not None)
+        for line, y in texts:
+            store_dialogue("seasons", rom, assets, f"seasons-text-{line:04x}", line, y,
+                           timed_input=line in (storm_line, 0x0c09))
     # The scene includes the native room-to-cutscene prelude (11 updates) before cutscene 6 queues its cue.
     cue = b"ORPS" + bytes((12, 0x55))
-    store(assets, "seasons.orcp", b"ORCP\x0b\x02" + zlib.compress(header + pixels + room_fade + room_reload + content + cue + audio + pack_audio_tracks([storm_audio, castle_audio]), 9))
+    store(assets, "seasons.orcp", b"ORCP\x0b\x02" + zlib.compress(header + pixels + room_fade + room_reload + content + cue + audio + pack_audio_tracks(audio_tracks), 9))
 
 
 if __name__ == "__main__":
@@ -373,6 +383,7 @@ if __name__ == "__main__":
     parser.add_argument("rom", type=Path)
     parser.add_argument("assets", type=Path)
     parser.add_argument("--gambatte", type=Path, required=True)
+    parser.add_argument("--scene-only", action="store_true", help="Refresh ORCP against existing current artwork and dialogue packs.")
     args = parser.parse_args()
     args.assets.mkdir(parents=True, exist_ok=True)
     with NativeAudioCapture(args.gambatte, args.rom) as replay:
@@ -388,10 +399,11 @@ if __name__ == "__main__":
         gems, actors_gems = record_gems(replay)
         reveal, actors_reveal = record_crystal_reveal(replay)
         stages, stage_casts = zip(*record_temple_collapse(replay))
-        resumption = capture_seasons_conclusion(replay)
+        resumption = capture_seasons_conclusion(replay, include_audio=True)
     ending = resumption[2]
     with NativeLookup("seasons", args.rom, PINS["seasons"]) as native:
         capture(native, args.rom, args.assets, panorama, dance_cast, resumed_cast, storm_tiles, palettes, phase_offsets, held_actors, storm_audio, scatter, castle_audio,
                 (None, actors_inside, actors_gems, *actors_reveal, *stage_casts, *(cast for _, cast, _, _ in ending)),
-                resumption)
-    store_backdrops(args.assets, (*backdrops, gems, *reveal, *stages, *(cut for cut, _, _, _ in ending)))
+                resumption, scene_only=args.scene_only)
+    if not args.scene_only:
+        store_backdrops(args.assets, (*backdrops, gems, *reveal, *stages, *(cut for cut, _, _, _ in ending)))

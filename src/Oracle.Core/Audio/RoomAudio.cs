@@ -10,8 +10,10 @@ public sealed class RoomAudio
     public const byte StopEffectsCommand = 0xf1;
 
     private const byte FastFadeOut = 0xfa;
+    private const byte MediumFadeOut = 0xfb;
     private const int NoFade = -1;
     private int _fadeAge = NoFade;
+    private int _fadeStep;
 
     private RoomMusicCatalog? _catalog;
     private LayoutAddress? _room;
@@ -84,9 +86,9 @@ public sealed class RoomAudio
             return;
         _fadeAge++;
         // NR50 receives the old level on the update in which the driver drops it.
-        if (_fadeAge is >= 7 and <= 55 && (_fadeAge & 7) == 7)
+        if (MasterLevel > 0 && (_fadeAge + 1) % _fadeStep == 0)
             MasterLevel--;
-        else if (_fadeAge == 62)
+        else if (_fadeAge == _fadeStep * 8 - 2)
         {
             _fadeAge = NoFade;
             SetMusic(0);
@@ -95,7 +97,7 @@ public sealed class RoomAudio
     }
 
     internal static bool Supports(byte command) =>
-        command is > 0 and < 0xf0 or StopMusicCommand or StopEffectsCommand or FastFadeOut;
+        command is > 0 and < 0xf0 or StopMusicCommand or StopEffectsCommand or FastFadeOut or MediumFadeOut;
 
     public void Submit(byte command)
     {
@@ -117,10 +119,11 @@ public sealed class RoomAudio
         }
         else if (command == StopMusicCommand)
             StopMusic();
-        else if (command == FastFadeOut)
+        else if (command is FastFadeOut or MediumFadeOut)
         {
             MasterLevel = 7;
             _fadeAge = 0;
+            _fadeStep = command == FastFadeOut ? 8 : 16;
         }
         else if (command == StopEffectsCommand)
             return command;

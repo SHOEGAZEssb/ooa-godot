@@ -1039,10 +1039,18 @@ internal static class OpeningStoryChecks
                 {
                     walk.Tick(DPad.Right);
                     Check(!walk.HasStoryFlag(0x0a) && walk.ControlsLocked, "Ages menus stay locked before native intro completion");
+                    if (line == 0x2a06)
+                        Check(walk.Audio.Effects.Contains((byte)0x78) == (age == 58),
+                            "Ages finale keeps the native boomerang cue at update 59");
                 }
                 Check(walk.PresentationTextId == line && walk.Frame - finish == updates &&
                       walk.Room.Address == new LayoutAddress(0, 0x39),
                     $"Ages finale line {line:x4} opens after {updates} updates, got {walk.PresentationTextId:x4}");
+                if (line == 0x2a02)
+                    Check(walk.Audio.Music == 0x1f, "Nayru's finale starts the original Sadness score");
+                if (line == 0x0110)
+                    Check(walk.Audio.Music == 0 && walk.Audio.MasterLevel == 0,
+                        "the native medium fade has finished before Impa speaks");
                 if (line is 0x0115 or 0x001c)
                     Check(walk.Inventory.B == (line == 0x001c ? InventoryItem.Sword : InventoryItem.None),
                         "Impa grants the level-one sword on the original item text, not before");
@@ -1050,8 +1058,12 @@ internal static class OpeningStoryChecks
                     walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
                 finish = walk.Frame;
             }
-            for (var age = 0; age < 201 && !walk.HasStoryFlag(0x0a); age++)
+            for (var age = 1; age <= 201 && !walk.HasStoryFlag(0x0a); age++)
+            {
                 walk.Tick(DPad.Right);
+                Check(walk.Audio.Music == (age < 170 ? 0 : 3),
+                    $"Ages starts the overworld score on original post-text update 170, found {walk.Audio.Music:x2} at {age}");
+            }
             Check(walk.Frame - finish == 201 && walk.HasStoryFlag(0x0a) &&
                   walk.Room.Address == new LayoutAddress(0, 0x39) && (walk.Position.X >> 8, walk.Position.Y >> 8, walk.Facing) == (73, 103, 3) &&
                   walk.Inventory.B == InventoryItem.Sword && walk.Inventory.Level(InventoryItem.Sword) == 1 &&
@@ -1487,21 +1499,33 @@ internal static class OpeningStoryChecks
                 walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
             var black = walk.Frame;
             var arrival = 0;
+            var impaJump = 0;
             while (walk.Frame - black < 690 && walk.PresentationText is null)
             {
                 walk.Tick(DPad.Right);
                 if (arrival == 0 && walk.Room.Address == new LayoutAddress(0, 0xb6))
                     arrival = walk.Frame - black;
+                if (walk.Audio.Effects.Contains((byte)0x53))
+                    impaJump = walk.Frame - black;
                 Check(walk.ControlsLocked && !walk.HasStoryFlag(0x0a), "Seasons stays locked through the handoff and Impa's approach");
             }
             Check(arrival == 180 && walk.Frame - black == 679 && walk.PresentationTextId == 0x2500 &&
                   walk.Position == new WalkingPosition(0x5800, 0x4800),
                 $"Seasons enters the native room at {arrival}, then Impa speaks at {walk.Frame - black}");
+            Check(walk.Audio.Music == 0x1f, "Impa arrives with the native Sadness score");
+            Check(impaJump == arrival + 405, $"native Impa approach jump after 405 updates, got {impaJump - arrival}");
             for (var tick = 0; tick < 5000 && walk.PresentationText is not null; tick++)
                 walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
             var final = walk.Frame;
             while (walk.Frame - final < 140 && !walk.HasStoryFlag(0x0a))
+            {
                 walk.Tick(DPad.Right);
+                var age = walk.Frame - final;
+                Check(walk.Audio.Music == (age < 57 ? 0x1f : 3) &&
+                      walk.Audio.MasterLevel == (age < 57 ? 7 - age / 8 : 7),
+                    $"Seasons fades out that score and starts the overworld on original update 57, at {age}: " +
+                    $"track {walk.Audio.Music:x2} gain {walk.Audio.MasterLevel}");
+            }
             Check(walk.Frame - final == 129 && walk.HasStoryFlag(0x0a) && walk.RoomFlags == 0x50 &&
                   walk.SceneSeason == Season.Winter && walk.RoomFlagsAt(new(0, 0x98)) == 0xd0 &&
                   walk.Room.Address == new LayoutAddress(0, 0xb6) && walk.Position == new WalkingPosition(0x5800, 0x4800) &&

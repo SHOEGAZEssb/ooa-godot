@@ -22,7 +22,7 @@ RETURN_CAST = tuple((anchor, kind, x, y, 64 if kind == 0x37 else size)
                     for anchor, kind, x, y, size in CAST) + ((0xfffb, 0xa0, 108, 15, 24),)
 
 
-def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags, stage_audio):
+def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags, stage_audio, conclusion_audio):
     # Object $5d/00's approach gate, its last dialogue script, and the
     # panorama handler's original hold/skip length and scroll divider.
     bear = rom[0x26de6:0x26e01]
@@ -54,8 +54,12 @@ def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags,
         program.append(command(19, index))
         if beat.line:
             program.append(command(3, beat.line))
+    tracks = [audio_track]
     stages = [cast for cast, _ in conclusion]
-    for index, (_, line) in enumerate(conclusion):
+    for index, ((_, line), cues) in enumerate(zip(conclusion, conclusion_audio, strict=True)):
+        if cues:
+            program.append(struct.pack("<BBH", APPLY_ROOM, START_AUDIO_TRACK, len(tracks)))
+            tracks.append(cues)
         program.append(command(19, 2 + len(beats) + len(stages) + index))
         if line == 0x001c:
             # giveitem TREASURE_SWORD, $00 in the unlinked native Impa script.
@@ -83,7 +87,7 @@ def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags,
     room_fade = bytes((0, 0, *([31] * (scene_start - 2))))
     # The LCD is still blank for 17 updates after the illustration's exit fade.
     room_reload = bytes((17,))
-    compiled = header + pixels + room_fade + room_reload + bytes((len(program),)) + b"".join(program) + sections + cue + pack_stage_audio(stage_audio) + pack_audio_tracks([audio_track])
+    compiled = header + pixels + room_fade + room_reload + bytes((len(program),)) + b"".join(program) + sections + cue + pack_stage_audio(stage_audio) + pack_audio_tracks(tracks)
     return b"ORCP\x0b\x01" + zlib.compress(compiled, 9)
 
 
@@ -129,6 +133,7 @@ if __name__ == "__main__":
     parser.add_argument("rom", type=Path)
     parser.add_argument("assets", type=Path)
     parser.add_argument("--gambatte", type=Path, required=True)
+    parser.add_argument("--scene-only", action="store_true", help="Refresh ORCP against existing current artwork and dialogue packs.")
     args = parser.parse_args()
     rom = args.rom.read_bytes()
     if hashlib.md5(rom, usedforsecurity=False).hexdigest() != PINS["ages"]:
@@ -138,12 +143,15 @@ if __name__ == "__main__":
         panorama, actors, approach_audio = capture_approach(replay, include_audio=True)
         conflict, conflict_audio = capture_conflict(replay, include_audio=True)
         cuts, stage_casts = capture_cutaways(replay)
-        end, room_flags = capture_ages_conclusion(replay)
-    texts = [(line, 48) for line in (0x2a00, *LINES)] + [(line, y) for _, _, line, y in end if line is not None]
-    for line, y in texts:
-        store_dialogue("ages", args.rom, args.assets, f"ages-text-{line:04x}", line, y,
-                       timed_input=line in (0x2a00, 0x1d00, 0x2a22))
+        end, room_flags, ending_audio = capture_ages_conclusion(replay, include_audio=True)
+    if not args.scene_only:
+        texts = [(line, 48) for line in (0x2a00, *LINES)] + [(line, y) for _, _, line, y in end if line is not None]
+        for line, y in texts:
+            store_dialogue("ages", args.rom, args.assets, f"ages-text-{line:04x}", line, y,
+                           timed_input=line in (0x2a00, 0x1d00, 0x2a22))
     conclusion = [(cast, None) for cast in stage_casts] + [(cast, line) for _, cast, line, _ in end]
-    store(args.assets, "ages.orcp", compile_performance(rom, panorama, actors, conflict, conclusion, room_flags, approach_audio + conflict_audio))
-    for index, cut in enumerate([*cuts, *(cut for cut, _, _, _ in end)]):
-        store(args.assets, f"ages-stage-0039-{index:02x}.orsb", pack_backdrop(*cut))
+    store(args.assets, "ages.orcp", compile_performance(rom, panorama, actors, conflict, conclusion, room_flags, approach_audio + conflict_audio,
+        [[] for _ in stage_casts] + ending_audio))
+    if not args.scene_only:
+        for index, cut in enumerate([*cuts, *(cut for cut, _, _, _ in end)]):
+            store(args.assets, f"ages-stage-0039-{index:02x}.orsb", pack_backdrop(*cut))

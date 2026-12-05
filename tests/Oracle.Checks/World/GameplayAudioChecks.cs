@@ -60,6 +60,17 @@ internal static class GameplayAudioChecks
                     $"native fast fade level and score ownership at {age}");
             }
             Check(soundtrack.Effects.SequenceEqual([RoomAudio.StopEffectsCommand]), "completed fade releases effects");
+            var medium = new RoomAudio();
+            medium.Submit(0x1f);
+            medium.Submit(0xfb);
+            for (var age = 0; age <= 126; age++)
+            {
+                if (age != 0)
+                    medium.BeginUpdate();
+                Check(medium.MasterLevel == Math.Max(0, 7 - (age + 1) / 16) &&
+                      medium.Music == (age < 126 ? 0x1f : 0),
+                    $"native medium fade level and score ownership at {age}");
+            }
             soundtrack.Submit(sceneTrack);
             Check(soundtrack.MasterLevel == 7 && soundtrack.Music == sceneTrack, "new score restores native master level");
             soundtrack.BeginUpdate();
