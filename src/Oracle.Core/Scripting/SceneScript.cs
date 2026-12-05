@@ -18,7 +18,7 @@ public enum SceneEffect : byte
 public enum RoomSceneEffect : byte
 {
     SetCollisionRadii, SpawnTreasure, PlaySound, SpawnPuff, SetTile, IncrementState, OrRoomFlags,
-    SetLayoutSwap, ClearLayoutSwap, SetControlLock, SetStoryFlag, ShakeScreenX, ShakeMagnitude, PlacePlayer, FacePlayer, LaunchLightning, StartBackgroundPalette, SetStagePose, ContinueStageAnimation, FadeStageToWhite, EnterRoom, GrantEquipment, SetSeason, StartStageAudio,
+    SetLayoutSwap, ClearLayoutSwap, SetControlLock, SetStoryFlag, ShakeScreenX, ShakeMagnitude, PlacePlayer, FacePlayer, LaunchLightning, StartBackgroundPalette, SetStagePose, ContinueStageAnimation, FadeStageToWhite, EnterRoom, GrantEquipment, SetSeason, StartStageAudio, FaceActor,
 }
 
 public readonly record struct SceneBounds(byte Left, byte Top, byte Width, byte Height)
@@ -107,7 +107,7 @@ public sealed class SceneProgram
             RoomSceneEffect.PlaySound or RoomSceneEffect.SetTile or RoomSceneEffect.ShakeScreenX => command.Value <= byte.MaxValue,
             RoomSceneEffect.ShakeMagnitude => command.Value <= 2,
             RoomSceneEffect.PlacePlayer => (command.Value >> 8) < 160 && (command.Value & 255) < 128,
-            RoomSceneEffect.FacePlayer => command.Value <= 3,
+            RoomSceneEffect.FacePlayer or RoomSceneEffect.FaceActor => command.Value <= 3,
             RoomSceneEffect.EnterRoom => command.Value < 0x0800,
             RoomSceneEffect.SetSeason => command.Value <= (byte)Season.Winter,
             RoomSceneEffect.GrantEquipment => ItemInventory.Supports((InventoryItem)(command.Value >> 8)) && (byte)command.Value != 0,

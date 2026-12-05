@@ -10,7 +10,8 @@ from native_lookup import NativeLookup, PINS
 YIELD = 11
 ANIMATE_ACTOR, HOP_HOLDING_POSE = 7, 8
 REQUIRE_SIGNAL, WAIT, TEXT, END, MOTION, EFFECT = 12, 2, 3, 4, 10, 15
-PLAY_SOUND, CONTROL_LOCK, FACE_PLAYER, PUSH_STARTED, PUSH_LEFT, BRANCH_SIGNAL = 2, 9, 14, 64, 128, 20
+PLAY_SOUND, CONTROL_LOCK, FACE_PLAYER, FACE_ACTOR, PUSH_STARTED, PUSH_LEFT, BRANCH_SIGNAL = 2, 9, 14, 24, 64, 128, 20
+KEEP_ACTOR_FACING = 255
 
 
 def capture(native, rom, assets):
@@ -28,6 +29,14 @@ def capture(native, rom, assets):
     idle = original(bank, address, address + 3)
     assert idle[0] == 0x97  # rungenericnpc
     idle_text = int.from_bytes(idle[1:], "big")
+    bank, address = native.labels["impaScript_rockJustMoved"]
+    observer = original(bank, address, address + 49)
+    assert observer.hex() == ("f1cb09d008215389108b0a8c415323d741fa89088b288c21f2"
+                              "cb09d0083453ec11f291d0cf078f00f6980109f68b14ec20")
+    bank, address = native.labels["impaScript_moveAwayFromRock"]
+    departure = original(bank, address, address + 36)
+    assert departure[11:19] == bytes.fromhex("8f0189188b148c21")
+
     bank, address = native.labels["genericNpcScript"]
     assert original(bank, address, address + 3) == bytes.fromhex("eb9e9d")  # initcollisions (6/6), checkabutton, showloadedtext
     room_source = original(0x12, 0x5bc8, 0x5bd2)
@@ -81,21 +90,25 @@ def capture(native, rom, assets):
 
     word = lambda op, operand: struct.pack("<BH", op, operand)
     effect = lambda value: struct.pack("<BBH", EFFECT, CONTROL_LOCK, value)
+    face_actor = lambda facing: struct.pack("<BBH", EFFECT, FACE_ACTOR, facing)
+    yield_update = bytes((YIELD,))
     lines = (int.from_bytes(first[7:9], "little"), int.from_bytes(second[43:45], "little"),
              0x0106, 0x0107, 0x0108, 0x0109)
     # Records bind generic room motions to the original script's waits/locations.
+    slide_observer_delay = 8
+    slide_observer_steps = slide[17] - slide_observer_delay
     motions = (
         (HOP_HOLDING_POSE, 0, startled[98], int.from_bytes(startled[34:36], "little", signed=True)),
         (6, approach[14], approach[15], first[22]),
         (HOP_HOLDING_POSE, 0, second[20], int.from_bytes(second[7:9], "little", signed=True)),
         (2, player[29], player[13], 0x100),
-        (3, 0x21, 0, -0x80),  # twice, at the exact source controls and speed
-        (3, 0x21, 0, -0x80),
-        (4, 4, 0, 0x40),  # slide; the left variant starts moving the observer south after four updates
-        (5, 5, 0, 0x40),  # finish the concurrent 65-update move
-        (3, 0x21, 0, 0x100),
-        (5, 0x11, 0, -0x100),
-        (5, 0x20, 0, -0x80),
+        (3, departure[18] - 1, departure[12] + 1, -0x80),
+        (3, departure[18] - 1, departure[12] + 1, -0x80),
+        (4, slide_observer_delay, KEEP_ACTOR_FACING, 0x40),
+        (5, observer[12] - 1 - slide_observer_steps, KEEP_ACTOR_FACING, 0x40),
+        (3, observer[23] - 1, KEEP_ACTOR_FACING, 0x100),
+        (5, observer[32] - 1, KEEP_ACTOR_FACING, -0x100),
+        (5, observer[48] - 1, KEEP_ACTOR_FACING, -0x80),
         (ANIMATE_ACTOR, startled[23], 0, 0),
         (ANIMATE_ACTOR, startled[109], 0, 0),
         (ANIMATE_ACTOR, second[5], 0, 0),
@@ -117,11 +130,16 @@ def capture(native, rom, assets):
     jump = lambda target: bytes((7, target))
     branch_left = lambda target: bytes((BRANCH_SIGNAL, PUSH_LEFT, target))
     start = len(commands)
-    commands += [branch_left(start + 3), word(WAIT, 5), jump(start + 4), word(MOTION, 7),
-                 word(WAIT, 120), word(MOTION, 8), word(WAIT, 8)]
+    # Compensate for interpreter command boundaries so moves begin at
+    # native ages: south 9, east 194/198, north (left branch) 240.
+    commands += [branch_left(start + 3), word(WAIT, 3), jump(start + 4), word(MOTION, 7),
+                 word(WAIT, 125), word(MOTION, 8), word(WAIT, 9)]
     start = len(commands)
-    commands += [branch_left(start + 2), jump(start + 4), word(MOTION, 9), word(WAIT, 8),
-                 word(WAIT, 30), word(TEXT, lines[-1]), word(WAIT, 30), word(MOTION, 10),
+    commands += [branch_left(start + 3), face_actor(observer[39]), jump(start + 9),
+                 face_actor(0), yield_update, word(MOTION, 9), word(WAIT, 9),
+                 face_actor(observer[39]), yield_update,
+                 word(WAIT, 30), word(TEXT, lines[-1]), word(WAIT, 31),
+                 face_actor(0), yield_update, word(MOTION, 10), yield_update,
                  struct.pack("<BBH", EFFECT, FACE_PLAYER, 2),
                  bytes((5, 13, 0)), effect(0), bytes((END,))]
 
@@ -139,7 +157,7 @@ def capture(native, rom, assets):
             + struct.pack("<BBH", east, south, leave_text) + struct.pack("<BBH", 6, 6, idle_text)
             + player_animation + bytes((len(commands),)) + b"".join(commands))
     data += bytes((len(motions),)) + b"".join(struct.pack("<BBBhB", *motion, approach[10] if motion[0] == 6 else 0) for motion in motions)
-    store(assets, "ages.orpo", b"ORPO\x09\x01" + data + art)
+    store(assets, "ages.orpo", b"ORPO\x0a\x01" + data + art)
     for index, text in enumerate(lines):
         store_dialogue("ages", rom, assets, f"ages-text-{text:04x}", text, 79 if index < 2 else 72)
     store_dialogue("ages", rom, assets, f"ages-text-{leave_text:04x}", leave_text, south, follows_player=True, timed_input=True)

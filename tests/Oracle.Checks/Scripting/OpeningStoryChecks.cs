@@ -5,7 +5,8 @@ internal static class OpeningStoryChecks
 {
     internal static void Verify(string directory)
     {
-        VerifyApproachCue();
+        VerifyApproachCue(westward: false);
+        VerifyApproachCue(westward: true);
         VerifyFollowerTrails();
         VerifyRosaRoom();
         VerifyPushBody();
@@ -408,7 +409,7 @@ internal static class OpeningStoryChecks
             }
         }
 
-        void VerifyApproachCue()
+        void VerifyApproachCue(bool westward)
         {
             using var source = Open("ages.orac");
             var cue = RoomApproachCue.Read(source, Game.Ages).Single();
@@ -417,7 +418,7 @@ internal static class OpeningStoryChecks
             // The original Help cue enters its first input gate at five
             // distinct ages; holding north never dismisses it before that gate.
             int[] helpGate = [71, 51, 41, 31, 21];
-            for (var speed = 0; speed < helpGate.Length; speed++)
+            for (var speed = 0; !westward && speed < helpGate.Length; speed++)
             {
                 var approach = Build(Game.Ages, [0x7a], new(0x4800, 0x0600));
                 var suffix = speed == 2 ? "" : $"-speed-{speed}";
@@ -645,10 +646,31 @@ internal static class OpeningStoryChecks
                     Reach(back, () => walk.Position == new WalkingPosition(0x3800, 0x4800), "Link can return to the stone");
                 }
             }
-            Reach(DPad.Left, () => walk.Position.X >> 8 <= 40, "Ages approaches the left face");
+            var push = westward ? ScreenEdge.Left : ScreenEdge.Right;
+            Reach(westward ? DPad.Right : DPad.Left, () => walk.Position.X >> 8 == (westward ? 72 : 40),
+                "Ages approaches the chosen stone face");
             Reach(DPad.Up, () => walk.Position.Y >> 8 <= 39, "Ages lines up beside the stone");
             for (var step = 0; step < 20; step++)
-                walk.Tick(DPad.Right);
+                walk.Tick(westward ? DPad.Left : DPad.Right);
+            var fixedObserver = episode.Motions.Any(motion => motion is { Kind: PushSceneMotionKind.Slide, Y: 255 });
+            var observerStart = walk.RoomFollower!.Value.Position;
+            var textAge = westward ? 296 : 266;
+            if (fixedObserver)
+                Check((observerStart.X >> 8, observerStart.Y >> 8, walk.RoomFollower.Value.Facing) == (24, 56, 1),
+                    $"original observer waits ready to circle the boulder: {observerStart}, {walk.RoomFollower}");
+            void CheckObserver(int age)
+            {
+                if (!fixedObserver || age > textAge)
+                    return;
+                var east = Math.Clamp(age - (westward ? 197 : 193), 0, 32) * 0x100;
+                var south = westward ? Math.Clamp(age - 8, 0, 64) * 0x40 : 0;
+                var north = westward ? Math.Clamp(age - 239, 0, 16) * 0x100 : 0;
+                var face = age >= (westward ? 239 : 235) ? 0 : 1;
+                Check(walk.RoomFollower is { } actor && actor.Position == new WalkingPosition(
+                          (ushort)(observerStart.X + east), (ushort)(observerStart.Y + south - north)) && actor.Facing == face &&
+                      (walk.PushSceneTextId == 0x0109) == (age == textAge),
+                    $"original actor motion and first aftermath text on {push} age {age}: {walk.RoomFollower}, {walk.PushSceneTextId:x4}");
+            }
             Check(walk.ScenePushBody?.Phase == PushBodyPhase.Sliding &&
                   walk.Audio.Effects.SequenceEqual(new byte[] { 0xb2 }) &&
                   walk.Npcs.All(npc => npc.Placement.Text != 0x010b),
@@ -656,27 +678,52 @@ internal static class OpeningStoryChecks
             for (var step = 1; step <= 64; step++)
             {
                 walk.Tick(DPad.None);
+                CheckObserver(step);
                 if (episode.PlayerAnimation is { } animation)
-                    Check(walk.ScenePushPlayerPose == animation.At(ScreenEdge.Right, step, 64),
+                    Check(walk.ScenePushPlayerPose == animation.At(push, step, 64),
                         $"the shared room publishes the original scripted pose at update {step}");
                 Check(step == 64 ? walk.Audio.Effects.SequenceEqual(new byte[] { RoomAudio.StopEffectsCommand, 0x5b })
                     : walk.Audio.Effects.Count == 0, $"original stone effect boundary on slide tick {step}");
             }
-            Check(walk.ScenePushBody is { Phase: PushBodyPhase.Settled } && (walk.RoomFlags & 0x80) != 0 &&
-                  walk.Collisions[0x24] == 15 && walk.Collisions[0x23] == 0,
-                "the original right placement publishes its destination tile and room flag");
+            Check(walk.ScenePushBody is { Phase: PushBodyPhase.Settled } &&
+                  (walk.RoomFlags & (westward ? 0x40 : 0x80)) != 0 &&
+                  walk.Collisions[westward ? 0x22 : 0x24] == 15 && walk.Collisions[0x23] == 0,
+                "the original placement publishes its destination tile and room flag");
             bool heardAftermath = false;
+            int? closedAt = null;
+            var aftermathOrigin = default(WalkingPosition);
             for (var tick = 0; tick < 1300 && walk.RoomFollower?.Following != true; tick++)
             {
                 walk.Tick(DPad.None, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
-                heardAftermath |= walk.PushSceneTextId == 0x0109;
+                if (walk.PushSceneTextId == 0x0109 && !heardAftermath)
+                {
+                    heardAftermath = true;
+                    aftermathOrigin = walk.RoomFollower!.Value.Position;
+                }
+                else if (heardAftermath && walk.PushSceneText is null)
+                    closedAt ??= tick;
+                if (fixedObserver && closedAt is int closed && walk.RoomFollower is { } actor)
+                {
+                    var age = tick - closed;
+                    if (actor.Following)
+                        Check(age == 65, "the native follower returns 65 updates after the farewell text closes");
+                    else
+                        Check(actor.Position == aftermathOrigin with
+                        {
+                            Y = (ushort)(aftermathOrigin.Y - Math.Clamp(age - 32, 0, 31) * 0x80),
+                        }, $"original return from the stone at update {age}: {actor.Position}");
+                }
+                CheckObserver(tick + 65);
                 if (episode.PlayerAnimation is { } animation && walk.RoomFollower?.Following != true)
-                    Check(walk.ScenePushPlayerPose == animation.At(ScreenEdge.Right, tick + 65, 64),
+                    Check(walk.ScenePushPlayerPose == animation.At(push, tick + 65, 64),
                         $"the shared room holds the finished pose and switches to rest at update {tick + 65}");
             }
             Check(heardAftermath && walk.RoomFollower is { Following: true, Facing: 2 } resumed &&
                   FollowerPose.At(resumed.Position, resumed.Facing) == FollowerPose.At(walk.Position, walk.Facing) && !walk.ControlsLocked,
                 $"source aftermath dialogue hands the actor back to the shared follower: {heardAftermath} {walk.RoomFollower} Link={walk.Position} locked={walk.ControlsLocked}");
+
+            if (westward)
+                return;
 
             using var meadowStage = Open("ages.orcp");
             var song = RoomPresentation.Read(meadowStage, Game.Ages);

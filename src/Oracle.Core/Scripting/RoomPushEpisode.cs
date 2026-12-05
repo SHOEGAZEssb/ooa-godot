@@ -26,7 +26,7 @@ public sealed record RoomPushEpisode(LayoutAddress Room, SceneBounds Approach, P
         if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORPO"u8))
             throw new InvalidDataException("Invalid room push episode.");
         var version = reader.ReadByte();
-        if (version is not (2 or 3 or 4 or 5 or 6 or 7 or 8 or 9) || reader.ReadByte() != (byte)game)
+        if (version is not (2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10) || reader.ReadByte() != (byte)game)
             throw new InvalidDataException("Invalid room push episode.");
         var room = new LayoutAddress(reader.ReadByte(), reader.ReadByte());
         var bounds = new SceneBounds(0, 0, reader.ReadByte(), reader.ReadByte());
@@ -90,6 +90,8 @@ public sealed record RoomPushEpisode(LayoutAddress Room, SceneBounds Approach, P
             if (!Enum.IsDefined(motion.Kind) ||
                 (version < 6 && motion.Kind >= PushSceneMotionKind.AnimateActor) ||
                 (motion.Kind == PushSceneMotionKind.AnimateActor && (motion.X == 0 || motion.Y != 0 || motion.Speed != 0)) ||
+                (motion.Kind is PushSceneMotionKind.WalkActor or PushSceneMotionKind.WalkActorVertical or PushSceneMotionKind.Slide &&
+                    (version < 10 && motion.Y != 0 || motion.Y is > 4 and < 255)) ||
                 (motion.Kind == PushSceneMotionKind.NativeApproach
                     ? motion.Speed is <= 0 or > byte.MaxValue || !ActorMotion.SupportsNativeSpeed((byte)motion.Speed) ||
                       motion.ArrivalRadius == 0 || motion.X >= 160 || motion.Y >= 128
@@ -139,4 +141,8 @@ public readonly record struct PushPlayerAnimation(byte LeadUpdates, byte LoopFra
 public readonly record struct PushPlayerPose(int Facing, int Frame, bool Pushing);
 
 public enum PushSceneMotionKind : byte { Hop, Approach, PlayerWaypoint, WalkActor, Slide, WalkActorVertical, NativeApproach, AnimateActor, HopHoldingPose }
-public readonly record struct PushSceneMotion(PushSceneMotionKind Kind, byte X, byte Y, short Speed, byte ArrivalRadius = 0);
+public readonly record struct PushSceneMotion(PushSceneMotionKind Kind, byte X, byte Y, short Speed, byte ArrivalRadius = 0)
+{
+    // Axis motions can face along their path, hold the scripted pose, or specify an explicit direction.
+    internal int ActorFacing(int current, int movement) => Y switch { 0 => movement, 255 => current, _ => Y - 1 };
+}

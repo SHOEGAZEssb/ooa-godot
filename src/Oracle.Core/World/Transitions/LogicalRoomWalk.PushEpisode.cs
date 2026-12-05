@@ -85,6 +85,8 @@ public sealed partial class LogicalRoomWalk
                     }
                     else if (effect == RoomSceneEffect.FacePlayer)
                         Facing = value;
+                    else if (effect == RoomSceneEffect.FaceActor && _followerFrame is { } staged)
+                        _followerFrame = staged with { Facing = value, AnimationAge = 0 };
                     else if (effect == RoomSceneEffect.PlaySound)
                         Audio.Submit((byte)value);
                     else
@@ -218,7 +220,7 @@ public sealed partial class LogicalRoomWalk
                 _followerFrame = actor with
                 {
                     Position = actor.Position with { X = (ushort)(actor.Position.X + motion.Speed) },
-                    Facing = motion.Speed < 0 ? 3 : 1,
+                    Facing = motion.ActorFacing(actor.Facing, motion.Speed < 0 ? 3 : 1),
                     AnimationAge = actor.AnimationAge + 1,
                 };
                 return ++_pushMotionAge >= motion.X;
@@ -226,7 +228,7 @@ public sealed partial class LogicalRoomWalk
                 _followerFrame = actor with
                 {
                     Position = actor.Position with { Y = (ushort)(actor.Position.Y + motion.Speed) },
-                    Facing = motion.Speed < 0 ? 0 : 2,
+                    Facing = motion.ActorFacing(actor.Facing, motion.Speed < 0 ? 0 : 2),
                     AnimationAge = actor.AnimationAge + 1,
                 };
                 return ++_pushMotionAge >= motion.X;
@@ -237,7 +239,7 @@ public sealed partial class LogicalRoomWalk
                     _followerFrame = actor with
                     {
                         Position = actor.Position with { Y = (ushort)(actor.Position.Y + motion.Speed) },
-                        Facing = 2,
+                        Facing = motion.ActorFacing(actor.Facing, 2),
                         AnimationAge = actor.AnimationAge + 1,
                     };
                 if (body.Phase != PushBodyPhase.Settled)
