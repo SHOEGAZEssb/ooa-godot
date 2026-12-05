@@ -6,12 +6,13 @@ import struct
 import zlib
 
 from capture_opening_story import camp_dialogue_sources, store_dialogue, store
+from capture_modal_cast import capture_actor, pack_modal_cast
 from capture_room_load_patch import isolated_actor_sprite, overworld_load
 from capture_story_panorama import capture_dance
-from capture_scene_motion import KEEP_ANIMATION, UNKNOWN_OAM_ORDER, frame_at, matching_object_oam, move_clip, oam_order, pack_actor_samples, sprite_pixels, timed_clip
+from capture_scene_motion import KEEP_ANIMATION, UNKNOWN_OAM_ORDER, StageCast, frame_at, matching_object_oam, move_clip, oam_order, pack_actor_samples, sprite_pixels, timed_clip
 from capture_onox_backdrops import record_crystal_reveal, record_gems, record_intro, store_backdrops
 from capture_temple_collapse import record_temple_collapse
-from capture_stage_background import pack_backdrop
+from capture_stage_background import StageBackground, pack_backdrop
 from capture_opening_conclusion import INTRO_DONE, capture_seasons_conclusion, field_text_command
 from native_lookup import NativeLookup, PINS
 from capture_selector_audio import NativeAudioCapture
@@ -170,19 +171,22 @@ def capture_storm_tiles(replay, *, include_audio=False, observe=None):
     raise RuntimeError("The original camp did not apply its storm tile changes.")
 
 
-def capture_scatter(replay, *, include_audio=False):
+def capture_scatter(replay, *, include_audio=False, modal_actors=None):
     # Each beat begins after a native text box closes. Retain the native actors'
     # fractional coordinates and visible OAM, but not a frame of the room itself.
     phases = {8: 0, 9: 0, 11: 1, 13: 2, 14: 2, 15: 2}
     rows = [[[] for _ in range(9)] for _ in range(3)]
     frames = {6: [], 7: [], 8: []}
     prior = [(0, 0, False)] * 9
+    current_text = None
     audio = StageAudioTrace(replay, "seasons", score_commands=(0x21,)) if include_audio else None
     for tick in range(4000):
         ram = replay.memory()
         if ram[0x2ef] == 7:
             break
         phase = phases.get(ram[0xc03]) if ram[0x2ef] == 6 else None
+        if modal_actors is not None:
+            current_text = capture_camp_modal_actor(replay, ram, current_text, modal_actors)
         if audio is not None:
             audio.frame(ram, phase, len(rows[phase][8]) if phase is not None else 0)
         if phase is not None:
@@ -211,7 +215,7 @@ def capture_scatter(replay, *, include_audio=False):
                         size = 32
                         accepts = lambda tile, attr: tile < 0x40 and attr & 7 == 2
                     else:
-                        base, count, size = (0xd2, 5, 48) if role == 7 else (0x70, 2, 24)
+                        base, count, size = (0xd2, 5, 64) if role == 7 else (0x70, 2, 24)
                         accepts = lambda tile, attr: base <= tile < base + count * 2
                     px, py = x >> 8, y >> 8
                     selected = [entry for entry in oam if entry[0] and accepts(entry[2], entry[3])
@@ -249,7 +253,22 @@ def capture_scatter(replay, *, include_audio=False):
     return rows, frames, cues
 
 
-def capture(native, rom, assets, panorama, dance_cast, resumed_cast, storm_tiles, palettes, phase_offsets, held_actors, storm_audio, scatter, castle_audio, backdrop_casts, resumption, *, scene_only=False):
+
+def capture_camp_modal_actor(replay, ram, current_text, actors):
+    if not ram[0xba0]:
+        return None
+    if current_text is None:
+        line = int.from_bytes(ram[0xba2:0xba4], "little") - 0x400
+        if line not in (0x0c09, 0x0c14):
+            return None
+        current_text = line
+        actors[line] = StageCast(((0xfffe, 24, 112, 64, 16),))
+    slot = next((i for i in range(0x1240, 0x1f41, 0x100) if ram[i] and ram[i + 1:i + 3] == b"\x4e\x07"), None)
+    actors[current_text].record(replay, ram, StageBackground.from_native(replay), {0: slot} if slot is not None else {})
+    return current_text
+
+
+def capture(native, rom, assets, panorama, dance_cast, resumed_cast, storm_tiles, palettes, phase_offsets, held_actors, storm_audio, scatter, castle_audio, backdrop_casts, resumption, modal_actors, *, scene_only=False):
 
     lx, ly, dx, dy, first, second, still, text, wait, again = scene_source(native.rom)
     _, (prerequisites, completion, _) = camp_dialogue_sources(native.rom)
@@ -283,7 +302,7 @@ def capture(native, rom, assets, panorama, dance_cast, resumed_cast, storm_tiles
     audio = pack_stage_audio([(SCATTER_START_BEAT + beat, age, command) for beat, age, command in scatter_audio])
     actors = [*crowd, timed_clip(din_anchor, dx, dy, native_poses[6]),
               timed_clip(0xfffe, 24, 112, native_poses[7]), timed_clip(0xffff, lx, ly, native_poses[8])]
-    sizes = {6: 32, 7: 48}
+    sizes = {6: 32, 7: 64}
     tracks.extend((len(beat[8]), *(move_clip(clip, path, size=sizes.get(role, 24))
                                    for role, (clip, path) in enumerate(zip(actors, beat))))
                   for beat in scatter_rows)
@@ -377,7 +396,7 @@ def capture(native, rom, assets, panorama, dance_cast, resumed_cast, storm_tiles
                            timed_input=line in (storm_line, 0x0c09))
     # The scene includes the native room-to-cutscene prelude (11 updates) before cutscene 6 queues its cue.
     cue = b"ORPS" + bytes((12, 0x55))
-    store(assets, "seasons.orcp", b"ORCP\x0b\x02" + zlib.compress(header + pixels + room_fade + room_reload + content + cue + audio + pack_audio_tracks(audio_tracks), 9))
+    store(assets, "seasons.orcp", b"ORCP\x0b\x02" + zlib.compress(header + pixels + room_fade + room_reload + content + cue + audio + pack_audio_tracks(audio_tracks) + pack_modal_cast(modal_actors), 9))
 
 
 if __name__ == "__main__":
@@ -394,7 +413,8 @@ if __name__ == "__main__":
         panorama = capture_dance(replay, observe_cast)
         storm_tiles, palettes, phase_offsets, held_actors, storm_audio = capture_storm_tiles(
             replay, include_audio=True, observe=observe_cast)
-        scatter = capture_scatter(replay, include_audio=True)
+        modal_actors = {}
+        scatter = capture_scatter(replay, include_audio=True, modal_actors=modal_actors)
         castle = StageAudioTrace(replay, "seasons", score_commands=(0x1c,))
         backdrops, actors_inside = record_intro(replay, audio=castle)
         castle_audio = [(age, command) for _, age, command in castle.cues]
@@ -406,7 +426,7 @@ if __name__ == "__main__":
     with NativeLookup("seasons", args.rom, PINS["seasons"]) as native:
         capture(native, args.rom, args.assets, panorama, dance_cast, resumed_cast, storm_tiles, palettes, phase_offsets, held_actors, storm_audio, scatter, castle_audio,
                 (None, actors_inside, actors_gems, *actors_reveal, *stage_casts, *(cast for _, cast, _, _ in ending)),
-                resumption, scene_only=args.scene_only)
+                resumption, {line: capture_actor(cast, repeat=12) for line, cast in modal_actors.items()}, scene_only=args.scene_only)
     if not args.scene_only:
         store_backdrops(args.assets, (*backdrops, gems, *reveal, *stages, *(cut for cut, _, _, _ in ending)))
 

@@ -8,6 +8,7 @@ public sealed class RoomPresentation
     internal SceneProgram Scenario { get; }
     internal StageBeat[] Beats { get; }
     internal StageSound[][] AudioTracks { get; private set; } = [];
+    internal Dictionary<ushort, ModalActor> TextActors { get; } = [];
     internal SceneStrike[] Strikes { get; }
     internal StageTile[] EffectTiles { get; }
     internal byte[][] PaletteFrames { get; }
@@ -30,7 +31,7 @@ public sealed class RoomPresentation
     internal byte? PanoramaCueAge { get; }
     internal byte PanoramaCue { get; }
     public IEnumerable<ushort> TextIds => Scenario.TextIds.Distinct();
-    public IEnumerable<StageActor> Actors => Beats.SelectMany(beat => beat.Actors);
+    public IEnumerable<StageActor> Actors => Beats.SelectMany(beat => beat.Actors).Concat(TextActors.Values.Select(clip => clip.Actor));
 
     private RoomPresentation(BinaryReader data, byte version)
     {
@@ -146,8 +147,32 @@ public sealed class RoomPresentation
             ReadAudioTracks(data);
             trailer = data.BaseStream.ReadByte();
         }
+        if (trailer == 'O' && data.ReadBytes(3).AsSpan().SequenceEqual("RMA"u8))
+        {
+            ReadTextActors(data, version);
+            trailer = data.BaseStream.ReadByte();
+        }
         if (trailer != -1)
             throw new InvalidDataException("Unexpected stage payload.");
+    }
+
+    private void ReadTextActors(BinaryReader data, byte version)
+    {
+        var count = data.ReadByte();
+        if (count is 0 or > 16)
+            throw new InvalidDataException("Invalid modal actor count.");
+        var lines = TextIds.ToHashSet();
+        for (var index = 0; index < count; index++)
+        {
+            var line = data.ReadUInt16();
+            var duration = data.ReadUInt16();
+            var loop = data.ReadUInt16();
+            if (!lines.Contains(line) || duration is 0 or > 5000 || loop != ushort.MaxValue && loop >= duration ||
+                TextActors.ContainsKey(line))
+                throw new InvalidDataException("Invalid native modal actor.");
+            var actor = StageActor.Read(data, version);
+            TextActors.Add(line, new(actor, duration, loop));
+        }
     }
 
     private void ReadAudioTracks(BinaryReader data)
@@ -216,6 +241,11 @@ public sealed class RoomPresentation
     internal readonly record struct StageTile(byte Cue, byte Cell, byte Metatile, byte Collision);
     internal readonly record struct StageSound(ushort Age, byte Command);
     internal sealed record StageBeat(ushort Duration, StageActor[] Actors, ushort[] PaletteTrack, StageSound[] Sounds);
+    internal sealed record ModalActor(StageActor Actor, ushort Duration, ushort Loop)
+    {
+        internal RoomActorPose At(int age) => Actor.At(age < Duration ? age : Loop == ushort.MaxValue
+            ? Duration - 1 : Loop + (age - Loop) % (Duration - Loop));
+    }
 }
 
 public readonly record struct PanoramaFrame(bool ShowIllustration, int X, float White);

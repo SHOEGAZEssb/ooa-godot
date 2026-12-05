@@ -6,6 +6,7 @@ import struct
 import zlib
 
 from capture_opening_story import store_dialogue, store
+from capture_modal_cast import pack_modal_cast
 from capture_opening_conclusion import INTRO_DONE, HOLD_CURRENT_FIELD_STAGE, capture_ages_conclusion, field_text_command
 from capture_story_panorama import capture_nayru
 from capture_meadow_conflict import CAST, LINES, capture_conflict, pack_beat, record_frame, separate_warp_audio
@@ -25,7 +26,7 @@ RETURN_CAST = tuple((anchor, kind, x, y, 64 if kind == 0x37 else size)
 RELEASE_FOLLOWER = 25
 
 
-def compile_performance(rom, panorama, approach, conflict, conclusion, room_flags, conflict_audio, conclusion_audio, field_text):
+def compile_performance(rom, panorama, approach, conflict, conclusion, room_flags, conflict_audio, conclusion_audio, field_text, text_actors):
     # Object $5d/00's approach gate, its last dialogue script, and the
     # panorama handler's original hold/skip length and scroll divider.
     bear = rom[0x26de6:0x26e01]
@@ -102,7 +103,7 @@ def compile_performance(rom, panorama, approach, conflict, conclusion, room_flag
     room_fade = bytes((0, 0, *([31] * (scene_start - 2))))
     # The LCD is still blank for 17 updates after the illustration's exit fade.
     room_reload = bytes((17,))
-    compiled = header + pixels + room_fade + room_reload + bytes((len(program),)) + b"".join(program) + sections + cue + pack_stage_audio(stage_audio) + pack_audio_tracks(tracks)
+    compiled = header + pixels + room_fade + room_reload + bytes((len(program),)) + b"".join(program) + sections + cue + pack_stage_audio(stage_audio) + pack_audio_tracks(tracks) + pack_modal_cast(text_actors)
     return b"ORCP\x0b\x01" + zlib.compress(compiled, 9)
 
 
@@ -169,7 +170,7 @@ if __name__ == "__main__":
         panorama, approach, approach_audio = capture_approach(replay, include_audio=True, split_release=True)
         conflict, conflict_audio = capture_conflict(replay, include_audio=True)
         cuts, stage_casts = capture_cutaways(replay)
-        end, room_flags, ending_audio, text_audio, field_text = capture_ages_conclusion(
+        end, room_flags, ending_audio, text_audio, field_text, text_actors = capture_ages_conclusion(
             replay, include_audio=True, include_field_text=True)
     texts = [(line, 48) for line in (0x2a00, *LINES)] + [(line, y) for _, _, line, y in end if line is not None]
     for line, y in texts:
@@ -178,7 +179,7 @@ if __name__ == "__main__":
                            timed_input=line in (0x2a00, 0x1d00, 0x2a22), scene_audio=text_audio.get(line, ()))
     conclusion = [(cast, None) for cast in stage_casts] + [(cast, line) for _, cast, line, _ in end]
     store(args.assets, "ages.orcp", compile_performance(rom, panorama, (approach, approach_audio), conflict, conclusion, room_flags, conflict_audio,
-        [[] for _ in stage_casts] + ending_audio, field_text))
+        [[] for _ in stage_casts] + ending_audio, field_text, text_actors))
     if not args.scene_only:
         for index, cut in enumerate([*cuts, *(cut for cut, _, _, _ in end)]):
             store(args.assets, f"ages-stage-0039-{index:02x}.orsb", pack_backdrop(*cut))

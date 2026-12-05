@@ -132,7 +132,7 @@ class StageCast:
         self.images = [[] for _ in specs]
         self.previous = [(x << 8, y << 8) for _, x, y, _, _ in specs]
 
-    def record(self, native, ram, art, slots, sections=None):
+    def record(self, native, ram, art, slots, sections=None, *, delivered_roles=()):
         if sections is None:
             sections = native.state_sections("hram", "vram", "objp")
         oam = tuple(struct.iter_unpack("4B", sections["hram"][:160]))
@@ -143,7 +143,8 @@ class StageCast:
             if slot is not None:
                 x, y, visible = frame_at(ram, slot)
                 self.previous[role] = (x, y)
-            if visible:
+            # RAM may already describe the next update when OAM shows a flickering actor.
+            if visible or (slot is not None and role in delivered_roles):
                 px, py = viewport_coordinate(x, art.scx, size), viewport_coordinate(y, art.scy, size)
                 base = ram[slot + 0x1d]
                 sprites = [entry for entry in oam if 0 < entry[0] < 160 and base <= entry[2] < base + bound

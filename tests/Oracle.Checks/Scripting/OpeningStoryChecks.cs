@@ -1148,6 +1148,8 @@ internal static class OpeningStoryChecks
                     VerifyFieldTextbox(walk, cutaways[^1], 0, Game.Ages);
                 else
                     VerifyHeldFieldTextbox(walk, 0, fieldTop, fieldBackdrop);
+                if (line == 0x2a02)
+                    VerifyPortalPose(0);
                 for (var tick = 0; tick < 2400 && walk.PresentationText is not null; tick++)
                 {
                     walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
@@ -1159,9 +1161,21 @@ internal static class OpeningStoryChecks
                     }
                     else if (walk.Frame - opened is 1 or 2)
                         VerifyHeldFieldTextbox(walk, walk.Frame - opened, fieldTop, fieldBackdrop);
+                    if (line == 0x2a02 && walk.Frame - opened is <= 14 or 60 or 106 or 107 or 108)
+                        VerifyPortalPose(walk.Frame - opened);
                 }
                 Check(fanfare.SequenceEqual(line == 0x001c ? [0, 2] : []),
                     $"Ages native sword fanfare at textbox ages 0 and 2, actual {string.Join(",", fanfare)}");
+
+                void VerifyPortalPose(int age)
+                {
+                    var portal = walk.PresentationActors.Single(pose => pose.Actor.Anchor == 0xffe1);
+                    var visible = age >= 2 && age % 2 == 0;
+                    Check(portal.Position == new WalkingPosition(0x2800, 0x2800) &&
+                          portal.Visible == visible &&
+                          (!visible || portal.Index == (age / 2 - 1) % 3 && portal.OamOrder == 11),
+                        $"the native time portal flickers and rotates under Ages dialogue at update {age}: {portal}");
+                }
 
                 void RecordFanfare()
                 {
@@ -1403,12 +1417,27 @@ internal static class OpeningStoryChecks
 
             void DrainCampFieldText()
             {
+                var line = walk.PresentationTextId;
                 VerifyHeldFieldTextbox(walk, 0, 80, null);
+                VerifyWindPose(0);
                 for (var i = 0; i < 2000 && walk.PresentationText is not null; i++)
                 {
                     walk.Tick(DPad.Right, i % 2 == 0 ? ItemButtons.A : ItemButtons.None);
                     if (i < 2)
                         VerifyHeldFieldTextbox(walk, i + 1, 80, null);
+                    if (i < 21 && walk.PresentationText is not null)
+                        VerifyWindPose(i + 1);
+                }
+
+                void VerifyWindPose(int age)
+                {
+                    if (line is not (0x0c09 or 0x0c14))
+                        return;
+                    var turn = line == 0x0c09 ? 7 : 3;
+                    var wind = walk.PresentationActors.Single(pose => pose.Actor.Anchor == 0xfffe);
+                    var pose = age >= turn && (age - turn) % 12 < 6 ? 1 : 0;
+                    Check(wind.Visible && wind.Index == pose && wind.OamOrder == 4,
+                        $"the native Seasons tornado rotates under {line:x4} at update {age}: {wind}");
                 }
             }
             var afterText = walk.Frame;

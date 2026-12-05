@@ -5,6 +5,8 @@ public sealed partial class LogicalRoomWalk
     private RoomPresentation? _presentation;
     private IReadOnlyDictionary<ushort, NativeTextbox>? _presentationText;
     private SceneScript? _presentationScene;
+    private RoomPresentation.ModalActor? _modalActor;
+    private int _modalActorStart;
     private PanoramaTimeline? _panorama;
     private int? _panoramaReturnFrame;
     private IReadOnlyList<StageBackdrop> _backdrops = [];
@@ -52,8 +54,18 @@ public sealed partial class LogicalRoomWalk
     public bool StageUsesLiveStatusBar { get; private set; }
     /// <summary>Field textbox tiles first reach the native display two updates after opening.</summary>
     public bool PresentationTextVisible => _fieldTextboxAge < 0 || _fieldTextboxAge >= FieldTextboxLead;
-    public IEnumerable<RoomActorPose> PresentationActors => _stageBeat < 0 || _presentation is null
-        ? [] : _presentation.Beats[_stageBeat].Actors.Select(actor => actor.At(_stageAge));
+    public IEnumerable<RoomActorPose> PresentationActors
+    {
+        get
+        {
+            IEnumerable<RoomActorPose> actors = _stageBeat < 0 || _presentation is null
+                ? [] : _presentation.Beats[_stageBeat].Actors.Select(actor => actor.At(_stageAge));
+            // One native actor can keep moving while the rest of the cast waits for text.
+            return _modalActor is { } clip
+                ? actors.Where(pose => pose.Actor.Anchor != clip.Actor.Anchor).Append(clip.At(Frame - _modalActorStart))
+                : actors;
+        }
+    }
 
     public void EnableRoomPresentation(RoomPresentation presentation, IReadOnlyDictionary<ushort, NativeTextbox> text,
         SceneLightningArtwork? lightning = null, IReadOnlyList<StageBackdrop>? backdrops = null)
@@ -97,6 +109,7 @@ public sealed partial class LogicalRoomWalk
             return true;
         }
 
+        _modalActor = null;
         AdvanceStageSound();
         if (PresentationEffectCues != _publishedStageCues)
         {
@@ -136,6 +149,7 @@ public sealed partial class LogicalRoomWalk
         }
         if (_presentationScene.Text is { } line)
         {
+            (_modalActor, _modalActorStart) = (presentation.TextActors.GetValueOrDefault(line), Frame);
             PresentationText = _presentationText![line];
             PresentationText.Open();
         }
