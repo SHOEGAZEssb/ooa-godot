@@ -37,6 +37,9 @@ public sealed partial class LogicalRoomWalk
     public float StageWhite => Math.Max(_stageFadeDuration == 0 ? 0 : (float)_stageFadeAge / _stageFadeDuration,
         _panoramaReturnFrame is int start && _presentation?.PanoramaReturnHold is byte hold
             ? PanoramaTimeline.ReturnWhite(Frame - start, hold) : 0);
+    /// <summary>The room begins showing its reloaded tile graphics.</summary>
+    public bool ReloadPresentationBackground => _panoramaReturnFrame is int start &&
+        _presentation?.PanoramaReturnHold is byte hold && Frame - start == hold;
     public NativeTextbox? PresentationText { get; private set; }
     public ushort? PresentationTextId => _presentationScene?.Text;
     public IEnumerable<RoomActorPose> PresentationActors => _stageBeat < 0 || _presentation is null

@@ -914,7 +914,10 @@ public partial class LogicalRoomWalkPreview : Node2D
         if (room == _walk.Room.Address && _walk.DungeonItems.Keys.Count(_walk.Room.DungeonIndex) < keys)
             GD.Print($"LOGICAL_ROOM_KEY_SPENT {_game} {room}");
         var currentVisual = _admit(_walk.Room.Address);
-        _tileAnimation.Tick(currentVisual?.TileAnimation, alreadyScrolling || _walk.Scrolling is not null || _walk.HasScrollHandoff);
+        if (_walk.ReloadPresentationBackground)
+            _tileAnimation.Start(currentVisual?.TileAnimation);
+        else
+            _tileAnimation.Tick(currentVisual?.TileAnimation, alreadyScrolling || _walk.Scrolling is not null || _walk.HasScrollHandoff);
         var animatedTiles = _tileAnimation.Current;
         if (!alreadyScrolling && _walk.Scrolling is { } direction)
         {
