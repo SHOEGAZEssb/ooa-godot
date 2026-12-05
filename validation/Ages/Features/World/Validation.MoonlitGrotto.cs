@@ -277,7 +277,7 @@ public sealed partial class ValidationRoot
         Vector2 wallApproach = new(40, 88);
         var wallSeed = new EmberSeedEffect();
         wallSeed.Initialize(
-            ember,
+            _runtimeState, ember,
             transitionDestination,
             new BreakableTileDatabase(AgesGameContent.AssetRoot),
             wallApproach - shooter.Offsets[6],

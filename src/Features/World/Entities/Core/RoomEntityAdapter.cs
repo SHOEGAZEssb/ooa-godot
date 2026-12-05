@@ -45,6 +45,8 @@ internal abstract class NpcCharacterRoomEntityAdapter
             npc.ShowInitializedPresentation();
     }
 
+    internal virtual bool ReservesInitializationSlot => false;
+
     public virtual ScreenTransitionPresentation PrepareForScreenTransition(
         ICollection<RoomEntitySpawn> spawns) => PreparePresentation(Entity);
 

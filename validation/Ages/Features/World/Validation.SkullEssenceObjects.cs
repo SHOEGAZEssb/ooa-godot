@@ -26,8 +26,10 @@ public sealed partial class ValidationRoot
                 Step();
                 var pedestal = _entities.Entities<DungeonEssencePedestal>().Single();
                 var glow = _entities.Entities<DungeonEssenceGlow>().Single();
-                FailIf(slots.RequireIndex(essence) != 2 || slots.RequireIndex(pedestal) != 3 || (slots.IndexOf(glow) >= 0),
-                    "The Essence must use dynamic $d2, its pedestal $d3, and the glow reserved $d1 outside the dynamic allocator.");
+                var reserved = new NativeInteractionState(_entities.RuntimeState, 1);
+                FailIf(slots.RequireIndex(essence) != 2 || slots.RequireIndex(pedestal) != 3 || slots.RequireIndex(glow) != 1 ||
+                    reserved[0x40] != 0x81 || reserved[0x41] != 0x7f || reserved[0x42] != 2 || reserved.Word(0x56) != 0xd240,
+                    "The Essence must use dynamic $d2, its pedestal $d3, and reserved glow $d1:$7f:$02 must point to its parent.");
                 FailIf(!essence.Initialized || !essence.Visible || !pedestal.Initialized || !pedestal.Visible ||
                     glow.Initialized || glow.Visible || _currentRoom.GetTerrainInfo(new(120,40)).Collision != 15 ||
                     essence.ZIndex != 11 || pedestal.ZIndex != 8 || glow.ZIndex != 9,

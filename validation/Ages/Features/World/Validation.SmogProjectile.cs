@@ -27,13 +27,15 @@ public partial class ValidationRoot
         var room = Room060MovementFixture();
         for (int y = 8; y < 128; y += 16)
             for (int x = 8; x < 160; x += 16) room.SetPositionTileAndCollision(new(x,y),0x0c,0,0);
-        var small = new SmogProjectilePart(data, room, new(40,40), 0);
+        var small = new SmogProjectilePart(data, _runtimeState, room, new(40,40), 0);
         try
         {
             ValidateSmogProjectilePixels(small, 0);
             for (int tick = 1; tick <= 60; tick++)
             {
                 small.UpdateFrame(new(140,40), Vector2I.Zero, 0, 2);
+                FailIf(_runtimeState.ReadWramByte(0xcec2) != 0xc0 || _runtimeState.ReadWramByte(0xcec3) != 0,
+                    "PART$4a moving right must publish SPEED_c0 to the supplied X velocity scratch.");
                 int frame = tick < 36 ? tick / 6 : 2 + ((tick - 36) / 6) % 4;
                 ValidateSmogProjectilePixels(small, frame);
                 FailIf(small.Position != new Vector2(40 + (tick * 3 / 4),40) || small.AnimationFrame != frame ||
@@ -55,7 +57,7 @@ public partial class ValidationRoot
         finally { small.Free(); }
         foreach (Vector2 direction in new[] { Vector2.Up, Vector2.Right, Vector2.Down, Vector2.Left })
         {
-            var bolt = new SmogProjectilePart(data, room, new(40,40), 1);
+            var bolt = new SmogProjectilePart(data, _runtimeState, room, new(40,40), 1);
             try
             {
                 for (int tick = 0; tick < 12; tick++)
@@ -71,7 +73,7 @@ public partial class ValidationRoot
             // Raw collision byte $01 must obstruct the small projectile even
             // when a quadrant-aware Link collision test could pass here.
             room.SetPositionTileAndCollision(new(44,40),0x0c,1,0);
-            var shot = new SmogProjectilePart(data,room,new(40,40),subid);
+            var shot = new SmogProjectilePart(data, _runtimeState, room,new(40,40),subid);
             try
             {
                 shot.UpdateFrame(new(140,40),Vector2I.Zero,0,2);
@@ -93,7 +95,7 @@ public partial class ValidationRoot
         foreach (var camera in new[] { Vector2I.Zero, new Vector2I(32,16) })
         {
             var point = new Vector2((byte)((int)position.X+camera.X),(byte)((int)position.Y+camera.Y));
-            var shot = new SmogProjectilePart(data,room,point,1);
+            var shot = new SmogProjectilePart(data, _runtimeState, room,point,1);
             try
             {
                 shot.UpdateFrame(point+Vector2.Down*20,camera,0x80,2);
@@ -103,9 +105,8 @@ public partial class ValidationRoot
         }
         foreach (var (roomFlags, enemies) in new[] { (0x40,2),(0,1) })
         {
-            var shot = new SmogProjectilePart(data,room,new(40,40),1);
             var memory = OracleRuntimeState.CreateInitialized(OracleGame.Ages);
-            shot.BindMovementMemory(memory);
+            var shot = new SmogProjectilePart(data, memory, room, new(40,40), 1);
             for (int offset = 0; offset < 4; offset++) memory.SetWramByte(0xcec0 + offset, 0xa5);
             try
             {

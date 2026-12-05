@@ -177,6 +177,10 @@ public sealed partial class ValidationRoot
         FailIf(!temporary.Expired || temporary.Visible,
             "$de state 2 did not delete a stale portal after wPortalPos changed from $42 to $47.");
         temporary.Free();
+        LoadValidationRoom(0, 0x13);
+        FailIf(_entities.InteractionSlots.At(2)?.PresentationNode is not TimePortal { Temporary: true } ||
+            !_entities.InteractionSlots.OccupiedSlots().Any(slot => slot.Index > 2 && slot.Entity.PresentationNode is TimePortal { Temporary: false }),
+            "initializeRoom must restore saved INTERAC $de before placing room $0:$13's permanent portal.");
         GD.Print("Validated $e1/$de asymmetric collision boundaries, bit-6 entry flag, return-portal initialization, leave gate, palette cadence, and stale-position deletion.");
     }
 

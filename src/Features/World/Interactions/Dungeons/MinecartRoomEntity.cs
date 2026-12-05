@@ -38,13 +38,6 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
     private int _angle { get => Read(9); set => Write(9, value); }
     private int NativeState { get => Read(4); set => Write(4, value); }
     private bool _nativeBound, _finished;
-    private Func<bool> _textActive = static () => false;
-    private Func<bool> _paletteActive = static () => false;
-    private Func<int,int,bool>? _createDoorOpener;
-
-    internal void BindDoorOpener(Func<int,int,bool> create) => _createDoorOpener = create;
-    internal void BindUpdateAdmission(Func<bool> textActive, Func<bool> paletteActive)
-    { _textActive = textActive; _paletteActive = paletteActive; }
 
     public Node2D Node => this;
     public bool Finished
@@ -125,8 +118,8 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
         // This checked child allocation precedes every state and freeze gate.
         if (Read(0x36) == 0 && _owner.TryCreateNativeItem(() => new MinecartCollisionRoomEntity(_runtime, _data)) is not null)
             Write(0x36, 1);
-        if (NativeState == 1 && (_paletteActive() || _runtime.ReadField("wPaletteThread_mode") != 0 ||
-            _textActive() || _runtime.ReadField("wTextIsActive") != 0 ||
+        if (NativeState == 1 && (_owner.PaletteFadeActiveSource() || _runtime.ReadField("wPaletteThread_mode") != 0 ||
+            _owner.IsTextActive() || _runtime.ReadField("wTextIsActive") != 0 ||
             (_runtime.ReadField("wScrollMode") & 0x0e) != 0 || (_runtime.ReadField("wDisabledObjects") & 0x81) != 0)) return;
         switch (NativeState)
         {
@@ -309,8 +302,7 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
             // from the layout later closes the track behind the cart.
             // The special-object pass reserves this interaction before
             // Link/items run. Failure falls through to @notTrack's reverse.
-            if ((_createDoorOpener ?? throw new InvalidOperationException(
-                "SPECIALOBJECT_MINECART has no INTERAC$1e allocation owner."))(nextPacked,nextTile))
+            if (_owner.TryCreateMinecartDoorOpener(nextPacked, nextTile))
                 return false;
         }
 

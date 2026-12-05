@@ -32,7 +32,7 @@ public partial class ValidationRoot
             _player.SetLocalRespawnPosition(center,(Vector2I)inward);
             _runtimeState.SetWramByte(AgesWramAddress.wTmpcfc0,0xa4);
             int cameraX = c.Packed == 0x0b ? 80 : 0;
-            var door = new DungeonDoorRoomEntity(record,_currentRoom,data,() => 0,_entities.TriggerIsActive,
+            var door = new DungeonDoorRoomEntity(_runtimeState, record,_currentRoom,data,() => 0,_entities.TriggerIsActive,
                 p => p-new Vector2(cameraX,0),() => _entities.FrameCounter,_sound.PlaySound,default,true,_rooms.TrySetTile,
                 _entities.UpdateBossShutterSignal,_entities.IsScriptTextActive,_entities.IsOutgoingEntity,
                 () => _entities.DoorPaletteFadeActive,flipEntryScratch:() =>
@@ -86,7 +86,7 @@ public partial class ValidationRoot
             Step(3);
             // Declared same-page Smog $47 write, after native script setup.
             // The actual cloud allocation/merge history is a separate fixture.
-            _entities.WriteSmogInteractionCounter(_entities.InteractionSlot(door.Node), 3);
+            _entities.InteractionSlots.WriteCounter2(_entities.InteractionSlot(door.Node), 3);
             rom[0xd247] = 3;
             _dialogue.ShowGameplayMessage("Entrance script pause",120); rom[0xcba0] = 1;
             Step(3); _dialogue.Close(); rom[0xcba0] = 0;

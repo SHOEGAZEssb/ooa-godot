@@ -4,7 +4,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateObjectSlotLifetime()
     {
-        foreach (ObjectSlotPool pool in new ObjectSlotPool[] { new PartSlotPool(), new InteractionSlotPool() })
+        foreach (ObjectSlotPool pool in new ObjectSlotPool[] { new PartSlotPool(), new InteractionSlotPool(() => 0) })
         {
             int first = pool is InteractionSlotPool ? 2 : 0;
             var old = new EnemySlotLifetimeProbe();
@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
                 "Native slot walks must see later births now and defer earlier births until the next pass.");
         }
 
-        var interactions = new InteractionSlotPool();
+        var interactions = new InteractionSlotPool(() => 0);
         for (int index = 2; index < 16; index++) interactions.Bind(new EnemySlotLifetimeProbe(), index);
         FailIf(interactions.FindFree() != -1 || interactions.At(0) is not null || interactions.At(1) is not null,
             "Reserved INTERACTION$d0/$d1 must never satisfy a full dynamic allocation.");
@@ -51,13 +51,30 @@ public sealed partial class ValidationRoot
         interactions.Swap(lever, connection);
         FailIf(interactions.RequireIndex(lever) != 2 || interactions.Resolve(5) != connection,
             "lever.s must exchange parent/connection roles without reconstructing either actor.");
-        interactions.WriteRetainedCounter2(5, 0x38);
         interactions.Release(connection);
-        interactions.Bind(new EnemySlotLifetimeProbe(), 5);
-        FailIf(interactions.ReadRetainedCounter2(5) != 0x38,
-            "An inactive INTERACTION counter2 alias must survive deletion until its successor consumes it.");
+        interactions.WriteCounter2(5, 0x38);
+        try
+        {
+            interactions.Bind(new EnemySlotLifetimeProbe(), 5);
+            throw new InvalidOperationException("INTERACTION $d5 accepted a retained $47 byte without an alias owner.");
+        }
+        catch (NotSupportedException) { }
+        FailIf(interactions.At(5) is not null, "A rejected INTERACTION alias left the page occupied.");
+        var next = new NativeCategoryProbe(NativeObjectPool.Interaction);
+        interactions.Bind(next, 5);
+        FailIf(next.Counter2 != 0x38,
+            "A new INTERACTION must receive its retained counter2 byte exactly once at allocation.");
+        interactions.WriteCounter2(5, 0x20);
+        FailIf(next.Counter2 != 0x20, "An occupied INTERACTION page must forward the counter2 write to its current owner.");
+        interactions.Release(next);
+        var later = new NativeCategoryProbe(NativeObjectPool.Interaction);
+        interactions.Bind(later, 5);
+        FailIf(later.Counter2 != 0, "Slot reuse must not replay an already delivered alias write.");
+        interactions.Release(later);
+        interactions.WriteCounter2(5, 0x42);
         interactions.Clear();
-        FailIf(interactions.ReadRetainedCounter2(5) != 0 || interactions.FindFree() != 2,
+        interactions.Bind(later, 5);
+        FailIf(later.Counter2 != 0 || interactions.FindFree() != 2,
             "Room clearing must clear both interaction ownership and retained counter2 aliases.");
 
         var parts = new PartSlotPool();

@@ -7,6 +7,7 @@ public sealed partial class ValidationRoot
     {
         LoadValidationRoom(0, 0x13);
         _inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
+        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         FailIf(_inventory.HasTreasure(TreasureId.GaleSeeds), "Fresh Gale tutorial fixture already owns TREASURE_GALE_SEEDS $23.");
         SeedOnTree firstGale = _entities.Entities<SeedOnTree>()[0];
         _player.WarpTo(firstGale.Position + new Vector2(0, 24));
@@ -43,7 +44,7 @@ public sealed partial class ValidationRoot
         EmberSeedEffect NewSeed(OracleRoomData room, int group, SeedLaunchKind kind = SeedLaunchKind.Satchel)
         {
             var seed = new EmberSeedEffect();
-            seed.Initialize(gale, room, new BreakableTileDatabase(AgesGameContent.AssetRoot), point, Vector2I.Up,
+            seed.Initialize(_runtimeState, gale, room, new BreakableTileDatabase(AgesGameContent.AssetRoot), point, Vector2I.Up,
                 sounds.Add, (_, _) => { }, () => { }, () => 0, _ => null, _saveData, group,
                 launchKind: kind);
             return seed;

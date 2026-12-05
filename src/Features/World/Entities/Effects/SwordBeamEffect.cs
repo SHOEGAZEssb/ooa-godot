@@ -13,8 +13,7 @@ public partial class SwordBeamEffect : TransitionOffsetNode2D
     private OracleRoomData _room = null!;
     private Func<Vector2, Vector2> _worldToScreen = null!;
     private Vector2 _precisePosition;
-    private OracleRuntimeState? _movementMemory;
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
+    private OracleRuntimeState _movementMemory = null!;
     private bool _initialized;
     private bool _pendingNativeCollision;
     private int _palettePhase;
@@ -35,6 +34,7 @@ public partial class SwordBeamEffect : TransitionOffsetNode2D
         new Vector2(_record.RadiusX * 2, _record.RadiusY * 2));
 
     internal void Initialize(
+        OracleRuntimeState memory,
         SwordBeamDatabase database,
         OracleRoomData room,
         Vector2 linkPosition,
@@ -42,6 +42,7 @@ public partial class SwordBeamEffect : TransitionOffsetNode2D
         Func<Vector2, Vector2> worldToScreen,
         Action<int> playSound)
     {
+        _movementMemory = memory;
         AssetRoot = database.AssetRoot;
         _database = database;
         _record = database.Get(direction);

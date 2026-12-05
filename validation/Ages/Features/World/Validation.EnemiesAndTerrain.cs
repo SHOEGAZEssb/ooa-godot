@@ -3987,16 +3987,17 @@ public sealed partial class ValidationRoot
         rock.Initialize(
             database.OctorokProjectile,
             room,
+            _runtimeState,
             rockOrigin,
             angle: ObjectAngle.Right);
         var arrow = new EnemyArrowProjectile();
+        var arrowMemory = OracleRuntimeState.CreateInitialized(OracleGame.Ages);
         arrow.Initialize(
             EnemyArrowDatabase.For(AgesGameContent.AssetRoot).Record,
             room,
+            arrowMemory,
             collisionPosition - new Vector2(8, 2), // Native right-facing state-zero offset.
             angle: ObjectAngle.Right);
-        var arrowMemory = OracleRuntimeState.CreateInitialized(OracleGame.Ages);
-        arrow.BindMovementMemory(arrowMemory);
         for (int offset = 0; offset < 4; offset++) arrowMemory.SetWramByte(0xcec0 + offset, 0xa5);
 
         rock.UpdateFrame(_player);
@@ -4005,6 +4006,8 @@ public sealed partial class ValidationRoot
         arrow.UpdateFrame(_player);
         FailIf(rock.State != HostileProjectileState.Flying || rock.Position != collisionPosition,
             "PART_OCTOROK_PROJECTILE must enter the solid tile before its next current-position probe.");
+        FailIf(_runtimeState.ReadWramByte(0xcec2) != 0 || _runtimeState.ReadWramByte(0xcec3) != 2,
+            "PART $18's first rightward movement must publish X=$0200 to its own WRAM.");
         rock.UpdateFrame(_player);
         FailIf(
             rock.State != HostileProjectileState.CollisionPending ||
@@ -5609,7 +5612,7 @@ public sealed partial class ValidationRoot
         {
             var dugUpDrop = new ItemDropEffect();
             dugUpDrop.Initialize(
-                ItemDropDatabase.OneRupee, dropPosition, _currentRoom,
+                _runtimeState, ItemDropDatabase.OneRupee, dropPosition, _currentRoom,
                 oneRupeeVisual, shovelAngles[index], dugUp: true);
             dugUpDrop.UpdateFrame(_player, 1);
             FailIf(
@@ -5630,7 +5633,7 @@ public sealed partial class ValidationRoot
 
         var stationaryDrop = new ItemDropEffect();
         stationaryDrop.Initialize(
-            ItemDropDatabase.OneRupee, dropPosition, _currentRoom, oneRupeeVisual);
+            _runtimeState, ItemDropDatabase.OneRupee, dropPosition, _currentRoom, oneRupeeVisual);
         stationaryDrop.UpdateFrame(_player, 1);
         stationaryDrop.UpdateFrame(_player, 2);
         FailIf(
@@ -5643,7 +5646,7 @@ public sealed partial class ValidationRoot
         var fairyRandom = new OracleRandom();
         var fairyDrop = new ItemDropEffect();
         fairyDrop.Initialize(
-            ItemDropDatabase.Fairy, fairyPosition, _currentRoom, fairyVisual,
+            _runtimeState, ItemDropDatabase.Fairy, fairyPosition, _currentRoom, fairyVisual,
             itemDrops: database, random: fairyRandom);
         fairyDrop.UpdateFrame(_player, 1);
         FailIf(
@@ -5657,7 +5660,7 @@ public sealed partial class ValidationRoot
         rightFacingRandom.Next();
         var rightFacingFairy = new ItemDropEffect();
         rightFacingFairy.Initialize(
-            ItemDropDatabase.Fairy, fairyPosition, _currentRoom, fairyVisual,
+            _runtimeState, ItemDropDatabase.Fairy, fairyPosition, _currentRoom, fairyVisual,
             itemDrops: database, random: rightFacingRandom);
         rightFacingFairy.UpdateFrame(_player, 1);
         Texture2D expectedRightFacingTexture = OracleOamCompositor.BuildOamTexture(
@@ -5741,7 +5744,7 @@ public sealed partial class ValidationRoot
 
         var bounceDrop = new ItemDropEffect();
         bounceDrop.Initialize(
-            ItemDropDatabase.Heart, dropPosition, _currentRoom, heartVisual);
+            _runtimeState, ItemDropDatabase.Heart, dropPosition, _currentRoom, heartVisual);
         bounceDrop.UpdateFrame(_player, 1);
         FailIf(
             bounceDrop.State != DropState.Bouncing ||
@@ -5801,7 +5804,7 @@ public sealed partial class ValidationRoot
         int displayedHealthBefore = _hud.HealthQuarters;
         var heartDrop = new ItemDropEffect();
         heartDrop.Initialize(
-            ItemDropDatabase.Heart, dropPosition, _currentRoom, heartVisual);
+            _runtimeState, ItemDropDatabase.Heart, dropPosition, _currentRoom, heartVisual);
         for (int frame = 1; frame <= 36; frame++)
             heartDrop.UpdateFrame(_player, frame);
         _player.WarpTo(dropPosition, recordSafe: false);
@@ -5839,7 +5842,7 @@ public sealed partial class ValidationRoot
         heartSoundRequests = _sound.PlayRequestsFor(SoundId.SndGainHeart);
         var fullHealthDrop = new ItemDropEffect();
         fullHealthDrop.Initialize(
-            ItemDropDatabase.Heart, dropPosition, _currentRoom, heartVisual);
+            _runtimeState, ItemDropDatabase.Heart, dropPosition, _currentRoom, heartVisual);
         _player.WarpTo(farPosition, recordSafe: false);
         for (int frame = 1; frame <= 36; frame++)
             fullHealthDrop.UpdateFrame(_player, frame);
@@ -5862,7 +5865,7 @@ public sealed partial class ValidationRoot
         _player.WarpTo(farPosition, recordSafe: false);
         var expiryDrop = new ItemDropEffect();
         expiryDrop.Initialize(
-            ItemDropDatabase.OneRupee, dropPosition, _currentRoom, oneRupeeVisual);
+            _runtimeState, ItemDropDatabase.OneRupee, dropPosition, _currentRoom, oneRupeeVisual);
         for (int frame = 1; frame <= 395; frame++)
             expiryDrop.UpdateFrame(_player, frame);
         FailIf(
@@ -6098,7 +6101,7 @@ public sealed partial class ValidationRoot
                 new ValidationRingPlayerWorld(), inventory, farPosition,
                 new OracleRandom());
             var drop = new ItemDropEffect();
-            drop.Initialize(subId, position, room, database.GetVisual(subId));
+            drop.Initialize(_runtimeState, subId, position, room, database.GetVisual(subId));
             for (int update = 1; update <= 36; update++)
                 drop.UpdateFrame(player, update);
             player.WarpTo(position, recordSafe: false);
@@ -6168,7 +6171,7 @@ public sealed partial class ValidationRoot
         var drop = new ItemDropEffect();
         var rupeeRandom = new OracleRandom();
         SetDiggingRoll(rupeeRandom, 0xe0);
-        drop.Initialize(subId, position, _currentRoom, visual,
+        drop.Initialize(_runtimeState, subId, position, _currentRoom, visual,
             random: rupeeRandom, spawnEnemy: (_, _, _) =>
                 throw new System.InvalidOperationException("Rupee validation selected an enemy."));
         for (int frame = 1; frame <= 36; frame++)
@@ -6223,7 +6226,7 @@ public sealed partial class ValidationRoot
 
         _player.WarpTo(position + Vector2.Right * 40.0f, recordSafe: false);
         var drop = new ItemDropEffect();
-        drop.Initialize(ItemDropDatabase.OneRupee, position, _currentRoom, visual);
+        drop.Initialize(_runtimeState, ItemDropDatabase.OneRupee, position, _currentRoom, visual);
         for (int frame = 1; frame <= 36; frame++)
             drop.UpdateFrame(_player, frame);
         _player.WarpTo(position, recordSafe: false);
@@ -6297,7 +6300,7 @@ public sealed partial class ValidationRoot
 
         var drop = new ItemDropEffect();
         drop.Initialize(
-            ItemDropDatabase.OneRupee, spawn, room, oneRupeeVisual);
+            _runtimeState, ItemDropDatabase.OneRupee, spawn, room, oneRupeeVisual);
         drop.UpdateFrame(_player, 1);
         FailIf(
             !drop.SideScrolling || drop.State != DropState.Grounded ||
@@ -6350,7 +6353,7 @@ public sealed partial class ValidationRoot
         var fairyRandom = new OracleRandom();
         var fairy = new ItemDropEffect();
         fairy.Initialize(
-            ItemDropDatabase.Fairy, spawn, room, fairyVisual,
+            _runtimeState, ItemDropDatabase.Fairy, spawn, room, fairyVisual,
             itemDrops: database, random: fairyRandom);
         fairy.UpdateFrame(_player, 1);
         FailIf(
@@ -6371,7 +6374,7 @@ public sealed partial class ValidationRoot
         var fallingOut = new ItemDropEffect();
         Vector2 belowRoom = new(spawn.X, 0xb2);
         fallingOut.Initialize(
-            ItemDropDatabase.OneRupee, belowRoom, room, oneRupeeVisual);
+            _runtimeState, ItemDropDatabase.OneRupee, belowRoom, room, oneRupeeVisual);
         fallingOut.UpdateFrame(_player, 1);
         fallingOut.UpdateFrame(_player, 2);
         FailIf(

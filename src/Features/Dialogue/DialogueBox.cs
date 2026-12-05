@@ -84,8 +84,9 @@ public partial class DialogueBox : Node2D
     private Texture2D _symbolTexture = null!;
     private Image? _tradeItemSource;
     private Texture2D? _tradeItemTexture;
-    private Texture2D _continueMarkerTexture = null!;
-    private Texture2D _choiceCursorTexture = null!;
+    internal Texture2D ContinueMarkerTexture { get; private set; } = null!;
+    internal Texture2D ChoiceCursorTexture { get; private set; } = null!;
+    internal Texture2D HeartPieceTexture => _heartPieceTextures[_heartPieceDisplayCount];
     private Texture2D[] _heartPieceTextures = null!;
     private string _currentMessage = string.Empty;
     private int _segmentIndex;
@@ -225,8 +226,8 @@ public partial class DialogueBox : Node2D
         _symbolTexture = OracleTileRenderer.BuildMonochromeFontTexture(AssetRoot + "gfx/gfx_font_jp.png");
         _tradeItemSource = LoadSourceImage(
             AssetRoot + "gfx/gfx_font_tradeitems.png");
-        _continueMarkerTexture = BuildHudMarkerTexture(0x03, 1);
-        _choiceCursorTexture = BuildHudMarkerTexture(ChoiceCursorTile, 2);
+        ContinueMarkerTexture = BuildHudMarkerTexture(0x03, 1);
+        ChoiceCursorTexture = BuildHudMarkerTexture(ChoiceCursorTile, 2);
         _heartPieceTextures = BuildHeartPieceTextures();
     }
 
@@ -495,17 +496,6 @@ public partial class DialogueBox : Node2D
         return true;
     }
 
-    internal void SubmitChoiceForValidation(int choice)
-    {
-        if (!_choiceActive)
-            throw new InvalidOperationException("No dialogue choice is active.");
-        _selectedChoice = choice;
-        SubmitChoice();
-        // This existing helper arranges a completed prompt for script/menu
-        // tests. Input-driven comparisons exercise all native close updates.
-        Close();
-    }
-
     // updateTextbox treats the owner's wTextIsActive=$ff request as standard
     // state $0f on every dispatch. It restores the underlying menu, but the
     // thread stays active until the owner replaces or clears that request.
@@ -736,7 +726,7 @@ public partial class DialogueBox : Node2D
         {
             if (_choiceActive)
             {
-                SubmitChoice();
+                SubmitChoice(_selectedChoice);
                 return;
             }
             _closing = true;
@@ -814,7 +804,7 @@ public partial class DialogueBox : Node2D
         // every 16 updates. It runs only while state $05 is waiting for more
         // text, so the final message of a dialogue never receives an arrow.
         if (ArrowVisible)
-            BlitDialogueTexture(output, _continueMarkerTexture, ContinueMarkerRect,
+            BlitDialogueTexture(output, ContinueMarkerTexture, ContinueMarkerRect,
                 new Rect2(0, 0, 8, 8), RedTextColor);
 
         // standardTextStatef restores the WRAM map without publishing it.
@@ -853,42 +843,12 @@ public partial class DialogueBox : Node2D
     internal void AdvanceHeartPieceClockForValidation(double delta) =>
         UpdateHeartPieceDisplay(delta);
 
-    internal ulong HeartPiecePixelHashForValidation()
-    {
-        if (_heartPieceLine < 0)
-            return 0;
-        Image image = _heartPieceTextures[_heartPieceDisplayCount].GetImage();
-        ulong hash = 1469598103934665603UL;
-        for (int y = 0; y < image.GetHeight(); y++)
-        for (int x = 0; x < image.GetWidth(); x++)
-        {
-            Color pixel = image.GetPixel(x, y);
-            hash = (hash ^ (byte)Mathf.RoundToInt(pixel.R * 255.0f)) * 1099511628211UL;
-            hash = (hash ^ (byte)Mathf.RoundToInt(pixel.G * 255.0f)) * 1099511628211UL;
-            hash = (hash ^ (byte)Mathf.RoundToInt(pixel.B * 255.0f)) * 1099511628211UL;
-        }
-        return hash;
-    }
-
     internal void AdvanceTextScrollForValidation(double delta)
     {
         UpdateTextScroll(delta);
     }
 
     internal void MoveChoiceForValidation(int delta) => MoveChoice(delta);
-
-    internal int ChoiceCursorOpaquePixelCountForValidation()
-    {
-        using Image image = _choiceCursorTexture.GetImage();
-        int count = 0;
-        for (int y = 0; y < 8; y++)
-        for (int x = 0; x < 8; x++)
-        {
-            if (image.GetPixel(x, y).A > 0.5f)
-                count++;
-        }
-        return count;
-    }
 
     internal int GlyphColorForValidation(int segment, int line, int column) =>
         _segments[segment].Lines[line].Glyphs[column].ColorIndex;
@@ -905,37 +865,6 @@ public partial class DialogueBox : Node2D
 
     internal int GlyphCodeForValidation(int segment, int line, int column) =>
         _segments[segment].Lines[line].Glyphs[column].Code;
-
-    internal int TradeItemNonBackgroundPixelCountForValidation(int itemIndex)
-    {
-        Image source = TradeItemSource();
-        if (itemIndex is < 0 or > 0x0f)
-            throw new ArgumentOutOfRangeException(nameof(itemIndex));
-        int count = 0;
-        for (int y = 0; y < 16; y++)
-        for (int x = 0; x < 8; x++)
-        {
-            if (OracleGraphicsData.TwoBitShade(
-                    source.GetPixel(itemIndex * 8 + x, y)) != 3)
-            {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    internal int ContinueMarkerOpaquePixelCountForValidation()
-    {
-        Image marker = _continueMarkerTexture.GetImage();
-        int count = 0;
-        for (int y = 0; y < marker.GetHeight(); y++)
-        for (int x = 0; x < marker.GetWidth(); x++)
-        {
-            if (marker.GetPixel(x, y).A > 0.5f)
-                count++;
-        }
-        return count;
-    }
 
     internal static string PlainText(string message) =>
         PlainText(message, "Link");
@@ -962,8 +891,11 @@ public partial class DialogueBox : Node2D
         return FormattingPattern.Replace(text, string.Empty);
     }
 
-    private void SubmitChoice()
+    internal void SubmitChoice(int choice)
     {
+        if (!_choiceActive)
+            throw new InvalidOperationException("No dialogue choice is active.");
+        _selectedChoice = choice;
         _playSound(SoundId.SndSelectItem);
         _choiceResult = _selectedChoice;
         _choicePhase = 3;
@@ -1000,7 +932,7 @@ public partial class DialogueBox : Node2D
         // A/B precede directions, and B selects the last option without
         // accepting it. Direction chords use getHighestSetBit priority.
         if (Input.IsPhysicalActionJustPressed("item")) MoveChoiceToLast();
-        else if (Input.IsPhysicalActionJustPressed("attack")) SubmitChoice();
+        else if (Input.IsPhysicalActionJustPressed("attack")) SubmitChoice(_selectedChoice);
         else if (Input.IsPhysicalActionJustPressed("move_down") || Input.IsPhysicalActionJustPressed("move_up"))
             MoveChoiceVertically();
         else if (Input.IsPhysicalActionJustPressed("move_left")) MoveChoice(-1);
@@ -1067,7 +999,7 @@ public partial class DialogueBox : Node2D
                     continue;
                 // updateSelectedTextPosition writes HUD tile $04 into
                 // textbox-map row $20/$60: the lower half of the text line.
-                BlitDialogueTexture(output, _choiceCursorTexture,
+                BlitDialogueTexture(output, ChoiceCursorTexture,
                     new Rect2(16 + column * 8, lineIndex * LineSpacing + 8, 8, 8),
                     new Rect2(0, 0, 8, 8), ColorFor(0));
                 return;
@@ -1372,7 +1304,7 @@ public partial class DialogueBox : Node2D
         Vector2 destination = new(
             16 + _heartPieceColumn * 8,
             (_heartPieceLine - _firstLineIndex) * LineSpacing);
-        Texture2D texture = _heartPieceTextures[_heartPieceDisplayCount];
+        Texture2D texture = HeartPieceTexture;
         BlitDialogueTexture(output, texture, new Rect2(destination, texture.GetSize()),
             new Rect2(Vector2.Zero, texture.GetSize()), Colors.White);
     }
@@ -1757,7 +1689,7 @@ public partial class DialogueBox : Node2D
         return false;
     }
 
-    private Image TradeItemSource()
+    internal Image TradeItemSource()
     {
         _tradeItemSource ??= LoadSourceImage(
             AssetRoot + "gfx/gfx_font_tradeitems.png");

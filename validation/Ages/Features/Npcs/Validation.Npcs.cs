@@ -4,6 +4,16 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private static int CountMarkerPixels(Texture2D texture)
+    {
+        using Image image = texture.GetImage();
+        int count = 0;
+        for (int y = 0; y < image.GetHeight(); y++)
+        for (int x = 0; x < image.GetWidth(); x++)
+            if (image.GetPixel(x, y).A > 0.5f) count++;
+        return count;
+    }
+
     private void ValidateSigns()
     {
         var fallbacks = new TileInteractionFallbackDatabase(AgesGameContent.AssetRoot, _treasures);
@@ -56,7 +66,7 @@ public sealed partial class ValidationRoot
             "Default textbox text did not use paletteData48e0's white color 2.");
         FailIf(
             DialogueBox.ContinueMarkerRectForValidation != new Rect2(144, 32, 8, 8) ||
-            _dialogue.ContinueMarkerOpaquePixelCountForValidation() != 22,
+            CountMarkerPixels(_dialogue.ContinueMarkerTexture) != 22,
             "The textbox continue marker did not use gfx_hud tile $03 at its original tile position.");
         FailIf(
             _dialogue.VisibleLinesPerPage != 2 || _dialogue.TextLineSpacing != 16,
@@ -218,7 +228,7 @@ public sealed partial class ValidationRoot
         _dialogue.RevealCurrentPageForValidation();
         FailIf(
             DialogueBox.ChoiceCursorTileForValidation != 0x04 ||
-            _dialogue.ChoiceCursorOpaquePixelCountForValidation() != 16,
+            CountMarkerPixels(_dialogue.ChoiceCursorTexture) != 16,
             "The textbox option cursor did not use the 16-pixel triangle from " +
             "clean-US gfx_hud tile $04.");
         _dialogue.MoveChoiceForValidation(1);
@@ -1676,6 +1686,8 @@ public sealed partial class ValidationRoot
         RoomEntityManager manager = managerFixture.Manager;
         var database = new Room149FamilyDatabase();
         manager.LoadRoom(1, _world.LoadRoom(1, 0x49));
+        FailIf(manager.Entities<Room149Ball>().Count != 0, "Room $1:$49 allocated $95 before its boy ran state zero.");
+        manager.AdvanceEntityFrames(frame, _player);
 
         NpcCharacter? boy = manager.Entities<NpcCharacter>().Find(npc =>
             npc.Record.Id == 0x3c && npc.Record.SubId == 0x0e);
@@ -1847,15 +1859,16 @@ public sealed partial class ValidationRoot
                 LoadValidationRoom(1, 0x48);
                 _player.WarpTo(new Vector2(0x98, 0x68));
                 _transitions.BeginValidationScroll(_player, Vector2I.Right, 0x49);
-                Room149Ball ball = _entities.Entities<Room149Ball>().Single();
+                Room149Ball? ball = _entities.Entities<Room149Ball>().SingleOrDefault();
+                FailIf((ball is not null) != state.Visible, "The stone branch must skip allocation of INTERAC_BALL $95.");
                 NpcCharacter boy = _entities.Entities<NpcCharacter>().Single(npc => npc.Record.Id == 0x3c);
                 int boyFrame = boy.CurrentAnimationFrame;
                 void CheckFrozen()
                 {
-                    FailIf(ball.Visible != state.Visible || ball.Active != state.Visible ||
+                    FailIf(ball is not null && (!ball.Visible || !ball.Active ||
                         !ball.Idle || ball.Stopped || ball.SubId != 0 ||
                         ball.Position != new Vector2(0x75, 0x4a) ||
-                        ball.ZFixed != 0 || ball.SpeedZ != 0 ||
+                        ball.ZFixed != 0 || ball.SpeedZ != 0) ||
                         boy.CurrentAnimationFrame != boyFrame,
                         $"Room 1:49 $95 preload/scroll changed its resolved presentation or advanced catch " +
                         $"(D7=${state.Essences:x2}, Veran={state.Veran}, batched={batched}, entry={entry}).");
@@ -1865,18 +1878,18 @@ public sealed partial class ValidationRoot
                 Step(total - 1, CheckFrozen);
                 FailIf(!_transitions.ScrollActive, "Room 1:49 scroll finished before its cleanup update.");
                 Step(1, CheckFrozen);
-                FailIf(_transitions.ScrollActive || ball.TransitionDrawOffset != Vector2.Zero,
+                FailIf(_transitions.ScrollActive || ball is not null && ball.TransitionDrawOffset != Vector2.Zero,
                     "Room 1:49 scroll did not finish and clear the ball's presentation offset.");
 
                 // Neither preload nor scrolling may spend the boy's initial
                 // wait 30. Launch installs -$01c0; movement starts next update.
                 Step(29);
-                FailIf(!ball.Idle || ball.Visible != state.Visible,
+                FailIf(ball is not null && (!ball.Idle || !ball.Visible),
                     "Room 1:49 $95 launched early or popped in after scrolling.");
                 Step(1);
-                FailIf(ball.Visible != state.Visible || ball.Idle == state.Visible ||
-                    ball.Position != new Vector2(0x75, 0x4a) ||
-                    ball.SpeedZ != (state.Visible ? -0x1c0 : 0),
+                FailIf(_entities.Entities<Room149Ball>().Count != (state.Visible ? 1 : 0) ||
+                    ball is not null && (!ball.Visible || ball.Idle || ball.Position != new Vector2(0x75, 0x4a) ||
+                    ball.SpeedZ != -0x1c0),
                     "Room 1:49 $95 lost the boy's first throw boundary after scrolling.");
             }
 
@@ -3195,11 +3208,11 @@ public sealed partial class ValidationRoot
         };
         heartDialogue.ShowMessage("Heart!\\heartpiece\nAfter", 0x48);
         heartDialogue.RevealCurrentPageForValidation();
-        ulong threeQuarterHash = heartDialogue.HeartPiecePixelHashForValidation();
+        using Image threeQuarterHeart = heartDialogue.HeartPieceTexture.GetImage();
         FailIf(
             !heartDialogue.HeartPieceDisplayActive ||
             heartDialogue.HeartPieceDisplayCount != 3 ||
-            heartDialogue.HeartPieceDisplayTimer != 30 || threeQuarterHash == 0,
+            heartDialogue.HeartPieceDisplayTimer != 30 || threeQuarterHeart.IsEmpty(),
             "The inline Heart Piece control did not begin with its previous three-quarter graphic.");
         heartDialogue.AdvanceHeartPieceClockForValidation(29.0 / 60.0);
         FailIf(
@@ -3207,11 +3220,11 @@ public sealed partial class ValidationRoot
             heartDialogueInventory.HeartPieces != 4 || heartFilledEvents != 0,
             "The inline Heart Piece control completed before its 30th update.");
         heartDialogue.AdvanceHeartPieceClockForValidation(1.0 / 60.0);
-        ulong fullHeartHash = heartDialogue.HeartPiecePixelHashForValidation();
+        using Image fullHeart = heartDialogue.HeartPieceTexture.GetImage();
         FailIf(
             heartDialogue.HeartPieceDisplayTimer != 0 ||
             heartDialogue.HeartPieceDisplayCount != 4 ||
-            fullHeartHash == 0 || fullHeartHash == threeQuarterHash ||
+            fullHeart.IsEmpty() || fullHeart.GetData().AsSpan().SequenceEqual(threeQuarterHeart.GetData()) ||
             heartDialogueInventory.HeartPieces != 0 || heartFilledEvents != 1 ||
             heartDialogueSounds.Count(sound => sound == SoundId.SndText2) != 1,
             "The inline Heart Piece control did not fill/reset/sound on update 30.");

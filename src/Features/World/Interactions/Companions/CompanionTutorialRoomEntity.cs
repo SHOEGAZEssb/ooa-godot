@@ -10,7 +10,7 @@ internal sealed partial class CompanionTutorialRoomEntity : Node2D,
     IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
-    public NativeObjectPool NativePool => NativeAllocationEnabled ? NativeObjectPool.Interaction : NativeObjectPool.None;
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly CompanionTutorialRecord _record;
     private readonly OracleRuntimeState _runtime;
     private readonly OracleSaveData _save;
@@ -21,7 +21,6 @@ internal sealed partial class CompanionTutorialRoomEntity : Node2D,
     public bool Finished { get; private set; }
     internal int State => _state;
     internal CompanionTutorialRecord Record => _record;
-    internal bool NativeAllocationEnabled { get; set; }
     internal bool TextShown { get; private set; }
     public bool UpdatesDuringDialogue => _state == 0;
     public bool UpdatesDuringRoomEntityFreeze => _state == 0;

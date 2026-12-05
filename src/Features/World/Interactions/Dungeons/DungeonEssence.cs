@@ -20,7 +20,6 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
     private readonly DungeonInteractionVisual _glowVisual;
     private readonly OracleRoomData _room;
     private readonly Func<long> _animationTick;
-    private Action<DungeonEssence> _createChildren = null!;
     private DungeonEssencePedestal? _pedestal;
     private DungeonEssenceGlow? _glow;
     internal bool Initialized { get; private set; }
@@ -29,11 +28,8 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
     internal int DrawZ => _zFixed >> 8;
     private readonly EnemyAnimationPlayer[] _beads = new EnemyAnimationPlayer[8];
     private IReadOnlyList<BlueEnergyBeadRoomEntity> _energyParts = [];
-    private Func<Vector2, IReadOnlyList<BlueEnergyBeadRoomEntity>> _createEnergySwirl = null!;
-    private Action _stopEnergySwirl = null!;
     private Vector2 _precisePosition;
-    private OracleRuntimeState? _movementMemory;
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
+    private readonly RoomEntityManager _entities;
     private Player? _heldBy;
     private MotionState _state;
     private int _floatCounter;
@@ -66,6 +62,7 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
         _beads[index].CurrentTexture;
 
     internal DungeonEssence(
+        RoomEntityManager entities,
         DungeonObjectRecord record,
         DungeonInteractionVisual essence,
         DungeonInteractionVisual pedestal,
@@ -77,6 +74,7 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
         Action<DungeonEssence, Player> triggered,
         DungeonEssenceDefinition definition)
     {
+        _entities = entities;
         AssetRoot = essence.AssetRoot;
         _record = record;
         _definition = definition;
@@ -97,15 +95,15 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
 
     public bool BlocksLink(Vector2 linkCenter) => _pedestal?.BlocksLink(linkCenter) == true;
 
-    internal void BindChildren(Action<DungeonEssence> create) => _createChildren = create;
     internal DungeonEssencePedestal CreatePedestal() =>
         _pedestal = new(_record.Position, _pedestalVisual, _room, _animationTick);
-    internal DungeonEssenceGlow CreateGlow() => _glow = new(this, _glowVisual);
+    internal DungeonEssenceGlow CreateGlow(NativeInteractionState state, int parentSlot) =>
+        _glow = new(this, _glowVisual, state, parentSlot);
     private void InitializeState()
     {
         if (Initialized) return;
         Initialized = true;
-        _createChildren(this);
+        _entities.CreateEssenceChildren(this);
         Visible = !_collected;
         _zFixed = -0x1000;
     }
@@ -144,7 +142,7 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
                 int angle = OracleObjectMovement.Shared.RelativeAngle(
                     _precisePosition, frame.Player.Position);
                 Position = NativeObjectMovement.ApplySpeed(
-                    _movementMemory, ref _precisePosition, 0x14, angle);
+                    _entities.RuntimeState, ref _precisePosition, 0x14, angle);
                 if (Player.EnemyCollisionOverlaps(frame.Player.Position,
                     new Rect2(Position - new Vector2(4, 4), new Vector2(8, 8))))
                 {
@@ -190,19 +188,16 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
         QueueRedraw();
     }
 
-    internal void BindEnergySwirl(Func<Vector2, IReadOnlyList<BlueEnergyBeadRoomEntity>> create, Action stop)
-    { _createEnergySwirl = create; _stopEnergySwirl = stop; }
-
     internal void StartEnergySwirl()
     {
         _swirl = true;
-        _energyParts = _createEnergySwirl(Position);
+        _energyParts = _entities.CreateEnergySwirl(Position);
         QueueRedraw();
     }
 
     internal void StopEnergySwirl()
     {
-        if (_swirl) _stopEnergySwirl();
+        if (_swirl) _entities.RuntimeState.SetWramByte(BlueEnergyBeadDatabase.For(_entities.AssetRoot).DeleteAddress, 1);
         _swirl = false;
         QueueRedraw();
     }

@@ -12,7 +12,7 @@ internal partial class FallingDownHoleEffect : FixedEffectNode2D
     static FallingDownHoleEffect() => OracleGraphicsCache.RegisterApplicationCache(Definitions.Clear);
     private FallingDownHoleEffectDefinition _activeDefinition = null!;
     private Vector2 _precisePosition;
-    private OracleRuntimeState? _movementMemory;
+    private OracleRuntimeState _movementMemory = null!;
     private int _animationFrame;
     private int _animationCounter;
     private Action<int>? _playSound;
@@ -27,10 +27,10 @@ internal partial class FallingDownHoleEffect : FixedEffectNode2D
         _activeDefinition.Frames[AnimationFrame].Parameter;
     internal Vector2 PrecisePosition => _precisePosition;
 
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
 
-    internal void Initialize(string assetRoot, Vector2 position, Action<int>? playSound = null, bool silent = false)
+    internal void Initialize(OracleRuntimeState memory, string assetRoot, Vector2 position, Action<int>? playSound = null, bool silent = false)
     {
+        _movementMemory = memory;
         AssetRoot = assetRoot;
         _activeDefinition = Definitions.GetOrAdd(AssetRoot, LoadDefinition);
         // objectCreateFallingDownHoleInteraction copies only XYZ high bytes

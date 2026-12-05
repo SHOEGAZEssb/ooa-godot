@@ -2748,7 +2748,7 @@ public sealed partial class ValidationRoot
             "The dynamically-created masked Moblin/enemy-arrow records diverged from source.");
         var deflectedArrow = new EnemyArrowProjectile();
         deflectedArrow.Initialize(
-            arrowRecord, _currentRoom, new Vector2(0x50, 0x40), ObjectAngle.Right);
+            arrowRecord, _currentRoom, _runtimeState, new Vector2(0x50, 0x40), ObjectAngle.Right);
         deflectedArrow.InitializeFlight();
         FailIf(
             !deflectedArrow.DeflectWithSword() ||

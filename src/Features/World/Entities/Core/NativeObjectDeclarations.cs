@@ -41,7 +41,7 @@ internal static class NativeObjectDeclarations
         }
     }
 
-    private static RoomObjectRecord Placement(NativeObjectInstruction instruction, int group, int room, int order, int condition)
+    internal static RoomObjectRecord Placement(NativeObjectInstruction instruction, int group, int room, int order, int condition)
     {
         RoomObjectKind kind = instruction.Opcode switch
         {

@@ -15,8 +15,7 @@ public sealed partial class RoomEntityManager
         get => _blackTowerPossession ?? throw new InvalidOperationException("veranPossessionBoss.s: Ambi $4d requires its Black Tower event owner.");
         set => _blackTowerPossession = value;
     }
-    internal void BindNativeCompanions(AgesCompanionScriptController controller) => _agesFactory.NativeCompanions = controller;
-    private AgesRoomEntityFactory _agesFactory => _factory as AgesRoomEntityFactory ??
+    internal AgesRoomEntityFactory AgesFactory => _factory as AgesRoomEntityFactory ??
         throw new NotSupportedException($"{AssetRoot}: this operation requires Ages entity content.");
 
     internal IRoomEntityFactory BindAgesFactory(NpcDatabase npcs, EnemyDatabase enemies,
@@ -27,21 +26,21 @@ public sealed partial class RoomEntityManager
     }
 
     internal TwinrovaRoomEntity? TryCreateTwinrova(Vector2 position, int var03) =>
-        (TwinrovaRoomEntity?)TryAllocateEnemy(_ => _agesFactory.EnemyFactory.CreateTwinrova(position, var03, _roomForActiveEntities));
+        (TwinrovaRoomEntity?)TryAllocateEnemy(_ => AgesFactory.EnemyFactory.CreateTwinrova(position, var03, _roomForActiveEntities));
     internal PossessedNayruRoomEntity? TryCreatePalacePossessionEnemy(Vector2 position,int subid,PossessedNayruCharacter? parent=null) =>
         (PossessedNayruRoomEntity?)TryAllocateEnemy(_ =>
         {
             var actor=new PossessedNayruCharacter();
-            actor.Initialize(this,_agesFactory.Resources.PalacePossession,subid,position,parent);
+            actor.Initialize(this,AgesFactory.Resources.PalacePossession,subid,position,parent);
             return new PossessedNayruRoomEntity(actor);
         });
     internal void TryCreateVeranProjectile(EnemyCharacter parent,int subid,Vector2 position,int z,int angle)
     {
-        if (PartSlotAvailable) AddEntity(new VeranProjectileRoomEntity(this,_agesFactory.Resources.PalacePossession,parent,subid,position.Floor(),(z>>8)<<8,angle));
+        if (PartSlotAvailable) AddEntity(new VeranProjectileRoomEntity(this,AgesFactory.Resources.PalacePossession,parent,subid,position.Floor(),(z>>8)<<8,angle));
     }
     internal IRoomEntity? TryCreateVeranSpider(Vector2 position) => TryAllocateEnemy(_ =>
     {
-        var data=_agesFactory.Resources.PalacePossession;
+        var data=AgesFactory.Resources.PalacePossession;
         return new VeranSpiderRoomEntity(new VeranSpiderCharacter(this,data,_roomForActiveEntities,position.Floor()),data,this);
     });
     private BipinBlossomFamilyStateResolver _familyState = null!;
@@ -53,21 +52,14 @@ public sealed partial class RoomEntityManager
     private NpcPositionRuleDatabase _npcPositions => _npcPositionsSourceCache ??= new(AssetRoot);
     internal BipinBlossomFamilyStateResolver FamilyStateResolver =>
         _familyState;
-    internal KeyholeControllerDatabase KeyholeControllers => _agesFactory.Resources.KeyholeControllers;
-    internal FairiesWoodsDatabase FairiesWoodsData => _agesFactory.Resources.FairiesWoods;
-    internal void BindFairiesWoods(FairiesWoodsEvent owner) => _agesFactory.FairiesWoods = owner;
-    internal void BindCompanionForest(CompanionForestEvent owner) => _agesFactory.CompanionForest = owner;
-    internal void BindMooshRescue(MooshRescueEvent owner) => _agesFactory.MooshRescue = owner;
-    internal void BindRickyGloves(RickyGlovesEvent owner) => _agesFactory.RickyGloves = owner;
-    internal void BindMooshGoodbye(MooshGoodbyeEvent owner) => _agesFactory.MooshGoodbye = owner;
-    internal Func<VireEntranceDatabase, IRoomEntity>? VireEntranceFactory { get; set; }
-    internal JabuExteriorDatabase JabuExterior => _agesFactory.Resources.JabuExterior;
+    internal KeyholeControllerDatabase KeyholeControllers => AgesFactory.Resources.KeyholeControllers;
+    internal FairiesWoodsDatabase FairiesWoodsData => AgesFactory.Resources.FairiesWoods;
+    internal JabuExteriorDatabase JabuExterior => AgesFactory.Resources.JabuExterior;
 
-    internal TimePortal SpawnTemporaryTimePortal(Vector2 position)
+    internal void TrySpawnTemporaryTimePortal(Vector2 position)
     {
-        IRoomEntity entity = AddEntity(
-            _agesFactory.CreateTemporaryTimePortal(_roomForActiveEntities, position));
-        return (TimePortal)entity.Node;
+        if (InteractionSlotAvailable)
+            AddEntity(AgesFactory.CreateTemporaryTimePortal(_roomForActiveEntities, position));
     }
 
     internal void RefreshAgesNpcState(IEnumerable<IRoomEntity> entities)
@@ -114,41 +106,13 @@ public sealed partial class RoomEntityManager
         }
     }
 
-    internal void BindAgesEntity(IRoomEntity entity)
-    {
-        if (entity is TokayNpcRoomEntity tokaySlot)
-        {
-            tokaySlot.CreateShieldAccessory = parent =>
-            {
-                var record = parent.Record;
-                // tokay.s @initSubid1d returns on flag $40 or failed
-                // getFreeInteractionSlot before constructing accessory $63.
-                if (_saveData is null || _inventory is null ||
-                    _saveData.HasRoomFlag(record.Group, record.Room, OracleSaveData.RoomFlag40) ||
-                    !InteractionSlotAvailable) return;
-                var accessory = new TokayAttachedVisualRoomEntity(parent,
-                    _agesFactory.Resources.TokayNative.Visual(_inventory.ShieldLevel < 2 ? "shield1" : "shield2", record.Group, record.Room),
-                    new Vector2(0, -12));
-                parent.Accessory = accessory;
-                parent.SetScriptAnimation(_agesFactory.Resources.TokayInteractions.Animation(6));
-                AddEntity(accessory);
-            };
-            tokaySlot.CreateHeldAccessory = parent =>
-            {
-                if (!InteractionSlotAvailable) return false;
-                AddEntity(new TokayHeldAccessoryRoomEntity(parent) { Visible=false });
-                return true;
-            };
-        }
-    }
-
     private void ReplaceEnemy(IRoomEntity original, RoomEnemyReplacement replacement)
     {
         int slot = EnemySlots.IndexOf(original);
         if (slot < 0)
             throw new InvalidOperationException($"{replacement.Source.Source}: enemy replacement has no original slot.");
         int index = _activeEntities.IndexOf(original);
-        var next = _agesFactory.EnemyFactory.CreateEnemyReplacement(replacement, _roomForActiveEntities);
+        var next = AgesFactory.EnemyFactory.CreateEnemyReplacement(replacement, _roomForActiveEntities);
         _activeEntities.RemoveAt(index);
         FreeEntity(original);
         EnemySlots.Bind(next, slot);
@@ -162,54 +126,54 @@ public sealed partial class RoomEntityManager
     internal bool TryCreateMermaidChangingFloorWorker(int subid)
     {
         if (!InteractionSlotAvailable) return false;
-        AddEntity(_agesFactory.CreateMermaidChangingFloorWorker(subid));
+        AddEntity(AgesFactory.CreateMermaidChangingFloorWorker(subid));
         return true;
     }
 
     internal bool TryCreateFloorColorWorker(Vector2 position,byte tile)
     {
         if (!InteractionSlotAvailable) return false;
-        AddEntity(_agesFactory.CreateFloorColorWorker(position,tile));
+        AddEntity(AgesFactory.CreateFloorColorWorker(position,tile));
         return true;
     }
 
     internal bool TryCreateFloorToggleTile(byte position,byte takeoff)
     {
         if (!InteractionSlotAvailable) return false;
-        AddEntity(_agesFactory.CreateFloorToggleTile(position,takeoff));
+        AddEntity(AgesFactory.CreateFloorToggleTile(position,takeoff));
         return true;
     }
     internal void TryCreatePortalDecoration(DungeonObjectRecord producer)
     {
-        if (InteractionSlotAvailable) AddEntity(_agesFactory.CreatePortalDecoration(producer));
+        if (InteractionSlotAvailable) AddEntity(AgesFactory.CreatePortalDecoration(producer));
     }
     internal bool TryCreateSavedMonkey(DungeonObjectRecord record)
     {
         if (!InteractionSlotAvailable) return false;
-        AddEntity(_agesFactory.CreateSavedMonkey(record)); return true;
+        AddEntity(AgesFactory.CreateSavedMonkey(record)); return true;
     }
     internal bool TryCreateFallingFire(Vector2 position)
     {
         if (!PartSlotAvailable) return false;
-        AddEntity(new FallingFireRoomEntity(this, _agesFactory.Resources.PlacedParts, 2, position));
+        AddEntity(new FallingFireRoomEntity(this, AgesFactory.Resources.PlacedParts, 2, position));
         return true;
     }
 
     internal bool TryMergeSmogClouds(int phase) => SmogCloudMerge.TryMerge(
         EnemySlots.OccupiedSlots().Select(slot => slot.Entity.PresentationNode).OfType<SmogCharacter>(),
         phase, spawn => SmogEncounterServices.SpawnControllerEnemy(this,spawn,
-            () => _agesFactory.Create(spawn,_roomForActiveEntities),merged:true));
+            () => AgesFactory.Create(spawn,_roomForActiveEntities),merged:true));
     internal int TryCreateInteractionExplosion(Vector2 position,int zHigh=0,int var03=1)
     {
         if (!InteractionSlotAvailable) return -1;
-        var entity = AddEntity(_agesFactory.Create(new InteractionExplosionSpawn(position, zHigh,
-            _agesFactory.Resources.Patch.ExplosionVisual, Var03: var03), _roomForActiveEntities));
+        var entity = AddEntity(AgesFactory.Create(new InteractionExplosionSpawn(position, zHigh,
+            AgesFactory.Resources.Patch.ExplosionVisual, Var03: var03), _roomForActiveEntities));
         return InteractionSlots.RequireIndex(entity);
     }
     internal bool TryCreateFallingRock(int subid,int var03,Vector2 position,int counter=0,int angle=0)
     {
         if(!InteractionSlotAvailable)return false;
-        AddEntity(new FallingRockRoomEntity(this,_agesFactory.Resources.FallingRocks,subid,var03,position,counter,angle));return true;
+        AddEntity(new FallingRockRoomEntity(this,AgesFactory.Resources.FallingRocks,subid,var03,position,counter,angle));return true;
     }
 
     internal void RecreateLightableTorches(LightableTorchState state)
@@ -219,7 +183,7 @@ public sealed partial class RoomEntityManager
         foreach (var entity in _activeEntities.OfType<LightableTorchRoomEntity>().ToArray())
         { _activeEntities.Remove(entity); FreeEntity(entity); }
         if (!InteractionSlotAvailable) return;
-        AddEntity(_agesFactory.CreateLightableTorchScanner(state));
+        AddEntity(AgesFactory.CreateLightableTorchScanner(state));
     }
     public void LoadCutsceneRoom(int group, OracleRoomData room, bool includeTimePortals)
     {
@@ -227,7 +191,7 @@ public sealed partial class RoomEntityManager
         _roomForActiveEntities = room;
         if (!includeTimePortals)
             return;
-        foreach (IRoomEntity portal in _agesFactory.CreateTimePortals(group, room))
+        foreach (IRoomEntity portal in AgesFactory.CreateTimePortals(group, room))
             AddEntity(portal);
     }
 }

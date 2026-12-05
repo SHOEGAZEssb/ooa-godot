@@ -13,8 +13,7 @@ internal partial class BoomerangItem : TransitionOffsetNode2D
     private readonly Action<Vector2, int> _clink;
     private readonly Func<int> _damage;
     private Vector2 _precisePosition;
-    private OracleRuntimeState? _movementMemory;
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
+    private readonly OracleRuntimeState _movementMemory;
     internal int TargetAngle { get; set; }
     internal int RelatedParentSlot { get; private set; }
     internal int SubId => _data.SubId;
@@ -32,9 +31,10 @@ internal partial class BoomerangItem : TransitionOffsetNode2D
     internal Vector2 PrecisePosition => _precisePosition;
     internal Rect2 CollisionBounds => new(Position - (Vector2)_data.Radius, (Vector2)_data.Radius * 2);
 
-    internal BoomerangItem(OracleRoomData room, Vector2 position, int angle, int zHigh, Func<int> damage,
+    internal BoomerangItem(OracleRuntimeState memory, OracleRoomData room, Vector2 position, int angle, int zHigh, Func<int> damage,
         Action<int> sound, Action<Vector2, int> clink, int subId = 0, int parentSlot = 0, Action<Vector2>? breakTile = null)
     {
+        _movementMemory = memory;
         AssetRoot = room.AssetRoot;
         _tilePassage = new ItemTilePassage(AssetRoot);
         if (angle is < 0 or > 0x1f) throw new ArgumentOutOfRangeException(nameof(angle));

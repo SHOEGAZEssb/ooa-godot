@@ -18,13 +18,12 @@ internal sealed class HostileProjectileLifecycle
     private bool _shieldContactPending;
     private bool _bodyContactPending;
     private bool _collisionEnabled = true;
-    private OracleRuntimeState? _movementMemory;
-
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
+    private readonly OracleRuntimeState _movementMemory;
 
     public HostileProjectileLifecycle(
         TransitionOffsetNode2D entity,
         OracleRoomData room,
+        OracleRuntimeState movementMemory,
         HostileProjectileProfile profile,
         int angle)
     {
@@ -38,6 +37,7 @@ internal sealed class HostileProjectileLifecycle
 
         _entity = entity;
         _room = room;
+        _movementMemory = movementMemory;
         _profile = profile;
         _collisionRadii = profile.CollisionRadii;
         Angle = angle & ObjectAngle.CardinalMask;

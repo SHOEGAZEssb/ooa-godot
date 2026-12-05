@@ -6,25 +6,18 @@ namespace Oracles;
 /// Interaction.var3f is set, then animates relative to SPEED_200 while leaving.
 /// </summary>
 internal sealed class PostmanRoomEntity
-    : RoomEntityAdapter<PostmanCharacter>, IFixedRoomEntity, IRoomBlocker,
-        ITalkTarget, IOrdinaryNpcEntity, IUpdatesDuringDialogueRoomEntity
+    : NpcTalkRoomEntity, IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity
 {
-    public PostmanRoomEntity(PostmanCharacter postman)
-        : base(postman, postman.SetTransitionDrawOffset, NativeObjectPool.None)
-    {
-    }
+    private readonly PostmanCharacter _postman;
+    public PostmanRoomEntity(PostmanCharacter postman) : base(postman) => _postman = postman;
 
-    public NpcCharacter Npc => Entity;
-    public bool UpdatesDuringDialogue => !Entity.Initialized;
+    public bool UpdatesDuringDialogue => !_postman.Initialized;
 
     public void UpdateFrame(
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns) =>
-        Entity.UpdatePostman(frame.Player);
+        _postman.UpdatePostman(frame.Player);
 
-    public bool BlocksLink(Vector2 linkCenter) =>
-        Entity.BlocksLinkCenter(linkCenter);
-
-    public NpcCharacter? FindTalkTarget(Player player) =>
+    public override NpcCharacter? FindTalkTarget(Player player) =>
         Entity.ScriptButtonSensitive && Entity.CanTalkTo(player) ? Entity : null;
 }

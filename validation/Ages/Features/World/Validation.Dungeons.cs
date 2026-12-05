@@ -498,7 +498,7 @@ public sealed partial class ValidationRoot
         // completed producer: only the original shutter remains, count zero.
         _entities.Clear();
         var graphicDoor = new DungeonDoorRoomEntity(
-            database.GetRoomRecords(4,0x0c).Single(row => row.Id == 0x1e),room,database,
+            _runtimeState, database.GetRoomRecords(4,0x0c).Single(row => row.Id == 0x1e),room,database,
             () => _entities.RoomEnemyCount,_entities.TriggerIsActive,_entities.ToScreen,
             () => (long)_animationTicks,_sound.PlaySound,default,true,_rooms.TrySetTile);
         _entities.AddEntity(graphicDoor);

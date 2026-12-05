@@ -18,6 +18,8 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(5,0xe9);
             var slot=_entities.EntityAdapters<TokayNpcRoomEntity>().Single(s=>s.Npc.Record.SubId==0x1d);
             var actor=(TokayCharacter)slot.Npc;F1Retain(slot);
+            FailIf(actor.Accessory is not null || _entities.Entities<TokayAttachedVisualRoomEntity>().Count != 0,
+                "Room $5:$e9 constructed the $63 accessory before Tokay $48:$1d's state-zero visit.");
             Vector2 safe=(from y in Enumerable.Range(12,_currentRoom.Height-24)
                 from x in Enumerable.Range(12,_currentRoom.Width-24)
                 let p=new Vector2(x,y)

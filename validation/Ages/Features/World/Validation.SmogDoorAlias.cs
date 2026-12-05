@@ -17,12 +17,12 @@ public partial class ValidationRoot
             LoadValidationRoom(4, 0xbf); _entities.Clear(); _player.WarpTo(new(120,120));
             bool text = false;
             int enemies = 1;
-            var door = new DungeonDoorRoomEntity(data.GetRoomRecords(4,0xbf).Single(r => r.SubId == subid),
+            var door = new DungeonDoorRoomEntity(_runtimeState, data.GetRoomRecords(4,0xbf).Single(r => r.SubId == subid),
                 _currentRoom, data, () => enemies, _ => false, p => p, () => 0, _ => { }, default, true,_rooms.TrySetTile,
                 textActive: () => text);
             _entities.AddEntity(door);
             void Step(int n = 1) => StepGameplayUpdates(n, Vector2.Zero, batched: batch);
-            void Write(int value) => _entities.WriteSmogInteractionCounter(_entities.InteractionSlot(door.Node), value);
+            void Write(int value) => _entities.InteractionSlots.WriteCounter2(_entities.InteractionSlot(door.Node), value);
             Write(60); Step();
             FailIf(door.Counter2Alias != 0 || (DoorState)state.GetValue(door)! != DoorState.SetAngle,
                 "Door state0 must clear inherited counter2 through interactionSetScript.");

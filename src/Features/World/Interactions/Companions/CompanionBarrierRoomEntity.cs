@@ -13,7 +13,7 @@ internal sealed partial class CompanionBarrierRoomEntity : Node2D,
     IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
-    public NativeObjectPool NativePool => NativeAllocationEnabled ? NativeObjectPool.Interaction : NativeObjectPool.None;
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly CompanionBarrierRecord _record;
     private readonly OracleRuntimeState _memory;
     private readonly Action<bool, int> _setCoordinate;
@@ -28,7 +28,6 @@ internal sealed partial class CompanionBarrierRoomEntity : Node2D,
     internal CompanionBarrierRecord Record => _record;
     // Ordered leading placements can join the native pool without assuming
     // allocations for earlier source objects whose owners are still logical.
-    internal bool NativeAllocationEnabled { get; set; }
     public bool UpdatesDuringDialogue => _state == 0;
     public bool UpdatesDuringRoomEntityFreeze => _state == 0;
 

@@ -20,8 +20,7 @@ public partial class ValidationRoot
             LoadValidationRoom(4,room); _entities.Clear();
             _inventory.EquipA(0); _inventory.EquipB(0); _player.ApplicationUpdateOwned = true;
             var placement = new DungeonSpinnerDatabase(AgesGameContent.AssetRoot).GetRoomRecords(4,room).Single();
-            var spinner = new DungeonSpinnerRoomEntity(placement,_runtimeState,
-                visual,_sound.PlaySound,_entities.BeginScreenShake);
+            var spinner = new DungeonSpinnerRoomEntity(placement, _entities, visual);
             float startX = branch == 7 ? 120.75f : 120.25f;
             _entities.AddEntity(spinner); _player.WarpTo(new(startX,40.5f)); _player.Face(Vector2I.Down);
             FailIf(_collision.Collides(_player.Position),"Spinner approach must begin on the actual north floor of Moonlit$4:$60.");

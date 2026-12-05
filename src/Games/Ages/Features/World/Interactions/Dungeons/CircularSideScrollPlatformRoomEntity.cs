@@ -10,16 +10,14 @@ internal sealed partial class CircularSideScrollPlatformRoomEntity :
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly CircularSideScrollPlatformRecord _record;
-    private OracleRuntimeState? _movementMemory;
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
+    private readonly OracleRuntimeState _movementMemory;
 
     private Vector2 _precisePosition;
     private int _angle;
     private int _counter;
     private bool _initialized;
     private bool _linkRiding;
-    private MovingPlatformRidingState? _riding;
-    internal void BindRidingState(MovingPlatformRidingState riding) => _riding = riding;
+    private readonly MovingPlatformRidingState _riding;
 
     public Node2D Node => this;
     bool IPlayerRideableRoomEntity.LinkRiding => _linkRiding;
@@ -33,9 +31,11 @@ internal sealed partial class CircularSideScrollPlatformRoomEntity :
     internal CircularSideScrollPlatformRoomEntity(
         DungeonObjectRecord record,
         DungeonInteractionVisual visual,
-        CircularSideScrollPlatformRecord profile)
+        CircularSideScrollPlatformRecord profile, OracleRuntimeState memory, MovingPlatformRidingState riding)
     {
         AssetRoot = visual.AssetRoot;
+        _movementMemory = memory;
+        _riding = riding;
         _record = profile;
         _precisePosition = record.Position;
         Name = $"CircularSideScrollPlatform_{record.SubId}";
@@ -61,7 +61,7 @@ internal sealed partial class CircularSideScrollPlatformRoomEntity :
     {
         bool wasLinkRiding = _linkRiding;
         UpdateRiding(player);
-        _riding?.PublishSideScroll(this, _linkRiding);
+        _riding.PublishSideScroll(this, _linkRiding);
         if (_linkRiding && !wasLinkRiding)
         {
             player.SynchronizeMovingPlatformSubpixels(

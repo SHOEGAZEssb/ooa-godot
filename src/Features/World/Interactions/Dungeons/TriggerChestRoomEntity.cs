@@ -34,7 +34,7 @@ internal sealed partial class TriggerChestRoomEntity : DungeonMechanicRoomEntity
         Func<bool> itemFlagSet,
         Func<long> animationTick,
         Action<int> playSound)
-        : base(record, $"TriggerChest_{record.Id:x2}_{record.Order}", NativeObjectPool.None)
+        : base(record, $"TriggerChest_{record.Id:x2}_{record.Order}", NativeObjectPool.Interaction)
     {
         if (record is not { Id: InteractionId.DungeonScript, SubId: 0x00 })
         {

@@ -23,9 +23,8 @@ internal partial class SeedOnTree : TransitionOffsetNode2D
     private int _angle;
     private int _collisionDelay;
     private bool _collisionEnabled;
-    private OracleRuntimeState? _movementMemory;
+    private OracleRuntimeState _movementMemory = null!;
 
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
 
     internal SeedOnTreeState State { get; private set; }
     internal int Index { get; private set; }
@@ -42,6 +41,7 @@ internal partial class SeedOnTree : TransitionOffsetNode2D
             _database.CollisionRadiusY * 2));
 
     internal void Initialize(
+        OracleRuntimeState memory,
         SeedTreeDatabase database,
         SeedTreeController controller,
         SeedTreeTypeRecord type,
@@ -52,6 +52,7 @@ internal partial class SeedOnTree : TransitionOffsetNode2D
         Func<bool> dialogueOpen,
         Action<int> soundRequested)
     {
+        _movementMemory = memory;
         AssetRoot = database.AssetRoot;
         _database = database;
         _controller = controller;

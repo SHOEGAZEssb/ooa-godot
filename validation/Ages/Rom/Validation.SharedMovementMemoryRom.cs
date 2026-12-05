@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             if (kind < 2)
             {
                 var source = new RoomObjectRecord(0, 0x33, 0, RoomObjectKind.FixedEnemy, id, 0, 2, 1, 72, 80, 0x45, 0);
-                actor = new AgesRoomEnemyFactory(_entities, database, new AgesRoomEntityResources(_rooms), _rooms)
+                actor = _entities.AgesFactory.EnemyFactory
                     .CreateOrderedEnemy(database.EnemyHandlers.ResolveHandler(source), source, _currentRoom,
                         initial, 0, 0, EnemyPlacementContext.Unrestricted)
                     ?? throw new InvalidOperationException($"Missing movement-memory ENEMY ${id:x2}.");
@@ -48,14 +48,14 @@ public sealed partial class ValidationRoot
                 var data = new DungeonInteractionDatabase(AgesGameContent.AssetRoot);
                 actor = new MovingPlatformRoomEntity(visuals.Visual("platform-01"), initial, 0x11,
                     data.MovingPlatformCollisionRadii(0x11), data, new MovingPlatformDatabase(AgesGameContent.AssetRoot).Script(4, 2),
-                    _entities.PlatformRiding, _entities.ReadPlayingInstrument);
+                    _entities.PlatformRiding, _entities.ReadPlayingInstrument, _runtimeState);
             }
             else
             {
                 var record = new WingDungeonDatabase().GetRoomRecords(4, 0x2b)
                     .Single(row => row.Kind == DungeonObjectKind.CircularSidePlatform && row.SubId == sub);
                 actor = new CircularSideScrollPlatformRoomEntity(record, visuals.Visual("circular-side-platform"),
-                    SideViewInteractionData.CircularSidePlatform(sub));
+                    SideViewInteractionData.CircularSidePlatform(sub), _runtimeState, _entities.PlatformRiding);
                 initial = Vector2.Zero;
             }
             _entities.AddEntity(actor);

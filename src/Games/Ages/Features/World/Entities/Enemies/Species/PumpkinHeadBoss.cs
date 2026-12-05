@@ -8,13 +8,7 @@ namespace Oracles;
 /// </summary>
 internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
 {
-    private Func<RoomEntitySpawn, bool>? _createNativePart;
-    internal void BindNativePartAllocation(Func<RoomEntitySpawn, bool> create) => _createNativePart = create;
-    private bool TrySpawnNativePart(RoomEntitySpawn spawn, ICollection<RoomEntitySpawn> spawns)
-    {
-        if (_createNativePart is not null) return _createNativePart(spawn);
-        spawns.Add(spawn); return true;
-    }
+    private readonly Func<RoomEntitySpawn, bool> _tryCreatePart;
 
     private readonly EnemyAnimationPlayer _body;
     private readonly EnemyAnimationPlayer _ghost;
@@ -154,8 +148,9 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         int bodyPalette,
         int ghostPalette,
         OracleRuntimeState memory,
-        Action initializeBossRoom)
+        Action initializeBossRoom, Func<RoomEntitySpawn, bool> tryCreatePart)
     {
+        _tryCreatePart = tryCreatePart;
         AssetRoot = record.AssetRoot;
         _room = room;
         _memory = memory;
@@ -225,12 +220,12 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
             case BossState.WaitingForDoors:
                 if (_shuttersClosed())
                 {
-                    if (!TrySpawnNativePart(new BossShadowSpawn(
+                    if (!_tryCreatePart(new BossShadowSpawn(
                         () => Position,
                         () => BodyZ,
                         () => ShadowOwnerExists,
                         Size: 1,
-                        YOffset: 6), spawns)) break;
+                        YOffset: 6))) break;
                     _state = BossState.Falling;
                     Visible = true;
                 }
@@ -343,8 +338,8 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 if (!_projectileFired && _counter == 37)
                 {
                     _projectileFired = true;
-                    bool admitted = TrySpawnNativePart(new PumpkinHeadProjectileSpawn(
-                        _headPosition.Floor(), _angle, ZHigh: _headZ), spawns);
+                    bool admitted = _tryCreatePart(new PumpkinHeadProjectileSpawn(
+                        _headPosition.Floor(), _angle, ZHigh: _headZ));
                     _head.SetAnimation((_angle >> 2) & 6);
                     if (admitted) _playSound(SoundId.SndVeranFairyAttack);
                 }
@@ -366,7 +361,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 Visible = (_counter & 1) != 0;
                 if (--_counter == 0)
                 {
-                    if (!TrySpawnNativePart(new BossDeathExplosionSpawn(Position, BossId: AgesEnemyId.PumpkinHead), spawns))
+                    if (!_tryCreatePart(new BossDeathExplosionSpawn(Position, BossId: AgesEnemyId.PumpkinHead)))
                     { _counter = 1; break; }
                     Visible = false;
                     _state = BossState.Dead;

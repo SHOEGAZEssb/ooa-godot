@@ -101,7 +101,7 @@ public sealed partial class ValidationRoot
             rom.HitWithSword(ItemCollisionType.L1Boomerang, 0);
             FailIf(rom[firstAddress + 0x2e] != 120 || rom[firstAddress + 0x2b] != 0xf0,
                 "Water Tektite boomerang source collision must assign 120 stun ticks and signed -16 invincibility.");
-            var boomerang = new BoomerangItem(_currentRoom, first.Position - Vector2.Right,
+            var boomerang = new BoomerangItem(_runtimeState, _currentRoom, first.Position - Vector2.Right,
                 8, 0, () => 0, _sound.PlaySound, (_, _) => { });
             try
             {

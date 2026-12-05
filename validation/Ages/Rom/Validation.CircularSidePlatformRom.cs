@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
             var sounds = _sound.AttachPlayRequestAudit();
             var visual = new DungeonInteractionVisualDatabase(AgesGameContent.AssetRoot).Visual("circular-side-platform");
             var platforms = rows.Select(row => new CircularSideScrollPlatformRoomEntity(
-                row, visual, SideViewInteractionData.CircularSidePlatform(row.SubId))).ToArray();
+                row, visual, SideViewInteractionData.CircularSidePlatform(row.SubId), _runtimeState, _entities.PlatformRiding)).ToArray();
             foreach (var platform in platforms)
             {
                 _entities.AddEntity(platform);

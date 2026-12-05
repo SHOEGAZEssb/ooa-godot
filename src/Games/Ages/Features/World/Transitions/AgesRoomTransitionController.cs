@@ -622,7 +622,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                     _rooms.ActiveGroup,
                     _rooms.CurrentRoom.Id,
                     packed);
-                _entities.SpawnTemporaryTimePortal(position);
+                _entities.TrySpawnTemporaryTimePortal(position);
             }
             if (_entities.RuntimeState.ReadField("wSentBackByStrangeForce") != 0)
                 _dialogue.ShowMessage(_timeWarpLanding.StrangeForceText, _player.Position.Y);

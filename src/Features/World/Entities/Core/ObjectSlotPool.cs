@@ -28,7 +28,7 @@ internal abstract class ObjectSlotPool(string sourcePool, int firstDynamicSlot)
         return -1;
     }
 
-    internal void Bind(IRoomEntity entity, int index)
+    internal virtual void Bind(IRoomEntity entity, int index)
     {
         ArgumentNullException.ThrowIfNull(entity);
         if (index is < 0 or >= Capacity || Resolve(index) is not null)

@@ -8,7 +8,7 @@ internal sealed partial class AncientTombEntranceRoomEntity(
     OracleRuntimeState runtime, DungeonMechanicDatabase data, Action<byte, byte> setTile,
     Func<Vector2, bool> createPuff, Action<int> sound)
     : DungeonMechanicRoomEntity(record.PackedPosition, "AncientTombEntrance", NativeObjectPool.Interaction), IFixedRoomEntity,
-      IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
+      IRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
       IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     internal int State { get; private set; }
@@ -62,7 +62,7 @@ internal sealed partial class AncientTombEntranceRoomEntity(
         Finished = true;
     }
 
-    internal void Cancel()
+    public void OnRetired()
     {
         if (State == 2 && !Finished) ReleaseInput();
         Finished = true;

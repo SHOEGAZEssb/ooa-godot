@@ -5,14 +5,13 @@ namespace Oracles;
 // a native allocation. Slot admission, placement buffers and RNG order belong
 // to the manager and room parser, never to a second placement pass.
 internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabase enemies,
-    AgesRoomEntityResources resources, RoomSession? rooms)
+    AgesRoomEntityResources resources, RoomSession? rooms, CommonRoomEntityFactory commonFactory)
 {
     private string AssetRoot => enemies.AssetRoot;
     private readonly OracleRandom _random = owner.Random;
     private readonly OracleRuntimeState _runtimeState = owner.RuntimeState;
     private readonly OracleSaveData? _saveData = owner.SaveData;
     private readonly Func<long> _animationTick = owner.AnimationTick;
-    private readonly CommonRoomEntityFactory _common = new(owner);
 
     internal IRoomEntity? CreateOrderedEnemy(
         EnemyHandlerDescriptor handler,
@@ -25,7 +24,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
     {
         if (!handler.SupportsOrderedConstruction)
             return null;
-        if (_common.TryCreateEnemy(handler,source,room,position,instance,killableEnemyIndex) is { } common)
+        if (commonFactory.TryCreateEnemy(handler,source,room,position,instance,killableEnemyIndex) is { } common)
             return common;
 
         if(handler.Handler==EnemyHandlerKind.TargetCartCrystal)
@@ -316,7 +315,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                     Name = $"Moldorm_{source.Order}_{instance}",
                     ZIndex = ObjectDrawPriority.BehindLinkZIndex
                 };
-                moldorm.Initialize(moldormRecord, enemies, room, position, _random, combatSource,
+                moldorm.Initialize(moldormRecord, room, position, _random, combatSource,
                     owner.CanAllocateEnemies, owner.KillMoldormRelatedParts, owner.OnSoundRequested);
                 return new MoldormSpawnerRoomEntity(moldorm);
 
@@ -631,7 +630,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
             }
         }
         error = string.Empty;
-        if (_common.TryCreateStandaloneEnemy(handler,rooms!.ActiveGroup,room,position,origin) is { } common)
+        if (commonFactory.TryCreateStandaloneEnemy(handler,rooms!.ActiveGroup,room,position,origin) is { } common)
             return common;
         return CreateOrderedEnemy(handler, source, room, position, 0, 0,
             EnemyPlacementContext.Unrestricted);

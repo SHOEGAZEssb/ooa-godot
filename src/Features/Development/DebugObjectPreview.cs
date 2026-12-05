@@ -2,11 +2,10 @@
 namespace Oracles;
 
 // Presentation only: never allocate an actor or run its initialization/AI.
-internal sealed class DebugObjectPreview(string assetRoot)
+internal sealed partial class DebugObjectPreview(string assetRoot)
 {
     private string AssetRoot => assetRoot;
-    private EnemyDatabase? _enemies;
-    private EnemyDatabase Enemies => _enemies ??= EnemyDatabase.For(AssetRoot);
+    private readonly OracleGame _game = OracleAssetPack.GameFor(assetRoot);
     private ItemDropDatabase? _dropsSourceCache;
     private ItemDropDatabase _drops => _dropsSourceCache ??= new(AssetRoot);
     private readonly Dictionary<(bool Drop, int Id, int SubId), Texture2D?> _textures = new();
@@ -35,24 +34,7 @@ internal sealed class DebugObjectPreview(string assetRoot)
 
     private PreviewVisual? EnemyVisual(int id, int subId)
     {
-        if (id == 3 && subId == 0)
-        {
-            var actor = new TwinrovaDatabase(AssetRoot).Actor(id);
-            return new(actor.Sprites, actor.Animations, actor.TileBase, actor.Palette, actor.SourceGrayscaleInverted);
-        }
-        if(id==0x02&&subId==0)
-        {
-            var veran=new VeranFinalDatabase(AssetRoot);var actor=veran.Actor(id);
-            return new(actor.Sprites,actor.Animations,actor.TileBase,actor.Palette,
-                actor.SourceGrayscaleInverted,veran.Palettes);
-        }
-        if (id == 0x7f && subId == 0)
-        {
-            var king = new KingMoblinDatabase(AssetRoot);
-            var actor = king.Actor(id);
-            return new(actor.Sprites, actor.Animations, actor.TileBase, actor.Palette,
-                actor.SourceGrayscaleInverted, king.Palettes);
-        }
+        if (_game == OracleGame.Ages && AgesBossVisual(id, subId) is { } boss) return boss;
         var source = new RoomObjectRecord(0, 0, 0, RoomObjectKind.FixedEnemy,
             id, subId, 0, 1, 0, 0, 0, 0xff);
         if (id == EnemyId.Keese && KeeseDatabase.For(AssetRoot).TryGetDefinition(source,out var keese))
@@ -64,15 +46,9 @@ internal sealed class DebugObjectPreview(string assetRoot)
         }
         if (id == EnemyId.Octorok && OctorokDatabase.For(AssetRoot).TryGetDefinition(source, out var octorok))
             return new([octorok.SpriteName], [octorok.DownAnimation], octorok.TileBase, octorok.Palette);
-        if (Enemies.TryGetImportedEnemyDefinition(source, out var common))
-            return new(common.Sprites, common.Animations, common.TileBase, common.Palette,
-                common.SourceGrayscaleInverted,
-                id == 0x47 ? Enemies.ColorChangingGelPalettes : null);
-        if (Enemies.TryGetStalfosDefinition(source, out var stalfos))
+        if (id == EnemyId.Stalfos && StalfosDatabase.For(AssetRoot).TryGet(subId, out var stalfos))
             return new([stalfos.SpriteName], [stalfos.WalkAnimation], stalfos.TileBase, stalfos.Palette);
-        if (Enemies.TryGetCrowDefinition(source, out var crow))
-            return new([crow.SpriteName], [crow.PerchedRightAnimation], crow.TileBase, crow.Palette);
-        return null;
+        return _game == OracleGame.Ages ? AgesEnemyVisual(source) : null;
     }
 
     private Texture2D? BuildRepresentativeFrame(PreviewVisual visual)

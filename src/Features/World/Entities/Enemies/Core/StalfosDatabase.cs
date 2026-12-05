@@ -9,6 +9,7 @@ internal sealed class StalfosDatabase
         static key=>new Lazy<StalfosDatabase>(()=>new(key))).Value;
     private readonly Dictionary<int,StalfosRecord> _records=[];
     internal StalfosBehaviorProfile Behavior {get;}
+    internal bool TryGet(int subId, out StalfosRecord record) => _records.TryGetValue(subId, out record);
     internal StalfosRecord Get(int subid)=>_records.TryGetValue(subid,out var record)?record:
         throw new NotSupportedException($"stalfos.s: subid${subid:x2} has no selected-pack definition.");
 

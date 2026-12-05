@@ -59,7 +59,7 @@ internal sealed class PlacementRom
             return _wramBank == 4 ? _bank4[address - 0xd000] : _memory[address];
         // Entry context, recent-defeat history, collisions/layout, placement
         // scratch and the far-call/RNG HRAM inputs. No hardware is emulated.
-        if (address is 0xcc05 or 0xcc2d or 0xcc30 or 0xcc33 or 0xcc4a or 0xcc85 or 0xcd00 or 0xcd02 or
+        if (address is >= 0xc700 and < 0xcb00 or 0xcc05 or 0xcc2d or 0xcc30 or 0xcc33 or 0xcc4a or 0xcc85 or 0xcd00 or 0xcd02 or
             >= 0xcdc0 and <= 0xcdd1 or >= 0xce00 and <= 0xcfc0 or >= 0xff8b and <= 0xff97)
             return _memory[address];
         throw new InvalidDataException($"Placement ROM ${_romBank:x2}:${_cpu.InstructionAddress:x4}: undeclared read ${address:x4}.");

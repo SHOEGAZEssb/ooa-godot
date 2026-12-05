@@ -39,8 +39,6 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
     private readonly EnemyAnimationPlayer _mountedAnimation;
     private OracleRoomData? _transitionDestination;
     private bool _nativeBound, _cutsceneControlled;
-    private Func<bool> _textActive = static () => false;
-    private Func<bool> _paletteActive = static () => false;
     private int NativeState { get => Read(4); set => Write(4, value); }
     private int _direction { get => _nativeBound ? Read(8) : _spawn.Direction; set => Write(8, value); }
     private int _angle { get => Read(9); set => Write(9, value); }
@@ -60,9 +58,6 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
     }
     private int Read(int offset) => _runtime.ReadWramByte(0xd100 + offset);
     private void Write(int offset, int value) => _runtime.SetWramByte(0xd100 + offset, checked((byte)value));
-
-    internal void BindUpdateAdmission(Func<bool> textActive, Func<bool> paletteActive)
-    { _textActive = textActive; _paletteActive = paletteActive; }
 
     public Node2D Node => this;
     public bool Finished { get; private set; }
@@ -140,8 +135,8 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
         if (Finished) return;
         _runtime.SetField("wLinkRidingObject", 0xd1);
         // Only state1 uses this gate; raft does not call companionRetIfInactive.
-        if (NativeState == 1 && (_paletteActive() || _runtime.ReadField("wPaletteThread_mode") != 0 ||
-            _textActive() || _runtime.ReadField("wTextIsActive") != 0 ||
+        if (NativeState == 1 && (_owner.PaletteFadeActiveSource() || _runtime.ReadField("wPaletteThread_mode") != 0 ||
+            _owner.IsTextActive() || _runtime.ReadField("wTextIsActive") != 0 ||
             (_runtime.ReadField("wScrollMode") & 0x0e) != 0 || (_runtime.ReadField("wDisabledObjects") & 0x81) != 0)) return;
         switch (NativeState)
         {

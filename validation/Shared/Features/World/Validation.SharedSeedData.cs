@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
                 var seed = new EmberSeedEffect();
                 try
                 {
-                    seed.Initialize(record, rooms.CurrentRoom, breakables, new(72, 64), facing,
+                    seed.Initialize(rooms.RuntimeState, record, rooms.CurrentRoom, breakables, new(72, 64), facing,
                         _ => { }, (_, _) => { }, () => { }, () => 0, _ => null, rooms.SaveData,
                         rooms.ActiveGroup, mysteryEffect: 2, linkZFixed: linkZ);
                     Vector2 offset = id == 0x23 ? Vector2.Zero : direction switch
@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
         try
         {
             var foreignRecord = database.Ember with { AssetRoot = ages ? SeasonsGameContent.AssetRoot : AgesGameContent.AssetRoot };
-            invalidSeed.Initialize(foreignRecord, rooms.CurrentRoom, breakables, new(72, 64), Vector2I.Up,
+            invalidSeed.Initialize(rooms.RuntimeState, foreignRecord, rooms.CurrentRoom, breakables, new(72, 64), Vector2I.Up,
                 _ => { }, (_, _) => { }, () => { }, () => 0, _ => null, rooms.SaveData, rooms.ActiveGroup);
         }
         catch (ArgumentException) { rejected = true; }

@@ -8,8 +8,9 @@ internal sealed class ItemDropRoomEntity(
         IFixedRoomEntity, IRoomEntityLifetime,
         ILinkSwordCollectibleRoomEntity, INativePartHealthRoomEntity, IBoomerangCollisionRoomEntity,
         IAttachableCollectibleRoomEntity, IUpdatesDuringDialogueRoomEntity,
-        IUpdatesDuringRoomEntityFreeze
+        IUpdatesDuringRoomEntityFreeze, INativePartSlotRoomEntity
 {
+    public void BindPartSlot(int slot) => Entity.SetPartSlot(slot);
     public bool UpdatesDuringDialogue => Entity.State == DropState.Initializing;
     public bool UpdatesDuringRoomEntityFreeze => Entity.State == DropState.Initializing;
     public void AttachToItem(Func<ItemDropCarrier?> carrier) => Entity.AttachToItem(carrier);

@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             var preview = new MovingSideScrollPlatformRoomEntity(
                 Vector2.Zero,
                 interactions.SidePlatform(subId),
-                visuals.Visual("moving-side-platform"));
+                visuals.Visual("moving-side-platform"), _runtimeState, _entities.PlatformRiding);
             FailIf(
                 preview.CurrentTexture.GetSize() != size ||
                 preview.CurrentDrawOffset != offset,
@@ -92,7 +92,7 @@ public sealed partial class ValidationRoot
             _runtimeState.SetField("wcc05", 0xff);
             _runtimeState.SetField("wcc85", 1); // Suppress the enemy pointer, retaining main interactions.
             var random = _random.CaptureState();
-            var factory = SomariaPrivate<AgesRoomEntityFactory>(_entities, "_factory");
+            var factory = _entities.AgesFactory;
             foreach (var entity in factory.CreateRoomEntities(6, _currentRoom, EnemyPlacementContext.Unrestricted))
                 _entities.AddEntity(entity);
             var platforms = _entities.Entities<MovingSideScrollPlatformRoomEntity>().OrderBy(_entities.InteractionSlot).ToArray();

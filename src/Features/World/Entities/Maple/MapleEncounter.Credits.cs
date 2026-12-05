@@ -9,6 +9,7 @@ public partial class MapleEncounter
     internal void InitializeCredits(RoomEventContext context,Vector2 position)
     {
         AssetRoot = context.Rooms.AssetRoot;
+        _owner = context.Entities;
         _creditsContext=context;_encounter=new(context.Entities.RuntimeState);_database=new(AssetRoot);_precisePosition=position;Position=position.Floor();
         InitializeVisuals();
         _animation.SetFrameCounter(0);_animation.SetPaletteOverride(context.Entities.NativeObjectPalettes);

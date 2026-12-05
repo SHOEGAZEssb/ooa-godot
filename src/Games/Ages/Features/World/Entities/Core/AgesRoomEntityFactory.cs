@@ -4,11 +4,19 @@ namespace Oracles;
 // Creation shares the manager's authoritative state and named operations.
 // Live providers are sampled by the owner when actors call them, including
 // providers assigned after this factory and those actors were constructed.
-internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
+internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
 {
     internal MooshRescueEvent? MooshRescue { get; set; }
     internal RickyGlovesEvent? RickyGloves { get; set; }
     internal MooshGoodbyeEvent? MooshGoodbye { get; set; }
+    internal Func<NpcRecord, IRoomEntity>? BlackTowerRalphFactory { get; set; }
+    internal Func<NpcRecord, IRoomEntity>? ZeldaRescueFactory { get; set; }
+    internal Func<NpcRecord, IRoomEntity>? RoomOfRitesZeldaFactory { get; set; }
+    internal Func<FinalDungeonEntryDatabase, IRoomEntity>? FinalDungeonEnergyFactory { get; set; }
+    internal Func<DungeonObjectRecord, RoomOfRitesRitualDatabase, IRoomEntity>? ZeldaApproachFactory { get; set; }
+    internal Func<NpcRecord, IRoomEntity>? VeranFaceFactory { get; set; }
+    internal Func<NpcRecord, IRoomEntity>? PostD7AmbiFactory { get; set; }
+    internal Func<VireEntranceDatabase, IRoomEntity>? VireEntranceFactory { get; set; }
     internal AgesCompanionScriptController? NativeCompanions { get; set; }
     private AgesCompanionScriptController CompanionScripts => NativeCompanions ??
         throw new InvalidOperationException("Ages native animals require their script services.");
@@ -126,7 +134,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         _platformRiding = owner.PlatformRiding;
         Resources = AgesRoomEntityResources.CreateSession(rooms);
         _common = new CommonRoomEntityFactory(owner,() => Resources.SwordBeam,rooms,UpdateRickyStateA,UpdateDimitriStateA);
-        EnemyFactory = new(owner, enemies, Resources, rooms);
+        EnemyFactory = new(owner, enemies, Resources, rooms, _common);
     }
 
     public IEnumerable<bool> PrepareResources() => Resources.PrepareResources();
@@ -139,7 +147,6 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         return true;
     }
     public void RefreshState(IEnumerable<IRoomEntity> entities) => owner.RefreshAgesNpcState(entities);
-    public void BindEntity(IRoomEntity entity) => owner.BindAgesEntity(entity);
 
     public void UpdateSeedTreeRefillState(
         int activeGroup,
@@ -181,7 +188,8 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         // before parsing companions and placed objects. This creates the
         // reserved $d1 ship for destination state-0 scrolling preload without
         // advancing the global course (which only runs in cutscene01).
-        owner.CheckLoadPirateShip();
+        CheckLoadPirateShip();
+        foreach (var portal in SavedTimePortal(group, room)) yield return portal;
         bool companionSlotActive = CompanionRuntimeState.AnyActive(_runtimeState);
         // A scrolling native owner survives in the outgoing set. Rebuild only
         // after that presentation has actually been retired (load/restore).
@@ -252,68 +260,69 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
 
     public IRoomEntity CreateMaple(OracleRoomData room) => _common.CreateMaple(room);
 
+    internal void CheckLoadPirateShip()
+    {
+        if (_saveData is null || _saveData.HasGlobalFlag(AgesGlobalFlag.PiratesGone)) return;
+        var room = owner.ActiveRoom;
+        var flags = (TilesetFlags)room.TilesetFlags;
+        if ((flags & (TilesetFlags.Outdoors | TilesetFlags.Underwater)) != TilesetFlags.Outdoors ||
+            ((flags & TilesetFlags.Past) == 0) != _saveData.IsLinkedGame ||
+            room.Id != _saveData.ReadField("wPirateShipRoom") ||
+            owner.ReservedPushBlock is { Active: true } || owner.InteractionSlots.Resolve(1) is not null) return;
+        var ship = new PirateShipRoomEntity(owner, PirateShipDatabase.Shared.Ship(room.Group, room.Id, 0,
+            _saveData.ReadField("wPirateShipY"), _saveData.ReadField("wPirateShipX")));
+        owner.InteractionSlots.Bind(ship, 1);
+        owner.AddEntity(ship);
+    }
+
     public IEnumerable<IRoomEntity> CreateRoomEntities(
         int group,
         OracleRoomData room,
         EnemyPlacementContext placementContext)
     {
         using var diagnostics = OracleRoomLoadDiagnostics.Begin("factory", group, room.Id);
+        var program = NativeObjectStreamDatabase.For(AssetRoot);
+        var placements = new AgesRoomPlacements(program, group, room.Id);
         if (_saveData is not null && Resources.VireEntrance.Matches(group, room.Id))
-            yield return owner.VireEntranceFactory?.Invoke(Resources.VireEntrance) ??
-                throw new InvalidOperationException($"{Resources.VireEntrance.Source}: active $b8:$00 requires its Ages story binding.");
-        if (_saveData is not null && Resources.FairiesWoods.TryController(group, room.Id, out var fairyController) && owner.InteractionSlotAvailable)
-            yield return new FairyHidingMinigameRoomEntity(fairyController, Resources.FairiesWoods,
-                _saveData, _runtimeState, () => FairiesWoods);
-        var forestObjects = Resources.CompanionForest.RoomObjects(group, room.Id);
-        int forestPrefixEnd = _saveData is not null && Resources.FairiesWoods.TryController(group, room.Id, out _) ? 1 : 0;
+            placements.Bind(null, 0xb8, 0, () => [VireEntranceFactory?.Invoke(Resources.VireEntrance) ??
+                throw new InvalidOperationException($"{Resources.VireEntrance.Source}: active $b8:$00 requires its Ages story binding.")]);
+        if (_saveData is not null && Resources.FairiesWoods.TryController(group, room.Id, out var fairyController))
+            placements.Bind(fairyController.Order, fairyController.Id, fairyController.SubId, () => [new FairyHidingMinigameRoomEntity(
+                fairyController, Resources.FairiesWoods, _saveData, _runtimeState, () => FairiesWoods)]);
         if (_saveData is not null)
-            foreach (var record in forestObjects)
-            {
-                if (record.Order != forestPrefixEnd) break;
-                if (!owner.InteractionSlotAvailable) break;
-                yield return CreateForestObject(record, room);
-                forestPrefixEnd++;
-            }
-        bool hasKeyholeController = Resources.KeyholeControllers.TryGet(group, room.Id, out var keyholeController)
-            && _saveData is not null;
-        // A leading controller allocates immediately; later controllers are
-        // merged with their actual preceding companion placements below.
-        if (hasKeyholeController && keyholeController.Order == 0)
-            yield return new KeyholeControllerRoomEntity(keyholeController, _saveData!, rooms);
-        var reservations = new EnemyPlacementReservations(_runtimeState);
-        var deferredMermaidEnemies = new List<DungeonObjectRecord>();
+            foreach (var record in Resources.CompanionForest.RoomObjects(group, room.Id))
+                placements.Bind(record.Order, record.Id, record.SubId, () => [CreateForestObject(record, room)]);
+        if (_saveData is not null && Resources.KeyholeControllers.TryGet(group, room.Id, out var keyhole))
+            placements.Bind(keyhole.Order, keyhole.Id, keyhole.SubId, () => [new KeyholeControllerRoomEntity(keyhole, _saveData, rooms)]);
         int activeGroup = group;
         Resources.KingMoblin.ApplyRoomLayout(group,room,_animationTick());
         if (group == Resources.Patch.ResetGroup && room.Id == Resources.Patch.ResetRoom)
             for (int address = 0xcfd0; address < 0xcfd8; address++) _runtimeState.SetWramByte(address, 0);
         foreach (var waterfall in Resources.WaterfallWarps.Records)
             if (waterfall.Group == group && waterfall.Room == room.Id && _saveData is not null)
-                yield return new WaterfallWarpRoomEntity(waterfall, _saveData, _runtimeState,
+                placements.Bind(null, 0x1f, waterfall.Subid, () => [new WaterfallWarpRoomEntity(waterfall, _saveData, _runtimeState,
                     () => _runtimeState.ReadField("wLinkObjectIndex") == 0xd1 &&
-                        CompanionRuntimeState.IsActive(_runtimeState, CompanionRuntimeState.DimitriId), owner.OnRoomWarpRequested);
+                        CompanionRuntimeState.IsActive(_runtimeState, CompanionRuntimeState.DimitriId), owner.OnRoomWarpRequested)]);
         if (_saveData is not null && !owner.ReconstructingDebugObjects)
             foreach (RaftPlacement placement in Resources.Raft.GetPlacements(activeGroup, room.Id))
-                yield return new RaftInteractionRoomEntity(
+                placements.Bind(null, Resources.Raft.Behavior.InteractionId, placement.SubId, () => [new RaftInteractionRoomEntity(
                     new RaftInteractionSpawn(new(placement.X, placement.Y), activeGroup, room.Id, placement.SubId),
-                    room, Resources.Raft.Behavior, _saveData, _runtimeState, owner);
+                    room, Resources.Raft.Behavior, _saveData, _runtimeState, owner)]);
         if (_saveData is not null)
         {
-            var placements = new Dictionary<int, IRoomEntity>();
             if (Resources.MooshGoodbye.Matches(group, room.Id))
             {
                 MooshGoodbyeEvent goodbye = MooshGoodbye ?? throw new InvalidOperationException(
                     "mainData.s:group0Map6bObjectData requires its Ages native companion binding.");
                 foreach (MooshGoodbyePlacementRecord placement in Resources.MooshGoodbye.Placements)
                 {
-                    if (!owner.InteractionSlotAvailable) break;
-                    yield return placement.Id switch
+                    placements.Bind(placement.Order, placement.Id, placement.SubId, () => [placement.Id switch
                     {
                         0x71 => new CompanionBarrierRoomEntity(Resources.CompanionBarriers.GetRoomRecords(group, room.Id).Single(),
-                            _saveData, _runtimeState, owner.SetSpecialObjectBarrierCoordinate, owner.OnRoomEntityDialogueRequested)
-                            { NativeAllocationEnabled = true },
+                            _saveData, _runtimeState, owner.SetSpecialObjectBarrierCoordinate, owner.OnRoomEntityDialogueRequested),
                         0x67 => new CompanionPresetSpawnerRoomEntity(placement.Id, placement.SubId, goodbye.SpawnPreset),
                         _ => throw new NotSupportedException($"{placement.Source}: unsupported native interaction ${placement.Id:x2}:${placement.SubId:x2}.")
-                    };
+                    }]);
                 }
             }
             if (Resources.Ricky.Matches(group, room.Id))
@@ -322,8 +331,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                     "mainData.s:group0Map6aObjectData requires its Ages native interaction bindings.");
                 foreach (RickyGlovesPlacementRecord placement in Resources.Ricky.Placements)
                 {
-                    if (!owner.InteractionSlotAvailable) break;
-                    yield return placement.Id switch
+                    placements.Bind(placement.Order, placement.Id, placement.SubId, () => [placement.Id switch
                     {
                         0x31 => new ImpaEncounterRoomEntity(NpcCharacter.CreateFromRecord(
                             NpcDatabase.For(AssetRoot).GetRoomNpcs(group, room.Id).Single(npc =>
@@ -332,12 +340,11 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                             Resources.TileChangeWatchers.GetRoomRecords(group, room.Id).Single(), room, _saveData),
                         0x71 when placement.SubId is 4 or 5 => new CompanionBarrierRoomEntity(
                             Resources.CompanionBarriers.GetRoomRecords(group, room.Id).Single(record => record.SubId == placement.SubId),
-                            _saveData, _runtimeState, owner.SetSpecialObjectBarrierCoordinate, owner.OnRoomEntityDialogueRequested)
-                            { NativeAllocationEnabled = true },
+                            _saveData, _runtimeState, owner.SetSpecialObjectBarrierCoordinate, owner.OnRoomEntityDialogueRequested),
                         0x67 => new CompanionPresetSpawnerRoomEntity(placement.Id, placement.SubId, ricky.SpawnPreset),
                         0x71 when placement.SubId == 3 => new RickyGlovesControllerRoomEntity(ricky),
                         _ => throw new NotSupportedException($"{placement.Source}: unsupported native interaction ${placement.Id:x2}:${placement.SubId:x2}.")
-                    };
+                    }]);
                 }
             }
             if (Resources.Moosh.Matches(group, room.Id))
@@ -346,8 +353,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                     "mainData.s:group0Map6cObjectData requires its Ages native interaction bindings.");
                 foreach (MooshRescuePlacementRecord placement in Resources.Moosh.Placements)
                 {
-                    if (!owner.InteractionSlotAvailable) break;
-                    yield return placement.Id switch
+                    placements.Bind(placement.Order, placement.Id, placement.SubId, () => [placement.Id switch
                     {
                         0x73 => new MooshRescueGhiniRoomEntity(NpcCharacter.CreateFromRecord(
                             NpcDatabase.For(AssetRoot).GetRoomNpcs(group, room.Id).Single(npc =>
@@ -355,65 +361,45 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                         0x71 when placement.SubId == 0 => new MooshRescueControllerRoomEntity(rescue),
                         0x71 when placement.SubId == 2 => new CompanionBarrierRoomEntity(
                             Resources.CompanionBarriers.GetRoomRecords(group, room.Id).Single(), _saveData, _runtimeState,
-                            owner.SetSpecialObjectBarrierCoordinate, owner.OnRoomEntityDialogueRequested) { NativeAllocationEnabled = true },
+                            owner.SetSpecialObjectBarrierCoordinate, owner.OnRoomEntityDialogueRequested),
                         0x67 when placement.SubId == 0 => new CompanionPresetSpawnerRoomEntity(placement.Id, placement.SubId, rescue.SpawnPreset),
                         _ => throw new NotSupportedException($"{placement.Source}: unsupported native interaction ${placement.Id:x2}:${placement.SubId:x2}.")
-                    };
+                    }]);
                 }
             }
             foreach (var ship in PirateShipDatabase.Shared.Placements)
                 if (ship.Group == group && ship.Room == room.Id &&
                     _saveData.IsLinkedGame == (ship.SubId == 2) && _saveData.HasGlobalFlag(AgesGlobalFlag.PiratesGone) &&
                     !_saveData.HasRoomFlag(group, room.Id, PirateShipRoomEntity.DepartureCompletedRoomFlag))
-                    placements.Add(ship.Order, new PirateShipRoomEntity(owner,
-                        PirateShipDatabase.Shared.Ship(group, room.Id, ship.SubId, ship.Y, ship.X)));
+                    placements.Bind(ship.Order, 0xc2, ship.SubId, () => [new PirateShipRoomEntity(owner,
+                        PirateShipDatabase.Shared.Ship(group, room.Id, ship.SubId, ship.Y, ship.X))]);
             foreach (CompanionTutorialRecord tutorial in
                 Resources.CompanionTutorials.GetRoomRecords(activeGroup, room.Id))
             {
-                placements.Add(tutorial.Order, new CompanionTutorialRoomEntity(
+                placements.Bind(tutorial.Order, tutorial.Id, tutorial.SubId, () => [new CompanionTutorialRoomEntity(
                     tutorial,
                     _runtimeState,
                     _saveData,
-                    owner.OnRoomEntityDialogueRequested));
+                    owner.OnRoomEntityDialogueRequested)]);
             }
             foreach (CompanionBarrierRecord barrier in
                 Resources.CompanionBarriers.GetRoomRecords(activeGroup, room.Id).Where(_ => !Resources.Moosh.Matches(group, room.Id) &&
                     !Resources.Ricky.Matches(group, room.Id) && !Resources.MooshGoodbye.Matches(group, room.Id)))
             {
-                placements.Add(barrier.Order, new CompanionBarrierRoomEntity(
+                placements.Bind(barrier.Order, barrier.Id, barrier.SubId, () => [new CompanionBarrierRoomEntity(
                     barrier,
                     _saveData,
                     _runtimeState,
                     owner.SetSpecialObjectBarrierCoordinate,
-                    owner.OnRoomEntityDialogueRequested)
-                    {NativeAllocationEnabled=Resources.DimitriDeparture.Matches(group,room.Id)});
+                    owner.OnRoomEntityDialogueRequested)]);
             }
             foreach(var source in Resources.DimitriDeparture.Placements.Where(p=>p.Group==group && p.Room==room.Id))
-                placements.Add(source.Order,new DimitriDepartureRoomEntity(rooms!,owner,Resources.DimitriDeparture));
+                placements.Bind(source.Order, 0x71, 6, () => [new DimitriDepartureRoomEntity(rooms!,owner,Resources.DimitriDeparture)]);
             foreach(var source in Resources.GroundTreasures.GetRoomRecords(group,room.Id).Where(p=>p.NativeSpawnerId==0x74))
-                placements.Add(source.Order,new RickyGloveSpawnerRoomEntity(source,_saveData,
-                    _inventory??throw new InvalidOperationException("$74 requires the live inventory owner."),owner));
-            if (hasKeyholeController && keyholeController.Order != 0)
-                placements.Add(keyholeController.Order, new KeyholeControllerRoomEntity(keyholeController, _saveData, rooms));
-            // Keep allocation lazy. Only a consecutive supported
-            // source prefix establishes native ordering; a gap does not reserve
-            // imaginary slots for unmigrated NPC/script/spawner owners.
-            int nextOrder = hasKeyholeController && keyholeController.Order == 0 ? 1 : 0;
-            while (placements.Remove(nextOrder, out IRoomEntity? placement))
-            {
-                if (placement is CompanionBarrierRoomEntity barrier) barrier.NativeAllocationEnabled = true;
-                if (placement is CompanionTutorialRoomEntity tutorial) tutorial.NativeAllocationEnabled = true;
-                yield return placement;
-                nextOrder++;
-            }
-            foreach (IRoomEntity placement in placements.Values)
-            {
-                if (placement is KeyholeControllerRoomEntity)
-                    throw new InvalidOperationException($"{keyholeController.Source}: keyhole controller has an unsupported preceding object at source order {nextOrder}.");
-                yield return placement;
-            }
+                placements.Bind(source.Order, 0x74, 0, () => [new RickyGloveSpawnerRoomEntity(source,_saveData,
+                    _inventory??throw new InvalidOperationException("$74 requires the live inventory owner."),owner)]);
+
         }
-        bool spawnMaple = owner.MaplePresent();
 
         // The original object-pointer and tileset tables alias side-scrolling
         // groups $06/$07 to dungeon/interior groups $04/$05. Keep ActiveGroup
@@ -436,22 +422,19 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         if (group == Resources.Room2e3.Record.Group &&
             room.Id == Resources.Room2e3.Record.Room)
         {
-            IRoomEntity? interaction = CreateRoom2e3Interaction();
-            if (interaction is not null)
-                yield return interaction;
+            var record = Resources.Room2e3.Record;
+            placements.Bind(record.Order, record.Id, record.SubId, () => CreateRoom2e3Interaction() is { } actor ? [actor] : []);
         }
         if (group == Resources.Room5b6.Record.Group &&
             room.Id == Resources.Room5b6.Record.Room)
         {
-            IRoomEntity? interaction = CreateRoom5b6Interaction();
-            if (interaction is not null)
-                yield return interaction;
+            var record = Resources.Room5b6.Record;
+            placements.Bind(record.Order, record.Id, record.SubId, () => CreateRoom5b6Interaction() is { } actor ? [actor] : []);
         }
         if (group == Resources.Room5bf.Constants.Group &&
             room.Id == Resources.Room5bf.Constants.Room)
         {
-            foreach (IRoomEntity interaction in CreateRoom5bfInteractions())
-                yield return interaction;
+            BindRoom5bfInteractions(placements);
         }
         IReadOnlyList<DarkRoomDatabaseRecord> darkRoomRecords =
             Resources.DarkRooms.GetRoomRecords(group, room.Id);
@@ -460,7 +443,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
             var darkRoomState = new DarkRoomState(room, Resources.DarkRooms);
             foreach (DarkRoomDatabaseRecord record in darkRoomRecords)
             {
-                yield return record.Kind switch
+                placements.Bind(record.Order, record.Id, record.SubId, () => [record.Kind switch
                 {
                     DarkRoomDatabaseObjectKind.Reward =>
                         new DarkRoomRewardRoomEntity(
@@ -470,424 +453,51 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                             record, room, Resources.DarkRooms, darkRoomState),
                     _ => throw new InvalidOperationException(
                         $"Unsupported dark-room object kind in {record.Source}.")
-                };
+                }]);
             }
         }
 
-        // Buttons and trigger-controlled shutters use wActiveTriggers without
-        // depending on the enemy roster. Push triggers require a complete live
-        // wNumEnemies equivalent. Enemy-shutter controllers are retained even
-        // when that count is incomplete so an incoming shutter can perform the
-        // original entry substitution. That crossed route remains open for
-        // safe backtracking; solving and non-entry shutters stay disabled.
-        IReadOnlyList<DungeonMechanicDatabaseRecord> dungeonRecords =
-            Resources.DungeonMechanics.GetRoomRecords(group, room.Id);
-        LightableTorchState? lightableTorchState = null;
-        foreach (DungeonMechanicDatabaseRecord record in dungeonRecords)
-        {
-            if (record is { Id: AgesInteractionId.TriggerTranslator, SubId: 0x02 } or
-                { Id: InteractionId.CreateObjectAtEachTileIndex, SubId: 0x08 })
-            {
-                lightableTorchState = new LightableTorchState();
-                break;
-            }
-        }
-        IReadOnlyList<PlacementRecord>
-            sharedDungeonRecords = Resources.DungeonEntrances.GetRoomRecords(group, room.Id);
-        IReadOnlyList<DungeonObjectRecord> spiritsGraveRecords =
-            Resources.SpiritsGrave.GetRoomRecords(group, room.Id);
-        IReadOnlyList<DungeonObjectRecord> wingDungeonRecords =
-            Resources.WingDungeon.GetRoomRecords(group, room.Id);
-        IReadOnlyList<DungeonObjectRecord> moonlitGrottoRecords =
-            Resources.MoonlitGrotto.GetRoomRecords(group, room.Id);
-        IReadOnlyList<DungeonObjectRecord> laterDungeonRecords = Resources.LaterDungeonRecords(group, room.Id);
-        if (laterDungeonRecords.Any(record => record.Kind == DungeonObjectKind.MermaidTorchOrder))
-            lightableTorchState ??= new LightableTorchState();
-        ColoredCubePuzzleState? spiritsGravePuzzle =
-            group == 4 && room.Id == 0x20 ? CreateColoredCubePuzzleState() : null;
-        ColoredCubePuzzleState? wingDungeonPuzzle =
-            wingDungeonRecords.Count > 0 &&
-            HasColoredCubeState(wingDungeonRecords)
-                ? CreateColoredCubePuzzleState()
-                : null;
-        ColoredCubePuzzleState? skullDungeonPuzzle = HasColoredCubeState(laterDungeonRecords)
-            ? CreateColoredCubePuzzleState() : null;
-        bool enemyMechanicsSupported = DungeonEnemyMechanicsAreSupported(
-            dungeonRecords, group, room);
-        // Equal-order precedence matches the source merge; sort operands before constructing any live object.
-        var dungeonPlacements = dungeonRecords.Select((record, index) => (record.Order, Family: 0, Index: index))
-            .Concat(moonlitGrottoRecords.Select((record, index) => (record.Order, Family: 1, Index: index)))
-            .Concat(wingDungeonRecords.Select((record, index) => (record.Order, Family: 2, Index: index)))
-            .Concat(spiritsGraveRecords.Select((record, index) => (record.Order, Family: 3, Index: index)))
-            .Concat(sharedDungeonRecords.Select((record, index) => (record.Order, Family: 4, Index: index)))
-            .Concat(laterDungeonRecords.Select((record, index) => (record.Order, Family: 5, Index: index)))
-            .OrderBy(record => record.Order).ThenBy(record => record.Family);
-        foreach (var placement in dungeonPlacements)
-        {
-            if (placement.Family == 5)
-            {
-                var record = laterDungeonRecords[placement.Index];
-                if (!DungeonObjectConditionMet(record)) continue;
-                if (record.Kind is DungeonObjectKind.CavePortal or DungeonObjectKind.CavePuzzle or DungeonObjectKind.Lever or DungeonObjectKind.LeverLavaFiller && !owner.InteractionSlotAvailable)
-                    continue;
-                if (record.Kind == DungeonObjectKind.Twinrova)
-                {
-                    foreach (var entity in owner.PlaceEnemies(Resources.Twinrova.EntrySource(record), room, placementContext, reservations)) yield return entity;
-                    continue;
-                }
-                if (record.Kind is DungeonObjectKind.Octogon or DungeonObjectKind.Vire)
-                {
-                    deferredMermaidEnemies.Add(record);
-                    continue;
-                }
-                if (record.Kind == DungeonObjectKind.SeedShooterEyeStatue && !owner.PartSlotAvailable)
-                    continue;
-                if (record.Kind is DungeonObjectKind.AnglerFish or DungeonObjectKind.Plasmarine or DungeonObjectKind.BlueStalfos or DungeonObjectKind.Ramrock && !owner.EnemySlotAvailable)
-                    continue;
-                if (record.Kind is DungeonObjectKind.StonePanel or DungeonObjectKind.Sarcophagus or DungeonObjectKind.EnemyAttachedKey or DungeonObjectKind.SlateSlot or DungeonObjectKind.PanelStairs or DungeonObjectKind.JabuWater or DungeonObjectKind.JabuLadder or DungeonObjectKind.JabuHookKey or DungeonObjectKind.OctogonInitializer or DungeonObjectKind.SmogController or DungeonObjectKind.PushBlockSynchronizer
-                    or DungeonObjectKind.WallSquish or DungeonObjectKind.ButtonBridge or DungeonObjectKind.PuzzleTrapReset
-                    or DungeonObjectKind.FinalDungeonEnergy or DungeonObjectKind.Decoration or DungeonObjectKind.EyePuzzleExit
-                    or DungeonObjectKind.TwinrovaFlame or DungeonObjectKind.ZeldaApproach or DungeonObjectKind.Zelda
-                    or DungeonObjectKind.PatternHint or DungeonObjectKind.TilePatternChest or DungeonObjectKind.TriggerChestScript
-                    or DungeonObjectKind.BossReward or DungeonObjectKind.MinibossReward or DungeonObjectKind.Essence or DungeonObjectKind.OrbChest
-                    or DungeonObjectKind.TileFiller or DungeonObjectKind.FloorFillChest or DungeonObjectKind.BlueFlameChest
-                    or DungeonObjectKind.ColoredCube or DungeonObjectKind.CubeLightSensor or DungeonObjectKind.CubeFloorSensor or DungeonObjectKind.CubeFlame
-                    or DungeonObjectKind.FloorPatternTrigger or DungeonObjectKind.FloorPatternKey or DungeonObjectKind.ToggleFloor or DungeonObjectKind.FloorColorChanger or DungeonObjectKind.MermaidChangingFloor or DungeonObjectKind.MermaidBossKey
-                    or DungeonObjectKind.FloorSwitchBit or DungeonObjectKind.CubeSwitchSensor or DungeonObjectKind.MinecartGate or DungeonObjectKind.RoomFlagMirror or DungeonObjectKind.MermaidTorchOrder or DungeonObjectKind.Spinner or DungeonObjectKind.BossKeyMirror or DungeonObjectKind.SignalScript or DungeonObjectKind.TileScript)
-                {
-                    if (!owner.InteractionSlotAvailable) continue;
-                }
-                if (record.Kind is DungeonObjectKind.SharedDungeonScript or DungeonObjectKind.SwitchTrigger or DungeonObjectKind.RestoreCrystals or DungeonObjectKind.LinkStatue or DungeonObjectKind.EntryText or DungeonObjectKind.SymmetryBarrier &&
-                    !owner.InteractionSlotAvailable) continue;
-                if (record.Kind == DungeonObjectKind.Lever)
-                {
-                    LeverProfile profile = Resources.Levers.Profile(record.SubId);
-                    var lever = new LeverRoomEntity(profile.ToNpcRecord(record),
-                        new LeverState(_runtimeState, (record.SubId & 0x40) == 0
-                            ? AgesWramAddress.wLever1PullDistance : AgesWramAddress.wLever2PullDistance),
-                        profile.Behavior, owner.OnSoundRequested,
-                        parent => owner.TryCreateLeverConnection(parent,profile.ToNpcRecord(record,connection:true),profile));
-                    yield return lever;
-                    continue;
-                }
-                yield return record.Kind switch
-                {
-                    DungeonObjectKind.SharedDungeonScript => CreateSharedDungeonScript(record, lightableTorchState),
-                    DungeonObjectKind.SwitchTrigger => new SwitchTriggerTranslatorRoomEntity(record, _runtimeState, owner.SetTrigger, owner.IsOutgoingEntity),
-                    DungeonObjectKind.RestoreCrystals => new DungeonCrystalRestoreRoomEntity(record, Resources.SharedInteractions, _saveData!, _runtimeState),
-                    DungeonObjectKind.LinkStatue => CreateSharedDecoration(record, room),
-                    DungeonObjectKind.EntryText => new RoomEntryTextRoomEntity(record, _runtimeState, player => {
-                        var text = Resources.SharedInteractions.EntryText(owner.ActiveRoom.Id);
-                        owner.OnRoomEntityDialogueRequested(owner.ActiveRoom.Id == 0xd0 ? 0x0209 : 0x120a,
-                            text.Position < 0 ? text.Message : $"\\pos({text.Position}){text.Message}", player.Position);
-                    }),
-                    DungeonObjectKind.SymmetryBarrier => new SymmetryCompanionBarrierRoomEntity(record, _saveData!, _runtimeState,
-                        () => owner.EntityAdapters<IRoomEntity>().Where(e => e is not IRoomEntityLifetime { Finished: true }).OfType<ICompanionBarrierTarget>().FirstOrDefault(),
-                        (companion, position) => {
-                            var text = Resources.SharedInteractions.SymmetryText(companion);
-                            owner.OnRoomEntityDialogueRequested(text.Id,
-                                text.Position < 0 ? text.Message : $"\\pos({text.Position}){text.Message}", position);
-                        }),
-                    DungeonObjectKind.CavePortal => CreateHerosCavePortal(record),
-                    DungeonObjectKind.CavePuzzle => new HerosCavePuzzleRoomEntity(record, Resources.HerosCave,
-                        owner, _saveData!, _runtimeState, skullDungeonPuzzle, (position, tile) => {
-                            if (rooms!.TrySetTile(position, tile)) owner.OnRoomTileChanged();
-                        }, record.SubId == 0x18 ? CreateFallingSmallKeyRequest(record)
-                            : new GroundTreasureGrantRequest(record.Group, record.Room, record.Order, record.Y, record.X,
-                                "TREASURE_OBJECT_RUPEES_16", record.Source) { SpawnMode = TreasureSpawnMode.Instant }),
-                    DungeonObjectKind.Zelda => owner.RoomOfRitesZeldaFactory?.Invoke(NpcDatabase.For(AssetRoot).AllRecords.Single(n =>
-                        n.Group == record.Group && n.Room == record.Room && n.Id == record.Id && n.SubId == record.SubId &&
-                        n.X == record.X && n.Y == record.Y)) ??
-                        throw new InvalidOperationException($"{record.Source}: Zelda $ad:$00 requires its native script owner."),
-                    DungeonObjectKind.TwinrovaFlame => new TwinrovaFlameRoomEntity(_saveData!, group, room.Id, record.SubId,
-                        Resources.RoomOfRitesRitual.Flame(record.SubId)),
-                    DungeonObjectKind.ZeldaApproach => owner.ZeldaApproachFactory?.Invoke(record, Resources.RoomOfRitesRitual) ??
-                        throw new InvalidOperationException($"{record.Source}: Zelda approach $da:$00 requires its native cutscene owner."),
-                    DungeonObjectKind.FinalDungeonEnergy => owner.FinalDungeonEnergyFactory?.Invoke(Resources.FinalDungeonEntry) ??
-                        throw new InvalidOperationException($"{record.Source}: finalDungeonEnergy $b5:$00 requires its native lifecycle owner."),
-                    DungeonObjectKind.Decoration => new DecorationRoomEntity(record, Resources.FinalDungeonEntry.Decoration),
-                    DungeonObjectKind.EyePuzzleExit => new EyePuzzleExitRoomEntity(_runtimeState, placementContext.ScrollDirection, owner.OnSoundRequested),
-                    DungeonObjectKind.TileScript => CreateDungeonTileScript(record, lightableTorchState),
-                    DungeonObjectKind.EnemyAttachedKey => CreateEnemyAttachedKey(record),
-                    DungeonObjectKind.Sarcophagus => new SarcophagusRoomEntity(record,
-                        Resources.DungeonVisuals.Visual("sarcophagus"), Resources.DungeonVisuals.Visual("grotto-crystal-break"),
-                        room, _saveData!, _runtimeState, (position, tile) => {
-                            if (rooms!.TrySetTile((byte)room.GetPackedPosition(position), tile)) owner.OnRoomTileChanged();
-                        }, owner.OnNativeSoundRequested),
-                    DungeonObjectKind.StonePanel => new StonePanelRoomEntity(record,
-                        Resources.DungeonVisuals.Visual(record.SubId == 0 ? "stone-panel-left" : "stone-panel-right"),
-                        Resources.AncientTomb.PanelPalette,room,_saveData!,_runtimeState,() => owner.ActiveTriggers,
-                        owner.SetTrigger,owner.OnNativeSoundRequested,owner.NativeActiveMusicSource),
-                    DungeonObjectKind.PanelStairs => new PanelStairsRoomEntity(record,_saveData!,
-                        () => owner.ActiveTriggers,owner.SetTrigger,() => lightableTorchState?.LitCount ?? 0,
-                        owner.BeginScreenShake,owner.OnNativeSoundRequested,owner.TryCreatePuzzlePuff,(position,tile) => {
-                            if (rooms!.TrySetTile(position,tile)) owner.OnRoomTileChanged();
-                        }),
-                    DungeonObjectKind.SlateSlot => new SlateSlotRoomEntity(record,Resources.AncientTomb,
-                        _saveData!,_inventory!,_runtimeState,(position,tile) => {
-                            if (rooms!.TrySetTile(position,tile)) owner.OnRoomTileChanged();
-                        },owner.OnNativeSoundRequested,() => owner.OnRoomEntityDialogueRequested(
-                            0x5111,Resources.AncientTomb.Text(0x5111),record.Position)),
-                    DungeonObjectKind.JabuWater => new JabuWaterControllerRoomEntity(
-                        _saveData ?? throw new InvalidOperationException($"{record.Source}: Jabu water requires save state."),
-                        _runtimeState,() => (byte)owner.ActiveTriggers,owner.OnNativeSoundRequested,owner.BeginScreenShake,
-                        id => owner.OnRoomEntityDialogueRequested(id,Resources.JabuDungeon.Text(id),record.Position),
-                        owner.NativeActiveMusicSource),
-                    DungeonObjectKind.JabuLadder => new JabuLadderRoomEntity(record,
-                        () => owner.ActiveRoomHasFlag(_saveData!,0x80),() => {
-                            _saveData!.SetRoomFlag(owner.ActiveRoom.Group,owner.ActiveRoom.Id,0x80);
-                            _saveData.SetRoomFlag(5,0x4d,0x80);
-                        },() => owner.RoomEnemyCount,(position,tile) => {
-                            if (rooms!.TrySetTile(position,tile)) owner.OnRoomTileChanged();
-                        },owner.TryCreatePuzzlePuff,owner.OnNativeSoundRequested,owner.EnableLinkCollisionsAndMenu),
-                    DungeonObjectKind.JabuHookKey => new DungeonPatternKeyRoomEntity(record,
-                        () => owner.ActiveRoom,0xdb,Resources.JabuDungeon.HookKeyPattern,
-                        CreateFallingSmallKeyRequest(record),DungeonChestItemFlagSet,owner.TryCreateGroundTreasure,owner.IsOutgoingEntity),
-                    DungeonObjectKind.ArmosWarrior => CreateArmosWarrior(record, room, placementContext),
-                    DungeonObjectKind.Smasher => CreateSmasher(record, room, placementContext),
-                    DungeonObjectKind.BlueStalfos => CreateBlueStalfos(record, room, placementContext),
-                    DungeonObjectKind.Ramrock => CreateRamrock(record, room, placementContext),
-                    DungeonObjectKind.AnglerFish => CreateAnglerFish(record,room,placementContext),
-                    DungeonObjectKind.Plasmarine => CreatePlasmarine(record,placementContext),
-                    DungeonObjectKind.OctogonInitializer => new OctogonEncounterInitializerRoomEntity(
-                        Resources.MermaidDungeon.OctogonInitialization,_runtimeState),
-                    DungeonObjectKind.SignalScript => CreateDungeonSignalScript(record),
-                    DungeonObjectKind.RoomFlagMirror => CreateRoomFlagMirror(record),
-                    DungeonObjectKind.Spinner => _common.CreateSpinner(record),
-                    DungeonObjectKind.BossKeyMirror => new DungeonBossKeyMirrorRoomEntity(
-                        () => owner.ActiveRoomHasFlag(_saveData ?? throw new InvalidOperationException($"{record.Source}: boss-key mirror requires save state."),0x20),
-                        () => (_inventory ?? throw new InvalidOperationException($"{record.Source}: boss-key mirror requires inventory."))
-                            .GrantDungeonBossKey(Resources.BossKeyMirrors.Dungeon(record))) { Visible=false,Name="DungeonBossKeyMirror" },
-                    DungeonObjectKind.SmogSentinel => CreateSmogSentinel(record, room, placementContext),
-                    DungeonObjectKind.SmogController => CreateSmogEncounter(new(record.X,record.Y),room),
-                    DungeonObjectKind.PushBlockSynchronizer => new PushBlockSynchronizerRoomEntity(
-                        room,Resources.PushSynchronizers,() => owner.RequiredReservedPushBlock,owner.TryCreateSynchronizedBlock),
-                    DungeonObjectKind.WallSquish => new WallSquishRoomEntity(room,
-                        () => rooms!.BlockPushAngle, () => _runtimeState.ReadWramByte(AgesWramAddress.wLinkRaisedFloorOffset), record.Source),
-                    DungeonObjectKind.ButtonBridge => new ButtonBridgeRoomEntity(Resources.CrownDungeon.ButtonBridge,room,
-                        () => owner.ActiveTriggers,(position,tile) =>
-                        {
-                            if (rooms is null || !ReferenceEquals(rooms.CurrentRoom,room))
-                                throw new InvalidOperationException($"INTERAC $90:$19 lost its room at {record.Source}.");
-                            room.SetUnderlyingStorageMetatile(position,tile);
-                            if (rooms.TrySetTile(position,tile)) owner.OnRoomTileChanged();
-                        },owner.OnSoundRequested,owner.TryCreateRockDebris),
-                    DungeonObjectKind.PuzzleTrapReset => new PuzzleTrapResetRoomEntity(
-                        Resources.TrapResets.GetRoomRecords(group,room.Id).Single(reset => reset.Order == record.Order),
-                        room,_runtimeState,owner.OnSoundRequested,owner.OnRoomWarpRequested),
-                    DungeonObjectKind.PatternHint => new DungeonPatternHintRoomEntity(Resources.CrownDungeon.PatternHint,
-                        () => owner.ActiveTriggers,(position,tile) =>
-                        {
-                            if (rooms is null || !ReferenceEquals(rooms.CurrentRoom,room))
-                                throw new InvalidOperationException($"INTERAC $21:$16 lost its active room at {record.Source}.");
-                            if (rooms.TrySetTile(position,tile)) owner.OnRoomTileChanged();
-                        },owner.TryCreatePuzzlePuff),
-                    DungeonObjectKind.TilePatternChest => new DungeonPuzzleChestRoomEntity(record,room,
-                        () => Resources.ChestPatterns.Matches(record.Id,record.SubId,room),DungeonChestItemFlagSet,Resources.DungeonMechanics.ChestTile,
-                        owner.OnSoundRequested,owner.OnRoomTileChanged,_animationTick,owner.TryCreatePuzzlePuff,owner.IsOutgoingEntity,() => WriteDungeonChest(record)),
-                    DungeonObjectKind.TriggerChestScript => new DungeonTriggerChestScriptRoomEntity(
-                        record.Position,_runtimeState,record.SubId == 1 ? 0x0f : Resources.CrownDungeon.TriggerChestValue,
-                        record.SubId == 1 ? Resources.HerosCave.Constant("chest-wait") : Resources.CrownDungeon.TriggerChestWait,
-                        () => owner.ActiveTriggers,() => _saveData?.HasRoomFlag(record.Group,record.Room,OracleSaveData.RoomFlagItem) == true,
-                        owner.IsScriptTextActive,owner.OnSoundRequested,() => WriteDungeonChest(record)),
-                    DungeonObjectKind.SeedShooterEyeStatue => new SeedShooterEyeStatueRoomEntity(
-                        Resources.EyeStatues.GetRoomRecords(group,room.Id).Single(eye => eye.Order == record.Order),
-                        Resources.EyeStatues,Resources.DungeonVisuals.Visual("seed-shooter-eye-statue"),owner.SetTrigger),
-                    DungeonObjectKind.Eyesoar => CreateEyesoar(record, room, placementContext),
-                    DungeonObjectKind.Essence => CreateLaterDungeonEssence(record, room),
-                    DungeonObjectKind.BossReward => CreateDungeonReward(record, "TREASURE_OBJECT_HEART_CONTAINER_00", falling: false),
-                    DungeonObjectKind.MinibossReward => new DungeonRewardRoomEntity(record, DungeonRewardDatabase.For(AssetRoot),
-                        _runtimeState, _saveData, () => owner.RoomEnemyCount, null, owner.EnableLinkCollisionsAndMenu, owner.TryCreateMinibossPortal, scriptTextActive: owner.IsScriptTextActive),
-                    DungeonObjectKind.SwitchTileToggler => CreateSwitchTileToggler(record,room),
-                    DungeonObjectKind.MovingPlatform => CreateMovingPlatform(record.Position, record.SubId,
-                        rooms?.GetDungeonIndex(record.Group, record.Room) ?? -1),
-                    DungeonObjectKind.MovingOrb => new MovingOrbRoomEntity(record, Resources.DungeonVisuals.Visual("grotto-orb"), _runtimeState, owner.OnSoundRequested, Resources.DungeonMechanics.SwitchSound),
-                    DungeonObjectKind.OrbChest => new DungeonOrbChestRoomEntity(record,_runtimeState,owner.OnSoundRequested,
-                        owner.IsScriptTextActive,() => _saveData?.HasRoomFlag(record.Group,record.Room,OracleSaveData.RoomFlagItem) == true,
-                        () => WriteDungeonChest(record)),
-                    DungeonObjectKind.ToggleFloor => CreateToggleFloor(room),
-                    DungeonObjectKind.FloorColorChanger => CreateFloorColorChanger(record),
-                    DungeonObjectKind.LeverLavaFiller => new LeverLavaFillerRoomEntity(
-                        room, Resources.LeverLava.Script(record.SubId), new LeverState(_runtimeState, AgesWramAddress.wLever1PullDistance),
-                        _random, owner.OnSoundRequested, (position, tile) =>
-                        {
-                            if (rooms is null || !ReferenceEquals(rooms.CurrentRoom, room))
-                                throw new InvalidOperationException($"INTERAC $d8 lost its active room at {record.Source}.");
-                            if (rooms.TrySetTile(position, tile)) owner.OnRoomTileChanged();
-                        }),
-                    DungeonObjectKind.FloorPatternTrigger => new DungeonPatternTriggerRoomEntity(
-                        room, Resources.DungeonInteractions.Constant("red-toggle-floor"), Resources.SkullDungeon.Pattern(record.SubId), owner.SetTrigger, owner.IsOutgoingEntity),
-                    DungeonObjectKind.FloorPatternKey => new DungeonPatternKeyRoomEntity(
-                        record, () => owner.ActiveRoom, Resources.DungeonInteractions.Constant("red-toggle-floor"), Resources.SkullDungeon.Pattern(record.SubId),
-                        CreateFallingSmallKeyRequest(record), DungeonChestItemFlagSet, owner.TryCreateGroundTreasure, owner.IsOutgoingEntity),
-                    DungeonObjectKind.ColoredCube or DungeonObjectKind.CubeFlame or DungeonObjectKind.CubeLightSensor =>
-                        CreateColoredCubeInteraction(record, room, skullDungeonPuzzle),
-                    DungeonObjectKind.CubeFloorSensor => new ColoredCubeFloorSensorRoomEntity(record,
-                        () => owner.ActiveRoom,RequireColoredCubePuzzle(skullDungeonPuzzle,record),Resources.DungeonInteractions,
-                        owner.IsOutgoingEntity,(position,tile) => {
-                            if (rooms is null) throw new InvalidOperationException($"{record.Source}: cube floor sensor has no active room session.");
-                            if (rooms.TrySetTile(position,tile)) owner.OnRoomTileChanged();
-                        },owner.OnSoundRequested),
-                    DungeonObjectKind.MermaidChangingFloor => new MermaidChangingFloorRoomEntity(
-                        Resources.MermaidChangingFloor,_runtimeState,owner.TryCreateMermaidChangingFloorWorker),
-                    DungeonObjectKind.MermaidTorchOrder => CreateMermaidTorchOrder(record,room,
-                        lightableTorchState ?? throw new InvalidOperationException($"{record.Source}: missing shared torch state.")),
-                    DungeonObjectKind.MermaidBossKey => new MermaidBossKeyRoomEntity(record,_runtimeState,_random,
-                        DungeonChestItemFlagSet,() => owner.RoomEnemyCount,owner.SetTrigger,
-                        () => owner.ParseNativeObjectStream("objectData78db",
-                            EnemyPlacementContext.FromWarpDestination(_runtimeState.ReadWramByte(AgesWramAddress.wWarpDestPos))),
-                        owner.OnSoundRequested,() => {
-                            owner.OnSoundRequested(SoundId.SndSolvePuzzle);
-                            WriteDungeonChest(record);
-                            owner.TryCreatePuzzlePuff(record.Position);
-                        }),
-                    DungeonObjectKind.FloorSwitchBit or DungeonObjectKind.CubeSwitchSensor => new DungeonStateController(
-                        record, () => owner.ActiveRoom, Resources.DungeonInteractions, skullDungeonPuzzle ?? CreateColoredCubePuzzleState(), _runtimeState, owner.SetTrigger),
-                    DungeonObjectKind.MinecartGate => new MinecartGateRoomEntity(
-                        record, () => owner.ActiveRoom, _runtimeState, Resources.DungeonVisuals.Visual("minecart-gate"), owner.OnSoundRequested, owner.OnRoomTileChanged, _animationTick),
-                    DungeonObjectKind.TileFiller => new TileFillerRoomEntity(
-                        record, room, Resources.DungeonInteractions, owner.OnSoundRequested, (position,tile) =>
-                        {
-                            if (rooms is null || !ReferenceEquals(rooms.CurrentRoom,room))
-                                throw new InvalidOperationException($"INTERAC $25 lost its active room at {record.Source}.");
-                            bool written = rooms.TrySetTile(position,tile);
-                            if (written) owner.OnRoomTileChanged();
-                            return written;
-                        },owner.TryCreatePuzzlePuff),
-                    // findTileInRoom scans $bf..$00, including column padding.
-                    // loadRoomLayout clears the extra $b0..$bf guard row to
-                    // zero; it cannot match BLUE_FLOOR and is implicit here.
-                    DungeonObjectKind.FloorFillChest => new DungeonPuzzleChestRoomEntity(
-                        record, room, () => !room.Layout.AsSpan().Contains((byte)Resources.DungeonInteractions.Constant("blue-floor")), DungeonChestItemFlagSet,
-                        Resources.DungeonInteractions.Constant("chest"), owner.OnSoundRequested, owner.OnRoomTileChanged, _animationTick,owner.TryCreatePuzzlePuff,owner.IsOutgoingEntity,() => WriteDungeonChest(record)),
-                    DungeonObjectKind.BlueFlameChest => new DungeonPuzzleChestRoomEntity(
-                        record, room, () => (RequireColoredCubePuzzle(skullDungeonPuzzle, record).CubeColor & 0x83) == 0x82, DungeonChestItemFlagSet,
-                        Resources.DungeonInteractions.Constant("chest"), owner.OnSoundRequested, owner.OnRoomTileChanged, _animationTick,owner.TryCreatePuzzlePuff,owner.IsOutgoingEntity,() => WriteDungeonChest(record)),
-                    _ => throw new InvalidOperationException($"Unsupported Skull native object at {record.Source}.")
-                };
-                continue;
-            }
-            if (placement.Family == 4)
-            {
-                PlacementRecord record =
-                    sharedDungeonRecords[placement.Index];
-                if (!owner.InteractionSlotAvailable) continue;
-                // Room 4:e7 places a construction soldier before its dungeon
-                // entry handler. CreateBlackTowerNpcs inserts this one record
-                // after that first actor; every other shared record is emitted
-                // here at its imported source order.
-                if (group == 4 && room.Id == 0xe7 &&
-                    record.Kind == DungeonEntranceInteractionDatabaseObjectKind.Entry)
-                {
-                    continue;
-                }
-                yield return CreateSharedDungeonInteraction(
-                    record, room, placementContext);
-                continue;
-            }
-
-            if (placement.Family == 3)
-            {
-                DungeonObjectRecord record =
-                    spiritsGraveRecords[placement.Index];
-                if (!DungeonObjectConditionMet(record))
-                    continue;
-                IRoomEntity? entity = CreateSpiritsGraveInteraction(
-                    record, room, spiritsGravePuzzle, placementContext);
-                if (entity is not null)
-                    yield return entity;
-                continue;
-            }
-
-            if (placement.Family == 2)
-            {
-                DungeonObjectRecord record =
-                    wingDungeonRecords[placement.Index];
-                if (!DungeonObjectConditionMet(record))
-                    continue;
-                IRoomEntity? entity = CreateWingDungeonInteraction(
-                    record, room, wingDungeonPuzzle, placementContext);
-                if (entity is not null)
-                    yield return entity;
-                continue;
-            }
-
-            if (placement.Family == 1)
-            {
-                DungeonObjectRecord record =
-                    moonlitGrottoRecords[placement.Index];
-                if (!DungeonObjectConditionMet(record))
-                    continue;
-                IRoomEntity? entity = CreateMoonlitGrottoInteraction(
-                    record, room, placementContext);
-                if (entity is not null)
-                    yield return entity;
-                continue;
-            }
-
-            DungeonMechanicDatabaseRecord mechanic = dungeonRecords[placement.Index];
-            IRoomEntity? mechanicEntity = CreateDungeonMechanic(
-                mechanic, room, group, enemyMechanicsSupported, placementContext,
-                lightableTorchState);
-            if (mechanicEntity is not null)
-                yield return mechanicEntity;
-        }
+        var laterDungeonRecords = Resources.LaterDungeonRecords(group, room.Id);
+        BindDungeonPlacements(placements, group, room, placementContext, laterDungeonRecords);
 
         foreach (var record in Resources.CollapsingFloors.InRoom(group, room.Id))
-            yield return new CollapsingFloorRoomEntity(record,owner.OnSoundRequested,
+            placements.Bind(record.Order, 0xdc, 0x0b, () => [new CollapsingFloorRoomEntity(record,owner.OnSoundRequested,
                 (position,tile) => owner.BreakCrackedFloor(rooms ?? throw new InvalidOperationException("INTERAC$dc:$0b requires its room session."),position,tile),
-                () => owner.InteractionSlotAvailable);
+                () => owner.InteractionSlotAvailable)]);
 
         foreach (FountainPlacement fountain in Resources.Fountains.InRoom(group, room.Id))
-            yield return new FountainDecorationRoomEntity(fountain, Resources.Fountains, _saveData);
+            placements.Bind(null, 0x80, fountain.SubId, () => [new FountainDecorationRoomEntity(fountain, Resources.Fountains, _saveData)]);
 
         if(group==Resources.JabuExterior.Group && room.Id==Resources.JabuExterior.Room)
             foreach(byte subid in Resources.JabuExterior.ActorSubIds)
-                if(owner.InteractionSlotAvailable)
-                    yield return new JabuExteriorActorRoomEntity(subid,Resources.JabuExterior,owner,
-                        rooms ?? throw new InvalidOperationException("INTERAC $dc:$09/$0a requires its room session."));
+                placements.Bind(null, 0xdc, subid, () => [new JabuExteriorActorRoomEntity(subid,Resources.JabuExterior,owner,
+                    rooms ?? throw new InvalidOperationException("INTERAC $dc:$09/$0a requires its room session."))]);
 
-        if (!spawnMaple)
-        {
-            foreach (VolcanoPlacement record in Resources.Volcano.Placements(group, room.Id))
-                yield return CreateVolcanoController(record, room);
-        }
+        foreach (VolcanoPlacement record in Resources.Volcano.Placements(group, room.Id))
+            placements.Bind(record.Order, 0xdc, record.SubId, () => [CreateVolcanoController(record, room)]);
 
         if (_saveData is not null)
         {
             // Room 3:9e places its watcher after Impa, Nayru, and Zelda.
-            // CreateNayruHouseNpcs emits it at that exact source position.
+            // Nayru's house binds its watcher alongside its Impa variants.
             if (!Resources.Ricky.Matches(group, room.Id) && (group != Resources.NayruHouse.Record.Group ||
                 room.Id != Resources.NayruHouse.Record.Room))
             {
                 foreach (RoomTileChangeWatcherDatabaseRecord record in
                     Resources.TileChangeWatchers.GetRoomRecords(group, room.Id))
                 {
-                    yield return new RoomTileChangeWatcherRoomEntity(
-                        record, room, _saveData);
+                    placements.Bind(record.Order, 0xdc, 8, () => [new RoomTileChangeWatcherRoomEntity(record, room, _saveData)]);
                 }
             }
         }
 
-        // ENEMY_SEEDS_ON_TREE is a main object. In room 0:78 it precedes the
-        // old-lady interaction, and every controller creates its parts before
-        // the remaining placed interactions receive their first update.
         if (group == 1 && room.Id == 0x46)
-            yield return new PalaceApproachRoomEntity(owner, rooms!, Resources.PalaceApproach);
+            placements.Bind(0, 0x6b, 2, () => [new PalaceApproachRoomEntity(owner, rooms!, Resources.PalaceApproach)]);
         foreach (var button in Resources.PalaceButtons.GetRoomRecords(group, room.Id))
-            yield return new PalaceButtonRoomEntity(owner, rooms ?? throw new InvalidOperationException($"{button.Source}: palace button requires live room/save ownership."), button);
-        foreach (SeedTreePlacementRecord record in
-            Resources.SeedTrees.GetRoomRecords(group, room.Id))
-        {
-            if (record.Order == 0)
-            {
-                foreach (IRoomEntity entity in
-                    CreateSeedTreeEntities(record, room))
-                {
-                    yield return entity;
-                }
-            }
-        }
+            placements.Bind(null, 0xbe, button.Subid, () => [new PalaceButtonRoomEntity(owner,
+                rooms ?? throw new InvalidOperationException($"{button.Source}: palace button requires live room/save ownership."), button)]);
+        foreach (var record in Resources.SeedTrees.GetRoomRecords(group, room.Id))
+            placements.Bind(record.Order, record.Id, record.SubId, () => [CreateSeedTree(record, room)]);
 
         foreach (TokayEntranceEyeRecord eye in
             Resources.TokayEntranceEyes.GetRoomEyes(group, room.Id))
@@ -898,7 +508,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                     eye.Room,
                     checked((byte)eye.RequiredRoomFlag)))
             {
-                yield return new TokayEntranceEyeRoomEntity(eye);
+                placements.Bind(eye.Order, eye.Id, eye.SubId, () => [new TokayEntranceEyeRoomEntity(eye)]);
             }
         }
 
@@ -926,8 +536,8 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
             foreach (NpcRecord record in roomNpcs)
             {
                 RequireNpcImplementation(record, NpcImplementationClassification.EventOwned);
-                yield return new CarpenterRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), Resources.Carpenters,
-                    _runtimeState, _saveData, room, _animationTick());
+                placements.BindNpc(record, () => new CarpenterRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), Resources.Carpenters,
+                    _runtimeState, _saveData, room, _animationTick()));
             }
         }
         else if (roomNpcs.Any(record => record.Id == AgesInteractionId.Patch))
@@ -937,62 +547,43 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 RequireNpcImplementation(record, NpcImplementationClassification.EventOwned);
                 if (record.Id != AgesInteractionId.Patch || record.SubId > 2)
                     throw new InvalidOperationException($"patch.s: unexpected room NPC ${record.Id:x2}:${record.SubId:x2}.");
-                yield return new PatchRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot));
+                placements.BindNpc(record, () => new PatchRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot)));
             }
         }
         else if (roomNpcs.Any(record => record.Id == AgesInteractionId.SymmetryNpc))
         {
             if (group == Resources.TuniNut.Constant("group") && room.Id == Resources.TuniNut.Constant("room"))
-                yield return new TuniNutRoomEntity(Resources.TuniNut, Resources.Symmetry, _inventory, _saveData, room);
+                placements.Bind(0, 0xb1, 0, () => [new TuniNutRoomEntity(Resources.TuniNut, Resources.Symmetry, _inventory, _saveData, room)]);
             foreach (NpcRecord record in roomNpcs)
             {
                 RequireNpcImplementation(record, NpcImplementationClassification.EventOwned);
                 if (record.Id != AgesInteractionId.SymmetryNpc)
                     throw new InvalidOperationException($"symmetryNpc.s: unexpected NPC ${record.Id:x2}:${record.SubId:x2} in room ${group:x}:${room.Id:x2}.");
-                yield return new SymmetryRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), Resources.Symmetry, _saveData);
-            }
-        }
-        else if (group == 4 && room.Id is 0xe0 or 0xe1 or 0xe2 or 0xe7 or 0xe8)
-        {
-            foreach (IRoomEntity entity in CreateBlackTowerNpcs(
-                room, roomNpcs, placementContext))
-            {
-                yield return entity;
+                placements.BindNpc(record, () => new SymmetryRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), Resources.Symmetry, _saveData));
             }
         }
         else if (Resources.MakuSproutRoom.MatchesRoom(group, room.Id))
         {
-            foreach (IRoomEntity entity in
-                CreateMakuSproutRoomEntities(room, roomNpcs))
-            {
-                yield return entity;
-            }
+            BindMakuSproutRoom(placements, room, roomNpcs);
         }
         else if (group == 1 && room.Id == 0x48)
         {
-            foreach (IRoomEntity entity in CreateRoom148Npcs(roomNpcs))
-                yield return entity;
+            BindRoom148Npcs(placements, roomNpcs);
         }
         else if (group == 1 && room.Id == 0x49)
         {
-            foreach (IRoomEntity entity in CreateRoom149Family(roomNpcs))
-                yield return entity;
+            BindRoom149Family(placements, roomNpcs);
         }
         else if (group == Resources.NayruHouse.Record.Group &&
             room.Id == Resources.NayruHouse.Record.Room)
         {
-            foreach (IRoomEntity entity in
-                CreateNayruHouseNpcs(room, roomNpcs))
-            {
-                yield return entity;
-            }
+            BindNayruHouseNpcs(placements, room, roomNpcs);
         }
         else if (group == Resources.LynnaShop.Group &&
             (room.Id == Resources.LynnaShop.Room || room.Id == Resources.HiddenShop.Room) || group == 3 && room.Id == 0xfe)
         {
             diagnostics?.Mark("shop-dispatch");
-            foreach (IRoomEntity entity in CreateLynnaShop(room, roomNpcs))
-                yield return entity;
+            BindLynnaShop(placements, room, roomNpcs);
         }
         else if (group == 3 && room.Id == 0xed)
         {
@@ -1000,163 +591,163 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
             foreach (NpcRecord record in roomNpcs)
             {
                 RequireNpcImplementation(record, NpcImplementationClassification.EventOwned);
+                placements.BindNpc(record, () => CreateActor(record));
+            }
+
+            IRoomEntity CreateActor(NpcRecord record)
+            {
                 NpcCharacter actor = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
                 actor.SetDialogue(0, string.Empty, canFace: false);
                 actor.SetScriptButtonSensitive(true);
                 actor.SetBlocksLink(record.Id == 0x5f);
                 actor.SetCollisionRadii(record.Id == 0x5f ? database.Constant("syrup-radius-y") : 6,
                     record.Id == 0x5f ? database.Constant("syrup-radius-x") : 6);
-                yield return new SyrupShopActorRoomEntity(actor);
-            }
-            // syrupScript_spawnShopItems allocates after the two placed actors.
-            Texture2D[]? priceDigits = null;
-            foreach (StockRecord stock in database.ResolveStock(_saveData))
-            {
-                var item = new LynnaShopItem { Name = $"SyrupStock_{stock.Order}_{stock.Item.SubId:x2}",
-                    ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex };
-                priceDigits ??= LynnaShopItem.BuildPriceDigitTextures(room);
-                item.Initialize(stock, room, priceDigits);
-                yield return new LynnaShopItemRoomEntity(item);
+                return new SyrupShopActorRoomEntity(actor);
             }
         }
         else if (group == Resources.TokayShop.Group && room.Id == Resources.TokayShop.Room)
         {
-            foreach (IRoomEntity entity in CreateTokayShop(roomNpcs))
-                yield return entity;
+            BindTokayShop(placements, roomNpcs);
         }
         else if (group == Resources.VasuShop.Group && room.Id == Resources.VasuShop.Room)
         {
-            foreach (IRoomEntity entity in CreateVasuShopNpcs(roomNpcs))
-                yield return entity;
+            BindVasuShopNpcs(placements, roomNpcs);
         }
         else
         {
-            foreach (var placed in Resources.Library.Placements.Where(p => p.Group == group && p.Room == room.Id).OrderBy(p => p.Order))
-                yield return new LibraryActorRoomEntity(NpcCharacter.CreateFromRecord(
+            foreach (var placed in Resources.Library.Placements.Where(p => p.Group == group && p.Room == room.Id))
+                placements.Bind(placed.Order, placed.Id, placed.SubId, () => [new LibraryActorRoomEntity(NpcCharacter.CreateFromRecord(
                     Resources.Library.Actor(group, room.Id, placed.Id, placed.SubId, placed.Y, placed.X), AgesGameContent.AssetRoot),
-                    Resources.Library, _saveData, _runtimeState);
-            foreach (NpcRecord record in roomNpcs)
-            {
-                if (Resources.Ricky.Matches(group, room.Id) && record is { Id: 0x31, SubId: 0 }) continue;
-                if (!owner.InteractionSlotAvailable) continue;
-                switch (record.Implementation)
+                    Resources.Library, _saveData, _runtimeState)]);
+            if (group == 2 && room.Id is 0xea or 0xeb)
+                placements.Bind(0, 0xac, room.Id - 0xea, () => roomNpcs.SelectMany(CreateNpc));
+            else
+                foreach (var npc in roomNpcs)
                 {
-                    case NpcImplementationClassification.OrdinaryGeneric:
-                        if (record.Id == AgesInteractionId.Tokay)
-                        {
-                            var tokay = new TokayCharacter { Name=$"Npc_48_{record.SubId:x2}" };
-                            tokay.Initialize(record, AgesGameContent.AssetRoot);
-                            ConfigureTokayActor(tokay);
-                            tokay.NativeAnimation=TokayAnimationMode.FaceLink;
-                            yield return new TokayNpcRoomEntity(tokay);
-                            break;
-                        }
-                        yield return record.Id == AgesInteractionId.Zora
-                            ? new ZoraNpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
-                            : new NpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot),
-                                initializeStoryOnce: record is { Id: AgesInteractionId.MiscMan, SubId: 2 or 3 or 5 or 6 }
-                                    or { Id: AgesInteractionId.MiscMan2, SubId: 3 }
-                                    or { Id: AgesInteractionId.PastOldLady, SubId: 1 }
-                                    or { Id: AgesInteractionId.OldLady, SubId: 2 }
-                                    or { Id: AgesInteractionId.MaleVillager, SubId: 8 }
-                                    or { Id: AgesInteractionId.MaleVillager, SubId: 7 }
-                                    or { Id: AgesInteractionId.FemaleVillager, SubId: 3 }
-                                    or { Id: AgesInteractionId.FemaleVillager, SubId: 4 }
-                                    or { Id: AgesInteractionId.Subrosian, SubId: 0 }
-                                    or { Id: AgesInteractionId.Subrosian, SubId: 2 }
-                                    or { Id: AgesInteractionId.Zelda, SubId: 8 }
-                                    or { Id: AgesInteractionId.Ambi, SubId: 0x0a }
-                                    or { Id: AgesInteractionId.Ralph, SubId: 0x12 }
-                                    or { Id: AgesInteractionId.Nayru, SubId: 0x0c }
-                                    or { Id: 0x39, SubId: 2 or 3 },
-                                // Both postgame actors call npcFaceLinkAndAnimate
-                                // before interactionRunScript consumes the A-button.
-                                animateBeforeDialogue: record is { Id: AgesInteractionId.Ambi, SubId: 0x0a }
-                                    or { Id: AgesInteractionId.Ralph, SubId: 0x12 },
-                                deleteIfInactiveOnInitialization: record is { Id: 0x39, SubId: 2 or 3 });
-                        break;
-                    case NpcImplementationClassification.SpecializedNative:
-                        IRoomEntity specialized = CreateSpecializedNpc(record, room);
-                        yield return specialized;
-                        if (specialized.Node is TokayCharacter { Accessory: { } accessory } actor && actor.Record.SubId!=0x1d)
-                            yield return accessory;
-                        if (specialized is RosaNpcRoomEntity { Shovel: { } shovel })
-                            yield return shovel;
-                        break;
-                    case NpcImplementationClassification.EventOwned:
-                        if(record is {Id:0x2d,SubId:0})
-                        {
-                            yield return owner.VeranFaceFactory?.Invoke(record) ??
-                                throw new InvalidOperationException("INTERAC_VERAN_CUTSCENE_FACE $2d:$00 requires its native script host.");
-                            break;
-                        }
-                        if (record is {Id:0x4d,SubId:6})
-                        {
-                            yield return owner.BlackTowerPossession.CreateAmbi(record);
-                            break;
-                        }
-                        if (record is { Id: 0x37, SubId: 0x0c })
-                        {
-                            yield return owner.BlackTowerRalphFactory?.Invoke(record) ??
-                                throw new InvalidOperationException("INTERAC_RALPH $37:$0c requires its Black Tower event owner.");
-                            break;
-                        }
-                        if (record.Id == AgesInteractionId.PirateCaptain)
-                        {
-                            yield return new PirateCaptainRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), owner);
-                            break;
-                        }
-                        if (record is { Id: 0x4d, SubId: 3 })
-                        {
-                            yield return owner.PostD7AmbiFactory?.Invoke(record) ??
-                                throw new InvalidOperationException("INTERAC_AMBI $4d:$03 requires the post-D7 native controller.");
-                            break;
-                        }
-                        if (record.Id == 0x32 && record.SubId == 2)
-                        {
-                            yield return new SeaFairyNpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot));
-                            break;
-                        }
-                        if (record.Id == AgesInteractionId.KingZora || record.Id == AgesInteractionId.Zora && record.SubId is 0x10 or 0x11 or 0x12)
-                        {
-                            yield return new OceanScriptNpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot));
-                            break;
-                        }
-                        yield return record is { Id: 0x6d, SubId: 0 }
-                            ? new PalacePossessionRoomEntity(owner,Resources.PalacePossession,0x6d,0,new(record.X,record.Y),
-                                entryDirection: placementContext.BossEntryDirection==Vector2I.Down?2:
-                                    placementContext.BossEntryDirection==Vector2I.Left?3:
-                                    placementContext.BossEntryDirection==Vector2I.Right?1:0)
-                            : record is { Id: AgesInteractionId.Ralph, SubId: 0x09 }
-                            ? new PalaceRalphRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
-                            : record is { Id: AgesInteractionId.Plen, SubId: 0 }
-                            ? new PlenRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
-                            : record is { Id: AgesInteractionId.KingMoblinDefeated, SubId: 0 }
-                            ? new DefeatedMoblinActorRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
-                            : record is { Id: AgesInteractionId.BombUpgradeFairy, SubId: 0 }
-                            ? new BombUpgradeFairyRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
-                            : record.Id is AgesInteractionId.Goron or AgesInteractionId.GoronElder || record is {Id:AgesInteractionId.ShootingGallery,SubId:1} or {Id:AgesInteractionId.Troy,SubId:0}
-                                ? new GoronCaveRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
-                                : record is { Id: AgesInteractionId.Zelda, SubId: 0 }
-                                ? owner.RoomOfRitesZeldaFactory?.Invoke(record) ?? throw new InvalidOperationException("Room $5:$f1 requires its Zelda $ad:$00 native owner.")
-                                : record is { Id: 0x31, SubId: 0x07 } or { Id: 0x4c, SubId: 0x04 }
-                                ? owner.ZeldaRescueFactory?.Invoke(record) ?? throw new InvalidOperationException("Room $0:$65 requires its Zelda rescue native owner.")
-                                : new EventOwnedNpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot));
-                        break;
-                    case NpcImplementationClassification.DeliberatelyUnsupported:
-                        break;
-                    default:
-                        throw UnsupportedNpcClassification(record);
+                    if (npc.Implementation == NpcImplementationClassification.DeliberatelyUnsupported ||
+                        Resources.Ricky.Matches(group, room.Id) && npc is { Id: 0x31, SubId: 0 }) continue;
+                    // The rupee old man's selected pose is displaced from his placement coordinates.
+                    Vector2? position = npc.Id == AgesInteractionId.OldManWithRupees ? null : new(npc.X, npc.Y);
+                    placements.Bind(null, npc.Id, npc.SubId, () => CreateNpc(npc), position, npc.Var03);
                 }
+        }
+
+        IEnumerable<IRoomEntity> CreateNpc(NpcRecord record)
+        {
+            switch (record.Implementation)
+            {
+                case NpcImplementationClassification.OrdinaryGeneric:
+                    if (record.Id == AgesInteractionId.Tokay)
+                    {
+                        var tokay = new TokayCharacter { Name=$"Npc_48_{record.SubId:x2}" };
+                        tokay.Initialize(record, AgesGameContent.AssetRoot);
+                        ConfigureTokayActor(tokay);
+                        tokay.NativeAnimation=TokayAnimationMode.FaceLink;
+                        yield return new TokayNpcRoomEntity(tokay, InitializeTokayAccessory);
+                        break;
+                    }
+                    yield return record.Id == AgesInteractionId.Zora
+                        ? new ZoraNpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
+                        : new NpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot),
+                            initializeStoryOnce: record is { Id: AgesInteractionId.MiscMan, SubId: 2 or 3 or 5 or 6 }
+                                or { Id: AgesInteractionId.MiscMan2, SubId: 3 }
+                                or { Id: AgesInteractionId.PastOldLady, SubId: 1 }
+                                or { Id: AgesInteractionId.OldLady, SubId: 2 }
+                                or { Id: AgesInteractionId.MaleVillager, SubId: 8 }
+                                or { Id: AgesInteractionId.MaleVillager, SubId: 7 }
+                                or { Id: AgesInteractionId.FemaleVillager, SubId: 3 }
+                                or { Id: AgesInteractionId.FemaleVillager, SubId: 4 }
+                                or { Id: AgesInteractionId.Subrosian, SubId: 0 }
+                                or { Id: AgesInteractionId.Subrosian, SubId: 2 }
+                                or { Id: AgesInteractionId.Zelda, SubId: 8 }
+                                or { Id: AgesInteractionId.Ambi, SubId: 0x0a }
+                                or { Id: AgesInteractionId.Ralph, SubId: 0x12 }
+                                or { Id: AgesInteractionId.Nayru, SubId: 0x0c }
+                                or { Id: 0x39, SubId: 2 or 3 },
+                            // Both postgame actors call npcFaceLinkAndAnimate
+                            // before interactionRunScript consumes the A-button.
+                            animateBeforeDialogue: record is { Id: AgesInteractionId.Ambi, SubId: 0x0a }
+                                or { Id: AgesInteractionId.Ralph, SubId: 0x12 },
+                            deleteIfInactiveOnInitialization: record is { Id: 0x39, SubId: 2 or 3 });
+                    break;
+                case NpcImplementationClassification.SpecializedNative:
+                    IRoomEntity specialized = group == 4 && room.Id is 0xe0 or 0xe1 or 0xe2 or 0xe7 or 0xe8
+                        ? CreateBlackTowerNpc(record) : CreateSpecializedNpc(record, room);
+                    yield return specialized;
+                    if (specialized.Node is TokayCharacter { Accessory: { } accessory } actor && actor.Record.SubId!=0x1d)
+                        yield return accessory;
+                    if (specialized is RosaNpcRoomEntity { Shovel: { } shovel })
+                        yield return shovel;
+                    break;
+                case NpcImplementationClassification.EventOwned:
+                    if(record is {Id:0x2d,SubId:0})
+                    {
+                        yield return VeranFaceFactory?.Invoke(record) ??
+                            throw new InvalidOperationException("INTERAC_VERAN_CUTSCENE_FACE $2d:$00 requires its native script host.");
+                        break;
+                    }
+                    if (record is {Id:0x4d,SubId:6})
+                    {
+                        yield return owner.BlackTowerPossession.CreateAmbi(record);
+                        break;
+                    }
+                    if (record is { Id: 0x37, SubId: 0x0c })
+                    {
+                        yield return BlackTowerRalphFactory?.Invoke(record) ??
+                            throw new InvalidOperationException("INTERAC_RALPH $37:$0c requires its Black Tower event owner.");
+                        break;
+                    }
+                    if (record.Id == AgesInteractionId.PirateCaptain)
+                    {
+                        yield return new PirateCaptainRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), owner);
+                        break;
+                    }
+                    if (record is { Id: 0x4d, SubId: 3 })
+                    {
+                        yield return PostD7AmbiFactory?.Invoke(record) ??
+                            throw new InvalidOperationException("INTERAC_AMBI $4d:$03 requires the post-D7 native controller.");
+                        break;
+                    }
+                    if (record.Id == 0x32 && record.SubId == 2)
+                    {
+                        yield return new SeaFairyNpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot));
+                        break;
+                    }
+                    if (record.Id == AgesInteractionId.KingZora || record.Id == AgesInteractionId.Zora && record.SubId is 0x10 or 0x11 or 0x12)
+                    {
+                        yield return new OceanScriptNpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot));
+                        break;
+                    }
+                    yield return record is { Id: 0x6d, SubId: 0 }
+                        ? new PalacePossessionRoomEntity(owner,Resources.PalacePossession,0x6d,0,new(record.X,record.Y),
+                            entryDirection: placementContext.BossEntryDirection==Vector2I.Down?2:
+                                placementContext.BossEntryDirection==Vector2I.Left?3:
+                                placementContext.BossEntryDirection==Vector2I.Right?1:0)
+                        : record is { Id: AgesInteractionId.Ralph, SubId: 0x09 }
+                        ? new PalaceRalphRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
+                        : record is { Id: AgesInteractionId.Plen, SubId: 0 }
+                        ? new PlenRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
+                        : record is { Id: AgesInteractionId.KingMoblinDefeated, SubId: 0 }
+                        ? new DefeatedMoblinActorRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
+                        : record is { Id: AgesInteractionId.BombUpgradeFairy, SubId: 0 }
+                        ? new BombUpgradeFairyRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
+                        : record.Id is AgesInteractionId.Goron or AgesInteractionId.GoronElder || record is {Id:AgesInteractionId.ShootingGallery,SubId:1} or {Id:AgesInteractionId.Troy,SubId:0}
+                            ? new GoronCaveRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
+                            : record is { Id: AgesInteractionId.Zelda, SubId: 0 }
+                            ? RoomOfRitesZeldaFactory?.Invoke(record) ?? throw new InvalidOperationException("Room $5:$f1 requires its Zelda $ad:$00 native owner.")
+                            : record is { Id: 0x31, SubId: 0x07 } or { Id: 0x4c, SubId: 0x04 }
+                            ? ZeldaRescueFactory?.Invoke(record) ?? throw new InvalidOperationException("Room $0:$65 requires its Zelda rescue native owner.")
+                            : new EventOwnedNpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot));
+                    break;
+                case NpcImplementationClassification.DeliberatelyUnsupported:
+                    break;
+                default:
+                    throw UnsupportedNpcClassification(record);
             }
         }
 
-        if (_saveData is not null)
-            foreach (var record in forestObjects)
-                if (record.Order >= forestPrefixEnd && owner.InteractionSlotAvailable) yield return CreateForestObject(record, room);
-
         foreach (var record in Resources.SharedInteractions.NpcTail(group, room.Id))
-            if (owner.InteractionSlotAvailable) yield return CreateSharedDecoration(record, room);
+            placements.Bind(record.Order, record.Id, record.SubId, () => [CreateSharedDecoration(record, room)]);
 
         if(_saveData is not null&&Resources.TokayDimitri.Matches(group,room.Id))
         {
@@ -1164,9 +755,9 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
             // $67:$03 may delete. $71:$07 must retain the later physical slot.
             foreach(var placement in Resources.TokayDimitri.Placements.Where(p=>p.Id!=0x48))
             {
-                if(placement.Id==0x67)
-                    yield return new CompanionPresetSpawnerRoomEntity(placement.Id, placement.SubId, ()=>SpawnDimitriPreset(activeGroup,room));
-                else yield return new DimitriRescueScriptRoomEntity(_saveData);
+                placements.Bind(placement.Order, placement.Id, placement.SubId, () => [placement.Id == 0x67
+                    ? new CompanionPresetSpawnerRoomEntity(placement.Id, placement.SubId, () => SpawnDimitriPreset(activeGroup,room))
+                    : new DimitriRescueScriptRoomEntity(_saveData)]);
             }
         }
 
@@ -1181,17 +772,16 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 room.Id,
                 checked((byte)Resources.TokaySeedlingPlot.Record.RoomFlag)))
         {
-            yield return new TokaySeedlingDecorationRoomEntity(
-                Resources.TokaySeedlingPlot.Record);
+            placements.Bind(null, 0x80, 4, () => [new TokaySeedlingDecorationRoomEntity(Resources.TokaySeedlingPlot.Record)]);
         }
 
-        // Every Ages Gasha placement precedes the room's enemy pointer. In
-        // 0:7b it follows all three child interactions, so emit it after the
-        // placed NPC/interaction set and before parts/enemies.
         if (_saveData is not null &&
             Resources.GashaSpots.TryGetSpot(group, room.Id, out SpotRecord spot) &&
             (!_saveData.IsGashaSpotPlanted(spot.SubId) ||
              _saveData.GetGashaSpotKillCounter(spot.SubId) >= Resources.GashaSpots.NutKills))
+            placements.Bind(null, 0xb6, spot.SubId, () => [CreateSpot(spot)]);
+
+        IRoomEntity CreateSpot(SpotRecord spot)
         {
             var gasha = new GashaSpotInteraction
             {
@@ -1199,105 +789,48 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex
             };
             gasha.Initialize(
-                Resources.GashaSpots, spot, room, _saveData, _inventory,
+                _runtimeState, Resources.GashaSpots, spot, room, _saveData, _inventory,
                 owner.OnGashaInteractionRequested, owner.OnGashaNutCaught,
                 owner.OnSoundRequested, owner.OnRoomTileChanged, _animationTick);
-            yield return new GashaSpotRoomEntity(gasha);
+            return new GashaSpotRoomEntity(gasha);
         }
 
         foreach (GroundTreasureDatabaseRecord record in
             Resources.GroundTreasures.GetRoomRecords(group, room.Id))
         {
             if(record.NativeSpawnerId>=0)continue;
-            if (!owner.InteractionSlotAvailable) continue;
             if (!GroundTreasureDatabase.ShouldSpawn(
                     record, _saveData, _inventory))
                 continue;
-            yield return _common.TryCreate(new GroundTreasureRecordSpawn(record),room)!;
+            placements.Bind(record.Order, 0xdc, 7, () => [_common.TryCreate(new GroundTreasureRecordSpawn(record),room)!]);
         }
 
         // $dc:$03/$04 precede both $e1 portals in the source object stream.
         // Keep their state-0 updates separate from creation and from reveal.
+        foreach (var portal in timePortals.GetRoomPortals(group, room.Id))
+            placements.Bind(null, 0xe1, portal.SubId, () => [CreatePlacedPortal(portal, group, room)], new Vector2(portal.X, portal.Y));
         if (_saveData is not null)
         {
             foreach (PortalRevealRecord record in timePortals.GetRoomReveals(group, room.Id))
-                yield return new PortalRevealRoomEntity(
-                    record, room, _saveData, owner.OnSoundRequested, owner.OnRoomTileChanged, _animationTick);
+                placements.Bind(record.Order, 0xdc, record.SubId, () => [new PortalRevealRoomEntity(
+                    record, room, _saveData, owner.OnSoundRequested, owner.OnRoomTileChanged, _animationTick)]);
         }
-        foreach (IRoomEntity portal in CreateTimePortals(group, room))
-            yield return portal;
 
         // $9e follows $e1 in the water-control room's object stream. Both
         // variants perform their complementary flag check in native state 0.
         if (_saveData is not null)
             foreach (var record in Resources.WaterPushblocks.GetRoom(group, room.Id))
-                yield return new WaterPushblockRoomEntity(record, Resources.WaterPushblocks, room, _saveData,
-                    owner.OnSoundRequested, () => owner.OnRoomMusicRequested(group, room.Id), owner.OnRoomTileChanged, _animationTick);
+                placements.Bind(record.Order, 0x9e, record.SubId, () => [new WaterPushblockRoomEntity(_runtimeState, record, Resources.WaterPushblocks, room, _saveData,
+                    owner.OnSoundRequested, () => owner.OnRoomMusicRequested(group, room.Id), owner.OnRoomTileChanged, _animationTick)]);
 
-        // The two non-leading Ages placements follow their room's supported
-        // actors/portals and still precede the enemy pointer: 0:13 order 6
-        // follows four portals plus two native interactions, while 1:25 order
-        // 1 follows its construction soldier.
-        foreach (SeedTreePlacementRecord record in
-            Resources.SeedTrees.GetRoomRecords(group, room.Id))
+        foreach (var entity in owner.CreateNativeObjectStream(group, room, program.Root(group, room.Id),
+            placementContext, () => _saveData?.GetRoomFlags(group, room.Id) ?? 0, BoundStreamOrder, instruction => placements.At(instruction.Address)))
+            yield return entity;
+        int? BoundStreamOrder(NativeObjectInstruction instruction)
         {
-            if (record.Order != 0)
-            {
-                foreach (IRoomEntity entity in
-                    CreateSeedTreeEntities(record, room))
-                {
-                    yield return entity;
-                }
-            }
-        }
-
-        if (spawnMaple)
-        {
-            // checkAndSpawnMaple allocates its interaction before parseObjectData.
-            // The placed $dc:$05 must therefore consume its RNG after Maple.
-            foreach (VolcanoPlacement record in Resources.Volcano.Placements(group, room.Id))
-                yield return CreateVolcanoController(record, room);
-
-            // checkAndSpawnMaple writes wcc85=$01. checkSkipPointer then
-            // suppresses this room's entire enemy/item-drop pointer while
-            // preserving every ordinary interaction emitted above.
-            yield break;
-        }
-
-        var enemyStream = enemies.GetRoomObjects(group,room.Id);
-        var program = NativeObjectStreamDatabase.For(AssetRoot);
-        var orders = new Dictionary<int,int>();
-        for (int index = 0; index < enemyStream.Count; index++)
-            orders.Add(enemyStream[index].NativeAddress,index);
-        var nativeBodies = deferredMermaidEnemies.ToDictionary(
-            record => program.Entry($"group{record.Group:x1}Map{record.Room:x2}BeforeEventObjectData"));
-        var reader = new NativeObjectStreamReader(program, _runtimeState,
-            () => _saveData?.GetRoomFlags(group,room.Id) ?? 0);
-        foreach (var instruction in reader.Read(program.Root(group,room.Id)))
-        {
-            if (instruction.Opcode is 1 or 2 && instruction.Id == 0xa1)
-            {
-                if (!owner.InteractionSlotAvailable) { reader.AllocationFailed(); continue; }
-                yield return CreateStreamInteraction(instruction, room, placementContext);
-                continue;
-            }
-            if (nativeBodies.TryGetValue(instruction.Address, out var body))
-            {
-                if (instruction.Id != body.Id || instruction.SubId != body.SubId)
-                    throw new InvalidOperationException($"{instruction.Source}: native body differs from its content binding.");
-                if (!owner.EnemySlotAvailable) { reader.AllocationFailed(); continue; }
-                if (body.Kind == DungeonObjectKind.Vire)
-                    yield return CreateVire(body,room,placementContext);
-                else if (owner.TryChooseRandomEnemyPosition(room,0x20,reservations,placementContext,out var position))
-                    yield return CreateOctogon(body,position,placementContext);
-                continue;
-            }
-            // Existing interaction/main-data constructors above remain content
-            // bindings; enemy-pointer execution now owns their placement rows.
-            if (!orders.TryGetValue(instruction.Address, out int order)) continue;
-            var source = enemyStream[order] with { SourceOverride = instruction.Source, ConditionMask = 0xff };
-            foreach (var entity in owner.PlaceRoomObject(source,room,placementContext,reservations,reader.AllocationFailed))
-                yield return entity;
+            if (instruction.Opcode is 1 or 2 && instruction.Id == 0xa1) return 0;
+            // Other main-data interactions have typed construction bindings above.
+            return enemies.PlacementOrder(group, room.Id, instruction.Address);
         }
     }
 
@@ -1305,7 +838,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         source is { Opcode: 1 or 2, Id: 0xa1 } ?
             new MovingSideScrollPlatformRoomEntity(new(source.X, source.Y),
                 Resources.DungeonInteractions.SidePlatform(source.SubId),
-                Resources.DungeonVisuals.Visual("moving-side-platform")) :
+                Resources.DungeonVisuals.Visual("moving-side-platform"), _runtimeState, _platformRiding) :
             throw new NotSupportedException($"{source.Source}: Ages INTERAC ${source.Id:x2}:${source.SubId:x2} has no native construction binding.");
 
     public IEnumerable<IRoomEntity> CreateStaticRoomEntities(int group, OracleRoomData room)=>_common.CreateStaticRoomEntities(room);
@@ -1380,11 +913,12 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                         owner.DisableLinkCollisionsAndMenu,
                         () => owner.OnRoomMusicRequested(record.Group, record.Room),
                         Resources.DungeonBosses.Constant("pumpkin-body-palette"),
-                        Resources.DungeonBosses.Constant("pumpkin-ghost-palette"), _runtimeState,owner.InitializeBossRoom),
+                        Resources.DungeonBosses.Constant("pumpkin-ghost-palette"), _runtimeState,owner.InitializeBossRoom,
+                        owner.TryCreateQueuedPart),
                     pumpkin.DamageQuarters);
             case DungeonObjectKind.Essence:
                 return new DungeonEssence(
-                    record,
+                    owner, record,
                     Resources.DungeonVisuals.Visual("eternal-spirit"),
                     Resources.DungeonVisuals.Visual("essence-pedestal"),
                     Resources.DungeonVisuals.Visual("essence-glow"),
@@ -1658,7 +1192,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 return new CircularSideScrollPlatformRoomEntity(
                     record,
                     Resources.DungeonVisuals.Visual("circular-side-platform"),
-                    Resources.DungeonInteractions.CircularSidePlatform(record.SubId));
+                    Resources.DungeonInteractions.CircularSidePlatform(record.SubId), _runtimeState, _platformRiding);
             case DungeonObjectKind.HeadThwomp:
                 ImportedEnemyDefinition headThwomp =
                     Resources.DungeonBosses.Enemy(AgesEnemyId.HeadThwomp);
@@ -1712,7 +1246,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                     _animationTick);
             case DungeonObjectKind.Essence:
                 return new DungeonEssence(
-                    record,
+                    owner, record,
                     Resources.DungeonVisuals.Visual("ancient-wood"),
                     Resources.DungeonVisuals.Visual("essence-pedestal"),
                     Resources.DungeonVisuals.Visual("essence-glow"),
@@ -1764,7 +1298,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         {
             case DungeonObjectKind.Essence:
                 return new DungeonEssence(
-                    record,
+                    owner, record,
                     Resources.DungeonVisuals.Visual("echoing-howl"),
                     Resources.DungeonVisuals.Visual("essence-pedestal"),
                     Resources.DungeonVisuals.Visual("essence-glow"),
@@ -1878,9 +1412,8 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         return new ArmosWarriorRoomEntity(actor);
     }
 
-    private IRoomEntity CreateBlueStalfos(DungeonObjectRecord record, OracleRoomData room, EnemyPlacementContext placementContext)
+    private IRoomEntity CreateBlueStalfos(DungeonObjectRecord record, OracleRoomData room, int killableIndex)
     {
-        int killableIndex = owner.NextKillableEnemyIndex(0);
         BlueStalfosEnvironment? world = null;
         world = new(room, _random, owner.InitializeBossRoom,
             () => { owner.SetNativeActiveMusic(SoundId.MusMiniboss); owner.OnNativeSoundRequested(SoundId.MusMiniboss); },
@@ -1904,9 +1437,8 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         return new BlueStalfosRoomEntity(actor, world, true, killableIndex);
     }
 
-    private IRoomEntity CreateRamrock(DungeonObjectRecord record, OracleRoomData room, EnemyPlacementContext placementContext)
+    private IRoomEntity CreateRamrock(DungeonObjectRecord record, OracleRoomData room, int killableIndex)
     {
-        int killableIndex = owner.NextKillableEnemyIndex(0);
         RamrockEnvironment? world = null;
         world = new(room, _runtimeState, _random, () => {
             owner.SetNativeObjectPalette(RamrockProfile.Shared.Palette(0x83));
@@ -1983,7 +1515,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         return new SmasherRoomEntity(ball,environment,true);
     }
 
-    private IRoomEntity CreateVire(DungeonObjectRecord record,OracleRoomData room,EnemyPlacementContext placementContext)
+    private IRoomEntity CreateVire(DungeonObjectRecord record,OracleRoomData room,Vector2 position)
     {
         VireRoomEnvironment? world = null;
         world = new(
@@ -2001,7 +1533,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
             }) is not null,
             slot => owner.EnemySlots.Resolve(slot)?.Node as VireCharacter,owner.TryCreatePart);
         var actor = new VireCharacter { Name = "Vire_75_Main" };
-        actor.Initialize(enemies.ImportedEnemy(EnemyId.Vire,0),room,record.Position,_random,_runtimeState,world);
+        actor.Initialize(enemies.ImportedEnemy(EnemyId.Vire,0),room,position,_random,_runtimeState,world);
         return new VireRoomEntity(actor,world);
     }
 
@@ -2054,7 +1586,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         return new PlasmarineRoomEntity(actor,world);
     }
 
-    private IRoomEntity CreateOctogon(DungeonObjectRecord record,Vector2 position,EnemyPlacementContext placementContext)
+    private IRoomEntity CreateOctogon(DungeonObjectRecord record,Vector2 position)
     {
         OctogonRoomEnvironment? world = null;
         bool SpawnInteraction(Vector2 point,int id,int parameter,int related)
@@ -2201,7 +1733,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
             7 => "falling-star",
             _ => throw new InvalidOperationException($"{record.Source}: missing Essence visual for index${definition.Index:x2}.")
         };
-        return new DungeonEssence(record, Resources.DungeonVisuals.Visual(visual),
+        return new DungeonEssence(owner, record, Resources.DungeonVisuals.Visual(visual),
             Resources.DungeonVisuals.Visual("essence-pedestal"), Resources.DungeonVisuals.Visual("essence-glow"),
             Resources.DungeonVisuals.Visual("energy-bead"), room,
             _saveData?.HasRoomFlag(record.Group,record.Room,OracleSaveData.RoomFlagItem)==true,
@@ -2335,8 +1867,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
             var save = _saveData ?? throw new InvalidOperationException($"Room {group:x1}:{room.Id:x2} $dc:${record.SubId:x2} requires live save state.");
             return new ChestContentsRoomEntity(_runtimeState,
                 () => save.HasRoomFlag(rooms?.ActiveGroup ?? group, rooms?.CurrentRoom.Id ?? room.Id, OracleSaveData.RoomFlagItem),
-                () => _treasures.GetObject(Resources.ChestContents.Object(record.SubId, save.IsLinkedGame)))
-                { Visible = false, Name = $"ChestContents_{record.SubId:x2}" };
+                () => _treasures.GetObject(Resources.ChestContents.Object(record.SubId, save.IsLinkedGame)));
         }
         if (record.Id == AgesInteractionId.Miscellaneous2 && record.SubId is 0x0c or 0x0d)
             return new RidgeBridgeControllerRoomEntity(record,
@@ -2550,7 +2081,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 record, room, Resources.DungeonMechanics,
                 () => owner.RoomEnemyCount, _animationTick, owner.ClearRoomEnemyCount, owner.IsOutgoingEntity),
             InteractionId.DoorController => new DungeonDoorRoomEntity(
-                record, room, Resources.DungeonMechanics, () => owner.RoomEnemyCount,
+                _runtimeState, record, room, Resources.DungeonMechanics, () => owner.RoomEnemyCount,
                 owner.TriggerIsActive, owner.ToScreen, _animationTick,
                 owner.OnSoundRequested, placementContext, enemyMechanicsSupported,
                 (position,tile) => {
@@ -2625,7 +2156,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         if (!owner.PartSlotAvailable)
             throw new NotSupportedException("smog.s ecom_spawnProjectile PART$4a: unchecked allocation into a full native PART pool is not represented.");
         int group = rooms?.ActiveGroup ?? 0;
-        return new SmogProjectileRoomEntity(new SmogProjectilePart(Resources.SmogProjectile, room, spawn.Position, spawn.SubId),
+        return new SmogProjectileRoomEntity(new SmogProjectilePart(Resources.SmogProjectile, owner.RuntimeState, room, spawn.Position, spawn.SubId),
             Resources.SmogProjectile, () => (Vector2I)(-owner.ToScreen(Vector2.Zero)).Floor(),
             () => _saveData?.HasRoomFlag(group, room.Id, OracleSaveData.RoomFlag40) == true ? 0x40 : 0, () => owner.RoomEnemyCount, owner.OnSoundRequested);
     }
@@ -2845,7 +2376,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
             ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex
         };
         seed.Initialize(
-            Resources.SeedTrees,
+            _runtimeState, Resources.SeedTrees,
             controller,
             type,
             position,
@@ -2857,31 +2388,33 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         return new SeedOnTreeRoomEntity(seed);
     }
 
-    private IEnumerable<IRoomEntity> CreateSeedTreeEntities(
+    private IRoomEntity CreateSeedTree(
         SeedTreePlacementRecord record,
         OracleRoomData room)
     {
+        // All ten Ages ENEMY $5a placements are counted. Harvest ends in plain enemyDelete.
+        owner.RetainPlacementCount(0);
         var tree = new SeedTreeController
         {
             Name = $"SeedTree_{record.RefillIndex:x2}"
         };
-        tree.Initialize(Resources.SeedTrees, record, room, _runtimeState);
-        if (!tree.HasActiveSeeds)
+        return new SeedTreeControllerRoomEntity(tree, (controller, slot) =>
         {
-            tree.Free();
-            yield break;
-        }
-
-        yield return new SeedTreeControllerRoomEntity(tree);
-        SeedTreeTypeRecord type = Resources.SeedTrees.Type(record.SeedType);
-        for (int index = 0; index < Resources.SeedTrees.SeedCount; index++)
-        {
-            yield return CreateSeedOnTree(
-                tree,
-                type,
-                tree.SeedPosition(index),
-                index);
-        }
+            controller.Initialize(Resources.SeedTrees, record, room, _runtimeState);
+            if (!controller.HasActiveSeeds)
+            {
+                // Clean US enemyCode5a calls interactionDelete on the ENEMY's page.
+                owner.ClearInteractionPage(slot);
+                return;
+            }
+            var type = Resources.SeedTrees.Type(record.SeedType);
+            for (int index = 0; index < Resources.SeedTrees.SeedCount; index++)
+            {
+                if (!owner.PartSlotAvailable)
+                    throw new NotSupportedException($"{record.Source}: ENEMY $5a unchecked full-PART write for seed ${index:x2}.");
+                owner.AddEntity(CreateSeedOnTree(controller, type, controller.SeedPosition(index), index));
+            }
+        });
     }
 
     private IRoomEntity CreateMovingPlatform(
@@ -2892,7 +2425,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         new MovingPlatformRoomEntity(
             Resources.DungeonVisuals.Visual($"platform-{subid & 7:x2}"), position, subid,
             Resources.DungeonInteractions.MovingPlatformCollisionRadii(subid), Resources.DungeonInteractions,
-            Resources.MovingPlatforms.Script(dungeon, subid >> 3), _platformRiding, owner.ReadPlayingInstrument);
+            Resources.MovingPlatforms.Script(dungeon, subid >> 3), _platformRiding, owner.ReadPlayingInstrument, _runtimeState);
 
     private IRoomEntity CreateGiantGhiniChild(
         GiantGhiniChildSpawn spawn,
@@ -2991,7 +2524,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
             ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex
         };
         meat.Initialize(
-            Resources.WildTokayMeat,
+            owner, Resources.WildTokayMeat,
             rooms?.CurrentRoom ?? throw new InvalidOperationException(
                 "Wild Tokay meat requires an active room."),
             Resources.Bomb.Data,
@@ -3117,7 +2650,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 holder.SetFacingDirection(Vector2I.Down);
                 holder.NativeAnimation = TokayAnimationMode.FaceLink;
             }
-            return new TokayNpcRoomEntity(holder);
+            return new TokayNpcRoomEntity(holder, InitializeTokayAccessory);
         }
 
         if (record.Id == AgesInteractionId.Tokay)
@@ -3148,7 +2681,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 bool returned = _saveData.HasRoomFlag(record.Group, record.Room, OracleSaveData.RoomFlag40);
                 if (returned) tokay.SetScriptAnimation(Resources.TokayInteractions.Animation(2));
             }
-            return new TokayNpcRoomEntity(tokay);
+            return new TokayNpcRoomEntity(tokay, InitializeTokayAccessory);
         }
 
         if (record is { Group: 1, Room: 0xcb, Id: AgesInteractionId.Rosa, SubId: 0x00 })
@@ -3175,7 +2708,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 ZIndex = ObjectDrawPriority.BehindLinkZIndex
             };
             keeper.InitializeShootingGallery(record);
-            return new ShootingGalleryNpcRoomEntity(keeper);
+            return new NpcTalkRoomEntity(keeper);
         }
         if (record.Group == Resources.Comedian.Record.Group &&
             record.Room == Resources.Comedian.Record.Room &&
@@ -3188,7 +2721,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 ZIndex = ObjectDrawPriority.BehindLinkZIndex
             };
             comedian.InitializeComedian(record, Resources.Comedian.Record);
-            return new NpcTalkRoomEntity(comedian, NativeObjectPool.None, scriptSensitive: true);
+            return new NpcTalkRoomEntity(comedian, scriptSensitive: true);
         }
         if (record.Id == AgesInteractionId.Tokkey && record.SubId == 0)
             return new TokkeyRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot));
@@ -3203,7 +2736,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 ZIndex = ObjectDrawPriority.BehindLinkZIndex
             };
             man.InitializeTradeNpc(record, Resources.DumbbellMan.Record);
-            return new NpcTalkRoomEntity(man, NativeObjectPool.None);
+            return new NpcTalkRoomEntity(man);
         }
         if (record.Id == AgesInteractionId.OldZora && record.SubId == 0)
         {
@@ -3213,7 +2746,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 ZIndex = ObjectDrawPriority.BehindLinkZIndex
             };
             zora.InitializeOldZora(record);
-            return new OldZoraRoomEntity(zora);
+            return new NpcTalkRoomEntity(zora);
         }
         if (record.Group == Resources.MaskSalesman.Record.Group &&
             record.Room == Resources.MaskSalesman.Record.Room &&
@@ -3226,7 +2759,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 ZIndex = ObjectDrawPriority.BehindLinkZIndex
             };
             salesman.InitializeTradeNpc(record, Resources.MaskSalesman.Record);
-            return new NpcTalkRoomEntity(salesman, NativeObjectPool.None);
+            return new NpcTalkRoomEntity(salesman);
         }
         if (Resources.Cheval.Matches(record))
         {
@@ -3279,7 +2812,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 ZIndex = ObjectDrawPriority.BehindLinkZIndex
             };
             boy.InitializeDepressedBoy(record);
-            return new NpcTalkRoomEntity(boy, NativeObjectPool.None, scriptSensitive: true);
+            return new NpcTalkRoomEntity(boy, scriptSensitive: true);
         }
 
         bool isOverworldPoe =
@@ -3492,7 +3025,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         return new ShootingGalleryTargetDebrisRoomEntity(debris);
     }
 
-    private IEnumerable<IRoomEntity> CreateNayruHouseNpcs(
+    private void BindNayruHouseNpcs(AgesRoomPlacements placements,
         OracleRoomData room,
         IReadOnlyList<NpcRecord> roomNpcs)
     {
@@ -3537,13 +3070,13 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                     $"${expectedImpaVariants[index]:x2}, got " +
                     $"${impas[index].Var03:x2}.");
             }
-            yield return CreateNayruHouseNpc(impas[index], room);
         }
-        yield return CreateNayruHouseNpc(nayru.Value, room);
-        yield return CreateNayruHouseNpc(zelda.Value, room);
+        placements.Bind(0, AgesInteractionId.ImpaNpc, 0, () => impas.Select(record => CreateNayruHouseNpc(record, room)));
+        placements.BindNpc(nayru.Value, () => CreateNayruHouseNpc(nayru.Value, room));
+        placements.BindNpc(zelda.Value, () => CreateNayruHouseNpc(zelda.Value, room));
 
         if (_saveData is null)
-            yield break;
+            return;
         IReadOnlyList<RoomTileChangeWatcherDatabaseRecord> watchers =
             Resources.TileChangeWatchers.GetRoomRecords(
                 Resources.NayruHouse.Record.Group, Resources.NayruHouse.Record.Room);
@@ -3552,8 +3085,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
             throw new InvalidOperationException(
                 "Room 3:9e requires one source-order-3 tile-change watcher.");
         }
-        yield return new RoomTileChangeWatcherRoomEntity(
-            watchers[0], room, _saveData);
+        placements.Bind(watchers[0].Order, 0xdc, 8, () => [new RoomTileChangeWatcherRoomEntity(watchers[0], room, _saveData)]);
     }
 
     private NayruHouseNpcRoomEntity CreateNayruHouseNpc(
@@ -3586,7 +3118,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         $"NPC {record.Group}:{record.Room:x2} " +
         $"${record.Id:x2}:${record.SubId:x2} var03=${record.Var03:x2}";
 
-    private IEnumerable<IRoomEntity> CreateMakuSproutRoomEntities(
+    private void BindMakuSproutRoom(AgesRoomPlacements placements,
         OracleRoomData room,
         IReadOnlyList<NpcRecord> records)
     {
@@ -3605,22 +3137,22 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
 
         // Preserve group1Map38ObjectData order: the sprout is first, then the
         // conditional $6b:$15 Link statue.
-        yield return new MakuSproutRoomEntity(
+        placements.BindNpc(records[0], () => new MakuSproutRoomEntity(
             NpcCharacter.CreateFromRecord(records[0], AgesGameContent.AssetRoot),
             Resources.MakuSproutRoom,
-            _saveData);
+            _saveData));
         if (!_saveData.HasGlobalFlag(Resources.MakuSproutRoom.Record.FinishedFlag))
-            yield break;
+            return;
 
-        yield return new MakuLinkStatueRoomEntity(
+        placements.Bind(null, 0x6b, 0x15, () => [new MakuLinkStatueRoomEntity(
             NpcCharacter.CreateFromRecord(
                 Resources.MakuSproutRoom.Record.CreateStatueNpcRecord(), AgesGameContent.AssetRoot),
             Resources.MakuSproutRoom,
             room,
-            _animationTick);
+            _animationTick)]);
     }
 
-    private IEnumerable<IRoomEntity> CreateRoom148Npcs(
+    private void BindRoom148Npcs(AgesRoomPlacements placements,
         IReadOnlyList<NpcRecord> records)
     {
         bool foundWorker = false;
@@ -3635,21 +3167,24 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                     throw new InvalidOperationException(
                         "Room 1:48 contains more than one pickaxe worker $57:$00.");
                 foundWorker = true;
-                NpcCharacter npc = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
-                PickaxeRecord pickaxe = Resources.Room148.Record;
-                npc.SetDialogue(
-                    pickaxe.TextId, pickaxe.Message, canFace: false);
-                npc.SetScriptAnimation(pickaxe.WorkAnimation);
-                yield return new Room148PickaxeWorkerRoomEntity(
-                    npc, pickaxe, owner.OnSoundRequested);
+                placements.BindNpc(record, () =>
+                {
+                    NpcCharacter npc = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
+                    PickaxeRecord pickaxe = Resources.Room148.Record;
+                    npc.SetDialogue(
+                        pickaxe.TextId, pickaxe.Message, canFace: false);
+                    npc.SetScriptAnimation(pickaxe.WorkAnimation);
+                    return new Room148PickaxeWorkerRoomEntity(
+                        npc, pickaxe, owner.OnSoundRequested);
+                });
             }
             else
             {
                 RequireNpcImplementation(
                     record,
                     NpcImplementationClassification.OrdinaryGeneric);
-                yield return new NpcRoomEntity(
-                    NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot));
+                placements.BindNpc(record, () => new NpcRoomEntity(
+                    NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot)));
             }
         }
 
@@ -3658,7 +3193,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 "Room 1:48 is missing interaction $57:$00.");
     }
 
-    private IEnumerable<IRoomEntity> CreateVasuShopNpcs(
+    private void BindVasuShopNpcs(AgesRoomPlacements placements,
         IReadOnlyList<NpcRecord> records)
     {
         if (records.Count != 5)
@@ -3679,12 +3214,12 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 throw new InvalidOperationException(
                     $"Unsupported Vasu Jewelers interaction ${record.Id:x2}:${record.SubId:x2}.");
             }
-            NpcCharacter npc = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
-            yield return new VasuShopNpcRoomEntity(npc, Resources.VasuShop);
+            placements.BindNpc(record, () => new VasuShopNpcRoomEntity(
+                NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), Resources.VasuShop));
         }
     }
 
-    private IEnumerable<IRoomEntity> CreateLynnaShop(
+    private void BindLynnaShop(AgesRoomPlacements placements,
         OracleRoomData room,
         IReadOnlyList<NpcRecord> records)
     {
@@ -3703,6 +3238,9 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         Texture2D[]? priceDigits = null;
         diagnostics?.Mark("stock-selection");
         foreach (ItemRecord placement in database.Placements)
+            placements.Bind(placement.Order, 0x47, placement.SubId, () => [CreateItem(placement)]);
+
+        LynnaShopItemRoomEntity CreateItem(ItemRecord placement)
         {
             var item = new LynnaShopItem
             {
@@ -3710,7 +3248,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex
             };
             item.Place(new(placement, placement.Order, placement.Y, placement.X));
-            diagnostics?.Mark("node-construction");
+
             var entity = new LynnaShopItemRoomEntity(item, _runtimeState, () =>
             {
                 StockRecord? selected = database.ResolveStock(_saveData).Where(stock => stock.Order == placement.Order)
@@ -3722,21 +3260,20 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 item.Visible = true;
                 return true;
             });
-            diagnostics?.Mark("adapter-construction");
-            yield return entity;
-            diagnostics?.Mark("attachment");
+
+            return entity;
         }
 
         NpcRecord record = records[0];
         RequireNpcImplementation(
             record,
             NpcImplementationClassification.SpecializedNative);
-        NpcCharacter shopkeeper = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
-        yield return new LynnaShopkeeperRoomEntity(shopkeeper, database);
+        placements.BindNpc(record, () => new LynnaShopkeeperRoomEntity(
+            NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), database));
 
     }
 
-    private IEnumerable<IRoomEntity> CreateTokayShop(
+    private void BindTokayShop(AgesRoomPlacements placements,
         IReadOnlyList<NpcRecord> records)
     {
         if (_inventory is null || _saveData is null)
@@ -3751,6 +3288,9 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         }
 
         foreach (TokayShopPlacementRecord placement in Resources.TokayShop.Placements)
+            placements.Bind(placement.Order, 0x81, placement.PlacedSubId, () => [CreateStock(placement)]);
+
+        TokayShopItemRoomEntity CreateStock(TokayShopPlacementRecord placement)
         {
             int subId;
             int treasure;
@@ -3798,16 +3338,43 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
             item.Initialize(
                 visual, placement.PlacedSubId, subId, treasure,
                 Resources.TokayShop.ItemCollisionRadius);
-            yield return new TokayShopItemRoomEntity(item);
+            return new TokayShopItemRoomEntity(item);
         }
 
         NpcRecord shopkeeper = records[0];
         RequireNpcImplementation(
             shopkeeper, NpcImplementationClassification.SpecializedNative);
-        var npc = new TokayCharacter { Name = "TokayShopkeeper" };
-        npc.Initialize(shopkeeper, AgesGameContent.AssetRoot);
-        ConfigureTokayActor(npc);
-        yield return new TokayNpcRoomEntity(npc);
+        placements.BindNpc(shopkeeper, () =>
+        {
+            var npc = new TokayCharacter { Name = "TokayShopkeeper" };
+            npc.Initialize(shopkeeper, AgesGameContent.AssetRoot);
+            ConfigureTokayActor(npc);
+            return new TokayNpcRoomEntity(npc, InitializeTokayAccessory);
+        });
+    }
+
+    private void InitializeTokayAccessory(TokayCharacter parent)
+    {
+        var record = parent.Record;
+        // tokay.s @initSubid1d checks flag $40 and allocates $63 during the parent's slot visit.
+        if (record.SubId == 0x1d && _saveData is not null && _inventory is not null &&
+            !_saveData.HasRoomFlag(record.Group, record.Room, OracleSaveData.RoomFlag40) &&
+            owner.InteractionSlotAvailable)
+        {
+            var accessory = new TokayAttachedVisualRoomEntity(parent,
+                Resources.TokayNative.Visual(_inventory.ShieldLevel < 2 ? "shield1" : "shield2", record.Group, record.Room),
+                new Vector2(0, -12));
+            parent.Accessory = accessory;
+            parent.SetScriptAnimation(Resources.TokayInteractions.Animation(6));
+            owner.AddEntity(accessory);
+        }
+        if (parent is TokayHoldingItemCharacter { HeldItemVisible: true } holder)
+        {
+            if (owner.InteractionSlotAvailable)
+                owner.AddEntity(new TokayHeldAccessoryRoomEntity(holder) { Visible = false });
+            else
+                holder.RemoveHeldItem();
+        }
     }
 
     private void ConfigureTokayActor(NpcCharacter npc)
@@ -3862,114 +3429,64 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         }
     }
 
-    private IEnumerable<IRoomEntity> CreateBlackTowerNpcs(
-        OracleRoomData roomData,
-        IReadOnlyList<NpcRecord> records,
-        EnemyPlacementContext placementContext)
+    private IRoomEntity CreateBlackTowerNpc(NpcRecord record)
     {
-        int room = roomData.Id;
-        for (int index = 0; index < records.Count; index++)
+        RequireNpcImplementation(
+            record,
+            NpcImplementationClassification.SpecializedNative);
+        NpcCharacter npc = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
+
+        return record switch
         {
-            NpcRecord record = records[index];
-            RequireNpcImplementation(
-                record,
-                NpcImplementationClassification.SpecializedNative);
-            NpcCharacter npc = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
-
-            IRoomEntity entity = record switch
-            {
-                { Id: AgesInteractionId.MaleVillager, SubId: 0x02 } =>
-                    new BlackTowerBlockingVillagerRoomEntity(npc, Resources.BlackTower),
-                { Id: AgesInteractionId.Soldier, SubId: 0x0c } =>
-                    new BlackTowerSoldierRoomEntity(npc, Resources.BlackTower, _random),
-                { Id: AgesInteractionId.PickaxeWorker, SubId: 0x03 } =>
-                    new BlackTowerPickaxeWorkerRoomEntity(
-                        npc, Resources.Room148.Record, Resources.BlackTower, _random, owner.OnSoundRequested),
-                { Id: AgesInteractionId.HardhatWorker, SubId: 0x00 } =>
-                    new BlackTowerShovelWorkerRoomEntity(npc, Resources.BlackTower),
-                { Id: AgesInteractionId.HardhatWorker, SubId: 0x03 } =>
-                    new BlackTowerPatrollingWorkerRoomEntity(
-                        npc, Resources.BlackTower),
-                _ => throw new InvalidOperationException(
-                    $"Unsupported placed Black Tower interaction " +
-                    $"${record.Id:x2}:${record.SubId:x2} in room 4:${room:x2}.")
-            };
-            yield return entity;
-
-            // INTERAC_DUNGEON_STUFF is the second source object in $e7 but is
-            // intentionally absent from the ordinary visible-NPC table.
-            if (room == 0xe7 && index == 0)
-            {
-                PlacementRecord entrance = default;
-                bool foundEntrance = false;
-                foreach (PlacementRecord candidate in
-                    Resources.DungeonEntrances.GetRoomRecords(4, 0xe7))
-                {
-                    if (candidate.Kind !=
-                        DungeonEntranceInteractionDatabaseObjectKind.Entry)
-                    {
-                        continue;
-                    }
-                    entrance = candidate;
-                    foundEntrance = true;
-                    break;
-                }
-                if (!foundEntrance)
-                {
-                    throw new InvalidOperationException(
-                        "Room 4:e7 is missing INTERAC_DUNGEON_STUFF $12:$00.");
-                }
-                yield return CreateSharedDungeonInteraction(
-                    entrance, roomData, placementContext);
-            }
-        }
+            { Id: AgesInteractionId.MaleVillager, SubId: 0x02 } =>
+                new BlackTowerBlockingVillagerRoomEntity(npc, Resources.BlackTower),
+            { Id: AgesInteractionId.Soldier, SubId: 0x0c } =>
+                new BlackTowerSoldierRoomEntity(npc, Resources.BlackTower, _random),
+            { Id: AgesInteractionId.PickaxeWorker, SubId: 0x03 } =>
+                new BlackTowerPickaxeWorkerRoomEntity(
+                    npc, Resources.Room148.Record, Resources.BlackTower, _random, owner.OnSoundRequested),
+            { Id: AgesInteractionId.HardhatWorker, SubId: 0x00 } =>
+                new BlackTowerShovelWorkerRoomEntity(npc, Resources.BlackTower),
+            { Id: AgesInteractionId.HardhatWorker, SubId: 0x03 } =>
+                new BlackTowerPatrollingWorkerRoomEntity(
+                    npc, Resources.BlackTower),
+            _ => throw new InvalidOperationException(
+                $"Unsupported placed Black Tower interaction " +
+                $"${record.Id:x2}:${record.SubId:x2} in room 4:${record.Room:x2}.")
+        };
     }
 
-    private IEnumerable<IRoomEntity> CreateRoom149Family(
-        IReadOnlyList<NpcRecord> records)
+    private void BindRoom149Family(AgesRoomPlacements placements, IReadOnlyList<NpcRecord> records)
     {
-        foreach (NpcRecord record in records)
-        {
-            RequireNpcImplementation(
-                record,
-                NpcImplementationClassification.SpecializedNative);
-        }
+        var family = new Room149FamilyInteraction(_saveData, Resources.Room149);
+        Bind(0x3c, 0x0e, family.UpdateBoy, CreateBall);
+        Bind(0x3a, 0x0c, family.UpdateFather);
+        Bind(0x43, 0x06, family.UpdateObserver);
 
-        NpcRecord Find(int id, int subId)
+        void Bind(int id, int subId, Action<NpcCharacter, RoomEntityFrame> update, Action? child = null)
         {
-            foreach (NpcRecord record in records)
+            var matches = records.Where(record => record.Id == id && record.SubId == subId).ToArray();
+            if (matches.Length != 1 || records.Count != 3)
+                throw new InvalidOperationException($"Room $1:$49 requires three family actors including ${id:x2}:${subId:x2}.");
+            var record = matches[0];
+            RequireNpcImplementation(record, NpcImplementationClassification.SpecializedNative);
+            placements.BindNpc(record, () =>
             {
-                if (record.Id == id && record.SubId == subId)
-                    return record;
-            }
-            throw new InvalidOperationException(
-                $"Room 1:49 is missing interaction ${id:x2}:${subId:x2}.");
+                var entity = new Room149NpcRoomEntity(NpcCharacter.CreateFromRecord(record, AssetRoot), family, update, child);
+                entity.RefreshSaveState();
+                return entity;
+            });
         }
 
-        NpcCharacter CreateNpc(NpcRecord record)
-            => NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
-
-        NpcCharacter boy = CreateNpc(Find(0x3c, 0x0e));
-        NpcCharacter father = CreateNpc(Find(0x3a, 0x0c));
-        NpcCharacter observer = CreateNpc(Find(0x43, 0x06));
-        var ball = new Room149Ball
+        void CreateBall()
         {
-            Name = "Room149Ball",
-            ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex
-        };
-        ball.Initialize(Resources.Room149.Visual("ball"));
-        var family = new Room149FamilyInteraction(
-            _saveData, Resources.Room149, boy, father, observer, ball);
-
-        // Preserve object-table update order; the ball created by the boy's
-        // state-0 handler occupies a later interaction slot.
-        yield return new Room149NpcRoomEntity(
-            boy, family, family.UpdateBoy);
-        yield return new Room149NpcRoomEntity(
-            father, family, family.UpdateFather);
-        yield return new Room149NpcRoomEntity(
-            observer, family, family.UpdateObserver);
-        yield return new Room149BallRoomEntity(ball, family);
+            if (!owner.InteractionSlotAvailable) return;
+            var ball = new Room149Ball { Name = "Room149Ball", ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex };
+            ball.Initialize(Resources.Room149.Visual("ball"));
+            var entity = new Room149BallRoomEntity(ball, family);
+            entity.RefreshSaveState();
+            owner.AddEntity(entity);
+        }
     }
 
     private bool StartsActive(PortalRecord record, int group, int room)
@@ -4079,7 +3596,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
 
     private IRoomEntity CreateStalfosBone(StalfosBoneSpawn spawn, OracleRoomData room)
     {
-        var bone = new StalfosBoneProjectile { Name = "StalfosBone", ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex };
+        var bone = new StalfosBoneProjectile(owner.RuntimeState) { Name = "StalfosBone", ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex };
         bone.Initialize(StalfosBoneRecord.Load(AgesGameContent.AssetRoot), room, spawn.Position, owner.ToScreen, spawn.ZHigh);
         return new StalfosBoneRoomEntity(bone);
     }
@@ -4097,7 +3614,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         {
             Name = "Room148PickaxeDebris"
         };
-        debris.Initialize(Resources.Room148.Record, spawn);
+        debris.Initialize(_runtimeState, Resources.Room148.Record, spawn);
         return new AlwaysUpdateFixedEffectRoomEntityAdapter<Room148PickaxeDebris>(
             debris, NativeObjectPool.Interaction);
     }
@@ -4182,7 +3699,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
             Name = $"GroundTreasure_{record.TreasureObject}",
             ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex
         };
-        treasure.Initialize(AgesGameContent.AssetRoot, record, owner.OnSoundRequested, owner.ToScreen, tryCreatePuff: owner.TryCreatePuzzlePuff);
+        treasure.Initialize(_runtimeState, AgesGameContent.AssetRoot, record, owner.OnSoundRequested, owner.ToScreen, tryCreatePuff: owner.TryCreatePuzzlePuff);
         // Dynamic INTERAC$60 remains hidden until its own state0 visit. A
         // newborn allocated below the live interaction cursor waits one pass.
         treasure.Visible = false;
@@ -4225,7 +3742,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
             Name = "Room5b6ChevalRope",
             ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex
         };
-        pickup.Initialize(AgesGameContent.AssetRoot,
+        pickup.Initialize(_runtimeState, AgesGameContent.AssetRoot,
             request.Resolve(_treasures),
             owner.OnSoundRequested,
             owner.ToScreen);
@@ -4272,7 +3789,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
             Name = "Room2e3Bombs",
             ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex
         };
-        pickup.Initialize(AgesGameContent.AssetRoot,
+        pickup.Initialize(_runtimeState, AgesGameContent.AssetRoot,
             request.Resolve(_treasures),
             owner.OnSoundRequested,
             owner.ToScreen);
@@ -4288,11 +3805,15 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                 .RefillBombs());
     }
 
-    private IEnumerable<IRoomEntity> CreateRoom5bfInteractions()
+    private void BindRoom5bfInteractions(AgesRoomPlacements placements)
     {
         var state = new LeverState(_runtimeState, AgesWramAddress.wLever1PullDistance);
-        LeverRoomEntity? lever = null;
+        var connection = Resources.Room5bf.Records.Single(record => record.Kind == Room5bfInteractionKind.LeverConnection);
         foreach (Room5bfInteractionRecord record in Resources.Room5bf.Records)
+            if (record.Kind != Room5bfInteractionKind.LeverConnection)
+                placements.Bind(record.Order, record.Id, record.SubId, () => Create(record) is { } actor ? [actor] : []);
+
+        IRoomEntity? Create(Room5bfInteractionRecord record)
         {
             switch (record.Kind)
             {
@@ -4302,7 +3823,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                             Resources.Room5bf.Constants.Room,
                             checked((byte)Resources.Room5bf.Constants.ItemRoomFlag)) == true)
                     {
-                        continue;
+                        return null;
                     }
                     var request = new GroundTreasureGrantRequest(
                         Resources.Room5bf.Constants.Group,
@@ -4328,48 +3849,35 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
                         Name = "Room5bfFlippers",
                         ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex
                     };
-                    pickup.Initialize(AgesGameContent.AssetRoot,
+                    pickup.Initialize(_runtimeState, AgesGameContent.AssetRoot,
                         request.Resolve(_treasures),
                         owner.OnSoundRequested,
                         owner.ToScreen);
-                    yield return new MiscellaneousTreasureRoomEntity(
+                    return new MiscellaneousTreasureRoomEntity(
                         pickup,
                         owner.CanCollectGroundTreasure,
                         owner.OnGroundTreasureCollected,
                         Resources.Room5bf.Constants.PostGrantWait,
                         Resources.Room5bf.Constants.PickupDistance);
-                    break;
 
                 case Room5bfInteractionKind.SlidingBlock:
-                    yield return new Room5bfSlidingBlock(
+                    return new Room5bfSlidingBlock(
                         record,
                         state,
                         Resources.Room5bf.Constants,
                         Resources.Room5bf.BlockPalette);
-                    break;
 
                 case Room5bfInteractionKind.Lever:
-                    lever = new LeverRoomEntity(
+                    return new LeverRoomEntity(
                         record.ToNpcRecord(),
                         state,
                         new LeverBehavior(Resources.Room5bf.Constants.LeverLength, Resources.Room5bf.Constants.PullSpeed,
                             Resources.Room5bf.Constants.LeverRadiusY, Resources.Room5bf.Constants.LeverRadiusX,
                             Resources.Room5bf.Constants.LinkYOffset, Resources.Room5bf.Constants.ConnectionStep,
                             Resources.Room5bf.Constants.MoveSound, Resources.Room5bf.Constants.FullSound),
-                        owner.OnSoundRequested);
-                    yield return lever;
-                    break;
-
-                case Room5bfInteractionKind.LeverConnection:
-                    if (lever is null)
-                    {
-                        throw new InvalidOperationException(
-                            $"Room 5:bf lever connection from {record.Source} " +
-                            "precedes its parent lever.");
-                    }
-                    yield return new LeverConnectionRoomEntity(
-                        record.ToNpcRecord(), record.Animations, lever, Resources.Room5bf.Constants.ConnectionStep);
-                    break;
+                        owner.OnSoundRequested, parent => owner.TryCreateLeverConnection(parent,
+                            () => new LeverConnectionRoomEntity(connection.ToNpcRecord(), connection.Animations,
+                                parent, Resources.Room5bf.Constants.ConnectionStep)));
 
                 default:
                     throw new InvalidOperationException(
@@ -4381,26 +3889,29 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
 
     public IEnumerable<IRoomEntity> CreateTimePortals(int group, OracleRoomData room)
     {
+        foreach (var portal in SavedTimePortal(group, room)) yield return portal;
         foreach (PortalRecord record in timePortals.GetRoomPortals(group, room.Id))
-        {
-            var portal = new TimePortal { Name = $"TimePortal_{record.SubId:x2}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
-            portal.InitializePlaced(
-                record,
-                room,
-                StartsActive(record, group, room.Id),
-                _saveData,
-                owner.ReadPlayingInstrument,
-                owner.OnSoundRequested);
-            yield return new TimePortalRoomEntity(portal, owner.OnTimePortalEntered);
-        }
+            if (owner.InteractionSlotAvailable) yield return CreatePlacedPortal(record, group, room);
+    }
+
+    private IRoomEntity CreatePlacedPortal(PortalRecord record, int group, OracleRoomData room)
+    {
+        var portal = new TimePortal { Name = $"TimePortal_{record.SubId:x2}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
+        portal.InitializePlaced(record, room, StartsActive(record, group, room.Id), _saveData,
+            owner.ReadPlayingInstrument, owner.OnSoundRequested);
+        return new TimePortalRoomEntity(portal, owner.OnTimePortalEntered);
+    }
+
+    private IEnumerable<IRoomEntity> SavedTimePortal(int group, OracleRoomData room)
+    {
         if (_saveData is not null &&
             _saveData.TimePortalGroup == group &&
             _saveData.TimePortalRoom == room.Id)
         {
             timePortals.ApplyEntryTileReplacement(
                 room, _saveData.TimePortalPosition, _animationTick());
-            yield return CreateTemporaryTimePortal(
-                room, PointForPackedPosition(_saveData.TimePortalPosition));
+            if (owner.InteractionSlotAvailable)
+                yield return CreateTemporaryTimePortal(room, PointForPackedPosition(_saveData.TimePortalPosition));
         }
     }
 
@@ -4529,7 +4040,7 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
             PartId.OwlStatue => new OwlStatueRoomEntity(source,Resources.OwlStatues.Record(source.SubId),room,
                 owner.OnOwlStatueMessageRequested,owner.TryCreateOwlSparkle,_animationTick),
             PartId.WallArrowShooter => new WallArrowShooterRoomEntity(source,owner.TryCreateWallArrow),
-            0x45 => new FallingBoulderRoomEntity(new FallingBoulder(source.SubId,position,
+            0x45 => new FallingBoulderRoomEntity(new FallingBoulder(_runtimeState, source.SubId,position,
                 Resources.FallingBoulders,_random,owner.OnSoundRequested,room,owner.ToScreen)),
             0x59 => new BlackTowerFlameRoomEntity(owner,Resources.BlackTowerFlames,source.SubId,position),
             PartId.FallingFire => new FallingFireRoomEntity(owner,Resources.PlacedParts,source.SubId,position),
@@ -4538,9 +4049,12 @@ internal sealed class AgesRoomEntityFactory : IRoomEntityFactory
         };
     }
 
-    public IRoomEntity? CreatePlacedEnemy(EnemyHandlerDescriptor handler, RoomObjectRecord source,
-        OracleRoomData room, Vector2 position, int instance, int killableIndex, EnemyPlacementContext placement) =>
-        EnemyFactory.CreateOrderedEnemy(handler,source,room,position,instance,killableIndex,placement);
+    public IRoomEntity? CreatePlacedEnemy(RoomObjectRecord source, OracleRoomData room, Vector2 position,
+        int instance, int killableIndex, EnemyPlacementContext placement)
+    {
+        return EnemyFactory.CreateOrderedEnemy(enemies.EnemyHandlers.ResolveHandler(source),
+            source, room, position, instance, killableIndex, placement);
+    }
 
 }
 

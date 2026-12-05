@@ -31,6 +31,7 @@ public sealed partial class ValidationRoot
             _entities.AddEntity(nativeEnemy); _entities.AddEntity(enemy);
             FailIf(_entities.InteractionSlots.IndexOf(logical) != -1 ||
                 _entities.InteractionSlots.RequireIndex(interaction) != 2 || _entities.PartSlots.RequireIndex(part) != 0 ||
+                part.PartSlot != 0 || logical.PartSlot != -1 ||
                 _entities.EnemySlots.IndexOf(nativeEnemy) != 0 || _entities.EnemySlots.IndexOf(enemy) != 1 ||
                 _entities.RoomEnemyCount != 0,
                 "Native declaration must allocate without a presenter or count capability; a PUFF presenter alone must not allocate an INTERACTION.");
@@ -41,11 +42,35 @@ public sealed partial class ValidationRoot
             // A bound source page remains authoritative even for a logical observer.
             _entities.Clear(); trace.Clear();
             var bound = new NativeCategoryProbe(NativeObjectPool.None, () => trace.Add("B"));
-            _entities.PartSlots.Bind(bound, 3); _entities.AddEntity(bound);
+            _entities.PartSlots.Bind(bound, 3);
+            FailIf(bound.PartSlot != 3, "An explicitly allocated PART page must reach its owner before scene admission.");
+            _entities.AddEntity(bound);
             _entities.AddEntity(new NativeCategoryProbe(NativeObjectPool.Interaction, () => trace.Add("I")));
             StepGameplayUpdates(1, Vector2.Zero, batched: batched);
             FailIf(string.Join(',', trace) != "B,I" || _entities.PartSlots.RequireIndex(bound) != 3,
                 "Physical source membership must retain dispatch precedence over the ordinary allocation declaration.");
+
+            _entities.Clear(); trace.Clear();
+            bool firstWarpVisit = true;
+            AddWarpProbe(5, () =>
+            {
+                trace.Add("parent");
+                if (!firstWarpVisit) return;
+                firstWarpVisit = false;
+                AddWarpProbe(2, () => trace.Add("lower"));
+                AddWarpProbe(6, () => trace.Add("higher"));
+            });
+            _entities.UpdateTimeWarpSource(_player, interactionsDisabled: false, enemiesDisabled: true);
+            _entities.UpdateTimeWarpSource(_player, interactionsDisabled: false, enemiesDisabled: true);
+            FailIf(string.Join(',', trace) != "parent,higher,lower,parent,higher",
+                "cutscene1b updateAllObjects must visit a later INTERACTION birth now and a lower birth on the next pass.");
+
+            void AddWarpProbe(int slot, Action update)
+            {
+                var probe = new NativeCategoryProbe(NativeObjectPool.Interaction, update);
+                _entities.InteractionSlots.Bind(probe, slot);
+                _entities.AddEntity(probe);
+            }
 
             _entities.Clear();
             foreach (var (pool, capacity) in new[] {

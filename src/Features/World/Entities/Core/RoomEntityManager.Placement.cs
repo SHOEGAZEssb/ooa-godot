@@ -3,11 +3,11 @@ namespace Oracles;
 
 public sealed partial class RoomEntityManager
 {
-    private EnemyHandlerRegistry? _placementHandlers;
     private EnemySpawnTileDatabase? _enemySpawnTiles;
 
     internal IEnumerable<IRoomEntity> PlaceRoomObject(RoomObjectRecord source, OracleRoomData room,
-        EnemyPlacementContext placement, EnemyPlacementReservations? reservations=null, Action? onAllocationFailure=null)
+        EnemyPlacementContext placement, EnemyPlacementReservations? reservations=null, Action? onAllocationFailure=null,
+        NativePlacementBinding? binding=null)
     {
         if (!RoomObjectConditionMet(source)) yield break;
         reservations ??= new(_runtimeState);
@@ -15,12 +15,24 @@ public sealed partial class RoomEntityManager
         {
             case RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or RoomObjectKind.ParameterEnemy
                 when source.Id!=EnemyId.ItemDropProducer:
-                foreach (var entity in PlaceEnemies(source,room,placement,reservations,onAllocationFailure)) yield return entity;
+                foreach (var entity in PlaceEnemies(source,room,placement,reservations,onAllocationFailure,binding)) yield return entity;
                 break;
             case RoomObjectKind.ReservingPart or RoomObjectKind.ParameterPart:
                 if (!PartSlotAvailable) { onAllocationFailure?.Invoke(); yield break; }
                 if (source.Kind==RoomObjectKind.ReservingPart) reservations.Add(source.PackedPosition);
-                yield return _factory.CreatePlacedPart(source,room);
+                if (binding?.Create is { } create)
+                {
+                    var partPosition = source.Kind == RoomObjectKind.ReservingPart
+                        ? new Vector2((source.PackedPosition & 15) * 16 + 8, (source.PackedPosition >> 4) * 16 + 8)
+                        : new Vector2(source.X, source.Y);
+                    using var parts = create(partPosition, 0).GetEnumerator();
+                    if (!parts.MoveNext()) yield break;
+                    var primary = parts.Current;
+                    if (PartSlots.IndexOf(primary) < 0) PartSlots.Bind(primary, PartSlots.FindFree());
+                    yield return primary;
+                    while (parts.MoveNext()) yield return parts.Current;
+                }
+                else yield return _factory.CreatePlacedPart(source,room);
                 break;
             case RoomObjectKind.ItemDrop:
             case RoomObjectKind.FixedEnemy when source.Id==EnemyId.ItemDropProducer:
@@ -32,13 +44,13 @@ public sealed partial class RoomEntityManager
                 if (slot<0) { onAllocationFailure?.Invoke(); yield break; }
                 // enemyCode59 uses enemyDelete without decNumEnemies; counted
                 // declarations retain their allocation even after deletion.
-                if(source.Kind==RoomObjectKind.FixedEnemy&&(source.Flags&2)==0)_unreleasedEnemyCounts++;
+                if (source.Kind == RoomObjectKind.FixedEnemy) RetainPlacementCount(source.Flags);
                 reservations.Add(source.PackedPosition);
                 var producer=new ItemDropProducer { Name=$"ItemDropProducer_{source.Order}_${source.SubId:x2}" };
                 Vector2 position=source.Kind==RoomObjectKind.FixedEnemy?new(source.X,source.Y):
                     new((source.PackedPosition&15)*16+8,(source.PackedPosition>>4)*16+8);
                 producer.Initialize(source.SubId,position,
-                    room,_inventory,_saveData,_random);
+                    room,_inventory,_saveData,_random,TryCreatePart);
                 var wrapper=new ItemDropProducerRoomEntity(producer,index);
                 EnemySlots.Bind(wrapper,slot);
                 yield return wrapper;
@@ -60,14 +72,15 @@ public sealed partial class RoomEntityManager
     // Native opcodes $06/$07/$09 share allocation and placement state. The
     // Stream callers select pointer/event branches; conditions use live room state.
     internal IEnumerable<IRoomEntity> PlaceEnemies(RoomObjectRecord source, OracleRoomData room,
-        EnemyPlacementContext placement, EnemyPlacementReservations? reservations = null, Action? onAllocationFailure = null)
+        EnemyPlacementContext placement, EnemyPlacementReservations? reservations = null, Action? onAllocationFailure = null,
+        NativePlacementBinding? binding = null)
     {
         if (source.Kind is not (RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or RoomObjectKind.ParameterEnemy))
             throw new InvalidOperationException($"{source.Source}: expected an enemy placement opcode.");
         if (!RoomObjectConditionMet(source)) yield break;
-        var handler = (_placementHandlers ??= new(AssetRoot)).ResolveHandler(source);
         reservations ??= new(_runtimeState);
         int count = source.Kind == RoomObjectKind.RandomEnemy ? source.Count : 1;
+        if (count == 0) count = 256; // Op$06 decrements its byte after the first allocation.
         for (int instance = 0; instance < count; instance++)
         {
             int index = source.Kind == RoomObjectKind.ParameterEnemy ? 0 : NextKillableEnemyIndex(source.Flags);
@@ -81,20 +94,24 @@ public sealed partial class RoomEntityManager
                 {
                     // The clean US allocator clears enabled on failure but
                     // retains its counted allocation in wNumEnemies.
-                    RetainFailedPlacementCount(source.Flags);
+                    RetainPlacementCount(source.Flags);
                     continue;
                 }
             }
             else if (source.Kind == RoomObjectKind.FixedEnemy)
                 reservations.Add(room.GetPackedPosition(position));
             // Op$09 never checks recent defeats or reserves a position.
-            var entity = _factory.CreatePlacedEnemy(handler,source,room,position,instance,index,placement);
+            using var actors = binding?.Create?.Invoke(position, index).GetEnumerator();
+            if (actors is not null && !actors.MoveNext()) continue;
+            var entity = actors is null ? _factory.CreatePlacedEnemy(source,room,position,instance,index,placement) : actors.Current;
             // Op$09 calls getFreeEnemySlot_uncounted without changing raw
             // object flags; its later death can still decrement a live count.
             if (source.Kind == RoomObjectKind.ParameterEnemy && entity is IRoomEnemyCounterEntity { CountsAsEnemy:true })
                 _enemyCountOffset--;
             EnemySlots.Bind(entity,slot);
             if (entity is not null) yield return entity;
+            if (actors is not null)
+                while (actors.MoveNext()) yield return actors.Current;
         }
     }
 

@@ -9,7 +9,7 @@ internal sealed partial class SmogProjectilePart : TransitionOffsetNode2D
     private readonly OracleRoomData _room;
     private readonly EnemyAnimationPlayer _animation;
     private OracleObjectPosition _position;
-    private OracleRuntimeState? _movementMemory;
+    private readonly OracleRuntimeState _movementMemory;
     private bool _collisionCleared;
     internal int SubId { get; }
     internal int State { get; private set; }
@@ -26,11 +26,11 @@ internal sealed partial class SmogProjectilePart : TransitionOffsetNode2D
     internal Rect2 CollisionBounds => new(Position - (Vector2)_data.Radius, (Vector2)_data.Radius * 2);
     internal void PublishCollision(int flags) => ContactFlags |= flags;
     internal void ClearHealthAndCollision() => _collisionCleared = true;
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
 
-    internal SmogProjectilePart(SmogProjectileDatabase data, OracleRoomData room, Vector2 position, int subid)
+    internal SmogProjectilePart(SmogProjectileDatabase data, OracleRuntimeState memory, OracleRoomData room, Vector2 position, int subid)
     {
         AssetRoot = room.AssetRoot;
+        _movementMemory = memory;
         if (subid is < 0 or > 255) throw new ArgumentOutOfRangeException(nameof(subid));
         _data = data; _room = room; SubId = subid;
         _position = OracleObjectMovement.Shared.PositionFromPixels(position);

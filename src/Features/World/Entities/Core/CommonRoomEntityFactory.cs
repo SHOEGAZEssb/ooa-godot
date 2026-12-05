@@ -30,13 +30,10 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     {
         if (owner.RuntimeState.ReadWramByte(0xd104) != 0)
             throw new NotSupportedException($"code/roomInitialization.s:checkAndSpawnMaple: room ${room.Group:x1}:${room.Id:x2} retains SPECIALOBJECT $0e state ${owner.RuntimeState.ReadWramByte(0xd104):x2}; encounter reconstruction is unbound.");
-        if (owner.SaveData is not { } save || owner.Inventory is not { } inventory)
-            throw new InvalidOperationException("SPECIALOBJECT $0e encounter content requires the live save and inventory owners.");
         var maple = new MapleEncounter { Name = "Maple", ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex };
-        maple.Initialize(room.Group, _maple ??= new(AssetRoot), new(owner.RuntimeState), room,
-            owner.Random, save, inventory, owner.OnMapleDialogueRequested, owner.IsTextActive,
-            owner.OnSoundRequested, owner.BeginHorizontalScreenShake, owner.OnRoomMusicRequested);
-        return new MapleEncounterRoomEntity(maple, owner);
+        var actor = new MapleEncounterRoomEntity(maple, owner);
+        maple.Initialize(_maple ??= new(AssetRoot), room, owner, spawn => owner.TryCreateSpecialObjectPart(actor, spawn));
+        return actor;
     }
 
     private IRoomEntity CreateMapleDroppedItem(MapleDroppedItemSpawn spawn, OracleRoomData room)
@@ -63,10 +60,10 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             }));
 
     internal DungeonSpinnerRoomEntity CreateSpinner(DungeonObjectRecord record) =>
-        new(record, owner.RuntimeState, (_spinner ??= new(AssetRoot)).Visual, owner.OnSoundRequested, owner.BeginScreenShake);
+        new(record, owner, (_spinner ??= new(AssetRoot)).Visual);
 
     internal DungeonSpinnerRoomEntity CreateSpinner(DungeonSpinnerPlacement placement) =>
-        new(placement, owner.RuntimeState, (_spinner ??= new(AssetRoot)).Visual, owner.OnSoundRequested, owner.BeginScreenShake);
+        new(placement, owner, (_spinner ??= new(AssetRoot)).Visual);
 
     internal EnemyClearChestRoomEntity CreateEnemyClearChest(DungeonMechanicDatabaseRecord record)=>
         new(record,Puzzles,owner,rooms??throw new InvalidOperationException("INTERAC$12:$02 requires its active room session."));
@@ -116,7 +113,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             {Id:InteractionId.CreateObjectAtEachTileIndex,SubId:8}=>new LightableTorchScannerRoomEntity(
                 StreamMechanic(source,room,source.Y),room,torches,LightableTorchDatabase.For(AssetRoot),owner.TryCreateLightableTorch),
             { Id:InteractionId.DoorController, SubId:>=4 and <=0x0b or >=0x14 and <=0x17 } => new DungeonDoorRoomEntity(
-                StreamMechanic(source,room,source.Y),room,Puzzles,()=>owner.RoomEnemyCount,owner.TriggerIsActive,
+                owner.RuntimeState, StreamMechanic(source,room,source.Y),room,Puzzles,()=>owner.RoomEnemyCount,owner.TriggerIsActive,
                 owner.ToScreen,owner.AnimationTick,owner.OnSoundRequested,placement,true,
                 (position,tile)=>SetPuzzleTile(room,position,tile),owner.UpdateBossShutterSignal,
                 owner.IsScriptTextActive,owner.IsOutgoingEntity,()=>owner.DoorPaletteFadeActive,()=>torches.LitCount),
@@ -301,7 +298,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         EnemyDeathPuffSpawn puff => CreateDeathPuff(puff),
         BombSpawn bomb => CreateBomb(bomb,room),
         BombchuSpawn bombchu => CreateBombchu(bombchu,room),
-        BoomerangSpawn boomerang => new BoomerangRoomEntity(new BoomerangItem(room, boomerang.Position,
+        BoomerangSpawn boomerang => new BoomerangRoomEntity(new BoomerangItem(owner.RuntimeState, room, boomerang.Position,
             boomerang.Angle, boomerang.ZHigh, () => RingEffects.BoomerangDamage(BoomerangDatabase.For(AssetRoot, boomerang.SubId).Damage,
                 owner.Inventory ?? throw new InvalidOperationException("ITEM$06 requires the live inventory ring owner.")),
             owner.OnSoundRequested, owner.TryCreateItemCollisionClink, boomerang.SubId, boomerang.ParentSlot, boomerang.BreakTile)
@@ -404,7 +401,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private IRoomEntity CreateGroundTreasure(GroundTreasureRecordSpawn spawn,OracleRoomData room,bool hideUntilFirstUpdate=false)
     {
         var treasure=new GroundTreasurePickup {Name=$"GroundTreasure_{spawn.Record.Order}",ZIndex=ObjectDrawPriority.FixedHighPriorityZIndex};
-        treasure.Initialize(AssetRoot,spawn.Record,owner.OnSoundRequested,owner.ToScreen,room,owner.TryCreatePuzzlePuff);
+        treasure.Initialize(owner.RuntimeState, AssetRoot,spawn.Record,owner.OnSoundRequested,owner.ToScreen,room,owner.TryCreatePuzzlePuff);
         if(hideUntilFirstUpdate)treasure.Visible=false;
         int id=(_treasures ??=new(AssetRoot)).GetObject(spawn.Record.TreasureObject).TreasureId;
         return new GroundTreasureRoomEntity(treasure,owner.RuntimeState,id,spawn.ZHigh,owner.CanCollectGroundTreasure,owner.OnGroundTreasureCollected);
@@ -532,14 +529,14 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private IRoomEntity CreateRock(OctorokRockSpawn spawn, OracleRoomData room)
     {
         var rock = new OctorokRockProjectile { Name = "OctorokRock", ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex };
-        rock.Initialize(OctorokDatabase.For(AssetRoot).Projectile, room, spawn.Position, spawn.Angle);
+        rock.Initialize(OctorokDatabase.For(AssetRoot).Projectile, room, owner.RuntimeState, spawn.Position, spawn.Angle);
         return new PostObjectHostileProjectileRoomEntity<OctorokRockProjectile>(rock);
     }
 
     private IRoomEntity CreateArrow(EnemyArrowSpawn spawn, OracleRoomData room)
     {
         var arrow = new EnemyArrowProjectile { Name = "EnemyArrow", ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex };
-        arrow.Initialize(EnemyArrowDatabase.For(AssetRoot).Record,room,spawn.Position,spawn.Angle,spawn.SubId);
+        arrow.Initialize(EnemyArrowDatabase.For(AssetRoot).Record, room, owner.RuntimeState, spawn.Position, spawn.Angle, spawn.SubId);
         return new EnemyArrowRoomEntity(arrow);
     }
 
@@ -679,7 +676,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private IRoomEntity CreateShovelDebris(ShovelDebrisSpawn spawn)
     {
         var debris = new ShovelDebrisEffect { Name = "ShovelDebris", ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex };
-        debris.Initialize(AssetRoot, spawn.Position, spawn.Direction);
+        debris.Initialize(owner.RuntimeState, AssetRoot, spawn.Position, spawn.Direction);
         return new ShovelDebrisRoomEntity(debris);
     }
 
@@ -757,7 +754,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             },
             ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex
         };
-        seed.Initialize(spawn.Record,room,_breakables ??= new(AssetRoot),spawn.LinkPosition,spawn.Direction,
+        seed.Initialize(owner.RuntimeState, spawn.Record,room,_breakables ??= new(AssetRoot),spawn.LinkPosition,spawn.Direction,
             owner.OnSoundRequested,owner.OnItemDropEnteredHazard,owner.OnRoomTileChanged,owner.AnimationTick,
             drop => owner.ItemDrops.DecideBreakableDrop(drop,owner.Random,inventory,owner.SaveData),owner.SaveData,
             spawn.Group,rooms is null ? null : direction => rooms.TryGetNeighbor(spawn.Group,room.Id,direction,out int neighbor) ? neighbor : null,
@@ -776,7 +773,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private IRoomEntity CreateBeam(SwordBeamSpawn spawn, OracleRoomData room)
     {
         var effect = new SwordBeamEffect { Name = "SwordBeam", ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex };
-        effect.Initialize(_swordBeam ??= swordBeamSource?.Invoke() ?? new SwordBeamDatabase(AssetRoot + "metadata/sword_beam.tsv"),
+        effect.Initialize(owner.RuntimeState, _swordBeam ??= swordBeamSource?.Invoke() ?? new SwordBeamDatabase(AssetRoot + "metadata/sword_beam.tsv"),
             room,spawn.LinkPosition,spawn.Direction,owner.ToScreen,owner.OnSoundRequested);
         return new SwordBeamRoomEntity(effect);
     }
@@ -803,7 +800,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         var rule = data.Rule(spawn.SubId);
         var drop = new ItemDropEffect { Name = $"ItemDrop_{spawn.SubId:x2}", ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex };
         int sound = rule.Treasure == 0 ? SoundId.MusNone : owner.Treasures.GetBehaviour(rule.Treasure).Sound;
-        drop.Initialize(spawn.SubId,spawn.Position,room,data.GetVisual(spawn.SubId),spawn.Angle,spawn.DugUp,
+        drop.Initialize(owner.RuntimeState, spawn.SubId,spawn.Position,room,data.GetVisual(spawn.SubId),spawn.Angle,spawn.DugUp,
             owner.OnSoundRequested,sound,data,owner.Random,owner.MaplePresent,owner.SpawnDiggingEnemy,spawn.ZHigh);
         drop.InvincibilityCounter = spawn.InvincibilityCounter;
         drop.OreFiftyCollected = () => (owner.SaveData ?? throw new InvalidOperationException("PART_ITEM_DROP:$0e requires its save owner."))
@@ -814,7 +811,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private IRoomEntity CreateHole(FallingDownHoleSpawn spawn)
     {
         var effect = new FallingDownHoleEffect { Name = "FallingDownHole", ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex };
-        effect.Initialize(AssetRoot,spawn.Position,owner.OnSoundRequested,spawn.Silent);
+        effect.Initialize(owner.RuntimeState, AssetRoot,spawn.Position,owner.OnSoundRequested,spawn.Silent);
         return new FallingDownHoleRoomEntity(effect);
     }
 }

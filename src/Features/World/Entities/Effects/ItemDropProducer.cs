@@ -15,8 +15,7 @@ public partial class ItemDropProducer : Node2D
     private ItemDropDatabase _drops = null!;
     private int _subId;
     private byte _initialTile;
-    private System.Func<RoomEntitySpawn, bool>? _createPart;
-    internal void BindPartCreation(System.Func<RoomEntitySpawn, bool> create) => _createPart = create;
+    private Func<RoomEntitySpawn, bool> _tryCreatePart = null!;
 
     internal bool Initialized { get; private set; }
     internal bool Finished { get; private set; }
@@ -31,8 +30,9 @@ public partial class ItemDropProducer : Node2D
         OracleRoomData room,
         InventoryState? inventory,
         OracleSaveData? save,
-        OracleRandom random)
+        OracleRandom random, Func<RoomEntitySpawn, bool> tryCreatePart)
     {
+        _tryCreatePart = tryCreatePart;
         _subId = subId;
         Position = position;
         _room = room;
@@ -43,7 +43,7 @@ public partial class ItemDropProducer : Node2D
         Visible = false;
     }
 
-    internal void UpdateFrame(ICollection<RoomEntitySpawn> spawns)
+    internal void UpdateFrame()
     {
         if (Finished)
             return;
@@ -59,11 +59,7 @@ public partial class ItemDropProducer : Node2D
         {
             var spawn = new ItemDropSpawn(subId, Position, UpdateThisFrame: true);
             // enemyCode59 retries getFreePartSlot while the tile is changed.
-            if (_createPart is not null)
-            {
-                if (!_createPart(spawn)) return;
-            }
-            else spawns.Add(spawn);
+            if (!_tryCreatePart(spawn)) return;
             SpawnedDrop = true;
         }
         Finished = true;

@@ -253,7 +253,7 @@ internal sealed partial class ShootingGalleryGameController
 internal sealed class ShootingGalleryGameControllerRoomEntity(
     ShootingGalleryGameController controller)
     : RoomEntityAdapter<ShootingGalleryGameController>(
-        controller, controller.SetTransitionDrawOffset, NativeObjectPool.None),
+        controller, controller.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, IRoomEntityLifetime
 {
     public bool Finished => Entity.Finished;

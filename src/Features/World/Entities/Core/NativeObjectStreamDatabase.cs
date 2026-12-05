@@ -81,6 +81,30 @@ internal sealed class NativeObjectStreamDatabase
     internal int Entry(string label) => _labels.TryGetValue(label,out int address) ? address :
         throw new NotSupportedException($"Native object entry {label} is not imported.");
     internal IEnumerable<RoomObjectRecord> RoomObjects() => NativeObjectDeclarations.Read(_instructions, _labels);
+
+    // A main-data ordinal names the command in the room root. Enemy and
+    // shared-object tables can instead describe a child of a pointer command.
+    internal NativeObjectInstruction PlacementInstruction(int group, int room, int? order, int id, int subId,
+        Vector2? position = null, int? var03 = null)
+    {
+        string source = $"room ${group:x2}:${room:x2} object[{order}] ${id:x2}:${subId:x2}";
+        int root = Root(group, room);
+        var commands = Block(root);
+        if (order is int ordinal && commands.ElementAtOrDefault(ordinal) is { } direct && Matches(direct)) return direct;
+        var children = commands.Where(i => i.Opcode is 3 or 4 or 5).SelectMany(i => Block(i.Target));
+        var candidates = (order.HasValue ? children : commands.Concat(children)).Where(Matches).DistinctBy(i => i.Address).ToArray();
+        return candidates.Length == 1 ? candidates[0] :
+            throw new InvalidOperationException($"{source}: expected one native placement instruction, found {candidates.Length}.");
+
+        bool Matches(NativeObjectInstruction i) => i.Opcode is 1 or 2 or 6 or 7 or 8 or 9 or 10 &&
+            i.Id == id && i.SubId == subId && (position is null || position == new Vector2(i.X, i.Y)) &&
+            (var03 is null || i.Var03 == var03);
+        IEnumerable<NativeObjectInstruction> Block(int entry)
+        {
+            for (var i = At(entry, source); i.Opcode is not (0xfe or 0xff); i = At(i.Next, source))
+                yield return i;
+        }
+    }
     internal NativeObjectInstruction At(int address,string source) => _instructions.TryGetValue(address,out var instruction) ? instruction :
         throw new NotSupportedException($"{source}: native object address ${address:x4} has no imported instruction.");
 }

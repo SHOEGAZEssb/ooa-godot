@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
         rom[0xd27e] = (byte)source.PackedPosition;
         for (int direction = 0; direction < 4; direction++)
         {
-            var door = new DungeonDoorRoomEntity(source with { SubId = 4+direction },
+            var door = new DungeonDoorRoomEntity(_runtimeState, source with { SubId = 4+direction },
                 _currentRoom,data,() => 1,_ => active,p => p,() => 0,
                 sounds.Add,default,true,_rooms.TrySetTile);
             try

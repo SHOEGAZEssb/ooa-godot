@@ -192,7 +192,7 @@ internal partial class BombchuItem : BombEffect
         Vector2I offset = _data.FrontOffset(angle);
         return Collision(new((byte)((int)Position.X + offset.X), (byte)((int)Position.Y + offset.Y)));
     }
-    private void Move() => Position = NativeObjectMovement.ApplySpeed(_movementMemory, ref _precisePosition, _speedRaw, _steering!.Angle);
+    private void Move() => Position = NativeObjectMovement.ApplySpeed(MovementMemory, ref _precisePosition, _speedRaw, _steering!.Angle);
     private void Conveyor()
     {
         if ((_zFixed >> 8) < 0) return;
@@ -203,7 +203,7 @@ internal partial class BombchuItem : BombEffect
         Vector2I offset = _common.EdgeOffsets[direction];
         Vector2 point = new((byte)((int)Position.X + offset.X), (byte)((int)Position.Y + offset.Y));
         if (Collision(point) != 0xff && !_room.IsSolid(point))
-            Position = NativeObjectMovement.ApplySpeed(_movementMemory, ref _precisePosition, _data.Constant("search-speed"), direction * 8);
+            Position = NativeObjectMovement.ApplySpeed(MovementMemory, ref _precisePosition, _data.Constant("search-speed"), direction * 8);
     }
     private void BeginExplosion() { _counter2 = 0; InitializeExplosion(_radius); }
     private void Hazard(int kind) => _entities.CreateBombchuHazard(kind, Position, _zFixed >> 8);

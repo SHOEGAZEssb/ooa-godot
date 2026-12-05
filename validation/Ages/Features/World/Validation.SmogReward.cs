@@ -32,7 +32,7 @@ public partial class ValidationRoot
             CollisionLock();
             var reward = _entities.EntityAdapters<DungeonRewardRoomEntity>().Single();
             if (aliasedCounter)
-                _entities.WriteSmogInteractionCounter(_entities.InteractionSlot(reward.Node),60);
+                _entities.InteractionSlots.WriteCounter2(_entities.InteractionSlot(reward.Node),60);
             Step();
             if (aliasedCounter)
             {

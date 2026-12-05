@@ -19,7 +19,7 @@ internal sealed class ItemDropProducerRoomEntity(
 
     public void UpdateFrame(
         RoomEntityFrame frame,
-        ICollection<RoomEntitySpawn> spawns) => Entity.UpdateFrame(spawns);
+        ICollection<RoomEntitySpawn> spawns) => Entity.UpdateFrame();
 
     public ScreenTransitionPresentation PrepareForScreenTransition(
         ICollection<RoomEntitySpawn> spawns) =>

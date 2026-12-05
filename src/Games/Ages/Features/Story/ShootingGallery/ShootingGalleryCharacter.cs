@@ -21,18 +21,3 @@ internal sealed partial class ShootingGalleryCharacter : NpcCharacter
         UpdateDrawPriority(player.Position);
     }
 }
-
-internal sealed class ShootingGalleryNpcRoomEntity(
-    ShootingGalleryCharacter keeper)
-    : RoomEntityAdapter<ShootingGalleryCharacter>(
-        keeper, keeper.SetTransitionDrawOffset, NativeObjectPool.None),
-        IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity
-{
-    public NpcCharacter Npc => Entity;
-
-    public bool BlocksLink(Vector2 linkCenter) =>
-        Entity.BlocksLinkCenter(linkCenter);
-
-    public NpcCharacter? FindTalkTarget(Player player) =>
-        Entity.CanTalkTo(player) ? Entity : null;
-}

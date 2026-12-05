@@ -15,8 +15,9 @@ public sealed partial class ValidationRoot
             _inventory.GiveTreasure(TreasureId.Flippers, 0);
             _inventory.EquipA(0); _inventory.EquipB(0);
             LoadValidationRoom(3, roomId);
-            var controller = _entities.Entities<ChestContentsRoomEntity>().Single();
-            int slot = _entities.InteractionSlot(controller);
+            var controller = _entities.EntityAdapters<ChestContentsRoomEntity>().Single();
+            int slot = _entities.InteractionSlots.RequireIndex(controller);
+            FailIf(controller.PresentationNode is not null, "INTERAC $dc:$15/$16 has no drawable object.");
             int address = 0xd040 + slot * 256;
             int subid = roomId == 0xe8 ? 0x15 : 0x16;
             bool ring = roomId == 0xe8 ? linked : !linked;
@@ -76,7 +77,7 @@ public sealed partial class ValidationRoot
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 0); rom[0xcc8a] = 0;
             Step();
             FailIf(rom[0xcca3] != treasureId || rom[0xcca4] != treasureSubid || rom[address] != 0 ||
-                _entities.Entities<ChestContentsRoomEntity>().Count != 0,
+                _entities.EntityAdapters<ChestContentsRoomEntity>().Any(),
                 "DC:$15/$16 must publish the linked/unlinked source selection once, then delete.");
             // These ship interiors retain underwater physics: fresh direction
             // edges start Mermaid strokes, rather than continuous walking.
@@ -100,7 +101,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(0, 0x60); LoadValidationRoom(3, roomId);
             StepGameplayUpdates(2, Vector2.Zero, batched: batch);
             FailIf(_currentRoom.GetPackedStorageMetatile(0x35) != 0xf0 ||
-                _entities.Entities<ChestContentsRoomEntity>().Count != 0 ||
+                _entities.EntityAdapters<ChestContentsRoomEntity>().Any() ||
                 _runtimeState.ReadWramByte(AgesWramAddress.wChestContentsOverride) != 0,
                 "Opened sea chest must persist and suppress its contents controller on re-entry.");
         }

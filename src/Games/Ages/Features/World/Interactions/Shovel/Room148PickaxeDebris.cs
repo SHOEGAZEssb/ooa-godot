@@ -13,9 +13,8 @@ internal partial class Room148PickaxeDebris : FixedEffectNode2D
     private int _speed;
     private int _gravity;
     private bool _stateInitialized;
-    private OracleRuntimeState? _movementMemory;
+    private OracleRuntimeState _movementMemory = null!;
 
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
 
     internal override bool Finished { get; private protected set; }
     internal int Palette { get; private set; }
@@ -26,9 +25,11 @@ internal partial class Room148PickaxeDebris : FixedEffectNode2D
     internal bool StateInitialized => _stateInitialized;
 
     internal void Initialize(
+        OracleRuntimeState memory,
         PickaxeRecord record,
         Room148DebrisSpawn spawn)
     {
+        _movementMemory = memory;
         AssetRoot = AgesGameContent.AssetRoot;
         AnimationFrameDefinition[] frames =
             OracleGraphicsCache.GetAnimationDefinition(

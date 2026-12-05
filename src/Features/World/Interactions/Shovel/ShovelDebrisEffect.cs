@@ -18,9 +18,8 @@ internal partial class ShovelDebrisEffect : FixedEffectNode2D
     private int _speedZ;
     private int _elapsedFrames;
     private bool _initialized;
-    private OracleRuntimeState? _movementMemory;
+    private OracleRuntimeState _movementMemory = null!;
 
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
 
     internal override bool Finished { get; private protected set; }
     internal int ElapsedFrames => _elapsedFrames;
@@ -30,8 +29,9 @@ internal partial class ShovelDebrisEffect : FixedEffectNode2D
     internal int SpeedZ => _speedZ;
     internal Vector2 PrecisePosition => _precisePosition;
 
-    internal void Initialize(string assetRoot, Vector2 position, Vector2I direction)
+    internal void Initialize(OracleRuntimeState memory, string assetRoot, Vector2 position, Vector2I direction)
     {
+        _movementMemory = memory;
         AssetRoot = assetRoot;
         int index = DirectionIndex(direction);
         GeneratedTable table = GeneratedTable.Load(assetRoot + "effects/shovel_debris.tsv",

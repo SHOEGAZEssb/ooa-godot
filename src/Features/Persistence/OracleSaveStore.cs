@@ -40,7 +40,9 @@ public static class OracleSaveStore
         }
     }
 
-    internal static SaveResult Export(OracleSaveData save, string path)
+    internal static SaveResult Export(OracleSaveData save, string path) => Save(save, path, writeBackup: false);
+
+    private static SaveResult Save(OracleSaveData save, string path, bool writeBackup)
     {
         try
         {
@@ -48,60 +50,26 @@ public static class OracleSaveStore
             foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
             for (int slot = 0; slot < SlotCount; slot++)
             {
-                string slotPath = Path.GetFullPath(ProjectSettings.GlobalizePath(PathForSlot(slot, game)));
-                if (Array.Exists(new[] { slotPath, slotPath + ".bak", slotPath + ".tmp", slotPath + ".bak.tmp" },
-                    managed => string.Equals(absolutePath, managed, StringComparison.OrdinalIgnoreCase)))
-                    return SaveResult.Failed("Export to a separate file outside the game's save slots.");
+                string primary = Path.GetFullPath(ProjectSettings.GlobalizePath(PathForSlot(slot, game)));
+                if (!absolutePath.StartsWith(primary, StringComparison.OrdinalIgnoreCase)) continue;
+                string suffix = absolutePath[primary.Length..].ToLowerInvariant();
+                if (suffix is ".bak" or ".tmp" or ".bak.tmp" || suffix == "" && (!writeBackup || save.Game != game))
+                    return SaveResult.Failed("Choose a destination outside the game's managed save slots.");
             }
-            return Save(save, absolutePath, writeBackup: false);
-        }
-        catch (Exception exception) when (IsSaveException(exception) || exception is ArgumentException)
-        {
-            return SaveResult.Failed(exception.Message);
-        }
-    }
-
-    private static SaveResult Save(OracleSaveData save, string path, bool writeBackup)
-    {
-        if (save.Game == OracleGame.Seasons && Array.Exists(new[] { 0, 1, 2 }, slot =>
-            string.Equals(ProjectSettings.GlobalizePath(path), ProjectSettings.GlobalizePath(AgesGameContent.SaveSlotPath(slot)), StringComparison.OrdinalIgnoreCase)))
-            return SaveResult.Failed("Seasons requires its own save path.");
-        string absolutePath = ProjectSettings.GlobalizePath(path);
-        string temporaryPath = absolutePath + ".tmp";
-        string backupPath = absolutePath + ".bak";
-        string backupTemporaryPath = backupPath + ".tmp";
-        try
-        {
-            string? directory = Path.GetDirectoryName(absolutePath);
-            if (!string.IsNullOrEmpty(directory))
-                Directory.CreateDirectory(directory);
+            Directory.CreateDirectory(Path.GetDirectoryName(absolutePath)!);
 
             byte[] serialized = save.Serialize();
             if (!OracleSaveData.TryDeserialize(serialized, save.Game, out _))
                 return SaveResult.Failed("The serialized save failed its signature or checksum validation.");
 
-            WriteDurably(temporaryPath, serialized);
-            if (!TryLoad(temporaryPath, out _, save.Game))
-                return SaveResult.Failed("The temporary save could not be read back and validated.");
-
-            // fileManagement.saveFile copies the same image to both slots,
-            // including the first save. There is no previous-generation history.
-            File.Move(temporaryPath, absolutePath, overwrite: true);
-            if (!writeBackup) return SaveResult.Succeeded;
-            WriteDurably(backupTemporaryPath, serialized);
-            if (!TryLoad(backupTemporaryPath, out _, save.Game))
-                return SaveResult.Failed("The temporary backup save could not be read back and validated.");
-            File.Move(backupTemporaryPath, backupPath, overwrite: true);
+            WriteCopy(absolutePath, serialized, save.Game);
+            // fileManagement.saveFile writes the same image to both slots, including the first save.
+            if (writeBackup) WriteCopy(absolutePath + ".bak", serialized, save.Game);
             return SaveResult.Succeeded;
         }
-        catch (Exception exception) when (IsSaveException(exception))
+        catch (Exception exception) when (IsSaveException(exception) || exception is ArgumentException)
         {
             return SaveResult.Failed(exception.Message);
-        }
-        finally
-        {
-            DeleteIfPresent(temporaryPath);
-            if (writeBackup) DeleteIfPresent(backupTemporaryPath);
         }
     }
 
@@ -129,13 +97,15 @@ public static class OracleSaveStore
 
     internal static string PathForSlot(int slot, OracleGame game)
     {
-        ValidateSlot(slot);
-        return game switch
+        if (slot is < 0 or >= SlotCount)
+            throw new ArgumentOutOfRangeException(nameof(slot));
+        string name = game switch
         {
-            OracleGame.Ages => AgesGameContent.SaveSlotPath(slot),
-            OracleGame.Seasons => SeasonsGameContent.SaveSlotPath(slot),
+            OracleGame.Ages => "oracle_of_ages",
+            OracleGame.Seasons => "oracle_of_seasons",
             _ => throw new ArgumentOutOfRangeException(nameof(game))
         };
+        return slot == 0 ? $"user://{name}.sav" : $"user://{name}_{slot + 1}.sav";
     }
 
     private static bool TryLoad(string path, out OracleSaveData? save, OracleGame game)
@@ -155,12 +125,25 @@ public static class OracleSaveStore
         }
     }
 
-    private static void WriteDurably(string path, ReadOnlySpan<byte> data)
+    private static void WriteCopy(string path, ReadOnlySpan<byte> data, OracleGame game)
     {
-        using var stream = new FileStream(
-            path, FileMode.Create, System.IO.FileAccess.Write, FileShare.None);
-        stream.Write(data);
-        stream.Flush(flushToDisk: true);
+        string temporaryPath = Path.Combine(Path.GetDirectoryName(path)!, Path.GetRandomFileName());
+        var stream = new FileStream(temporaryPath, FileMode.CreateNew, System.IO.FileAccess.Write, FileShare.None);
+        try
+        {
+            using (stream)
+            {
+                stream.Write(data);
+                stream.Flush(flushToDisk: true);
+            }
+            if (!TryLoad(temporaryPath, out _, game))
+                throw new IOException("The temporary save could not be read back and validated.");
+            File.Move(temporaryPath, path, overwrite: true);
+        }
+        finally
+        {
+            DeleteIfPresent(temporaryPath);
+        }
     }
 
     private static bool IsSaveException(Exception exception) => exception is
@@ -188,11 +171,6 @@ public static class OracleSaveStore
         }
     }
 
-    private static void ValidateSlot(int slot)
-    {
-        if (slot is < 0 or >= SlotCount)
-            throw new ArgumentOutOfRangeException(nameof(slot));
-    }
 }
 
 public readonly record struct SaveResult(bool Success, string ErrorMessage)

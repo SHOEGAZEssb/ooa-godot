@@ -5,13 +5,9 @@ namespace Oracles;
 internal static class AgesGameContent
 {
     internal const string AssetRoot = "res://assets/oracle/ages/";
-    internal const string SavePath = "user://oracle_of_ages.sav";
 
     internal const int MamamuDogLocationAddress = 0xcde2;
     internal const int ArmosTriggerAddress = AgesWramAddress.wcca2;
-
-    internal static string SaveSlotPath(int slot) =>
-        slot == 0 ? SavePath : $"user://oracle_of_ages_{slot + 1}.sav";
 
     internal static OracleRuntimeState CreateContentRuntimeState()
     {

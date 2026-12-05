@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
             // regressions; this input isolates its original common script.
             var record = data.GetRoomRecords(4,0x9d).Single(row => row.Id == 0x1e) with { SubId = 10 };
             int enemies = clearedLater ? 1 : 0;
-            var door = new DungeonDoorRoomEntity(record,_currentRoom,data,() => enemies,_ => false,
+            var door = new DungeonDoorRoomEntity(_runtimeState, record,_currentRoom,data,() => enemies,_ => false,
                 p => p-new Vector2(80,48),() => (long)_animationTicks,_sound.PlaySound,
                 default,true,_rooms.TrySetTile,_entities.UpdateBossShutterSignal);
             _entities.AddEntity(door);

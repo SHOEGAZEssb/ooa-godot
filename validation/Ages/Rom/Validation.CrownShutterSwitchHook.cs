@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             // Declare the shared trigger shutter at the distant bottom wall.
             // This isolates ITEM/INTERACTION ordering from room placement.
             var source = data.GetRoomRecords(4,0x9d).Single(row => row.Id == 0x1e);
-            var door = new DungeonDoorRoomEntity(source,_currentRoom,data,() => 0,
+            var door = new DungeonDoorRoomEntity(_runtimeState, source,_currentRoom,data,() => 0,
                 _entities.TriggerIsActive,p => p,() => (long)_animationTicks,_sound.PlaySound,
                 default,true,_rooms.TrySetTile,_entities.UpdateBossShutterSignal);
             _entities.AddEntity(door); _entities.SetTrigger(0,!opening);

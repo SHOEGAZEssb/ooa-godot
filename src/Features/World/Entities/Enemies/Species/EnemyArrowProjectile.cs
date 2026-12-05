@@ -34,6 +34,7 @@ public partial class EnemyArrowProjectile
     internal void Initialize(
         EnemyArrowRecord record,
         OracleRoomData room,
+        OracleRuntimeState movementMemory,
         Vector2 position,
         int angle,
         int subId = 0)
@@ -51,6 +52,7 @@ public partial class EnemyArrowProjectile
         _lifecycle = new HostileProjectileLifecycle(
             this,
             room,
+            movementMemory,
             new HostileProjectileProfile(
                 "object_code/common/parts/enemyArrow.s:partCode1a",
                 record.DamageQuarters,
@@ -84,7 +86,6 @@ public partial class EnemyArrowProjectile
         }
     }
 
-    internal void BindMovementMemory(OracleRuntimeState memory) => _lifecycle.BindMovementMemory(memory);
     internal void InitializeFlight()
     {
         InitializePosition();

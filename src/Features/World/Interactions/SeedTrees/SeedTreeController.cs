@@ -22,7 +22,7 @@ internal partial class SeedTreeController : TransitionOffsetNode2D
     private bool _noSatchelMessageClaimed;
 
     internal bool Finished { get; private set; }
-    internal bool HasActiveSeeds => !Finished;
+    internal bool HasActiveSeeds { get; private set; }
     internal Vector2 TreeCenter { get; private set; }
 
     internal void Initialize(
@@ -36,15 +36,10 @@ internal partial class SeedTreeController : TransitionOffsetNode2D
         _record = record;
         _runtime = runtime;
         Visible = false;
-        if (!database.IsRefilled(runtime, record.RefillIndex) ||
-            !database.TryFindTreeCenter(room, out Vector2 center))
-        {
-            Finished = true;
-            return;
-        }
-
+        if (!database.TryFindTreeCenter(room, out Vector2 center)) return;
         TreeCenter = center;
         Position = center;
+        HasActiveSeeds = database.IsRefilled(runtime, record.RefillIndex);
     }
 
     internal Vector2 SeedPosition(int index)

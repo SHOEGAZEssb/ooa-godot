@@ -9,14 +9,14 @@ internal sealed class StationaryDebrisRoomEntity(StationaryDebrisEffect effect)
         IUpdatesDuringDialogueRoomEntity,
         IUpdatesDuringRoomEntityFreeze,
         IAlwaysUpdateDuringScreenTransitionRoomEntity,
-        IScreenTransitionPreloadRoomEntity
+        IScreenTransitionPreloadRoomEntity, INativeInteractionCounter2RoomEntity
 {
     public bool UpdatesDuringDialogue => !Entity.Initialized || Entity.AlwaysUpdates;
     public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
     // smog.s can write Interaction.counter2 ($47) on this puff's page.
     // breakTileDebris.s never reads it: lifetime uses animParameter instead.
     internal byte Counter2Alias { get; private set; }
-    internal void WriteCounter2Alias(int value) => Counter2Alias = unchecked((byte)value);
+    public void WriteCounter2Alias(int value) => Counter2Alias = unchecked((byte)value);
 
     public void UpdateDuringScreenTransition(RoomEntityFrame frame)
     {

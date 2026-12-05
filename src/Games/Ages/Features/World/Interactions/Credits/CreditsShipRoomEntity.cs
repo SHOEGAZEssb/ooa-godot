@@ -17,7 +17,7 @@ internal sealed class CreditsShipRoomEntity(RoomEventContext context,BlackTowerE
     public bool UpdatesDuringDialogue=>State==0;
     public bool UpdatesDuringRoomEntityFreeze=>State==0;
     public void SetTransitionDrawOffset(Vector2 offset) {}
-    internal void Detach()=>screen.RemoveObjectOam(this);
+    public void OnRetired() => screen.RemoveObjectOam(this);
     public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {
         if(State==0){State=1;Counter=(Subid>>4)*4;Subid&=15;}

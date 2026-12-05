@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
             FailIf(doorRecord.SubId != 6 || doorRecord.PackedPosition != 0xa7 ||
                 buttonRecord.SubId != 0x80 || buttonRecord.PackedPosition != 0x8c,
                 "Shutter handoff requires original room4:9d INTERAC$1e:$06/$a7 and PART$09:$80/$8c.");
-            var door = new DungeonDoorRoomEntity(doorRecord,_currentRoom,data,() => 0,
+            var door = new DungeonDoorRoomEntity(_runtimeState, doorRecord,_currentRoom,data,() => 0,
                 _entities.TriggerIsActive,p => p-new Vector2(80,48),() => (long)_animationTicks,
                 _sound.PlaySound,default,true,_rooms.TrySetTile,_entities.UpdateBossShutterSignal);
             var button = new GroundButtonRoomEntity(buttonRecord,_currentRoom,data,_entities.SetTrigger,

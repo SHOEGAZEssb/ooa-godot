@@ -16,11 +16,8 @@ internal sealed partial class MovingSideScrollPlatformRoomEntity :
     private int _waitCounter;
     private bool _initialized;
     private bool _linkRiding;
-    private OracleRuntimeState? _movementMemory;
-    private MovingPlatformRidingState? _riding;
-
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
-    internal void BindRidingState(MovingPlatformRidingState riding) => _riding = riding;
+    private readonly OracleRuntimeState _movementMemory;
+    private readonly MovingPlatformRidingState _riding;
 
     public Node2D Node => this;
     bool IPlayerRideableRoomEntity.LinkRiding => _linkRiding;
@@ -34,9 +31,11 @@ internal sealed partial class MovingSideScrollPlatformRoomEntity :
     internal MovingSideScrollPlatformRoomEntity(
         Vector2 position,
         MovingSideScrollPlatformRecord record,
-        DungeonInteractionVisual visual)
+        DungeonInteractionVisual visual, OracleRuntimeState memory, MovingPlatformRidingState riding)
     {
         AssetRoot = visual.AssetRoot;
+        _movementMemory = memory;
+        _riding = riding;
         _record = record;
         Name =
             $"MovingSideScrollPlatform_{record.SubId:x2}_{position.X}_{position.Y}";
@@ -215,6 +214,6 @@ internal sealed partial class MovingSideScrollPlatformRoomEntity :
             Position,
             _initialized ? _record.RadiusY : 0,
             _initialized ? _record.RadiusX : 0);
-        _riding?.PublishSideScroll(this, _linkRiding);
+        _riding.PublishSideScroll(this, _linkRiding);
     }
 }

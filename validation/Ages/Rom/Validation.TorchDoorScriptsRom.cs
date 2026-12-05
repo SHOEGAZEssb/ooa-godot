@@ -27,7 +27,7 @@ public partial class ValidationRoot
             int lit = 0;
             var record = source with { SubId = c.Sub };
             _currentRoom.SetPositionTileAndCollision(new(120,8),(byte)(0x78+c.Direction),0x0f,0);
-            var door = new DungeonDoorRoomEntity(record,_currentRoom,data,() => 0,_entities.TriggerIsActive,
+            var door = new DungeonDoorRoomEntity(_runtimeState, record,_currentRoom,data,() => 0,_entities.TriggerIsActive,
                 p => p,() => _entities.FrameCounter,_sound.PlaySound,default,true,_rooms.TrySetTile,
                 _entities.UpdateBossShutterSignal,_entities.IsScriptTextActive,_entities.IsOutgoingEntity,
                 () => _entities.DoorPaletteFadeActive,() => lit);

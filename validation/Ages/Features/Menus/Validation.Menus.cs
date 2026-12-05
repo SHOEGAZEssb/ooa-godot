@@ -1876,7 +1876,7 @@ public sealed partial class ValidationRoot
         var beamSpawns = new List<RoomEntitySpawn>();
         var beam = new SwordBeamEffect();
         beam.Initialize(
-            swordBeamData, beamRoom, beamLinkPosition, 1,
+            _runtimeState, swordBeamData, beamRoom, beamLinkPosition, 1,
             static point => point, beamSounds.Add);
         Vector2 initialBeamPosition = beamLinkPosition + new Vector2(
             rightBeam.OffsetX, rightBeam.OffsetY);

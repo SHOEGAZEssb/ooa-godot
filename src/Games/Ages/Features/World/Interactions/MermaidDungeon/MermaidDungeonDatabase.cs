@@ -39,6 +39,15 @@ internal sealed class MermaidDungeonDatabase
                 row.HexByte(4),row.HexByte(5),row.HexByte(6),row.HexByte(7),
                 DungeonObjectData.ParseCondition(row,8),row.RequiredString(9));
             _records.GetOrAdd((record.Group << 8) | record.Room).Add(record);
+            if (record.Kind is DungeonObjectKind.Vire or DungeonObjectKind.Octogon)
+            {
+                var program = NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot);
+                int address = program.Entry($"group{record.Group:x1}Map{record.Room:x2}BeforeEventObjectData");
+                var instruction = program.At(address, record.Source);
+                if (instruction.Id != record.Id || instruction.SubId != record.SubId ||
+                    instruction.Opcode != (record.Kind == DungeonObjectKind.Vire ? 7 : 6))
+                    throw new InvalidOperationException($"{record.Source}: boss differs from native instruction ${address:x4}.");
+            }
         }
         if (table.Rows.Count != 28) throw new InvalidOperationException("Mermaid's Cave requires twenty-eight ordered native placements.");
         var essence = GeneratedTable.Load(AgesGameContent.AssetRoot + "objects/mermaid_dungeon_essence.tsv",

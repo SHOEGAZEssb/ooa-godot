@@ -68,16 +68,19 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsOpeningSession session, Ro
     }
     public int OpenShutterTile => 0xa0; // constants/common/tileIndices.s:TILEINDEX_STANDARD_FLOOR
     private readonly SeedTreeRefillData _refills = new(SeasonsGameContent.AssetRoot, 8);
-    private readonly GeneratedTable _objectRooms = GeneratedTable.Load(SeasonsGameContent.AssetRoot + "opening/supported_object_rooms.tsv",
+    private readonly HashSet<(int Group, int Room)> _objectRooms = GeneratedTable.Load(SeasonsGameContent.AssetRoot + "opening/supported_object_rooms.tsv",
         new("Seasons room object bindings", GeneratedTableKeySemantics.Unique,
-            ["group", "room", "source"], ["group","room"], headerRequired: true));
+            ["group", "room", "source"], ["group","room"], headerRequired: true)).Rows.Select(row =>
+            {
+                _ = row.RequiredString(2);
+                return (row.Decimal(0, 0, 7), row.HexByte(1));
+            }).ToHashSet();
 
     public IEnumerable<bool> PrepareResources() => [];
     public IEnumerable<IRoomEntity> CreateRoomLoadEntities(int group,OracleRoomData room,EnemyPlacementContext placement)=>
         _common.CreateMinecartShutterControllers(room,placement);
     public IEnumerable<IRoomEntity> CreateStaticRoomEntities(int group,OracleRoomData room)=>_common.CreateStaticRoomEntities(room);
     public IRoomEntity CreateStaticObject(StaticObjectRecord source,OracleRoomData room)=>_common.CreateStaticObject(source,room);
-    public void BindEntity(IRoomEntity entity) { }
     public void RefreshState(IEnumerable<IRoomEntity> entities)
     {
         foreach (var entity in entities)
@@ -225,65 +228,23 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsOpeningSession session, Ro
             yield return CreateMoosh(new(active.Position,active.Direction,group,room.Id,
                 Riding:session.Memory.ReadField("wLinkObjectIndex")==0xd1),room);
         }
-        foreach (var row in _objectRooms.Rows)
-        {
-            int declaredGroup=row.Decimal(0,0,7), declaredRoom=row.HexByte(1); _=row.RequiredString(2);
-            if (group!=declaredGroup || room.Id!=declaredRoom) continue;
-            foreach (var entity in owner.CreateNativeObjectStream(group,room,
-                NativeObjectStreamDatabase.For(AssetRoot).Root(group,room.Id),placement)) yield return entity;
-            yield break;
-        }
         var data = NativeObjectStreamDatabase.For(AssetRoot);
-        var reader = new NativeObjectStreamReader(data, session.Memory, () => session.Save.GetRoomFlags(group, room.Id));
-        foreach (var instruction in reader.Read(data.Root(group, room.Id)))
+        bool declared = _objectRooms.Contains((group, room.Id));
+        foreach (var entity in owner.CreateNativeObjectStream(group, room, data.Root(group, room.Id), placement,
+            () => session.Save.GetRoomFlags(group, room.Id), declared ? null : BoundLayoutOrder))
+            yield return entity;
+
+        int? BoundLayoutOrder(NativeObjectInstruction source)
         {
-            if (instruction.Opcode is not (1 or 2) && !(instruction.Opcode == 9 && instruction.Flags == 0))
-            {
-                GD.Print($"{instruction.Source}: layout navigation; unbound object ${instruction.Id:x2}:${instruction.SubId:x2} opcode ${instruction.Opcode:x2} remains unsupported.");
-                continue;
-            }
-            if(instruction is {Id:0x22,SubId:0})
-            {
-                if(!owner.InteractionSlotAvailable){reader.AllocationFailed();continue;}
-                yield return new SeasonsRemoteMakuRoomEntity(session,Essences,instruction);continue;
-            }
-            if (instruction.Id==0x21)
-            {
-                if (!owner.InteractionSlotAvailable) { reader.AllocationFailed(); continue; }
-                yield return new SeasonsGnarledKeyholeRoomEntity(session,TalkNpcs,instruction);
-                continue;
-            }
-            if(group==2 && room.Id==0x0b && (instruction is {Id:0x9d,SubId:3} or {Id:0x44,SubId:8}))
-            {
-                if(!owner.InteractionSlotAvailable){reader.AllocationFailed();continue;}
-                yield return new SeasonsUnlinkedInteractionRoomEntity(session.Memory,instruction);
-                continue;
-            }
-            if (instruction.Id == 0x87 && instruction.SubId == 0 && group == 2 && room.Id == 0x0b ||
-                instruction.Id == 0x22 && instruction.SubId == 0x0a)
-            {
-                if (!owner.InteractionSlotAvailable) { reader.AllocationFailed(); continue; }
-                yield return new SeasonsMakuTreeRoomEntity(session,TalkNpcs,instruction,room);
-                continue;
-            }
-            if (instruction.Id == 0x9c && instruction.Opcode is 1 or 2)
-            {
-                if (!owner.InteractionSlotAvailable) { reader.AllocationFailed(); continue; }
-                yield return new SeasonsNpcSpringBloomRoomEntity(session, TalkNpcs, instruction, room);
-                continue;
-            }
-            if (instruction.Id is 0x23 or 0xe6 || instruction.Id == 0x4c && instruction.SubId is >= 0x0a and <= 0x0d)
-            {
-                if (!owner.InteractionSlotAvailable) { reader.AllocationFailed(); continue; }
-                yield return CreateStreamInteraction(instruction, room, placement);
-                continue;
-            }
-            if (SeasonsTalkNpcDatabase.Supports(instruction.Id,instruction.SubId))
-            {
-                if (!owner.InteractionSlotAvailable) { reader.AllocationFailed(); continue; }
-                yield return CreateTalkNpc(instruction, room);
-            }
-            else GD.Print($"{instruction.Source}: layout navigation; unbound object ${instruction.Id:x2}:${instruction.SubId:x2} opcode ${instruction.Opcode:x2} remains unsupported.");
+            if (source.IsInteraction && (source is { Id: 0x21 or 0x23 or 0xe6 }
+                or { Id: 0x22, SubId: 0 or 0x0a }
+                or { Id: 0x4c, SubId: >= 0x0a and <= 0x0d }
+                or { Id: 0x9c, Opcode: 1 or 2 }
+                || group == 2 && room.Id == 0x0b && source is
+                    ({ Id: 0x9d, SubId: 3 } or { Id: 0x44, SubId: 8 } or { Id: 0x87, SubId: 0 })
+                || SeasonsTalkNpcDatabase.Supports(source.Id, source.SubId))) return 0;
+            GD.Print($"{source.Source}: layout navigation; unbound object ${source.Id:x2}:${source.SubId:x2} opcode ${source.Opcode:x2} remains unsupported.");
+            return null;
         }
     }
 
@@ -302,8 +263,14 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsOpeningSession session, Ro
             {Id:0x27,SubId:1}=>CreateTalkNpc(source,room),
             {Id:0x21}=>new SeasonsGnarledKeyholeRoomEntity(session,TalkNpcs,source),
             {Id:0x22,SubId:0}=>new SeasonsRemoteMakuRoomEntity(session,Essences,source),
+            { Id: 0x22, SubId: 0x0a } => new SeasonsMakuTreeRoomEntity(session, TalkNpcs, source, room),
+            { Id: 0x87, SubId: 0 } when room.Group == 2 && room.Id == 0x0b =>
+                new SeasonsMakuTreeRoomEntity(session, TalkNpcs, source, room),
+            { Id: 0x9d, SubId: 3 } or { Id: 0x44, SubId: 8 } when room.Group == 2 && room.Id == 0x0b =>
+                new SeasonsUnlinkedInteractionRoomEntity(session.Memory, source),
+            { Id: 0x9c, Opcode: 1 or 2 } => new SeasonsNpcSpringBloomRoomEntity(session, TalkNpcs, source, room),
             {Id:InteractionId.Essence,SubId:0} when session.Rooms.CurrentDungeonIndex==1=>new DungeonEssence(
-                new(room.Group,room.Id,source.Address,DungeonObjectKind.Essence,source.Id,source.SubId,source.Y,source.X,DungeonObjectCondition.Always,source.Source),
+                owner, new(room.Group,room.Id,source.Address,DungeonObjectKind.Essence,source.Id,source.SubId,source.Y,source.X,DungeonObjectCondition.Always,source.Source),
                 Essences.Visual("essence"),Essences.Visual("pedestal"),Essences.Visual("glow"),Essences.Visual("energy-bead"),room,
                 session.Save.HasRoomFlag(room.Group,room.Id,OracleSaveData.RoomFlagItem),owner.AnimationTick,owner.OnDungeonEssenceTriggered,Essences.Essence),
             {Id:0x6b,SubId:0x20}=>new SeasonsStaticTreasureRoomEntity(source,room,owner),
@@ -373,8 +340,11 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsOpeningSession session, Ro
     {
         if (group == 0) _refills.UpdateRefillState(session.Memory, group, room);
     }
-    public IRoomEntity? CreatePlacedEnemy(EnemyHandlerDescriptor handler, RoomObjectRecord source,
-        OracleRoomData room, Vector2 position, int instance, int killableIndex, EnemyPlacementContext placement) =>
-        _common.TryCreateEnemy(handler,source,room,position,instance,killableIndex) ??
-        throw new NotSupportedException($"{source.Source}: {handler.Source}: Seasons enemy ${source.Id:x2}:${source.SubId:x2} has no imported construction binding.");
+    public IRoomEntity? CreatePlacedEnemy(RoomObjectRecord source,
+        OracleRoomData room, Vector2 position, int instance, int killableIndex, EnemyPlacementContext placement)
+    {
+        var handler = (_enemyCatalog ??= new(AssetRoot)).ResolveHandler(source);
+        return _common.TryCreateEnemy(handler,source,room,position,instance,killableIndex) ??
+            throw new NotSupportedException($"{source.Source}: {handler.Source}: Seasons enemy ${source.Id:x2}:${source.SubId:x2} has no imported construction binding.");
+    }
 }

@@ -16,9 +16,8 @@ internal sealed partial class FallingBoulder : TransitionOffsetNode2D
     private Vector2 _origin;
     private int _zFixed;
     private int _speedZ;
-    private OracleRuntimeState? _movementMemory;
+    private readonly OracleRuntimeState _movementMemory;
 
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
 
     internal int SubId { get; }
     internal int State { get; private set; }
@@ -33,9 +32,10 @@ internal sealed partial class FallingBoulder : TransitionOffsetNode2D
     internal bool ShadowDrawn => Visible && Z < 0 && ((_frameCounter ^ PartSlot) & 1) != 0 &&
         (_room.TilesetFlags & (int)TilesetFlags.Sidescroll) == 0 && 16 - _worldToScreen(Vector2.Zero).Y < 0x97;
 
-    internal FallingBoulder(int subId, Vector2 position, FallingBoulderDatabase data,
+    internal FallingBoulder(OracleRuntimeState memory, int subId, Vector2 position, FallingBoulderDatabase data,
         OracleRandom random, Action<int> sound, OracleRoomData room, Func<Vector2, Vector2> worldToScreen)
     {
+        _movementMemory = memory;
         AssetRoot = data.AssetRoot;
         if ((uint)subId >= data.Delays.Length)
             throw new InvalidOperationException($"fallingBoulderSpawner.s: unsupported PART $45:${subId:x2}.");

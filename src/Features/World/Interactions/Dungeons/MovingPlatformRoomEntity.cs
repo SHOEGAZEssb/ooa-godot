@@ -12,8 +12,7 @@ internal sealed partial class MovingPlatformRoomEntity : DungeonInteractionVisua
     private readonly MovingPlatformRidingState _riding;
     private readonly Func<int> _playingInstrument;
     private readonly int _speed;
-    private OracleRuntimeState? _movementMemory;
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
+    private readonly OracleRuntimeState _movementMemory;
     private Vector2 _precisePosition;
     private bool _initialized;
     private bool _moving;
@@ -36,9 +35,10 @@ internal sealed partial class MovingPlatformRoomEntity : DungeonInteractionVisua
 
     internal MovingPlatformRoomEntity(DungeonInteractionVisual visual, Vector2 position, int rawSubId,
         Vector2 collisionRadii, DungeonInteractionDatabase data, MovingPlatformScript program,
-        MovingPlatformRidingState riding, Func<int> playingInstrument)
+        MovingPlatformRidingState riding, Func<int> playingInstrument, OracleRuntimeState memory)
     {
         AssetRoot = visual.AssetRoot;
+        _movementMemory = memory;
         Script = rawSubId >> 3;
         CollisionRadii = collisionRadii;
         _speed = data.Constant("platform-speed");

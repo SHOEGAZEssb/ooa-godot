@@ -41,6 +41,7 @@ public sealed partial class ValidationRoot
                 };
                 FailIf(drops.Any(drop => drop.TerrainShadowDrawn),
                     "Uninitialized PART$01 must not draw a shadow.");
+                _entities.RebindCutsceneBackground(_entities.ActiveRoom);
                 bool sawAir = false, sawGround = false;
                 for (int update = 0; update < 70; update += batched ? 2 : 1)
                 {

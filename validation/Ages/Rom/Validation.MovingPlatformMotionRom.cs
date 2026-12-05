@@ -28,7 +28,7 @@ public partial class ValidationRoot
             // dungeon lookup; all script bytes/branches execute native code.
             var platform = new MovingPlatformRoomEntity(visuals.Visual($"platform-{c.Sub&7:x2}"),new(c.X,c.Y),c.Sub,
                 data.MovingPlatformCollisionRadii(c.Sub),data,programs.Script(c.Dungeon,c.Sub>>3),
-                _entities.PlatformRiding,_entities.ReadPlayingInstrument);
+                _entities.PlatformRiding, _entities.ReadPlayingInstrument, _runtimeState);
             _entities.AddEntity(platform);
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData,seed,_currentRoom,2,(int)start.X,(int)start.Y);

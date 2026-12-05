@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         var save = OracleSaveData.CreateStandardGame(OracleGame.Seasons);
         byte[] bytes = save.Serialize();
         foreach (int slot in Enumerable.Range(0, 3))
-            FailIf(OracleSaveStore.Save(save, AgesGameContent.SaveSlotPath(slot)).Success,
+            FailIf(OracleSaveStore.Save(save, OracleSaveStore.PathForSlot(slot, OracleGame.Ages)).Success,
                 $"A Seasons image must not overwrite Ages slot ${slot:x2}.");
         FailIf(save.Game != OracleGame.Seasons || save.RespawnRoom != 0xa7 || save.RespawnX != 0x48 || save.RespawnY != 0x38 || save.RespawnFacing != 2 ||
             Encoding.ASCII.GetString(bytes, 2, 8) != "Z11216-0" || OracleSaveData.TryDeserialize(bytes, OracleGame.Ages, out _) ||

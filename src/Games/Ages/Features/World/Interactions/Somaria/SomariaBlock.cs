@@ -12,8 +12,7 @@ internal sealed partial class SomariaBlock : TransitionOffsetNode2D
     private readonly SomariaBlockPlacement _placement;
     private readonly SomariaBlockVisual _visual;
     private Vector2 _precisePosition;
-    private OracleRuntimeState? _movementMemory;
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
+    private readonly OracleRuntimeState _movementMemory;
     private int _direction, _speed;
     private SomariaThrowMotion? _throw;
     private int _throwAngle;
@@ -78,10 +77,11 @@ internal sealed partial class SomariaBlock : TransitionOffsetNode2D
         Substate = dropped ? 3 : 2; _throwAngle = dropped ? 0xff : angle;
     }
 
-    internal SomariaBlock(OracleRoomData room, Vector2 position, int z,
+    internal SomariaBlock(OracleRuntimeState memory, OracleRoomData room, Vector2 position, int z,
         SomariaPlacementDatabase geometry, SomariaGraphicsDatabase graphics,
         SomariaLifecycleDatabase data, SomariaBlockEnvironment world)
     {
+        _movementMemory = memory;
         AssetRoot = room.AssetRoot;
         _room = room; _geometry = geometry; _data = data; _world = world;
         _placement = new(room, geometry); _visual = new(this, graphics);

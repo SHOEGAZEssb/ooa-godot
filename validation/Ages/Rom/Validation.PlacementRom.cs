@@ -50,6 +50,72 @@ public sealed partial class ValidationRoot
         GD.Print("Validated 2048 executed clean-ROM buffer generations, all 256 bytes/RNG aftermath, cursor retention and 1048576 buffered reads.");
     }
 
+    private void ValidateMixedRoomPlacementRom()
+    {
+        var memory = OracleRuntimeState.CreateInitialized(OracleGame.Ages);
+        var random = new OracleRandom();
+        using var fixture = RoomEntityValidationFixture.Attach(this, "WingDungeonPlacement", new()
+        { Random = random, RuntimeState = memory });
+        var room = _world.LoadRoom(6, 0x2a);
+        for (int entry = 0; entry < 2; entry++)
+        {
+            var seed = random.CaptureState();
+            var rom = new PlacementRom();
+            rom[0xff94] = seed.Rng1;
+            rom[0xff95] = seed.Rng2;
+            rom[0xcc2d] = 6;
+            rom[0xcc30] = 0x2a;
+            rom[0xcc33] = (byte)room.ActiveCollisions;
+            rom[0xcc05] = 0xff;
+            rom[0xcc4a] = 0x45;
+            memory.SetField("wcc05", 0xff);
+            rom.ParseRoom();
+            fixture.Manager.LoadRoom(6, room, EnemyPlacementContext.Warp(0x45));
+            for (int slot = 0; slot < 16; slot++)
+            {
+                int interaction = 0xd040 + slot * 256;
+                var platform = fixture.Manager.InteractionSlots.Resolve(slot);
+                FailIf((platform != null) != (rom[interaction] != 0) ||
+                    platform != null && (rom[interaction + 1] != 0xa1 ||
+                    platform is not MovingSideScrollPlatformRoomEntity ||
+                    platform.Node.Position != new Vector2(rom[interaction + 13], rom[interaction + 11])),
+                    $"Room $6:$2a entry {entry} interaction slot ${slot:x2} differs from parseObjectData.");
+                int enemy = interaction + 0x40;
+                var actor = fixture.Manager.EnemySlots.At(slot);
+                int id = actor switch { null => 0, ThwompRoomEntity => 0x2f, KeeseRoomEntity => 0x32, _ => -1 };
+                FailIf((actor != null) != (rom[enemy] != 0) || id != rom[enemy + 1] ||
+                    actor != null && actor.Node.Position != new Vector2(rom[enemy + 13], rom[enemy + 11]),
+                    $"Room $6:$2a entry {entry} enemy slot ${slot:x2} differs from parseObjectData.");
+            }
+            var after = random.CaptureState();
+            FailIf(after.Calls - seed.Calls != rom.RandomCalls || after.Rng1 != rom[0xff94] ||
+                after.Rng2 != rom[0xff95] || after.PlacementIndex != rom[0xcec0] ||
+                !after.PlacementBuffer.AsSpan().SequenceEqual(rom.Buffer),
+                "Room $6:$2a mixed placement changed the native RNG or its buffered cursor.");
+        }
+
+        // Both fixed ENEMY rows use a feature-specific constructor. The original
+        // parser reserves the tile and advances the defeat index before state 0.
+        foreach (var (group, roomId) in new[] { (0, 0xac), (4, 0x2b) })
+        {
+            var fixedRoom = _world.LoadRoom(group, roomId);
+            var rom = new PlacementRom();
+            rom[0xcc2d] = (byte)group;
+            rom[0xcc30] = (byte)roomId;
+            rom[0xcc05] = 0xff;
+            rom[0xcc33] = (byte)fixedRoom.ActiveCollisions;
+            rom[0xcc4a] = 0x45;
+            rom.ParseRoom();
+            fixture.Manager.LoadRoom(group, fixedRoom, EnemyPlacementContext.Warp(0x45));
+            FailIf(rom[EnemyPlacementMemory.Count] != 1 || rom[EnemyPlacementMemory.KillableCount] != 1 ||
+                group == 0 && fixture.Manager.RoomEnemyCount != rom[0xcdd1] ||
+                memory.ReadWramByte(EnemyPlacementMemory.Count) != rom[EnemyPlacementMemory.Count] ||
+                memory.ReadWramByte(EnemyPlacementMemory.Positions) != rom[EnemyPlacementMemory.Positions] ||
+                memory.ReadWramByte(EnemyPlacementMemory.KillableCount) != rom[EnemyPlacementMemory.KillableCount],
+                $"Room ${group:x1}:${roomId:x2} fixed placement differs from parseObjectData.");
+        }
+    }
+
     private void ValidateRoomPlacementRom()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;

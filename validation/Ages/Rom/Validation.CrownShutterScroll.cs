@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             // Its allocating producer is outside this outgoing-owner fixture;
             // pending/initialized state are the inputs at the scroll boundary.
             var source = data.GetRoomRecords(4,0x9d).Single(row => row.Id == 0x1e);
-            var outgoing = new DungeonDoorRoomEntity(source,_currentRoom,data,() => 0,_entities.TriggerIsActive,
+            var outgoing = new DungeonDoorRoomEntity(_runtimeState, source,_currentRoom,data,() => 0,_entities.TriggerIsActive,
                 p => p,() => (long)_animationTicks,_sound.PlaySound,default,true,_rooms.TrySetTile,
                 _entities.UpdateBossShutterSignal,isOutgoing:_entities.IsOutgoingEntity);
             _entities.AddEntity(outgoing);

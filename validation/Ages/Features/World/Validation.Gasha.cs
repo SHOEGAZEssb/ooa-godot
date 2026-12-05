@@ -171,6 +171,8 @@ public sealed partial class ValidationRoot
                 Vector2.Right * nutRoom.Width);
             GashaSpotInteraction incomingNut =
                 transitionManager.Entities<GashaSpotInteraction>().Single();
+            FailIf(!transitionManager.InteractionSlots.OccupiedSlots().Any(slot => slot.Entity.PresentationNode == incomingNut),
+                "Incoming INTERAC $b6 must hold a physical interaction slot during scrolling.");
             Vector2 incomingNutPosition = incomingNut.Position;
             for (int frame = 0; frame < 8; frame++)
                 transitionManager.AdvanceEntityFrames(1.0 / 60.0, _player);
@@ -187,19 +189,19 @@ public sealed partial class ValidationRoot
         transitionRoot.QueueFree();
 
         bool nutCaught = false;
+        using var harvestFixture = RoomEntityValidationFixture.Attach(this, "GashaFlightValidation", new()
+        {
+            SaveData = save, Inventory = inventory, AnimationTick = () => tick
+        });
         var harvest = new GashaSpotInteraction();
         harvest.Initialize(
-            database, spot, nutRoom, save, inventory,
+            harvestFixture.Manager.RuntimeState, database, spot, nutRoom, save, inventory,
             (_, _) => throw new InvalidOperationException("A mature Gasha tree requested planting."),
             (_, _) => nutCaught = true,
             sounds.Add, () => roomRedraws++, () => tick);
         harvest.UpdateFrame(_player);
         // A declared no-catch flight isolates state4's movement publication;
         // this does not certify the original PART $17 sword-to-parent handoff.
-        using var harvestFixture = RoomEntityValidationFixture.Attach(this, "GashaFlightValidation", new()
-        {
-            SaveData = save, Inventory = inventory, AnimationTick = () => tick
-        });
         harvestFixture.Manager.AddEntity(new GashaSpotRoomEntity(harvest));
         _player.WarpTo(harvest.Position + new Vector2(0, 11), recordSafe: false);
         Rect2 slash = new(harvest.Position - new Vector2(5, 5), new Vector2(10, 10));

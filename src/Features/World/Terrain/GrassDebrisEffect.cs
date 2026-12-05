@@ -7,7 +7,7 @@ namespace Oracles;
 /// eight four-update OAM frames scatter four grass pieces, then expose the
 /// terminal $ff parameter for one update before deletion.
 /// </summary>
-internal partial class GrassDebrisEffect : TransitionOffsetNode2D
+internal partial class GrassDebrisEffect : TransitionOffsetNode2D, INativeInteractionTiming
 {
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyDictionary<int, GrassDebrisDefinition>> Definitions = new(System.StringComparer.Ordinal);
     static GrassDebrisEffect() => OracleGraphicsCache.RegisterApplicationCache(Definitions.Clear);
@@ -22,7 +22,7 @@ internal partial class GrassDebrisEffect : TransitionOffsetNode2D
     private int _nativeSlot;
     private bool _underwater;
     internal int PaletteIndex { get; private set; }
-    internal void BindNativeSlot(int slot) => _nativeSlot = slot;
+    void INativeInteractionTiming.BindNativeTiming(int slot, Func<int> frameCounter) => _nativeSlot = slot;
 
     internal bool Finished { get; private set; }
     internal bool Flickers { get; private set; }

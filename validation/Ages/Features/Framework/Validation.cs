@@ -466,6 +466,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateOracleVerticalMotionRom, requiresRom: true);
         RunIsolatedValidation(ValidatePlacementBufferRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoomPlacementRom, requiresRom: true);
+        RunIsolatedValidation(ValidateMixedRoomPlacementRom, requiresRom: true);
         RunIsolatedValidation(ValidateEnemyAiRom, requiresRom: true);
         RunIsolatedValidation(ValidateEnemyAiGameplayRom, requiresRom: true);
         RunIsolatedValidation(ValidateFireProjectileTargetsRom, requiresRom: true);

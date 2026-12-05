@@ -6,24 +6,24 @@ public sealed partial class ValidationRoot
     private void ValidateDebugObjectPreviews()
     {
         LoadValidationRoom(4, 0x04);
-        var enemies = new EnemyDatabase(AgesGameContent.AssetRoot);
-        var catalog = new DebugObjectCatalog(enemies.AssetRoot);
-        var previews = new DebugObjectPreview(enemies.AssetRoot);
         int calls = _random.Calls;
         int entityCount = _entities.Entities<Node2D>().Count;
-        foreach (DebugObjectEntry entry in catalog.Enemies)
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
         {
-            Texture2D? texture = previews.GetTexture(entry, false);
-            FailIf(entry.Supported && texture is null,
-                $"Spawnable enemy ${entry.Id:x2}:${entry.SubId:x2} lacks a sprite preview.");
-            FailIf(!ReferenceEquals(texture, previews.GetTexture(entry, false)),
-                $"Revisiting enemy ${entry.Id:x2}:${entry.SubId:x2} rebuilt its preview.");
-        }
-        foreach (DebugObjectEntry entry in catalog.Drops)
-        {
-            Texture2D? texture = previews.GetTexture(entry, true);
-            FailIf(texture is null,
-                $"PART_ITEM_DROP ${entry.SubId:x2} lacks a sprite preview.");
+            string pack = OracleAssetPack.ForGame(game);
+            var catalog = new DebugObjectCatalog(pack);
+            var previews = new DebugObjectPreview(pack);
+            foreach (DebugObjectEntry entry in catalog.Enemies)
+            {
+                Texture2D? texture = previews.GetTexture(entry, false);
+                FailIf(entry.Supported && texture is null,
+                    $"{game} enemy ${entry.Id:x2}:${entry.SubId:x2} lacks a sprite preview.");
+                FailIf(!ReferenceEquals(texture, previews.GetTexture(entry, false)),
+                    $"{game} enemy ${entry.Id:x2}:${entry.SubId:x2} rebuilt its preview.");
+            }
+            foreach (DebugObjectEntry entry in catalog.Drops)
+                FailIf(previews.GetTexture(entry, true) is null,
+                    $"{game} PART_ITEM_DROP ${entry.SubId:x2} lacks a sprite preview.");
         }
         FailIf(_random.Calls != calls || _entities.Entities<Node2D>().Count != entityCount,
             "Browsing sprite previews consumed gameplay RNG or allocated room actors.");
@@ -55,7 +55,8 @@ public sealed partial class ValidationRoot
             "Heart preview pixels/palette differ from the actual PART_ITEM_DROP $01 sprite.");
 
         screen.MoveHorizontal(-1);
-        for (int index = 0; index < catalog.Enemies.Count && preview.Texture is not null; index++)
+        int enemyCount = new DebugObjectCatalog(AgesGameContent.AssetRoot).Enemies.Count;
+        for (int index = 0; index < enemyCount && preview.Texture is not null; index++)
             screen.MoveObject(1);
         FailIf(preview.Texture is not null || !screen.GetNode<Label>("NoPreview").Visible,
             "An entry without graphics retained the previous object's preview.");

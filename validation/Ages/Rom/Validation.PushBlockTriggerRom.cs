@@ -69,7 +69,7 @@ public partial class ValidationRoot
             {
                 // Original objectDataOp6 failure retains its counted slot.
                 // Its allocating producer is outside this trigger fixture.
-                _entities.RetainFailedPlacementCount(0); rom[0xcdd1]++;
+                _entities.RetainPlacementCount(0); rom[0xcdd1]++;
             }
             _dialogue.ShowGameplayMessage("Push trigger delay",100); rom[0xcba0] = 1;
             Step(3); _dialogue.Close(); rom[0xcba0] = 0;
@@ -100,7 +100,7 @@ public partial class ValidationRoot
             {
                 FailIf(_entities.Entities<EnemyDeathPuffEffect>().Count != 0 || _entities.RoomEnemyCount != 0,
                     "PART$02 must retire after its guarded decrement without underflowing a count already cleared by INTERAC$13.");
-                _entities.RetainFailedPlacementCount(0); rom[0xcdd1]++; Step(3);
+                _entities.RetainPlacementCount(0); rom[0xcdd1]++; Step(3);
                 FailIf(_entities.RoomEnemyCount != 1,"A later count contribution must increment from the guarded zero byte.");
             }
             LoadValidationRoom(4,0x0c);

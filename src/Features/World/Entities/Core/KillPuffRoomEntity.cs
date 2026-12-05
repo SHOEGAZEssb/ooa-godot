@@ -5,11 +5,11 @@ internal sealed class KillPuffRoomEntity(KillEnemyPuffEffect puff)
     : RoomEntityAdapter<KillEnemyPuffEffect>(puff, puff.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, IRoomEntityLifetime,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-        IAlwaysUpdateDuringScreenTransitionRoomEntity, IScreenTransitionPreloadRoomEntity
+        IAlwaysUpdateDuringScreenTransitionRoomEntity, IScreenTransitionPreloadRoomEntity, INativeInteractionCounter2RoomEntity
 {
     // INTERAC$08 shares breakTileDebris.s; counter2 is unused by its handler.
     internal byte Counter2Alias { get; private set; }
-    internal void WriteCounter2Alias(int value) => Counter2Alias = unchecked((byte)value);
+    public void WriteCounter2Alias(int value) => Counter2Alias = unchecked((byte)value);
     public bool Finished => Entity.Finished;
     public void UpdateDuringScreenTransition(RoomEntityFrame frame) => Entity.UpdateFrame();
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)

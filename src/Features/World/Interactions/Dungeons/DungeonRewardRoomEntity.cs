@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed partial class DungeonRewardRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IScreenTransitionPreloadRoomEntity
+    IScreenTransitionPreloadRoomEntity, INativeInteractionCounter2RoomEntity
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly DungeonObjectRecord _record;
@@ -25,7 +25,7 @@ internal sealed partial class DungeonRewardRoomEntity : Node2D,
     private Player? _scriptPlayer;
     private ICollection<RoomEntitySpawn> _scriptSpawns = [];
     internal byte Counter2Alias { get; private set; }
-    internal void WriteCounter2Alias(int value)
+    public void WriteCounter2Alias(int value)
     {
         if (_record.Kind != DungeonObjectKind.BossReward)
             throw new NotSupportedException($"INTERAC${_record.Id:x2}: counter2 alias requires a traced reward script.");

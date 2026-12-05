@@ -24,7 +24,8 @@ public sealed partial class ValidationRoot
             }
             var data=NativeObjectStreamDatabase.For(rooms.AssetRoot);
             int entry=data.Root(4,0xd3);
-            foreach (var entity in entities.CreateNativeObjectStream(rooms.ActiveGroup,room,entry,EnemyPlacementContext.Unrestricted))
+            foreach (var entity in entities.CreateNativeObjectStream(rooms.ActiveGroup, room, entry, EnemyPlacementContext.Unrestricted,
+                () => rooms.SaveData.GetRoomFlags(rooms.ActiveGroup, room.Id)))
                 entities.AddEntity(entity);
             native.ParseObjectAddress(entry);
             var producers=entities.Entities<ItemDropProducer>().ToArray();

@@ -380,7 +380,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
             return false;
         if (!_objectPass.ArrivalOwnsUpdate && !IsTransitioning && !_objectPass.ToggleOwnedUpdate && !_roomEvents.OwnsGameLogic)
         {
-            _entities.CheckLoadPirateShip();
+            _entities.AgesFactory.CheckLoadPirateShip();
             (_pirateShipCourse ??= new PirateShipCourse()).Update(
                 _saveData, _runtimeState, DialogueOpen, _harp.PlayingInstrument != 0);
         }
@@ -830,7 +830,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         _selectedGame = OracleGame.Ages;
         _activeSaveSlot = 0;
         OracleSaveData save = _persistSaveData
-            ? OracleSaveStore.LoadOrCreate(AgesGameContent.SavePath, OracleGame.Ages)
+            ? OracleSaveStore.LoadOrCreate(OracleSaveStore.PathForSlot(0, OracleGame.Ages), OracleGame.Ages)
             : OracleSaveData.CreateStandardGame(OracleGame.Ages);
         InitializeGameplay(save);
     }

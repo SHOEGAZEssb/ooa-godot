@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation(); LoadValidationRoom(0, 0x60); _entities.Clear();
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(24, 24)); _player.BeginCutsceneControl();
             Vector2 point = new(88, 72); byte initial = _currentRoom.GetMetatile(point);
-            var producer = new ItemDropProducer(); producer.Initialize(ItemDropDatabase.OneRupee, point, _currentRoom, _inventory, _saveData, _random);
+            var producer = new ItemDropProducer(); producer.Initialize(ItemDropDatabase.OneRupee, point, _currentRoom, _inventory, _saveData, _random, _entities.TryCreatePart);
             var owner = new ItemDropProducerRoomEntity(producer, 0); _entities.EnemySlots.Bind(owner, 0); _entities.AddEntity(owner);
             var dropNative = F1Native(0x59, ItemDropDatabase.OneRupee, 0, point); F1Fill(free, dropNative);
             void CompareDrop()

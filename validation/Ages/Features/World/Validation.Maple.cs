@@ -104,12 +104,17 @@ public sealed partial class ValidationRoot
             database.Constant("initial-y") != 0x10 || database.Constant("initial-x") != 0xb8,
             "The imported Maple location/path/visual/item/text contract changed.");
         _dialogue.ShowMessage(database.Text(0x070e), 0x48);
+        Image glyphs = _dialogue.TradeItemSource();
+        int bookPixels = 0;
+        for (int y = 0; y < 16; y++)
+        for (int x = 0; x < 8; x++)
+            if (OracleGraphicsData.TwoBitShade(glyphs.GetPixel(0x09 * 8 + x, y)) != 3) bookPixels++;
         FailIf(
             _dialogue.CurrentMessage.Contains(
                 "\\item", StringComparison.OrdinalIgnoreCase) ||
             !_dialogue.GlyphUsesTradeItemFontForValidation(0, 0, 11) ||
             _dialogue.GlyphCodeForValidation(0, 0, 11) != 0x09 ||
-            _dialogue.TradeItemNonBackgroundPixelCountForValidation(0x09) != 56,
+            bookPixels != 56,
             "TX_070e did not render Touching Book glyph $09 from " +
             "gfx_font_tradeitems as one textbox character.");
         _dialogue.Close();

@@ -88,7 +88,7 @@ public sealed partial class ValidationRoot
             int calls = rng.Calls;
             int spawned = 0;
             var drop = new ItemDropEffect();
-            drop.Initialize(0x0f, point, room, visual, dugUp: true, random: rng,
+            drop.Initialize(_runtimeState, 0x0f, point, room, visual, dugUp: true, random: rng,
                 spawnEnemy: (value, subId, position) =>
                 {
                     spawned++;
@@ -106,7 +106,7 @@ public sealed partial class ValidationRoot
 
         var mapleRandom = new OracleRandom();
         var mapleDrop = new ItemDropEffect();
-        mapleDrop.Initialize(0x0f, point, room, visual, random: mapleRandom,
+        mapleDrop.Initialize(_runtimeState, 0x0f, point, room, visual, random: mapleRandom,
             maplePresent: () => true, spawnEnemy: (_, _, _) =>
                 throw new InvalidOperationException("Maple allowed a digging spawn."));
         mapleDrop.UpdateFrame(_player, 0);

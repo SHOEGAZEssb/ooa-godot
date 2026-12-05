@@ -20,7 +20,7 @@ internal sealed class CreditsSceneActorRoomEntity(RoomEventContext context,Black
     public bool UpdatesDuringDialogue=>State==0||subid==10&&id==0x4a;
     public bool UpdatesDuringRoomEntityFreeze=>UpdatesDuringDialogue;
     public void SetTransitionDrawOffset(Vector2 offset) {}
-    internal void Detach()=>screen.RemoveObjectOam(this);
+    public void OnRetired() => screen.RemoveObjectOam(this);
     private void Relocate()
     {
         var offsets=data.Table("triforce-glow-offsets");

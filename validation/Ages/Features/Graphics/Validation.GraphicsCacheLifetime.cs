@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
             Own(new ClinkEffect()).Initialize(pack, Vector2.Zero, false);
             Own(new GrassDebrisEffect()).Initialize(pack, Vector2.Zero);
             Own(new RockDebrisEffect()).Initialize(pack, Vector2.Zero);
-            Own(new FallingDownHoleEffect()).Initialize(pack, Vector2.Zero);
+            Own(new FallingDownHoleEffect()).Initialize(OracleRuntimeState.CreateInitialized(game), pack, Vector2.Zero);
             Own(new StationaryDebrisEffect()).Initialize(pack, Vector2.Zero, 0);
             Own(new EnemyDeathPuffEffect()).Initialize(pack, Vector2.Zero);
             var room = new OracleRoomData(0, 0, 0, 0, 0, 0, new byte[80], new byte[256],

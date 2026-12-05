@@ -4,7 +4,7 @@ namespace Oracles;
 /// <summary>INTERAC_PIRATE_SHIP $c2; subid $00 occupies w1ReservedInteraction1 ($d140).</summary>
 internal sealed class PirateShipRoomEntity : NpcCharacterRoomEntityAdapter,
     IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity,
-    IPlayerRestriction, IRoomEntityUpdateFreeze, IScreenTransitionPreloadRoomEntity, IDisposable
+    IPlayerRestriction, IRoomEntityUpdateFreeze, IScreenTransitionPreloadRoomEntity, IRoomEntity
 {
     // object_code/ages/interactions/pirateShip.s native operands.
     internal const byte DepartureCompletedRoomFlag = 0x40;
@@ -19,7 +19,6 @@ internal sealed class PirateShipRoomEntity : NpcCharacterRoomEntityAdapter,
     private Player? _controlledPlayer;
     private int _state, _counter, _direction = -1;
     private Vector2 _position;
-    internal bool Reserved => _subid == 0;
     internal int State => _state;
     internal int Counter => _counter;
     public bool Finished { get; private set; }
@@ -95,7 +94,7 @@ internal sealed class PirateShipRoomEntity : NpcCharacterRoomEntityAdapter,
         if (--_counter != 0) return;
         _save.SetRoomFlag(_group, _room, DepartureCompletedRoomFlag);
         Finished = true;
-        Dispose();
+        OnRetired();
     }
 
     private void Initialize(Player? player)
@@ -136,7 +135,7 @@ internal sealed class PirateShipRoomEntity : NpcCharacterRoomEntityAdapter,
         Entity.SetScriptAnimation(direction switch {
             0 => visual.UpAnimation, 1 => visual.RightAnimation, 2 => visual.DownAnimation, _ => visual.LeftAnimation });
     }
-    public void Dispose()
+    public void OnRetired()
     {
         _controlledPlayer?.EndCutsceneControl(this);
         _controlledPlayer = null;

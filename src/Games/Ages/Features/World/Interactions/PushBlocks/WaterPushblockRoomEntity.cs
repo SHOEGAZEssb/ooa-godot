@@ -17,9 +17,8 @@ internal sealed partial class WaterPushblockRoomEntity : NpcCharacter,
     private readonly Func<long> _tick;
     private Vector2 _precisePosition;
     private bool _objectsDisabled;
-    private OracleRuntimeState? _movementMemory;
+    private readonly OracleRuntimeState _movementMemory;
 
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
 
     public Node2D Node => this;
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) => SetTransitionDrawOffset(offset);
@@ -40,10 +39,11 @@ internal sealed partial class WaterPushblockRoomEntity : NpcCharacter,
     public bool FreezesRoomEntities => MovingWater;
     public bool FreezesInteractions => false; // wDisabledObjects=$81
 
-    internal WaterPushblockRoomEntity(WaterPushblockRecord record, WaterPushblockDatabase data,
+    internal WaterPushblockRoomEntity(OracleRuntimeState memory, WaterPushblockRecord record, WaterPushblockDatabase data,
         OracleRoomData room, OracleSaveData save, Action<int> playSound, Action restoreMusic,
         Action tileChanged, Func<long> tick)
     {
+        _movementMemory = memory;
         AssetRoot = room.AssetRoot;
         _placement = record;
         _data = data;

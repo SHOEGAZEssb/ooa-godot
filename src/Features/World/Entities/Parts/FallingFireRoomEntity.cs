@@ -5,8 +5,9 @@ namespace Oracles;
 internal sealed partial class FallingFireRoomEntity : DungeonInteractionVisualEntity,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IPostObjectLinkContactRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity,
-    INativePartHealthRoomEntity
+    INativePartHealthRoomEntity, INativePartSlotRoomEntity
 {
+    public void BindPartSlot(int slot) => Slot = slot;
     public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly RoomEntityManager _owner;
     private readonly PlacedPartDatabase _data;

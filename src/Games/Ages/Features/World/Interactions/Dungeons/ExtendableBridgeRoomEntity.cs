@@ -39,7 +39,7 @@ internal sealed partial class ExtendableBridgeRoomEntity :
         Func<long> animationTick,
         Action roomTileChanged,
         Action<int> playSound)
-        : base(record, $"ExtendableBridge_{record.Parameter}_{record.Order}", NativeObjectPool.None)
+        : base(record, $"ExtendableBridge_{record.Parameter}_{record.Order}", NativeObjectPool.Interaction)
     {
         if (record.Id != AgesInteractionId.ExtendableBridge || record.SubId > 0x07 || record.Parameter > 6)
             throw new ArgumentOutOfRangeException(nameof(record));

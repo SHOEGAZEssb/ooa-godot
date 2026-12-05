@@ -26,8 +26,7 @@ internal sealed class GameplayObjectDispatcher(
         int? simulatedKeys = mode is not (0 or 2) && (mode & 0x80) == 0 && memory.ReadField("wPaletteThread_mode") == 0 ?
             phases.SampleSimulatedInput() : null;
         Input.PublishGameKeys(memory, simulatedKeys, player.IsDying);
-        if (phases.CompanionUpdateAllowed && (player.World as PlayerWorld)?.Instruments.IsPlaying != true)
-            entities.UpdateSpecialObjectsBeforePlayer(player);
+        entities.UpdateSpecialObjectsBeforePlayer(player);
         phases.UpdateLink();
         // specialObjects.s decrements this after Link, including frozen Link visits.
         byte instrumentLock = memory.ReadField("wInstrumentsDisabledCounter");

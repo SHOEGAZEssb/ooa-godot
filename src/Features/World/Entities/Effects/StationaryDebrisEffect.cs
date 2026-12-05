@@ -6,7 +6,7 @@ namespace Oracles;
 /// its ID-table sound; later updates run animation 0 and delete one update
 /// after its terminal bit-$80 animation parameter becomes active.
 /// </summary>
-internal partial class StationaryDebrisEffect : FixedEffectNode2D
+internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeInteractionTiming
 {
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Root, int Id), List<StationaryDebrisEffectFrameRecord>> Definitions = new();
@@ -56,7 +56,7 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D
         QueueRedraw();
     }
 
-    internal void BindNativeTiming(int interactionSlot, Func<int> frameCounter)
+    void INativeInteractionTiming.BindNativeTiming(int interactionSlot, Func<int> frameCounter)
     {
         _interactionSlot = interactionSlot;
         _frameCounter = frameCounter;

@@ -76,7 +76,7 @@ internal sealed partial class ToiletHandCharacter : NpcCharacter
 
 internal sealed class ToiletHandRoomEntity(ToiletHandCharacter toiletHand)
     : RoomEntityAdapter<ToiletHandCharacter>(
-        toiletHand, toiletHand.SetTransitionDrawOffset, NativeObjectPool.None),
+        toiletHand, toiletHand.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity
 {
     public NpcCharacter Npc => Entity;

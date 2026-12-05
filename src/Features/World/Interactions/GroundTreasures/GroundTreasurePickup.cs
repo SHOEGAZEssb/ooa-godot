@@ -30,9 +30,8 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
     private int _buriedAngle;
     private bool _buriedTileDug;
     private Func<bool>? _completionAllowed;
-    private OracleRuntimeState? _movementMemory;
+    private OracleRuntimeState _movementMemory = null!;
 
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
     internal void SetNativeBirthZHigh(byte value) => _zFixed=unchecked((sbyte)value)<<8;
     private Func<Vector2, Vector2> _worldToScreen = static position => position;
 
@@ -52,6 +51,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         Record.SpawnMode == TreasureSpawnMode.FromScreenTop && _state == PickupState.Waiting;
 
     internal void Initialize(
+        OracleRuntimeState memory,
         string assetRoot,
         GroundTreasureDatabaseRecord record,
         Action<int> soundRequested,
@@ -59,6 +59,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         OracleRoomData? room = null,
         Func<Vector2, bool>? tryCreatePuff = null)
     {
+        _movementMemory = memory;
         AssetRoot = assetRoot;
         Record = record;
         if (record.SpawnMode is not (TreasureSpawnMode.Instant or TreasureSpawnMode.Puff or TreasureSpawnMode.FromScreenTop or TreasureSpawnMode.Buried) ||

@@ -29,8 +29,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
     private Texture2D[] _effectTextures = null!;
     private Texture2D[] _collisionEffectTextures = null!;
     private Vector2 _precisePosition;
-    private OracleRuntimeState? _movementMemory;
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
+    private OracleRuntimeState _movementMemory = null!;
     private EmberState _state;
     private int _zFixed;
     private int _speedZ;
@@ -96,6 +95,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
         new Vector2(_record.CollisionRadiusX * 2, _record.CollisionRadiusY * 2));
 
     internal void Initialize(
+        OracleRuntimeState memory,
         SeedRecord record,
         OracleRoomData room,
         BreakableTileDatabase breakables,
@@ -116,6 +116,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
         int linkZFixed = 0,
         Func<int>? mysteryEffectSource = null)
     {
+        _movementMemory = memory;
         if (record.AssetRoot != breakables.AssetRoot || room.AssetRoot != record.AssetRoot)
             throw new ArgumentException("Seed child requires its selected room, terrain and native seed record.");
         AssetRoot = breakables.AssetRoot;

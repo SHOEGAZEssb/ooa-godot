@@ -47,7 +47,7 @@ internal sealed class VeranFaceRoomEntity : RoomCutsceneCommandHost,IRoomEntity,
         Context.Entities.RuntimeState.SetWramByte(AgesWramAddress.wMenuDisabled,(byte)(enabled?0:0x80));
         if(!enabled)Context.Player.ClearNativeItemParents();
     }
-    internal void Cancel()
+    public void OnRetired()
     {
         // Normal completion intentionally hands the native menu byte to the
         // boss. An interrupted script has no successor to release that byte.

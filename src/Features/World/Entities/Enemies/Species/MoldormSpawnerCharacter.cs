@@ -5,7 +5,6 @@ internal partial class MoldormSpawnerCharacter : EnemyCharacter
 {
     internal override bool InitializationPending => State == 0;
 
-    private EnemyDatabase _enemies = null!;
     private OracleRoomData _room = null!;
     private OracleRandom _random = null!;
     private Func<int, bool> _slots = null!;
@@ -17,12 +16,12 @@ internal partial class MoldormSpawnerCharacter : EnemyCharacter
     internal bool CountsAsEnemy => _source.CountsAsEnemy && !IsDead;
     internal override bool CollisionEnabled => false;
 
-    internal void Initialize(ImportedEnemyDefinition record, EnemyDatabase enemies, OracleRoomData room,
+    internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room,
         Vector2 position, OracleRandom random, EnemyCombatSourceDescriptor source,
         Func<int, bool> slots, Action<MoldormCharacter> killParts, Action<int> sound)
     {
         AssetRoot = record.AssetRoot;
-        _enemies = enemies; _room = room; _random = random; _source = source;
+        _room = room; _random = random; _source = source;
         _slots = slots; _killParts = killParts; _sound = sound;
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
         RestartAnimation(0);
@@ -40,7 +39,7 @@ internal partial class MoldormSpawnerCharacter : EnemyCharacter
 
     internal IRoomEntity CreateChild(int subid)
     {
-        var definition = _enemies.ImportedEnemy(EnemyId.Moldorm, subid);
+        var definition = EnemyDefinitionDatabase.For(AssetRoot).Get(EnemyId.Moldorm, subid);
         if (subid == 1)
         {
             _head = new MoldormCharacter { Name = "MoldormHead", ZIndex = ObjectDrawPriority.BehindLinkZIndex, KillRelatedParts = _killParts };

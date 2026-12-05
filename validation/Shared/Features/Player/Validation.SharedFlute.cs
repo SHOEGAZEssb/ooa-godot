@@ -81,7 +81,12 @@ public sealed partial class ValidationRoot
                     });
                 }
                 int button=primary?1:2;
-                Step(32,button);
+                Step(31,button);
+                memory.SetField("wLinkClimbingVine", 1);
+                memory.SetField("wLinkTurningDisabled", 0x80);
+                Step(1,button);
+                FailIf(memory.ReadField("wLinkClimbingVine") != 0 || (memory.ReadField("wLinkTurningDisabled") & 0x80) != 0,
+                    $"{game}: the active flute must still run the special-object preamble before Link.");
                 root._scene.Dialogue.ShowMessage("Flute pause.",player.Position.Y); native[0xcba0]=1;
                 Step(5,button);
                 root._scene.Dialogue.Close(); native[0xcba0]=0;

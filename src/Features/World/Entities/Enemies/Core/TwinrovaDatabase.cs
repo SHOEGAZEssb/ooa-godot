@@ -9,7 +9,6 @@ internal sealed class TwinrovaDatabase
     private readonly Dictionary<int, ImportedEnemyDefinition> _actors = [];
     private readonly Dictionary<int, string> _texts = [];
     private readonly Lookup<int, DungeonObjectRecord> _placements = new();
-    private readonly Dictionary<int, RoomObjectRecord> _entries = [];
     internal DungeonInteractionVisual SnowDebris {get;}
     internal TwinrovaDatabase(string assetRoot)
     {
@@ -25,8 +24,9 @@ internal sealed class TwinrovaDatabase
             int key = group << 8 | room;
             _placements.GetOrAdd(key).Add(new(group, room, order, DungeonObjectKind.Twinrova, id, subid, 0, 0,
                 DungeonObjectCondition.Flag80Clear, row.RequiredString(7)));
-            _entries.Add(key, new(group, room, order, RoomObjectKind.RandomEnemy, id, subid, row.HexByte(5), row.Decimal(6, 1, 7), -1, -1, -1, 0xff)
-                { SourceOverride = row.RequiredString(7) });
+            var instruction = NativeObjectStreamDatabase.For(assetRoot).PlacementInstruction(group, room, order, id, subid);
+            if (instruction.Opcode != 6 || instruction.Flags != row.HexByte(5) || (instruction.Flags >> 5) != row.Decimal(6, 1, 7))
+                throw row.Invalid(5, "matching native ENEMY flags and count");
         }
         foreach (var row in GeneratedTable.Load(AssetRoot + "objects/twinrova_tables.tsv", new("Twinrova native tables",
             GeneratedTableKeySemantics.Unique, ["profile", "values", "source"], ["profile"], headerRequired: true)).Rows)
@@ -59,5 +59,4 @@ internal sealed class TwinrovaDatabase
     internal int Effect(int mode, int item) => Bytes($"collision-{mode:x2}")[item];
     internal bool Active(bool part, int id, int item) => Bytes($"active-{(part ? "part" : "enemy")}-{id:x2}")[item] != 0;
     internal IReadOnlyList<DungeonObjectRecord> GetRoomRecords(int group, int room) => _placements.ValuesOrEmpty(group << 8 | room);
-    internal RoomObjectRecord EntrySource(DungeonObjectRecord record) => _entries[record.Group << 8 | record.Room];
 }

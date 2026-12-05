@@ -14,7 +14,7 @@ internal sealed class SmogRoomEnvironment(RoomEntityManager owner, OracleRoomDat
     internal int InitializeBossRoom() => owner.InitializeBossRoomWithResult();
     internal bool CreatePuff(Vector2 position) => owner.TryCreatePuzzlePuff(position);
     internal bool PartSlotAvailable() => owner.PartSlotAvailable;
-    internal void WriteInteractionCounter(int slot,int value) => owner.WriteSmogInteractionCounter(slot,value);
+    internal void WriteInteractionCounter(int slot,int value) => owner.InteractionSlots.WriteCounter2(slot,value);
     internal void DisableLinkCollisionsAndMenu() => owner.DisableLinkCollisionsAndMenu();
     internal void RestoreRoomMusic() => owner.OnRoomMusicRequested(_group,room.Id);
     internal void ShowText(int id,Vector2 position) => owner.OnRoomEntityDialogueRequested(id,introText,position);

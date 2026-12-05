@@ -266,26 +266,27 @@ public sealed class RoomEventController
         _context.Entities.RoomEntitiesLoaded += OnRoomEntitiesLoaded;
         _context.Entities.RoomEntitiesLoaded += Get<MooshGoodbyeEvent>().OnRoomLoaded;
         _context.Entities.RoomEntitiesLoaded += Get<AgesCompanionScriptController>().OnRoomLoaded;
-        _context.Entities.BindNativeCompanions(Get<AgesCompanionScriptController>());
-        _context.Entities.BindFairiesWoods(Get<FairiesWoodsEvent>());
-        _context.Entities.BindCompanionForest(Get<CompanionForestEvent>());
-        _context.Entities.VireEntranceFactory = data => new VireEntranceRoomEntity(_context, data);
-        _context.Entities.PostD7AmbiFactory = Get<PostD7Event>().CreatePlacedAmbi;
-        _context.Entities.BlackTowerRalphFactory = Get<BlackTowerConfrontationEvent>().CreateRalph;
-        _context.Entities.BindMooshRescue(Get<MooshRescueEvent>());
-        _context.Entities.BindRickyGloves(Get<RickyGlovesEvent>());
-        _context.Entities.BindMooshGoodbye(Get<MooshGoodbyeEvent>());
+        var entityFactory = _context.Entities.AgesFactory;
+        entityFactory.NativeCompanions = Get<AgesCompanionScriptController>();
+        entityFactory.FairiesWoods = Get<FairiesWoodsEvent>();
+        entityFactory.CompanionForest = Get<CompanionForestEvent>();
+        entityFactory.VireEntranceFactory = data => new VireEntranceRoomEntity(_context, data);
+        entityFactory.PostD7AmbiFactory = Get<PostD7Event>().CreatePlacedAmbi;
+        entityFactory.BlackTowerRalphFactory = Get<BlackTowerConfrontationEvent>().CreateRalph;
+        entityFactory.MooshRescue = Get<MooshRescueEvent>();
+        entityFactory.RickyGloves = Get<RickyGlovesEvent>();
+        entityFactory.MooshGoodbye = Get<MooshGoodbyeEvent>();
         _context.Entities.BlackTowerPossession = Get<BlackTowerPossessionEvent>();
-        _context.Entities.ZeldaRescueFactory = Get<ZeldaRescueEvent>().CreatePlaced;
-        _context.Entities.RoomOfRitesZeldaFactory = Get<RoomOfRitesZeldaEvent>().CreatePlaced;
-        _context.Entities.FinalDungeonEnergyFactory = data => Get<FinalDungeonEntryEvent>().Create(data);
-        _context.Entities.ZeldaApproachFactory = Get<RoomOfRitesZeldaEvent>().CreateApproach;
+        entityFactory.ZeldaRescueFactory = Get<ZeldaRescueEvent>().CreatePlaced;
+        entityFactory.RoomOfRitesZeldaFactory = Get<RoomOfRitesZeldaEvent>().CreatePlaced;
+        entityFactory.FinalDungeonEnergyFactory = Get<FinalDungeonEntryEvent>().Create;
+        entityFactory.ZeldaApproachFactory = Get<RoomOfRitesZeldaEvent>().CreateApproach;
         _context.Entities.TwinrovaCutscene = Get<RoomOfRitesBattleEvent>().Begin;
         _context.Entities.TwinrovaFade = Get<RoomOfRitesBattleEvent>().Fade;
         _context.Entities.TwinrovaArena = Get<RoomOfRitesBattleEvent>().ReloadArena;
         _context.Entities.TwinrovaMerged = _context.Entities.MergeTwinrova;
         VeranFaceDatabase? veranFace=null;
-        _context.Entities.VeranFaceFactory=record=>new VeranFaceRoomEntity(_context,veranFace??=new(),record);
+        entityFactory.VeranFaceFactory = record => new VeranFaceRoomEntity(_context,veranFace??=new(),record);
         _context.Entities.VeranFinalDeathFade=parent=>
         {
             if(!_context.Entities.InteractionSlotAvailable)return false;
@@ -322,7 +323,13 @@ public sealed class RoomEventController
     internal bool StatusBarUpdatesDisabled=>_eventsByPriority.Any(roomEvent=>roomEvent.HasState&&roomEvent.SuppressesStatusBar);
     internal bool NormalMenuDispatchSuppressed=>_eventsByPriority.Any(roomEvent=>roomEvent.HasState&&roomEvent.SuppressesNormalMenuDispatch);
     internal bool CameraUpdatesDisabled => Get<WallRetractionEvent>().CameraUpdatesDisabled || Get<PostD7Event>().HasState;
-    internal bool NativeCutsceneActive => Get<RoomOfRitesBattleEvent>().NativeActive || Get<RoomOfRitesZeldaEvent>().WarpActive || Get<BlackTowerEndingEvent>().HasState || Get<BlackTowerEscapeAttemptEvent>().HasState || Get<MakuSeedEvent>().OwnsGameLogic || Get<WallRetractionEvent>().HasState || Get<PalaceBootEvent>().HasState || Get<PalacePassageEvent>().HasState || Get<NayruRescueWarpEvent>().HasState || Get<JabuExteriorEvent>().Opening || Get<CleanSeasEvent>().NativeActive || Get<PostD7Event>().NativeActive || Get<FairiesWoodsEvent>().NativeActive;
+    internal bool NativeCutsceneActive =>
+        Get<RoomOfRitesBattleEvent>().NativeActive || Get<RoomOfRitesZeldaEvent>().WarpActive ||
+        Get<BlackTowerEndingEvent>().HasState || Get<BlackTowerEscapeAttemptEvent>().HasState ||
+        Get<MakuSeedEvent>().OwnsGameLogic || Get<WallRetractionEvent>().HasState ||
+        Get<PalaceBootEvent>().HasState || Get<PalacePassageEvent>().HasState ||
+        Get<NayruRescueWarpEvent>().HasState || Get<JabuExteriorEvent>().Opening ||
+        Get<CleanSeasEvent>().NativeActive || Get<PostD7Event>().NativeActive || Get<FairiesWoodsEvent>().NativeActive;
     internal int? SampleSimulatedInput() => Get<BlackTowerEndingEvent>().SampleGameKeys();
     internal void AdvanceNativeCutscenesAfterObjects()=>Get<BlackTowerEndingEvent>().AdvanceAfterObjects();
     internal bool AdvanceNativeCutscenesBeforeObjects()
@@ -336,9 +343,7 @@ public sealed class RoomEventController
         var postD7 = Get<PostD7Event>();
         var makuSeed = Get<MakuSeedEvent>();
         var fairies = Get<FairiesWoodsEvent>();
-        bool ritesOwned = Get<RoomOfRitesZeldaEvent>().WarpActive;
-        bool battleOwned = Get<RoomOfRitesBattleEvent>().NativeActive;
-        bool owned=Get<BlackTowerEndingEvent>().HasState || Get<BlackTowerEscapeAttemptEvent>().HasState || makuSeed.OwnsGameLogic || retraction.HasState || boot.HasState || passage.HasState || rescueWarp.HasState || jabu.Opening || cleanSeas.NativeActive || postD7.NativeActive || fairies.NativeActive;
+        bool ownedOnEntry = NativeCutsceneActive;
         retraction.AdvanceBeforeObjects();
         Get<DungeonEssenceEvent>().AdvancePaletteBeforeObjects();
         boot.AdvanceBeforeObjects();
@@ -359,7 +364,7 @@ public sealed class RoomEventController
         Get<FinalDungeonEntryEvent>().AdvanceBeforeObjects();
         Get<RoomOfRitesZeldaEvent>().AdvanceBeforeObjects();
         Get<RoomOfRitesBattleEvent>().AdvanceBeforeObjects();
-        return battleOwned || ritesOwned || owned || rescueWarp.HasState || makuSeed.OwnsGameLogic;
+        return ownedOnEntry || rescueWarp.HasState || makuSeed.OwnsGameLogic;
     }
     internal bool DisablesLink => _eventsByPriority.Any(roomEvent => roomEvent.DisablesLink);
     internal bool ObjectUpdateSuspended => _eventsByPriority.Any(roomEvent => roomEvent.ObjectUpdateSuspended);

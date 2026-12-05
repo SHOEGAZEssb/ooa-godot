@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class SmogEncounterRoomEntity : RoomEntityAdapter<Node2D>,
     IFixedRoomEntity, IRoomEntityLifetime, ISmogEncounterWorld,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IScreenTransitionPreloadRoomEntity
+    IScreenTransitionPreloadRoomEntity, INativeInteractionCounter2RoomEntity
 {
     private readonly SmogEncounterServices _world;
     private Player? _player;
@@ -13,7 +13,7 @@ internal sealed class SmogEncounterRoomEntity : RoomEntityAdapter<Node2D>,
     // Preserve that aliased byte. interactionCode33 never reads counter2;
     // its tile/phase delays use counter1, so this must not alter their timing.
     internal byte Counter2Alias { get; private set; }
-    internal void WriteCounter2Alias(int value) => Counter2Alias = unchecked((byte)value);
+    public void WriteCounter2Alias(int value) => Counter2Alias = unchecked((byte)value);
     public bool Finished => Controller.Finished;
     public bool UpdatesDuringDialogue => Controller.State == 0;
 

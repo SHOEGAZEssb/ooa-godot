@@ -9,11 +9,11 @@ internal sealed class SwordBeamClinkRoomEntity(ClinkEffect clink, Action? initia
     : RoomEntityAdapter<ClinkEffect>(clink, static _ => { }, NativeObjectPool.Interaction),
         IFixedRoomEntity, IRoomEntityLifetime,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-        IAlwaysUpdateDuringScreenTransitionRoomEntity, IScreenTransitionPreloadRoomEntity
+        IAlwaysUpdateDuringScreenTransitionRoomEntity, IScreenTransitionPreloadRoomEntity, INativeInteractionCounter2RoomEntity
 {
     // INTERAC$07 shares breakTileDebris.s; counter2 is unused by its handler.
     internal byte Counter2Alias { get; private set; }
-    internal void WriteCounter2Alias(int value) => Counter2Alias = unchecked((byte)value);
+    public void WriteCounter2Alias(int value) => Counter2Alias = unchecked((byte)value);
     private Action? _initializeOnUpdate = initializeOnUpdate;
     public bool Finished => Entity.Finished;
     public void UpdateDuringScreenTransition(RoomEntityFrame frame) => Advance();

@@ -106,7 +106,7 @@ public sealed partial class ValidationRoot
         // the original byte underflow; the cache must not erase that state.
         var testRoom = AgesRoomContent.CreateSession(0, 0x54, () => 0, () => { }, OracleSaveData.CreateStandardGame(OracleGame.Ages)).CurrentRoom;
         var uphill = new EmberSeedEffect();
-        uphill.Initialize(ember, testRoom, new BreakableTileDatabase(AgesGameContent.AssetRoot),
+        uphill.Initialize(_runtimeState, ember, testRoom, new BreakableTileDatabase(AgesGameContent.AssetRoot),
             new Vector2(96, 104) - shooter.Offsets[2], Vector2I.Right,
             _ => { }, (_, _) => { }, () => { }, () => 0, _ => null, null, 0,
             launchKind: SeedLaunchKind.Shooter, angle: 2);
@@ -122,7 +122,7 @@ public sealed partial class ValidationRoot
             Vector2 start = new(40, 104);
             testRoom.SetPositionTileAndCollision(start, tile, 0x0f, 0);
             var diagonal = new EmberSeedEffect();
-            diagonal.Initialize(ember, testRoom, new BreakableTileDatabase(AgesGameContent.AssetRoot),
+            diagonal.Initialize(_runtimeState, ember, testRoom, new BreakableTileDatabase(AgesGameContent.AssetRoot),
                 start - shooter.Offsets[angle], Vector2I.Right,
                 _ => { }, (_, _) => { }, () => { }, () => 0, _ => null, null, 0,
                 launchKind: SeedLaunchKind.Shooter, angle: angle);

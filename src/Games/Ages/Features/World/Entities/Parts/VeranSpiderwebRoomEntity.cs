@@ -4,8 +4,9 @@ namespace Oracles;
 // PART $56:$00-$03. Each native relatedObj1 is resolved from its live pool;
 // the hanging strand uses the enemy pointer, the shot's segments a PART pointer.
 internal sealed partial class VeranSpiderwebRoomEntity : EnemyCharacter,IRoomEntity,IFixedRoomEntity,
-    IRoomEntityLifetime,IPostObjectLinkContactRoomEntity,INativePartHealthRoomEntity,IObjectCollisionHeightRoomEntity
+    IRoomEntityLifetime,IPostObjectLinkContactRoomEntity,INativePartHealthRoomEntity,IObjectCollisionHeightRoomEntity, INativePartSlotRoomEntity
 {
+    public void BindPartSlot(int slot) => Slot = slot;
     public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly RoomEntityManager _owner;
     private readonly VeranFinalDatabase _data;

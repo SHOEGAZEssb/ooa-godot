@@ -85,7 +85,7 @@ public sealed partial class ValidationRoot
         FailIf(boneRecord is not { TileBase: 10, Palette: 2, RadiusX: 2, RadiusY: 2, DamageQuarters: 2, SpeedRaw: ObjectSpeed.Speed180 } ||
             boneRecord.Animation != "4@8,0,0,0;8,8,0,96|4@8,0,0,64;8,8,0,32",
             "PART_STALFOS_BONE lost part1c properties or the aliased partAnimation5b98c/OAM stream.");
-        var bone = new StalfosBoneProjectile();
+        var bone = new StalfosBoneProjectile(_runtimeState);
         bone.Initialize(boneRecord, roomData, origin, p => p - new Vector2(40, 24));
         _player.WarpTo(origin + new Vector2(30, -30));
         bone.UpdateFrame(_player, 0);
@@ -153,7 +153,7 @@ public sealed partial class ValidationRoot
                 var add = typeof(RoomEntityManager).GetMethod("AddEntity", flags)!;
                 for (int i = 0; i < 16; i++)
                 {
-                    var occupied = new StalfosBoneProjectile();
+                    var occupied = new StalfosBoneProjectile(_runtimeState);
                     occupied.Initialize(boneRecord, _currentRoom, new Vector2(120, 40), p => p - new Vector2(40, 24));
                     add.Invoke(_entities, [new StalfosBoneRoomEntity(occupied)]);
                 }

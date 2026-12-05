@@ -4,7 +4,7 @@ namespace Oracles;
 // producer. Each shot samples the physical body page again at launch.
 internal sealed partial class AquamentusProjectileRoomEntity : TransitionOffsetNode2D,IRoomEntity,IFixedRoomEntity,
     IRoomEntityLifetime,IPostObjectLinkContactRoomEntity,IObjectCollisionHeightRoomEntity,
-    IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze,INativePartHealthRoomEntity
+    IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze,INativePartHealthRoomEntity, INativePartSlotRoomEntity
 {
     public NativeObjectPool NativePool => NativeObjectPool.Part;
     private const int NativePartId=0x40; // constants/seasons/parts.s: PART_AQUAMENTUS_PROJECTILE.
@@ -38,7 +38,7 @@ internal sealed partial class AquamentusProjectileRoomEntity : TransitionOffsetN
         _animation.SetAnimation(0);
         if(_world.EnemySlots.Resolve(_parentSlot)?.Node is AquamentusCharacter parent)ZHigh=parent.ZFixed>>8;
     }
-    internal void BindSlot(int slot)=>_slot=slot;
+    public void BindPartSlot(int slot)=>_slot=slot;
     public void ClearHealthAndCollision()=>_pendingDelete=true;
     public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {

@@ -5,7 +5,7 @@ namespace Oracles;
 /// INTERAC_CLINK ($07), spawned for sword contact with a solid tile or an
 /// armored collision target.
 /// </summary>
-public partial class ClinkEffect : Node2D
+public partial class ClinkEffect : Node2D, INativeInteractionTiming
 {
     private const int FrameDuration = 4;
     private const int FrameCount = 2;
@@ -26,7 +26,7 @@ public partial class ClinkEffect : Node2D
     internal int ZHigh { get; private set; }
     internal int AnimationParameter => _frames >= DurationFrames - 1 ? 0xff : 0;
 
-    internal void BindNativeTiming(int slot, Func<int> frame)
+    void INativeInteractionTiming.BindNativeTiming(int slot, Func<int> frame)
     {
         _nativeSlot = slot;
         _nativeFrame = frame;

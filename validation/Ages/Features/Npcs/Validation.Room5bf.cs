@@ -45,6 +45,9 @@ public sealed partial class ValidationRoot
             .OrderBy(block => block.BaseRecord.X)
             .ToArray();
         LeverRoomEntity lever = _entities.Entities<LeverRoomEntity>().Single();
+        FailIf(_entities.Entities<LeverConnectionRoomEntity>().Count != 0,
+            "Room $5:$bf must allocate the $61:$80 connection on its parent's first visit.");
+        _entities.AdvanceEntityFrames(frame, _player);
         LeverConnectionRoomEntity connection =
             _entities.Entities<LeverConnectionRoomEntity>().Single();
         FailIf(
@@ -71,6 +74,7 @@ public sealed partial class ValidationRoot
         _saveData.SetRoomFlag(
             group, roomId, OracleSaveData.RoomFlagItem);
         LoadValidationRoom(group, roomId);
+        _entities.AdvanceEntityFrames(frame, _player);
         FailIf(
             _entities.Entities<GroundTreasurePickup>().Count != 0 ||
             _entities.Entities<Room5bfSlidingBlock>().Count != 2 ||
@@ -144,6 +148,7 @@ public sealed partial class ValidationRoot
             .OrderBy(block => block.BaseRecord.X)
             .ToArray();
         lever = _entities.Entities<LeverRoomEntity>().Single();
+        _entities.AdvanceEntityFrames(frame, _player);
         connection = _entities.Entities<LeverConnectionRoomEntity>().Single();
         _player.WarpTo(new Vector2(0x78, 0x1c), recordSafe: false);
         _player.Face(Vector2I.Up);

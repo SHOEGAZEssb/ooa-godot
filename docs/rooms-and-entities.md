@@ -86,11 +86,19 @@ retained; a matching raw alias without a construction binding diagnoses at its
 actual address.
 
 The entity owner runs content initialization allocations before the parser clears
-placement scratch and generates its random buffer. Sea effects, remembered
-companions and Maple belong to that phase; placed content follows it. State zero
-still belongs to the later eligible object update. Ages' companion and Maple
+placement scratch and generates its random buffer. Ages creates sea effects,
+checks for the pirate ship, then restores a saved time portal before the
+remembered companion and Maple. An admitted portal already occupies its
+INTERACTION slot when the placed stream starts. State zero belongs to the
+later eligible object update. Ages' companion and Maple
 load masks are imported from `initializeRoom`; Seasons calls both routines
 without those masks. Disabling Maple's check preserves its prior presence flag.
+
+The room object stream owns pointer branches, source order and the continuation
+after an allocation fails. A game binds a supported instruction to its typed
+constructor. Ages joins dungeon, NPC and story records to the native instruction
+address. Room-specific initialization and objects created by an actor's script
+have their own entry points. A physical slot can be occupied without a drawable.
 
 Remembered-companion matching and native header/coordinate writes belong to
 the shared initializer. Pack data selects Seasons' saved mount-point copy and
@@ -392,9 +400,11 @@ Legacy collision passes retain a separate membership snapshot for the item
 scan and each item's target scan. Callbacks may change live membership;
 changes reach the next snapshot without invalidating one already in progress.
 Scoped pooled arrays preserve these boundaries and clear references on return.
-Incoming-room state-zero preparation rescans live membership after each actor,
-selecting the next native category/slot while preserving ties in list order.
-An object created below a category cursor waits for the next preparation pass.
+Incoming-room state-zero preparation walks the live ENEMY, PART and INTERACTION
+slots in order. A child born above the cursor can initialize on the same pass.
+A child born below it waits for the next preparation pass. Composite enemies
+precede physical ENEMY slots. Auxiliary presenters use their live list order.
+Reserved and dynamic interactions share the same slot table across both rooms.
 
 Debug device builds can opt into room-loading timings with
 `user://room-load-diagnostics.enabled` (or `--room-load-diagnostics` for desktop

@@ -20,7 +20,7 @@ internal sealed class SomariaBlockRoomEntity : IRoomEntity, IFixedRoomEntity,
         Action<Vector2,int> puff, Action<int,Vector2,int> hazard)
     {
         _room=room; _group=group; _player=player; _tick=tick;
-        Block=new(room,position,z,new(),new(),new(),new(sound,
+        Block=new(player.Inventory.RuntimeState, room,position,z,new(),new(),new(),new(sound,
             _=>PreventLinkPassing(), _=>_publish?.Invoke(this), puff,
             _=>EndHold(), hazard));
         Block.TreeExiting+=EndHold;

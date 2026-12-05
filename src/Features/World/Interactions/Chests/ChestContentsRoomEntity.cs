@@ -3,15 +3,15 @@ namespace Oracles;
 
 // miscellaneous2.s:$dc:$15/$16. State zero only checks ROOMFLAG_ITEM;
 // state one samples linked-game status, publishes the shared override and deletes.
-internal sealed partial class ChestContentsRoomEntity(
+internal sealed class ChestContentsRoomEntity(
     OracleRuntimeState runtime, Func<bool> itemFlagSet, Func<TreasureObjectRecord> contents)
-    : Node2D, IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
+    : IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
       IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
       IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private bool _initialized;
-    public Node2D Node => this;
+    public Node2D? PresentationNode => null;
     public bool Finished { get; private set; }
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;

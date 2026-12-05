@@ -2,6 +2,12 @@ namespace Oracles;
 
 internal sealed class PartSlotPool() : ObjectSlotPool("PART", firstDynamicSlot:0)
 {
+    internal override void Bind(IRoomEntity entity, int index)
+    {
+        base.Bind(entity, index);
+        if (entity is INativePartSlotRoomEntity part) part.BindPartSlot(index);
+    }
+
     internal bool CanAllocate(int count)
     {
         if (Enumerable.Range(0,Capacity).Count(index => Resolve(index) is null) >= count) return true;

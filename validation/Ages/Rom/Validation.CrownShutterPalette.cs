@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             _inventory.EquipA(0); _inventory.EquipB(0);
             var data = new DungeonMechanicDatabase();
             var source = data.GetRoomRecords(4,0x9d).Single(row => row.Id == 0x1e);
-            var door = new DungeonDoorRoomEntity(source,_currentRoom,data,() => 0,_entities.TriggerIsActive,
+            var door = new DungeonDoorRoomEntity(_runtimeState, source,_currentRoom,data,() => 0,_entities.TriggerIsActive,
                 p => p-new Vector2(80,48),() => (long)_animationTicks,_sound.PlaySound,
                 default,true,_rooms.TrySetTile,_entities.UpdateBossShutterSignal,
                 paletteFadeActive:() => _entities.DoorPaletteFadeActive);

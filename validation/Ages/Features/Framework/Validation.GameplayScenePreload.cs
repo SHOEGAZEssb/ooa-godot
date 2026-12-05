@@ -305,7 +305,7 @@ public sealed partial class ValidationRoot
 
         byte[] save = _saveData.Serialize();
         int rngCalls = _random.Calls;
-        var factory = (AgesRoomEntityFactory)Field(_entities, "_factory")!;
+        var factory = _entities.AgesFactory;
         PlayerSpriteLibrary sprites = _player.Sprites;
         object? preparedSmog = Field(factory.Resources, "_smogProjectileData");
         FailIf(preparedSmog is not null && !ReferenceEquals(preparedSmog,

@@ -3,12 +3,13 @@ namespace Oracles;
 
 /// <summary>INTERAC_ESSENCE $7f:$02 in reserved interaction $d1.</summary>
 internal sealed partial class DungeonEssenceGlow : TransitionOffsetNode2D,
-    IRoomEntity, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity,
+    INativeInteractionRoomEntity, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
     private readonly DungeonEssence _owner;
     private readonly EnemyAnimationPlayer _animation;
+    private readonly NativeInteractionState _state;
     internal bool Initialized { get; private set; }
     internal int Z { get; private set; }
     internal int AnimationFrame => _animation.FrameIndex;
@@ -17,11 +18,17 @@ internal sealed partial class DungeonEssenceGlow : TransitionOffsetNode2D,
     public bool UpdatesDuringDialogue => true;
     public bool UpdatesDuringRoomEntityFreeze => true;
 
-    internal DungeonEssenceGlow(DungeonEssence owner, DungeonInteractionVisual visual)
+    internal DungeonEssenceGlow(DungeonEssence owner, DungeonInteractionVisual visual, NativeInteractionState state, int parentSlot)
     {
         AssetRoot = visual.AssetRoot;
         _owner = owner;
         Position = owner.Position.Floor(); // objectCopyPosition before parent zh=-$10.
+        _state = state;
+        state[0x40] = 0x81;
+        state[0x41] = 0x7f;
+        state[0x42] = 2;
+        state.Position = Position;
+        state.SetWord(0x56, ((0xd0 + parentSlot) << 8) | 0x40);
         Name = "EssenceGlow_7f02";
         ZIndex = ObjectDrawPriority.BehindLinkZIndex; // objectSetVisible82.
         Visible = false;
@@ -44,11 +51,14 @@ internal sealed partial class DungeonEssenceGlow : TransitionOffsetNode2D,
         // parent's preceding high XYZ bytes, not its next movement result.
         Position = _owner.Position.Floor();
         Z = _owner.DrawZ;
+        _state.Position = Position;
+        _state[0x4f] = Z;
         _animation.Advance();
         if (_animation.ConsumeParameter() != 0) Visible = !Visible;
         QueueRedraw();
     }
-    private void InitializeState() { Initialized = true; Visible = true; }
+    private void InitializeState() { _state[0x44] = 1; Initialized = true; Visible = true; }
+    public void ReleaseNativeInteractionSlot() => _state.Clear();
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     { if (!Initialized) InitializeState(); return Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden; }
     public override void _Draw()

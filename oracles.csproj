@@ -5,18 +5,13 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <Nullable>enable</Nullable>
     <RootNamespace>Oracles</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <Version>0.0.7</Version>
     <!-- Sideloaded debug APKs still synthesize audio in real time. -->
     <Optimize Condition=" '$(GodotTargetPlatform)' == 'android' ">true</Optimize>
   </PropertyGroup>
   <ItemGroup>
-    <!-- The validation runner is built by the friend test assembly. -->
-    <Compile Remove="validation\**\*.cs" />
-    <!-- Import-time source models and their tests are separate tool projects. -->
-    <Compile Remove="tools\OracleImporter\**\*.cs" />
-    <Compile Remove="tools\OracleImporter.Tests\**\*.cs" />
-    <Compile Remove="tools\ValidationProcessJob.cs" />
-    <Compile Remove="local-audits\**\*.cs" />
+    <Compile Include="src\**\*.cs" />
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
       <_Parameter1>oracles.validation</_Parameter1>
     </AssemblyAttribute>

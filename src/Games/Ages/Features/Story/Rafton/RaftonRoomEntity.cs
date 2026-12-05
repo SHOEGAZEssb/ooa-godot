@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed class RaftonRoomEntity : NpcTalkRoomEntity, IScreenTransitionPreloadRoomEntity
 {
-    internal RaftonRoomEntity(RaftonCharacter rafton) : base(rafton, NativeObjectPool.Interaction, scriptSensitive: true) =>
+    internal RaftonRoomEntity(RaftonCharacter rafton) : base(rafton, scriptSensitive: true) =>
         NpcCharacterRoomEntityAdapter.InitializePresentation(rafton);
 
     public ScreenTransitionPresentation PrepareForScreenTransition(

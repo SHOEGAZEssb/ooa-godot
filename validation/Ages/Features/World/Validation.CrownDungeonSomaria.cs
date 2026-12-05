@@ -93,7 +93,7 @@ public partial class ValidationRoot
             for (int x = 0; x < room.Width; x += 16) room.SetPositionTileAndCollision(new(x+8,y+8),0x0c,0,0);
             int puffs = 0, drops = 0, hazard = 0;
             Vector2 puff = default;
-            var actor = new SomariaBlock(room, start, 0, geometry, graphics, data,
+            var actor = new SomariaBlock(_runtimeState, room, start, 0, geometry, graphics, data,
                 new(_ => {}, _ => {}, _ => {}, (p, _) => { puffs++; puff=p; },
                     _ => drops++, (kind, _, _) => hazard=kind));
             try
@@ -249,7 +249,7 @@ public partial class ValidationRoot
             var world = new SomariaBlockEnvironment(sounds.Add,
                 block => { pushes++; FailIf(block.Radius.Y != 7, "Somaria Link repulsion must use Y radius7."); },
                 _ => publications++, (_, _) => puffs++);
-            var actor = new SomariaBlock(room, start, -3, geometry, graphics, data, world);
+            var actor = new SomariaBlock(_runtimeState, room, start, -3, geometry, graphics, data, world);
             try
             {
                 actor.Update(0, -1, level, 0);
@@ -300,7 +300,7 @@ public partial class ValidationRoot
         {
             var room = Room060MovementFixture(); room.SetPositionTileAndCollision(start, 0x0c, 0, 0);
             int puffs = 0;
-            var actor = new SomariaBlock(room, start, 0, geometry, graphics, data,
+            var actor = new SomariaBlock(_runtimeState, room, start, 0, geometry, graphics, data,
                 new(_ => {}, _ => {}, _ => {}, (_, _) => puffs++));
             try
             {
@@ -323,7 +323,7 @@ public partial class ValidationRoot
             Vector2 destination = start + Vector2.Right*16;
             room.SetPositionTileAndCollision(destination, 0x0c, 0, 0);
             int puffs = 0; Vector2 puffPosition = default;
-            var actor = new SomariaBlock(room, start, 0, geometry, graphics, data,
+            var actor = new SomariaBlock(_runtimeState, room, start, 0, geometry, graphics, data,
                 new(_ => {}, _ => {}, _ => {}, (point, _) => { puffs++; puffPosition = point; }));
             try
             {

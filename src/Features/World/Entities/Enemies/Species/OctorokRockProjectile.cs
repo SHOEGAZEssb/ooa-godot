@@ -16,11 +16,11 @@ public partial class OctorokRockProjectile
     internal int ZFixed => _lifecycle.ZFixed;
     internal int ElapsedFrames => _lifecycle.ElapsedFrames;
     public Rect2 CollisionBounds => _lifecycle.CollisionBounds;
-    internal void BindMovementMemory(OracleRuntimeState memory) => _lifecycle.BindMovementMemory(memory);
 
     internal void Initialize(
         OctorokProjectileRecord record,
         OracleRoomData room,
+        OracleRuntimeState movementMemory,
         Vector2 position,
         int angle)
     {
@@ -29,6 +29,7 @@ public partial class OctorokRockProjectile
         _lifecycle = new HostileProjectileLifecycle(
             this,
             room,
+            movementMemory,
             new HostileProjectileProfile(
                 "object_code/common/parts/octorokProjectile.s:partCode18",
                 record.DamageQuarters,

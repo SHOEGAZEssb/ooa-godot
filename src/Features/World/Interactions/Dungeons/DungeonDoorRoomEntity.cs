@@ -12,7 +12,7 @@ namespace Oracles;
 internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
     IFixedRoomEntity, IRoomEntityLifetime, IBossShutterState,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IAlwaysUpdateDuringScreenTransitionRoomEntity
+    IAlwaysUpdateDuringScreenTransitionRoomEntity, INativeInteractionCounter2RoomEntity
 {
 
     private readonly DungeonMechanicDatabaseRecord _record;
@@ -40,10 +40,9 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
     private int _angle;
     private int _speed;
     private Vector2 _precisePosition;
-    private OracleRuntimeState? _movementMemory;
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
+    private readonly OracleRuntimeState _movementMemory;
     internal byte Counter2Alias { get; private set; }
-    internal void WriteCounter2Alias(int value) => Counter2Alias = unchecked((byte)value);
+    public void WriteCounter2Alias(int value) => Counter2Alias = unchecked((byte)value);
 
     internal int SubId => _record.SubId;
     internal int PackedPosition => _record.PackedPosition;
@@ -58,6 +57,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
     public bool UpdatesDuringRoomEntityFreeze => _state == DoorState.Initialize;
 
     internal DungeonDoorRoomEntity(
+        OracleRuntimeState memory,
         DungeonMechanicDatabaseRecord record,
         OracleRoomData room,
         DungeonPuzzleDatabase data,
@@ -77,6 +77,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
         Action? flipEntryScratch = null)
         : base(record, $"DungeonDoor_{record.SubId:x2}_{record.Order}", NativeObjectPool.Interaction)
     {
+        _movementMemory = memory;
         if (record.Id != InteractionId.DoorController || record.SubId is not (>= 0x04 and <= 0x0b or >= 0x10 and <= 0x17))
             throw new ArgumentOutOfRangeException(nameof(record));
         _record = record;

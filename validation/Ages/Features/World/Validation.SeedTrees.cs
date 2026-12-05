@@ -131,6 +131,9 @@ public sealed partial class ValidationRoot
         var sounds = new List<int>();
         collectionManager.SoundRequested += sounds.Add;
         collectionManager.LoadRoom(0, room);
+        FailIf(collectionManager.EnemySlots.At(0) is not SeedTreeControllerRoomEntity ||
+            collectionManager.Entities<SeedOnTree>().Count != 0,
+            "parseObjectData must admit ENEMY $5a before its state-zero PART children.");
         _player.WarpTo(center + new Vector2(0, 30), recordSafe: false);
         collectionManager.AdvanceEntityFrames(1.0 / 60.0, _player);
         SeedOnTree falling = collectionManager.Entities<SeedOnTree>()[0];
@@ -166,10 +169,13 @@ public sealed partial class ValidationRoot
             "notify its controller, and leave its siblings active.");
 
         collectionManager.LoadRoom(0, room);
+        var alias = new NativeInteractionState(collectionRuntime, 0);
+        alias[0x7f] = 0xa5;
         collectionManager.AdvanceEntityFrames(1.0 / 60.0, _player);
         FailIf(
-            collectionManager.Entities<SeedOnTree>().Count != 0,
-            "A depleted seed tree respawned its seed parts on re-entry.");
+            collectionManager.Entities<SeedOnTree>().Count != 0 || alias[0x7f] != 0 ||
+            collectionManager.EnemySlots.At(0) is not SeedTreeControllerRoomEntity,
+            "Depleted ENEMY $5a must clear its matching INTERACTION page and retain its ENEMY slot.");
         collectionManager.Clear();
         collectionManager.Dispose();
         RemoveChild(collectionRoot);

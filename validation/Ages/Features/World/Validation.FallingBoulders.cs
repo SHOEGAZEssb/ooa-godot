@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
         FailIf(data.Animation != expectedAnimation,
             "partAnimation5ba4f must retain five four-update frames and both OAM cells.");
 
-        var visualRock = new FallingBoulder(0, new(80, 8), data, new OracleRandom(),
+        var visualRock = new FallingBoulder(_runtimeState, 0, new(80, 8), data, new OracleRandom(),
             _ => { }, _currentRoom, point => point + new Vector2(0, 16));
         try
         {
@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
         {
             var random = new OracleRandom();
             var sounds = new List<int>();
-            var rock = new FallingBoulder(subId, new(0x88, startY), data, random, sounds.Add,
+            var rock = new FallingBoulder(_runtimeState, subId, new(0x88, startY), data, random, sounds.Add,
                 _currentRoom, point => point + new Vector2(0, 16));
             try
             {
@@ -255,7 +255,7 @@ public sealed partial class ValidationRoot
     private void ValidateFallingBoulderContact()
     {
         LoadValidationRoom(1, 0x33);
-        var rock = new FallingBoulder(0, new(80, 0x48), new FallingBoulderDatabase(AgesGameContent.AssetRoot),
+        var rock = new FallingBoulder(_runtimeState, 0, new(80, 0x48), new FallingBoulderDatabase(AgesGameContent.AssetRoot),
             new OracleRandom(), _ => { }, _currentRoom, point => point + new Vector2(0, 16));
         try
         {

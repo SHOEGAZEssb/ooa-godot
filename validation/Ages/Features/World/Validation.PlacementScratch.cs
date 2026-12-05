@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
             int freeSlot = fixture.Manager.EnemySlots.FindFree();
             FailIf(freeSlot != 2,
                 "Failed random placement must release its slot for the following item producers.");
-            fixture.Manager.RetainFailedPlacementCount(2);
+            fixture.Manager.RetainPlacementCount(2);
             FailIf(fixture.Manager.RoomEnemyCount != 3,
                 "Uncounted flags02 must not retain a count after failed placement.");
         }

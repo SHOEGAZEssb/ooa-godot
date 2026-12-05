@@ -38,7 +38,7 @@ internal sealed class MapleEncounterRoomEntity(MapleEncounter maple, RoomEntityM
         if ((owner.RuntimeState.ReadField("wDisabledObjects") & 0xa0) != 0 ||
             owner.PaletteFadeActiveSource() || owner.NonInteractionObjectsDisabledSource())
             return;
-        Entity.UpdateFrame(frame.Player, spawns, frame.Counter,
+        Entity.UpdateFrame(frame.Player, frame.Counter,
             owner.RuntimeState.ReadField("wMenuDisabled") != 0);
     }
 

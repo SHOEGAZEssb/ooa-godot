@@ -53,6 +53,17 @@ internal sealed class SyrupShopEvent(RoomEventContext context)
         _syrup.UpdateDrawPriority(context.Player.Position);
         _cucco.SetScriptAnimation(_data.Animation(0xc9, 0));
         _cucco.SetFixedDrawPriority(ObjectDrawPriority.FixedHighPriorityZIndex); // syrupCucco.s: objectSetVisible80
+        // syrupScript_spawnShopItems runs after both main-data interactions are present.
+        Texture2D[]? priceDigits = null;
+        foreach (var stock in _data.ResolveStock(context.Entities.SaveData))
+        {
+            if (!context.Entities.InteractionSlotAvailable) break;
+            var item = new LynnaShopItem { Name = $"SyrupStock_{stock.Order}_{stock.Item.SubId:x2}",
+                ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex };
+            priceDigits ??= LynnaShopItem.BuildPriceDigitTextures(room);
+            item.Initialize(stock, room, priceDigits);
+            context.Entities.AddEntity(new LynnaShopItemRoomEntity(item));
+        }
     }
 
     public bool TryInteractPlayer(Player player)

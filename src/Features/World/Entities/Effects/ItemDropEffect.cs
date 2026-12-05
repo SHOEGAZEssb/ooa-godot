@@ -58,8 +58,7 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
     internal void SetPartSlot(int slot) => _partSlot = slot;
     private bool _collisionEnabled;
     private Vector2 _precisePosition;
-    private OracleRuntimeState? _movementMemory;
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
+    private OracleRuntimeState _movementMemory = null!;
     private int _angle;
     private int _speed;
     private OracleObjectPosition _fairyPosition;
@@ -115,6 +114,7 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
         new Vector2(CollisionRadius * 2, CollisionRadius * 2));
 
     internal void Initialize(
+        OracleRuntimeState memory,
         int subId,
         Vector2 position,
         OracleRoomData room,
@@ -129,6 +129,7 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
         Action<int, int, Vector2>? spawnEnemy = null,
         int zHigh = 0)
     {
+        _movementMemory = memory;
         AssetRoot = room.AssetRoot;
         _drops = itemDrops ?? ItemDropDatabase.For(AssetRoot);
         if (angle is < 0 or >= 0x20)

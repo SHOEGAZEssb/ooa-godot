@@ -11,4 +11,5 @@ internal interface IRoomEntity
     // optional boundary directly; a visual operation on one is a contract error.
     Node2D Node => throw new InvalidOperationException($"{GetType().Name} has no presentation node.");
     void SetTransitionDrawOffset(Vector2 offset);
+    void OnRetired() { }
 }

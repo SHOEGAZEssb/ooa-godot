@@ -85,7 +85,7 @@ public sealed partial class ValidationRoot
             ReferenceEquals(previousRandom, _random) ||
             ReferenceEquals(previousEntities, _entities),
             "Session replacement reused live rooms, world, runtime, inventory, save, RNG or entities.");
-        var factory = SomariaPrivate<AgesRoomEntityFactory>(_entities, "_factory");
+        var factory = _entities.AgesFactory;
         FailIf(!ReferenceEquals(_treasures, TreasureDatabase.For(AgesGameContent.AssetRoot)) ||
             !ReferenceEquals(SomariaPrivate<EnemyDatabase>(factory, "enemies"), EnemyDatabase.For(AgesGameContent.AssetRoot)) ||
             !ReferenceEquals(SomariaPrivate<NpcDatabase>(_entities.FamilyStateResolver, "_npcs"), NpcDatabase.For(AgesGameContent.AssetRoot)),

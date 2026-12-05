@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-internal partial class StalfosBoneProjectile : TransitionOffsetNode2D
+internal partial class StalfosBoneProjectile(OracleRuntimeState movementMemory) : TransitionOffsetNode2D
 {
     private ProjectileBounceBehaviorProfile? _bounceSourceCache;
     private ProjectileBounceBehaviorProfile _bounce => _bounceSourceCache ??= CommonEnemyBehavior.Shared.ProjectileBounce;
@@ -14,8 +14,6 @@ internal partial class StalfosBoneProjectile : TransitionOffsetNode2D
     private bool _collisionPending;
     private bool _deletePending;
     private bool _healthCleared;
-    private OracleRuntimeState? _movementMemory;
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
     internal void ClearHealthAndCollision() => _healthCleared = true;
     internal bool Finished { get; private set; }
     internal HostileProjectileState State { get; private set; }
@@ -129,7 +127,7 @@ internal partial class StalfosBoneProjectile : TransitionOffsetNode2D
     }
 
     private void Move(int speed) => Position = NativeObjectMovement.ApplySpeed(
-        _movementMemory, OracleObjectPosition.FromPixels(Position), speed, Angle).PrecisePosition;
+        movementMemory, OracleObjectPosition.FromPixels(Position), speed, Angle).PrecisePosition;
 
     private void Finish() { Finished = true; Visible = false; }
     public override void _Draw()

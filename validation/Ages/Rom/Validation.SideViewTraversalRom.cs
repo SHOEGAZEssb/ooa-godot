@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
             foreach (var placement in SideViewObjectInstructions(group - 2, room).Where(row => row.Opcode is 1 or 2 && row.Id == 0xa1))
             {
                 var platform = new MovingSideScrollPlatformRoomEntity(new(placement.X, placement.Y),
-                    SideViewInteractionData.SidePlatform(placement.SubId), visual);
+                    SideViewInteractionData.SidePlatform(placement.SubId), visual, _runtimeState, _entities.PlatformRiding);
                 _entities.AddEntity(platform);
                 rom.AddPlatform(0xd0 + _entities.InteractionSlot(platform), placement.SubId, new(placement.X, placement.Y));
             }

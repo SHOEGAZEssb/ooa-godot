@@ -423,10 +423,18 @@ public sealed partial class ValidationRoot
                 $"The first save did not write identical native primary/backup images: {result.ErrorMessage}");
 
             string exported = Path.Combine(directory, "export.sav");
+            string neighbor = exported + ".tmp";
+            File.WriteAllText(neighbor, "unrelated file");
             FailIf(!OracleSaveStore.Export(save, exported).Success ||
                 !OracleSaveStore.ReadImport(exported, game, out var imported).Success ||
                 !imported!.Serialize().SequenceEqual(save.Serialize()) || File.Exists(exported + ".bak"),
                 "Save transfers must preserve the native image in a single file.");
+            FailIf(!File.Exists(neighbor) || File.ReadAllText(neighbor) != "unrelated file",
+                "Export replaced or deleted a file beside the selected destination.");
+            string blockedExport = Path.Combine(directory, "existing-directory");
+            Directory.CreateDirectory(blockedExport);
+            FailIf(OracleSaveStore.Export(save, blockedExport).Success || Directory.GetFiles(directory).Length != 4,
+                "Failed export must release its staging file and preserve the primary, backup, export and neighbor.");
             foreach (OracleGame protectedGame in new[] { OracleGame.Ages, OracleGame.Seasons })
             for (int slot = 0; slot < OracleSaveStore.SlotCount; slot++)
             foreach (string suffix in new[] { "", ".bak", ".tmp", ".bak.tmp" })

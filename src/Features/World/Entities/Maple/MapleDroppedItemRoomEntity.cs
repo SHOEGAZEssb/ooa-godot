@@ -6,8 +6,9 @@ internal sealed class MapleDroppedItemRoomEntity(MapleDroppedItem item, RoomEnti
         item, item.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, ILinkContactEntity, IRoomEntityLifetime,
         ILinkSwordCollectibleRoomEntity, IBoomerangCollisionRoomEntity, IAttachableCollectibleRoomEntity,
-        ISwitchHookHittableRoomEntity, IObjectCollisionHeightRoomEntity
+        ISwitchHookHittableRoomEntity, IObjectCollisionHeightRoomEntity, INativePartSlotRoomEntity
 {
+    public void BindPartSlot(int slot) => Entity.SetPartSlot(slot);
     public int CollisionZ => Entity.ZFixed >> 8;
     public void AttachToItem(Func<ItemDropCarrier?> carrier) => Entity.AttachToItem(carrier);
     public BoomerangCollisionResponse ApplyBoomerangCollision(BoomerangItem item, ICollection<RoomEntitySpawn> spawns)

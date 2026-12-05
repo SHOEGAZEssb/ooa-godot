@@ -29,10 +29,9 @@ internal interface IRoomEntityFactory
     IRoomEntity CreatePlacedPart(RoomObjectRecord source, OracleRoomData room) =>
         throw new System.NotSupportedException($"{source.Source}: placed PART ${source.Id:x2}:${source.SubId:x2} has no construction binding.");
     void UpdateSeedTreeRefillState(int group, int room);
-    IRoomEntity? CreatePlacedEnemy(EnemyHandlerDescriptor handler, RoomObjectRecord source,
+    IRoomEntity? CreatePlacedEnemy(RoomObjectRecord source,
         OracleRoomData room, Vector2 position, int instance, int killableIndex, EnemyPlacementContext placement);
     void RefreshState(IEnumerable<IRoomEntity> entities);
-    void BindEntity(IRoomEntity entity);
     IRoomEntity? CreateStandaloneEnemy(int id, int subId, OracleRoomData room, Vector2 position,
         string source, out string error);
 }

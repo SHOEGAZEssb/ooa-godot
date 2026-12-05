@@ -33,9 +33,8 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
     private int _disappearancePhase;
     private Player? _heldBy;
     private bool _initialUpdateComplete;
-    private OracleRuntimeState? _movementMemory;
+    private OracleRuntimeState _movementMemory = null!;
 
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
 
     internal SpotRecord Spot { get; private set; }
     internal GashaSpotDatabase Database => _database;
@@ -51,6 +50,7 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
     internal int DisappearancePhase => _disappearancePhase;
 
     internal void Initialize(
+        OracleRuntimeState memory,
         GashaSpotDatabase database,
         SpotRecord spot,
         OracleRoomData room,
@@ -62,6 +62,7 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
         Action roomTileChanged,
         Func<long> animationTick)
     {
+        _movementMemory = memory;
         AssetRoot = database.AssetRoot;
         _database = database;
         Spot = spot;

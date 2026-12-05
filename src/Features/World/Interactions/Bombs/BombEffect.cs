@@ -43,8 +43,7 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
     private bool _sideScrollMerged;
     private bool _sideScrollGroundCollisionLastUpdate;
     private protected int _speedRaw;
-    private protected OracleRuntimeState? _movementMemory;
-    internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
+    private protected OracleRuntimeState MovementMemory => _inventory.RuntimeState;
     private int _frameIndex;
     private int _frameCounter;
     private int _breakProbe;
@@ -408,12 +407,12 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
                 _throwDirection = Vector2I.Zero;
                 // itemUpdateThrowingLaterally falls through to objectApplySpeed
                 // with angle $ff on this update; later $ff updates return early.
-                NativeObjectMovement.Velocity(_movementMemory, _speedRaw, 0xff);
+                NativeObjectMovement.Velocity(MovementMemory, _speedRaw, 0xff);
             }
             else if (!IsSideScrolling() || _throwDirection.X != 0)
             {
                 Position = NativeObjectMovement.ApplySpeed(
-                    _movementMemory,
+                    MovementMemory,
                     ref _precisePosition,
                     _speedRaw,
                     DirectionAngle(_throwDirection));
@@ -554,7 +553,7 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
             if (WithinRoomBoundary(edge) && !_room.IsSolid(edge))
             {
                 Position = NativeObjectMovement.ApplySpeed(
-                    _movementMemory,
+                    MovementMemory,
                     ref _precisePosition,
                     _record.ConveyorSpeedRaw,
                     DirectionAngle(direction));

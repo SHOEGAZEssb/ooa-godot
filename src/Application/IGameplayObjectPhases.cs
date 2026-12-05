@@ -6,7 +6,6 @@ internal interface IGameplayObjectPhases
 {
     bool PrepareObjectUpdate(double delta) => true;
     int? SampleSimulatedInput() => null;
-    bool CompanionUpdateAllowed => true;
     void UpdateLink();
     void AfterLinkUpdate() { }
     bool PrepareEntityUpdate(double delta) => true;

@@ -5,8 +5,9 @@ namespace Oracles;
 // and every falling child retain independent native PART slots.
 internal sealed partial class RoomOfRitesBoulderRoomEntity : TransitionOffsetNode2D,
     IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity,
-    IUpdatesDuringRoomEntityFreeze,INativePartHealthRoomEntity
+    IUpdatesDuringRoomEntityFreeze,INativePartHealthRoomEntity, INativePartSlotRoomEntity
 {
+    public void BindPartSlot(int slot) => Slot = slot;
     public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly RoomEntityManager _owner;
     private readonly FallingBoulderDatabase _data;

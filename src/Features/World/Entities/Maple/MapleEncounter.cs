@@ -10,24 +10,15 @@ public partial class MapleEncounter : TransitionOffsetNode2D
 {
     private MapleEventDatabase _database = null!;
     private MapleEncounterState _encounter = null!;
-    private Func<MapleDroppedItemSpawn, bool>? _createPart;
-    internal void BindPartCreation(Func<MapleDroppedItemSpawn, bool> create) => _createPart = create;
-    private Func<RoomEntitySpawn, Node2D?>? _createTrade;
-    internal void BindTradeCreation(Func<RoomEntitySpawn, Node2D?> create) => _createTrade = create;
+    private Func<MapleDroppedItemSpawn, bool> _tryCreatePart = null!;
+    private RoomEntityManager _owner = null!;
     private MapleTouchingBookRoomEntity? _book;
     internal MapleTouchingBookRoomEntity? TouchingBook => _book;
-    private OracleRuntimeState? _nativeMemory;
-    internal void BindNativeMemory(OracleRuntimeState memory) => _nativeMemory = memory;
     private OracleRoomData _room = null!;
     internal void RebindRoom(OracleRoomData room) => _room = room;
     private OracleRandom _random = null!;
     private OracleSaveData _save = null!;
     private InventoryState _inventory = null!;
-    private Action<int, string, Player> _dialogueRequested = null!;
-    private Func<bool> _dialogueOpen = null!;
-    private Action<int> _soundRequested = null!;
-    private Action<int> _horizontalShakeRequested = null!;
-    private Action<int, int> _roomMusicRequested = null!;
     private EnemyAnimationPlayer _animation = null!;
     private Texture2D _shadowTexture = null!;
     private Vector2 _shadowOffset;
@@ -58,8 +49,6 @@ public partial class MapleEncounter : TransitionOffsetNode2D
     private int _recoilBounce;
     private bool _risingInitialized;
     private bool _bombPullActive;
-    private Action? _updateBombPull;
-    internal void BindBombPull(Action update) => _updateBombPull = update;
     private int _globalFrameCounter;
 
     internal MapleEncounterStage Stage { get; private set; }
@@ -83,44 +72,29 @@ public partial class MapleEncounter : TransitionOffsetNode2D
     internal void SetNativePosition(Vector2 position)
     { _precisePosition = position; Position = OracleObjectMath.ToPixelPosition(position); }
     internal bool BookTradeAccepted => (_save.MapleState & 0x20) != 0;
-    internal bool BookTextActive => _dialogueOpen();
+    internal bool BookTextActive => _owner.IsTextActive();
     internal int BookDirection { get => _bookDirection; set => _bookDirection = value & 0xff; }
     internal void SetBookMovementAngle(int angle) => _angle = angle & 0xff;
     internal void ShowBookText(int textId, Player player) => RequestDialogue(textId, player);
     internal void SignalBookDeparture() => _substate = 2;
-    internal bool ScreenTransitionsDisabled => (_nativeMemory?.ReadField("wDisableScreenTransitions") ?? 0) != 0;
-    internal bool MenusDisabled => (_nativeMemory?.ReadField("wMenuDisabled") ?? 0) != 0;
+    internal bool ScreenTransitionsDisabled => _owner.RuntimeState.ReadField("wDisableScreenTransitions") != 0;
+    internal bool MenusDisabled => _owner.RuntimeState.ReadField("wMenuDisabled") != 0;
     internal bool ObjectsDisabled => _encounter.ObjectsDisabled;
     internal bool Finished { get; private set; }
 
-    internal void Initialize(
-        int group,
-        MapleEventDatabase database,
-        MapleEncounterState encounter,
-        OracleRoomData room,
-        OracleRandom random,
-        OracleSaveData save,
-        InventoryState inventory,
-        Action<int, string, Player> dialogueRequested,
-        Func<bool> dialogueOpen,
-        Action<int> soundRequested,
-        Action<int> horizontalShakeRequested,
-        Action<int, int> roomMusicRequested)
+    internal void Initialize(MapleEventDatabase database, OracleRoomData room, RoomEntityManager owner,
+        Func<MapleDroppedItemSpawn, bool> tryCreatePart)
     {
+        _owner = owner;
+        _tryCreatePart = tryCreatePart;
         AssetRoot = database.AssetRoot;
-        Group = group;
+        Group = room.Group;
         _database = database;
-        _encounter = encounter;
+        _encounter = new(owner.RuntimeState);
         _room = room;
-        _random = random;
-        _save = save;
-        _inventory = inventory;
-        _dialogueRequested = dialogueRequested;
-        _dialogueOpen = dialogueOpen;
-        _soundRequested = soundRequested;
-        _horizontalShakeRequested = horizontalShakeRequested;
-        _roomMusicRequested = roomMusicRequested;
-
+        _random = owner.Random;
+        _save = owner.SaveData ?? throw new InvalidOperationException("SPECIALOBJECT $0e requires the live save owner.");
+        _inventory = owner.Inventory ?? throw new InvalidOperationException("SPECIALOBJECT $0e requires the live inventory owner.");
         InitializeVisuals();
         Stage = MapleEncounterStage.Initializing;
         // checkAndSpawnMaple does not set visible. Unlike ordinary companion
@@ -149,7 +123,6 @@ public partial class MapleEncounter : TransitionOffsetNode2D
 
     internal void UpdateFrame(
         Player player,
-        ICollection<RoomEntitySpawn> spawns,
         int globalFrameCounter,
         bool menusDisabled = false)
     {
@@ -166,7 +139,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
                 UpdateEntryDelay(menusDisabled);
                 break;
             case MapleEncounterStage.Flying:
-                UpdateFlying(player, spawns);
+                UpdateFlying(player);
                 break;
             case MapleEncounterStage.Recoiling:
                 UpdateRecoiling(player);
@@ -201,8 +174,9 @@ public partial class MapleEncounter : TransitionOffsetNode2D
         }
 
         Position = OracleObjectMath.ToPixelPosition(_precisePosition);
-        if (!Finished && _nativeMemory is { } memory)
+        if (!Finished)
         {
+            var memory = _owner.RuntimeState;
             CompanionRuntimeState.UpdatePosition(memory, SpecialObjectId.Maple, _precisePosition);
             memory.SetWramByte(0xd104, (byte)Stage);
             memory.SetWramByte(0xd10e, unchecked((byte)_zFixed));
@@ -231,7 +205,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
 
     private void InitializeState()
     {
-        _nativeMemory?.SetField("wcc85", 0);
+        _owner.RuntimeState.SetField("wcc85", 0);
         int meetings = _save.MapleState & 0x0f;
         _variation = meetings == 0x0f ? 2 : meetings >= 8 ? 1 : 0;
         _vehicle = _variation == 0 ? 0 : _save.IsLinkedGame ? 2 : 1;
@@ -239,7 +213,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
             _database.Constant("initial-x"),
             _database.Constant("initial-y")) +
             _precisePosition - OracleObjectMath.ToPixelPosition(_precisePosition);
-        _zFixed = (_database.Constant("initial-z") << 8) + (_nativeMemory?.ReadWramByte(0xd10e) ?? 0);
+        _zFixed = (_database.Constant("initial-z") << 8) + _owner.RuntimeState.ReadWramByte(0xd10e);
         _speedRaw = ObjectSpeed.Speed140;
         _counter = _database.Constant("entry-delay");
         _dropPattern = (_random.Next().Value & 7) == 0 ? 0 : 1;
@@ -264,14 +238,13 @@ public partial class MapleEncounter : TransitionOffsetNode2D
             FinishWithoutMeeting();
             return;
         }
-        _soundRequested(SoundId.MusMapleTheme);
+        _owner.OnSoundRequested(SoundId.MusMapleTheme);
     }
 
     private void UpdateFlying(
-        Player player,
-        ICollection<RoomEntitySpawn> spawns)
+        Player player)
     {
-        if (_dialogueOpen())
+        if (_owner.IsTextActive())
         {
             UpdateOscillation();
             _animation.Advance();
@@ -300,7 +273,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
 
         if (PlayerVulnerable(player) && OverlapsPlayer(player))
         {
-            CollideWithPlayer(player, spawns);
+            CollideWithPlayer(player);
             return; // mapleCollideWithLink skips oscillation on this visit.
         }
         UpdateOscillation();
@@ -325,12 +298,11 @@ public partial class MapleEncounter : TransitionOffsetNode2D
     }
 
     private void CollideWithPlayer(
-        Player player,
-        ICollection<RoomEntitySpawn> spawns)
+        Player player)
     {
-        GenerateDropsOrBook(player, spawns);
-        _nativeMemory?.SetField("wDisableScreenTransitions", 1);
-        _nativeMemory?.SetField("wMenuDisabled", 1);
+        GenerateDropsOrBook(player);
+        _owner.RuntimeState.SetField("wDisableScreenTransitions", 1);
+        _owner.RuntimeState.SetField("wMenuDisabled", 1);
         int towardLink =
             OracleObjectMovement.Shared.RelativeAngle(
                 _precisePosition, player.Position) & ObjectAngle.CardinalMask;
@@ -338,11 +310,11 @@ public partial class MapleEncounter : TransitionOffsetNode2D
         _angle = towardLink ^ 0x10;
         _speedRaw = _vehicle switch { 0 => ObjectSpeed.Speed100, 1 => ObjectSpeed.Speed140, _ => ObjectSpeed.Speed180 };
         _recoilBounce = -4;
-        _horizontalShakeRequested(
+        _owner.BeginHorizontalScreenShake(
             _database.Constant("horizontal-shake-updates"));
         Stage = MapleEncounterStage.Recoiling;
         SetAnimation(HitAnimation(towardLink));
-        _soundRequested(SoundId.SndScentSeed);
+        _owner.OnSoundRequested(SoundId.SndScentSeed);
     }
 
     private void UpdateRecoiling(Player player)
@@ -422,7 +394,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
         }
 
         Stage = MapleEncounterStage.Racing;
-        _nativeMemory?.SetField("wMenuDisabled", 0);
+        _owner.RuntimeState.SetField("wMenuDisabled", 0);
         RequestGreeting(player);
         _encounter.ObjectsDisabled = false;
         ChooseNextTarget();
@@ -432,12 +404,12 @@ public partial class MapleEncounter : TransitionOffsetNode2D
     {
         UpdateOscillation();
         _animation.Advance();
-        if (_dialogueOpen())
+        if (_owner.IsTextActive())
             return;
         if (!_raceMusicStarted)
         {
             _raceMusicStarted = true;
-            _soundRequested(SoundId.MusMapleGame);
+            _owner.OnSoundRequested(SoundId.MusMapleGame);
         }
         if (_targetAngle != _angle)
             NudgeAngleTowardTarget();
@@ -483,7 +455,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
         // Link and ITEM/PART. Its ordinary item handoff still runs while a
         // bomb approaches; only the bomb's actual stun releases the target.
         _bombPullActive = false;
-        if (_vehicle == 1) _updateBombPull?.Invoke();
+        if (_vehicle == 1) _owner.ResolveMapleBombPulling(this);
         if (Stage == MapleEncounterStage.BombStun) return;
         if (_targetItem is null ||
             _targetItem.Finished && !_targetItem.MapleCollectionReady || _targetItem.AttachedToItem)
@@ -584,7 +556,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
         switch (_substate)
         {
             case 0:
-                if (_dialogueOpen())
+                if (_owner.IsTextActive())
                     return;
                 _substate = 1;
                 int result = _encounter.MapleScore == 0 &&
@@ -605,10 +577,10 @@ public partial class MapleEncounter : TransitionOffsetNode2D
 
             case 1:
                 UpdateOscillation();
-                if (_dialogueOpen())
+                if (_owner.IsTextActive())
                     return;
-                _nativeMemory?.SetField("wTextIsActive", 0x80);
-                _nativeMemory?.SetField("wDisabledObjects", 0x1f);
+                _owner.RuntimeState.SetField("wTextIsActive", 0x80);
+                _owner.RuntimeState.SetField("wDisabledObjects", 0x1f);
                 _angle = ObjectAngle.Left;
                 _speedRaw = _database.Constant("departure-speed-raw");
                 _substate = 2;
@@ -648,7 +620,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
             if (!forcedFacing) _bookDirection = direction;
             SetAnimation(_vehicle * 4 + 4 + direction);
         }
-        if (_dialogueOpen()) return;
+        if (_owner.IsTextActive()) return;
         _save.SetMapleState(_save.MapleState | 0x20);
         if ((_angle & 0x80) == 0) ApplySpeed();
     }
@@ -656,7 +628,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
     private void UpdateBookDeparture(Player player)
     {
         UpdateOscillation();
-        if (_dialogueOpen())
+        if (_owner.IsTextActive())
             return;
         ApplySpeed();
         if ((_save.MapleState & 0x10) != 0)
@@ -670,17 +642,14 @@ public partial class MapleEncounter : TransitionOffsetNode2D
     }
 
     private void GenerateDropsOrBook(
-        Player player,
-        ICollection<RoomEntitySpawn> spawns)
+        Player player)
     {
         if (_inventory.HasTreasure(TreasureId.TradeItem) &&
             _inventory.TradeItem == (_save.Game == OracleGame.Ages ? 0x08 : 0x01))
         {
             // mapleSpawnItemDrops returns on failed checked trade interaction
             // creation; bit4 and the book continuation require success.
-            var create = _createTrade ?? throw new InvalidOperationException(
-                "mapleSpawnItemDrops requires the shared trade interaction allocator.");
-            Node2D? trade = create(_save.Game == OracleGame.Ages
+            Node2D? trade = _owner.TryCreateInteraction(_save.Game == OracleGame.Ages
                 ? new MapleTouchingBookSpawn(this, _precisePosition, _zFixed, _database.BookVisual)
                 : new MapleLonLonEggSpawn(this, _database.EggVisual));
             _book = trade as MapleTouchingBookRoomEntity;
@@ -706,7 +675,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
                     : MapleDistributionKind.Standard));
             if (!CanMapleDrop(index))
                 continue;
-            bool admitted = AddDrop(index, _precisePosition, _zFixed, spawns);
+            bool admitted = AddDrop(index, _precisePosition, _zFixed);
             // mapleSpawnItemDrop_variant returns the copied Z high byte's
             // flags on success. With nonzero airborne Z, a unique item does
             // not decrement counter1; a failed allocation sets carry and does.
@@ -724,7 +693,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
                 _database.Distribution(MapleDistributionKind.Link));
             if (!_inventory.TryTakeMapleDrop(selected, out int actual))
                 continue;
-            AddDrop(actual, player.Position, 0, spawns);
+            AddDrop(actual, player.Position, 0);
             linkItems--;
         }
     }
@@ -762,8 +731,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
     private bool AddDrop(
         int index,
         Vector2 sourcePosition,
-        int sourceZFixed,
-        ICollection<RoomEntitySpawn> spawns)
+        int sourceZFixed)
     {
         var spawn = new MapleDroppedItemSpawn(
             _database.Item(index),
@@ -772,9 +740,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
             sourcePosition,
             sourceZFixed,
             UpdateThisFrame: true);
-        if (_createPart is not null) return _createPart(spawn);
-        spawns.Add(spawn);
-        return true;
+        return _tryCreatePart(spawn);
     }
 
     private int ChooseDistribution(IReadOnlyList<int> weights)
@@ -820,7 +786,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
     }
 
     private void RequestDialogue(int textId, Player player) =>
-        _dialogueRequested(textId, _database.Text(textId), player);
+        _owner.OnMapleDialogueRequested(textId, _database.Text(textId), player);
 
     private bool ChooseNextTarget()
     {
@@ -932,7 +898,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
     {
         // objectApplySpeed performs wrapping 16-bit adds. Several imported
         // flight paths intentionally begin at $f0 and cross $ff->$00.
-        Position = NativeObjectMovement.ApplySpeed(_nativeMemory,
+        Position = NativeObjectMovement.ApplySpeed(_owner.RuntimeState,
             ref _precisePosition, _speedRaw, _angle);
     }
 
@@ -967,8 +933,8 @@ public partial class MapleEncounter : TransitionOffsetNode2D
         !player.CompanionRideActive && !player.MinecartRideActive && !player.RaftRideActive &&
         !player.IsDrowning &&
         !player.IsFallingInHole &&
-        (_nativeMemory?.ReadField("wMenuDisabled") ?? 0) == 0 &&
-        (_nativeMemory?.ReadField("wDisableLinkCollisionsAndMenu") ?? 0) == 0;
+        _owner.RuntimeState.ReadField("wMenuDisabled") == 0 &&
+        _owner.RuntimeState.ReadField("wDisableLinkCollisionsAndMenu") == 0;
 
     private void EndEncounter(Player player)
     {
@@ -981,10 +947,10 @@ public partial class MapleEncounter : TransitionOffsetNode2D
         _save.SetMapleState(state);
         // mapleEndEncounter clears the menu byte also written by INTERAC$a5.
         // The entrance abort jumps straight to mapleDeleteSelf and preserves it.
-        _nativeMemory?.SetField("wMenuDisabled", 0);
-        _nativeMemory?.SetField("wTextIsActive", 0);
-        _nativeMemory?.SetField("wDisabledObjects", 0);
-        _nativeMemory?.SetField("wDisableScreenTransitions", 0);
+        _owner.RuntimeState.SetField("wMenuDisabled", 0);
+        _owner.RuntimeState.SetField("wTextIsActive", 0);
+        _owner.RuntimeState.SetField("wDisabledObjects", 0);
+        _owner.RuntimeState.SetField("wDisableScreenTransitions", 0);
         FinishCommon();
     }
 
@@ -992,8 +958,8 @@ public partial class MapleEncounter : TransitionOffsetNode2D
 
     private void FinishCommon()
     {
-        _nativeMemory?.SetField("wIsMaplePresent", 0);
-        _roomMusicRequested(Group, _room.Id);
+        _owner.RuntimeState.SetField("wIsMaplePresent", 0);
+        _owner.OnRoomMusicRequested(Group, _room.Id);
         Finished = true;
         Visible = false;
         QueueRedraw();

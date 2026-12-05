@@ -116,7 +116,7 @@ public sealed partial class ValidationRoot
             var add = typeof(RoomEntityManager).GetMethod("AddEntity", flags)!;
             for (int i = 0; i < 16; i++)
             {
-                var occupied = new StalfosBoneProjectile();
+                var occupied = new StalfosBoneProjectile(_runtimeState);
                 occupied.Initialize(StalfosBoneRecord.Load(AgesGameContent.AssetRoot), _currentRoom, new Vector2(120, 40), p => p);
                 add.Invoke(_entities, [new StalfosBoneRoomEntity(occupied)]);
             }

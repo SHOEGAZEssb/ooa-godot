@@ -3,7 +3,7 @@ namespace Oracles;
 // seasons/parts/38.s: pause, fly to the captured target, then to the other brother.
 internal sealed partial class BrotherGoriyaBoomerangRoomEntity : TransitionOffsetNode2D,IRoomEntity,IFixedRoomEntity,
     IRoomEntityLifetime,IPostObjectLinkContactRoomEntity,IObjectCollisionHeightRoomEntity,
-    IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze,INativePartHealthRoomEntity
+    IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze,INativePartHealthRoomEntity, INativePartSlotRoomEntity
 {
     public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly RoomEntityManager _world;
@@ -28,7 +28,7 @@ internal sealed partial class BrotherGoriyaBoomerangRoomEntity : TransitionOffse
         _animation=new(this,1);_animation.Load(EnemyVisualSource.LoadComposite(visual.Sprites,AssetRoot),visual.Animations,
             visual.TileBase,visual.Palette,sourceGrayscaleInverted:visual.SourceGrayscaleInverted);_animation.SetAnimation(0);
     }
-    internal void BindSlot(int slot)
+    public void BindPartSlot(int slot)
     {
         _slot=slot;_world.RuntimeState.SetWramByte(0xd0d7+slot*0x100,(byte)(0xd0+_parentSlot));
         Parent!.BoomerangHigh=(byte)(0xd0+slot);

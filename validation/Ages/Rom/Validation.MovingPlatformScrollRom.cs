@@ -20,7 +20,7 @@ public partial class ValidationRoot
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation(); rom[0xcc39] = 1;
             var mechanics = new DungeonMechanicDatabase();
             var doorRecord = mechanics.GetRoomRecords(4,0x16).Single(row=>row.Id == 0x1e);
-            var door = new DungeonDoorRoomEntity(doorRecord,_currentRoom,mechanics,()=>0,_entities.TriggerIsActive,
+            var door = new DungeonDoorRoomEntity(_runtimeState, doorRecord,_currentRoom,mechanics,()=>0,_entities.TriggerIsActive,
                 point=>point,()=>(long)_animationTicks,_sound.PlaySound,default,true,_rooms.TrySetTile,
                 isOutgoing:_entities.IsOutgoingEntity);
             _entities.AddEntity(door);

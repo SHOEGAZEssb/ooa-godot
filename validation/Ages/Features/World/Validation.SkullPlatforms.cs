@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
             var platform = new MovingPlatformRoomEntity(
                 new DungeonInteractionVisualDatabase(AgesGameContent.AssetRoot).Visual($"platform-{c.Subid&7:x2}"),new(c.X,c.Y),c.Subid,
                 new DungeonInteractionDatabase(AgesGameContent.AssetRoot).MovingPlatformCollisionRadii(c.Subid),new DungeonInteractionDatabase(AgesGameContent.AssetRoot),
-                data.Script(4,c.Subid>>3),_entities.PlatformRiding,_entities.ReadPlayingInstrument);
+                data.Script(4,c.Subid>>3),_entities.PlatformRiding, _entities.ReadPlayingInstrument, _runtimeState);
             FailIf(platform.CollisionRadii != new Vector2(c.RX,c.RY) ||
                 platform.CurrentTexture.GetWidth() < c.RX*2 || platform.CurrentTexture.GetHeight() < c.RY*2,
                 "INTERAC$79 lost its source geometry or clipped its long OAM axis.");

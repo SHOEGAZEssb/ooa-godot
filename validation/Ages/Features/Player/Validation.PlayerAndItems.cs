@@ -1911,7 +1911,7 @@ public sealed partial class ValidationRoot
         player.Face(Vector2I.Up);
         LoadBushValidationRoom();
         var unblockedRock = new OctorokRockProjectile();
-        unblockedRock.Initialize(new EnemyDatabase(AgesGameContent.AssetRoot).OctorokProjectile, _currentRoom, player.Position, ObjectAngle.Up);
+        unblockedRock.Initialize(new EnemyDatabase(AgesGameContent.AssetRoot).OctorokProjectile, _currentRoom, inventory.RuntimeState, player.Position, ObjectAngle.Up);
         unblockedRock.UpdateFrame(player);
         int healthBefore = player.HealthQuarters;
         ((ILinkContactEntity)unblockedRock).HandleLinkContact(player);
@@ -2072,7 +2072,7 @@ public sealed partial class ValidationRoot
         int tileChanges = 0;
         var ember = new EmberSeedEffect();
         ember.Initialize(
-            record, _currentRoom, new BreakableTileDatabase(AgesGameContent.AssetRoot), linkPosition,
+            _runtimeState, record, _currentRoom, new BreakableTileDatabase(AgesGameContent.AssetRoot), linkPosition,
             Vector2I.Up, sounds.Add, (_, hazard) => hazards.Add(hazard),
             () => tileChanges++, () => (long)_animationTicks,
             _ => null, _saveData, _activeGroup);
@@ -2158,7 +2158,7 @@ public sealed partial class ValidationRoot
 
         var watchedTreeSeed = new EmberSeedEffect();
         watchedTreeSeed.Initialize(
-            record, watchedTreeRoom, new BreakableTileDatabase(AgesGameContent.AssetRoot),
+            _runtimeState, record, watchedTreeRoom, new BreakableTileDatabase(AgesGameContent.AssetRoot),
             watchedTreePoint + new Vector2(0, 10), Vector2I.Up,
             _ => { }, (_, _) => { }, () => { }, () => 0,
             _ => null, watchedTreeSave, 0);
@@ -2226,7 +2226,7 @@ public sealed partial class ValidationRoot
         var burnSpawns = new List<RoomEntitySpawn>();
         var burningTreeSeed = new EmberSeedEffect();
         burningTreeSeed.Initialize(
-            record, burnRoom, new BreakableTileDatabase(AgesGameContent.AssetRoot),
+            _runtimeState, record, burnRoom, new BreakableTileDatabase(AgesGameContent.AssetRoot),
             burnPoint + new Vector2(0, 10), Vector2I.Up,
             burnSounds.Add, (_, _) => { }, () => { }, () => 0,
             _ => null, persistentSave, burnGroup);
@@ -2356,7 +2356,7 @@ public sealed partial class ValidationRoot
         var spawns = new List<RoomEntitySpawn>();
         var effect = new EmberSeedEffect();
         effect.Initialize(
-            scent, _currentRoom, new BreakableTileDatabase(AgesGameContent.AssetRoot), linkPosition,
+            _runtimeState, scent, _currentRoom, new BreakableTileDatabase(AgesGameContent.AssetRoot), linkPosition,
             Vector2I.Up, sounds.Add, (_, hazard) => hazards.Add(hazard),
             () => { }, () => (long)_animationTicks, _ => null,
             _saveData, _activeGroup);
@@ -2416,7 +2416,7 @@ public sealed partial class ValidationRoot
         sounds.Clear();
         var collided = new EmberSeedEffect();
         collided.Initialize(
-            scent, _currentRoom, new BreakableTileDatabase(AgesGameContent.AssetRoot), linkPosition,
+            _runtimeState, scent, _currentRoom, new BreakableTileDatabase(AgesGameContent.AssetRoot), linkPosition,
             Vector2I.Up, sounds.Add, (_, _) => { }, () => { },
             () => (long)_animationTicks, _ => null,
             _saveData, _activeGroup);
@@ -2603,7 +2603,7 @@ public sealed partial class ValidationRoot
         var fenceSeed = new EmberSeedEffect();
         SeedRecord emberRecord = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Ember;
         fenceSeed.Initialize(
-            emberRecord,
+            _runtimeState, emberRecord,
             fenceRoom,
             new BreakableTileDatabase(AgesGameContent.AssetRoot),
             flyingStart - record.Offsets[2],
@@ -2645,7 +2645,7 @@ public sealed partial class ValidationRoot
         int bushTileChanges = 0;
         var bushSeed = new EmberSeedEffect();
         bushSeed.Initialize(
-            emberRecord,
+            _runtimeState, emberRecord,
             bushRoom,
             new BreakableTileDatabase(AgesGameContent.AssetRoot),
             bushSeedStart - record.Offsets[0],

@@ -23,9 +23,9 @@ internal partial class WildTokayMeat : TransitionOffsetNode2D
     internal int ZFixed=>_z;
     internal int SpeedZ=>_speedZ;
     internal NativeBraceletThrow? ReservedThrow=>_throw;
-    internal void BindWorld(RoomEntityManager world)=>_world=world;
-    internal void Initialize(WildTokayMeatDatabase database,OracleRoomData room,BombRecord throwing,Action<int> soundRequested)
+    internal void Initialize(RoomEntityManager world,WildTokayMeatDatabase database,OracleRoomData room,BombRecord throwing,Action<int> soundRequested)
     {
+        _world = world;
         AssetRoot = room.AssetRoot;
         _data=database;_room=room;_throwing=throwing;_sound=soundRequested;Position=new(database.StartX,database.StartY);Visible=false;
         Image image=OracleGraphicsCache.LoadImage(AgesGameContent.AssetRoot + $"gfx/{database.Sprite}.png");

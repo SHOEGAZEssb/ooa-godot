@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-internal sealed class TokayNpcRoomEntity(TokayCharacter npc)
+internal sealed class TokayNpcRoomEntity(TokayCharacter npc, Action<TokayCharacter> initializeAccessory)
     : NpcCharacterRoomEntityAdapter(npc, npc.SetTransitionDrawOffset),
       IFixedRoomEntity, IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity,
       IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IRoomEntityLifetime
@@ -11,10 +11,8 @@ internal sealed class TokayNpcRoomEntity(TokayCharacter npc)
     internal void DeleteActor(){_deleted=true;Entity.SetActive(false);}
     internal TokayNpcScriptHost? Script { get; set; }
     private bool _scriptInitialized;
-    internal Func<TokayHoldingItemCharacter, bool>? CreateHeldAccessory { get; set; }
-    internal Action<TokayCharacter>? CreateShieldAccessory { get; set; }
     internal Action? NativeUpdate { get; set; }
-    internal bool ReservesInitializationSlot=>npc.Record.SubId is 0x0f or 0x10;
+    internal override bool ReservesInitializationSlot => npc.Record.SubId is 0x0f or 0x10;
     public NpcCharacter Npc => Entity;
     // $0b/$0f/$10 test their visibility predicates only in state0. Publishing
     // room flag80 or wDimitriState bit1 must
@@ -32,10 +30,7 @@ internal sealed class TokayNpcRoomEntity(TokayCharacter npc)
             if (!_scriptInitialized)
             {
                 _scriptInitialized=true;
-                if (npc.Record.SubId==0x1d) (CreateShieldAccessory ?? throw new InvalidOperationException("Shield Tokay has no native allocator."))(npc);
-                if (npc is TokayHoldingItemCharacter { HeldItemVisible: true } holder &&
-                    !(CreateHeldAccessory ?? throw new InvalidOperationException("Tokay held accessory has no native allocator."))(holder))
-                    holder.RemoveHeldItem();
+                initializeAccessory(npc);
                 if (Entity.Record.SubId is not (0x0e or 0x0f or 0x10 or 0x11 or 0x1e)) return;
             }
             if(Entity.Record.SubId==0x1e){Script.AdvanceVine(frame.Player);return;}

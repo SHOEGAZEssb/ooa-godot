@@ -140,17 +140,34 @@ public sealed partial class ValidationRoot
                 root._scene.MapScreen.CursorRoom != target.Room,
                 $"{game}: physical Gale capture must reach the shared menu and native first visited tree.");
         }
+        void ConfirmGalePrompt(bool cancel)
+        {
+            string open = cancel ? "item" : "attack";
+            var dialogue = root._scene.Dialogue;
+            app.Step(1, Vector2.Zero, held:[open], pressed:[open], batched:batched);
+            for (int tick = 0; tick < 600 && !dialogue.ChoiceCursorVisible; tick++)
+            {
+                bool next = dialogue.IsPageComplete && dialogue.HasNextMessage && !dialogue.IsScrollingText;
+                app.Step(1, Vector2.Zero, held:next ? ["attack"] : [], pressed:next ? ["attack"] : [], batched:batched);
+            }
+            FailIf(!dialogue.ChoiceCursorVisible, $"{game}: Gale prompt must print and accept a choice.");
+            if (cancel) app.Step(1, Vector2.Zero, held:["item"], pressed:["item"], batched:batched);
+            FailIf(dialogue.SelectedChoice != (cancel ? 1 : 0), $"{game}: Gale prompt selected the wrong option.");
+            app.Step(1, Vector2.Zero, held:["attack"], pressed:["attack"], batched:batched);
+            app.Step(2, Vector2.Zero, batched:batched);
+            FailIf(!dialogue.IsOpen || !engine.Menus.Map.IsOpen, $"{game}: the map must wait for the textbox closing updates.");
+            app.Step(1, Vector2.Zero, batched:batched);
+            FailIf(dialogue.IsOpen || !engine.Menus.Map.IsOpen, $"{game}: the map must consume the result after the textbox releases it.");
+        }
         OpenPhysicalGale();
-        engine.Menus.Map.PromptGale(cancel:true);
-        root._scene.Dialogue.SubmitChoiceForValidation(1);
+        ConfirmGalePrompt(cancel:true);
         app.Step(1,Vector2.Zero,batched:batched); app.Step(22,Vector2.Zero,batched:batched);
         FailIf(engine.Menus.Map.IsActive || !player.IsRoomWarpFalling || rooms.CurrentRoom.Id != initialRoom || transitions.IsTransitioning,
             $"{game}: Gale cancellation must return to the current room's Link-owned fall without starting another room warp.");
         for (int update = 0; update < 160 && player.IsRoomWarpFalling; update++) app.Step(1,Vector2.Zero,batched:batched);
         FailIf(player.IsRoomWarpFalling || player.GaleActive,$"{game}: Gale cancellation must finish and permit another capture.");
         OpenPhysicalGale();
-        engine.Menus.Map.PromptGale(cancel:false);
-        root._scene.Dialogue.SubmitChoiceForValidation(0);
+        ConfirmGalePrompt(cancel:false);
         app.Step(1,Vector2.Zero,batched:batched); app.Step(31,Vector2.Zero,batched:batched);
         FailIf(!engine.Menus.Map.IsActive || rooms.CurrentRoom.Id != initialRoom,$"{game}: Gale travel must retain its source through white-fade update 31.");
         app.Step(1,Vector2.Zero,batched:batched);

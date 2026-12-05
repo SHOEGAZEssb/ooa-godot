@@ -38,12 +38,9 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
 
     private readonly int _stateMask;
     private readonly string _source;
-    private readonly OracleRuntimeState _runtime;
-    private readonly Action<int> _playSound;
-    private readonly Action<int> _beginScreenShake;
+    private readonly RoomEntityManager _owner;
     private readonly EnemyAnimationPlayer _spinnerAnimation;
     private readonly DungeonInteractionVisual _visual;
-    private Func<DungeonSpinnerRoomEntity,DungeonInteractionVisual,DungeonSpinnerArrowRoomEntity?>? _createArrow;
     private SpinnerPhase _phase = SpinnerPhase.Waiting;
     private bool _initializing = true;
     private bool _collisionRadiiPending = true;
@@ -77,17 +74,14 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
 
     internal DungeonSpinnerRoomEntity(
         DungeonSpinnerPlacement placement,
-        OracleRuntimeState runtime,
-        DungeonInteractionVisual visual,
-        Action<int> playSound,
-        Action<int> beginScreenShake)
+        RoomEntityManager owner, DungeonInteractionVisual visual)
         : this(placement.Group,placement.Room,placement.PackedPosition,placement.StateMask,placement.Source,
-            runtime,visual,playSound,beginScreenShake) {
+            owner,visual) {
         AssetRoot = visual.AssetRoot; }
 
-    internal DungeonSpinnerRoomEntity(DungeonObjectRecord record,OracleRuntimeState runtime,
-        DungeonInteractionVisual visual,Action<int> playSound,Action<int> beginScreenShake)
-        : this(record.Group,record.Room,record.Y,record.X,record.Source,runtime,visual,playSound,beginScreenShake)
+    internal DungeonSpinnerRoomEntity(DungeonObjectRecord record,RoomEntityManager owner,
+        DungeonInteractionVisual visual)
+        : this(record.Group,record.Room,record.Y,record.X,record.Source,owner,visual)
     {
         AssetRoot = visual.AssetRoot;
         if (record.Kind != DungeonObjectKind.Spinner || record.Id != 0x7d || record.SubId is not (0 or 1))
@@ -95,13 +89,11 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
     }
 
     private DungeonSpinnerRoomEntity(int group,int room,int packedPosition,int stateMask,string source,
-        OracleRuntimeState runtime,DungeonInteractionVisual visual,Action<int> playSound,Action<int> beginScreenShake)
+        RoomEntityManager owner,DungeonInteractionVisual visual)
     {
         AssetRoot = visual.AssetRoot;
         _stateMask = stateMask; _source = source;
-        _runtime = runtime;
-        _playSound = playSound;
-        _beginScreenShake = beginScreenShake;
+        _owner = owner;
         _visual = visual;
         Position = new Vector2(
             (packedPosition & 0x0f) * 16 + 8,
@@ -110,24 +102,22 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
         ZIndex = ObjectDrawPriority.BehindLinkZIndex;
         Visible = false;
 
-        _red = (_runtime.ReadField("wSpinnerState") &
+        _red = (_owner.RuntimeState.ReadField("wSpinnerState") &
             _stateMask) != 0;
         Image graphics = EnemyVisualSource.LoadComposite(visual.Sprites, visual.AssetRoot);
         _spinnerAnimation = CreateAnimation(graphics, visual);
         _spinnerAnimation.SetAnimation(_red ? 1 : 0);
     }
 
-    internal void BindArrow(Func<DungeonSpinnerRoomEntity,DungeonInteractionVisual,DungeonSpinnerArrowRoomEntity?> createArrow)
-        => _createArrow = createArrow;
-
     private void Initialize()
     {
         if (!_initializing) return;
         _initializing = false;
-        _red = (_runtime.ReadField("wSpinnerState")&_stateMask) != 0;
+        _red = (_owner.RuntimeState.ReadField("wSpinnerState")&_stateMask) != 0;
         _spinnerAnimation.SetAnimation(_red ? 1 : 0);
         Visible = true;
-        Arrow = (_createArrow ?? throw new InvalidOperationException($"INTERAC$7d missing checked arrow allocator at {_source}."))(this,_visual);
+        if (_owner.InteractionSlotAvailable)
+            Arrow = (DungeonSpinnerArrowRoomEntity)_owner.AddEntity(new DungeonSpinnerArrowRoomEntity(this, _visual));
     }
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
@@ -204,7 +194,7 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
         _spinnerAnimation.SetAnimation(_red ? 1 : 0);
         _phase = SpinnerPhase.Touched;
         _touchScriptPending = true;
-        _runtime.SetField("wcc95", (byte)(_runtime.ReadField("wcc95") | 0x80));
+        _owner.RuntimeState.SetField("wcc95", (byte)(_owner.RuntimeState.ReadField("wcc95") | 0x80));
         player.BeginSpinnerTouch();
     }
 
@@ -222,7 +212,7 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
         {
             _phase = SpinnerPhase.Waiting;
             _waitCounter = 0;
-            _runtime.SetField("wcc95", (byte)(_runtime.ReadField("wcc95") & 0x7f));
+            _owner.RuntimeState.SetField("wcc95", (byte)(_owner.RuntimeState.ReadField("wcc95") & 0x7f));
             return;
         }
 
@@ -232,9 +222,9 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
         _phase = SpinnerPhase.Turning;
         player.BeginSpinnerTurn(Position + _linkOffset, _exitDirection);
         player.RequestNativeState08Control(this);
-        _runtime.SetField("wDisabledObjects", (byte)(_runtime.ReadField("wDisabledObjects") | 0x80));
-        _beginScreenShake(4);
-        _playSound(SoundId.SndOpenChest);
+        _owner.RuntimeState.SetField("wDisabledObjects", (byte)(_owner.RuntimeState.ReadField("wDisabledObjects") | 0x80));
+        _owner.BeginScreenShake(4);
+        _owner.OnSoundRequested(SoundId.SndOpenChest);
     }
 
     private void UpdateTurning(Player player)
@@ -244,9 +234,9 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
         {
             _phase = SpinnerPhase.Exiting;
             _exitCounter = ExitUpdates;
-            _runtime.SetField("wDisabledObjects", 0);
+            _owner.RuntimeState.SetField("wDisabledObjects", 0);
             player.BeginSpinnerExit(_exitDirection);
-            _runtime.SetField("wcc95", (byte)(_runtime.ReadField("wcc95") & 0x7f));
+            _owner.RuntimeState.SetField("wcc95", (byte)(_owner.RuntimeState.ReadField("wcc95") & 0x7f));
             return;
         }
 
@@ -255,7 +245,7 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
             _spinnerAnimation.ConsumeParameter();
             _linkOffset = LinkRelativePositions[(_positionBase + parameter) & 0x0f];
             player.SetSpinnerTurnPosition(Position + _linkOffset, _exitDirection);
-            _playSound(SoundId.SndDoorClose);
+            _owner.OnSoundRequested(SoundId.SndDoorClose);
         }
         _spinnerAnimation.Advance();
     }
@@ -265,9 +255,9 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
         if (--_exitCounter != 0)
             return;
 
-        byte state = _runtime.ReadField(
+        byte state = _owner.RuntimeState.ReadField(
             "wSpinnerState");
-        _runtime.SetField(
+        _owner.RuntimeState.SetField(
             "wSpinnerState",
             (byte)(state ^ _stateMask));
         _red = !_red;
