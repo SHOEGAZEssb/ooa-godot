@@ -7,6 +7,7 @@ namespace Oracle.Desktop;
 internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func<byte, Stream?> open, bool verify,
     Func<byte, Stream?>? openVoices = null, Func<byte, Stream?>? openEffectMix = null, Func<byte, AudioStreamWav?>? fallback = null) : Node
 {
+    private const int ReleasedTailBudget = 8;
     private static readonly int[] HardwareEffectChannels = [2, 3, 5, 7];
     private static readonly StringName MusicBus = "GameplayMusic";
     private static readonly StringName EffectsBus = "GameplayEffects";
@@ -15,9 +16,10 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
     private readonly Dictionary<byte, Playback?> _clips = [];
     private readonly Dictionary<byte, Playback[]?> _effectMixes = [];
     private readonly Dictionary<byte, long> _activeEffectVoices = [];
+    private readonly List<long> _releasedEffectTails = [];
     private readonly EffectVoices _nativeVoices = new();
     private readonly AudioStreamPlayer _music = new() { Bus = MusicBus };
-    private readonly AudioStreamPlayer _effects = new() { Bus = EffectsBus, Stream = new AudioStreamPolyphonic { Polyphony = 8 } };
+    private readonly AudioStreamPlayer _effects = new() { Bus = EffectsBus, Stream = new AudioStreamPolyphonic { Polyphony = 8 + ReleasedTailBudget } };
     private readonly List<(int Bus, AudioEffectCapture Capture, string Name)> _verification = [];
     private byte _volume = byte.MaxValue;
     private byte _masterLevel = 7;
@@ -165,6 +167,9 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
         foreach (var stream in _activeEffectVoices.Values)
             Stop(stream);
         _activeEffectVoices.Clear();
+        foreach (var tail in _releasedEffectTails)
+            Stop(tail);
+        _releasedEffectTails.Clear();
         SetVoiceInterrupted(Array.IndexOf(HardwareEffectChannels, 5), false);
         if (verify)
             GD.Print($"ORACLE_GAMEPLAY_STOP_EFFECTS {game}");
@@ -181,6 +186,7 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
         var update = Engine.GetPhysicsFrames();
         var origin = textbox ? "TEXTBOX_SOUND" : "SOUND";
         long previous = -1;
+        var keepReleasedTail = false;
         if (clip.Effect is { } effect)
         {
             if (!_nativeVoices.CanStart(effect, update, out previous))
@@ -189,17 +195,22 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
                     GD.Print($"ORACLE_GAMEPLAY_{origin} {game} command=${command:x2} suppressed=True channel={effect.Channel}");
                 return;
             }
+            keepReleasedTail = !_nativeVoices.IsHeld(effect.Channel, update);
         }
         else if (_activeEffectVoices.TryGetValue(command, out var sameCommand))
             previous = sameCommand;
-        // Never stack two recordings of the same hardware voice, including
-        // when the driver has released it but its recorded analog tail remains.
         var replaced = previous >= 0 && voices.IsStreamPlaying(previous);
-        if (replaced)
+        _releasedEffectTails.RemoveAll(stream => !voices.IsStreamPlaying(stream));
+        // A new waveform can preempt an active hardware voice. After
+        // release, the output filter still carries the preceding decay.
+        var letDecay = replaced && keepReleasedTail && _releasedEffectTails.Count < ReleasedTailBudget;
+        if (replaced && !letDecay)
             voices.StopStream(previous);
         var id = voices.PlayStream(clip.Stream);
         if (id >= 0)
         {
+            if (letDecay)
+                _releasedEffectTails.Add(previous);
             if (clip.Effect is { } metadata)
             {
                 _nativeVoices.Start(metadata, update, id);
@@ -212,7 +223,7 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
         }
         if (verify)
         {
-            GD.Print($"ORACLE_GAMEPLAY_{origin} {game} command=${command:x2} voice={id} retrigger={replaced} channel={clip.Effect?.Channel}");
+            GD.Print($"ORACLE_GAMEPLAY_{origin} {game} command=${command:x2} voice={id} retrigger={replaced} channel={clip.Effect?.Channel} releasedTail={letDecay && id >= 0}");
         }
     }
 

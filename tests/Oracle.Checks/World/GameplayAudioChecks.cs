@@ -161,6 +161,9 @@ internal static class GameplayAudioChecks
                 for (var index = 0; index < 128; index += 2)
                     attack = Math.Max(attack, Math.Abs((int)BinaryPrimitives.ReadInt16LittleEndian(clip.Pcm.AsSpan(index, 2))));
                 Check(attack < 1000, "textbox attack has no artificial resampler transient");
+                var releaseSample = text.HeldUpdates * NativeSoundClip.SampleRate / 60;
+                var decay = Math.Abs((int)BinaryPrimitives.ReadInt16LittleEndian(clip.Pcm.AsSpan(releaseSample * 4, 2)));
+                Check(decay > 400, "the native textbox recording still carries an audible decay after hardware release");
             }
             var page = Voice(0x89, new(2, 5, 18));
             var sword = Voice(0x74, new(7, 1, 10));
@@ -168,6 +171,9 @@ internal static class GameplayAudioChecks
             var voices = new EffectVoices();
             Check(voices.CanStart(text, 0, out var previous) && previous == -1, "idle voice accepts text");
             voices.Start(text, 0, 100);
+            Check(voices.IsHeld(text.Channel, 3) && !voices.IsHeld(text.Channel, 4) &&
+                  voices.CanStart(text, 4, out previous) && previous == 100,
+                "a repeated textbox cue can distinguish a released tail from an active voice");
             Check(voices.CanStart(page, 1, out previous) && previous == 100, "page interrupts text");
             voices.Start(page, 1, 101);
             Check(!voices.CanStart(text, 18, out _), "page blocks weaker text, including release update");
