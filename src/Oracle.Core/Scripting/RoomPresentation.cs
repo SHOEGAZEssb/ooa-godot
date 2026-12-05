@@ -20,6 +20,7 @@ public sealed class RoomPresentation
     public int BackdropCount => BackdropActors.Length;
     internal int SceneStart { get; }
     internal int FullColor { get; }
+    internal byte[] PanoramaPrelude { get; }
     internal int FirstScroll { get; }
     internal int ScrollPeriod { get; }
     internal int ExitFade { get; }
@@ -48,6 +49,9 @@ public sealed class RoomPresentation
             throw new InvalidDataException("Invalid room presentation.");
         _image = new byte[Width * StartupClip.Height * 2];
         data.BaseStream.ReadExactly(_image);
+        PanoramaPrelude = version >= 10 ? data.ReadBytes(SceneStart) : [];
+        if (version >= 10 && (PanoramaPrelude.Length != SceneStart || PanoramaPrelude.Any(level => level > 31)))
+            throw new InvalidDataException("Invalid panorama room fade.");
         Scenario = SceneProgram.Read(data);
         var count = data.ReadByte();
         if (count > 32)
@@ -197,7 +201,7 @@ public sealed class RoomPresentation
         if (!header.ReadBytes(4).AsSpan().SequenceEqual("ORCP"u8))
             throw new InvalidDataException("Invalid room scene header.");
         var version = header.ReadByte();
-        if (version is not (4 or 5 or 6 or 7 or 8 or 9) || header.ReadByte() != (byte)game)
+        if (version is not (4 or 5 or 6 or 7 or 8 or 9 or 10) || header.ReadByte() != (byte)game)
             throw new InvalidDataException("Invalid room scene header.");
         using var zip = new ZLibStream(source, CompressionMode.Decompress, leaveOpen: true);
         using var data = new BinaryReader(zip);
@@ -228,12 +232,18 @@ internal sealed class PanoramaTimeline(RoomPresentation data)
             Frame = Frame with { White = Math.Min(1, (float)_exitAge / data.ExitFade) };
             return _exitAge > data.ExitFade;
         }
-        if (_age < 11)
-            Frame = new(false, 0, (_age + 1) / 11f);
-        else if (_age < data.SceneStart)
-            Frame = new(true, 0, 1);
+        if (_age < data.SceneStart)
+        {
+            // New packs record the palette steps over the room before the illustration is loaded.
+            var white = data.PanoramaPrelude.Length != 0 ? data.PanoramaPrelude[_age] / 31f
+                : Math.Min(1, (_age + 1) / 11f);
+            Frame = new(false, 0, white);
+        }
         else if (_age < data.FullColor)
-            Frame = new(true, 0, (float)(data.FullColor - _age) / (data.FullColor - data.SceneStart));
+        {
+            var white = _age == data.SceneStart ? 31 : Math.Min(31, 3 * (data.FullColor - _age));
+            Frame = new(true, 0, white / 31f);
+        }
         else
         {
             var elapsed = _age - data.FullColor;

@@ -74,8 +74,10 @@ def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags,
     sections += bytes((1, bear[8], 0, 0x100 - bear[8], bear[14]))
     # Native cutscene 6 queues its transition cue at update 1, before the illustration is loaded.
     cue = b"ORPS" + bytes((1, 0x55))
-    compiled = header + pixels + bytes((len(program),)) + b"".join(program) + sections + cue + pack_stage_audio(stage_audio) + pack_audio_tracks([audio_track])
-    return b"ORCP\x09\x01" + zlib.compress(compiled, 9)
+    # Cutscene 6 shows the room for two updates, blanks the LCD, then loads the illustration.
+    room_fade = bytes((0, 0, *([31] * (scene_start - 2))))
+    compiled = header + pixels + room_fade + bytes((len(program),)) + b"".join(program) + sections + cue + pack_stage_audio(stage_audio) + pack_audio_tracks([audio_track])
+    return b"ORCP\x0a\x01" + zlib.compress(compiled, 9)
 
 
 

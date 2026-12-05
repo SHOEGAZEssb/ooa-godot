@@ -19,7 +19,7 @@ internal static class OpeningStoryChecks
         VerifyPerformanceDialogueInput();
         VerifyLightning();
 
-        VerifyPanoramaAudio();
+        VerifyPanoramaTransition();
         VerifyLaterStageClips(Game.Ages, 0x1d, [0x67, 0x6a, 0x75, 0x8d, 0xab, 0xb8]);
         VerifyLaterStageClips(Game.Seasons, 0x1c, [0x70, 0xd2]);
 
@@ -256,7 +256,7 @@ internal static class OpeningStoryChecks
             }
         }
 
-        void VerifyPanoramaAudio()
+        void VerifyPanoramaTransition()
         {
             foreach (var game in new[] { Game.Ages, Game.Seasons })
             {
@@ -266,17 +266,33 @@ internal static class OpeningStoryChecks
                 var presentation = RoomPresentation.Read(pack, game);
                 var timeline = new PanoramaTimeline(presentation);
                 var cues = new List<int>();
+                var colors = new List<int>();
+                var illustrations = new List<int>();
                 var done = false;
                 for (var age = 0; age < 700; age++)
                 {
                     done = timeline.Advance(aPressed: false);
                     if (timeline.SoundCue == 0x55)
                         cues.Add(age);
+                    if (age <= presentation.FullColor)
+                    {
+                        colors.Add((int)MathF.Round(timeline.Frame.White * 31));
+                        if (timeline.Frame.ShowIllustration)
+                            illustrations.Add(age);
+                    }
                     if (done)
                         break;
                 }
                 Check(done && cues.SequenceEqual(ages ? new[] { 1, 622 } : new[] { 12, 634 }),
                     $"{game} panorama plays two original cues on entrance and first exit update");
+                if (presentation.PanoramaPrelude.Length != 0)
+                {
+                    int[] room = ages ? [0, 0, .. Enumerable.Repeat(31, 10)]
+                        : [.. Enumerable.Range(0, 11).Select(i => i * 3), 30, .. Enumerable.Repeat(31, 12)];
+                    int[] illustration = [31, 27, 24, 21, 18, 15, 12, 9, 6, 3, 0];
+                    Check(colors.SequenceEqual(room.Concat(illustration)) && illustrations.SequenceEqual(Enumerable.Range(room.Length, 11)),
+                        $"{game} switches from the native room fade to the five-bit illustration palette");
+                }
             }
         }
 
