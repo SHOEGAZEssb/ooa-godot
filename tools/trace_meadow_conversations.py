@@ -1,6 +1,11 @@
-"""Verify the original Ages meadow conversation gate by walking from a fresh file."""
+"""Verify the original Ages opening conversations by walking from a fresh file."""
+import argparse
+from hashlib import md5
+from pathlib import Path
 from capture_file_menu import INPUT
 from capture_prologue import EXPECTED_START, location
+from native_lookup import PINS
+from native_startup import NativeStartup
 from trace_camp_conversations import at_gate
 
 
@@ -18,7 +23,7 @@ def wait_until(native, target, key=None, *, limit):
     raise RuntimeError(f"Original meadow route missed a gate near {position(native)}.")
 
 
-def walk_to_meadow(native):
+def walk_to_boulder(native):
     for tick in range(1, 6236):
         native.tick(*((INPUT[tick],) if tick in INPUT else ()))
     wait_until(native, lambda ram: location(ram, "ages")[0] == EXPECTED_START["ages"] and
@@ -33,9 +38,34 @@ def walk_to_meadow(native):
             native.tick(button)
     assert position(native)[:4] == (0, 0x59, 119, 79)
     wait_until(native, lambda ram: ram[0xfd0] == 4, limit=6000)
-    wait_until(native, lambda _: position(native)[2] <= 40, "left", limit=60)
-    wait_until(native, lambda _: position(native)[3] <= 39, "up", limit=100)
-    wait_until(native, lambda ram: ram[0xfd0] == 6, "right", limit=180)
+
+
+def verify_stone_talk(native):
+    walk_to_boulder(native)
+    assert position(native) == (0, 0x59, 56, 72, 0)
+    wait_until(native, lambda _: position(native)[2] == 24, "left", limit=60)
+    native.tick()
+    native.tick("a")
+    assert not native.memory()[0xba0]
+    for _ in range(24):
+        native.tick("up")
+    assert position(native) == (0, 0x59, 24, 68, 0)
+    for _ in range(2):
+        native.tick()
+        native.tick("a")
+        ram = native.memory()
+        assert ram[0xba0] and int.from_bytes(ram[0xba2:0xba4], "little") == 0x050b
+        wait_until(native, lambda ram: not ram[0xba0], limit=4000)
+        assert native.memory()[0xfd0] == 4
+    wait_until(native, lambda _: position(native)[3] == 72, "down", limit=30)
+    wait_until(native, lambda _: position(native)[2] == 40, "right", limit=50)
+    push_boulder(native)
+    print("Ages: collision at (24, 68), immediate TX_010b twice, then the boulder starts moving.")
+
+
+def walk_to_meadow(native):
+    walk_to_boulder(native)
+    push_boulder(native)
     for tick in range(800):
         ram = native.memory()
         if ram[0xba0]:
@@ -44,6 +74,12 @@ def walk_to_meadow(native):
             native.tick("right" if 700 <= tick < 717 else "up")
     if position(native) != (0, 0x39, 72, 56, 0):
         raise ValueError(f"Unexpected meadow entrance: {position(native)}.")
+
+
+def push_boulder(native):
+    wait_until(native, lambda _: position(native)[2] <= 40, "left", limit=60)
+    wait_until(native, lambda _: position(native)[3] <= 39, "up", limit=100)
+    wait_until(native, lambda ram: ram[0xfd0] == 6, "right", limit=180)
 
 
 def verify(native, *, enter_song=True):
@@ -92,3 +128,15 @@ def verify(native, *, enter_song=True):
     wait_until(native, lambda ram: ram[0x2ef] not in (0, 1), limit=8000)
     assert native.read(0xc2ef) == 6 and position(native) == (0, 0x39, 96, 56, 1)
     print("Ages meadow: all five cues and the eastward approach open 0x5706 before Nayru's song.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("rom", type=Path)
+    parser.add_argument("--gambatte", type=Path, required=True)
+    parser.add_argument("--stone-talk", action="store_true")
+    args = parser.parse_args()
+    if md5(args.rom.read_bytes(), usedforsecurity=False).hexdigest() != PINS["ages"]:
+        raise ValueError("The ROM does not match the pinned Ages build.")
+    with NativeStartup(args.gambatte, args.rom) as replay:
+        (verify_stone_talk if args.stone_talk else verify)(replay)

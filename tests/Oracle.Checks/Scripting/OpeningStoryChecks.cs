@@ -590,6 +590,28 @@ internal static class OpeningStoryChecks
             if (episode.Motions.Any(item => item.Kind == PushSceneMotionKind.NativeApproach))
                 Check((raised, landed, raisedAgain - arrived, landedAgain - arrived) == (31, 59, 62, 86),
                     $"Impa's original two hop windows: {raised}/{landed}/{arrived}/{raisedAgain}/{landedAgain}");
+            if (episode.IdleTalk is { } talk)
+            {
+                Check(talk == new PushActorTalk(6, 6, 0x010b), "Impa uses the original generic NPC script");
+                Reach(DPad.Left, () => walk.Position == new WalkingPosition(0x1800, 0x4800), "Link approaches below the stationary actor");
+                walk.Tick(DPad.None, ItemButtons.A);
+                Check(walk.NpcText is null, "facing away from Impa cannot start the conversation");
+                for (var tick = 0; tick < 24; tick++)
+                    walk.Tick(DPad.Up);
+                Check(walk.Position == new WalkingPosition(0x1800, 0x4400), "Impa is solid at the ROM's original contact point");
+                for (var attempt = 0; attempt < 2; attempt++)
+                {
+                    walk.Tick(DPad.None, ItemButtons.A);
+                    Check(walk.NpcTextId == talk.Text && walk.ControlsLocked && walk.PushSceneText is null,
+                        "the ordinary A-button conversation opens and repeats while Impa waits");
+                    for (var tick = 0; tick < 1000 && walk.NpcText is not null; tick++)
+                        walk.Tick(DPad.None, tick % 2 == 0 ? ItemButtons.None : ItemButtons.A);
+                    Check(walk.NpcText is null, "the native conversation finishes without advancing the push script");
+                    walk.Tick(DPad.None);
+                }
+                Reach(DPad.Down, () => walk.Position == new WalkingPosition(0x1800, 0x4800), "Link can walk away after the conversation");
+                Reach(DPad.Right, () => walk.Position == new WalkingPosition(0x3800, 0x4800), "Link returns to the stone");
+            }
             if (episode.ExitGuard is { } guard)
             {
                 Check(guard == new PushExitGuard(150, 118, 0x010a), "Impa's original held-input boundaries");
@@ -617,7 +639,8 @@ internal static class OpeningStoryChecks
             for (var step = 0; step < 20; step++)
                 walk.Tick(DPad.Right);
             Check(walk.ScenePushBody?.Phase == PushBodyPhase.Sliding &&
-                  walk.Audio.Effects.SequenceEqual(new byte[] { 0xb2 }),
+                  walk.Audio.Effects.SequenceEqual(new byte[] { 0xb2 }) &&
+                  walk.Npcs.All(npc => npc.Placement.Text != 0x010b),
                 "the stone starts after real continuous input and issues its native scrape");
             for (var step = 1; step <= 64; step++)
             {

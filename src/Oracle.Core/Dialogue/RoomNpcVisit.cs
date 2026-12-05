@@ -60,6 +60,10 @@ internal sealed class RoomNpcVisit
         return false;
     }
 
+    internal void Attach(NpcDialogue npc) => Npcs = [.. Npcs, npc];
+
+    internal void Detach(NpcDialogue npc) => Npcs = Npcs.Where(other => other != npc).ToArray();
+
     internal void Detach(byte x, byte y)
         => Npcs = Npcs.Where(npc => npc.Placement.X != x || npc.Placement.Y != y).ToArray();
 

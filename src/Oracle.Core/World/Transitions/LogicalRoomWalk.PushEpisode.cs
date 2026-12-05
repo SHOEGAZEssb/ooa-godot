@@ -10,6 +10,7 @@ public sealed partial class LogicalRoomWalk
     private bool _pushControlLock;
     private bool _pushEpisodeFinished;
     private bool _pushExitWarning;
+    private NpcDialogue? _pushIdleNpc;
     private int _pushMotion = -1;
     private int _pushMotionAge;
     private ScriptedHop? _pushHop;
@@ -39,6 +40,7 @@ public sealed partial class LogicalRoomWalk
                 _pushScript = null;
                 _pushEpisodeFinished = false;
                 _pushExitWarning = false;
+                _pushIdleNpc = null;
                 PushSceneText = null;
             }
             return false;
@@ -71,7 +73,11 @@ public sealed partial class LogicalRoomWalk
                 applyRoomEffect: (effect, value) =>
                 {
                     if (effect == RoomSceneEffect.SetControlLock)
+                    {
                         _pushControlLock = value != 0;
+                        if (!_pushControlLock && _pushBody.Phase == PushBodyPhase.Still)
+                            AdmitIdlePushActor(episode);
+                    }
                     else if (effect == RoomSceneEffect.FacePlayer)
                         Facing = value;
                     else if (effect == RoomSceneEffect.PlaySound)
@@ -112,6 +118,19 @@ public sealed partial class LogicalRoomWalk
             _pushEpisodeFinished = true;
         ControlsLocked |= _pushControlLock;
         return _pushControlLock;
+    }
+
+    private void AdmitIdlePushActor(RoomPushEpisode episode)
+    {
+        if (_pushIdleNpc is not null || episode.IdleTalk is not { } talk ||
+            _followerFrame is not { Following: false } actor)
+            return;
+
+        // The scene continues to render the actor; the visit owns talk admission and contact.
+        var placement = new NpcTalkPlacement(episode.Room.Group, episode.Room.Index, (byte)(actor.Position.Y >> 8),
+            (byte)(actor.Position.X >> 8), talk.RadiusY, talk.RadiusX, talk.Text);
+        _pushIdleNpc = new(placement, _pushLines![talk.Text]);
+        _npcVisit.Attach(_pushIdleNpc);
     }
 
     private static int FacingToward(WalkingPosition source, WalkingPosition target)
@@ -249,7 +268,14 @@ public sealed partial class LogicalRoomWalk
         var safe = body.Separate(candidate);
         if (body.TryPress(safe, buttons, Facing, items != ItemButtons.None,
                 allowed: _pushScript is not null && !_pushControlLock && !_pushEpisodeFinished))
+        {
+            if (_pushIdleNpc is { } idle)
+            {
+                _npcVisit.Detach(idle);
+                _pushIdleNpc = null;
+            }
             Audio.Submit(episode.SlideSound);
+        }
         return safe;
     }
 }
