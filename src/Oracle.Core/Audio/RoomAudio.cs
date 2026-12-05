@@ -89,8 +89,17 @@ public sealed class RoomAudio
 
     public void Submit(byte command)
     {
-        if (command == 0)
+        if (ApplyCommand(command) is not { } effect)
             return;
+        if (effect == StopEffectsCommand || _effects.LastIndexOf(effect) <= _effects.LastIndexOf(StopEffectsCommand))
+            _effects.Add(effect);
+    }
+
+    /// <summary>Apply a command and return an effect for immediate playback instead of queuing it.</summary>
+    public byte? ApplyCommand(byte command)
+    {
+        if (command == 0)
+            return null;
         if (command < NativeSoundClip.FirstEffect)
         {
             ResetFade();
@@ -104,9 +113,14 @@ public sealed class RoomAudio
             _fadeAge = 0;
         }
         else if (command == StopEffectsCommand)
-            _effects.Add(command);
-        else if (command < 0xf0 && _effects.LastIndexOf(command) <= _effects.LastIndexOf(StopEffectsCommand))
-            _effects.Add(command);
+            return command;
+        else if (command < 0xf0)
+        {
+            // Ordinary commands restore NR50 even if a channel rejects the effect.
+            ResetFade();
+            return command;
+        }
+        return null;
     }
 
     /// <summary>Silence the current score without cutting an effect short.</summary>

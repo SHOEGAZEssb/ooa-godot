@@ -94,7 +94,7 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
         RefreshMusic();
     }
 
-    internal void PlayCue(byte command) => PlayEffect(command, textbox: false);
+    internal void PlayCue(byte command) => PlayImmediateCommand(command, textbox: false);
 
     internal void SetMasterGain(float gain)
     {
@@ -109,12 +109,14 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
         _effects.VolumeLinear = master;
     }
 
-    internal void PlayTextboxCommand(byte command)
+    internal void PlayTextboxCommand(byte command) => PlayImmediateCommand(command, textbox: true);
+
+    private void PlayImmediateCommand(byte command, bool textbox)
     {
-        if (command < NativeSoundClip.FirstEffect)
-            SetMusic(command);
-        else
-            PlayEffect(command, textbox: true);
+        var cue = state.ApplyCommand(command);
+        RefreshMusic();
+        if (cue is { } effect)
+            PlayEffect(effect, textbox);
     }
 
     private void PlayEffect(byte command, bool textbox)

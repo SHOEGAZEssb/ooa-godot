@@ -68,6 +68,40 @@ internal static class GameplayAudioChecks
             Check(soundtrack.Effects.SequenceEqual(new byte[] { 0x53 }) && soundtrack.Music == 0,
                 "stop score is independent of queued effects");
 
+            foreach (var immediate in new[] { false, true })
+            {
+                var fade = new RoomAudio();
+                fade.Submit(approachTrack);
+                var revision = fade.MusicRevision;
+                fade.Submit(0xfa);
+                for (var age = 0; age < 31; age++)
+                    fade.BeginUpdate();
+                Check(fade.MasterLevel == 3, "the native master gain is reduced at the interruption point");
+                if (immediate)
+                    Check(fade.ApplyCommand(0x66) == 0x66 && fade.Effects.Count == 0, "play the textbox cue exactly once");
+                else
+                {
+                    fade.Submit(0x53);
+                    Check(fade.Effects.SequenceEqual(new byte[] { 0x53 }), "queue the normal gameplay sound");
+                }
+                for (var age = 0; age < 37; age++)
+                {
+                    Check(fade.MasterLevel == 7 && fade.Music == approachTrack && fade.MusicRevision == revision,
+                        "native effects cancel the fade without restarting or stopping the score");
+                    fade.BeginUpdate();
+                }
+            }
+            var stopEffects = new RoomAudio();
+            stopEffects.Submit(approachTrack);
+            stopEffects.Submit(0xfa);
+            for (var age = 0; age < 31; age++)
+                stopEffects.BeginUpdate();
+            stopEffects.Submit(RoomAudio.StopEffectsCommand);
+            Check(stopEffects.MasterLevel == 3, "native stop-effects does not restore master gain");
+            for (var age = 31; age < 62; age++)
+                stopEffects.BeginUpdate();
+            Check(stopEffects.Music == 0, "native stop-effects does not cancel the fade");
+
             using var objects = File.OpenRead(Path.Combine(directory, name + ".orob"));
             var placements = RoomObjectCatalog.Read(objects, game);
             var (landing, source, next) = game == Game.Ages
