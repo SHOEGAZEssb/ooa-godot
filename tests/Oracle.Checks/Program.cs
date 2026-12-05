@@ -142,6 +142,7 @@ if (flags.Contains("--tileset-atlas"))
 {
     checks.Add(("Breakable metatiles and L1 cuts match both ROMs", () => BreakableTilesChecks.Verify(args[0])));
     checks.Add(("Reusable tileset atlases reproduce native room pixels", () => TilesetAtlasChecks.Verify(args[0])));
+    checks.Add(("Native flower and water animation matches 60 first-room frames per game", () => TilesetAnimationChecks.Verify(args[0])));
 }
 
 if (flags.Contains("--room-admission"))

@@ -665,7 +665,7 @@ public partial class LayoutView : Node2D
                         _startupPlay = true;
                         QueueRedraw();
                         using var status = OpenStartupPack($"{gameName}-hud", "orhb");
-                        play.UseStartupPresentation(StatusBarArt.Read(status, _game));
+                        play.UseStartupPresentation(StatusBarArt.Read(status, _game), fromOpening: session?.Resume is null);
                         if (session is not null && TryOpenPack($"{gameName}-save-menu", "orsm") is { } menuBytes)
                         {
                             using (menuBytes)

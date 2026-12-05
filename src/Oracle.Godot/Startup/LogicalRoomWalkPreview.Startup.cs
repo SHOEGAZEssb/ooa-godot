@@ -18,7 +18,11 @@ public partial class LogicalRoomWalkPreview
     // not when the file's cinematic first gives the player movement.
     private bool OpeningMenusAvailable => _statusBar is null || _walk.HasStoryFlag(OpeningStoryComplete);
 
-    internal void UseStartupPresentation(StatusBarArt art) => _statusBar = art;
+    internal void UseStartupPresentation(StatusBarArt art, bool fromOpening)
+    {
+        _statusBar = art;
+        _tileAnimation.Start(_admit(_walk.Room.Address)?.TileAnimation, fromOpening);
+    }
 
     private Vector2 MenuScreenOffset => _statusBar is null ? Vector2.Zero : new(0, -ProloguePresentation.HudHeight);
 

@@ -7,6 +7,7 @@ internal sealed record LogicalRoomVisual(LogicalRoomGround Ground, RoomLayout La
     TilesetAtlas Atlas, MetatileProperties Metatiles, byte CollisionIndex, byte Dungeon)
 {
     internal RoomVramPatch? VramPatch { get; init; }
+    internal RoomTileAnimation? TileAnimation { get; init; }
 }
 
 /// <summary>Movement and scroll probe assembled from logical layouts, atlases, and metatile properties.</summary>
@@ -112,6 +113,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             _link[direction, frame] = ImageTexture.CreateFromImage(image);
         }
         _pose = new LinkWalkPose(link, facing);
+        _tileAnimation.Start(initial.TileAnimation);
         if (fixtureLanding is { } arrival)
             GD.Print($"LOGICAL_ROOM_WARP_FIXTURE {game} {initial.Ground.Address} tile={arrival.Tile:x2} facing={arrival.Facing} seed={roomSeed:x4}");
         GD.Print($"LOGICAL_ROOM_WALK_OK {game} {initial.Ground.Address} x={position.X:x4} y={position.Y:x4}");
@@ -898,12 +900,19 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_DOORWAY_OK {_game} {_walk.Room.Address} x={_walk.Position.X:x4} y={_walk.Position.Y:x4}");
         if (room == _walk.Room.Address && _walk.DungeonItems.Keys.Count(_walk.Room.DungeonIndex) < keys)
             GD.Print($"LOGICAL_ROOM_KEY_SPENT {_game} {room}");
+        var currentVisual = _admit(_walk.Room.Address);
+        _tileAnimation.Tick(currentVisual?.TileAnimation, alreadyScrolling || _walk.Scrolling is not null);
+        var animatedTiles = _tileAnimation.Current;
         if (!alreadyScrolling && _walk.Scrolling is { } direction)
         {
             GD.Print($"LOGICAL_ROOM_SCROLL {_game} {room} → {_walk.Destination} {direction}");
-            if (_walk.Destination is { } to && _admit(to) is { } target &&
-                _walk.DestinationTileChanges is { Count: > 0 } changes)
-                _scrollBackground = RenderBackground(target, changes);
+            if (_walk.Destination is { } to && _admit(to) is { } target)
+            {
+                var changes = _walk.DestinationTileChanges;
+                var sameGroupTiles = target.TileAnimation == _tileAnimation.Animation ? animatedTiles : null;
+                if (changes is { Count: > 0 } || sameGroupTiles is not null)
+                    _scrollBackground = RenderBackground(target, changes, animation: sameGroupTiles);
+            }
         }
         if (room != _walk.Room.Address)
         {
@@ -914,18 +923,23 @@ public partial class LogicalRoomWalkPreview : Node2D
             else if ((enteringDoorway || wasSideView != _walk.InSideView) && _admit(_walk.Room.Address) is { } entered)
                 _camera = RoomCamera.CenterAt(_walk.Position, entered.Background.GetWidth(), entered.Background.GetHeight());
         }
-        if (_walk.TileRevision != _tileRevision || room != _walk.Room.Address || _drawnStagePaletteFrame != _walk.StagePaletteFrame)
+        if (_walk.TileRevision != _tileRevision || room != _walk.Room.Address || _drawnStagePaletteFrame != _walk.StagePaletteFrame ||
+            animatedTiles != _drawnTileAnimation)
         {
             var tileWrites = _walk.TileRevision != _tileRevision;
             _tileRevision = _walk.TileRevision;
             _drawnStagePaletteFrame = _walk.StagePaletteFrame;
-            _changedBackground = null;
-            if ((_walk.ChangedTiles.Count != 0 || _drawnStagePaletteFrame >= 0) && _admit(_walk.Room.Address) is { } visual)
+            _drawnTileAnimation = animatedTiles;
+            if ((_walk.ChangedTiles.Count != 0 || _drawnStagePaletteFrame >= 0 || animatedTiles is not null) &&
+                currentVisual is { } visual)
             {
-                _changedBackground = RenderBackground(visual, _walk.ChangedTiles, _walk.ActiveStagePalette);
+                _changedBackground = RenderBackground(visual, _walk.ChangedTiles, _walk.ActiveStagePalette, animatedTiles,
+                    _changedBackground as ImageTexture);
                 if (tileWrites)
                     GD.Print($"LOGICAL_ROOM_SCRIPT_TILES {_game} {_walk.Room.Address} count={_walk.ChangedTiles.Count}");
             }
+            else
+                _changedBackground = null;
         }
         if (_walk.Pit is { } pit && pit.Phase != priorPit)
             GD.Print($"LOGICAL_ROOM_PIT {_game} {room} phase={pit.Phase} health={_walk.Vitality.Health}");
@@ -1020,13 +1034,21 @@ public partial class LogicalRoomWalkPreview : Node2D
     }
 
     private int _drawnStagePaletteFrame = -1;
+    private readonly RoomTileAnimationClock _tileAnimation = new();
+    private RoomTileAnimation.Frame? _drawnTileAnimation;
 
-    private static Texture2D RenderBackground(LogicalRoomVisual visual, IReadOnlyDictionary<int, byte> changes, ReadOnlySpan<byte> palette = default)
+    private static Texture2D RenderBackground(LogicalRoomVisual visual, IReadOnlyDictionary<int, byte>? changes,
+        ReadOnlySpan<byte> palette = default, RoomTileAnimation.Frame? animation = null, ImageTexture? reuse = null)
     {
-        var pixels = visual.Atlas.RenderRgb(visual.Layout, changes, palette);
-        visual.VramPatch?.ApplyRgb(pixels, visual.Layout.Width * 16, visual.Layout.Height * 16, changes, palette);
-        using var image = Image.CreateFromData(visual.Layout.Width * 16, visual.Layout.Height * 16, false, Image.Format.Rgb8, pixels);
-        return ImageTexture.CreateFromImage(image);
+        var width = visual.Layout.Width * 16;
+        var height = visual.Layout.Height * 16;
+        var pixels = visual.Atlas.RenderRgb(visual.Layout, changes, palette, animation);
+        visual.VramPatch?.ApplyRgb(pixels, width, height, changes, palette);
+        using var image = Image.CreateFromData(width, height, false, Image.Format.Rgb8, pixels);
+        if (reuse is null || reuse.GetWidth() != width || reuse.GetHeight() != height)
+            return ImageTexture.CreateFromImage(image);
+        reuse.Update(image);
+        return reuse;
     }
 
     private Texture2D TextboxTexture(NativeTextbox text, int index)

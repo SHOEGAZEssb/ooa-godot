@@ -34,17 +34,24 @@ public sealed class TilesetAtlas
 
     /// <summary>Compose one imported layout with optional native room-tile substitutions.</summary>
     public byte[] RenderRgb(RoomLayout layout, IReadOnlyDictionary<int, byte>? replacements = null,
-        ReadOnlySpan<byte> palette = default)
+        ReadOnlySpan<byte> palette = default, RoomTileAnimation.Frame? animation = null)
     {
         if (!palette.IsEmpty && palette.Length != PaletteBytes)
             throw new ArgumentException("Expected eight CGB background palettes.", nameof(palette));
+        var patterns = _bytes.AsSpan(MapBytes, PatternBytes);
+        if (animation is not null)
+        {
+            var animated = patterns.ToArray();
+            animation.Overlay(animated);
+            patterns = animated;
+        }
         var width = layout.Width * 16;
         var pixels = new byte[width * layout.Height * 16 * 3];
         for (var y = 0; y < layout.Height; y++)
         for (var x = 0; x < layout.Width; x++)
         {
             var id = replacements?.GetValueOrDefault(y * 16 + x, layout.TileAt(x, y)) ?? layout.TileAt(x, y);
-            DrawMetatile(id, pixels, width, x * 16, y * 16, palette);
+            DrawMetatile(id, pixels, width, x * 16, y * 16, patterns, palette);
         }
         return pixels;
     }
@@ -53,7 +60,7 @@ public sealed class TilesetAtlas
     public byte[] RenderMetatileRgb(byte id)
     {
         var pixels = new byte[16 * 16 * 3];
-        DrawMetatile(id, pixels, 16, 0, 0);
+        DrawMetatile(id, pixels, 16, 0, 0, _bytes.AsSpan(MapBytes, PatternBytes));
         return pixels;
     }
 
@@ -69,9 +76,9 @@ public sealed class TilesetAtlas
         return pixels;
     }
 
-    private void DrawMetatile(byte id, byte[] pixels, int width, int x, int y, ReadOnlySpan<byte> palette = default)
+    private void DrawMetatile(byte id, byte[] pixels, int width, int x, int y, ReadOnlySpan<byte> patterns,
+        ReadOnlySpan<byte> palette = default)
     {
-        var patterns = _bytes.AsSpan(MapBytes, PatternBytes);
         var palettes = palette.IsEmpty ? _bytes.AsSpan(MapBytes + PatternBytes, PaletteBytes) : palette;
         var map = id * 8;
         for (var quadrant = 0; quadrant < 4; quadrant++)

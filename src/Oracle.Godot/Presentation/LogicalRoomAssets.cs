@@ -10,6 +10,7 @@ internal sealed class LogicalRoomAssets(Game game, LayoutPack layouts, RoomTiles
 {
     private readonly Dictionary<(LayoutAddress Address, bool SideView, bool LayoutSwap, uint ActiveRules, bool Patched, byte Variant), LogicalRoomVisual?> _rooms = [];
     private readonly Dictionary<(LayoutAddress Room, byte Variant), RoomVramPatch?> _vramPatches = [];
+    private readonly Dictionary<byte, RoomTileAnimation?> _animations = [];
     private Func<LayoutAddress, byte> _roomFlags = _ => 0;
     private Func<byte, bool> _storyFlags = _ => false;
     private Func<Season?> _scriptedSeason = () => null;
@@ -67,10 +68,22 @@ internal sealed class LogicalRoomAssets(Game game, LayoutPack layouts, RoomTiles
         var (collision, terrain) = metatiles.Compose(layout, room.Group >= 4);
         if (patch is not null)
             collision = patch.ApplyCollision(collision);
-        var visual = new LogicalRoomVisual(new LogicalRoomGround(room, selected.Tileset, collision, terrain) { DungeonIndex = selected.DungeonIndex }, layout, ImageTexture.CreateFromImage(image), atlas, metatiles, selected.CollisionIndex, selected.DungeonIndex) { VramPatch = patch };
+        var visual = new LogicalRoomVisual(new LogicalRoomGround(room, selected.Tileset, collision, terrain) { DungeonIndex = selected.DungeonIndex }, layout, ImageTexture.CreateFromImage(image), atlas, metatiles, selected.CollisionIndex, selected.DungeonIndex) { VramPatch = patch, TileAnimation = LoadAnimation(selected.Tileset.Animation) };
         _rooms.Add(request, visual);
         GD.Print($"TILESET_ATLAS_OK {game} layout={selected.Layout} key={key} {Convert.ToHexString(SHA256.HashData(pixels)).ToLowerInvariant()}");
         return visual;
+    }
+
+    private RoomTileAnimation? LoadAnimation(byte group)
+    {
+        if (group == 0xff)
+            return null;
+        if (_animations.TryGetValue(group, out var cached))
+            return cached;
+        using var pack = open($"tile-animation-{group:x2}", "ortn");
+        var animation = pack is null ? null : RoomTileAnimation.Read(pack, game, group);
+        _animations.Add(group, animation);
+        return animation;
     }
 
     private LogicalRoomVisual? Missing((LayoutAddress Address, bool SideView, bool LayoutSwap, uint ActiveRules, bool Patched, byte Variant) request)
