@@ -18,6 +18,7 @@ public sealed class RoomAudio
     private RoomMusicCatalog? _catalog;
     private LayoutAddress? _room;
     private OpeningMusic? _opening;
+    private int _arrivalMusicDelay;
     private readonly List<byte> _effects = [];
 
     public byte Music { get; private set; }
@@ -40,26 +41,29 @@ public sealed class RoomAudio
             SetMusicVolume(existingVolume);
     }
 
-    internal void EnterRoom(LayoutAddress room)
+    internal void EnterRoom(LayoutAddress room, byte arrivalMusicDelay = 0)
     {
         if (_catalog is null || _room == room)
             return;
         _room = room;
-        SetMusicVolume(3);
+        _arrivalMusicDelay = _opening is null ? 0 : arrivalMusicDelay;
+        if (_arrivalMusicDelay == 0)
+            SetMusicVolume(3);
         if (_opening is not { } opening)
             SetMusic(_catalog.ForRoom(room));
         else
             opening.Enter(room);
     }
 
-    internal void RestoreOpeningScrollVolume()
+    internal void ApplyOpeningScrollMusic(RoomScrollMusicCue cue)
     {
         if (_opening is not { } opening)
             return;
         // The destination is initializing while the source is still visible.
-        // Stop the outgoing emitter, but keep the score and its playback position.
         opening.Leave();
-        SetMusicVolume(3);
+        if (cue.Track != 0 && cue.Track != Music)
+            Submit(cue.Track);
+        SetMusicVolume(cue.Volume);
     }
 
     internal void AdvanceOpening(int x, bool complete)
@@ -73,6 +77,8 @@ public sealed class RoomAudio
             if (_catalog is { } catalog && _room is { } room)
                 SetMusic(catalog.ForRoom(room));
         }
+        else if (_arrivalMusicDelay > 0)
+            _arrivalMusicDelay--;
         else
             opening.Tick(this, x);
     }

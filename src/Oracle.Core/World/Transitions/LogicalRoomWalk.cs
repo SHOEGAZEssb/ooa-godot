@@ -454,8 +454,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var blockWasMoving = MovingBlock is not null;
         TickRoom(buttons, items, itemTextClosed, directSword);
         Audio.EnterRoom(Room.Address);
-        if (_transition?.Timing?.MusicRestore == _scrollTick)
-            Audio.RestoreOpeningScrollVolume();
+        if (_transition?.Timing?.MusicCue is { } scrollMusic && scrollMusic.Update == _scrollTick)
+            Audio.ApplyOpeningScrollMusic(scrollMusic);
         Audio.AdvanceOpening(Position.X >> 8, HasStoryFlag(GameplayProgress.OpeningStoryComplete));
         if (!blockWasMoving && MovingBlock is not null)
             Audio.Sound(GameplaySound.MoveBlock);
@@ -1037,7 +1037,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         _scrollRelease = active.Timing?.Release ?? 0;
         _enteredWarpTile = null;
         Enter(active.Destination, active.Direction, keepVramOrigin, active.Doors,
-            stagedNpcs: active.IncomingNpcs, stagedEnemies: active.IncomingEnemies);
+            stagedNpcs: active.IncomingNpcs, stagedEnemies: active.IncomingEnemies,
+            arrivalMusicDelay: active.Timing?.ArrivalMusicDelay ?? 0);
         CompletedCrossings++;
         _gashaGrowth.Mature(5);
         CrossScreenWithFollower(active.Direction);
@@ -1054,7 +1055,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
 
     private void Enter(LogicalRoomGround destination, ScreenEdge? incoming, bool keepVramOrigin = false, DungeonDoorVisit? staged = null,
         byte? warpArrivalTile = null, bool preserveMount = false, IReadOnlyList<NpcDialogue>? stagedNpcs = null,
-        RoomEnemyActors? stagedEnemies = null)
+        RoomEnemyActors? stagedEnemies = null, byte arrivalMusicDelay = 0)
     {
         if (!keepVramOrigin)
         {
@@ -1067,7 +1068,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         if (incoming is null)
             ReleaseFollower();
         Room = destination;
-        Audio.EnterRoom(Room.Address);
+        Audio.EnterRoom(Room.Address, arrivalMusicDelay);
         _crackedFloor.Reset();
         ResetIceMotion();
         (GaleSeed, GaleMenu) = (null, null);

@@ -13,6 +13,7 @@ internal static class OpeningStoryChecks
         VerifyRosaRoom();
         VerifyPushBody();
         VerifyCast();
+        VerifyFirstApproachMusic();
         VerifyReturnScroll(Game.Ages, 0x49, 0x39, new(0x3700, 0x0600), DPad.Up, DPad.Down, 48, 41, 44, 0);
         VerifyReturnScroll(Game.Seasons, 0x97, 0x98, new(0x9700, 0x4800), DPad.Right, DPad.Left, 52, 49, 49, 5);
         VerifyScrollingCast();
@@ -1821,25 +1822,60 @@ internal static class OpeningStoryChecks
             }
         }
 
+        void VerifyFirstApproachMusic()
+        {
+            var walk = Build(Game.Ages, [0x59, 0x49], new(0x3700, 0x0600));
+            EnableScrollMusic(walk, Game.Ages);
+            walk.Audio.Submit(0x0f);
+            var priorRevision = walk.Audio.MusicRevision;
+            for (var update = 0; update < 32 && walk.Scrolling is null; update++)
+                walk.Tick(DPad.Up);
+            Check(walk.Scrolling is not null, "Ages starts the first meadow approach scroll");
+            for (var age = 0; age <= 42; age++)
+            {
+                Check(walk.Audio.Music == (age < 4 ? 0x0f : 0x08) &&
+                    walk.Audio.MusicRevision == priorRevision + (age < 4 ? 0 : 1) &&
+                    walk.Audio.MusicVolume == (age < 4 ? 3 : 2),
+                    $"Ages meadow cue and gain at scroll +{age}");
+                walk.Tick(DPad.None);
+            }
+            Check(walk.Room.Address.Index == 0x49, "Ages enters Nayru's approach without restarting the cue");
+        }
+
+        void EnableScrollMusic(LogicalRoomWalk walk, Game game)
+        {
+            var name = game.ToString().ToLowerInvariant();
+            using var timings = Open(name + ".orht");
+            using var music = Open(name + "-room-music.ormu");
+            using var objects = Open(name + ".orob");
+            walk.EnableOpeningScrollTimings(RoomScrollTimings.Read(timings, game));
+            walk.EnableAudio(RoomMusicCatalog.Read(music, game), RoomObjectCatalog.Read(objects, game));
+        }
+
         void VerifyReturnScroll(Game game, byte home, byte scene, WalkingPosition position, DPad enter, DPad leave,
             int firstScroll, int exitScroll, int repeatScroll, int release)
         {
             var walk = Build(game, [home, scene], position);
-            using var source = Open($"{game.ToString().ToLowerInvariant()}.orht");
-            walk.EnableOpeningScrollTimings(RoomScrollTimings.Read(source, game));
-            Cross(enter, scene, firstScroll, release);
-            Cross(leave, home, exitScroll, 0);
-            Cross(enter, scene, repeatScroll, release);
+            EnableScrollMusic(walk, game);
+            walk.Tick(DPad.None);
+            var revision = walk.Audio.MusicRevision;
+            Cross(enter, scene, firstScroll, release, game == Game.Ages ? 6 : 5, 2, 3);
+            Cross(leave, home, exitScroll, 0, game == Game.Ages ? 4 : exitScroll + 2, 3, 2);
+            Cross(enter, scene, repeatScroll, release, 5, 2, 3);
 
-            void Cross(DPad direction, byte destination, int duration, int handoff)
+            void Cross(DPad direction, byte destination, int duration, int handoff, int gainAge, byte before, byte after)
             {
                 for (var update = 0; update < 32 && walk.Scrolling is null; update++)
                     walk.Tick(direction);
                 Check(walk.Scrolling is not null, $"{game} starts the opening scroll to ${destination:x2}");
-                for (var age = 1; age <= duration; age++)
+                for (var age = 0; age <= Math.Max(duration, gainAge); age++)
                 {
-                    walk.Tick(DPad.None);
-                    Check((walk.Scrolling is null) == (age == duration),
+                    if (age != 0)
+                        walk.Tick(DPad.None);
+                    Check(walk.Audio.Music == 8 && walk.Audio.MusicRevision == revision &&
+                        walk.Audio.MusicVolume == (age < gainAge ? before : after),
+                        $"{game} native music gain and unchanged playback to ${destination:x2} at +{age}");
+                    Check((walk.Scrolling is null) == (age >= duration),
                         $"{game} camera handoff to ${destination:x2} at native update {age}/{duration}");
                 }
                 Check(walk.Room.Address.Index == destination, $"{game} opening room address");

@@ -4,18 +4,19 @@ internal static class OpeningScrollTimingChecks
 {
     internal static void Verify(string directory)
     {
+        VerifyLegacyRows();
         Verify(Game.Ages, 0x8a, 0x7a, ScreenEdge.Up, new(14, 1, 0), 47);
         Verify(Game.Ages, 0x7a, 0x6a, ScreenEdge.Up, new(11, 1, 0), 44);
         Verify(Game.Ages, 0x6a, 0x5a, ScreenEdge.Up, new(10, 1, 0), 43);
         Verify(Game.Ages, 0x5a, 0x59, ScreenEdge.Left, new(12, 5, 0), 57);
-        Verify(Game.Ages, 0x59, 0x49, ScreenEdge.Up, new(8, 1, 0), 41);
-        Verify(Game.Ages, 0x49, 0x39, ScreenEdge.Up, new(15, 1, 0, 6), 48);
-        Verify(Game.Seasons, 0x97, 0x98, ScreenEdge.Right, new(11, 1, 5, 5), 52);
+        Verify(Game.Ages, 0x59, 0x49, ScreenEdge.Up, new(8, 1, 0, new(4, 2, 8)), 41);
+        Verify(Game.Ages, 0x49, 0x39, ScreenEdge.Up, new(15, 1, 0, new(6, 3)), 48);
+        Verify(Game.Seasons, 0x97, 0x98, ScreenEdge.Right, new(11, 1, 5, new(5, 3)), 52);
 
-        Verify(Game.Ages, 0x39, 0x49, ScreenEdge.Down, new(8, 1, 0), 41);
-        Verify(Game.Ages, 0x49, 0x39, ScreenEdge.Up, new(11, 1, 0, 5), 44, repeated: true);
-        Verify(Game.Seasons, 0x98, 0x97, ScreenEdge.Left, new(8, 1, 0), 49);
-        Verify(Game.Seasons, 0x97, 0x98, ScreenEdge.Right, new(8, 1, 5, 5), 49, repeated: true);
+        Verify(Game.Ages, 0x39, 0x49, ScreenEdge.Down, new(8, 1, 0, new(4, 2)), 41);
+        Verify(Game.Ages, 0x49, 0x39, ScreenEdge.Up, new(11, 1, 0, new(5, 3)), 44, repeated: true);
+        Verify(Game.Seasons, 0x98, 0x97, ScreenEdge.Left, new(8, 1, 0, ArrivalMusicDelay: 2), 49);
+        Verify(Game.Seasons, 0x97, 0x98, ScreenEdge.Right, new(8, 1, 5, new(5, 3)), 49, repeated: true);
 
         void Verify(Game game, byte from, byte to, ScreenEdge direction, RoomScrollTiming native, int arrival, bool repeated = false)
         {
@@ -38,4 +39,24 @@ internal static class OpeningScrollTimingChecks
             }
         }
     }
+
+    private static void VerifyLegacyRows()
+    {
+        for (byte version = 1; version <= 3; version++)
+        {
+            var bytes = "ORHT"u8.ToArray().ToList();
+            bytes.AddRange([version, (byte)Game.Ages, 1, 0x49, 0x39, (byte)ScreenEdge.Up]);
+            if (version >= 3)
+                bytes.Add(0); // first visit
+            bytes.AddRange([15, 1, 0]);
+            if (version >= 2)
+                bytes.Add(6); // legacy full-volume restoration
+            using var source = new MemoryStream(bytes.ToArray());
+            var timing = RoomScrollTimings.Read(source, Game.Ages).Find(new(0, 0x49), new(0, 0x39), ScreenEdge.Up);
+            RoomScrollMusicCue? cue = version >= 2 ? new(6, 3) : null;
+            if (timing != new RoomScrollTiming(15, 1, 0, cue))
+                throw new InvalidDataException($"Legacy opening scroll version {version} changed its meaning.");
+        }
+    }
+
 }

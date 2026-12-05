@@ -41,8 +41,9 @@ internal sealed class OpeningMusic(RoomObjectCatalog objects, byte mode, Func<La
                 audio.Submit(0x0f);
                 _interaction = 0;
                 break;
-            case 0x2f: // Nayru's approach sets the music once for this visit
-                audio.Submit(0x08);
+            case 0x2f: // Direct entry can arrive without a scroll cue.
+                if (audio.Music != 0x08)
+                    audio.Submit(0x08);
                 audio.SetMusicVolume(2);
                 _interaction = 0;
                 break;

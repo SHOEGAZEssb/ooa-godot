@@ -136,7 +136,7 @@ if (flags.Contains("--logical-contact"))
 if (flags.Contains("--logical-scroll"))
 {
     checks.Add(("Catalog-built rooms match the native bidirectional small-room scrolls", () => LogicalRoomScrollChecks.Verify(args[0])));
-    checks.Add(("Native opening scrolls preserve load, camera, and release timing", () => OpeningScrollTimingChecks.Verify(args[0])));
+    checks.Add(("Native opening scrolls preserve camera, control release, and music timing", () => OpeningScrollTimingChecks.Verify(args[0])));
 }
 
 if (flags.Contains("--bulk-atlas"))
