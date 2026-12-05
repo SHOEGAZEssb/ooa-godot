@@ -268,6 +268,7 @@ internal static class OpeningStoryChecks
                 var cues = new List<int>();
                 var colors = new List<int>();
                 var illustrations = new List<int>();
+                var exit = new List<int>();
                 var done = false;
                 for (var age = 0; age < 700; age++)
                 {
@@ -282,6 +283,8 @@ internal static class OpeningStoryChecks
                     }
                     if (done)
                         break;
+                    if (cues.Count == 2)
+                        exit.Add((int)MathF.Round(timeline.Frame.White * 31));
                 }
                 Check(done && cues.SequenceEqual(ages ? new[] { 1, 622 } : new[] { 12, 634 }),
                     $"{game} panorama plays two original cues on entrance and first exit update");
@@ -293,7 +296,18 @@ internal static class OpeningStoryChecks
                     Check(colors.SequenceEqual(room.Concat(illustration)) && illustrations.SequenceEqual(Enumerable.Range(room.Length, 11)),
                         $"{game} switches from the native room fade to the five-bit illustration palette");
                 }
+                if (presentation.PanoramaReturnHold.HasValue)
+                    Check(exit.SequenceEqual(new[] { 0, 1, 4, 7, 10, 13, 16, 19, 22, 25, 28 }),
+                        $"{game} illustration closes on the original palette steps");
             }
+        }
+
+        void VerifyPanoramaReload(RoomPresentation scene, IReadOnlyList<int> observed, int originalHold)
+        {
+            if (!scene.PanoramaReturnHold.HasValue)
+                return;
+            int[] expected = [.. Enumerable.Repeat(31, originalHold), 27, 24, 21, 18, 15, 12, 9, 6, 3];
+            Check(observed.SequenceEqual(expected), "returning room keeps its native white reload and full fade");
         }
 
         void VerifyLightning()
@@ -842,6 +856,7 @@ internal static class OpeningStoryChecks
             for (var tick = 0; tick < 2000 && walk.PresentationText is not null; tick++)
                 walk.Tick(DPad.None, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
             var scrolls = new HashSet<int>();
+            var reload = new List<int>();
             var approachAudio = new List<byte>();
             for (var tick = 0; tick < 700; tick++)
             {
@@ -849,7 +864,10 @@ internal static class OpeningStoryChecks
                 approachAudio.AddRange(walk.Audio.Effects.Where(command => command != 0x55));
                 if (walk.PanoramaFrame is { ShowIllustration: true, White: 0 } view)
                     scrolls.Add(view.X);
+                if (walk.PanoramaFrame is null && walk.StageWhite > 0)
+                    reload.Add((int)MathF.Round(walk.StageWhite * 31));
             }
+            VerifyPanoramaReload(song, reload, 17);
             Check(scrolls.SetEquals(Enumerable.Range(0, 41)),
                 "the same stage host exposes all native Ages singing views without using room code");
             for (var tick = 0; tick < 140 && walk.PresentationText is null; tick++)
@@ -1196,12 +1214,15 @@ internal static class OpeningStoryChecks
             var kickoff = walk.Frame;
             var lockedAt = walk.Position;
             int? actorEntrance = null;
+            var reload = new List<int>();
             while (walk.Frame - kickoff < 950 && walk.PresentationText is null)
             {
                 walk.Tick(DPad.Right);
                 var elapsed = walk.Frame - kickoff;
                 if (walk.PresentationActors.Any())
                     actorEntrance ??= elapsed;
+                if (walk.PanoramaFrame is null && walk.StageWhite > 0)
+                    reload.Add((int)MathF.Round(walk.StageWhite * 31));
                 Check(walk.ControlsLocked, "the native sequence never gives early movement control");
                 if (elapsed < 659)
                     Check(walk.Position == lockedAt, "Link remains at the conversation approach until the native scene handoff");
@@ -1210,6 +1231,7 @@ internal static class OpeningStoryChecks
                 if (elapsed == 347)
                     Check(walk.PanoramaFrame is { X: 40, White: 0 }, "native pan ends after 40 pixels");
             }
+            VerifyPanoramaReload(presentation, reload, 14);
             Check(actorEntrance == 659 && walk.Frame - kickoff == 899 &&
                   walk.PresentationTextId == 0x0c17 && walk.Position == new WalkingPosition(0x5000, 0x3000) &&
                   walk.PresentationActors.Any(pose => pose.Actor.Anchor == 0x4810 && pose.Actor.X == 96 && pose.Actor.Y == 48),

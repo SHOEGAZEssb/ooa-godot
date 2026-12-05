@@ -6,6 +6,7 @@ public sealed partial class LogicalRoomWalk
     private IReadOnlyDictionary<ushort, NativeTextbox>? _presentationText;
     private SceneScript? _presentationScene;
     private PanoramaTimeline? _panorama;
+    private int? _panoramaReturnFrame;
     private IReadOnlyList<StageBackdrop> _backdrops = [];
     private int _backdropIndex = -1;
     private int _backdropAge;
@@ -33,7 +34,9 @@ public sealed partial class LogicalRoomWalk
     public PanoramaFrame? PanoramaFrame => _panorama?.Frame;
     public StageBackdropFrame? StageBackdropFrame => _backdropIndex < 0
         ? null : new(_backdrops[_backdropIndex], _backdrops[_backdropIndex].At(_backdropAge));
-    public float StageWhite => _stageFadeDuration == 0 ? 0 : (float)_stageFadeAge / _stageFadeDuration;
+    public float StageWhite => Math.Max(_stageFadeDuration == 0 ? 0 : (float)_stageFadeAge / _stageFadeDuration,
+        _panoramaReturnFrame is int start && _presentation?.PanoramaReturnHold is byte hold
+            ? PanoramaTimeline.ReturnWhite(Frame - start, hold) : 0);
     public NativeTextbox? PresentationText { get; private set; }
     public ushort? PresentationTextId => _presentationScene?.Text;
     public IEnumerable<RoomActorPose> PresentationActors => _stageBeat < 0 || _presentation is null
@@ -118,6 +121,7 @@ public sealed partial class LogicalRoomWalk
         if (_presentationScene.Complete)
         {
             _panorama = null;
+            _panoramaReturnFrame = null;
             _stageSounds = [];
             _backdropIndex = -1;
             _stageFadeDuration = 0;
@@ -217,6 +221,8 @@ public sealed partial class LogicalRoomWalk
             Audio.Submit(panorama.SoundCue);
             if (!complete)
                 return false;
+            // Keep the room fade independent of the script's actor and sound clock.
+            _panoramaReturnFrame = Frame;
             _panorama = null;
             return true;
         }

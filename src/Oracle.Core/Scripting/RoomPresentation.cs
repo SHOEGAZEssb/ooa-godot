@@ -21,6 +21,7 @@ public sealed class RoomPresentation
     internal int SceneStart { get; }
     internal int FullColor { get; }
     internal byte[] PanoramaPrelude { get; }
+    internal byte? PanoramaReturnHold { get; }
     internal int FirstScroll { get; }
     internal int ScrollPeriod { get; }
     internal int ExitFade { get; }
@@ -52,6 +53,9 @@ public sealed class RoomPresentation
         PanoramaPrelude = version >= 10 ? data.ReadBytes(SceneStart) : [];
         if (version >= 10 && (PanoramaPrelude.Length != SceneStart || PanoramaPrelude.Any(level => level > 31)))
             throw new InvalidDataException("Invalid panorama room fade.");
+        PanoramaReturnHold = version >= 11 ? data.ReadByte() : null;
+        if (PanoramaReturnHold is > 60)
+            throw new InvalidDataException("Invalid panorama room reload duration.");
         Scenario = SceneProgram.Read(data);
         var count = data.ReadByte();
         if (count > 32)
@@ -201,7 +205,7 @@ public sealed class RoomPresentation
         if (!header.ReadBytes(4).AsSpan().SequenceEqual("ORCP"u8))
             throw new InvalidDataException("Invalid room scene header.");
         var version = header.ReadByte();
-        if (version is not (4 or 5 or 6 or 7 or 8 or 9 or 10) || header.ReadByte() != (byte)game)
+        if (version is not (4 or 5 or 6 or 7 or 8 or 9 or 10 or 11) || header.ReadByte() != (byte)game)
             throw new InvalidDataException("Invalid room scene header.");
         using var zip = new ZLibStream(source, CompressionMode.Decompress, leaveOpen: true);
         using var data = new BinaryReader(zip);
@@ -223,13 +227,19 @@ internal sealed class PanoramaTimeline(RoomPresentation data)
     internal PanoramaFrame Frame { get; private set; }
     internal byte SoundCue => (_age == data.PanoramaCueAge || _exitAge == 0) ? data.PanoramaCue : (byte)0;
 
+    internal static float ReturnWhite(int elapsed, int hold) =>
+        (elapsed < hold ? 31 : Math.Max(0, 27 - 3 * (elapsed - hold))) / 31f;
+
     internal bool Advance(bool aPressed)
     {
         _age++;
         if (_exitAge >= 0)
         {
             _exitAge++;
-            Frame = Frame with { White = Math.Min(1, (float)_exitAge / data.ExitFade) };
+            var white = data.PanoramaReturnHold.HasValue
+                ? Math.Min(31, 1 + 3 * (_exitAge - 1)) / 31f
+                : Math.Min(1, (float)_exitAge / data.ExitFade);
+            Frame = Frame with { White = white };
             return _exitAge > data.ExitFade;
         }
         if (_age < data.SceneStart)

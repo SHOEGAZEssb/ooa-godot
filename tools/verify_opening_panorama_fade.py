@@ -26,7 +26,7 @@ def verify(game, rom, assets, core):
         raise ValueError(f"{game}: ROM does not match the pinned build.")
     ages = game == "ages"
     pack = (assets / f"{game}.orcp").read_bytes()
-    assert pack[:6] == b"ORCP\x0a" + bytes((1 if ages else 2,))
+    assert pack[:4] == b"ORCP" and pack[4] in (10, 11) and pack[5] == (1 if ages else 2)
     data = zlib.decompress(pack[6:])
     scene_start, full_color = data[3:5]
     width, = struct.unpack_from("<H", data, 12)
@@ -49,6 +49,22 @@ def verify(game, rom, assets, core):
             frames.append(native.screen)
             advance()
 
+        if pack[4] >= 11:
+            # At the first state-3 update the illustration is still unmodified.
+            for _ in range(650):
+                if native.memory()[0xc03] == 3:
+                    break
+                advance()
+            else:
+                raise ValueError(f"{game}: the native illustration never ended.")
+            room_hold = data[start + scene_start]
+            exit_frames = []
+            for _ in range(11 + room_hold + 10):
+                exit_frames.append((native.screen, native.state_sections("bgp", "objp")))
+                advance()
+        else:
+            exit_frames = []
+
     def room_patch(frame):
         return tuple(frame[y * 160 + x] for y in range(32, 40) for x in range(8, 20))
 
@@ -67,6 +83,26 @@ def verify(game, rom, assets, core):
         offset = 31 if age == scene_start else 3 * (full_color - age)
         assert brightens(image, colors(frames[age]), offset), (game, age, offset)
     print(f"{game}: {scene_start} room/blank updates and 11 full-frame illustration palette levels match.")
+    if not exit_frames:
+        return
+
+    illustrated = colors(exit_frames[0][0])
+    for age in range(1, 11):
+        assert brightens(illustrated, colors(exit_frames[age][0]), 3 * age - 2), (game, "illustration close", age)
+    for age in range(11, 11 + room_hold):
+        screen = colors(exit_frames[age][0])
+        assert all(rgb == (31, 31, 31) for rgb in screen), (game, "room reload", age)
+
+    def palette(raw):
+        return tuple((pixel & 31, pixel >> 5 & 31, pixel >> 10 & 31)
+                     for (pixel,) in struct.iter_unpack("<H", raw))
+
+    clear = exit_frames[-1][1]
+    for age, (_, palettes) in enumerate(exit_frames[11 + room_hold:]):
+        offset = 27 - age * 3
+        assert all(brightens(palette(clear[layer]), palette(palettes[layer]), offset)
+                   for layer in ("bgp", "objp")), (game, "room fade", age, offset)
+    print(f"{game}: 10 illustration exit levels, {room_hold} white reload updates, and 10 room BG/OBJ palette levels match.")
 
 
 if __name__ == "__main__":

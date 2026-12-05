@@ -323,6 +323,8 @@ def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets,
     header = struct.pack("<8B3H", 0, room, prerequisites | completion, scene_start, 34, 1, step[4] + 1, 10, hold, skip, width)
     # The troupe script starts a fast room fade before cutscene 6 blanks the LCD.
     room_fade = bytes((*range(0, 31, 3), 30, *([31] * (scene_start - 12))))
+    # The Seasons camp reload has a shorter blank interval.
+    room_reload = bytes((14,))
     store_dialogue("seasons", rom, assets, f"seasons-text-{text:04x}", text, ly, timed_input=True)
     texts = [(storm_line, ly), (0x0c09, 48), (0x0c14, 94), (0x1e00, 0),
              (0x1e02, 0), (0x1e03, 0), (0x1e04, 0), (0x1e05, 0), (0x1e06, 0)]
@@ -332,7 +334,7 @@ def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets,
                        timed_input=line in (storm_line, 0x0c09))
     # The scene includes the native room-to-cutscene prelude (11 updates) before cutscene 6 queues its cue.
     cue = b"ORPS" + bytes((12, 0x55))
-    store(assets, "seasons.orcp", b"ORCP\x0a\x02" + zlib.compress(header + pixels + room_fade + content + cue + audio + pack_audio_tracks([storm_audio, castle_audio]), 9))
+    store(assets, "seasons.orcp", b"ORCP\x0b\x02" + zlib.compress(header + pixels + room_fade + room_reload + content + cue + audio + pack_audio_tracks([storm_audio, castle_audio]), 9))
 
 
 if __name__ == "__main__":

@@ -76,8 +76,10 @@ def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags,
     cue = b"ORPS" + bytes((1, 0x55))
     # Cutscene 6 shows the room for two updates, blanks the LCD, then loads the illustration.
     room_fade = bytes((0, 0, *([31] * (scene_start - 2))))
-    compiled = header + pixels + room_fade + bytes((len(program),)) + b"".join(program) + sections + cue + pack_stage_audio(stage_audio) + pack_audio_tracks([audio_track])
-    return b"ORCP\x0a\x01" + zlib.compress(compiled, 9)
+    # The LCD is still blank for 17 updates after the illustration's exit fade.
+    room_reload = bytes((17,))
+    compiled = header + pixels + room_fade + room_reload + bytes((len(program),)) + b"".join(program) + sections + cue + pack_stage_audio(stage_audio) + pack_audio_tracks([audio_track])
+    return b"ORCP\x0b\x01" + zlib.compress(compiled, 9)
 
 
 
@@ -96,6 +98,10 @@ def capture_approach(replay, *, include_audio=False):
             return
         impa, = (i for i in range(0x1240, 0x1f41, 0x100) if ram[i] and ram[i + 1:i + 3] == b"\x31\x00")
         parts = native.state_sections("hram", "vram", "objp")
+        if ram[0x4ab] == 7:
+            # The renderer applies the room's white fade to all layers together.
+            # Import the base OBJ palette, not the already brightened PPU output.
+            parts["objp"] = ram[0x2ec0:0x2f00]
         oam = tuple(struct.iter_unpack("4B", parts["hram"][:160]))
         for role, slot in enumerate((0x1000, impa)):
             x, y, visible = frame_at(ram, slot)
