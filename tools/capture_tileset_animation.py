@@ -55,23 +55,29 @@ def capture_group(game, rom, case):
     raise ValueError(f"{game}: animation group ${key[5]:02x} did not repeat within {MAX_FRAMES} updates.")
 
 
-def read_landing(core, rom, game, speed=2):
+def advance_to_landing(native, game, speed=2):
+    """Drive the original menus and prologue to the first controllable viewport."""
     buttons = {5530 + n * 24: "left" if speed < 2 else "right" for n in range(abs(speed - 2))}
+    for tick in range(1, 6236):
+        key = buttons.get(tick, INPUT.get(tick))
+        native.tick(*([key] if key else []))
+    wait = 0
+    for _ in range(6236, 12500):
+        ram = native.memory()
+        position, _, disabled = location(ram, game)
+        if (position == EXPECTED_START[game] and ram[0x2ef] == 1 and
+                not disabled & 0x81 and not ram[0xba0] and not ram[0x4ab]):
+            break
+        wait = wait + 1 if text_gate(ram) else 0
+        native.tick(*(["a"] if wait == 32 else []))
+    else:
+        raise ValueError(f"{game}: expected a real first controllable viewport.")
+    return ram
+
+
+def read_landing(core, rom, game, speed=2):
     with NativeStartup(core, rom) as native:
-        for tick in range(1, 6236):
-            key = buttons.get(tick, INPUT.get(tick))
-            native.tick(*([key] if key else []))
-        wait = 0
-        for _ in range(6236, 12500):
-            ram = native.memory()
-            position, _, disabled = location(ram, game)
-            if (position == EXPECTED_START[game] and ram[0x2ef] == 1 and
-                    not disabled & 0x81 and not ram[0xba0] and not ram[0x4ab]):
-                break
-            wait = wait + 1 if text_gate(ram) else 0
-            native.tick(*(["a"] if wait == 32 else []))
-        else:
-            raise ValueError(f"{game}: expected a real first controllable viewport.")
+        ram = advance_to_landing(native, game, speed)
         source = []
         for _ in range(60):
             source.append(pattern_plane(native.state_sections("vram")["vram"]))

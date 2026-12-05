@@ -262,6 +262,7 @@ if (flags.Contains("--game-selector"))
     checks.Add(("The launcher matches the original project selection and independent preview pans", GameSelectorChecks.Verify));
 if (flags.Contains("--file-selection"))
 {
+    checks.Add(("Native entry badges preserve the original artwork and opening or resume timing", () => RoomEntryBadgeChecks.Verify(args[0])));
     checks.Add(("Native file selection and isolated slot persistence match both games", FileSelectionChecks.Verify));
     checks.Add(("Both original Copy File flows preserve the source and verify the target", FileCopyChecks.Verify));
     checks.Add(("Both original Erase File flows confirm, drain hearts and clear only one slot", FileEraseChecks.Verify));

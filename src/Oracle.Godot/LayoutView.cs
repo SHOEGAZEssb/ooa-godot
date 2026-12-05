@@ -666,6 +666,8 @@ public partial class LayoutView : Node2D
                         QueueRedraw();
                         using var status = OpenStartupPack($"{gameName}-hud", "orhb");
                         play.UseStartupPresentation(StatusBarArt.Read(status, _game), fromOpening: session?.Resume is null);
+                        play.UseStartupEntryBadge(() => TryOpenPack(gameName, "oreb"), selection.Tileset.Flags, season,
+                            resuming: session?.Resume is not null);
                         if (session?.Resume is null && TryOpenPack(gameName, "orht") is { } scrollTimings)
                         {
                             using (scrollTimings)

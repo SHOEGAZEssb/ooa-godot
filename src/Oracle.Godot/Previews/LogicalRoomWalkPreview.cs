@@ -1269,6 +1269,7 @@ public partial class LogicalRoomWalkPreview : Node2D
         }
         if (_walk.SideViewReward is not null)
             _sideRewardArt?.DrawText(this);
+        DrawEntryBadge(DrawClipped);
         var whiteFade = Math.Max(Math.Max(_walk.DepthFade, _walk.GaleFade), _walk.MountedWarpFade);
         if (whiteFade > 0)
             DrawRect(view, new Color(1, 1, 1, Math.Min(whiteFade, 31) / 31f));
