@@ -51,6 +51,7 @@ public sealed partial class FileSelection
     private const int DefaultMessageSpeed = 2;
     private const int FirstRepeat = 40;
     private const int RepeatPeriod = 4;
+    private const int LaunchFadeUpdates = 35;
     private readonly IStartupFiles _saves;
     private readonly StartupFile?[] _files = new StartupFile?[Slots];
     private readonly bool[] _unreadable = new bool[Slots];
@@ -108,6 +109,9 @@ public sealed partial class FileSelection
     public UnavailableFileAction UnavailableAction { get; private set; }
     public FileMenuSound Sound { get; private set; }
     public int FadeUpdate => _fade;
+
+    /// <summary>The native palette is visible two updates after the launch press.</summary>
+    public int LaunchWhiteOffset => Math.Clamp(_fade - 2, 0, 31);
     public StartupFile? FileAt(int slot) => _files[slot];
     public bool UnreadableSlot(int slot) => _unreadable[slot];
     public int HeartCapacityAt(int slot) => _healthCapacity[slot];
@@ -255,10 +259,12 @@ public sealed partial class FileSelection
                 }
                 break;
             case FileSelectionScreen.LaunchFade:
-                if (_fade < 32)
+                if (_fade < LaunchFadeUpdates)
+                {
                     _fade++;
-                else
-                    LaunchRequested ??= _files[SelectedSlot];
+                    if (_fade == LaunchFadeUpdates)
+                        LaunchRequested = _files[SelectedSlot];
+                }
                 break;
         }
     }

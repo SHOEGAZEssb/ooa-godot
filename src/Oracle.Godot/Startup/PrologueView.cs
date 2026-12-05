@@ -6,6 +6,7 @@ namespace Oracle.Desktop;
 internal sealed partial class PrologueView : Node2D
 {
     private const int CursorCycleFrames = PrologueSequence.CapturedWaitFrames + 1;
+    private static readonly Color PaletteWhite = new(1f, 251f / 255f, 1f);
     private readonly byte[] _rgb = new byte[StartupClip.Width * StartupClip.Height * 3];
     private readonly Queue<byte[]> _tail = new();
     private Func<byte, StartupClip> _open = null!;
@@ -140,7 +141,8 @@ internal sealed partial class PrologueView : Node2D
 
     public override void _Draw()
     {
-        DrawRect(HandheldDisplay.Bounds, Colors.Black);
+        // The menu hands off white before the first captured prologue update.
+        DrawRect(HandheldDisplay.Bounds, _texture is null ? PaletteWhite : Colors.Black);
         if (_texture is not null)
             DrawTexture(_texture, Vector2.Zero);
     }

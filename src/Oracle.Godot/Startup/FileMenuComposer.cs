@@ -52,12 +52,7 @@ internal sealed class FileMenuComposer(FileMenuArt art)
             Stamp(menu, Source.Speed, Source.SpeedRight, defaultSpeedCursor, new(44 + selection.MessageSpeed * 16, 136));
         }
         if (selection.Screen == FileSelectionScreen.LaunchFade)
-        {
-            // The console fades the menu to white before the new-game scene.
-            var fade = Math.Min(4, selection.FadeUpdate / 8);
-            for (var i = 0; i < menu.Length; i++)
-                menu[i] = (byte)(menu[i] + (255 - menu[i]) * fade / 4);
-        }
+            StartupClip.ApplyWhiteFadeRgb(menu, selection.LaunchWhiteOffset);
         return menu;
     }
 

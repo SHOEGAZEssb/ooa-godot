@@ -270,13 +270,34 @@ def capture_erase(core, rom, game):
     return quit_cursor, empty_cursor, occupied, hearts
 
 
+def verify_launch_palette(baseline, frame, age):
+    """The native menu adds one five-bit color level each update, then holds white."""
+    offset = max(0, min(age - 2, 31))
+    for index, ((source,), (actual,)) in enumerate(zip(struct.iter_unpack("<H", baseline),
+                                                       struct.iter_unpack("<H", frame))):
+        y, x = divmod(index, NativeStartup.WIDTH)
+        if 62 <= y < 78 and 81 <= x < 95:
+            # The save portrait can animate independently while the palette fades.
+            continue
+        red = min(31, (source >> 11) + offset)
+        green = min(31, ((source >> 6) & 31) + offset)
+        blue = min(31, (source & 31) + offset)
+        expected = (red << 11) | (green << 6) | blue
+        assert actual == expected, ("native launch palette", age, x, y, actual, expected)
+
+
 def capture(core, rom, game, assets):
     if md5(rom.read_bytes(), usedforsecurity=False).hexdigest() != PINS[game]:
         raise ValueError(f"{game}: ROM does not match the pinned build.")
     pictures = {}
+    launch_start = None
     with NativeStartup(core, rom) as native:
         for tick in range(1, 6237):
             native.tick(*([INPUT[tick]] if tick in INPUT else []))
+            if tick == 6202:
+                launch_start = native.screen
+            if 6203 <= tick <= 6236 and launch_start is not None:
+                verify_launch_palette(launch_start, native.screen, tick - 6200)
             if tick in CAPTURES:
                 assert native.pixel_format == 2
                 pictures[CAPTURES[tick]] = native.screen

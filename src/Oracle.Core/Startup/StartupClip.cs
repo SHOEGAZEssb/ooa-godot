@@ -67,22 +67,26 @@ public sealed class StartupClip : IDisposable
     /// <summary>Apply a hardware white fade to original five-bit palette components.</summary>
     public void CopyWhiteFadeRgb(Span<byte> rgb, int offset)
     {
+        CopyRgb(rgb);
+        ApplyWhiteFadeRgb(rgb, offset);
+    }
+
+    /// <summary>Brighten a CGB RGB frame in five-bit palette steps.</summary>
+    public static void ApplyWhiteFadeRgb(Span<byte> rgb, int offset)
+    {
+        if (rgb.Length % 3 != 0 || offset is < 0 or > 31)
+            throw new ArgumentException("Expected RGB pixels and a five-bit white offset.");
         if (offset == 0)
-        {
-            CopyRgb(rgb);
             return;
-        }
-        if (rgb.Length != Width * Height * 3 || offset is < 0 or > 31)
-            throw new ArgumentException("Expected a complete RGB frame and a five-bit white offset.");
-        for (int i = 0, j = 0; i < _pixels.Length; i += 2, j += 3)
+        for (var index = 0; index < rgb.Length; index += 3)
         {
-            var value = _pixels[i] | _pixels[i + 1] << 8;
-            var r = Math.Min(31, (value >> 11) + offset);
-            var g = Math.Min(31, ((value >> 6) & 31) + offset) << 1;
-            var b = Math.Min(31, (value & 31) + offset);
-            rgb[j] = (byte)((r << 3) | (r >> 2));
-            rgb[j + 1] = (byte)((g << 2) | (g >> 4));
-            rgb[j + 2] = (byte)((b << 3) | (b >> 2));
+            var r = Math.Min(31, (rgb[index] >> 3) + offset);
+            var g = Math.Min(31, (rgb[index + 1] >> 3) + offset);
+            var b = Math.Min(31, (rgb[index + 2] >> 3) + offset);
+            rgb[index] = (byte)((r << 3) | (r >> 2));
+            // Gambatte exposes five-bit native green in the top bits of RGB565 green.
+            rgb[index + 1] = (byte)((g << 3) | (g >> 3));
+            rgb[index + 2] = (byte)((b << 3) | (b >> 2));
         }
     }
 

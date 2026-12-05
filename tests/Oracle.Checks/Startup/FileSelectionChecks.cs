@@ -57,13 +57,31 @@ internal static class FileSelectionChecks
                 menu.Tick(FrontendInput.A);
                 Check(menu.Screen == FileSelectionScreen.LaunchFade && menu.FadeUpdate == 0 &&
                     reopened.Read(0)?.MessageSpeed == 3, "confirm speed and begin fade");
-                for (var tick = 1; tick <= 32; tick++)
+                for (var tick = 1; tick <= 34; tick++)
                 {
                     menu.Tick(FrontendInput.None);
                     Check(menu.FadeUpdate == tick && menu.LaunchRequested is null, "native fade before handoff");
+                    Check(menu.LaunchWhiteOffset == Math.Clamp(tick - 2, 0, 31), "native fade palette publication");
                 }
                 menu.Tick(FrontendInput.None);
-                Check(menu.LaunchRequested == new StartupFile("A", 3), "file-specific game launch");
+                Check(menu.FadeUpdate == 35 && menu.LaunchRequested == new StartupFile("A", 3), "file-specific game launch");
+
+                // Native RGB565 black and the menu wood color at three measured frames.
+                VerifyPalette(3, 0x0841, 0x5c41);
+                VerifyPalette(18, 0x8410, 0xd7d0);
+                VerifyPalette(33, 0xffdf, 0xffdf);
+
+                void VerifyPalette(int update, ushort black, ushort wood)
+                {
+                    byte[] palette = [0, 0, 0x00, 0x54];
+                    byte[] target = [(byte)(black & 255), (byte)(black >> 8), (byte)(wood & 255), (byte)(wood >> 8)];
+                    Span<byte> actual = stackalloc byte[6];
+                    Span<byte> expected = stackalloc byte[6];
+                    StartupClip.DecodeRgb565(palette, actual);
+                    StartupClip.DecodeRgb565(target, expected);
+                    StartupClip.ApplyWhiteFadeRgb(actual, Math.Clamp(update - 2, 0, 31));
+                    Check(actual.SequenceEqual(expected), $"native file fade colors at update {update}");
+                }
 
                 void Tap(FrontendInput key, FileMenuSound cue)
                 {
