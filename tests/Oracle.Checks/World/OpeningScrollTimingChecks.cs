@@ -9,8 +9,8 @@ internal static class OpeningScrollTimingChecks
         Verify(Game.Ages, 0x6a, 0x5a, ScreenEdge.Up, new(10, 1, 0), 43);
         Verify(Game.Ages, 0x5a, 0x59, ScreenEdge.Left, new(12, 5, 0), 57);
         Verify(Game.Ages, 0x59, 0x49, ScreenEdge.Up, new(8, 1, 0), 41);
-        Verify(Game.Ages, 0x49, 0x39, ScreenEdge.Up, new(15, 1, 0), 48);
-        Verify(Game.Seasons, 0x97, 0x98, ScreenEdge.Right, new(11, 1, 5), 52);
+        Verify(Game.Ages, 0x49, 0x39, ScreenEdge.Up, new(15, 1, 0, 6), 48);
+        Verify(Game.Seasons, 0x97, 0x98, ScreenEdge.Right, new(11, 1, 5, 5), 52);
 
         void Verify(Game game, byte from, byte to, ScreenEdge direction, RoomScrollTiming native, int arrival)
         {

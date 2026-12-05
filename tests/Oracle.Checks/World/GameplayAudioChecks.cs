@@ -128,6 +128,10 @@ internal static class GameplayAudioChecks
             opening.AdvanceOpening(0x70, complete: false);
             Check(opening is { Music: 8, MusicVolume: 2 } && opening.MusicRevision == playingRevision,
                 "approach volume changes without restarting the song");
+            opening.RestoreOpeningScrollVolume();
+            opening.AdvanceOpening(0x70, complete: false);
+            Check(opening is { Music: 8, MusicVolume: 3 } && opening.MusicRevision == playingRevision,
+                "scroll restores full volume before room arrival without restarting the song");
             opening.EnterRoom(next);
             opening.AdvanceOpening(0x48, complete: false);
             Check(opening is { Music: 8, MusicVolume: 3 } && opening.MusicRevision == playingRevision,

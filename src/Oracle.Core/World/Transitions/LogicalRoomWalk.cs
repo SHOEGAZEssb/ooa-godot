@@ -449,6 +449,8 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         var blockWasMoving = MovingBlock is not null;
         TickRoom(buttons, items, itemTextClosed, directSword);
         Audio.EnterRoom(Room.Address);
+        if (_transition?.Timing?.MusicRestore == _scrollTick)
+            Audio.RestoreOpeningScrollVolume();
         Audio.AdvanceOpening(Position.X >> 8, HasStoryFlag(GameplayProgress.OpeningStoryComplete));
         if (!blockWasMoving && MovingBlock is not null)
             Audio.Sound(GameplaySound.MoveBlock);

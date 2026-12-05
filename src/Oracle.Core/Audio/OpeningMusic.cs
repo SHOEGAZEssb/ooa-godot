@@ -6,6 +6,8 @@ internal sealed class OpeningMusic(RoomObjectCatalog objects, byte mode, Func<La
     private byte _interaction;
     private bool _carnivalStarted;
 
+    internal void Leave() => _interaction = 0;
+
     internal void Enter(LayoutAddress room)
     {
         _interaction = 0;

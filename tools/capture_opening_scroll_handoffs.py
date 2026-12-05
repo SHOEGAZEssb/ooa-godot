@@ -6,7 +6,7 @@ from pathlib import Path
 import struct
 
 from capture_prologue import location
-from native_lookup import PINS
+from native_lookup import NativeLookup, PINS
 from native_startup import NativeStartup
 from trace_camp_conversations import verify as camp
 from trace_meadow_conversations import verify as meadow
@@ -19,6 +19,7 @@ class Scroll:
     direction: int
     camera: list[int] = field(default_factory=list)
     arrival: int | None = None
+    volume_restore: int | None = None
 
     def timing(self, aftermath):
         up_or_down = not self.direction & 1
@@ -34,16 +35,19 @@ class Scroll:
                     for index in range(stop)]
         if not 0 <= finish <= 16 or not 0 <= aftermath <= 32 or self.camera[:stop] != expected:
             raise ValueError(f"Unexpected native opening camera or handoff for ${self.source:02x} → ${self.destination:02x}.")
-        return (self.source, self.destination, self.direction, start, finish, aftermath)
+        return (self.source, self.destination, self.direction, start, finish, aftermath,
+                0xff if self.volume_restore is None else self.volume_restore)
 
 
 def capture(game, core, rom):
     receipts = {}
+    volume_offset = NativeLookup(game, rom, PINS[game]).labels["wMusicVolume"][1] & 0x1fff
 
     class Probe(NativeStartup):
         previous_address = None
         mode = None
         scroll = None
+        previous_volume = 3
 
         def tick(self, *buttons):
             super().tick(*buttons)
@@ -60,6 +64,10 @@ def capture(game, core, rom):
                 if self.scroll.arrival is None:
                     if current == 8:
                         io = self.state_sections("hram")["hram"]
+                        if self.previous_volume < 3 and ram[volume_offset] == 3:
+                            if self.scroll.volume_restore is not None:
+                                raise ValueError("A scroll restored the native music volume twice.")
+                            self.scroll.volume_restore = len(self.scroll.camera)
                         self.scroll.camera.append(io[0x143 if self.scroll.direction & 1 else 0x142])
                     elif current == 1:
                         self.scroll.arrival = len(self.scroll.camera)
@@ -74,15 +82,16 @@ def capture(game, core, rom):
                         raise ValueError("A repeated transfer has conflicting native timing.")
                     self.scroll = None
             self.mode, self.previous_address = current, (group, room)
+            self.previous_volume = ram[volume_offset]
 
     with Probe(core, rom) as native:
         (meadow if game == "ages" else camp)(native)
     if not receipts:
         raise ValueError(f"{game}: expected an original scroll during the opening.")
     rows = [coords + timing for coords, timing in sorted(receipts.items())]
-    for source, target, direction, setup, finish, release in rows:
-        print(f"{game} ${source:02x} → ${target:02x} ({direction}): setup={setup}, settle={finish}, resume={release}")
-    return b"ORHT" + bytes((1, 1 if game == "ages" else 2, len(rows))) + b"".join(struct.pack("<6B", *row) for row in rows)
+    for source, target, direction, setup, finish, release, volume in rows:
+        print(f"{game} ${source:02x} → ${target:02x} ({direction}): setup={setup}, settle={finish}, resume={release}, music restore={volume if volume != 0xff else '-'}")
+    return b"ORHT" + bytes((2, 1 if game == "ages" else 2, len(rows))) + b"".join(struct.pack("<7B", *row) for row in rows)
 
 
 if __name__ == "__main__":

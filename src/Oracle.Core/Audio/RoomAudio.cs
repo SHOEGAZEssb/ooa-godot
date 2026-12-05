@@ -50,6 +50,16 @@ public sealed class RoomAudio
             opening.Enter(room);
     }
 
+    internal void RestoreOpeningScrollVolume()
+    {
+        if (_opening is not { } opening)
+            return;
+        // The destination is initializing while the source is still visible.
+        // Stop the outgoing emitter, but keep the score and its playback position.
+        opening.Leave();
+        SetMusicVolume(3);
+    }
+
     internal void AdvanceOpening(int x, bool complete)
     {
         if (_opening is not { } opening)
