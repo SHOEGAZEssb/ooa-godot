@@ -12,11 +12,16 @@ internal static class OpeningScrollTimingChecks
         Verify(Game.Ages, 0x49, 0x39, ScreenEdge.Up, new(15, 1, 0, 6), 48);
         Verify(Game.Seasons, 0x97, 0x98, ScreenEdge.Right, new(11, 1, 5, 5), 52);
 
-        void Verify(Game game, byte from, byte to, ScreenEdge direction, RoomScrollTiming native, int arrival)
+        Verify(Game.Ages, 0x39, 0x49, ScreenEdge.Down, new(8, 1, 0), 41);
+        Verify(Game.Ages, 0x49, 0x39, ScreenEdge.Up, new(11, 1, 0, 5), 44, repeated: true);
+        Verify(Game.Seasons, 0x98, 0x97, ScreenEdge.Left, new(8, 1, 0), 49);
+        Verify(Game.Seasons, 0x97, 0x98, ScreenEdge.Right, new(8, 1, 5, 5), 49, repeated: true);
+
+        void Verify(Game game, byte from, byte to, ScreenEdge direction, RoomScrollTiming native, int arrival, bool repeated = false)
         {
             using var bytes = File.OpenRead(Path.Combine(directory, $"{game.ToString().ToLowerInvariant()}.orht"));
             var timings = RoomScrollTimings.Read(bytes, game);
-            if (timings.Find(new(0, from), new(0, to), direction) != native ||
+            if (timings.Find(new(0, from), new(0, to), direction, repeated) != native ||
                 timings.Find(new(0, to), new(0, from), direction) is not null)
                 throw new InvalidDataException($"{game}: original handoff for ${from:x2} to ${to:x2} was not imported.");
             var initial = new WalkingPosition(0x4800, 0x4800);

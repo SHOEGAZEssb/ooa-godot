@@ -47,13 +47,18 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
     private byte? _enteredWarpTile;
     private int _scrollTick;
     private RoomScrollTimings? _openingScrollTimings;
+    private readonly HashSet<(LayoutAddress Source, LayoutAddress Destination, ScreenEdge Direction)> _openingScrollHistory = [];
     private int _scrollRelease;
 
     /// <summary>Whether the native room loader still owns input after the camera settles.</summary>
     public bool HasScrollHandoff => _scrollRelease > 0;
 
     /// <summary>Use captured setup and release timings until the opening story finishes.</summary>
-    public void EnableOpeningScrollTimings(RoomScrollTimings timings) => _openingScrollTimings = timings;
+    public void EnableOpeningScrollTimings(RoomScrollTimings timings)
+    {
+        _openingScrollTimings = timings;
+        _openingScrollHistory.Clear();
+    }
     private DungeonLayoutCatalog? _dungeons;
     private readonly Dictionary<byte, DungeonUnlocks> _doorMemory = [];
     private Func<LogicalRoomGround, DungeonDoorSetup?>? _doorSetup;
@@ -1323,8 +1328,14 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
 
     private void BeginScroll(ScreenEdge direction, LogicalRoomGround target, DungeonDoorVisit? doors)
     {
-        var timing = !Room.Large && !HasStoryFlag(GameplayProgress.OpeningStoryComplete)
-            ? _openingScrollTimings?.Find(Room.Address, target.Address, direction) : null;
+        RoomScrollTiming? timing = null;
+        if (!Room.Large && !HasStoryFlag(GameplayProgress.OpeningStoryComplete) && _openingScrollTimings is { } timings)
+        {
+            var edge = (Source: Room.Address, Destination: target.Address, Direction: direction);
+            timing = timings.Find(edge.Source, edge.Destination, direction, _openingScrollHistory.Contains(edge));
+            if (timing is not null)
+                _openingScrollHistory.Add(edge);
+        }
         var transition = new Transition(direction, target, Position, doors, PrepareNpcs(target), Timing: timing);
         _transition = transition;
         var enemies = _admitEnemies?.Invoke(target, EnemyRoomArrival.FromScroll(direction), _enemyMemory.DefeatedSlots(target.Address.Index));

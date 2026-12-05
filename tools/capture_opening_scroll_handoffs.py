@@ -41,6 +41,7 @@ class Scroll:
 
 def capture(game, core, rom):
     receipts = {}
+    crossed = set()
     volume_offset = NativeLookup(game, rom, PINS[game]).labels["wMusicVolume"][1] & 0x1fff
 
     class Probe(NativeStartup):
@@ -78,20 +79,24 @@ def capture(game, core, rom):
                     self.scroll.camera.append(0)
                 if self.scroll.arrival is not None and ram[0x2ef] == 1:
                     row = self.scroll.timing(len(self.scroll.camera) - self.scroll.arrival - 1)
-                    if receipts.setdefault(row[:3], row[3:]) != row[3:]:
-                        raise ValueError("A repeated transfer has conflicting native timing.")
+                    edge = row[:3]
+                    visit = int(edge in crossed)
+                    if receipts.setdefault((*edge, visit), row[3:]) != row[3:]:
+                        raise ValueError("A repeat opening transfer has conflicting native timing.")
+                    crossed.add(edge)
                     self.scroll = None
             self.mode, self.previous_address = current, (group, room)
             self.previous_volume = ram[volume_offset]
 
     with Probe(core, rom) as native:
-        (meadow if game == "ages" else camp)(native)
+        (meadow if game == "ages" else camp)(native, revisit=True)
     if not receipts:
         raise ValueError(f"{game}: expected an original scroll during the opening.")
-    rows = [coords + timing for coords, timing in sorted(receipts.items())]
-    for source, target, direction, setup, finish, release, volume in rows:
-        print(f"{game} ${source:02x} → ${target:02x} ({direction}): setup={setup}, settle={finish}, resume={release}, music restore={volume if volume != 0xff else '-'}")
-    return b"ORHT" + bytes((2, 1 if game == "ages" else 2, len(rows))) + b"".join(struct.pack("<7B", *row) for row in rows)
+    rows = [key + timing for key, timing in sorted(receipts.items())
+            if not key[-1] or timing != receipts[(*key[:3], 0)]]
+    for source, target, direction, visit, setup, finish, release, volume in rows:
+        print(f"{game} ${source:02x} → ${target:02x} ({direction}, visit={visit}): setup={setup}, settle={finish}, resume={release}, music restore={volume if volume != 0xff else '-'}")
+    return b"ORHT" + bytes((3, 1 if game == "ages" else 2, len(rows))) + b"".join(struct.pack("<8B", *row) for row in rows)
 
 
 if __name__ == "__main__":

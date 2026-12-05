@@ -82,7 +82,7 @@ def push_boulder(native):
     wait_until(native, lambda ram: ram[0xfd0] == 6, "right", limit=180)
 
 
-def verify(native, *, enter_song=True):
+def verify(native, *, enter_song=True, revisit=False):
     walk_to_meadow(native)
 
     def approach(button, pixel):
@@ -104,6 +104,21 @@ def verify(native, *, enter_song=True):
         print(f"Ages meadow 0x{text:04x} at {position(native)[2:4]}: {prior:02x} → {next_mask:02x}.")
 
     talk(0x3214, 0, 1)
+    if revisit:
+        approach("down", 98)
+        approach("left", 55)
+
+        def in_control(ram, room):
+            return position(native)[1] == room and ram[0xd00] == ram[0x2ef] == 1
+
+        wait_until(native, lambda ram: in_control(ram, 0x49), "down", limit=160)
+        for _ in range(10):
+            native.tick()
+        wait_until(native, lambda ram: in_control(ram, 0x39), "up", limit=160)
+        assert native.read(0xcfde) == 1
+        approach("up", 98)
+        approach("right", 72)
+        approach("up", 56)
     approach("down", 72)
     approach("right", 91)
     talk(0x2510, 1, 5)

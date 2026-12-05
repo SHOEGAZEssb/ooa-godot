@@ -12,6 +12,8 @@ internal static class OpeningStoryChecks
         VerifyRosaRoom();
         VerifyPushBody();
         VerifyCast();
+        VerifyReturnScroll(Game.Ages, 0x49, 0x39, new(0x3700, 0x0600), DPad.Up, DPad.Down, 48, 41, 44, 0);
+        VerifyReturnScroll(Game.Seasons, 0x97, 0x98, new(0x9700, 0x4800), DPad.Right, DPad.Left, 52, 49, 49, 5);
         VerifyScrollingCast();
         VerifyMeadowSprites();
         VerifyFloatingImages();
@@ -1799,6 +1801,37 @@ internal static class OpeningStoryChecks
                 for (var i = 0; i < 150 && !Reached(); i++)
                     walk.Tick(direction);
                 Check(Reached(), $"Seasons waypoint {direction} to {target}: x={walk.Position.X >> 8} y={walk.Position.Y >> 8}");
+            }
+        }
+
+        void VerifyReturnScroll(Game game, byte home, byte scene, WalkingPosition position, DPad enter, DPad leave,
+            int firstScroll, int exitScroll, int repeatScroll, int release)
+        {
+            var walk = Build(game, [home, scene], position);
+            using var source = Open($"{game.ToString().ToLowerInvariant()}.orht");
+            walk.EnableOpeningScrollTimings(RoomScrollTimings.Read(source, game));
+            Cross(enter, scene, firstScroll, release);
+            Cross(leave, home, exitScroll, 0);
+            Cross(enter, scene, repeatScroll, release);
+
+            void Cross(DPad direction, byte destination, int duration, int handoff)
+            {
+                for (var update = 0; update < 32 && walk.Scrolling is null; update++)
+                    walk.Tick(direction);
+                Check(walk.Scrolling is not null, $"{game} starts the opening scroll to ${destination:x2}");
+                for (var age = 1; age <= duration; age++)
+                {
+                    walk.Tick(DPad.None);
+                    Check((walk.Scrolling is null) == (age == duration),
+                        $"{game} camera handoff to ${destination:x2} at native update {age}/{duration}");
+                }
+                Check(walk.Room.Address.Index == destination, $"{game} opening room address");
+                for (var age = 0; age < handoff; age++)
+                {
+                    Check(walk.HasScrollHandoff, $"{game} still holds input after loading");
+                    walk.Tick(DPad.None);
+                }
+                Check(!walk.HasScrollHandoff, $"{game} returns input at the native update");
             }
         }
 
