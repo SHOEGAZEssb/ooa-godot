@@ -23,6 +23,7 @@ WAIT, TEXT, END, APPLY_ROOM, TRIGGER, PLAY = 2, 3, 4, 15, 16, 19
 PLACE, FACE, LIGHTNING, PALETTE, POSE, ANIMATE, FADE, ENTER = range(13, 21)
 ROOM_FLAGS, STORY_FLAG, SEASON, SOUND = 6, 10, 22, 2
 SCATTER_START_BEAT = 5
+STORM_DIALOGUE = 0x0c08
 
 
 def scene_source(rom):
@@ -80,34 +81,41 @@ def dance_cast_observer(before_text, after_text):
             previous = ram
             return
 
-        slots = {ram[i + 2]: i for i in range(0x1240, 0x1f41, 0x100) if ram[i] and ram[i + 1] == 0x4e}
-        slots[7] = 0x1000
-        sections = native.state_sections("hram", "vram", "objp")
-        if ram[0x4ab] == 7:
-            sections["objp"] = ram[0x2ec0:0x2f00]
-        oam = tuple(struct.iter_unpack("4B", sections["hram"][:160]))
         track = after_text if closed else before_text
-        poses = []
-        for role in range(8):
-            if role not in slots:
-                # The juggler's object is removed at the handoff to the storm.
-                assert role == 5 and closed and track
-                x, y = track[-1][role][:2]
-                poses.append((x, y, None, UNKNOWN_OAM_ORDER))
-                continue
-            slot = slots[role]
-            x, y, _ = frame_at(ram, slot)
-            size = 48 if role == 6 else 32
-            selected = matching_object_oam(native.data, ram, previous, slot, oam, 0x12)
-            pixels = sprite_pixels(sections, selected, x >> 8, y >> 8, size)
-            poses.append((x, y, pixels if any(pixels[3::4]) else None, oam_order(oam, selected)))
-        track.append(poses)
+        # The juggler's object is removed at the handoff to the storm.
+        absent = {5: track[-1][5][:2]} if closed and track else {}
+        track.append(delivered_camp_cast(native, ram, previous, absent))
         previous = ram
 
     return observe
 
 
-def pack_dance_beat(rows, anchors):
+def delivered_camp_cast(native, ram, previous, absent):
+    """Match the troupe and player to the exact OAM delivered by the native scene."""
+    slots = {ram[i + 2]: i for i in range(0x1240, 0x1f41, 0x100) if ram[i] and ram[i + 1] == 0x4e}
+    slots[7] = 0x1000
+    sections = native.state_sections("hram", "vram", "objp")
+    if ram[0x4ab] == 7:
+        sections["objp"] = ram[0x2ec0:0x2f00]
+    oam = tuple(struct.iter_unpack("4B", sections["hram"][:160]))
+    poses = []
+    for role in range(8):
+        if role not in slots:
+            if role not in absent:
+                raise ValueError(f"Native camp cast is missing role {role}.")
+            x, y = absent[role]
+            poses.append((x, y, None, UNKNOWN_OAM_ORDER))
+            continue
+        slot = slots[role]
+        x, y, _ = frame_at(ram, slot)
+        size = 48 if role == 6 else 32
+        selected = matching_object_oam(native.data, ram, previous, slot, oam, 0x12)
+        pixels = sprite_pixels(sections, selected, x >> 8, y >> 8, size)
+        poses.append((x, y, pixels if any(pixels[3::4]) else None, oam_order(oam, selected)))
+    return poses
+
+
+def pack_camp_cast(rows, anchors):
     actors = []
     for role, anchor in enumerate(anchors):
         size = 48 if role == 6 else 32
@@ -171,7 +179,7 @@ def capture_storm_tiles(replay, *, include_audio=False, observe=None):
     raise RuntimeError("The original camp did not apply its storm tile changes.")
 
 
-def capture_scatter(replay, *, include_audio=False, modal_actors=None):
+def capture_scatter(replay, *, include_audio=False, modal_actors=None, storm_absent=None):
     # Each beat begins after a native text box closes. Retain the native actors'
     # fractional coordinates and visible OAM, but not a frame of the room itself.
     phases = {8: 0, 9: 0, 11: 1, 13: 2, 14: 2, 15: 2}
@@ -179,11 +187,15 @@ def capture_scatter(replay, *, include_audio=False, modal_actors=None):
     frames = {6: [], 7: [], 8: []}
     prior = [(0, 0, False)] * 9
     current_text = None
+    storm_reply = previous = None
     audio = StageAudioTrace(replay, "seasons", score_commands=(0x21,)) if include_audio else None
     for tick in range(4000):
         ram = replay.memory()
         if ram[0x2ef] == 7:
             break
+        if storm_absent is not None and storm_reply is None and ram[0xc03] == 7 and ram[0xba0]:
+            assert int.from_bytes(ram[0xba2:0xba4], "little") == STORM_DIALOGUE + 0x400
+            storm_reply = delivered_camp_cast(replay, ram, previous, storm_absent)
         phase = phases.get(ram[0xc03]) if ram[0x2ef] == 6 else None
         if modal_actors is not None:
             current_text = capture_camp_modal_actor(replay, ram, current_text, modal_actors)
@@ -238,6 +250,7 @@ def capture_scatter(replay, *, include_audio=False, modal_actors=None):
                         visible = False
                 rows[phase][role].append((x, y, visible, pose, order))
                 prior[role] = (x, y, visible)
+        previous = ram
         replay.tick(*(("a",) if at_gate(ram) and tick % 8 == 0 else ()))
     lengths = [len(stage[8]) for stage in rows]
     if lengths != [629, 134, 353]:
@@ -250,7 +263,9 @@ def capture_scatter(replay, *, include_audio=False, modal_actors=None):
     cues = audio.cues if audio else []
     if include_audio:
         print(f"Seasons: original scatter sounds {cues}.")
-    return rows, frames, cues
+    if storm_absent is not None and storm_reply is None:
+        raise ValueError("The original camp did not publish its storm dialogue cast.")
+    return rows, frames, cues, storm_reply
 
 
 
@@ -292,12 +307,12 @@ def capture(native, rom, assets, panorama, dance_cast, resumed_cast, storm_tiles
     assert (memory[1, din + 13] << 8) | memory[1, din + 11] == din_anchor
     anchors = [int.from_bytes(clip[:2], "little") for clip in crowd] + [din_anchor, 0xffff]
     assert len(dance_cast) == first + second + still and len(resumed_cast) == wait + again
-    tracks = [pack_dance_beat(dance_cast[:first], anchors),
-              pack_dance_beat(dance_cast[first:first + second], anchors),
-              pack_dance_beat(dance_cast[first + second:], anchors),
-              pack_dance_beat(resumed_cast, anchors),
+    tracks = [pack_camp_cast(dance_cast[:first], anchors),
+              pack_camp_cast(dance_cast[first:first + second], anchors),
+              pack_camp_cast(dance_cast[first + second:], anchors),
+              pack_camp_cast(resumed_cast, anchors),
               (1, *(move_clip(clip) for clip in held_actors))]
-    scatter_rows, native_poses, scatter_audio = scatter
+    scatter_rows, native_poses, scatter_audio, storm_reply = scatter
     assert len(tracks) == SCATTER_START_BEAT
     audio = pack_stage_audio([(SCATTER_START_BEAT + beat, age, command) for beat, age, command in scatter_audio])
     actors = [*crowd, timed_clip(din_anchor, dx, dy, native_poses[6]),
@@ -306,6 +321,8 @@ def capture(native, rom, assets, panorama, dance_cast, resumed_cast, storm_tiles
     tracks.extend((len(beat[8]), *(move_clip(clip, path, size=sizes.get(role, 24))
                                    for role, (clip, path) in enumerate(zip(actors, beat))))
                   for beat in scatter_rows)
+    storm_reply_beat = len(tracks)
+    tracks.append(pack_camp_cast([storm_reply], anchors))
     backdrop_beats = []
     for beat in (*backdrop_casts, *(cast for _, cast in resumption[-1].values())):
         if beat:
@@ -333,9 +350,8 @@ def capture(native, rom, assets, panorama, dance_cast, resumed_cast, storm_tiles
             commands += [effect(ANIMATE, 0), short(WAIT, 33), effect(POSE, 4), short(WAIT, hold - 1)]
         else:
             commands.append(short(WAIT, hold + (60 if index == len(strikes) - 1 else 0)))
-    storm_line = 0x0c08
     # Native camp text opens under the active 16-pixel HUD even after the tint changes.
-    commands += [*field_text_command(storm_line), effect(LIGHTNING, len(strikes)),
+    commands += [effect(POSE, storm_reply_beat), *field_text_command(STORM_DIALOGUE), effect(LIGHTNING, len(strikes)),
                  short(PLAY, 6), *field_text_command(0x0c09), short(PLAY, 7), *field_text_command(0x0c14),
                  short(PLAY, 8), effect(FADE, 32), short(WAIT, 32),
                  effect(START_AUDIO_TRACK, 1), stage(0), stage(1), short(TEXT, 0x1e00)]
@@ -388,12 +404,12 @@ def capture(native, rom, assets, panorama, dance_cast, resumed_cast, storm_tiles
     room_reload = bytes((14,))
     if not scene_only:
         store_dialogue("seasons", rom, assets, f"seasons-text-{text:04x}", text, ly, timed_input=True)
-        texts = [(storm_line, ly), (0x0c09, 48), (0x0c14, 94), (0x1e00, 0),
+        texts = [(STORM_DIALOGUE, ly), (0x0c09, 48), (0x0c14, 94), (0x1e00, 0),
                  (0x1e02, 0), (0x1e03, 0), (0x1e04, 0), (0x1e05, 0), (0x1e06, 0)]
         texts.extend((line, y) for _, _, line, y in conclusion if line is not None)
         for line, y in texts:
             store_dialogue("seasons", rom, assets, f"seasons-text-{line:04x}", line, y,
-                           timed_input=line in (storm_line, 0x0c09))
+                           timed_input=line in (STORM_DIALOGUE, 0x0c09))
     # The scene includes the native room-to-cutscene prelude (11 updates) before cutscene 6 queues its cue.
     cue = b"ORPS" + bytes((12, 0x55))
     store(assets, "seasons.orcp", b"ORCP\x0b\x02" + zlib.compress(header + pixels + room_fade + room_reload + content + cue + audio + pack_audio_tracks(audio_tracks) + pack_modal_cast(modal_actors), 9))
@@ -414,7 +430,8 @@ if __name__ == "__main__":
         storm_tiles, palettes, phase_offsets, held_actors, storm_audio = capture_storm_tiles(
             replay, include_audio=True, observe=observe_cast)
         modal_actors = {}
-        scatter = capture_scatter(replay, include_audio=True, modal_actors=modal_actors)
+        scatter = capture_scatter(replay, include_audio=True, modal_actors=modal_actors,
+                                  storm_absent={5: resumed_cast[-1][5][:2]})
         castle = StageAudioTrace(replay, "seasons", score_commands=(0x1c,))
         backdrops, actors_inside = record_intro(replay, audio=castle)
         castle_audio = [(age, command) for _, age, command in castle.cues]

@@ -1628,11 +1628,14 @@ internal static class OpeningStoryChecks
             Check(walk.PresentationTextId == 0x0c08 && walk.Frame - afterText == 643 && walk.PresentationEffectCues == 15,
                 $"original storm text and all four cues: {walk.PresentationTextId:x4}/{walk.Frame - afterText}/{walk.PresentationEffectCues}");
             var heldActors = walk.PresentationActors.ToDictionary(actor => actor.Actor.Anchor);
-            Check(heldActors.Count == 2 && heldActors.TryGetValue(StageActor.Player, out var linkHeld) &&
+            Check(heldActors.Count == 8 && heldActors.TryGetValue(StageActor.Player, out var linkHeld) &&
                   heldActors.TryGetValue(0x4810, out var dinHeld) &&
-                  PoseDigest(linkHeld) == "804C14F2CF490339052A1B46A52B3935A565A220E6C6FFAC3FF77ECA26841F6E" &&
-                  PoseDigest(dinHeld) == "3AAAB88A90CEEBDEF3DA232964C7813210BDAAC54EC61E1BE5CE5D44A982BD8F",
-                "the thunder dialogue holds both original OAM poses without substituting a dance frame");
+                  PoseDigest(linkHeld) == "06FF836A8E31A0567B78CB923AE4CF18BA273C81CD09E362A8913FBF67C6FADD" &&
+                  PoseDigest(dinHeld) == "CFBEC3E17D1869149F81C835FBADA9D4E12CF28EBE951F791640B1C0DFFA771A" &&
+                  heldActors.TryGetValue(0x5845, out var removedJuggler) && !removedJuggler.Visible &&
+                  heldActors.Values.Where(pose => pose.Visible).Select(pose => pose.OamOrder).Order().SequenceEqual(
+                      new byte[] { 4, 7, 11, 14, 16, 18, 21 }),
+                "the thunder dialogue draws the original held troupe poses in OAM order without the departed juggler");
 
             static string PoseDigest(RoomActorPose pose)
                 => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(pose.Actor.Frames[pose.Index]));
