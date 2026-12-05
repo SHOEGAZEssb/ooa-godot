@@ -18,7 +18,7 @@ public partial class LayoutView : Node2D
 
     public override void _Ready() => OpenSafely(() =>
     {
-        NativeAudioPlayer.ConfigureScoreOutput();
+        NativePcmOutput.Configure();
         Launch(OS.GetCmdlineUserArgs());
     });
 

@@ -40,7 +40,7 @@ internal sealed partial class PrologueView : Node2D
     {
         if (_nativeAudio is null)
         {
-            _audio = new AudioStreamPlayer();
+            _audio = new AudioStreamPlayer { Bus = NativePcmOutput.Bus };
             AddChild(_audio);
         }
         OpenSegment();

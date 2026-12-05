@@ -1,7 +1,7 @@
 [gd_resource type="AudioBusLayout" format=3]
 
 [resource]
-bus/1/name = &"GameplayMusic"
+bus/1/name = &"NativePcm"
 bus/1/solo = false
 bus/1/mute = false
 bus/1/bypass_fx = false

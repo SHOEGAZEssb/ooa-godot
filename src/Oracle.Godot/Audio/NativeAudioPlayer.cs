@@ -9,9 +9,7 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
 {
     private const int ReleasedTailBudget = 8;
     private static readonly int[] HardwareEffectChannels = [2, 3, 5, 7];
-    private static readonly StringName MusicBus = "GameplayMusic";
     private static readonly StringName EffectsBus = "GameplayEffects";
-    private static bool _scoreOutputConfigured;
     private sealed record Playback(AudioStreamWav Stream, NativeSoundClip.Voice? Effect);
     private readonly Dictionary<byte, Playback?> _clips = [];
     private readonly Dictionary<byte, Playback[]?> _effectMixes = [];
@@ -19,7 +17,7 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
     private readonly List<long> _releasedEffectTails = [];
     private readonly ulong[] _voiceQueuedAtUsec = new ulong[8];
     private readonly EffectVoices _nativeVoices = new();
-    private readonly AudioStreamPlayer _music = new() { Bus = MusicBus };
+    private readonly AudioStreamPlayer _music = new() { Bus = NativePcmOutput.Bus };
     private readonly AudioStreamPlayer _effects = new() { Bus = EffectsBus, Stream = new AudioStreamPolyphonic { Polyphony = 8 + ReleasedTailBudget } };
     private readonly List<(int Bus, AudioEffectCapture Capture, string Name)> _verification = [];
     private byte _volume = byte.MaxValue;
@@ -34,25 +32,6 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
 
     internal RoomAudio State => state;
 
-    internal static void ConfigureScoreOutput()
-    {
-        if (_scoreOutputConfigured || AudioServer.GetMixRate() <= NativeSoundClip.SampleRate)
-            return;
-        var bus = AudioServer.GetBusIndex(MusicBus);
-        if (bus < 0)
-            throw new InvalidOperationException($"Missing gameplay audio bus {MusicBus}.");
-        _scoreOutputConfigured = true;
-        // WAV score streams resample on the device clock. Reject the resulting
-        // images above the original PCM band without changing effects or cue timing.
-        // These are the four biquad sections of an eighth-order Butterworth filter.
-        foreach (var resonance in new[] { .5097956f, .6013449f, .8999762f, 2.5629154f })
-            AudioServer.AddBusEffect(bus, new AudioEffectLowPassFilter
-            {
-                CutoffHz = NativeSoundClip.SampleRate / 2f,
-                Resonance = resonance,
-            });
-    }
-
     internal void VerifyHandoff()
     {
         if (verify)
@@ -63,7 +42,7 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
     {
         if (verify)
         {
-            Capture(MusicBus, "MUSIC");
+            Capture(NativePcmOutput.Bus, "MUSIC");
             Capture(EffectsBus, "EFFECTS");
         }
         AddChild(_music);
@@ -245,7 +224,7 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
             return cached;
         using var pack = openEffectMix?.Invoke(command);
         return _effectMixes[command] = pack is null ? null : NativeEffectMix.Read(pack, game, command)
-            .Select(clip => new Playback(CreateEffectStream(clip), clip.EffectVoice)).ToArray();
+            .Select(clip => new Playback(NativePcmOutput.CreateEffect(clip), clip.EffectVoice)).ToArray();
     }
 
     public override void _Process(double delta)
@@ -354,7 +333,7 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
         _synchronized = new AudioStreamSynchronized { StreamCount = NativeMusicVoices.Count };
         for (var voice = 0; voice < NativeMusicVoices.Count; voice++)
         {
-            _synchronized.SetSyncStream(voice, CreateStream(_score.Tracks[voice].Clip));
+            _synchronized.SetSyncStream(voice, NativePcmOutput.Create(_score.Tracks[voice].Clip));
             if (_nativeVoices.IsHeld(HardwareEffectChannels[voice], Engine.GetPhysicsFrames()))
                 SetVoiceInterrupted(voice, true);
         }
@@ -369,30 +348,6 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
         if (pack is null)
             return _clips[command] = fallback?.Invoke(command) is { } stream ? new Playback(stream, null) : null;
         var clip = NativeSoundClip.Read(pack, game, command);
-        return _clips[command] = new Playback(command < NativeSoundClip.FirstEffect ? CreateStream(clip) : CreateEffectStream(clip), clip.EffectVoice);
+        return _clips[command] = new Playback(command < NativeSoundClip.FirstEffect ? NativePcmOutput.Create(clip) : NativePcmOutput.CreateEffect(clip), clip.EffectVoice);
     }
-
-    private static AudioStreamWav CreateEffectStream(NativeSoundClip clip)
-    {
-        var rate = (int)AudioServer.GetMixRate();
-        return new()
-        {
-            MixRate = rate,
-            Format = AudioStreamWav.FormatEnum.Format16Bits,
-            Stereo = true,
-            Data = NativeEffectResampler.Convert(clip, rate),
-        };
-    }
-
-    internal static AudioStreamWav CreateStream(NativeSoundClip clip)
-        => new()
-        {
-            MixRate = NativeSoundClip.SampleRate,
-            Format = AudioStreamWav.FormatEnum.Format16Bits,
-            Stereo = true,
-            Data = clip.Pcm,
-            LoopMode = clip.Loops ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled,
-            LoopBegin = Math.Max(0, clip.LoopStart),
-            LoopEnd = clip.Samples,
-        };
 }

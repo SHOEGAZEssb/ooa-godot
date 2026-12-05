@@ -32,14 +32,14 @@ internal sealed partial class StartupHost : Node2D
         if (label is null)
             return null;
         using var fallback = _tryOpen($"{_gameName}-selector-{label}", "wav");
-        return fallback is null ? null : StartupAttractView.LoadSound(fallback);
+        return fallback is null ? null : NativePcmOutput.ReadWave(fallback, oneShot: true);
     }
 
     private AudioStreamWav? OpenTitleConfirm()
     {
         using var source = OpenEffect((byte)FileMenuSound.Confirm);
         return source is null ? OpenSelectorEffect((byte)FileMenuSound.Confirm) :
-            NativeAudioPlayer.CreateStream(NativeSoundClip.Read(source, _game, (byte)FileMenuSound.Confirm));
+            NativePcmOutput.CreateEffect(NativeSoundClip.Read(source, _game, (byte)FileMenuSound.Confirm));
     }
 
     private AudioStreamWav? OpenMenuFallback(byte command)
@@ -48,7 +48,7 @@ internal sealed partial class StartupHost : Node2D
             return OpenSelectorEffect(command);
         using var source = _open($"{_gameName}-file-menu", "orms");
         var music = FileMenuMusic.Read(source, _game);
-        return NativeAudioPlayer.CreateStream(new(music.LoopStart, music.Pcm));
+        return NativePcmOutput.Create(new(music.LoopStart, music.Pcm));
     }
 
     public override void _Ready() => Transition(() =>
@@ -66,7 +66,7 @@ internal sealed partial class StartupHost : Node2D
             repeating && stage == StartupStage.Logo && hasRepeatLogo ? repeatName : $"{_gameName}-startup-{(byte)stage}";
         attract.Initialize(_game,
             (stage, repeating) => new StartupClip(_open(AssetName(stage, repeating), "orsv"), _game, stage),
-            (stage, repeating) => StartupAttractView.LoadSound(_open(AssetName(stage, repeating), "wav")),
+            (stage, repeating) => NativePcmOutput.ReadWave(_open(AssetName(stage, repeating), "wav")),
             titleAudio is null ? OpenTitleConfirm() : null, titleAudio);
         attract.FileSelectRequested += () => OpenFiles(attract);
         AddChild(attract);
@@ -133,7 +133,7 @@ internal sealed partial class StartupHost : Node2D
             var view = new PrologueView { TextureFilter = TextureFilterEnum.Nearest };
             view.Initialize(presentation,
                 part => new StartupClip(_open($"{prefix}-{part}", "orsv"), _game, part),
-                part => StartupAttractView.LoadSound(_open($"{prefix}-{part}", "wav")), timeline, _prologueAudio);
+                part => NativePcmOutput.ReadWave(_open($"{prefix}-{part}", "wav")), timeline, _prologueAudio);
             var scene = new OpeningScenePreparation(_game, file, _tryOpen);
             // The file menu has already faded to white. Build the first room
             // before starting the timed prologue, not while its score is playing.

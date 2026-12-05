@@ -64,8 +64,8 @@ internal sealed partial class GameSelectorView : Control
             return new(ReadTexture(panorama, "ORPN\x01"u8, 200, 144, rgba: false),
                 ReadCutout("logo", 144, 90), ReadCutout("wood", 96, 16),
                 ReadCutout("transfer", 160, 144).Normal, ReadCutout("cursor", 8, 16), ReadCutout("font", 128, 128).Normal,
-                StartupAttractView.LoadSound(open($"{game}-selector-move", "wav")),
-                StartupAttractView.LoadSound(open($"{game}-selector-confirm", "wav")));
+                NativePcmOutput.ReadWave(open($"{game}-selector-move", "wav"), oneShot: true),
+                NativePcmOutput.ReadWave(open($"{game}-selector-confirm", "wav"), oneShot: true));
 
             TexturePair ReadCutout(string name, int width, int height)
             {

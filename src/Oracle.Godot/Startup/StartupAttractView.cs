@@ -45,7 +45,7 @@ internal sealed partial class StartupAttractView : Node2D
             InputMap.ActionAddEvent(start, new InputEventKey { PhysicalKeycode = Key.Enter });
             InputMap.ActionAddEvent(start, new InputEventJoypadButton { ButtonIndex = JoyButton.Start });
         }
-        _audio = new AudioStreamPlayer();
+        _audio = new AudioStreamPlayer { Bus = NativePcmOutput.Bus };
         AddChild(_audio);
         _confirmAudio = new AudioStreamPlayer { Stream = _confirm };
         AddChild(_confirmAudio);
@@ -169,27 +169,4 @@ internal sealed partial class StartupAttractView : Node2D
     }
 
     public override void _ExitTree() => _active?.Dispose();
-
-    internal static AudioStreamWav LoadSound(Stream source)
-    {
-        using (source)
-        using (var wav = new BinaryReader(source))
-        {
-            if (!wav.ReadBytes(4).AsSpan().SequenceEqual("RIFF"u8))
-                throw new InvalidDataException("Invalid Oracle startup audio.");
-            var size = wav.ReadInt32();
-            if (!wav.ReadBytes(8).AsSpan().SequenceEqual("WAVEfmt "u8) || wav.ReadUInt32() != 16 ||
-                wav.ReadUInt16() != 1 || wav.ReadUInt16() != 2 || wav.ReadUInt32() != 32768 ||
-                wav.ReadUInt32() != 131072 || wav.ReadUInt16() != 4 || wav.ReadUInt16() != 16 ||
-                !wav.ReadBytes(4).AsSpan().SequenceEqual("data"u8))
-                throw new InvalidDataException("Invalid Oracle startup audio format.");
-            var count = wav.ReadInt32();
-            if (count is <= 0 or > 25000000 || (count & 3) != 0 || size != count + 36)
-                throw new InvalidDataException("Invalid Oracle startup audio length.");
-            var samples = wav.ReadBytes(count);
-            if (samples.Length != count || source.ReadByte() != -1)
-                throw new InvalidDataException("Invalid Oracle startup audio payload.");
-            return new AudioStreamWav { MixRate = 32768, Format = AudioStreamWav.FormatEnum.Format16Bits, Stereo = true, Data = samples };
-        }
-    }
 }
