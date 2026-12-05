@@ -6,6 +6,7 @@ internal static class GameplayAudioChecks
 {
     internal static void Verify(string directory)
     {
+        VerifyEffectResampling();
         foreach (var game in new[] { Game.Ages, Game.Seasons })
         {
             var name = game.ToString().ToLowerInvariant();
@@ -243,4 +244,52 @@ internal static class GameplayAudioChecks
             }
         }
     }
+
+    private static void VerifyEffectResampling()
+    {
+        const int frames = 4096;
+        const double leftTone = 12000;
+        const double rightTone = 1500;
+        var source = new byte[frames * 4];
+        for (var i = 0; i < frames; i++)
+        {
+            Write(0, leftTone);
+            Write(2, rightTone);
+
+            void Write(int channel, double tone) => BinaryPrimitives.WriteInt16LittleEndian(source.AsSpan(i * 4 + channel, 2),
+                (short)(12000 * Math.Sin(Math.Tau * tone * i / NativeSoundClip.SampleRate)));
+        }
+
+        var clip = new NativeSoundClip(-1, source);
+        if (!ReferenceEquals(source, NativeEffectResampler.Convert(clip, NativeSoundClip.SampleRate)))
+            throw new InvalidDataException("A native-rate effect must not be changed.");
+
+        foreach (var rate in new[] { 44100, 48000 })
+        {
+            var output = NativeEffectResampler.Convert(clip, rate);
+            var expectedFrames = (int)Math.Round((double)frames * rate / NativeSoundClip.SampleRate, MidpointRounding.AwayFromZero);
+            if (output.Length != expectedFrames * 4)
+                throw new InvalidDataException("Resampling must preserve native clip duration.");
+            if (Tone(0, leftTone) is < 11800 or > 12200 || Tone(2, rightTone) is < 11800 or > 12200 ||
+                Tone(0, rightTone) > 40 || Tone(2, leftTone) > 40 ||
+                Tone(0, NativeSoundClip.SampleRate - leftTone) > 40)
+                throw new InvalidDataException($"Resampling to {rate} Hz altered the native tones or introduced an out-of-band image.");
+
+            double Tone(int channel, double frequency)
+            {
+                double sine = 0, cosine = 0, weight = 0;
+                for (var i = 64; i < expectedFrames - 64; i++)
+                {
+                    var window = .5 - .5 * Math.Cos(Math.Tau * i / expectedFrames);
+                    var angle = Math.Tau * frequency * i / rate;
+                    var value = BinaryPrimitives.ReadInt16LittleEndian(output.AsSpan(i * 4 + channel, 2)) * window;
+                    sine += value * Math.Sin(angle);
+                    cosine += value * Math.Cos(angle);
+                    weight += window;
+                }
+                return 2 * Math.Sqrt(sine * sine + cosine * cosine) / weight;
+            }
+        }
+    }
+
 }

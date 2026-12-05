@@ -192,7 +192,7 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
             return cached;
         using var pack = openEffectMix?.Invoke(command);
         return _effectMixes[command] = pack is null ? null : NativeEffectMix.Read(pack, game, command)
-            .Select(clip => new Playback(CreateStream(clip), clip.EffectVoice)).ToArray();
+            .Select(clip => new Playback(CreateEffectStream(clip), clip.EffectVoice)).ToArray();
     }
 
     public override void _Process(double delta)
@@ -316,7 +316,19 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
         if (pack is null)
             return _clips[command] = fallback?.Invoke(command) is { } stream ? new Playback(stream, null) : null;
         var clip = NativeSoundClip.Read(pack, game, command);
-        return _clips[command] = new Playback(CreateStream(clip), clip.EffectVoice);
+        return _clips[command] = new Playback(command < NativeSoundClip.FirstEffect ? CreateStream(clip) : CreateEffectStream(clip), clip.EffectVoice);
+    }
+
+    private static AudioStreamWav CreateEffectStream(NativeSoundClip clip)
+    {
+        var rate = (int)AudioServer.GetMixRate();
+        return new()
+        {
+            MixRate = rate,
+            Format = AudioStreamWav.FormatEnum.Format16Bits,
+            Stereo = true,
+            Data = NativeEffectResampler.Convert(clip, rate),
+        };
     }
 
     internal static AudioStreamWav CreateStream(NativeSoundClip clip)
