@@ -66,10 +66,18 @@ public partial class LayoutView : Node2D
         var directory = ProjectSettings.GlobalizePath("user://clean-room-startup-v1");
         startup.Initialize(game, OpenStartupPack, TryOpenPack,
             new StartupSaveDirectory(directory, game), verifyAudio);
-        startup.PlayRequested += (presentation, startupFile, audio, scene) =>
+        startup.PreparePlay = (presentation, session, audio, scene) =>
         {
-            startup.QueueFree();
-            OpenSafely(() => OpenRoom(RoomOpeningOptions.ForSession(presentation.Landing), verifyAudio, presentation, startupFile, audio, scene));
+            Action? activate = null;
+            OpenSafely(() => OpenRoom(RoomOpeningOptions.ForSession(presentation.Landing), verifyAudio,
+                presentation, session, audio, scene, ready => activate = ready));
+            if (activate is null)
+                return null;
+            return () =>
+            {
+                startup.QueueFree();
+                OpenSafely(activate);
+            };
         };
         AddChild(startup);
     }
@@ -89,7 +97,7 @@ public partial class LayoutView : Node2D
 
     private void OpenRoom(RoomOpeningOptions options, bool verifyGameplayAudio,
         ProloguePresentation? prologue = null, GameplaySession? session = null, NativeAudioPlayer? openingAudio = null,
-        OpeningScenePreparation? openingScene = null)
+        OpeningScenePreparation? openingScene = null, Action<Action>? onPrepared = null)
     {
         if ((prologue is null) != (session is null) || (session is not null && session.Game != _game))
             throw new ArgumentException("Normal gameplay requires a selected session for this game.");
@@ -639,10 +647,11 @@ public partial class LayoutView : Node2D
                     }
                     diagnostics.ApplyLoadouts(play, fixtureLanding, openingCheck);
                     diagnostics.ActivateReplays(play);
+                    using var gameplayMusic = TryOpenPack($"{gameName}-room-music", "ormu");
+                    var music = gameplayMusic is null ? null : RoomMusicCatalog.Read(gameplayMusic, _game);
+
                     if (prologue is not null)
                     {
-                        _startupPlay = true;
-                        QueueRedraw();
                         using var status = OpenStartupPack($"{gameName}-hud", "orhb");
                         play.UseStartupPresentation(StatusBarArt.Read(status, _game), fromOpening: session?.Resume is null);
                         play.UseStartupEntryBadge(() => TryOpenPack(gameName, "oreb"), selection.Tileset.Flags, season,
@@ -661,30 +670,55 @@ public partial class LayoutView : Node2D
                                     OpenSafely(() => StartGame(session.Game, verifyAudio: false));
                                 });
                         }
-                        if (session?.Resume is not null)
-                            GD.Print($"ORACLE_STARTUP_RESUMED {_game} {options.Logical}");
-                        if (openingScene is not null)
-                        {
-                            if (verifyGameplayAudio)
-                                GD.Print($"ORACLE_OPENING_SCENE_PREPARED {_game} ready={openingScene.IsReady}");
-                            if (openingScene.Take(play.PlayTextboxCommand) is { } scene)
-                                play.EnableRoomPresentation(scene.Script, scene.Text, scene.Lightning, scene.Backdrops);
-                        }
-                        GD.Print($"ORACLE_STARTUP_PLAYABLE {_game} {options.Logical}");
                     }
-                    using var gameplayMusic = TryOpenPack($"{gameName}-room-music", "ormu");
-                    if (gameplayMusic is not null)
-                        play.EnableAudio(RoomMusicCatalog.Read(gameplayMusic, _game),
-                            id => TryOpenPack($"{gameName}-sound-{id:x2}", "orau"), verifyGameplayAudio,
-                            prologue is not null && session?.Resume is null ? roomObjects : null, mode,
-                            id => TryOpenPack($"{gameName}-music-{id:x2}", "orav"),
-                            id => TryOpenPack($"{gameName}-effect-{id:x2}", "orfx"), openingAudio);
-                    else if (verifyGameplayAudio || openingAudio is not null)
-                        throw new InvalidDataException("Generate the native gameplay audio packs before checking playback.");
-                    textboxAudio = play.PlayTextboxCommand;
-                    AddChild(play);
-                    if (options.CheckLayout)
-                        GetTree().Quit();
+
+                    void Activate()
+                    {
+                        if (prologue is not null)
+                        {
+                            _startupPlay = true;
+                            QueueRedraw();
+                            if (session?.Resume is not null)
+                                GD.Print($"ORACLE_STARTUP_RESUMED {_game} {options.Logical}");
+                            if (openingScene is not null)
+                            {
+                                if (verifyGameplayAudio)
+                                    GD.Print($"ORACLE_OPENING_SCENE_PREPARED {_game} ready={openingScene.IsReady}");
+                                if (openingScene.Take(play.PlayTextboxCommand) is { } scene)
+                                    play.EnableRoomPresentation(scene.Script, scene.Text, scene.Lightning, scene.Backdrops);
+                            }
+                            GD.Print($"ORACLE_STARTUP_PLAYABLE {_game} {options.Logical}");
+                        }
+                        if (music is not null)
+                            play.EnableAudio(music,
+                                id => TryOpenPack($"{gameName}-sound-{id:x2}", "orau"), verifyGameplayAudio,
+                                prologue is not null && session?.Resume is null ? roomObjects : null, mode,
+                                id => TryOpenPack($"{gameName}-music-{id:x2}", "orav"),
+                                id => TryOpenPack($"{gameName}-effect-{id:x2}", "orfx"), openingAudio);
+                        else if (verifyGameplayAudio || openingAudio is not null)
+                            throw new InvalidDataException("Generate the native gameplay audio packs before checking playback.");
+                        textboxAudio = play.PlayTextboxCommand;
+                        if (play.IsInsideTree())
+                        {
+                            play.ProcessMode = ProcessModeEnum.Inherit;
+                            play.Show();
+                        }
+                        else
+                            AddChild(play);
+                        if (options.CheckLayout)
+                            GetTree().Quit();
+                    }
+
+                    if (onPrepared is null)
+                        Activate();
+                    else
+                    {
+                        // Give the tree ownership, but don't draw or tick the room before the reveal.
+                        play.Hide();
+                        play.ProcessMode = ProcessModeEnum.Disabled;
+                        AddChild(play);
+                        onPrepared(Activate);
+                    }
                     return;
                 }
                 if (options.Assembled)

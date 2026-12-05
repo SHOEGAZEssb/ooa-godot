@@ -13,7 +13,7 @@ internal sealed partial class StartupHost : Node2D
     private Func<string, string, Stream?> _tryOpen = null!;
     private bool _verifyAudio;
     private NativeAudioPlayer? _prologueAudio;
-    internal event Action<ProloguePresentation, GameplaySession, NativeAudioPlayer?, OpeningScenePreparation?>? PlayRequested;
+    internal Func<ProloguePresentation, GameplaySession, NativeAudioPlayer?, OpeningScenePreparation?, Action?>? PreparePlay { get; set; }
 
     internal void Initialize(Game game, Func<string, string, Stream> open, Func<string, string, Stream?> tryOpen,
         StartupSaveDirectory files, bool verifyAudio)
@@ -102,7 +102,7 @@ internal sealed partial class StartupHost : Node2D
             if (session.Resume is { } progress)
             {
                 menu.QueueFree();
-                PlayRequested?.Invoke(presentation with { Landing = progress.Landing }, session, null, null);
+                PreparePlay?.Invoke(presentation with { Landing = progress.Landing }, session, null, null)?.Invoke();
                 return;
             }
             using var audioPack = _tryOpen(prefix, "orpa");
@@ -122,11 +122,15 @@ internal sealed partial class StartupHost : Node2D
                 part => new StartupClip(_open($"{prefix}-{part}", "orsv"), _game, part),
                 part => StartupAttractView.LoadSound(_open($"{prefix}-{part}", "wav")), timeline, _prologueAudio);
             var scene = new OpeningScenePreparation(_game, file, _tryOpen);
-            view.PlayRequested += landing =>
+            // The file menu has already faded to white. Build the first room
+            // before starting the timed prologue, not while its score is playing.
+            var activate = PreparePlay?.Invoke(presentation, session, _prologueAudio, scene);
+            view.PlayRequested += _ =>
             {
-                var player = _prologueAudio;
+                if (activate is null)
+                    return;
                 _prologueAudio = null;
-                PlayRequested?.Invoke(landing, session, player, scene);
+                activate();
             };
             AddChild(view);
             menu.QueueFree();
