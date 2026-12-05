@@ -48,7 +48,8 @@ internal sealed class OpeningMusic(RoomObjectCatalog objects, byte mode, Func<La
                 _interaction = 0;
                 break;
             case 0x85: // Carnival volume follows Link while the emitter remains active
-                if (!_carnivalStarted)
+                // A fresh prologue can hand us the already-playing Carnival score.
+                if (!_carnivalStarted && audio.Music != 0x08)
                     audio.Submit(0x08);
                 _carnivalStarted = true;
                 audio.SetMusicVolume(x < 0x70 ? (byte)1 : (byte)2);

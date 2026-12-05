@@ -89,7 +89,7 @@ def capture(game, core, rom):
                     age = len(self.scroll.camera) - self.scroll.arrival
                     self.scroll.camera.append(0)
                     # Allow two updates to observe the arriving emitter independently of input release.
-                    if age <= 2 and volume < 3 and self.previous_volume == 3:
+                    if not self.scroll.arrival_delay and age <= 2 and (scores or volume < 3 and self.previous_volume == 3):
                         self.scroll.arrival_delay = age
                 if self.scroll.arrival is not None and self.scroll.release is None and ram[0x2ef] == 1:
                     self.scroll.release = len(self.scroll.camera) - 1

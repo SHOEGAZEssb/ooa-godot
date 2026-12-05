@@ -13,6 +13,7 @@ internal static class OpeningStoryChecks
         VerifyRosaRoom();
         VerifyPushBody();
         VerifyCast();
+        VerifyImpaEntryMusic();
         VerifyFirstApproachMusic();
         VerifyReturnScroll(Game.Ages, 0x49, 0x39, new(0x3700, 0x0600), DPad.Up, DPad.Down, 48, 41, 44, 0);
         VerifyReturnScroll(Game.Seasons, 0x97, 0x98, new(0x9700, 0x4800), DPad.Right, DPad.Left, 52, 49, 49, 5);
@@ -1820,6 +1821,19 @@ internal static class OpeningStoryChecks
                     walk.Tick(direction);
                 Check(Reached(), $"Seasons waypoint {direction} to {target}: x={walk.Position.X >> 8} y={walk.Position.Y >> 8}");
             }
+        }
+
+        void VerifyImpaEntryMusic()
+        {
+            var walk = Build(Game.Ages, [0x7a, 0x6a], new(0x4800, 0x0600));
+            EnableScrollMusic(walk, Game.Ages);
+            for (var update = 0; update < 80 && walk.Room.Address.Index == 0x7a; update++)
+                walk.Tick(DPad.Up);
+            Check(walk.Room.Address.Index == 0x6a && walk.Audio is { Music: 0, MusicRevision: 0 },
+                "Impa's music doesn't start on the arrival update");
+            walk.Tick(DPad.None);
+            Check(walk.Audio is { Music: 0x0f, MusicVolume: 3, MusicRevision: 1 },
+                "Impa's music starts one update after the original room handoff");
         }
 
         void VerifyFirstApproachMusic()

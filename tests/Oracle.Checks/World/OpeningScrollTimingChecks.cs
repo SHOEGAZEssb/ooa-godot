@@ -6,7 +6,7 @@ internal static class OpeningScrollTimingChecks
     {
         VerifyLegacyRows();
         Verify(Game.Ages, 0x8a, 0x7a, ScreenEdge.Up, new(14, 1, 0), 47);
-        Verify(Game.Ages, 0x7a, 0x6a, ScreenEdge.Up, new(11, 1, 0), 44);
+        Verify(Game.Ages, 0x7a, 0x6a, ScreenEdge.Up, new(11, 1, 0, ArrivalMusicDelay: 1), 44);
         Verify(Game.Ages, 0x6a, 0x5a, ScreenEdge.Up, new(10, 1, 0), 43);
         Verify(Game.Ages, 0x5a, 0x59, ScreenEdge.Left, new(12, 5, 0), 57);
         Verify(Game.Ages, 0x59, 0x49, ScreenEdge.Up, new(8, 1, 0, new(4, 2, 8)), 41);

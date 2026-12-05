@@ -152,6 +152,17 @@ internal static class GameplayAudioChecks
 
             if (game == Game.Seasons)
             {
+                var handoff = new RoomAudio();
+                handoff.Submit(8);
+                handoff.SetMusicVolume(1);
+                handoff.Submit(0xfa);
+                for (var update = 0; update < 7; update++)
+                    handoff.BeginUpdate();
+                handoff.Enable(catalog, source, new OpeningMusic(placements, 0, _ => 0));
+                handoff.AdvanceOpening(0x48, complete: false);
+                Check(handoff is { Music: 8, MusicVolume: 1, MusicRevision: 1, MasterLevel: 6 },
+                    "an existing prologue score transfers without a second command or gain reset");
+
                 // Completed dance flag prevents the music object from starting under a scripted return.
                 completedScene = 0x40;
                 opening.Enable(catalog, source, new OpeningMusic(placements, 0, _ => completedScene));

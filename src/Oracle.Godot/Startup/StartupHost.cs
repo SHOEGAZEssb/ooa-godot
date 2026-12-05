@@ -107,7 +107,8 @@ internal sealed partial class StartupHost : Node2D
             }
             using var audioPack = _tryOpen(prefix, "orpa");
             var timeline = audioPack is null ? null : PrologueAudio.Read(audioPack, _game, file.MessageSpeed, presentation.SegmentCount);
-            if (timeline is not null && timeline.SoundAssets.All(HasSound))
+            var missingSounds = timeline?.SoundAssets.Where(command => !HasSound(command)).ToArray() ?? [];
+            if (timeline is not null && missingSounds.Length == 0)
             {
                 var open = _tryOpen;
                 var gameName = _gameName;
@@ -117,6 +118,12 @@ internal sealed partial class StartupHost : Node2D
                 // Remain in the tree until the playable room relinquishes the same mixer.
                 GetParent().AddChild(_prologueAudio);
             }
+            else if (missingSounds.Length != 0)
+            {
+                var files = string.Join(", ", missingSounds.Select(id => $"{_gameName}-sound-{id:x2}.orau"));
+                GD.PushWarning($"Using the recorded prologue audio because these generated sound packs are missing: {files}.");
+            }
+
             var view = new PrologueView { TextureFilter = TextureFilterEnum.Nearest };
             view.Initialize(presentation,
                 part => new StartupClip(_open($"{prefix}-{part}", "orsv"), _game, part),
