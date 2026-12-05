@@ -78,6 +78,47 @@ def timed_clip(anchor, x, y, poses):
             bytes((1,) * len(poses)) + b"".join(poses))
 
 
+def pack_actor_samples(anchor, x, y, size, samples):
+    """Deduplicate poses while retaining an independent motion and OAM track."""
+    images, path = [], []
+    for px, py, picture, order in samples:
+        pose = KEEP_ANIMATION
+        if picture is not None:
+            if picture not in images:
+                images.append(picture)
+            pose = images.index(picture)
+        path.append((px, py, picture is not None, pose, order))
+    clip = timed_clip(anchor, x, y, images or [bytes(size * size * 4)])
+    return move_clip(clip, path, size=size)
+
+
+def matching_object_oam(rom, ram, prior_ram, slot, oam, base_bank, camera=(0, 0)):
+    """Find an actor's emitted OBJ entries using its native sprite template."""
+    def emitted(state):
+        if not state[slot + 0x1a] & 0x80:
+            return []
+        x = state[slot + 13] - camera[0]
+        y = state[slot + 11] + 16 + state[slot + 15] - camera[1]
+        flags, base, pointer = struct.unpack_from("<BBH", state, slot + 0x1c)
+        offset = (base_bank + (pointer >> 14)) * 0x4000 + (pointer & 0x3fff)
+        end = offset + 1 + 4 * rom[offset]
+        out = []
+        for sy, sx, tile, attr in struct.iter_unpack("<4B", rom[offset + 1:end]):
+            yy, xx = (y + sy) & 255, (x + sx) & 255
+            if 0 < yy < 0xa0 and xx < 0xa8:
+                out.append((yy, xx, (tile + base) & 255, attr ^ flags))
+        return out
+
+    current = emitted(ram)
+    previous = emitted(prior_ram) if prior_ram and prior_ram[slot:slot + 3] == ram[slot:slot + 3] else []
+    # The OAM transfer can show the previous pose while the script has advanced.
+    def score(items):
+        matched = sum(item in oam for item in items)
+        return matched, matched - len(items)
+
+    return [entry for entry in max((current, previous), key=score) if entry in oam]
+
+
 def viewport_coordinate(coordinate, camera, size):
     relative = ((coordinate >> 8) - camera) & 255
     return relative - 256 if relative + size // 2 >= 256 else relative

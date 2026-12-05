@@ -1243,6 +1243,14 @@ internal static class OpeningStoryChecks
                     Check(walk.PanoramaFrame is { X: 40, White: 0 }, "native pan ends after 40 pixels");
             }
             VerifyPanoramaReload(presentation, reload, 14);
+            if (presentation.Beats[0].Actors.Length != 2)
+            {
+                var dance = presentation.Beats.Take(3).ToArray();
+                Check(dance.Sum(beat => beat.Duration) == 240 &&
+                      dance.All(beat => beat.Actors.Length == 8 &&
+                          beat.Actors.All(actor => actor.HasMotion && actor.HasOamOrdering)),
+                    "the native dance draws Link and all seven camp actors through the first dialogue");
+            }
             Check(actorEntrance == 659 && walk.Frame - kickoff == 899 &&
                   walk.PresentationTextId == 0x0c17 && walk.Position == new WalkingPosition(0x5000, 0x3000) &&
                   walk.PresentationActors.Any(pose => pose.Actor.Anchor == 0x4810 && pose.Actor.X == 96 && pose.Actor.Y == 48),

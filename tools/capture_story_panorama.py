@@ -50,8 +50,8 @@ def _capture_panorama(native, label, enter, observe=None):
     return struct.pack("<4sBHH", b"ORPN", 1, width + scroll, height) + zlib.compress(image, 9)
 
 
-def capture_dance(native):
-    return _capture_panorama(native, "Seasons dance illustration", verify)
+def capture_dance(native, observe=None):
+    return _capture_panorama(native, "Seasons dance illustration", verify, observe)
 
 
 def capture_nayru(native, observe=None):

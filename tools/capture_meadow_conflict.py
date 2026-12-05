@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import hashlib
 import struct
 
-from capture_scene_motion import KEEP_ANIMATION, UNKNOWN_OAM_ORDER, frame_at, move_clip, oam_order, sprite_pixels, timed_clip
+from capture_scene_motion import UNKNOWN_OAM_ORDER, frame_at, oam_order, pack_actor_samples, sprite_pixels
 from trace_camp_conversations import at_gate
 from capture_stage_audio import StageAudioTrace
 
@@ -76,19 +76,8 @@ def record_frame(native, ram, *, cast=CAST, base_obj_palette=False, extra_tiles=
 def pack_beat(rows, line=0, launch=False, *, cast=CAST):
     packed = []
     for role, (anchor, _, x, y, size) in enumerate(cast):
-        unique, path = [], []
-        for actors, _ in rows:
-            px, py, picture, order = actors[role]
-            pose = KEEP_ANIMATION
-            if picture is not None:
-                if picture not in unique:
-                    unique.append(picture)
-                pose = unique.index(picture)
-            path.append((px, py, picture is not None, pose, order))
-        # A transparent binding also suppresses the old stationary sprite
-        # while an actor has left the room or is deliberately hidden.
-        clip = timed_clip(anchor, x, y, unique or [bytes(size * size * 4)])
-        packed.append(move_clip(clip, path, size=size))
+        # A transparent binding also suppresses the ordinary room sprite while hidden.
+        packed.append(pack_actor_samples(anchor, x, y, size, (actors[role] for actors, _ in rows)))
     return Beat(packed, [palette for _, palette in rows], line, launch)
 
 

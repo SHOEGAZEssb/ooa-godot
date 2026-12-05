@@ -8,7 +8,7 @@ import zlib
 from capture_opening_story import camp_dialogue_sources, store_dialogue, store
 from capture_room_load_patch import isolated_actor_sprite, overworld_load
 from capture_story_panorama import capture_dance
-from capture_scene_motion import KEEP_ANIMATION, UNKNOWN_OAM_ORDER, frame_at, move_clip, oam_order, sprite_pixels, timed_clip
+from capture_scene_motion import KEEP_ANIMATION, UNKNOWN_OAM_ORDER, frame_at, matching_object_oam, move_clip, oam_order, pack_actor_samples, sprite_pixels, timed_clip
 from capture_onox_backdrops import record_crystal_reveal, record_gems, record_intro, store_backdrops
 from capture_temple_collapse import record_temple_collapse
 from capture_opening_conclusion import INTRO_DONE, capture_seasons_conclusion
@@ -77,7 +77,51 @@ def held_actor_pose(replay, anchor, x, y, tile_base):
     return struct.pack("<HBBBBB", anchor, x, y, 0, 1, 1) + rgba
 
 
-def capture_storm_tiles(replay, *, include_audio=False):
+def dance_cast_observer(rows):
+    """Retain the native camp cast's delivered OAM before Din's first textbox."""
+    previous = None
+    finished = False
+
+    def observe(native, ram):
+        nonlocal previous, finished
+        if finished:
+            return
+        if ram[0xba0]:
+            assert int.from_bytes(ram[0xba2:0xba4], "little") == 0x0c17 + 0x400 and len(rows) == 240
+            finished = True
+            return
+        slots = {ram[i + 2]: i for i in range(0x1240, 0x1f41, 0x100) if ram[i] and ram[i + 1] == 0x4e}
+        if ram[0xc03] == 4 and ram[0x100d] == 80 and ram[0x100b] == 48:
+            assert len(slots) == 7
+            slots[7] = 0x1000
+            sections = native.state_sections("hram", "vram", "objp")
+            if ram[0x4ab] == 7:
+                sections["objp"] = ram[0x2ec0:0x2f00]
+            oam = tuple(struct.iter_unpack("4B", sections["hram"][:160]))
+            poses = []
+            for role in range(8):
+                slot = slots[role]
+                x, y, _ = frame_at(ram, slot)
+                size = 48 if role == 6 else 32
+                selected = matching_object_oam(native.data, ram, previous, slot, oam, 0x12)
+                pixels = sprite_pixels(sections, selected, x >> 8, y >> 8, size)
+                poses.append((x, y, pixels if any(pixels[3::4]) else None, oam_order(oam, selected)))
+            rows.append(poses)
+        previous = ram
+
+    return observe
+
+
+def pack_dance_beat(rows, anchors):
+    actors = []
+    for role, anchor in enumerate(anchors):
+        size = 48 if role == 6 else 32
+        x, y = rows[0][role][:2]
+        actors.append(pack_actor_samples(anchor, x >> 8, y >> 8, size, (row[role] for row in rows)))
+    return len(rows), *actors
+
+
+def capture_storm_tiles(replay, *, include_audio=False, observe=None):
     # The scene's four cue bits restore the unobstructed native metatiles.
     # Run the actual event to obtain their resulting collision and tile values.
     data = replay.data
@@ -95,6 +139,8 @@ def capture_storm_tiles(replay, *, include_audio=False):
         lists.append(data[pointer + 1:pointer + 1 + data[pointer]])
     for update in range(650, 3100):
         ram = replay.memory()
+        if observe is not None:
+            observe(replay, ram)
         if ram[0xc03] == 5 and storm_start is None:
             storm_start = update
         if audio is not None:
@@ -209,9 +255,9 @@ def capture_scatter(replay, *, include_audio=False):
     return rows, frames, cues
 
 
-def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets, held_actors, storm_audio, scatter, castle_audio, backdrop_casts, resumption):
+def capture(native, rom, assets, panorama, dance_cast, storm_tiles, palettes, phase_offsets, held_actors, storm_audio, scatter, castle_audio, backdrop_casts, resumption):
 
-    lx, ly, dx, dy, link_dance, din_dance, link_still, din_still, first, second, still, text, wait, again = scene_source(native.rom)
+    lx, ly, dx, dy, link_dance, din_dance, _, _, first, second, still, text, wait, again = scene_source(native.rom)
     _, (prerequisites, completion, _) = camp_dialogue_sources(native.rom)
     slot, room, din_anchor = 0xd000, 0x98, 0x4810
     overworld_load(native, 0, room, 0, 0)
@@ -233,19 +279,18 @@ def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets,
             if memory[1, p] and bytes(memory[1, p + 1:p + 3]) == b"\x4e\x06")
     assert (memory[1, din + 13] << 8) | memory[1, din + 11] == din_anchor
     dancing_din = actor_clip(native, din, din_anchor, dx, dy, din_dance)
-    # The still pose is in the room-base tile slot, not the ordinary
-    # dynamic dance sheet. The original post-pan OAM confirms both sources.
-    memory[1, din + 0x1d] = 0
-    still_din = actor_clip(native, din, din_anchor, dx, dy, din_still, advance=False)
     memory[1, slot] = 8
     native.write("wLinkObjectIndex", 0xd0)
     native.run("specialObjectSetOamVariables")
     memory[1, slot + 0x1a] = 0x80
     dancing_link = actor_clip(native, slot, 0xffff, lx, ly, link_dance, player=True)
-    still_link = actor_clip(native, slot, 0xffff, lx, ly, link_still, player=True, advance=False)
-    tracks = [(first, dancing_link, dancing_din), (second, dancing_link, dancing_din),
-              (still, still_link, still_din), (again, dancing_link, dancing_din), (1, *held_actors)]
-    tracks = [(duration, *(move_clip(clip) for clip in clips)) for duration, *clips in tracks]
+    anchors = [int.from_bytes(clip[:2], "little") for clip in crowd] + [din_anchor, 0xffff]
+    assert len(dance_cast) == first + second + still
+    tracks = [pack_dance_beat(dance_cast[:first], anchors),
+              pack_dance_beat(dance_cast[first:first + second], anchors),
+              pack_dance_beat(dance_cast[first + second:], anchors),
+              (again, move_clip(dancing_link), move_clip(dancing_din)),
+              (1, *(move_clip(clip) for clip in held_actors))]
     scatter_rows, native_poses, scatter_audio = scatter
     assert len(tracks) == SCATTER_START_BEAT
     audio = pack_stage_audio([(SCATTER_START_BEAT + beat, age, command) for beat, age, command in scatter_audio])
@@ -345,8 +390,11 @@ if __name__ == "__main__":
     args = parser.parse_args()
     args.assets.mkdir(parents=True, exist_ok=True)
     with NativeAudioCapture(args.gambatte, args.rom) as replay:
-        panorama = capture_dance(replay)
-        storm_tiles, palettes, phase_offsets, held_actors, storm_audio = capture_storm_tiles(replay, include_audio=True)
+        dance_cast = []
+        observe_cast = dance_cast_observer(dance_cast)
+        panorama = capture_dance(replay, observe_cast)
+        storm_tiles, palettes, phase_offsets, held_actors, storm_audio = capture_storm_tiles(
+            replay, include_audio=True, observe=observe_cast)
         scatter = capture_scatter(replay, include_audio=True)
         castle = StageAudioTrace(replay, "seasons", score_commands=(0x1c,))
         backdrops, actors_inside = record_intro(replay, audio=castle)
@@ -357,7 +405,7 @@ if __name__ == "__main__":
         resumption = capture_seasons_conclusion(replay)
     ending = resumption[2]
     with NativeLookup("seasons", args.rom, PINS["seasons"]) as native:
-        capture(native, args.rom, args.assets, panorama, storm_tiles, palettes, phase_offsets, held_actors, storm_audio, scatter, castle_audio,
+        capture(native, args.rom, args.assets, panorama, dance_cast, storm_tiles, palettes, phase_offsets, held_actors, storm_audio, scatter, castle_audio,
                 (None, actors_inside, actors_gems, *actors_reveal, *stage_casts, *(cast for _, cast, _, _ in ending)),
                 resumption)
     store_backdrops(args.assets, (*backdrops, gems, *reveal, *stages, *(cut for cut, _, _, _ in ending)))
