@@ -2,6 +2,8 @@ config_version=5
 
 [application]
 config/name="Oracles layout inspector"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0, 0, 0, 1)
 run/main_scene="res://LayoutView.tscn"
 config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
 
