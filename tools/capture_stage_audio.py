@@ -9,11 +9,12 @@ TEXT_EFFECTS = (0x66, 0x89)
 
 
 class StageAudioTrace:
-    def __init__(self, replay, game):
+    def __init__(self, replay, game, *, score_commands=()):
         self.hram = replay.audio_ram[0xff80]
         self.index = QUEUE_TAIL[game] - 0x180
         self.previous = None
         self.cues = []
+        self.score_commands = frozenset(score_commands)
 
     def frame(self, ram, beat=None, age=0):
         tail = self.hram[self.index]
@@ -24,7 +25,8 @@ class StageAudioTrace:
             raise ValueError("The native scene audio queue left its ring buffer.")
         while prior != tail:
             command = ram[prior]
-            if beat is not None and FIRST_EFFECT <= command < CONTROL and command not in TEXT_EFFECTS:
+            effect = FIRST_EFFECT <= command < CONTROL and command not in TEXT_EFFECTS
+            if beat is not None and (effect or command in self.score_commands):
                 self.cues.append((beat, age, command))
             prior = (prior + 1) & 0xaf
 

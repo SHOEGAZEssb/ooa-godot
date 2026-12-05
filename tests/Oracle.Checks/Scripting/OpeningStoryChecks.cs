@@ -587,6 +587,7 @@ internal static class OpeningStoryChecks
                 (0x5606, 122), (0x5601, 1090), (0x5602, 356), (0x2a01, 1208),
                 (0x5603, 31), (0x5604, 227), (0x5605, 511), (0x5607, 323),
             };
+            walk.Audio.Submit(0x08);
             var strikeUpdate = 0;
             var visibleUpdate = 0;
             var tileUpdate = 0;
@@ -601,6 +602,15 @@ internal static class OpeningStoryChecks
                     walk.Tick(DPad.Right);
                     var age = walk.Frame - close;
                     Check(walk.ControlsLocked, "the native Ages possession keeps the shared movement locked");
+                    if (line == 0x5600)
+                    {
+                        var fadeAge = age - 63;
+                        var expectedLevel = fadeAge is >= 0 and < 120
+                            ? Math.Max(0, 7 - (fadeAge + 1) / 8) : 7;
+                        var expectedMusic = fadeAge >= 120 ? 0x2f : fadeAge >= 62 ? 0 : 0x08;
+                        Check(walk.Audio.MasterLevel == expectedLevel && walk.Audio.Music == expectedMusic,
+                            $"original Ages possession score at {age}: level {walk.Audio.MasterLevel}, track ${walk.Audio.Music:x2}");
+                    }
                     if (line != 0x5605)
                         continue;
                     var strike = walk.SceneLightning.SingleOrDefault();
@@ -878,6 +888,7 @@ internal static class OpeningStoryChecks
                 walk.Tick(DPad.Right, i % 2 == 0 ? ItemButtons.A : ItemButtons.None);
             Check(walk.PresentationText is null, "dance textbox closes at the original gates");
             var afterText = walk.Frame;
+            walk.Audio.Submit(0x08);
             var strikeStarts = new List<(int Age, byte X, byte Y)>();
             var visibleStrikes = new List<int>();
             var seenStrikes = new HashSet<SceneLightningStrike>();
@@ -887,6 +898,8 @@ internal static class OpeningStoryChecks
                 walk.Tick(DPad.Right);
                 Check(walk.ControlsLocked && walk.Position == new WalkingPosition(0x5000, 0x3000), "the storm remains scripted");
                 var elapsed = walk.Frame - afterText;
+                Check(walk.Audio.Music == (elapsed < 211 ? 0x08 : 0),
+                    $"original Seasons score stops with the first lightning at update 211, got ${walk.Audio.Music:x2} at {elapsed}");
                 if (elapsed is >= 211 and <= 243)
                     Check(walk.StagePaletteFrame == elapsed - 211 &&
                           walk.ActiveStagePalette.SequenceEqual(presentation.PaletteFrames[elapsed - 211]),
@@ -934,7 +947,11 @@ internal static class OpeningStoryChecks
                 {
                     walk.Tick(DPad.Right);
                     Check(walk.ControlsLocked, "the native staged movement cannot be interrupted");
-                    sounds.AddRange(walk.Audio.Effects.Select(command => (walk.Frame - start - 1, command)));
+                    var age = walk.Frame - start - 1;
+                    sounds.AddRange(walk.Audio.Effects.Select(command => (age, command)));
+                    if (line == 0x0c09)
+                        Check(walk.Audio.Music == (age < 7 ? 0 : 0x21),
+                            $"original Seasons tornado score at {age}: ${walk.Audio.Music:x2}");
                 }
                 Check(sounds.SequenceEqual(line == 0x0c09 ? scatter : new (int, byte)[] { (31, 0xd3), (95, 0xd3) }),
                     $"native camp scene sound timing before {line:x4}: {string.Join(",", sounds)}");

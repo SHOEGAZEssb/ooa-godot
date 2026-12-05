@@ -3,8 +3,15 @@ namespace Oracle.Core;
 /// <summary>One audio command path for room music, gameplay actions, and native scene scripts.</summary>
 public sealed class RoomAudio
 {
+    /// <summary>Silence the score without stopping an effect.</summary>
+    public const byte StopMusicCommand = 0xf0;
+
     /// <summary>Release all effect voices without stopping the music.</summary>
     public const byte StopEffectsCommand = 0xf1;
+
+    private const byte FastFadeOut = 0xfa;
+    private const int NoFade = -1;
+    private int _fadeAge = NoFade;
 
     private RoomMusicCatalog? _catalog;
     private LayoutAddress? _room;
@@ -13,6 +20,9 @@ public sealed class RoomAudio
 
     public byte Music { get; private set; }
     public byte MusicVolume { get; private set; } = 3;
+    /// <summary>Master amplitude, one of the eight native levels independent of room music volume.</summary>
+    public byte MasterLevel { get; private set; } = 7;
+
     public int MusicRevision { get; private set; }
     public IReadOnlyList<byte> Effects => _effects;
 
@@ -53,14 +63,42 @@ public sealed class RoomAudio
 
     internal void SetMusicVolume(byte volume) => MusicVolume = volume;
 
-    internal void BeginUpdate() => _effects.Clear();
+    internal void BeginUpdate()
+    {
+        _effects.Clear();
+        if (_fadeAge == NoFade)
+            return;
+        _fadeAge++;
+        // NR50 receives the old level on the update in which the driver drops it.
+        if (_fadeAge is >= 7 and <= 55 && (_fadeAge & 7) == 7)
+            MasterLevel--;
+        else if (_fadeAge == 62)
+        {
+            _fadeAge = NoFade;
+            SetMusic(0);
+            _effects.Add(StopEffectsCommand);
+        }
+    }
+
+    internal static bool Supports(byte command) =>
+        command is > 0 and < 0xf0 or StopMusicCommand or StopEffectsCommand or FastFadeOut;
 
     public void Submit(byte command)
     {
         if (command == 0)
             return;
         if (command < NativeSoundClip.FirstEffect)
+        {
+            ResetFade();
             SetMusic(command);
+        }
+        else if (command == StopMusicCommand)
+            StopMusic();
+        else if (command == FastFadeOut)
+        {
+            MasterLevel = 7;
+            _fadeAge = 0;
+        }
         else if (command == StopEffectsCommand)
             _effects.Add(command);
         else if (command < 0xf0 && _effects.LastIndexOf(command) <= _effects.LastIndexOf(StopEffectsCommand))
@@ -68,7 +106,17 @@ public sealed class RoomAudio
     }
 
     /// <summary>Silence the current score without cutting an effect short.</summary>
-    public void StopMusic() => SetMusic(0);
+    public void StopMusic()
+    {
+        ResetFade();
+        SetMusic(0);
+    }
+
+    private void ResetFade()
+    {
+        _fadeAge = NoFade;
+        MasterLevel = 7;
+    }
 
     internal void Sound(GameplaySound sound) => Submit((byte)sound);
 

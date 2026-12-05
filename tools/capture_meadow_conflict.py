@@ -5,6 +5,7 @@ import struct
 
 from capture_scene_motion import KEEP_ANIMATION, frame_at, move_clip, sprite_pixels, timed_clip
 from trace_camp_conversations import at_gate
+from capture_stage_audio import StageAudioTrace
 
 # Stable actor bindings use the original room placements. The exceptional
 # player/follower and newly spawned actors have separate scene identities.
@@ -82,13 +83,16 @@ def pack_beat(rows, line=0, launch=False):
     return Beat(packed, [palette for _, palette in rows], line, launch)
 
 
-def capture_conflict(native):
+def capture_conflict(native, *, include_audio=False):
     beats, palettes, timings = [], [], []
     lightning, born, visible, struck = None, None, None, None
     clock = 734
+    audio = StageAudioTrace(native, "ages", score_commands=(0xfa, 0x2f)) if include_audio else None
     for line in LINES:
         for tick in range(3000):
             ram = native.memory()
+            if audio is not None:
+                audio.frame(ram)
             if not ram[0xba0]:
                 break
             native.tick(*(("a",) if at_gate(ram) and clock % 8 == 0 else ()))
@@ -121,6 +125,8 @@ def capture_conflict(native):
                 visible = clock
             if born is not None and struck is None and ram[0xf22] == 0xd7:
                 struck = clock
+            if audio is not None:
+                audio.frame(ram, len(beats) + 1, len(rows))
             rows.append(record_frame(native, ram))
             native.tick()
             clock += 1
@@ -142,4 +148,10 @@ def capture_conflict(native):
                 palettes.append(palette)
     digest = hashlib.sha256(b"".join(p for beat in beats for p in beat.palettes)).hexdigest()
     print(f"Native Ages cast beats {timings}; {len(palettes)} source palettes, SHA-256={digest}.")
-    return beats, palettes, (*lightning, 2 - delay), tile
+    result = beats, palettes, (*lightning, 2 - delay), tile
+    if audio is None:
+        return result
+    # Keep this slice to the second jump and the first score transition.
+    # Later possession and combat sequences need a separate comparison.
+    cues = [cue for cue in audio.cues if cue[2] == 0x53 or cue[2] in audio.score_commands]
+    return result, cues

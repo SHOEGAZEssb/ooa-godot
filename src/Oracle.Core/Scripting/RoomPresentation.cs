@@ -150,7 +150,7 @@ public sealed class RoomPresentation
             var sound = data.ReadByte();
             var position = beat << 16 | age;
             if (position < lastPosition || beat >= Beats.Length || age >= Beats[beat].Duration ||
-                sound is < NativeSoundClip.FirstEffect or >= 0xf0)
+                !RoomAudio.Supports(sound))
                 throw new InvalidDataException("Invalid timed stage sound.");
             sounds[beat].Add(new(age, sound));
             lastPosition = position;

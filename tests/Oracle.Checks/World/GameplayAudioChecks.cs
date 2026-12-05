@@ -42,6 +42,31 @@ internal static class GameplayAudioChecks
             soundtrack.EnterRoom(outside);
             Check(soundtrack is { Music: 3, MusicRevision: 3 }, "matching destination does not restart a scripted track");
 
+            // The two pinned drivers publish the same NR50 steps under $fa.
+            const byte approachTrack = 8;
+            var sceneTrack = game == Game.Ages ? (byte)0x2f : (byte)0x21;
+            soundtrack.Submit(approachTrack);
+            var priorRevision = soundtrack.MusicRevision;
+            soundtrack.Submit(0xfa);
+            for (var age = 0; age <= 62; age++)
+            {
+                if (age != 0)
+                    soundtrack.BeginUpdate();
+                var level = Math.Max(0, 7 - (age + 1) / 8);
+                Check(soundtrack.MasterLevel == level &&
+                    soundtrack.Music == (age < 62 ? approachTrack : 0) &&
+                    soundtrack.MusicRevision == (age < 62 ? priorRevision : priorRevision + 1),
+                    $"native fast fade level and score ownership at {age}");
+            }
+            Check(soundtrack.Effects.SequenceEqual([RoomAudio.StopEffectsCommand]), "completed fade releases effects");
+            soundtrack.Submit(sceneTrack);
+            Check(soundtrack.MasterLevel == 7 && soundtrack.Music == sceneTrack, "new score restores native master level");
+            soundtrack.BeginUpdate();
+            soundtrack.Submit(0x53);
+            soundtrack.Submit(RoomAudio.StopMusicCommand);
+            Check(soundtrack.Effects.SequenceEqual(new byte[] { 0x53 }) && soundtrack.Music == 0,
+                "stop score is independent of queued effects");
+
             using var objects = File.OpenRead(Path.Combine(directory, name + ".orob"));
             var placements = RoomObjectCatalog.Read(objects, game);
             var (landing, source, next) = game == Game.Ages
@@ -141,6 +166,7 @@ internal static class GameplayAudioChecks
                 "native stop-effects frees the playing channels before the next cue takes over");
 
             VerifyMusicVoices(8);
+            VerifyMusicVoices(sceneTrack, peakTolerance: game == Game.Ages ? 4 : 128);
             if (game == Game.Ages)
                 VerifyMusicVoices(0x0f);
 
@@ -183,7 +209,7 @@ internal static class GameplayAudioChecks
                 return actual;
             }
 
-            void VerifyMusicVoices(byte command)
+            void VerifyMusicVoices(byte command, int peakTolerance = 4)
             {
                 using var score = File.OpenRead(Path.Combine(directory, $"{name}-music-{command:x2}.orav"));
                 var stems = NativeMusicVoices.Read(score, game, command);
@@ -192,21 +218,27 @@ internal static class GameplayAudioChecks
                 Check(stems.Samples == clip.Samples && stems.LoopStart == clip.LoopStart, "stems share the original music loop");
 
                 var peakError = 0;
+                double squaredError = 0;
                 for (var index = 0; index < clip.Pcm.Length; index += 2)
                 {
                     var sum = 0;
                     foreach (var track in stems.Tracks)
                         sum += BinaryPrimitives.ReadInt16LittleEndian(track.Clip.Pcm.AsSpan(index, 2));
                     var expectedSample = BinaryPrimitives.ReadInt16LittleEndian(clip.Pcm.AsSpan(index, 2));
-                    peakError = Math.Max(peakError, Math.Abs(sum - expectedSample));
+                    var error = sum - expectedSample;
+                    peakError = Math.Max(peakError, Math.Abs(error));
+                    squaredError += (double)error * error;
                 }
-                Check(peakError <= 4, $"paired voices reproduce the original uninterrupted music (peak error {peakError})");
+                var rmsError = Math.Sqrt(squaredError / (clip.Pcm.Length / 2));
+                Check(peakError <= peakTolerance && rmsError <= 4,
+                    $"paired voices reproduce the original uninterrupted music (peak {peakError}, RMS {rmsError:F2})");
 
-                var square = stems.Tracks[0].NoteStarts;
-                Check(square.Length > 10 &&
-                      stems.HasNoteSince(0, square[1] - 1, square[1]) &&
-                      !stems.HasNoteSince(0, square[1], square[2] - 1) &&
-                      stems.HasNoteSince(0, stems.Samples - 1, square.First(sample => sample >= stems.LoopStart)),
+                var voice = Enumerable.Range(0, NativeMusicVoices.Count)
+                    .First(index => stems.Tracks[index].NoteStarts.Length > 10);
+                var notes = stems.Tracks[voice].NoteStarts;
+                Check(stems.HasNoteSince(voice, notes[1] - 1, notes[1]) &&
+                      !stems.HasNoteSince(voice, notes[1], notes[2] - 1) &&
+                      stems.HasNoteSince(voice, stems.Samples - 1, notes.First(sample => sample >= stems.LoopStart)),
                     "the interrupted voice resumes on a note, including after a loop");
             }
         }

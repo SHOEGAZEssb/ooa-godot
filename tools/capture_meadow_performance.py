@@ -17,7 +17,7 @@ from capture_selector_audio import NativeAudioCapture
 from capture_stage_audio import StageAudioTrace, pack_stage_audio
 
 
-def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags, approach_audio):
+def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags, stage_audio):
     # Object $5d/00's approach gate, its last dialogue script, and the
     # panorama handler's original hold/skip length and scroll divider.
     bear = rom[0x26de6:0x26e01]
@@ -71,7 +71,7 @@ def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags,
     sections += bytes((1, bear[8], 0, 0x100 - bear[8], bear[14]))
     # Native cutscene 6 queues its transition cue at update 1, before the illustration is loaded.
     cue = b"ORPS" + bytes((1, 0x55))
-    compiled = header + pixels + bytes((len(program),)) + b"".join(program) + sections + cue + pack_stage_audio(approach_audio)
+    compiled = header + pixels + bytes((len(program),)) + b"".join(program) + sections + cue + pack_stage_audio(stage_audio)
     return b"ORCP\x08\x01" + zlib.compress(compiled, 9)
 
 
@@ -141,13 +141,13 @@ if __name__ == "__main__":
     args.assets.mkdir(parents=True, exist_ok=True)
     with NativeAudioCapture(args.gambatte, args.rom) as replay:
         panorama, actors, approach_audio = capture_approach(replay, include_audio=True)
-        conflict = capture_conflict(replay)
+        conflict, conflict_audio = capture_conflict(replay, include_audio=True)
         cuts, stage_casts = capture_cutaways(replay)
         end, room_flags = capture_ages_conclusion(replay)
     texts = [(line, 48) for line in (0x2a00, *LINES)] + [(line, y) for _, _, line, y in end if line is not None]
     for line, y in texts:
         store_dialogue("ages", args.rom, args.assets, f"ages-text-{line:04x}", line, y)
     conclusion = [(cast, None) for cast in stage_casts] + [(cast, line) for _, cast, line, _ in end]
-    store(args.assets, "ages.orcp", compile_performance(rom, panorama, actors, conflict, conclusion, room_flags, approach_audio))
+    store(args.assets, "ages.orcp", compile_performance(rom, panorama, actors, conflict, conclusion, room_flags, approach_audio + conflict_audio))
     for index, cut in enumerate([*cuts, *(cut for cut, _, _, _ in end)]):
         store(args.assets, f"ages-stage-0039-{index:02x}.orsb", pack_backdrop(*cut))

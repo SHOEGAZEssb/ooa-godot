@@ -19,7 +19,7 @@ from trace_camp_conversations import at_gate
 
 WAIT, TEXT, END, APPLY_ROOM, TRIGGER, PLAY = 2, 3, 4, 15, 16, 19
 PLACE, FACE, LIGHTNING, PALETTE, POSE, ANIMATE, FADE, ENTER = range(13, 21)
-ROOM_FLAGS, STORY_FLAG, SEASON = 6, 10, 22
+ROOM_FLAGS, STORY_FLAG, SEASON, SOUND = 6, 10, 22, 2
 SCATTER_START_BEAT = 5
 
 
@@ -129,7 +129,7 @@ def capture_scatter(replay, *, include_audio=False):
     rows = [[[] for _ in range(9)] for _ in range(3)]
     frames = {6: [], 7: [], 8: []}
     prior = [(0, 0, False)] * 9
-    audio = StageAudioTrace(replay, "seasons") if include_audio else None
+    audio = StageAudioTrace(replay, "seasons", score_commands=(0x21,)) if include_audio else None
     for tick in range(4000):
         ram = replay.memory()
         if ram[0x2ef] == 7:
@@ -257,7 +257,7 @@ def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets,
         short(TRIGGER, prerequisites | completion), short(PLAY, 0), short(WAIT, 14),
         effect(PLACE, lx << 8 | ly), effect(FACE, 0), short(PLAY, 1),
         short(PLAY, 2), short(PLAY, 3), short(TEXT, text), short(WAIT, wait - 1),
-        short(PLAY, 4), short(WAIT, 1), effect(PALETTE, 0),
+        short(PLAY, 4), short(WAIT, 1), effect(SOUND, 0xf0), effect(PALETTE, 0),
     ]
     for index, (hold, _, _, _) in enumerate(strikes):
         commands.append(effect(LIGHTNING, index))

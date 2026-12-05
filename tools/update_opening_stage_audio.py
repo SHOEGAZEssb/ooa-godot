@@ -3,9 +3,11 @@ import argparse
 from hashlib import md5
 from pathlib import Path
 import zlib
+import struct
 
 from capture_meadow_performance import capture_approach
-from capture_room_performance import SCATTER_START_BEAT, capture_scatter, capture_storm_tiles
+from capture_meadow_conflict import capture_conflict
+from capture_room_performance import APPLY_ROOM, PALETTE, PLAY, SCATTER_START_BEAT, SOUND, WAIT, capture_scatter, capture_storm_tiles
 from capture_selector_audio import NativeAudioCapture
 from capture_stage_audio import pack_stage_audio
 from capture_story_panorama import capture_dance
@@ -35,13 +37,30 @@ def update(game, rom, directory, core):
     with NativeAudioCapture(core, rom) as native:
         if game == "ages":
             _, _, cues = capture_approach(native, include_audio=True)
+            _, conflict = capture_conflict(native, include_audio=True)
+            cues.extend(conflict)
         else:
             capture_dance(native)
             capture_storm_tiles(native)
             _, _, scatter = capture_scatter(native, include_audio=True)
             cues = [(SCATTER_START_BEAT + beat, age, command) for beat, age, command in scatter]
+    if game == "seasons":
+        # Stop the score on the same instruction boundary as the first
+        # palette change and lightning, without moving any visual cue.
+        width, = struct.unpack_from("<H", payload, 12)
+        program_start = 14 + width * 144 * 2
+        stop = struct.pack("<BBH", APPLY_ROOM, SOUND, 0xf0)
+        prefix = struct.pack("<BHBH", PLAY, 4, WAIT, 1)
+        palette = struct.pack("<BBH", APPLY_ROOM, PALETTE, 0)
+        initial = payload.find(prefix + palette, program_start + 1, program_start + 384)
+        if initial >= 0:
+            at = initial + len(prefix)
+            payload = (payload[:program_start] + bytes((payload[program_start] + 1,))
+                       + payload[program_start + 1:at] + stop + payload[at:])
+        elif payload.find(prefix + stop + palette, program_start + 1, program_start + 384) < 0:
+            raise ValueError("Seasons: unexpected storm script start.")
     save(path, pack[:6] + zlib.compress(payload + pack_stage_audio(cues), 9))
-    print(f"{game}: updated {len(cues)} timed sound cues without changing the existing scene.")
+    print(f"{game}: updated {len(cues)} timed audio cues; kept existing artwork and text.")
 
 
 if __name__ == "__main__":

@@ -19,6 +19,7 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
     private readonly AudioStreamPlayer _effects = new() { Bus = EffectsBus, Stream = new AudioStreamPolyphonic { Polyphony = 8 } };
     private readonly List<(int Bus, AudioEffectCapture Capture, string Name)> _verification = [];
     private byte _volume = byte.MaxValue;
+    private byte _masterLevel = 7;
     private float _masterGain = 1f;
     private int _revision = -1;
     private int _mixedMusicRevision = -1;
@@ -90,12 +91,15 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
     internal void SetMasterGain(float gain)
     {
         _masterGain = gain;
-        ApplyMusicGain();
-        _effects.VolumeLinear = gain;
+        ApplyGain();
     }
 
-    private void ApplyMusicGain() =>
-        _music.VolumeLinear = _masterGain * (_volume switch { 0 => 0f, 1 => .25f, 2 => .5f, _ => 1f });
+    private void ApplyGain()
+    {
+        var master = _masterGain * (_masterLevel + 1) / 8;
+        _music.VolumeLinear = master * (_volume switch { 0 => 0f, 1 => .25f, 2 => .5f, _ => 1f });
+        _effects.VolumeLinear = master;
+    }
 
     internal void PlayTextboxCommand(byte command)
     {
@@ -246,11 +250,19 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
 
     private void RefreshMusic()
     {
+        if (state.MasterLevel != _masterLevel)
+        {
+            _masterLevel = state.MasterLevel;
+            ApplyGain();
+            if (verify)
+                GD.Print($"ORACLE_GAMEPLAY_MASTER_VOLUME {game} level={_masterLevel}");
+        }
+
         if (state.MusicVolume != _volume)
         {
             _volume = state.MusicVolume;
             // Original amplitude steps. PCM gains cannot reproduce per-channel integer quantization.
-            ApplyMusicGain();
+            ApplyGain();
             if (verify)
                 GD.Print($"ORACLE_GAMEPLAY_MUSIC_VOLUME {game} level={_volume}");
         }
@@ -269,6 +281,8 @@ internal sealed partial class NativeAudioPlayer(Game game, RoomAudio state, Func
             if (verify)
                 GD.Print($"ORACLE_GAMEPLAY_MUSIC {game} command=${state.Music:x2} revision={_revision}");
         }
+        else if (verify && state.Music == 0)
+            GD.Print($"ORACLE_GAMEPLAY_MUSIC_STOPPED {game} revision={_revision}");
     }
 
     private AudioStream? BuildScore(byte command)

@@ -162,7 +162,7 @@ def text_commands(game, directory):
 
 
 def gameplay_music_commands(game, table, text_cues):
-    opening = {8, 0x0f} if game == "ages" else {8}
+    opening = {8, 0x0f, 0x2f} if game == "ages" else {8, 0x21}
     return sorted((set(table) | opening | {cue for cue in text_cues if cue < 0x4c}) - {0})
 
 
