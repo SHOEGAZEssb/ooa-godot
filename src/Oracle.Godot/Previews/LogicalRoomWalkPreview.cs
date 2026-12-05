@@ -115,13 +115,13 @@ public partial class LogicalRoomWalkPreview : Node2D
             return (Texture2D)ImageTexture.CreateFromImage(image);
         }).ToArray();
         _camera = RoomCamera.CenterAt(position, initial.Background.GetWidth(), initial.Background.GetHeight());
-        _link = new Texture2D[4, link.FrameCount];
-        for (var direction = 0; direction < 4; direction++)
+        _link = new Texture2D[8, link.FrameCount];
+        for (var sequence = 0; sequence < _link.GetLength(0); sequence++)
         for (var frame = 0; frame < link.FrameCount; frame++)
         {
             using var image = Image.CreateFromData(LinkWalkSprite.Size, LinkWalkSprite.Size, false,
-                Image.Format.Rgba8, link.RenderRgba(direction, frame));
-            _link[direction, frame] = ImageTexture.CreateFromImage(image);
+                Image.Format.Rgba8, link.RenderRgba(sequence % 4, frame, pushing: sequence >= 4));
+            _link[sequence, frame] = ImageTexture.CreateFromImage(image);
         }
         _pose = new LinkWalkPose(link, facing);
         _tileAnimation.Start(initial.TileAnimation);
@@ -1209,7 +1209,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             : holdingGroundTreasure && _groundTreasureArt is { } groundSprite ? groundSprite.Holding
             : _walk.Chest is { TextRequested: true, Placement.SpawnMode: 6 } && _holdPose is not null ? _holdPose
             : _walk.Sword.Active && _swordPoses is { } swords ? swords[_walk.Facing, _walk.Sword.Phase]
-                : _link[_pose.Direction, _pose.Frame];
+                : GroundLinkPose();
         var (x, y) = SmallRoomScroll.PixelPosition(_walk.Position, _walk.Scrolling);
         var position = new Vector2(x, _walk.LeavingSideView && y >= 0xf0 ? y - 256 : y);
         var toolPose = SwordSpinPose() ?? TreasureSourceHoldPose() ?? RingGiftPose() ?? LavaPose() ?? CompanionAirPose() ?? FeatherPose() ?? BraceletPose() ?? ShovelPose() ?? SwimPose() ?? WoodenShieldPose();
@@ -1402,5 +1402,11 @@ public partial class LogicalRoomWalkPreview : Node2D
             if (clip.HasArea())
                 DrawTextureRectRegion(texture, clip, new Rect2(clip.Position - at, clip.Size));
         }
+    }
+
+    private Texture2D GroundLinkPose()
+    {
+        var pushing = _pose.Pushing && !_walk.ControlsLocked && !_walk.InSideView;
+        return _link[(pushing ? 4 : 0) + _pose.Direction, _pose.Frame];
     }
 }
