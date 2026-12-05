@@ -33,7 +33,7 @@ def enter(native):
     raise RuntimeError("The opening never handed control to Link.")
 
 
-def verify(native):
+def verify(native, *, revisit=False):
     def position():
         return location(native.memory(), "seasons")[0]
 
@@ -46,6 +46,14 @@ def verify(native):
                 return
             native.tick(direction)
         raise RuntimeError(f"Cannot reach {direction} waypoint {target}: {position()}.")
+
+    def scroll(direction, room):
+        for _ in range(240):
+            ram = native.memory()
+            if position()[1] == room and ram[0xd00] == ram[0x2ef] == 1:
+                return
+            native.tick(direction)
+        raise RuntimeError(f"Cannot scroll {direction} to room ${room:02x}: {position()}.")
 
     def talk(text, before, after):
         native.tick()
@@ -70,6 +78,14 @@ def verify(native):
 
     enter(native)
     talk(0x0c00, 0x00, 0x01)
+    if revisit:
+        move("down", 72)
+        scroll("left", 0x97)
+        for _ in range(10):
+            native.tick()
+        scroll("right", 0x98)
+        assert native.memory()[0xfd3] == 1, "The original troupe cues survive leaving and returning."
+        print("Seasons: returning from the wagon retains the first camp conversation.")
     move("right", 56)
     move("down", 91)
     talk(0x0c04, 0x01, 0x11)
@@ -107,8 +123,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rom", type=Path)
     parser.add_argument("--gambatte", type=Path, required=True)
+    parser.add_argument("--revisit", action="store_true", help="Leave and return after the first camp conversation.")
     args = parser.parse_args()
     if md5(args.rom.read_bytes(), usedforsecurity=False).hexdigest() != PINS["seasons"]:
         raise ValueError("The ROM does not match the pinned Seasons build.")
     with NativeStartup(args.gambatte, args.rom) as replay:
-        verify(replay)
+        verify(replay, revisit=args.revisit)

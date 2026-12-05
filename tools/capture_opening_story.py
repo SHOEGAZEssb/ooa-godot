@@ -138,7 +138,9 @@ def capture_cast(native, rom, assets, room, hidden_flag):
         raise ValueError("The native spawner did not admit its full cast.")
 
     responses, after_all = camp_dialogue_sources(native.rom)
-    records = bytearray((0, room, hidden_flag, 0, len(sprites), 0))
+    # The troupe's conversation mask survives the westward detour to the
+    # wagon and back, just like the meadow visit cues in Ages.
+    records = bytearray((0, room, hidden_flag, 0, len(sprites), 1))
     tracks = []
     for i, slot in enumerate(sprites):
         actor, y, x = objects[2 + i * 4:5 + i * 4]

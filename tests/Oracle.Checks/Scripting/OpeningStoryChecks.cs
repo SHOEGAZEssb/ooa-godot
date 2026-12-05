@@ -1374,7 +1374,7 @@ internal static class OpeningStoryChecks
                     ReadTalk(placement.CueDialogue?.Text ?? 0));
                 NativeTextbox? ReadTalk(ushort id) => id == 0 ? null :
                     NativeTextbox.Read(Open($"seasons-text-{id:x4}.ordg"), (byte)id);
-            }));
+            }), retainCues: cast.RetainsCues);
             for (var i = 0; i < 180 && (walk.Room.Address != room || walk.Position.X < 0x1700); i++)
                 walk.Tick(DPad.Right);
             Check(walk.Room.Address == room && walk.Npcs.Count == 7, "Seasons real east scroll admits the camp actors");
@@ -1382,6 +1382,12 @@ internal static class OpeningStoryChecks
                 walk.Tick(DPad.Up);
             Check(first.CanTalkFrom(walk.Position, (byte)walk.Facing), $"Seasons approach is in native A-button range: x={walk.Position.X:x4} y={walk.Position.Y:x4} facing={walk.Facing}");
             Talk(0x0c00, 0x00, 0x01);
+            Move(DPad.Down, 72);
+            Scroll(DPad.Left, new(0, 0x97));
+            for (var update = 0; update < 10; update++)
+                walk.Tick(DPad.None);
+            Scroll(DPad.Right, room);
+            Check(walk.NpcCues == 0x01, "Seasons retains original camp conversation cues after the wagon detour");
             Move(DPad.Right, 56);
             Move(DPad.Down, 91);
             Talk(0x0c04, 0x01, 0x11);
@@ -1772,6 +1778,13 @@ internal static class OpeningStoryChecks
                     walk.Tick(DPad.None, i % 2 == 0 ? ItemButtons.None : ItemButtons.A);
                 walk.Tick(DPad.None);
                 Check(walk.NpcText is null && walk.NpcCues == after, $"Seasons closes {text:x4} and updates mask {after:x2}");
+            }
+
+            void Scroll(DPad direction, LayoutAddress destination)
+            {
+                for (var update = 0; update < 240 && (walk.Room.Address != destination || walk.ControlsLocked); update++)
+                    walk.Tick(direction);
+                Check(walk.Room.Address == destination && !walk.ControlsLocked, $"Camp route scrolls to {destination}");
             }
 
             void Move(DPad direction, int target)
