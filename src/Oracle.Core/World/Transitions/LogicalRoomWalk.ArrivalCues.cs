@@ -49,7 +49,7 @@ public sealed partial class LogicalRoomWalk
                 (Facing, PoseAngle) = (facing, angle);
                 if (cue.CastCue != 0 && _npcVisit.CastCueAge(cue.CastCue) is null &&
                     Position.X >> 8 == cue.TargetX && Position.Y >> 8 == cue.TargetY)
-                    _npcVisit.PublishCastCue(cue.CastCue);
+                    _npcVisit.PublishCastCue(cue.CastCue, cue.CastSounds, Audio);
                 return path.Complete;
             });
         }

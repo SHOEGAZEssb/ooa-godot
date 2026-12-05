@@ -520,7 +520,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
             return;
         }
 
-        var npcFlags = _transition is null ? _npcVisit.Tick(Position) : (byte)0;
+        var npcFlags = _transition is null ? _npcVisit.Tick(Position, Audio) : (byte)0;
         if (npcFlags != 0)
             _progress.Merge(Room.Address, npcFlags);
         if (TickRoomPresentation(aPressed, pressed, frame) || TickPushEpisode(pressed, frame))

@@ -15,8 +15,22 @@ internal sealed class RoomNpcVisit
     internal int Age { get; private set; }
     private byte _castCue;
     private int _castCueAt;
+    private IReadOnlyList<RoomCastSound>? _castSounds;
+    private int _nextCastSound;
 
-    internal void PublishCastCue(byte cue) => (_castCue, _castCueAt) = (cue, Age);
+    internal void PublishCastCue(byte cue, IReadOnlyList<RoomCastSound>? sounds, RoomAudio audio)
+    {
+        (_castCue, _castCueAt, _castSounds, _nextCastSound) = (cue, Age, sounds, 0);
+        SubmitCastSounds(audio);
+    }
+
+    private void SubmitCastSounds(RoomAudio audio)
+    {
+        while (_castSounds is { } sounds && _nextCastSound < sounds.Count &&
+            sounds[_nextCastSound].Update == Age - _castCueAt)
+            audio.Submit(sounds[_nextCastSound++].Command);
+    }
+
     internal int? CastCueAge(byte cue) => cue != 0 && cue == _castCue ? Age - _castCueAt : null;
 
     internal void Enter(LayoutAddress address, IEnumerable<NpcDialogue>? npcs, Func<byte, bool>? hasFlag, bool retainCues = false)
@@ -29,13 +43,15 @@ internal sealed class RoomNpcVisit
         (_room, _retainCues) = (address, retainCues);
         Age = 0;
         _castCue = 0;
+        _castSounds = null;
         Cues = retainCues ? _savedCues.GetValueOrDefault(address) : (byte)0;
         Npcs = npcs?.Where(npc => npc.Placement.IsPresent(address, hasFlag)).ToArray() ?? [];
     }
 
-    internal byte Tick(WalkingPosition position)
+    internal byte Tick(WalkingPosition position, RoomAudio audio)
     {
         Age++;
+        SubmitCastSounds(audio);
         if (_talk is not { } talk)
             return 0;
         talk.TickConversation(position);

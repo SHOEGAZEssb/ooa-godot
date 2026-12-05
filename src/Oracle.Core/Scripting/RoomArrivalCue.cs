@@ -6,9 +6,13 @@ public readonly record struct RoomFollowerCue(byte X, byte Y, byte Facing, byte 
     public string ArtworkKey(LayoutAddress room) => $"{room.Group:x2}{room.Index:x2}-{Y:x2}{X:x2}";
 }
 
+/// <summary>An effect scheduled on the same cue clock as an arriving cast.</summary>
+public readonly record struct RoomCastSound(ushort Update, byte Command);
+
 /// <summary>A sourced one-time room-entry scene with a player path and a dialogue gate.</summary>
 public readonly record struct RoomArrivalCue(LayoutAddress Room, byte DoneFlag, byte EntryDelay, byte TargetX,
-    byte TargetY, ushort SpeechDelay, ushort Text, byte DismissDelay, RoomFollowerCue? Follower = null, byte CastCue = 0)
+    byte TargetY, ushort SpeechDelay, ushort Text, byte DismissDelay, RoomFollowerCue? Follower = null, byte CastCue = 0,
+    IReadOnlyList<RoomCastSound>? CastSounds = null)
 {
     internal SceneProgram Program()
     {
@@ -35,7 +39,7 @@ public readonly record struct RoomArrivalCue(LayoutAddress Room, byte DoneFlag, 
         if (!reader.ReadBytes(4).AsSpan().SequenceEqual("ORAR"u8))
             throw new InvalidDataException("Invalid entry-scene catalog.");
         var version = reader.ReadByte();
-        if (version is not (1 or 2 or 3) || reader.ReadByte() != (byte)game)
+        if (version is not (1 or 2 or 3 or 4) || reader.ReadByte() != (byte)game)
             throw new InvalidDataException("Invalid entry-scene catalog.");
         var result = new RoomArrivalCue[reader.ReadByte()];
         for (var index = 0; index < result.Length; index++)
@@ -57,6 +61,26 @@ public readonly record struct RoomArrivalCue(LayoutAddress Room, byte DoneFlag, 
             }
             if (version >= 3)
                 cue = cue with { CastCue = reader.ReadByte() };
+            if (version >= 4)
+            {
+                var count = reader.ReadByte();
+                if (count > 32 || (count != 0 && cue.CastCue == 0))
+                    throw new InvalidDataException("Invalid entry-scene sound timeline.");
+                if (count != 0)
+                {
+                    var sounds = new RoomCastSound[count];
+                    for (var sound = 0; sound < count; sound++)
+                    {
+                        var update = reader.ReadUInt16();
+                        var command = reader.ReadByte();
+                        if (command is < NativeSoundClip.FirstEffect or >= 0xf0 ||
+                            (sound != 0 && sounds[sound - 1].Update > update))
+                            throw new InvalidDataException("Invalid entry-scene sound cue.");
+                        sounds[sound] = new(update, command);
+                    }
+                    cue = cue with { CastSounds = sounds };
+                }
+            }
             result[index] = cue;
         }
         if (reader.BaseStream.ReadByte() != -1)

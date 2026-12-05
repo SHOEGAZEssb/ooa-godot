@@ -289,6 +289,13 @@ def capture_arrival(native, assets):
     if gate[:5] != bytes.fromhex("fa d0 cf fe 01") or gate[9:12] != bytes.fromhex("2e 46 36"):
         raise ValueError("Unexpected native escape signal.")
     cue, delay = gate[4], gate[12]
+    link_cue = rom_bytes("linkCutscene1@substate3", 19)
+    run_cue = rom_bytes("impaOctorokCode@substate2", 12)
+    if (link_cue[10:15] != bytes((0x21, 0xd0, 0xcf, 0x36, cue))
+            or link_cue[15] != 0x3e or link_cue[17:19] != b"\xcd\x98"
+            or run_cue[7] != 0x3e or run_cue[9:12] != b"\xcd\x98\x0c"):
+        raise ValueError("Unexpected original arrival and movement sound cues.")
+    sounds = [(0, link_cue[16]), *sorted((delay + windup, run_cue[8]) for windup in escape[::2])]
     for i, slot in enumerate(slots):
         y, x = memory[1, slot + 11], memory[1, slot + 13]
         expected = tuple(base_actor[-2:]) if i == 0 else tuple(actors[2 + 6 * (i - 1) + 3:2 + 6 * (i - 1) + 5])
@@ -302,7 +309,8 @@ def capture_arrival(native, assets):
         if i == 0:
             # The movement opcode consumes one setup update; the actor takes 31 half-pixel steps.
             arrival += struct.pack("<BBBBBhB", 1, x, y, 2, script[14] - 1, 0x80, cue)
-            store(assets, "ages.orar", b"ORAR\x03\x01\x01" + arrival)
+            timeline = bytes((len(sounds),)) + b"".join(struct.pack("<HB", *sound) for sound in sounds)
+            store(assets, "ages.orar", b"ORAR\x04\x01\x01" + arrival + timeline)
             art = isolated_actor_sprite(native, slot, x, y)
             store(assets, key, b"ORNA\x01" + bytes((*geometry, 0, 1, 1, 0)) + art + bytes(19 * 19 * 4))
             capture_follower_walk(native, slot, x, y, assets, 0, room)

@@ -716,9 +716,12 @@ internal static class OpeningStoryChecks
             Check(departures.Length == 3, "Ages imports all three staged Octorok animations");
             HashSet<int>[] idle = [[], [], []], fleeing = [[], [], []];
             int[] movementStart = [100, 80, 110], disappearance = [112, 103, 133];
+            var castSounds = new List<(int Update, byte Command)>();
             for (var i = 0; i < 360 && walk.ArrivalText is null; i++)
             {
                 walk.Tick(DPad.None);
+                if (walk.ArrivalCastCueAge(departures[0].art.CastCue) is int audioAge)
+                    castSounds.AddRange(walk.Audio.Effects.Select(command => (audioAge, command)));
                 for (var role = 0; role < departures.Length; role++)
                 {
                     var (_, art) = departures[role];
@@ -747,6 +750,8 @@ internal static class OpeningStoryChecks
             }
             Check(idle.Concat(fleeing).All(frames => frames.Count > 1),
                 "Ages Octoroks animate before the cue and after the turn");
+            Check(castSounds.SequenceEqual([(0, (byte)0x50), (80, (byte)0x51), (100, (byte)0x51), (110, (byte)0x51)]),
+                "Ages opening scene plays the original approach and three Octorok sound cues once");
             Check(walk.ArrivalText is not null && walk.ControlsLocked && walk.Facing == 0 &&
                   walk.Position == new WalkingPosition(0x4800, 0x4800), "Ages entry scene walks to the original named conversation");
             for (var i = 0; i < 2000 && walk.ArrivalText is not null; i++)
