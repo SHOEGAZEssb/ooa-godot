@@ -150,6 +150,7 @@ Saves from `main` and emulator saves are not compatible.
 dotnet run -c Release --project tests/Oracle.Checks -- "$assets"
 godot --headless --path src/Oracle.Godot -- --game=ages --room=040e --check
 godot --headless --path src/Oracle.Godot -- --game=seasons --room=0400 --check
+godot --headless --path src/Oracle.Godot -- --game=ages --check-shared-stair-route
 ```
 
 See the [architecture and verification guidelines](docs/architecture.md) and

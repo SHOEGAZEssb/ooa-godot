@@ -583,7 +583,7 @@ public partial class LogicalRoomWalkPreview : Node2D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (TickSaveMenu() || TickDungeonMap() || TickEquipment() || TickEncounterOpeningCheck() || TickRewardRoutePrefix())
+        if (TickSaveMenu() || TickDungeonMap() || TickEquipment() || TickEncounterOpeningCheck())
             return;
         var buttons = DPad.None;
         foreach (var (action, mask) in Directions)
@@ -702,6 +702,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             (buttons, items) = (SideContactReplay.Input(_walk.Frame + 1),
                 _replaySideSword && _walk.Frame + 1 == SideContactReplay.SwordTick ? ItemButtons.B : ItemButtons.None);
         ApplyRecordedInput(ref buttons, ref items);
+        ApplyRewardRouteInput(ref buttons, ref items);
         TickTorchRevealFixture();
         var previousShopStage = _walk.Shop?.Stage;
         var previousSeedStock = _walk.EmberSeeds;
@@ -993,6 +994,7 @@ public partial class LogicalRoomWalkPreview : Node2D
             GD.Print($"LOGICAL_ROOM_SIDE_SWORD_OK {_game} {_walk.Room.Address} frame={_walk.Frame} health={_walk.Vitality.Health}");
             SetPhysicsProcess(false);
         }
+        ObserveRewardRoute();
         QueueRedraw();
     }
 
