@@ -63,6 +63,20 @@ internal static class StartupAttractChecks
                 Check(flow.Stage == stage && !flow.FileSelectRequested, $"natural sequence at {tick + 1}");
             }
 
+            // ROM joypad observations: movie state begins at native update
+            // 255; the movie's first poll is 256 and its next poll is 273.
+            foreach (var (firstPress, hold, titleAt) in new (int, int, int?)[]
+                { (252, 30, null), (256, 1, 256), (260, 1, null), (272, 1, null), (260, 30, 273), (273, 1, 273) })
+            {
+                var intro = new StartupAttract(stage => lengths[(byte)stage], titleInputUpdate: 9);
+                for (var nativeUpdate = 2; nativeUpdate <= 281; nativeUpdate++)
+                {
+                    intro.Tick(nativeUpdate >= firstPress && nativeUpdate < firstPress + hold);
+                    Check((intro.Stage == StartupStage.Title) == (nativeUpdate >= titleAt),
+                        $"Start at {firstPress}, held {hold}, observed at {nativeUpdate}");
+                }
+            }
+
             for (var tick = 0; tick < 599; tick++)
                 flow.Tick(false);
             flow.Tick(true);

@@ -6,6 +6,7 @@ public sealed class StartupAttract(Func<StartupStage, int> length, int titleInpu
     public const double UpdatesPerSecond = 4194304.0 / 70224.0;
     public const int FileMenuHandoffUpdates = 37;
     public const int TitleAutoFadeUpdates = 32;
+    private const int MovieLoadUpdates = 16;
 
     public static (int White, int MasterLevel) FileMenuFadeAt(int update)
     {
@@ -22,8 +23,13 @@ public sealed class StartupAttract(Func<StartupStage, int> length, int titleInpu
     /// <summary>Advance the logo, original movie and title loop by one hardware update.</summary>
     public void Tick(bool startHeld)
     {
-        var pressed = startHeld && !_startPreviouslyHeld;
-        _startPreviouslyHeld = startHeld;
+        // The movie accepts Start on its first update. The following LCD-off
+        // graphics load suspends the joypad poll, so a held press can still
+        // become a new edge when polling resumes.
+        var polling = Stage != StartupStage.Movie || Frame == 0 || Frame > MovieLoadUpdates;
+        var pressed = polling && startHeld && !_startPreviouslyHeld;
+        if (polling)
+            _startPreviouslyHeld = startHeld;
         if (FileSelectRequested)
             return;
 
