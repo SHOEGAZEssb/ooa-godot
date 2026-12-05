@@ -6,7 +6,7 @@ import struct
 import zlib
 
 from capture_opening_story import store_dialogue, store
-from capture_opening_conclusion import INTRO_DONE, START_FIELD_TEXT, capture_ages_conclusion
+from capture_opening_conclusion import INTRO_DONE, HOLD_CURRENT_FIELD_STAGE, capture_ages_conclusion, field_text_command
 from capture_story_panorama import capture_nayru
 from capture_meadow_conflict import CAST, LINES, capture_conflict, pack_beat, record_frame, separate_warp_audio
 from capture_meadow_cutaways import capture_cutaways
@@ -75,10 +75,10 @@ def compile_performance(rom, panorama, approach, conflict, conclusion, room_flag
             # The live ROM confirms level 1 on B, before the item text closes.
             program.append(struct.pack("<BBH", 15, 21, 0x0501))
         if line is not None:
-            if line in field_text:
-                textbox_backdrop = len(stages) + extra_stages.index(line)
-                program.append(struct.pack("<BBH", APPLY_ROOM, START_FIELD_TEXT, textbox_backdrop))
-            program.append(command(3, line))
+            # All native conclusion text opens in the field below its HUD.
+            # Only the equipment handoff animates a separate opening beat.
+            backdrop = len(stages) + extra_stages.index(line) if line in field_text else HOLD_CURRENT_FIELD_STAGE
+            program.extend(field_text_command(line, backdrop))
     program.extend((struct.pack("<BBH", 15, 14, 3), struct.pack("<BBH", 15, 6, room_flags),
                     struct.pack("<BBH", 15, 10, INTRO_DONE), b"\x04"))
     header = struct.pack("<8B3H", 0, 0x39, rom[0x32731], scene_start, full_color, first_scroll, pan[53] + 1,

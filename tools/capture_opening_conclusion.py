@@ -1,7 +1,9 @@
 """Measure the original in-world finale from the exact landing to INTRO_DONE."""
+import struct
+
 from capture_scene_motion import StageCast
 from capture_stage_background import StageBackground, StageTrack
-from capture_stage_audio import LiveSoundQueue
+from capture_stage_audio import APPLY_ROOM, LiveSoundQueue
 from trace_camp_conversations import at_gate
 
 INTRO_DONE = 0x0a
@@ -9,7 +11,14 @@ AGES_LINES = (0x2a02, 0x2a03, 0x2a04, 0x2a05, 0x2a06, 0x0110, 0x0112, 0x0115, 0x
 SEASONS_LINES = (0x2500,)
 ITEM_FANFARE = 0x4c
 START_FIELD_TEXT = 26
+HOLD_CURRENT_FIELD_STAGE = 0xff
 FIELD_TEXT_UPDATES = 8
+
+
+
+def field_text_command(line, backdrop=HOLD_CURRENT_FIELD_STAGE):
+    """Show a sourced field textbox, optionally advancing its own cast beat."""
+    return [struct.pack("<BBH", APPLY_ROOM, START_FIELD_TEXT, backdrop), struct.pack("<BH", 3, line)]
 
 
 def record_field_text(native, ram, track, cast, kinds):

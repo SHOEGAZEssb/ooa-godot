@@ -88,6 +88,14 @@ internal static class OpeningStoryChecks
             }
         }
 
+        void VerifyHeldFieldTextbox(LogicalRoomWalk walk, int age, int fieldTop, StageBackdropFrame? backdrop)
+        {
+            Check(walk.PresentationTextUsesField && walk.PresentationTextVisible == (age >= 2) &&
+                  walk.PresentationText?.Top == fieldTop && walk.StageBackdropFrame == backdrop,
+                $"original field textbox {walk.PresentationTextId:x4} at update {age}: " +
+                $"room top {walk.PresentationText?.Top}, visible {walk.PresentationTextVisible}");
+        }
+
         void VerifyFieldTextbox(LogicalRoomWalk walk, StageBackdrop backdrop, int age, Game game)
         {
             Check(walk.PresentationTextUsesField && walk.PresentationTextVisible == (age >= 2) &&
@@ -1133,9 +1141,13 @@ internal static class OpeningStoryChecks
                         "Impa grants the level-one sword on the original item text, not before");
                 var fanfare = new List<int>();
                 var opened = walk.Frame;
+                var fieldBackdrop = walk.StageBackdropFrame;
+                var fieldTop = line is >= 0x2a02 and <= 0x2a06 ? 80 : 8;
                 RecordFanfare();
                 if (line == 0x001c)
                     VerifyFieldTextbox(walk, cutaways[^1], 0, Game.Ages);
+                else
+                    VerifyHeldFieldTextbox(walk, 0, fieldTop, fieldBackdrop);
                 for (var tick = 0; tick < 2400 && walk.PresentationText is not null; tick++)
                 {
                     walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
@@ -1145,6 +1157,8 @@ internal static class OpeningStoryChecks
                         if (walk.Frame - opened is <= 8 or 60)
                             VerifyFieldTextbox(walk, cutaways[^1], walk.Frame - opened, Game.Ages);
                     }
+                    else if (walk.Frame - opened is 1 or 2)
+                        VerifyHeldFieldTextbox(walk, walk.Frame - opened, fieldTop, fieldBackdrop);
                 }
                 Check(fanfare.SequenceEqual(line == 0x001c ? [0, 2] : []),
                     $"Ages native sword fanfare at textbox ages 0 and 2, actual {string.Join(",", fanfare)}");
@@ -1384,9 +1398,19 @@ internal static class OpeningStoryChecks
                   walk.PresentationTextId == 0x0c17 && walk.Position == new WalkingPosition(0x5000, 0x3000) &&
                   walk.PresentationActors.Any(pose => pose.Actor.Anchor == 0x4810 && pose.Actor.X == 96 && pose.Actor.Y == 48),
                 $"the native scene positions Link and Din, then opens their dialogue: {actorEntrance}/{walk.Frame - kickoff}");
-            for (var i = 0; i < 2000 && walk.PresentationText is not null; i++)
-                walk.Tick(DPad.Right, i % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+            DrainCampFieldText();
             Check(walk.PresentationText is null, "dance textbox closes at the original gates");
+
+            void DrainCampFieldText()
+            {
+                VerifyHeldFieldTextbox(walk, 0, 80, null);
+                for (var i = 0; i < 2000 && walk.PresentationText is not null; i++)
+                {
+                    walk.Tick(DPad.Right, i % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+                    if (i < 2)
+                        VerifyHeldFieldTextbox(walk, i + 1, 80, null);
+                }
+            }
             var afterText = walk.Frame;
             walk.Audio.Submit(0x08);
             var stormSounds = new List<(int Age, byte Command)>();
@@ -1451,8 +1475,7 @@ internal static class OpeningStoryChecks
                 (118, 0xd3), (182, 0xd3), (246, 0xd3), (310, 0xd3), (374, 0xd3), (438, 0xd3), (502, 0xd3), (566, 0xd3) };
             void AdvanceTheScene(ushort line, int expectedDelay, WalkingPosition player, WalkingPosition tornado, bool dinVisible)
             {
-                for (var tick = 0; tick < 2000 && walk.PresentationText is not null; tick++)
-                    walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+                DrainCampFieldText();
                 Check(walk.PresentationText is null, "native text closes before the next scene motion");
                 var start = walk.Frame;
                 var sounds = new List<(int Age, byte Command)>();
@@ -1483,8 +1506,7 @@ internal static class OpeningStoryChecks
             AdvanceTheScene(0x0c09, 630, new(0x3f00, 0x3000), new(0x1600, 0x3800), true);
             AdvanceTheScene(0x0c14, 135, new(0x5300, 0x5e00), new(0x6600, 0x3800), false);
 
-            for (var tick = 0; tick < 2000 && walk.PresentationText is not null; tick++)
-                walk.Tick(DPad.Right, tick % 2 == 0 ? ItemButtons.A : ItemButtons.None);
+            DrainCampFieldText();
             Check(walk.PresentationText is null, "Din's last camp dialogue gates the castle cut");
             var departure = walk.Frame;
             var departureAudio = new List<(int Age, byte Command)>();
@@ -1514,7 +1536,8 @@ internal static class OpeningStoryChecks
                 (242, 0xd2), (248, 0xd2), (254, 0xd2), (461, 0x70), (482, 0x70), (504, 0x70),
                 (526, 0x70), (548, 0x70) }), $"native castle effects: {string.Join(",", castleAudio)}");
             var inside = walk.PresentationActors.ToDictionary(actor => actor.Actor.Anchor);
-            Check(walk.PresentationTextId == 0x1e00 && backdropUpdates.SequenceEqual(new[] { 417, 195, 0, 0, 0, 0, 0, 0, 0, 0, 0 }) &&
+            Check(walk.PresentationTextId == 0x1e00 && !walk.PresentationTextUsesField && walk.PresentationTextVisible &&
+                  backdropUpdates.SequenceEqual(new[] { 417, 195, 0, 0, 0, 0, 0, 0, 0, 0, 0 }) &&
                   walk.Frame - departure == 998 && walk.StageBackdropFrame is { Cue: { ScrollX: 48, ScrollY: 16 } } &&
                   inside[0xff00] is { Visible: true, Position.Y: 0x5300 } &&
                   inside[0xff01] is { Visible: true, Position.Y: 0x8900 },

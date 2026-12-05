@@ -10,7 +10,10 @@ public sealed partial class LogicalRoomWalk
     private IReadOnlyList<StageBackdrop> _backdrops = [];
     private int _backdropIndex = -1;
     private int _backdropAge;
-    private bool _fieldTextbox;
+    private const byte HoldCurrentFieldStage = byte.MaxValue;
+    private const int FieldTextboxLead = 2;
+    private int _fieldTextboxAge = -1;
+    private bool _advanceFieldBackdrop;
     private int _stageFadeAge;
     private int _stageFadeDuration;
     private bool _presentationConfirm;
@@ -44,11 +47,11 @@ public sealed partial class LogicalRoomWalk
     public NativeTextbox? PresentationText { get; private set; }
     public ushort? PresentationTextId => _presentationScene?.Text;
     /// <summary>A sourced field textbox uses the room below the native status bar.</summary>
-    public bool PresentationTextUsesField => _fieldTextbox || StageUsesLiveStatusBar;
+    public bool PresentationTextUsesField => _fieldTextboxAge >= 0 || StageUsesLiveStatusBar;
     /// <summary>The staged field displays the live HUD after the native refresh.</summary>
     public bool StageUsesLiveStatusBar { get; private set; }
     /// <summary>Field textbox tiles first reach the native display two updates after opening.</summary>
-    public bool PresentationTextVisible => !_fieldTextbox || _backdropAge >= 2;
+    public bool PresentationTextVisible => _fieldTextboxAge < 0 || _fieldTextboxAge >= FieldTextboxLead;
     public IEnumerable<RoomActorPose> PresentationActors => _stageBeat < 0 || _presentation is null
         ? [] : _presentation.Beats[_stageBeat].Actors.Select(actor => actor.At(_stageAge));
 
@@ -77,17 +80,18 @@ public sealed partial class LogicalRoomWalk
         PoseAngle = 0xff;
         if (PresentationText is { } dialogue)
         {
-            if (_fieldTextbox)
+            if (_fieldTextboxAge >= 0)
             {
-                if (_backdropAge + 1 < _backdrops[_backdropIndex].Duration)
+                if (_advanceFieldBackdrop && _backdropAge + 1 < _backdrops[_backdropIndex].Duration)
                     _stageAge = ++_backdropAge;
-                StageUsesLiveStatusBar = _backdropAge >= 2;
+                if (++_fieldTextboxAge >= FieldTextboxLead)
+                    StageUsesLiveStatusBar = true;
             }
             dialogue.Tick((pressed & 3) != 0, (pressed & 0xf0) != 0, frame);
             if (!dialogue.IsOpen)
             {
                 PresentationText = null;
-                _fieldTextbox = false;
+                _fieldTextboxAge = -1;
                 _presentationScene!.CloseText();
             }
             return true;
@@ -208,9 +212,13 @@ public sealed partial class LogicalRoomWalk
                 _animateStagePalette = true;
                 break;
             case RoomSceneEffect.StartFieldTextbox:
-                StartBackdrop(_presentation!, value);
-                _fieldTextbox = true;
-                StageUsesLiveStatusBar = false;
+                _advanceFieldBackdrop = value != HoldCurrentFieldStage;
+                if (_advanceFieldBackdrop)
+                {
+                    StartBackdrop(_presentation!, value);
+                    StageUsesLiveStatusBar = false;
+                }
+                _fieldTextboxAge = 0;
                 break;
             case RoomSceneEffect.SetStagePose:
                 if (_presentation is null || value >= _presentation.Beats.Length)

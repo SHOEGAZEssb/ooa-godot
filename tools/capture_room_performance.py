@@ -12,7 +12,7 @@ from capture_scene_motion import KEEP_ANIMATION, UNKNOWN_OAM_ORDER, frame_at, ma
 from capture_onox_backdrops import record_crystal_reveal, record_gems, record_intro, store_backdrops
 from capture_temple_collapse import record_temple_collapse
 from capture_stage_background import pack_backdrop
-from capture_opening_conclusion import INTRO_DONE, START_FIELD_TEXT, capture_seasons_conclusion
+from capture_opening_conclusion import INTRO_DONE, capture_seasons_conclusion, field_text_command
 from native_lookup import NativeLookup, PINS
 from capture_selector_audio import NativeAudioCapture
 from capture_stage_audio import START_AUDIO_TRACK, StageAudioTrace, pack_audio_tracks, pack_stage_audio
@@ -303,7 +303,7 @@ def capture(native, rom, assets, panorama, dance_cast, resumed_cast, storm_tiles
     commands = [
         short(TRIGGER, prerequisites | completion), short(PLAY, 0), short(WAIT, 14),
         effect(PLACE, lx << 8 | ly), effect(FACE, 0), short(PLAY, 1),
-        short(PLAY, 2), short(PLAY, 3), short(TEXT, text), short(PLAY, 4),
+        short(PLAY, 2), short(PLAY, 3), *field_text_command(text), short(PLAY, 4),
         effect(SOUND, 0xf0), effect(START_AUDIO_TRACK, 0), effect(PALETTE, 0),
     ]
     for index, (hold, _, _, _) in enumerate(strikes):
@@ -315,8 +315,9 @@ def capture(native, rom, assets, panorama, dance_cast, resumed_cast, storm_tiles
         else:
             commands.append(short(WAIT, hold + (60 if index == len(strikes) - 1 else 0)))
     storm_line = 0x0c08
-    commands += [short(TEXT, storm_line), effect(LIGHTNING, len(strikes)),
-                 short(PLAY, 6), short(TEXT, 0x0c09), short(PLAY, 7), short(TEXT, 0x0c14),
+    # Native camp text opens under the active 16-pixel HUD even after the tint changes.
+    commands += [*field_text_command(storm_line), effect(LIGHTNING, len(strikes)),
+                 short(PLAY, 6), *field_text_command(0x0c09), short(PLAY, 7), *field_text_command(0x0c14),
                  short(PLAY, 8), effect(FADE, 32), short(WAIT, 32),
                  effect(START_AUDIO_TRACK, 1), stage(0), stage(1), short(TEXT, 0x1e00)]
     for line in (0x1e02, 0x1e03, 0x1e04):
@@ -338,9 +339,7 @@ def capture(native, rom, assets, panorama, dance_cast, resumed_cast, storm_tiles
         start_audio(cues)
         commands.append(stage(8 + index))
         if line is not None:
-            if line in field_text:
-                commands.append(effect(START_FIELD_TEXT, len(backdrop_casts) + tuple(field_text).index(line)))
-            commands.append(short(TEXT, line))
+            commands.extend(field_text_command(line, len(backdrop_casts) + tuple(field_text).index(line)))
     commands += [effect(FACE, 3), effect(ROOM_FLAGS, room_flags), effect(STORY_FLAG, INTRO_DONE), bytes((END,))]
     content = bytes((len(commands),)) + b"".join(commands) + bytes((len(tracks),))
     for duration, *actors in tracks:
