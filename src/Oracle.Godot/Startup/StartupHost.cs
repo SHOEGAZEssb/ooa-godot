@@ -58,9 +58,15 @@ internal sealed partial class StartupHost : Node2D
         var titleAudio = titlePack is null ? null : new NativeAudioPlayer(_game, new RoomAudio(),
             OpenEffect, _verifyAudio,
             _ => _tryOpen($"{_gameName}-title", "orav"), fallback: OpenSelectorEffect);
+        var repeatName = $"{_gameName}-startup-repeat-logo";
+        using var repeatClip = _tryOpen(repeatName, "orsv");
+        using var repeatSound = _tryOpen(repeatName, "wav");
+        var hasRepeatLogo = repeatClip is not null && repeatSound is not null;
+        string AssetName(StartupStage stage, bool repeating) =>
+            repeating && stage == StartupStage.Logo && hasRepeatLogo ? repeatName : $"{_gameName}-startup-{(byte)stage}";
         attract.Initialize(_game,
-            stage => new StartupClip(_open($"{_gameName}-startup-{(byte)stage}", "orsv"), _game, stage),
-            stage => StartupAttractView.LoadSound(_open($"{_gameName}-startup-{(byte)stage}", "wav")),
+            (stage, repeating) => new StartupClip(_open(AssetName(stage, repeating), "orsv"), _game, stage),
+            (stage, repeating) => StartupAttractView.LoadSound(_open(AssetName(stage, repeating), "wav")),
             titleAudio is null ? OpenTitleConfirm() : null, titleAudio);
         attract.FileSelectRequested += () => OpenFiles(attract);
         AddChild(attract);

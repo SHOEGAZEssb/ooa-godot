@@ -36,8 +36,8 @@ class ClipCapture:
         self.compressed.extend(self.compressor.compress(encoded))
         self.prior = screen
 
-    def write(self, directory, game, index):
-        name = f"{game}-startup-{index}"
+    def write(self, directory, game, index, *, repeat_logo=False):
+        name = f"{game}-startup-{'repeat-logo' if repeat_logo else index}"
         visual = directory / f"{name}.orsv"
         temp = visual.with_suffix(".tmp")
         header = struct.pack("<4sBBBBHHI", b"ORSV", 1, 1 if game == "ages" else 2, index, 2,
@@ -108,6 +108,29 @@ def capture_title_voices(core, rom, game, original, directory):
     print(f"{game}: separated original title score, reconstruction peak {peak}, RMS {rms:.2f}.")
 
 
+def capture_repeat_logo(game, core, rom, directory):
+    """The warm attract restart omits the cold-boot initialization frames."""
+    if md5(rom.read_bytes(), usedforsecurity=False).hexdigest() != PINS[game]:
+        raise ValueError(f"{game}: ROM does not match the pinned build.")
+    reset = BOUNDARIES[game][-1]
+    clip = ClipCapture()
+    with NativeStartup(core, rom) as original:
+        for tick in range(1, reset + 256):
+            original.tick()
+            stage = original.read(0xc2e6)
+            if tick < reset:
+                continue
+            if tick == reset and stage != 4:
+                raise ValueError(f"{game}: missing native attract reset.")
+            if stage == 2:
+                break
+            clip.tick(original.screen, original.audio)
+    if clip.frames != 250:
+        raise ValueError(f"{game}: expected 250 native warm logo updates, got {clip.frames}.")
+    directory.mkdir(parents=True, exist_ok=True)
+    clip.write(directory, game, 0, repeat_logo=True)
+
+
 def capture(game, core, rom, directory):
     if md5(rom.read_bytes(), usedforsecurity=False).hexdigest() != PINS[game]:
         raise ValueError(f"{game}: ROM does not match the pinned build.")
@@ -142,6 +165,7 @@ def capture(game, core, rom, directory):
     for index, clip in enumerate(clips):
         clip.write(directory, game, index)
     capture_title_voices(core, rom, game, clips[2].audio, directory)
+    capture_repeat_logo(game, core, rom, directory)
 
 
 if __name__ == "__main__":
@@ -150,5 +174,6 @@ if __name__ == "__main__":
     parser.add_argument("rom", type=Path)
     parser.add_argument("--gambatte", type=Path, required=True)
     parser.add_argument("--assets", type=Path, required=True)
+    parser.add_argument("--repeat-logo-only", action="store_true", help="Refresh only the logo after the title times out.")
     args = parser.parse_args()
-    capture(args.game, args.gambatte, args.rom, args.assets)
+    (capture_repeat_logo if args.repeat_logo_only else capture)(args.game, args.gambatte, args.rom, args.assets)

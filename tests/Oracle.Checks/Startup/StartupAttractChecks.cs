@@ -30,6 +30,36 @@ internal static class StartupAttractChecks
                 }
                 Check(Convert.ToHexStringLower(digest.GetHashAndReset()) == hashes[index], $"{stage} frame trace");
             }
+            using var repeat = new StartupClip(File.OpenRead(Path.Combine(directory, $"{name}-startup-repeat-logo.orsv")), game, StartupStage.Logo);
+            using var repeatDigest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            Check(repeat.Length == 250, "the native attract reset has a shorter logo");
+            while (repeat.Position < repeat.Length)
+            {
+                repeat.Advance();
+                repeatDigest.AppendData(repeat.Pixels);
+            }
+            Check(Convert.ToHexStringLower(repeatDigest.GetHashAndReset()) ==
+                "ade2c91729501c9edc83114b8a19435374f5ea02162020eb5ce17232bd954bcc",
+                "all native repeat logo frames match");
+            var repeatAudio = File.ReadAllBytes(Path.Combine(directory, $"{name}-startup-repeat-logo.wav"));
+            Check(repeatAudio.AsSpan(36, 4).SequenceEqual("data"u8) &&
+                Convert.ToHexStringLower(SHA256.HashData(repeatAudio.AsSpan(44))) == (game == Game.Ages
+                    ? "0a6b61357058236e85b5178827e4423d57f047a8a4d8d89ddf1033a1cda9e82b"
+                    : "7470963d0e402ff0d9768aa1e664984af97278200941d27449254ce0aff234e0"),
+                "the warm logo plays its own native mix");
+
+            var looping = new StartupAttract(stage => lengths[(byte)stage], titleInputUpdate: 9, repeatLogoLength: repeat.Length);
+            for (var tick = 0; tick < lengths.Sum(); tick++)
+                looping.Tick(false);
+            Check(looping is { Stage: StartupStage.Logo, Frame: 0, IsRepeating: true }, "title timeout enters the warm logo");
+            for (var tick = 1; tick < repeat.Length; tick++)
+            {
+                looping.Tick(false);
+                Check(looping.Stage == StartupStage.Logo && looping.Frame == tick, $"warm logo update {tick}");
+            }
+            looping.Tick(false);
+            Check(looping is { Stage: StartupStage.Movie, Frame: 0, IsRepeating: true }, "warm logo ends on the original update");
+
             using var separated = File.OpenRead(Path.Combine(directory, $"{name}-title.orav"));
             var score = NativeMusicVoices.Read(separated, game, 1);
             var original = File.ReadAllBytes(Path.Combine(directory, $"{name}-startup-2.wav"));

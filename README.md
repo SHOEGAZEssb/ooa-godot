@@ -117,7 +117,9 @@ To regenerate just gameplay sound effects for an existing build, rerun
 `capture_world_audio.py` for both games with `--songs` and no song IDs,
 then rerun `capture_effect_voices.py` for both games. To refresh existing
 startup packs too, rerun `capture_startup.py`, `capture_file_menu.py`, and
-`capture_selector_audio.py` for both games using the commands above.
+`capture_selector_audio.py` for both games using the commands above. To refresh only the
+logo that plays after the idle title screen, add `--repeat-logo-only` to
+`capture_startup.py`.
 To refresh the opening scene programs without rebuilding their current
 artwork and dialogue, add `--scene-only` to the two performance capture
 commands above, then rerun the audio capture commands.

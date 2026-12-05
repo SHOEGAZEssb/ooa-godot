@@ -8,8 +8,8 @@ internal sealed partial class StartupAttractView : Node2D
 {
     private readonly byte[] _rgb = new byte[StartupClip.Width * StartupClip.Height * 3];
     private readonly Dictionary<StartupStage, int> _lengths = [];
-    private Func<StartupStage, StartupClip> _open = null!;
-    private Func<StartupStage, AudioStreamWav> _sound = null!;
+    private Func<StartupStage, bool, StartupClip> _open = null!;
+    private Func<StartupStage, bool, AudioStreamWav> _sound = null!;
     private StartupAttract _flow = null!;
     private StartupClip? _active;
     private ImageTexture? _texture;
@@ -22,16 +22,17 @@ internal sealed partial class StartupAttractView : Node2D
     private int _handoffUpdate;
     internal event Action? FileSelectRequested;
 
-    internal void Initialize(Game game, Func<StartupStage, StartupClip> open, Func<StartupStage, AudioStreamWav> sound,
+    internal void Initialize(Game game, Func<StartupStage, bool, StartupClip> open, Func<StartupStage, bool, AudioStreamWav> sound,
         AudioStreamWav? confirm, NativeAudioPlayer? titleAudio = null)
     {
         (_open, _sound, _confirm, _titleAudio) = (open, sound, confirm, titleAudio);
         foreach (var stage in Enum.GetValues<StartupStage>())
         {
-            using var clip = open(stage);
+            using var clip = open(stage, false);
             _lengths.Add(stage, clip.Length);
         }
-        _flow = new(stage => _lengths[stage], titleInputUpdate: 9);
+        using var repeat = open(StartupStage.Logo, true);
+        _flow = new(stage => _lengths[stage], titleInputUpdate: 9, repeatLogoLength: repeat.Length);
         Name = $"{game}Startup";
     }
 
@@ -56,7 +57,7 @@ internal sealed partial class StartupAttractView : Node2D
     private void OpenStage()
     {
         _active?.Dispose();
-        _active = _open(_flow.Stage);
+        _active = _open(_flow.Stage, _flow.IsRepeating);
         if (_flow.Stage == StartupStage.Title && _titleAudio is { } title)
         {
             _audio!.Stop();
@@ -66,11 +67,13 @@ internal sealed partial class StartupAttractView : Node2D
         else
         {
             _titleAudio?.SetMusic(0);
-            _audio!.Stream = _sound(_flow.Stage);
+            _audio!.Stream = _sound(_flow.Stage, _flow.IsRepeating);
             _audio.VolumeDb = 0;
             _audio.Play();
         }
         GD.Print($"ORACLE_STARTUP_STAGE {_flow.Stage}");
+        if (_flow is { Stage: StartupStage.Logo, IsRepeating: true })
+            GD.Print($"ORACLE_STARTUP_REPEAT_LOGO updates={_active.Length}");
         DrawFrame();
     }
 

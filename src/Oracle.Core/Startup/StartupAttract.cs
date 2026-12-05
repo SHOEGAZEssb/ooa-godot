@@ -1,7 +1,7 @@
 namespace Oracle.Core;
 
 /// <summary>Shared cold-boot input gates, independent of Godot and file storage.</summary>
-public sealed class StartupAttract(Func<StartupStage, int> length, int titleInputUpdate)
+public sealed class StartupAttract(Func<StartupStage, int> length, int titleInputUpdate, int? repeatLogoLength = null)
 {
     public const double UpdatesPerSecond = 4194304.0 / 70224.0;
     public const int FileMenuHandoffUpdates = 37;
@@ -19,6 +19,9 @@ public sealed class StartupAttract(Func<StartupStage, int> length, int titleInpu
     public StartupStage Stage { get; private set; }
     public int Frame { get; private set; }
     public bool FileSelectRequested { get; private set; }
+
+    /// <summary>The cartridge has returned from its title timer, not powered on again.</summary>
+    public bool IsRepeating { get; private set; }
 
     /// <summary>Advance the logo, original movie and title loop by one hardware update.</summary>
     public void Tick(bool startHeld)
@@ -46,9 +49,16 @@ public sealed class StartupAttract(Func<StartupStage, int> length, int titleInpu
             return;
         }
 
-        if (++Frame == length(Stage))
+        var duration = Stage == StartupStage.Logo && IsRepeating ? repeatLogoLength ?? length(Stage) : length(Stage);
+        if (++Frame == duration)
         {
-            Stage = Stage == StartupStage.Title ? StartupStage.Logo : Stage + 1;
+            if (Stage == StartupStage.Title)
+            {
+                Stage = StartupStage.Logo;
+                IsRepeating = true;
+            }
+            else
+                Stage++;
             Frame = 0;
         }
     }
