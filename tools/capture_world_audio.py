@@ -20,6 +20,10 @@ DEFAULT_SOUNDS = (0x4c, 0x4d, 0x4e, 0x4f, 0x50, 0x51, 0x52, 0x53, 0x55, 0x56, 0x
                   0x6b, 0x6c, 0x6f, 0x71, 0x72, 0x73, 0x74, 0x84, 0x87, 0x88, 0x89, 0x9c, 0xa3, 0xb2, 0xd2, 0xd3)
 
 
+def default_effects(game):
+    return (*DEFAULT_SOUNDS, 0x98 if game == "seasons" else 0x95)
+
+
 def save(path, data):
     temporary = path.with_suffix(".tmp")
     temporary.write_bytes(data)
@@ -207,7 +211,8 @@ if __name__ == "__main__":
     parser.add_argument("core", type=Path)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--songs", nargs="*", type=lambda value: int(value, 16))
-    parser.add_argument("--effects", nargs="*", type=lambda value: int(value, 16), default=DEFAULT_SOUNDS)
+    parser.add_argument("--effects", nargs="*", type=lambda value: int(value, 16))
     args = parser.parse_args()
     args.directory.mkdir(parents=True, exist_ok=True)
-    build(args.game, args.rom, args.core, args.directory, args.songs, args.effects)
+    effects = default_effects(args.game) if args.effects is None else args.effects
+    build(args.game, args.rom, args.core, args.directory, args.songs, effects)

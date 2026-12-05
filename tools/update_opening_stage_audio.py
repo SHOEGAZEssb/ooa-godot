@@ -6,10 +6,10 @@ import zlib
 import struct
 
 from capture_meadow_performance import capture_approach
-from capture_meadow_conflict import capture_conflict
-from capture_room_performance import APPLY_ROOM, PALETTE, PLAY, SCATTER_START_BEAT, SOUND, WAIT, capture_scatter, capture_storm_tiles
+from capture_meadow_conflict import WARP_LINE, capture_conflict, separate_warp_audio
+from capture_room_performance import PALETTE, PLAY, SCATTER_START_BEAT, SOUND, TEXT, WAIT, capture_scatter, capture_storm_tiles
 from capture_selector_audio import NativeAudioCapture
-from capture_stage_audio import pack_stage_audio
+from capture_stage_audio import APPLY_ROOM, START_AUDIO_TRACK, pack_audio_tracks, pack_stage_audio
 from capture_story_panorama import capture_dance
 from capture_world_audio import save
 from native_lookup import PINS
@@ -31,36 +31,54 @@ def update(game, rom, directory, core):
             raise ValueError(f"{game}: the opening scene has an unexpected trailer.")
         end = offset + len(panorama_cue)
         old = payload[end + 4:]
-        if len(old) < 2 or len(old) != 2 + 4 * int.from_bytes(old[:2], "little"):
+        old_audio_length = 2 + 4 * int.from_bytes(old[:2], "little")
+        if len(old) < old_audio_length or (len(old) != old_audio_length and
+                not old[old_audio_length:].startswith(b"ORTQ")):
             raise ValueError(f"{game}: the prior timed audio trailer is invalid.")
         payload = payload[:end]
+    tracks = b""
     with NativeAudioCapture(core, rom) as native:
         if game == "ages":
             _, _, cues = capture_approach(native, include_audio=True)
-            _, conflict = capture_conflict(native, include_audio=True)
-            cues.extend(conflict)
+            conflict, observed = capture_conflict(native, include_audio=True)
+            warp_beat, warp, remaining = separate_warp_audio(conflict, observed)
+            tracks = pack_audio_tracks([warp])
+            track_count = len(warp)
+            cues.extend(remaining)
         else:
             capture_dance(native)
-            capture_storm_tiles(native)
+            *_, storm = capture_storm_tiles(native, include_audio=True)
+            tracks = pack_audio_tracks([storm])
+            track_count = len(storm)
             _, _, scatter = capture_scatter(native, include_audio=True)
             cues = [(SCATTER_START_BEAT + beat, age, command) for beat, age, command in scatter]
-    if game == "seasons":
-        # Stop the score on the same instruction boundary as the first
-        # palette change and lightning, without moving any visual cue.
-        width, = struct.unpack_from("<H", payload, 12)
-        program_start = 14 + width * 144 * 2
+    # Add an audio start at the existing script boundary without moving the
+    # surrounding actor, dialogue, palette, or lightning instructions.
+    start_audio = struct.pack("<BBH", APPLY_ROOM, START_AUDIO_TRACK, 0)
+    if game == "ages":
+        warp = struct.pack("<BHBH", PLAY, warp_beat + 1, TEXT, WARP_LINE)
+        expected = start_audio + warp
+        previous = ((warp, 1),)
+    else:
         stop = struct.pack("<BBH", APPLY_ROOM, SOUND, 0xf0)
         prefix = struct.pack("<BHBH", PLAY, 4, WAIT, 1)
         palette = struct.pack("<BBH", APPLY_ROOM, PALETTE, 0)
-        initial = payload.find(prefix + palette, program_start + 1, program_start + 384)
-        if initial >= 0:
-            at = initial + len(prefix)
-            payload = (payload[:program_start] + bytes((payload[program_start] + 1,))
-                       + payload[program_start + 1:at] + stop + payload[at:])
-        elif payload.find(prefix + stop + palette, program_start + 1, program_start + 384) < 0:
-            raise ValueError("Seasons: unexpected storm script start.")
-    save(path, pack[:6] + zlib.compress(payload + pack_stage_audio(cues), 9))
-    print(f"{game}: updated {len(cues)} timed audio cues; kept existing artwork and text.")
+        expected = prefix + stop + start_audio + palette
+        previous = ((prefix + stop + palette, 1), (prefix + palette, 2))
+    width, = struct.unpack_from("<H", payload, 12)
+    program_start = 14 + width * 144 * 2
+    search_begin, search_end = program_start + 1, program_start + 384
+    if payload.find(expected, search_begin, search_end) < 0:
+        for prior, added in previous:
+            initial = payload.find(prior, search_begin, search_end)
+            if initial >= 0:
+                payload = (payload[:program_start] + bytes((payload[program_start] + added,))
+                           + payload[search_begin:initial] + expected + payload[initial + len(prior):])
+                break
+        else:
+            raise ValueError(f"{game}: expected timed audio anchor not found in the stage script.")
+    save(path, pack[:6] + zlib.compress(payload + pack_stage_audio(cues) + tracks, 9))
+    print(f"{game}: updated {len(cues) + track_count} timed audio cues; kept existing artwork and text.")
 
 
 if __name__ == "__main__":

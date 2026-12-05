@@ -16,6 +16,8 @@ public sealed partial class LogicalRoomWalk
     private bool _presentationRefreshNpcs;
     private int _stageBeat = -1;
     private int _stageAge;
+    private RoomPresentation.StageSound[] _stageSounds = [];
+    private int _soundAge, _nextStageSound;
     private bool _animateStageBetweenBeats;
     private SceneLightningArtwork? _lightningArtwork;
     private readonly List<SceneLightningStrike> _strikes = [];
@@ -71,6 +73,7 @@ public sealed partial class LogicalRoomWalk
             return true;
         }
 
+        AdvanceStageSound();
         if (PresentationEffectCues != _publishedStageCues)
         {
             var fresh = PresentationEffectCues & ~_publishedStageCues;
@@ -115,6 +118,7 @@ public sealed partial class LogicalRoomWalk
         if (_presentationScene.Complete)
         {
             _panorama = null;
+            _stageSounds = [];
             _backdropIndex = -1;
             _stageFadeDuration = 0;
             StagePaletteFrame = -1;
@@ -132,6 +136,12 @@ public sealed partial class LogicalRoomWalk
         {
             case RoomSceneEffect.PlaySound:
                 Audio.Submit((byte)value);
+                break;
+            case RoomSceneEffect.StartStageAudio:
+                if (_presentation is null || value >= _presentation.AudioTracks.Length)
+                    throw new InvalidDataException("Unknown timed scene audio track.");
+                (_stageSounds, _soundAge, _nextStageSound) = (_presentation.AudioTracks[value], 0, 0);
+                AdvanceStageSound();
                 break;
             case RoomSceneEffect.SetSeason:
                 SceneSeason = (Season)value;
@@ -187,6 +197,15 @@ public sealed partial class LogicalRoomWalk
             default:
                 throw new InvalidDataException("Unsupported room performance effect.");
         }
+    }
+
+    private void AdvanceStageSound()
+    {
+        if (_nextStageSound >= _stageSounds.Length)
+            return;
+        while (_nextStageSound < _stageSounds.Length && _stageSounds[_nextStageSound].Age == _soundAge)
+            Audio.Submit(_stageSounds[_nextStageSound++].Command);
+        _soundAge++;
     }
 
     private bool AdvancePresentation(RoomPresentation presentation, byte index)

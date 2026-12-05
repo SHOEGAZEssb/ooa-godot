@@ -8,13 +8,13 @@ import zlib
 from capture_opening_story import store_dialogue, store
 from capture_opening_conclusion import INTRO_DONE, capture_ages_conclusion
 from capture_story_panorama import capture_nayru
-from capture_meadow_conflict import LINES, capture_conflict
+from capture_meadow_conflict import LINES, capture_conflict, separate_warp_audio
 from capture_meadow_cutaways import capture_cutaways
 from capture_stage_background import pack_backdrop
 from native_lookup import NativeLookup, PINS
 from capture_scene_motion import KEEP_ANIMATION, frame_at, move_clip, sprite_pixels, timed_clip
 from capture_selector_audio import NativeAudioCapture
-from capture_stage_audio import StageAudioTrace, pack_stage_audio
+from capture_stage_audio import APPLY_ROOM, START_AUDIO_TRACK, StageAudioTrace, pack_audio_tracks, pack_stage_audio
 
 
 def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags, stage_audio):
@@ -39,10 +39,13 @@ def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags,
     command = lambda op, operand: struct.pack("<BH", op, operand)
     program = [command(2, 120), command(3, int.from_bytes(lead[2:4], "big")),
                command(2, 30), command(19, 0), command(19, 1), command(3, 0x2a00)]
+    warp_beat, audio_track, stage_audio = separate_warp_audio(conflict, stage_audio)
     beats, palettes, lightning, tile = conflict
     for index, beat in enumerate(beats, start=2):
         if beat.launch:
             program.append(struct.pack("<BBH", 15, 15, 0))
+        if index - 1 == warp_beat:
+            program.append(struct.pack("<BBH", APPLY_ROOM, START_AUDIO_TRACK, 0))
         program.append(command(19, index))
         if beat.line:
             program.append(command(3, beat.line))
@@ -71,7 +74,7 @@ def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags,
     sections += bytes((1, bear[8], 0, 0x100 - bear[8], bear[14]))
     # Native cutscene 6 queues its transition cue at update 1, before the illustration is loaded.
     cue = b"ORPS" + bytes((1, 0x55))
-    compiled = header + pixels + bytes((len(program),)) + b"".join(program) + sections + cue + pack_stage_audio(stage_audio)
+    compiled = header + pixels + bytes((len(program),)) + b"".join(program) + sections + cue + pack_stage_audio(stage_audio) + pack_audio_tracks([audio_track])
     return b"ORCP\x08\x01" + zlib.compress(compiled, 9)
 
 

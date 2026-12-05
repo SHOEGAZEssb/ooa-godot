@@ -7,6 +7,7 @@ public sealed class RoomPresentation
 {
     internal SceneProgram Scenario { get; }
     internal StageBeat[] Beats { get; }
+    internal StageSound[][] AudioTracks { get; private set; } = [];
     internal SceneStrike[] Strikes { get; }
     internal StageTile[] EffectTiles { get; }
     internal byte[][] PaletteFrames { get; }
@@ -132,8 +133,39 @@ public sealed class RoomPresentation
             ReadStageSounds(data);
             trailer = data.BaseStream.ReadByte();
         }
+        if (trailer == 'O' && data.ReadBytes(3).AsSpan().SequenceEqual("RTQ"u8))
+        {
+            ReadAudioTracks(data);
+            trailer = data.BaseStream.ReadByte();
+        }
         if (trailer != -1)
             throw new InvalidDataException("Unexpected stage payload.");
+    }
+
+    private void ReadAudioTracks(BinaryReader data)
+    {
+        var count = data.ReadByte();
+        if (count is 0 or > 16)
+            throw new InvalidDataException("Invalid timed scene audio track count.");
+        AudioTracks = new StageSound[count][];
+        for (var track = 0; track < count; track++)
+        {
+            var length = data.ReadUInt16();
+            if (length is 0 or > 512)
+                throw new InvalidDataException("Invalid timed scene audio track length.");
+            var sounds = new StageSound[length];
+            var prior = -1;
+            for (var cue = 0; cue < length; cue++)
+            {
+                var age = data.ReadUInt16();
+                var command = data.ReadByte();
+                if (age < prior || !RoomAudio.Supports(command))
+                    throw new InvalidDataException("Invalid timed scene audio cue.");
+                sounds[cue] = new(age, command);
+                prior = age;
+            }
+            AudioTracks[track] = sounds;
+        }
     }
 
     private void ReadStageSounds(BinaryReader data)

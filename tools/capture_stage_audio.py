@@ -5,6 +5,8 @@ from capture_selector_audio import QUEUE_TAIL
 
 FIRST_EFFECT = 0x4c
 CONTROL = 0xf0
+APPLY_ROOM = 15
+START_AUDIO_TRACK = 23
 TEXT_EFFECTS = (0x66, 0x89)
 
 
@@ -33,3 +35,9 @@ class StageAudioTrace:
 
 def pack_stage_audio(cues):
     return b"ORSA" + struct.pack("<H", len(cues)) + b"".join(struct.pack("<BHB", *cue) for cue in cues)
+
+
+def pack_audio_tracks(tracks):
+    return b"ORTQ" + bytes((len(tracks),)) + b"".join(
+        struct.pack("<H", len(track)) + b"".join(struct.pack("<HB", *cue) for cue in track)
+        for track in tracks)

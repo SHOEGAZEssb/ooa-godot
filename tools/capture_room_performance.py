@@ -14,7 +14,7 @@ from capture_temple_collapse import record_temple_collapse
 from capture_opening_conclusion import INTRO_DONE, capture_seasons_conclusion
 from native_lookup import NativeLookup, PINS
 from capture_selector_audio import NativeAudioCapture
-from capture_stage_audio import StageAudioTrace, pack_stage_audio
+from capture_stage_audio import START_AUDIO_TRACK, StageAudioTrace, pack_audio_tracks, pack_stage_audio
 from trace_camp_conversations import at_gate
 
 WAIT, TEXT, END, APPLY_ROOM, TRIGGER, PLAY = 2, 3, 4, 15, 16, 19
@@ -77,7 +77,7 @@ def held_actor_pose(replay, anchor, x, y, tile_base):
     return struct.pack("<HBBBBB", anchor, x, y, 0, 1, 1) + rgba
 
 
-def capture_storm_tiles(replay):
+def capture_storm_tiles(replay, *, include_audio=False):
     # The scene's four cue bits restore the unobstructed native metatiles.
     # Run the actual event to obtain their resulting collision and tile values.
     data = replay.data
@@ -87,12 +87,19 @@ def capture_storm_tiles(replay):
     fading = False
     launches, first_visible = {}, {}
     actors = None
+    audio = StageAudioTrace(replay, "seasons") if include_audio else None
+    storm_start = None
     for bit in range(4):
         offset = 0xf54f + bit * 2
         pointer = int.from_bytes(data[offset:offset + 2], "little") + 0x8000
         lists.append(data[pointer + 1:pointer + 1 + data[pointer]])
     for update in range(650, 3100):
         ram = replay.memory()
+        if ram[0xc03] == 5 and storm_start is None:
+            storm_start = update
+        if audio is not None:
+            during_storm = ram[0xc03] == 5 and storm_start is not None
+            audio.frame(ram, 0 if during_storm else None, update - storm_start if during_storm else 0)
         if ram[0xc03] == 5:
             if ram[0xfd0] == 3 and actors is None:
                 lx, ly, dx, dy, *_ = scene_source(replay.data)
@@ -117,7 +124,8 @@ def capture_storm_tiles(replay):
                      for bit, cells in enumerate(lists) for cell in cells]
             delays = {strike: 2 - (first_visible[strike] - launch) for strike, launch in launches.items()}
             assert list(delays.values()) == [-1] + [1] * 9
-            return tiles, palettes, delays, actors
+            ordinary = tiles, palettes, delays, actors
+            return ordinary if audio is None else (*ordinary, [(age, command) for _, age, command in audio.cues])
         replay.tick(*(("a",) if at_gate(ram) and update % 8 == 0 else ()))
     raise RuntimeError("The original camp did not apply its storm tile changes.")
 
@@ -194,7 +202,7 @@ def capture_scatter(replay, *, include_audio=False):
     return rows, frames, cues
 
 
-def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets, held_actors, scatter, backdrop_casts, resumption):
+def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets, held_actors, storm_audio, scatter, backdrop_casts, resumption):
 
     lx, ly, dx, dy, link_dance, din_dance, link_still, din_still, first, second, still, text, wait, again = scene_source(native.rom)
     _, (prerequisites, completion, _) = camp_dialogue_sources(native.rom)
@@ -257,7 +265,7 @@ def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets,
         short(TRIGGER, prerequisites | completion), short(PLAY, 0), short(WAIT, 14),
         effect(PLACE, lx << 8 | ly), effect(FACE, 0), short(PLAY, 1),
         short(PLAY, 2), short(PLAY, 3), short(TEXT, text), short(WAIT, wait - 1),
-        short(PLAY, 4), short(WAIT, 1), effect(SOUND, 0xf0), effect(PALETTE, 0),
+        short(PLAY, 4), short(WAIT, 1), effect(SOUND, 0xf0), effect(START_AUDIO_TRACK, 0), effect(PALETTE, 0),
     ]
     for index, (hold, _, _, _) in enumerate(strikes):
         commands.append(effect(LIGHTNING, index))
@@ -312,7 +320,7 @@ def capture(native, rom, assets, panorama, storm_tiles, palettes, phase_offsets,
         store_dialogue("seasons", rom, assets, f"seasons-text-{line:04x}", line, y)
     # The scene includes the native room-to-cutscene prelude (11 updates) before cutscene 6 queues its cue.
     cue = b"ORPS" + bytes((12, 0x55))
-    store(assets, "seasons.orcp", b"ORCP\x06\x02" + zlib.compress(header + pixels + content + cue + audio, 9))
+    store(assets, "seasons.orcp", b"ORCP\x06\x02" + zlib.compress(header + pixels + content + cue + audio + pack_audio_tracks([storm_audio]), 9))
 
 
 if __name__ == "__main__":
@@ -324,7 +332,7 @@ if __name__ == "__main__":
     args.assets.mkdir(parents=True, exist_ok=True)
     with NativeAudioCapture(args.gambatte, args.rom) as replay:
         panorama = capture_dance(replay)
-        storm_tiles, palettes, phase_offsets, held_actors = capture_storm_tiles(replay)
+        storm_tiles, palettes, phase_offsets, held_actors, storm_audio = capture_storm_tiles(replay, include_audio=True)
         scatter = capture_scatter(replay, include_audio=True)
         backdrops, actors_inside = record_intro(replay)
         gems, actors_gems = record_gems(replay)
@@ -333,7 +341,7 @@ if __name__ == "__main__":
         resumption = capture_seasons_conclusion(replay)
     ending = resumption[2]
     with NativeLookup("seasons", args.rom, PINS["seasons"]) as native:
-        capture(native, args.rom, args.assets, panorama, storm_tiles, palettes, phase_offsets, held_actors, scatter,
+        capture(native, args.rom, args.assets, panorama, storm_tiles, palettes, phase_offsets, held_actors, storm_audio, scatter,
                 (None, actors_inside, actors_gems, *actors_reveal, *stage_casts, *(cast for _, cast, _, _ in ending)),
                 resumption)
     store_backdrops(args.assets, (*backdrops, gems, *reveal, *stages, *(cut for cut, _, _, _ in ending)))

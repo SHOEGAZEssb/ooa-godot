@@ -611,6 +611,9 @@ internal static class OpeningStoryChecks
                         Check(walk.Audio.MasterLevel == expectedLevel && walk.Audio.Music == expectedMusic,
                             $"original Ages possession score at {age}: level {walk.Audio.MasterLevel}, track ${walk.Audio.Music:x2}");
                     }
+                    if (line == 0x5607)
+                        Check(walk.Audio.Effects.SequenceEqual(age == 81 ? new byte[] { 0x95 } : []),
+                            $"original Ages warp sound at age {age}: {string.Join(",", walk.Audio.Effects)}");
                     if (line != 0x5605)
                         continue;
                     var strike = walk.SceneLightning.SingleOrDefault();
@@ -889,6 +892,7 @@ internal static class OpeningStoryChecks
             Check(walk.PresentationText is null, "dance textbox closes at the original gates");
             var afterText = walk.Frame;
             walk.Audio.Submit(0x08);
+            var stormSounds = new List<(int Age, byte Command)>();
             var strikeStarts = new List<(int Age, byte X, byte Y)>();
             var visibleStrikes = new List<int>();
             var seenStrikes = new HashSet<SceneLightningStrike>();
@@ -898,6 +902,7 @@ internal static class OpeningStoryChecks
                 walk.Tick(DPad.Right);
                 Check(walk.ControlsLocked && walk.Position == new WalkingPosition(0x5000, 0x3000), "the storm remains scripted");
                 var elapsed = walk.Frame - afterText;
+                stormSounds.AddRange(walk.Audio.Effects.Select(command => (elapsed - 211, command)));
                 Check(walk.Audio.Music == (elapsed < 211 ? 0x08 : 0),
                     $"original Seasons score stops with the first lightning at update 211, got ${walk.Audio.Music:x2} at {elapsed}");
                 if (elapsed is >= 211 and <= 243)
@@ -917,6 +922,10 @@ internal static class OpeningStoryChecks
                 (211,32,80), (303,88,112), (363,128,64), (403,48,24), (443,128,16),
                 (473,72,64), (503,112,32), (523,136,120), (543,112,112), (563,64,64),
             }), $"original lightning launch sequence: {string.Join(",", strikeStarts)}");
+            var nativeStormSounds = new List<(int Age, byte Command)> { (2, 0x98), (3, 0xd2), (11, 0x73), (15, 0x73) };
+            foreach (var age in new[] { 92, 152, 192, 232, 262, 292, 312, 332, 352 })
+                nativeStormSounds.AddRange([(age + 1, (byte)0xd2), (age + 9, (byte)0x73), (age + 13, (byte)0x73)]);
+            Check(stormSounds.SequenceEqual(nativeStormSounds), $"original storm sound sequence: {string.Join(",", stormSounds)}");
             Check(visibleStrikes.SequenceEqual(strikeStarts.Select((strike, index) => strike.Age + (index == 0 ? 3 : 1))),
                 "actual visible integrated phases match both native start orders");
             Check(walk.PresentationTextId == 0x0c08 && walk.Frame - afterText == 643 && walk.PresentationEffectCues == 15,

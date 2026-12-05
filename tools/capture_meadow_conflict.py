@@ -21,6 +21,8 @@ CAST = (
     (0x6848, 0x3c, 104, 72, 24),     # Boy
     (0x482c, 0x4c, 72, 44, 24),      # Bird
 )
+WARP_LINE = 0x5607
+WARP_START = 0x95
 LINES = (0x1d00, 0x2a22, 0x1d22, 0x5600, 0x5606, 0x5601, 0x5602,
          0x2a01, 0x5603, 0x5604, 0x5605, 0x5607)
 
@@ -153,5 +155,16 @@ def capture_conflict(native, *, include_audio=False):
         return result
     # Keep this slice to the second jump and the first score transition.
     # Later possession and combat sequences need a separate comparison.
-    cues = [cue for cue in audio.cues if cue[2] == 0x53 or cue[2] in audio.score_commands]
+    cues = [cue for cue in audio.cues if cue[2] in (0x53, WARP_START) or cue[2] in audio.score_commands]
     return result, cues
+
+
+def separate_warp_audio(conflict, cues):
+    """The final meadow beat starts its original warp independently of its actor track."""
+    beats, _, _, _ = conflict
+    index, = (i for i, beat in enumerate(beats, start=1) if beat.line == WARP_LINE)
+    track = [(age, command) for beat, age, command in cues if beat == index and command == WARP_START]
+    if not track:
+        raise ValueError("The original Ages opening did not queue its warp sound.")
+    cues = [cue for cue in cues if not (cue[0] == index and cue[2] == WARP_START)]
+    return index, track, cues

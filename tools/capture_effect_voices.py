@@ -6,7 +6,7 @@ import zlib
 
 from capture_music_voices import reconstruction_error, route_voice
 from capture_selector_audio import NativeAudioCapture
-from capture_world_audio import (DEFAULT_SOUNDS, EFFECT_CHANNELS, EFFECT_CAPTURE_UPDATES, effect_channels, save, text_commands)
+from capture_world_audio import (EFFECT_CHANNELS, EFFECT_CAPTURE_UPDATES, default_effects, effect_channels, save, text_commands)
 from native_lookup import NativeLookup, PINS
 
 
@@ -51,7 +51,7 @@ def build(game, rom, core, directory, cues):
     game_id = 1 if game == "ages" else 2
     directory.mkdir(parents=True, exist_ok=True)
     if not cues:
-        cues = sorted(set(DEFAULT_SOUNDS) | {cue for cue in text_commands(game, directory) if 0x4c <= cue < 0xf0})
+        cues = sorted(set(default_effects(game)) | {cue for cue in text_commands(game, directory) if 0x4c <= cue < 0xf0})
     for cue in cues:
         if not 0x4c <= cue < 0xf0:
             raise ValueError(f"${cue:02x} is not a sound-effect command.")
