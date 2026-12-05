@@ -189,11 +189,7 @@ public partial class LayoutView : Node2D
                     assets.BindSeason(() => play.SceneSeason);
                     using var approachPack = TryOpenPack(gameName, "orac");
                     if (approachPack is not null)
-                        play.EnableApproachCues(RoomApproachCue.Read(approachPack, _game), text =>
-                        {
-                            using var box = TryOpenPack($"{gameName}-text-{text:x4}", "ordg");
-                            return box is null ? null : ReadTextbox(box, (byte)text);
-                        });
+                        play.EnableApproachCues(RoomApproachCue.Read(approachPack, _game), ReadPlainStoryText);
                     using var tileRulePack = TryOpenPack(gameName, "orbk");
                     var tileRules = tileRulePack is null ? null : BreakableTiles.Read(tileRulePack, _game);
                     using var stoneArt = _game == Game.Ages ? TryOpenPack("ages-bracelet-stone", "orbl") : null;
@@ -341,8 +337,7 @@ public partial class LayoutView : Node2D
                         {
                             if (signText.TryGetValue(line, out var cached))
                                 return cached;
-                            using var box = TryOpenPack($"{gameName}-text-{line:x4}", "ordg");
-                            return signText[line] = box is null ? null : ReadTextbox(box, (byte)line);
+                            return signText[line] = ReadPlainStoryText(line);
                         });
                     }
                     using var shopPack = TryOpenPack(gameName, "orhs");

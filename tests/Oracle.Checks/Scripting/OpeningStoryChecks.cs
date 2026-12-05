@@ -327,6 +327,24 @@ internal static class OpeningStoryChecks
             var cue = RoomApproachCue.Read(source, Game.Ages).Single();
             Check(cue == new RoomApproachCue(new(0, 0x7a), ScreenEdge.Up, 7, 0x40, 0x0100, 30, 8),
                 "Ages native edge trigger");
+            // The original Help cue enters its first input gate at five
+            // distinct ages; holding north never dismisses it before that gate.
+            int[] helpGate = [71, 51, 41, 31, 21];
+            for (var speed = 0; speed < helpGate.Length; speed++)
+            {
+                var approach = Build(Game.Ages, [0x7a], new(0x4800, 0x0600));
+                var suffix = speed == 2 ? "" : $"-speed-{speed}";
+                approach.EnableApproachCues([cue], id =>
+                {
+                    using var bytes = Open($"ages-text-{id:x4}{suffix}.ordg");
+                    return NativeTextbox.Read(bytes, (byte)id);
+                });
+                approach.Tick(DPad.Up);
+                for (var tick = 0; tick <= helpGate[speed] && approach.ApproachText is { AwaitsInput: false }; tick++)
+                    approach.Tick(DPad.Up);
+                Check(approach.ApproachText is { AwaitsInput: true } box && box.PublicationIndex == helpGate[speed],
+                    $"Ages original Help message speed {speed}");
+            }
             var walk = Build(Game.Ages, [0x8a, 0x7a, 0x6a, 0x5a, 0x59, 0x49, 0x39], new(0x4800, 0x3800));
             using var castBytes = Open("ages.orns");
             var cast = RoomNpcSpawnCatalog.Read(castBytes, Game.Ages);

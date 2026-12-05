@@ -50,12 +50,19 @@ def verify(game, rom, art_directory, all_text):
             return shown
 
         def save_text(script_line, shown):
-            box = capture_textbox(native, shown)
+            opened = BytesIO()
+            native.emulator.save_state(opened)
             art_directory.mkdir(parents=True, exist_ok=True)
-            target = art_directory / f"{game}-text-{script_line:04x}.ordg"
-            temporary = target.with_suffix(".tmp")
-            temporary.write_bytes(box)
-            temporary.replace(target)
+            for speed in range(5):
+                opened.seek(0)
+                native.emulator.load_state(opened)
+                write("wTextSpeed", speed)
+                box = capture_textbox(native, shown)
+                suffix = "" if speed == 2 else f"-speed-{speed}"
+                target = art_directory / f"{game}-text-{script_line:04x}{suffix}.ordg"
+                temporary = target.with_suffix(".tmp")
+                temporary.write_bytes(box)
+                temporary.replace(target)
 
         approach(x, y + 16, 0, 0x40)
         assert (memory[1, 0xd00d], memory[1, 0xd00b]) == (x, y + 10)
