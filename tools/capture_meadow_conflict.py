@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import hashlib
 import struct
 
-from capture_scene_motion import UNKNOWN_OAM_ORDER, frame_at, oam_order, pack_actor_samples, sprite_pixels
+from capture_scene_motion import UNKNOWN_OAM_ORDER, frame_at, matching_object_oam, oam_order, pack_actor_samples, sprite_pixels
 from trace_camp_conversations import at_gate
 from capture_stage_audio import StageAudioTrace
 
@@ -21,6 +21,9 @@ CAST = (
     (0x6848, 0x3c, 104, 72, 24),     # Boy
     (0x482c, 0x4c, 72, 44, 24),      # Bird
 )
+# Leave space for Ralph's high jump and third OBJ above the usual two-tile body.
+STAGED_CAST = tuple((anchor, kind, x, y, 64 if kind == 0x37 else size)
+                    for anchor, kind, x, y, size in CAST)
 WARP_LINE = 0x5607
 WARP_START = 0x95
 LINES = (0x1d00, 0x2a22, 0x1d22, 0x5600, 0x5606, 0x5601, 0x5602,
@@ -39,7 +42,7 @@ class Beat:
         return len(self.palettes)
 
 
-def record_frame(native, ram, *, cast=CAST, base_obj_palette=False, extra_tiles=None):
+def record_frame(native, ram, *, cast=CAST, base_obj_palette=False, extra_tiles=None, prior_ram=None):
     parts = native.state_sections("hram", "vram", "objp", "bgp")
     if base_obj_palette:
         # The room fade is applied separately by the shared renderer.
@@ -56,14 +59,15 @@ def record_frame(native, ram, *, cast=CAST, base_obj_palette=False, extra_tiles=
         pixels, order = None, UNKNOWN_OAM_ORDER
         if visible:
             px, py = x >> 8, y >> 8
-            base = ram[slot + 0x1d] & 0xfe
-            # Tile slots identify the actor even when another object passes
-            # through the same screen coordinates.
-            extra = (extra_tiles or {}).get(kind, ())
-            width = 12 if extra else size // 2
-            sprites = [entry for entry in oam if 0 < entry[0] < 160 and
-                       (base <= entry[2] < base + 16 or entry[2] - base in extra)
-                       and abs(entry[1] - px - 8) <= width and abs(entry[0] - py - 24) <= size // 2]
+            sprites = matching_object_oam(native.data, ram, prior_ram, slot, oam, 0x13) if prior_ram is not None else []
+            if not sprites:
+                # The older staged tracks identify their sprites by tile slot and position.
+                base = ram[slot + 0x1d] & 0xfe
+                extra = (extra_tiles or {}).get(kind, ())
+                width = 12 if extra else size // 2
+                sprites = [entry for entry in oam if 0 < entry[0] < 160 and
+                           (base <= entry[2] < base + 16 or entry[2] - base in extra)
+                           and abs(entry[1] - px - 8) <= width and abs(entry[0] - py - 24) <= size // 2]
             if sprites:
                 image = sprite_pixels(parts, sprites, px, py, size)
                 if any(image[3::4]):
@@ -99,6 +103,7 @@ def capture_conflict(native, *, include_audio=False):
             raise ValueError(f"Native dialogue did not close before {line:04x}.")
 
         rows = []
+        previous = ram
         start = clock
         native.tick()
         clock += 1
@@ -116,7 +121,7 @@ def capture_conflict(native, *, include_audio=False):
                     lightning = ram[strike + 13], ram[strike + 11], ram[strike + 3]
                     born = clock
                     if rows:
-                        beats.append(pack_beat(rows))
+                        beats.append(pack_beat(rows, cast=STAGED_CAST))
                         rows = []
                     launch_in_beat = True
             if strike is not None and ram[strike + 0x1a] and visible is None:
@@ -125,12 +130,13 @@ def capture_conflict(native, *, include_audio=False):
                 struck = clock
             if audio is not None:
                 audio.frame(ram, len(beats) + 1, len(rows))
-            rows.append(record_frame(native, ram))
+            rows.append(record_frame(native, ram, cast=STAGED_CAST, prior_ram=previous))
+            previous = ram
             native.tick()
             clock += 1
         else:
             raise ValueError(f"The original did not open {line:04x}.")
-        beats.append(pack_beat(rows, line, launch_in_beat))
+        beats.append(pack_beat(rows, line, launch_in_beat, cast=STAGED_CAST))
         timings.append((line, clock - start, clock))
     if lightning != (40, 36, 1) or born is None or visible is None or struck is None:
         raise ValueError(f"Unexpected native lightning source {lightning}.")

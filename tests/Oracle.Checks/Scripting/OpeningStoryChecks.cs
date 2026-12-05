@@ -914,6 +914,17 @@ internal static class OpeningStoryChecks
                     "the native post-song meadow draws the whole visible cast, Ralph's jumping silhouette, and the fading note");
             }
 
+            var reactionRalph = song.Beats[1].Actors.Single(actor => actor.Anchor == 0x8830);
+            if (reactionRalph.Size != StageActor.DefaultSize)
+            {
+                string RalphPose(int age) => Convert.ToHexStringLower(
+                    SHA256.HashData(reactionRalph.Frames[reactionRalph.At(age).Index]));
+                Check(reactionRalph.Size == 64 && reactionRalph.HasOamOrdering &&
+                      RalphPose(0) == "79aaac553e36608936683731546ed960bd47f53077097afcff00da2088a6c49d" &&
+                      RalphPose(11) == "16f2f3beb551ce2e0b6a5480bef44fd8f0603cbd1f164a759056929adbe9e1bd",
+                    "Ralph's first reaction includes the complete three-OBJ native poses");
+            }
+
             using var palettes = new MemoryStream();
             foreach (var section in song.Beats.Skip(1))
                 foreach (var color in section.PaletteTrack)
