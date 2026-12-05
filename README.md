@@ -53,7 +53,8 @@ for game in ages seasons; do
   rom="$disasm/$game.gbc"
   python3 tools/capture_tileset_atlas.py "$game" "$rom" "$assets" --all-base
   python3 tools/capture_tileset_animation.py "$game" "$rom" "$assets" --gambatte "$gambatte"
-  python3 tools/capture_link_swing.py "$rom" "$assets/$game-link-swing.orsw" --game "$game"
+  python3 tools/capture_link_swing.py "$rom" "$assets" --game "$game"
+  python3 tools/capture_room_actors.py "$game" "$rom" "$assets"
   python3 tools/verify_repeatable_statues.py "$game" "$rom" --art-directory "$assets"
   python3 tools/capture_sword_spin.py "$game" "$rom" --art-directory "$assets"
   python3 tools/capture_link_walk.py "$rom" "$assets" --game "$game"
@@ -106,6 +107,10 @@ for game in ages seasons; do
   python3 tools/capture_effect_voices.py "$game" "$disasm/$game.gbc" "$gambatte" "$assets"
 done
 ```
+
+If an older build left a directory named `ages-link-swing.orsw` or
+`seasons-link-swing.orsw` in the asset folder, move it aside before regenerating.
+The current command writes a file at that location.
 
 To regenerate just gameplay sound effects for an existing build, rerun
 `capture_world_audio.py` for both games with `--songs` and no song IDs,
