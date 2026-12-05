@@ -34,4 +34,3 @@ material = SubResource("white_fade")
 visible = false
 z_index = 30
 script = ExtResource("4_pregame")
-AssetRoot = "res://assets/oracle/seasons/"

@@ -49,6 +49,7 @@ internal partial class SeasonsOpeningSession
         _screen.Hide();
         foreach (bool step in Link.PrepareCutscenePresentation(Data.OpeningLinkFrames(), SeasonsGameContent.AssetRoot)) yield return step;
         _pregameScreen = GetNode<NewGameIntroScreen>("Interface/Pregame");
+        _pregameScreen.AssetRoot = SeasonsGameContent.AssetRoot;
         _pregameScreen.DeferPreparation = true;
         foreach (bool step in _pregameScreen.PrepareResources()) yield return step;
         ResourcesPrepared = true;
