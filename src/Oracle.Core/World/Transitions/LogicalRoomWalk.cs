@@ -496,7 +496,7 @@ public sealed partial class LogicalRoomWalk(GroundWalking walking, OverworldEdge
         }
         ControlsLocked = _transition is not null || DoorwayActive || EnteringSideView || LeavingSideView ||
             SideViewReward?.Text.IsOpen == true || RoomTreasure?.TextRequested == true || ShopBlocksControl || RingCounter?.Active == true || TreasureSource?.Active == true || ActiveMinecart is not null || LavaPhase != LavaFallPhase.None ||
-            _npcVisit.HoldsControl || _rewards?.ControlsLocked == true || GashaTextActive || GashaHarvestLocks || SignText is not null || OwlText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
+            _npcVisit.HoldsControl || _rewards?.ControlsLocked == true || _gashaPlanting?.HoldsControl == true || GashaHarvestLocks || SignText is not null || OwlText is not null || DungeonTitleBox is not null || KeyDoorHint is not null || !InSideView && Pit?.ControlsLocked == true;
         OnStairs = false;
         ConveyorSurface = 0;
         ConveyorMoved = false;

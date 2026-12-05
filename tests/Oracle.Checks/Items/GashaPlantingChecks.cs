@@ -68,7 +68,12 @@ internal static class GashaPlantingChecks
                     walk.Tick(DPad.None, ItemButtons.A);
                     Check(walk.GashaPrompt?.CloseFrames == 3 && walk.Inventory.GashaSeeds == 10, "confirmation delay");
                     for (var tick = 0; tick < 3; tick++)
-                        walk.Tick(DPad.None);
+                    {
+                        walk.Tick(DPad.Down);
+                        Check(walk.ControlsLocked && walk.Position == position, "closing choice still owns movement");
+                    }
+                    walk.Tick(DPad.Down);
+                    Check(!walk.ControlsLocked, "normal controls resume after the choice closes");
                 }
                 Check(walk.Inventory.GashaSeeds == (plant == true ? 9 : plant == false ? 10 : 0), "seed stock");
                 Check(walk.ChangedTiles.GetValueOrDefault(soil, emptyArt) == (plant == true ? 0xf5 : emptyArt) &&
