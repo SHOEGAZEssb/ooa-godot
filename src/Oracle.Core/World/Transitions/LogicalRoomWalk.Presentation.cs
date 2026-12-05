@@ -150,6 +150,9 @@ public sealed partial class LogicalRoomWalk
                 (_stageSounds, _soundAge, _nextStageSound) = (_presentation.AudioTracks[value], 0, 0);
                 AdvanceStageSound();
                 break;
+            case RoomSceneEffect.ReleaseFollower:
+                ReleaseFollower();
+                break;
             case RoomSceneEffect.SetSeason:
                 SceneSeason = (Season)value;
                 break;

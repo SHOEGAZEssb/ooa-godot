@@ -22,7 +22,10 @@ RETURN_CAST = tuple((anchor, kind, x, y, 64 if kind == 0x37 else size)
                     for anchor, kind, x, y, size in CAST) + ((0xfffb, 0xa0, 108, 15, 24),)
 
 
-def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags, stage_audio, conclusion_audio):
+RELEASE_FOLLOWER = 25
+
+
+def compile_performance(rom, panorama, approach, conflict, conclusion, room_flags, conflict_audio, conclusion_audio):
     # Object $5d/00's approach gate, its last dialogue script, and the
     # panorama handler's original hold/skip length and scroll divider.
     bear = rom[0x26de6:0x26e01]
@@ -42,14 +45,17 @@ def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags,
     assert (width, height) == (200, 144)
     pixels = zlib.decompress(panorama[9:])
     command = lambda op, operand: struct.pack("<BH", op, operand)
+    approach_beats, approach_audio = approach
     program = [command(2, 120), command(3, int.from_bytes(lead[2:4], "big")),
-               command(2, 30), command(19, 0), command(19, 1), command(3, 0x2a00)]
-    warp_beat, audio_track, stage_audio = separate_warp_audio(conflict, stage_audio)
+               command(2, 30), command(19, 0), command(19, 1),
+               struct.pack("<BBH", APPLY_ROOM, RELEASE_FOLLOWER, 0), command(19, 2), command(3, 0x2a00)]
+    warp_beat, audio_track, conflict_audio = separate_warp_audio(conflict, conflict_audio)
+    stage_audio = approach_audio + [(beat + 1, age, sound) for beat, age, sound in conflict_audio]
     beats, palettes, lightning, tile = conflict
-    for index, beat in enumerate(beats, start=2):
+    for index, beat in enumerate(beats, start=3):
         if beat.launch:
             program.append(struct.pack("<BBH", 15, 15, 0))
-        if index - 1 == warp_beat:
+        if index - 2 == warp_beat:
             program.append(struct.pack("<BBH", APPLY_ROOM, START_AUDIO_TRACK, 0))
         program.append(command(19, index))
         if beat.line:
@@ -60,7 +66,7 @@ def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags,
         if cues:
             program.append(struct.pack("<BBH", APPLY_ROOM, START_AUDIO_TRACK, len(tracks)))
             tracks.append(cues)
-        program.append(command(19, 2 + len(beats) + len(stages) + index))
+        program.append(command(19, 3 + len(beats) + len(stages) + index))
         if line == 0x001c:
             # giveitem TREASURE_SWORD, $00 in the unlinked native Impa script.
             # The live ROM confirms level 1 on B, before the item text closes.
@@ -71,7 +77,9 @@ def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags,
                     struct.pack("<BBH", 15, 10, INTRO_DONE), b"\x04"))
     header = struct.pack("<8B3H", 0, 0x39, rom[0x32731], scene_start, full_color, first_scroll, pan[53] + 1,
                          fade, hold, skip, width)
-    sections = bytes((1 + len(beats) + len(stages),)) + struct.pack("<HB", 101, len(actors)) + b"".join(actors) + b"\0"
+    sections = bytes((len(approach_beats) + len(beats) + len(stages),))
+    for beat in approach_beats:
+        sections += struct.pack("<HB", beat.duration, len(beat.actors)) + b"".join(beat.actors) + b"\0"
     for beat in beats:
         sections += (struct.pack("<HB", beat.duration, len(beat.actors)) + b"".join(beat.actors) + b"\1" +
                      b"".join(struct.pack("<H", palettes.index(frame)) for frame in beat.palettes))
@@ -79,7 +87,7 @@ def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags,
         sections += struct.pack("<HB", duration, len(cast)) + b"".join(cast) + b"\0"
     sections += b"\x01" + struct.pack("<BBBb", *lightning) + b"\x01" + bytes(tile)
     sections += struct.pack("<H", len(palettes)) + b"".join(palettes)
-    sections += bytes((len(stages), *(2 + len(beats) + index for index in range(len(stages)))))
+    sections += bytes((len(stages), *(3 + len(beats) + index for index in range(len(stages)))))
     sections += bytes((1, bear[8], 0, 0x100 - bear[8], bear[14]))
     # Native cutscene 6 queues its transition cue at update 1, before the illustration is loaded.
     cue = b"ORPS" + bytes((1, 0x55))
@@ -92,8 +100,9 @@ def compile_performance(rom, panorama, actors, conflict, conclusion, room_flags,
 
 
 
-def capture_approach(replay, *, include_audio=False):
+def capture_approach(replay, *, include_audio=False, split_release=False):
     rows = []
+    follower = []
     audio = None
 
     def observe(native, ram):
@@ -104,6 +113,7 @@ def capture_approach(replay, *, include_audio=False):
                 audio = StageAudioTrace(native, "ages")
             audio.frame(ram, 0 if active else None, len(rows))
         if active:
+            follower.append(bool(ram[0xce8]))
             rows.append(record_frame(native, ram, cast=RETURN_CAST, base_obj_palette=ram[0x4ab] == 7,
                                      extra_tiles={0x37: (0x1c,)}))
 
@@ -125,7 +135,16 @@ def capture_approach(replay, *, include_audio=False):
         if cues != [(0, 48, 0x53)]:
             raise ValueError("The original post-song jump cue changed.")
         print(f"Ages: original post-song sound cues {cues}.")
-    return panorama, beat.actors, cues
+    if not split_release:
+        return panorama, beat.actors, cues
+    # The scene actor keeps its original pose after the gameplay trail is released.
+    release = follower.index(False)
+    if release != 15 or any(follower[release:]):
+        raise ValueError(f"Unexpected native meadow follower departure at update {release}.")
+    before = pack_beat(rows[:release], cast=RETURN_CAST)
+    after = pack_beat(rows[release:], cast=RETURN_CAST)
+    cues = [(0, age, sound) if age < release else (1, age - release, sound) for _, age, sound in cues]
+    return panorama, (before, after), cues
 
 
 if __name__ == "__main__":
@@ -140,7 +159,7 @@ if __name__ == "__main__":
         raise ValueError("The ROM does not match the pinned Ages build.")
     args.assets.mkdir(parents=True, exist_ok=True)
     with NativeAudioCapture(args.gambatte, args.rom) as replay:
-        panorama, actors, approach_audio = capture_approach(replay, include_audio=True)
+        panorama, approach, approach_audio = capture_approach(replay, include_audio=True, split_release=True)
         conflict, conflict_audio = capture_conflict(replay, include_audio=True)
         cuts, stage_casts = capture_cutaways(replay)
         end, room_flags, ending_audio = capture_ages_conclusion(replay, include_audio=True)
@@ -150,7 +169,7 @@ if __name__ == "__main__":
             store_dialogue("ages", args.rom, args.assets, f"ages-text-{line:04x}", line, y,
                            timed_input=line in (0x2a00, 0x1d00, 0x2a22))
     conclusion = [(cast, None) for cast in stage_casts] + [(cast, line) for _, cast, line, _ in end]
-    store(args.assets, "ages.orcp", compile_performance(rom, panorama, actors, conflict, conclusion, room_flags, approach_audio + conflict_audio,
+    store(args.assets, "ages.orcp", compile_performance(rom, panorama, (approach, approach_audio), conflict, conclusion, room_flags, conflict_audio,
         [[] for _ in stage_casts] + ending_audio))
     if not args.scene_only:
         for index, cut in enumerate([*cuts, *(cut for cut, _, _, _ in end)]):

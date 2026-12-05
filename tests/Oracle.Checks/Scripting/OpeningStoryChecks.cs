@@ -860,9 +860,18 @@ internal static class OpeningStoryChecks
             var reload = new List<int>();
             var backgroundReset = new List<int>();
             var approachAudio = new List<byte>();
+            Check(walk.RoomFollower is { Following: true }, "Impa follows Link before the song");
+            var songClosed = 0;
+            var followerReleased = 0;
             for (var tick = 0; tick < 700; tick++)
             {
+                var panoramaWasOpen = walk.PanoramaFrame is not null;
+                var hadFollower = walk.RoomFollower is not null;
                 walk.Tick(DPad.None);
+                if (panoramaWasOpen && walk.PanoramaFrame is null)
+                    songClosed = walk.Frame;
+                if (hadFollower && walk.RoomFollower is null)
+                    followerReleased = walk.Frame;
                 approachAudio.AddRange(walk.Audio.Effects.Where(command => command != 0x55));
                 if (walk.PanoramaFrame is { ShowIllustration: true, White: 0 } view)
                     scrolls.Add(view.X);
@@ -885,14 +894,19 @@ internal static class OpeningStoryChecks
                   walk.Position == new WalkingPosition(0x7800, 0x3000) &&
                   (positions[StageActor.Follower].Position.X >> 8, positions[StageActor.Follower].Position.Y >> 8) == (56, 104),
                 $"the shared motion host takes Link and Impa from the picture into the native dialogue: {walk.Position}.");
-            var beat = song.Beats[0];
-            Check(beat.Duration == 101 && beat.Sounds.SequenceEqual(new[] { new RoomPresentation.StageSound(48, 0x53) }),
+            Check(songClosed > 0 && followerReleased - songClosed == 15 && walk.RoomFollower is null,
+                $"original follower release at post-song update 15: close={songClosed}, release={followerReleased}");
+            var beforeReveal = song.Beats[0];
+            var beat = song.Beats[1];
+            Check(beforeReveal.Duration == 15 && beforeReveal.Sounds.Length == 0 &&
+                  beat.Duration == 86 && beat.Sounds.SequenceEqual(new[] { new RoomPresentation.StageSound(33, 0x53) }),
                 "the native 101-update post-song motion sounds its jump at update 48");
             using var track = new MemoryStream(808);
             using var data = new BinaryWriter(track);
-            for (var age = 0; age < beat.Duration; age++)
+            foreach (var phase in new[] { beforeReveal, beat })
+            for (var age = 0; age < phase.Duration; age++)
             {
-                foreach (var actor in beat.Actors.Where(actor => actor.Anchor is StageActor.Player or StageActor.Follower))
+                foreach (var actor in phase.Actors.Where(actor => actor.Anchor is StageActor.Player or StageActor.Follower))
                 {
                     var point = actor.At(age).Position;
                     data.Write(point.X);
@@ -908,13 +922,13 @@ internal static class OpeningStoryChecks
                 var returnCast = beat.Actors.ToDictionary(actor => actor.Anchor);
                 ushort[] visible = [StageActor.Player, StageActor.Follower, 0x7818, 0x8830, 0x5838,
                     0x7850, 0x8850, 0x6848, 0x482c, 0xfffb];
-                Check(returnCast.Count == 11 && visible.All(anchor => returnCast[anchor].At(27) is { Visible: true, OamOrder: < 40 }) &&
-                      !returnCast[0xfffc].At(27).Visible && !returnCast[0xfffb].At(beat.Duration - 1).Visible &&
+                Check(returnCast.Count == 11 && visible.All(anchor => returnCast[anchor].At(12) is { Visible: true, OamOrder: < 40 }) &&
+                      !returnCast[0xfffc].At(12).Visible && !returnCast[0xfffb].At(beat.Duration - 1).Visible &&
                       returnCast[0x8830].Frames.Count > 1 && returnCast[0x8830].Size == 64,
                     "the native post-song meadow draws the whole visible cast, Ralph's jumping silhouette, and the fading note");
             }
 
-            var reactionRalph = song.Beats[1].Actors.Single(actor => actor.Anchor == 0x8830);
+            var reactionRalph = song.Beats[2].Actors.Single(actor => actor.Anchor == 0x8830);
             if (reactionRalph.Size != StageActor.DefaultSize)
             {
                 string RalphPose(int age) => Convert.ToHexStringLower(
@@ -926,7 +940,7 @@ internal static class OpeningStoryChecks
             }
 
             using var palettes = new MemoryStream();
-            foreach (var section in song.Beats.Skip(1))
+            foreach (var section in song.Beats.Skip(2))
                 foreach (var color in section.PaletteTrack)
                     palettes.Write(song.PaletteFrames[color]);
             Check(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(palettes.ToArray())) ==
@@ -1067,7 +1081,7 @@ internal static class OpeningStoryChecks
             Check(walk.Frame - finish == 201 && walk.HasStoryFlag(0x0a) &&
                   walk.Room.Address == new LayoutAddress(0, 0x39) && (walk.Position.X >> 8, walk.Position.Y >> 8, walk.Facing) == (73, 103, 3) &&
                   walk.Inventory.B == InventoryItem.Sword && walk.Inventory.Level(InventoryItem.Sword) == 1 &&
-                  walk.RoomFlags == 0xf8 && walk.Npcs.Count == 0,
+                  walk.RoomFlags == 0xf8 && walk.Npcs.Count == 0 && walk.RoomFollower is null,
                 "Ages unlocks menus with its actual landing and sword, after retiring the opening cast");
             walk.Tick(DPad.None);
             Check(!walk.ControlsLocked, "Ages hands input back to the admitted room");
@@ -1529,7 +1543,7 @@ internal static class OpeningStoryChecks
             Check(walk.Frame - final == 129 && walk.HasStoryFlag(0x0a) && walk.RoomFlags == 0x50 &&
                   walk.SceneSeason == Season.Winter && walk.RoomFlagsAt(new(0, 0x98)) == 0xd0 &&
                   walk.Room.Address == new LayoutAddress(0, 0xb6) && walk.Position == new WalkingPosition(0x5800, 0x4800) &&
-                  walk.Facing == 3 && walk.Inventory.B == InventoryItem.None,
+                  walk.Facing == 3 && walk.Inventory.B == InventoryItem.None && walk.RoomFollower is null,
                 $"Seasons unlocks on the native post-Impa update {walk.Frame - final} in the real room");
             walk.Tick(DPad.None);
             Check(!walk.ControlsLocked, "Seasons hands input back to the admitted room");
