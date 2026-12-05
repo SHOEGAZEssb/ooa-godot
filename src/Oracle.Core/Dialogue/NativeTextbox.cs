@@ -8,23 +8,29 @@ public sealed class NativeTextbox
     public const int Width = 144;
     public const int Height = 40;
     private const int MaximumUpdates = 8192;
+    private const int MaximumShortcutUpdates = 128;
     private const int PixelBytes = Width * Height * 3;
 
     private readonly byte[][] _art;
     private readonly DialogueFrame[] _timeline;
     private readonly byte[][]? _sounds;
+    private readonly TimedInput?[]? _timedInputs;
     private readonly Action<byte>? _playSound;
     private int _tick = -1;
+    private TimedInput? _activeInput;
+    private int _inputUpdate;
     private bool _arrowState;
     private bool _showArrow;
 
     private enum InputGate : byte { Timed, NextPage, Close }
     private readonly record struct DialogueFrame(ushort Image, InputGate Gate, ushort Arrow);
+    private readonly record struct TimedInput(ushort Target, InputUpdate[] Updates);
+    private readonly record struct InputUpdate(ushort Image, byte[] Sounds);
 
     private NativeTextbox(byte[][] art, DialogueFrame[] timeline, byte top, bool followsPlayer, byte[][]? sounds,
-        Action<byte>? playSound)
-        => (_art, _timeline, Top, FollowsPlayer, _sounds, _playSound) =
-            (art, timeline, top, followsPlayer, sounds, playSound);
+        TimedInput?[]? timedInputs, Action<byte>? playSound)
+        => (_art, _timeline, Top, FollowsPlayer, _sounds, _timedInputs, _playSound) =
+            (art, timeline, top, followsPlayer, sounds, timedInputs, playSound);
 
     public int Left => 8;
     public int Top { get; }
@@ -43,12 +49,14 @@ public sealed class NativeTextbox
     public bool IsOpen => _tick >= 0;
     public int PublicationIndex => _tick;
     public bool AwaitsInput => IsOpen && _timeline[_tick].Gate != InputGate.Timed;
-    public int? ImageIndex => IsOpen ? (_showArrow ? _timeline[_tick].Arrow : _timeline[_tick].Image) : null;
+    public int? ImageIndex => _activeInput is { } input ? input.Updates[_inputUpdate].Image
+        : IsOpen ? (_showArrow ? _timeline[_tick].Arrow : _timeline[_tick].Image) : null;
     public int ImageCount => _art.Length;
     public ReadOnlySpan<byte> RenderRgb(int index) => _art[index];
 
     public void Open()
     {
+        _activeInput = null;
         _arrowState = true;
         _showArrow = false;
         _tick = 0;
@@ -65,13 +73,28 @@ public sealed class NativeTextbox
             _playSound(command);
     }
 
-    /// <summary>Advance the visible dialogue, pausing for input only at the original boundaries.</summary>
+    /// <summary>Advance the visible dialogue or apply a captured native input transition.</summary>
     public void Tick(bool aOrBPressed, bool otherPressed = false, int frameCounter = 1)
     {
         if (!IsOpen)
             return;
 
+        if (_activeInput is not null)
+        {
+            AdvanceTimedInput();
+            return;
+        }
+
         var gate = _timeline[_tick].Gate;
+        if (gate == InputGate.Timed && aOrBPressed && _timedInputs?[_tick] is { } input)
+        {
+            _activeInput = input;
+            _inputUpdate = -1;
+            _showArrow = false;
+            AdvanceTimedInput();
+            return;
+        }
+
         if (gate == InputGate.NextPage && !aOrBPressed)
         {
             if ((frameCounter & 15) == 0)
@@ -89,6 +112,20 @@ public sealed class NativeTextbox
         if (++_tick == _timeline.Length)
             _tick = -1;
         PublishSound();
+    }
+
+    private void AdvanceTimedInput()
+    {
+        if (_activeInput is not { } input)
+            return;
+        var update = input.Updates[++_inputUpdate];
+        foreach (var command in update.Sounds)
+            EmitSound(command);
+        if (_inputUpdate + 1 == input.Updates.Length)
+        {
+            _tick = input.Target;
+            _activeInput = null;
+        }
     }
 
     public static NativeTextbox Read(Stream source, byte expectedIndex, DialogueFont? font = null, string? name = null, Action<byte>? playSound = null)
@@ -154,6 +191,7 @@ public sealed class NativeTextbox
                     }
                 }
             byte[][]? sounds = null;
+            TimedInput?[]? timedInputs = null;
             var prefix = expanded.ReadByte();
             if (prefix != -1)
             {
@@ -171,19 +209,61 @@ public sealed class NativeTextbox
                 for (var variant = 0; variant < variants; variant++)
                 for (var index = 0; index < ticks; index++)
                 {
-                    var count = reader.ReadByte();
-                    if (count > 15)
-                        throw new InvalidDataException("Invalid textbox audio event count.");
-                    var commands = reader.ReadBytes(count);
-                    if (commands.Length != count || commands.Contains((byte)0))
-                        throw new InvalidDataException("Invalid native textbox audio commands.");
+                    var commands = ReadSounds();
                     if (variant == selected)
                         sounds[index] = commands;
                 }
-                if (expanded.ReadByte() != -1)
-                    throw new InvalidDataException("Unexpected bytes after textbox audio.");
+                prefix = expanded.ReadByte();
+                if (prefix != -1)
+                {
+                    if (prefix != 'O' || !reader.ReadBytes(3).AsSpan().SequenceEqual("RDK"u8))
+                        throw new InvalidDataException("Unexpected bytes after textbox audio.");
+                    var entries = reader.ReadUInt16();
+                    if (entries is 0 || entries > ticks)
+                        throw new InvalidDataException("Invalid timed textbox input count.");
+                    timedInputs = new TimedInput?[ticks];
+                    var previous = -1;
+                    for (var index = 0; index < entries; index++)
+                    {
+                        var from = reader.ReadUInt16();
+                        var target = reader.ReadUInt16();
+                        var length = reader.ReadUInt16();
+                        if (from <= previous || from >= target || target >= ticks ||
+                            timeline[from].Gate != InputGate.Timed || timeline[target].Gate == InputGate.Timed ||
+                            length is 0 or > MaximumShortcutUpdates)
+                            throw new InvalidDataException("Invalid timed textbox input transition.");
+                        for (var between = from + 1; between < target; between++)
+                            if (timeline[between].Gate != InputGate.Timed)
+                                throw new InvalidDataException("A timed input skipped a textbox input gate.");
+                        var updates = new InputUpdate[length];
+                        for (var age = 0; age < length; age++)
+                        {
+                            var image = reader.ReadUInt16();
+                            if (image >= images)
+                                throw new InvalidDataException("Invalid timed textbox input image.");
+                            updates[age] = new InputUpdate(image, ReadSounds());
+                        }
+                        if (updates[^1].Image != timeline[target].Image)
+                            throw new InvalidDataException("Timed textbox input does not match its destination.");
+                        timedInputs[from] = new TimedInput(target, updates);
+                        previous = from;
+                    }
+                    if (expanded.ReadByte() != -1)
+                        throw new InvalidDataException("Unexpected bytes after timed textbox input.");
+                }
             }
-            return new NativeTextbox(frames, timeline, top, followsPlayer, sounds, playSound);
+            return new NativeTextbox(frames, timeline, top, followsPlayer, sounds, timedInputs, playSound);
+
+            byte[] ReadSounds()
+            {
+                var count = reader.ReadByte();
+                if (count > 15)
+                    throw new InvalidDataException("Invalid textbox audio event count.");
+                var commands = reader.ReadBytes(count);
+                if (commands.Length != count || commands.Contains((byte)0))
+                    throw new InvalidDataException("Invalid native textbox audio commands.");
+                return commands;
+            }
         }
         catch (EndOfStreamException error)
         {

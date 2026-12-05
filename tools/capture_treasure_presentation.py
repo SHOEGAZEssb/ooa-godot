@@ -11,6 +11,7 @@ import native_sound_queue as sound
 
 LEFT, WIDTH, HEIGHT = 8, 144, 40
 MAX_TEXT_UPDATES = 8192
+MAX_SHORTCUT_UPDATES = 128
 
 
 def mark_player_placed(data):
@@ -20,8 +21,8 @@ def mark_player_placed(data):
     return data[:6] + bytes((data[6] | 0x80,)) + data[7:]
 
 
-def capture_textbox(native, text, observe=None, *, field_height=128):
-    return _capture(native, text, observe, field_height=field_height)
+def capture_textbox(native, text, observe=None, *, field_height=128, timed_input=False):
+    return _capture(native, text, observe, field_height=field_height, timed_input=timed_input)
 
 
 def capture_textbox_audio(native, text, *, field_height=128):
@@ -44,7 +45,7 @@ def capture_choice_textbox(native, text):
     return _capture(native, text, None, choose=True)
 
 
-def _capture(native, text, observe, stills=None, field_height=128, choose=False, option_paths=((), (0x10,)), audio_only=False):
+def _capture(native, text, observe, stills=None, field_height=128, choose=False, option_paths=((), (0x10,)), audio_only=False, timed_input=False):
     memory, labels = native.memory, native.labels
     native.run("resetCamera")
     native.run("loadCommonGraphics")
@@ -87,6 +88,52 @@ def _capture(native, text, observe, stills=None, field_height=128, choose=False,
             frames.append(image)
         return frames.index(image)
 
+    def text_gate():
+        state = memory[7, state_address]
+        requires_item = state == 15 and memory[7, labels["w7d0ef"][1]] & 0x80
+        return (1 if state == 5 or at_stop(state) or requires_item else 2 if state == 15 else 0), requires_item
+
+    state_keys = []
+    departures = []
+    shortcut_images = {}
+
+    def advance_key(gate, image):
+        # At an input stop the native character timer does not run. The same
+        # visible stop can therefore be reached from normal or instant printing.
+        columns = labels["w7NextTextColumnToDisplay"][1]
+        flags = labels["w7d0c1"][1]
+        status = labels["w7TextStatus"][1]
+        pointer = labels["w7TextAddress"][1]
+        return (image, gate, memory[7, state_address], memory[7, columns],
+                memory[7, flags] & 0xfe, memory[7, status], memory[7, pointer], memory[7, pointer + 1])
+
+    def capture_departure(index, gate, image):
+        state_keys.append(advance_key(gate, frames[image]))
+        stage = memory[7, state_address]
+        slowdown = memory[7, labels["w7TextSlowdownTimer"][1]]
+        if gate or stage not in (2, 4, 10) or slowdown > 1:
+            return
+
+        checkpoint = BytesIO()
+        native.emulator.save_state(checkpoint)
+        try:
+            branch = []
+            for age in range(MAX_SHORTCUT_UPDATES):
+                native.write("wKeysJustPressed", int(age == 0))
+                sound.reset(native)
+                native.run("updateTextbox")
+                cues = sound.commands(native)
+                branch_gate, _ = text_gate()
+                image_bytes = pixels()
+                picture = shortcut_images.setdefault(image_bytes, image_bytes)
+                branch.append((picture, cues))
+                if branch_gate:
+                    departures.append((index, advance_key(branch_gate, picture), branch))
+                    break
+        finally:
+            checkpoint.seek(0)
+            native.emulator.load_state(checkpoint)
+
     for _ in range(MAX_TEXT_UPDATES):
         before = memory[7, state_address]
         if (stills == "choice" or choose) and native.read("wTextDisplayMode") == 1 and before == 2:
@@ -117,12 +164,12 @@ def _capture(native, text, observe, stills=None, field_height=128, choose=False,
         sound.reset(native)
         native.run("updateTextbox")
         audio.append(sound.commands(native))
-        state = memory[7, state_address]
         if observe is not None:
             observe(len(timeline))
         image = add_frame()
-        requires_item_button = state == 15 and memory[7, labels["w7d0ef"][1]] & 0x80
-        gate = 1 if state == 5 or at_stop(state) or requires_item_button else 2 if state == 15 else 0
+        gate, requires_item_button = text_gate()
+        if timed_input:
+            capture_departure(len(timeline), gate, image)
         arrow = image if requires_item_button else 0xffff
         if gate == 1 and not requires_item_button and not audio_only:
             checkpoint = BytesIO()
@@ -141,7 +188,30 @@ def _capture(native, text, observe, stills=None, field_height=128, choose=False,
         raise RuntimeError(f"Native text ${text:04x} did not reach a {stills} gate.")
     if audio_only:
         return audio
-    expanded = b"".join(struct.pack("<HBH", *row) for row in timeline) + b"".join(frames) + sound.pack_text_audio(audio)
+    shortcuts = b""
+    if timed_input:
+        edges = []
+        pictures = {frame: index for index, frame in enumerate(frames)}
+        for source, key, branch in departures:
+            # Never cross the first gate on the ordinary path. The alternate
+            # track can carry automatic line transitions but not a second press.
+            target = next((index for index in range(source + 1, len(timeline)) if timeline[index][1]), None)
+            if target is None or key != state_keys[target]:
+                continue
+            encoded = bytearray(struct.pack("<HHH", source, target, len(branch)))
+            for picture, cues in branch:
+                if picture not in pictures:
+                    pictures[picture] = len(frames)
+                    frames.append(picture)
+                encoded.extend(struct.pack("<HB", pictures[picture], len(cues)))
+                encoded.extend(cues)
+            edges.append(encoded)
+        if not edges:
+            raise RuntimeError(f"No supported native text shortcuts for ${text:04x}.")
+        shortcuts = b"ORDK" + struct.pack("<H", len(edges)) + b"".join(edges)
+        print(f"Native text ${text:04x}: {len(edges)} timed input edges verified")
+    expanded = (b"".join(struct.pack("<HBH", *row) for row in timeline) + b"".join(frames)
+                + sound.pack_text_audio(audio) + shortcuts)
     print(f"Native text ${text:04x}: {len(timeline)} updates, {len(frames)} images, SHA256={sha256(expanded).hexdigest()}")
     pack = b"ORDG" + bytes((2, LEFT, top, WIDTH, HEIGHT, text & 255)) + struct.pack("<HH", len(timeline), len(frames)) + zlib.compress(expanded)
     if choose:

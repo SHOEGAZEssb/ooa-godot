@@ -55,6 +55,61 @@ internal static class TextboxAudioChecks
                 Check(PublicationLength(resource + suffix, ages ? (ushort)0x0100 : (ushort)0x0c00) == nativeClock[speed],
                     $"native opening dialogue speed {speed + 1}");
             }
+            var shortcutGates = ages ? new[] { 71, 51, 41, 31, 21 } : new[] { 92, 66, 53, 40, 27 };
+            for (var speed = 0; speed < shortcutGates.Length; speed++)
+            {
+                var suffix = speed == 2 ? "" : $"-speed-{speed}";
+                var path = Path.Combine(directory, resource + suffix + ".ordg");
+                var original = OpenShortcutTextbox(path);
+                for (var update = 0; update < shortcutGates[speed]; update++)
+                    original.Tick(false);
+                Check(original.AwaitsInput, $"native initial input gate at speed {speed + 1}");
+
+                var shortcutEvents = new List<byte>();
+                var shortcut = OpenShortcutTextbox(path, shortcutEvents.Add);
+                for (var update = 0; update < 10; update++)
+                    shortcut.Tick(false);
+                Check(!shortcut.AwaitsInput, "a shortcut begins while text is printing");
+                shortcutEvents.Clear();
+                shortcut.Tick(true);
+                Check(shortcut.AwaitsInput && shortcut.PublicationIndex == shortcutGates[speed] &&
+                    shortcut.ImageIndex == original.ImageIndex, $"original completed first line at speed {speed + 1}");
+                Check(shortcutEvents.SequenceEqual(speed is 1 or 4 ? new byte[] { 0x66 } : []),
+                    "a shortcut emits the original input cue instead of skipped letter sounds");
+                for (var held = 0; held < 8; held++)
+                    shortcut.Tick(false);
+                Check(shortcut.AwaitsInput && shortcut.PublicationIndex == shortcutGates[speed],
+                    "one press cannot dismiss the new input stop");
+                shortcut.Tick(true);
+                Check(shortcut.PublicationIndex != shortcutGates[speed], "the next fresh press advances");
+            }
+
+            if (!ages)
+            {
+                var cues = new List<byte>();
+                var camp = OpenShortcutTextbox(Path.Combine(directory, resource + ".ordg"), cues.Add);
+                for (var update = 0; update < 90; update++)
+                    camp.Tick(camp.AwaitsInput);
+                Check(camp.PublicationIndex == 90 && !camp.AwaitsInput, "native camp second passage printing");
+                cues.Clear();
+                camp.Tick(true);
+                for (var age = 1; age < 8; age++)
+                    camp.Tick(false);
+                Check(!camp.AwaitsInput && camp.PublicationIndex == 90 && cues.SequenceEqual(new byte[] { 0x66 }),
+                    "native automatic line transition keeps its own timing and cue");
+                camp.Tick(false);
+                Check(camp.AwaitsInput && camp.PublicationIndex == 180 && cues.SequenceEqual(new byte[] { 0x66, 0x66 }),
+                    "the native shortcut stops at the next page, not at an automatic line boundary");
+            }
+
+            NativeTextbox OpenShortcutTextbox(string path, Action<byte>? sound = null)
+            {
+                using var source = File.OpenRead(path);
+                var textbox = NativeTextbox.Read(source, 0, playSound: sound);
+                textbox.Open();
+                return textbox;
+            }
+
             Check(PublicationLength($"{name}-text-{namedId:x4}-name-2-speed-3", (ushort)namedId, "Al") == (ages ? 1125 : 638),
                 "native named opening dialogue at speed 4");
 
