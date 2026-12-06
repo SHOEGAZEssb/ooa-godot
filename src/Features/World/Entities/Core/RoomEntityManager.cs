@@ -2071,6 +2071,23 @@ public sealed partial class RoomEntityManager : IDisposable
         return replacement;
     }
 
+    // scripting.s:scriptCmd_spawnItem ($de). The child owns collection and display.
+    internal GroundTreasurePickup? TrySpawnScriptTreasure(int id, int subId, Player link, string source, int textboxFlags = 0)
+    {
+        if (!InteractionSlotAvailable) return null;
+        var treasure = Treasures.GetObject(id, subId);
+        int flags = treasure.NativeFlags;
+        var request = new GroundTreasureGrantRequest(_roomForActiveEntities.Group, _roomForActiveEntities.Id, 0,
+            Mathf.FloorToInt(link.Position.Y), Mathf.FloorToInt(link.Position.X), treasure.Name, source)
+        {
+            SpawnMode = (flags >> 4) & 7,
+            GrabMode = flags & 7,
+            RoomFlagTiming = (flags & 8) != 0 ? GroundTreasureRoomFlagTiming.OnActivation : GroundTreasureRoomFlagTiming.Never,
+            TextboxFlags = textboxFlags
+        };
+        return Spawn<GroundTreasurePickup>(new GroundTreasureGrantSpawn(request, link.ObjectZHigh));
+    }
+
     internal GroundTreasurePickup SpawnGroundTreasure(
         GroundTreasureGrantRequest request) =>
         Spawn<GroundTreasurePickup>(new GroundTreasureGrantSpawn(request));

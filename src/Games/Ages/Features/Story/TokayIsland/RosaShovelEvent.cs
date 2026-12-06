@@ -9,7 +9,6 @@ internal sealed class RosaShovelEvent : TokayScriptEvent, IRoomEvent
     private RosaShovelStage _stage;
     private RosaShovelStage _nextStage;
     private NpcCharacter? _actor;
-    private GroundTreasurePickup? _reward;
     private int _counter;
     private readonly TokayNativeDatabase _native = new();
     private Vector2 _position;
@@ -46,7 +45,7 @@ internal sealed class RosaShovelEvent : TokayScriptEvent, IRoomEvent
             return true;
         }
 
-        EventResources.LockInput();
+        EventResources.ScriptInput.SetEnabled(Context.Player, false);
         FaceActorToLink(npc);
         Show(0x1c10);
         _stage = RosaShovelStage.FirstText;
@@ -90,9 +89,8 @@ internal sealed class RosaShovelEvent : TokayScriptEvent, IRoomEvent
         }
         if (_stage == RosaShovelStage.Reward)
         {
-            if (_reward is { Finished: true })
+            if (!Context.ScriptDialogueOpen && (_counter == 0 || --_counter == 0))
             {
-                _reward = null;
                 _counter = 30;
                 _nextStage = RosaShovelStage.Done;
                 _stage = RosaShovelStage.FinalWait;
@@ -128,8 +126,6 @@ internal sealed class RosaShovelEvent : TokayScriptEvent, IRoomEvent
     {
         if (_nativeActor is not null) _nativeActor.ScriptOwnsNativeUpdate = false;
         _nativeActor = null;
-        _reward?.Finish(Context.Player);
-        _reward = null;
         EventResources.UnlockInput();
         _actor = null;
         _counter = 0;
@@ -168,6 +164,7 @@ internal sealed class RosaShovelEvent : TokayScriptEvent, IRoomEvent
                 _stage = RosaShovelStage.SecondTextWait;
                 break;
             case RosaShovelStage.Done:
+                EventResources.ScriptInput.SetEnabled(Context.Player, true);
                 Context.Rooms.SaveData.SetRoomFlag(1, 0xcb, OracleSaveData.RoomFlag40);
                 FinishInteraction();
                 break;
@@ -176,14 +173,8 @@ internal sealed class RosaShovelEvent : TokayScriptEvent, IRoomEvent
                 break;
             case RosaShovelStage.Give:
                 if (_shovel is { } shovel) shovel.Retired = true;
-                _reward = Context.GrantScriptTreasure(
-                    Context.Rooms.ActiveGroup,
-                    Context.Rooms.CurrentRoom.Id,
-                    TreasureId.Shovel,
-                    1,
-                    "TREASURE_OBJECT_SHOVEL_01",
-                    "scripts/ages:rosa_subid00Script",
-                    objectParameter: 0);
+                var reward = Context.Entities.TrySpawnScriptTreasure(TreasureId.Shovel, 1, Context.Player, "rosa_subid00Script:$de");
+                _counter = reward is null ? 0 : CutsceneGiveItemCommand.SuccessDelay;
                 _stage = RosaShovelStage.Reward;
                 break;
             default:

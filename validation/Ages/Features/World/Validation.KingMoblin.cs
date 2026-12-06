@@ -171,7 +171,8 @@ public sealed partial class ValidationRoot
         var aftermath=_roomEvents.Get<DefeatedMoblinEvent>();
         FailIf(_player.Position!=new Vector2(0x58,0x48) || _player.FacingVector!=Vector2I.Down ||
             _saveData.HasGlobalFlag(AgesGlobalFlag.SuppressEraInfoOnce) || aftermath.Actors.Count!=3 ||
-            !aftermath.Actors.All(actor=>actor.Initialized) || !_player.CutsceneControlled,
+            !aftermath.Actors.All(actor=>actor.Initialized) || _runtimeState.ReadField("wDisabledObjects") != 0x80 ||
+            _runtimeState.ReadField("wMenuDisabled") != 0x80,
             "King Moblin's source warp must arrive facing down at $45 and initialize $72's three actors before its slow fade.");
         Step(70);
         FailIf(_dialogue.IsOpen,"Post-defeat TX_2f1b opened before its 70-update wait.");

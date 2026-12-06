@@ -62,11 +62,4 @@ internal abstract class TradeNpcEvent(RoomEventContext context, string actorName
         RequireScriptActor(actor).SetCollisionRadii(radiusY, radiusX);
     }
 
-    public override void GiveItem(int treasureId, int parameter)
-    {
-        if (treasureId != record.RewardTreasure || parameter != record.RewardParameter)
-            throw UnsupportedCommand($"give unexpected reward ${treasureId:x2}:${parameter:x2}");
-        Context.GrantScriptTreasure(record.Group, record.Room, treasureId, parameter, record.RewardObject,
-            $"scriptHelper.s:{ScriptActorName} giveitem ${treasureId:x2},${parameter:x2}");
-    }
 }

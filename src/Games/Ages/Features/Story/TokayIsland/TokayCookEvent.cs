@@ -97,24 +97,7 @@ internal sealed class TokayCookEvent :
             _position = cook.Position;
     }
 
-    public override void GiveItem(int treasureId, int parameter)
-    {
-        if (treasureId != TreasureId.TradeItem || parameter != 0x03)
-            throw UnsupportedCommand($"give treasure ${treasureId:x2}:${parameter:x2}");
-        if(!Context.Entities.InteractionSlotAvailable)return;
-        TreasureObjectRecord treasure=Context.Treasures.GetObject("TREASURE_OBJECT_TRADEITEM_03");
-        Vector2 position=Context.Player.Position;
-        _reward=Context.Entities.SpawnGroundTreasure(new GroundTreasureGrantRequest(
-            Context.Rooms.ActiveGroup,Context.Rooms.CurrentRoom.Id,0,(int)position.Y,(int)position.X,
-            treasure.Name,"scriptHelper.s:tokayCookScript giveitem TREASURE_TRADEITEM,$03")
-        {
-            SpawnMode=(treasure.NativeFlags>>4)&7,GrabMode=treasure.NativeFlags&7,
-            RoomFlagTiming=(treasure.NativeFlags&8)!=0?GroundTreasureRoomFlagTiming.OnActivation:GroundTreasureRoomFlagTiming.Never,
-            ExpectedTreasureId=treasureId,ExpectedSubId=parameter,ExpectedObjectParameter=treasure.Parameter
-        });
-        _reward.BeginScriptGrant();
-        WaitForNativeCounter(3);
-    }
+    protected override void OnScriptTreasureSpawned(GroundTreasurePickup treasure) => _reward = treasure;
 
     protected override void ReleaseScriptActor(TokayCharacter actor)
     {

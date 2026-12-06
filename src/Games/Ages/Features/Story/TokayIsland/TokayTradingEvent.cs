@@ -277,7 +277,7 @@ internal sealed class TokayTradingEvent :
         if (giveTreasure == TreasureId.Shield)
             item.Remove();
         _braceletPurchased = globalFlag == _shop.BoughtBraceletFlag;
-        _reward = Context.GrantScriptTreasure(
+        _reward = Context.GrantNativeHelperTreasure(
             Context.Rooms.ActiveGroup,
             Context.Rooms.CurrentRoom.Id,
             giveTreasure,

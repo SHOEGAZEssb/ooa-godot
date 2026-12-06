@@ -41,9 +41,9 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
                 Step(2); Text(id, fragment);
             }
-            void Wait30()
+            void Wait30(int extraRewardVisit = 0)
             {
-                _dialogue.Close(); Step(30);
+                _dialogue.Close(); Step(30 + extraRewardVisit);
                 FailIf(_dialogue.IsOpen || trade.Counter != 1,
                     $"Mamamu wait 30 crossed early: command {trade.CurrentCommandIndex}, counter {trade.Counter}.");
                 Step(1);
@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
             for (int i=0; i<90 && !_dialogue.IsOpen; i++) Step(1);
             Text(0x005f, "Dumbbell");
             FailIf(_inventory.TradeItem != 5 || !_saveData.HasRoomFlag(2, 0xe7, 0x20), "Mamamu did not grant Dumbbell $41:$05 and room flag $20.");
-            Wait30(); Text(0x0b1a, "What's wrong"); Finish();
+            Wait30(1); Text(0x0b1a, "What's wrong"); Finish();
             Talk(0x0b1c, "as cute"); Finish();
             LoadValidationRoom(2, 0xe7); Step(2); mamamu = _entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0x53);
             Approach(); Talk(0x0b1c, "as cute"); Finish();

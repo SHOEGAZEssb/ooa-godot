@@ -270,6 +270,7 @@ public sealed partial class ValidationRoot
             _entities.Entities<GroundTreasurePickup>().Single();
         TreasureObjectRecord rewardObject =
             _treasures.GetObject(record.RewardObject);
+        AdvanceRewardToHeldForValidation(reward, _entities);
         InitializeGetItemStateForValidation();
         FailIf(
             reward.Record.TreasureObject != record.RewardObject ||
@@ -294,7 +295,7 @@ public sealed partial class ValidationRoot
             _player.IsHoldingItemTwoHands ||
             _entities.Entities<GroundTreasurePickup>().Count != 0,
             "Closing Poe Clock text did not release Link and delete the reward.");
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(3);
         FailIf(
             poeEvent.CurrentCommandIndex != 6 || final.Disappearing,
             "Final Poe did not branch to the shared wait-40 disappearance.");

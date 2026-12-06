@@ -352,6 +352,7 @@ public sealed partial class ValidationRoot
             _entities.Entities<GroundTreasurePickup>().Single();
         TreasureObjectRecord rewardObject =
             _treasures.GetObject(record.RewardObject);
+        AdvanceRewardToHeldForValidation(reward, _entities);
         InitializeGetItemStateForValidation();
         FailIf(
             reward.Record.TreasureObject != record.RewardObject ||

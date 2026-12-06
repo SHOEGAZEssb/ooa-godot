@@ -38,7 +38,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
     internal GroundTreasureDatabaseRecord Record { get; private set; }
     internal PickupState State => _state;
     internal bool Held { get; private set; }
-    internal bool ScriptGrantPending { get; private set; }
+    private bool _nativeGrantPending;
     internal bool Finished { get; private set; }
     internal ulong PixelHash { get; private set; }
     internal int ZFixed => _zFixed;
@@ -48,7 +48,8 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
     internal int BuriedAngle => _buriedAngle;
     internal bool UpdatesDuringDialogue =>
         _state is PickupState.Initializing or PickupState.Collected ||
-        Record.SpawnMode == TreasureSpawnMode.FromScreenTop && _state == PickupState.Waiting;
+        Record.SpawnMode == TreasureSpawnMode.FromScreenTop && _state == PickupState.Waiting ||
+        Record.SpawnMode == TreasureSpawnMode.FromChestB && _spawnSubstate != 0;
 
     internal void Initialize(
         OracleRuntimeState memory,
@@ -62,7 +63,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         _movementMemory = memory;
         AssetRoot = assetRoot;
         Record = record;
-        if (record.SpawnMode is not (TreasureSpawnMode.Instant or TreasureSpawnMode.Puff or TreasureSpawnMode.FromScreenTop or TreasureSpawnMode.Buried) ||
+        if (record.SpawnMode is not (TreasureSpawnMode.FromChestB or TreasureSpawnMode.Instant or TreasureSpawnMode.Puff or TreasureSpawnMode.FromScreenTop or TreasureSpawnMode.Buried) ||
             record.GrabMode is not (TreasureGrabMode.NoChange or TreasureGrabMode.OneHand or TreasureGrabMode.TwoHands or TreasureGrabMode.SpinSlash))
         {
             throw new InvalidOperationException(
@@ -155,28 +156,47 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
                     UpdatePuffSpawn();
                 else if (Record.SpawnMode == TreasureSpawnMode.FromScreenTop)
                     UpdateFallingSpawn();
+                else if (Record.SpawnMode == TreasureSpawnMode.FromChestB)
+                {
+                    if (_spawnSubstate == 0)
+                    {
+                        _spawnSubstate = 1;
+                        _movementMemory.SetField("wDisableLinkCollisionsAndMenu", 1);
+                        _spawnCounter = 15;
+                    }
+                    if (_spawnSubstate == 2)
+                    {
+                        if (_completionAllowed?.Invoke() == true) Finish(player);
+                    }
+                    else _spawnCounter--;
+                }
                 else
                     UpdateBuriedSpawn(player);
                 return;
             case PickupState.Collected when !Held:
-                Held = true;
-                _zFixed = 0;
-                Position = player.Position + new Vector2(
-                    Record.GrabMode == TreasureGrabMode.OneHand ? -4 : 0, -14);
-                // treasure.s queues state04 with bit7 set: text closure
-                // releases Link regardless of the surrounding object mask.
-                player.RequestGetItemState(
-                    Record.GrabMode == TreasureGrabMode.OneHand ? (byte)0x80 : (byte)0x81);
-                var memory = player.Inventory.RuntimeState;
-                memory.SetField("wDisabledObjects", (byte)(memory.ReadField("wDisabledObjects") | 1));
-                _soundRequested(SoundId.SndGetItem);
-                Visible = true;
-                QueueRedraw();
-                // grabMode1/2 falls through to its text check even on the
-                // initialization visit, including text closed by an earlier slot.
-                if (_completionAllowed?.Invoke() == true) Finish(player);
+                BeginHeldPresentation(player);
                 return;
         }
+    }
+
+    private void BeginHeldPresentation(Player player)
+    {
+        Held = true;
+        _zFixed = 0;
+        Position = player.Position + new Vector2(
+            Record.GrabMode == TreasureGrabMode.OneHand ? -4 : 0, -14);
+        // treasure.s queues state04 with bit7 set: text closure
+        // releases Link regardless of the surrounding object mask.
+        player.RequestGetItemState(
+            Record.GrabMode == TreasureGrabMode.OneHand ? (byte)0x80 : (byte)0x81);
+        var memory = player.Inventory.RuntimeState;
+        memory.SetField("wDisabledObjects", (byte)(memory.ReadField("wDisabledObjects") | 1));
+        _soundRequested(SoundId.SndGetItem);
+        Visible = true;
+        QueueRedraw();
+        // grabMode1/2 falls through to its text check even on the
+        // initialization visit, including text closed by an earlier slot.
+        if (_completionAllowed?.Invoke() == true) Finish(player);
     }
 
     private void UpdatePuffSpawn()
@@ -204,6 +224,19 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         QueueRedraw();
     }
 
+    internal bool TryCollectDelayedReward()
+    {
+        if (Record.SpawnMode != TreasureSpawnMode.FromChestB || _spawnSubstate != 1 || _spawnCounter != 0) return false;
+        _spawnSubstate = 2;
+        return true;
+    }
+
+    internal void PresentDelayedReward(Player player)
+    {
+        BeginHeldPresentation(player);
+        _soundRequested(SoundId.SndGetItem);
+    }
+
     internal bool TryCollect(Player player) =>
         TryCollectCore(player, checkDefaultDistance: true);
 
@@ -214,7 +247,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
     internal bool TryCollectAfterSourceCheck(Player player) =>
         TryCollectCore(player, checkDefaultDistance: false);
 
-    internal void BeginScriptGrant() => ScriptGrantPending = true;
+    internal void QueueNativeGrant() => _nativeGrantPending = true;
 
     internal void SetSpritePaletteOverrides(IReadOnlyDictionary<int, Color[]> palettes)
     {
@@ -227,10 +260,10 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         QueueRedraw();
     }
 
-    internal bool TryCollectScriptGrant()
+    internal bool TryCollectNativeGrant()
     {
-        if (!ScriptGrantPending || _state != PickupState.Waiting) return false;
-        ScriptGrantPending = false;
+        if (!_nativeGrantPending || _state != PickupState.Waiting) return false;
+        _nativeGrantPending = false;
         _state = PickupState.Collected;
         _zFixed = 0;
         return true;
@@ -241,13 +274,13 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         bool collectible = _state == PickupState.Waiting ||
             (Record.SpawnMode == TreasureSpawnMode.FromScreenTop &&
              _state == PickupState.Spawning && _spawnSubstate == 2);
-        if (!collectible || Finished || player.CutsceneControlled ||
+        if (!collectible || Finished || player.CutsceneControlled && !(checkDefaultDistance && player.NativeState08Active) ||
             !checkDefaultDistance && (player.IsHoldingItemOneHand || player.IsHoldingItemTwoHands || player.IsCarryingObject))
         {
             return false;
         }
         if (checkDefaultDistance &&
-            (!RoomEntityManager.ObjectCollisionZOverlaps(player.ItemCreationZFixed >> 8, _zFixed >> 8, 7) ||
+            (!RoomEntityManager.ObjectCollisionZOverlaps(unchecked((sbyte)player.ObjectZHigh), _zFixed >> 8, 7) ||
             !Player.EnemyCollisionOverlaps(player.Position,
                 new Rect2(Position - Vector2.One * CollisionRadius,
                     Vector2.One * (CollisionRadius * 2)))))
@@ -271,8 +304,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
     }
 
     /// <summary>
-    /// Starts the same grab-mode-$02 state used by a touched ground treasure
-    /// for script opcode giveitem, whose treasure is already assigned to Link.
+    /// Starts presentation for a native helper that already granted the treasure.
     /// </summary>
     internal void BeginGranted(Player player)
     {
@@ -308,6 +340,11 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
             var memory = player.Inventory.RuntimeState;
             memory.SetField("wDisabledObjects", (byte)(memory.ReadField("wDisabledObjects") & ~1));
             memory.SetField("wInstrumentsDisabledCounter", 0x0f);
+        }
+        if (Record.SpawnMode == TreasureSpawnMode.FromChestB && _spawnSubstate != 0)
+        {
+            _movementMemory.SetField("wDisableLinkCollisionsAndMenu", 0);
+            _movementMemory.SetField("wDisabledObjects", 0);
         }
         Held = false;
         Finished = true;

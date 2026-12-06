@@ -12,7 +12,7 @@ internal abstract class TokayScriptEvent(
     protected TokayInteractionDatabase Interactions { get; } = interactions;
     private RoomEventResources? _resources;
     protected RoomEventResources EventResources => _resources ??= new(Context, this);
-    public bool BlocksGameplay => EventResources.InputLocked;
+    public bool BlocksGameplay => EventResources.InputLocked || EventResources.ScriptInput.LinkDisabled;
 
     protected void Show(int textId) => Context.ShowDialogue(Interactions.Text(textId));
     protected void ShowChoice(int textId) => Context.ShowChoiceDialogue(Interactions.Text(textId));

@@ -9,6 +9,7 @@ internal abstract class RoomCutsceneCommandHost : CutsceneCommandHost
 {
     private RoomEventResources? _resources;
     public abstract RoomEventContext Context { get; }
+    protected override (RoomEntityManager Entities, Player Link) ScriptRewardRoom => (Context.Entities, Context.Player);
     protected RoomEventResources EventResources => _resources ??= new(Context, this);
     private NativeScriptInputControl ScriptInput => EventResources.ScriptInput;
     protected bool InputControlHeld => ScriptInput.LinkDisabled || EventResources.InputLocked;

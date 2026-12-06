@@ -26,8 +26,6 @@ internal sealed class DefeatedMoblinScriptHost(DefeatedMoblinEvent owner,NpcChar
     {
         var position=Actor.Position; NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState,ref position,speed,Angle); Actor.Position=position;
     }
-    public override void GiveItem(int treasure,int parameter)=>Context.GrantScriptTreasure(0,9,treasure,parameter,
-        "TREASURE_OBJECT_BOMB_FLOWER_00","scripts/ages/scripts.s:kingMoblinDefeated_goron3");
     public override void RunNativeHandler(string handler)
     {
         if(handler=="RemoteMaku") {owner.SpawnRemote();return;}

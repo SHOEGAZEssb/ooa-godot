@@ -76,7 +76,9 @@ internal sealed class DefeatedMoblinEvent : RoomCutsceneCommandHost, IRoomEntryE
             var facing=Context.Player.FacingVector;
             Context.Rooms.SaveData.SetDeathRespawnPoint(0,9,0,facing==Vector2I.Up?0:facing==Vector2I.Right?1:facing==Vector2I.Down?2:3,
                 (int)Context.Player.Position.Y,(int)Context.Player.Position.X);
-            EventResources.LockInput();
+            // kingMoblinDefeated.s subid0State0 writes both masks and keeps Link in state $01.
+            EventResources.ScriptInput.SetDisabledObjects(0x80);
+            EventResources.ScriptInput.SetMenuDisabled(0x80);
             Spawn(1,0,0x68,0x38);Spawn(1,0,0x68,0x78);
             for(int address=0xcfd0;address<0xcfd4;address++)Context.Entities.RuntimeState.SetWramByte(address,0);
             EventResources.CaptureFullScreenFade(Context.Hud.ZIndex+1);_fadeUpdates=0;

@@ -134,25 +134,6 @@ internal sealed class ComedianEvent :
         RequireScriptActor(actor).SetCollisionRadii(radiusY, radiusX);
     }
 
-    void ICutsceneCommandHost.GiveItem(int treasureId, int parameter)
-    {
-        if (treasureId != _record.RewardTreasure ||
-            parameter != _record.RewardParameter)
-        {
-            throw new InvalidOperationException(
-                $"comedianScript requested unexpected reward " +
-                $"${treasureId:x2}:${parameter:x2}.");
-        }
-
-        Context.GrantScriptTreasure(
-            _record.Group,
-            _record.Room,
-            treasureId,
-            parameter,
-            _record.RewardObject,
-            "scriptHelper.s:comedianScript giveitem TREASURE_TRADEITEM,$07");
-    }
-
     void ICutsceneCommandHost.RunNativeHandler(string handler)
     {
         switch (handler)

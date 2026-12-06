@@ -37,11 +37,12 @@ public sealed class InteractionController : IDisposable
     private bool _gashaCompletesHeartContainer;
     private bool _gashaShowingHeartContainer;
 
-    public bool DialogueOpen => !_disposed && (_dialogue.BlocksPlayerInput ||
+    public bool DialogueOpen => !_disposed && (TreasureOrTextActive || _npcScripts?.BlocksGameplay == true);
+
+    private bool TreasureOrTextActive => _dialogue.BlocksPlayerInput ||
         _chestTreasure is not null ||
         GroundTreasures.Active is not null ||
-        _gashaState != GashaState.None ||
-        _npcScripts?.BlocksGameplay == true);
+        _gashaState != GashaState.None;
     internal bool ChestRewardActive => _chestTreasure is not null;
     internal ChestTreasureEffect? ChestReward => _chestTreasure;
     internal GroundTreasureController GroundTreasures { get; }
@@ -119,7 +120,7 @@ public sealed class InteractionController : IDisposable
         _entities.SeedTreeMessageRequested += OnSeedTreeMessageRequested;
         _entities.OwlStatueMessageRequested += OnOwlStatueMessageRequested;
         _priorGroundCollection = _entities.GroundTreasureCollectionAllowed;
-        _groundCollection = () => !DialogueOpen;
+        _groundCollection = () => !TreasureOrTextActive;
         _entities.GroundTreasureCollectionAllowed = _groundCollection;
         // wTextIsActive is narrower than this controller's aggregate
         // DialogueOpen gameplay lease: held rewards and naming/menu states do

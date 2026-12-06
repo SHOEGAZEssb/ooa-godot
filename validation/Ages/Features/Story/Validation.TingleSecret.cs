@@ -76,21 +76,21 @@ public sealed partial class ValidationRoot
             "Tingle secret upgrade did not start its source 120-update glow.");
         StepGameplayUpdates(120, Vector2.Zero);
         GroundTreasurePickup reward = _entities.Entities<GroundTreasurePickup>().Single();
+        StepGameplayUpdates(2, Vector2.Zero);
         FailIf(quest.Stage != TingleEventStage.UpgradeReward ||
             reward.Record.TreasureObject != record.SatchelUpgradeObject ||
             _inventory.SeedSatchelLevel != 3 ||
             _saveData.HasGlobalFlag(record.DoneSecretFlag),
             "Tingle secret did not grant level-3 Satchel after glow or set return flag too early.");
         _dialogue.Close();
-        StepGameplayUpdates(2, Vector2.Zero);
-        FailIf(quest.HasState, "Tingle did not finish after the Satchel reward.");
-        ApproachLibraryActor(tingle.Npc, false);
-        StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
+        StepGameplayUpdates(4, Vector2.Zero);
+        FailIf(quest.Stage != TingleEventStage.EndText,
+            "Tingle must follow the level-3 branch in the same conversation after refillSeedSatchel.");
         FailIf(!_saveData.HasGlobalFlag(record.DoneSecretFlag) ||
             _saveData.ReadWramByte(AgesWramAddress.wShortSecretIndex) != 0x17 ||
             !_dialogue.IsOpen ||
             _dialogue.CurrentMessage.Contains("\\secret1", StringComparison.Ordinal),
-            "Tingle's level-3 visit did not generate TINGLE_RETURN_SECRET $17 and TX_1e0f.");
+            "Tingle's level-3 reward did not generate TINGLE_RETURN_SECRET $17 and TX_1e0f.");
         LoadValidationRoom(0, 0x89);
         FailIf(quest.HasState, "Leaving Tingle's return-secret text retained event state.");
 

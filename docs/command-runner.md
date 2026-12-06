@@ -129,9 +129,12 @@ NPCs that the native object dispatcher still skips.
 
 When a native script operation writes counter1, the host can preload the
 runner's native counter. It decrements only on eligible script updates and
-resumes dispatch on its zero update. Script-created treasures use the ground
-treasure owner for initialization, pickup, inventory and dialogue; the issuing
-script waits on its source counter rather than granting the item immediately.
+resumes dispatch on its zero update. In both games, `giveitem` ($de) consumes
+its operands and yields even when all interaction slots are occupied. On
+success it copies Link's high X, Y and Z bytes to a new $60 interaction and
+sets the giver's counter1 to three. The child's selected-game treasure data
+controls pickup, inventory, room flags and presentation. A script that needs
+to wait for text uses its own subsequent commands.
 
 Native handlers that also decrement or replace counter1 use the runner's shared
 counter1 view. It aliases a started source wait and otherwise gates script

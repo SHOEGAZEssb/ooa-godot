@@ -195,8 +195,9 @@ public sealed partial class ValidationRoot
                     "Final Postman wait moved the actor or granted Stationery early.");
             }
             Step();
-            GroundTreasurePickup reward = _interactions.AgesScripts().PostmanTreasure ??
+            GroundTreasurePickup reward = _entities.Entities<GroundTreasurePickup>().SingleOrDefault() ??
                 throw new InvalidOperationException("Postman final wait did not grant Stationery on zero.");
+            for (int visit = 0; visit < 3 && !reward.Held; visit++) Step();
             FailIf(_inventory.TradeItem != 1 || !_saveData.HasRoomFlag(2, 0x2f, 0x20) || postman.Active ||
                 !reward.Held || reward.Record.TreasureObject != "TREASURE_OBJECT_TRADEITEM_01" ||
                 !DialogueBox.PlainText(_dialogue.CurrentMessage).Contains("Stationery!", StringComparison.Ordinal) ||
@@ -209,9 +210,9 @@ public sealed partial class ValidationRoot
             _dialogue.Close();
             Step(2);
             FailIf(host.HasState || host.InputDisabled || _player.CutsceneControlled || _player.IsHoldingItemTwoHands ||
-                _interactions.AgesScripts().PostmanTreasure is not null || _entities.Entities<GroundTreasurePickup>().Count != 0,
+                _entities.Entities<GroundTreasurePickup>().Count != 0,
                 "Postman completion retained a runner, input lease, held pose, or treasure node.");
-            Animation(finalCalls); // flag suppression and scriptend do not run a tail
+            Animation(finalCalls + 2); // Two object updates precede the new treasure setting the room flag; flag suppression and scriptend do not run a tail
             FailIf(motion.Visited.Count!=2||motion.MotionVisits!=84,
                 "Postman must publish exactly28 rightward and56 downward native movements.");
             var localJumps = trace.Entries.Where(e => e.Phase == CutsceneCommandTracePhase.Completed &&
@@ -272,7 +273,7 @@ public sealed partial class ValidationRoot
             if (cancelAt >= 3) Step(35); // held reward
             FailIf(cancelAt == 0 && postman.Leaving || cancelAt == 1 && host.MovementCounter == 0 ||
                 cancelAt == 2 && (host.MovementCounter != 0 || host.Counter != 29) ||
-                cancelAt == 3 && _interactions.AgesScripts().PostmanTreasure is not { Held: true },
+                cancelAt == 3 && _entities.Entities<GroundTreasurePickup>().SingleOrDefault() is not { Held: true },
                 $"Postman cancellation fixture missed phase {cancelAt}.");
             if (cancelAt == 1)
             {
@@ -297,15 +298,15 @@ public sealed partial class ValidationRoot
                     "Postman death gate did not freeze counter2 while retaining its native tail.");
                 death.SetValue(_player, false);
             }
-            GroundTreasurePickup? held = _interactions.AgesScripts().PostmanTreasure;
+            GroundTreasurePickup? held = _entities.Entities<GroundTreasurePickup>().SingleOrDefault();
             bool completed = _saveData.HasRoomFlag(2, 0x2f, 0x20);
             if (batched)
             {
                 // Direct cancellation must release its own resources before
                 // any room loader can provide blanket cleanup.
                 host.Cancel();
-                FailIf(host.HasState || host.InputDisabled || _player.CutsceneControlled ||
-                    postman.ScriptButtonSensitive || held is { Held: true },
+                FailIf(host.HasState || host.InputDisabled || postman.ScriptButtonSensitive ||
+                    (cancelAt == 3 && (held is not { Held: true } || !_dialogue.IsOpen)),
                     $"Direct Postman cancellation phase {cancelAt} retained owned resources.");
                 _dialogue.Close();
                 Step(2);
@@ -315,7 +316,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(2, 0x30);
             Step(2);
             FailIf(host.HasState || host.InputDisabled || _player.CutsceneControlled || _player.IsHoldingItemTwoHands ||
-                _interactions.AgesScripts().PostmanTreasure is not null || _entities.Entities<GroundTreasurePickup>().Count != 0 ||
+                _entities.Entities<GroundTreasurePickup>().Count != 0 ||
                 postman.ScriptButtonSensitive || held is { Held: true },
                 $"Postman cancellation phase {cancelAt} retained resources.");
             LoadValidationRoom(2, 0x2f);

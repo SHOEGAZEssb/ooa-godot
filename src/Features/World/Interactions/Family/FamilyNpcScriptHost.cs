@@ -10,7 +10,6 @@ internal sealed class FamilyNpcScriptHost : NpcInteractionCommandHost
     private readonly InventoryState _inventory;
     private readonly TreasureDatabase _treasures;
     private readonly OracleSaveData _save;
-    private GroundTreasurePickup? _treasure;
     private int _var3a;
     private int _var3b;
     private int _var3c;
@@ -88,7 +87,6 @@ internal sealed class FamilyNpcScriptHost : NpcInteractionCommandHost
         _ => throw UnsupportedCommand($"read {binding}")
     };
 
-
     public override void RunNativeHandler(string handler)
     {
         string[] words = handler.Split(' ', 2);
@@ -120,43 +118,6 @@ internal sealed class FamilyNpcScriptHost : NpcInteractionCommandHost
                 break;
             default: throw UnsupportedCommand(handler);
         }
-    }
-
-    public override void GiveItem(int treasureId, int parameter)
-    {
-        if (treasureId is not (TreasureId.GashaSeed or TreasureId.Bombs) ||
-            parameter != (treasureId == TreasureId.GashaSeed ? 3 : 2))
-            throw UnsupportedCommand($"giveitem ${treasureId:x2}:${parameter:x2}");
-        TreasureObjectRecord item = _treasures.GetObject(treasureId, parameter);
-        Vector2 position = ScriptPlayer.Position;
-        _treasure = Entities.GrantGroundTreasure(new GroundTreasureGrantRequest(
-            Rooms.ActiveGroup, Rooms.CurrentRoom.Id, 0,
-            Mathf.FloorToInt(position.Y), Mathf.FloorToInt(position.X),
-            item.Name,
-            $"family scripts.s:{CurrentCommandIndex} giveitem ${treasureId:x2}:${parameter:x2}")
-        {
-            SpawnMode = TreasureSpawnMode.Instant,
-            GrabMode = TreasureGrabMode.TwoHands,
-            DialogueTiming = GroundTreasureDialogueTiming.AfterGrab,
-            CompletionOwner = GroundTreasureCompletionOwner.Caller,
-            ExpectedTreasureId = treasureId,
-            ExpectedSubId = parameter,
-            ExpectedObjectParameter = item.Parameter
-        }, ScriptPlayer);
-    }
-
-    protected override void BeforeAdvanceFrame()
-    {
-        if (_treasure is null) return;
-        _treasure.Finish(ScriptPlayer);
-        _treasure = null;
-    }
-
-    protected override void ResetHostState()
-    {
-        if (_treasure is null) return;
-        _treasure.Finish(ScriptPlayer);
-        _treasure = null;
     }
 
     private void RunAsm(string[] args)

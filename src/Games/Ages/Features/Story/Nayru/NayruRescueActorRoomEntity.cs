@@ -28,6 +28,7 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
     public bool Finished {get;private set;}
     public bool UpdatesDuringDialogue => State==0 || Id is 0x87 or 0x93;
     public bool UpdatesDuringRoomEntityFreeze => State==0 || Id is 0x87 or 0x93;
+    protected override (RoomEntityManager Entities, Player Link) ScriptRewardRoom => (_context.Entities, _context.Player);
     public override bool DialogueOpen => _context.DialogueOpen;
     public override bool ScriptExecutionBlocked => DialogueOpen || _context.Player.IsDying;
     public override bool IsLinkedGame => _context.Rooms.SaveData.IsLinkedGame;
@@ -313,13 +314,6 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
     public override void SetInputEnabled(bool enabled)
     {Write(AgesWramAddress.wDisabledObjects,enabled?0:0x81);Write(AgesWramAddress.wMenuDisabled,enabled?0:0x80);if(enabled)_context.Player.EndCutsceneControl();else _context.Player.ClearNativeItemParents();}
     public override void PlaySound(int sound) => _context.Sound.PlaySound(sound);
-    public override void GiveItem(int treasure,int parameter)
-    {
-        if (!_context.Entities.InteractionSlotAvailable) return;
-        _context.GrantScriptTreasure(0,0x38,treasure,parameter,
-            "TREASURE_OBJECT_TUNE_OF_AGES_00","scriptHelper.s:nayruScript02_part2",nativeDispatch:true);
-        _runner.WaitForNativeCounter(3);
-    }
     public override void RunNativeHandler(string handler)
     {
         var pieces=handler.Split(':');

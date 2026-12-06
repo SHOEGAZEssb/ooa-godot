@@ -45,7 +45,7 @@ internal interface ICutsceneCommandHost
     void CompleteActorTranslation(CutsceneActorId actor);
     void DeleteActor(CutsceneActorId actor);
     void WriteMemory(string binding, int value);
-    void GiveItem(int treasureId, int parameter);
+    bool TrySpawnScriptTreasure(CutsceneGiveItemCommand item);
     void PlaySound(int sound);
     void SetMusic(int music);
     void SetGlobalFlag(int flag);

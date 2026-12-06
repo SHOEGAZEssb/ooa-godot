@@ -437,28 +437,6 @@ internal sealed class DekuForestPalaceEvent :
         }
     }
 
-    public override void GiveItem(int treasureId, int parameter)
-    {
-        if (treasureId != _record.RewardTreasure ||
-            parameter != _record.RewardSubId)
-        {
-            throw new InvalidOperationException(
-                $"soldierSubid04Script requested unexpected reward " +
-                $"${treasureId:x2}:${parameter:x2}.");
-        }
-
-        if (!_context.Entities.InteractionSlotAvailable) return;
-        _context.GrantScriptTreasure(
-            _record.Group,
-            _record.ThroneRoom,
-            treasureId,
-            parameter,
-            _record.RewardObject,
-            "scripts.s:soldierSubid04Script giveitem TREASURE_OBJECT_BOMBS_02",
-            objectParameter: _record.RewardParameter, nativeDispatch: true);
-        _rewardRunner!.WaitForNativeCounter(3);
-    }
-
     public override void SetGlobalFlag(int flag)
     {
         if (flag != _record.EntranceFlag &&

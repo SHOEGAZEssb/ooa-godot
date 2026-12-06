@@ -261,25 +261,6 @@ internal sealed class RaftonEvent :
         RequireScriptActor(actor).SetAnimationCounter(value);
     }
 
-    public override void GiveItem(int treasureId, int parameter)
-    {
-        if (!_rightRoom ||
-            treasureId != _record.RewardTreasure ||
-            parameter != _record.RewardParameter)
-        {
-            throw new InvalidOperationException(
-                $"rafton_subid01Script requested unexpected reward " +
-                $"${treasureId:x2}:${parameter:x2}.");
-        }
-        Context.GrantScriptTreasure(
-            _record.Group,
-            _record.RightRoom,
-            treasureId,
-            parameter,
-            _record.RewardObject,
-            "scriptHelper.s:rafton_subid01Script giveitem TREASURE_TRADEITEM,$0a");
-    }
-
     public override void SetGlobalFlag(int flag)
     {
         if (flag != _record.GaveRopeFlag &&
@@ -391,6 +372,5 @@ internal sealed class RaftonEvent :
         _exclamationFresh = true;
         Context.Sound.PlaySound(_record.ClinkSound);
     }
-
 
 }

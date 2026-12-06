@@ -30,18 +30,6 @@ internal sealed class SeasonsDanceScriptHost : NpcInteractionCommandHost
     public override void InitializeActorCollisionRadii(string actor)
     { base.InitializeActorCollisionRadii(actor); ScriptActor.SetBlocksLink(true); }
     public override void SetActorMovementAnimation(string actor, int angle, string encodedAnimation) => _owner.SetAnimation(angle >> 3);
-    public override void GiveItem(int treasureId, int parameter)
-    {
-        if (parameter != 0 || treasureId is not (TreasureId.Boomerang or TreasureId.Flute or TreasureId.GashaSeed or TreasureId.OreChunks))
-            throw UnsupportedCommand($"giveitem ${treasureId:x2}:${parameter:x2}");
-        if (!_session.Entities.InteractionSlotAvailable) return;
-        var item = _session.Entities.Treasures.GetObject(treasureId, parameter);
-        _session.Entities.SpawnGroundTreasure(new(_session.Rooms.ActiveGroup, _session.RoomId, 0,
-            (int)ScriptPlayer.Position.Y, (int)ScriptPlayer.Position.X, item.Name, $"danceLeaderScript: giveitem ${treasureId:x2}:${parameter:x2}")
-        { GrabMode = item.NativeFlags & 7, RoomFlagTiming = GroundTreasureRoomFlagTiming.Never,
-            ExpectedTreasureId = treasureId, ExpectedSubId = parameter }).BeginScriptGrant();
-        _owner.WriteByte(0x46, 3);
-    }
     public override void RunNativeHandler(string handler)
     {
         var fields = handler.Split(' ', 2);

@@ -277,7 +277,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         ExclamationMarkSpawn mark => CreateExclamation(mark,room),
         MooshHoverExclamationSpawn mark => CreateMooshHoverExclamation(mark,room),
         GroundTreasureRecordSpawn treasure => CreateGroundTreasure(treasure,room),
-        GroundTreasureGrantSpawn treasure => CreateGroundTreasure(new(treasure.Request.Resolve(_treasures ??=new(AssetRoot)),0),room,hideUntilFirstUpdate:true),
+        GroundTreasureGrantSpawn treasure => CreateGroundTreasure(new(treasure.Request.Resolve(_treasures ??=new(AssetRoot)),treasure.ZHigh),room,hideUntilFirstUpdate:true),
         GelSpawn gel => CreateNativeEnemy(new(AssetRoot,EnemyId.Gel,0,
             ObjectCollisionDatabase.For(AssetRoot).EnemyMode(EnemyId.Gel),0,gel.KillableEnemyIndex,"zol.s:split"),room,gel.Position,gel.Name),
         GrassDebrisSpawn grass => CreateGrass(grass),
@@ -392,13 +392,14 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             drop=>owner.ItemDrops.DecideBreakableDrop(drop,owner.Random,owner.Inventory,owner.SaveData));
     }
 
-    private IRoomEntity CreateGroundTreasure(GroundTreasureRecordSpawn spawn,OracleRoomData room,bool hideUntilFirstUpdate=false)
+    internal IRoomEntity CreateGroundTreasure(GroundTreasureRecordSpawn spawn, OracleRoomData room, bool hideUntilFirstUpdate = false)
     {
         var treasure=new GroundTreasurePickup {Name=$"GroundTreasure_{spawn.Record.Order}",ZIndex=ObjectDrawPriority.FixedHighPriorityZIndex};
         treasure.Initialize(owner.RuntimeState, AssetRoot,spawn.Record,owner.OnSoundRequested,owner.ToScreen,room,owner.TryCreatePuzzlePuff);
         if(hideUntilFirstUpdate)treasure.Visible=false;
-        int id=(_treasures ??=new(AssetRoot)).GetObject(spawn.Record.TreasureObject).TreasureId;
-        return new GroundTreasureRoomEntity(treasure,owner.RuntimeState,id,spawn.ZHigh,owner.CanCollectGroundTreasure,owner.OnGroundTreasureCollected);
+        var item = (_treasures ??= new(AssetRoot)).GetObject(spawn.Record.TreasureObject);
+        return new GroundTreasureRoomEntity(treasure, owner.RuntimeState, item.TreasureId, item.SubId,
+            spawn.ZHigh, owner.CanCollectGroundTreasure, owner.OnGroundTreasureCollected);
     }
 
     private IRoomEntity CreateDungeonKeyUse(DungeonKeyUseSpawn spawn)

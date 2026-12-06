@@ -196,10 +196,6 @@ internal sealed class TokkeyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     }
     public override bool GateOpen(string gate) => gate == "SongFinished"
         ? (Signal & 0x80) != 0 : throw UnsupportedCommand($"read gate {gate}");
-    public override void GiveItem(int treasureId, int parameter) =>
-        Context.GrantScriptTreasure(Database.Group, Database.Room, treasureId, parameter,
-            "TREASURE_OBJECT_TUNE_OF_CURRENTS_00", "scriptHelper.s:tokkayScript_justHeardTune_body");
-
     public override void RunNativeHandler(string handler)
     {
         switch (handler)

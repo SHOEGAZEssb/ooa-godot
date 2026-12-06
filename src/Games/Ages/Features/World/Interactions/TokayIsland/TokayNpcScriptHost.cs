@@ -241,7 +241,7 @@ internal sealed class TokayNpcScriptHost : NpcInteractionCommandHost
             ExpectedTreasureId=treasureId, ExpectedSubId=subid,
             ExpectedObjectParameter=parameter
         });
-        _reward.BeginScriptGrant();
+        _reward.QueueNativeGrant();
     }
     private void SetPlotAngle(int angle)
     {

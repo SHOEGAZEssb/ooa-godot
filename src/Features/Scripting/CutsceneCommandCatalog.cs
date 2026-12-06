@@ -920,7 +920,10 @@ internal sealed record CutsceneGiveItemCommand(
     CutsceneCommandSource Source,
     int TreasureId,
     int Parameter)
-    : CutsceneCommand(Source);
+    : CutsceneCommand(Source)
+{
+    internal const int SuccessDelay = 3;
+}
 
 internal sealed record CutsceneWriteObjectByteCommand(
     CutsceneCommandSource Source,

@@ -8,7 +8,6 @@ internal sealed class SeasonsTempleScriptHost : NpcInteractionCommandHost
     private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _npcs;
     private readonly RodOfSeasonsDatabase _data;
-    private GroundTreasurePickup? _reward;
     private bool _palette;
     internal bool Completed { get; private set; }
     internal SeasonsTempleScriptHost(NativeNpcRoomEntity owner, SeasonsGameplaySession session, SeasonsTalkNpcDatabase npcs,
@@ -76,20 +75,6 @@ internal sealed class SeasonsTempleScriptHost : NpcInteractionCommandHost
         int selected = music == 0xff ? _session.Sound.NativeRoomMusic : music;
         _session.Sound.SetNativeActiveMusic(selected); _session.Sound.PlayNativeSound(selected);
     }
-    public override void GiveItem(int treasureId, int parameter)
-    {
-        if (treasureId != TreasureId.RodOfSeasons || parameter is < 2 or > 5) throw UnsupportedCommand($"giveitem ${treasureId:x2}:${parameter:x2}");
-        var item = _session.Entities.Treasures.GetObject(treasureId, parameter);
-        _reward = _session.Entities.GrantGroundTreasure(new(_session.Rooms.ActiveGroup, _session.RoomId, 0,
-            (int)ScriptPlayer.Position.Y, (int)ScriptPlayer.Position.X, item.Name, $"seasonsSpiritsScript_imbueSeason ${parameter:x2}")
-        {
-            SpawnMode = TreasureSpawnMode.Instant, GrabMode = TreasureGrabMode.TwoHands,
-            DialogueTiming = GroundTreasureDialogueTiming.AfterGrab, CompletionOwner = GroundTreasureCompletionOwner.Caller,
-            RoomFlagTiming = GroundTreasureRoomFlagTiming.Never, ExpectedTreasureId = treasureId, ExpectedSubId = parameter
-        }, ScriptPlayer);
-    }
-    protected override void BeforeAdvanceFrame()
-    { if (_reward is not null && !DialogueOpen) { _reward.Finish(ScriptPlayer); _reward = null; } base.BeforeAdvanceFrame(); }
     public override void RunNativeHandler(string handler)
     {
         string[] fields = handler.Split(' ', 2);
@@ -140,5 +125,4 @@ internal sealed class SeasonsTempleScriptHost : NpcInteractionCommandHost
     private NativeObjectInstruction Child(int id, int subid, int variable, Vector2 position) =>
         new(0, 0, 2, false, 0, id, subid, (int)position.Y, (int)position.X, 0, variable, 0, 0,
             $"Seasons temple INTERAC${_owner.Npc.Record.Id:x2}: spawned ${id:x2}:${subid:x2}");
-    protected override void ResetHostState() { _reward = null; base.ResetHostState(); }
 }

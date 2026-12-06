@@ -233,6 +233,7 @@ public sealed partial class ValidationRoot
             _entities.Entities<GroundTreasurePickup>().Single();
         TreasureObjectRecord rewardObject =
             _treasures.GetObject(record.RewardObject);
+        AdvanceRewardToHeldForValidation(reward, _entities);
         InitializeGetItemStateForValidation();
         FailIf(
             reward.Record.TreasureObject != record.RewardObject ||
@@ -255,7 +256,7 @@ public sealed partial class ValidationRoot
             _player.IsHoldingItemTwoHands ||
             _entities.Entities<GroundTreasurePickup>().Count != 0,
             "Closing the Doggie Mask text did not release Link and delete the reward.");
-        StepRoomEventFrames(2);
+        StepRoomEventFrames(4);
         FailIf(
             maskEvent.BlocksGameplay || _player.CutsceneControlled ||
             maskEvent.CurrentCommandIndex != 2 ||

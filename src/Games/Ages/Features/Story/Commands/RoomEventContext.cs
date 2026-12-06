@@ -140,14 +140,13 @@ internal sealed class RoomEventContext(
         _dialogue.TryTakeChoiceResult(out choice);
     internal void CloseDialogue()=>_dialogue.Close();
 
-    public GroundTreasurePickup GrantScriptTreasure(
+    public GroundTreasurePickup GrantNativeHelperTreasure(
         int group,
         int room,
         int treasureId,
         int parameter,
         string treasureObject,
         string source,
-        int textboxFlags = 0,
         int? objectParameter = null,
         bool nativeDispatch = false)
     {
@@ -163,14 +162,13 @@ internal sealed class RoomEventContext(
         {
             SpawnMode = TreasureSpawnMode.Instant,
             GrabMode = TreasureGrabMode.TwoHands,
-            TextboxFlags = textboxFlags,
             ExpectedTreasureId = treasureId,
             ExpectedSubId = parameter,
             ExpectedObjectParameter = objectParameter ?? parameter
         };
         if (!nativeDispatch) return Entities.GrantGroundTreasure(request, Player);
         var treasure = Entities.SpawnGroundTreasure(request);
-        treasure.BeginScriptGrant();
+        treasure.QueueNativeGrant();
         return treasure;
     }
 

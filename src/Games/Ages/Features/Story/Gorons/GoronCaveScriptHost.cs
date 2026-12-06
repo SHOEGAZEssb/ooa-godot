@@ -296,12 +296,6 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
     {
         var text = Data.Text(id); ShowText(id, text.Message, text.Position == 0 ? null : text.Position);
     }
-    public override void GiveItem(int id, int parameter) => Context.GrantScriptTreasure(
-        Context.Rooms.ActiveGroup, Context.Rooms.CurrentRoom.Id, id, parameter,
-        id switch { 0x43 => "TREASURE_OBJECT_CROWN_KEY_00", 0x59 => "TREASURE_OBJECT_GORON_LETTER_00",
-            0x5c => "TREASURE_OBJECT_GORON_VASE_00", 0x5d => "TREASURE_OBJECT_GORONADE_00",
-            _ => Data.Reward(id,parameter) }, Actor.Record.Id==AgesInteractionId.Troy?"scriptHelper.s:troySubid0Script":"goron.s",
-        objectParameter: id==TreasureId.Bombchus&&parameter==2?0x10:null);
     public override bool UpdateNativeHandler(string handler, CutsceneActorId? actor, int commandUpdate, int frames, string payload)
     {
         if(handler is "MoveLeft" or "MoveRight")
@@ -485,7 +479,10 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
             case "goron_checkLinkApproachedWithBombFlower":
                 Vector2 offset = OracleObjectMath.ToPixelPosition(Context.Player.Position) - new Vector2(0x58, 0x88);
                 _carry = Context.Inventory.HasTreasure(TreasureId.BombFlower) && offset.X >= -14 && offset.X < 14 && offset.Y >= -30 && offset.Y < 30; return;
-            case "goron_putLinkInState08": Context.Player.BeginCutsceneControl(owner: this); return;
+            case "goron_putLinkInState08":
+                Context.Player.PutOnGroundForScript();
+                Context.Player.RequestNativeState08Control(this);
+                return;
             case "forceLinkDirection": Context.Player.Face(Vector2I.Left); return;
             case "goron_setSpeedToMoveDown": _speed=0x28; _angle=ObjectAngle.Down; Animation(2,true); return;
             case "goron_cpLinkY": _zero=(int)Actor.Position.Y == (int)Context.Player.Position.Y; return;

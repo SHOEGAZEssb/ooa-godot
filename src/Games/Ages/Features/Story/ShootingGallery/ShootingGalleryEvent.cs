@@ -271,37 +271,6 @@ internal sealed class ShootingGalleryEvent :
         _buttonPressed = false;
     }
 
-    void ICutsceneCommandHost.GiveItem(int treasureId, int parameter)
-    {
-        string treasureObject;
-        int objectParameter;
-        if (treasureId == TreasureFlute && parameter == 0)
-        {
-            treasureObject = _record.FluteObject;
-            objectParameter = _record.FluteObjectParameter;
-        }
-        else if (treasureId == TreasureId.GashaSeed &&
-            parameter == 0)
-        {
-            treasureObject = _record.GashaObject;
-            objectParameter = _record.GashaObjectParameter;
-        }
-        else
-        {
-            throw UnsupportedCommand(
-                $"give treasure ${treasureId:x2}:${parameter:x2}");
-        }
-
-        _context.GrantScriptTreasure(
-            _record.Group,
-            _record.Room,
-            treasureId,
-            parameter,
-            treasureObject,
-            "shootingGalleryScript_humanNpc_gameDone",
-            objectParameter: objectParameter);
-    }
-
     void ICutsceneCommandHost.SetMusic(int music)
     {
         if (music != _record.MinigameMusic)

@@ -49,6 +49,7 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
         _runner = new CutsceneCommandRunner(this);
     }
 
+    protected override (RoomEntityManager Entities, Player Link) ScriptRewardRoom => (Entities, ScriptPlayer);
     protected RoomSession Rooms => _rooms ?? throw UnsupportedCommand("read room session");
     protected string AssetRoot => Rooms.AssetRoot;
     protected RoomEntityManager Entities { get; }

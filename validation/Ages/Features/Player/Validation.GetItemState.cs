@@ -11,6 +11,13 @@ public sealed partial class ValidationRoot
         _player.AdvanceApplicationUpdate();
     }
 
+    private void AdvanceRewardToHeldForValidation(GroundTreasurePickup reward, RoomEntityManager entities)
+    {
+        for (int visit = 0; visit < 3 && !reward.Held; visit++)
+            entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+        FailIf(!reward.Held, $"Reward {reward.Record.Source} did not enter its held state in three object visits ({reward.State}).");
+    }
+
     private void ValidateGetItemState()
     {
         foreach (byte parameter in new byte[] { 0x00, 0x01, 0x80, 0x81 })

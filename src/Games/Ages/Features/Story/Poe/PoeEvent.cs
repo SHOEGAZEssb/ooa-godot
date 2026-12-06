@@ -238,31 +238,6 @@ internal sealed class PoeEvent :
             $"poeScript wrote unexpected object byte ${address:x2}=${value:x2}.");
     }
 
-    void ICutsceneCommandHost.GiveItem(int treasureId, int parameter)
-    {
-        if (treasureId != _record.RewardTreasure ||
-            parameter != _record.RewardParameter)
-        {
-            throw new InvalidOperationException(
-                $"poeScript requested unexpected reward " +
-                $"${treasureId:x2}:${parameter:x2}.");
-        }
-        PoeCharacter poe = RequirePoe(ActorName);
-        if (!IsOverworldRoom(poe.Record.Group, poe.Record.Room) ||
-            poe.Record.Var03 != _record.FinalVariant)
-        {
-            throw new InvalidOperationException(
-                "Only room 0:7c's final Poe may grant the Poe Clock.");
-        }
-        _context.GrantScriptTreasure(
-            _record.Group,
-            _record.Room,
-            treasureId,
-            parameter,
-            _record.RewardObject,
-            "scriptHelper.s:poeScript giveitem TREASURE_TRADEITEM,$00");
-    }
-
     void ICutsceneCommandHost.PlaySound(int sound)
     {
         if (sound != _record.PoofSound)

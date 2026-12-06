@@ -53,12 +53,6 @@ internal sealed class MamamuEvent : InteractiveInfiniteScriptHost<NpcCharacter>,
         if (message.Contains("\\opt(", StringComparison.Ordinal)) Context.ShowChoiceDialogue(message, textboxPosition: textboxPosition);
         else Context.ShowDialogue(message, textboxPosition);
     }
-    public override void GiveItem(int treasureId, int parameter)
-    {
-        if (treasureId != TreasureId.TradeItem || parameter != 5) throw UnsupportedCommand($"Mamamu reward ${treasureId:x2}:${parameter:x2}");
-        Context.GrantScriptTreasure(2, 0xe7, treasureId, parameter, "TREASURE_OBJECT_TRADEITEM_05",
-            "scriptHelper.s:mamamuYanScript giveitem TREASURE_TRADEITEM,$05");
-    }
     public override void RunNativeHandler(string handler)
     {
         switch (handler)

@@ -254,17 +254,13 @@ internal sealed class MakuSeedEvent : RoomCutsceneCommandHost, IRoomEntryEvent
     public override void ShowText(int id, string message) => Context.ShowDialogue(message, 2, sourceTextId: id);
     public override void ShowText(int id, string message, int? position) => Context.ShowDialogue(message, position, sourceTextId: id);
     public override void ShowLoadedText() => Context.ShowDialogue(_data.Text(_loadedText), 2, sourceTextId: _loadedText);
-    public override void GiveItem(int treasureId, int parameter)
+    protected override void OnScriptTreasureSpawned(GroundTreasurePickup treasure)
     {
-        if (treasureId != TreasureId.MakuSeed || parameter != 0) throw UnsupportedCommand($"treasure ${treasureId:x2}:${parameter:x2}");
-        if (!Context.Entities.InteractionSlotAvailable) return;
-        var treasure = Context.GrantScriptTreasure(0, 0x38, treasureId, parameter, "TREASURE_OBJECT_MAKU_SEED_00",
-            "scriptHelper.s:makuTree_subid06Script_part1_body", nativeDispatch: true);
         _reward = treasure;
         treasure.SetSpritePaletteOverrides(new Dictionary<int, Color[]> { [7] = _data.SeedPalette });
         _ownedEntities.Add(Context.Entities.EntityAdapters<IRoomEntity>().Single(entity => ReferenceEquals(entity.PresentationNode, treasure)));
-        _runner.WaitForNativeCounter(3);
     }
+
     public override void RunNativeHandler(string handler)
     {
         switch (handler)

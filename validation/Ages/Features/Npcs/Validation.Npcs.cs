@@ -1305,9 +1305,10 @@ public sealed partial class ValidationRoot
         bipinDialogue.Close();
         bipinInteractions.Update(frame, _player);
         GroundTreasurePickup? heldSeed =
-            bipinInteractions.AgesScripts().PastBipinTreasure;
+            bipinManager.Entities<GroundTreasurePickup>().SingleOrDefault();
         TreasureObjectRecord seed =
             bipinTreasures.GetObject("TREASURE_OBJECT_GASHA_SEED_08");
+        AdvanceRewardToHeldForValidation(heldSeed!, bipinManager);
         InitializeGetItemStateForValidation();
         FailIf(
             bipinInventory.GashaSeeds != 1 ||
@@ -1322,8 +1323,8 @@ public sealed partial class ValidationRoot
                 InventoryWrite: GroundTreasureInventoryWrite.TreasureObject,
                 RoomFlagTiming: GroundTreasureRoomFlagTiming.OnActivation,
                 SoundOrder: GroundTreasureSoundOrder.BehaviourThenGrab,
-                DialogueTiming: GroundTreasureDialogueTiming.AfterGrab,
-                CompletionOwner: GroundTreasureCompletionOwner.Caller
+                DialogueTiming: GroundTreasureDialogueTiming.BeforeGrab,
+                CompletionOwner: GroundTreasureCompletionOwner.SharedInteraction
             } ||
             heldSeed.Position != _player.Position + Vector2.Up * 14 ||
             !_player.IsHoldingItemTwoHands ||
@@ -1338,10 +1339,10 @@ public sealed partial class ValidationRoot
 
         bipinDialogue.Close();
         _player.AdvanceApplicationUpdate();
+        for (int visit = 0; visit < 2; visit++) bipinInteractions.Update(frame, _player);
         bipinInteractions.Update(frame, _player);
         bipinManager.AdvanceEntityFrames(frame, _player);
         FailIf(
-            bipinInteractions.AgesScripts().PastBipinTreasure is not null ||
             bipinManager.Entities<GroundTreasurePickup>().Count != 0 ||
             _player.IsHoldingItemTwoHands ||
             bipinDialogue.IsOpen,
@@ -3777,6 +3778,7 @@ public sealed partial class ValidationRoot
             .OfType<GroundTreasurePickup>().Single();
         BlackTowerWorkerDatabaseVisualRecord shovelVisual =
             data.Visual("shovel");
+        AdvanceRewardToHeldForValidation(heldShovel, shovelManager);
         InitializeGetItemStateForValidation();
         FailIf(
             !shovelInventory.HasTreasure(TreasureId.Shovel) ||
@@ -3790,8 +3792,8 @@ public sealed partial class ValidationRoot
                 InventoryWrite: GroundTreasureInventoryWrite.TreasureObject,
                 RoomFlagTiming: GroundTreasureRoomFlagTiming.OnActivation,
                 SoundOrder: GroundTreasureSoundOrder.BehaviourThenGrab,
-                DialogueTiming: GroundTreasureDialogueTiming.AfterGrab,
-                CompletionOwner: GroundTreasureCompletionOwner.Caller
+                DialogueTiming: GroundTreasureDialogueTiming.BeforeGrab,
+                CompletionOwner: GroundTreasureCompletionOwner.SharedInteraction
             } ||
             heldShovel.Record.Sprite != shovelVisual.Sprite ||
             heldShovel.Record.TileBase != shovelVisual.TileBase ||
@@ -3808,6 +3810,7 @@ public sealed partial class ValidationRoot
             "visual override for TX_0025.");
         shovelDialogue.Close();
         _player.AdvanceApplicationUpdate();
+        for (int visit = 0; visit < 2; visit++) shovelInteractions.Update(frame, _player);
         shovelInteractions.Update(frame, _player);
         shovelManager.AdvanceEntityFrames(frame, _player);
         FailIf(

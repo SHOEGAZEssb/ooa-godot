@@ -162,7 +162,11 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
         var actor=context.Entities.Spawn<NpcCharacter>(new GoronCaveNpcSpawn(record,false));
         _actors.Add(new(this,actor)); return true;
     }
-    internal void BeginMoveLink() => MovingLink = true;
+    internal void BeginMoveLink()
+    {
+        context.Player.BeginCutsceneControl(owner: this);
+        MovingLink = true;
+    }
     private void UpdateLink()
     {
         if (!MovingLink) return;
@@ -172,7 +176,12 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
             ((int)pos.X > 0x38 ? Vector2I.Left : Vector2I.Right) :
             ((int)pos.Y > 0x60 ? Vector2I.Up : Vector2I.Down);
         if ((int)pos.X == 0x38 && (int)pos.Y == 0x60)
-        { MovingLink=false; context.Player.Face(Vector2I.Up); return; }
+        {
+            MovingLink = false;
+            context.Player.EndCutsceneControl(this);
+            context.Player.Face(Vector2I.Up);
+            return;
+        }
         context.Player.AdvanceCutsceneMovement(direction, direction);
     }
     internal void BeginFade(bool toWhite, int delay)

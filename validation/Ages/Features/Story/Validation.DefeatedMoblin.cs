@@ -20,7 +20,8 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(0,9);_player.WarpTo(new Vector2(0x58,0x48));_player.Face(Vector2I.Down);
         Step();
         var king=sequence.Actors.Single(a=>a.Actor.Record.SubId==0);
-        FailIf(sequence.Actors.Count!=3 || !_player.CutsceneControlled || king.Actor.Position!=new Vector2(0x58,0x60) ||
+        FailIf(sequence.Actors.Count!=3 || _entities.RuntimeState.ReadField("wDisabledObjects") != 0x80 ||
+            _entities.RuntimeState.ReadField("wMenuDisabled") != 0x80 || king.Actor.Position!=new Vector2(0x58,0x60) ||
             sequence.Actors.Count(a=>a.Initialized)!=3,"Defeated Moblin state0 must allocate and initialize both later-slot followers, and lock input.");
         var before=_player.Position;
         Step(70);

@@ -262,7 +262,7 @@ public sealed partial class ValidationRoot
             CheckVictoryHoleEffects(batched: swordLevel == 2);
             Text("Hmm..."); Close(); Text("Here you go."); Close();
             Until(() => _inventory.SwordLevel == swordLevel + 1, 30, "restored sword reward");
-            Step(2); // state04 consumption, then initialization.
+            Step(3); // The treasure requests state04, then Link consumes and initializes it.
             FailIf(!_player.IsHoldingItemOneHand, "Patch's first sword reward lost collect mode $01.");
             bool sawForcedSpin = false;
             afterUpdate = () =>
@@ -275,7 +275,7 @@ public sealed partial class ValidationRoot
             Close();
             Until(() => _entities.Entities<GroundTreasurePickup>().Any(t => t.Record.GrabMode == 3), 10, "silent sword collect mode $03");
             var swordPickup = _entities.Entities<GroundTreasurePickup>().Single(t => t.Record.GrabMode == 3);
-            Until(() => sawForcedSpin, 7, "forced reward sword spin");
+            Until(() => sawForcedSpin, 10, "forced reward sword spin");
             Until(() => swordPickup.Held, 45, "forced spin completion");
             FailIf(_runtimeState.ReadField("wcc50") != 0x0e && !_player.IsHoldingItemOneHand,
                 "Sword collect mode $03 lost its animation request or consumed raised pose.");

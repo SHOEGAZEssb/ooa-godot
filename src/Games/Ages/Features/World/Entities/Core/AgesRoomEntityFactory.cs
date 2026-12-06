@@ -2256,7 +2256,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         TokaySeedlingDecorationSpawn seedling =>
             new TokaySeedlingDecorationRoomEntity(seedling.Record),
         CutsceneNpcSpawn npc => CreateCutsceneNpc(npc),
-        GroundTreasureSpawn treasure => CreateGroundTreasure(treasure.Record),
+        GroundTreasureSpawn treasure => _common.CreateGroundTreasure(new(treasure.Record, 0), room, hideUntilFirstUpdate: true),
         RespawnableBushSpawn bush => new RespawnableBushRoomEntity(
             bush.PackedPosition,
             bush.DropSubId,
@@ -3686,22 +3686,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         };
         npc.Initialize(spawn.Record, AgesGameContent.AssetRoot);
         return new CutsceneNpcRoomEntity(npc, spawn.Talkable, spawn.Solid);
-    }
-
-    private IRoomEntity CreateGroundTreasure(GroundTreasureDatabaseRecord record)
-    {
-        var treasure = new GroundTreasurePickup
-        {
-            Name = $"GroundTreasure_{record.TreasureObject}",
-            ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex
-        };
-        treasure.Initialize(_runtimeState, AgesGameContent.AssetRoot, record, owner.OnSoundRequested, owner.ToScreen, tryCreatePuff: owner.TryCreatePuzzlePuff);
-        // Dynamic INTERAC$60 remains hidden until its own state0 visit. A
-        // newborn allocated below the live interaction cursor waits one pass.
-        treasure.Visible = false;
-        return new GroundTreasureRoomEntity(
-            treasure, _runtimeState, _treasures!.GetObject(record.TreasureObject).TreasureId,0,owner.CanCollectGroundTreasure,
-            owner.OnGroundTreasureCollected);
     }
 
     private IRoomEntity? CreateRoom5b6Interaction()

@@ -57,11 +57,4 @@ internal sealed class OldZoraEvent : InteractiveInfiniteScriptHost<OldZoraCharac
             Context.ShowDialogue(message, textboxPosition);
     }
 
-    void ICutsceneCommandHost.GiveItem(int treasureId, int parameter)
-    {
-        if (treasureId != TreasureId.TradeItem || parameter != 0x0b)
-            throw new InvalidOperationException($"oldZoraScript unknown reward ${treasureId:x2}:${parameter:x2}.");
-        Context.GrantScriptTreasure(2, 0xf5, treasureId, parameter,
-            "TREASURE_OBJECT_TRADEITEM_0b", "scriptHelper.s:oldZoraScript giveitem TREASURE_TRADEITEM,$0b");
-    }
 }

@@ -424,21 +424,8 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         if (message.Contains(@"\opt(", StringComparison.Ordinal)) Context.ShowChoiceDialogue(message, textboxPosition: textboxPosition, textboxFlags: flags);
         else Context.ShowDialogue(message, textboxPosition, flags);
     }
-    public override void GiveItem(int treasureId, int parameter)
-    {
-        string name = treasureId == TreasureId.TuniNut ? "TREASURE_OBJECT_TUNI_NUT_01" : $"TREASURE_OBJECT_SWORD_{parameter:x2}";
-        var item = Context.Treasures.GetObject(name);
-        var policy = Database.Reward(name);
-        _rewards.Add(Context.Entities.GrantGroundTreasure(new GroundTreasureGrantRequest(
-            Context.Rooms.ActiveGroup, Context.Rooms.CurrentRoom.Id, 0,
-            (int)Context.Player.Position.Y, (int)Context.Player.Position.X, name, "scripts.s:patch_giveRepairedItem")
-        {
-            GrabMode = policy.Mode,
-            RoomFlagTiming = policy.RoomFlag ? GroundTreasureRoomFlagTiming.OnActivation : GroundTreasureRoomFlagTiming.Never,
-            CompletionOwner = policy.Mode == 3 ? GroundTreasureCompletionOwner.Caller : GroundTreasureCompletionOwner.SharedInteraction,
-            ExpectedTreasureId = treasureId, ExpectedSubId = parameter, ExpectedObjectParameter = item.Parameter
-        }, Context.Player));
-    }
+    protected override void OnScriptTreasureSpawned(GroundTreasurePickup treasure) => _rewards.Add(treasure);
+
     public override void RunNativeHandler(string handler)
     {
         switch (handler)

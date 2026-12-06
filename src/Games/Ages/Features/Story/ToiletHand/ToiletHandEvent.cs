@@ -126,7 +126,6 @@ internal sealed class ToiletHandEvent :
         _pendingHoleReaction = -1;
     }
 
-
     public override int ReadMemory(string binding) => binding switch
     {
         CloseBinding => _linkClose ? 1 : 0,
@@ -207,25 +206,6 @@ internal sealed class ToiletHandEvent :
         RequireScriptActor(actor).SetCollisionRadii(
             _record.CollisionRadiusY,
             _record.CollisionRadiusX);
-    }
-
-    void ICutsceneCommandHost.GiveItem(int treasureId, int parameter)
-    {
-        if (treasureId != _record.RewardTreasure ||
-            parameter != _record.RewardParameter)
-        {
-            throw new InvalidOperationException(
-                $"toiletHandScript requested unexpected reward " +
-                $"${treasureId:x2}:${parameter:x2}.");
-        }
-
-        Context.GrantScriptTreasure(
-            _record.Group,
-            _record.Room,
-            treasureId,
-            parameter,
-            _record.RewardObject,
-            "scripts.s:toiletHandScript giveitem TREASURE_TRADEITEM,$02");
     }
 
     public override void RunNativeHandler(string handler)

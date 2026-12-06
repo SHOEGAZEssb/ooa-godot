@@ -94,21 +94,6 @@ internal sealed class SymmetryScriptHost : RoomCutsceneCommandHost, ICutsceneCom
         if (message.Contains("\\opt(", StringComparison.Ordinal)) Context.ShowChoiceDialogue(message);
         else Context.ShowDialogue(message);
     }
-    public override void GiveItem(int treasureId, int parameter)
-    {
-        string name = (treasureId, parameter) switch
-        {
-            (TreasureId.TuniNut, 0) => "TREASURE_OBJECT_TUNI_NUT_00",
-            (TreasureId.RingBox, 1) => "TREASURE_OBJECT_RING_BOX_01",
-            (TreasureId.RingBox, 2) => "TREASURE_OBJECT_RING_BOX_02",
-            _ => throw UnsupportedCommand($"give symmetry treasure ${treasureId:x2}:${parameter:x2}")
-        };
-        var item = Context.Treasures.GetObject(name);
-        // treasure.s:@setLinkAnimationAndDeleteIfTextClosed owns the held-item
-        // completion. GrantScriptTreasure registers that with InteractionController.
-        Context.GrantScriptTreasure(Context.Rooms.ActiveGroup, Context.Rooms.CurrentRoom.Id,
-            treasureId, parameter, name, "scriptHelper.s:symmetryNpc", objectParameter: item.Parameter);
-    }
     public override void RunNativeHandler(string handler)
     {
         if (handler.StartsWith("LoadText:", StringComparison.Ordinal) &&

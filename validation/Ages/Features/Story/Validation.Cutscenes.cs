@@ -3403,6 +3403,7 @@ public sealed partial class ValidationRoot
             _entities.Entities<GroundTreasurePickup>().Single();
         TreasureObjectRecord rewardObject =
             _treasures.GetObject(record.RewardObject);
+        AdvanceRewardToHeldForValidation(reward, _entities);
         InitializeGetItemStateForValidation();
         FailIf(
             reward.Record.TreasureObject != record.RewardObject ||
@@ -3425,7 +3426,7 @@ public sealed partial class ValidationRoot
             _player.IsHoldingItemTwoHands ||
             _entities.Entities<GroundTreasurePickup>().Count != 0,
             "Closing the Funny Joke text did not release Link and delete the reward.");
-        StepRoomEventFrames(31);
+        StepRoomEventFrames(33);
         FailIf(
             comedianEvent.BlocksGameplay || comedianEvent.CurrentCommandIndex != 8,
             "comedianScript did not finish its post-reward 30-update input wait.");

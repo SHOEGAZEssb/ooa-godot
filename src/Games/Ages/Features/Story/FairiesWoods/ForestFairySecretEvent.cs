@@ -60,16 +60,6 @@ internal sealed class ForestFairySecretEvent : InteractiveInfiniteScriptHost<Npc
             Context.ShowDialogue(resolved, textboxPosition: textboxPosition, sourceTextId: textId);
     }
 
-    public override void GiveItem(int treasureId, int parameter)
-    {
-        if (treasureId != TreasureId.HeartContainer || parameter != 2)
-            throw UnsupportedCommand($"give fairy treasure ${treasureId:x2}:${parameter:x2}");
-        Context.GrantScriptTreasure(0, 0x70, treasureId, parameter,
-            "TREASURE_OBJECT_HEART_CONTAINER_02",
-            "scripts/ages/scripts.s:forestFairyScript_heartContainerSecret giveitem TREASURE_HEART_CONTAINER,$02",
-            objectParameter: 4);
-    }
-
     public override void RunNativeHandler(string handler)
     {
         switch (handler)

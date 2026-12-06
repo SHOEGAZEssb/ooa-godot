@@ -89,13 +89,14 @@ public sealed partial class ValidationRoot
                 "Room 0:70 valid secret did not set flag $65 and show TX_114a.");
             _dialogue.Close();
             Step(31);
+            Step(2); // The new interaction initializes and checks contact.
             GroundTreasurePickup reward = _entities.Entities<GroundTreasurePickup>().Single();
             FailIf(reward.Record.TreasureObject != "TREASURE_OBJECT_HEART_CONTAINER_02" ||
                 !_inventory.HasTreasure(TreasureId.HeartContainer) ||
                 _saveData.HasGlobalFlag(0x6f),
                 "Room 0:70 did not grant heart container $2a:$02 before return flag $6f.");
             _dialogue.Close();
-            Step(31);
+            Step(33);
             FailIf(!_saveData.HasGlobalFlag(0x6f) ||
                 _saveData.ReadWramByte(AgesWramAddress.wShortSecretIndex) != 0x11 ||
                 !_dialogue.IsOpen || _dialogue.CurrentMessage.Contains("\\secret1", StringComparison.Ordinal),

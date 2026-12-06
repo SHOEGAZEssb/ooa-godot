@@ -161,24 +161,6 @@ internal sealed class DepressedBoyEvent :
         RequireScriptActor(actor).SetCutscenePose(value != 0);
     }
 
-    void ICutsceneCommandHost.GiveItem(int treasureId, int parameter)
-    {
-        if (treasureId != _record.RewardTreasure ||
-            parameter != _record.RewardParameter)
-        {
-            throw new InvalidOperationException(
-                $"boySubid07Script requested unexpected reward " +
-                $"${treasureId:x2}:${parameter:x2}.");
-        }
-        Context.GrantScriptTreasure(
-            _record.Group,
-            _record.Room,
-            treasureId,
-            parameter,
-            _record.RewardObject,
-            "scriptHelper.s:boySubid07Script giveitem TREASURE_TRADEITEM,$08");
-    }
-
     void ICutsceneCommandHost.PlaySound(int sound)
     {
         if (sound != _record.RewardSound)

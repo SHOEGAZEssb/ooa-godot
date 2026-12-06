@@ -27,7 +27,7 @@ public sealed partial class ValidationRoot
             ApproachLibraryActor(rosa.Npc, batched);
             StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"], batched);
             FailIf(script.Stage != RosaShovelStage.FirstText || !_dialogue.IsOpen ||
-                !_player.CutsceneControlled,
+                _entities.RuntimeState.ReadField("wDisabledObjects") != 0x81,
                 "Room 1:cb Rosa $68:$00 was unreachable or did not lock Link for TX_1c10.");
             FailIf(_dialogue.CurrentMessage != DialogueBox.PlainText(text.Text(0x1c10)),
                 "Rosa's first shovel text was not TX_1c10.");
@@ -55,7 +55,8 @@ public sealed partial class ValidationRoot
             _dialogue.Close();
             StepGameplayUpdates(31, Vector2.Zero, batched: batched);
             GroundTreasurePickup reward = _entities.Entities<GroundTreasurePickup>().Single();
-            InitializeGetItemStateForValidation();
+            for (int visit = 0; visit < 3 && !reward.Held; visit++)
+                StepGameplayUpdates(1, Vector2.Zero, batched: batched);
             FailIf(script.Stage != RosaShovelStage.Reward ||
                 reward.Record.TreasureObject != "TREASURE_OBJECT_SHOVEL_01" ||
                 !reward.Held || !_inventory.HasTreasure(TreasureId.Shovel) ||

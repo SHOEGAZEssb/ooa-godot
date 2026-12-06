@@ -583,8 +583,12 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
                 return CommandResult.Continue;
 
             case CutsceneGiveItemCommand item:
-                host.GiveItem(item.TreasureId, item.Parameter);
-                Observe(command, "Treasure", value: item.TreasureId);
+                if (host.TrySpawnScriptTreasure(item))
+                {
+                    if (nativeState is null) WaitForNativeCounter(CutsceneGiveItemCommand.SuccessDelay);
+                    else NativeCounter1 = CutsceneGiveItemCommand.SuccessDelay;
+                    Observe(command, "Treasure", value: item.TreasureId);
+                }
                 return CommandResult.Yield;
 
             case CutscenePlaySoundCommand sound:

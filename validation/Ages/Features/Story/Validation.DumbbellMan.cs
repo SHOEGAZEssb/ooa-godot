@@ -153,6 +153,7 @@ public sealed partial class ValidationRoot
         _sound.ClearPlayRequestAudit();
         StepRoomEventFrames(1);
         GroundTreasurePickup reward = _entities.Entities<GroundTreasurePickup>().Single();
+        AdvanceRewardToHeldForValidation(reward, _entities);
         InitializeGetItemStateForValidation();
         FailIf(reward.Record.TreasureObject != "TREASURE_OBJECT_TRADEITEM_06" ||
             reward.Record.GrabMode != 2 || !reward.Held ||
@@ -164,7 +165,7 @@ public sealed partial class ValidationRoot
         _dialogue.Close();
         _player.AdvanceApplicationUpdate();
         _interactions.Update(1.0 / 60.0, _player);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(3);
         ExpectText(0x0b24);
         FailIf(_player.IsHoldingItemTwoHands || _entities.Entities<GroundTreasurePickup>().Count != 0,
             "Closing TX_0060 did not release Link and delete the held Mustache.");

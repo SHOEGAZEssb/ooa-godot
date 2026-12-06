@@ -44,10 +44,10 @@ public sealed partial class ValidationRoot
                     _runtimeState.ReadField("wMenuDisabled") != 0x80,
                     "oldZoraScript failed to disable input before dialogue.");
             }
-            void Wait30()
+            void Wait30(int extraRewardVisit = 0)
             {
                 _dialogue.Close();
-                Step(30);
+                Step(30 + extraRewardVisit);
                 FailIf(_dialogue.IsOpen || trade.Counter != 1,
                     $"Old Zora wait 30 ended early: counter {trade.Counter}, command {trade.CurrentCommandIndex}.");
                 Step(1);
@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
             Text(0x0065, "Broken Sword");
             FailIf(_inventory.TradeItem != 0x0b || !_saveData.HasRoomFlag(2, 0xf5, 0x20),
                 "Old Zora did not grant $41:$0b and persist room flag $20.");
-            Wait30(); Text(0x0b37, "...What's that?"); Finish();
+            Wait30(1); Text(0x0b37, "...What's that?"); Finish();
             Talk(0x0b39, "Ah! What fun!"); Finish();
             // Room flag takes precedence over the current trade item on re-entry.
             _inventory.GiveTreasure(TreasureId.TradeItem, 0x0a);

@@ -318,9 +318,12 @@ public sealed partial class ValidationRoot
                 DialogueBox.PlainText(tingleDatabase.Text(0x1e02)),
             "Accepting Tingle's friendship did not show TX_1e02.");
         _dialogue.Close();
+        StepRoomEventFrames(1); // checktext yields before giveitem.
+        FailIf(_entities.Entities<GroundTreasurePickup>().Count != 0, "Tingle's chart appeared during checktext.");
         StepRoomEventFrames(1);
         GroundTreasurePickup chart =
             _entities.Entities<GroundTreasurePickup>().Single();
+        AdvanceRewardToHeldForValidation(chart, _entities);
         FailIf(
             tingleEvent.Stage != TingleEventStage.ChartReward ||
             !_inventory.HasTreasure(tingleRecord.IslandChartTreasure) ||
@@ -329,7 +332,7 @@ public sealed partial class ValidationRoot
 
         _dialogue.Close();
         _interactions.Update(1.0 / 60.0, _player);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(5);
         FailIf(
             tingleEvent.Stage != TingleEventStage.PostChartText ||
             _dialogue.CurrentMessage !=
@@ -576,6 +579,7 @@ public sealed partial class ValidationRoot
             StepRoomEventFrames(1);
             GroundTreasurePickup satchelUpgrade =
                 _entities.Entities<GroundTreasurePickup>().Single();
+            AdvanceRewardToHeldForValidation(satchelUpgrade, _entities);
             FailIf(
                 upgradeEvent.Stage != TingleEventStage.UpgradeReward ||
                 _inventory.SeedSatchelLevel != 2 || !satchelUpgrade.Held ||
@@ -583,7 +587,7 @@ public sealed partial class ValidationRoot
                 "Tingle did not grant TREASURE_OBJECT_SEED_SATCHEL_UPGRADE after wait 120.");
             _dialogue.Close();
             _interactions.Update(1.0 / 60.0, _player);
-            StepRoomEventFrames(1);
+            StepRoomEventFrames(4);
             FailIf(
                 upgradeEvent.Stage != TingleEventStage.Inactive ||
                 _inventory.EmberSeeds != 0x50 ||

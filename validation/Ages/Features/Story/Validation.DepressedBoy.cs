@@ -268,6 +268,7 @@ public sealed partial class ValidationRoot
             _entities.Entities<GroundTreasurePickup>().Single();
         TreasureObjectRecord rewardObject =
             _treasures.GetObject(record.RewardObject);
+        AdvanceRewardToHeldForValidation(reward, _entities);
         InitializeGetItemStateForValidation();
         FailIf(
             reward.Record.TreasureObject != record.RewardObject ||
@@ -284,7 +285,7 @@ public sealed partial class ValidationRoot
         _player.AdvanceApplicationUpdate();
         _interactions.Update(1.0 / 60.0, _player);
         _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
-        StepRoomEventFrames(31);
+        StepRoomEventFrames(33);
         FailIf(
             boyEvent.BlocksGameplay || _player.CutsceneControlled ||
             boyEvent.CurrentCommandIndex != 4 ||

@@ -60,7 +60,6 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
             entities,
             dialogue,
             scripts.PastBipin,
-            treasures,
             family);
         var blackTower = new BlackTowerWorkerDatabase();
         _hardhat = new HardhatShovelScriptHost(
@@ -68,14 +67,12 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
             entities,
             dialogue,
             scripts.HardhatShovel,
-            treasures,
             blackTower);
         _postman = new PostmanScriptHost(
             rooms,
             entities,
             dialogue,
             scripts.Postman,
-            treasures,
             inventory);
         _oldMan = new OldManRupeesScriptHost(rooms, entities, dialogue,
             scripts.OldManRupees, inventory, rupeeDisplayUpdated);
@@ -242,10 +239,6 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
         }
     }
 
-    internal GroundTreasurePickup? PastBipinTreasure =>
-        _pastBipin.Treasure;
-    internal GroundTreasurePickup? PostmanTreasure =>
-        _postman.Treasure;
     internal HardhatShovelScriptHost Hardhat => _hardhat;
     internal PostmanScriptHost Postman => _postman;
     internal OldManRupeesScriptHost OldMan => _oldMan;

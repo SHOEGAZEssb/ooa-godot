@@ -12,7 +12,6 @@ internal sealed class TingleEvent : IRoomEvent
     private readonly TingleDatabase _database = new();
     private readonly TingleRecord _record;
     private TingleRoomEntity? _actor;
-    private GroundTreasurePickup? _reward;
     private TimedSparkleRoomEntity? _upgradeGlow;
     private TingleEventStage _stage;
     private TingleAfterKooloo _afterKooloo;
@@ -69,6 +68,7 @@ internal sealed class TingleEvent : IRoomEvent
             return true;
         }
 
+        EventResources.ScriptInput.SetEnabled(_context.Player, false);
         BeginOwnedChartConversation();
         return true;
     }
@@ -84,15 +84,21 @@ internal sealed class TingleEvent : IRoomEvent
                 ResolveFriendChoice(TakeChoice());
                 break;
             case TingleEventStage.FriendAcceptedText:
+                _stage = TingleEventStage.ChartOfferCheckText;
+                break;
+            case TingleEventStage.ChartOfferCheckText:
                 GrantChart();
                 break;
             case TingleEventStage.ChartReward:
-                if (_reward is { Finished: true })
-                {
-                    _reward = null;
-                    Show(0x1e04);
-                    _stage = TingleEventStage.PostChartText;
-                }
+                if (_counter == 0 || --_counter == 0)
+                    _stage = TingleEventStage.ChartWait;
+                break;
+            case TingleEventStage.ChartWait: // wait 1 expires and checktext yields.
+                _stage = TingleEventStage.ChartCheckText;
+                break;
+            case TingleEventStage.ChartCheckText:
+                Show(0x1e04);
+                _stage = TingleEventStage.PostChartText;
                 break;
             case TingleEventStage.PostChartText:
                 BeginKooloo(TingleAfterKooloo.PostChartWait);
@@ -140,12 +146,15 @@ internal sealed class TingleEvent : IRoomEvent
                 }
                 break;
             case TingleEventStage.UpgradeReward:
-                if (_reward is { Finished: true })
-                {
-                    _reward = null;
-                    RefillSeedSatchel();
+                if (_counter == 0 || --_counter == 0)
+                    _stage = TingleEventStage.UpgradeCheckText;
+                break;
+            case TingleEventStage.UpgradeCheckText:
+                RefillSeedSatchel();
+                if (_context.Inventory.SeedSatchelLevel == 3)
+                    ShowLevelThreeResponse();
+                else
                     Finish();
-                }
                 break;
             case TingleEventStage.PostgamePrompt:
                 ResolvePostgameChoice(TakeChoice());
@@ -169,8 +178,7 @@ internal sealed class TingleEvent : IRoomEvent
         if (Godot.GodotObject.IsInstanceValid(_upgradeGlow))
             _upgradeGlow!.Cancel();
         _upgradeGlow = null;
-        _reward?.Finish(_context.Player);
-        _reward = null;
+        EventResources.ScriptInput.Cancel();
         _actor?.SetInteractionEnabled(true);
         _stage = TingleEventStage.Inactive;
         _counter = 0;
@@ -189,10 +197,7 @@ internal sealed class TingleEvent : IRoomEvent
         int level = _context.Inventory.SeedSatchelLevel;
         if (level >= 3)
         {
-            if (_context.Rooms.SaveData.HasGlobalFlag(AgesGlobalFlag.FinishedGame))
-                ShowReturnSecret();
-            else
-                ShowEndText(0x1e08);
+            ShowLevelThreeResponse();
             return;
         }
         if (level == 2 &&
@@ -219,19 +224,15 @@ internal sealed class TingleEvent : IRoomEvent
             ShowEndText(0x1e03);
             return;
         }
+        EventResources.ScriptInput.SetEnabled(_context.Player, false);
         Show(0x1e02);
         _stage = TingleEventStage.FriendAcceptedText;
     }
 
     private void GrantChart()
     {
-        _reward = _context.GrantScriptTreasure(
-            _record.Group,
-            _record.Room,
-            _record.IslandChartTreasure,
-            0,
-            _record.IslandChartObject,
-            "scripts/ages/scripts.s:tingleScript giveitem TREASURE_OBJECT_ISLAND_CHART_00");
+        var reward = _context.Entities.TrySpawnScriptTreasure(_record.IslandChartTreasure, 0, _context.Player, "tingleScript:$de");
+        _counter = reward is null ? 0 : CutsceneGiveItemCommand.SuccessDelay;
         _stage = TingleEventStage.ChartReward;
     }
 
@@ -256,14 +257,8 @@ internal sealed class TingleEvent : IRoomEvent
 
     private void GrantSatchelUpgrade()
     {
-        _reward = _context.GrantScriptTreasure(
-            _record.Group,
-            _record.Room,
-            _record.SatchelTreasure,
-            0x04,
-            _record.SatchelUpgradeObject,
-            "scripts/ages/scripts.s:tingleScript giveitem TREASURE_OBJECT_SEED_SATCHEL_UPGRADE",
-            objectParameter: 0x00);
+        var reward = _context.Entities.TrySpawnScriptTreasure(_record.SatchelTreasure, 4, _context.Player, "tingleScript:$de");
+        _counter = reward is null ? 0 : CutsceneGiveItemCommand.SuccessDelay;
         _stage = TingleEventStage.UpgradeReward;
     }
 
@@ -313,8 +308,13 @@ internal sealed class TingleEvent : IRoomEvent
         _stage = TingleEventStage.UpgradeAcceptedText;
     }
 
-    private void ShowReturnSecret()
+    private void ShowLevelThreeResponse()
     {
+        if (!_context.Rooms.SaveData.HasGlobalFlag(AgesGlobalFlag.FinishedGame))
+        {
+            ShowEndText(0x1e08);
+            return;
+        }
         string secret = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot).GenerateSecret(
             _record.ReturnSecretIndex, _context.Rooms.SaveData);
         _context.Rooms.SaveData.SetGlobalFlag(_record.DoneSecretFlag);
@@ -351,7 +351,7 @@ internal sealed class TingleEvent : IRoomEvent
         memory.SetWramByte(0xd103,2);
         memory.SetField("wDisabledObjects",1);memory.SetField("wMenuDisabled",1);
         memory.SetWramByte(0xd104,0x0a);
-        Finish();
+        Finish(enableInput: false);
     }
 
     private void ShowEndText(int textId)
@@ -372,8 +372,10 @@ internal sealed class TingleEvent : IRoomEvent
     private TingleRoomEntity RequireActor() =>
         _actor ?? throw new InvalidOperationException("Tingle interaction lost its actor.");
 
-    private void Finish()
+    private void Finish(bool enableInput = true)
     {
+        if (enableInput) EventResources.ScriptInput.SetEnabled(_context.Player, true);
+        else EventResources.ScriptInput.Relinquish();
         _actor?.SetInteractionEnabled(true);
         _secretGeneration++;
         _secretPending = false;
@@ -387,7 +389,10 @@ internal enum TingleEventStage
     Inactive,
     FriendPrompt,
     FriendAcceptedText,
+    ChartOfferCheckText,
     ChartReward,
+    ChartWait,
+    ChartCheckText,
     PostChartText,
     EndText,
     KoolooText,
@@ -399,6 +404,7 @@ internal enum TingleEventStage
     UpgradeAnimation,
     UpgradeGlowWait,
     UpgradeReward,
+    UpgradeCheckText,
     PostgamePrompt,
     SecretEntry,
     SecretWait

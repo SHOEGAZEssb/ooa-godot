@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
         foreach (bool cancel in new[] { false, true })
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(0, 0x79);
-            _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(24, 112)); _player.BeginCutsceneControl();
+            _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(24, 112));
             var actor = _entities.Entities<TingleRoomEntity>().Single();
             var script = _roomEvents.Get<TingleEvent>();
             // Declare the completed Kooloo script boundary. The existing
@@ -122,9 +122,13 @@ public sealed partial class ValidationRoot
                 FailIf(script.Counter != 1 || _inventory.SeedSatchelLevel != 1 || glows.Any(glow => glow.RemainingUpdates != 1),
                     "Failed glow admission must retain the full source wait; successful glow must retain its final counter update.");
                 StepGameplayUpdates(1, Vector2.Zero, batched: batched);
-                FailIf(script.Stage != TingleEventStage.UpgradeReward || _inventory.SeedSatchelLevel != 2 ||
-                    _entities.Entities<TimedSparkleRoomEntity>().Count != 0,
-                    "Tingle must grant the Satchel after wait 120, including when optional glow allocation failed.");
+                var reward = _entities.Entities<GroundTreasurePickup>().SingleOrDefault();
+                FailIf(script.Stage != TingleEventStage.UpgradeReward || reward is null ||
+                    _entities.Entities<TimedSparkleRoomEntity>().Count != 0 || _inventory.SeedSatchelLevel != 1,
+                    $"Tingle wait 120 must attempt the reward using the remaining interaction slots (free={free}).");
+                StepGameplayUpdates(2, Vector2.Zero, batched: batched);
+                FailIf(_inventory.SeedSatchelLevel != 2,
+                    $"Tingle must collect the Satchel once the temporary fillers expire (initially free={free}).");
             }
             _dialogue.Close(); LoadValidationRoom(0, 0x89); LoadValidationRoom(0, 0x79);
             FailIf(_entities.Entities<TimedSparkleRoomEntity>().Count != 0, "Tingle glow must not survive cancellation/completion and room re-entry.");

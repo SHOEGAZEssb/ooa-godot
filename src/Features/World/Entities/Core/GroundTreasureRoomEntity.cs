@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed class GroundTreasureRoomEntity(
     GroundTreasurePickup treasure,
-    OracleRuntimeState memory,int treasureId,byte? zHigh,
+    OracleRuntimeState memory, int treasureId, int treasureSubId, byte? zHigh,
     Func<bool> collectionAllowed,
     Action<GroundTreasurePickup, Player> collected)
     : RoomEntityAdapter<GroundTreasurePickup>(
@@ -21,6 +21,7 @@ internal sealed class GroundTreasureRoomEntity(
         _address=((0xd0+slot)<<8)|0x40;
         memory.SetWramByte(_address,1); memory.SetWramByte(_address+1,0x60);
         memory.SetWramByte(_address+2,checked((byte)treasureId));
+        memory.SetWramByte(_address+3,checked((byte)treasureSubId));
         memory.SetWramByte(_address+0x0b,(byte)Entity.Record.Y); memory.SetWramByte(_address+0x0d,(byte)Entity.Record.X);
         // Placed obj_DoubleValue writes XY only; objectCreateInteraction copies XYZ highs.
         if(zHigh is byte value) memory.SetWramByte(_address+0x0f,value);
@@ -44,17 +45,25 @@ internal sealed class GroundTreasureRoomEntity(
 
     public void UpdateDuringScreenTransition(RoomEntityFrame frame)
     {
-        if (Entity.UpdatesDuringDialogue) Entity.UpdateFrame(frame.Player);
+        if (Entity.UpdatesDuringDialogue) AdvanceTreasure(frame.Player);
     }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         // State2 alone calls returnIfScrollMode01Unset; spawn checks can fall through.
         bool touchAllowed = Entity.State != PickupState.Waiting || (memory.ReadField("wScrollMode") & 1) != 0;
-        Entity.UpdateFrame(frame.Player);
-        if (touchAllowed && Entity.TryCollectScriptGrant()) collected(Entity, frame.Player);
+        AdvanceTreasure(frame.Player);
+        if (touchAllowed && Entity.TryCollectNativeGrant()) collected(Entity, frame.Player);
         else if (touchAllowed && collectionAllowed() && Entity.TryCollect(frame.Player))
             collected(Entity, frame.Player);
+    }
+
+    private void AdvanceTreasure(Player player)
+    {
+        Entity.UpdateFrame(player);
+        if (!Entity.TryCollectDelayedReward()) return;
+        collected(Entity, player);
+        Entity.PresentDelayedReward(player);
     }
 
     public void NotifyTileDug(int packedPosition) =>

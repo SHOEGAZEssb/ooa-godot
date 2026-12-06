@@ -223,11 +223,12 @@ public sealed partial class ValidationRoot
             _dialogue.Close();
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
+            StepGameplayUpdates(2, Vector2.Zero, batched: batched); // Link consumes state04 after the treasure slot requests it.
             GroundTreasurePickup? seed = _entities.Entities<GroundTreasurePickup>().SingleOrDefault();
             FailIf(_inventory.GashaSeeds != 1 || seed is null || !seed.Held ||
                 seed.Record is not { SpawnMode: TreasureSpawnMode.Instant,
                     GrabMode: TreasureGrabMode.TwoHands,
-                    CompletionOwner: GroundTreasureCompletionOwner.Caller } ||
+                    CompletionOwner: GroundTreasureCompletionOwner.SharedInteraction } ||
                 !_player.IsHoldingItemTwoHands ||
                 (_saveData.ReadWramByte(AgesWramAddress.wc6e2) & 0x20) != 0,
                 $"Arborist giveitem handoff differs: seeds={_inventory.GashaSeeds}, " +

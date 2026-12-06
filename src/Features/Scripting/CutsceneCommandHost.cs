@@ -92,8 +92,19 @@ internal abstract class CutsceneCommandHost : ICutsceneCommandHost
         throw UnsupportedCommand($"delete actor '{actor}'");
     public virtual void WriteMemory(string binding, int value) =>
         throw UnsupportedCommand($"write '{binding}'=${value:x2}");
-    public virtual void GiveItem(int treasureId, int parameter) =>
-        throw UnsupportedCommand($"give treasure ${treasureId:x2}:${parameter:x2}");
+    protected virtual (RoomEntityManager Entities, Player Link) ScriptRewardRoom =>
+        throw UnsupportedCommand("spawn a script treasure");
+    protected virtual int ScriptRewardTextboxFlags => 0;
+    protected virtual void OnScriptTreasureSpawned(GroundTreasurePickup treasure) { }
+
+    public bool TrySpawnScriptTreasure(CutsceneGiveItemCommand item)
+    {
+        var (entities, link) = ScriptRewardRoom;
+        var treasure = entities.TrySpawnScriptTreasure(item.TreasureId, item.Parameter, link, item.Source.ToString(), ScriptRewardTextboxFlags);
+        if (treasure is null) return false;
+        OnScriptTreasureSpawned(treasure);
+        return true;
+    }
     public virtual void PlaySound(int sound) =>
         throw UnsupportedCommand($"play sound ${sound:x2}");
     public virtual void SetMusic(int music) =>

@@ -5,20 +5,16 @@ namespace Oracles;
 internal sealed class HardhatShovelScriptHost : NpcInteractionCommandHost
 {
     private const string Var03Binding = "HardhatVar03";
-    private readonly TreasureDatabase _treasures;
     private readonly BlackTowerWorkerDatabase _database;
-    private GroundTreasurePickup? _treasure;
 
     public HardhatShovelScriptHost(
         RoomSession rooms,
         RoomEntityManager entities,
         DialogueBox dialogue,
         IReadOnlyList<CutsceneCommand> commands,
-        TreasureDatabase treasures,
         BlackTowerWorkerDatabase database)
         : base("Hardhat", rooms, entities, dialogue, commands)
     {
-        _treasures = treasures;
         _database = database;
     }
 
@@ -34,7 +30,6 @@ internal sealed class HardhatShovelScriptHost : NpcInteractionCommandHost
         }
         return ScriptActor.Record.Var03;
     }
-
 
     public override bool RoomFlagSet(int flag)
     {
@@ -76,55 +71,6 @@ internal sealed class HardhatShovelScriptHost : NpcInteractionCommandHost
         RequireActor(actor).SetScriptAnimation(encodedAnimation);
     }
 
-    public override void GiveItem(int treasureId, int parameter)
-    {
-        if (treasureId != TreasureId.Shovel || parameter != 0)
-        {
-            throw new InvalidOperationException(
-                $"hardhatWorkerSubid00Script requested unexpected reward " +
-                $"${treasureId:x2}:${parameter:x2}.");
-        }
-
-        TreasureObjectRecord shovel =
-            _treasures.GetObject("TREASURE_OBJECT_SHOVEL_00");
-        if (shovel.TreasureId != treasureId ||
-            shovel.SubId != parameter ||
-            shovel.Parameter != 0 ||
-            shovel.TextId != 0x25)
-        {
-            throw new InvalidOperationException(
-                "TREASURE_OBJECT_SHOVEL_00 no longer matches giveitem in " +
-                "hardhatWorkerSubid00Script.");
-        }
-
-        BlackTowerWorkerDatabaseVisualRecord visual =
-            _database.Visual("shovel");
-        Vector2 position = ScriptPlayer.Position;
-        var request = new GroundTreasureGrantRequest(
-            Rooms.ActiveGroup,
-            Rooms.CurrentRoom.Id,
-            0,
-            Mathf.FloorToInt(position.Y),
-            Mathf.FloorToInt(position.X),
-            shovel.Name,
-            "hardhatWorkerSubid00Script:giveitem TREASURE_SHOVEL,$00")
-        {
-            SpawnMode = TreasureSpawnMode.Instant,
-            GrabMode = TreasureGrabMode.TwoHands,
-            VisualOverride = new GroundTreasureVisualOverride(
-                visual.Sprite,
-                visual.TileBase,
-                visual.Palette,
-                visual.Animation),
-            DialogueTiming = GroundTreasureDialogueTiming.AfterGrab,
-            CompletionOwner = GroundTreasureCompletionOwner.Caller,
-            ExpectedTreasureId = treasureId,
-            ExpectedSubId = parameter,
-            ExpectedObjectParameter = 0
-        };
-        _treasure = Entities.GrantGroundTreasure(request, ScriptPlayer);
-    }
-
     public override void RunNativeHandler(string handler)
     {
         if (handler != "turnToFaceLink")
@@ -135,11 +81,8 @@ internal sealed class HardhatShovelScriptHost : NpcInteractionCommandHost
         ScriptActor.FaceToward(ScriptPlayer.Position);
     }
 
-    protected override void BeforeAdvanceFrame() => FinishTreasure();
-
     protected override void ResetHostState()
     {
-        FinishTreasure();
         if (HasState)
         {
             ScriptActor.SetScriptAnimation(
@@ -147,11 +90,4 @@ internal sealed class HardhatShovelScriptHost : NpcInteractionCommandHost
         }
     }
 
-    private void FinishTreasure()
-    {
-        if (_treasure is null)
-            return;
-        _treasure.Finish(ScriptPlayer);
-        _treasure = null;
-    }
 }

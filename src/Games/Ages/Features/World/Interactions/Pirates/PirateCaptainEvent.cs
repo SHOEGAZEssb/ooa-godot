@@ -44,13 +44,6 @@ internal sealed class PirateCaptainEvent(RoomEventContext context)
     public override bool GateOpen(string gate) => gate == "CrewLanded"
         ? (Context.Entities.RuntimeState.ReadWramByte(AgesWramAddress.wTmpcfc0) & PirateCrewRoomEntity.LandedSignal) != 0
         : throw UnsupportedCommand($"read {gate}");
-    public override void GiveItem(int treasure, int parameter)
-    {
-        if (treasure != TreasureId.TokayEyeball || parameter != 0) throw UnsupportedCommand($"give ${treasure:x2}:${parameter:x2}");
-        Context.GrantScriptTreasure(5, 0xf8, treasure, parameter, "TREASURE_OBJECT_TOKAY_EYEBALL_00",
-            "scripts/ages/scriptHelper.s:pirateCaptainScript", nativeDispatch: true);
-        WaitForNativeCounter(3);
-    }
     public override void RunNativeHandler(string handler)
     {
         switch (handler)

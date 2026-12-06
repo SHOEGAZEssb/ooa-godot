@@ -69,17 +69,6 @@ internal sealed class KingZoraEvent(RoomEventContext context, OceanInteractionDa
             Context.ShowChoiceDialogue(message, textboxPosition: position, textboxFlags: id == 0x3401 ? 0 : 2);
         else Context.ShowDialogue(message, position, sourceTextId: id);
     }
-    public override void GiveItem(int treasure, int parameter)
-    {
-        string reward=treasure==TreasureId.LibraryKey&&parameter==0?"TREASURE_OBJECT_LIBRARY_KEY_00":
-            treasure==TreasureId.Sword&&parameter is 1 or 2 or 4 or 5?$"TREASURE_OBJECT_SWORD_{parameter:x2}":
-            throw UnsupportedCommand($"give treasure ${treasure:x2}:${parameter:x2}");
-        Context.GrantScriptTreasure(5, 0xab, treasure, parameter, reward, "scripts.s:kingZoraScript_present",
-            objectParameter:Context.Treasures.GetObject(reward).Parameter,nativeDispatch:true);
-        // scriptCmd_spawnItem ($de) arms the parent's counter1=$03 while
-        // the new INTERAC_TREASURE initializes in its later object slot.
-        WaitForNativeCounter(3);
-    }
     public override void OrRoomFlag(int flag) => Context.Rooms.SaveData.SetRoomFlag(5, 0xab, (byte)flag);
     public override void RunNativeHandler(string handler)
     {

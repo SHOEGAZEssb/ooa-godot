@@ -70,12 +70,6 @@ internal sealed class OceanZoraEvent(RoomEventContext context, OceanInteractionD
     public override void MoveActorAtSpeed(string actor, int speed, int angle) =>
         RequireScriptActor(actor).SetStatePosition(NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState, ref _position, speed, angle));
     public override void OrRoomFlag(int flag) => Context.Rooms.SaveData.SetRoomFlag(Context.Rooms.ActiveGroup, Context.Rooms.CurrentRoom.Id, (byte)flag);
-    public override void GiveItem(int treasure, int parameter)
-    {
-        if (treasure != TreasureId.ZoraScale || parameter != 0) throw UnsupportedCommand($"give ${treasure:x2}:${parameter:x2}");
-        Context.GrantScriptTreasure(2, 0xa0, treasure, parameter, "TREASURE_OBJECT_ZORA_SCALE_00", "scripts.s:zoraSubid10Script",nativeDispatch:true);
-        WaitForNativeCounter(3);
-    }
     public override void RunNativeHandler(string handler)
     {
         switch (handler)

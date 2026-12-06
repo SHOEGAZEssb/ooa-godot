@@ -325,6 +325,7 @@ public sealed partial class ValidationRoot
             AwaitText(0x2d05);
             _dialogue.Close();
             for (int i = 0; i < 150 && !_inventory.HasTreasure(TreasureId.TuniNut); i++) Step(1);
+            Step(1); // The grant precedes the held pose by one treasure visit.
             var reward = _interactions.GroundTreasures.Active;
             InitializeGetItemStateForValidation();
             FailIf(!_inventory.HasTreasure(TreasureId.TuniNut) || _inventory.TuniNutState != 0 ||
@@ -335,7 +336,7 @@ public sealed partial class ValidationRoot
                 $"Symmetry $3:${room:x2} finished the nut handoff before its textbox closed.");
             _dialogue.Close();
             _player.AdvanceApplicationUpdate();
-            Step(1);
+            Step(3); // Allow the giver to consume its remaining $de delay after text release.
             FailIf(_interactions.DialogueOpen || _interactions.GroundTreasures.Active is not null ||
                 !reward.Finished || _player.IsHoldingItemTwoHands || _player.CutsceneControlled || quest.BlocksGameplay,
                 $"Symmetry $3:${room:x2} retained dialogue/input ownership after closing the Tuni Nut $4c:$00 message.");

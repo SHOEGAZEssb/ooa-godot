@@ -45,7 +45,7 @@ internal sealed class GroundTreasureController : IDisposable
 
     private void Collected(GroundTreasurePickup treasure, Player player)
     {
-        if (treasure.Record.GrabMode == TreasureGrabMode.NoChange ||
+        if (treasure.Record.GrabMode == TreasureGrabMode.NoChange && treasure.Record.SpawnMode != TreasureSpawnMode.FromChestB ||
             treasure.Record.CompletionOwner == GroundTreasureCompletionOwner.Caller) return;
         if (Active is not null)
             throw new InvalidOperationException($"INTERAC_TREASURE $60 at {treasure.Record.Source}: another reward is active.");

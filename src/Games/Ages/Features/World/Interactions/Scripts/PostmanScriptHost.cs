@@ -8,24 +8,19 @@ internal sealed class PostmanScriptHost : NpcInteractionCommandHost
     private const int Stationery = 0x01;
     private const int Var3f = 0x3f;
 
-    private readonly TreasureDatabase _treasures;
     private readonly InventoryState _inventory;
-    private GroundTreasurePickup? _treasure;
 
     internal PostmanScriptHost(
         RoomSession rooms,
         RoomEntityManager entities,
         DialogueBox dialogue,
         IReadOnlyList<CutsceneCommand> commands,
-        TreasureDatabase treasures,
         InventoryState inventory)
         : base("Postman", rooms, entities, dialogue, commands)
     {
-        _treasures = treasures;
         _inventory = inventory;
     }
 
-    internal GroundTreasurePickup? Treasure => _treasure;
     internal int MovementCounter => ActorMovementCounter("Postman");
     internal void Bind(PostmanCharacter postman) => BindObject(postman);
     internal void Advance(Player player) => AdvanceObject(player);
@@ -106,64 +101,10 @@ internal sealed class PostmanScriptHost : NpcInteractionCommandHost
         int angle) =>
         RequirePostman(actor).MoveAtSpeed(Entities.RuntimeState, speed, angle);
 
-    public override void GiveItem(int treasureId, int parameter)
-    {
-        if (treasureId != TreasureId.TradeItem ||
-            parameter != Stationery)
-        {
-            throw new InvalidOperationException(
-                $"postmanScript requested unexpected reward " +
-                $"${treasureId:x2}:${parameter:x2}.");
-        }
-
-        TreasureObjectRecord stationery =
-            _treasures.GetObject("TREASURE_OBJECT_TRADEITEM_01");
-        if (stationery.TreasureId != treasureId ||
-            stationery.SubId != parameter ||
-            stationery.Parameter != Stationery ||
-            stationery.TextId != 0x5b ||
-            stationery.Graphic != 0x71)
-        {
-            throw new InvalidOperationException(
-                "TREASURE_OBJECT_TRADEITEM_01 no longer matches " +
-                "postmanScript's giveitem command.");
-        }
-
-        Vector2 position = ScriptPlayer.Position;
-        var request = new GroundTreasureGrantRequest(
-            Rooms.ActiveGroup,
-            Rooms.CurrentRoom.Id,
-            0,
-            Mathf.FloorToInt(position.Y),
-            Mathf.FloorToInt(position.X),
-            stationery.Name,
-            "scriptHelper.s:postmanScript giveitem TREASURE_TRADEITEM,$01")
-        {
-            SpawnMode = TreasureSpawnMode.Instant,
-            GrabMode = TreasureGrabMode.TwoHands,
-            DialogueTiming = GroundTreasureDialogueTiming.AfterGrab,
-            CompletionOwner = GroundTreasureCompletionOwner.Caller,
-            ExpectedTreasureId = treasureId,
-            ExpectedSubId = parameter,
-            ExpectedObjectParameter = Stationery
-        };
-        _treasure = Entities.GrantGroundTreasure(request, ScriptPlayer);
-    }
-
     public override void ScriptEnded()
     {
         ScriptActor.SetScriptButtonSensitive(false);
         ScriptActor.SetActive(false);
-    }
-
-    protected override void BeforeAdvanceFrame()
-    {
-        FinishTreasure();
-    }
-
-    protected override void ResetHostState()
-    {
-        FinishTreasure();
     }
 
     private PostmanCharacter RequirePostman(string actor)
@@ -174,11 +115,4 @@ internal sealed class PostmanScriptHost : NpcInteractionCommandHost
                 "postmanScript actor is not a PostmanCharacter.");
     }
 
-    private void FinishTreasure()
-    {
-        if (_treasure is null)
-            return;
-        _treasure.Finish(ScriptPlayer);
-        _treasure = null;
-    }
 }

@@ -48,6 +48,7 @@ internal sealed class WildTokayManagerScriptHost : CutsceneCommandHost
         if(_ended){if(_owner.TryStartController(_slot))_starting=true;return;}
         ((TokayCharacter)Npc).RunNativeUpdate(Context.Player);
     }
+    protected override (RoomEntityManager Entities, Player Link) ScriptRewardRoom => (Context.Entities, Context.Player);
     public override bool DialogueOpen=>Context.DialogueOpen;
     public override bool ScriptExecutionBlocked=>Context.ScriptDialogueOpen||_secretPending||Context.Player.IsDying;
     public override bool HasActorBinding(CutsceneActorId actor)=>actor.Value=="Tokay";
@@ -131,7 +132,7 @@ internal sealed class WildTokayManagerScriptHost : CutsceneCommandHost
             // the ring, so the RNG read survives a full interaction pool.
             if(!Context.Entities.InteractionSlotAvailable)return;
             Context.Entities.SpawnGroundTreasure(new GroundTreasureGrantRequest(Npc.Record.Group,Npc.Record.Room,0,(int)Context.Player.Position.Y,(int)Context.Player.Position.X,"TREASURE_OBJECT_RING_00","scriptHelper.s:tokayGame_givePrizeToLink")
-            {SpawnMode=TreasureSpawnMode.Instant,GrabMode=TreasureGrabMode.OneHand,InventoryWrite=GroundTreasureInventoryWrite.UnappraisedRing,InventoryParameter=ring,RoomFlagTiming=GroundTreasureRoomFlagTiming.OnActivation}).BeginScriptGrant();
+            {SpawnMode=TreasureSpawnMode.Instant,GrabMode=TreasureGrabMode.OneHand,InventoryWrite=GroundTreasureInventoryWrite.UnappraisedRing,InventoryParameter=ring,RoomFlagTiming=GroundTreasureRoomFlagTiming.OnActivation}).QueueNativeGrant();
         }
         else
         {
@@ -145,12 +146,7 @@ internal sealed class WildTokayManagerScriptHost : CutsceneCommandHost
     {
         var treasure=Context.Treasures.GetObject(name);int flags=treasure.NativeFlags;
         Context.Entities.SpawnGroundTreasure(new GroundTreasureGrantRequest(Npc.Record.Group,Npc.Record.Room,0,(int)Context.Player.Position.Y,(int)Context.Player.Position.X,name,"scriptHelper.s:tokayGame_givePrizeToLink")
-        {SpawnMode=(flags>>4)&7,GrabMode=flags&7,RoomFlagTiming=(flags&8)!=0?GroundTreasureRoomFlagTiming.OnActivation:GroundTreasureRoomFlagTiming.Never}).BeginScriptGrant();
-    }
-    public override void GiveItem(int id,int parameter)
-    {
-        if(id!=0x61||parameter!=0)throw UnsupportedCommand($"giveitem${id:x2}:${parameter:x2}");
-        if(!Context.Entities.InteractionSlotAvailable)return;Grant("TREASURE_OBJECT_BOMB_UPGRADE_00");_runner.WaitForNativeCounter(3);
+        {SpawnMode=(flags>>4)&7,GrabMode=flags&7,RoomFlagTiming=(flags&8)!=0?GroundTreasureRoomFlagTiming.OnActivation:GroundTreasureRoomFlagTiming.Never}).QueueNativeGrant();
     }
     internal void Cancel()
     {

@@ -193,20 +193,6 @@ internal sealed class LibraryScriptHost : RoomCutsceneCommandHost
         else Context.ShowDialogue(message, position, sourceTextId: id);
     }
     public override void SetActorAnimation(string actor, int animation, string encodedAnimation) => Npc.SetScriptAnimation(encodedAnimation);
-    public override void GiveItem(int treasure, int parameter)
-    {
-        if (parameter != 0 || (SubId == 1 ? treasure != TreasureId.BookOfSeals : treasure != TreasureId.FairyPowder))
-            throw UnsupportedCommand($"giveitem ${treasure:x2}:${parameter:x2}");
-        // scriptCmd_spawnItem consumes $de even when allocation fails. It
-        // initializes counter1=$03 only after acquiring the treasure slot.
-        if (!Context.Entities.InteractionSlotAvailable) return;
-        bool book = treasure == TreasureId.BookOfSeals;
-        Context.GrantScriptTreasure(Npc.Record.Group, Npc.Record.Room, treasure, parameter,
-            book ? "TREASURE_OBJECT_BOOK_OF_SEALS_00" : "TREASURE_OBJECT_FAIRY_POWDER_00",
-            book ? "scriptHelper.s:oldManScript_givesBookOfSeals" : "scriptHelper.s:oldManScript_givesFairyPowder", nativeDispatch: true);
-        WaitForReward();
-    }
-    private void WaitForReward() => _runner.WaitForNativeCounter(3);
     public override void ScriptEnded() => _ended = true;
     public override void RunNativeHandler(string handler)
     {
@@ -230,7 +216,7 @@ internal sealed class LibraryScriptHost : RoomCutsceneCommandHost
                 if (!Context.Entities.InteractionSlotAvailable) break;
                 int level = Context.Inventory.HasTreasure(TreasureId.Shield) ? Context.Inventory.ShieldLevel : 0;
                 if (level >= 3) level = 2;
-                Context.GrantScriptTreasure(Npc.Record.Group, Npc.Record.Room, TreasureId.Shield, level,
+                Context.GrantNativeHelperTreasure(Npc.Record.Group, Npc.Record.Room, TreasureId.Shield, level,
                     $"TREASURE_OBJECT_SHIELD_{level:x2}", "scriptHelper.s:oldManGiveShieldUpgradeToLink",
                     objectParameter: level + 1, nativeDispatch: true);
                 break;

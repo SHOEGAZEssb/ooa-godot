@@ -370,14 +370,16 @@ public sealed partial class ValidationRoot
                 _treasures.GetObject(record.EchoesObject);
             FailIf(_player.IsHoldingItemTwoHands,
                 "Tune of Echoes must request state $04 before selecting its pose.");
+            FailIf(_inventory.HasTreasure(record.EchoesTreasure), "Tune of Echoes must wait for treasure spawn mode $06.");
+            for (int visit = 0; visit < 16 && !echoReward.Held; visit++) StepRoomEventFrames(1);
             InitializeGetItemStateForValidation();
             FailIf(
                 !echoReward.Held ||
                 echoReward.Record.TreasureObject != record.EchoesObject ||
                 echoReward.Record is not
                 {
-                    SpawnMode: TreasureSpawnMode.Instant,
-                    GrabMode: TreasureGrabMode.TwoHands,
+                    SpawnMode: TreasureSpawnMode.FromChestB,
+                    GrabMode: TreasureGrabMode.NoChange,
                     InventoryWrite:
                         GroundTreasureInventoryWrite.TreasureObject,
                     RoomFlagTiming:
@@ -398,10 +400,10 @@ public sealed partial class ValidationRoot
                     DialogueBox.PlainText(echoObject.Message) ||
                 _dialogue.TextboxFlagsForValidation != record.TextboxFlags ||
                 _sound.PlayRequestsFor(
-                    SoundId.SndGetItem) != 1,
+                    SoundId.SndGetItem) != 2,
                 "giveitem TREASURE_TUNE_OF_ECHOES $00 did not use the " +
                 "two-hand reward lifecycle, TX_0072, inventory bit, and " +
-                "single explicit SND_GETITEM.");
+                "two ordered SND_GETITEM calls.");
 
             _dialogue.Close();
             _player.AdvanceApplicationUpdate();
@@ -410,12 +412,11 @@ public sealed partial class ValidationRoot
             FailIf(
                 _player.IsHoldingItemTwoHands ||
                 harpEvent.CommandInstruction != 20 ||
-                harpEvent.CommandCounter != 16 ||
+                harpEvent.CommandCounter != 3 ||
                 _entities.Entities<GroundTreasurePickup>().Count != 0,
-                "Closing TX_0072 did not delete the reward and install " +
-                "nayruScript07's final wait 16.");
+                 $"Closing TX_0072 must release mode $06 during the active wait; command={harpEvent.CommandInstruction}, counter={harpEvent.CommandCounter}, held={_player.IsHoldingItemTwoHands}.");
 
-            StepRoomEventFrames(16);
+            StepRoomEventFrames(harpEvent.CommandCounter);
             FailIf(
                 harpEvent.Stage != HarpOfAgesEventStage.FadeInTail ||
                 _roomEvents.Active ||

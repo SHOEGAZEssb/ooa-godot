@@ -525,20 +525,8 @@ internal sealed class HarpOfAgesEvent :
         _textboxFlags = value;
     }
 
-    void ICutsceneCommandHost.GiveItem(int treasureId, int parameter)
-    {
-        HarpOfAgesEventRecord record = _database.Record;
-        if (treasureId != record.EchoesTreasure || parameter != 0)
-            throw UnsupportedCommand($"give treasure ${treasureId:x2}:${parameter:x2}");
-        _echoReward = _context.GrantScriptTreasure(
-            record.Group,
-            record.Room,
-            treasureId,
-            parameter,
-            record.EchoesObject,
-            "scriptHelper.s:nayruScript07",
-            textboxFlags: _textboxFlags);
-    }
+    protected override int ScriptRewardTextboxFlags => _textboxFlags;
+    protected override void OnScriptTreasureSpawned(GroundTreasurePickup treasure) => _echoReward = treasure;
 
     void ICutsceneCommandHost.RunNativeHandler(string handler)
     {
