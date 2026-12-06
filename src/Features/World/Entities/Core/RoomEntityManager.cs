@@ -211,39 +211,13 @@ public sealed partial class RoomEntityManager : IDisposable
     internal event Action<ObjectFellInHoleKind>? ObjectFellInHole;
     internal event Action<DungeonEssence, Player>? DungeonEssenceTriggered;
     internal event Action? WallRetractionTriggered;
-    internal event Action? PalaceBootTriggered;
-    internal event Action? PalacePassageTriggered;
-    internal Func<VeranFinalCharacter,bool>? VeranFinalDeathFade {get;set;}
     internal Action<int>? TwinrovaCutscene { get; set; }
     internal Action<bool, int,int>? TwinrovaFade { get; set; }
     internal Action<int>? TwinrovaArena { get; set; }
     internal Action<TwinrovaCharacter>? TwinrovaMerged { get; set; }
-    internal Action? VeranFinalEscape {get;set;}
     internal Action? RoomOfRitesCollapse {get;set;}
     internal IRoomEntity? TryCreateExclamation(Vector2 position,int duration) =>
         TryCreateInteractionEntity(new ExclamationMarkSpawn(position,Duration:duration));
-    internal void RequestPalacePassage() => PalacePassageTriggered?.Invoke();
-    internal void RequestPalaceBoot() => PalaceBootTriggered?.Invoke();
-    internal void AlertPalaceGuards(AmbiGuardCharacter source, bool sighting)
-    {
-        foreach (var entity in _activeEntities)
-            if (entity is AmbiGuardRoomEntity guard && !ReferenceEquals(guard.Actor, source))
-                guard.Actor.AlertFromOther(sighting);
-    }
-    internal DetectionHelperRoomEntity? TryCreateGuardDetector(AmbiGuardCharacter source)
-    {
-        if (!PartSlotAvailable) return null;
-        var parent = _activeEntities.OfType<AmbiGuardRoomEntity>().Single(guard => ReferenceEquals(guard.Actor, source));
-        return (DetectionHelperRoomEntity)AddEntity(new DetectionHelperRoomEntity(this, parent));
-    }
-    internal void TryCreateDetectionRay(IRoomEntity parent, int subid, Vector2 position, int angle, int variation)
-    {
-        if (PartSlotAvailable) AddEntity(new DetectionHelperRoomEntity(this, parent, subid, position, angle, variation));
-    }
-    internal void TryCreateInteractionDetector(NativeNpcRoomEntity parent)
-    {
-        if (PartSlotAvailable) AddEntity(new DetectionHelperRoomEntity(this, parent, position: parent.Npc.Position));
-    }
     internal void OnWallRetractionTriggered() => WallRetractionTriggered?.Invoke();
     internal event Action<int, string, Vector2>? RoomEntityDialogueRequested;
     internal event Action<int, string, Player>? MapleDialogueRequested;
@@ -2862,7 +2836,7 @@ public sealed partial class RoomEntityManager : IDisposable
         // node and never becomes a logical interaction-phase enemy.
         if (spawn is GelSpawn or FlyingTileSpawn or ArmosSpawnerSpawn or ArmosSpawn or
             BariChildSpawn or GiantGhiniChildSpawn or ShadowHagBugSpawn or FireballShooterChildSpawn or
-            MaskedMoblinSpawn or GhiniSpawn or BrotherGoriyaSpawn or AquamentusSpawn)
+            MaskedMoblinSpawn or GhiniSpawn or EnemySlotSpawn)
             return TryCreateEnemyEntity(spawn);
         if (spawn is HeadThwompBombDropSpawn bomb)
         {
@@ -2874,7 +2848,7 @@ public sealed partial class RoomEntityManager : IDisposable
         // ecom_spawnProjectile / createFlamePart: getFreePartSlot failure
         // creates nothing. Check at commit too: post-object collisions can
         // queue several burn requests while only one physical slot is free.
-        var entity = spawn is OctorokRockSpawn or MoblinBoomerangSpawn or BrotherGoriyaBoomerangSpawn or AquamentusProjectileSpawn or BurningEnemySpawn or
+        var entity = spawn is OctorokRockSpawn or MoblinBoomerangSpawn or PartSlotSpawn or BurningEnemySpawn or
             EnemyArrowSpawn or StalfosBoneSpawn or CuccoAttackerSpawn or MoonlitGrottoOrbSpawn or
             SubterrorDirtSpawn or LightableTorchSpawn or ShootingGalleryBallSpawn or ItemDropSpawn or MapleDroppedItemSpawn or
             HeadThwompProjectileSpawn or HeadThwompBoulderSpawn or BossShadowSpawn or BossDeathExplosionSpawn or PumpkinHeadProjectileSpawn

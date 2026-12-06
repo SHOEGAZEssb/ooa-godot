@@ -3,10 +3,11 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSeasonsMooshInitializationCheckpoint() => WithGameplayCheckpoint(OracleGame.Seasons, CheckSeasonsMooshInitialization);
+
     private static void CheckSeasonsMooshInitialization(FrontendValidationRoot root, bool batched)
     {
         var rooms = root._gameplaySession!.Rooms; var save = rooms.SaveData;
-        if (save.Game != OracleGame.Seasons) return;
         var memory = rooms.RuntimeState; var entities = root._seasonsGameplay!.Entities;
         var player = root._scene.Player; var inventory = player.Inventory;
         var app = new ApplicationValidationFixture(root);

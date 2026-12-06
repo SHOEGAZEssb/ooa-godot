@@ -9,7 +9,7 @@ internal sealed class DetectionHelperRoomEntity : IRoomEntity, IFixedRoomEntity,
 {
     public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly RoomEntityManager _owner;
-    private readonly IRoomEntity _parent;
+    private readonly Func<IDetectionSource?> _resolveSource;
     private readonly int _subid, _variation;
     private int _angle, _counter1, _counter2, _cycle, _speedY, _speedX;
     internal int State { get; private set; }
@@ -24,9 +24,21 @@ internal sealed class DetectionHelperRoomEntity : IRoomEntity, IFixedRoomEntity,
         InitializeStateZero();
         return ScreenTransitionPresentation.Hidden;
     }
-    internal DetectionHelperRoomEntity(RoomEntityManager owner, IRoomEntity parent,
+    internal DetectionHelperRoomEntity(RoomEntityManager owner, Func<IDetectionSource?> resolveSource,
         int subid = 0, Vector2 position = default, int angle = 0, int variation = 0)
-    { _owner = owner; _parent = parent; _subid = subid; _variation = variation; Node.Position = position; _angle = angle; }
+    { _owner = owner; _resolveSource = resolveSource; _subid = subid; _variation = variation; Node.Position = position; _angle = angle; }
+    internal static void TryCreate(RoomEntityManager owner, NativeNpcRoomEntity parent)
+    {
+        if (owner.PartSlotAvailable)
+            owner.AddEntity(new DetectionHelperRoomEntity(owner, () => parent.Finished ? null : parent, position: parent.Npc.Position));
+    }
+
+    private void TryCreateRay(int subid, int variation)
+    {
+        if (_owner.PartSlotAvailable)
+            _owner.AddEntity(new DetectionHelperRoomEntity(_owner, _resolveSource, subid, Node.Position, _angle, variation));
+    }
+
     private void InitializeStateZero()
     {
         if (State != 0) return;
@@ -48,19 +60,18 @@ internal sealed class DetectionHelperRoomEntity : IRoomEntity, IFixedRoomEntity,
             return;
         }
         if (Health == 0) { Finished = true; return; }
-        var guard = _parent is AmbiGuardRoomEntity original ? _owner.EnemySlots.Resolve(original.Slot) as AmbiGuardRoomEntity : null;
-        var interaction = _parent as NativeNpcRoomEntity;
+        var source = _resolveSource();
         if (_subid == 0)
         {
-            if (guard is null && interaction is not { Finished: false }) { Finished = true; return; }
-            Node.Position = guard?.Actor.Position ?? interaction!.Npc.Position;
-            _angle = guard?.Actor.Angle ?? interaction!.ReadByte(0x49);
-            if (--_counter1 == 0) { _counter1 = 15; _owner.TryCreateDetectionRay(_parent, 1, Node.Position, _angle, 0); }
+            if (source is null) { Finished = true; return; }
+            Node.Position = source.DetectionPosition;
+            _angle = source.DetectionAngle;
+            if (--_counter1 == 0) { _counter1 = 15; TryCreateRay(1, 0); }
             if (--_counter2 == 0)
             {
                 _counter2 = 6; _cycle = (_cycle + 1) & 3;
-                _owner.TryCreateDetectionRay(_parent, 2, Node.Position, _angle, _cycle);
-                _owner.TryCreateDetectionRay(_parent, 3, Node.Position, _angle, _cycle);
+                TryCreateRay(2, _cycle);
+                TryCreateRay(3, _cycle);
             }
             return;
         }
@@ -68,8 +79,7 @@ internal sealed class DetectionHelperRoomEntity : IRoomEntity, IFixedRoomEntity,
         Vector2 radius = _subid == 1 ? (((_angle + 4) & 8) == 0 ? new(1, 2) : new(2, 1)) : new(2, 2);
         if (Player.EnemyCollisionOverlaps(frame.Player.Position.Floor(), new Rect2(Node.Position.Floor() - radius, radius * 2)))
         {
-            if (guard is not null) guard.Actor.DetectionSignal = 0xff;
-            else if (interaction is { Finished: false }) interaction.WriteByte(0x7b, 0xff);
+            source?.SignalDetection();
             Finished = true; return;
         }
         Node.Position = OracleObjectPosition.FromPixels(Node.Position).Add(_speedY, _speedX).PrecisePosition;

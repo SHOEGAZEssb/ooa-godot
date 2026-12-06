@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
     {
         var rooms=root._gameplaySession!.Rooms;
         var game=rooms.RuntimeState.Game;
-        var player=root._seasonsGameplay?.Player??root._player;
+        var player=root._scene.Player;
         string pack=rooms.AssetRoot;
         var room=new OracleRoomData(0,0x97,0,0,0,0,new byte[80],new byte[256],
             OracleGraphicsCache.LoadImage(pack+"gfx/spr_link.png"),OracleGraphicsCache.LoadImage(pack+"gfx/gfx_hud.png"),

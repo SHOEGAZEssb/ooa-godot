@@ -7,6 +7,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot : GameRoot
 {
+    private bool _agesFixtureInitialized;
     private int _neutralInputFrames;
     private int _executedValidationCount;
     private int _skippedValidationCount;
@@ -27,6 +28,7 @@ public sealed partial class ValidationRoot : GameRoot
     {
         if (OS.GetCmdlineUserArgs().Contains("--profile-startup"))
         {
+            AddFixtureSound();
             BeginStartupProfile();
             return;
         }
@@ -45,16 +47,30 @@ public sealed partial class ValidationRoot : GameRoot
         }
         if (!OS.GetCmdlineUserArgs().Contains("--validate-no-script-retention"))
             _scriptResources = new ValidationScriptResources();
-        base._Ready();
-        _sound.AttachPlayRequestAudit();
-        _combatEffectAudit = new ValidationCombatEffectAudit();
-        _combat.SetEffectObserver(_combatEffectAudit);
-        // Validation advances component entry points synchronously rather than
-        // through GameRoot's live application scheduler.
-        _player.ApplicationUpdateOwned = false;
-        _dialogue.ApplicationUpdateOwned = false;
         ResetValidationInput();
-        _scene.ProcessMode = ProcessModeEnum.Disabled;
+    }
+
+    private void AddFixtureSound()
+    {
+        var sound = new OracleSoundEngine { Name = "SoundEngine" };
+        sound.SelectContent(new OracleSoundData(OracleAssetPack.ForGame(OracleGame.Ages)));
+        AddChild(sound);
+        sound.Owner = this;
+    }
+
+    private void EnsureAgesFixture()
+    {
+        if (_agesFixtureInitialized) return;
+        AddFixtureSound();
+        base._Ready();
+        _agesFixtureInitialized = true;
+        _combatEffectAudit = new ValidationCombatEffectAudit();
+        SetProcess(false);
+    }
+
+    public override void _Input(InputEvent input)
+    {
+        if (_agesFixtureInitialized) base._Input(input);
     }
 
     public override void _Process(double delta)
@@ -76,8 +92,6 @@ public sealed partial class ValidationRoot : GameRoot
             return;
 
         SetProcess(false);
-        _scene.ProcessMode = ProcessModeEnum.Inherit;
-        _entities.GameButtonJustPressedSource = static () => false;
         RunValidation();
     }
 
@@ -125,7 +139,8 @@ public sealed partial class ValidationRoot : GameRoot
             // AudioStreamPlayer.Stop queues its native playback for the
             // AudioServer mixer/update handoff. Let those engine phases run
             // before quitting a suite that creates and tears down output.
-            _scene.ProcessMode = ProcessModeEnum.Disabled;
+            if (!string.IsNullOrEmpty(OS.GetEnvironment("OOA_MENU_SCREENSHOT_OUTPUT"))) EnsureAgesFixture();
+            if (_agesFixtureInitialized) _scene.ProcessMode = ProcessModeEnum.Disabled;
             if (_failedValidationCount == 0)
             {
                 await CaptureSaveOptionsScreens();
@@ -137,7 +152,7 @@ public sealed partial class ValidationRoot : GameRoot
             // this once per worker, outside scenario execution and timing.
             _scriptResources?.Dispose();
             _scriptResources = null;
-            ulong playbackId = ReleaseValidationAudioOutput(_sound);
+            ulong playbackId = _agesFixtureInitialized ? ReleaseValidationAudioOutput(_sound) : 0;
             await WaitForValidationAudioOutputShutdown(playbackId);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -216,11 +231,11 @@ public sealed partial class ValidationRoot : GameRoot
         Input.IsActionJustPressed("move_down") || Input.IsActionJustPressed("move_left") ||
         Input.IsActionJustPressed("map") || Input.IsActionJustPressed("inventory");
 
-    private void RunIsolatedValidation(Action validation, bool requiresRom = false)
-        => _registeredValidations.Add(new(validation.Method.Name, validation, requiresRom));
+    private void RunIsolatedValidation(Action validation, bool requiresRom = false, bool usesAgesFixture = true)
+        => _registeredValidations.Add(new(validation.Method.Name, validation, requiresRom, UsesAgesFixture: usesAgesFixture));
 
-    private void RunIsolatedValidation(Func<Task> validation, bool requiresRom = false)
-        => _registeredValidations.Add(new(validation.Method.Name, validation, requiresRom));
+    private void RunIsolatedValidation(Func<Task> validation, bool requiresRom = false, bool usesAgesFixture = true)
+        => _registeredValidations.Add(new(validation.Method.Name, validation, requiresRom, UsesAgesFixture: usesAgesFixture));
 
     private async Task RunRegisteredValidations()
     {
@@ -277,15 +292,21 @@ public sealed partial class ValidationRoot : GameRoot
         _executedValidationCount++;
         _executingValidationName = name;
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
-        ReinitializeGameplayForValidation();
-        _sound.AttachPlayRequestAudit();
-        _combatEffectAudit.Clear();
-        _combat.SetEffectObserver(_combatEffectAudit);
+        if (scenario.UsesAgesFixture)
+        {
+            EnsureAgesFixture();
+            _scene.ProcessMode = ProcessModeEnum.Inherit;
+            ReinitializeGameplayForValidation();
+            _sound.AttachPlayRequestAudit();
+            _combatEffectAudit.Clear();
+            _combat.SetEffectObserver(_combatEffectAudit);
+            _enterPastCommandTrace = null;
+            _player.ApplicationUpdateOwned = false;
+            _dialogue.ApplicationUpdateOwned = false;
+            _entities.GameButtonJustPressedSource = static () => false;
+        }
+        else if (_agesFixtureInitialized) _scene.ProcessMode = ProcessModeEnum.Disabled;
         OracleGraphicsCache.SetObserver(null);
-        _enterPastCommandTrace = null;
-        _player.ApplicationUpdateOwned = false;
-        _dialogue.ApplicationUpdateOwned = false;
-        _entities.GameButtonJustPressedSource = static () => false;
         ResetValidationInput();
 
         double setupMs = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
@@ -295,7 +316,7 @@ public sealed partial class ValidationRoot : GameRoot
                 await asynchronous();
             else
                 ((Action)validation)();
-            await ValidateScenarioRoomEventCleanup(name);
+            if (scenario.UsesAgesFixture) await ValidateScenarioRoomEventCleanup(name);
             GD.Print(FormattableString.Invariant(
                 $"VALIDATION_TIMING name={name} setup_ms={setupMs:F3} total_ms={System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:F3}"));
         }
@@ -347,116 +368,125 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateControllerDirectionCombinations);
         RunIsolatedValidation(ValidateGeneratedTableReader);
         RunIsolatedValidation(ValidateGameContentBoundaries);
-        RunIsolatedValidation(ValidateSharedRoomRuntime);
+        RunIsolatedValidation(ValidateSharedRoomRuntime, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedMainThreadClock);
-        RunIsolatedValidation(ValidateSharedTileProperties);
-        RunIsolatedValidation(ValidateSharedInventoryPresentation);
-        RunIsolatedValidation(ValidateSharedTreasureDisplay);
-        RunIsolatedValidation(ValidateSharedTreasureCollection);
-        RunIsolatedValidation(ValidateSharedTreasureVisualsRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSharedParentItemUsage);
-        RunIsolatedValidation(ValidateSharedLinkItemData, requiresRom: true);
-        RunIsolatedValidation(ValidateSharedTerrainData);
-        RunIsolatedValidation(ValidateSharedCommonEffects);
+        RunIsolatedValidation(ValidateSharedTileProperties, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedInventoryPresentation, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedTreasureDisplay, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedTreasureCollection, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedTreasureVisualsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedParentItemUsage, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedLinkItemData, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedTerrainData, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedCommonEffects, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPlayerWorld);
         RunIsolatedValidation(ValidateSharedAirRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSharedInventoryScreen);
-        RunIsolatedValidation(ValidateSharedScreenPalettes);
-        RunIsolatedValidation(ValidateSharedScrollGraphics);
-        RunIsolatedValidation(ValidateSharedRememberedCompanions);
+        RunIsolatedValidation(ValidateSharedInventoryScreen, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedScreenPalettes, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedScrollGraphics, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedRememberedCompanions, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedCheckpoints);
         RunIsolatedValidation(ValidateSharedObjectDispatcher);
-        RunIsolatedValidation(ValidateSharedGameKeysRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSharedGameplaySession, requiresRom: true);
-        RunIsolatedValidation(ValidateSharedDungeonLayouts, requiresRom: true);
-        RunIsolatedValidation(ValidateSharedDiggingEnemyData, requiresRom: true);
-        RunIsolatedValidation(ValidateSharedTileInteractionData, requiresRom: true);
-        RunIsolatedValidation(ValidateSharedPushTileDataRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSharedOpenedChests, requiresRom: true);
-        RunIsolatedValidation(ValidateSeasonsWorldRooms, requiresRom: true);
-        RunIsolatedValidation(ValidateSeasonsNativeWarpDestinations, requiresRom: true);
-        RunIsolatedValidation(ValidateSeasonsUnavailableWarps);
-        RunIsolatedValidation(ValidateSeasonsWaterfallPriority);
-        RunIsolatedValidation(ValidateSeasonsRodAcquisition, requiresRom: true);
-        RunIsolatedValidation(ValidateSeasonsSeasonPowers);
-        RunIsolatedValidation(ValidateSeasonsRodUse);
-        RunIsolatedValidation(ValidateSeasonsRodSwingRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSeasonsSokra, requiresRom: true);
-        RunIsolatedValidation(ValidateSeasonsTempleRoutes);
-        RunIsolatedValidation(ValidateSeasonsRodSelectionRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSeasonsVasuShopDoorway);
-        RunIsolatedValidation(ValidateSeasonsTickTockDoorway);
-        RunIsolatedValidation(ValidateSeasonsVasuTutorial);
-        RunIsolatedValidation(ValidateSeasonsVasuAppraisal);
-        RunIsolatedValidation(ValidateSeasonsVasuSnakes);
-        RunIsolatedValidation(ValidateSeasonsVasuRingSecrets);
-        RunIsolatedValidation(ValidateSeasonsVasuCancellation);
-        RunIsolatedValidation(ValidateSeasonsTalkNpcPredicates);
-        RunIsolatedValidation(ValidateSeasonsTalkNpcConversations);
-        RunIsolatedValidation(ValidateSeasonsOldManCave);
-        RunIsolatedValidation(ValidateSeasonsRosaChase);
-        RunIsolatedValidation(ValidateSeasonsDance);
-        RunIsolatedValidation(ValidateSeasonsDanceRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSeasonsDancePrizes);
-        RunIsolatedValidation(ValidateSeasonsRosaChaseRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSeasonsSubrosiaPortal, requiresRom: true);
-        RunIsolatedValidation(ValidateSeasonsTalkNpcNativeUpdates);
-        RunIsolatedValidation(ValidateSeasonsTalkNpcBindings);
-        RunIsolatedValidation(ValidateSeasonsMiscNpcState);
-        RunIsolatedValidation(ValidateSeasonsSokraMittensAndBooks);
-        RunIsolatedValidation(ValidateSeasonsFirstSwordBindings);
-        RunIsolatedValidation(ValidateSeasonsFirstSwordApproach);
-        RunIsolatedValidation(ValidateSeasonsFirstSwordPuzzles);
-        RunIsolatedValidation(ValidateSeasonsPushBlockShuttersRom, requiresRom: true);
-        RunIsolatedValidation(ValidateGenericNpcScriptRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSeasonsFirstSwordSequence, requiresRom: true);
-        RunIsolatedValidation(ValidateSeasonsFirstMakuTree);
-        RunIsolatedValidation(ValidateSeasonsMakuBubbleRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSeasonsMakuGate);
-        RunIsolatedValidation(ValidateSeasonsGnarledKeyholeRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSeasonsGnarledEntranceWarp);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonBlockRoom);
+        RunIsolatedValidation(ValidateSharedGameKeysRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateFireKeeseProfileRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedGameplaySession, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateStrangeForceInitializationCheckpoint, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSubrosiaKeyDoorCheckpoint, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsOverworldKeyholesCheckpoint, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsGhiniGravesCheckpoint, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsMooshInitializationCheckpoint, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRickyInitializationCheckpoint, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDrowningCheckpoint, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSwordCheckpoint, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedDungeonLayouts, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedDiggingEnemyData, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedTileInteractionData, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedPushTileDataRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedOpenedChests, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsWorldRooms, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsNativeWarpDestinations, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsUnavailableWarps, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsWaterfallPriority, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRodAcquisition, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSeasonPowers, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRodUse, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRodSwingRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSokra, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsTempleRoutes, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRodSelectionRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsVasuShopDoorway, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsTickTockDoorway, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsVasuTutorial, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsVasuAppraisal, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsVasuSnakes, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsVasuRingSecrets, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsVasuCancellation, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsTalkNpcPredicates, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsTalkNpcConversations, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsOldManCave, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRosaChase, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDance, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDanceRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDancePrizes, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRosaChaseRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSubrosiaPortal, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsTalkNpcNativeUpdates, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsTalkNpcBindings, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsMiscNpcState, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSokraMittensAndBooks, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsFirstSwordBindings, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsFirstSwordApproach, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsFirstSwordPuzzles, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsPushBlockShuttersRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateGenericNpcScriptRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsFirstSwordSequence, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsFirstMakuTree, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsMakuBubbleRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsMakuGate, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsGnarledKeyholeRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsGnarledEntranceWarp, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonBlockRoom, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedEnemyChestRom,requiresRom:true);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonMapChest);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonFirstKey);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonMinecartRom,requiresRom:true);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonSwitchRom,requiresRom:true);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonEnemiesRom,requiresRom:true);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonTrapRoom);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonCompassPath);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonSecondKey);
-        RunIsolatedValidation(ValidateSeasonsBrotherGoriyasRom,requiresRom:true);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonBombPassage);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonMiniboss);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonSatchel);
-        RunIsolatedValidation(ValidateSeasonsSatchelProducerRom,requiresRom:true);
-        RunIsolatedValidation(ValidateSeasonsGashaProducerRom,requiresRom:true);
-        RunIsolatedValidation(ValidateSeasonsHerosCaveGasha);
-        RunIsolatedValidation(ValidateSeasonsFloormasterRom,requiresRom:true);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonBossKey);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonHandGrab);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonBossApproach);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonHandQuota);
-        RunIsolatedValidation(ValidateSeasonsAquamentusRom,requiresRom:true);
-        RunIsolatedValidation(ValidateSeasonsAquamentusCapacityRom,requiresRom:true);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonBoss);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonEssence);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonEssenceRom,requiresRom:true);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonMakuRom,requiresRom:true);
-        RunIsolatedValidation(ValidateSeasonsRootDungeonGasha);
-        RunIsolatedValidation(ValidateSeasonsBrotherGoriyaAllocationRom,requiresRom:true);
-        RunIsolatedValidation(ValidateSeasonsFirstSwordEnemiesRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSeasonsHerosCaveWell);
-        RunIsolatedValidation(ValidateSharedFlagCatalogs);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonMapChest, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonFirstKey, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonMinecartRom,requiresRom:true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonSwitchRom,requiresRom:true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonEnemiesRom,requiresRom:true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonTrapRoom, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonCompassPath, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonSecondKey, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsBrotherGoriyasRom,requiresRom:true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonBombPassage, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonMiniboss, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonSatchel, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSatchelProducerRom,requiresRom:true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsGashaProducerRom,requiresRom:true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsHerosCaveGasha, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsFloormasterRom,requiresRom:true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonBossKey, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonHandGrab, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonBossApproach, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonHandQuota, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsAquamentusRom,requiresRom:true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsAquamentusCapacityRom,requiresRom:true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonBoss, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonEssence, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonEssenceRom,requiresRom:true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonMakuRom,requiresRom:true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRootDungeonGasha, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsBrotherGoriyaAllocationRom,requiresRom:true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsFirstSwordEnemiesRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsHerosCaveWell, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedFlagCatalogs, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedMap);
-        RunIsolatedValidation(ValidateSharedGameplayScene);
-        RunIsolatedValidation(ValidateSeasonsOpeningAssets);
-        RunIsolatedValidation(ValidateSeasonsFrontend);
-        RunIsolatedValidation(ValidateSharedFrontendFileEntry);
-        RunIsolatedValidation(ValidateSeasonsMenuAssets);
-        RunIsolatedValidation(ValidateSeasonsOpeningFlow);
-        RunIsolatedValidation(ValidateSeasonsPersistence);
-        RunIsolatedValidation(ValidateSeasonsSavedEntranceWarp);
+        RunIsolatedValidation(ValidateSharedGameplayScene, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsOpeningAssets, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsFrontend, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedFrontendFileEntry, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsMenuAssets, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsOpeningFlow, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsPersistence, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSavedEntranceWarp, usesAgesFixture: false);
         RunIsolatedValidation(ValidateMenuLifecycleFoundation);
         RunIsolatedValidation(ValidateRepresentativeRooms);
         RunIsolatedValidation(ValidateNuunCompanionLayouts);
@@ -566,7 +596,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSpikeTilesRom, requiresRom: true);
         RunIsolatedValidation(ValidateObjectCollisionGeometryRom, requiresRom: true);
         RunIsolatedValidation(ValidateCollisionMasksRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSharedObjectCollisionDataRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedObjectCollisionDataRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateLinkContactGeometryRom, requiresRom: true);
         RunIsolatedValidation(ValidateCollisionOrderRom, requiresRom: true);
         RunIsolatedValidation(ValidateObjectAnimationRom, requiresRom: true);
@@ -636,10 +666,10 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateCompanionControllerSlotsRom, requiresRom: true);
         RunIsolatedValidation(ValidateCompanionRewardBirthSlotsRom, requiresRom: true);
         RunIsolatedValidation(ValidateCompanionCleanupSlotsRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSharedCompanionSlotMemory);
-        RunIsolatedValidation(ValidateSharedCompanionInitializationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedCompanionSlotMemory, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedCompanionInitializationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSpecialObjectOwnership);
-        RunIsolatedValidation(ValidateSharedRoomResetRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedRoomResetRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateVireEntranceSlotsRom, requiresRom: true);
         RunIsolatedValidation(ValidateTuniNutSlotsRom, requiresRom: true);
         RunIsolatedValidation(ValidateGoronScriptPublicationRom, requiresRom: true);
@@ -683,7 +713,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateTreasureRupeeValues);
         RunIsolatedValidation(ValidateCpuDecimalArithmetic);
         RunIsolatedValidation(ValidateCpuCallBoundaries);
-        RunIsolatedValidation(ValidateRomFixtureMemory, requiresRom: true);
+        RunIsolatedValidation(ValidateRomFixtureMemory, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateAnimationCounterBoundaries);
         RunIsolatedValidation(ValidateRoomEventTimeline);
         RunIsolatedValidation(ValidateRoomEventScheduling);
@@ -701,24 +731,24 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRoomInitializationPreambleRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoomRootAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedMapleAdmissionRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSharedWalkingAnimationRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSharedLinkAnimationRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSharedParentAnimationRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSharedParentButtonsRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSharedStaticObjectsRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedWalkingAnimationRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedLinkAnimationRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedParentAnimationRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedParentButtonsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedStaticObjectsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRememberedCompanionInitializationRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoomEntryEffectsGameplay);
         RunIsolatedValidation(ValidateRollingRidgeVines);
         RunIsolatedValidation(ValidateExplicitSavePersistence);
         RunIsolatedValidation(ValidateMenuPresentationData);
         RunIsolatedValidation(ValidateFrontendIntro);
-        RunIsolatedValidation(ValidateFrontendIntroRom, requiresRom: true);
-        RunIsolatedValidation(ValidateFrontendFixedUpdates);
+        RunIsolatedValidation(ValidateFrontendIntroRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateFrontendFixedUpdates, usesAgesFixture: false);
         RunIsolatedValidation(ValidateMainMenu);
         RunIsolatedValidation(ValidateSecretEntryBackground);
         RunIsolatedValidation(ValidateNewFileSecretCodecRom, requiresRom: true);
-        RunIsolatedValidation(ValidateNewFileSecretMenuRom, requiresRom: true);
-        RunIsolatedValidation(ValidateMainMenuRom, requiresRom: true);
+        RunIsolatedValidation(ValidateNewFileSecretMenuRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateMainMenuRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateInventoryFramePixelsRom, requiresRom: true);
         RunIsolatedValidation(ValidateInventoryMissingEssenceTextRom, requiresRom: true);
         RunIsolatedValidation(ValidateInventoryEssenceReplayRom, requiresRom: true);
@@ -979,7 +1009,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateImpaGraphicsContinuation);
         RunIsolatedValidation(ValidateBootLoading);
         RunIsolatedValidation(ValidateGameSelect);
-        RunIsolatedValidation(ValidateGameSelectAudio);
+        RunIsolatedValidation(ValidateGameSelectAudio, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSoundEngine);
         RunIsolatedValidation(ValidateSoundDriverControls);
         RunIsolatedValidation(ValidateSoundDriverHandoffs);
@@ -1420,8 +1450,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRoom180OwlStatue);
         RunIsolatedValidation(ValidateGashaSpots);
         RunIsolatedValidation(ValidateMapleEvents, requiresRom: true);
-        RunIsolatedValidation(ValidateSeasonsMapleEncounters, requiresRom: true);
-        RunIsolatedValidation(ValidateSeasonsMapleEggRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSeasonsMapleEncounters, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsMapleEggRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateObjectSpeedTable);
         RunIsolatedValidation(ValidateEnemyBehaviorTables);
         RunIsolatedValidation(ValidateEnemyMovementReturnFlags);
@@ -1559,7 +1589,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateBombchuDataRom, requiresRom: true);
         RunIsolatedValidation(ValidateBombchuGameplayRom, requiresRom: true);
         RunIsolatedValidation(ValidateBiggoronSwordGameplayRom, requiresRom: true);
-        RunIsolatedValidation(ValidateSeasonsBiggoronSwordRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSeasonsBiggoronSwordRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateBiggoronSwordNoKnockbackRom, requiresRom: true);
         RunIsolatedValidation(ValidateSomariaSideViewRom, requiresRom: true);
         RunIsolatedValidation(ValidateSomariaHazardsRom, requiresRom: true);
@@ -1649,8 +1679,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateMoblinSharedHandlerRom, requiresRom: true);
         RunIsolatedValidation(ValidateCuccoPartAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateRemainingPartAdmissionRom, requiresRom: true);
-        RunIsolatedValidation(ValidateEnemySlotLifetime);
-        RunIsolatedValidation(ValidateObjectSlotLifetime);
+        RunIsolatedValidation(ValidateEnemySlotLifetime, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateObjectSlotLifetime, usesAgesFixture: false);
         RunIsolatedValidation(ValidateNativeCategories);
         RunIsolatedValidation(ValidateEnemyAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateMoonlitEnemyAdmissionRom, requiresRom: true);
@@ -1710,7 +1740,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateEnterPastMovementPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateCrescentIslandPastStairs);
         RunIsolatedValidation(ValidateRoom5ccDiveWarp);
-        RunIsolatedValidation(ValidateSharedWarpData, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedWarpData, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateHouseWarp);
         RunIsolatedValidation(ValidateCaveWarps);
         RunIsolatedValidation(ValidateMakuTreeSouthExitReveal);
@@ -1746,7 +1776,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateChests);
         RunIsolatedValidation(ValidateChestRoomLookupRom, requiresRom: true);
         RunIsolatedValidation(ValidateInventoryFoundation);
-        RunIsolatedValidation(ValidateInventoryByteOwnership);
+        RunIsolatedValidation(ValidateInventoryByteOwnership, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSaveOptions);
         RunIsolatedValidation(ValidateSaveMenuBackgroundIsolation);
         RunIsolatedValidation(ValidateInventoryIconFidelity);
@@ -2001,7 +2031,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateInventoryFlagIsolation);
         RunIsolatedValidation(ValidateMovingSideScrollPlatforms);
         RunIsolatedValidation(ValidateNativePlatformPlacement);
-        RunIsolatedValidation(ValidateNativePlacementDeclarations);
+        RunIsolatedValidation(ValidateNativePlacementDeclarations, usesAgesFixture: false);
         RunIsolatedValidation(ValidateWingDungeon, requiresRom:true);
         RunIsolatedValidation(ValidateHeadThwompFidelity);
 

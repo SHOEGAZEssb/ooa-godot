@@ -32,21 +32,20 @@ public sealed class NpcPositionRuleDatabase
             int Id,
             int SubId,
             int Var03,
-            NpcStoryStateKind Kind,
+            NpcStorySelector Kind,
             int Value)>();
         foreach (GeneratedTableRow row in table.Rows)
         {
             int id = row.HexByte(0);
             int subId = row.HexByte(1);
             int var03 = row.HexByteOrSentinel(2, "*", -1);
-            NpcStoryStateKind kind = NpcStoryState.ParseKind(row.RequiredString(3), "position");
+            NpcStorySelector kind = NpcStorySelectors.ForPack(assetRoot, row.RequiredString(3), row, 3, NpcStoryRule.Position);
             int value = row.HexByte(4);
             int y = row.HexByte(5);
             int x = row.HexByte(6);
             if (value is < 0 or > 0xff ||
-                kind == NpcStoryStateKind.AgesGameProgress1 ||
-                kind == NpcStoryStateKind.AgesGameProgress2 && value > 7 ||
-                kind == NpcStoryStateKind.CurrentRoomFlag && value == 0 ||
+                value > kind.Maximum ||
+                kind == NpcStorySelector.CurrentRoomFlag && value == 0 ||
                 y is < 0 or > 0xff ||
                 x is < 0 or > 0xff ||
                 !uniqueRules.Add((id, subId, var03, kind, value)))
@@ -56,7 +55,7 @@ public sealed class NpcPositionRuleDatabase
             }
 
             _byInteraction.Add(
-                NpcStoryState.InteractionKey(id, subId),
+                NpcStorySelector.InteractionKey(id, subId),
                 new NpcPositionRuleDatabaseRule(
                     var03, kind, value, y, x, row.RequiredString(7)));
             RuleCount++;
@@ -70,7 +69,7 @@ public sealed class NpcPositionRuleDatabase
     {
         position = new Vector2(npc.X, npc.Y);
         if (!_byInteraction.TryGetValues(
-                NpcStoryState.InteractionKey(npc.Id, npc.SubId),
+                NpcStorySelector.InteractionKey(npc.Id, npc.SubId),
                 out IReadOnlyList<NpcPositionRuleDatabaseRule> rules))
         {
             return false;
@@ -82,7 +81,7 @@ public sealed class NpcPositionRuleDatabase
             return false;
 
         List<NpcPositionRuleDatabaseRule> matches = applicable.Where(rule =>
-            NpcStoryState.GetState(rule.Kind, rule.Value, npc, save) == rule.Value).ToList();
+            rule.Kind.Evaluate(npc, save, null, rule.Value) == rule.Value).ToList();
         if (matches.Count > 1)
         {
             throw new InvalidOperationException(
@@ -96,4 +95,4 @@ public sealed class NpcPositionRuleDatabase
 
 }
 
-internal readonly record struct NpcPositionRuleDatabaseRule(int Var03, NpcStoryStateKind Kind, int Value, int Y, int X, string Source);
+internal readonly record struct NpcPositionRuleDatabaseRule(int Var03, NpcStorySelector Kind, int Value, int Y, int X, string Source);

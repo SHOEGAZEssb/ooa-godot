@@ -242,5 +242,5 @@ internal sealed partial class AquamentusCharacter : EnemyCharacter
     private static int HighestBit(int value){int bit=0;while((value>>=1)!=0)bit++;return bit;}
 }
 
-internal sealed record AquamentusSpawn(AquamentusCharacter Parent,int SubId):RoomEntitySpawn;
-internal sealed record AquamentusProjectileSpawn(int ParentSlot,Vector2 Position,int Angle,int SubId=0):RoomEntitySpawn;
+internal sealed record AquamentusSpawn(AquamentusCharacter Parent,int SubId) : EnemySlotSpawn;
+internal sealed record AquamentusProjectileSpawn(int ParentSlot,Vector2 Position,int Angle,int SubId=0) : PartSlotSpawn;

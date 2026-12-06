@@ -6,6 +6,7 @@ namespace Oracles;
 internal sealed partial class AmbiGuardCharacter : EnemyCharacter, ITerrainShadowSource
 {
     private RoomEntityManager _owner = null!;
+    private Action _beginPalaceBoot = null!;
     private AmbiGuardPatrol _patrol = null!;
     private EnemyTerrainMovement _movement = null!;
     private DetectionHelperRoomEntity? _detector;
@@ -30,15 +31,30 @@ internal sealed partial class AmbiGuardCharacter : EnemyCharacter, ITerrainShado
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + Vector2.Down * (ZFixed >> 8);
 
     internal void Initialize(ImportedEnemyDefinition record, AmbiGuardPatrol patrol,
-        OracleRoomData room, Vector2 position, RoomEntityManager owner, int subid)
+        OracleRoomData room, Vector2 position, RoomEntityManager owner, int subid, Action beginPalaceBoot)
     {
         AssetRoot = record.AssetRoot;
+        _beginPalaceBoot = beginPalaceBoot;
         _owner = owner; _patrol = patrol; SubId = subid;
         _movement = new(this, room);
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain, nativeSpeed: () => Speed);
         Visible = false;
     }
+    private void AlertPalaceGuards(bool sighting)
+    {
+        foreach (var guard in _owner.EntityAdapters<AmbiGuardRoomEntity>())
+            if (!ReferenceEquals(guard.Actor, this)) guard.Actor.AlertFromOther(sighting);
+    }
+
+    private DetectionHelperRoomEntity? TryCreateDetector()
+    {
+        if (!_owner.PartSlotAvailable) return null;
+        var parent = _owner.EntityAdapters<AmbiGuardRoomEntity>().Single(guard => ReferenceEquals(guard.Actor, this));
+        return (DetectionHelperRoomEntity)_owner.AddEntity(new DetectionHelperRoomEntity(_owner,
+            () => _owner.EnemySlots.Resolve(parent.Slot) as AmbiGuardRoomEntity));
+    }
+
     internal void AlertFromOther(bool sighting)
     {
         if (sighting) { if (Seen == 0) Seen = 1; }
@@ -77,7 +93,7 @@ internal sealed partial class AmbiGuardCharacter : EnemyCharacter, ITerrainShado
         _owner.Random.Next(); // enemyStandardUpdate reloads var3d on every failed allocation.
         Speed = _patrol.Speed; _command = 0; RunScript();
         if (_owner.SaveData?.HasRoomFlag(4, 0xfc, 0x80) == true) { Finish(); return; }
-        _detector = _owner.TryCreateGuardDetector(this);
+        _detector = TryCreateDetector();
         if (_detector is null) { State = 0; return; }
         Angle = _patrol.InitialDirection << 3;
         SetAnimation(_patrol.InitialDirection); Visible = true;
@@ -130,7 +146,7 @@ internal sealed partial class AmbiGuardCharacter : EnemyCharacter, ITerrainShado
         {
             Delay--;
             if (Delay == 1 && State is >= 8 and <= 11) { Angle = (State - 8) << 3; SetAnimation(State - 8); }
-            else if (Delay == 60) { _owner.OnSoundRequested(SoundId.SndMakuTreePast); _owner.AlertPalaceGuards(this, false); }
+            else if (Delay == 60) { _owner.OnSoundRequested(SoundId.SndMakuTreePast); AlertPalaceGuards(false); }
             return;
         }
         switch (State)
@@ -162,11 +178,11 @@ internal sealed partial class AmbiGuardCharacter : EnemyCharacter, ITerrainShado
             case 16 when Attacking:
                 Counter2 = (Counter2 - 1) & 255;
                 if (Counter2 == 0) { State = 17; Counter = 20; Speed = 0x3c; Face(frame.Player.Position); }
-                else if (Counter2 == 60) { _owner.OnSoundRequested(SoundId.SndWhistle); _owner.AlertPalaceGuards(this, true); }
+                else if (Counter2 == 60) { _owner.OnSoundRequested(SoundId.SndWhistle); AlertPalaceGuards(true); }
                 break;
             case 16:
                 AdvanceAnimation(); Counter = (Counter - 1) & 255;
-                if (Counter == 0 || Within(frame.Player.Position, 24)) _owner.RequestPalaceBoot();
+                if (Counter == 0 || Within(frame.Player.Position, 24)) _beginPalaceBoot();
                 else _movement.MoveAtAngle(Angle, Speed, allowHoles: false);
                 break;
             case 17 when Attacking:

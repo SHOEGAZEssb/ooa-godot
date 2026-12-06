@@ -4,20 +4,21 @@ namespace Oracles;
 // object_code/ages/interactions/miscMan2.s:getGameProgress_1/_2 and zora.s.
 internal static class AgesNpcStoryState
 {
-    internal static int GetState(NpcStoryStateKind kind, OracleSaveData save)
+    private static readonly NpcStorySelector Progress1 = new("game-progress-1", 5,
+        (_, save, _, _) => GetGameProgress1(save), NpcStoryRule.Dialogue | NpcStoryRule.Visibility);
+    private static readonly NpcStorySelector Progress2 = new("game-progress-2", 7,
+        (_, save, _, _) => GetGameProgress2(save), NpcStoryRule.Dialogue | NpcStoryRule.Position | NpcStoryRule.Visibility);
+    private static readonly NpcStorySelector ZoraWorld = new("zora-world", 2,
+        (_, save, _, _) => !save.HasGlobalFlag(AgesGlobalFlag.KingZoraCured) ? 0 :
+            save.HasGlobalFlag(AgesGlobalFlag.WaterPollutionFixed) ? 2 : 1);
+    private static readonly NpcStorySelector WaterPollution = new("water-pollution", 1,
+        (_, save, _, _) => save.HasGlobalFlag(AgesGlobalFlag.WaterPollutionFixed) ? 1 : 0);
+
+    internal static NpcStorySelector? Selector(string name) => name switch
     {
-        if (save.Game != OracleGame.Ages)
-            throw new NotSupportedException($"Ages NPC state selector {kind} cannot read a {save.Game} save.");
-        return kind switch
-        {
-            NpcStoryStateKind.AgesGameProgress1 => GetGameProgress1(save),
-            NpcStoryStateKind.AgesGameProgress2 => GetGameProgress2(save),
-            NpcStoryStateKind.AgesZoraWorld => !save.HasGlobalFlag(AgesGlobalFlag.KingZoraCured) ? 0 :
-                save.HasGlobalFlag(AgesGlobalFlag.WaterPollutionFixed) ? 2 : 1,
-            NpcStoryStateKind.AgesWaterPollution => save.HasGlobalFlag(AgesGlobalFlag.WaterPollutionFixed) ? 1 : 0,
-            _ => throw new InvalidOperationException($"Unhandled Ages NPC story state {kind}.")
-        };
-    }
+        "game-progress-1" => Progress1, "game-progress-2" => Progress2,
+        "zora-world" => ZoraWorld, "water-pollution" => WaterPollution, _ => null
+    };
 
     internal static int GetGameProgress1(OracleSaveData save)
     {

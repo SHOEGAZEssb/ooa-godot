@@ -16,8 +16,8 @@ public partial class Player
 		_world.InterruptBomb(this, discard);
 		_world.InterruptBracelet(this, discard);
 		if (!preserveSeedShooter) _world.InterruptSeedShooter();
-		_world.InterruptSwitchHook(discard);
-		_world.CancelSomaria();
+		InterruptSwitchHook(discard);
+		CancelSomaria();
 		_world.CancelBiggoron();
 		if (!preserveBoomerang) _world.ClearBoomerangParent();
 		_world.ClearBombchuParent();
@@ -237,54 +237,18 @@ public partial class Player
 		if(current!=0) slots[0]=new((byte)(current is TreasureId.BiggoronSword or TreasureId.Punch?0xff:
 			_parentItemUsage.Item(current).Enabled),(byte)current);
 		if(_parentItemUsage.ChooseSlot(TreasureId.BiggoronSword,slots)!=2) return;
-		if (IsUsingRodOfSeasons) _world.ClearRodOfSeasonsParent();
+		if (IsUsingRodOfSeasons) ClearRodParent();
 		CancelSwordAttack(); CancelPunchAction();
 		_usingShovel=false; _shovelFrame=0; _shovelFrameAccumulator=0; _shovelChildContactPending=false;
 		if(_world.SwordDisabled || _world.SwordJinxed)
 		{
-			_world.CancelSomaria(); _world.PlaySound(SoundId.SndError); return;
+			CancelSomaria(); _world.PlaySound(SoundId.SndError); return;
 		}
 		bool underwater=_world.Underwater || _world.SideScrolling && HasMermaidSuit &&
 			(_world.SideScrollActiveTiles.ActiveType&SideScrollTileType.Water)!=0;
-		if(underwater) { _world.CancelSomaria(); return; }
+		if(underwater) { CancelSomaria(); return; }
 		if(input.LengthSquared()>0.01f) UpdateFacing(input);
 		_world.BeginBiggoron(this); _walking=false;
-		QueueRedraw();
-	}
-
-	private void StartSomariaAction(Vector2 input, bool primaryInputSuppressed = false, bool braceletParentAtInput = false)
-	{
-		// A playing instrument sets wcc95 bit7 before checkUseItems, which
-		// skips both input allocations while continuing existing parents.
-		if (!_inventory.HasTreasure(TreasureId.CaneOfSomaria) || IsCarryingObject || IsUsingHarp || IsUsingBiggoron) return;
-		int current=IsUsingSwitchHook?TreasureId.SwitchHook:
-			IsAttacking?TreasureId.Sword:IsUsingSeedShooter?TreasureId.Shooter:
-			_world.BombParentActive?TreasureId.Bombs:IsUsingShovel?TreasureId.Shovel:
-			braceletParentAtInput?TreasureId.Bracelet:
-			IsUsingPunch?TreasureId.Punch:IsUsingSomaria?TreasureId.CaneOfSomaria:0;
-		Span<ParentItemSlotState> slots=stackalloc ParentItemSlotState[4];
-		slots.Clear();
-		if(current!=0) slots[0]=new((byte)_parentItemUsage.Item(current).Enabled,(byte)current);
-		// checkUseItems allocates A and then B before either parent updates.
-		// A's higher-priority reservation still rejects B-Cane when A's state0
-		// subsequently clears itself (for example, an empty Bomb or Shooter).
-		int primary = _inventory.EquippedA;
-		if (!primaryInputSuppressed && _inventory.EquippedB == TreasureId.CaneOfSomaria &&
-			primary is > 0 and < 0x20)
-		{
-			var usage = _parentItemUsage.Item(primary);
-			bool pressed = usage.JustPressed ? Input.IsActionJustPressed("attack") : Input.IsActionPressed("attack");
-			if (pressed && usage.Selector == 3 && usage.Enabled > slots[0].Enabled)
-				slots[0] = new((byte)usage.Enabled, (byte)primary);
-		}
-		if(_parentItemUsage.ChooseSlot(TreasureId.CaneOfSomaria,slots)!=2) return;
-		CancelPunchAction();
-		if(input.LengthSquared()>0.01f) UpdateFacing(input);
-		bool underwater=_world.Underwater || _world.SideScrolling &&
-			HasMermaidSuit &&
-			(_world.SideScrollActiveTiles.ActiveType&SideScrollTileType.Water)!=0;
-		_world.BeginSomaria(this,underwater);
-		_walking=false;
 		QueueRedraw();
 	}
 
@@ -311,7 +275,7 @@ public partial class Player
 
 	public void StartShovelAction()
 	{
-		_world.CancelSomaria();
+		CancelSomaria();
 		// shovelParent state0 uses checkLinkOnGround, including swimming,
 		// underwater var2f bit 7 and wLinkObjectIndex's mounted bit.
 		// chooseParentItemSlot's selector3 replaces an equal-priority shovel

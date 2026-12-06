@@ -16,6 +16,12 @@ ordered registration in `Features/Framework/Validation.cs`; put other scenarios
 in the matching feature file. Fixtures, test doubles, observers, audit history,
 and expected traces stay in the validation assembly.
 
+Register a scenario that owns its application root or reads only data with
+`usesAgesFixture: false`. It owns teardown of any root it creates. Scenarios
+using the inherited Ages gameplay fixture retain the per-scenario reset and
+room-event cleanup checks. Shared gameplay checks read the active session
+after file entry or restore.
+
 Production may expose a narrow internal operation or observer when it is a
 truthful view of the runtime owner. Do not add validation-only state machines,
 public compatibility properties, permanent trace lists, sound request counts,

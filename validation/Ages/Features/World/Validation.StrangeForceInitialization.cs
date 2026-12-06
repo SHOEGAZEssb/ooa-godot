@@ -3,14 +3,14 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateStrangeForceInitializationCheckpoint() => WithGameplayCheckpoint(OracleGame.Ages, CheckStrangeForceInitialization);
+
     private static void CheckStrangeForceInitialization(FrontendValidationRoot root, bool batched)
     {
-        // Only Ages' initializeRoom has this early return. Seasons' ordinary
-        // static/remembered construction is independently exercised above.
+        root._sound.AttachPlayRequestAudit();
         var engine = root._gameplaySession!;
         var rooms = engine.Rooms;
-        if (rooms.RuntimeState.Game != OracleGame.Ages) return;
-        var entities = root._entities;
+        var entities = engine.Entities;
         var memory = rooms.RuntimeState;
         var data = StaticObjectState.Data(memory);
         int group = rooms.ActiveGroup, roomId = rooms.CurrentRoom.Id;

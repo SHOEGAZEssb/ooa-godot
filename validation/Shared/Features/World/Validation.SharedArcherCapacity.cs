@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedArcherCapacity(FrontendValidationRoot root, bool batched)
     {
         var rooms=root._gameplaySession!.Rooms;
-        var entities=root._seasonsGameplay?.Entities ?? root._entities;
+        var entities=root._gameplaySession!.Entities;
         var player=root._scene.Player; var game=rooms.SaveData.Game;
         var app=new ApplicationValidationFixture(root); entities.Clear();
         var room=rooms.CurrentRoom;

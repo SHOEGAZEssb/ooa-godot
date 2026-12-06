@@ -71,6 +71,10 @@ public interface IPlayerWorld
     void UpdateElectricShockPresentation(int counter) { }
     bool TryInteract(Player player);
     bool TrySecondaryInteract(Player player);
+    bool AdmitEquippedItem(Player player, int item) => true;
+    // Return true when the parent consumes this movement update and requests a tile-warp check.
+    bool HandleGameItemInput(Player player, int item, Vector2 input, bool primaryButton,
+        bool primaryInputSuppressed, bool braceletParentAtInput) => false;
     bool TryUseBomb(Player player) => false;
     bool UpdateBomb(
         Player player,
@@ -96,7 +100,6 @@ public interface IPlayerWorld
         bool primaryHeld, bool secondaryHeld,
         bool directionJustPressed) => false;
     void InterruptSeedShooter() { }
-    bool SwitchHookActive => false;
     bool BoomerangParentActive => false;
     int BoomerangParentSlot => 0;
     int BoomerangParentGraphic => 0;
@@ -111,25 +114,11 @@ public interface IPlayerWorld
     bool InitializeBombchuParent(Player player) => false;
     void UpdateBombchuParent() { }
     void ClearBombchuParent() { }
-    bool SomariaActive => false;
     bool BiggoronActive => false;
-    bool RodOfSeasonsActive => false;
-    void BeginRodOfSeasons(Player player) { }
-    void UpdateRodOfSeasonsParent() { }
-    void ClearRodOfSeasonsParent() { }
     void BeginBiggoron(Player player) { }
     void UpdateBiggoronParent(bool prohibited) { }
     void CancelBiggoron() { }
     (Texture2D Texture, Vector2 Offset)? BiggoronLinkBody(Player player, bool damagePalette) => null;
-    int SomariaAnimationMode => 0;
-    int SomariaAnimationFrame => 0;
-    void BeginSomaria(Player player,bool underwater) { }
-    void UpdateSomariaParent() { }
-    void CancelSomaria() { }
-    bool SwitchHookExchangeActive => false;
-    bool TryBeginSwitchHook(Player player, Vector2 input) => false;
-    void UpdateSwitchHookParent(Player player) { }
-    void InterruptSwitchHook(bool discard) { }
     void ClearItemParents(Player player) { }
     int BeginHarp(Player player) => 0;
     int PlayingInstrument => 0;

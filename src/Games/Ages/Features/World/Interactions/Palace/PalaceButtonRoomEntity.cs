@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-internal sealed class PalaceButtonRoomEntity(RoomEntityManager owner, RoomSession rooms, PalaceButtonRecord record)
+internal sealed class PalaceButtonRoomEntity(RoomEntityManager owner, RoomSession rooms, PalaceButtonRecord record, Action beginPassage)
     : IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
       IScreenTransitionPreloadRoomEntity
 {
@@ -47,6 +47,6 @@ internal sealed class PalaceButtonRoomEntity(RoomEntityManager owner, RoomSessio
         owner.RuntimeState.SetWramByte(0xcbbb, (byte)record.Room);
         owner.RuntimeState.SetWramByte(0xcbbc, owner.RuntimeState.ReadWramByte(AgesWramAddress.wActiveTilePos));
         owner.RuntimeState.SetWramByte(0xcbbd, (byte)record.Subid);
-        owner.RequestPalacePassage(); Finished = true;
+        beginPassage(); Finished = true;
     }
 }

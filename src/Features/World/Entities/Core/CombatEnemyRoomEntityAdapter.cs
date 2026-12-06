@@ -605,3 +605,5 @@ internal enum SeedHitResult
 }
 
 internal abstract record RoomEntitySpawn(bool UpdateThisFrame = false);
+internal abstract record EnemySlotSpawn() : RoomEntitySpawn;
+internal abstract record PartSlotSpawn() : RoomEntitySpawn;

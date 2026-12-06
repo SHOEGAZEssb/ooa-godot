@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedCompanionEntrance(FrontendValidationRoot root,bool batched,int companionId)
     {
         var rooms=root._gameplaySession!.Rooms;var save=rooms.SaveData;var memory=rooms.RuntimeState;
-        var entities=root._seasonsGameplay?.Entities??root._entities;var player=root._scene.Player;var inventory=player.Inventory;
+        var entities=root._gameplaySession!.Entities;var player=root._scene.Player;var inventory=player.Inventory;
         var app=new ApplicationValidationFixture(root);var game=save.Game;
         int oldGroup=rooms.ActiveGroup,oldRoom=rooms.CurrentRoom.Id,oldAnimal=inventory.AnimalCompanion;
         string stateField=companionId==0x0b?"wRickyState":companionId==0x0c?"wDimitriState":"wMooshState";

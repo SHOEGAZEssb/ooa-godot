@@ -2615,20 +2615,6 @@ Add-EnemyBehaviorProfile 'boomerang-moblin' 'state-profile' `
     @(0x14) `
     'object_code/common/enemies/boomerangMoblin.s:@state_uninitialized'
 
-$fireKeeseCode = Read-ImportText (Join-Path $Disassembly 'object_code\common\enemies\fireKeese.s')
-if ($fireKeeseCode -notmatch '(?ms)^fireKeese_state_uninitialized:.*?ld \(hl\),\$08.*?ld \(hl\),-\$1c.*?SPEED_80.*?ld bc,\$1f01' -or
-    $fireKeeseCode -notmatch '(?ms)^fireKeese_subid0_stateB:.*?ld \(hl\),91.*?SPEED_a0.*?ecom_decCounter1.*?^fireKeese_subid0_stateC:.*?ecom_decCounter1.*?and \$03.*?objectNudgeAngleTowards.*?^fireKeese_subid0_stateD:.*?sub <\(\$0040\).*?cp \$e4' -or
-    $fireKeeseCode -notmatch '(?ms)^fireKeese_stateA:.*?sub 30.*?ld a,\$05.*?ld \(hl\),-\$08.*?^fireKeese_checkForNewlyLitTorch:.*?ld b,\$16.*?cp LARGE_ROOM_HEIGHT<<4') {
-    throw 'Fire Keese subid00 motion, torch scanning or relighting operands changed.'
-}
-Add-EnemyBehaviorProfile 'fire-keese' 'state-profile' `
-    @(8, -7168, 20, 91, 25, 64, 32, 60, 30, 9, 22, 176, 240, 120, 88, 40, 30, -6, 128, 4, 2, 31) `
-    'object_code/common/enemies/fireKeese.s:subid00-state-operands'
-$fireKeeseZOffsets = @(Read-AssemblyDataDirectives (Join-Path $Disassembly 'object_code\common\enemies\fireKeese.s') 'fireKeese_subid0_zOffsets' '.db')[0]
-$fireKeeseZValues = @($fireKeeseZOffsets.Operands | ForEach-Object { Convert-AssemblyInteger $_ })
-if (($fireKeeseZValues -join ',') -ne '128,96,64,48,32,32') { throw 'Fire Keese dive Z offsets changed.' }
-Add-EnemyBehaviorProfile 'fire-keese' 'z-offsets' $fireKeeseZValues 'object_code/common/enemies/fireKeese.s:fireKeese_subid0_zOffsets'
-Add-EnemyBehaviorProfile 'fire-keese' 'collision-effects' @(0..31 | ForEach-Object { $enemyCollisionTableValues[0x2b * 32 + $_] }) 'data/ages/objectCollisionTable.s:objectCollisionTable+$0560'
 Add-EnemyBehaviorProfile 'keese-fire' 'collision-effects' @(0..31 | ForEach-Object { $enemyCollisionTableValues[0x71 * 32 + $_] }) 'data/ages/objectCollisionTable.s:objectCollisionTable+$0e20'
 
 $gibdoCode = Read-ImportText (Join-Path $Disassembly 'object_code\common\enemies\gibdo.s')
@@ -2643,12 +2629,9 @@ Add-EnemyBehaviorProfile 'gibdo' 'collision-effects' @(0..31 | ForEach-Object { 
 
 $seedActiveRows = @(Read-AssemblyMacroInvocations (Join-Path $Disassembly 'data/ages/enemyActiveCollisions.s') 'enemyActiveCollisions' 'dbrev')
 if ($seedActiveRows.Count -ne 128) { throw 'Native seed receivers require all128 ordered enemy collision masks.' }
-foreach ($seedReceiver in @(@('gibdo', 0x12), @('fire-keese', 0x39))) {
-    $seedBits = ($seedActiveRows[$seedReceiver[1]].Operands -join '').Replace('%', '')
-    if ($seedBits -notmatch '^[01]{32}$') { throw "Malformed seed collision mask for $($seedReceiver[0])." }
-    Add-EnemyBehaviorProfile $seedReceiver[0] 'active-collisions' @($seedBits.ToCharArray() | ForEach-Object { [int]::Parse([string]$_) }) `
-        "data/ages/enemyActiveCollisions.s:enemyActiveCollisions+$((4 * $seedReceiver[1]).ToString('x4'))"
-}
+$seedBits = ($seedActiveRows[0x12].Operands -join '').Replace('%', '')
+if ($seedBits -notmatch '^[01]{32}$') { throw 'Malformed Gibdo ($12) seed collision mask.' }
+Add-EnemyBehaviorProfile 'gibdo' 'active-collisions' @($seedBits.ToCharArray() | ForEach-Object { [int]::Parse([string]$_) }) 'data/ages/enemyActiveCollisions.s:enemyActiveCollisions+0048'
 
 $bladeTrapSource = Read-ImportText (
     Join-Path $Disassembly 'object_code\common\enemies\bladeAndFlameTrap.s')
@@ -3940,8 +3923,8 @@ $beamBits = ((@(Read-AssemblyMacroInvocations (Join-Path $Disassembly 'data/ages
 if ($beamBits -notmatch '^[01]{32}$') { throw 'PART$1b active mask malformed.' }
 Add-EnemyBehaviorProfile 'lynel-beam' 'active-collisions' @($beamBits.ToCharArray() | ForEach-Object {[int]::Parse([string]$_)}) 'data/ages/partActiveCollisions.s:PART$1b'
 Add-EnemyBehaviorProfile 'lynel-beam' 'effects' @(0..31 | ForEach-Object {$enemyCollisionTableValues[0x6f*32+$_]}) 'data/ages/objectCollisionTable.s:mode$6f'
-if ($enemyBehaviorRows.Count -ne 3087) {
-    throw "Expected 3086 enemy behavior-table rows, got " +
+if ($enemyBehaviorRows.Count -ne 2995) {
+    throw "Expected 2994 enemy behavior-table rows, got " +
         "$($enemyBehaviorRows.Count - 1)."
 }
 Write-GeneratedTable(

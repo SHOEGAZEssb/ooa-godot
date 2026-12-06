@@ -8,12 +8,12 @@ public sealed partial class ValidationRoot
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
         var definition = database.ImportedEnemy(EnemyId.FireKeese);
-        FailIf(string.Concat(EnemyBehaviorTables.For(AgesGameContent.AssetRoot).FireKeeseActiveCollisions.Select(v => v.Value)) != "10111111110101110000011111111110",
+        FailIf(string.Concat(Enumerable.Range(0,32).Select(i => ObjectCollisionDatabase.For(AgesGameContent.AssetRoot).EnemyEnabled(EnemyId.FireKeese,i) ? 1 : 0)) != "10111111110101110000011111111110",
             "Fire Keese active collision mask lost source item ordering or eligibility.");
         FailIf(definition is not { Health: 2, DamageQuarters: 2, RadiusX: 6, RadiusY: 4, Palette: 5, TileBase: 0, Animations.Length: 4 },
             "Fire Keese lost enemyData $9d/$ab/$09/$50 or its four source animations.");
-        FailIf(!EnemyBehaviorTables.For(AgesGameContent.AssetRoot).FireKeeseZOffsets.Select(v => v.Value).SequenceEqual(new[] {128,96,64,48,32,32}) ||
-            !EnemyBehaviorTables.For(AgesGameContent.AssetRoot).FireKeeseCollisionEffects.Select(v => v.Value).SequenceEqual(new[] {
+        FailIf(!FireKeeseBehaviorProfile.For(AgesGameContent.AssetRoot).ZOffsets.SequenceEqual(new[] {128,96,64,48,32,32}) ||
+            !Enumerable.Range(0,32).Select(i => ObjectCollisionDatabase.For(AgesGameContent.AssetRoot).Effect(0x2b,i)).SequenceEqual(new[] {
                 2,0,15,15,8,9,9,10,10,8,0,10,0,8,8,37,0,0,0,0,0,47,9,9,10,9,32,28,8,40,41,0 }) ||
             !EnemyBehaviorTables.For(AgesGameContent.AssetRoot).KeeseFireCollisionEffects.Select(v => v.Value).SequenceEqual(new[] {
                 1,0,0,30,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 }),

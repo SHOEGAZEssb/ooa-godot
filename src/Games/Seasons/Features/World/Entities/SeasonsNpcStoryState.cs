@@ -5,6 +5,14 @@ namespace Oracles;
 
 internal static class SeasonsNpcStoryState
 {
+    private static readonly NpcStorySelector Horon = new("seasons-horon", 10,
+        (_, save, memory, _) => HoronStage(save, memory ?? throw new InvalidOperationException("Horon stage requires live memory.")), NpcStoryRule.Visibility);
+    private static readonly NpcStorySelector Sunken = new("seasons-sunken", 4, (_, save, _, _) => SunkenStage(save), NpcStoryRule.Visibility);
+    internal static NpcStorySelector? Selector(string name) => name switch
+    {
+        "seasons-horon" => Horon, "seasons-sunken" => Sunken, _ => null
+    };
+
     // miscNpcs.s:checkNPCStage, including linked-game precedence and noncontiguous essences.
     internal static int HoronStage(OracleSaveData save,OracleRuntimeState memory)
     {

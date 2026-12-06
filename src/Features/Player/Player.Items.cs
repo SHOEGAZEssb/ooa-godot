@@ -151,7 +151,7 @@ public partial class Player
 				_world.SideScrolling && HasMermaidSuit &&
 				(_world.SideScrollActiveTiles.ActiveType&SideScrollTileType.Water)!=0);
 		if (!Started(TreasureId.RodOfSeasons, IsUsingRodOfSeasons))
-			_world.UpdateRodOfSeasonsParent();
+			UpdateRodParent();
 		// ParentItem5 follows lower parents within checkUseItems, before
 		// Link movement/standing animation can publish Pegasus dust cues.
 		AdvanceSwordParentBeforeMovement(input);
@@ -329,7 +329,7 @@ public partial class Player
 			secondaryUsage.Enabled >= primaryUsage.Enabled;
 		if (_activeTransformation == 0 &&
 			!secondaryReplacesPrimary &&
-			Input.IsActionJustPressed("attack") && !_world.SwordDisabled && AdmitItemOverRod(_inventory.EquippedA))
+			Input.IsActionJustPressed("attack") && !_world.SwordDisabled && _world.AdmitEquippedItem(this, _inventory.EquippedA))
 		{
 			if (!IsUsingItem || IsUsingSomaria)
 			{
@@ -371,14 +371,10 @@ public partial class Player
 			}
 			else if (_inventory.EquippedA == TreasureId.Sword)
 				StartSwordAttack("attack", input);
-			else if (_inventory.EquippedA == TreasureId.RodOfSeasons)
-				StartRodOfSeasonsAction(input, primaryButton: true);
-			else if (_inventory.EquippedA == TreasureId.CaneOfSomaria)
-				StartSomariaAction(input, braceletParentAtInput: braceletParentAtInput);
 			else if (_inventory.EquippedA == TreasureId.Boomerang)
 				StartBoomerangAction(input, primaryButton: true);
-			else if ((!IsUsingItem || IsUsingSomaria) && _inventory.EquippedA == TreasureId.SwitchHook &&
-				_world.TryBeginSwitchHook(this, input))
+			else if (_world.HandleGameItemInput(this, _inventory.EquippedA, input,
+				primaryButton: true, primaryInputSuppressed: false, braceletParentAtInput))
 			{
 				if (checkTileWarps) _world.CheckTileWarp(this);
 				return true;
@@ -400,7 +396,7 @@ public partial class Player
 			}
 		}
 		if (_activeTransformation == 0 && !SecondaryItemAllocationSuppressed &&
-			Input.IsActionJustPressed("item") && !_world.SwordDisabled && AdmitItemOverRod(_inventory.EquippedB))
+			Input.IsActionJustPressed("item") && !_world.SwordDisabled && _world.AdmitEquippedItem(this, _inventory.EquippedB))
 		{
 			if (!_minecartRideControlled && !_raftRideControlled &&
 				!IsUsingItem &&
@@ -435,8 +431,8 @@ public partial class Player
 				if (_world.TryUseBracelet(this, primaryButton: false))
 					return true;
 			}
-			else if ((!IsUsingItem || IsUsingSomaria) && _inventory.EquippedB == TreasureId.SwitchHook &&
-				_world.TryBeginSwitchHook(this, input))
+			else if (_world.HandleGameItemInput(this, _inventory.EquippedB, input,
+				primaryButton: false, primaryInputSuppressed: primaryItemInputSuppressed, braceletParentAtInput))
 			{
 				if (checkTileWarps) _world.CheckTileWarp(this);
 				return true;
@@ -445,10 +441,6 @@ public partial class Player
 			{
 				StartSwordAttack("item", input);
 			}
-			else if (_inventory.EquippedB == TreasureId.RodOfSeasons)
-				StartRodOfSeasonsAction(input, primaryButton: false);
-			else if (_inventory.EquippedB == TreasureId.CaneOfSomaria)
-				StartSomariaAction(input, primaryItemInputSuppressed, braceletParentAtInput);
 			else if (_inventory.EquippedB == TreasureId.Boomerang)
 				StartBoomerangAction(input, primaryButton: false);
 			else if (!_minecartRideControlled && !_raftRideControlled &&

@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     {
         var session = root._gameplaySession!;
         var rooms = session.Rooms;
-        var entities = root._seasonsGameplay?.Entities ?? root._entities;
+        var entities = root._gameplaySession!.Entities;
         var player = root._scene.Player;
         var inventory = player.Inventory;
         var memory = rooms.RuntimeState;

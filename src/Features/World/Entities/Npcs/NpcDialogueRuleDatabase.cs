@@ -35,7 +35,7 @@ public sealed class NpcDialogueRuleDatabase
             int Id,
             int SubId,
             int Var03,
-            NpcStoryStateKind Kind,
+            NpcStorySelector Kind,
             int Value,
             int Linked)>();
         foreach (GeneratedTableRow row in table.Rows)
@@ -43,7 +43,7 @@ public sealed class NpcDialogueRuleDatabase
             int id = row.HexByte(0);
             int subId = row.HexByte(1);
             int var03 = row.HexByteOrSentinel(2, "*", -1);
-            NpcStoryStateKind kind = NpcStoryState.ParseKind(row.RequiredString(3), "dialogue");
+            NpcStorySelector kind = NpcStorySelectors.ForPack(assetRoot, row.RequiredString(3), row, 3, NpcStoryRule.Dialogue);
             int value = row.HexByte(4);
             int linked = row.String(5) switch
             {
@@ -55,9 +55,8 @@ public sealed class NpcDialogueRuleDatabase
             int textId = row.HexWord(6);
             string message = row.Base64Utf8(8);
             if (value < 0 ||
-                kind == NpcStoryStateKind.AgesGameProgress1 && value > 5 ||
-                kind == NpcStoryStateKind.AgesGameProgress2 && value > 7 ||
-                kind == NpcStoryStateKind.CurrentRoomFlag && value == 0 ||
+                value > kind.Maximum ||
+                kind == NpcStorySelector.CurrentRoomFlag && value == 0 ||
                 textId == 0 || string.IsNullOrEmpty(message) ||
                 !uniqueRules.Add((id, subId, var03, kind, value, linked)))
             {
@@ -66,7 +65,7 @@ public sealed class NpcDialogueRuleDatabase
             }
 
             _byInteraction.Add(
-                NpcStoryState.InteractionKey(id, subId),
+                NpcStorySelector.InteractionKey(id, subId),
                 new NpcDialogueRuleDatabaseRule(
                     var03, kind, value, linked, textId, message,
                     row.RequiredString(7)));
@@ -81,7 +80,7 @@ public sealed class NpcDialogueRuleDatabase
     {
         dialogue = default;
         if (!_byInteraction.TryGetValues(
-            NpcStoryState.InteractionKey(baseNpc.Id, baseNpc.SubId),
+            NpcStorySelector.InteractionKey(baseNpc.Id, baseNpc.SubId),
             out IReadOnlyList<NpcDialogueRuleDatabaseRule> rules))
         {
             return false;
@@ -103,8 +102,7 @@ public sealed class NpcDialogueRuleDatabase
     {
         List<NpcDialogueRuleDatabaseRule> matches = applicable.Where(rule =>
             (rule.Linked < 0 || rule.Linked == (save.IsLinkedGame ? 1 : 0)) &&
-            NpcStoryState.GetState(
-                rule.Kind, rule.Value, baseNpc, save) == rule.Value).ToList();
+            rule.Kind.Evaluate(baseNpc, save, null, rule.Value) == rule.Value).ToList();
         if (matches.Count > 1)
         {
             string sources = string.Join(", ", matches.Select(rule => rule.Source));
@@ -126,7 +124,7 @@ public sealed class NpcDialogueRuleDatabase
 
 }
 
-internal readonly record struct NpcDialogueRuleDatabaseRule(int Var03, NpcStoryStateKind Kind, int Value, int Linked, int TextId, string Message, string Source);
+internal readonly record struct NpcDialogueRuleDatabaseRule(int Var03, NpcStorySelector Kind, int Value, int Linked, int TextId, string Message, string Source);
 
 public readonly record struct NpcDialogueRuleDatabaseDialogue(
     int TextId,

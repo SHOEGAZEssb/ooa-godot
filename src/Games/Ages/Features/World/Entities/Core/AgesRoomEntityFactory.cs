@@ -58,6 +58,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     internal AgesRoomEntityResources Resources { get; }
     internal FairiesWoodsEvent? FairiesWoods { get; set; }
     internal CompanionForestEvent? CompanionForest { get; set; }
+    internal Action? BeginPalacePassage { get; set; }
     internal AgesRoomEnemyFactory EnemyFactory { get; }
 
     private readonly BipinBlossomFamilyStateResolver _familyState;
@@ -458,7 +459,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             placements.Bind(0, 0x6b, 2, () => [new PalaceApproachRoomEntity(owner, rooms!, Resources.PalaceApproach)]);
         foreach (var button in Resources.PalaceButtons.GetRoomRecords(group, room.Id))
             placements.Bind(null, 0xbe, button.Subid, () => [new PalaceButtonRoomEntity(owner,
-                rooms ?? throw new InvalidOperationException($"{button.Source}: palace button requires live room/save ownership."), button)]);
+                rooms ?? throw new InvalidOperationException($"{button.Source}: palace button requires live room/save ownership."), button, () => BeginPalacePassage?.Invoke())]);
         foreach (var record in Resources.SeedTrees.GetRoomRecords(group, room.Id))
             placements.Bind(record.Order, record.Id, record.SubId, () => [CreateSeedTree(record, room)]);
 

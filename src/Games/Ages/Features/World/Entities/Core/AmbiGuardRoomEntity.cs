@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-internal sealed class AmbiGuardRoomEntity : CombatEnemyRoomEntityAdapter<AmbiGuardCharacter>, IFixedRoomEntity,
+internal sealed class AmbiGuardRoomEntity : CombatEnemyRoomEntityAdapter<AmbiGuardCharacter>, IFixedRoomEntity, IDetectionSource,
     INativeEnemySlotRoomEntity, IPostObjectLinkContactRoomEntity, IPostObjectMeleeCollisionRoomEntity,
     IPostObjectItemCollisionRoomEntity, ISeedCollisionTarget, IBoomerangCollisionRoomEntity,
     ISomariaBlockCollisionRoomEntity, ILinkSwordStateAwareRoomEntity, IScreenTransitionPreloadRoomEntity
@@ -10,6 +10,9 @@ internal sealed class AmbiGuardRoomEntity : CombatEnemyRoomEntityAdapter<AmbiGua
     private readonly AmbiGuardDatabase _data;
     private readonly EnemyCombatSourceDescriptor _source;
     private readonly Action<int> _sound;
+    Vector2 IDetectionSource.DetectionPosition => Entity.Position;
+    int IDetectionSource.DetectionAngle => Entity.Angle;
+    void IDetectionSource.SignalDetection() => Entity.DetectionSignal = 0xff;
     internal AmbiGuardCharacter Actor => Entity;
     internal int Slot { get; private set; } = -1;
     public void BindEnemySlot(int slot, Func<int, IRoomEntity?> resolve) => Slot = slot;

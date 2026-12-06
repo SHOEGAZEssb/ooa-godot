@@ -7,6 +7,9 @@ namespace Oracles;
 internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabase enemies,
     AgesRoomEntityResources resources, RoomSession? rooms, CommonRoomEntityFactory commonFactory)
 {
+    internal Func<VeranFinalCharacter,bool>? VeranFinalDeathFade { get; set; }
+    internal Action? BeginPalaceBoot { get; set; }
+    internal Action? VeranFinalEscape { get; set; }
     private string AssetRoot => enemies.AssetRoot;
     private readonly OracleRandom _random = owner.Random;
     private readonly OracleRuntimeState _runtimeState = owner.RuntimeState;
@@ -145,8 +148,8 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                     if(owner.TryAllocateEnemy(_=>new VeranChildBeeRoomEntity(new(owner,resources.VeranFinal,subid,parent.Position,room),owner,resources.VeranFinal)) is not null)
                         owner.OnSoundRequested(SoundId.SndBeam1);
                 },
-                parent=>owner.VeranFinalDeathFade?.Invoke(parent) ?? throw new InvalidOperationException("veranFinalForm.s: INTERAC_MISC_PUZZLES $90:$21 requires its palette owner."),
-                ()=> (owner.VeranFinalEscape??throw new InvalidOperationException("veranFinalForm.s: CUTSCENE_BLACK_TOWER_ESCAPE $09 requires its native controller."))());
+                parent=>VeranFinalDeathFade?.Invoke(parent) ?? throw new InvalidOperationException("veranFinalForm.s: INTERAC_MISC_PUZZLES $90:$21 requires its palette owner."),
+                ()=> (VeranFinalEscape??throw new InvalidOperationException("veranFinalForm.s: CUTSCENE_BLACK_TOWER_ESCAPE $09 requires its native controller."))());
             return new VeranFinalRoomEntity(new(world,position));
         }
 
@@ -157,7 +160,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
         {
             case EnemyHandlerKind.AmbiGuard:
                 var guard = new AmbiGuardCharacter { Name = $"AmbiGuard_54_{source.SubId:x2}_{source.Order}_{instance}" };
-                guard.Initialize(enemies.ImportedEnemy(0x54), resources.AmbiGuards.Require(source.SubId), room, position, owner, source.SubId);
+                guard.Initialize(enemies.ImportedEnemy(0x54), resources.AmbiGuards.Require(source.SubId), room, position, owner, source.SubId, () => BeginPalaceBoot?.Invoke());
                 return new AmbiGuardRoomEntity(guard, resources.AmbiGuards, combatSource, owner.OnSoundRequested);
             case EnemyHandlerKind.Candle:
                 CandleRoomEntity? candleOwner = null;
@@ -613,12 +616,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
         // Native allocation bypasses parseObjectData and its placement RNG.
         // objectLoading.s:decEnemyCounterIfApplicable uses flags bit $02;
         // index $00 also leaves the source room's recent-defeat bits alone.
-        var source = new RoomObjectRecord(
-            rooms!.ActiveGroup, room.Id, 0, RoomObjectKind.FixedEnemy,
-            id, subId, 0x02, 1, (int)position.Y, (int)position.X, 0, 0xff)
-        {
-            SourceOverride = $"{origin} via {handler.Source}"
-        };
+        var source = handler.StandaloneSource(rooms!.ActiveGroup,room,position,origin);
         if (handler.Handler == EnemyHandlerKind.Wallmaster)
         {
             // Check room metadata before allocating a node or consuming RNG.
@@ -630,7 +628,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
             }
         }
         error = string.Empty;
-        if (commonFactory.TryCreateStandaloneEnemy(handler,rooms!.ActiveGroup,room,position,origin) is { } common)
+        if (commonFactory.TryCreateEnemy(handler,source,room,position,0,0) is { } common)
             return common;
         return CreateOrderedEnemy(handler, source, room, position, 0, 0,
             EnemyPlacementContext.Unrestricted);

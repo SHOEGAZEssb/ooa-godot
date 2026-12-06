@@ -186,5 +186,5 @@ internal sealed partial class BrotherGoriyaCharacter : EnemyCharacter
     }
 }
 
-internal sealed record BrotherGoriyaSpawn(BrotherGoriyaCharacter Parent):RoomEntitySpawn;
-internal sealed record BrotherGoriyaBoomerangSpawn(BrotherGoriyaCharacter Parent,BrotherGoriyaCharacter Receiver,Vector2 Target):RoomEntitySpawn;
+internal sealed record BrotherGoriyaSpawn(BrotherGoriyaCharacter Parent) : EnemySlotSpawn;
+internal sealed record BrotherGoriyaBoomerangSpawn(BrotherGoriyaCharacter Parent,BrotherGoriyaCharacter Receiver,Vector2 Target) : PartSlotSpawn;

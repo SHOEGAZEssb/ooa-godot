@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
         var engine = root._gameplaySession!;
         var native = root._seasonsGameplay;
         var rooms = engine.Rooms;
-        var entities = native?.Entities ?? root._entities;
+        var entities = root._gameplaySession!.Entities;
         var player = root._scene.Player;
         if (native is not null)
         {
@@ -184,7 +184,7 @@ public sealed partial class ValidationRoot
             !ReferenceEquals(root._debugCollision,restoredEngine.Menus.Collision),
             $"{game}: every application menu/development accessor must resolve the replacement session's owner.");
         native = root._seasonsGameplay;
-        rooms = restoredEngine.Rooms; entities = native?.Entities ?? root._entities; player = root._scene.Player;
+        rooms = restoredEngine.Rooms; entities = root._gameplaySession!.Entities; player = root._scene.Player;
         FailIf(restoredEngine.StatusBar.DisplayedRupees != 257 || root._scene.Hud.Rupees != 257,
             $"{game}: debug reconstruction must publish captured displayed-money BCD without advancing or snapping it to live inventory.");
         FailIf(restoredEngine.StatusBar.DisplayedHealth != 7 || root._scene.Hud.HealthQuarters != 7,

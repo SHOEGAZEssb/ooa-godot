@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedBossEntry(FrontendValidationRoot root, bool batched)
     {
         var session = root._gameplaySession!; var rooms = session.Rooms; var memory = rooms.RuntimeState;
-        var entities = root._seasonsGameplay?.Entities ?? root._entities;
+        var entities = root._gameplaySession!.Entities;
         var player = root._scene.Player; var inventory = player.Inventory; var game = memory.Game;
         var app = new ApplicationValidationFixture(root);
         int group = rooms.ActiveGroup, roomId = rooms.CurrentRoom.Id;

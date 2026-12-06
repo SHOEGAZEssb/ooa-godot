@@ -60,7 +60,7 @@ public partial class Player
             }
             case TreasureId.CaneOfSomaria when IsUsingSomaria:
             {
-                int mode = _world.SomariaAnimationMode, frame = _world.SomariaAnimationFrame;
+                int mode = AgesItems!.SomariaAnimationMode, frame = AgesItems.SomariaAnimationFrame;
                 int phase = mode == 0x26 ? frame : frame < 3 ? frame : 1;
                 Texture2D texture = mode == 0x26 ? DamagePaletteActive ? Sprites.DamageMinecartAttackTexture : Sprites.MinecartAttackTexture :
                     mode == 0x2d ? DamagePaletteActive ? Sprites.DamageUnderwaterAttackTexture : Sprites.UnderwaterAttackTexture :

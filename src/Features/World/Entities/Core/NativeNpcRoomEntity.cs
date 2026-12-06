@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
+internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity, IDetectionSource
 {
     private readonly OracleRuntimeState _memory;
     private readonly Player _player;
@@ -18,6 +18,9 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
         : base(npc)
     { _memory = memory; _player = player; _animation = animation; _text = text; _initialize = initialize; }
     public bool NativeInitializationPending => !Finished && !Initialized;
+    Vector2 IDetectionSource.DetectionPosition => Npc.Position;
+    int IDetectionSource.DetectionAngle => ReadByte(0x49);
+    void IDetectionSource.SignalDetection() => WriteByte(0x7b, 0xff);
     public override bool RefreshStoryState => false;
     public void BindNativeInteractionSlot(int slot)
     {

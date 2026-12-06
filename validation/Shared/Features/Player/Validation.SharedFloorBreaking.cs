@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
         var game = rooms.SaveData.Game;
         if (game == OracleGame.Ages) root.LoadDebugRoom(4,0x00);
         var room = rooms.CurrentRoom;
-        var entities = root._seasonsGameplay?.Entities ?? root._entities;
+        var entities = root._gameplaySession!.Entities;
         var player = root._scene.Player;
         var inventory = player.Inventory;
         var memory = rooms.RuntimeState;

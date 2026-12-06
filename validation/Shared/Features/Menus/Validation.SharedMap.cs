@@ -61,6 +61,22 @@ public sealed partial class ValidationRoot
                 FailIf(!map.SequenceEqual(expectedMap) || !flags.SequenceEqual(expectedFlags),
                     $"{game}: native substitution ${selector:x2} lost copy order, rectangle boundaries, attributes or an empty/fallthrough selector.");
             }
+            // mapMenu_state0 falls through to the past water-flow check in Ages.
+            foreach (var mode in new[] { MapMode.Present, MapMode.Past })
+            foreach (bool changed in new[] { false, true })
+            {
+                var flagsSave = OracleSaveData.CreateStandardGame(game);
+                flagsSave.SetRoomFlag(0, seasons ? 0x81 : 0x13, (byte)(seasons ? 0x80 : 1), changed);
+                flagsSave.SetRoomFlag(1, 0x41, 1, changed);
+                byte[] map = Enumerable.Range(0, 0x400).Select(i => (byte)i).ToArray();
+                byte[] attributes = Enumerable.Range(0, 0x400).Select(i => (byte)(i >> 2)).ToArray();
+                byte[] expected = (byte[])map.Clone(), expectedAttributes = (byte[])attributes.Clone();
+                if (changed && mode == MapMode.Present) data.ApplySubstitution(5, expected, expectedAttributes);
+                if (changed && !seasons) data.ApplySubstitution(6, expected, expectedAttributes);
+                data.ApplyOverworldSubstitutions(mode, SpecialObjectId.Ricky, flagsSave, map, attributes);
+                FailIf(!map.SequenceEqual(expected) || !attributes.SequenceEqual(expectedAttributes),
+                    $"{game} {mode}: native room flags selected the wrong map tiles or attributes.");
+            }
             FailIf(data.Geometry(0) != (seasons ? new MapGeometry(16, 16, 2, 1, 8, 8) : new MapGeometry(14, 14, 3, 2, 8, 8)) ||
                 data.Geometry(1) != (seasons ? new MapGeometry(11, 8, 4, 5, 5, 4) : new MapGeometry(14, 14, 3, 2, 8, 8)),
                 $"{game}: native overworld/alternate-world geometry or popup boundaries changed.");

@@ -22,6 +22,22 @@ public sealed class MapDataDatabase
     private readonly byte[] _gashaRooms;
     private readonly GlobalFlagDatabase _flags;
     private readonly byte[] _jewelLocations;
+    private readonly record struct PopupOperands(byte RuinsText, byte CompanionText, byte ShopText, byte VisitedShopText, byte ShopRoom);
+    private readonly PopupOperands _popup;
+    private readonly record struct RoomFlagSubstitution(bool PresentOnly, int Group, int Room, byte Mask, int Selector);
+    private readonly RoomFlagSubstitution[] _roomFlagSubstitutions;
+    internal int CompanionAreaText(int companion) => 0x0300 | unchecked((byte)(_popup.CompanionText + companion - SpecialObjectId.Ricky));
+
+    internal void ApplyOverworldSubstitutions(MapMode mode, int companion, OracleSaveData save, byte[] map, byte[] flags)
+    {
+        if (mode == MapMode.Present && companion is SpecialObjectId.Dimitri or SpecialObjectId.Moosh)
+            ApplySubstitution(companion - SpecialObjectId.Dimitri, map, flags);
+        foreach (var rule in _roomFlagSubstitutions)
+            if ((!rule.PresentOnly || mode == MapMode.Present) && save.HasRoomFlag(rule.Group, rule.Room, rule.Mask))
+                ApplySubstitution(rule.Selector, map, flags);
+        if (PirateShipMoved(save)) ApplySubstitution(mode == MapMode.Past ? 7 : 6, map, flags);
+    }
+
     internal OracleGame Game { get; }
     internal IEnumerable<int> JewelRooms(OracleSaveData save)
     {
@@ -58,7 +74,7 @@ public sealed class MapDataDatabase
         save.HasGlobalFlag(_flags.GetId("GLOBALFLAG_MOBLINS_KEEP_DESTROYED"));
     internal bool PirateShipMoved(OracleSaveData save) =>
         Game == OracleGame.Seasons && save.HasGlobalFlag(_flags.GetId("GLOBALFLAG_PIRATE_SHIP_DOCKED"));
-    internal bool AdvanceShopVisited(RoomSession rooms) => rooms.HasVisited(1, Game == OracleGame.Ages ? 0xfe : 0xaf);
+    internal bool AdvanceShopVisited(RoomSession rooms) => rooms.HasVisited(1, _popup.ShopRoom);
 
     public MapDataDatabase(string assetRoot)
     {
@@ -67,6 +83,14 @@ public sealed class MapDataDatabase
         _jewelLocations = Game == OracleGame.Seasons ? OracleGraphicsData.ReadBytes(assetRoot + "map/jewel_locations.bin", 8) : [];
         _flags = new(assetRoot);
         _gashaRooms = OracleGraphicsData.ReadBytes(assetRoot + "map/gasha_rooms.bin", 16);
+        var popup = OracleGraphicsData.ReadBytes(assetRoot + "map/popup_operands.bin", 5);
+        _popup = new(popup[0], popup[1], popup[2], popup[3], popup[4]);
+        var rules = GeneratedTable.Load(assetRoot + "map/room_flag_substitutions.tsv",
+            new("map room flag substitutions", GeneratedTableKeySemantics.Ordered,
+                ["scope","group","room","mask","selector","source"], headerRequired:true));
+        _roomFlagSubstitutions = rules.Rows.Select(row => new RoomFlagSubstitution(row.RequiredString(0) switch {
+            "present" => true, "both" => false, _ => throw row.Invalid(0,"present or both")
+        }, row.Decimal(1,0,1), row.HexByte(2), checked((byte)row.HexByte(3)), row.Decimal(4,0,7))).ToArray();
         LoadGeometry();
         LoadCells();
         LoadTexts();
@@ -130,15 +154,13 @@ public sealed class MapDataDatabase
                     : 0x0300 | entrance.FallbackText;
 
             case 2: // Moblin's Keep / ruins.
-                return (Game == OracleGame.Ages ? 0x0317 : 0x030b) + (MoblinsKeepDestroyed(save) ? 0 : 1);
+                return (0x0300 | _popup.RuinsText) + (MoblinsKeepDestroyed(save) ? 0 : 1);
 
             case 3: // Animal companion region.
                 return presentation.AnimalCompanionAreaTextId;
 
             case 4: // Advance Shop text changes after it is visited.
-                return Game == OracleGame.Ages
-                    ? AdvanceShopVisited(rooms) ? 0x0325 : 0x0326
-                    : AdvanceShopVisited(rooms) ? 0x032c : 0x0321;
+                return 0x0300 | (AdvanceShopVisited(rooms) ? _popup.VisitedShopText : _popup.ShopText);
 
             default:
                 throw new NotSupportedException($"{AssetRoot} code/bank2.s:mapGetRoomText: unsupported special selector ${index:x2}.");
@@ -161,7 +183,7 @@ public sealed class MapDataDatabase
             MapGeometry geometry = _geometry[group];
             if ((room & 15) >= geometry.Width || (room >> 4) >= geometry.Height)
                 throw row.Invalid(1, "room within the native map dimensions");
-            _cells.Add((group, room), new MapCell(row.HexByte(2), row.HexByte(3)));
+            _cells.Add((group, room), new MapCell(row.HexByte(2), checked((byte)row.HexByte(3))));
         }
         int expected = _geometry[0].Width * _geometry[0].Height + _geometry[1].Width * _geometry[1].Height;
         if (_cells.Count != expected)
@@ -217,7 +239,7 @@ public sealed class MapDataDatabase
             _dungeonEntrances.Add(
                 row.UnsignedDecimal(0),
                 new DungeonEntrance(
-                    row.Decimal(1, 0, 7), row.HexByte(2), row.HexByte(3)));
+                    row.Decimal(1, 0, 7), row.HexByte(2), checked((byte)row.HexByte(3))));
         }
         int expected = Game == OracleGame.Ages ? 16 : 10;
         if (_dungeonEntrances.Count != expected)

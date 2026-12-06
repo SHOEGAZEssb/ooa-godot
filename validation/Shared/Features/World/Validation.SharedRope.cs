@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedRope(FrontendValidationRoot root, bool batched)
     {
         var rooms = root._gameplaySession!.Rooms;
-        var entities = root._seasonsGameplay?.Entities ?? root._entities;
+        var entities = root._gameplaySession!.Entities;
         var player = root._scene.Player;
         var app = new ApplicationValidationFixture(root);
         var game = rooms.SaveData.Game;

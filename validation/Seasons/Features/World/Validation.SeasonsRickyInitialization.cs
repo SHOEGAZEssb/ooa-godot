@@ -3,10 +3,11 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSeasonsRickyInitializationCheckpoint() => WithGameplayCheckpoint(OracleGame.Seasons, CheckSeasonsRickyInitialization);
+
     private static void CheckSeasonsRickyInitialization(FrontendValidationRoot root,bool batched)
     {
         var rooms=root._gameplaySession!.Rooms;var save=rooms.SaveData;
-        if(save.Game!=OracleGame.Seasons)return;
         var memory=rooms.RuntimeState;var entities=root._seasonsGameplay!.Entities;
         var player=root._scene.Player;var inventory=player.Inventory;var app=new ApplicationValidationFixture(root);
         int oldGroup=rooms.ActiveGroup,oldRoom=rooms.CurrentRoom.Id,oldAnimal=inventory.AnimalCompanion;

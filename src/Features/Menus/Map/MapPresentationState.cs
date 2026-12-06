@@ -19,7 +19,7 @@ public sealed class MapPresentationState
     public int AnimalCompanion => _inventory.AnimalCompanion;
     internal OracleGame Game => _save.Game;
     public int AnimalCompanionAreaTextId =>
-        0x0300 | unchecked((byte)((_save.Game == OracleGame.Ages ? 0x2d : 0x08) + AnimalCompanion - SpecialObjectId.Ricky));
+        MapDataDatabase.For(_inventory.AssetRoot).CompanionAreaText(AnimalCompanion);
 
     public bool TryGetTimePortalRoom(int group, out int room)
     {

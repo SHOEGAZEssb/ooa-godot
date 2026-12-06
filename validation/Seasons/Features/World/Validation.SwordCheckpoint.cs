@@ -3,6 +3,9 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSeasonsSwordCheckpoint() => WithGameplayCheckpoint(OracleGame.Seasons,
+        (root, batched) => CheckSeasonsSword(new(root), root._seasonsGameplay!, batched));
+
     private static void CheckSeasonsSword(ApplicationValidationFixture app, SeasonsGameplaySession session, bool batched)
     {
         Vector2? target = null;

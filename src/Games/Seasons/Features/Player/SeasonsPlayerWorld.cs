@@ -9,6 +9,13 @@ internal sealed class SeasonsPlayerWorld(SeasonsGameplaySession session)
     private GhiniTileSpawner? _ghiniSpawner;
     private RodOfSeasonsController Rod => session.Entities.RodOfSeasons ??= new(session);
     public bool RodOfSeasonsActive => session.Entities.RodOfSeasons?.Active == true;
+    public bool AdmitEquippedItem(Player player, int item) => player.AdmitItemOverRod(this, item);
+    public bool HandleGameItemInput(Player player, int item, Vector2 input, bool primaryButton,
+        bool primaryInputSuppressed, bool braceletParentAtInput)
+    {
+        if (item == TreasureId.RodOfSeasons) player.StartRodOfSeasonsAction(this, input, primaryButton);
+        return false;
+    }
     public void BeginRodOfSeasons(Player player) => Rod.Begin(player);
     public void UpdateRodOfSeasonsParent() => session.Entities.RodOfSeasons?.UpdateParent();
     public void ClearRodOfSeasonsParent() => session.Entities.RodOfSeasons?.ClearParent();

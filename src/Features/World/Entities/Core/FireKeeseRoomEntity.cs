@@ -50,10 +50,11 @@ internal sealed class FireKeeseRoomEntity : CombatEnemyRoomEntityAdapter<FireKee
     public SeedCollisionResponse ApplySeedCollision(Rect2 hitbox, Vector2 origin, SeedRecord seed,
         int collisionType, ICollection<RoomEntitySpawn> spawns)
     {
+        var collisions = ObjectCollisionDatabase.For(AssetRoot);
         if (GaleCaught || Entity.HasPendingHit || !Entity.CollisionEnabled || Entity.InvincibilityCounter != 0 ||
-            EnemyBehaviorTables.For(AssetRoot).FireKeeseActiveCollisions[collisionType].Value == 0 ||
+            !collisions.EnemyEnabled(EnemyId.FireKeese, collisionType) ||
             !RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds, hitbox)) return default;
-        int effect = EnemyBehaviorTables.For(AssetRoot).FireKeeseCollisionEffects[collisionType].Value;
+        int effect = collisions.Effect(DimitriCollisionMode, collisionType);
         switch (effect)
         {
             case CollisionEffect.None: return new(true, SeedHitResult.None, false);

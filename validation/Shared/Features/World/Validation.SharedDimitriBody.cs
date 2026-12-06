@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedDimitriBody(FrontendValidationRoot root,bool batched)
     {
         var rooms=root._gameplaySession!.Rooms;var game=rooms.SaveData.Game;
-        var entities=root._seasonsGameplay?.Entities??root._entities;var player=root._scene.Player;
+        var entities=root._gameplaySession!.Entities;var player=root._scene.Player;
         var memory=rooms.RuntimeState;var inventory=player.Inventory;var room=rooms.CurrentRoom;
         var app=new ApplicationValidationFixture(root);
         Vector2 position=(from y in Enumerable.Range(1,room.HeightInTiles-3)

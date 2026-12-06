@@ -8,6 +8,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     public bool CanReconstructDebugSpecialObject(OracleRuntimeState memory,int group,int room)=>_common.CanReconstructCompanion(memory);
     private readonly CommonRoomEntityFactory _common = new(owner,rooms:rooms);
     private LightableTorchState _torches=new();
+    private BrotherGoriyaDatabase? _brotherGoriyas;
     private EnemyHandlerRegistry? _enemyCatalog;
     private DimitriVisualDatabase? _dimitriVisual;
     private CompanionVisualDatabase? _mooshVisual;
@@ -57,7 +58,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     {
         _enemyCatalog ??= new(AssetRoot);
         EnemyHandlerDescriptor? record = _enemyCatalog.Handlers.FirstOrDefault(entry => entry.Id == id && entry.SubId == subId);
-        if (record is { SupportsStandaloneConstruction: true } && _common.TryCreateStandaloneEnemy(record,session.Rooms.ActiveGroup,room,position,source) is { } entity)
+        if (record is { SupportsStandaloneConstruction: true } && TryCreateEnemy(record,record.StandaloneSource(session.Rooms.ActiveGroup,room,position,source),room,position,0,0) is { } entity)
         {
             error = string.Empty;
             return entity;
@@ -95,6 +96,14 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         ?CreateDimitri(dimitri,room):spawn is MooshCompanionSpawn moosh
         ?CreateMoosh(moosh,room):_common.TryCreate(spawn,room) ?? (spawn switch
     {
+        AquamentusSpawn child=>CreateAquamentus(new(AssetRoot,SeasonsEnemyId.Aquamentus,child.SubId,0xc8,2,0,
+            "object_code/seasons/enemies/aquamentus.s:aquamentus_state_spawner"),room,child.Parent.Position.Floor(),child.Parent),
+        AquamentusProjectileSpawn projectile=>new AquamentusProjectileRoomEntity(projectile,AquamentusDatabase.For(AssetRoot).Projectile,owner),
+        BrotherGoriyaSpawn brother => CreateBrotherGoriya(
+            new(AssetRoot,SeasonsEnemyId.BrotherGoriyas,1,ObjectCollisionDatabase.For(AssetRoot).EnemyMode(SeasonsEnemyId.BrotherGoriyas),1,0,
+                "brotherGoriyas.s:@state0 ecom_spawnEnemyWithSubid01"),room,brother.Parent.Position.Floor(),brother.Parent),
+        BrotherGoriyaBoomerangSpawn boomerang => new BrotherGoriyaBoomerangRoomEntity(boomerang,
+            (_brotherGoriyas??=new(AssetRoot)).Boomerang,owner),
         SeasonsMakuLeafSparkleSpawn sparkle=>CreateLeafSparkle(sparkle),
         BlueEnergyBeadSpawn bead=>new BlueEnergyBeadRoomEntity(bead.Index,bead.Center,bead.Duration,
             Essences.Visual("energy-bead"),owner.Random,owner.RuntimeState,bead.Outgoing),
@@ -340,11 +349,39 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     {
         if (group == 0) _refills.UpdateRefillState(session.Memory, group, room);
     }
+    private AquamentusRoomEntity CreateAquamentus(EnemyCombatSourceDescriptor source,OracleRoomData room,Vector2 position,AquamentusCharacter? parent=null)
+    {
+        if(source.SubId!=0&&parent is null)throw new NotSupportedException($"{source.Source}: Aquamentus $78:${source.SubId:x2} requires its linked physical spawner.");
+        var actor=new AquamentusCharacter(parent){Name=$"Aquamentus_{source.SubId:x2}"};
+        actor.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id,source.SubId),position,owner,source.CountsAsEnemy);
+        return new(actor,source,owner);
+    }
+
+    private BrotherGoriyaRoomEntity CreateBrotherGoriya(EnemyCombatSourceDescriptor source,OracleRoomData room,Vector2 position,
+        BrotherGoriyaCharacter? parent=null)
+    {
+        var actor=new BrotherGoriyaCharacter(parent){Name=$"BrotherGoriya_{source.SubId:x2}",ZIndex=ObjectDrawPriority.BehindLinkZIndex};
+        actor.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id,source.SubId),room,position,owner,_brotherGoriyas??=new(AssetRoot));
+        return new(actor,source,owner.OnSoundRequested);
+    }
+
+    private IRoomEntity? TryCreateEnemy(EnemyHandlerDescriptor handler, RoomObjectRecord source, OracleRoomData room,
+        Vector2 position, int instance, int killableIndex)
+    {
+        if (!handler.SupportsOrderedConstruction) return null;
+        return handler.Handler switch
+        {
+            EnemyHandlerKind.Aquamentus => CreateAquamentus(handler.CombatSource(source,killableIndex),room,position),
+            EnemyHandlerKind.BrotherGoriyas => CreateBrotherGoriya(handler.CombatSource(source,killableIndex),room,position),
+            _ => _common.TryCreateEnemy(handler,source,room,position,instance,killableIndex)
+        };
+    }
+
     public IRoomEntity? CreatePlacedEnemy(RoomObjectRecord source,
         OracleRoomData room, Vector2 position, int instance, int killableIndex, EnemyPlacementContext placement)
     {
         var handler = (_enemyCatalog ??= new(AssetRoot)).ResolveHandler(source);
-        return _common.TryCreateEnemy(handler,source,room,position,instance,killableIndex) ??
+        return TryCreateEnemy(handler,source,room,position,instance,killableIndex) ??
             throw new NotSupportedException($"{source.Source}: {handler.Source}: Seasons enemy ${source.Id:x2}:${source.SubId:x2} has no imported construction binding.");
     }
 }

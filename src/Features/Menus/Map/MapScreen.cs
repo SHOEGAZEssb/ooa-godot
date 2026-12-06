@@ -410,7 +410,7 @@ public partial class MapScreen : Node2D
             _cursorRoom = 0x00;
         byte[] map = ReadBytes(AssetRoot + $"map/map_{Mode.ToString().ToLowerInvariant()}.bin", 576);
         byte[] flags = ReadBytes(AssetRoot + $"map/flags_{Mode.ToString().ToLowerInvariant()}.bin", 576);
-        ApplyOverworldTileSubstitutions(map, flags);
+        _mapData.ApplyOverworldSubstitutions(Mode, _presentation.AnimalCompanion, _rooms.SaveData, map, flags);
         int group = Mode == MapMode.Past ? 1 : 0;
         for (int y = 0; y < OverworldHeight; y++)
         for (int x = 0; x < OverworldWidth; x++)
@@ -774,23 +774,6 @@ public partial class MapScreen : Node2D
             OracleRoomData.ViewportWidth, OracleRoomData.ScreenHeight, false, Image.Format.Rgba8);
         image.Fill(Color.Color8(24, 40, 48));
         return ImageTexture.CreateFromImage(image);
-    }
-
-    private void ApplyOverworldTileSubstitutions(byte[] map, byte[] flags)
-    {
-        if (Mode == MapMode.Present)
-        {
-            int companion = _presentation.AnimalCompanion;
-            if (companion is SpecialObjectId.Dimitri or SpecialObjectId.Moosh)
-                _mapData.ApplySubstitution(companion - SpecialObjectId.Dimitri, map, flags);
-            if (_mapData.Game == OracleGame.Ages && _rooms.SaveData.HasRoomFlag(0, 0x13, OracleSaveData.RoomFlagLayoutSwap) ||
-                _mapData.Game == OracleGame.Seasons && _rooms.SaveData.HasRoomFlag(0, 0x81, OracleSaveData.RoomFlag80))
-                _mapData.ApplySubstitution(5, map, flags);
-        }
-        if (_mapData.Game == OracleGame.Ages && _rooms.SaveData.HasRoomFlag(1, 0x41, OracleSaveData.RoomFlagLayoutSwap))
-            _mapData.ApplySubstitution(6, map, flags);
-        if (_mapData.PirateShipMoved(_rooms.SaveData))
-            _mapData.ApplySubstitution(Mode == MapMode.Past ? 7 : 6, map, flags);
     }
 
     private void LoadPopupData()

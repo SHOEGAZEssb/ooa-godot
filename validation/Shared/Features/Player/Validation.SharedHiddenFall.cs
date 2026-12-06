@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     {
         var session = root._gameplaySession!;
         var rooms = session.Rooms; var memory = rooms.RuntimeState;
-        var entities = root._seasonsGameplay?.Entities ?? root._entities;
+        var entities = root._gameplaySession!.Entities;
         var player = root._scene.Player; var inventory = player.Inventory;
         var app = new ApplicationValidationFixture(root); var game = memory.Game;
         foreach (int handoff in new[] { 0, 8, 4, 0x0b, 2 })

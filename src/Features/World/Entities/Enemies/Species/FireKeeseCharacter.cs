@@ -7,7 +7,7 @@ internal partial class FireKeeseCharacter : EnemyCharacter, ITerrainShadowSource
 
     int? ITerrainShadowSource.TerrainShadowZHigh => Record.SubId == 0 ? ZFixed >> 8 : null;
     private FireKeeseBehaviorProfile? _behaviorSourceCache;
-    private FireKeeseBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).FireKeese;
+    private FireKeeseBehaviorProfile _behavior => _behaviorSourceCache ??= FireKeeseBehaviorProfile.For(AssetRoot);
     private OracleRoomData _room = null!;
     private OracleRandom _random = null!;
     private bool _linkHitPending;
@@ -139,7 +139,7 @@ internal partial class FireKeeseCharacter : EnemyCharacter, ITerrainShadowSource
                 break;
             case 12:
                 if (--Counter == 0) { State = 13; break; }
-                ZFixed = unchecked((short)(ZFixed + EnemyBehaviorTables.For(AssetRoot).FireKeeseZOffsets[Counter >> 4].Value));
+                ZFixed = unchecked((short)(ZFixed + _behavior.ZOffsets[Counter >> 4]));
                 int toward = OracleObjectMovement.Shared.RelativeAngle(Position, target);
                 if ((Counter & 3) == 0 && Angle != toward)
                     Angle = (Angle + (((Angle - toward) & ObjectAngle.Mask) < 16 ? -1 : 1)) & ObjectAngle.Mask;

@@ -288,14 +288,14 @@ public sealed class RoomEventController
         _context.Entities.TwinrovaMerged = _context.Entities.MergeTwinrova;
         VeranFaceDatabase? veranFace=null;
         entityFactory.VeranFaceFactory = record => new VeranFaceRoomEntity(_context,veranFace??=new(),record);
-        _context.Entities.VeranFinalDeathFade=parent=>
+        _context.Entities.AgesFactory.EnemyFactory.VeranFinalDeathFade=parent=>
         {
             if(!_context.Entities.InteractionSlotAvailable)return false;
             _context.Entities.AddEntity(new VeranDeathFadeRoomEntity(_context,parent.Data,parent.Position,parent.ZFixed>>8,
                 delay=>Get<PalacePossessionEvent>().Fade(true,delay)));
             return true;
         };
-        _context.Entities.VeranFinalEscape=Get<BlackTowerEndingEvent>().Begin;
+        _context.Entities.AgesFactory.EnemyFactory.VeranFinalEscape=Get<BlackTowerEndingEvent>().Begin;
         _context.Entities.RoomOfRitesCollapse=Get<BlackTowerEndingEvent>().BeginRoomOfRitesCollapse;
         Get<BlackTowerPossessionEvent>().BeginEscapeAttempt=Get<BlackTowerEscapeAttemptEvent>().Begin;
         Get<RemoteMakuFifthEssenceEvent>().SpawnTunnelGoron=Get<GoronCaveEvent>().SpawnTunnelGoron;
@@ -305,8 +305,8 @@ public sealed class RoomEventController
         Get<SeaFairyEvent>().BeginWhiteFade = Get<CleanSeasEvent>().BeginFade;
         Get<SeaFairyEvent>().BeginCleanSeas = Get<CleanSeasEvent>().Begin;
         var palaceBoot = Get<PalaceBootEvent>();
-        _context.Entities.PalaceBootTriggered += palaceBoot.Begin;
-        _context.Entities.PalacePassageTriggered += Get<PalacePassageEvent>().Begin;
+        _context.Entities.AgesFactory.EnemyFactory.BeginPalaceBoot = palaceBoot.Begin;
+        _context.Entities.AgesFactory.BeginPalacePassage = Get<PalacePassageEvent>().Begin;
         _context.Entities.PalacePossession = Get<PalacePossessionEvent>();
         _context.Entities.InitializePirateCaptain = Get<PirateCaptainEvent>().InitializeCaptain;
         _context.Entities.UpdatePirateCaptain = Get<PirateCaptainEvent>().AdvanceInteraction;

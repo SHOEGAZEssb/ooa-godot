@@ -3,11 +3,12 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSeasonsOverworldKeyholesCheckpoint() => WithGameplayCheckpoint(OracleGame.Seasons, CheckSeasonsOverworldKeyholes);
+
     private static void CheckSeasonsOverworldKeyholes(FrontendValidationRoot root,bool batched)
     {
         var engine=root._gameplaySession!;
         var rooms=engine.Rooms;
-        if(rooms.SaveData.Game!=OracleGame.Seasons)return;
         var entities=root._seasonsGameplay!.Entities;
         var player=root._scene.Player;
         var inventory=player.Inventory;

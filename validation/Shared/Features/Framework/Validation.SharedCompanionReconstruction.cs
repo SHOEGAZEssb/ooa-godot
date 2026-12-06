@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
         Player player=null!;InventoryState inventory=null!;OracleRuntimeState memory=null!;
         void Bind()
         {
-            engine=root._gameplaySession!;rooms=engine.Rooms;entities=root._seasonsGameplay?.Entities??root._entities;
+            engine=root._gameplaySession!;rooms=engine.Rooms;entities=root._gameplaySession!.Entities;
             player=root._scene.Player;inventory=player.Inventory;memory=rooms.RuntimeState;
         }
         Bind();int oldGroup=rooms.ActiveGroup,oldRoom=rooms.CurrentRoom.Id;

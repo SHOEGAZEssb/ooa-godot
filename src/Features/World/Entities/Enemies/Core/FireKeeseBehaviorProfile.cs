@@ -1,28 +1,67 @@
 
 namespace Oracles;
 
-internal readonly record struct FireKeeseBehaviorProfile(IReadOnlyList<EnemyBehaviorValue> Values)
+internal sealed class FireKeeseBehaviorProfile
 {
-    internal int OrbitFrames => Values[0].Value;
-    internal int InitialZ => Values[1].Value;
-    internal int OrbitSpeed => Values[2].Value;
-    internal int DiveFrames => Values[3].Value;
-    internal int DiveSpeed => Values[4].Value;
-    internal int RiseStep => Values[5].Value;
-    internal int CloseRange => Values[6].Value;
-    internal int RelightFrames => Values[7].Value;
-    internal int RelightMidpoint => Values[8].Value;
-    internal int TorchTile => Values[9].Value;
-    internal int ScanTiles => Values[10].Value;
-    internal int LayoutSize => Values[11].Value;
-    internal int RoomWidth => Values[12].Value;
-    internal int CenterX => Values[13].Value;
-    internal int CenterY => Values[14].Value;
-    internal int CorrectionSpeed => Values[15].Value;
-    internal int SeekSpeed => Values[16].Value;
-    internal int GroundHigh => Values[17].Value;
-    internal int GroundStep => Values[18].Value;
-    internal int LitDamage => Values[19].Value;
-    internal int UnlitDamage => Values[20].Value;
-    internal int AngleMask => Values[21].Value;
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<FireKeeseBehaviorProfile>> Packs = new();
+    internal static FireKeeseBehaviorProfile For(string pack) => Packs.GetOrAdd(pack,
+        static root => new Lazy<FireKeeseBehaviorProfile>(() => new(root))).Value;
+
+    internal IReadOnlyList<int> ZOffsets { get; }
+    internal int OrbitFrames { get; }
+    internal int InitialZ { get; }
+    internal int OrbitSpeed { get; }
+    internal int DiveFrames { get; }
+    internal int DiveSpeed { get; }
+    internal int RiseStep { get; }
+    internal int CloseRange { get; }
+    internal int RelightFrames { get; }
+    internal int RelightMidpoint { get; }
+    internal int TorchTile { get; }
+    internal int ScanTiles { get; }
+    internal int LayoutSize { get; }
+    internal int RoomWidth { get; }
+    internal int CenterX { get; }
+    internal int CenterY { get; }
+    internal int CorrectionSpeed { get; }
+    internal int SeekSpeed { get; }
+    internal int GroundHigh { get; }
+    internal int GroundStep { get; }
+    internal int LitDamage { get; }
+    internal int UnlitDamage { get; }
+    internal int AngleMask { get; }
+
+    private FireKeeseBehaviorProfile(string pack)
+    {
+        var table = GeneratedTable.Load(pack + "metadata/fire_keese.tsv", new("Fire Keese motion",
+            GeneratedTableKeySemantics.Unique, ["operand", "index", "byte", "source"], ["operand", "index"], headerRequired: true));
+        var values = table.Rows.ToDictionary(row => (row.RequiredString(0), row.UnsignedDecimal(1)), row => row.HexByte(2));
+        int Read(string name, int index = 0) => values.Remove((name, index), out int value) ? value :
+            throw new InvalidOperationException($"{table.Path}: missing Fire Keese {name}[{index}].");
+
+        OrbitFrames = Read(nameof(OrbitFrames));
+        InitialZ = unchecked((sbyte)Read(nameof(InitialZ))) << 8;
+        OrbitSpeed = Read(nameof(OrbitSpeed));
+        DiveFrames = Read(nameof(DiveFrames));
+        DiveSpeed = Read(nameof(DiveSpeed));
+        RiseStep = Read(nameof(RiseStep));
+        CloseRange = Read(nameof(CloseRange));
+        RelightFrames = Read(nameof(RelightFrames));
+        RelightMidpoint = Read(nameof(RelightMidpoint));
+        TorchTile = Read(nameof(TorchTile));
+        ScanTiles = Read(nameof(ScanTiles));
+        LayoutSize = Read(nameof(LayoutSize));
+        RoomWidth = Read(nameof(RoomWidth));
+        CenterX = Read(nameof(CenterX));
+        CenterY = Read(nameof(CenterY));
+        CorrectionSpeed = Read(nameof(CorrectionSpeed));
+        SeekSpeed = Read(nameof(SeekSpeed));
+        GroundHigh = unchecked((sbyte)Read(nameof(GroundHigh)));
+        GroundStep = Read(nameof(GroundStep));
+        LitDamage = -unchecked((sbyte)Read(nameof(LitDamage))) / 2;
+        UnlitDamage = -unchecked((sbyte)Read(nameof(UnlitDamage))) / 2;
+        AngleMask = Read(nameof(AngleMask));
+        ZOffsets = Array.AsReadOnly(Enumerable.Range(0, 6).Select(i => Read("DiveZ", i)).ToArray());
+        if (values.Count != 0) throw new InvalidOperationException($"{table.Path}: unexpected Fire Keese operands.");
+    }
 }

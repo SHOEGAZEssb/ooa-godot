@@ -62,8 +62,12 @@ public sealed class AgesPlayerWorld : PlayerWorld, IPlayerWorld
     public void UpdateSomariaParent() => _entities.Somaria?.UpdateParent();
     public void CancelSomaria() => _entities.Somaria?.Cancel();
     public bool SwitchHookExchangeActive => _entities.SwitchHook?.ExchangeActive == true;
-    public bool TryBeginSwitchHook(Player player, Vector2 input)
+    public bool HandleGameItemInput(Player player, int item, Vector2 input, bool primaryButton,
+        bool primaryInputSuppressed, bool braceletParentAtInput)
     {
+        if (item == TreasureId.CaneOfSomaria)
+            player.StartSomariaAction(this, input, primaryInputSuppressed, braceletParentAtInput);
+        if (item != TreasureId.SwitchHook || !player.CanBeginSwitchHook) return false;
         CancelSomaria();
         return _entities.SwitchHook?.TryBegin(player, input)==true;
     }

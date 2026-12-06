@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckNativeObjectStreams(FrontendValidationRoot root)
     {
         var rooms=root._gameplaySession!.Rooms;
-        var entities=root._seasonsGameplay?.Entities ?? root._entities;
+        var entities=root._gameplaySession!.Entities;
         var game=rooms.SaveData.Game;
         var database=NativeObjectStreamDatabase.For(rooms.AssetRoot);
         var memory=OracleRuntimeState.CreateInitialized(game);

@@ -20,7 +20,6 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private LedgeJumpDatabase? _ledgeJumps;
     private DungeonSpinnerVisualDatabase? _spinner;
     private DungeonPuzzleDatabase? _puzzles;
-    private BrotherGoriyaDatabase? _brotherGoriyas;
     private MapleEventDatabase? _maple;
     private DungeonEntranceInteractionDatabase? _dungeonEntrances;
     private DungeonEntranceInteractionDatabase DungeonEntrances => _dungeonEntrances ??= new(AssetRoot);
@@ -247,17 +246,9 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         MapleLonLonEggSpawn egg => new MapleLonLonEggRoomEntity(egg, owner),
         BossDeathExplosionSpawn explosion => CreateBossDeathExplosion(explosion),
         BossShadowSpawn shadow => CreateBossShadow(shadow),
-        AquamentusSpawn child=>CreateAquamentus(new(AssetRoot,SeasonsEnemyId.Aquamentus,child.SubId,0xc8,2,0,
-            "object_code/seasons/enemies/aquamentus.s:aquamentus_state_spawner"),room,child.Parent.Position.Floor(),child.Parent),
-        AquamentusProjectileSpawn projectile=>new AquamentusProjectileRoomEntity(projectile,AquamentusDatabase.For(AssetRoot).Projectile,owner),
         MinibossPortalSpawn => CreateMinibossPortal(new(room.Group,room.Id,0,
             DungeonEntranceInteractionDatabaseObjectKind.MinibossPortal,0x7e,0,0,0,RequireActiveRoom(room).CurrentDungeonIndex,
             "dungeonScript_minibossDeath:spawninteraction INTERAC_MINIBOSS_PORTAL,$00,$00,$00")),
-        BrotherGoriyaSpawn brother => CreateBrotherGoriya(
-            new(AssetRoot,SeasonsEnemyId.BrotherGoriyas,1,ObjectCollisionDatabase.For(AssetRoot).EnemyMode(SeasonsEnemyId.BrotherGoriyas),1,0,
-                "brotherGoriyas.s:@state0 ecom_spawnEnemyWithSubid01"),room,brother.Parent.Position.Floor(),brother.Parent),
-        BrotherGoriyaBoomerangSpawn boomerang => new BrotherGoriyaBoomerangRoomEntity(boomerang,
-            (_brotherGoriyas??=new(AssetRoot)).Boomerang,owner),
         MoblinBoomerangSpawn boomerang=>new MoblinBoomerangRoomEntity(new MoblinBoomerangProjectile(
             boomerang.Owner,room,boomerang.Position,boomerang.Angle,BoomerangMoblinDatabase.For(AssetRoot).Visual,owner.RuntimeState)
             {Name="MoblinBoomerang",ZIndex=ObjectDrawPriority.InFrontOfLinkZIndex}),
@@ -436,30 +427,10 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         return new BossShadowRoomEntity(shadow);
     }
 
-    private AquamentusRoomEntity CreateAquamentus(EnemyCombatSourceDescriptor source,OracleRoomData room,Vector2 position,AquamentusCharacter? parent=null)
-    {
-        if(owner.RuntimeState.Game!=OracleGame.Seasons)throw new NotSupportedException($"{source.Source}: Aquamentus is a Seasons ENEMY$78 binding.");
-        if(source.SubId!=0&&parent is null)throw new NotSupportedException($"{source.Source}: Aquamentus $78:${source.SubId:x2} requires its linked physical spawner.");
-        var actor=new AquamentusCharacter(parent){Name=$"Aquamentus_{source.SubId:x2}"};
-        actor.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id,source.SubId),position,owner,source.CountsAsEnemy);
-        return new(actor,source,owner);
-    }
-
-    private BrotherGoriyaRoomEntity CreateBrotherGoriya(EnemyCombatSourceDescriptor source,OracleRoomData room,Vector2 position,
-        BrotherGoriyaCharacter? parent=null)
-    {
-        if(owner.RuntimeState.Game!=OracleGame.Seasons)throw new NotSupportedException($"{source.Source}: Brother Goriya is a Seasons ENEMY$70 binding.");
-        var actor=new BrotherGoriyaCharacter(parent){Name=$"BrotherGoriya_{source.SubId:x2}",ZIndex=ObjectDrawPriority.BehindLinkZIndex};
-        actor.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id,source.SubId),room,position,owner,_brotherGoriyas??=new(AssetRoot));
-        return new(actor,source,owner.OnSoundRequested);
-    }
-
     internal IRoomEntity? TryCreateEnemy(EnemyHandlerDescriptor handler, RoomObjectRecord source,
         OracleRoomData room, Vector2 position, int instance, int killableEnemyIndex)
     {
         if (!handler.SupportsOrderedConstruction) return null;
-        if(handler.Handler==EnemyHandlerKind.Aquamentus)
-            return CreateAquamentus(handler.CombatSource(source,killableEnemyIndex),room,position);
         if(handler.Handler==EnemyHandlerKind.Floormaster)
         {
             FloormasterRoomEntity? adapter=null;
@@ -470,8 +441,6 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                 ()=>owner.Random.Next().Value,()=>owner.PartSlotAvailable);
             return adapter;
         }
-        if(handler.Handler==EnemyHandlerKind.BrotherGoriyas)
-            return CreateBrotherGoriya(handler.CombatSource(source,killableEnemyIndex),room,position);
         if(handler.Handler==EnemyHandlerKind.BoomerangMoblin)
         {
             var moblin=new BoomerangMoblinCharacter{Name=$"BoomerangMoblin_{source.Order}_{instance}",ZIndex=ObjectDrawPriority.BehindLinkZIndex};
@@ -599,15 +568,6 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     {
         foreach(var ghini in owner.Entities<GhiniCharacter>())
             if(ghini.Record.SubId==1)ghini.KillFromParentDeath();
-    }
-
-    internal IRoomEntity? TryCreateStandaloneEnemy(EnemyHandlerDescriptor handler, int group,
-        OracleRoomData room, Vector2 position, string origin)
-    {
-        // Native allocation bypasses placement RNG and is uncounted (flags $02).
-        var source = new RoomObjectRecord(group,room.Id,0,RoomObjectKind.FixedEnemy,handler.Id,handler.SubId,
-            2,1,(int)position.Y,(int)position.X,0,0xff) { SourceOverride = $"{origin} via {handler.Source}" };
-        return TryCreateEnemy(handler,source,room,position,0,0);
     }
 
     private IRoomEntity CreateFloormasterChild(FloormasterRoomEntity parent,OracleRoomData room)

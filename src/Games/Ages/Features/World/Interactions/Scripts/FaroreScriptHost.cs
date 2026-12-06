@@ -20,7 +20,7 @@ internal sealed class FaroreScriptHost : NpcInteractionCommandHost
     private readonly TreasureDatabase _treasures;
     private readonly Action _redrawRoom;
     private readonly Func<Action<int?>, bool> _openSecret;
-    private readonly AgesRoomTransitionController _transitions;
+    private readonly RoomTransitionController _transitions;
     private OracleRoomData? _presentationRoom;
     private bool _ownsPalette;
     private bool _ownsCamera;
@@ -40,7 +40,7 @@ internal sealed class FaroreScriptHost : NpcInteractionCommandHost
     internal FaroreScriptHost(NpcCharacter actor, FaroreScriptDatabase data,
         RoomSession rooms, RoomEntityManager entities, DialogueBox dialogue,
         InventoryState inventory, TreasureDatabase treasures,
-        Func<Action<int?>, bool> openSecret, Action redrawRoom, AgesRoomTransitionController transitions)
+        Func<Action<int?>, bool> openSecret, Action redrawRoom, RoomTransitionController transitions)
         : base("Farore", rooms, entities, dialogue, data.Script(rooms.SaveData.IsLinkedGame))
     {
         _actor = actor;

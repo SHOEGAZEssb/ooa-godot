@@ -34,7 +34,7 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
     internal Func<bool>? OpenSecretList { get; set; }
     internal Func<bool>? OpenKidName { get; set; }
     internal Func<Action<int?>, bool>? OpenFaroreSecretMenu { get; set; }
-    internal AgesRoomTransitionController? FaroreTransitions { get; set; }
+    internal RoomTransitionController? FaroreTransitions { get; set; }
     internal void AdvanceFarorePaletteBeforeObjects() => _farore?.AdvancePaletteBeforeObjects();
 
     public AgesNpcInteractionScripts(

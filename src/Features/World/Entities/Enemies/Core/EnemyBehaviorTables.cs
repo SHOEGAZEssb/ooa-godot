@@ -34,19 +34,15 @@ internal sealed class EnemyBehaviorTables
     internal LikeLikeBehaviorProfile LikeLike { get; }
     internal BallChainBehaviorProfile BallChain { get; }
     internal SmasherBehaviorProfile Smasher { get; }
-    internal FireKeeseBehaviorProfile FireKeese { get; }
     internal BariBehaviorProfile Bari { get; }
     internal WizzrobeBehaviorProfile Wizzrobe { get; }
     internal CandleBehaviorProfile Candle { get; }
     internal VireProjectileProfile VireProjectile { get; }
     internal WallArrowShooterProfile WallArrowShooter { get; }
     internal VireBehaviorProfile Vire { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> FireKeeseZOffsets { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> FireKeeseCollisionEffects { get; }
     internal IReadOnlyList<EnemyBehaviorValue> KeeseFireCollisionEffects { get; }
     internal IReadOnlyList<EnemyBehaviorValue> GibdoCollisionEffects { get; }
     internal IReadOnlyList<EnemyBehaviorValue> GibdoActiveCollisions { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> FireKeeseActiveCollisions { get; }
 
     internal IReadOnlyList<EnemyBehaviorValue> KeeseDecelerationSpeeds => KeeseDatabase.For(_assetRoot).KeeseDecelerationSpeeds;
     internal IReadOnlyList<EnemyBehaviorValue> KeeseDecelerationAnimationMasks => KeeseDatabase.For(_assetRoot).KeeseDecelerationAnimationMasks;
@@ -350,13 +346,9 @@ internal sealed class EnemyBehaviorTables
         PincerCollisionMask=TakeValues(groups,"pincer","collision-mask",32);
         PincerEffects=TakeValues(groups,"pincer","effects",32);
         Gibdo = TakeValues(groups, "gibdo", "state-profile", 7);
-        FireKeese = new(TakeValues(groups, "fire-keese", "state-profile", 22));
-        FireKeeseZOffsets = TakeValues(groups, "fire-keese", "z-offsets", 6);
-        FireKeeseCollisionEffects = TakeValues(groups, "fire-keese", "collision-effects", 32);
         KeeseFireCollisionEffects = TakeValues(groups, "keese-fire", "collision-effects", 32);
         GibdoCollisionEffects = TakeValues(groups, "gibdo", "collision-effects", 32);
         GibdoActiveCollisions = TakeValues(groups, "gibdo", "active-collisions", 32);
-        FireKeeseActiveCollisions = TakeValues(groups, "fire-keese", "active-collisions", 32);
         BladeTrapCollisionEffects = TakeValues(groups, "blade-trap", "collision-effects", 32);
         values = TakeValues(groups, "armos", "state-profile", 9);
         Armos = new(
@@ -669,10 +661,10 @@ internal sealed class EnemyBehaviorTables
             TakeValues(groups, "vire", "behaviors", 16), TakeValues(groups, "vire", "spawn-positions", 24),
             TakeValues(groups, "vire", "bat-z", 8), TakeValues(groups, "vire", "bat-offsets", 2),
             TakeValues(groups, "vire", "collision-effects", 32), TakeValues(groups, "vire", "active-collisions", 32));
-        if (table.Rows.Count != 3086 || groups.Count != 0)
+        if (table.Rows.Count != 2994 || groups.Count != 0)
         {
             throw new InvalidOperationException(
-                $"Enemy behavior table contract expected 3086 rows and no " +
+                $"Enemy behavior table contract expected 2994 rows and no " +
                 $"unclaimed groups; got {table.Rows.Count} rows and " +
                 $"{groups.Count} unclaimed groups.");
         }

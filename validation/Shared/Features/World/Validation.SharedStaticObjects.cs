@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedStaticObjects(FrontendValidationRoot root)
     {
         var rooms = root._gameplaySession!.Rooms;
-        var entities = root._seasonsGameplay?.Entities ?? root._entities;
+        var entities = root._gameplaySession!.Entities;
         var memory = rooms.RuntimeState;
         var data = StaticObjectState.Data(memory);
         var room = rooms.CurrentRoom;

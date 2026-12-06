@@ -15,25 +15,7 @@ public sealed partial class ValidationRoot
                 "An unbound application must report all gameplay menus closed.");
             try
             {
-                var save = OracleSaveData.CreateStandardGame(game);
-                save.SetLinkName("LINK"); save.SetGlobalFlag(0x21); save.SetGlobalFlag(0x0a);
-                save.SetDeathRespawnPoint(0,game == OracleGame.Ages ? 0x45 : 0xb6,3,2,0x48,0x78);
-                if (game == OracleGame.Ages)
-                {
-                    root.Initialize(save);
-                    root.Step(241,batched); root.Step(1,batched,"inventory"); root.Step(9,batched);
-                    root.Step(1,batched,"inventory"); root.Step(32,batched);
-                    root.Step(1,batched,"inventory"); root.Step(1,batched);
-                    root.Step(1,batched,"inventory"); root.Step(32,batched);
-                    root.CompleteSavedGameLoading(batched);
-                }
-                else
-                {
-                    save.SetRoomFlag(0,0xb6,0x50);
-                    var selector = root.InitializeGameSelect(); root.SeedFileSlot(0,save);
-                    selector.RequestPointerSelection(game,true); root.Step(1,batched); root.OpenFileSelectFromBoot(batched);
-                    root.Step(1,batched,"attack"); root.Step(1,batched); root.Step(1,batched,"attack"); root.Step(32,batched);
-                }
+                EnterGameplayCheckpoint(root, game, batched);
                 GameplaySession engine = root._gameplaySession ?? throw new InvalidOperationException($"{game}: real file entry omitted the shared gameplay session.");
                 var native = root._seasonsGameplay;
                 RoomSession rooms = root._rooms;
@@ -77,7 +59,7 @@ public sealed partial class ValidationRoot
                 previousState = CheckSharedSavestates(root,batched,previousState);
                 engine = root._gameplaySession!;
                 native = root._seasonsGameplay;
-                rooms = engine.Rooms; entities = native?.Entities ?? root._entities;
+                rooms = engine.Rooms; entities = engine.Entities;
                 player = root._scene.Player; status = engine.StatusBar;
                 CheckSharedEnemyCore(root,batched);
                 CheckSharedKeese(root,batched);
@@ -102,20 +84,14 @@ public sealed partial class ValidationRoot
                 CheckSharedRememberedInitialization(root,batched);
                 CheckSharedMapleInitialization(root,batched);
                 CheckSharedStaticObjects(root);
-                CheckStrangeForceInitialization(root,batched);
                 CheckSharedTileInteractionComposition(root,batched);
                 CheckSharedPushContacts(root,batched);
                 CheckSharedKeyContacts(root,batched);
-                CheckSubrosiaKeyDoor(root,batched);
-                CheckSeasonsOverworldKeyholes(root,batched);
-                CheckSeasonsGhiniGraves(root,batched);
                 CheckSharedDiggingEnemies(root,batched);
                 CheckSharedBombs(root,batched);
                 CheckSharedBombchus(root,batched);
                 CheckSharedFairyFlight(root,batched);
                 CheckSharedBoomerang(root,batched);
-                CheckSeasonsMooshInitialization(root,batched);
-                CheckSeasonsRickyInitialization(root,batched);
                 CheckSharedCompanionEntrance(root,batched,0x0b);
                 CheckSharedParentMenuButtons(root,batched);
                 CheckSharedParentItem5(root,batched);
@@ -147,7 +123,7 @@ public sealed partial class ValidationRoot
                 CheckSharedHudHealth(root,batched);
                 CheckSharedCompanionReconstruction(root,batched);
                 engine = root._gameplaySession!; native = root._seasonsGameplay;
-                rooms = engine.Rooms; entities = native?.Entities ?? root._entities;
+                rooms = engine.Rooms; entities = engine.Entities;
                 player = root._scene.Player; status = engine.StatusBar;
                 entities.Clear();
                 var inventory = player.Inventory;

@@ -406,10 +406,7 @@ public partial class Player : Node2D
 	public bool IsAttacking => _swordState != SwordActionState.None;
 	public bool IsUsingShovel => _usingShovel;
 	public bool IsUsingSeedSatchel => _usingSeedSatchel;
-	public bool IsUsingSwitchHook => _world is not null && _world.SwitchHookActive;
-	internal bool IsUsingSomaria => _world is not null && _world.SomariaActive;
 	internal bool IsUsingBiggoron => _world is not null && _world.BiggoronActive;
-	internal bool IsUsingRodOfSeasons => _world is not null && _world.RodOfSeasonsActive;
 	internal bool IsUsingBoomerang => _world is not null && _world.BoomerangParentActive;
 	internal bool IsUsingBombchu => _world is not null && _world.BombchuParentActive;
 	private int _seedSatchelParentSlot = 3;
@@ -1545,11 +1542,11 @@ public partial class Player : Node2D
 		if (_cutsceneControlled)
 			return;
 		_startedParentItemAnimations = 0;
-		if (_world.SwitchHookExchangeActive)
+		if (AgesItems?.SwitchHookExchangeActive == true)
 		{
 			AdvanceSwordJinxForItemUse();
 			_world.Pegasus?.AdvanceCounter();
-			_world.UpdateSwitchHookParent(this);
+			UpdateSwitchHookParent();
 			AdvanceSwitchHookAirState();
 			if (!_topDownAirborne) _world.CheckTileWarp(this);
 			_walking = false;
@@ -1579,13 +1576,13 @@ public partial class Player : Node2D
 		// scrolling, forced states, and disabled Link do not reach this call.
 		if (!_world.IsTransitioning && !_world.DialogueOpen)
 			_world.Pegasus?.AdvanceCounter();
-		_world.UpdateSwitchHookParent(this);
+		UpdateSwitchHookParent();
 		if (!_world.IsTransitioning && !_world.DialogueOpen && !_world.ItemUsageDisabled && !_companionRideControlled)
 		{
 			// linkState01 returns before checkUseItems while text is active.
 			// Both throw/swing parents retain their animation and terminal
 			// marker, so Shield cannot resume early after that pause.
-			_world.UpdateSomariaParent();
+			UpdateSomariaParent();
 		}
 		AdvanceNormalLinkMovement(delta);
 	}

@@ -82,6 +82,35 @@ foreach ($pack in @(
         Write-GeneratedTable((Join-Path $pack.Destination 'map/dungeon_entrances.tsv'), $rows)
         Write-GeneratedBytes((Join-Path $pack.Destination 'map/gasha_rooms.bin'), (Read-MenuRomBytes $pack 'gashaSpotRooms' 16))
 
+        # Decode the room-flag load, rotate direction and substitution operand in mapMenu_state0.
+        $rules = [Collections.Generic.List[string]]::new()
+        $rules.Add("# scope`tgroup`troom`tmask`tselector`tsource")
+        if ($pack.Name -eq 'ages') {
+            $entries = @(@('present','@present',8,0), @('both','@past',0,1))
+        } else {
+            $entries = ,@('present','@overworld',8,0)
+        }
+        foreach ($entry in $entries) {
+            $label = 'mapMenu_state0' + $entry[1]
+            $code = Read-MenuRomBytes $pack $label ($entry[2] + 9)
+            $at = $entry[2]
+            if ($code[$at] -ne 0xfa -or $code[$at+3] -notin @(7,15) -or $code[$at+4] -ne 0x3e -or $code[$at+6] -ne 0xdc) {
+                throw "$($pack.Name) ${label}: expected native room flag load, rotate and conditional substitution."
+            }
+            $mask = if ($code[$at+3] -eq 7) { 0x80 } else { 1 }
+            $rules.Add(("{0}`t{1}`t{2:x2}`t{3:x2}`t{4}`tcode/bank2.s:{5}" -f $entry[0],$entry[3],$code[$at+1],$mask,$code[$at+5],$label))
+        }
+        Write-GeneratedTable((Join-Path $pack.Destination 'map/room_flag_substitutions.tsv'), $rules)
+        $keep = Read-MenuRomBytes $pack 'mapGetRoomText@specialCode2' 8
+        $animal = Read-MenuRomBytes $pack 'mapGetRoomText@specialCode3' 9
+        $shop = Read-MenuRomBytes $pack 'mapGetRoomText@specialCode4' 9
+        $visited = Read-MenuRomBytes $pack 'checkAdvanceShopVisited' 6
+        if ($keep[3] -ne 0x0e -or $animal[5] -ne 0xc6 -or $shop[3] -ne 0x0e -or $shop[5] -ne 0xc8 -or
+            $shop[6] -notin @(0x0d,0x0e) -or $visited[0] -ne 0xfa) { throw "$($pack.Name): map popup operands changed." }
+        $visitedText = if ($shop[6] -eq 0x0d) { $shop[4]-1 } else { $shop[7] }
+        Write-GeneratedBytes((Join-Path $pack.Destination 'map/popup_operands.bin'),
+            [byte[]]@($keep[4],$animal[6],$shop[4],$visitedText,$visited[1]))
+
         $rows = [Collections.Generic.List[string]]::new(); $rows.Add("# selector`torder`theight`twidth`tdestination`tsource-offset`tsource")
         $label = 'mapMenu_tileSubstitutionTable'; $start = [int]$pack.Symbols[$label]
         $pointers = Read-MenuRomBytes $pack $label $pack.Substitutions

@@ -1182,20 +1182,20 @@ public sealed partial class ValidationRoot
 
         SetEssences(0x02);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(pastGuySave) != 1 ||
+            AgesNpcStoryState.GetGameProgress2(pastGuySave) != 1 ||
             !pastGuy.Active || pastGuy.TextId != 0x1701,
             "getGameProgress_2 state $01 did not expose room 1:45's " +
             "$43:$01 with TX_1701.");
         SetEssences(0x08);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(pastGuySave) != 2 ||
+            AgesNpcStoryState.GetGameProgress2(pastGuySave) != 2 ||
             !pastGuy.Active || pastGuy.TextId != 0x1702,
             "getGameProgress_2 state $02 did not retain room 1:45's " +
             "$43:$01 with TX_1702.");
 
         pastGuySave.SetGlobalFlag(AgesGlobalFlag.SavedNayru);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(pastGuySave) != 3 ||
+            AgesNpcStoryState.GetGameProgress2(pastGuySave) != 3 ||
             pastGuy.Active || pastGuy.TextId != 0x1703,
             "getGameProgress_2 state $03 did not hide room 1:45's " +
             "$43:$01 while selecting TX_1703.");
@@ -1213,13 +1213,13 @@ public sealed partial class ValidationRoot
 
         SetEssences(0x40);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(pastGuySave) != 4 ||
+            AgesNpcStoryState.GetGameProgress2(pastGuySave) != 4 ||
             !pastGuy.Active || pastGuy.TextId != 0x1704,
             "getGameProgress_2 state $04 did not retain $43:$02 with TX_1704.");
         pastGuySave.SetGlobalFlag(
             AgesGlobalFlag.SawTwinrovaBeforeEndgame);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(pastGuySave) != 5 ||
+            AgesNpcStoryState.GetGameProgress2(pastGuySave) != 5 ||
             pastGuy.Active || pastGuy.TextId != 0x1707,
             "getGameProgress_2 state $05 did not hide $43:$02 while " +
             "selecting TX_1707.");
@@ -1227,13 +1227,13 @@ public sealed partial class ValidationRoot
         pastGuySave.SetRoomFlag(
             4, 0xfc, OracleSaveData.RoomFlag80);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(pastGuySave) != 6 ||
+            AgesNpcStoryState.GetGameProgress2(pastGuySave) != 6 ||
             pastGuy.Active || pastGuy.TextId != 0x1707,
             "getGameProgress_2 state $06 did not keep $43:$02 hidden " +
             "with TX_1707.");
         pastGuySave.SetGlobalFlag(AgesGlobalFlag.FinishedGame);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(pastGuySave) != 7 ||
+            AgesNpcStoryState.GetGameProgress2(pastGuySave) != 7 ||
             !pastGuy.Active || pastGuy.TextId != 0x1707,
             "getGameProgress_2 state $07 did not restore $43:$02 with TX_1707.");
         pastGuyManager.Clear();
@@ -1575,49 +1575,49 @@ public sealed partial class ValidationRoot
         girl = Girl();
         SetEssences(0x02);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 1 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 1 ||
             !villager.Active || villager.TextId != 0x1401 || girl.Active,
             "getGameProgress_2 state $01 did not keep $3a:$06 with TX_1401 and delete $38:$00.");
         SetEssences(0x08);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 2 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 2 ||
             !villager.Active || villager.TextId != 0x1402 || girl.Active,
             "getGameProgress_2 state $02 did not keep $3a:$06 with TX_1402 and delete $38:$00.");
         save.SetGlobalFlag(AgesGlobalFlag.SavedNayru);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 3 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 3 ||
             villager.Active || !girl.Active || girl.TextId != 0x1a03,
             "getGameProgress_2 state $03 did not replace $3a:$06 with $38:$00/TX_1a03.");
         SetEssences(0x40);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 4 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 4 ||
             villager.Active || !girl.Active || girl.TextId != 0x1a04,
             "getGameProgress_2 state $04 did not select $38:$00/TX_1a04 after D7.");
         save.SetGlobalFlag(AgesGlobalFlag.SawTwinrovaBeforeEndgame);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 5 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 5 ||
             villager.Active || !girl.Active || girl.TextId != 0x1a05,
             "GLOBALFLAG_SAW_TWINROVA_BEFORE_ENDGAME did not take precedence as state $05.");
         save.SetLinkedGame(linked: true);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 5 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 5 ||
             girl.TextId != 0x1a08,
             "Linked getGameProgress_2 state $05 did not select the TX_1a08 branch.");
         save.SetRoomFlag(4, 0xfb, OracleSaveData.RoomFlag80);
         save.SetRoomFlag(5, 0xfc, OracleSaveData.RoomFlag80);
         save.SetRoomFlag(4, 0xfc, 0x7f);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 5 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 5 ||
             girl.TextId != 0x1a08,
             "Unrelated room/group flags or room 4:fc bits $01-$40 changed getGameProgress_2.");
         save.SetRoomFlag(4, 0xfc, OracleSaveData.RoomFlag80);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 6 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 6 ||
             villager.Active || !girl.Active || girl.TextId != 0x1a09,
             "Linked room 4:fc flag $80 did not take precedence as state $06/TX_1a09.");
         save.SetGlobalFlag(AgesGlobalFlag.FinishedGame);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 7 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 7 ||
             villager.Active || !girl.Active || girl.TextId != 0x1a07,
             "GLOBALFLAG_FINISHEDGAME did not take precedence as state $07/TX_1a07.");
         manager.LoadRoom(1, room148);
@@ -1928,7 +1928,7 @@ public sealed partial class ValidationRoot
 
         NpcCharacter villager = actors[0];
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 0 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 0 ||
             !villager.Active || villager.Position != new Vector2(0x48, 0x38) ||
             villager.Record.Palette != 1 || villager.Record.DefaultAnimation != 2 ||
             !villager.Record.CanFace || villager.TextId != 0x1510 ||
@@ -1964,31 +1964,31 @@ public sealed partial class ValidationRoot
 
         SetEssences(0x02);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 1 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 1 ||
             !villager.Active || villager.TextId != 0x1511,
             "Room 1:57 state $01 did not select TX_1511.");
 
         SetEssences(0x08);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 2 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 2 ||
             !villager.Active || villager.TextId != 0x1512,
             "Room 1:57 state $02 did not select TX_1512.");
 
         save.SetGlobalFlag(AgesGlobalFlag.SavedNayru);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 3 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 3 ||
             !villager.Active || villager.TextId != 0x1513,
             "Room 1:57 state $03 did not select TX_1513.");
 
         SetEssences(0x40);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 4 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 4 ||
             villager.Active || villager.TextId != 0x1515,
             "Room 1:57's female villager was not deleted in state $04.");
 
         save.SetGlobalFlag(AgesGlobalFlag.SawTwinrovaBeforeEndgame);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 5 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 5 ||
             !villager.Active || villager.TextId != 0x1515,
             "Room 1:57 state $05 did not restore the villager with TX_1515.");
 
@@ -1996,21 +1996,21 @@ public sealed partial class ValidationRoot
         save.SetRoomFlag(4, 0xfc, 0x7f);
         save.SetRoomFlag(5, 0xfc, OracleSaveData.RoomFlag80);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 5 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 5 ||
             !villager.Active || villager.TextId != 0x1515,
             "Unrelated room 4:fc bits or group-5 room fc bit $80 " +
             "incorrectly selected room 1:57 state $06.");
 
         save.SetRoomFlag(4, 0xfc, OracleSaveData.RoomFlag80);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 6 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 6 ||
             !villager.Active || villager.TextId != 0x1518,
             "Linked room 4:fc flag $80 did not select room 1:57 " +
             "state $06/TX_1518.");
 
         save.SetGlobalFlag(AgesGlobalFlag.FinishedGame);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 7 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 7 ||
             villager.Active || villager.TextId != 0x1518,
             "Finished-game state $07 did not take precedence and delete " +
             "room 1:57's female villager.");
@@ -2056,7 +2056,7 @@ public sealed partial class ValidationRoot
         NpcCharacter impa = actors[1];
         NpcCharacter nayru = actors[2];
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 0 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 0 ||
             !hobo.Active || hobo.Position != new Vector2(0x48, 0x48) ||
             hobo.TextId != 0x1600 || string.IsNullOrEmpty(hobo.Message) ||
             hobo.Record.CanFace || impa.Active || nayru.Active,
@@ -2090,7 +2090,7 @@ public sealed partial class ValidationRoot
 
         SetEssences(0x02);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 1 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 1 ||
             !hobo.Active || hobo.TextId != 0x1601 || !CanTalkTo(hobo),
             "Room 1:58 state $01 did not select unlinked TX_1601.");
         SetLinked(value: true);
@@ -2101,25 +2101,25 @@ public sealed partial class ValidationRoot
 
         SetEssences(0x08);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 2 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 2 ||
             !hobo.Active || hobo.TextId != 0x1602,
             "Room 1:58 state $02 did not select TX_1602.");
 
         save.SetGlobalFlag(AgesGlobalFlag.SavedNayru);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 3 || hobo.Active,
+            AgesNpcStoryState.GetGameProgress2(save) != 3 || hobo.Active,
             "Room 1:58's hobo was not deleted only in saved-Nayru state $03.");
 
         SetEssences(0x40);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 4 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 4 ||
             !hobo.Active || hobo.Position != new Vector2(0x48, 0x48) ||
             hobo.TextId != 0x1604,
             "Room 1:58 state $04 did not restore the hobo at $48,$48 with TX_1604.");
 
         save.SetGlobalFlag(AgesGlobalFlag.SawTwinrovaBeforeEndgame);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 5 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 5 ||
             hobo.TextId != 0x1605,
             "Room 1:58 state $05 did not select TX_1605.");
 
@@ -2127,14 +2127,14 @@ public sealed partial class ValidationRoot
         save.SetRoomFlag(4, 0xfc, 0x7f);
         save.SetRoomFlag(5, 0xfc, OracleSaveData.RoomFlag80);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 5 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 5 ||
             hobo.Position != new Vector2(0x48, 0x48) || hobo.TextId != 0x1605,
             "Unrelated room 4:fc bits or group-5 room fc bit $80 " +
             "incorrectly selected room 1:58 state $06.");
 
         save.SetRoomFlag(4, 0xfc, OracleSaveData.RoomFlag80);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 6 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 6 ||
             !hobo.Active || hobo.Position != new Vector2(0x78, 0x58) ||
             hobo.TextId != 0x1609 || impa.Active || nayru.Active,
             "Linked room 4:fc flag $80 did not move the hobo to $58,$78, " +
@@ -2174,7 +2174,7 @@ public sealed partial class ValidationRoot
 
         save.SetGlobalFlag(AgesGlobalFlag.FinishedGame);
         FailIf(
-            NpcVisibilityRuleDatabase.GetGameProgress2(save) != 7 ||
+            AgesNpcStoryState.GetGameProgress2(save) != 7 ||
             !hobo.Active || hobo.Position != new Vector2(0x48, 0x48) ||
             hobo.TextId != 0x160a || impa.Active || nayru.Active,
             "Finished-game state $07 did not override linked state $06, " +
@@ -4005,11 +4005,11 @@ public sealed partial class ValidationRoot
                 save,
                 [
                     new NpcDialogueRuleDatabaseRule(
-                        -1, NpcStoryStateKind.CurrentRoomFlag,
+                        -1, NpcStorySelector.CurrentRoomFlag,
                         OracleSaveData.RoomFlag80, -1, 0x1004,
                         "wildcard", "hardhatWorkerSubid02Script:@alreadySawCutscene"),
                     new NpcDialogueRuleDatabaseRule(
-                        0x00, NpcStoryStateKind.CurrentRoomFlag,
+                        0x00, NpcStorySelector.CurrentRoomFlag,
                         OracleSaveData.RoomFlag80, -1, 0x1004,
                         "specific", "validation:overlapping-specific-rule")
                 ]);

@@ -30,9 +30,6 @@ public partial class ValidationSceneHost : Node
                     $"{ValidationRootType} is not a {nameof(GameRoot)}.");
 
             validationRoot.Name = "ValidationGame";
-            var soundEngine = new OracleSoundEngine { Name = "SoundEngine" };
-            validationRoot.AddChild(soundEngine);
-            soundEngine.Owner = validationRoot;
             AddChild(validationRoot);
         }
         catch (Exception exception)

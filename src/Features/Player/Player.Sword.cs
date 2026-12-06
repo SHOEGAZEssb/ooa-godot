@@ -28,7 +28,7 @@ public partial class Player
 
 	private void StartSwordAttack(string? buttonAction, Vector2 facingInput)
 	{
-		if (!AdmitItemOverRod(TreasureId.Sword)) return;
+		if (!_world.AdmitEquippedItem(this, TreasureId.Sword)) return;
 		// ITEM_SWORD can allocate w1ParentItem2 while the Harp occupies
 		// w1ParentItem5, but clearParentItemIfCantUseSword observes the
 		// Harp's wcc95 bit 7 and deletes the sword before state 0 can run.
@@ -40,11 +40,11 @@ public partial class Player
 			return;
 		if (_world.SwordJinxed)
 		{
-			_world.CancelSomaria();
+			CancelSomaria();
 			_world.PlaySound(SoundId.SndError);
 			return;
 		}
-		_world.CancelSomaria();
+		CancelSomaria();
 		if (facingInput.LengthSquared() > 0.01f)
 			UpdateFacing(facingInput);
 		_swordState = SwordActionState.Swing;

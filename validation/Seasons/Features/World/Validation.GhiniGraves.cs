@@ -3,15 +3,17 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSeasonsGhiniGravesCheckpoint() => WithGameplayCheckpoint(OracleGame.Seasons, CheckSeasonsGhiniGraves);
+
     private static void CheckSeasonsGhiniGraves(FrontendValidationRoot root,bool batched)
     {
         var rooms=root._gameplaySession!.Rooms;
-        if(rooms.SaveData.Game!=OracleGame.Seasons)return;
         var entities=root._seasonsGameplay!.Entities;
         var player=root._scene.Player;
         var memory=rooms.RuntimeState;
         var app=new ApplicationValidationFixture(root);
         int originalGroup=rooms.ActiveGroup,originalRoom=rooms.CurrentRoom.Id;
+        byte originalSeason = memory.ReadField("wRoomStateModifier");
         byte originalFlags=rooms.SaveData.GetRoomFlags(0,0xd1),maple=memory.ReadField("wIsMaplePresent");
         int a=player.Inventory.EquippedA,b=player.Inventory.EquippedB;
         try
@@ -21,12 +23,12 @@ public sealed partial class ValidationRoot
             for(int repeat=0;repeat<2;repeat++)
             {
                 memory.SetField("wIsMaplePresent",0);
-                root._seasonsGameplay.DebugTravel(0,0xd1);entities.Clear();
+                root._seasonsGameplay.LoadRoom(0xd1, season: 1);entities.Clear();
                 var room=rooms.CurrentRoom;
                 Vector2 center=new(56,56),start=new(56.25f,72.5f);
                 player.WarpTo(start);player.Face(Vector2I.Up);
-                FailIf(room.IsSolid(start) || room.GetMetatile(center)!=0xd5,
-                    "Seasons grave0:d1/$33 must use its original southern$c3 floor and$d5 grave.");
+                FailIf(room.IsSolid(start) || room.GetMetatile(start)!=0x2b || room.GetMetatile(center)!=0xd5,
+                    $"Seasons $00:d1 summer: expected walkable $2b below grave $d5, got floor ${room.GetMetatile(start):x2}, grave ${room.GetMetatile(center):x2}.");
                 app.Step(1,Vector2.Zero,batched:batched);
                 var native=SharedNativeEnemyReference(rooms,player,0x17);
                 native[0xd008]=0;native[0xd009]=unchecked((byte)player.NativePlanarAngle);native[0xd010]=unchecked((byte)player.NativePlanarSpeed);
@@ -84,7 +86,7 @@ public sealed partial class ValidationRoot
                     "Grave expiry must commit the raw layout write before checked, counted enemy admission.");
                 Step(16);
                 FailIf(entities.RoomEnemyCount!=(fixture.Full?16:1),"Held contact must not respawn a logically cleared grave.");
-                root._seasonsGameplay.DebugTravel(0,0xd1);
+                root._seasonsGameplay.LoadRoom(0xd1, season: 1);
                 FailIf(rooms.CurrentRoom.GetMetatile(center)!=0xd5 || rooms.CurrentRoom.GetTerrainInfo(center).Collision!=collision,
                     "Room re-entry must reconstruct the original grave: its raw one-room write has no persistent room flag.");
             }
@@ -93,6 +95,7 @@ public sealed partial class ValidationRoot
         {
             rooms.SaveData.SetRoomFlag(0,0xd1,0xff,false);rooms.SaveData.SetRoomFlag(0,0xd1,originalFlags);
             memory.SetField("wIsMaplePresent",maple);player.Inventory.EquipA(a);player.Inventory.EquipB(b);
+            memory.SetField("wRoomStateModifier", originalSeason);
             root._seasonsGameplay.DebugTravel(originalGroup,originalRoom);
         }
     }

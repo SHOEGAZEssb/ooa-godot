@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
     {
         CheckSharedScreenVariableClear(root);
         var rooms = root._gameplaySession!.Rooms;
-        var entities = root._seasonsGameplay?.Entities ?? root._entities;
+        var entities = root._gameplaySession!.Entities;
         var player = root._scene.Player;
         var app = new ApplicationValidationFixture(root);
         bool ages = rooms.SaveData.Game == OracleGame.Ages;

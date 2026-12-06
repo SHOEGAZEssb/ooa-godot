@@ -41,7 +41,7 @@ internal sealed class SeasonsRosaChaseScriptHost : NpcInteractionCommandHost
             switch (fields[1])
             {
                 case "scriptHelp.subrosianHiding_store02Intocc9e": _session.Memory.SetField("wcc84", 2); return;
-                case "scriptHelp.subrosianHiding_createDetectionHelper": _session.Entities.TryCreateInteractionDetector(_owner); return;
+                case "scriptHelp.subrosianHiding_createDetectionHelper": DetectionHelperRoomEntity.TryCreate(_session.Entities, _owner); return;
                 case "scriptHelp.rosaHiding_hidingFinishedSetInitialRoomsFlags":
                     _session.Save.SetRoomFlag(0, 0xcb, 0x80);
                     _session.Memory.SetField("wcc84", 0); _session.Memory.SetField("wcc85", 0); return;

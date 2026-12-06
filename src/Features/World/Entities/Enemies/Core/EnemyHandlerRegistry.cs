@@ -264,6 +264,10 @@ internal sealed record EnemyHandlerDescriptor(
     string EnemyName,
     string Source)
 {
+    internal RoomObjectRecord StandaloneSource(int group, OracleRoomData room, Vector2 position, string origin) =>
+        new(group, room.Id, 0, RoomObjectKind.FixedEnemy, Id, SubId, 2, 1, (int)position.Y, (int)position.X, 0, 0xff)
+        { SourceOverride = $"{origin} via {Source}" };
+
     internal bool SupportsOrderedConstruction =>
         Classification == EnemyHandlerClassification.OrderedImplemented;
 
