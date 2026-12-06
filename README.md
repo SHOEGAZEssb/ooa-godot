@@ -1,8 +1,7 @@
 # Oracles: Godot reconstruction
 
 This project reconstructs *The Legend of Zelda: Oracle of Ages* and
-*Oracle of Seasons* using one shared engine in Godot 4.7.1/.NET. Ages is playable;
-Seasons is WIP.
+*Oracle of Seasons* using one shared engine in Godot 4.7.1/.NET.
 
 The project aims to reproduce the supported clean US game exactly. ROM behavior
 and `oracles-disasm` are the authority for data, timing, coordinates, object
@@ -55,19 +54,15 @@ Generated files are written to `assets/oracle/ages/` and
 `assets/oracle/seasons/`, with a table manifest for each game pack.
 Change the importer and regenerate them; never edit generated files directly.
 
-Launch the game selector, then choose Ages for its title and file-select flow:
+Launch the game selector:
 
 ```powershell
 Godot_v4.7.1-stable_mono_win64_console.exe --path .
 ```
 
-Choosing Seasons preloads its assets while Din dances. Both games then play
-their opening cinematic. Press Start to skip to the title, then Start again
-to open the three-file menu. An idle title replays the intro.
-Seasons has its own save files and supports name entry, message speed, copy
-and erase. New files start the standard opening; supported existing
-overworld and Hero's Cave checkpoints can resume through the shared save/Continue flow. Linked
-games and unimplemented Seasons content remain unavailable.
+Choose a game, then press Start at the title to open its file menu. Each game
+uses its own save slots. For implementation coverage, see the
+[Ages and Seasons ledgers](docs/README.md#documentation-boundary).
 
 Launch directly into a hexadecimal group and room for development:
 

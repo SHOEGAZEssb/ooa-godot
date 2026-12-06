@@ -1,29 +1,14 @@
-# Interaction, event and cutscene coverage
-
-This ledger inventories the clean-US Ages source entry points beyond the
-[positioned NPC ledger](npc-interaction-coverage.md). A mapped entry is not
-a claim of exhaustive ROM parity. Missing variants remain open even when a
-shared helper, generated visual, ordinary NPC or neighboring room works.
-
-The inventory starts from the [interaction dispatch table](../../external/oracles-disasm/data/interactionCodeTable.s),
-all six [object-table roots](../../external/oracles-disasm/objects/ages/pointers.s),
-their pointer/alias expansions, all Ages
-extra object data, symbolic native/script creation sites, the cutscene table,
-both room-entry dispatch tables, and the scripted special-object dispatches.
-Groups `$06/$07` alias object tables `$04/$05`; they are not counted twice.
-Literal extra-data variants include dormant source rows and are not all
-asserted reachable. Enemy/item/part state machines are dependencies here,
-rather than a separate inventory of all combat and item behavior.
+# Ages interaction, event and cutscene coverage
 
 ## Status definitions
 
 | Status | Meaning |
 | --- | --- |
-| **R** | Runtime route located for the source family. This establishes implementation presence, not exhaustive branch, timing, lifecycle or ROM verification. |
-| **P** | Runtime support exists, with a known missing variant, producer, placement or external-system branch listed below. |
-| **M** | Required source entry has no production route. |
-| **D** | The original clean-US dispatch deletes the object; no feature implementation is required. |
-| **N** | No clean-US producer was identified. Retained source entry, not a confirmed missing playable feature. |
+| R | Production route for the listed family or context; exhaustive fidelity unverified. |
+| P | Partial route; an identified variant, placement or producer is missing. |
+| M | Source entry without a production route. |
+| D | The clean US handler deletes this object. |
+| N | No known clean US producer. |
 
 ## Coverage totals
 
@@ -45,88 +30,83 @@ rather than a separate inventory of all combat and item behavior.
 | Distinct literal object-data ID/subid pairs | 740 |
 | Room-specific code bindings | 14 |
 | Room-specific tile-change bindings | 58 |
-| Open implementation checklist items | 5 |
+| Open implementation items | 5 |
 
-These inventories overlap. A cutscene can create several interaction IDs;
-a checklist item can affect several dispatch entries. Do not sum their counts.
-The existing NPC ledger continues to describe only its imported records.
+## Interactions and rewards
 
-## Missing implementation checklist
+| Item | Room / source IDs | Scope | Status |
+| --- | --- | --- | --- |
+| INT-01 | `5:cf`, `$1c:$00` | Farore’s Memory book and linked secrets menu | Implemented |
+| INT-02 | `4:05`, `$20:$02` | Maku Path 30-Rupee reward | Implemented |
+| INT-03 | `4:09`, `$20:$03` | Maku Path one-torch Small Key | Implemented |
+| INT-04 | `4:09`, `$20:$01` | Maku Path enemy-clear stairs | Implemented |
+| INT-05 | `4:53`, `$24:$21` | Switch-state bit 2 to trigger bit 2 | Implemented |
+| INT-06 | `4:66`, `$21:$18` | D3 crystal switch restoration for `4:5d`, `4:5f`, `4:61`, `4:63` | Implemented |
+| INT-07 | `0:5a`, `$39:$05` | Saved-Nayru monkey ensemble and dialogue | Implemented |
+| INT-08 | `0:38`, `0:67`, `1:67`, `$6b:$15` | Finished-game Link statues | Implemented |
+| INT-09 | `0:22`, `0:24`, `$71:$0d` | Symmetry City barrier before Tuni Nut restoration | Implemented |
+| INT-10 | `1:5b`, `1:6d`, `1:7c`, `5:c7`, `$82:$00/$01/$02` | Nine sarcophagus placements outside D8 | Implemented |
+| INT-11 | `4:d0`, `5:f9`, `$dc:$0f` | Sea of No Return / Black Tower Turret entrance text | Implemented |
+| INT-12 | `0:38`, `$dc:$14` | Final-dungeon portal decoration `$80:$00` | Implemented |
+| INT-13 | `0:e0`, `0:e1`, `0:e2`, `$90:$1b/$1c/$1d` | Maku Tree Gasha Seed rewards | Implemented |
+| INT-14 | `2:ee`, `$89:$01` | Blue Snake cable fortune and ring transfer (no-cable timeout implemented) | Open |
+| INT-15 | `4:55`, `$20:$02` | D3 two-torch chest | Implemented |
+| INT-16 | `0:09`, `$80:$01` | King Moblin’s Keep flag decoration | Implemented |
+| INT-17 | `$6c:$00-$02` | Hide-and-seek controllers and children | Implemented |
+| INT-18 | `$49:$03/$04` | Companion-script producer slots, unchecked allocation, birth timing and signals | Open |
+| INT-19 | `$71:$08-$0c`, `$67:$04/$05` | Companion spawner/controller order, pre-mount births, `$0c` side effects and `$0a` flute/Link handoff | Open |
+| INT-20 | `$b8:$01/$02` | Vire rescue minigame, projectiles, Zelda and completion | Open |
 
-A checked item requires the source-derived import/producer, actual gameplay
-route, completion/cancellation/re-entry behavior and focused regression.
-Visual-only import or a directly stepped helper does not close an item.
+## Hero’s Cave
 
-### Shared interactions and rewards
+| Item | Room / source IDs | Scope | Status |
+| --- | --- | --- | --- |
+| HC-01 | `4:c2`, `$61:$30`, `$19:$04`, `$d8:$05` | Lever, colored cube and lava filler | Implemented |
+| HC-02 | `4:c2`, `$90:$14` (three), `$90:$15` | Cube sensors and puzzle staircase | Implemented |
+| HC-03 | `4:c5`, `$90:$16` | Chest-completion exit warp | Implemented |
+| HC-04 | `4:c2`, `4:c3`, `4:c4`, `4:c5`, `4:c6`, `4:c9`, `4:ce`, `4:cf`, `$7e:$01` | Eight Hero’s Cave portals | Implemented |
+| HC-05 | `4:cd`, `$90:$18` | Pushed-statue Small Key | Implemented |
+| HC-06 | `4:cf`, `$90:$1a` | Colored-pushblock chest | Implemented |
+| HC-07 | `4:c0`, `$90:$20` | Sidescrolling Rupee reward | Implemented |
+| HC-08 | `4:c8`, `$25:$00`, `$21:$11` | Floor-filling controller and chest | Implemented |
+| HC-09 | `4:c6`, `$20:$01` | Four-trigger chest | Implemented |
+| HC-10 | `4:c9`, `$20:$02` | Trigger bridge and completion flag | Implemented |
+| HC-11 | `4:c5`, `$20:$03` | Enemy-clear north staircase | Implemented |
+| HC-12 | `4:ce`, `$90:$17` | Portal flag propagation from `4:c9` | Implemented |
 
-- [x] **INT-01** — `5:cf`, `$1c:$00`: Farore's Memory book, its linked/finished-game visibility, conversation and `MENU $0a` secrets list.
-- [x] **INT-02** — `4:05`, `$20:$02`: Maku Path 30-Rupee script reward.
-- [x] **INT-03** — `4:09`, `$20:$03`: Maku Path falling Small Key when exactly one torch is lit.
-- [x] **INT-04** — `4:09`, `$20:$01`: Maku Path enemy-clear stairs, including its waits and room-flag completion.
-- [x] **INT-05** — `4:53`, `$24:$21`: Switch-state bit 2 to active-trigger bit 2 translator.
-- [x] **INT-06** — `4:66`, `$21:$18`: Restore D3 crystal switch bits from room flags for `4:5d`, `4:5f`, `4:61` and `4:63`.
-- [x] **INT-07** — `0:5a`, `$39:$05`: Saved-Nayru monkey ensemble: the placed spawner, nine children, native movement and ordinary/bowtie dialogue.
-- [x] **INT-08** — `0:38`, `0:67`, `1:67`, `$6b:$15`: Finished-game Link statues at the three placements outside the supported `1:38` owner.
-- [x] **INT-09** — `0:22`, `0:24`, `$71:$0d`: Companion barrier to Symmetry City until the Tuni Nut is restored.
-- [x] **INT-10** — `1:5b`, `1:6d`, `1:7c`, `5:c7`, `$82:$00/$01/$02`: Instantiate all nine sarcophagus placements outside D8 through the shared native owner.
-- [x] **INT-11** — `4:d0`, `5:f9`, `$dc:$0f`: Collision-triggered Sea of No Return / Black Tower Turret entry text, with the original scrolling-entry gate.
-- [x] **INT-12** — `0:38`, `$dc:$14`: Create decoration `$80:$00` when the Maku Tree final-dungeon portal tile is present.
-- [x] **INT-13** — `0:e0`, `0:e1`, `0:e2`, `$90:$1b/$1c/$1d`: Room-load-created Maku Tree Gasha Seed rewards, retaining their distinct essence gates and positions.
-- [ ] **INT-14** — `2:ee`, `$89:$01`: Blue Snake successful cable fortune and ring transfer; the no-cable timeout remains supported.
-- [x] **INT-15** — `4:55`, `$20:$02`: D3 chest script when exactly two torches are lit.
-- [x] **INT-16** — `0:09`, `$80:$01`: King Moblin's Keep flag decoration and its destruction-flag visibility gate.
-- [x] **INT-17** — `$6c:$00-$02`: Placed hide-and-seek controllers, native interaction-slot scripts and children, partial-allocation retries and queued main-thread cutscene requests.
-- [ ] **INT-18** — `$49:$03/$04`: Preserve companion-script producer occupancy, unchecked child-admission effects, source birth timing and signal exchange through the native interaction walk.
-- [ ] **INT-19** — `$71:$08-$0c`, `$67:$04/$05`: Remaining placed controller/spawner initialization and retirement in source slot order, including pre-mount companion births, `$0c` side effects and the `$0a` controller's same-slot flute graphic and native Link-state handoff.
-- [ ] **INT-20** — `$b8:$01/$02`: Vire's lower and upper rescue-minigame placements, projectile production, Zelda child and completion handoff.
+## Room-load tile events
 
-### Hero's Cave
+| Item | Room / source IDs | Scope | Status |
+| --- | --- | --- | --- |
+| TILE-01 | `4:4c` | D3 bridge layout, switch bit 0 | Implemented |
+| TILE-02 | `4:4e` | D3 bridge layout, switch bit 1 | Implemented |
+| TILE-03 | `4:c7` | Hero’s Cave bridge layout, switch bit 0 | Implemented |
+| TILE-04 | `0:2c` | Rolling Ridge vine growth, sprout `$62:$00` at `$17` | Implemented |
+| TILE-05 | `0:1c` | Adjoining vine-edge tiles for the same sprout | Implemented |
+| TILE-06 | `0:76` | Linked Black Tower stage-1 layout | Implemented |
 
-- [x] **HC-01** — `4:c2`, `$61:$30`, `$19:$04`, `$d8:$05`: Hero's Cave lever, colored cube and lava-filler placements through their shared owners.
-- [x] **HC-02** — `4:c2`, `$90:$14` (three), `$90:$15`: Hero's Cave colored-cube target sensors and completed-puzzle staircase.
-- [x] **HC-03** — `4:c5`, `$90:$16`: Hero's Cave chest-completion exit warp and control handoff.
-- [x] **HC-04** — `4:c2`, `4:c3`, `4:c4`, `4:c5`, `4:c6`, `4:c9`, `4:ce`, `4:cf`, `$7e:$01`: All eight Hero's Cave portal placements and their item-flag / destination rules.
-- [x] **HC-05** — `4:cd`, `$90:$18`: Hero's Cave pushed-statue Small Key puzzle.
-- [x] **HC-06** — `4:cf`, `$90:$1a`: Hero's Cave colored-pushblock pattern chest.
-- [x] **HC-07** — `4:c0`, `$90:$20`: Hero's Cave sidescrolling Rupee reward.
-- [x] **HC-08** — `4:c8`, `$25:$00`, `$21:$11`: Hero's Cave floor-filling controller and completion chest placements.
-- [x] **HC-09** — `4:c6`, `$20:$01`: Hero's Cave chest script requiring all four trigger bits.
-- [x] **HC-10** — `4:c9`, `$20:$02`: Hero's Cave trigger-operated bridge and persistent completion.
-- [x] **HC-11** — `4:c5`, `$20:$03`: Hero's Cave enemy-clear north staircase.
-- [x] **HC-12** — `4:ce`, `$90:$17`: Hero's Cave entrance portal item-flag propagation from `4:c9`.
+## Room-entry effects
 
-### Room-load tile events
+| Item | Room / source IDs | Scope | Status |
+| --- | --- | --- | --- |
+| ENTRY-01 | `5:d2` | Palace minimap and visit flags | Implemented |
+| ENTRY-02 | `2:0e` | Nayru-house music before rescue | Implemented |
+| ENTRY-03 | `0:39` | Ralph music on rightward entry before portal departure | Implemented |
+| ENTRY-04 | `0:3a` | Nayru music after game completion | Implemented |
+| ENTRY-05 | `1:0e` | Present Mermaid’s Cave exterior minimap `$00:$3c` | Implemented |
+| ENTRY-06 | `3:0f` | Past Mermaid’s Cave exterior minimap `$01:$3c` | Implemented |
+| ENTRY-07 | `4:e6` | Vire-room active-music reset | Implemented |
 
-- [x] **TILE-01** — `4:4c`: D3 room-load bridge layout selected by switch-state bit 0.
-- [x] **TILE-02** — `4:4e`: D3 room-load bridge layout selected by switch-state bit 1.
-- [x] **TILE-03** — `4:c7`: Hero's Cave room-load bridge layout selected by switch-state bit 0.
-- [x] **TILE-04** — `0:2c`: Rolling Ridge vine growth/withered layout from sprout `$62:$00` at packed position `$17`.
-- [x] **TILE-05** — `0:1c`: Rolling Ridge adjoining vine-edge substitutions for the same sprout and position.
-- [x] **TILE-06** — `0:76`: Linked-game Black Tower progress-stage-1 room-layout substitution.
+## Linked-game file entry
 
-### Room-entry side effects
-
-- [x] **ENTRY-01** — `5:d2`: Palace minimap-room `$06` and past-room `$06` flag `$10` writes.
-- [x] **ENTRY-02** — `2:0e`: Sadness room-music override before Nayru is saved.
-- [x] **ENTRY-03** — `0:39`: Ralph music on rightward entry before his portal-departure flag.
-- [x] **ENTRY-04** — `0:3a`: Nayru music override after the finished-game flag.
-- [x] **ENTRY-05** — `1:0e`: Present Mermaid's Cave exterior minimap location `$00:$3c`.
-- [x] **ENTRY-06** — `3:0f`: Past Mermaid's Cave exterior minimap location `$01:$3c`.
-- [x] **ENTRY-07** — `4:e6`: Change active music `$00` to `$ff` on the Vire/Black Tower room load.
-
-### Linked-game entry flows
-
-- [x] **MENU-01** — New-file Secrets option: Game-transfer / Hero's Secret file creation through the actual file menu.
-- [ ] **MENU-02** — New-file Game Link option: Cable-based linked-file creation through the actual file menu.
+| Item | Room / source IDs | Scope | Status |
+| --- | --- | --- | --- |
+| MENU-01 | — | Game-transfer / Hero’s Secret file creation | Implemented |
+| MENU-02 | — | Cable-based linked-file creation | Open |
 
 ## Interaction dispatch inventory
 
-Each row accounts for one Ages dispatch-table entry. The source link opens
-its handler; subids are the union of literal object-data rows, including
-extra/cutscene data. Dynamic register/table-derived subids are also owned by
-the corresponding family and are not bounded by this literal-row column.
-
-| ID | Source handler | Literal object-data subids | Status | Open items |
+| [ID](../../external/oracles-disasm/data/interactionCodeTable.s) | Source handler | [Literal object-data subids](../../external/oracles-disasm/objects/ages/pointers.s) | Status | Open items |
 | --- | --- | --- | --- | --- |
 | `$00` | [breakTileDebris](../../external/oracles-disasm/object_code/common/interactions/breakTileDebris.s) | — | R | — |
 | `$01` | [breakTileDebris](../../external/oracles-disasm/object_code/common/interactions/breakTileDebris.s) | — | R | — |
@@ -362,13 +342,7 @@ the corresponding family and are not bounded by this literal-row column.
 
 ## Native cutscene dispatch
 
-The source denominator is [cutsceneIndices.s](../../external/oracles-disasm/constants/common/cutsceneIndices.s)
-and the [bank1.s](../../external/oracles-disasm/code/bank1.s) jump table.
-`$00-$05` and `$16` are infrastructure states, retained
-here so the original dispatcher has no omitted rows. R includes linked and
-unlinked owners; it does not certify every internal state or allocation case.
-
-| Index | Original behavior | Production ownership | Status |
+| [Index](../../external/oracles-disasm/constants/common/cutsceneIndices.s) | [Original behavior](../../external/oracles-disasm/code/bank1.s) | Production ownership | Status |
 | --- | --- | --- | --- |
 | `$00` | Room loading | Room transition owner | R |
 | `$01` | In-game dispatch | Application fixed-update scheduler | R |
@@ -407,95 +381,86 @@ unlinked owners; it does not certify every internal state or allocation case.
 
 ## Room-specific code
 
-Source: [roomSpecificCode.s](../../external/oracles-disasm/code/ages/roomSpecificCode.s).
-Room bindings are listed independently of visible actors.
-
-| Index | Rooms | Behavior | Status | Open item |
-| --- | --- | --- | --- | --- |
-| `$00` | `0:93` | Fairy scratch reset | R | — |
-| `$01` | `4:60` | D3 spinner before crystals | R | — |
-| `$02` | `4:52` | D3 spinner after crystals | R | — |
-| `$03` | `1:81` | Mystery Seed palace soldier | R | — |
-| `$04` | `5:d2` | Palace minimap/visit writes | R | — |
-| `$05` | `2:0e` | Nayru-house music | R | — |
-| `$06` | `0:38`, `1:38` | Set death respawn point | R | — |
-| `$07` | `1:97` | Post-Rafton Ralph music | R | — |
-| `$08` | `0:39` | Portal-departure Ralph music | R | — |
-| `$09` | `0:3a` | Finished-game Nayru music | R | — |
-| `$0a` | `1:0e` | Present D6 minimap | R | — |
-| `$0b` | `3:0f` | Past D6 minimap | R | — |
-| `$0c` | `4:e6` | Vire-room active-music reset | R | — |
+| [Index](../../external/oracles-disasm/code/ages/roomSpecificCode.s) | Rooms | Behavior | Status |
+| --- | --- | --- | --- |
+| `$00` | `0:93` | Fairy scratch reset | R |
+| `$01` | `4:60` | D3 spinner before crystals | R |
+| `$02` | `4:52` | D3 spinner after crystals | R |
+| `$03` | `1:81` | Mystery Seed palace soldier | R |
+| `$04` | `5:d2` | Palace minimap/visit writes | R |
+| `$05` | `2:0e` | Nayru-house music | R |
+| `$06` | `0:38`, `1:38` | Set death respawn point | R |
+| `$07` | `1:97` | Post-Rafton Ralph music | R |
+| `$08` | `0:39` | Portal-departure Ralph music | R |
+| `$09` | `0:3a` | Finished-game Nayru music | R |
+| `$0a` | `1:0e` | Present D6 minimap | R |
+| `$0b` | `3:0f` | Past D6 minimap | R |
+| `$0c` | `4:e6` | Vire-room active-music reset | R |
 
 ## Room-specific tile-change dispatch
 
-Source: [roomSpecificTileChanges.s](../../external/oracles-disasm/code/ages/roomSpecificTileChanges.s).
-R accounts for a runtime layout route and its original actor-creation side effects.
-
-| Index | Rooms | Source handler | Status | Open item |
-| --- | --- | --- | --- | --- |
-| `$00` | `5:f5` | `tileReplacement_group5Mapf5` | R | — |
-| `$01` | `4:1b` | `tileReplacement_group4Map1b` | R | — |
-| `$02` | `2:7e` | `tileReplacement_group2Map7e` | R | — |
-| `$03` | `4:4c` | `tileReplacement_group4Map4c` | R | — |
-| `$04` | `4:4e` | `tileReplacement_group4Map4e` | R | — |
-| `$05` | `4:59` | `tileReplacement_group4Map59` | R | — |
-| `$06` | `4:60` | `tileReplacement_group4Map60` | R | — |
-| `$07` | `4:52` | `tileReplacement_group4Map52` | R | — |
-| `$08` | `0:38` | `tileReplacement_group0Map38` | R | — |
-| `$09` | `1:38` | `tileReplacement_group1Map38` | R | — |
-| `$0a` | `5:38` | `tileReplacement_group5Map38` | R | — |
-| `$0b` | `5:25` | `tileReplacement_group5Map25` | R | — |
-| `$0c` | `5:43` | `tileReplacement_group5Map43` | R | — |
-| `$0d` | `5:4c` | `tileReplacement_group5Map4c` | R | — |
-| `$0e` | `5:5c`, `5:71` | `tileReplacement_group5Map5c` | R | — |
-| `$0f` | `5:4d` | `tileReplacement_group5Map4d` | R | — |
-| `$10` | `5:5d`, `5:72` | `tileReplacement_group5Map5d` | R | — |
-| `$11` | `7:4a` | `tileReplacement_group7Map4a` | R | — |
-| `$12` | `5:95` | `tileReplacement_group5Map95` | R | — |
-| `$13` | `5:c3` | `tileReplacement_group5Mapc3` | R | — |
-| `$14` | `0:5c` | `tileReplacement_group0Map5c` | R | — |
-| `$15` | `2:f7` | `tileReplacement_group2Mapf7` | R | — |
-| `$16` | `0:73` | `tileReplacement_group0Map73` | R | — |
-| `$17` | `0:48` | `tileReplacement_group0Map48` | R | — |
-| `$18` | `0:ac` | `tileReplacement_group0Mapac` | R | — |
-| `$19` | `0:2c` | `tileReplacement_group0Map2c` | R | — |
-| `$1a` | `0:1c` | `tileReplacement_group0Map1c` | R | — |
-| `$1b` | `0:ba` | `tileReplacement_group0Mapba` | R | — |
-| `$1c` | `0:aa` | `tileReplacement_group0Mapaa` | R | — |
-| `$1d` | `0:cc` | `tileReplacement_group0Mapcc` | R | — |
-| `$1e` | `0:bc` | `tileReplacement_group0Mapbc` | R | — |
-| `$1f` | `0:da` | `tileReplacement_group0Mapda` | R | — |
-| `$20` | `0:ca` | `tileReplacement_group0Mapca` | R | — |
-| `$21` | `0:61` | `tileReplacement_group0Map61` | R | — |
-| `$22` | `0:51` | `tileReplacement_group0Map51` | R | — |
-| `$23` | `0:54` | `tileReplacement_group0Map54` | R | — |
-| `$24` | `0:25` | `tileReplacement_group0Map25` | R | — |
-| `$25` | `0:3a` | `tileReplacement_group0Map3a` | R | — |
-| `$26` | `0:0b` | `tileReplacement_group0Map0b` | R | — |
-| `$27` | `5:b9` | `tileReplacement_group5Mapb9` | R | — |
-| `$28` | `1:27` | `tileReplacement_group1Map27` | R | — |
-| `$29` | `5:c2` | `tileReplacement_group5Mapc2` | R | — |
-| `$2a` | `5:e3` | `tileReplacement_group5Mape3` | R | — |
-| `$2b` | `2:90` | `tileReplacement_group2Map90` | R | — |
-| `$2c` | `1:8c` | `tileReplacement_group1Map8c` | R | — |
-| `$2d` | `4:c7` | `tileReplacement_group4Mapc7` | R | — |
-| `$2e` | `4:c9` | `tileReplacement_group4Mapc9` | R | — |
-| `$2f` | `2:9e` | `tileReplacement_group2Map9e` | R | — |
-| `$30` | `0:e0` | `tileReplacement_group0Mape0` | R | — |
-| `$31` | `0:e1` | `tileReplacement_group0Mape1` | R | — |
-| `$32` | `0:e2` | `tileReplacement_group0Mape2` | R | — |
-| `$33` | `4:ea` | `tileReplacement_group4Mapea` | R | — |
-| `$34` | `1:58` | `tileReplacement_group1Map58` | R | — |
-| `$35` | `0:98` | `tileReplacement_group0Map98` | R | — |
-| `$36` | `0:76` | `tileReplacement_group0Map76` | R | — |
-| `$37` | `0:a5` | `tileReplacement_group0Mapa5` | R | — |
+| [Index](../../external/oracles-disasm/code/ages/roomSpecificTileChanges.s) | Rooms | Source handler | Status |
+| --- | --- | --- | --- |
+| `$00` | `5:f5` | `tileReplacement_group5Mapf5` | R |
+| `$01` | `4:1b` | `tileReplacement_group4Map1b` | R |
+| `$02` | `2:7e` | `tileReplacement_group2Map7e` | R |
+| `$03` | `4:4c` | `tileReplacement_group4Map4c` | R |
+| `$04` | `4:4e` | `tileReplacement_group4Map4e` | R |
+| `$05` | `4:59` | `tileReplacement_group4Map59` | R |
+| `$06` | `4:60` | `tileReplacement_group4Map60` | R |
+| `$07` | `4:52` | `tileReplacement_group4Map52` | R |
+| `$08` | `0:38` | `tileReplacement_group0Map38` | R |
+| `$09` | `1:38` | `tileReplacement_group1Map38` | R |
+| `$0a` | `5:38` | `tileReplacement_group5Map38` | R |
+| `$0b` | `5:25` | `tileReplacement_group5Map25` | R |
+| `$0c` | `5:43` | `tileReplacement_group5Map43` | R |
+| `$0d` | `5:4c` | `tileReplacement_group5Map4c` | R |
+| `$0e` | `5:5c`, `5:71` | `tileReplacement_group5Map5c` | R |
+| `$0f` | `5:4d` | `tileReplacement_group5Map4d` | R |
+| `$10` | `5:5d`, `5:72` | `tileReplacement_group5Map5d` | R |
+| `$11` | `7:4a` | `tileReplacement_group7Map4a` | R |
+| `$12` | `5:95` | `tileReplacement_group5Map95` | R |
+| `$13` | `5:c3` | `tileReplacement_group5Mapc3` | R |
+| `$14` | `0:5c` | `tileReplacement_group0Map5c` | R |
+| `$15` | `2:f7` | `tileReplacement_group2Mapf7` | R |
+| `$16` | `0:73` | `tileReplacement_group0Map73` | R |
+| `$17` | `0:48` | `tileReplacement_group0Map48` | R |
+| `$18` | `0:ac` | `tileReplacement_group0Mapac` | R |
+| `$19` | `0:2c` | `tileReplacement_group0Map2c` | R |
+| `$1a` | `0:1c` | `tileReplacement_group0Map1c` | R |
+| `$1b` | `0:ba` | `tileReplacement_group0Mapba` | R |
+| `$1c` | `0:aa` | `tileReplacement_group0Mapaa` | R |
+| `$1d` | `0:cc` | `tileReplacement_group0Mapcc` | R |
+| `$1e` | `0:bc` | `tileReplacement_group0Mapbc` | R |
+| `$1f` | `0:da` | `tileReplacement_group0Mapda` | R |
+| `$20` | `0:ca` | `tileReplacement_group0Mapca` | R |
+| `$21` | `0:61` | `tileReplacement_group0Map61` | R |
+| `$22` | `0:51` | `tileReplacement_group0Map51` | R |
+| `$23` | `0:54` | `tileReplacement_group0Map54` | R |
+| `$24` | `0:25` | `tileReplacement_group0Map25` | R |
+| `$25` | `0:3a` | `tileReplacement_group0Map3a` | R |
+| `$26` | `0:0b` | `tileReplacement_group0Map0b` | R |
+| `$27` | `5:b9` | `tileReplacement_group5Mapb9` | R |
+| `$28` | `1:27` | `tileReplacement_group1Map27` | R |
+| `$29` | `5:c2` | `tileReplacement_group5Mapc2` | R |
+| `$2a` | `5:e3` | `tileReplacement_group5Mape3` | R |
+| `$2b` | `2:90` | `tileReplacement_group2Map90` | R |
+| `$2c` | `1:8c` | `tileReplacement_group1Map8c` | R |
+| `$2d` | `4:c7` | `tileReplacement_group4Mapc7` | R |
+| `$2e` | `4:c9` | `tileReplacement_group4Mapc9` | R |
+| `$2f` | `2:9e` | `tileReplacement_group2Map9e` | R |
+| `$30` | `0:e0` | `tileReplacement_group0Mape0` | R |
+| `$31` | `0:e1` | `tileReplacement_group0Mape1` | R |
+| `$32` | `0:e2` | `tileReplacement_group0Mape2` | R |
+| `$33` | `4:ea` | `tileReplacement_group4Mapea` | R |
+| `$34` | `1:58` | `tileReplacement_group1Map58` | R |
+| `$35` | `0:98` | `tileReplacement_group0Map98` | R |
+| `$36` | `0:76` | `tileReplacement_group0Map76` | R |
+| `$37` | `0:a5` | `tileReplacement_group0Mapa5` | R |
 
 ## Scripted special-object dispatch
 
-Sources: [Link cutscene dispatch](../../external/oracles-disasm/object_code/ages/specialObjects/linkInCutscene.s)
-and [companion/Maple credit dispatch](../../external/oracles-disasm/object_code/ages/specialObjects/companionCutscene.s).
-
-| Object | Subid | Source behavior | Status |
+| Object ([Link](../../external/oracles-disasm/object_code/ages/specialObjects/linkInCutscene.s), [companions/Maple](../../external/oracles-disasm/object_code/ages/specialObjects/companionCutscene.s)) | Subid | Source behavior | Status |
 | --- | --- | --- | --- |
 | Link cutscene `$08` | `$00` | Attract-mode Triforce scene | R |
 | Link cutscene `$08` | `$01` | Impa encounter | R |
@@ -515,15 +480,9 @@ and [companion/Maple credit dispatch](../../external/oracles-disasm/object_code/
 | `$11` | Source credit states | Moosh credits | R |
 | `$12` | Source credit states | Maple credits | R |
 
-## Remaining fidelity proof
+## Fidelity verification
 
-The following are proof or explicitly rejected execution boundaries, rather
-than additional confirmed missing story sequences. Their reachability and
-original effects must be established before claiming complete fidelity.
-
-- [ ] **PROOF-01** — Reconcile the source-supported allocation-failure continuations currently rejected by cutscene guards: Zelda rescue `$ad:$06`, Twinrova reveal `$87:$06`, Room of Rites cleared-slot/retained-pointer aliases, and Ganon's unchecked shadow allocation.
-- [ ] **PROOF-02** — Close branch and lifecycle evidence for the R inventory through source-derived or executed-ROM scenarios, including input/object masks, scrolling/warp entry, cancellation, re-entry, persistent completion, and individual versus batched gameplay updates. Existing registered scenarios cover bounded paths; their presence does not prove every source branch.
-
-Maintenance guidance is in [NPCs and events](../npcs-and-events.md). Keep current
-statuses, counts and outstanding work here; keep audit narratives and temporary
-evidence outside tracked documentation.
+| Item | Scope | Verification status |
+| --- | --- | --- |
+| PROOF-01 | Allocation failure: Zelda rescue `$ad:$06`, Twinrova reveal `$87:$06`, Room of Rites slot aliases, Ganon shadow | Open |
+| PROOF-02 | Exhaustive branch and lifecycle fidelity for R entries | Open |

@@ -1,76 +1,16 @@
-# NPC and character interaction coverage
+# Seasons NPC and character interaction coverage
 
-This is the current room-by-room coverage for clean-US Seasons character
-interactions. It is a source implementation inventory, not a claim that every
-listed room has been compared exhaustively against a retail playthrough.
+## Positioned and state-derived records
 
-This ledger is maintained alongside NPC implementation work. Any change that
-implements, extends, partially supports, suppresses, or reclassifies a listed
-NPC record must update the affected table entries and counts in the same
-change. Keep diary entries, bugfix descriptions, and regression details out of
-this ledger, including its tables.
+| Status | Records | Meaning |
+| --- | --- | --- |
+| **I** | 206 | Implemented for this record; traced production path and named regression. |
+| **P** | 4 | Partial; a native branch, dependency or verification is missing. |
+| **D** | 0 | Deliberately suppressed in production. |
+| **M** | 96 | No production route for this placement. |
+| **Total** | **306** | 150 rooms and 265 unique ID/subid keys |
 
-The inventory covers:
-
-- character rows reached from every distinct room-object table in
-  [pointers.s](../../external/oracles-disasm/objects/seasons/pointers.s), including shared labels,
-  pointer expansions and conditional event lists;
-- the seven troupe actors and ten Subrosian dancers selected by placed
-  ensemble spawners from `objectData7e4e` and `objectData7e6c` in
-  [extraData3.s](../../external/oracles-disasm/objects/seasons/extraData3.s); and
-- all conditional Bipin/Blossom family rows selected by the shared
-  [family spawner](../../external/oracles-disasm/object_code/common/interactions/bipinBlossomFamilySpawner.s).
-
-Character identities come from Seasons' own interaction dispatch and native
-handlers. Characters whose positions are initialized by their handler remain
-listed even when the placement has no coordinates. The opening campfire and
-ring-help books retain the same character/scenery boundary as the existing
-ledger. Invisible controllers, shop merchandise, dungeon mechanisms, effects
-and other dynamically created actors are inventoried in the
-[interaction, event and cutscene ledger](interaction-event-cutscene-coverage.md).
-Enemies, items and parts are dependencies, not NPC records.
-
-The complete source inventory is broader than the current generated assets.
-`assets/oracle/seasons/opening/troupe.tsv` and the opening actor data support
-the standard opening; the rest of these source records are not claimed imported.
-
-## Status definitions
-
-| Code | Meaning |
-| --- | --- |
-| **I** | Implemented: the record has a traced ordinary, specialized, or event-owned production path and a named headless regression for its supported behavior. |
-| **P** | Partial: useful presentation or a bounded specialized path works, but one or more native, script, state, or external-system branches remain unavailable or unproven. |
-| **D** | Deliberately unsupported: the placed variant is explicitly suppressed because its original native/script behavior is not implemented. |
-| **M** | Missing: the source record has no Seasons production route for its placed context; it is not a deliberately suppressed imported actor. |
-
-Record notation is `$id:$subid/v$var03`. The trailing name is the file containing
-the corresponding `interactionCode` source handler in `oracles-disasm`.
-Values are the original placement inputs, before native subid/var03 rewriting.
-Rooms are sorted numerically; records within a room retain source order.
-Groups `$02/$03` share table `$01`, and `$06/$07` share `$04/$05`; aliases are
-counted once under the canonical table group. Conditional alternatives are
-listed together and are not simultaneous actors. Explicit room/season gates
-describe object-list selection; handlers can impose further story-state gates.
-
-A record with a traced bounded production path can be partial. A source row
-without a production owner remains missing even if shared Ages code or graphics
-exist. Neither status can be promoted to **I** merely because an actor looks
-plausible in one room. The implemented rows cover the standard opening only;
-linked-game and later-progression branches remain outside that supported boundary.
-
-## Coverage totals
-
-### Positioned and state-derived rows
-
-| Status | Records | Interpretation |
-| --- | ---: | --- |
-| **I** | 206 | Standard-opening, talk-only, Maku canopy, Autumn Temple, secret upgrade, Master Diver, cave-gift, Vasu ring-service, Sokra and Subrosian dance records with traced source scripts, visibility gates and focused NPC scenarios. |
-| **P** | 4 | Impa `$9d:$04` linked activation, spring boy `$3e:$20` shared-flower Link launch, Mittens `$25:$00` trade-owner producer and Blue Snake `$89:$01` successful cable services remain incomplete. |
-| **D** | 0 | No listed source record is classified as a deliberately suppressed import. |
-| **M** | 96 | Quest, trade, shop, secret, minigame and event records without a Seasons production route in their placed context. |
-| **Total** | **306** | **150 rooms and 265 unique ID/subid keys.** |
-
-### Implementation classifications
+## Implementation classifications
 
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
@@ -83,19 +23,14 @@ linked-game and later-progression branches remain outside that supported boundar
 
 ## Bipin and Blossom family variants
 
-| Room | Coverage |
-| --- | --- |
-| `1:92` | **[M] 38 source variants:** Bipin `$28`, Blossom `$2b`, and child `$35`. |
-| `1:93` | **[M] 34 source variants:** Bipin `$28`, Blossom `$2b`, and child `$35`. |
-
-These are mutually selected alternatives, not 72 simultaneous actors.
-The placed `$ac:$00/$01` spawners select by child stage and personality; the
-finished-game gate suppresses the family. These source variants are not yet
-generated Seasons NPC records.
+| Room | Conditional variants | Actors | Status |
+| --- | --- | --- | --- |
+| `1:92` | 38 | Bipin `$28`, Blossom `$2b`, child `$35` | M |
+| `1:93` | 34 | Bipin `$28`, Blossom `$2b`, child `$35` | M |
 
 ## Room inventory
 
-| Room | Source records in source order |
+| Room | Source records in placement order (`$id:$subid/v$var03`) |
 | --- | --- |
 | `0:08` | [M] `$52:$00/v$00` biggoron |
 | `0:0c` | [M] `$8c:$00/v$00` flyingRooster |
@@ -114,11 +49,11 @@ generated Seasons NPC records.
 | `0:98` | [I] `$4e:$00/v$00` dinDancingEvent (room flag $40 clear)<br>[I] `$4e:$01/v$00` dinDancingEvent (room flag $40 clear)<br>[I] `$4e:$02/v$00` dinDancingEvent (room flag $40 clear)<br>[I] `$4e:$03/v$00` dinDancingEvent (room flag $40 clear)<br>[I] `$4e:$04/v$00` dinDancingEvent (room flag $40 clear)<br>[I] `$4e:$05/v$00` dinDancingEvent (room flag $40 clear)<br>[I] `$4e:$06/v$00` dinDancingEvent (room flag $40 clear) |
 | `0:9b` | [I] `$27:$01/v$00` sokra |
 | `0:a7` | [I] `$a5:$09/v$00` din |
-| `0:b6` | [I] `$9d:$00/v$00` impa<br>[P] `$9d:$04/v$00` impa |
-| `0:b7` | [M] `$26:$00/v$00` mittensAndOwner<br>[I] `$26:$01/v$00` mittensAndOwner<br>[P] `$25:$00/v$00` mittensAndOwner<br>[I] `$25:$01/v$00` mittensAndOwner |
+| `0:b6` | [I] `$9d:$00/v$00` impa<br>[P] `$9d:$04/v$00` impa (linked activation incomplete) |
+| `0:b7` | [M] `$26:$00/v$00` mittensAndOwner<br>[I] `$26:$01/v$00` mittensAndOwner<br>[P] `$25:$00/v$00` mittensAndOwner (trade-owner producer missing)<br>[I] `$25:$01/v$00` mittensAndOwner |
 | `0:bf` | [M] `$4d:$00/v$00` pirateSkull |
 | `0:c5` | [I] `$3c:$80/v$00` miscNpcs (ordinary)<br>[I] `$3e:$10/v$00` miscBoyNpcs |
-| `0:c6` | [P] `$3e:$20/v$00` miscBoyNpcs<br>[I] `$2d:$80/v$00` miscNpcs (ordinary)<br>[I] `$2d:$86/v$00` miscNpcs (ordinary)<br>[I] `$37:$81/v$00` miscNpcs (ordinary)<br>[I] `$80:$02/v$00` fickleOldMan<br>[I] `$9d:$05/v$00` impa<br>[I] `$2a:$0b/v$00` bird |
+| `0:c6` | [P] `$3e:$20/v$00` miscBoyNpcs (spring-flower launch missing)<br>[I] `$2d:$80/v$00` miscNpcs (ordinary)<br>[I] `$2d:$86/v$00` miscNpcs (ordinary)<br>[I] `$37:$81/v$00` miscNpcs (ordinary)<br>[I] `$80:$02/v$00` fickleOldMan<br>[I] `$9d:$05/v$00` impa<br>[I] `$2a:$0b/v$00` bird |
 | `0:d6` | [I] `$37:$80/v$00` miscNpcs (ordinary)<br>[I] `$2d:$81/v$00` miscNpcs (ordinary)<br>[I] `$2d:$83/v$00` miscNpcs (ordinary)<br>[I] `$2d:$85/v$00` miscNpcs (ordinary)<br>[I] `$3e:$04/v$00` miscBoyNpcs<br>[I] `$3e:$11/v$00` miscBoyNpcs<br>[I] `$a5:$08/v$00` din<br>[I] `$4e:$0a/v$00` dinDancingEvent |
 | `0:d8` | [I] `$8a:$04/v$00` sunkenCityNpcs |
 | `0:d9` | [I] `$2d:$84/v$00` miscNpcs (ordinary)<br>[I] `$37:$84/v$00` miscNpcs (ordinary) |
@@ -247,5 +182,3 @@ generated Seasons NPC records.
 | `5:d1` | [M] `$ce:$03/v$00` businessScrub |
 | `5:d2` | [M] `$4d:$01/v$00` pirateSkull |
 | `5:d4` | [I] `$b1:$12/v$00` shipPiratian<br>[I] `$b1:$13/v$00` shipPiratian<br>[I] `$b1:$14/v$00` shipPiratian<br>[I] `$b1:$15/v$00` shipPiratian<br>[I] `$b1:$16/v$00` shipPiratian |
-
-Implementation guidance is in [NPCs and room events](../npcs-and-events.md).

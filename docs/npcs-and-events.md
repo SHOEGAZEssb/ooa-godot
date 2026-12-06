@@ -222,10 +222,6 @@ shown. Game-specific cutscene dispatch remains with the game whose source owns i
 Common animal bodies and attacks use selected-pack feature data through the
 shared factory. A game's binding supplies its native initialization and scripted
 states; it does not construct a second movement or collision owner.
-Ricky and Moosh body/riding graphics do not load their Ages quest scripts or
-placements. Native Ages departure parameters are supplied by that game's binding.
-The common exclamation factory uses each pack's native effect graphics; the
-sound-producing helper and Moosh's silent direct allocation remain distinct.
 Typed companion phases must read the live source state union, including writes
 made by scripts and item handlers. Decode dispatch parameters on the eligible
 native visit; construction must preserve bytes the source caller leaves intact.
@@ -408,20 +404,11 @@ while conversation lanes retain their foreground update phase. Moving their
 composition must preserve handler priority, room-change cancellation and
 palette-before-object ordering.
 
-The gameplay session composes and retires the common interaction service with
-its selected pack's sign, chest and fallback data. Native script hosts are an
-optional content binding; entity-owned scripts do not require an ordinary NPC
-host. Both player bindings route tile interactions through this service and
-advance reward presentation at the interaction phase. Session retirement
-detaches subscriptions and discards presentation without executing gameplay
-completion writes against state retained by a successor.
-The session also binds the reserved push-block, dungeon-key and overworld-keyhole
-owners. Common
-player contact dispatch selects the current pack's collision profile; native
-game-specific tile handlers remain explicit content bindings. Their room,
-message and hazard subscriptions detach when the session retires. Shop and
-script chest gates publish the opened tile and shared position without granting
-the ordinary chest reward or writing its room flag.
+The gameplay session binds the interaction service to its room, inventory and
+selected-pack data. A tile contact or script requests work from the owner that
+performs it. For example, publishing an opened chest and granting its reward
+are distinct operations. Retiring a session detaches subscriptions and discards
+unfinished presentation without applying completion writes to its successor.
 
 Ground-treasure text and heart-container completion use the active session's
 shared reward owner, independently of the game's NPC host. The native treasure
@@ -429,22 +416,10 @@ slot still owns its grant, held updates and deletion. A caller-owned grant
 retains its explicit completion contract; room/session cancellation must not
 grant its inventory transaction again.
 
-Selected-game factories bind placed push-block triggers, buttons, shutters and
-enemy-clear stairs to the common puzzle bodies and their selected pack's parameters.
-Scripted chest owners consume the shared opened-chest signal and retain their
-native grant and completion timing. Their queued room warps dispatch through the
-gameplay session's transition owner, whose subscription retires with the session.
-
-Named-key contacts share the counter, hint, retained-key and sprite mechanism.
-Their entrance consequences belong to the selected game's event binding. An
-unbound entrance rejects activation before persistent flags, script signals,
-effects, cues or input locks are published.
-
-Ring-service conversations bind the selected pack's room, inventory, rewards
-and dialogue directly. Their menu uses the session's existing modal owner;
-closing consumes its own update before the conversation's post-menu wait.
-Secret encoding loads the pack's cipher and field tables independently of
-quest-NPC records, which are required only when those NPCs are queried.
+A placed puzzle or NPC uses the session's transition and modal owners. Keep the
+timing of an entrance, reward or menu return in the source event. Check that the
+destination can be entered before publishing persistent flags or taking input
+control.
 
 ## Implementation workflow
 
@@ -458,8 +433,8 @@ quest-NPC records, which are required only when those NPCs are queried.
 5. Route player interaction through the central registry.
 6. Validate actor state, exact counters, source-ordered updates, dialogue and
    input boundaries, scroll/warp entry, cancellation, re-entry, and persistence.
-7. Update the affected table entries and summary counts in
-   [NPC interaction coverage](ages/npc-interaction-coverage.md). This is required for
+7. Update the affected table entries and summary counts in the game's
+   [coverage ledgers](README.md#documentation-boundary). This is required for
    implemented, partial, suppressed, or reclassified NPC records.
 
 Use the [code entry points](README.md#code-entry-points) to find the selected

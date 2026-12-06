@@ -16,36 +16,17 @@ opening one menu must not require another menu's native tables. Retained
 graphics are keyed by their content pack, while cursor and lifecycle state
 belong to the active screen and session.
 
-`GameplayMenus` constructs the map, inventory, ring menu, child-name entry, flag editor, object spawner, collision debug,
-pause lease and modal lifecycle for either selected pack. Both production entry
-paths use this composition and its normal-menu dispatch. Their source phase
-owners decide whether that dispatch is eligible; native cutscenes can omit it.
-`GameplaySession` creates and advances that menu owner for both games, so
-content-specific openings share the same pause, status and disposal lifecycle.
-Script-opened child-name entry uses that common lifecycle and the selected
-pack's file-menu keyboard. A valid menu result writes the candidate name before
-the source script confirms family progression. The actor's armed wait remains
-frozen throughout opening, input and closing; its next eligible update follows
-the menu's final closing update. Room replacement cancels the menu through its
-shared owner without committing unfinished input.
-The object picker reads the selected pack's classified enemy identities and
-supported native item-drop rows without loading unrelated enemy AI or story
-tables. Spawns use the shared slot allocator and the selected entity factory;
-missing native handlers report their source identity without allocating a slot
-or consuming gameplay RNG. Disposing the session closes the tool and releases
-its pause lease without running a gameplay update.
-The shared application input handler also owns health refill. A flag editor
-loads the selected game's treasure catalog, whose IDs follow active assembly
-macro order and are checked against compiled native records during import.
-The shared inventory grant body consumes each pack's collection behaviors and
-ordered removal/addition tables. Game-specific quantities bind their native
-save fields; raw script writes and inventory presentation observe the same
-state. Currency targets and Gasha maturity rewards remain selected source data.
-The debug named-Flute grant supplies its icon and the selected animal's native
-ready-to-ride bit, preserving other animal state and global quest flags. Retail
-treasure collection retains the source's separate quest initialization.
-The application owns the common Continue reconstruction order: release the old
-session, restart sound, advance the initialization clock and invoke the selected
+The gameplay session owns its menus, pause lease and modal lifecycle. The
+foreground phase decides when menu dispatch is eligible. A script-opened menu
+retains its caller's wait until closing completes. Replacing the room cancels
+unfinished input without committing it to the save.
+
+Development menus use the same pause lease. A preview must not allocate a
+native actor or consume gameplay RNG. An accepted spawn goes through the
+selected game's ordinary entity factory and slot allocator.
+
+On Continue, the application releases the old session, restarts sound,
+advances the initialization clock and invokes the selected
 content composition. Game-over menus stop the main-thread playtime/frame clock
 while their foreground fade and selection-delay counters continue.
 
@@ -97,15 +78,6 @@ retaining a private A/B assignment. B takes precedence when both equipment bytes
 match; unassigned and inactive slots receive zero. Reassignment preserves the
 parent's state and counters while object dispatch remains paused. Lifecycle
 cancellation or scene disposal releases ownership without running this handoff.
-The shared Shield/instrument slot checks A before B, using the selected pack's
-held/edge rules, before parent handlers advance. Its occupancy remains reserved
-through admission even if its handler deletes it later in the update.
-Flute and Harp playback share one controller and selected-pack animation/cue
-data. Ages binds its Harp tune effects separately. Link clears the preceding
-instrument publication at the normal handler's front-tile boundary; completion
-retains its publication for later consumers in that update. Floating music notes
-occupy native interaction slots and advance in that slot walk, including their
-initialization, text/freeze exceptions and retirement.
 Toggle-floor cutscenes bypass normal menu dispatch throughout their handler,
 including the update that releases the object freeze. Fresh menu input becomes
 eligible on the following normal gameplay update.
@@ -117,31 +89,10 @@ equal-height intro panoramas on an expanding canvas. Only the selected preview
 advances; the other retains its camera position and is desaturated. Selection
 owns no save, room, gameplay RNG or original cutscene state. Confirmation
 restores the native viewport before handing off to the selected game's boot
-loading. Nayru sings for Ages; Din dances for Seasons. These loading actors
-advance on the presentation clock without entering original object pools.
-Both games run the shared attract and title controller with their own imported
-graphics, palettes, animation records and OAM. Start skips an eligible cinematic
-or opens file select from the title. The idle title restarts at the logo. The
-file-menu controller opens the selected game's save store.
-Game names use each game's original title-screen graphics with transparent
-backdrops and inherit their preview's inactive palette state.
-Each half's Options button uses native wooden-panel lettering and an acorn
-cursor. Right focuses Options; Left or B returns to the game selection, while
-Up/Down retain that column when switching games. Hover or click also focuses
-Options without launching a game. Confirming or clicking opens that game's
-save-transfer menu. It selects one of three slots and imports or exports a
-single committed port save; file dialogs suspend selector navigation. Import
-checks the selected game's signature and checksum before confirming slot
-replacement. Closing returns to the same Options button.
-The transfer screen reuses the selected game's native save-menu panels, bitmap
-font, palettes, decorations and acorn cursor on a 160 by 144 canvas. It scales
-by whole display pixels, including its slot hit targets, confirmation and paged
-result messages. The slot arrows support mouse clicks as well as Left/Right
-input. Only the host file chooser uses the platform dialog.
-Selector and transfer-menu cursor changes request the original file-menu
-`SND_MENU_MOVE` ($84); confirmations request `SND_SELECTITEM` ($56). The
-application sound owner binds the highlighted game's audio pack. Repeated
-hover over the same choice and inactive modal navigation remain silent.
+flow. The save-transfer menu operates on a committed slot for the highlighted
+game. File dialogs suspend selector navigation. Validate the save signature
+and checksum before confirming replacement. Closing returns focus to the
+selector.
 
 The Gale Seed menu shares the map presentation and menu lifecycle. It selects
 only visited destinations from the imported ordered tree table, including the
@@ -172,34 +123,11 @@ cursor transitions, state changes, modal phases, and update timing. Apply Game
 Boy OAM offsets, signed byte wrap, and hardware coordinate biases at the
 rendering boundary instead of baking corrected coordinates into imported data.
 
-The palette thread completes before ring-menu dispatch, so the update that
-finishes opening also processes ring-menu input, text and sprites.
-Ring menus capture sprite commands at their source dispatch boundaries. Box
-cursors and C/E markers precede input, while list arrows and cursors follow
-ordinary navigation. Confirmation, cancellation and page-selection dispatches
-may omit the list sprites. Scroll updates freeze the list flicker counter;
-closing fades retain the final captured OAM until the room is restored.
-Ring number digits are retained background state. The source comparator
-controls their refresh; changing cursor ownership or completing a page scroll
-does not itself redraw them. Ring presentation composes the background, icons,
-name and ordered OAM into the image used for drawing.
-The same map upload can replace the fixed description background when it
-targets $9800; uploading the alternating map retains those pixels. Replacing
-the text thread does not itself erase the published panel. Closing retains
-the final panel until the screen changes at white. Appraisal icon graphics
-likewise refresh at the source redraw calls, preserving a removed ring's icon
-through its result delay or closing fade.
-Appraisal removes raw entries in place. Its delayed result redraw publishes the
-new BCD count while retaining the original page count; reopening compacts the
-entries and recalculates pages. Preserve these separate write boundaries rather
-than deriving every displayed value from the current number of entries.
-Page scrolling preserves the native window/BG split and window priority.
-The window's hardware X bias places the incoming edge at 152 pixels. The
-ring list's signed background below its text interrupt remains fixed while
-the selection field moves; appraisal scrolls its page counter with the field.
-Inventory composition also follows its IRQ's signed footer graphics and fixed
-$9800 map while retaining SCX/WINX. Cursor submission follows the actual input
-handler; page completion alone does not submit a cursor.
+Capture menu background, text and OAM at the native update that publishes
+each layer. Some sprites publish before input and others after it. A change to
+live inventory or cursor state need not redraw an icon or counter immediately.
+Preserve captured layers through fades until their source redraw or screen
+change.
 
 Map and inventory presentation read authoritative room, visit, inventory, and
 HUD state. Keep cursor/repeat state and display animation with the menu owner;
@@ -369,25 +297,11 @@ sequencer once, including initialization. File launch
 waits until the update after the 32-step palette fade finishes and resets the
 whole sound driver before starting the game's initial cue.
 
-Before the original logos, a port-only loading screen presents
-a black backdrop, Nayru's imported singing animation and alternating floating
-music notes, with only a small progress bar. These presentation actors are
-independent of room entities and never run the story event.
-Its aspect-preserving 480 by 270 canvas
-expands to the host display; exit and cancellation restore the original game
-viewport before the logos. Its progress counts completed resource
-preparation steps. Presentation runs on host time while the original frontend,
-audio sequencer, input buffer, and shared RNG remain stopped. Once resources
-are ready, it fades out and starts the original frontend at its first update;
-loading time is never replayed as catch-up updates. Return-to-title bypasses
-this startup screen. The new-game intro screen, dialogue resources and all its
-sprite cells are also prepared and retained here; selecting a new file reveals
-that screen and binds its name and text speed without rebuilding it. The original
-360-update lead-in before the quest dialogue is unchanged. File-specific gameplay
-preparation remains at file launch.
-Pregame motion and flicker use the live playtime counter's byte phase after
-the source initialization pass clears the frame counter. Sprite animation
-retains its own counters; neither clock resets when the quest text opens.
+The port's boot screen runs on host time. Progress reflects completed resource
+preparation while original frontend updates, input, RNG and audio sequencing
+are stopped. Restore the native viewport on exit. Start the frontend at its
+first update without replaying loading time as catch-up updates. Returning to
+the title bypasses startup preparation.
 
 Startup reads packaged data and tokenizes TSVs on a cancellable worker. It then
 warms source graphics incrementally on the main thread; scene-tree changes and

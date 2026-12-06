@@ -10,13 +10,8 @@ The selected game binds the sound engine to its generated song-pointer and
 bank data while retaining the application audio owner and shared driver.
 Shared sprite, room-animation, dialogue and HUD presenters include the game
 asset root in their generated-data/cache identity.
-Both gameplay compositions bind entity sound requests and native driver reads
-and writes through the same application binding. Common debris and splashes
-request their cues at the native initialization update; failed checked
-allocation emits no effect-initialization cue.
-The gameplay session releases its entity-audio subscriptions and native readers
-on disposal. Retired entity references cannot write into the continuing
-application sound driver or another session's binding.
+Bind entity sound requests and native driver access to the application sound
+owner. Detach both when the gameplay session retires.
 
 `OracleGraphicsCache` owns immutable source images, monochrome font textures,
 composites, OAM frames, and OAM cells. Monochrome fonts are shared by dialogue
@@ -37,18 +32,9 @@ snapshots. Caller-owned and mutable VRAM images receive fresh snapshots per
 composition. Sprite builders compose in managed memory and dispose temporary
 upload images immediately.
 
-Link's ordinary walking and native scripted animation selection use the selected
-pack's animation pointers and ROM-bank data. Their counter, parameter, cursor,
-mode and graphics index live in runtime memory. Advancing follows the retained
-cursor; changing the mode byte alone does not select another stream. Selecting
-an animation reloads its first frame, including repeated selections. Item-get
-saves and restores the native mode byte, and puddles consume the animation's
-sound bit rather than maintaining a second walking timer. Long-held frames
-retain native fallthrough; they are not universal stream terminators.
-Airborne presentation resolves the live graphics byte through the selected
-pack's graphics/OAM pointers. It does not require the cursor to stay inside
-the initial Jump or Cape sequence; falling through to adjacent data changes
-the picture without selecting another mode or changing gravity.
+An actor's animation cursor, counter and parameters determine its current
+graphics. Resolve them against the selected pack, including aliases and valid
+fallthrough into adjacent data.
 Chained sheets with opposite source grayscale encodings normalize only the
 appended pixels; that conversion participates in the composite cache key.
 Shared background-tile blits clip to the destination image while retaining
@@ -222,22 +208,10 @@ snapshots do not request a redraw. Per-object
 overrides select cached textures without resetting animation clocks or mutating
 source images.
 
-Fullscreen ending presentation retains the source graphics upload order,
-addressed tile ranges, saved secondary tilemaps and title window. Switching
-native display maps reuses those resident graphics. Partial palette headers
-write only their addressed slots in the shared background and sprite palette
-owners; cancellation restores the captured slots and releases the screen.
-Native OAM uses the shared cell renderer and original byte-wrapped coordinates.
-File-menu uploads retain their partial lengths, RAM overlay offsets and tile
-interleaving. Secret text copies the original font cells and spacing through
-the shared tile renderer before the native RAM-to-VRAM upload.
-Native background scroll samples the full 256-pixel tilemap with byte wrapping;
-it preserves actor world positions and survives palette-driven texture refreshes.
-Credits font buffers retain raw 2bpp bytes, upload padding and inversion
-properties, both VRAM banks and uploads shared with background tile addresses.
-Their column masks update those bytes before shared sprite decoding;
-they are not background tilemaps. Unwritten padding remains explicitly undefined
-and cannot be used as a glyph.
+A partial graphics or palette upload replaces only the addressed cells or slots.
+Preserve resident data across map switches, including VRAM bank, tile addressing,
+wrap and upload order. Release temporary screen ownership and restore the
+captured palettes on cancellation.
 
 Background scanline waves use imported byte coefficients and the shared fixed
 update counter. Underwater presentation samples the 256-pixel background
@@ -352,9 +326,8 @@ Debug device builds can opt into operational audio reports by creating
 underruns, queue sizes, discarded samples and maximum refill/tick durations,
 limited to once per second. This reporting does not alter audio scheduling.
 
-Driver regressions include independent clean-ROM execution fixtures, alongside
-source-derived register, hardware-clock and gameplay-update checks. This
-distinguishes correct sequencing from merely consuming the same imported data.
+Compare driver sequencing and hardware-register writes with independent ROM
+execution. A comparison against the same imported tables only checks decoding.
 
 On shutdown, stop generated playback, detach buffers and signals, and release
 references. Playback retains its generator through a native metadata reference

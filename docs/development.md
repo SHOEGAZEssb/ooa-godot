@@ -86,9 +86,7 @@ its source group (`4` or `5`) resolves to the active group (`6` or `7`).
 Both games' debug maps search the playable room for a landing. Changing
 companions in F1 refreshes companion-dependent terrain and preserves Link's
 position when it still fits. The linked-game toggle updates the live script
-flag and the file image together. Numbered debug slots belong to the selected
-game. Seasons accepts linked checkpoints after the opening when their room
-actors can be reconstructed.
+flag and the file image together. Numbered debug slots belong to the selected game.
 
 After building, run all headless validations with the standard 8 workers,
 or one exact registered method:
@@ -157,8 +155,7 @@ Godot's resource export alone does not include these runtime inputs. Imported
 graphics are exported as Godot resources. Regenerate assets before exporting
 only when their source inputs or importer have changed.
 
-Android currently uses the existing gamepad/keyboard controls below. Touch
-controls have not been implemented.
+On Android, use the gamepad or keyboard bindings under [Controls](#controls).
 
 ## Release automation
 
@@ -188,30 +185,18 @@ secrets: `ANDROID_KEYSTORE_BASE64` (the base64-encoded signing keystore),
 `ANDROID_KEY_ALIAS` (the private-key alias). Back up this keystore and its
 credentials outside the repository; reuse them for every release. Missing
 credentials fail the workflow before building, rather than generating a new key.
-Use the shared launcher's Android package ID `org.ooagodot.oracles` and keep it
-stable, increasing the version code for updates. This replaces the historical
-`org.ooagodot.oracleofages` identity: both apps can remain installed side by side,
-but their private saves are separate. Changing the project or assembly name does
-not require changing the installed app identity again.
+Use the shared launcher's Android package ID `org.ooagodot.oracles` and increase
+its version code for updates. An in-place update requires the same package ID
+and signing key. APKs through `v0.0.5` cannot be updated with the release key.
+If the installed app can export saves, export them before uninstalling it.
+Android isolates saves by package ID.
 
-Releases through `v0.0.5` used disposable signing keys that were not retained.
-A new persistent key cannot update those APKs in place without the old private
-key. Adding save export to a new APK cannot retrieve an older app's private
-saves when Android refuses to install that APK as an update. Local debug builds
-have a separate signing identity and may be updated using their original debug
-keystore. Signing a compatibility APK with that key does not make it a safe
-long-term release key.
 The workflow uses `GITHUB_TOKEN` to attach assets only after every export succeeds.
 Rerunning the workflow replaces assets with matching filenames.
 
-After fixing release automation, use the workflow's manual trigger with
-`release_tag` to rebuild an existing release. It checks out that tag using the
-updated workflow, so the published tag does not need to move. The validation
-launcher, ROM resolver, and Android publish exclusions also come from the
-workflow revision. The workflow supplies its current macOS preset and disables
-debug symbols in the tagged export presets, avoiding historical packaging
-overhead and resource/time caps during
-release retries; game source and validation scenarios stay at the tag.
+To rebuild an existing release, use the workflow's manual `release_tag` input.
+Game source and validation scenarios come from the tag. The validation launcher,
+ROM resolver, macOS preset and packaging overrides come from the workflow revision.
 Exports launch the Godot editor executable directly and wait for that process.
 They capture output to regular log files, avoiding the console wrapper's wait
 for descendant build processes and inherited output pipes. Each export reports the editor's exit code
@@ -281,8 +266,8 @@ ground. Quest progress is retained.
 6. Regenerate affected assets and review their diff.
 7. Run the appropriate import checks, `dotnet build -t:Rebuild -p:Optimize=true`,
    the full headless suite, `git diff --check`, and `git status --short`.
-8. Update a guide only if a durable rule changed; update the
-   [NPC coverage ledger](ages/npc-interaction-coverage.md) when NPC coverage changes.
+8. Update a guide when a durable rule changes. Record changes in implementation
+   status in the affected game's [coverage ledgers](README.md#documentation-boundary).
 
 Use `rg` for repository and disassembly searches. Inspect pixel-sensitive work
 at an integer scale; the internal viewport is 160 by 144.

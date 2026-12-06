@@ -114,13 +114,12 @@ Keep audits and working findings untracked under `local-audits/`, excluded
 through `.git/info/exclude`. Never put audit narratives in tracked docs or link
 tracked docs to local audits.
 
-The [coverage ledgers](docs/README.md#documentation-boundary) are the inventory
-exceptions. Any implemented, extended, partial, suppressed or reclassified NPC
-record requires affected table entries and summary counts to change together.
-Only edit NPC ledger tables, recording resulting status without bugfix history,
-regression details or progress notes. A bugfix without a coverage change needs
-no ledger update. Source-wide interaction/event/cutscene coverage changes must
-update the affected ledger statuses, counts and proof checklist items together.
+Record implementation status only in the
+[coverage ledgers](docs/README.md#documentation-boundary). Keep all four ledgers
+to headings and tables of source entries, coverage boundaries, statuses and
+counts. Update the affected rows, totals and verification status together.
+Keep walkthroughs, bugfix history and regression summaries out of table cells.
+A bugfix without a coverage change needs no ledger update.
 
 Change the root README only for scope, setup, quick start or navigation; change
 a subsystem guide only when its durable contract changes.

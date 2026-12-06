@@ -68,10 +68,10 @@ excluded through `.git/info/exclude`. Do not link tracked guides to them.
 The Ages [NPC coverage ledger](ages/npc-interaction-coverage.md) and
 [interaction, event and cutscene ledger](ages/interaction-event-cutscene-coverage.md),
 and the corresponding Seasons [NPC](seasons/npc-interaction-coverage.md) and
-[interaction](seasons/interaction-event-cutscene-coverage.md) ledgers,
-are the deliberate inventory exceptions. Update affected statuses, counts and
-checklist items together. Keep the NPC ledger's updates within its tables;
-keep audit narratives out of both ledgers.
+[interaction, event and cutscene](seasons/interaction-event-cutscene-coverage.md)
+ledgers are the only tracked records of implementation status. Use headings
+and tables only. Record each source entry's status and the scope of any gap.
+Keep counts and verification status in sync with the affected rows.
 
 When removing or moving documentation, update repository-relative links and
 run `git diff --check`. Generated `assets/oracle/` files are never hand-edited.

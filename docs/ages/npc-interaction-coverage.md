@@ -1,62 +1,15 @@
-# NPC and character interaction coverage
+# Ages NPC and character interaction coverage
 
-This is the current room-by-room coverage for imported visible character
-interactions. It is an implementation inventory, not a
-claim that every listed room has been compared exhaustively against a retail
-playthrough.
+## Positioned and state-derived records
 
-This ledger is maintained alongside NPC implementation work. Any change that
-implements, extends, partially supports, suppresses, or reclassifies an imported
-NPC record must update the affected table entries and counts in the same
-change. Keep diary entries, bugfix descriptions, and regression details out of
-this ledger, including its tables.
+| Status | Records | Meaning |
+| --- | --- | --- |
+| **I** | 389 | Implemented for this record; traced production path and named regression. |
+| **P** | 1 | Partial; a native branch, dependency or verification is missing. |
+| **D** | 0 | Deliberately suppressed in production. |
+| **Total** | **390** | 217 rooms and 302 unique ID/subid keys |
 
-The inventory covers:
-
-- all positioned or state-derived rows in
-  `assets/oracle/ages/objects/npcs.tsv`;
-- all conditional Bipin/Blossom family rows in
-  `assets/oracle/ages/objects/bipin_blossom_family.tsv`; and
-- the explicit implementation classification selected for every record:
-  ordinary NPC adapter, specialized native interaction, event-owned actor, or
-  deliberately unsupported.
-
-It does not enumerate enemies, tile interactions, invisible dungeon
-mechanisms, treasures, dynamically spawned cutscene actors, or interaction
-records that are not represented as `NpcRecord`. Those systems are documented
-in the subsystem guides and checked by their headless scenarios.
-
-## Status definitions
-
-| Code | Meaning |
-| --- | --- |
-| **I** | Implemented: the record has a traced ordinary, specialized, or event-owned production path and a named headless regression for its supported behavior. |
-| **P** | Partial: useful presentation or a bounded specialized path works, but one or more native, script, state, or external-system branches remain unavailable or unproven. |
-| **D** | Deliberately unsupported: the placed variant is explicitly suppressed because its original native/script behavior is not implemented. |
-
-Record notation is `$id:$subid/v$var03`. The trailing name is the corresponding
-`interactionCode` source handler in `oracles-disasm`. Rooms are sorted
-numerically for navigation; records within a room retain generated source
-order.
-
-The distinction between **P** and **D** is intentionally conservative. A
-record with a traced bounded production path can be partial. A row whose
-native or script owner is unavailable is suppressed, even when the importer
-can resolve graphics, initial text, or a visibility predicate. Neither status
-can be promoted to **I** merely because the actor looks plausible in one room.
-
-## Coverage totals
-
-### Positioned and state-derived rows
-
-| Status | Records | Interpretation |
-| --- | ---: | --- |
-| **I** | 389 | Traced and covered by named NPC/event scenarios. |
-| **P** | 1 | A production path exists with a documented incomplete or unverified boundary. |
-| **D** | 0 | Original native/script ownership is not implemented, so no actor is instantiated. |
-| **Total** | **390** | **217 rooms and 302 unique ID/subid keys.** |
-
-### Implementation classifications
+## Implementation classifications
 
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
@@ -68,16 +21,14 @@ can be promoted to **I** merely because the actor looks plausible in one room.
 
 ## Bipin and Blossom family variants
 
-| Room | Coverage |
-| --- | --- |
-| `2:ea` | **[I] 38 generated variants:** Bipin `$28`, Blossom `$2b`, and child `$35`. |
-| `2:eb` | **[I] 34 generated variants:** Bipin `$28`, Blossom `$2b`, and child `$35`. |
-
-These are mutually selected alternatives, not 72 simultaneous actors.
+| Room | Conditional variants | Actors | Status |
+| --- | --- | --- | --- |
+| `2:ea` | 38 | Bipin `$28`, Blossom `$2b`, child `$35` | I |
+| `2:eb` | 34 | Bipin `$28`, Blossom `$2b`, child `$35` | I |
 
 ## Room inventory
 
-| Room | Imported records in source order |
+| Room | Imported records in source order (`$id:$subid/v$var03`) |
 | --- | --- |
 | `0:09` | [I] `$72:$00/v$00` kingMoblinDefeated |
 | `0:16` | [I] `$9a:$b2/v$00` carpenter<br>[I] `$9a:$d2/v$00` carpenter |
@@ -201,7 +152,7 @@ These are mutually selected alternatives, not 72 simultaneous actors.
 | `2:e8` | [I] `$51:$00/v$00` dumbellMan |
 | `2:e9` | [I] `$30:$00/v$00` shootingGallery |
 | `2:ed` | [I] `$66:$00/v$00` goron |
-| `2:ee` | [I] `$89:$00/v$00` vasu<br>[P] `$89:$01/v$00` vasu<br>[I] `$89:$06/v$00` vasu<br>[I] `$e5:$00/v$00` ringHelpBook<br>[I] `$e5:$01/v$00` ringHelpBook |
+| `2:ee` | [I] `$89:$00/v$00` vasu<br>[P] `$89:$01/v$00` vasu (no-cable timeout only)<br>[I] `$89:$06/v$00` vasu<br>[I] `$e5:$00/v$00` ringHelpBook<br>[I] `$e5:$01/v$00` ringHelpBook |
 | `2:ef` | [I] `$66:$00/v$00` goron |
 | `2:f3` | [I] `$3c:$07/v$00` boy |
 | `2:f5` | [I] `$5a:$00/v$00` oldZora |
@@ -296,5 +247,3 @@ These are mutually selected alternatives, not 72 simultaneous actors.
 | `5:f1` | [I] `$ad:$00/v$00` zelda |
 | `5:f6` | [I] `$bf:$08/v$00` symmetryNpc<br>[I] `$bf:$09/v$00` symmetryNpc |
 | `5:f8` | [I] `$c3:$00/v$00` pirateCaptain<br>[I] `$c4:$00/v$00` pirate<br>[I] `$c4:$01/v$00` pirate<br>[I] `$c4:$02/v$00` pirate<br>[I] `$c4:$03/v$00` pirate |
-
-Implementation guidance is in [NPCs and room events](../npcs-and-events.md).

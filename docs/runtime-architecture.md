@@ -2,15 +2,10 @@
 
 Boot preparation retains the production assembly's concrete Godot node script
 resources, discovered from their generated script-path attributes. Loading
-these resources prepares native C# script metadata before room construction.
-For two explicitly audited presenter types, boot also constructs and immediately
-frees a detached node to prepare the native constructor binding. These constructors
-contain only local defaults; they never enter the tree, initialize an actor,
-allocate an original object slot, or access save/RNG state. Extending this list
-requires auditing the constructor and its base classes against those boundaries.
-Preparation is
-staged on the main thread, and the application releases its retained references
-when it exits the tree.
+resources prepares native C# script metadata before room construction. Boot may
+warm a detached presenter's constructor on the main thread if it only sets
+local defaults. It must not enter the tree, allocate an object slot, or touch
+save or RNG state. Release the retained resources when the application exits.
 
 Dialogue resource preparation executes the pure command parser and text
 conversion once on local sample text. Outputs are discarded; it never opens a
@@ -60,23 +55,12 @@ before rider/held-object copies and native item post updates. The final scroll
 tick still freezes destination AI earlier in that pass. A yielded interaction
 retains the pending item post pass until the same object dispatch resumes.
 
-The common player world owns Bomb and Bracelet input and their lift/carry/throw
-parents, and Satchel input with its live Pegasus counter, for both games.
-Link movement, dust and item input read that same counter owner. The player
-world also binds the Biggoron Sword parent and its reserved weapon to the
-selected game's animation, graphics and arc tables. The common entity factory constructs Bomb and physical
-seed children, including attached burning effects, from the selected pack;
-lifted tiles and Shovel children advance in the shared reserved-item pass.
-Shovel's terrain transaction and independently colliding child also belong to
-the common player world. These paths use the same
-room, inventory and runtime owners. Game bindings supply additional interactions
-and event notifications; they do not allocate another copy of these parents.
-Room reset and interruption release them through the shared player-world contract.
-Parent clearing preserves physical children until their native item lifetime
-ends; explicit physical-item clearing retires them through the entity owner.
-Normal Link movement uses the common native `$81` object-disable gate.
-Freezing interactions, enemies or parts alone preserves Link's movement;
-native event bindings can supply additional movement ownership.
+The shared player world owns item input, parent actions and reserved-item
+updates. The entity factory constructs physical children with the selected
+pack's data. Room reset releases each through its owner. Cancelling a parent
+preserves any child whose native lifetime continues independently. Link
+movement reads the native object-disable gate and any additional movement
+ownership held by a game event.
 
 Ground-treasure dialogue and heart-container completion are composed once by
 the shared gameplay session against its selected inventory, room, dialogue and
@@ -85,21 +69,11 @@ held-item updates, mask release and deletion. NPC hosts borrow this reward
 owner; they do not install another ground-treasure completion path. Room or
 session retirement releases the active reward and its subscriptions.
 
-Choosing Seasons preloads a detached `scenes/seasons/gameplay.tscn`, then shows
-the selected game's logo, attract sequence, title and file menu. File selection binds the retained scene to
-the selected standard file. Existing overworld files use the common checkpoint
-initializer. Files with the pregame-complete flag clear enter arrival directly
-when the native skip flag is set. Other new files enter pregame. The application retains its
-fixed-update, input, RNG and audio owners. Seasons supplies room content and collision bindings to the shared session.
-Both games run the same Link-summoning fade, slow fall, room initialization
-and deferred visit. On landing Ages plays the splash and Seasons gives Link
-to its waking interaction. Din's opening event owns native cutscenes $06–$08
-and retires after Impa. A dungeon checkpoint uses the same gameplay scene
-without constructing that event or its presentation. Both pregame
-introductions use the application's common controller, clock, graphics-wait and
-dialogue path, with their selected records and completion callbacks. Native interaction and part pools
-advance in original slot order; source signals and disabled-object masks retain
-their lifetime across controller, player, part and interaction phases.
+File selection binds the prepared gameplay scene to the selected save. The
+checkpoint initializer reconstructs an existing file. For a new game, the
+selected game's pregame and arrival bindings use the application's clock, input,
+RNG and audio. The handoff to ordinary movement happens on the native update
+that releases control.
 
 Room content bindings load each game's layouts and persistent substitutions;
 the shared room session owns admission, visits, minimap state and active room
@@ -114,11 +88,8 @@ state bytes and shared movement primitives. Dispatch does not reinitialize the
 object or restart its animation; native animation commands keep their source
 boundaries. Handler catalogs load when that native state is visited.
 
-The shared scroll controller owns setup, fractional movement and cleanup
-counters. Game composition supplies the source graphics schedule and handles
-its presentation and native cutscene handoffs. The Seasons opening uses these
-same room, entity and scroll owners through its ordinary aftermath room;
-unsupported destinations and after-event streams fail with source context.
+The shared scroll controller owns setup, fractional movement and cleanup.
+Each game supplies its graphics schedule and native cutscene handoffs.
 
 Startup retains a detached gameplay hierarchy, prepared UI resources, a world
 data owner and save-independent room tables. The hierarchy is allocated before
@@ -128,11 +99,9 @@ file selection. Cancellation frees the detached hierarchy.
 
 The shared loader lives in `scenes/launcher/boot_loading.tscn`. Its background
 worker reads the selected pack's bytes and tables; Godot graphics and scene
-preparation remain on the main thread. Seasons retains room textures, reachable
-actor animation compositions, Link's cutscene renderer, HUD, dialogue and the
-pregame presenter. This work binds no save, creates no original object slots
-and consumes no original updates or RNG. File entry reuses these prepared
-owners instead of reconstructing them behind the title-to-game fade.
+preparation remain on the main thread. File entry reuses the prepared resources.
+Preparation binds no save, allocates no original object slots and consumes no
+gameplay updates or RNG.
 
 Parsed NPC, enemy and treasure definitions are shared read-only source data,
 initialized once on first use and retained across sessions within their explicit
@@ -184,19 +153,9 @@ Existing-file selection also prepares the hidden gameplay scene across host
 frames. Original gameplay, playtime and object RNG remain frozen until the
 single room-entry commit; audio output continues independently. The first
 gameplay update follows that commit. Cancelling preparation releases the
-partial session without writing it to disk. Imported Impa, remote Maku, Tokay
-and ocean event definitions and warp records are immutable shared sources,
-prepared by the boot worker. Event instances and command runners stay fresh
-for each session.
-The boot worker also prepares immutable entity definitions. Session factories
-receive a fresh source catalog populated from those definitions and bind its
-dungeon maps to the current room session. Later lazy cache assignments remain
-local to that catalog; it contains no save, RNG or actor state.
-Definitions that construct or retain Godot graphics (sword beams, Dimitri and
-Gasha trees) remain session-local and prepare on the main thread.
-The detached player's initial walking, shadow, terrain-effect and transformation
-graphics also prepare during boot, before any world/save/RNG binding. The first
-initialization consumes these resources; later initializations refresh them.
+partial session without writing it to disk. The worker can share immutable
+definitions. Each session receives fresh mutable owners and runners. Construct
+Godot graphics on the main thread.
 
 The entity factory is a manager-owned construction helper. It uses named
 operations on that owner for allocation, signals, and events. Actor callbacks

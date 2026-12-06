@@ -36,10 +36,6 @@ separate owners. Actual physical membership takes precedence for dispatch.
 ## Room identity and geometry
 
 `RoomSession` owns active room identity, data, layout state, and dungeon context.
-Dungeon layout admission publishes the imported return room to live
-`wDungeonWallmasterDestRoom`. Link's grab state requests the falling return warp
-after the hand's terminal animation signal; the entity manager dispatches it
-after the object pass through the existing transition owner.
 Rooms use a group plus hexadecimal room ID. Small rooms are 10 by 8 metatiles
 (160 by 128 pixels); large-room storage is 16 by 11 with a 16-byte row stride,
 but only 15 columns are playable. Dungeon neighbors come from imported floor
@@ -67,13 +63,6 @@ ordinary parse and is independent of that gate. Legacy typed placements retain
 compiled instruction bindings, so pointer and condition execution selects their
 constructors; a room-name convention does not establish which rows execute.
 
-Ages' Strange Force return replaces normal initialization before room code,
-remembered actors, the placed stream and static parsing. Its checked `$7c`
-interaction allocation can fail without admitting any of those later phases.
-The interaction owns its state-zero cue and subsequent always-update wave;
-the shared session binds that wave to the room presenter. This native branch
-does not exist in Seasons.
-
 Static-object state has one shared owner over the selected build's native
 buffer. Dungeon-entry initialization loads the ordered generated list; ordinary
 room parsing only reads the retained records, after the placed object stream.
@@ -85,14 +74,9 @@ actor and clears all eight bytes. Native byte-wrapped parser fallthrough is
 retained; a matching raw alias without a construction binding diagnoses at its
 actual address.
 
-The entity owner runs content initialization allocations before the parser clears
-placement scratch and generates its random buffer. Ages creates sea effects,
-checks for the pirate ship, then restores a saved time portal before the
-remembered companion and Maple. An admitted portal already occupies its
-INTERACTION slot when the placed stream starts. State zero belongs to the
-later eligible object update. Ages' companion and Maple
-load masks are imported from `initializeRoom`; Seasons calls both routines
-without those masks. Disabling Maple's check preserves its prior presence flag.
+Run content initialization allocations before clearing placement scratch and
+generating the random buffer. An object born here occupies its native slot
+during the subsequent parse. Its first eligible object update owns state zero.
 
 The room object stream owns pointer branches, source order and the continuation
 after an allocation fails. A game binds a supported instruction to its typed
@@ -110,43 +94,13 @@ content binding after the native writes, without silently restarting state zero.
 Saved mount-point changes affect the live file image; explicit save flows own
 disk writes.
 
-The waiting raft interaction and mounted special object are separate allocations.
-Mounting keeps the interaction in state `$02` until its next eligible visit;
-it does not transfer that slot to the special object. Dismounting retains D1
-in retry state `$03` until a checked interaction allocation succeeds. The shared
-live slot walk initializes that child later in the same update. Native animation
-cursors and byte counters remain in their bound slots; a zero dismount counter
-can wrap to `$ff` when the source has not executed its idle reset.
+Room actors, mounted special objects and their item children occupy separate
+pools. Preserve each lifetime through mounting, dismounting, replacement and
+scrolling. Construct an incoming actor only after checking its pool; preserve
+the source branch's retry and deletion order on allocation failure.
 
-Minecarts likewise keep independent interaction, special-object and invisible
-item allocations. Their source dismount deletes the special object even when
-the replacement interaction cannot allocate. Collision-item creation retries
-before the cart's own update gates, while its unconditional post pass follows
-interactions and copies high XYZ bytes only. Enabled `$03` items retain their
-physical slots through scrolling. These rules belong to the shared allocators
-and phase dispatcher; presentation does not transfer an allocation between pools.
-
-Maple admission is shared engine code backed by each pack's compiled location
-bitmaps and raw companion selectors. It reads live save/runtime bytes, applies
-the native group, slot, ring and kill-counter gates, and writes only the native
-header and high coordinates. Ages' past group bypasses the slot check; replacing
-a native identity retires its previous presentation without clearing successor
-bytes. Encounter content is a separate factory binding. Unknown native selector
-targets and unbound retained encounter states produce source-aware diagnostics.
-Re-admission from enabled `$02` to `$01` transfers a retained presentation into
-the incoming room while preserving its state and visibility through scrolling.
-The shared gameplay session subscribes once to enemy-death counter publication
-and removes that subscription on disposal.
-Both games bind encounter and scattered-item construction through the common
-factory using selected-pack assets. Their trade interactions retain separate
-owners: Ages' book checks treasure allocation and updates through text, while
-Seasons' egg freezes under text and grants its doll directly. Random ring tiers
-load independently of Gasha placements and growth data.
-
-Seasons world layouts, graphics programs and live palettes belong to the room
-catalog; its opening sequence consumes that catalog. Admission retains the native
-group and dungeon index. Rows requiring custom graphics destinations remain
-explicitly unsupported until their renderer is implemented.
+Room admission uses the native group and dungeon index. Resolve layouts,
+graphics and palette data through the active game's room catalog.
 
 Native byte-indexed layout reads retain the cleared padding through `$cfbf`.
 Offsets `$c0..$ff` read the live script bytes at `$cfc0..$cfff` through the
@@ -175,30 +129,11 @@ directional cliff streams. Elevation is a wrapping byte; rejected crossings
 invalidate the position/tile cache. Generic projectiles do not load bomb or
 seed-shooter metadata to obtain this shared collision data.
 
-Player content bindings share movement, melee combat, chest updates, sound and
-tile-push publication through one world base. Its room, entity, combat and collision
-services must reference the same live runtime memory; matching game IDs alone
-do not establish that ownership. Story, item and transition bindings retain
-their own source contracts around those services.
-Boomerang construction, allocation and flight use the shared player-world and
-content factory. Selected-pack data supplies the native variants. The controlled
-parent retains its throw frame while it redirects Link's movement input into
-the child's target angle, then resumes that animation on release or lost child
-ownership. Child flight, collision and catch delay continue independently after
-parent cancellation. Magic tile hits enter the common terrain/effect owner at
-the native pre-movement phase.
-
-Common drops, debris, splashes, clinks and sword beams have one factory behind the
-native content bindings. The entity manager owns their allocation and retirement;
-construction does not replace state-zero dispatch. Grass flicker uses physical
-interaction-slot parity, and its palette samples the live terrain modifier.
-Retain each cue's source phase: an allocation helper can play its cue after
-checked admission, while an effect's cue can belong to its later state-zero visit.
-Drop selection reads native probability, set, availability and remapping tables.
-It consumes the original RNG draws before checked part allocation. Collection
-uses the native treasure grant, including obtained flags, Gasha maturity and
-ring-selected parameters. The entity owner creates hazard effects directly;
-their availability does not depend on a game-specific terrain subscription.
+The shared player world binds room, entity, combat and collision services to
+the same live runtime memory. The selected game's factory supplies assets to
+dynamic effects and drops. Slot allocation, state-zero dispatch and collection
+are distinct boundaries. Preserve the RNG draws, cues and save writes that
+belong to each, including on allocation failure.
 
 Common enemy families bind their own native definitions without requiring
 unrelated species or story data. Graphics and collision numbers remain selected
@@ -219,21 +154,9 @@ an actor can allocate native projectiles without accepting ordinary hits. The
 debug picker and native standalone requests use the same construction gate;
 the picker additionally excludes actors requiring room-owned minigame or event
 context.
-Shared parents and their child PARTs resolve scoped behavior and visual data
-from the selected pack through the common factory.
-Native dispatch aliases use the same handler and combat adapter. Scripted
-spawns supply their own identity and variant to that handler rather than
-implementing another enemy state machine.
-Shared PART boundary offsets belong to common projectile mechanics rather than
-a wall launcher or boss bundle. Disabling collision preserves native geometry;
-contact admission checks the collision-enable signal separately.
-Digging's reward PART selects its enemy before checked allocation, retains the
-source subid and retires on allocation failure. The selected pack supplies the
-collision mode and the native Subrosia substitution. Enemy properties and
-animations have a shared data reader; species behavior readers load their own
-tables. Common fire projectiles use the same part factory and live runtime owner.
-Enemy death puffs also use the common effect factory. Copy world XY and signed
-Z separately; rendering an airborne enemy must not shift a reward's logical Y.
+Dispatch aliases share a handler. Resolve child behavior, combat properties
+and visual data from the selected pack. Preserve an airborne actor's logical
+ground coordinates and signed height separately when creating a reward.
 Native PART replacement retains the high XYZ bytes and the physical slot, and
 the replacement does not receive another visit at the same slot cursor.
 
@@ -297,26 +220,6 @@ Grounded top-down movement and jumping share one planar velocity state. Ice
 changes its convergence cadence, and a jump inherits the existing momentum;
 current input alone cannot reconstruct takeoff velocity. Landing returns that
 state to terrain handling in the original update order.
-Heart Ring distance belongs to accepted input movement, before any ladder-top
-clamp. Gravity, surface swimming, terrain displacement, recoil, and released ice
-or underwater coasting have their own movement paths. Grounded recoil still
-moves on its zero-counter update, then resumes ordinary movement in that same
-update without repeating item parents. Text and scrolling retain recoil's
-counter and position until normal dispatch resumes.
-Airborne recoil runs before gravity and retained jump momentum, so both planar
-steps can occur in one update. Its counter decrements faster in air; a borrow
-cancels recoil without another step. Landing retains unfinished recoil and
-resumes ground input only after it clears.
-Shield recoil uses the shield hitbox center as its contact point. Its native
-sideways offset participates in angle quantization independently of Link's
-world position; the collision effect selects recoil and invincibility lengths.
-Cliff eligibility compares current cardinal input with the retained object angle
-before velocity convergence, after the item parents' movement and grab gates.
-A held sword permits a cliff jump and retains its parent; state $12 freezes
-that parent through landing, while its physical child follows Link's height.
-Sword pokes consume retained wall probes before the new probe publication.
-Landing retains the cliff's planar speed for the next terrain update, including
-underwater and ice movement.
 The shared player world composes terrain with its existing collision and
 transition owners. Terrain jump eligibility runs before air integration.
 Source-native launches that retain the air byte's high bit use the shared air
@@ -435,19 +338,10 @@ commands change displayed mappings independently of logical tiles. Publish a
 logical tile only when the source explicitly writes it, through the shared
 changed-tile queue when the source calls `setTile`.
 
-Rotating-cube color and position are views of the shared runtime WRAM bytes.
-Room reloads and scroll activation clear both before destination initialization;
-outgoing controllers read those same live bytes. Shared chest handlers read item
-flags through the active room identity, including handlers retained during a scroll.
-Their queued tile writes also target the active room buffers using the handler's
-retained position. A scroll does not redirect those writes to the old room.
-Allocate unconditional placements before evaluating handler item flags; deleting
-an actor after parsing cannot free its slot for later rows in that same parse.
-Pattern-key controllers allocate the shared treasure interaction before deleting
-themselves and retry while its pool is full. Treasure state zero runs under text
-and scrolling; later spawning freezes until those gates clear. Falling treasures
-check visibility using their camera-relative ground coordinates; height only
-offsets the drawn sprite.
+Room-local signals belong to the live room state. At a scroll handoff, a
+retained handler can write its saved position into the active room's buffers.
+Preserve the order of placement, handler flag checks and deletion: freeing a
+slot on its first update cannot make it available earlier in the room parse.
 
 Chest opening owns reserved interaction zero and publishes the room item flag
 before granting the treasure. Preserve its initialization and setup dispatches
@@ -582,96 +476,15 @@ dispatch. Keep this independent from the scent target and from a parent's cached
 position: a child can remain eligible while its parent is frozen. Consumers of
 the original global target read the frame's Link target in their own update.
 
-Animal companions and the raft run in the shared special-object phase before
-Link. Mounting can therefore start Link's jump in that same update; dismounting
-resets Link and preserves his initialization update before airborne movement.
-Animal rider position is copied again after interactions, so a companion
-boundary clamp reaches Link before post-object camera and transition checks.
-Animal dismounts retain the live reserved slot with enabled `$01`; after a throw,
-Dimitri's next eligible companion update clears its retention bit. Neither action
-deletes the animal.
-Native special-object bodies do not also dispatch as logical interaction
-controllers. A body born after the special-object pass waits for its next
-visit; construction before an object pass does not consume an update. Component
-fixtures must run that shared special-object phase explicitly.
-Idle motion continues to publish to native memory. Scrolling marks unretained
-slots `$02` and deletes all their bytes at completion, while retained `$03`
-owners survive. Waterfall riding gates read Link's active object page separately
-from companion presence.
-Raft dismounting instead requests Link's forced-walk state. Consuming that request
-does not move Link, and the terminal countdown update returns to normal control
-without another step. Recreating the waiting raft copies its whole-pixel position
-into a fresh interaction and clears its fractional bytes.
-The shared Link owner advances that walk independently of the requesting actor.
-Pending requests wait for the normal state's palette/scroll gate; selected
-forced movement continues through text and object-category masks. The raft's
-own handler also has distinct admission: only riding checks text, palette,
-scrolling and disabled-object mask `$81`. Initialization and its dismount
-countdown do not use the ordinary companion mask `$a0`.
+Special objects update before Link. Rider position is copied after interactions,
+so intermediate phases can observe the preceding position. Keep a companion,
+vehicle, boarding interaction and any collision item in their native pools.
+Handing control from one actor to another must preserve the original allocation
+order and the position bytes, animation state and counters the source retains.
 
-Boss entry publishes that same shared movement request at native initialization
-or scrolling preload, with the selected game's duration and live Link direction
-and angle bytes. Boss adapters do not run a second movement pass. Door counts
-and the boss-entry bit share the authoritative `wcc93` byte.
-
-Raft dismount consumes the forced-walk request before initializing Link's new
-state. Existing item parents survive that request update; initialization clears
-them before the first forced movement, and ordinary item allocation resumes
-after the walk finishes.
-Stationary minecarts clamp Link in their interaction dispatch after ordinary
-movement; the boarding countdown starts only after that contact. Its boarding
-gate accepts diagonal directional input through its own source checks;
-do not substitute push-block eligibility. Losing contact retains an incomplete
-countdown, while failed eligibility during contact resets it. Allocating the
-ridden cart leaves Link's current update intact, and its special-object
-initialization runs before Link on the next update. Rider synchronization copies
-whole-pixel coordinates while preserving Link's fractions and keeps scrolling
-offsets in presentation.
-The cart and raft update before Link, but their rider copies run after
-interactions. Item parents and door checks therefore see Link's preceding
-sprite position, including the raft's preceding animation offset. Link retains
-his normal-state dispatch while riding and can
-consume a forced respawn without stopping the cart.
-During raft knockback, the raft and Link each consume the shared knockback
-counter in their own dispatch. Link's temporary recoil position and movement
-scratch remain visible to intervening phases until the post-interaction rider
-copy replaces his coordinates; synchronizing the rider does not undo either
-counter update or scratch publication.
-Minecart-created door openers initialize in their first interaction update and
-start the interleaved door frame on the next. Layout changes before collision;
-the final tile publication releases collision after the source countdown.
-Layout door controllers preserve the native script's command yields and choose
-their initial track branch once. After clearance they relocate the local respawn
-point, close the door, update the shared shutter count, and delete themselves.
-During scrolling, layout minecart shutters facing the incoming edge allocate
-before placed objects in descending layout order. Only the shutter at the
-entry position receives the open-track substitution.
-The source caller admits this substitution in Seasons groups `4–7`. Ages
-restricts it to groups `4–5` and additionally requires the dungeon tileset flag.
-The mount-prohibition signal is consumed and cleared after the companion pass,
-before Link, item parents, and interactions can publish it for the next update.
-Companion attacks resolve contacts after item updates. Dimitri's reserved
-Bracelet child owns throw physics and copies whole-pixel coordinates back after
-Link, retaining the companion's coordinate fractions; his companion handler
-observes that copy on the following update. Carry
-poses and throws use the object's imported weight, including Dimitri's row.
-New reserved Bracelet children run state-zero initialization and its throwing
-tail even while ordinary item updates are frozen. Later item visits retain the
-ordinary freeze gates, independently of the related object's own eligibility.
-
-Remembered companions are admitted before room presets. Ages state-zero
-initialization yields once for solid-object reservations, then checks the
-remembered position and the shared last-mount fallback. Seasons checks the tile
-on its first update without consulting solid-object reservations. Fallback
-copies retain coordinate fractions in both games. Rejected spawns retain the
-remembered bytes. Initialization also runs during fades and scrolling;
-initialized companions remain frozen. Preset spawns clear only
-the remembered ID and install their own last-mount point. Flute requests respect
-both the shared live slot and retained outgoing companions.
-Playback completion first allocates the native invisible Flute caller from the
-interaction pool, then releases the parent and its control masks. Allocation
-failure still completes playback. The caller performs gates, text and entrance
-search on its eligible interaction visit, preserving ordinary slot order.
+Requests for forced movement belong to Link. Trace the update that consumes
+the request, the one that initializes the state, and the first that moves him.
+The requesting actor must not advance that movement itself.
 
 `RoomEntityManager` owns creation, active/outgoing lifetimes, contacts, and
 native pools. Ordinary category order is items, enemies, parts, then
@@ -699,12 +512,6 @@ and allocation with the entity manager. An invisible interaction can retain its
 slot after script completion; deleting it early changes later capacity and
 slot-dependent drawing.
 
-Leading companion barriers, tutorials, and keyhole controllers share their
-imported placement order and allocate lazily through the native pool. A gap
-occupied by an unmigrated source owner ends this supported prefix; later
-companion controllers retain their logical representation. Full interaction
-allocation parity requires those preceding owners to be migrated as well.
-
 Each pool is walked live in ascending slot order. A child allocated into a
 later slot can run in the same update; a reused earlier slot waits for the next
 pass. Deletion frees capacity before scene-node cleanup. Do not substitute
@@ -715,8 +522,6 @@ running the actor's work after the object pass loses newborn dispatch timing.
 Allocation during an earlier category makes the child eligible for its later
 category's walk. Keep it uninitialized until that visit; an immediate creation
 callback can expose state changes to intervening objects too early.
-Composite enemy representations still run in the enemy category before parts,
-even while their separate native actor allocations remain unrepresented.
 
 Allocation success is an input to the producer's continuation. A failed optional
 effect can leave a flag, tile write or count intact; another producer may retain
@@ -775,9 +580,8 @@ sprite visibility and species-specific dialogue interfaces are not substitutes.
 Room placement and an actor's first object update are separate boundaries.
 An interaction graphics load can suspend that object pass. Resume it before
 starting another main-thread iteration: earlier actors, playtime, and scroll
-handling must not advance again. The Impa encounter uses this continuation
-path and the native graphics-header residency bytes; other actor loaders have
-not yet been migrated. Godot's texture cache does not establish native residency.
+handling must not advance again. Use the native graphics-header residency
+bytes when deciding whether a load is required.
 
 Room events that own a special Link object dispatch it before their interaction
 scripts. Its source eligibility can differ from normal Link and from NPCs,
@@ -818,61 +622,15 @@ vehicle handoffs. Scroll updates skip Link's item handling, preserving the
 raised Shield byte until the next eligible parent update. Reserved Pegasus
 dust keeps item state zero, so its startup and cloud animation continue while
 scrolling freezes Link's Pegasus counter.
-Seasons' level-two Feather retains its free-pool parent until release or glide.
-Its parent tests the descending speed before Link integrates gravity. Reduced
-gravity belongs to the air state and survives deletion of the parent until
-landing; clearing item parents alone does not cancel the arc. Both free slots
-participate in allocation alongside the other free-pool item parents.
 Native melee and projectile
 contacts resolve after movement, in native item/target order; their signals
 are consumed by later eligible handlers. The first accepted overlap can end a
 scan even when its effect is a no-op. Cancellation and room replacement retire
-pending requests through their owner. Legacy collision paths remain distinct
-until explicitly migrated.
-
-Boomerang and Bombchu share the imported generic throw-parent animation contract.
-Parent reservations precede dispatch; lower slots initialize their physical
-children first, and a newly initialized parent advances once in that update.
-Bombchu retains an enemy slot reference, so homing reads its current occupant
-after retirement or replacement rather than retaining an entity instance.
-Its parent, child, allocation and explosion owners are shared between games;
-graphics, collision identity and target eligibility come from the selected
-native pack. Ages adds its native underwater and raft parent gates through
-the game binding; Seasons does not inherit those gates.
-Rooms, objects and physical items read the same imported hazard streams.
-Keep native flags intact until the caller dispatches its water, hole or lava
-response; side-view vertical motion retains those flags in the item state.
-Bracelet uses the selected pack's parent timing and carried-object data.
-Native stump admission, bouncing-tile behavior and Power Glove push policy
-remain source differences. Lifted tiles publish their reserved-item geometry
-to the ordered post-object scan; source-backed targets select the native
-thrown-object column and consume its pending hit on their next eligible visit.
-Native simple-collision queries read the raw quarter bit. The allow/disallow-holes
-queries apply special collision masks, including water and lava. Select the
-helper called by the source handler.
-Bomb and Bombchu explosions share the imported collision column. Targets with
-a native collision identity resolve in the ordered post-object item scan;
-species handlers own specialized effects, and accepted common damage publishes
-the pending hit for the next enemy update. Ordinary Bomb contacts for owners
-without that identity retain their legacy dispatch; Bombchu reports an unsupported
-overlap explicitly rather than borrowing a collision row.
-Shovel's reserved child remains collidable for its full native lifetime.
-Targets using the native item phase read that child after enemy AI and before
-dynamic items; the single tile-dig attempt does not dispatch those collisions.
-Source-backed targets read the selected native Shovel column and live mask;
-ordinary bumps and species reactions retain their own response. Status handlers
-expose their pending hit through the common collision contract so that one
-publication cannot queue two separate skipped updates.
-The tile transaction selects the native grass, snow, dirt or suppressed debris
-effect. Stationary puffs and snow share their animation/flicker/lifetime handler;
-directional Shovel debris reads each pack's native OAM and motion data and
-retains its source always-update eligibility.
-The physical-item pass freezes initialized items during a palette thread,
-independently of text and object masks; state-zero handlers remain eligible.
-
-Biggoron's reserved weapon publishes its arc and live ring damage in the
-unconditional item post pass, before ordered collision resolution. That pass
-also consumes the parent's tile-probe marker while parent dispatch is frozen.
+pending requests through their owner. The physical-item pass samples the
+palette thread independently of text and object masks; state-zero handlers
+remain eligible. Draw collision identity, hazard flags and target masks from
+the selected native pack. An accepted hit is published once for the next
+eligible target update.
 
 The final carried-position attachment uses Link's completed position, after
 object handlers. It also runs for held bombs whose parent was frozen earlier;
@@ -895,19 +653,9 @@ streams produce explicit source-aware navigation-only diagnostics. Preload is no
 room entry: counters, RNG, music, checkpoints,
 events, and persistence change only at the original boundary.
 
-An ordinary tile doorway with source transition `$04` leaves the exterior
-current for Link's next update. Link requests the load during that masked
-object pass. The following update installs the destination and its packed
-Link position. On the first destination object pass, a `$03` screen entrance
-places Link at the edge before NPCs update. The column reveal holds him
-there. The `$1c` entrance counter then gives 27 one-pixel steps and a final
-stationary update that releases control.
-
-Seasons imports the complete standard room catalog independently of the narrower
-object and quest bindings. Native group aliases retain their physical identity;
-incompatible unused layout assignments and custom WRAM renderers remain explicit
-unsupported records. Before beginning a Seasons warp, the transition owner checks
-destination availability and handler support without committing the pending native
+Doorway requests, destination installation, the first destination object update
+and release of player control have distinct boundaries. The Seasons transition
+owner checks destination availability and handler eligibility before committing the native
 index. An unsupported destination shows an unavailable message and suppresses
 the current entrance until Link leaves it, preserving the current room and file
 slot. Supported requests still resolve their live destination at the full-load
@@ -1055,8 +803,7 @@ and collision immediately while retaining old graphics; draining applies the
 stored visual values in order, including repeated writes to one position.
 Gameplay drains up to four entries after object updates, using the live scroll
 mode rather than a game binding's approximation. Full loads and commits clear
-the queue; preload does not. Direct writes remain a separate operation, and
-not every legacy writer uses the queue yet.
+the queue; preload does not. Direct writes remain a separate operation.
 Native layout-only writes retain the existing collision byte and displayed
 mappings; do not infer a collision refresh from the replacement tile.
 

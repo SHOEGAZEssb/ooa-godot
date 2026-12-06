@@ -1,16 +1,9 @@
 # Saves and state
 
-The live byte owner and disk I/O remain shared mechanisms. Ages-specific address
-and save-layout catalogs and runtime initialization live under `src/Games/Ages/`.
-Keep existing Ages save filenames, verification bytes and the Godot user-data
-identity when renaming application assemblies. Seasons uses its own new-file
-initialization, global-flag offsets and verification signature. Deserialization
-checks the expected game; a Seasons store rejects all three Ages slot filenames.
-Its file menu commits names and message speed, copies and erases using
-`oracle_of_seasons.sav`, `oracle_of_seasons_2.sav` and `oracle_of_seasons_3.sav`.
-Standard Seasons overworld sessions use the shared save/game-over decisions and
-checkpoint initialization. Loading a checkpoint outside imported room content
-fails with its native group/room; linked-game content remains unsupported.
+Both games use the same live byte owner and disk I/O. Each game supplies its
+save layout, verification signature and slot filenames. Preserve the Godot
+user-data identity across assembly renames. Check the expected game on load
+and report an unavailable checkpoint with its native group and room.
 
 Shared inventory and runtime accessors bind common named fields through the
 generated WRAM layout. Raw WRAM operations used by native scripts retain
@@ -45,28 +38,21 @@ Their substate and wait/recovery counter use the live native object bytes;
 raw writes select the same handlers and retain byte arithmetic.
 Recovery preserves later requests for the next eligible normal update; it does
 not perform a room-warp reset. Explicit warps retain their cancellation boundary.
-Debug capture rejects live exclamation helpers until their counters and
-presentation can be reconstructed; rebuilding the room must not silently drop
-an admitted transient object.
-Live screen-distortion interactions likewise reject capture and restore until
-their LCD presentation can be reconstructed.
-Active reserved push-block and key-door phases also reject capture. Restoring
-a raw reserved tile actor requires reconstruction support before admission;
-reloading the room alone cannot restore its moving body and completion phase.
-Dungeon-key sprites also reject capture and raw restore until their own phase
-can be reconstructed, including the interval after the door has already opened.
+Capture and restore require enough state to reconstruct each live actor,
+including its current phase and presentation. Reject an incomplete snapshot
+before replacing the live session.
 
 The application advances the live four-byte playtime counter once per main-thread
 game dispatch, including cutscenes and gameplay menus. Foreground graphics-load
 continuations and host-only resource preparation do not start another dispatch.
 
-The three file slots are:
+Each game has three file slots under `user://`.
 
-```text
-user://oracle_of_ages.sav
-user://oracle_of_ages_2.sav
-user://oracle_of_ages_3.sav
-```
+| Slot | Ages | Seasons |
+| --- | --- | --- |
+| 1 | `oracle_of_ages.sav` | `oracle_of_seasons.sav` |
+| 2 | `oracle_of_ages_2.sav` | `oracle_of_seasons_2.sav` |
+| 3 | `oracle_of_ages_3.sav` | `oracle_of_seasons_3.sav` |
 
 Each has a `.bak` containing the same explicit-save image, matching the
 original's two SRAM copies. Loads prefer a valid primary, then a valid backup;
@@ -128,27 +114,17 @@ reject capture through both application controls and the direct capture API.
 Restore checks the destination factory's reconstruction support before replacing
 the current session or writing live owners; a valid payload alone does not admit
 an unsupported actor or phase.
-Both games share companion reconstruction admission. Grounded waiting and riding
-states restore their animation frame from the native cursor and graphics identity,
-retaining the remaining counter and consumed parameter without advancing time or
-RNG. Presenters bind again after final native-memory restoration, before the rider
-is attached. Ambiguous partial-upload poses, offscreen coordinate projections and
-rider poses that require unsaved graphics history remain explicitly unsupported;
-restore must not guess their presentation from the first matching frame.
-The shared format tags the native game and validates the embedded save against
-that game. Version 5 includes identity, lifetime and animation cursors for
-interactions and native minecart items bound to memory. Reconstruction binds those saved slots
-before placed content and skips fresh remembered-companion and Maple admission. Earlier formats are
-rejected before session replacement: their interaction data cannot distinguish
-an absent native actor from an actor formerly held in private presentation state.
-Each game has independent debug slot filenames; existing Ages names remain
-unchanged. Restore
-publishes native memory before Seasons room selection so captured seasons select
-the correct geometry, then restores live memory, RNG and room-walk state after
-actor reconstruction. Loading cancels the old session's modal leases without
-executing their gameplay callbacks. In-flight opening events are not serialized;
-Seasons captures are admitted after the opening, subject to the ordinary stable
-gameplay and modal checks.
+Rebind native slots from their saved identities, lifetimes and animation
+cursors before constructing placed content. Restore room-selection state
+before choosing the layout, then restore live memory, RNG and room-walk state
+after reconstruction. Rebuilding the scene must neither advance time nor
+consume RNG. Reject a format or pose that cannot reconstruct the captured state.
+
+The version 5 debug format records interaction and minecart slot identity,
+lifetime and animation cursors. Reject earlier formats before replacing the
+session. Debug slot filenames and the embedded save signature identify the game.
+Replacing the session cancels its modal leases without running their gameplay
+completion callbacks.
 
 New files apply the imported common initialization writes followed by the
 standard, linked or hero variant. Game-transfer secrets supply their original

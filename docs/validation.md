@@ -240,12 +240,9 @@ Each worker loads and verifies the ROM once, then shares a read-only image.
 Registers and writable memory remain private to each execution fixture. Start
 a new run to validate a changed ROM file.
 
-Frequent object, death and toggle reference preludes stop before fetching
-their declared boundary instruction. The frontend fixture has no peripheral
-clock callback; this preserves the executed prefix and bank checks without
-throwing an exception every update. Ordinary calls retain the execution path
-without a stop callback, including their rare frontend handoffs. Instruction
-limits, unexpected memory accesses and unsupported instructions still fail.
+For a bounded reference run, declare the instruction where observation stops.
+Keep instruction limits, bank checks and unexpected memory accesses active up
+to that boundary.
 
 When changing source-backed runtime symbol definitions, also run
 `& .\tools\verify_runtime_symbols.ps1`. It checks annotated constants against

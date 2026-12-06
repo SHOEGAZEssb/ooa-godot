@@ -2,8 +2,7 @@
 
 ## Target
 
-Reproduce each implemented Oracle game as executed by its supported clean US
-ROM. Ages is currently playable; Seasons is in progress.
+Reproduce each Oracle game as executed by its supported clean US ROM.
 A cleaner abstraction is useful only when it preserves the
 original data, order, timing, arithmetic, and observable behavior. Visual
 similarity in one room is not enough.

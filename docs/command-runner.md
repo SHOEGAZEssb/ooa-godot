@@ -39,7 +39,7 @@ process lifetime, as with the underlying generated-table cache.
 
 Multi-program tables use script-local command indices and branch targets.
 The catalog groups their normalized records by script; macro expansion and
-label relocation belong to the importer, including Farore and family programs.
+label relocation belong to the importer.
 
 The shared NPC importer follows reachable calls, aliases, anonymous labels,
 jump tables and fallthrough before expanding talk macros. An explicit native
@@ -103,16 +103,10 @@ dispatch without opening a textbox. `showloadedtext` later presents that retaine
 text and yields. Preserve this distinction when initialization and a queued
 A-button selection meet in the same eligible update.
 
-The full-text-ID form of `rungenericnpc` ($97) stores the ID and transfers
-control to the shared ROM `genericNpcScript`. That transfer consumes the
-current script call. The next call installs the actor's button hitbox. The
-loop's ROM jump can return to the A-button wait in the same call. Native
-callers that invoke the script twice per object update retain both calls.
-
-The zero-enemy check yields on its successful update. A following checked
-treasure allocation also yields on success or failure; the watcher retains its
-slot until the later script-end dispatch. Preserve these separate boundaries
-even when the room already has no enemies.
+A transfer into a shared script retains the native call boundary. For example,
+`rungenericnpc` stores the text ID and transfers control on one call. The
+following call sets up the actor's button hitbox. A native caller that invokes
+the interpreter twice per object update must preserve both calls.
 
 The host supplies the execution gate from authoritative dialogue and Link-death
 state. A blocked script does not decrement either counter. This does not freeze
