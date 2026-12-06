@@ -33,6 +33,7 @@ public sealed partial class ValidationRoot
             for (int i = 0; !_transitions.IsTransitioning && i < 40; i++) StepGameplayUpdates(1, Vector2.Up);
             FailIf(!_transitions.IsTransitioning, "The unlocked Crown doorway must accept a repeated normal approach.");
             for (int i = 0; _rooms.ActiveGroup == 0 && i < 160; i++) StepGameplayUpdates(1, Vector2.Zero);
+            StepGameplayUpdates(1, Vector2.Zero); // First destination Link visit applies the $ff entrance.
             FailIf(_rooms.ActiveGroup != 4 || _rooms.CurrentRoom.Id != 0xbb || _player.Position.X != 120,
                 "Crown's doorway fallback must enter room4:bb at the source center X=$78.");
             for (int i = 0; _transitions.IsTransitioning && i < 160; i++) StepGameplayUpdates(1, Vector2.Zero);

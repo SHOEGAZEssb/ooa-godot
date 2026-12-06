@@ -2496,7 +2496,7 @@ public sealed partial class ValidationRoot
             FailIf(
                 _transitions.IsTransitioning ||
                 _player.Position != new Vector2(
-                    0x78, _currentRoom.Height - RoomTransitionController.WarpEnterFrames) ||
+                    0x78, _currentRoom.Height - 27) ||
                 _player.FacingVector != Vector2I.Up,
                 "The room 1:76 destination did not complete its 28-update middle-bottom entrance within the 33-update fade.");
         }

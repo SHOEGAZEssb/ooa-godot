@@ -338,7 +338,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     bool IGameplayObjectPhases.PrepareObjectUpdate(double delta)
     {
         // A cutscene selected before this pass starts its palette next update.
-        if (!_objectPass.NativeCutsceneOwnedUpdate && _transitions.AdvanceFadeOutWarpBeforeObjects(delta))
+        if (!_objectPass.NativeCutsceneOwnedUpdate && _transitions.AdvanceRoomLoadBeforeObjects(delta))
             return false;
         if (!_objectPass.ArrivalOwnsUpdate && !IsTransitioning && !_objectPass.ToggleOwnedUpdate && !_roomEvents.OwnsGameLogic)
         {

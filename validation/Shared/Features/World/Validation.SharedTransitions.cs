@@ -3,6 +3,69 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedDoorwayHandoff()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var memory = rooms.RuntimeState;
+                var link = root._scene.Player;
+                var app = new ApplicationValidationFixture(root);
+                int exterior = game == OracleGame.Ages ? 0x58 : 0xe8;
+                int interior = game == OracleGame.Ages ? 0xee : 0x91;
+                int group = game == OracleGame.Ages ? 2 : 3;
+                if (game == OracleGame.Ages) root.LoadDebugRoom(0, exterior);
+                else root._seasonsGameplay!.DebugTravel(0, exterior);
+                link.WarpTo(new(88, 100));
+                app.Step(8, Vector2.Zero, batched: batched);
+                void Right(int count) => app.Step(count, Vector2.Right, batched: batched);
+
+                // Both clean US ROMs select tile $45 at (88,75). Offsets below
+                // count runGameLogic visits from initiateWarp, including zero.
+                app.Step(25, Vector2.Up, batched: batched);
+                FailIf(!session.Transitions.IsTransitioning || rooms.CurrentRoom.Id != exterior ||
+                    link.Position != new Vector2(88, 75) || memory.ReadField("wDisabledObjects") != 0x1e ||
+                    memory.ReadField("wLinkForceState") != 0x0a, $"{game} doorway +0: source request.");
+                Right(1);
+                FailIf(rooms.CurrentRoom.Id != exterior || memory.ReadField("wLinkForceState") != 0 ||
+                    session.Entities.InitializedInteractionUpdatesAllowed || link.Position != new Vector2(88, 75),
+                    $"{game} doorway +1: masked source pass.");
+                // Construction already assigns graphics. Mark the real actor after
+                // construction; its next update publishes priority relative to Link.
+                NpcCharacter Vasu() => session.Entities.Entities<NpcCharacter>().Single(n => n.Record is { Id: InteractionId.Vasu, SubId: 0 });
+                void MarkVasu() => Vasu().ZIndex = 4095;
+                session.Transitions.CommonGraphicsReloadRequested += MarkVasu;
+                Right(1);
+                session.Transitions.CommonGraphicsReloadRequested -= MarkVasu;
+                FailIf(rooms.ActiveGroup != group || rooms.CurrentRoom.Id != interior ||
+                    !session.Transitions.RoomLoadColumnRevealActive || link.Position != new Vector2(248, 248) ||
+                    memory.ReadField("wWarpTransition") != 0x93 || memory.ReadField("wLinkForceState") != 0x0a,
+                    $"{game} doorway +2: room {rooms.ActiveGroup:x}:{rooms.CurrentRoom.Id:x2}, XY {link.Position}, warp {memory.ReadField("wWarpTransition"):x2}, forced {memory.ReadField("wLinkForceState"):x2}.");
+                var vasu = Vasu();
+                FailIf(vasu.ZIndex != 4095, $"{game} doorway +2: Vasu ran on the load visit.");
+                Right(1);
+                FailIf(vasu.ZIndex != ObjectDrawPriority.RelativeToLink(vasu.Position.Y, link.Position.Y) ||
+                    link.Position != new Vector2(80, 128) || memory.ReadField("wScrollMode") != 2 ||
+                    memory.ReadField("wLinkForceState") != 0 || memory.ReadField("wMenuDisabled") != 1,
+                    $"{game} doorway +3: Vasu's first visit and Link's entrance initialization.");
+                Right(35);
+                FailIf(link.Position != new Vector2(80, 128), $"{game} doorway +38: Link moved during the reveal.");
+                Right(1);
+                FailIf(link.Position != new Vector2(80, 127), $"{game} doorway +39: first automatic step.");
+                Right(26);
+                FailIf(!session.Transitions.IsTransitioning || link.Position != new Vector2(80, 101),
+                    $"{game} doorway +65: final automatic step.");
+                Right(1);
+                FailIf(session.Transitions.IsTransitioning || link.Position != new Vector2(80, 101) ||
+                    memory.ReadField("wMenuDisabled") != 0, $"{game} doorway +66: zero-counter release.");
+                Right(1);
+                FailIf(link.Position != new Vector2(81, 101) || link.FacingVector != Vector2I.Right,
+                    $"{game} doorway +67: first accepted Right.");
+            });
+    }
+
     private static void CheckSharedTransitions(FrontendValidationRoot root, bool batched)
     {
         var engine = root._gameplaySession!;

@@ -240,7 +240,7 @@ public sealed partial class ValidationRoot
             "warpSource786a's $21 default while preserving exact cave $34.");
 
         _player.WarpTo(stairCenter, recordSafe: false);
-        bool stairStarted = CheckTileWarp(_player);
+        bool stairStarted = InitializeInstantDoorway();
         FailIf(
             !stairStarted ||
             !IsTransitioning ||
@@ -253,9 +253,7 @@ public sealed partial class ValidationRoot
             $"active={_activeGroup:x1}:{_currentRoom.Id:x2}, destination=" +
             $"${_transitions.ActiveWarpDestinationPosition:x2}).");
 
-        UpdateRoomWarpTransition(RoomTransitionController.WarpEnterFrames / 60.0);
-        UpdateRoomWarpTransition(
-            (RoomTransitionController.WarpFadeInFrames - RoomTransitionController.WarpEnterFrames) / 60.0);
+        UpdateRoomWarpTransition((RoomTransitionController.RoomLoadRevealCompletionFrame - 1) / 60.0);
         FailIf(IsTransitioning,
             "Room 1:cd/$11 stair transition did not finish its destination entry.");
 
@@ -384,20 +382,17 @@ public sealed partial class ValidationRoot
         }
         _player.WarpTo(new Vector2(88, 43));
         FailIf(
-            !CheckTileWarp(_player) || _activeGroup != 2 || _currentRoom.Id != 0xea,
+            !InitializeInstantDoorway() || _activeGroup != 2 || _currentRoom.Id != 0xea,
             $"Expected exterior 0:47/$25 to enter house 2:ea, got {_activeGroup}:{_currentRoom.Id:x2}.");
         FailIf(
             !IsTransitioning || !Mathf.IsEqualApprox(_player.Position.Y, _currentRoom.Height),
             "House entry did not begin at the bottom edge of the interior.");
-        UpdateRoomWarpTransition(RoomTransitionController.WarpEnterFrames / 60.0);
-        FailIf(
-            !IsTransitioning || !Mathf.IsEqualApprox(_player.Position.Y, _currentRoom.Height - RoomTransitionController.WarpEnterFrames),
-            "Link did not perform the 28-frame interior entry walk.");
-        UpdateRoomWarpTransition((RoomTransitionController.WarpFadeInFrames - RoomTransitionController.WarpEnterFrames) / 60.0);
-        FailIf(IsTransitioning, "The 33-update room fade did not finish after entering the house.");
+        UpdateRoomWarpTransition(63.0 / 60);
+        FailIf(IsTransitioning || _player.Position.Y != _currentRoom.Height - 27,
+            "The house entry must finish after 27 upward steps.");
         FailIf(
             _saveData.RespawnGroup != 2 || _saveData.RespawnRoom != 0xea ||
-            _saveData.RespawnFacing != 0 || _saveData.RespawnY != 0x64 ||
+            _saveData.RespawnFacing != 0 || _saveData.RespawnY != 0x65 ||
             _saveData.RespawnX != 0x50,
             "TRANSITION_DEST_ENTERSCREEN did not record house 2:ea's final entry checkpoint.");
 
@@ -741,7 +736,7 @@ public sealed partial class ValidationRoot
         app.Step(1,Vector2.Zero);
         FailIf(
             IsTransitioning ||
-            _player.Position != new Vector2(0x50, 0x0c),
+            _player.Position != new Vector2(0x50, 0x0b),
             "Room 0:38's destination transition did not finish after Link's 28th walk update.");
 
         LoadValidationRoom(0, 0x11);
@@ -788,7 +783,7 @@ public sealed partial class ValidationRoot
             tileX * OracleRoomData.MetatileSize + 8,
             tileY * OracleRoomData.MetatileSize + 8));
         FailIf(
-            !CheckTileWarp(_player) || _activeGroup != 4 || _currentRoom.Id != destinationRoom,
+            !InitializeInstantDoorway() || _activeGroup != 4 || _currentRoom.Id != destinationRoom,
             $"Expected 0:48/${sourcePosition:x2} to enter 4:{destinationRoom:x2}, got " +
             $"{_activeGroup}:{_currentRoom.Id:x2}.");
         int expectedWidth = OracleRoomData.LargeRoomWidthInTiles * OracleRoomData.MetatileSize;
@@ -806,13 +801,10 @@ public sealed partial class ValidationRoot
         FailIf(
             WorldToScreen(_player.Position).DistanceSquaredTo(new Vector2(80, 144)) > 0.01f,
             $"Link did not begin the 4:{destinationRoom:x2} cave entry at screen position (80,144).");
-        UpdateRoomWarpTransition(RoomTransitionController.WarpEnterFrames / 60.0);
+        UpdateRoomWarpTransition(63.0 / 60);
         UpdateRoomCamera();
-        FailIf(
-            WorldToScreen(_player.Position).DistanceSquaredTo(new Vector2(80, 116)) > 0.01f,
-            $"Link did not finish the 28-frame 4:{destinationRoom:x2} cave entry at screen position (80,116).");
-        UpdateRoomWarpTransition((RoomTransitionController.WarpFadeInFrames - RoomTransitionController.WarpEnterFrames) / 60.0);
-        FailIf(IsTransitioning, $"The 4:{destinationRoom:x2} cave fade did not finish.");
+        FailIf(IsTransitioning || WorldToScreen(_player.Position).DistanceSquaredTo(new Vector2(80, 117)) > 0.01f,
+            $"Link must finish the 4:{destinationRoom:x2} cave entry at screen position (80,117).");
 
         _player.WarpTo(new Vector2(_currentRoom.Width - 1, _currentRoom.Height / 2.0f));
         UpdateRoomCamera();

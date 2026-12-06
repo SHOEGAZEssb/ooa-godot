@@ -83,7 +83,7 @@ public sealed partial class ValidationRoot
             "activated another warp.");
         _player.WarpTo(new Vector2(respawnX, respawnY), recordSafe: false);
         FailIf(
-            !CheckTileWarp(_player) ||
+            !InitializeInstantDoorway() ||
             _rooms.ActiveGroup != 2 || _rooms.CurrentRoom.Id != 0x1e,
             "Rafton's exterior doorway 1:a7/$24 did not reactivate after " +
             "Link left and returned to it.");

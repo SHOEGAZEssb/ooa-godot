@@ -36,13 +36,14 @@ public sealed partial class ValidationRoot
                     "Room 1:0e entry must approach 0:3c's entrance through clear ground.");
                 for (int update = 0; update < 60 && !IsTransitioning; update++)
                     StepGameplayUpdates(1, Vector2.Up);
+                StepGameplayUpdates(3, Vector2.Zero, batched: batched);
                 FailIf(!IsTransitioning || _activeGroup != 1 || _currentRoom.Id != 0x0e,
                     $"Bottom entry did not reach 1:0e: {_activeGroup}:{_currentRoom.Id:x2}, {_player.Position}.");
                 FailIf(_currentRoom.ActiveCollisions != 1 || _player.Position != new Vector2(0x50, 0x80),
                     "Room 1:0e must enter at $50,$80 using indoor collision set $01.");
                 StepGameplayUpdates(120, Vector2.Zero, batched: batched);
                 FailIf(IsTransitioning || _activeGroup != 1 || _currentRoom.Id != 0x0e ||
-                    _player.Position != new Vector2(0x50, 0x64) ||
+                    _player.Position != new Vector2(0x50, 0x65) ||
                     _currentRoom.GetMetatile(_player.Position) != 0xef,
                     "Room 1:0e's $ef arrival floor incorrectly triggered dungeon 6.");
                 var warps = new WarpDatabase(AgesGameContent.AssetRoot);

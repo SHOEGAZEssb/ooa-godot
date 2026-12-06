@@ -225,9 +225,9 @@ public sealed partial class ValidationRoot
                         $"Walking up to $0:{exterior:x2}:${doorway:x2} must start its native interior warp.");
                     app.Step(160, Vector2.Zero, batched: batched);
                     FailIf(session.Rooms.ActiveGroup != 3 || session.RoomId != interior ||
-                        session.Transitions.IsTransitioning || session.Link.Position != new Vector2I(80, 100) ||
+                        session.Transitions.IsTransitioning || session.Link.Position != new Vector2I(80, 101) ||
                         session.Rooms.CurrentDungeonIndex != -1,
-                        $"The entrance must walk into $3:{interior:x2} XY($50,$64): group={session.Rooms.ActiveGroup}, room=${session.RoomId:x2}, XY={session.Link.Position}.");
+                        $"The entrance must walk into $3:{interior:x2} XY($50,$65): group={session.Rooms.ActiveGroup}, room=${session.RoomId:x2}, XY={session.Link.Position}.");
                     app.Step(16, Vector2.Zero, batched: batched);
                     FailIf(session.Transitions.IsTransitioning || session.Collision.Collides(session.Link.Position),
                         $"Interior $3:{interior:x2} arrival must stay on valid floor without immediately exiting.");

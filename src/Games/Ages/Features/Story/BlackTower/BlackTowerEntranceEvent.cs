@@ -218,9 +218,10 @@ internal sealed class BlackTowerEntranceEvent :
         // showBlackTowerExteriorCutsceneHandler copies $cfd4 to wcc50;
         // warpTransitionC reads that live byte, not the warp parameter nibble.
         _context.Entities.RuntimeState.SetField("wcc50",(byte)_storedDirection);
-        // ApplyWarp reparses room $86 synchronously. RoomEventController then
-        // sees bit $40 and starts the aftermath lane on the new guard object.
-        _context.Transitions.ApplyWarp(_context.Player, warp);
+        // func_6733 installs @warpDest1 with wWarpTransition2=$03. The
+        // cutscene starts its white fade before rebuilding the guard in $86.
+        _stage = BlackTowerEntranceEventStage.Returning;
+        _context.Transitions.ApplyWarpWithFadeOut(_context.Player, warp);
     }
 
     private void RemoveExplanationScreen()
@@ -424,5 +425,6 @@ internal enum BlackTowerEntranceEventStage
     ExplanationIntroWait,
     ExplanationDialogue,
     ExplanationPostWait,
+    Returning,
     Aftermath
 }

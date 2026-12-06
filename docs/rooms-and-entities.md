@@ -895,6 +895,14 @@ streams produce explicit source-aware navigation-only diagnostics. Preload is no
 room entry: counters, RNG, music, checkpoints,
 events, and persistence change only at the original boundary.
 
+An ordinary tile doorway with source transition `$04` leaves the exterior
+current for Link's next update. Link requests the load during that masked
+object pass. The following update installs the destination and its packed
+Link position. On the first destination object pass, a `$03` screen entrance
+places Link at the edge before NPCs update. The column reveal holds him
+there. The `$1c` entrance counter then gives 27 one-pixel steps and a final
+stationary update that releases control.
+
 Seasons imports the complete standard room catalog independently of the narrower
 object and quest bindings. Native group aliases retain their physical identity;
 incompatible unused layout assignments and custom WRAM renderers remain explicit

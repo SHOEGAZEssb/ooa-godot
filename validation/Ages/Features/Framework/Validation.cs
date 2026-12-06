@@ -415,6 +415,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsTempleRoutes, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRodSelectionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsVasuShopDoorway, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedDoorwayHandoff, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTickTockDoorway, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsVasuTutorial, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsVasuAppraisal, usesAgesFixture: false);
@@ -1999,7 +2000,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateLynnaShopInteractions);
         RunIsolatedValidation(ValidateSyrupShopInteractions);
         RunIsolatedValidation(ValidateSyrupShopGraphics);
-        RunIsolatedValidation(ValidateSyrupShopFadeVisibility);
+        RunIsolatedValidation(ValidateSyrupShopArrivalVisibility);
         RunIsolatedValidation(ValidateObjectDrawOrder);
         RunIsolatedValidation(ValidateItemDropDrawPriority);
         RunIsolatedValidation(ValidateHiddenShopInteractions);

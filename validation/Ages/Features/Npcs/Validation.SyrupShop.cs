@@ -3,7 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private void ValidateSyrupShopFadeVisibility()
+    private void ValidateSyrupShopArrivalVisibility()
     {
         foreach (bool batched in new[] { false, true })
         {
@@ -12,10 +12,11 @@ public sealed partial class ValidationRoot
             {
                 LoadValidationRoom(0, 0x5d);
                 _player.WarpTo(new Vector2(120, 40));
-                FailIf(!CheckTileWarp(_player) || _rooms.ActiveGroup != 3 ||
-                    _rooms.CurrentRoom.Id != 0xed || !_transitions.PaletteFadeActive ||
-                    _warpFade.Color.A != 1,
-                    "0:5d/$27 must enter Syrup's shop 3:ed under opaque white.");
+                FailIf(!CheckTileWarp(_player), "0:5d/$27 must select Syrup's shop.");
+                StepGameplayUpdates(3, Vector2.Zero, batched: batched);
+                FailIf(_rooms.ActiveGroup != 3 || _rooms.CurrentRoom.Id != 0xed ||
+                    !_transitions.RoomLoadColumnRevealActive,
+                    "3:ed must begin its column reveal before Syrup's first update.");
                 NpcCharacter syrup = _entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0x5f);
                 NpcCharacter cucco = _entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0xc9);
                 // syrup.s state0 falls through interactionAnimateAsNpc, whose
@@ -25,15 +26,17 @@ public sealed partial class ValidationRoot
                     syrup.Position != new Vector2(32, 40) || syrup.ZIndex != 9 ||
                     syrup.CurrentAnimationTextureSize != new Vector2I(16, 32) ||
                     syrup.CurrentAnimationOffset != new Vector2(-8, -24),
-                    "3:ed Syrup must publish her complete initial pose during arrival, before the white fade ends.");
+                    $"3:ed Syrup at {syrup.Position} (priority {syrup.ZIndex}, visible {syrup.Visible}/{cucco.Visible}, size {syrup.CurrentAnimationTextureSize}, offset {syrup.CurrentAnimationOffset}) during {_transitions.PhaseName}, Link {_player.Position}.");
                 Check();
-                StepGameplayUpdates(32, Vector2.Zero, batched: batched, afterUpdate: Check);
-                FailIf(!_transitions.PaletteFadeActive || !IsTransitioning,
-                    "3:ed arrival must still be fading on update32.");
+                StepGameplayUpdates(RoomTransitionController.RoomLoadRevealCompletionFrame - 2, Vector2.Zero, batched: batched, afterUpdate: Check);
+                FailIf(!_transitions.RoomLoadColumnRevealActive || !IsTransitioning,
+                    "3:ed must retain its column reveal through its penultimate update.");
                 StepGameplayUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Check);
-                FailIf(IsTransitioning || _transitions.PaletteFadeActive,
-                    "3:ed arrival must finish its white fade on update33.");
-                StepGameplayUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Check);
+                FailIf(_transitions.RoomLoadColumnRevealActive,
+                    "3:ed must finish revealing the shop on destination update 36.");
+                StepGameplayUpdates((int)RoomTransitionController.WarpEnterFrames, Vector2.Zero, batched: batched, afterUpdate: Check);
+                FailIf(IsTransitioning || _player.Position != new Vector2(80, 101),
+                    "Link must finish the shop entrance walk before the next approach.");
             }
         }
         ReinitializeGameplayForValidation();

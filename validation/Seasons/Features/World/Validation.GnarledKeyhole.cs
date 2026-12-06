@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
                     app.Step(160, Vector2.Zero, batched: batched);
                     FailIf(session.Rooms.ActiveGroup != 4 || session.RoomId != 0x1c || session.Scrolling ||
                         session.Rooms.CurrentDungeonIndex != 1 || session.Room.Width != 240 || session.Room.Height != 176 ||
-                        session.Link.Position != new Vector2I(120, 148),
+                        session.Link.Position != new Vector2I(120, 149),
                         $"Gnarled visit {visit}/batch{batched}: native $4:1c walk arrival differs: group{session.Rooms.ActiveGroup}, room${session.RoomId:x2}, XY{session.Link.Position}.");
                     FailIf(!session.Dialogue.IsOpen || session.Dialogue.SourceTextId!=0x0201 ||
                         !session.Dialogue.CurrentMessage.Contains("Gnarled Root",StringComparison.Ordinal),

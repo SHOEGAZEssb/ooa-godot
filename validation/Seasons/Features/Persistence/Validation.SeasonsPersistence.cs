@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
                     FailIf(!session.Transitions.IsTransitioning, "Walking back onto the doorway must allow dungeon entry.");
                     app.Step(160, Vector2.Zero, batched: batched);
                     FailIf(session.Rooms.ActiveGroup != 4 || session.RoomId != 0x1c || session.Transitions.IsTransitioning ||
-                        session.Link.Position != new Vector2I(120, 148),
+                        session.Link.Position != new Vector2I(120, 149),
                         "The saved doorway must retain its source $4:1c walk arrival.");
                     session.Dialogue.Close();
                     updates = 0;

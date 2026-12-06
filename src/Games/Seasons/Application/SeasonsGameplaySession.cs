@@ -207,7 +207,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         foreach (var actor in Entities.EntityAdapters<ISeasonsPaletteUpdate>())
             actor.AdvancePaletteBeforeObjects();
         _essenceEvent?.AdvancePaletteBeforeObjects();
-        if (Transitions.AdvanceFadeOutWarpBeforeObjects(delta)) return false;
+        if (Transitions.AdvanceRoomLoadBeforeObjects(delta)) return false;
         _arrivalPaletteAdvanced = Transitions.AdvanceStandingArrivalPaletteBeforeObjects(delta);
         return true;
     }

@@ -6736,7 +6736,7 @@ public sealed partial class ValidationRoot
             update < 180 && _transitions.IsTransitioning;
             update++)
         {
-            _transitions.Update(1.0 / 60.0);
+            UpdateRoomWarpTransition(1.0 / 60.0);
         }
         FailIf(
             _transitions.IsTransitioning ||

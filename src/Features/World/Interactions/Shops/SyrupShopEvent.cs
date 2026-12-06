@@ -24,6 +24,7 @@ internal sealed class SyrupShopEvent(RoomEventContext context)
     private NativeScriptInputControl Input => _input??=new(context.Rooms.RuntimeState);
     private int C(string name) => _data.Constant("syrup-" + name);
 
+    public bool UpdatesDuringWarpArrival => true;
     public bool HasState => _syrup is not null;
     private bool Busy => HasState && (_cuccoState!=1 || _stage!=SyrupShopStage.Idle);
     public bool BlocksGameplay => _stage==SyrupShopStage.ItemText ? Input.LinkDisabled : Busy;

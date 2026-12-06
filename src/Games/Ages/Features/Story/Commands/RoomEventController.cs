@@ -460,7 +460,7 @@ public sealed class RoomEventController
             Get<DefeatedMoblinEvent>().UpdateDuringWarpArrival();
             if (Get<ImpaIntroEvent>().UpdatesDuringTransition)
                 Get<ImpaIntroEvent>().UpdateDuringTransition();
-            return;
+            if (!_context.Transitions.LinkArrivalActive || UpdateOwner is not { UpdatesDuringWarpArrival: true }) return;
         }
 
         IRoomEvent? owner = UpdateOwner;

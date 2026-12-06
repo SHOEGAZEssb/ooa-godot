@@ -337,18 +337,14 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(exteriorGroup, exteriorRoom);
         _player.WarpTo(PackedPosition(0x52));
         FailIf(
-            !CheckTileWarp(_player) ||
+            !InitializeInstantDoorway() ||
             _activeGroup != group || _currentRoom.Id != room ||
             !IsTransitioning ||
             _player.Position != new Vector2(0x70, interior.Height),
             "Room 0:53/$52 did not begin the source transition-4 entry into 2:e6.");
-        UpdateRoomWarpTransition(RoomTransitionController.WarpEnterFrames / 60.0);
-        FailIf(
-            !IsTransitioning ||
-            _player.Position != new Vector2(0x70, interior.Height - RoomTransitionController.WarpEnterFrames),
-            "Room 2:e6 entry did not complete its 28-update upward walk.");
-        UpdateRoomWarpTransition((RoomTransitionController.WarpFadeInFrames - RoomTransitionController.WarpEnterFrames) / 60.0);
-        FailIf(IsTransitioning, "Room 2:e6 entry fade did not finish on update 33.");
+        UpdateRoomWarpTransition(63.0 / 60);
+        FailIf(IsTransitioning || _player.Position != new Vector2(0x70, interior.Height - 27),
+            "The doorway must release Link after the column reveal and 27 entrance steps.");
 
         _player.WarpTo(new Vector2(0x70, interior.Height + 2));
         _player.Face(Vector2I.Down);

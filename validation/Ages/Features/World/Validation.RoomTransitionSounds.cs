@@ -13,6 +13,11 @@ public sealed partial class ValidationRoot
             _sound.ClearPlayRequestAudit();
             var warp = new Warp(0, 0x11, -1, 0, source, 0, 0x12, 0xff, 0, destination);
             _transitions.ApplyWarp(_player, warp);
+            if (source == 4)
+            {
+                FailIf(_sound.PlayRequestsFor(SoundId.SndEnterCave) != 0, "Selecting $04 played the source sound early.");
+                UpdateRoomWarpTransition(1.0 / 60);
+            }
             int expected = source == 0 ? 0 : 1;
             FailIf(_sound.PlayRequestsFor(SoundId.SndEnterCave) != expected,
                 $"Source transition ${source:x2} did not request SND_ENTERCAVE $6e on initialization.");

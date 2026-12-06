@@ -138,18 +138,14 @@ public sealed partial class ValidationRoot
 
         _player.WarpTo(exteriorDoor);
         FailIf(
-            !CheckTileWarp(_player) ||
+            !InitializeInstantDoorway() ||
             _activeGroup != 3 || _currentRoom.Id != 0xfb ||
             !IsTransitioning ||
             _player.Position != new Vector2(0x50, interior.Height),
             "Room 0:45's $df waterfall did not begin the source transition-4 entry into 3:fb.");
-        UpdateRoomWarpTransition(RoomTransitionController.WarpEnterFrames / 60.0);
-        FailIf(
-            !IsTransitioning ||
-            _player.Position != new Vector2(0x50, interior.Height - RoomTransitionController.WarpEnterFrames),
-            "Room 3:fb entry did not complete its 28-update upward walk.");
-        UpdateRoomWarpTransition((RoomTransitionController.WarpFadeInFrames - RoomTransitionController.WarpEnterFrames) / 60.0);
-        FailIf(IsTransitioning, "Room 3:fb entry fade did not finish on update 33.");
+        UpdateRoomWarpTransition(63.0 / 60);
+        FailIf(IsTransitioning || _player.Position != new Vector2(0x50, interior.Height - 27),
+            "The doorway must release Link after the column reveal and 27 entrance steps.");
 
         NpcCharacter liveTroy = _entities.Entities<NpcCharacter>().Single(npc =>
             npc.Record is { Id: AgesInteractionId.Troy, SubId: 0x01 });

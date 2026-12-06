@@ -20,21 +20,19 @@ public sealed partial class ValidationRoot
                     "House 2:0e entry fixture must approach through clear ground in 0:56.");
                 for (int update = 0; update < 40 && !IsTransitioning; update++)
                     StepGameplayUpdates(1, Vector2.Up);
+                StepGameplayUpdates(3, Vector2.Zero, batched: batched);
                 FailIf(!IsTransitioning || _activeGroup != 2 || _currentRoom.Id != 0x0e,
                     $"House 0:56 doorway did not begin entry to 2:0e: {_activeGroup}:{_currentRoom.Id:x2}, {_player.Position}.");
-                // $ff / transition $03 / parameter $09 enters at x=$50,
-                // y=$80, then walks up $1c pixels before releasing Link.
-                // func_60e9 follows updateAllObjects, so the newly selected
-                // destination cannot also run Link's walk in that update.
+                // Destination $03 holds the bottom anchor through the column reveal.
                 FailIf(_player.Position != new Vector2(0x50, 0x80),
                     $"House 2:0e load retained the source position: {_player.Position}.");
-                StepGameplayUpdates(1, Vector2.Zero);
+                StepGameplayUpdates(36, Vector2.Zero, batched: batched);
                 FailIf(_player.Position != new Vector2(0x50, 0x7f),
-                    "The first destination object update must advance the entrance walk once.");
+                    "The first post-reveal update must advance the entrance walk once.");
                 StepGameplayUpdates(120, Vector2.Zero, batched: batched);
-                FailIf(IsTransitioning || _player.Position != new Vector2(0x50, 0x64) ||
+                FailIf(IsTransitioning || _player.Position != new Vector2(0x50, 0x65) ||
                     !_inventoryMenu.CanOpenForValidation || _gameplayPause.IsLeased,
-                    $"House 2:0e entry did not release Link/menu at $50,$64: {_player.Position}, transition={IsTransitioning}.");
+                    $"House 2:0e entry did not release Link/menu at $50,$65: {_player.Position}, transition={IsTransitioning}.");
                 Vector2 arrival = _player.Position;
                 StepGameplayUpdates(4, Vector2.Right, batched: batched);
                 FailIf(_player.Position.X <= arrival.X || _player.Position.Y != arrival.Y,
