@@ -127,6 +127,11 @@ internal sealed class MonkeyRoomEntity : CutsceneCommandHost, IRoomEntity, IFixe
         if (handler != "scriptHelp.monkey_decideTextIndex") throw UnsupportedCommand(handler);
         _textId = (_save.HasGlobalFlag(AgesGlobalFlag.FinishedGame) ? 0x570d : 0x5708) + (_owner.Random.Next().Value & 3);
     }
+    public override void SetActorTextId(string actor, int textId, string message)
+    {
+        _textId = textId;
+        _actor.SetDialogue(textId, message, _actor.Record.CanFace);
+    }
     public override void ShowLoadedText() => ShowText(_textId, _data.Text(_textId));
     public override void ShowText(int textId, string message, int? position) => ShowText(textId, message);
     public override void ShowText(int textId, string message) => _owner.OnRoomEntityDialogueRequested(textId, message, _player!.Position);

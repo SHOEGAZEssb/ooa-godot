@@ -1,42 +1,27 @@
-
 namespace Oracles;
 
-// zora.s selects deletion gates at state zero. Palace Zoras reselect text
-// each update; ocean Zoras retain the pollution text selected at entry.
+// Palace Zoras reselect their text in state 1. Ocean Zoras retain the
+// pollution text selected in state 0. Both run the same generic script.
 internal sealed class ZoraNpcRoomEntity(NpcCharacter actor)
-    : NpcCharacterRoomEntityAdapter(actor,actor.SetTransitionDrawOffset),
-      IFixedRoomEntity,IRoomBlocker,ITalkTarget,IOrdinaryNpcEntity,
-      IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze,
+    : NpcRoomEntity(actor, initializeStoryOnce: false), IOrdinaryNpcEntity,
       IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
-    private bool _initialized;
-    private bool _nativeInitialized;
-    public NpcCharacter Npc=>Entity;
-    public bool RefreshStoryState=>!_initialized||Entity.BaseRecord.SubId<0x0a;
-    public bool RefreshVisibility=>!_initialized;
-    public void CompleteStoryInitialization()=>_initialized=true;
-    public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)=>
-        UpdateNative(frame.Player);
+    private bool _storyInitialized;
+    public override bool RefreshStoryState => !_storyInitialized || Entity.BaseRecord.SubId < 0x0a;
+    public bool RefreshVisibility => !_storyInitialized;
+    public override void CompleteStoryInitialization() => _storyInitialized = true;
 
-    private void UpdateNative(Player player)
+    protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        if (!_nativeInitialized)
-        {
-            // zora_commonInit returns from state0 through objectSetVisiblec2.
-            // The script/facing/collision helper first runs on state1's update.
-            _nativeInitialized = true;
-            Entity.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex,
-                withTerrainEffects: true);
-            Entity.ClearFixedDrawPriority();
-            return;
-        }
-        // npcFaceLinkAndAnimate includes objectPreventLinkFromPassing. It
-        // resolves arrival overlaps even while Link waits for a palette fade.
-        Entity.FaceLinkAndAnimateOneUpdate(player);
+        Entity.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
+        Entity.ClearFixedDrawPriority();
+        return false;
     }
-    public bool UpdatesDuringDialogue=>true;
-    public bool UpdatesDuringRoomEntityFreeze=>true;
-    public void UpdateDuringScreenTransition(RoomEntityFrame frame)=>UpdateNative(frame.Player);
-    public bool BlocksLink(Vector2 center)=>Entity.BlocksLinkCenter(center);
-    public NpcCharacter? FindTalkTarget(Player player)=>Entity.CanTalkTo(player)?Entity:null;
+
+    protected override void AdvanceNpc(RoomEntityFrame frame) => Entity.FaceLinkAndAnimateOneUpdate(frame.Player);
+    public override bool UpdatesDuringDialogue => true;
+    public override bool UpdatesDuringRoomEntityFreeze => true;
+    public void UpdateDuringScreenTransition(RoomEntityFrame frame) => UpdateFrame(frame, Array.Empty<RoomEntitySpawn>());
+    public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns) =>
+        PreparePresentation(Entity);
 }

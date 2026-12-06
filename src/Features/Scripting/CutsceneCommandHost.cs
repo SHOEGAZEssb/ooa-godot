@@ -59,6 +59,11 @@ internal abstract class CutsceneCommandHost : ICutsceneCommandHost
     public virtual void SetActorCollisionRadii(
         string actor, int radiusY, int radiusX) =>
         throw UnsupportedCommand($"set actor '{actor}' collision radii");
+    public virtual bool TryRegisterActorButton(string actor, bool replace)
+    {
+        ((ICutsceneCommandHost)this).SetActorButtonSensitive(actor);
+        return true;
+    }
     public virtual void SetActorButtonSensitive(string actor) =>
         throw UnsupportedCommand($"set actor '{actor}' A-button sensitivity");
     public virtual void InitializeActorCollisionRadii(string actor) =>

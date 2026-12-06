@@ -54,9 +54,8 @@ internal sealed class NpcInteractionHandler
             handler);
     }
 
-    internal static NpcInteractionHandler ForEntityScripts(RoomEntityManager entities) =>
-        ForNpc("sharedNpcScript",(target,player) => entities.EntityAdapters<NpcRoomEntity>()
-            .FirstOrDefault(entity => ReferenceEquals(entity.Npc,target.Npc))?.Script?.TryInteract(target,player)==true);
+    internal static NpcInteractionHandler ForEntityScripts(DialogueBox dialogue) =>
+        ForNpc("sharedNpcScript", (target, player) => target.Owner?.TryRunTalkScript(target, player, dialogue) == true);
 
     public bool TryBegin(NpcInteractionTarget? target, Player player)
     {

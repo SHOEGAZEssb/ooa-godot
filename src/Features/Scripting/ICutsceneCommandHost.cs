@@ -30,6 +30,7 @@ internal interface ICutsceneCommandHost
     void SetActorCollisionRadii(string actor, int radiusY, int radiusX);
     void InitializeActorCollisionRadii(string actor);
     void SetActorButtonSensitive(string actor);
+    bool TryRegisterActorButton(string actor, bool replace);
     void MoveActorAtSpeed(string actor, int speed, int angle);
     void SetActorCoordinates(string actor, int y, int x);
     void SetActorZ(string actor, int zFixed);

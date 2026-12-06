@@ -570,8 +570,7 @@ foreach ($spec in $programs) {
             $entries = @(@('setangle', $command.Operands, $command.Label), @('setanimation', ('$' + ([int]($angle / 8)).ToString('x2')), $command.Label))
         }
         elseif ($command.Opcode -eq 'rungenericnpc') {
-            $loop = '__generic_' + $expanded.Count
-            $entries = @(@('initcollisions','',$command.Label), @('checkabutton','',$loop), @('showtext',$command.Operands,$loop), @('scriptjump',$loop,$loop))
+            $entries = @(@('settextid',$command.Operands,$command.Label), @('entergenericnpc','',$command.Label))
         }
         foreach ($entry in $entries) {
             $expanded.Add([pscustomobject]@{ Path=$command.Path; Script=$program; Label=$entry[2]; Line=$command.Line;

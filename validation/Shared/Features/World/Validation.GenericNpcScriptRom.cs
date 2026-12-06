@@ -42,4 +42,163 @@ public sealed partial class ValidationRoot
             }
         }
     }
+
+    private void ValidateAgesRetainedNpcTextRom()
+    {
+        var rom = new LinkCollisionRom(bankedStack: true, game: OracleGame.Ages);
+        rom[0xffae] = 0x40; rom[0xffaf] = 0xd2; rom[0xd240] = 1;
+        void Tick() => rom.Call(0x2552, bank: 1, objectPage: 0xd2);
+        void Enter(int expected)
+        {
+            rom.Word(0xd258, 0x6011); // pastHobo2Script
+            for (int i = 0; i < 5 && rom.Word(0xd258) != 0x45f1; i++) Tick();
+            FailIf(rom.Word(0xd258) != 0x45f1 || rom.Word(0xd272) != expected,
+                $"pastHobo2Script must enter the common A wait with TX_{expected:x4}.");
+        }
+        Enter(0x1620);
+        rom[0xc6d1] |= 8; // GLOBALFLAG_0b after $97 has transferred
+        rom[0xd271] = 1;
+        Tick();
+        FailIf(rom[0xcba0] == 0 || rom.Word(0xd272) != 0x1620,
+            "The live ROM conversation must retain TX_1620 when flag $0b changes.");
+        rom[0xcba0] = 0;
+        Enter(0x1621);
+    }
+
+    private void ValidateAgesGenericNpcRegistrationRom()
+    {
+        _saveData.SetLinkedGame(true);
+        foreach (var (group, room, id, variant, entry, visits, text) in new[]
+        {
+            (2, 0xff, 0x4e, 0, 0x64c8, 2, 0x1c14),
+            (2, 0xff, 0x4e, 1, 0x64d3, 2, 0x1c15),
+            (2, 0xfd, 0x68, 0, 0x710e, 2, 0x1c13),
+            (1, 0x75, 0x58, 0, 0x65f1, 3, 0x1007),
+            (1, 0x75, 0x58, 1, 0x65f1, 3, 0x1008)
+        })
+        {
+            _saveData.SetRoomFlag(0, 0xba, OracleSaveData.RoomFlag40, value: id == 0x58 && variant == 1);
+            LoadValidationRoom(group, room);
+            var slot = _entities.EntityAdapters<NpcRoomEntity>().Single(actor =>
+                actor.Npc.Record.Id == id && actor.Npc.Record.Var03 == variant && actor.Npc.Active);
+            var rom = new LinkCollisionRom(bankedStack: true, game: OracleGame.Ages);
+            rom[0xffae] = 0x40; rom[0xffaf] = 0xd2; rom[0xd240] = 1;
+            rom[0xcc01] = 1; rom[0xd243] = (byte)variant; rom[0xd270] = 1; rom[0xd273] = (byte)(text >> 8);
+            if (id == 0x58 && variant == 1) rom[0xc7ba] = 0x40;
+            rom.Word(0xd258, entry);
+            for (int update = 0; update < 3; update++)
+            {
+                for (int visit = 0; visit < (update == 0 ? visits : 1); visit++)
+                    rom.Call(0x2552, bank: 1, objectPage: 0xd2);
+                slot.UpdateFrame(new(_player, update, false, null), Array.Empty<RoomEntitySpawn>());
+                FailIf(slot.Npc.ScriptButtonSensitive != (rom[0xccb3] == 0xd2),
+                    $"Ages ${id:x2} var03=${variant:x2} update {update}: A eligibility differs at ROM PC ${rom.Word(0xd258):x4}.");
+            }
+            FailIf(!slot.Npc.ScriptButtonSensitive || slot.Npc.TextId != text || rom.Word(0xd272) != text,
+                $"Ages ${id:x2} var03=${variant:x2}: expected registration with TX_{text:x4}.");
+        }
+    }
+
+    private void ValidateNpcTalkArbitrationRom()
+    {
+        LoadValidationRoom(5, 0xae);
+        StepGameplayUpdates(6, Vector2.Zero);
+        Compare(OracleGame.Ages, _entities, _player, 0x1b2c, 0x1b41, 0x1b5d, 0xcc2a);
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var session = root._seasonsGameplay!;
+            EnterSeasonsNpcRoom(session, 0, 0x5d);
+            new ApplicationValidationFixture(root).Step(6, Vector2.Zero);
+            Compare(OracleGame.Seasons, session.Entities, session.Link, 0x1af2, 0x1b07, 0x1b23, 0xcc46);
+        }
+        finally { root.Free(); }
+
+        void Compare(OracleGame game, RoomEntityManager entities, Player player, int add, int remove, int probe, int keys)
+        {
+            var actors = entities.EntityAdapters<NpcRoomEntity>()
+                .Where(slot => slot.Npc.Active && slot.Npc.ScriptButtonSensitive && slot.Script is not null).Take(2).ToArray();
+            FailIf(actors.Length != 2, $"{game}: expected two registered conversations in the normal room.");
+            var rom = new LinkCollisionRom(bankedStack: true, game: game);
+            int Page(NpcRoomEntity slot) => 0xd0 + entities.InteractionSlot(slot.Npc);
+            foreach (var actor in actors)
+            {
+                actor.Npc.SetScriptButtonSensitive(false);
+                int address = Page(actor) << 8;
+                rom[address + 0x4b] = 0x40; rom[address + 0x4d] = 0x50;
+                rom[address + 0x66] = rom[address + 0x67] = 6;
+            }
+            // Both actors cover Link's probe. Reverse creation order, then
+            // free the first entry and reuse that hole while the other survives.
+            Register(actors[1]); Register(actors[0]);
+            Check(actors[1]);
+            actors[1].Npc.SetScriptButtonSensitive(false);
+            rom.Call(remove, objectPage: Page(actors[1]), objectOffset: 0x71);
+            Check(actors[0]);
+            Register(actors[1]);
+            Check(actors[1]);
+            var firstTarget = entities.FindNpcInteractionTarget(player)!;
+            FailIf(!actors[1].Script!.QueueObjectInteraction(firstTarget, player), $"{game}: first selection was rejected.");
+            rom.Call(probe); // the first actor still has bit 0 set
+            FailIf(rom[(Page(actors[0]) << 8) + 0x71] != 1 ||
+                !ReferenceEquals(entities.FindNpcInteractionTarget(player)?.Npc, actors[0].Npc),
+                $"{game}: Link must skip a selected target when both hitboxes contain the probe.");
+
+            // Fill the table with addresses from another object class: $eb's
+            // remove cannot free them. Both interpreters must retry the same PC.
+            int list = entities.RuntimeState.FieldAddress("wAButtonSensitiveObjectList");
+            int generic = game == OracleGame.Ages ? 0x45f0 : 0x45d9;
+            int page = Page(actors[0]);
+            rom[game == OracleGame.Ages ? 0xffae : 0xffac] = 0x40;
+            rom[game == OracleGame.Ages ? 0xffaf : 0xffad] = (byte)page;
+            rom.Word((page << 8) | 0x58, generic);
+            var runner = new CutsceneCommandRunner(actors[0].Script!);
+            runner.Start(CutsceneCommandCatalog.Load(CutsceneCommandCatalog.GenericNpcPath));
+            for (int i = 0; i < 32; i += 2)
+            {
+                Write(list + i, 0xd4);
+                Write(list + i + 1, 0xb1);
+            }
+            TickRegistration();
+            FailIf(runner.Instruction != 0 || rom.Word((page << 8) | 0x58) != generic ||
+                actors[0].Npc.PressedAButton != 0 || rom[(page << 8) | 0x71] != 0,
+                $"{game}: a full list must clear the button and hold $eb for retry.");
+            Write(list + 8, 0); Write(list + 9, 0);
+            TickRegistration();
+            FailIf(runner.Instruction != 1 || rom.Word((page << 8) | 0x58) != generic + 1 ||
+                entities.RuntimeState.ReadWramByte(list + 8) != page || rom[list + 8] != page ||
+                entities.RuntimeState.ReadWramByte(list + 9) != 0x71 || rom[list + 9] != 0x71,
+                $"{game}: retry must take the newly free entry and reach $9e in the same update.");
+            void Write(int address, byte value)
+            {
+                entities.RuntimeState.SetWramByte(address, value);
+                rom[address] = value;
+            }
+            void TickRegistration()
+            {
+                runner.AdvanceFrame();
+                rom.Call(game == OracleGame.Ages ? 0x2552 : 0x250c, bank: 1, objectPage: page);
+            }
+
+            void Register(NpcRoomEntity slot)
+            {
+                slot.Npc.SetScriptButtonSensitive(true);
+                rom.Call(add, objectPage: Page(slot), objectOffset: 0x71);
+            }
+            void Check(NpcRoomEntity expected)
+            {
+                player.WarpTo(new(80, 74)); player.Face(Vector2I.Up);
+                foreach (var slot in actors)
+                {
+                    slot.Npc.Position = new(80, 64);
+                    rom[(Page(slot) << 8) + 0x71] = 0;
+                }
+                rom[0xd00b] = 74; rom[0xd00d] = 80; rom[0xd008] = 0; rom[keys] = 1;
+                rom.Call(probe);
+                FailIf(rom[(Page(expected) << 8) + 0x71] != 1 ||
+                    !ReferenceEquals(entities.FindNpcInteractionTarget(player)?.Npc, expected.Npc),
+                    $"{game}: overlapping A probe must select registered page ${Page(expected):x2}.");
+            }
+        }
+    }
 }

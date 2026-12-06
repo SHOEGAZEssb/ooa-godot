@@ -135,6 +135,11 @@ public sealed partial class ValidationRoot
         interactions.Update(frame, _player);
 
         save.SetGlobalFlag(AgesGlobalFlag.Flag0b);
+        FailIf(mustacheMan.TextId != 0x0f00, "mustacheManScript must retain TX_0f00 until its next initialization.");
+        manager.LoadRoom(1, rooms.CurrentRoom);
+        actors = manager.Entities<NpcCharacter>();
+        mustacheMan = actors[0];
+        soldier = actors[1];
         FailIf(
             !mustacheMan.Active ||
             mustacheMan.TextId != 0x0f01 ||
@@ -146,7 +151,7 @@ public sealed partial class ValidationRoot
             soldier.TextId != 0x5901 ||
             PlainWords(soldier.Message) != "Did you find what Ambi desires?" ||
             soldier.BaseRecord.TextId != 0x5902,
-            "GLOBALFLAG_0b did not live-select mustache-man TX_0f01 and " +
+            "GLOBALFLAG_0b did not initialize mustache-man TX_0f01 and " +
             "restore room 1:93's soldier with TX_5901.");
 
         _player.WarpTo(
@@ -158,6 +163,7 @@ public sealed partial class ValidationRoot
             !manager.BlocksLink(soldier.Position),
             "Room 1:93's soldier did not run npcFaceLinkAndAnimate with " +
             "ordinary solidity.");
+        manager.AdvanceEntityFrames(frame, _player); // the selected $97 script now registers its A byte
         _player.WarpTo(
             soldier.Position + Vector2.Down * 12.0f,
             recordSafe: false);
@@ -226,7 +232,7 @@ public sealed partial class ValidationRoot
             PlainWords(pastGuy.Message) !=
                 "I wonder what Queen Ambi will want next..." ||
             pastGuy.FacingVector != Vector2I.Down ||
-            manager.RandomCalls != 512,
+            manager.RandomCalls != 768,
             "Room 1:94 did not load past guy $43:$00 var03 $01 at " +
             "$28,$68 with immutable TX_1710 and live TX_1711.");
 
@@ -238,7 +244,7 @@ public sealed partial class ValidationRoot
             pastGuy.CurrentAnimationFrame != 1 ||
             pastGuy.CurrentAnimationPixelHash == pastGuyFirstPose ||
             pastGuy.FacingVector != Vector2I.Down ||
-            manager.RandomCalls != 512,
+            manager.RandomCalls != 768,
             "Room 1:94's past guy did not run fixed animation $04 at the " +
             "16-update cadence without RNG.");
 
@@ -278,7 +284,7 @@ public sealed partial class ValidationRoot
             pastGuy.Visible ||
             pastGuy.Position != new Vector2(0x68, 0x28) ||
             pastGuy.BaseRecord.TextId != 0x1710 ||
-            manager.RandomCalls != 768,
+            manager.RandomCalls != 1024,
             "Room 1:94 finished-game re-entry did not retain the suppressed " +
             "past-guy record and one room-parse RNG buffer.");
 

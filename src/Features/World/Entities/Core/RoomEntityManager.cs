@@ -7,6 +7,7 @@ namespace Oracles;
 /// </summary>
 public sealed partial class RoomEntityManager : IDisposable
 {
+    private readonly NpcButtonList _npcButtons;
     internal string AssetRoot { get; }
     private readonly IRoomEntityFactory _factory;
 
@@ -28,6 +29,7 @@ public sealed partial class RoomEntityManager : IDisposable
         _inventory = inventory;
         _treasures = treasures;
         _runtimeState = runtimeState;
+        _npcButtons = new(runtimeState);
         InteractionSlots = new(() => _enemyFrameCounter);
         _bossShutterSignal = new(runtimeState);
         _bossEntryRequest = new(runtimeState);
@@ -1415,6 +1417,12 @@ public sealed partial class RoomEntityManager : IDisposable
 
     internal NpcInteractionTarget? FindNpcInteractionTarget(Player player)
     {
+        foreach (int slot in _npcButtons.InteractionSlots())
+        {
+            if (InteractionSlots.Resolve(slot) is { } entity && _activeEntities.Contains(entity) &&
+                entity is ITalkTarget target && target.FindTalkTarget(player) is { } npc)
+                return CreateTarget(entity, npc);
+        }
         foreach (IRoomEntity entity in _activeEntities)
         {
             if (entity is not ITalkTarget talkTarget ||
@@ -1422,11 +1430,17 @@ public sealed partial class RoomEntityManager : IDisposable
             {
                 continue;
             }
-            _npcTalkLifecycles.TryGetValue(
-                npc, out INpcTalkLifecycle? lifecycle);
-            return new NpcInteractionTarget(npc, lifecycle);
+            // Native script actors are eligible only through their registered byte.
+            if (npc.RegisterButton is not null && npc.ScriptButtonSensitive) continue;
+            return CreateTarget(entity, npc);
         }
         return null;
+    }
+
+    private NpcInteractionTarget CreateTarget(IRoomEntity entity, NpcCharacter npc)
+    {
+        _npcTalkLifecycles.TryGetValue(npc, out var lifecycle);
+        return new(npc, lifecycle, entity as ITalkTarget);
     }
 
     internal NpcInteractionTarget ResolveNpcInteractionTarget(
@@ -1434,7 +1448,8 @@ public sealed partial class RoomEntityManager : IDisposable
     {
         _npcTalkLifecycles.TryGetValue(
             npc, out INpcTalkLifecycle? lifecycle);
-        return new NpcInteractionTarget(npc, lifecycle);
+        var owner = _activeEntities.FirstOrDefault(entity => ReferenceEquals(entity.PresentationNode, npc)) as ITalkTarget;
+        return new NpcInteractionTarget(npc, lifecycle, owner);
     }
 
     internal void ProjectNativeNpcPositions()
@@ -2025,7 +2040,7 @@ public sealed partial class RoomEntityManager : IDisposable
         InteractionSlots.Release(original);
         InteractionSlots.RestoreOwner(replacement, slot);
         _activeEntities[index] = replacement;
-        actor.NativeActivationChanged = active => SetNpcInteractionActive(replacement, active);
+        BindNpcInput(replacement, actor);
     }
 
     internal void ClearDynamicInteractions()
@@ -2586,9 +2601,9 @@ public sealed partial class RoomEntityManager : IDisposable
             nativeItem.BindNativeItemSlot(dynamicSlot);
         if (entity is INativeBraceletRoomEntity grabbable)
             grabbable.BindGrabbablePublisher(PublishGrabbableObject);
-        if (entity.NativePool == NativeObjectPool.Interaction && entity is NpcCharacterRoomEntityAdapter or NpcTalkRoomEntity &&
+        if (entity.NativePool == NativeObjectPool.Interaction && (entity is NpcCharacterRoomEntityAdapter or NpcTalkRoomEntity || entity is INativeInteractionRoomEntity and ITalkTarget) &&
             entity.PresentationNode is NpcCharacter npcActor)
-            npcActor.NativeActivationChanged = active => SetNpcInteractionActive(entity, active);
+            BindNpcInput(entity, npcActor);
         if (NeedsInteractionSlot(entity))
         {
             int slot;
@@ -2602,6 +2617,8 @@ public sealed partial class RoomEntityManager : IDisposable
             else slot = InteractionSlots.FindFree();
             if (slot < 0) throw new InvalidOperationException($"{entity.GetType().Name}: native dynamic INTERACTION pool is full ($d2-$df).");
             InteractionSlots.Bind(entity, slot);
+            if (!ReconstructingDebugObjects && entity.PresentationNode is NpcCharacter { ScriptButtonSensitive: true } actor)
+                actor.RegisterScriptButton(replace: true);
         }
         if (entity.NativePool == NativeObjectPool.Part && PartSlots.IndexOf(entity) < 0)
         {
@@ -2709,16 +2726,38 @@ public sealed partial class RoomEntityManager : IDisposable
         (entity is INativeInteractionRoomEntity or NpcCharacterRoomEntityAdapter { ReservesInitializationSlot: true } ||
             entity.PresentationNode is not NpcCharacter { Active: false });
 
+    private void BindNpcInput(IRoomEntity entity, NpcCharacter npc)
+    {
+        if (entity is NpcCharacterRoomEntityAdapter or NpcTalkRoomEntity)
+            npc.NativeActivationChanged = active => SetNpcInteractionActive(entity, active);
+        npc.RegisterButton = add =>
+        {
+            int slot = InteractionSlots.IndexOf(entity);
+            if (slot < 0) return false;
+            if (add) return _npcButtons.Add(0xd0 + slot);
+            _npcButtons.Remove(0xd0 + slot);
+            return true;
+        };
+    }
+
     private void SetNpcInteractionActive(IRoomEntity entity, bool active)
     {
         if (!active && entity is INativeInteractionRoomEntity { NativeInitializationPending: true }) return;
         // Event actors retain their managed node for script references after
         // interactionDelete. Their native allocation must still be reusable.
-        if (!active) { InteractionSlots.Release(entity); return; }
+        if (!active)
+        {
+            int released = InteractionSlots.Release(entity);
+            if (released >= 0) _npcButtons.Remove(0xd0 + released);
+            return;
+        }
         if ((InteractionSlots.IndexOf(entity) >= 0)) return;
         int slot = InteractionSlots.FindFree();
         if (slot < 0) throw new InvalidOperationException($"{entity.GetType().Name}: native INTERACTION pool full while reactivating actor.");
+        if (entity is NpcRoomEntity conversation) conversation.RestartConversation();
         InteractionSlots.Bind(entity, slot);
+        if (entity.PresentationNode is NpcCharacter { ScriptButtonSensitive: true } npc)
+            npc.RegisterScriptButton(replace: true);
         if (entity.PresentationNode?.GetParent() == _worldRoot) ApplyNativeDrawOrder(entity);
     }
 
@@ -3613,6 +3652,8 @@ public sealed partial class RoomEntityManager : IDisposable
         if (entity.PresentationNode is NpcCharacter npc)
         {
             npc.NativeActivationChanged = null;
+            if (InteractionSlots.IndexOf(entity) is var slot && slot >= 0) _npcButtons.Remove(0xd0 + slot);
+            npc.RegisterButton = null;
             npc.NotifyRetired();
         }
         InteractionSlots.Release(entity);

@@ -719,6 +719,9 @@ public sealed partial class ValidationRoot
         _dialogue.Close();
         _player.WarpTo(villager.Position + Vector2.Down * 12.0f);
         _player.Face(Vector2I.Up);
+        // Link approached the sign from the side. Let the original facing
+        // cooldown expire before checking the villager's downward animation.
+        _entities.AdvanceEntityFrames(30.0 / 60.0, _player);
         FailIf(!SelectOrdinaryNpcAndRunObjectPass(_interactions, _entities, _player) || !_dialogue.IsOpen,
             "The room 0:48 villager did not open dialogue in its object update.");
         int frameBase = villager.Record.TileBase / 4;
@@ -1571,9 +1574,10 @@ public sealed partial class ValidationRoot
             sounds.Count != 1 || worker.CurrentAnimationParameter != 1,
             "Worker $57:$00 did not restart its 26-update strike cycle at the script boundary.");
 
+        SetEssences(0x02);
+        manager.LoadRoom(1, room148);
         villager = Villager();
         girl = Girl();
-        SetEssences(0x02);
         FailIf(
             AgesNpcStoryState.GetGameProgress2(save) != 1 ||
             !villager.Active || villager.TextId != 0x1401 || girl.Active,
@@ -1954,6 +1958,7 @@ public sealed partial class ValidationRoot
 
         FailIf(!CanTalkToVillager(), "Room 1:57's state-$00 female villager was not talkable.");
 
+        manager.AdvanceEntityFrames(frame, _player); // state $00 selects the script
         ulong downHash = villager.CurrentAnimationPixelHash;
         _player.WarpTo(new Vector2(0x21, 0x38));
         manager.AdvanceEntityFrames(frame, _player);
@@ -1963,6 +1968,9 @@ public sealed partial class ValidationRoot
             "inside the original $28 facing radius.");
 
         SetEssences(0x02);
+        FailIf(villager.TextId != 0x1510, "A loaded $97 conversation must retain TX_1510 until re-entry.");
+        manager.LoadRoom(1, _world.LoadRoom(1, 0x57));
+        villager = manager.Entities<NpcCharacter>().Single();
         FailIf(
             AgesNpcStoryState.GetGameProgress2(save) != 1 ||
             !villager.Active || villager.TextId != 0x1511,
@@ -2162,6 +2170,7 @@ public sealed partial class ValidationRoot
             "getImpaNpcState $08 did not reveal talkable Impa " +
             "$4f:$02/TX_012f after every exact prerequisite was met.");
 
+        manager.AdvanceEntityFrames(frame, _player); // newly active Impa and Nayru enter state $01
         ulong impaDownHash = impa.CurrentAnimationPixelHash;
         ulong nayruDownHash = nayru.CurrentAnimationPixelHash;
         _player.WarpTo(new Vector2(0x21, 0x48));
@@ -2173,6 +2182,9 @@ public sealed partial class ValidationRoot
             "animation when Link entered the original $28 facing radius.");
 
         save.SetGlobalFlag(AgesGlobalFlag.FinishedGame);
+        manager.LoadRoom(1, _world.LoadRoom(1, 0x58));
+        actors = manager.Entities<NpcCharacter>();
+        (hobo, impa, nayru) = (actors[0], actors[1], actors[2]);
         FailIf(
             AgesNpcStoryState.GetGameProgress2(save) != 7 ||
             !hobo.Active || hobo.Position != new Vector2(0x48, 0x48) ||
@@ -4397,15 +4409,16 @@ public sealed partial class ValidationRoot
                 rescueVisibility.ShouldShow(record, save, manager.RuntimeState)),
             "Room 0:65 must retain native-owned kidnapped-Zelda actors and their imported unlinked deletion gate.");
 
-        manager.LoadRoom(0, _world.LoadRoom(0, 0x68));
-        NpcCharacter? earlyLynnaMan = manager.Entities<NpcCharacter>().Find(npc =>
-            npc.Record.Id == 0x44 && npc.Record.SubId == 0x02);
-        NpcCharacter? lateLynnaWoman = manager.Entities<NpcCharacter>().Find(npc =>
-            npc.Record.Id == 0x3b && npc.Record.SubId == 0x02);
-        NpcCharacter? makuSeedVillager = manager.Entities<NpcCharacter>().Find(npc =>
-            npc.Record.Id == 0x3a && npc.Record.SubId == 0x05);
-        NpcCharacter? seedSatchelBoy = manager.Entities<NpcCharacter>().Find(npc =>
-            npc.Record.Id == 0x3c && npc.Record.SubId == 0x02);
+        (NpcCharacter, NpcCharacter, NpcCharacter, NpcCharacter) EnterVillage()
+        {
+            manager.LoadRoom(0, _world.LoadRoom(0, 0x68));
+            var residents = manager.Entities<NpcCharacter>();
+            return (residents.Single(npc => npc.Record is { Id: 0x44, SubId: 2 }),
+                residents.Single(npc => npc.Record is { Id: 0x3b, SubId: 2 }),
+                residents.Single(npc => npc.Record is { Id: 0x3a, SubId: 5 }),
+                residents.Single(npc => npc.Record is { Id: 0x3c, SubId: 2 }));
+        }
+        var (earlyLynnaMan, lateLynnaWoman, makuSeedVillager, seedSatchelBoy) = EnterVillage();
         FailIf(
             earlyLynnaMan is not { Active: true } ||
             earlyLynnaMan.TextId != 0x1610 ||
@@ -4418,6 +4431,8 @@ public sealed partial class ValidationRoot
         {
             _player.WarpTo(npc.Position + Vector2.Down * 12.0f);
             _player.Face(Vector2I.Up);
+            if (npc.Record.Implementation == NpcImplementationClassification.OrdinaryGeneric && !npc.ScriptButtonSensitive)
+                manager.AdvanceEntityFrames(3.0 / 60.0, _player);
             return manager.FindTalkTarget(_player) == npc;
         }
         FailIf(
@@ -4426,18 +4441,21 @@ public sealed partial class ValidationRoot
 
         if (save.WriteWramByte(AgesWramAddress.wEssencesObtained, 0x04))
             save.CommitInventoryChange();
+        (earlyLynnaMan, lateLynnaWoman, makuSeedVillager, seedSatchelBoy) = EnterVillage();
         FailIf(
             !earlyLynnaMan.Active || earlyLynnaMan.TextId != 0x1611 ||
             !CanTalkTo(earlyLynnaMan),
-            "Room 0:68's $44:$02 man did not switch live to D3 dialogue TX_1611.");
+            "Room 0:68's $44:$02 man did not initialize with D3 dialogue TX_1611.");
         save.SetGlobalFlag(AgesGlobalFlag.SavedNayru);
+        (earlyLynnaMan, lateLynnaWoman, makuSeedVillager, seedSatchelBoy) = EnterVillage();
         FailIf(
             !earlyLynnaMan.Active || earlyLynnaMan.TextId != 0x1612 ||
             !CanTalkTo(earlyLynnaMan),
-            "Room 0:68's $44:$02 man did not switch live to saved-Nayru dialogue TX_1612.");
+            "Room 0:68's $44:$02 man did not initialize with saved-Nayru dialogue TX_1612.");
 
         if (save.WriteWramByte(AgesWramAddress.wEssencesObtained, 0x40))
             save.CommitInventoryChange();
+        (earlyLynnaMan, lateLynnaWoman, makuSeedVillager, seedSatchelBoy) = EnterVillage();
         FailIf(
             earlyLynnaMan.Active || !lateLynnaWoman.Active ||
             lateLynnaWoman.TextId != 0x1523 ||
@@ -4447,6 +4465,7 @@ public sealed partial class ValidationRoot
             "Room 0:68 did not switch to talkable TX_1523/TX_2503 actors in state $03.");
 
         save.SetGlobalFlag(AgesGlobalFlag.SawTwinrovaBeforeEndgame);
+        (earlyLynnaMan, lateLynnaWoman, makuSeedVillager, seedSatchelBoy) = EnterVillage();
         FailIf(
             earlyLynnaMan.Active || !lateLynnaWoman.Active ||
             lateLynnaWoman.TextId != 0x1524 ||
@@ -4456,6 +4475,7 @@ public sealed partial class ValidationRoot
             "Room 0:68 did not select its state-$04 dialogue and talkable villager cast.");
 
         save.SetGlobalFlag(AgesGlobalFlag.FinishedGame);
+        (earlyLynnaMan, lateLynnaWoman, makuSeedVillager, seedSatchelBoy) = EnterVillage();
         FailIf(
             earlyLynnaMan.Active || !lateLynnaWoman.Active ||
             lateLynnaWoman.TextId != 0x1525 ||
@@ -4469,6 +4489,7 @@ public sealed partial class ValidationRoot
         save.SetGlobalFlag(AgesGlobalFlag.SavedNayru, value: false);
         if (save.WriteWramByte(AgesWramAddress.wEssencesObtained, 0))
             save.CommitInventoryChange();
+        (earlyLynnaMan, lateLynnaWoman, makuSeedVillager, seedSatchelBoy) = EnterVillage();
         FailIf(
             !earlyLynnaMan.Active || earlyLynnaMan.TextId != 0x1610 ||
             lateLynnaWoman.Active || makuSeedVillager.Active ||

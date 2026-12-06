@@ -79,7 +79,7 @@ public sealed partial class RoomEntityManager
                 if (ordinary.RefreshVisibility)
                     npc.SetFlagVisible(_npcVisibility.ShouldShow(
                         npc.BaseRecord, _saveData, _runtimeState));
-                if (_familyState.TryResolveDialogue(
+                if (ordinary.RefreshDialogue && _familyState.TryResolveDialogue(
                     npc.BaseRecord, _saveData, out Dialogue familyDialogue))
                 {
                     npc.SetDialogue(
@@ -87,7 +87,7 @@ public sealed partial class RoomEntityManager
                         familyDialogue.Message,
                         npc.BaseRecord.CanFace);
                 }
-                else if (_npcDialogue.TryResolve(
+                else if (ordinary.RefreshDialogue && _npcDialogue.TryResolve(
                     npc.BaseRecord, _saveData,
                     out NpcDialogueRuleDatabaseDialogue dialogue))
                 {

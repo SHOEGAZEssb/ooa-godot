@@ -22,7 +22,7 @@ internal sealed class SeasonsOpeningScriptHost(SeasonsGameplaySession session, S
     public override bool TryConsumeActorButton(CutsceneActorId actor)
     {
         owner.Binding.Require(actor.Value);
-        return owner.Binding.ConsumeButton();
+        return owner.Binding.ConsumeButton(session.Link);
     }
     public override void ShowText(int textId, string message) => session.ShowText(textId);
     public override void ShowText(int textId, string message, int? textboxPosition) => session.ShowText(textId, textboxPosition);
@@ -32,6 +32,7 @@ internal sealed class SeasonsOpeningScriptHost(SeasonsGameplaySession session, S
     public override void SetActorMovementAnimation(string actor, int angle, string encodedAnimation) => owner.SetAnimation(angle / 8);
     public override void SetActorCollisionRadii(string actor, int radiusY, int radiusX) =>
         owner.Binding.Require(actor).SetCollisionRadii(radiusY, radiusX);
+    public override bool TryRegisterActorButton(string actor, bool replace) => owner.Binding.TryRegisterButton(actor, replace);
     public override void SetActorButtonSensitive(string actor) => owner.Binding.EnableButton();
     public override void InitializeActorCollisionRadii(string actor) => SetActorCollisionRadii(actor, 6, 6);
     public override void MoveActorAtSpeed(string actor, int speed, int angle) => owner.Move(speed, angle);

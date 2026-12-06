@@ -16,7 +16,13 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
     private bool InputControlHeld => _input.LinkDisabled;
     private ICutsceneCommandTraceSink? _traceSink;
     private readonly NativeNpcRoomEntity? _native;
+    private readonly RoomSession? _rooms;
+    private DialogueBox? _dialogue;
     private int? _shownText;
+
+    internal virtual bool TryInteract(NpcInteractionTarget target, Player player, DialogueBox dialogue) =>
+        TryInteract(target, player);
+
     protected NpcInteractionCommandHost(NativeNpcRoomEntity owner, RoomSession rooms,
         RoomEntityManager entities, DialogueBox dialogue, IReadOnlyList<CutsceneCommand> commands)
         : this("Self", rooms, entities, dialogue, commands)
@@ -28,20 +34,29 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
         RoomEntityManager entities,
         DialogueBox dialogue,
         IReadOnlyList<CutsceneCommand> commands)
+        : this(actorName, entities, commands)
+    {
+        _rooms = rooms;
+        _dialogue = dialogue;
+    }
+
+    protected NpcInteractionCommandHost(string actorName, RoomEntityManager entities, IReadOnlyList<CutsceneCommand> commands)
     {
         _binding = new(actorName);
-        Rooms = rooms;
         Entities = entities;
         _input = new(entities.RuntimeState);
-        Dialogue = dialogue;
         Commands = commands;
         _runner = new CutsceneCommandRunner(this);
     }
 
-    protected RoomSession Rooms { get; }
+    protected RoomSession Rooms => _rooms ?? throw UnsupportedCommand("read room session");
     protected string AssetRoot => Rooms.AssetRoot;
     protected RoomEntityManager Entities { get; }
-    protected DialogueBox Dialogue { get; }
+    protected DialogueBox Dialogue
+    {
+        get => _dialogue ?? throw UnsupportedCommand("access dialogue before selection");
+        set => _dialogue = value;
+    }
     protected IReadOnlyList<CutsceneCommand> Commands { get; }
     protected NpcCharacter ScriptActor => _binding.Actor ??
         throw new InvalidOperationException($"{GetType().Name} has no active actor.");
@@ -51,18 +66,19 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
 
     public bool HasState => _runner.Active;
     public bool BlocksGameplay => InputControlHeld;
-    public override bool DialogueOpen => Dialogue.IsOpen;
+    public override bool DialogueOpen => _dialogue?.IsOpen == true;
     public override bool ScriptExecutionBlocked =>
-        Dialogue.IsOpen && !Dialogue.AllowsNativeScriptCommands || _player?.IsDying == true;
+        DialogueOpen && !Dialogue.AllowsNativeScriptCommands || _player?.IsDying == true;
     public override bool IsLinkedGame => Rooms.SaveData.IsLinkedGame;
     public override int FrameCounter => Entities.FrameCounter;
     public override ICutsceneCommandTraceSink? TraceSink => _traceSink;
+    protected CutsceneCommand? CurrentCommand => _runner.CurrentCommand;
     internal int CurrentCommandIndex =>
         _runner.CurrentCommand?.Source.CommandIndex ?? -1;
     internal int Counter => _runner.Counter;
     internal int NativeCounter1 => _runner.NativeCounter1;
     internal bool InputDisabled => InputControlHeld;
-    internal bool CanSelect => !ObjectButtonPending;
+    internal bool CanSelect => !_binding.ButtonSelected;
     internal void AdvanceObjectUpdate(Player player) => AdvanceObject(player);
     protected int ActorMovementCounter(CutsceneActorId actor) => _runner.MovementCounter(actor);
     protected int ActorAngle(CutsceneActorId actor) => _runner.ActorAngle(actor);
@@ -127,11 +143,7 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
     public override bool TryConsumeActorButton(CutsceneActorId actor)
     {
         RequireActor(actor.Value);
-        bool pressed = _binding.ConsumeButton();
-        // scripting.s:scriptCmd_checkAButton calls func_0c_4177 when the
-        // retained byte is consumed, after Link's earlier selection grace.
-        if (pressed) ScriptPlayer.ApplyInteractionInvincibility(0x80);
-        return pressed;
+        return _binding.ConsumeButton(ScriptPlayer);
     }
 
     public override void InitializeActorCollisionRadii(string actor) =>
@@ -142,6 +154,9 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
         int radiusY,
         int radiusX) =>
         RequireActor(actor).SetCollisionRadii(radiusY, radiusX);
+
+    public override bool TryRegisterActorButton(string actor, bool replace)
+        => _binding.TryRegisterButton(actor, replace);
 
     public override void SetActorButtonSensitive(string actor)
     {
@@ -206,7 +221,7 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
 
     protected virtual void BeforeAdvanceFrame()
     {
-        if (!Dialogue.IsOpen) _shownText = null;
+        if (!DialogueOpen) _shownText = null;
     }
 
     protected virtual void OnTextOptionConsumed(int choice)
@@ -223,11 +238,11 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
 
     // Entity-owned lanes bind at room loading and advance only in their object
     // slot. The other conversation hosts retain their immediate talk boundary.
-    internal void BindObject(NpcCharacter npc)
+    internal void BindObject(NpcCharacter npc, int firstCommand = 0)
     {
         Cancel();
         _binding.Bind(npc);
-        _runner.Start(Commands);
+        _runner.Start(Commands, firstCommand);
     }
 
     internal bool QueueObjectInteraction(NpcInteractionTarget target, Player player)

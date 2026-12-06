@@ -4,16 +4,6 @@ $tokayScriptTexts=@{}
 foreach($id in @((0x0a00..0x0a3b)+(0x0a40..0x0a53)+(0x0a60..0x0a6c)+(0x2100..0x2106))) {
     if($allTexts.ContainsKey($id)){$tokayScriptTexts[$id]=Resolve-OceanText $id ([Collections.Generic.HashSet[int]]::new())}
 }
-# INTERAC_TOKAY $12-$18/$1f executes the common ROM-resident NPC loop.
-# Keep the labels and original command boundaries, including its ROM jump.
-$tokayGenericPath = Join-Path $Disassembly 'scripts/common/commonScripts.s'
-$tokayGenericOps = [Collections.Generic.HashSet[string]]::new([string[]]@(
-    'initcollisions', 'checkabutton', 'showloadedtext', 'scriptjump'))
-$tokayGenericCommands = @(Read-AssemblyCutsceneCommands $tokayGenericPath 'genericNpcScript' $tokayGenericOps)
-if ($tokayGenericCommands.Count -ne 4) { throw 'genericNpcScript must retain its four source commands.' }
-Write-CutsceneGeneratedTable((Join-Path $destination 'cutscenes/tokay_generic_commands.tsv'),
-    (ConvertTo-CutsceneCommandRows $tokayGenericCommands 'Tokay'))
-
 # The held-item script selects an initialization snapshot once, then either
 # returns the item or enters one of two ROM-resident generic loops.
 $tokayHolderPath = Join-Path $Disassembly 'scripts/ages/scripts.s'

@@ -13,6 +13,7 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
     private readonly Dictionary<CutsceneActorId, int> _speeds = new();
     private readonly Dictionary<CutsceneActorId, int> _angles = new();
     private readonly Stack<int> _returns = new();
+    private CutsceneActorId? _genericNpcActor;
     private int _instruction;
     private int _commandUpdates;
     private int _scriptUpdates;
@@ -167,6 +168,7 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
             }
         }
 
+        _genericNpcActor = null;
         _commands = commands;
         _objectBytes.Clear();
         _speeds.Clear();
@@ -346,6 +348,13 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
                 Observe(command, "Dialogue", value: text.TextId);
                 return CommandResult.Yield;
 
+            case CutsceneEnterGenericNpcCommand transfer:
+                // The shared ROM routine retains the calling interaction in D.
+                _genericNpcActor = transfer.ActorId;
+                _commands = CutsceneCommandCatalog.Load(CutsceneCommandCatalog.GenericNpcPath);
+                _nextInstruction = 0;
+                return CommandResult.Yield;
+
             case CutsceneShowLoadedTextCommand:
                 host.ShowLoadedText();
                 Observe(command, "Dialogue:Loaded");
@@ -472,16 +481,15 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
                 return CommandResult.Yield;
 
             case CutsceneMakeAButtonSensitiveCommand button:
-                host.SetActorButtonSensitive(button.Actor);
-                return CommandResult.Continue;
+                return host.TryRegisterActorButton(button.Actor, replace: false) ? CommandResult.Continue : CommandResult.Block;
 
             case CutsceneInitCollisionsCommand collisions:
-                host.InitializeActorCollisionRadii(collisions.Actor);
-                host.SetActorButtonSensitive(collisions.Actor);
-                return CommandResult.Continue;
+                string owner = _genericNpcActor?.Value ?? collisions.Actor;
+                host.InitializeActorCollisionRadii(owner);
+                return host.TryRegisterActorButton(owner, replace: true) ? CommandResult.Continue : CommandResult.Block;
 
             case CutsceneCheckAButtonCommand button:
-                return host.TryConsumeActorButton(button.ActorId)
+                return host.TryConsumeActorButton(_genericNpcActor ?? button.ActorId)
                     ? CommandResult.Continue
                     : CommandResult.Block;
 

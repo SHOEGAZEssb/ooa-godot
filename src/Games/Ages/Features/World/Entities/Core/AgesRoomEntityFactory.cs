@@ -610,7 +610,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                         yield return new TokayNpcRoomEntity(tokay, InitializeTokayAccessory);
                         break;
                     }
-                    yield return record.Id == AgesInteractionId.Zora
+                    var ordinary = record.Id == AgesInteractionId.Zora
                         ? new ZoraNpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
                         : new NpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot),
                             initializeStoryOnce: record is { Id: AgesInteractionId.MiscMan, SubId: 2 or 3 or 5 or 6 }
@@ -633,6 +633,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                             animateBeforeDialogue: record is { Id: AgesInteractionId.Ambi, SubId: 0x0a }
                                 or { Id: AgesInteractionId.Ralph, SubId: 0x12 },
                             deleteIfInactiveOnInitialization: record is { Id: 0x39, SubId: 2 or 3 });
+                    BindGenericConversation(ordinary);
+                    yield return ordinary;
                     break;
                 case NpcImplementationClassification.SpecializedNative:
                     IRoomEntity specialized = group == 4 && room.Id is 0xe0 or 0xe1 or 0xe2 or 0xe7 or 0xe8
@@ -3145,14 +3147,46 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 RequireNpcImplementation(
                     record,
                     NpcImplementationClassification.OrdinaryGeneric);
-                placements.BindNpc(record, () => new NpcRoomEntity(
-                    NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot)));
+                placements.BindNpc(record, () => BindGenericConversation(new NpcRoomEntity(
+                    NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))));
             }
         }
 
         if (!foundWorker)
             throw new InvalidOperationException(
                 "Room 1:48 is missing interaction $57:$00.");
+    }
+
+    private NpcRoomEntity BindGenericConversation(NpcRoomEntity slot)
+    {
+        var record = slot.Npc.BaseRecord;
+        // These placements start linkedGameNpcScript and use the secret handler.
+        if (record is { Id: AgesInteractionId.FemaleVillager, SubId: 6 } or { Id: AgesInteractionId.OldLady, SubId: 4 or 5 }
+            or { Id: AgesInteractionId.Subrosian, SubId: 3 or 4 } or { Id: AgesInteractionId.Goron, SubId: 0x0f }
+            or { Id: AgesInteractionId.MasterDiver, SubId: 0 }) return slot;
+
+        bool direct = record is { Id: AgesInteractionId.Zora or AgesInteractionId.Nayru or
+                AgesInteractionId.Zelda or AgesInteractionId.ImpaNpc }
+            or { Id: AgesInteractionId.FemaleVillager, SubId: 8 } or { Id: AgesInteractionId.MustacheMan, SubId: 1 };
+        slot.Script = new GenericNpcScriptHost(slot.Npc, owner, transfer: !direct);
+        slot.InitializationTail = record switch
+        {
+            // These native dispatchers return after selecting the state-1 script.
+            { Id: AgesInteractionId.Nayru or AgesInteractionId.Ralph or 0x39 or AgesInteractionId.MaleVillager
+                or AgesInteractionId.FemaleVillager or AgesInteractionId.OldLady or AgesInteractionId.Ambi
+                or AgesInteractionId.ImpaNpc or AgesInteractionId.Zora or AgesInteractionId.Zelda } => NpcInitializationTail.Return,
+            // hardhatWorker.s runs its script three times: var03 table, $97, then $eb.
+            // The placement already selected the var03 branch.
+            { Id: AgesInteractionId.HardhatWorker, SubId: 1 } => NpcInitializationTail.RunScriptTwice,
+            // The red dance NPC spends its second state-0 script call writing oamFlags.
+            // Its imported pose includes that palette. $97 runs on the next visit.
+            { Id: AgesInteractionId.Subrosian, SubId: 2, Var03: 1 } => NpcInitializationTail.Animate,
+            { Id: AgesInteractionId.PastGirl or AgesInteractionId.Boy or AgesInteractionId.Boy2 or AgesInteractionId.Soldier
+                or AgesInteractionId.MiscMan or AgesInteractionId.MustacheMan or AgesInteractionId.PastGuy or AgesInteractionId.MiscMan2
+                or AgesInteractionId.PastOldLady or AgesInteractionId.Subrosian or AgesInteractionId.Rosa } => NpcInitializationTail.RunScript,
+            _ => throw new NotSupportedException($"Ages NPC ${record.Id:x2}:${record.SubId:x2} has no generic script entry binding.")
+        };
+        return slot;
     }
 
     private void BindVasuShopNpcs(AgesRoomPlacements placements,

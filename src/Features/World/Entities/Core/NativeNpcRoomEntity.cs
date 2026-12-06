@@ -63,6 +63,6 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
         return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
     }
     public override bool BlocksLink(Vector2 center) => Initialized && !Finished && base.BlocksLink(center);
-    public override NpcCharacter? FindTalkTarget(Player player) => Initialized && !Finished && ReadByte(0x71) == 0
+    public override NpcCharacter? FindTalkTarget(Player player) => Initialized && !Finished && (ReadByte(0x71) & 1) == 0
         ? base.FindTalkTarget(player) : null;
 }

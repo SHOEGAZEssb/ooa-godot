@@ -9,12 +9,13 @@ internal sealed class ScriptActorBinding<TActor>(string name) where TActor : Npc
 {
     public TActor? Actor { get; private set; }
     public bool ButtonSensitive => Actor?.ScriptButtonSensitive == true;
-    private bool _buttonPending;
-    public bool ButtonPending
+    private int ButtonByte
     {
-        get => Actor?.NativeState is { } state ? state[0x71] != 0 : _buttonPending;
-        private set { if (Actor?.NativeState is { } state) state[0x71] = value ? 1 : 0; else _buttonPending = value; }
+        get => Actor?.PressedAButton ?? 0;
+        set { if (Actor is { } actor) actor.PressedAButton = value; }
     }
+    public bool ButtonPending => ButtonByte != 0;
+    internal bool ButtonSelected => (ButtonByte & 1) != 0;
     public bool Matches(CutsceneActorId actor) => actor.Value == name;
 
     public void Bind(TActor actor)
@@ -35,6 +36,11 @@ internal sealed class ScriptActorBinding<TActor>(string name) where TActor : Npc
 
     public void EnableButton() => Require(name).SetScriptButtonSensitive(true);
 
+    internal bool TryRegisterButton(string actor, bool replace)
+    {
+        return Require(actor).RegisterScriptButton(replace);
+    }
+
     public void SetText(string actor, int id, string message)
     {
         TActor npc = Require(actor);
@@ -43,9 +49,9 @@ internal sealed class ScriptActorBinding<TActor>(string name) where TActor : Npc
 
     public bool QueueButton(NpcCharacter actor)
     {
-        if (!ButtonSensitive || !ReferenceEquals(actor, Actor))
+        if (!ButtonSensitive || ButtonSelected || !ReferenceEquals(actor, Actor))
             return false;
-        ButtonPending = true;
+        ButtonByte |= 1;
         return true;
     }
 
@@ -56,10 +62,17 @@ internal sealed class ScriptActorBinding<TActor>(string name) where TActor : Npc
         return pressed;
     }
 
-    public void ClearPendingButton() => ButtonPending = false;
+    public bool ConsumeButton(Player player)
+    {
+        if (!ConsumeButton()) return false;
+        player.ApplyInteractionInvincibility(0x80);
+        return true;
+    }
+
+    public void ClearPendingButton() => ButtonByte = 0;
     // Some native handlers overwrite pressedAButton before dispatching the
     // script, including before the script installs A-list sensitivity.
-    public void SetNativeButton(bool pressed) => ButtonPending = pressed;
+    public void SetNativeButton(bool pressed) => ButtonByte = pressed ? 1 : 0;
 
     public void Clear()
     {
@@ -70,6 +83,5 @@ internal sealed class ScriptActorBinding<TActor>(string name) where TActor : Npc
         }
         ClearPendingButton();
         Actor = null;
-        _buttonPending = false;
     }
 }

@@ -57,6 +57,12 @@ internal sealed class FamilyNpcScriptHost : NpcInteractionCommandHost
         ShowDialogue(resolved, resolved.Contains("\\opt()", StringComparison.Ordinal));
     }
 
+    public override void SetActorTextId(string actor, int textId, string message)
+    {
+        base.SetActorTextId(actor, textId, message);
+        _loadedTextId = textId;
+    }
+
     public override void ShowLoadedText() =>
         ShowText(_loadedTextId, _data.Text(_loadedTextId));
 

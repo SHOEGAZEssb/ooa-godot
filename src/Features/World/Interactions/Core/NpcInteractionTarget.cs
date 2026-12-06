@@ -13,9 +13,10 @@ internal sealed class NpcInteractionTarget
 
     public NpcInteractionTarget(
         NpcCharacter npc,
-        INpcTalkLifecycle? lifecycle)
+        INpcTalkLifecycle? lifecycle, ITalkTarget? owner = null)
     {
         Npc = npc;
+        Owner = owner;
         _lifecycle = lifecycle;
         if (lifecycle is not null &&
             !ReferenceEquals(lifecycle.TalkNpc, npc))
@@ -27,6 +28,7 @@ internal sealed class NpcInteractionTarget
     }
 
     public NpcCharacter Npc { get; }
+    internal ITalkTarget? Owner { get; }
 
     public void Begin()
     {

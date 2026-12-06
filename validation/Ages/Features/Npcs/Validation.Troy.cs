@@ -61,6 +61,7 @@ public sealed partial class ValidationRoot
 
         if (save.WriteWramByte(AgesWramAddress.wEssencesObtained, 0x40))
             save.CommitInventoryChange();
+        manager.AdvanceEntityFrames(2.0 / 60.0, _player); // run $97 and register the newly active boy
         _player.WarpTo(boy.Position + Vector2.Down * 12);
         _player.Face(Vector2I.Up);
         FailIf(

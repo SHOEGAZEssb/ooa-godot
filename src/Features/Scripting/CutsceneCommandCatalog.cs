@@ -11,6 +11,7 @@ namespace Oracles;
 /// </summary>
 internal static class CutsceneCommandCatalog
 {
+    internal const string GenericNpcPath = OracleAssetPack.CommonRoot + "cutscenes/generic_npc_commands.tsv";
     private static readonly ConcurrentDictionary<string, Lazy<IReadOnlyList<CutsceneCommand>>>
         Cache = new(StringComparer.Ordinal);
 
@@ -95,6 +96,7 @@ internal static class CutsceneCommandCatalog
                 payload,
                 OptionalTextboxPosition(path, physicalLine, "arg1", arg1)),
             "showloadedtext" => new CutsceneShowLoadedTextCommand(source),
+            "entergenericnpc" => new CutsceneEnterGenericNpcCommand(source, actor),
             "settextid" => new CutsceneSetTextIdCommand(source, actor,
                 Hex(path, physicalLine, "arg0", arg0), payload),
             "checktext" => new CutsceneCheckTextCommand(source),
@@ -852,6 +854,11 @@ internal sealed record CutsceneShowTextCommand(
 
 internal sealed record CutsceneShowLoadedTextCommand(CutsceneCommandSource Source)
     : CutsceneCommand(Source);
+
+internal sealed record CutsceneEnterGenericNpcCommand(CutsceneCommandSource Source, string Actor) : CutsceneCommand(Source)
+{
+    public CutsceneActorId ActorId { get; } = new(Actor);
+}
 
 internal sealed record CutsceneSetTextIdCommand(
     CutsceneCommandSource Source, string Actor, int TextId, string Message)

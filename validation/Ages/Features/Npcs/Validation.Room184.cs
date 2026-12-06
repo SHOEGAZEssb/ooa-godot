@@ -96,6 +96,7 @@ public sealed partial class ValidationRoot
             "stone rabbits, preserve their imported native presentation, " +
             "and expose soldier TX_5902 without extra RNG.");
 
+        manager.AdvanceEntityFrames(2 * frame, _player); // $97 transfers, then $eb registers
         _player.WarpTo(
             soldier.Position + Vector2.Down * 12.0f,
             recordSafe: false);

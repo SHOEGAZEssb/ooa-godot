@@ -20,6 +20,8 @@ public sealed partial class ValidationRoot
             _player.WarpTo(new(80, 104)); _player.Face(Vector2I.Up);
             FailIf(_collision.Collides(_player.Position) || _entities.BlocksLink(_player.Position),
                 "Room3:ce conversation must start in actual open house geometry.");
+            var script = _entities.EntityAdapters<NpcRoomEntity>().Single().Script;
+            FailIf(script is not GenericNpcScriptHost, "Female villager $3b:$08 must own genericNpcScript.");
             var seed = _random.CaptureState();
             var rom = new DialogueRom(_saveData);
             rom.InitializeGameplay(_currentRoom, seed, 80, 104);
@@ -29,6 +31,8 @@ public sealed partial class ValidationRoot
             rom.AddNpc(slot, 0x3b, 8, 80, 64);
             // Match the port's room-entry initialization with the original
             // state-zero dispatch; subsequent checks use the full gameplay loop.
+            FailIf(npc.ScriptButtonSensitive, "Direct room load must leave $3b:$08 unregistered before state zero.");
+            _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
             rom.InitializeNpcInteractions();
             FailIf(rom.Word(address + 0x32) != 0x0f03 || rom[address + 4] != 1,
                 "Clean-US femaleVillager$08 initializer must select TX_0f03 and state$01.");
@@ -50,6 +54,9 @@ public sealed partial class ValidationRoot
                         $"{context}: XY={_player.PrecisePosition}/{rom.Word(0xd00c)/256f},{rom.Word(0xd00a)/256f}; " +
                         $"text={_dialogue.IsOpen}/{rom.Active}, facing={npc.FacingVector}/${rom[address+9]:x2}, " +
                         $"turn counter={SomariaPrivate<double>(npc, "_faceCooldownFrames")}/{rom[address+0x2b]}.");
+                    FailIf(npc.ScriptButtonSensitive != (rom[0xccb3] == 0xd0 + slot) ||
+                        _dialogue.IsOpen && _dialogue.SourceTextId != 0x0f03,
+                        $"{context}: retained talk registration or TX_0f03 differs from the original.");
                     if (rom.Active && rom.State != 0x10) CompareDialogueLineRom(rom, context);
                     sawStop |= rom.Active && (rom.Text(0xd0c1) & 2) != 0;
                     FailIf(!sounds.Requests.SequenceEqual(rom.Sounds), context + ": text sound order differs.");

@@ -88,7 +88,7 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
                     if (host.TryInteract(target, player)) return true;
                 return false;
             }),
-            NpcInteractionHandler.ForEntityScripts(entities),
+            NpcInteractionHandler.ForEntityScripts(dialogue),
             NpcInteractionHandler.ForNpc("knowItAllBirdScript", (target, player) =>
             {
                 if (target.Npc is not AgesKnowItAllBirdCharacter bird) return false;

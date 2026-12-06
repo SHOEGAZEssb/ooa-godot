@@ -75,6 +75,12 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     }
     private int _graphicsSourceOffset;
     private bool _scriptButtonSensitive;
+    private int _unboundPressedAButton;
+    internal int PressedAButton
+    {
+        get => NativeState?[0x71] ?? _unboundPressedAButton;
+        set { if (NativeState is { } state) state[0x71] = value; else _unboundPressedAButton = value; }
+    }
     private int? _fixedDrawPriority;
     private int _textPosition;
     private NpcRecord _baseRecord;
@@ -311,8 +317,21 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     /// Mirrors objectAddToAButtonSensitiveObjectList for scripts whose pressed-A
     /// byte is their interaction trigger instead of an ordinary NPC text ID.
     /// </summary>
-    internal void SetScriptButtonSensitive(bool sensitive) =>
-        _scriptButtonSensitive = sensitive;
+    internal Func<bool, bool>? RegisterButton { get; set; }
+    internal void SetScriptButtonSensitive(bool sensitive)
+    {
+        if (sensitive == _scriptButtonSensitive) return;
+        if (sensitive) PressedAButton = 0;
+        _scriptButtonSensitive = RegisterButton?.Invoke(sensitive) != false && sensitive;
+    }
+
+    internal bool RegisterScriptButton(bool replace)
+    {
+        PressedAButton = 0;
+        if (replace) RegisterButton?.Invoke(false);
+        _scriptButtonSensitive = RegisterButton?.Invoke(true) != false;
+        return _scriptButtonSensitive;
+    }
     internal bool ScriptButtonSensitive => _scriptButtonSensitive;
     internal int NativeAngle => _nativeNpcAngle;
     internal void SetNativeAngle(int angle)

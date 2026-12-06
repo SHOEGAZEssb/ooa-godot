@@ -121,13 +121,12 @@ foreach ($entry in @(@('start','rungenericnpclowindex','<TX_5501'), @('tail','sc
 }
 foreach ($actor in 'Family','Farore') {
     $rows = @(ConvertTo-NpcProgramRows $program $actor @{ 0x5501='fixture text' })
-    Assert-Normalization ($rows.Count -eq 6) 'NPC macro expansion changed command count.'
-    $show = $rows[3].Split([char]9)
-    Assert-Normalization ($show[4] -eq 'showtext' -and $show[6] -eq '5501') 'NPC macro lost text ID.'
-    $position = if ($actor -eq 'Farore') { '2' } else { '' }
-    Assert-Normalization ($show[7] -eq $position) 'NPC macro changed textbox position.'
-    Assert-Normalization ($rows[4].Split([char]9)[6] -eq '1' -and
-        $rows[5].Split([char]9)[6] -eq '0') 'NPC macro lost internal or external branch targets.'
+    Assert-Normalization ($rows.Count -eq 4) 'NPC macro must retain the text and transfer to the common routine.'
+    $load = $rows[1].Split([char]9)
+    $transfer = $rows[2].Split([char]9)
+    Assert-Normalization ($load[4] -eq 'settextid' -and $load[5] -eq $actor -and $load[6] -eq '5501') 'NPC macro lost its text operand.'
+    Assert-Normalization ($transfer[4] -eq 'entergenericnpc' -and $transfer[5] -eq $actor) 'Generic script lost its calling interaction.'
+    Assert-Normalization ($rows[3].Split([char]9)[6] -eq '0') 'NPC macro displaced an external branch target.'
 }
 
 # The books' earlier reset label falls through into their entry without a yield;

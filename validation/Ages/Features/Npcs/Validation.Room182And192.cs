@@ -190,6 +190,8 @@ public sealed partial class ValidationRoot
             "Unrelated essence, global, or room flags changed room 1:82.");
 
         save.SetGlobalFlag(AgesGlobalFlag.Flag0b);
+        FailIf(hobo.TextId != 0x1620, "$97 must retain TX_1620 when flag $0b changes inside its wait loop.");
+        ReloadVillage();
         FailIf(
             !hobo.Active ||
             !hobo.Visible ||
@@ -219,6 +221,7 @@ public sealed partial class ValidationRoot
         interactions.Update(frame, _player);
 
         save.SetGlobalFlag(AgesGlobalFlag.Flag0b, value: false);
+        ReloadVillage();
         FailIf(
             !hobo.Active ||
             hobo.TextId != 0x1620 ||
@@ -244,6 +247,15 @@ public sealed partial class ValidationRoot
             !boy.Active ||
             boy.TextId != 0x2910,
             "Clearing GLOBALFLAG_FINISHEDGAME did not restore room 1:82.");
+
+        void ReloadVillage()
+        {
+            manager.LoadRoom(1, rooms.CurrentRoom);
+            var residents = manager.Entities<NpcCharacter>();
+            hobo = residents[0];
+            boy = residents[1];
+            manager.AdvanceEntityFrames(2 * frame, _player);
+        }
 
         manager.LoadRoom(1, _world.LoadRoom(1, 0x92));
         NpcCharacter pastGuy = manager.Entities<NpcCharacter>().Single();
@@ -272,7 +284,7 @@ public sealed partial class ValidationRoot
                 "don't have to work at Ambi's Tower." ||
             pastGuy.FacingVector != Vector2I.Down ||
             pastGuy.CurrentAnimationOpaquePixels == 0 ||
-            manager.RandomCalls != 512,
+            manager.RandomCalls != 1024,
             "Room 1:92 did not load past guy $43:$00 var03 $00 at " +
             "$28,$58 with fixed animation $04 and TX_1710.");
 
@@ -284,7 +296,7 @@ public sealed partial class ValidationRoot
             pastGuy.CurrentAnimationFrame != 1 ||
             pastGuy.CurrentAnimationPixelHash == pastGuyFirstPose ||
             pastGuy.FacingVector != Vector2I.Down ||
-            manager.RandomCalls != 512,
+            manager.RandomCalls != 1024,
             "Room 1:92's past guy did not run fixed animation $04 at the " +
             "16-update cadence without RNG.");
 
@@ -308,10 +320,10 @@ public sealed partial class ValidationRoot
             pastGuy.Visible ||
             pastGuy.CanTalkTo(_player) ||
             manager.BlocksLink(pastGuy.Position) ||
-            pastGuy.TextId != 0x1711 ||
+            pastGuy.TextId != 0x1710 ||
             pastGuy.BaseRecord.TextId != 0x1710,
             "GLOBALFLAG_0b did not live-delete room 1:92's var03-$00 " +
-            "past guy while selecting immutable-base TX_1711.");
+            "past guy with its retained TX_1710.");
 
         save.SetGlobalFlag(AgesGlobalFlag.Flag0b, value: false);
         FailIf(
@@ -328,7 +340,7 @@ public sealed partial class ValidationRoot
             pastGuy.Visible ||
             pastGuy.Position != new Vector2(0x58, 0x28) ||
             pastGuy.BaseRecord.TextId != 0x1710 ||
-            manager.RandomCalls != 768,
+            manager.RandomCalls != 1280,
             "Room 1:92 finished-game re-entry did not retain the suppressed " +
             "past-guy placement record and one room-parse RNG buffer.");
 

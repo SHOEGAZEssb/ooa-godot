@@ -3,9 +3,10 @@ namespace Oracles;
 
 internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     IFixedRoomEntity, IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity, IRoomEntityLifetime,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
     private readonly bool _initializeStoryOnce, _animateBeforeDialogue, _deleteIfInactiveOnInitialization, _scripted;
+    internal NpcInitializationTail InitializationTail { private get; set; } = NpcInitializationTail.RunScript;
     protected virtual bool Initialized { get; set; }
     public bool Finished { get; protected set; }
     public virtual bool UpdatesDuringDialogue => _deleteIfInactiveOnInitialization && !Initialized;
@@ -13,6 +14,13 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     internal NpcInteractionCommandHost? Script { get; set; }
     private Func<bool>? _pendingDialogue;
     private bool _storyInitialized;
+    public bool RefreshDialogue => Script is not GenericNpcScriptHost { RetainsText: true };
+    internal void RestartConversation()
+    {
+        if (Script is not GenericNpcScriptHost conversation) return;
+        Initialized = false;
+        conversation.Restart(Npc);
+    }
     public virtual bool RefreshStoryState => !_initializeStoryOnce || !_storyInitialized;
     public virtual void CompleteStoryInitialization() => _storyInitialized = true;
     public NpcCharacter Npc => Entity;
@@ -28,7 +36,7 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     protected virtual bool CanUpdateNpc => true;
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        if (!CanUpdateNpc || Finished) return;
+        if (!CanUpdateNpc || Finished || Script is GenericNpcScriptHost && !Entity.Active && !_deleteIfInactiveOnInitialization) return;
         if (!Initialized)
         {
             Initialized=true;
@@ -49,9 +57,22 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     protected virtual bool InitializeNpc(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {
         Finished = _deleteIfInactiveOnInitialization && !Entity.Active;
-        return !Finished;
+        if (Finished || InitializationTail == NpcInitializationTail.Return) return false;
+        if (InitializationTail == NpcInitializationTail.Animate)
+        {
+            AdvanceNpc(frame);
+            return false;
+        }
+        if (InitializationTail == NpcInitializationTail.RunScriptTwice) Script!.AdvanceObjectUpdate(frame.Player);
+        return true;
     }
     protected virtual bool UpdateNativeNpc(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns) => false;
+    ScreenTransitionPresentation IScreenTransitionPreloadRoomEntity.PrepareForScreenTransition(Player? player, ICollection<RoomEntitySpawn> spawns)
+    {
+        if (player is not null && !Initialized && Script is GenericNpcScriptHost)
+            UpdateFrame(new(player, 0, false, null), spawns);
+        return PrepareForScreenTransition(spawns);
+    }
     public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         if (!_scripted && !Initialized)
@@ -67,8 +88,10 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     public bool TryQueueDialogue(Func<bool> tryShowDialogue)
     { if (_scripted) return false; _pendingDialogue = tryShowDialogue; return true; }
     public virtual bool BlocksLink(Vector2 linkCenter) => Entity.BlocksLinkCenter(linkCenter);
+    public bool TryRunTalkScript(NpcInteractionTarget target, Player player, DialogueBox dialogue) =>
+        Script?.TryInteract(target, player, dialogue) == true;
     public virtual NpcCharacter? FindTalkTarget(Player player) =>
-        _pendingDialogue is null && (Script is null || Script is {HasState:true,InputDisabled:false,CanSelect:true} && Entity.ScriptButtonSensitive) &&
+        !Finished && _pendingDialogue is null && (Script is null || Script is {HasState:true,InputDisabled:false,CanSelect:true} && Entity.ScriptButtonSensitive) &&
         Entity.CanTalkTo(player) ? Entity : null;
     private static NpcCharacter RequireOrdinaryGeneric(NpcCharacter npc)
     {
@@ -84,3 +107,5 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
         return npc;
     }
 }
+
+internal enum NpcInitializationTail { Return, Animate, RunScript, RunScriptTwice }

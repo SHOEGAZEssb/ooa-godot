@@ -30,7 +30,7 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
     public IReadOnlyList<NpcInteractionHandler> Handlers =>
     [
         NpcInteractionHandler.ForNpc("vasu.s", (target, _) => TryInteractNpc(target.Npc)),
-        NpcInteractionHandler.ForEntityScripts(entities)
+        NpcInteractionHandler.ForEntityScripts(dialogue)
     ];
     void INpcInteractionScripts.Update(double delta) => UpdateFrame();
 

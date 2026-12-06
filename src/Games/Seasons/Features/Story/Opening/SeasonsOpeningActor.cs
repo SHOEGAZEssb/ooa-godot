@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity, IPlayerInteractable, IRoomBlocker
+    IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity, ITalkTarget, IRoomBlocker
 {
     private readonly SeasonsGameplaySession _session;
     internal int Slot => _session.Entities.InteractionSlots.RequireIndex(this);
@@ -37,13 +37,6 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
         if (!Initialized) AdvanceFrame();
         return Finished || !Node.Visible ? ScreenTransitionPresentation.Hidden : ScreenTransitionPresentation.Visible;
     }
-    public bool TryInteract(Player player)
-    {
-        if (!TryTalk()) return false;
-        player.ApplyObjectInteractionGrace();
-        return true;
-    }
-
     internal SeasonsOpeningActor(SeasonsGameplaySession session, int id, int subid, Vector2 position, int variable)
     {
         _session = session; Id = id; Subid = subid; Variable = variable;
@@ -72,11 +65,13 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
     internal void Move(int speed, int angle) => Node.Position = NativeObjectMovement.ApplySpeed(_session.Memory,
         OracleObjectPosition.FromPixels(Node.Position), speed, angle).PrecisePosition;
     internal bool BlocksLink(Vector2 position) => Initialized && (Id == 0x9d || Id == 0x4e && Subid is >= 0 and <= 6 && State < 3) && Node.BlocksLinkCenter(position);
-    internal bool TryTalk()
-    {
-        if (!(Id == 0x9d || Id == 0x4e && Subid is >= 0 and <= 4 or 6)) return false;
-        return Initialized && Node.CanScriptTalkTo(_session.Link) && Binding.QueueButton(Node);
-    }
+    public NpcCharacter? FindTalkTarget(Player player) =>
+        Initialized && (Id == 0x9d || Id == 0x4e && Subid is >= 0 and <= 4 or 6) &&
+        !Binding.ButtonSelected && Node.CanScriptTalkTo(player) ? Node : null;
+
+    public bool TryRunTalkScript(NpcInteractionTarget target, Player player, DialogueBox dialogue) =>
+        Binding.QueueButton(target.Npc);
+
     private void Script(string name)
     {
         int speed = Runner.ActorSpeed("Self"), angle = Runner.ActorAngle("Self"), counter = Runner.NativeCounter1;

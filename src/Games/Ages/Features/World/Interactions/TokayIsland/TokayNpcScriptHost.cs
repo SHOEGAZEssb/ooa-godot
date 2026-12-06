@@ -22,12 +22,14 @@ internal sealed class TokayNpcScriptHost : NpcInteractionCommandHost
     internal int MovementCounter => ScriptActor.Record.SubId is 0x0b or 0x0f or 0x10 ? ActorMovementCounter("Tokay") : _plotCounter;
     internal Vector2 PrecisePosition => _precisePosition;
 
+    private static bool IsGeneric(int subId) => subId is >= 0x12 and <= 0x18 or 0x1f;
+
     internal static bool Matches(NpcCharacter npc) => npc.Active && npc is TokayCharacter &&
         npc.Record.SubId is >= 0x06 and <= 0x0b or >= 0x0e and <= 0x18 or >= 0x1d and <= 0x1f;
 
     internal TokayNpcScriptHost(TokayNpcRoomEntity slot, TokayInteractionDatabase data,
         RoomSession rooms, RoomEntityManager entities, DialogueBox dialogue, InventoryState inventory)
-        : base("Tokay", rooms, entities, dialogue, CutsceneCommandCatalog.Load(
+        : base(IsGeneric(slot.Npc.Record.SubId) ? "Self" : "Tokay", rooms, entities, dialogue, CutsceneCommandCatalog.Load(
             slot.Npc.Record.SubId is >= 0x06 and <= 0x0a
                 ? AgesGameContent.AssetRoot + "cutscenes/tokay_holder_commands.tsv"
                 : slot.Npc.Record.SubId == 0x0e ? AgesGameContent.AssetRoot + "cutscenes/tokay_shopkeeper_commands.tsv"
@@ -37,7 +39,7 @@ internal sealed class TokayNpcScriptHost : NpcInteractionCommandHost
                 : slot.Npc.Record.SubId == 0x0b ? AgesGameContent.AssetRoot + "cutscenes/tokay_escape_commands.tsv"
                 : slot.Npc.Record.SubId == 0x0f ? AgesGameContent.AssetRoot + "cutscenes/tokay_dimitri_1_commands.tsv"
                 : slot.Npc.Record.SubId == 0x10 ? AgesGameContent.AssetRoot + "cutscenes/tokay_dimitri_2_commands.tsv"
-                : AgesGameContent.AssetRoot + "cutscenes/tokay_generic_commands.tsv"))
+                : CutsceneCommandCatalog.GenericNpcPath))
     {
         _slot=slot; _data=data; _inventory=inventory;
         _precisePosition=slot.Npc.Position;

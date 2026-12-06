@@ -156,6 +156,9 @@ $stageContracts = @(
         -inputs @('cutsceneCommandHeader') `
         -functionInputs @('New-CutsceneCommandRow', 'Read-AssemblyNpcProgramRows') `
         -functionOutputs @('ConvertTo-CutsceneCommandRows', 'ConvertTo-NpcProgramRows')
+    New-ImportStageContract 'generic-npc-script' 'Shared/Import-GenericNpcScript.ps1' `
+        -inputs @('cutsceneCommandHeader', 'generatedCutsceneCommandStreams') `
+        -functionInputs @('Read-AssemblyCutsceneCommands', 'ConvertTo-CutsceneCommandRows', 'Get-AssemblySourceLine', 'New-CutsceneCommandRow', 'Write-CutsceneGeneratedTable')
     New-ImportStageContract 'cutscene-portals' 'Ages/Import-TimePortalData.ps1' `
         -inputs @('allTexts', 'gfxNames', 'interactionAnimationSource', 'interactionGraphics', 'mainObjectLines', 'npcAnimationTables', 'soundIds', 'treasureIds') `
         -functionInputs @('Read-PaletteBytes', 'Resolve-NpcAnimation', 'Write-CutsceneGeneratedTable')
