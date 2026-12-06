@@ -198,8 +198,7 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
     internal DekuScrubDatabase DekuScrub => _dekuScrubData ??= new(AgesGameContent.AssetRoot);
     private NayruHouseDatabase? _nayruHouseData;
     internal NayruHouseDatabase NayruHouse => _nayruHouseData ??= new();
-    private VasuShopDatabase? _vasuShopData;
-    internal VasuShopDatabase VasuShop => _vasuShopData ??= new(AgesGameContent.AssetRoot);
+    internal VasuShopDatabase VasuShop => VasuShopDatabase.For(AgesGameContent.AssetRoot);
     private LynnaShopDatabase? _lynnaShopData;
     internal LynnaShopDatabase LynnaShop => _lynnaShopData ??= new();
     private LynnaShopDatabase? _hiddenShopData;

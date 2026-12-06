@@ -13,15 +13,13 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
 {
     private string AssetRoot => rooms.AssetRoot;
     private readonly NativeScriptInputControl _input = new(entities.RuntimeState);
-    private VasuShopDatabase? _databaseSourceCache;
-    private VasuShopDatabase _database => _databaseSourceCache ??= new(AssetRoot);
+    private readonly VasuShopDatabase _database = VasuShopDatabase.For(rooms.AssetRoot);
     private NpcCharacter? _npc;
     private GroundTreasurePickup? _reward;
     private EventStage _stage;
     private int _counter;
     private int _pendingRing = -1;
-    private Func<RingMenuMode, Action, bool>? _openRingMenu;
-    private Action? _cancelRingMenu;
+    private RingMenuController? _ringMenu;
     private Func<Action<bool>, bool>? _openRingSecretMenu;
     private Action? _cancelRingSecretMenu;
     private (string First, string Second) _ringSecret;
@@ -40,14 +38,7 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
     internal int Counter => _counter;
     internal VasuShopDatabase Database => _database;
 
-    internal void SetRingMenuOpener(Func<RingMenuMode, Action, bool> opener)
-    {
-        ArgumentNullException.ThrowIfNull(opener);
-        _openRingMenu = opener;
-    }
-
-    internal void SetRingMenuCancellation(Action cancel) =>
-        _cancelRingMenu = cancel ?? throw new ArgumentNullException(nameof(cancel));
+    internal void BindRingMenu(RingMenuController menu) => _ringMenu = menu;
 
     internal void SetRingSecretMenuOpener(Func<Action<bool>, bool> opener) =>
         _openRingSecretMenu = opener ?? throw new ArgumentNullException(nameof(opener));
@@ -121,11 +112,7 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
                     OpenRingMenu(
                         RingMenuMode.Appraisal,
                         EventStage.VasuFirstAppraisalMenu,
-                        () =>
-                        {
-                            _counter = _database.MenuCloseWait;
-                            _stage = EventStage.VasuFirstAppraisalWait;
-                        });
+                        EventStage.VasuFirstAppraisalWait);
                 }
                 break;
             case EventStage.VasuFirstAppraisalMenu:
@@ -147,11 +134,7 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
                     OpenRingMenu(
                         RingMenuMode.List,
                         EventStage.VasuFirstListMenu,
-                        () =>
-                        {
-                            _counter = _database.MenuCloseWait;
-                            _stage = EventStage.VasuFirstListWait;
-                        });
+                        EventStage.VasuFirstListWait);
                 }
                 break;
             case EventStage.VasuFirstListWait:
@@ -420,8 +403,7 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
                 "Vasu's red snake has no secret-menu cancellation owner."))();
         if (_stage is EventStage.VasuFirstAppraisalMenu or EventStage.VasuFirstListMenu or
             EventStage.VasuNormalMenuActive)
-            (_cancelRingMenu ?? throw new InvalidOperationException(
-                "Vasu $89:$00 ring menu has no cancellation owner."))();
+            RingMenu.CancelOwner();
         RemoveReward();
         if (_npc is not null)
         {
@@ -643,11 +625,7 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
         OpenRingMenu(
             choice == 0 ? RingMenuMode.Appraisal : RingMenuMode.List,
             EventStage.VasuNormalMenuActive,
-            () =>
-            {
-                _counter = _database.MenuCloseWait;
-                _stage = EventStage.VasuNormalMenuWait;
-            });
+            EventStage.VasuNormalMenuWait);
     }
 
     private bool HasAppraisedRings()
@@ -791,16 +769,18 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
     private void ShowChoice(int textId) =>
         showText(textId, _database.Text(textId), _database.TextboxPosition, true);
 
-    private void OpenRingMenu(
-        RingMenuMode mode, EventStage activeStage, Action completion)
+    private RingMenuController RingMenu => _ringMenu ?? throw new InvalidOperationException(
+        "Vasu Jewelers has no ring-menu controller.");
+
+    private void OpenRingMenu(RingMenuMode mode, EventStage activeStage, EventStage returnStage)
     {
-        Func<RingMenuMode, Action, bool> opener = _openRingMenu ??
-            throw new InvalidOperationException(
-                "Vasu Jewelers has no ring-menu controller.");
-        _stage = activeStage;
-        if (!opener(mode, completion))
+        if (!RingMenu.Open(mode, () => _stage = returnStage))
             throw new InvalidOperationException(
                 $"Vasu Jewelers could not open {mode}; another modal owns the menu lifecycle.");
+        // vasu_openRingMenu writes $01; the calling script arms wait 10 before yielding.
+        _input.SetDisabledObjects(1);
+        _counter = _database.MenuCloseWait;
+        _stage = activeStage;
     }
 
     private void FinishNormalRingMenu()

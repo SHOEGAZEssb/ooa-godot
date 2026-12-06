@@ -7,6 +7,9 @@ namespace Oracles;
 /// </summary>
 internal sealed class VasuShopDatabase
 {
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, VasuShopDatabase> Packs = new(StringComparer.Ordinal);
+    internal static VasuShopDatabase For(string assetRoot) => Packs.GetOrAdd(assetRoot, static root => new(root));
+
     public string AssetRoot { get; }
 
     private readonly Dictionary<string, int> _constants = new(StringComparer.Ordinal);

@@ -12,6 +12,7 @@ internal sealed class GameplayMenus : IDisposable
     private readonly Func<bool> _transitionActive;
     internal GameplayPauseController Pause { get; }
     internal OracleMenuLifecycle Lifecycle { get; }
+    internal RingMenuController Rings { get; }
     internal KidNameEntryController KidName { get; }
     internal DebugCollisionController Collision { get; } = new();
     internal MapMenuController Map { get; }
@@ -40,6 +41,8 @@ internal sealed class GameplayMenus : IDisposable
             status.LoadCommonGraphics(rooms.CurrentRoom.TilesetFlags);
             scene.Player.ReassignNativeParentButtons();
         });
+        Rings = new(scene.RingMenuScreen, scene.Dialogue, Lifecycle, inventory, _save, treasures,
+            VasuShopDatabase.For(scene.AssetRoot), sound.PlaySound, () => status.LoadCommonGraphics(rooms.CurrentRoom.TilesetFlags));
         KidName = new(scene.InterfaceLayer, Lifecycle, _save, memory, sound.PlaySound, sound.SetMusicVolume);
         rooms.RoomChanged += RoomChanged;
         Map = new(scene.MapScreen, scene.Dialogue, Lifecycle,
@@ -70,6 +73,15 @@ internal sealed class GameplayMenus : IDisposable
     internal bool AdvanceNormal(double delta, bool updateInventory, bool updateMap, bool warningEligible)
     {
         if (_disposed) return false;
+        if (Rings.IsActive)
+        {
+            Rings.Update(delta);
+            if (_scene.RingMenuScreen.Visible && _scene.RingMenuScreen.Mode == RingMenuMode.Appraisal)
+                _status.Update(delta);
+            // updateMenus tests wOpenedMenuType after dispatch. On release,
+            // cutscene01 resumes objects without polling another menu.
+            return Rings.IsActive;
+        }
         bool kidNameOwnedFrame = KidName.IsActive;
         KidName.Update(delta);
         if (kidNameOwnedFrame || KidName.IsActive) return true;
@@ -114,6 +126,7 @@ internal sealed class GameplayMenus : IDisposable
         if (_disposed) return;
         _disposed = true;
         _rooms.RoomChanged -= RoomChanged;
+        Rings.CancelOwner();
         KidName.Cancel();
         Spawner.Dispose();
         Flags.Dispose();

@@ -418,6 +418,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedDoorwayHandoff, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTickTockDoorway, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsVasuTutorial, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedVasuAppraisalReturn, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsVasuAppraisal, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsVasuSnakes, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsVasuRingSecrets, usesAgesFixture: false);

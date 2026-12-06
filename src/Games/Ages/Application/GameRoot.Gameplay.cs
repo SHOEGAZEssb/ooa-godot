@@ -30,7 +30,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     internal SeedSatchelController _seedSatchel => _playerWorld.Satchel;
     internal SeedShooterController _seedShooter = null!;
     internal HarpController _harp = null!;
-    internal RingMenuController _ringMenu = null!;
+    internal RingMenuController _ringMenu => _gameplayMenus!.Rings;
     internal SecretEntryController _secretEntry = null!;
     internal SecretListController _secretList = null!;
     internal RoomCollision _collision = null!;
@@ -252,21 +252,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         if (secretOwnedFrame || _secretEntry.IsActive) return true;
         bool secretListOwnedFrame = _secretList.IsActive;
         _secretList.Update(delta);
-        if (secretListOwnedFrame || _secretList.IsActive) return true;
-        bool ringMenuOwnedFrame = _ringMenu.IsActive;
-        _ringMenu.Update(delta);
-        // A close callback resumes Vasu's native script. The original menu
-        // consumes that update, so do not also decrement his post-menu wait
-        // on the frame where ownership is released.
-        if (ringMenuOwnedFrame || _ringMenu.IsActive)
-        {
-            // runRingMenu updates the status bar after its state dispatch
-            // only for appraisal, including the visible opening fade-in.
-            if (_ringMenuScreen.Visible && _ringMenuScreen.Mode == RingMenuMode.Appraisal)
-                _statusBar.Update(delta);
-            return true;
-        }
-        return false;
+        return secretListOwnedFrame || _secretList.IsActive;
     }
 
     bool IGameplayForegroundPhases.PrepareElectricShock(double delta)

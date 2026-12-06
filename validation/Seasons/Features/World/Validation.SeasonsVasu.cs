@@ -72,8 +72,8 @@ public sealed partial class ValidationRoot
             PressSeasonsVasu(app);
             if (session.RingMenu.IsActive) app.Step(1, Vector2.Zero);
         }
-        FailIf(session.RingMenu.IsActive || session.Menus!.Pause.IsLeased || session.Vasu.Counter != 10,
-            "Appraisal must return its menu/pause owner with the source ten-update script wait untouched on the closing update.");
+        FailIf(session.RingMenu.IsActive || session.Menus!.Pause.IsLeased || session.Vasu.Counter != 9,
+            "The closing update must release the menu and run the first update of Vasu's wait 10.");
     }
 
     private void ValidateSeasonsVasuTutorial()
@@ -109,9 +109,9 @@ public sealed partial class ValidationRoot
             FailIf(session.Inventory.Rupees != wallet || session.Inventory.RingsAppraised != 1 ||
                 !session.Inventory.HasAppraisedRing(0) || session.Inventory.UnappraisedRingCount != 0,
                 "The tutorial appraisal must be free and move Friendship Ring $00 into the owned list exactly once.");
-            app.Step(9, Vector2.Zero, batched: batched);
+            app.Step(8, Vector2.Zero, batched: batched);
             FailIf(session.Vasu.Stage != EventStage.VasuFirstAppraisalWait || session.Vasu.Counter != 1,
-                "The post-appraisal script must retain its wait through update nine.");
+                "The post-appraisal wait must have one update left eight updates after menu release.");
             app.Step(1, Vector2.Zero);
             FailIf(session.Dialogue.SourceTextId != 0x3013, "Update ten must select the ring-list introduction.");
             CloseSeasonsVasuText(session, app); app.Step(22, Vector2.Zero, batched: batched);

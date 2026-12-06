@@ -396,8 +396,6 @@ public sealed class RoomEventController
         Get<WingDungeonCollapseEvent>().OnTileLiftCompleted(lifted);
     internal void NotifyObjectFellInHole(ObjectFellInHoleKind kind) =>
         Get<ToiletHandEvent>().OnObjectFellInHole(kind);
-    internal void SetRingMenuOpener(Func<RingMenuMode, Action, bool> opener) =>
-        Get<VasuShopEvent>().SetRingMenuOpener(opener);
     internal void SetSecretMenuOpener(Func<int, Action<bool>, bool> opener)
     {
         Get<WildTokayGameEvent>().SetSecretMenuOpener(opener);

@@ -201,12 +201,7 @@ public partial class GameRoot
         _bracelet.TileLifted += _roomEvents.NotifyBraceletTileLifted;
         _bracelet.TileLiftCompleted +=
             _roomEvents.NotifyBraceletTileLiftCompleted;
-        _ringMenu = new RingMenuController(
-            _ringMenuScreen, _dialogue, _menuLifecycle, _inventory, _saveData,
-            _treasures, _roomEvents.Get<VasuShopEvent>().Database, _sound.PlaySound,
-            () => _statusBar.LoadCommonGraphics(_rooms.CurrentRoom.TilesetFlags));
-        _roomEvents.SetRingMenuOpener(_ringMenu.Open);
-        _roomEvents.Get<VasuShopEvent>().SetRingMenuCancellation(_ringMenu.CancelOwner);
+        _roomEvents.Get<VasuShopEvent>().BindRingMenu(session.Menus.Rings);
         _secretEntry = new SecretEntryController(
             _scene.InterfaceLayer, _menuLifecycle, _saveData, _inventory, _sound.PlaySound);
         _roomEvents.SetSecretMenuOpener(_secretEntry.Open);

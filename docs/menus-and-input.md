@@ -16,7 +16,7 @@ opening one menu must not require another menu's native tables. Retained
 graphics are keyed by their content pack, while cursor and lifecycle state
 belong to the active screen and session.
 
-`GameplayMenus` constructs the map, inventory, child-name entry, flag editor, object spawner, collision debug,
+`GameplayMenus` constructs the map, inventory, ring menu, child-name entry, flag editor, object spawner, collision debug,
 pause lease and modal lifecycle for either selected pack. Both production entry
 paths use this composition and its normal-menu dispatch. Their source phase
 owners decide whether that dispatch is eligible; native cutscenes can omit it.
@@ -248,6 +248,9 @@ graphics restoration reload it. Dungeon flags take precedence over Subrosia;
 Ages retains its distinct large-indoor key exclusion. Inventory initialization
 updates status inside the graphics loader and again at the menu dispatch tail;
 ring initialization does the same, with the tail update limited to appraisal.
+Both games dispatch the ring menu once per update. When its closing fade
+releases ownership, the room object pass runs on that same update. Vasu's
+script therefore consumes the first update of its pending wait at release.
 
 ## Input contract
 
