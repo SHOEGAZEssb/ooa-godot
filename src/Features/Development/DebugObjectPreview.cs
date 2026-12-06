@@ -22,7 +22,7 @@ internal sealed partial class DebugObjectPreview(string assetRoot)
             visual = new(["spr_common_items"], [drop.Animation], drop.TileBase, drop.Palette);
         }
         else
-            visual = entry.HasImportedDefinition ? EnemyVisual(entry.Id, entry.SubId) : null;
+            visual = EnemyVisual(entry.Id, entry.SubId);
 
         texture = visual is null ? null : BuildRepresentativeFrame(visual);
         if (texture is null && entry.Supported)

@@ -162,7 +162,10 @@ public sealed partial class ValidationRoot
     private void LoadValidationRoom(int group, int room)
     {
         LoadDebugRoom(group, room);
-        _player.WarpTo(FindSpawn());
+        // ROM fixtures start in the first viewport even in a 15-by-11 room.
+        var origin = new Vector2(OracleRoomData.ViewportWidth / 2, OracleRoomData.ViewportHeight / 2);
+        _player.WarpTo(DebugRoomTravel.FindLanding(_rooms.CurrentRoom, _collision, origin) ??
+            throw new InvalidOperationException($"Fixture room ${group:x2}:${room:x2} has no starting tile."));
         _player.Face(Vector2I.Down);
     }
 

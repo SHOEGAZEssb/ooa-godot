@@ -15,7 +15,7 @@ public partial class GameRoot
         DebugSavestateStore.LoadSlot(_selectedGame,slot);
 
     private bool CanCaptureDebugSavestate() =>
-        _gameplaySession is { CanCaptureDebugState: true } && _canCaptureDebugState?.Invoke() == true;
+        _gameplaySession is { CanCaptureDebugState: true, Menus.CanUseDebugObjects: true } && _canCaptureDebugState?.Invoke() == true;
 
     internal DebugSavestateData CaptureDebugSavestate() =>
         _gameplaySession is { Active: true } session && _debugAnimationTicks is not null
@@ -123,7 +123,7 @@ public partial class GameRoot
         if (loaded.Success)
         {
             try { RestoreDebugSavestate(loaded.State!); }
-            catch (ArgumentException exception)
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
             {
                 GD.PushWarning($"Could not load debug state slot {command.Slot}: {exception.Message}");
                 SetDebugSavestateStatus($"S{command.Slot} LOAD ERR");

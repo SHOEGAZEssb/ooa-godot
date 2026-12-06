@@ -23,6 +23,9 @@ internal sealed class AgesRoomContent : IRoomContent
     private readonly AgesRoomSessionResources _resources;
     private RoomShopDatabase? _shops;
     internal AgesWorldData World { get; }
+    public IRoomContent CreateDebugPreview() => new AgesRoomContent(_resources, null);
+    public int DebugRoomGroup(int group, int room) =>
+        group is 4 or 5 && World.IsSidescrolling(group, room) && HasRoom(group + 2, room) ? group + 2 : group;
     public string AssetRoot => World.AssetRoot;
     public BackgroundPaletteState BackgroundPalettes => World.BackgroundPalettes;
     public DungeonMapDatabase DungeonMaps => _resources.DungeonMaps;

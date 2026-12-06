@@ -16,10 +16,13 @@ public partial class GameRoot
         BeginBootLoading(GetNode<BootLoadingScreen>("%BootLoading"), OracleGame.Seasons);
     }
 
-    private void StartSeasonsGameplay(OracleSaveData save, DebugSavestateData? debugSavestate = null)
+    private void StartSeasonsGameplay(OracleSaveData save, DebugSavestateData? debugSavestate = null, (int Group, int Room)? directRoom = null)
     {
-        if (save.Game != OracleGame.Seasons || save.IsLinkedGame)
-            throw new NotSupportedException("Seasons content requires a standard Seasons file; linked-game opening content is not bound.");
+        if (save.Game != OracleGame.Seasons) throw new ArgumentException("Expected a Seasons file.", nameof(save));
+        FileEntryRoute entry = debugSavestate is null && directRoom is null
+            ? GameplayInitialization.SelectFileEntry(save) : FileEntryRoute.Checkpoint;
+        if (save.IsLinkedGame && entry != FileEntryRoute.Checkpoint)
+            throw new NotSupportedException("Seasons linked-game opening content is not bound.");
         _seasonsGameplay = _preparedSeasonsGameplay ?? GD.Load<PackedScene>("res://scenes/seasons/gameplay.tscn").Instantiate<SeasonsGameplaySession>();
         _preparedSeasonsGameplay = null;
         SeasonsGameplaySession session = _seasonsGameplay;
@@ -30,12 +33,13 @@ public partial class GameRoot
         _runtimeState = OracleRuntimeState.CreateInitialized(save.Game);
         if (debugSavestate is null) GameplayInitialization.RestoreCheckpoint(save, _runtimeState);
         else debugSavestate.RestoreRuntimeState(_runtimeState);
-        FileEntryRoute entry = debugSavestate is null ? GameplayInitialization.SelectFileEntry(save) : FileEntryRoute.Checkpoint;
-        int group = debugSavestate?.Group ?? save.RespawnGroup;
-        int room = debugSavestate?.Room ?? save.RespawnRoom;
+        int group = directRoom?.Group ?? debugSavestate?.Group ?? save.RespawnGroup;
+        int room = directRoom?.Room ?? debugSavestate?.Room ?? save.RespawnRoom;
         if (!session.World.HasRoom(group, room))
             throw new NotSupportedException($"bank1.initializeGame: Seasons checkpoint ${group:x2}:${room:x2} has no imported room content.");
-        CreateGameplayRoom(new SeasonsRoomContent(session.World), group, room,
+        var content = new SeasonsRoomContent(session.World);
+        if (directRoom.HasValue) content.PrepareDebugDestination(group, room, save, _runtimeState);
+        CreateGameplayRoom(content, group, room,
             () => session.AnimationTicks, () => session.AnimationTicks = 0, countAsRoomEntry: false);
         if (debugSavestate is not null)
         {
@@ -45,21 +49,25 @@ public partial class GameRoot
         GameplaySession engine = CreateGameplaySession(session, owner => new SeasonsRoomEntityFactory(session, owner, _rooms),
             new GameplayMenuBindings(
                 () => session.MenuOpeningAvailable, () => session.DebugOpeningAvailable,
-                session.DebugTravel, SaveActiveFile, ReturnSeasonsToTitle, RestartGameplayAfterDeath,
-                () => session.DebugTravel(session.Rooms.ActiveGroup, session.RoomId),
-                () => session.DebugOpeningAvailable && session.MenuOpeningAvailable && session.CallsOrdinaryGameplay),
+                SaveActiveFile, ReturnSeasonsToTitle, RestartGameplayAfterDeath,
+                () => session.CallsOrdinaryGameplay && !session.Interactions.DialogueOpen),
             ReleaseSeasonsGameplay, checkpoint => StartSeasonsGameplay(checkpoint),
             () => session.CanCaptureDebugState,() => session.AnimationTicks,RestoreSeasonsDebugSavestate);
         session.BindControllers(engine);
-        session.EnterFile(entry, BeginPregame, debugSavestate);
+        session.EnterFile(entry, BeginPregame, debugSavestate, directRoom.HasValue);
     }
 
     private void RestoreSeasonsDebugSavestate(DebugSavestateData state)
     {
         OracleSaveData save = state.CreateSaveData();
-        if (GameplayInitialization.SelectFileEntry(save) != FileEntryRoute.Checkpoint || !save.HasGlobalFlag(GlobalFlag.IntroDone) ||
+        if (!SeasonsGameplaySession.SupportsDebugCheckpoint(save, state.Group, state.Room) ||
             state.AnimationTicks > int.MaxValue || state.AnimationTicks != Math.Truncate(state.AnimationTicks))
-            throw new ArgumentException("Seasons debug states require a completed opening and a native room-animation counter.",nameof(state));
+            throw new ArgumentException("Seasons debug states require a reconstructible checkpoint and a native room-animation counter.",nameof(state));
+        var memory = new OracleRuntimeState(save.Game);
+        state.RestoreRuntimeState(memory);
+        int season = memory.ReadField("wRoomStateModifier");
+        if (!_seasonsGameplay!.World.HasRoom(state.Group, state.Room, season))
+            throw new ArgumentException($"Seasons debug room ${state.Group:x2}:${state.Room:x2} has no imported modifier ${season:x2}.", nameof(state));
         ReleaseSeasonsGameplay();
         _sound.RestartSound();
         _random = new OracleRandom();

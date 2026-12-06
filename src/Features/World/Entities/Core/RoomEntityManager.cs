@@ -1948,9 +1948,17 @@ public sealed partial class RoomEntityManager : IDisposable
         return false;
     }
 
+    private DebugObjectCatalog? _debugCatalog;
+    internal DebugObjectCatalog DebugCatalog => _debugCatalog ??= new(AssetRoot);
+
     internal bool TrySpawnDebugEnemy(int id, int subId, Vector2 position, out string error)
-        => CanSpawnDebugObject(position, out error) &&
-            TrySpawnEnemy(id, subId, position, "Debug spawn", out error);
+    {
+        if (!CanSpawnDebugObject(position, out error)) return false;
+        var entry = DebugCatalog.Enemies.FirstOrDefault(e => e.Id == id && e.SubId == subId);
+        if (entry?.Supported == true) return TrySpawnEnemy(id, subId, position, "Debug spawn", out error);
+        error = $"Enemy ${id:x2}:${subId:x2} has no standalone spawn handler. {entry?.Source ?? "No imported native ID/subid."}";
+        return false;
+    }
 
     internal bool TrySpawnEnemy(int id, int subId, Vector2 position, string source, out string error)
     {

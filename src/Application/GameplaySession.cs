@@ -120,7 +120,8 @@ internal sealed class GameplaySession : IDisposable
         _status = new(inventory,scene.Hud,sound.PlaySound,() => memory.FrameCounter);
         scene.RingMenuScreen.Initialize(inventory);
         _releaseEntitySound = GameplayEntitySound.Bind(entities,sound);
-        Menus = new(scene,rooms,entities,inventory,memory,_status,sound,bindings,() => Transitions.IsTransitioning);
+        Menus = new(scene,rooms,entities,inventory,memory,_status,sound,bindings,() => Transitions.IsTransitioning,
+            (group, room) => DebugRooms.FromMap(group, room), () => DebugRooms.RefreshCompanion());
         GroundTreasures = new(rooms,entities,inventory,scene.Dialogue,
             position => Transitions.WorldToGameplayScreen(position),sound.PlaySound);
         scene.Player.GameOverRequested += Menus.BeginGameOver;
@@ -139,10 +140,13 @@ internal sealed class GameplaySession : IDisposable
         scene.TreeExiting += Dispose;
     }
 
-    internal void BindTransitions(RoomTransitionController transitions)
+    internal DebugRoomTravel DebugRooms { get; private set; } = null!;
+
+    internal void BindTransitions(RoomTransitionController transitions, RoomCollision collision)
     {
         if (!Active || _transitions is not null || !transitions.UsesOwners(_rooms,_entities))
             throw new ArgumentException("Gameplay requires one transition owner bound to its authoritative room and entities.");
+        DebugRooms = new(this, _scene, collision);
         _transitions = transitions;
         _entities.WorldToScreen = transitions.WorldToGameplayScreen;
         _entities.RoomWarpRequested += ApplyRequestedWarp;

@@ -3,6 +3,9 @@ namespace Oracles;
 internal interface IRoomContent
 {
     string AssetRoot { get; }
+    IRoomContent CreateDebugPreview();
+    void PrepareDebugDestination(int group, int room, OracleSaveData save, OracleRuntimeState memory) { }
+    int DebugRoomGroup(int group, int room) => group;
     BackgroundPaletteState BackgroundPalettes { get; }
     DungeonMapDatabase? DungeonMaps { get; }
     DungeonKeyDoorDatabase? KeyDoors { get; }

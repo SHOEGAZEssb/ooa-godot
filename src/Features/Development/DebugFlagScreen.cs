@@ -193,7 +193,9 @@ public partial class DebugFlagScreen : Control
                 break;
             }
             case FlagPage.Inventory when _inventoryCursor == 0:
-                _saveData.SetLinkedGame(!_saveData.IsLinkedGame);
+                bool linked = !_saveData.IsLinkedGame;
+                _inventory.RuntimeState.SetField("wIsLinkedGame", linked ? (byte)1 : (byte)0);
+                _saveData.SetLinkedGame(linked);
                 break;
             case FlagPage.Inventory:
                 _inventory.ToggleTreasureObjectForDebug(
@@ -316,7 +318,7 @@ public partial class DebugFlagScreen : Control
             .Append('/').Append(_treasureObjects.Count.ToString("000")).Append('\n');
         if (_inventoryCursor == 0)
         {
-            text.Append("wIsLinkedGame $c612 = $")
+            text.Append("wFileIsLinkedGame $c612 = $")
                 .Append(_saveData.IsLinkedGame ? "01" : "00").Append('\n');
         }
         else

@@ -72,18 +72,23 @@ Godot_v4.7.1-stable_mono_win64_console.exe --path .
 Start directly in a hexadecimal room for development:
 
 ```powershell
-Godot_v4.7.1-stable_mono_win64_console.exe --path . -- --group=5 --room=26
+Godot_v4.7.1-stable_mono_win64_console.exe --path . -- --game=ages --group=5 --room=26
+Godot_v4.7.1-stable_mono_win64_console.exe --path . -- --game=seasons --group=0 --room=b6
 ```
 
-Project arguments must follow `--`. Direct room starts bypass retail file and
-checkpoint progression. For a side-scrolling dungeon room, name its source
-group (`4` or `5`); the development loader performs the retail active-group
-switch to `6` or `7`.
+Project arguments follow `--`. A game selector, room override or `--skip-menu`
+starts gameplay directly with that game's first file-slot inventory. Ages is
+the default game. Without room overrides the development starts are Ancient
+Tomb's entrance (`$5:$aa`) in Ages and `$0:$b6` in Seasons. Normal file
+selection uses the saved checkpoint. For an Ages side-scrolling dungeon room,
+its source group (`4` or `5`) resolves to the active group (`6` or `7`).
 
-`--skip-menu` without room arguments starts at Ancient Tomb's entrance
-(`$5:$aa`); normal file selection continues to use the saved checkpoint.
-The development start retains the existing inventory. F1 can grant equipment
-and Essences and adjust live flags.
+Both games' debug maps search the playable room for a landing. Changing
+companions in F1 refreshes companion-dependent terrain and preserves Link's
+position when it still fits. The linked-game toggle updates the live script
+flag and the file image together. Numbered debug slots belong to the selected
+game. Seasons accepts linked checkpoints after the opening when their room
+actors can be reconstructed.
 
 After building, run all headless validations with the standard 8 workers,
 or one exact registered method:

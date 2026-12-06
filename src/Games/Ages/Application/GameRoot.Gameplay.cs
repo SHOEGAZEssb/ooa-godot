@@ -101,7 +101,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         yield return false;
         bool useDebugSavestate = debugSavestate is not null;
         bool useSavedSpawn = !useDebugSavestate && (forceDeathRespawn ||
-            (!_launchOptions.HasWorldOverride && !_launchOptions.Has("--skip-menu") && (_persistSaveData ||
+            (!_launchOptions.DirectLaunchRequested && (_persistSaveData ||
                 initialRoomLoadKind == InitialRoomLoadKind.LinkSummonedCutscene)));
         if (useSavedSpawn)
         {
@@ -117,7 +117,9 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
             : useSavedSpawn
             ? _saveData.RespawnRoom
             : _launchOptions.StartingRoom;
-        CreateGameplayRoom(new AgesRoomContent(_preparedRoomResources, _preparedWorld),
+        var content = new AgesRoomContent(_preparedRoomResources, _preparedWorld);
+        if (!useDebugSavestate && !useSavedSpawn) startingGroup = content.DebugRoomGroup(startingGroup, startingRoom);
+        CreateGameplayRoom(content,
             startingGroup, startingRoom,
             () => (long)_animationTicks,
             () => _animationTicks = 0.0,
@@ -487,22 +489,6 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
             _roomView.QueueRedraw();
     }
 
-    private bool CanCaptureAgesDebugSavestate() =>
-        _arrival is null &&
-        !IsTransitioning &&
-        !DialogueOpen &&
-        !MapMenuOpen &&
-        !InventoryMenuOpen &&
-        !RingMenuOpen &&
-        !DebugFlagMenuOpen &&
-        !_gameplayMenus!.KidName.IsActive &&
-        !_gameplayPause.IsLeased &&
-        !_player.GaleActive && !_player.IsDying &&
-        !_player.IsUsingHarp &&
-        !_roomEvents.Active &&
-        !_roomEvents.MenusDisabled &&
-        !_entities.PlayerMenusDisabled && !_player.ElectricShockActive;
-
     private void RestoreAgesDebugSavestate(DebugSavestateData debugSavestate)
     {
         ArgumentNullException.ThrowIfNull(debugSavestate);
@@ -685,88 +671,14 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     internal void CheckRoomExit(Player player)
         => _transitions.CheckRoomExit(player);
 
-    internal Vector2 FindSpawn()
-    {
-        Vector2 center = new(80, 64);
-        Vector2 best = center;
-        float bestDistance = float.MaxValue;
-        for (int y = 0; y < 8; y++)
-        for (int x = 0; x < 10; x++)
-        {
-            Vector2 candidate = new(x * 16 + 8, y * 16 + 8);
-            if (Collides(candidate))
-                continue;
-            float distance = candidate.DistanceSquaredTo(center);
-            if (distance < bestDistance)
-            {
-                best = candidate;
-                bestDistance = distance;
-            }
-        }
-        return best;
-    }
-
-    private void RefreshDebugCompanionLayout()
-    {
-        if (!_rooms.CurrentRoom.IsCompanionRegion)
-            return;
-        // Debug selection may replace the terrain underneath a mounted animal.
-        // Drop the old live slot before rebuilding entities and finding safe ground.
-        foreach (int id in new[] { CompanionRuntimeState.RickyId,
-                     CompanionRuntimeState.DimitriId, CompanionRuntimeState.MooshId })
-            CompanionRuntimeState.Clear(_runtimeState, id);
-        CompanionRuntimeState.ForgetRemembered(_runtimeState);
-        LoadDebugRoom(_rooms.ActiveGroup, _rooms.CurrentRoom.Id);
-        _player.WarpTo(FindSpawn());
-    }
-
-    internal void LoadDebugRoom(int group, int room)
-    {
-        _dialogue.Close();
-        _transitions.ClearDeactivatedWarp();
-        _entities.ClearRecentEnemyDefeats();
-        OracleRoomData loaded = _rooms.Load(group, room);
-        // Dungeon side-view layouts live in object/tileset groups $04/$05,
-        // but the retail room loader switches the active group to $06/$07 so
-        // checkWarpsSidescrolling can resolve their edge-warp tables. Direct
-        // room launches bypass that retail warp, so reproduce the group switch
-        // here when the requested dungeon room is side-scrolling.
-        if (group is 4 or 5 &&
-            (loaded.TilesetFlags & (int)TilesetFlags.Sidescroll) != 0 &&
-            _rooms.HasRoom(group + 2, room))
-        {
-            loaded = _rooms.Load(group + 2, room);
-        }
-        _roomView.SetRoom(loaded);
-        _entities.LoadRoom(_rooms.ActiveGroup, loaded);
-        _roomView.UpdateUnderwaterWave(loaded, _entities.FrameCounter);
-        _hud.Refresh();
-        _transitions.ResetCamera();
-    }
-
-    private void FastTravelFromMap(int group, int room)
-    {
-        LoadDebugRoom(group, room);
-        _player.WarpTo(FindSpawn());
-        _player.Face(Vector2I.Down);
-        _transitions.ResetCamera();
-    }
+    internal Vector2 FindSpawn() => DebugRoomTravel.RequireLanding(_rooms.CurrentRoom, _collision);
+    internal void LoadDebugRoom(int group, int room) => _gameplaySession!.DebugRooms.Load(group, room);
 
     internal void ClearDeactivatedWarp() => _transitions.ClearDeactivatedWarp();
     internal void RefreshRoomObjects() => _entities.LoadRoom(_rooms.ActiveGroup, _rooms.CurrentRoom);
     internal void UpdateRoomCamera() => _transitions.ResetCamera();
     internal Vector2 WorldToScreen(Vector2 position) => _transitions.WorldToScreen(position);
     internal void UpdateScrollingTransition(double delta) => _transitions.UpdateScroll(delta);
-    private void StartAgesDirect()
-    {
-        _selectedGame = OracleGame.Ages;
-        _activeSaveSlot = 0;
-        OracleSaveData save = _persistSaveData
-            ? OracleSaveStore.LoadOrCreate(OracleSaveStore.PathForSlot(0, OracleGame.Ages), OracleGame.Ages)
-            : OracleSaveData.CreateStandardGame(OracleGame.Ages);
-        InitializeGameplay(save);
-    }
-
     private void AllocateAgesBootHierarchy() =>
         _preparedGameplayScene = _gameplaySceneResource.Load().Instantiate<GameplaySceneGraph>();
 

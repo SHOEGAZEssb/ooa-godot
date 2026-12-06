@@ -15,7 +15,6 @@ internal sealed class DebugObjectCatalog
                 // Room-owned native actors remain available to their producers.
                 handler.SupportsStandaloneConstruction && handler.Handler is not
                     (EnemyHandlerKind.TargetCartCrystal or EnemyHandlerKind.GreatFairy),
-                handler.Classification is EnemyHandlerClassification.OrderedImplemented or EnemyHandlerClassification.DynamicSpecial,
                 handler.Source))
             .ToArray();
         string[] names = ["FAIRY","HEART","1 RUPEE","5 RUPEES","BOMBS","EMBER SEEDS","SCENT SEEDS",
@@ -27,4 +26,4 @@ internal sealed class DebugObjectCatalog
 }
 
 internal sealed record DebugObjectEntry(int Id, int SubId, string Name, bool Supported = true,
-    bool HasImportedDefinition = true, string Source = "");
+    string Source = "");

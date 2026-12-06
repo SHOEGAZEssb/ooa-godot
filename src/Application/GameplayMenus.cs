@@ -19,11 +19,14 @@ internal sealed class GameplayMenus : IDisposable
     internal InventoryMenuController Inventory { get; }
     internal DebugFlagMenuController Flags { get; }
     internal DebugObjectSpawnerController Spawner { get; }
+    private readonly Func<bool> _canUseDebugObjects;
+    internal bool CanUseDebugObjects => !_disposed && _canUseDebugObjects();
     internal bool TransitionActive => !_disposed && _transitionActive();
 
     internal GameplayMenus(GameplaySceneGraph scene, RoomSession rooms, RoomEntityManager entities,
         InventoryState inventory, OracleRuntimeState memory, StatusBarController status,
-        OracleSoundEngine sound, GameplayMenuBindings bindings, Func<bool> transitionActive)
+        OracleSoundEngine sound, GameplayMenuBindings bindings, Func<bool> transitionActive,
+        Action<int, int> travel, Action companionChanged)
     {
         if (scene.AssetRoot != rooms.AssetRoot || inventory.AssetRoot != rooms.AssetRoot ||
             !ReferenceEquals(memory,rooms.RuntimeState) || !ReferenceEquals(memory,inventory.RuntimeState))
@@ -47,18 +50,22 @@ internal sealed class GameplayMenus : IDisposable
         rooms.RoomChanged += RoomChanged;
         Map = new(scene.MapScreen, scene.Dialogue, Lifecycle,
             () => bindings.CanOpen() && Lifecycle.IsIdle,
-            () => _save.HasGlobalFlag(GlobalFlag.IntroDone), bindings.Travel, sound.PlaySound, sound.SetMusicVolume);
+            () => _save.HasGlobalFlag(GlobalFlag.IntroDone), travel, sound.PlaySound, sound.SetMusicVolume);
         Inventory = new(scene.InventoryScreen, scene.SaveQuitScreen, Lifecycle,
             () => _save.HasGlobalFlag(GlobalFlag.IntroDone),
             () => _save.HasGlobalFlag(GlobalFlag.IntroDone) && bindings.CanOpen() && Lifecycle.IsIdle,
             bindings.Save, bindings.Quit, sound.PlaySound, bindings.Restart,
             () => status.LoadCommonGraphics(rooms.CurrentRoom.TilesetFlags));
         Map.ConfigureSaveQuit(Inventory);
-        Flags = new(scene.DebugFlagScreen, rooms, Pause,
-            () => bindings.CanOpenDebug() && !Map.IsActive && !Inventory.IsActive, inventory, bindings.CompanionChanged);
-        scene.DebugObjectSpawnerScreen.Initialize(scene.AssetRoot);
+        bool CanOpenDebug() => !TransitionActive && !scene.Dialogue.IsOpen && !scene.Player.GaleActive &&
+            !scene.Player.IsDying && !Pause.IsLeased && bindings.CanOpenDebug();
+        _canUseDebugObjects = () => CanOpenDebug() && !scene.Player.IsUsingHarp &&
+            memory.ReadField("wLinkPlayingInstrument") == 0 && !scene.Player.ElectricShockActive &&
+            !entities.PlayerMenusDisabled && bindings.CanOpenObjectSpawner();
+        Flags = new(scene.DebugFlagScreen, rooms, Pause, CanOpenDebug, inventory, companionChanged);
+        scene.DebugObjectSpawnerScreen.Initialize(scene.AssetRoot, entities.DebugCatalog);
         Spawner = new(scene.DebugObjectSpawnerScreen,rooms,entities,scene.Player,Pause,
-            () => bindings.CanOpenObjectSpawner() && !Map.IsActive && !Inventory.IsActive && !Flags.IsActive);
+            () => CanUseDebugObjects);
     }
 
     internal void BeginGameOver()

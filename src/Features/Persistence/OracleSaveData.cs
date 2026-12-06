@@ -80,6 +80,8 @@ public sealed partial class OracleSaveData
         Game = game;
     }
 
+    internal OracleSaveData Copy() => new((byte[])_data.Clone(), Game);
+
     internal static OracleSaveData CreateStandardGame(OracleGame game) => game switch
     {
         OracleGame.Ages => CreateAgesGame([]),

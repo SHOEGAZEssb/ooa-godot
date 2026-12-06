@@ -48,7 +48,7 @@ internal sealed class DebugSavestateData
         _ = FacingCode(playerFacing);
         if (!double.IsFinite(animationTicks) || animationTicks < 0.0)
             throw new ArgumentOutOfRangeException(nameof(animationTicks));
-        if (!OracleSaveData.TryDeserialize(saveImage, runtimeState.Game, out _))
+        if (!OracleSaveData.TryDeserialize(saveImage, runtimeState.Game, out var saved))
             throw new ArgumentException(
                 "The debug state does not contain a valid selected-game save image.",
                 nameof(saveImage));
@@ -98,6 +98,9 @@ internal sealed class DebugSavestateData
             runtimeState.Game,
             (byte[])runtimeState.Wram.Clone(),
             (byte[])runtimeState.SeedTreeRefillRooms.Clone());
+        // Older F1 slots changed the file without publishing bank1.initializeGame's live copy.
+        int linked = OracleWramLayout.Shared.Value.Require(runtimeState.Game, "wIsLinkedGame", 0);
+        _runtimeState.Wram[linked - OracleRuntimeState.WramStart] = saved!.ReadField("wFileIsLinkedGame");
         _randomState = randomState with
         {
             PlacementBuffer = (byte[])randomState.PlacementBuffer.Clone()

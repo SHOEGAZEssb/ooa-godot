@@ -49,7 +49,7 @@ internal sealed class SeasonsWorldData
     }
     private static GeneratedTable Table(string name,string[] columns) => GeneratedTable.Load(
         Root + $"world/{name}.tsv",new($"Seasons world {name}",GeneratedTableKeySemantics.Ordered,columns,headerRequired:true));
-    internal bool HasRoom(int group,int room) => _rooms.TryGetValue((group,room,0),out var row) && row.RequiredString(16) == "navigation";
+    internal bool HasRoom(int group,int room,int season = 0) => _rooms.TryGetValue((group,room,season),out var row) && row.RequiredString(16) == "navigation";
     internal string? UnavailableRoomReason(int group, int room) => !_rooms.TryGetValue((group, room, 0), out var row)
         ? $"data/seasons/tilesetAssignments.s: room ${group:x1}:{room:x2} is not imported."
         : row.RequiredString(16) == "navigation" ? null : row.RequiredString(15) + ": " + row.RequiredString(16);
@@ -66,6 +66,7 @@ internal sealed class SeasonsWorldData
 
     internal OracleRoomData LoadRoom(int room, int season, int group = 0)
     {
+        using var diagnostics = OracleRoomLoadDiagnostics.Begin("data", group, room);
         if (!_rooms.TryGetValue((group, room, season), out var row))
             throw new NotSupportedException($"data/seasons/roomStateModifiers.s: room ${group:x1}:{room:x2}, season ${season:x2} is not imported.");
         if (row.RequiredString(16) != "navigation") throw new NotSupportedException($"{row.RequiredString(15)}: {row.RequiredString(16)}.");
@@ -81,6 +82,7 @@ internal sealed class SeasonsWorldData
                 RoomPalette(layout, season), Palettes, Animations, _texturePublication)
             {
                 AssetRoot = Root,
+                IsCompanionRegion = group == 0 && RoomPack(room) == 0xff,
                 TilesetStateModifier = season,
                 TilesetPaletteId = _transitionGraphics.PaletteForTileset(row.HexByte(2), season),
                 LoadsUniqueGraphicsAfterScroll = row.Decimal(12, 0, 1) != 0,
@@ -88,6 +90,7 @@ internal sealed class SeasonsWorldData
             };
             _roomCache.Add((group, room, season), result);
         }
+        diagnostics?.Mark("decoded");
         ActivateRoom(result);
         result.LoadTilesetPalette(resetLiveGraphics: true);
         return result;
@@ -106,6 +109,14 @@ internal sealed class SeasonsWorldData
         room.SetLiveGraphics(graphics, false);
         room.UniqueGraphicsOverride = header;
     }
+    internal void ApplyWarpSeason(int pack, OracleSaveData save, OracleRuntimeState memory)
+    {
+        bool spring = save.HasGlobalFlag(SeasonsGlobalFlag.SeasonAlwaysSpring);
+        if (spring || pack != 0)
+            memory.SetField("wRoomStateModifier", (byte)DefaultSeason(
+                spring && pack < 0xf0 ? pack & 15 : pack, save.ReadField("wAnimalCompanion")));
+    }
+
     internal int DefaultSeason(int pack, int companion) => pack < 0xf0 ? _packSeasons[pack] :
         pack == 0xff ? (companion - (SpecialObjectId.Ricky - 1)) & 3 : 1;
 

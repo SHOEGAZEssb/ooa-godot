@@ -5,7 +5,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 {
     public string AssetRoot => SeasonsGameContent.AssetRoot;
     public IRoomEntity CreateMaple(OracleRoomData room) => _common.CreateMaple(room);
-    public bool CanReconstructDebugSpecialObject(OracleRuntimeState memory,int group,int room)=>_common.CanReconstructCompanion(memory);
+    public bool CanReconstructDebugSpecialObject(OracleRuntimeState memory,int group,int room)=>
+        _common.CanReconstructDebugSpecialObject(memory, group, room);
     private readonly CommonRoomEntityFactory _common = new(owner,rooms:rooms);
     private LightableTorchState _torches=new();
     private BrotherGoriyaDatabase? _brotherGoriyas;
@@ -215,6 +216,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     public IEnumerable<IRoomEntity> CreateRoomEntities(int group, OracleRoomData room, EnemyPlacementContext placement)
     {
+        using var diagnostics = OracleRoomLoadDiagnostics.Begin("factory", group, room.Id);
         _torches=new();
         if(!owner.ScreenTransitionActive && owner.SpecialObjectPresentationAvailable &&
             CompanionRuntimeState.IsActive(session.Memory,SpecialObjectId.Ricky))
@@ -237,6 +239,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             yield return CreateMoosh(new(active.Position,active.Direction,group,room.Id,
                 Riding:session.Memory.ReadField("wLinkObjectIndex")==0xd1),room);
         }
+        diagnostics?.Mark("before-npcs");
         var data = NativeObjectStreamDatabase.For(AssetRoot);
         bool declared = _objectRooms.Contains((group, room.Id));
         foreach (var entity in owner.CreateNativeObjectStream(group, room, data.Root(group, room.Id), placement,
@@ -344,6 +347,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     public void ValidateDebugNativeInteractions(OracleRuntimeState memory)
     {
+        _common.ValidateDebugMinecarts(memory);
         for(int slot=2;slot<16;slot++)
         {
             int address=((0xd0+slot)<<8)|0x40;

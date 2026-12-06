@@ -110,17 +110,10 @@ public partial class GameRoot
                 () => _transitions.GameplayMenusAvailable && !DialogueOpen &&
                     !_player.GaleActive && !_player.IsDying && _harp.PlayingInstrument == 0 && !_roomEvents.Active &&
                     !_roomEvents.MenusDisabled && !_entities.PlayerMenusDisabled && !_player.ElectricShockActive,
-                () => !IsTransitioning && !DialogueOpen && !_player.GaleActive && !_player.IsDying &&
-                    !_roomEvents.Active && !_roomEvents.MenusDisabled,
-                FastTravelFromMap, SaveActiveFile, ReturnToTitle,
-                RestartGameplayAfterDeath, RefreshDebugCompanionLayout,
-                () => !IsTransitioning && !DialogueOpen && !MapMenuOpen &&
-                    !InventoryMenuOpen && !_player.GaleActive && !_player.IsDying &&
-                    !_player.IsUsingHarp && !_player.ElectricShockActive &&
-                    !_roomEvents.Active && !_roomEvents.MenusDisabled &&
-                    !_entities.PlayerMenusDisabled && !_gameplayMenus!.KidName.IsActive),
+                () => !_roomEvents.Active && !_roomEvents.MenusDisabled,
+                SaveActiveFile, ReturnToTitle, RestartGameplayAfterDeath, () => true),
             () => ReleaseGameplayScene(), save => InitializeGameplay(save, forceDeathRespawn:true),
-            CanCaptureAgesDebugSavestate,() => _animationTicks,RestoreAgesDebugSavestate);
+            () => _arrival is null,() => _animationTicks,RestoreAgesDebugSavestate);
         yield return false;
         _collision = new RoomCollision(
             _rooms, _entities, _pushBlocks, point => _transitions.HasNeighborFor(point));
@@ -129,7 +122,7 @@ public partial class GameRoot
             _player, _roomCamera,
             _warpFade, _hud, _dialogue, _entities,
             _deathRespawnPoints, _sound, timePortals);
-        session.BindTransitions(_transitions);
+        session.BindTransitions(_transitions, _collision);
         _dialogue.SetGameplayCameraYProvider(
             () => -_transitions.WorldToGameplayScreen(Vector2.Zero).Y);
         _transitions.ScrollingTransitionFinished += _ => ApplyDeferredIntroMusic();

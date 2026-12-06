@@ -10,6 +10,23 @@ internal sealed class SeasonsRoomContent(SeasonsWorldData data) : IRoomContent
     private StandardTileSubstitutionDatabase? _substitutions;
     private SingleTileChangeDatabase? _singleTiles;
     private SwitchTileReplacementDatabase? _switchTiles;
+    public IRoomContent CreateDebugPreview() => new SeasonsRoomContent(new SeasonsWorldData());
+    // objects/seasons/mainData.s:group0Mapb6ObjectData reparses linked Impa ($9d:$04).
+    internal static bool RequiresLinkedImpaScene(int group, int room, OracleSaveData save) =>
+        group == 0 && room == 0xb6 && SeasonsOpeningActor.LinkedImpaRescuePending(save);
+
+    public void PrepareDebugDestination(int group, int room, OracleSaveData save, OracleRuntimeState memory)
+    {
+        if (group != 0) return;
+        if (RequiresLinkedImpaScene(group, room, save))
+            throw new NotSupportedException("impa.s: linked Impa rescue $9d:$04 in $0:$b6 is not bound.");
+        int previousPack = memory.ReadField("wRoomPack");
+        int pack = data.RoomPack(room);
+        memory.SetField("wRoomPack", (byte)pack);
+        memory.SetField("wLoadingRoomPack", (byte)pack);
+        if (pack != 0xff && previousPack == pack) return;
+        data.ApplyWarpSeason(pack, save, memory);
+    }
     public string AssetRoot => SeasonsGameContent.AssetRoot;
     public BackgroundPaletteState BackgroundPalettes => data.Palettes;
     public DungeonMapDatabase DungeonMaps => _maps ??= DungeonMapDatabase.For(AssetRoot);
@@ -24,7 +41,9 @@ internal sealed class SeasonsRoomContent(SeasonsWorldData data) : IRoomContent
     public OracleRoomData LoadRoom(int group, int room, OracleSaveData save,
         OracleRuntimeState memory, long animationTick, byte toggleState)
     {
+        using var diagnostics = OracleRoomLoadDiagnostics.Begin("layout", group, room);
         OracleRoomData loaded = data.LoadRoom(room, memory.ReadField("wRoomStateModifier"),group);
+        diagnostics?.Mark("data");
         loaded.ResetAndApplyRoomInitializationChanges(new Dictionary<int, byte>(), animationTick);
         (_singleTiles ??= new(AssetRoot)).Apply(group,loaded,save,animationTick);
         (_substitutions ??= new(AssetRoot)).Apply(loaded,save.GetRoomFlags(group,room),animationTick);
@@ -32,6 +51,7 @@ internal sealed class SeasonsRoomContent(SeasonsWorldData data) : IRoomContent
         (_switchTiles ??= new(AssetRoot)).Apply(group,loaded,memory.ReadField("wSwitchState"),animationTick);
         data.ApplyScenery(loaded, save, animationTick);
         GashaSpotDatabase.For(AssetRoot).ApplyRoomState(group, loaded, save, animationTick);
+        diagnostics?.Mark("substitutions");
         return loaded;
     }
 

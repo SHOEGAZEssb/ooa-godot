@@ -49,12 +49,14 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     internal bool MenuOpeningAvailable => Transitions.GameplayMenusAvailable && Opening?.Fading != true && !Dialogue.IsOpen &&
         !Link.GaleActive && !Link.IsDying && !Interactions.DialogueOpen && Memory.ReadField("wLinkPlayingInstrument") == 0 &&
         Opening?.NativeLink.Active != true && !Entities.PlayerMenusDisabled && !Link.ElectricShockActive;
-    internal bool DebugOpeningAvailable => !Transitions.IsTransitioning && Opening?.Fading != true && !Dialogue.IsOpen &&
-        !Link.GaleActive && !Link.IsDying && Opening?.NativeLink.Active != true && Opening?.Screen.Visible != true;
+    internal bool DebugOpeningAvailable => Opening?.Fading != true &&
+        Opening?.NativeLink.Active != true && Opening?.Screen.Visible != true;
     // shortcut: Opening actor state is not serialized; add an event snapshot before permitting earlier captures.
+    internal static bool SupportsDebugCheckpoint(OracleSaveData save, int group, int room) =>
+        save.HasGlobalFlag(GlobalFlag.IntroDone) && GameplayInitialization.SelectFileEntry(save) == FileEntryRoute.Checkpoint &&
+        !SeasonsRoomContent.RequiresLinkedImpaScene(group, room, save);
     internal bool CanCaptureDebugState => Phase == SeasonsOpeningPhase.Complete &&
-        Save.HasGlobalFlag(GlobalFlag.IntroDone) && MenuOpeningAvailable && DebugOpeningAvailable &&
-        Menus is { Pause.IsLeased: false };
+        SupportsDebugCheckpoint(Save, Rooms.ActiveGroup, RoomId);
     internal int AnimationTicks { get; set; }
     private NewGameIntroScreen? _pregameScreen;
     private LinkSummonedArrival? _arrival;
@@ -81,7 +83,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         Entities.DungeonEssenceTriggered+=_essenceEvent.Begin;
         Entities.RoomInitializing+=(_,_)=>_essenceEvent.Cancel();
         Transitions.ScreenTransitionsDisabledSource = () => !RoomExitsEnabled;
-        engine.BindTransitions(Transitions);
+        engine.BindTransitions(Transitions, Collision);
         InitializeVasu();
         engine.BindInteractions(Vasu);
         Entities.PaletteFadeActiveSource = () => Fading;
@@ -92,7 +94,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         };
     }
 
-    internal void EnterFile(FileEntryRoute entry, Action<NewGameIntroScreen,Action> beginPregame, DebugSavestateData? debugSavestate)
+    internal void EnterFile(FileEntryRoute entry, Action<NewGameIntroScreen,Action> beginPregame, DebugSavestateData? debugSavestate, bool direct = false)
     {
         int startingGroup = Rooms.ActiveGroup, startingRoom = RoomId;
         bool restored = entry == FileEntryRoute.Checkpoint;
@@ -113,15 +115,22 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         Link.SetPhysicsProcess(true); Link.SetProcess(true);
         if (restored)
         {
-            if (debugSavestate is null)
+            if (debugSavestate is not null) debugSavestate.RestoreRoomParseState(Entities,Memory);
+            else if (!direct)
             {
                 GameplayInitialization.RestorePlayer(Save, Link);
                 Transitions.DeactivateWarpAtPlayerPosition(Link);
                 Checkpoints.RecordRoomInitialization(Link.PrecisePosition, Save.RespawnFacing);
             }
-            else debugSavestate.RestoreRoomParseState(Entities,Memory);
-            Entities.LoadRoom(startingGroup, Room, debugSavestate is null
+            Entities.LoadRoom(startingGroup, Room, debugSavestate is null && !direct
                 ? EnemyPlacementContext.Warp(Room.GetPackedPosition(Link.PrecisePosition)) : EnemyPlacementContext.Unrestricted);
+            if (direct)
+            {
+                Link.WarpTo(DebugRoomTravel.RequireLanding(Room, Collision));
+                Transitions.DeactivateWarpAtPlayerPosition(Link);
+                Checkpoints.RecordRoomInitialization();
+                Transitions.ResetCamera();
+            }
             if (debugSavestate is null) EraOrSeasonInfoDatabase.For(Rooms.AssetRoot).TryDisplay(Rooms,Entities);
             if (debugSavestate is not null)
             {
@@ -293,19 +302,6 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     {
         Opening?.ReleasePresentation();
         Opening = null;
-    }
-    internal void DebugTravel(int group, int room)
-    {
-        if (!Rooms.HasRoom(group, room))
-            throw new NotSupportedException($"objects/seasons/mainData.s: debug destination ${group:x2}:${room:x2} is not imported.");
-        LoadRoom(room, Memory.ReadField("wRoomStateModifier") & 3,group:group);
-        for (int y = 8; y < Room.Height; y += 16)
-        for (int x = 8; x < Room.Width; x += 16)
-            if (!Collision.Collides(new(x, y)))
-            {
-                Link.WarpTo(new(x, y)); Link.Face(Vector2I.Down); Transitions.ResetCamera(); return;
-            }
-        throw new NotSupportedException($"objects/seasons/mainData.s: debug room ${group:x2}:${room:x2} has no walkable Link position.");
     }
     internal bool TryTalk()
     {

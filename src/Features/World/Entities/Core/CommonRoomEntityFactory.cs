@@ -227,7 +227,26 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             (position,tile)=>SetPuzzleTile(room,position,tile),owner.OnSoundRequested)
         :null;
 
-    internal bool CanReconstructCompanion(OracleRuntimeState memory)
+    internal void ValidateDebugMinecarts(OracleRuntimeState memory)
+    {
+        for (int slot = 2; slot < 16; slot++)
+        {
+            int at = 0xd040 + slot * 0x100;
+            if (memory.ReadWramByte(at) != 0 && memory.ReadWramByte(at + 1) == 0x16 &&
+                !MinecartInteractionRoomEntity.CanReconstruct(memory, slot, MinecartData.For(owner.AssetRoot)))
+                throw new NotSupportedException($"INTERAC $16 slot${at:x4} state${memory.ReadWramByte(at + 4):x2}: native debug reconstruction is unsupported.");
+        }
+    }
+
+    internal bool CanReconstructDebugSpecialObject(OracleRuntimeState memory, int group, int room)
+    {
+        if (memory.ReadWramByte(0xd101) == SpecialObjectId.Minecart)
+            return memory.ReadField("wLinkObjectIndex") == 0xd1 && (group >= 4 || rooms?.GetDungeonIndex(group, room) >= 0) &&
+                MinecartRoomEntity.CanReconstruct(memory, MinecartData.For(owner.AssetRoot));
+        return CanReconstructCompanion(memory);
+    }
+
+    private bool CanReconstructCompanion(OracleRuntimeState memory)
     {
         // shortcut: offscreen projection and rider $32 retain unsaved presentation history; admit them when that history is captured.
         int id=memory.ReadWramByte(0xd101),state=memory.ReadWramByte(0xd104),link=memory.ReadField("wLinkObjectIndex");

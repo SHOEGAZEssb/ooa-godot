@@ -86,7 +86,21 @@ public partial class GameRoot : Node2D
             return;
         }
 
-        StartAgesDirect();
+        StartDirectGameplay(_launchOptions);
+    }
+
+    internal void StartDirectGameplay(LaunchOptions options)
+    {
+        _launchOptions = options;
+        _selectedGame = options.DirectGame;
+        _activeSaveSlot = 0;
+        if (_sound.Data.Game != _selectedGame)
+            _sound.SelectContent(new OracleSoundData(AssetRoot));
+        OracleSaveData save = _persistSaveData
+            ? OracleSaveStore.LoadOrCreate(OracleSaveStore.PathForSlot(0, _selectedGame), _selectedGame)
+            : OracleSaveData.CreateStandardGame(_selectedGame);
+        if (_selectedGame == OracleGame.Ages) InitializeGameplay(save);
+        else StartSeasonsGameplay(save, directRoom: (options.StartingGroup, options.StartingRoom));
     }
 
     public override void _Input(InputEvent @event)

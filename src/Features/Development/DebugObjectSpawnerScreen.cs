@@ -28,9 +28,9 @@ public partial class DebugObjectSpawnerScreen : Control
         _noPreview = GetNode<Label>("NoPreview");
     }
 
-    internal void Initialize(string assetRoot)
+    internal void Initialize(string assetRoot, DebugObjectCatalog catalog)
     {
-        _catalog = new DebugObjectCatalog(assetRoot);
+        _catalog = catalog;
         _previews = new DebugObjectPreview(assetRoot);
     }
 

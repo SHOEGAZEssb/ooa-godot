@@ -25,26 +25,17 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
 
     public string AssetRoot => enemies.AssetRoot;
     public bool CanReconstructDebugSpecialObject(OracleRuntimeState memory, int group, int room) =>
-        memory.ReadWramByte(0xd101) switch
-        {
-            SpecialObjectId.Minecart => memory.ReadField("wLinkObjectIndex") == 0xd1 &&
-                (group >= 4 || rooms?.GetDungeonIndex(group, room) >= 0) &&
-                MinecartRoomEntity.CanReconstruct(memory, MinecartData.For(AssetRoot)),
-            SpecialObjectId.Ricky or SpecialObjectId.Dimitri or SpecialObjectId.Moosh =>
-                _common.CanReconstructCompanion(memory),
-            SpecialObjectId.Raft => RaftRoomEntity.CanReconstruct(memory, Resources.Raft.Behavior),
-            _ => false
-        };
+        memory.ReadWramByte(0xd101) == SpecialObjectId.Raft
+            ? RaftRoomEntity.CanReconstruct(memory, Resources.Raft.Behavior)
+            : _common.CanReconstructDebugSpecialObject(memory, group, room);
     public void ValidateDebugNativeInteractions(OracleRuntimeState memory)
     {
+        _common.ValidateDebugMinecarts(memory);
         for (int slot = 2; slot < 16; slot++)
         {
             int at = 0xd040 + slot * 0x100;
             if (memory.ReadWramByte(at) != 0 && memory.ReadWramByte(at + 1) == 0x7c)
                 throw new NotSupportedException($"screenDistortion.s: INTERAC $7c slot${at:x4} has no transient debug reconstruction.");
-            if (memory.ReadWramByte(at) != 0 && memory.ReadWramByte(at + 1) == 0x16 &&
-                !MinecartInteractionRoomEntity.CanReconstruct(memory, slot, MinecartData.For(AssetRoot)))
-                throw new NotSupportedException($"INTERAC $16 slot${at:x4} state${memory.ReadWramByte(at + 4):x2}: native debug reconstruction is unsupported.");
             if (memory.ReadWramByte(at) == 0 || memory.ReadWramByte(at + 1) != 0xe6) continue;
             if (!RaftInteractionRoomEntity.CanReconstruct(memory, slot, Resources.Raft.Behavior))
                 throw new NotSupportedException($"INTERAC $e6:${memory.ReadWramByte(at + 2):x2} slot${at:x4} state${memory.ReadWramByte(at + 4):x2}: native debug reconstruction is unsupported.");

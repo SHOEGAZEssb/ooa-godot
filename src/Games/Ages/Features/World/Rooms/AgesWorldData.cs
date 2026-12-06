@@ -204,6 +204,9 @@ public sealed class AgesWorldData
         return result;
     }
 
+    internal bool IsSidescrolling(int group, int room) =>
+        (_tilesetMetadata[GetTilesetId(group, room) * TilesetRecordSize + 7] & (int)TilesetFlags.Sidescroll) != 0;
+
     public int GetTilesetId(int group, int room)
         => GetRoomTilesetByte(group, room) & 0x7f;
 

@@ -97,7 +97,10 @@ public sealed partial class RoomSession
         return loaded;
     }
 
-    public OracleRoomData Load(int group, int room)
+    internal byte ToggleState => _toggleState();
+    internal IRoomContent Content => _content;
+    public OracleRoomData Load(int group, int room) => Load(group, room, countAsEntry: true);
+    internal OracleRoomData Load(int group, int room, bool countAsEntry)
     {
         ClearScreenTransitionRequest();
         TilePushCounter = 0; // clearMemoryOnScreenReload: $cc5c..$cce8.
@@ -105,13 +108,13 @@ public sealed partial class RoomSession
         _runtimeState.ClearRoomReloadGlobals();
         _runtimeState.SetField("wScrollMode", 1);
         int previousAnimationGroup = CurrentRoom.AnimationGroup;
-        _saveData.AddGashaMaturity(_content.RoomLoadMaturity);
+        if (countAsEntry) _saveData.AddGashaMaturity(_content.RoomLoadMaturity);
         ActiveGroup = group;
         CurrentRoom = GetRoom(group, room);
         InitializeShopState();
         _content.ActivateRoom(CurrentRoom);
         _content.InitializeRoomState(ActiveGroup, CurrentRoom, _saveData, _runtimeState);
-        MarkRoomVisited(group, room);
+        if (countAsEntry) MarkRoomVisited(group, room);
         SynchronizeAnimation(previousAnimationGroup, CurrentRoom);
         RoomChanged?.Invoke(ActiveGroup, CurrentRoom);
         return CurrentRoom;

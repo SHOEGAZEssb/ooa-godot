@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
                 var foreign = new InventoryState(TreasureDatabase.For(rooms.AssetRoot),OracleSaveData.CreateStandardGame(game));
                 var owner = native is null ? (object)root : native;
                 var unusedBindings = new GameplayMenuBindings(() => true,() => true,
-                    (_,_) => { },() => SaveResult.Succeeded,() => { },() => { },() => { },() => true);
+                    () => SaveResult.Succeeded,() => { },() => { },() => true);
                 bool rejected = false;
                 try
                 {

@@ -81,6 +81,12 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
     }
     private bool Tick() { _counter = (_counter - 1) & 0xff; return _counter == 0; }
     private void Delete() { _deleted = true; Runner.Clear(); Binding.Clear(); Node.Hide(); _session.Entities.RetireEntity(this); }
+    // impa.s:state0/subid4 only starts the linked rescue after the second Essence.
+    internal static bool LinkedImpaRescuePending(OracleSaveData save) =>
+        save.IsLinkedGame && !save.HasGlobalFlag(SeasonsGlobalFlag.FinishedGame) &&
+        save.HasTreasure(TreasureId.Essence) && (save.ReadField("wEssencesObtained") & 2) != 0 &&
+        !save.HasGlobalFlag(SeasonsGlobalFlag.ImpaAskedToSaveZelda);
+
     internal void AdvanceFrame()
     {
         if (Id == 0x85) { MusicController(); return; }
@@ -111,7 +117,9 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
                     else Node.SetCollisionRadii(6, 6);
                     break;
                 case 0x9d:
-                    if (Subid == 4 && !_session.Save.IsLinkedGame) { Delete(); return; }
+                    if (_session.Save.HasGlobalFlag(SeasonsGlobalFlag.FinishedGame) ||
+                        Subid == 4 && !LinkedImpaRescuePending(_session.Save) ||
+                        Subid == 0 && _session.Save.HasTreasure(TreasureId.Essence)) { Delete(); return; }
                     if (Subid != 0) throw Unsupported();
                     if (_session.RoomFlag(0x40)) { Node.Position = new(0x18, 0x28); Subid = 1; }
                     else _session.Sound.PlaySound(0x1f);

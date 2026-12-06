@@ -1077,7 +1077,7 @@ public sealed partial class ValidationRoot
         bool linkedBefore = _saveData.IsLinkedGame;
         _debugFlagScreen.SelectLinkedGameForValidation();
         FailIf(
-            !_debugFlagScreen.RenderedText.Contains("wIsLinkedGame $c612", StringComparison.Ordinal),
+            !_debugFlagScreen.RenderedText.Contains("wFileIsLinkedGame $c612", StringComparison.Ordinal),
             "The linked/items page did not expose the source WRAM linked-game field.");
         _debugFlagScreen.ActivateSelection();
         FailIf(_saveData.IsLinkedGame == linkedBefore, "The debug editor did not toggle wIsLinkedGame.");

@@ -91,12 +91,7 @@ internal sealed partial class SeasonsRoomTransitionController : RoomTransitionCo
             int sourceGroup = _rooms.ActiveGroup;
             if (!RoomPackTransitionActive && !warp.PreserveDestinationSeason &&
                 (sourceGroup < 3 || sourceGroup > 3 && _rooms.CurrentDungeonIndex >= 0))
-            {
-                bool spring = _rooms.SaveData.HasGlobalFlag(SeasonsGlobalFlag.SeasonAlwaysSpring);
-                if (spring || pack != 0)
-                    _entities.RuntimeState.SetField("wRoomStateModifier",(byte)_data.DefaultSeason(
-                        spring && pack < 0xf0 ? pack & 15 : pack,_rooms.SaveData.ReadField("wAnimalCompanion")));
-            }
+                _data.ApplyWarpSeason(pack, _rooms.SaveData, _entities.RuntimeState);
         }
         return base.LoadDestinationRoom(warp);
     }

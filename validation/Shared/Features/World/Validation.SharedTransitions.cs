@@ -77,7 +77,7 @@ public sealed partial class ValidationRoot
         var game = rooms.SaveData.Game;
         int initialGroup = rooms.ActiveGroup, initialRoom = rooms.CurrentRoom.Id;
         bool rejected = false;
-        try { engine.BindTransitions(transitions); } catch (ArgumentException) { rejected = true; }
+        try { engine.BindTransitions(transitions, root._seasonsGameplay?.Collision ?? root._collision); } catch (ArgumentException) { rejected = true; }
         FailIf(!rejected || !transitions.UsesOwners(rooms,entities),$"{game}: a session must retain one authoritative transition binding.");
         entities.Clear(); player.Inventory.EquipA(0); player.Inventory.EquipB(0);
         var floor = Enumerable.Range(0,80).Select(index => new Vector2(index % 10 * 16 + 8,index / 10 * 16 + 8))

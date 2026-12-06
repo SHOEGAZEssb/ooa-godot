@@ -389,6 +389,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedObjectDispatcher);
         RunIsolatedValidation(ValidateSharedGameKeysRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateFireKeeseProfileRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsLinkedImpaDebugAdmissionRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedDebugCommands, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedGameplaySession, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateStrangeForceInitializationCheckpoint, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSubrosiaKeyDoorCheckpoint, requiresRom: true, usesAgesFixture: false);
