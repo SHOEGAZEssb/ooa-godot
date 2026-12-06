@@ -11,6 +11,21 @@ public partial class GameRoot
     public bool IsTransitioning => _gameplayMenus?.TransitionActive ?? false;
     public bool DialogueOpen => _gameplaySession is { Active: true } && _scene.Dialogue.IsOpen;
 
+    private void StartSelectedFile(int slot, OracleSaveData save)
+    {
+        _activeSaveSlot = slot;
+        _saveData = save;
+        _sound.RestartSound();
+        _saveData.AdvancePlaytime();
+        _saveData.ResetHealthIfDepleted();
+        _applicationInput.Clear();
+        _mainMenuScreen?.QueueFree();
+        _mainMenuScreen = null;
+        _mainMenu = null;
+        if (save.Game == OracleGame.Seasons) StartSeasonsGameplay(save);
+        else StartAgesFile(save, GameplayInitialization.SelectFileEntry(save));
+    }
+
     private void BeginPregame(NewGameIntroScreen screen, System.Action complete)
     {
         _newGameIntroScreen = screen;

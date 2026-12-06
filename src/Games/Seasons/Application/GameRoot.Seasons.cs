@@ -15,20 +15,6 @@ public partial class GameRoot
             _sound.SelectContent(new OracleSoundData(SeasonsGameContent.AssetRoot));
         BeginBootLoading(GetNode<BootLoadingScreen>("%BootLoading"), OracleGame.Seasons);
     }
-    private void OpenSeasonsMainMenu()
-    {
-        _mainMenu = new MainMenuController(_mainMenuScreen!, StartSelectedSeasonsFile,
-            load: LoadFileSlot, save: StoreFileSlot, erase: EraseFileSlot,
-            playSound: _sound.PlaySound, advanceTitleRandom: () => _random.Next());
-    }
-    private void StartSelectedSeasonsFile(int slot, OracleSaveData save)
-    {
-        _activeSaveSlot = slot; _saveData = save;
-        save.ResetHealthIfDepleted(); save.AdvancePlaytime();
-        _sound.RestartSound(); _applicationInput.Clear();
-        _mainMenu = null; _mainMenuScreen?.QueueFree(); _mainMenuScreen = null;
-        StartSeasonsGameplay(save);
-    }
 
     private void StartSeasonsGameplay(OracleSaveData save, DebugSavestateData? debugSavestate = null)
     {
@@ -52,7 +38,7 @@ public partial class GameRoot
     private void RestoreSeasonsDebugSavestate(DebugSavestateData state)
     {
         OracleSaveData save = state.CreateSaveData();
-        if (!GameplayInitialization.PregameComplete(save) || !save.HasGlobalFlag(GlobalFlag.IntroDone) ||
+        if (GameplayInitialization.SelectFileEntry(save) != FileEntryRoute.Checkpoint || !save.HasGlobalFlag(GlobalFlag.IntroDone) ||
             state.AnimationTicks > int.MaxValue || state.AnimationTicks != Math.Truncate(state.AnimationTicks))
             throw new ArgumentException("Seasons debug states require a completed opening and a native room-animation counter.",nameof(state));
         ReleaseSeasonsGameplay();
@@ -79,10 +65,7 @@ public partial class GameRoot
     {
         ReleaseSeasonsGameplay();
         _sound.RestartSound();
-        _mainMenuScreen = new MainMenuScreen { Name = "MainMenu", AssetRoot = SeasonsGameContent.AssetRoot,
-            ZIndex = ScreenDrawPriority.FrontendZIndex };
-        AddChild(_mainMenuScreen);
-        OpenSeasonsMainMenu();
+        StartFrontend(startAtTitle: true);
     }
 
     private void AllocateSeasonsBootHierarchy() =>

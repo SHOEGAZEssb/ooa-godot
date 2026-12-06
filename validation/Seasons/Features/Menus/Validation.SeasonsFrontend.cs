@@ -26,7 +26,6 @@ public sealed partial class ValidationRoot
     }
     private void StartSeasonsFileForValidation(FrontendValidationRoot root, bool batched)
     {
-        root.Step(1, batched);
         root.Step(1, batched, "inventory"); root.Step(32, batched);
         CreateSeasonsFileForValidation(root, batched);
         root.Step(1, batched, "attack"); root.Step(1, batched);
@@ -40,7 +39,7 @@ public sealed partial class ValidationRoot
         root.Step(1, batched, "attack");
         root.Step(1, batched, "inventory"); root.Step(1, batched);
         root.Step(1, batched, "inventory"); root.Step(2, batched);
-        FailIf(!root.FileSlotExists(0, OracleGame.Seasons) || root._mainMenu.CurrentPage != Page.FileSelect,
+        FailIf(!root.FileSlotExists(0, OracleGame.Seasons) || root._mainMenu?.CurrentPage != Page.FileSelect,
             "Seasons name confirmation did not commit its new file before returning to file select.");
     }
 
@@ -75,23 +74,23 @@ public sealed partial class ValidationRoot
                 root.CompleteBootLoading();
                 const BindingFlags fields = BindingFlags.NonPublic | BindingFlags.Instance;
                 var prepared = (SeasonsOpeningSession)typeof(GameRoot).GetField("_preparedSeasonsOpening",fields)!.GetValue(root)!;
-                FailIf(loading.Visible || loading.Progress != 1 || root._mainMenu is null || !root._mainMenuScreen!.ResourcesPrepared ||
+                FailIf(loading.Visible || loading.Progress != 1 || root._frontendIntro is not { Stage: FrontendIntroStage.Boot } || !root._mainMenuScreen!.ResourcesPrepared ||
                     prepared is null || prepared.IsInsideTree() || !prepared.ResourcesPrepared || prepared.Save is not null ||
                     prepared.Memory is not null || prepared.Actors.Any(actor => actor is not null) || root._random.Calls != 0 ||
                     !agesBytes.SequenceEqual(root.FileSlotSnapshot(0, OracleGame.Ages)),
                     "Seasons boot must retain prepared presentation without binding a save, entering a room or advancing RNG.");
-                root.Step(1,batched);
-                FailIf(root._mainMenu.CurrentPage != Page.Title || root._mainMenuScreen.TitleBlinkVisible || root._random.Calls != 1,
+                root.SkipCinematicToTitle(batched);
+                FailIf(root._mainMenuScreen.CurrentPage != Page.Title || root._mainMenuScreen.TitleBlinkVisible || root._random.Calls != 1,
                     "Seasons title initialization must consume one shared RNG sample and retain counter $0960's hidden Start prompt.");
                 root.Step(32,batched);
                 FailIf(!root._mainMenuScreen.TitleBlinkVisible || root._random.Calls != 33,
                     "Seasons title blinking must follow bit 5 of the descending native idle counter.");
                 if (!batched) await CaptureSeasonsOpeningScreen("seasons-title",root.GetViewport());
                 root.Step(1,batched,"inventory"); root.Step(31,batched);
-                FailIf(root._mainMenu.CurrentPage != Page.Title || root._seasonsOpening is not null,
+                FailIf(root._mainMenuScreen.CurrentPage != Page.Title || root._seasonsOpening is not null,
                     "Start must retain the title during its first 31 fade updates.");
                 root.Step(1,batched);
-                FailIf(root._mainMenu.CurrentPage != Page.FileSelect || root._mainMenuScreen.WhiteFadeOffset != 0 || root._random.Calls != 66,
+                FailIf(root._mainMenu?.CurrentPage != Page.FileSelect || root._mainMenuScreen.WhiteFadeOffset != 0 || root._random.Calls != 66,
                     "The 32nd title fade update must publish Seasons file select with its palettes restored.");
                 if (!batched) await CaptureSeasonsOpeningScreen("seasons-files",root.GetViewport());
                 CreateSeasonsFileForValidation(root,batched);

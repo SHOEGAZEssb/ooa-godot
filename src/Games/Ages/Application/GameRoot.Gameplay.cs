@@ -35,8 +35,6 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     internal RingMenuController _ringMenu = null!;
     internal SecretEntryController _secretEntry = null!;
     internal SecretListController _secretList = null!;
-    internal FrontendIntroController? _frontendIntro;
-    internal FrontendIntroScreen? _frontendIntroScreen;
     internal RoomCollision _collision = null!;
     internal AgesPlayerWorld _playerWorld = null!;
     internal TreasureDatabase _treasures = null!;
@@ -83,23 +81,6 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
 
     internal void ApplyHudPlacement(bool bottom) => _transitions.SetGameplayScreenTop(
         _scene.ApplyHudPlacement(bottom, _transitions.NativeRoomUsesFullScreen));
-
-    private void OpenFileSelectFromFrontend()
-    {
-        _frontendIntroScreen?.QueueFree();
-        _frontendIntroScreen = null;
-        _frontendIntro = null;
-        _mainMenu = new MainMenuController(
-            _mainMenuScreen ?? throw new InvalidOperationException(
-                "The frontend lost its shared main-menu screen."),
-            StartSelectedFile,
-            load: LoadFileSlot,
-            save: StoreFileSlot,
-            erase: EraseFileSlot,
-            playSound: _sound.PlaySound,
-            startAtFileSelect: true);
-    }
-
 
     private void InitializeGameplay(
         OracleSaveData save,
@@ -837,7 +818,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         _ = SideScrollPlayerDatabase.For(AgesGameContent.AssetRoot);
         _ = TopDownSwimmingDatabase.For(AgesGameContent.AssetRoot);
         _ = EnemyBehaviorTables.For(AgesGameContent.AssetRoot);
-        _ = FrontendIntroDatabase.Shared;
+        _ = FrontendIntroDatabase.For(AgesGameContent.AssetRoot);
         _ = NpcDatabase.For(AgesGameContent.AssetRoot);
         _ = EnemyDatabase.For(AgesGameContent.AssetRoot);
         TreasureDatabase.For(AgesGameContent.AssetRoot).PrepareSources();
@@ -852,13 +833,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     {
         _bootTasks.Enqueue(() => _gameplaySceneResource.Prepare().GetEnumerator());
         _bootTasks.Enqueue(() => PrepareGameplayPresentation().GetEnumerator());
-        _bootTasks.Enqueue(() =>
-        {
-            _frontendIntroScreen = new FrontendIntroScreen
-                { Name = "FrontendIntro", ZIndex = ScreenDrawPriority.FrontendZIndex, Visible = false, DeferPreparation = true };
-            AddChild(_frontendIntroScreen);
-            return _frontendIntroScreen.PrepareResources().GetEnumerator();
-        });
+
     }
 
     private void QueueAgesNewGamePresentation()

@@ -138,7 +138,7 @@ public sealed partial class ValidationRoot
             _mainMenuScreen = new MainMenuScreen { AssetRoot = AgesGameContent.AssetRoot };
             AddChild(_mainMenuScreen);
             _mainMenu = new MainMenuController(_mainMenuScreen, (_, _) => { },
-                _ => null, (_, _) => SaveResult.Succeeded, _ => { }, _sound.PlaySound, startAtFileSelect: true);
+                _ => null, (_, _) => SaveResult.Succeeded, _ => { }, _sound.PlaySound);
             StepGameplayUpdates(60, Vector2.Zero, batched: batched);
             StepGameplayUpdates(1, Vector2.Zero, ["move_down"], ["move_down"], batched);
             FailIf(_mainMenu.Cursor != 1 || audit.Requests[^1] != 0x84 || !_sound.Channel(2).Active,

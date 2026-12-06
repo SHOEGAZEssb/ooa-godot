@@ -83,7 +83,8 @@ internal partial class SeasonsOpeningSession : GameplaySceneGraph, IGameplayObje
             throw new System.NotSupportedException("Seasons content requires a standard Seasons file; linked-game opening content is not bound.");
         if (debugSavestate is null) GameplayInitialization.RestoreCheckpoint(Save, Memory);
         else debugSavestate.RestoreRuntimeState(Memory);
-        bool restored = debugSavestate is not null || GameplayInitialization.PregameComplete(Save);
+        FileEntryRoute entry = debugSavestate is not null ? FileEntryRoute.Checkpoint : GameplayInitialization.SelectFileEntry(Save);
+        bool restored = entry == FileEntryRoute.Checkpoint;
         int startingRoom = debugSavestate?.Room ?? (restored ? Save.RespawnRoom : 0xa7);
         int startingGroup = debugSavestate?.Group ?? Save.RespawnGroup;
         if (!Data.World.HasRoom(startingGroup,startingRoom))
@@ -169,7 +170,7 @@ internal partial class SeasonsOpeningSession : GameplaySceneGraph, IGameplayObje
             Phase = SeasonsOpeningPhase.Complete;
             return;
         }
-        if (GameplayInitialization.LinkSummoned(Save)) { BeginArrival(); return; }
+        if (entry == FileEntryRoute.Arrival) { BeginArrival(); return; }
         Link.Hide(); RoomView.Hide(); Hud.Hide();
         _pregameScreen!.Show();
         beginPregame(_pregameScreen,BeginArrival);

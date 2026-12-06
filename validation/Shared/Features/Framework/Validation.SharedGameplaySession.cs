@@ -31,8 +31,7 @@ public sealed partial class ValidationRoot
                 {
                     save.SetRoomFlag(0,0xb6,0x50);
                     var selector = root.InitializeGameSelect(); root.SeedFileSlot(0,save);
-                    selector.RequestPointerSelection(game,true); root.Step(1,batched); root.CompleteBootLoading();
-                    root.Step(1,batched); root.Step(1,batched,"inventory"); root.Step(32,batched);
+                    selector.RequestPointerSelection(game,true); root.Step(1,batched); root.OpenFileSelectFromBoot(batched);
                     root.Step(1,batched,"attack"); root.Step(1,batched); root.Step(1,batched,"attack"); root.Step(32,batched);
                 }
                 GameplaySession engine = root._gameplaySession ?? throw new InvalidOperationException($"{game}: real file entry omitted the shared gameplay session.");

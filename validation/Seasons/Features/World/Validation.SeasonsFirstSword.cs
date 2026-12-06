@@ -10,8 +10,7 @@ public sealed partial class ValidationRoot
         save.SetLinkName("LINK");save.SetGlobalFlag(0x21);save.SetGlobalFlag(0x0a);
         save.SetRoomFlag(0,0xb6,0x50);save.SetDeathRespawnPoint(0,0xb6,3,2,0x48,0x78);
         var selector=root.InitializeGameSelect(persistSaveData);root.SeedFileSlot(0,save);
-        selector.RequestPointerSelection(OracleGame.Seasons,true);root.Step(1,batched);root.CompleteBootLoading();
-        root.Step(1,batched);root.Step(1,batched,"inventory");root.Step(32,batched);
+        selector.RequestPointerSelection(OracleGame.Seasons,true);root.Step(1,batched);root.OpenFileSelectFromBoot(batched);
         root.Step(1,batched,"attack");root.Step(1,batched);root.Step(1,batched,"attack");root.Step(32,batched);
         FailIf(root._seasonsOpening is not {Complete:true},"The first-sword fixture must enter the real post-Impa file through the frontend.");
         return root;

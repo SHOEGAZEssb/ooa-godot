@@ -71,13 +71,12 @@ foreach ($menuAsset in @(
     Copy-GeneratedFile $menuAsset.Source $menuAsset.Destination
 }
 
+& (Join-Path $PSScriptRoot '../Shared/Copy-FrontendCinematic.ps1') $destination
+
 # GFXH_NINTENDO_CAPCOM_SCREEN and GFXH_INTRO_LINK_RIDING_HORSE through
 # GFXH_TITLESCREEN_TREE_SCROLL. Keep the split VRAM sources and maps intact;
 # FrontendIntroScreen reproduces the register-state scrolls and map swaps.
 foreach ($introAsset in @(
-    @{ Source = 'gfx_compressible\common\gfx_capcom_nintendo.png'; Destination = 'intro\gfx_capcom_nintendo.png' },
-    @{ Source = 'gfx_compressible\common\map_capcom_nintendo.bin'; Destination = 'intro\map_capcom_nintendo.bin' },
-    @{ Source = 'gfx_compressible\common\flg_capcom_nintendo.bin'; Destination = 'intro\flags_capcom_nintendo.bin' },
     @{ Source = 'gfx_compressible\ages\spr_intro_link_on_horse_front.png'; Destination = 'intro\spr_link_on_horse_front.png' },
     @{ Source = 'gfx_compressible\ages\gfx_intro_link_on_horse_front_bg.png'; Destination = 'intro\gfx_link_on_horse_front_bg.png' },
     @{ Source = 'gfx_compressible\ages\gfx_intro_link_face_shot.png'; Destination = 'intro\gfx_link_face_shot.png' },
@@ -95,33 +94,11 @@ foreach ($introAsset in @(
     @{ Source = 'gfx_compressible\ages\flg_intro_link_on_horse_front_ground.bin'; Destination = 'intro\flags_link_on_horse_front_ground.bin' },
     @{ Source = 'gfx_compressible\ages\map_intro_link_on_horse_front_bg.bin'; Destination = 'intro\map_link_on_horse_front_bg.bin' },
     @{ Source = 'gfx_compressible\ages\flg_intro_link_on_horse_front_bg.bin'; Destination = 'intro\flags_link_on_horse_front_bg.bin' },
-    @{ Source = 'gfx_compressible\common\map_link_on_horse_closeup.bin'; Destination = 'intro\map_link_on_horse_closeup.bin' },
-    @{ Source = 'gfx_compressible\common\flg_link_on_horse_closeup.bin'; Destination = 'intro\flags_link_on_horse_closeup.bin' },
-    @{ Source = 'gfx_compressible\common\spr_link_on_horse_closeup.png'; Destination = 'intro\spr_link_on_horse_closeup.png' },
-    @{ Source = 'gfx_compressible\common\gfx_link_on_horse_closeup_1.png'; Destination = 'intro\gfx_link_on_horse_closeup_1.png' },
-    @{ Source = 'gfx_compressible\common\gfx_link_on_horse_closeup_2.png'; Destination = 'intro\gfx_link_on_horse_closeup_2.png' },
-    @{ Source = 'gfx_compressible\common\gfx_link_on_horse_closeup_3.png'; Destination = 'intro\gfx_link_on_horse_closeup_3.png' },
-    @{ Source = 'gfx_compressible\common\gfx_link_on_horse_closeup_4.png'; Destination = 'intro\gfx_link_on_horse_closeup_4.png' },
-    @{ Source = 'gfx_compressible\common\spr_intro_outside_castle_sprites.png'; Destination = 'intro\spr_outside_castle.png' },
-    @{ Source = 'gfx_compressible\common\gfx_intro_outside_castle_1.png'; Destination = 'intro\gfx_outside_castle_1.png' },
-    @{ Source = 'gfx_compressible\common\gfx_intro_outside_castle_2.png'; Destination = 'intro\gfx_outside_castle_2.png' },
-    @{ Source = 'gfx_compressible\common\gfx_intro_outside_castle_3.png'; Destination = 'intro\gfx_outside_castle_3.png' },
-    @{ Source = 'gfx_compressible\common\map_intro_outside_castle.bin'; Destination = 'intro\map_outside_castle.bin' },
-    @{ Source = 'gfx_compressible\common\flg_intro_outside_castle.bin'; Destination = 'intro\flags_outside_castle.bin' },
     @{ Source = 'gfx_compressible\ages\gfx_tileset_dungeon_standard_1.png'; Destination = 'intro\gfx_temple_1.png' },
     @{ Source = 'gfx_compressible\ages\gfx_tileset_dungeon_standard_2.png'; Destination = 'intro\gfx_temple_2.png' },
     @{ Source = 'gfx_compressible\ages\gfx_tileset_maku_path.png'; Destination = 'intro\gfx_temple_3.png' },
     @{ Source = 'gfx_compressible\ages\map_intro_triforce_room.bin'; Destination = 'intro\map_triforce_room.bin' },
     @{ Source = 'gfx_compressible\ages\flg_intro_triforce_room.bin'; Destination = 'intro\flags_triforce_room.bin' },
-    @{ Source = 'gfx_compressible\common\gfx_titlescreen_tree_1.png'; Destination = 'intro\gfx_titlescreen_tree_1.png' },
-    @{ Source = 'gfx_compressible\common\gfx_titlescreen_tree_2.png'; Destination = 'intro\gfx_titlescreen_tree_2.png' },
-    @{ Source = 'gfx_compressible\common\gfx_titlescreen_7.png'; Destination = 'intro\gfx_titlescreen_7.png' },
-    @{ Source = 'gfx_compressible\common\map_titlescreen_scroll_1.bin'; Destination = 'intro\map_titlescreen_scroll_1.bin' },
-    @{ Source = 'gfx_compressible\common\flg_titlescreen_scroll_1.bin'; Destination = 'intro\flags_titlescreen_scroll_1.bin' },
-    @{ Source = 'gfx_compressible\common\map_titlescreen_scroll_2.bin'; Destination = 'intro\map_titlescreen_scroll_2.bin' },
-    @{ Source = 'gfx_compressible\common\flg_titlescreen_scroll_2.bin'; Destination = 'intro\flags_titlescreen_scroll_2.bin' },
-    @{ Source = 'gfx_compressible\common\spr_obj_intro_tree.png'; Destination = 'intro\spr_tree_and_birds.png' },
-    @{ Source = 'gfx_compressible\common\spr_obj_intro_clouds.png'; Destination = 'intro\spr_clouds.png' },
     @{ Source = 'gfx_compressible\ages\spr_triforce_sparkle_vineseed_bookofseals.png'; Destination = 'intro\spr_triforce.png' },
     @{ Source = 'gfx_compressible\ages\spr_pedestal_flame_crystal.png'; Destination = 'intro\spr_triforce_glow.png' })) {
     Copy-GeneratedFile $introAsset.Source $introAsset.Destination

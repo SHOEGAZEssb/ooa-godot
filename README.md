@@ -61,9 +61,11 @@ Launch the game selector, then choose Ages for its title and file-select flow:
 Godot_v4.7.1-stable_mono_win64_console.exe --path .
 ```
 
-Choosing Seasons preloads its assets while Din dances, then opens its title
-and three-file menu. Name entry, message speed, copy and erase use separate
-Seasons save files. New files start the standard opening; supported existing
+Choosing Seasons preloads its assets while Din dances. Both games then play
+their opening cinematic. Press Start to skip to the title, then Start again
+to open the three-file menu. An idle title replays the intro.
+Seasons has its own save files and supports name entry, message speed, copy
+and erase. New files start the standard opening; supported existing
 overworld and Hero's Cave checkpoints can resume through the shared save/Continue flow. Linked
 games and unimplemented Seasons content remain unavailable.
 

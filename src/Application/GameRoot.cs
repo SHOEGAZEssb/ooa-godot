@@ -175,6 +175,7 @@ public partial class GameRoot : Node2D
         {
             QueueAgesBootPresentation();
         }
+        QueueFrontendPresentation(game);
         _bootTasks.Enqueue(() =>
         {
             _mainMenuScreen = new MainMenuScreen
@@ -243,8 +244,7 @@ public partial class GameRoot : Node2D
         screen.End();
         _bootLoading = null;
         _applicationInput.Clear();
-        if (_selectedGame == OracleGame.Seasons) OpenSeasonsMainMenu();
-        else StartFrontendController(startAtTitle: false);
+        StartFrontendController(startAtTitle: false);
     }
 
 

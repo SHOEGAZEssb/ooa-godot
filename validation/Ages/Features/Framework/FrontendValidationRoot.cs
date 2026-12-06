@@ -57,6 +57,7 @@ internal partial class FrontendValidationRoot : GameRoot
 
     internal GameSelectScreen InitializeGameSelect(bool persistSaveData = false)
     {
+        typeof(GameRoot).GetField("_launchOptions", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(this, new LaunchOptions());
         if (persistSaveData) typeof(GameRoot).GetField("_persistSaveData", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(this, true);
         _sound = new OracleSoundEngine(new OracleSoundData(AgesGameContent.AssetRoot), false) { ApplicationUpdateOwned = true };
         AddChild(_sound);
@@ -80,6 +81,28 @@ internal partial class FrontendValidationRoot : GameRoot
             System.Threading.Thread.Sleep(1);
         }
         if (_mainMenu is null && _frontendIntro is null) throw new InvalidOperationException("Frontend boot did not complete.");
+    }
+
+    internal void OpenFileSelectFromBoot(bool batched)
+    {
+        CompleteBootToTitle(batched);
+        Step(1, batched, "inventory");
+        Step(32, batched);
+    }
+
+    internal void CompleteBootToTitle(bool batched)
+    {
+        CompleteBootLoading();
+        SkipCinematicToTitle(batched);
+    }
+
+    internal void SkipCinematicToTitle(bool batched)
+    {
+        for (int tick = 0; _frontendIntro is { InputsEnabled: false } && tick < 256; tick++)
+            Step(1, batched);
+        Step(1, batched, "inventory");
+        if (_frontendIntro is not { Stage: FrontendIntroStage.Title, State: 1 })
+            throw new InvalidOperationException("The first eligible cinematic Start did not open the title.");
     }
 
     internal void CompleteScenePreload()

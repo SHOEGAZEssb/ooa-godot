@@ -14,11 +14,12 @@ internal static class GameplayInitialization
         save.ResetHealthIfDepleted();
     }
 
-    internal static bool PregameComplete(OracleSaveData save) =>
-        HasNativeFlag(save, "GLOBALFLAG_PREGAME_INTRO_DONE");
-    internal static bool LinkSummoned(OracleSaveData save) => HasNativeFlag(save, "GLOBALFLAG_3d");
-    private static bool HasNativeFlag(OracleSaveData save, string name) => save.HasGlobalFlag(
-        new GlobalFlagDatabase(OracleAssetPack.ForGame(save.Game)).GetId(name));
+    internal static FileEntryRoute SelectFileEntry(OracleSaveData save)
+    {
+        var intro = NewGameIntroDatabase.For(OracleAssetPack.ForGame(save.Game)).Record;
+        if (save.HasGlobalFlag(intro.PregameIntroDoneFlag)) return FileEntryRoute.Checkpoint;
+        return save.HasGlobalFlag(intro.LinkSummonedFlag) ? FileEntryRoute.Arrival : FileEntryRoute.Pregame;
+    }
 
     internal static void RestorePlayer(OracleSaveData save, Player player, bool protect = true)
     {
@@ -32,3 +33,5 @@ internal static class GameplayInitialization
         if (protect) player.ApplyInteractionInvincibility(0x78);
     }
 }
+
+internal enum FileEntryRoute { Pregame, Arrival, Checkpoint }

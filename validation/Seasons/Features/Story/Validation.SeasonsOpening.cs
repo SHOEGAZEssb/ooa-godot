@@ -145,7 +145,7 @@ public sealed partial class ValidationRoot
             {
                 GameSelectScreen selector = root.InitializeGameSelect();
                 selector.RequestPointerSelection(OracleGame.Seasons, true); root.Step(1, false);
-                root.CompleteBootLoading();
+                root.CompleteBootToTitle(false);
                 StartSeasonsFileForValidation(root, batched);
                 var session = root._seasonsOpening ?? throw new InvalidOperationException("Seasons selection did not start its new game.");
                 // Let Godot publish the new viewport/camera before inspecting

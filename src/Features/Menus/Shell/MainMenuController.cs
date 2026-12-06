@@ -21,10 +21,9 @@ public sealed class MainMenuController
     private FileMenuInitialization? _pendingInitialization;
     private readonly OracleSaveData?[] _slots = new OracleSaveData?[OracleSaveStore.SlotCount];
     private int _sourceSlot = -1;
-    private double _titleTicks;
     private double _menuTicks;
     private double _fadeTicks;
-    private FadeDestination _fadeDestination;
+    private bool _fadingToGameplay;
     private OracleSaveData? _pendingSave;
     private int _pendingSlot;
     private int _repeatKeys;
@@ -34,8 +33,6 @@ public sealed class MainMenuController
     private bool _erasing;
     private LinkedGameNpcDatabase? _secretCodec;
     private bool _secretError;
-    private readonly Action? _advanceTitleRandom;
-    private bool _titleInitializing;
     private int _secretErrorDelay;
     private static readonly string[] ButtonActions =
         ["attack", "item", "map", "inventory", "move_right", "move_left", "move_up", "move_down"];
@@ -60,9 +57,7 @@ public sealed class MainMenuController
         Func<int, OracleSaveData?>? load = null,
         Func<int, OracleSaveData, SaveResult>? save = null,
         Action<int>? erase = null,
-        Action<int>? playSound = null,
-        bool startAtFileSelect = false,
-        Action? advanceTitleRandom = null)
+        Action<int>? playSound = null)
     {
         _screen = screen;
         _screen.Show();
@@ -71,42 +66,20 @@ public sealed class MainMenuController
         _save = save ?? OracleSaveStore.SaveSlot;
         _erase = erase ?? (slot => OracleSaveStore.EraseSlot(slot, screen.Game));
         _playSound = playSound;
-        _advanceTitleRandom = advanceTitleRandom;
         ReloadSlots();
         // FrontendIntroController transfers this shared screen at the end of
         // the title's 32-update fade, when its palette offset is fully white.
         // fileSelectMode initialization loads the file-select palettes at that
         // boundary, so the new owner must clear the inherited title offset.
-        if (startAtFileSelect)
-        {
-            _screen.SetWhiteFade(0.0f);
-            _screen.ShowFileSelect();
-            _playSound?.Invoke(SoundId.MusFileSelect);
-        }
-        else
-        {
-            _screen.SetWhiteFade(0.0f);
-            _screen.ShowTitle();
-            if (screen.Game == OracleGame.Seasons)
-            {
-                if (_advanceTitleRandom is null) throw new ArgumentNullException(nameof(advanceTitleRandom));
-                _titleInitializing = true; _screen.SetTitleBlink(false);
-            }
-            else _playSound?.Invoke(SoundId.MusTitlescreen);
-        }
+        _screen.SetWhiteFade(0.0f);
+        _screen.ShowFileSelect();
+        _playSound?.Invoke(SoundId.MusFileSelect);
     }
 
     public void Update(double delta)
     {
         if (!IsActive)
             return;
-        if (_screen.Game == OracleGame.Seasons && CurrentPage == Page.Title) _advanceTitleRandom!();
-        if (_titleInitializing)
-        {
-            _titleInitializing = false; _titleTicks = 0x0960;
-            _playSound?.Invoke(SoundId.MusTitlescreen); return;
-        }
-
         if (_screen.SaveErrorVisible)
         {
             if (Input.IsActionJustPressed("attack") ||
@@ -118,19 +91,15 @@ public sealed class MainMenuController
             return;
         }
 
-        if (_fadeDestination != FadeDestination.None)
+        if (_fadingToGameplay)
         {
             UpdateFade(delta);
             return;
         }
 
-        if (CurrentPage != Page.Title || _pendingInitialization is not null)
-        {
-            // b2_fileSelectScreen increments wTmpcbb6 before mode dispatch,
-            // including the modes' initialization updates.
-            _menuTicks += delta * 60.0;
-            _screen.SetActorFrame((((int)_menuTicks >> 4) & 1) != 0);
-        }
+        // The file thread advances its actor clock before mode initialization.
+        _menuTicks += delta * 60.0;
+        _screen.SetActorFrame((((int)_menuTicks >> 4) & 1) != 0);
 
         if (_pendingInitialization is { } initialization)
         {
@@ -174,18 +143,6 @@ public sealed class MainMenuController
                     break;
                 default: throw new InvalidOperationException($"Unsupported file-menu initialization {initialization}.");
             }
-            return;
-        }
-
-        if (CurrentPage == Page.Title)
-        {
-            if (_screen.Game == OracleGame.Seasons && Input.IsActionJustPressed("inventory"))
-            { BeginTitleStart(); return; }
-            // shortcut: retain Seasons' title until its attract cinematic is ported.
-            _titleTicks += (_screen.Game == OracleGame.Seasons ? -1 : 1) * delta * 60.0;
-            _screen.SetTitleBlink((((int)_titleTicks >> 5) & 1) == 0);
-            if (Input.IsActionJustPressed("inventory"))
-                BeginTitleStart();
             return;
         }
 
@@ -326,13 +283,6 @@ public sealed class MainMenuController
     internal void OpenFileSelect()
     {
         _pendingInitialization = FileMenuInitialization.FileSelect;
-    }
-
-    internal void BeginTitleStart()
-    {
-        _playSound?.Invoke(SoundId.SndSelectItem);
-        _playSound?.Invoke(SoundId.SndCtrlFastFadeOut);
-        BeginFade(FadeDestination.FileSelect);
     }
 
     internal void Move(Vector2I direction)
@@ -608,7 +558,7 @@ public sealed class MainMenuController
             return;
         _pendingSlot = slot;
         _pendingSave = save;
-        BeginFade(FadeDestination.Gameplay);
+        BeginGameplayFade();
     }
 
     private void AcceptCopySource()
@@ -663,9 +613,9 @@ public sealed class MainMenuController
         return false;
     }
 
-    private void BeginFade(FadeDestination destination)
+    private void BeginGameplayFade()
     {
-        _fadeDestination = destination;
+        _fadingToGameplay = true;
         _fadeTicks = 0.0;
         // THREAD_3 runs after the file thread: its first palette step is
         // already offset $01 on the update that requests fadeoutToWhite.
@@ -684,19 +634,7 @@ public sealed class MainMenuController
             return;
         }
 
-        FadeDestination destination = _fadeDestination;
-        _fadeDestination = FadeDestination.None;
-        if (destination == FadeDestination.FileSelect)
-        {
-            _playSound?.Invoke(SoundId.MusFileSelect);
-            if (_screen.Game == OracleGame.Seasons)
-            {
-                _screen.SetWhiteFade(0); ReloadSlots(); _screen.ShowFileSelect(); return;
-            }
-            OpenFileSelect();
-            return;
-        }
-
+        _fadingToGameplay = false;
         IsActive = false;
         _startGame(_pendingSlot, _pendingSave!);
     }
@@ -713,11 +651,4 @@ internal enum FileMenuInitialization
     FileSelect,
     CopySource,
     EraseSelect
-}
-
-internal enum FadeDestination
-{
-    None,
-    FileSelect,
-    Gameplay
 }

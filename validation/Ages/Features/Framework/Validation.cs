@@ -452,6 +452,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedGameplayScene);
         RunIsolatedValidation(ValidateSeasonsOpeningAssets);
         RunIsolatedValidation(ValidateSeasonsFrontend);
+        RunIsolatedValidation(ValidateSharedFrontendFileEntry);
         RunIsolatedValidation(ValidateSeasonsMenuAssets);
         RunIsolatedValidation(ValidateSeasonsOpeningFlow);
         RunIsolatedValidation(ValidateSeasonsPersistence);

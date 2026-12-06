@@ -22,8 +22,7 @@ public sealed partial class ValidationRoot
                 save.SetRoomFlag(0, 0xb6, 0x50);
                 root.SeedFileSlot(0, save);
                 selector.RequestPointerSelection(OracleGame.Seasons, true); root.Step(1, batched);
-                root.CompleteBootLoading();
-                root.Step(1, batched); root.Step(1, batched, "inventory"); root.Step(32, batched);
+                root.OpenFileSelectFromBoot(batched);
                 root.Step(1, batched, "attack"); root.Step(1, batched);
                 root.Step(1, batched, "attack"); root.Step(32, batched);
                 var session = root._seasonsOpening ?? throw new InvalidOperationException("Seasons file entry omitted gameplay.");

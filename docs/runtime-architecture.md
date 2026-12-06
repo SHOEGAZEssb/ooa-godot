@@ -80,9 +80,10 @@ owner; they do not install another ground-treasure completion path. Room or
 session retirement releases the active reward and its subscriptions.
 
 Choosing Seasons preloads a detached `scenes/seasons/opening.tscn`, then shows
-the Seasons title and file menu. File selection binds the retained scene to
+the selected game's logo, attract sequence, title and file menu. File selection binds the retained scene to
 the selected standard file. Existing overworld files use the common checkpoint
-initializer; new files enter the native opening. The application retains its
+initializer. Files with the pregame-complete flag clear enter arrival directly
+when the native skip flag is set. Other new files enter pregame. The application retains its
 fixed-update, input, RNG and audio owners. Seasons supplies room content,
 collision and native opening controllers to the shared session. Both pregame
 introductions use the application's common controller, clock, graphics-wait and

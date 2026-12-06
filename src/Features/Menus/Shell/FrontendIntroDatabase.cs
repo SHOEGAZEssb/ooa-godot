@@ -3,7 +3,7 @@ namespace Oracles;
 
 /// <summary>
 /// Typed generated-data boundary for runIntro, runIntroCinematic, and their
-/// reachable US Ages interaction animations.
+/// reachable game-specific interaction animations.
 /// </summary>
 internal sealed class FrontendIntroDatabase
 {
@@ -16,10 +16,20 @@ internal sealed class FrontendIntroDatabase
     private readonly Dictionary<string, FrontendOamPart[]> _staticOam =
         new(StringComparer.Ordinal);
 
-    internal static FrontendIntroDatabase Shared { get; } = new();
-
-    private FrontendIntroDatabase()
+    private readonly string _assetRoot;
+    private bool Seasons => OracleAssetPack.GameFor(_assetRoot) == OracleGame.Seasons;
+    private static readonly Lazy<FrontendIntroDatabase> AgesData = new(() => new(OracleGame.Ages));
+    private static readonly Lazy<FrontendIntroDatabase> SeasonsData = new(() => new(OracleGame.Seasons));
+    internal static FrontendIntroDatabase For(string assetRoot) => OracleAssetPack.GameFor(assetRoot) switch
     {
+        OracleGame.Ages => AgesData.Value,
+        OracleGame.Seasons => SeasonsData.Value,
+        _ => throw new ArgumentOutOfRangeException(nameof(assetRoot))
+    };
+
+    private FrontendIntroDatabase(OracleGame game)
+    {
+        _assetRoot = OracleAssetPack.ForGame(game);
         LoadTimings();
         LoadSequences();
         LoadAnimations();
@@ -53,7 +63,7 @@ internal sealed class FrontendIntroDatabase
     private void LoadTimings()
     {
         GeneratedTable table = GeneratedTable.Load(
-            AgesGameContent.AssetRoot + "intro/timing.tsv",
+            _assetRoot + "intro/timing.tsv",
             new GeneratedTableSchema(
                 "frontend intro timing",
                 GeneratedTableKeySemantics.Unique,
@@ -67,17 +77,17 @@ internal sealed class FrontendIntroDatabase
                 row.Decimal(1, 1, ushort.MaxValue));
             _ = row.RequiredString(2);
         }
-        if (_timings.Count != 24)
+        if (_timings.Count != (Seasons ? 20 : 24))
         {
             throw new InvalidOperationException(
-                $"Frontend intro timing has {_timings.Count} records; expected 24.");
+                $"Frontend intro timing has {_timings.Count} records for {_assetRoot}.");
         }
     }
 
     private void LoadSequences()
     {
         GeneratedTable table = GeneratedTable.Load(
-            AgesGameContent.AssetRoot + "intro/sequences.tsv",
+            _assetRoot + "intro/sequences.tsv",
             new GeneratedTableSchema(
                 "frontend intro sequences",
                 GeneratedTableKeySemantics.Grouped,
@@ -116,10 +126,13 @@ internal sealed class FrontendIntroDatabase
         RequireSequenceCount("title-size", 8);
         RequireSequenceCount("bird-position", 8);
         RequireSequenceCount("cloud-position", 4);
-        RequireSequenceCount("horse-face-registers", 2);
-        RequireSequenceCount("horse-face-bars", 2);
-        RequireSequenceCount("horse-face-motion", 2);
-        RequireSequenceCount("horse-face-sparkle", 2);
+        if (!Seasons)
+        {
+            RequireSequenceCount("horse-face-registers", 2);
+            RequireSequenceCount("horse-face-bars", 2);
+            RequireSequenceCount("horse-face-motion", 2);
+            RequireSequenceCount("horse-face-sparkle", 2);
+        }
         RequireSequenceCount("castle-actor-position", 1);
         RequireSequenceCount("castle-actor-motion", 1);
         RequireSequenceCount("castle-animation", 2);
@@ -128,7 +141,7 @@ internal sealed class FrontendIntroDatabase
     private void LoadAnimations()
     {
         GeneratedTable table = GeneratedTable.Load(
-            AgesGameContent.AssetRoot + "intro/animations.tsv",
+            _assetRoot + "intro/animations.tsv",
             new GeneratedTableSchema(
                 "frontend intro animations",
                 GeneratedTableKeySemantics.Grouped,
@@ -181,11 +194,12 @@ internal sealed class FrontendIntroDatabase
         string[] expected =
         [
             "horse-0", "horse-1", "horse-2", "horse-3", "horse-4",
-            "horse-5", "horse-6", "triforce", "triforce-glow",
+            "horse-5", "triforce", "triforce-glow",
             "tree-branches", "cloud-0", "cloud-1", "cloud-2", "cloud-3",
             "bird-0", "bird-1", "temple-link-walk", "temple-link-rise",
             "temple-link-fall", "temple-orb"
         ];
+        if (!Seasons) expected = [..expected, "horse-6"];
         if (_animations.Count != expected.Length ||
             expected.Any(key => !_animations.ContainsKey(key)))
         {
@@ -197,7 +211,7 @@ internal sealed class FrontendIntroDatabase
     private void LoadStaticOam()
     {
         GeneratedTable table = GeneratedTable.Load(
-            AgesGameContent.AssetRoot + "intro/static_oam.tsv",
+            _assetRoot + "intro/static_oam.tsv",
             new GeneratedTableSchema(
                 "frontend static OAM",
                 GeneratedTableKeySemantics.Grouped,
@@ -225,7 +239,8 @@ internal sealed class FrontendIntroDatabase
             _staticOam.Add(key, parts.ToArray());
         RequireStaticOamCount("closeup-touchup", 38);
         RequireStaticOamCount("castle-touchup", 5);
-        RequireStaticOamCount("front-facing-link", 2);
+        if (Seasons) RequireStaticOamCount("riding-touchup", 21);
+        else RequireStaticOamCount("front-facing-link", 2);
     }
 
     private void RequireSequenceCount(string key, int expected)

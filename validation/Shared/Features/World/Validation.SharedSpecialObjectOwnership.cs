@@ -17,8 +17,7 @@ public sealed partial class ValidationRoot
                 save.SetLinkName("SEAS"); save.SetGlobalFlag(0x21); save.SetGlobalFlag(0x0a);
                 save.SetDeathRespawnPoint(0, 0xb6, 3, 2, 0x48, 0x78); save.SetRoomFlag(0, 0xb6, 0x50);
                 root.SeedFileSlot(0, save);
-                selector.RequestPointerSelection(OracleGame.Seasons, true); root.Step(1, false); root.CompleteBootLoading();
-                root.Step(1, false); root.Step(1, false, "inventory"); root.Step(32, false);
+                selector.RequestPointerSelection(OracleGame.Seasons, true); root.Step(1, false); root.OpenFileSelectFromBoot(false);
                 root.Step(1, false, "attack"); root.Step(1, false); root.Step(1, false, "attack"); root.Step(32, false);
                 var session = root._seasonsOpening ?? throw new InvalidOperationException("Missing Seasons gameplay session.");
                 Check(new ApplicationValidationFixture(root), session.Entities);

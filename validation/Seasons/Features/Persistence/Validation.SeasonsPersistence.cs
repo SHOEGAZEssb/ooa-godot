@@ -21,8 +21,7 @@ public sealed partial class ValidationRoot
                 root.SeedFileSlot(0, save);
                 byte[] committed = root.FileSlotSnapshot(0, OracleGame.Seasons);
                 selector.RequestPointerSelection(OracleGame.Seasons, true); root.Step(1, batched);
-                root.CompleteBootLoading();
-                root.Step(1, batched); root.Step(1, batched, "inventory"); root.Step(32, batched);
+                root.OpenFileSelectFromBoot(batched);
                 root.Step(1, batched, "attack"); root.Step(1, batched);
                 root.Step(1, batched, "attack"); root.Step(32, batched);
                 var session = root._seasonsOpening!;
@@ -85,7 +84,7 @@ public sealed partial class ValidationRoot
                 save.WriteField("wLinkHealth", 0x14); save.WriteField("wLinkMaxHealth", 0x20);
                 root.SeedFileSlot(0, save);
                 selector.RequestPointerSelection(OracleGame.Seasons, true); root.Step(1, batched);
-                root.CompleteBootLoading();
+                root.CompleteBootToTitle(batched);
                 OpenExistingFile();
                 SeasonsOpeningSession session = Current();
                 FailIf(session.Phase != SeasonsOpeningPhase.Complete || session.RoomId != 0xb6 ||
@@ -154,7 +153,7 @@ public sealed partial class ValidationRoot
                 FailIf(root._seasonsOpening is null || root._mainMenu is not null,
                     "Seasons Save and Quit must keep gameplay through update $1d of the selection delay.");
                 app.Step(1, Vector2.Zero);
-                FailIf(root._seasonsOpening is not null || root._mainMenu is null || root._saveWriteRequests != 4 || ObservesSave(quitting),
+                FailIf(root._seasonsOpening is not null || root._frontendIntro?.Stage != FrontendIntroStage.Title || root._saveWriteRequests != 4 || ObservesSave(quitting),
                     "Seasons Save and Quit must release the gameplay hierarchy and return to its native title.");
                 OpenExistingFile();
                 FailIf(Current().Inventory.Rupees != 100 || Current().Save.DeathCount != 2 ||

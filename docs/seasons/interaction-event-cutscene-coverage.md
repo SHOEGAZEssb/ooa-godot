@@ -43,7 +43,7 @@ Enemies, items and parts are dependencies rather than additional interaction IDs
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 35 | 58 | 132 | 7 | 232 |
+| Interaction IDs `$00-$e7` | 38 | 59 | 128 | 7 | 232 |
 | Expanded placed interaction contexts | 222 | 13 | 800 | 0 | 1035 |
 
 | Source placement inventory | Count |
@@ -94,7 +94,7 @@ Shared Ages helpers and visual-only data do not close a Seasons item.
 | Maple encounters | Shared admission, flight, collision, item scramble and departure; Seasons Lon Lon Egg to Ghastly Doll exchange; the egg's upstream trade producer remains outside this route |
 | Remaining **M** interaction dispatch entries | No production route; retained/unreachable variants still require reachability tracing |
 | Linked-game introduction and linked troupe/Impa dialogue | Missing |
-| Seasons attract cinematic and title-timeout replay | Missing |
+| Seasons attract cinematic and title-timeout replay | Runtime route through the logo, rider, temple, tree, title, Start and idle restart |
 | Seasons gameplay saving and resuming after the opening | Runtime route through the shared save/checkpoint flow for supported standard overworld and Hero's Cave files |
 | Overworld layout navigation after the opening | Runtime route; room `$00:$98` retains its after-event Octorok stream; talk-only NPC rows use native story predicates; other enemy, event and warp contexts remain unsupported |
 | Later Maku stages and other story/dungeon progression | Missing |
@@ -187,7 +187,7 @@ dispatch ID is retained even when no literal placement or symbol site exists.
 | `$47` | [shopItem](../../external/oracles-disasm/object_code/common/interactions/shopItem.s) | `$00-$05, $0e-$10` | — | `$07-$08, $0b` | 4 | **M** — No Seasons production route. |
 | `$48` | [makuLeaf](../../external/oracles-disasm/object_code/seasons/interactions/makuLeaf.s) | — | — | `$00` | 3 | **P** — First-Essence remote Maku producer and its three leaves/sparkles with var03 `$00`; other producers remain unbound. |
 | `$49` | [syrupCucco](../../external/oracles-disasm/object_code/common/interactions/syrupCucco.s) | `$80` | — | — | 0 | **M** — No Seasons production route. |
-| `$4a` | [introSprites1](../../external/oracles-disasm/object_code/common/interactions/introSprites1.s) | — | — | — | 5 | **M** — No Seasons production route. |
+| `$4a` | [introSprites1](../../external/oracles-disasm/object_code/common/interactions/introSprites1.s) | — | — | — | 5 | **P** — Attract temple Triforce pieces, glow and tree branches. Other scene variants remain unbound. |
 | `$4b` | [d1RisingStones](../../external/oracles-disasm/object_code/seasons/interactions/d1RisingStones.s) | — | — | — | 2 | **P** — Gnarled entrance dust/stone subids `$00/$01`; subid `$02` producer remains unbound. |
 | `$4c` | [miscStatusObjects](../../external/oracles-disasm/object_code/seasons/interactions/miscStatusObjects.s) | `$00-$03, $07-$0d` | `$07-$08` | `$09` | 2 | **P** — Rod chamber statues `$0a-$0d`; other variants remain unbound. |
 | `$4d` | [pirateSkull](../../external/oracles-disasm/object_code/seasons/interactions/pirateSkull.s) | `$00-$01` | — | — | 2 | **M** — No Seasons production route. |
@@ -230,7 +230,7 @@ dispatch ID is retained even when no literal placement or symbol site exists.
 | `$72` | [blaino](../../external/oracles-disasm/object_code/seasons/interactions/blaino.s) | — | `$01` | — | 1 | **M** — No Seasons production route. |
 | `$73` | [animalMoblinBullies](../../external/oracles-disasm/object_code/seasons/interactions/animalMoblinBullies.s) | `$00-$02` | — | `$03-$05` | 3 | **M** — No Seasons production route. |
 | `$74` | [74](../../external/oracles-disasm/object_code/seasons/interactions/74.s) | `$02, $04, $07, $0c` | `$00-$01, $03, $05-$06, $08-$09` | — | 1 | **M** — No Seasons production route. |
-| `$75` | [75](../../external/oracles-disasm/object_code/seasons/interactions/75.s) | — | — | — | 2 | **M** — No Seasons production route. |
+| `$75` | [75](../../external/oracles-disasm/object_code/seasons/interactions/75.s) | — | — | — | 2 | **R** — Scripted approaching rider and the two castle actors. |
 | `$76` | [sunkenCityBullies](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityBullies.s) | `$00-$02` | — | — | 0 | **M** — No Seasons production route. |
 | `$77` | [77](../../external/oracles-disasm/object_code/seasons/interactions/77.s) | — | — | — | 1 | **R** — Opening temple-sinking scenery `$00-$01`. |
 | `$78` | [switchTileToggler](../../external/oracles-disasm/object_code/common/interactions/switchTileToggler.s) | `$01-$02, $04, $08, $10` | — | — | 0 | **P** — Gnarled Root $4:0f consumes the live PART$05 switch bit and source track-replacement row$13; other placements remain unbound. |
@@ -245,7 +245,7 @@ dispatch ID is retained even when no literal placement or symbol site exists.
 | `$81` | [subrosianShop](../../external/oracles-disasm/object_code/seasons/interactions/subrosianShop.s) | `$00, $04, $0a, $0c-$0d` | — | — | 0 | **M** — No Seasons production route. |
 | `$82` | [horonDog](../../external/oracles-disasm/object_code/seasons/interactions/horonDog.s) | — | — | — | 1 | **R** — Native dog allocated by ball `$83`, consuming and publishing shared `$cceb` handoff. |
 | `$83` | [ballThrownToDog](../../external/oracles-disasm/object_code/seasons/interactions/ballThrownToDog.s) | — | — | — | 1 | **R** — Native ball allocated by boy `$3e`, spawning dog `$82` and preserving shared RNG/bounce/return order. |
-| `$84` | [sparkle](../../external/oracles-disasm/object_code/seasons/interactions/sparkle.s) | — | — | — | 19 | **P** — Native `$00/$01/$07` temple sparkles and `$02` first-Essence Maku leaf components; other producers and variants remain unbound. |
+| `$84` | [sparkle](../../external/oracles-disasm/object_code/seasons/interactions/sparkle.s) | — | — | — | 19 | **P** — Attract temple `$06` and native `$00/$01/$07` temple sparkles and `$02` first-Essence Maku leaf components; other producers and variants remain unbound. |
 | `$85` | [introSceneMusic](../../external/oracles-disasm/object_code/seasons/interactions/introSceneMusic.s) | `$00` | — | — | 0 | **R** — Opening carnival-music route `$00`. |
 | `$86` | [templeSinkingExplosion](../../external/oracles-disasm/object_code/seasons/interactions/templeSinkingExplosion.s) | — | — | — | 1 | **R** — Opening temple explosions `$00-$04`. |
 | `$87` | [makuTree](../../external/oracles-disasm/object_code/seasons/interactions/makuTree.s) | `$00` | `$01-$02` | — | 0 | **P** — Standard first story stage in native group `$02` room `$0b`, Gnarled Key and repeat advice; later stages and endgame variants remain unbound. |
@@ -323,8 +323,8 @@ dispatch ID is retained even when no literal placement or symbol site exists.
 | `$cf` | [cf](../../external/oracles-disasm/object_code/common/interactions/cf.s) | — | — | — | 1 | **M** — No Seasons production route. |
 | `$d0` | [companionTutorial](../../external/oracles-disasm/object_code/common/interactions/companionTutorial.s) | `$00-$06` | — | — | 0 | **M** — No Seasons production route. |
 | `$d1` | [gameCompleteDialog](../../external/oracles-disasm/object_code/common/interactions/gameCompleteDialog.s) | — | — | — | 1 | **M** — No Seasons production route. |
-| `$d2` | [titlescreenClouds](../../external/oracles-disasm/object_code/common/interactions/titlescreenClouds.s) | — | — | — | 1 | **M** — No Seasons production route. |
-| `$d3` | [introBird](../../external/oracles-disasm/object_code/common/interactions/introBird.s) | — | — | — | 1 | **M** — No Seasons production route. |
+| `$d2` | [titlescreenClouds](../../external/oracles-disasm/object_code/common/interactions/titlescreenClouds.s) | — | — | — | 1 | **R** — Four clouds spawned during the pre-title tree scroll. |
+| `$d3` | [introBird](../../external/oracles-disasm/object_code/common/interactions/introBird.s) | — | — | — | 1 | **R** — Eight ordered pre-title birds sharing the game RNG. |
 | `$d4` | [linkShip](../../external/oracles-disasm/object_code/common/interactions/linkShip.s) | — | `$00, $02, $11, $21, $31, $41, $51, $61, $71` | — | 0 | **M** — No Seasons production route. |
 | `$d5` | [greatFairy](../../external/oracles-disasm/object_code/seasons/interactions/greatFairy.s) | `$00-$01` | — | — | 0 | **M** — No Seasons production route. |
 | `$d6` | [dekuScrub](../../external/oracles-disasm/object_code/seasons/interactions/dekuScrub.s) | `$00-$02` | — | — | 0 | **M** — No Seasons production route. |
@@ -975,7 +975,7 @@ Coordinates are `(Y, X)`. The default var03 is `$00` for this command.
 
 | Source entry | Supported boundary | Status |
 | --- | --- | --- |
-| `intro_titlescreen` | Native title, prompt, Start, shared RNG and file-select fade; attract replay unavailable | Partial |
+| `intro_titlescreen` | Title idle counter, prompt, shared RNG, Start fade, file-select handoff and attract restart | Runtime route |
 | `fileSelectMode0-$05` | Standard name entry, message speed, file creation, copy and erase | Runtime route |
 | Cutscene `$0d` | Standard pregame summons | Runtime route |
 | Cutscene `$06` | Din dancing and capture | Runtime route |

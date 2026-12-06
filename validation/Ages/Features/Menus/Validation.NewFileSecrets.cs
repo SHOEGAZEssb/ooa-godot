@@ -185,7 +185,7 @@ public sealed partial class ValidationRoot
                 {
                     if (++attempts == 1) return SaveResult.Failed("secret save failure");
                     stored = save; return SaveResult.Succeeded;
-                }, startAtFileSelect: true);
+                });
             void Tick(params string[] keys)
             {
                 Input.BeginOriginalUpdate(new ApplicationInputSnapshot(keys, keys, Vector2.Zero));

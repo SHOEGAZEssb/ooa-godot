@@ -102,7 +102,8 @@ $stageContracts = @(
         -functionOutputs @(
             'Export-PaletteBlock', 'Read-PaletteBytes', 'Normalize-DialogueText')
     New-ImportStageContract `
-        'menu-presentation' 'Ages/Import-MenuPresentationData.ps1'
+        'menu-presentation' 'Ages/Import-MenuPresentationData.ps1' `
+        -functionOutputs @('Get-MenuLocalData')
     New-ImportStageContract 'dialogue' 'Ages/Import-DialogueAndIntro.ps1' `
         -inputs @('textYaml') `
         -outputs @(
@@ -435,7 +436,8 @@ $stageContracts = @(
         -outputs @('seasonInventoryTexts', 'seasonMapTexts', 'seasonTreasureTexts', 'seasonTileInteractionTexts', 'seasonFluteTexts', 'seasonNpcTexts') `
         -functionInputs @('Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Read-PaletteBytes', 'Normalize-DialogueText', 'Read-AssemblyCutsceneCommands', 'ConvertTo-CutsceneCommandRows', 'Read-InteractionPresentation', 'Resolve-InteractionPresentation', 'Read-IntroOamParts', 'Format-NpcAnimationFrame', 'Join-NpcAnimationFrames', 'Get-ImportSpriteSourceGrayscaleInverted')
     New-ImportStageContract 'seasons-frontend' 'Seasons/Import-Frontend.ps1' `
-        -functionInputs @('Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Read-PaletteBytes')
+        -inputs @('seasonsSymbols', 'seasonsRomBytes') `
+        -functionInputs @('Read-AssemblyCutsceneCommands', 'ConvertTo-CutsceneCommandRows', 'Get-MenuLocalData', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Read-PaletteBytes')
     New-ImportStageContract 'maple' 'Shared/Import-MapleData.ps1' `
         -inputs @('allTexts', 'gfxNames', 'interactionGraphics', 'seasonNpcTexts', 'agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') `
         -functionInputs @('Get-AssemblyLabelBody', 'Resolve-NpcAnimation', 'Resolve-Oam', 'Read-InteractionPresentation', 'Resolve-InteractionPresentation', 'Find-ImportSpriteSource')

@@ -1,0 +1,107 @@
+using System.Threading.Tasks;
+
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private async Task ValidateSharedFrontendFileEntry()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (var route in new[] { FileEntryRoute.Pregame, FileEntryRoute.Arrival, FileEntryRoute.Checkpoint })
+        {
+            ResetValidationInput();
+            var root = new FrontendValidationRoot();
+            var layer = new CanvasLayer { Layer = 100 };
+            AddChild(layer);
+            layer.AddChild(root);
+            try
+            {
+                var selector = root.InitializeGameSelect(persistSaveData: true);
+                var save = OracleSaveData.CreateStandardGame(game);
+                save.SetLinkName("LINK");
+                // bank1.initializeGame tests $21 before $3d (Ages) or $2a (Seasons).
+                if (route != FileEntryRoute.Pregame) save.SetGlobalFlag(game == OracleGame.Ages ? 0x3d : 0x2a);
+                if (route == FileEntryRoute.Checkpoint)
+                {
+                    save.SetGlobalFlag(0x21);
+                    save.SetGlobalFlag(0x0a);
+                    save.SetDeathRespawnPoint(0, game == OracleGame.Ages ? 0x45 : 0xb6, 3, 2, 0x48, 0x78);
+                }
+                bool carry = route != FileEntryRoute.Pregame;
+                save.WriteField("wPlaytimeCounter", (byte)(carry ? 0xff : 0x7e));
+                root.SeedFileSlot(0, save);
+                selector.RequestPointerSelection(game, true);
+                root.Step(1, false);
+                root.CompleteBootLoading();
+                if (route == FileEntryRoute.Pregame)
+                {
+                    var intro = root._frontendIntro!;
+                    root.Step(1, false, "inventory");
+                    FailIf(intro.Stage != FrontendIntroStage.Capcom, $"{game}: cold logo accepted Start.");
+                    var seen = new HashSet<FrontendIntroStage>();
+                    for (int tick = 0; tick < 5000 && intro.Stage != FrontendIntroStage.Title; tick++)
+                    {
+                        if (seen.Add(intro.Stage) &&
+                            intro.Stage is FrontendIntroStage.Horse or FrontendIntroStage.Temple or FrontendIntroStage.PreTitle)
+                        {
+                            root.Step(128, false);
+                            await CaptureSeasonsOpeningScreen($"{game}-attract-{intro.Stage}", root.GetViewport());
+                        }
+                        if (game == OracleGame.Seasons && intro.Stage == FrontendIntroStage.Horse &&
+                            ((intro.State == 1 && intro.Counter == 210) || (intro.State == 2 && intro.Counter == 160)))
+                            await CaptureSeasonsOpeningScreen($"Seasons-rider-{intro.State}", root.GetViewport());
+                        root.Step(1, false);
+                    }
+                    FailIf(!seen.Contains(FrontendIntroStage.Horse) || !seen.Contains(FrontendIntroStage.Temple) ||
+                        !seen.Contains(FrontendIntroStage.PreTitle) || intro.Stage != FrontendIntroStage.Title ||
+                        intro.Counter != 0x0960, $"{game}: attract did not reach the native title counter.");
+                    await CaptureSeasonsOpeningScreen($"{game}-title", root.GetViewport());
+                    int calls = root._random.Calls;
+                    root.Step(0x0960, false);
+                    FailIf(intro.State != 2 || intro.Counter != 0 || root._random.Calls != calls + 0x0960,
+                        $"{game}: title timeout or RNG diverged.");
+                    root.Step(32, false);
+                    FailIf(intro.Stage != FrontendIntroStage.Restart, $"{game}: idle fade did not retire the title.");
+                    root.Step(2, false);
+                    FailIf(intro.Stage != FrontendIntroStage.Capcom, $"{game}: warm restart missed the logo.");
+                }
+                root.SkipCinematicToTitle(false);
+                root.Step(1, false);
+                root.Step(1, false, "inventory");
+                root.Step(32, false);
+                FailIf(root._mainMenu?.CurrentPage != Page.FileSelect, $"{game}: Start did not open file select.");
+                root.Step(1, false, "attack");
+                root.Step(1, false);
+                root.Step(1, false, "attack");
+                root.Step(32, false);
+                FailIf(root._saveData.ReadField("wPlaytimeCounter") != (carry ? 0 : 0x7f) ||
+                    root._saveData.ReadField("wPlaytimeCounter", 1) != (carry ? 1 : 0),
+                    $"{game} {route}: selected-file handoff missed the first main-thread carry.");
+                if (route == FileEntryRoute.Pregame)
+                    FailIf(root._runtimeState.FrameCounter != 0, $"{game}: initializeGame must clear $cc00 after incrementing playtime.");
+                if (game == OracleGame.Seasons)
+                {
+                    var expected = route switch {
+                        FileEntryRoute.Pregame => SeasonsOpeningPhase.Pregame,
+                        FileEntryRoute.Arrival => SeasonsOpeningPhase.Arrival,
+                        _ => SeasonsOpeningPhase.Complete
+                    };
+                    FailIf(root._seasonsOpening?.Phase != expected, $"Seasons {route}: expected {expected}.");
+                }
+                else if (route == FileEntryRoute.Arrival)
+                    FailIf(root._newGameArrivalFrames <= 0, "Ages $3d: selected file skipped its arrival.");
+                else if (route == FileEntryRoute.Pregame)
+                    FailIf(!root.GetChildren().OfType<NewGameIntroScreen>().Any(n => n.Visible),
+                        "Ages: new file missed pregame.");
+                else
+                {
+                    root.CompleteSavedGameLoading(false);
+                    FailIf(root._rooms.CurrentRoom.Id != 0x45 || root._newGameArrivalFrames > 0,
+                        "Ages $21+$3d: checkpoint lost precedence over arrival.");
+                }
+                if (game == OracleGame.Ages) root.CompleteScenePreload();
+            }
+            finally { layer.Free(); ResetValidationInput(); }
+        }
+    }
+}

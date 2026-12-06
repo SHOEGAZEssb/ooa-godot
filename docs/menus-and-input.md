@@ -119,9 +119,10 @@ owns no save, room, gameplay RNG or original cutscene state. Confirmation
 restores the native viewport before handing off to the selected game's boot
 loading. Nayru sings for Ages; Din dances for Seasons. These loading actors
 advance on the presentation clock without entering original object pools.
-Both games use the shared file-menu controller with their own graphics,
-palettes, OAM and save stores. Seasons currently enters its title directly;
-the attract cinematic and linked-game starts remain unavailable.
+Both games run the shared attract and title controller with their own imported
+graphics, palettes, animation records and OAM. Start skips an eligible cinematic
+or opens file select from the title. The idle title restarts at the logo. The
+file-menu controller opens the selected game's save store.
 Game names use each game's original title-screen graphics with transparent
 backdrops and inherit their preview's inactive palette state.
 Each half's Options button uses native wooden-panel lettering and an acorn

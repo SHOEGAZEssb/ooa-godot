@@ -5,24 +5,15 @@ namespace Oracles;
 // fixed updates, input, RNG and session state stay authoritative in GameRoot.
 public partial class GameRoot
 {
-    private void StartSelectedFile(int slot, OracleSaveData save)
+    private void StartAgesFile(OracleSaveData save, FileEntryRoute route)
     {
-        _activeSaveSlot = slot;
-        // initializeGame owns the live file before either the pregame cutscene
-        // or room construction. Resource preparation must not delay this.
-        _saveData = save;
         _runtimeState = OracleRuntimeState.CreateInitialized(save.Game);
-        _saveData.ResetHealthIfDepleted();
-        _saveData.AdvancePlaytime();
-        _mainMenuScreen?.QueueFree();
-        _mainMenuScreen = null;
-        _mainMenu = null;
-
-        // bank0.s:mainThreadStart restarts the whole driver, including SFX
-        // and queued requests, before the loaded game's initial music cue.
-        _sound.RestartSound();
-
-        if (!save.HasGlobalFlag(AgesGlobalFlag.PregameIntroDone))
+        if (route == FileEntryRoute.Arrival)
+        {
+            BeginAgesArrival(save);
+            return;
+        }
+        if (route == FileEntryRoute.Pregame)
         {
             _gameplaySceneResource.BeginPreload();
             if (_newGameIntroScreen is null)
@@ -37,7 +28,7 @@ public partial class GameRoot
                 AddChild(_newGameIntroScreen);
             }
             _newGameIntroScreen.Visible = true;
-            BeginPregame(_newGameIntroScreen,() => CompleteNewGameIntro(save));
+            BeginPregame(_newGameIntroScreen,() => BeginAgesArrival(save));
             // Health restoration has already run; dormant scene construction
             // may now prepare the initialized live file without advancing it.
             if (save.ReadWramByte(AgesWramAddress.wLinkHealth) is > 0 and < 0x80)
@@ -53,39 +44,6 @@ public partial class GameRoot
             prepare: true).GetEnumerator();
     }
 
-    internal void StartFrontend(bool startAtTitle)
-    {
-        _selectedGame = OracleGame.Ages;
-        _mainMenu = null;
-        _frontendIntroScreen = new FrontendIntroScreen
-        {
-            Name = "FrontendIntro",
-            ZIndex = ScreenDrawPriority.FrontendZIndex
-        };
-        _mainMenuScreen = new MainMenuScreen
-        {
-            AssetRoot = AgesGameContent.AssetRoot,
-            Name = "MainMenu",
-            ZIndex = ScreenDrawPriority.FrontendZIndex,
-            Visible = false
-        };
-        AddChild(_frontendIntroScreen);
-        AddChild(_mainMenuScreen);
-        StartFrontendController(startAtTitle);
-    }
-
-    private void StartFrontendController(bool startAtTitle)
-    {
-        _frontendIntro = new FrontendIntroController(
-            _frontendIntroScreen!,
-            _mainMenuScreen!,
-            _random,
-            _sound.RestartSound,
-            _sound.PlaySound,
-            OpenFileSelectFromFrontend,
-            startAtTitle);
-    }
-
     private void StartAgesFromGameSelect()
     {
         GameSelectScreen screen = _gameSelect!;
@@ -96,10 +54,9 @@ public partial class GameRoot
         BeginBootLoading(GetNode<BootLoadingScreen>("%BootLoading"), OracleGame.Ages);
     }
 
-    private void CompleteNewGameIntro(OracleSaveData save)
+    private void BeginAgesArrival(OracleSaveData save)
     {
-        NewGameIntroRecord record =
-            _newGameIntro!.Record;
+        NewGameIntroRecord record = NewGameIntroDatabase.For(AgesGameContent.AssetRoot).Record;
         _newGameIntroScreen?.QueueFree();
         _newGameIntroScreen = null;
         _newGameIntro = null;

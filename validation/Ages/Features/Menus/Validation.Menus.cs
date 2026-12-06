@@ -250,18 +250,6 @@ public sealed partial class ValidationRoot
             "name cursor priority mask, sprite inversion, title OAM priority, " +
             "or original message-speed cursor coordinates regressed.");
 
-        menu.BeginTitleStart();
-        for (int frame = 0; frame < MainMenuController.WhiteFadeFrames - 2; frame++)
-            menu.Update(1.0 / 60.0);
-        FailIf(menu.CurrentPage != Page.Title, "The title white fade ended before its original 32 updates.");
-        menu.Update(1.0 / 60.0);
-        FailIf(menu.CurrentPage != Page.Title,
-            "Fade completion must stop palette writes before the file thread observes it.");
-        menu.Update(1.0 / 60.0);
-        FailIf(
-            menu.CurrentPage != Page.FileSelect,
-            "The title did not enter file select on the update after its white fade.");
-        menu.Update(1.0 / 60.0);
         menu.Move(Vector2I.Up);
         FailIf(menu.Cursor != 3, "File-select Up did not wrap from file 1 to the bottom row.");
         menu.Move(Vector2I.Right);
@@ -413,7 +401,7 @@ public sealed partial class ValidationRoot
         var inputSounds = new List<int>();
         var inputMenu = new MainMenuController(copyScreen, (_, _) => { },
             slot => stored[slot], (slot, save) => { stored[slot] = save; return SaveResult.Succeeded; },
-            slot => stored[slot] = null, inputSounds.Add, startAtFileSelect: true);
+            slot => stored[slot] = null, inputSounds.Add);
         void Tick(string[] pressed, string[]? held = null)
         {
             Input.BeginOriginalUpdate(new ApplicationInputSnapshot(held ?? pressed, pressed, Vector2.Zero));
@@ -511,6 +499,7 @@ public sealed partial class ValidationRoot
     {
         var introScreen = new FrontendIntroScreen
         {
+            AssetRoot = AgesGameContent.AssetRoot,
             Name = "FrontendIntroValidation"
         };
         var titleScreen = new MainMenuScreen
@@ -535,9 +524,8 @@ public sealed partial class ValidationRoot
             () => handedOffMenu = new MainMenuController(
                 titleScreen,
                 (_, _) => { },
-                load: _ => null,
-                startAtFileSelect: true));
-        FrontendIntroDatabase introData = FrontendIntroDatabase.Shared;
+                load: _ => null));
+        FrontendIntroDatabase introData = FrontendIntroDatabase.For(AgesGameContent.AssetRoot);
         FrontendAnimation templeLinkWalk =
             introData.Animation("temple-link-walk");
         FrontendAnimation templeLinkRise =

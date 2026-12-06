@@ -8,7 +8,11 @@ namespace Oracles;
 /// </summary>
 internal sealed class FrontendIntroController
 {
-    private readonly FrontendIntroDatabase _data = FrontendIntroDatabase.Shared;
+    private readonly FrontendIntroDatabase _data;
+    private int _bobCounter;
+    private bool _bobHigh;
+    internal SeasonsIntroRider? Rider { get; private set; }
+    internal int RidingScrollX { get; private set; }
     private readonly FrontendIntroScreen _screen;
     private readonly MainMenuScreen _titleScreen;
     private readonly OracleRandom _random;
@@ -114,6 +118,7 @@ internal sealed class FrontendIntroController
         Action openFileSelect,
         bool startAtTitle = false)
     {
+        _data = screen.Data;
         _screen = screen;
         _titleScreen = titleScreen;
         _random = random;
@@ -226,6 +231,11 @@ internal sealed class FrontendIntroController
 
     private void RunHorse()
     {
+        if (_screen.IsSeasons && State < 7)
+        {
+            RunSeasonsHorse();
+            return;
+        }
         HorseAnimationClock++;
         if (HorseFaceSparkleVisible)
             HorseFaceSparkleClock++;
@@ -358,6 +368,58 @@ internal sealed class FrontendIntroController
                 Stage = FrontendIntroStage.Temple;
                 State = 0;
                 break;
+            default:
+                throw InvalidState();
+        }
+    }
+
+    private void RunSeasonsHorse()
+    {
+        switch (State)
+        {
+            case 0:
+                _screen.Scene = FrontendIntroScene.HorseRiding;
+                FrameCounter = 0;
+                HorseAnimationClock = 0;
+                Rider = new SeasonsIntroRider();
+                BlackBarPixels = 0;
+                _bobCounter = 0x22;
+                _bobHigh = true;
+                Counter = _data.Timing("horse-riding");
+                _playSound(SoundId.MusIntro1);
+                BeginFade(false, _data.Timing("horse-fade-divisor"));
+                State = 1;
+                return;
+            case 1:
+                Rider!.Update();
+                BlackBarPixels = Math.Min(24, BlackBarPixels + 2);
+                AdvanceFade();
+                if (--Counter != 0) return;
+                _screen.Scene = FrontendIntroScene.HorseBobbing;
+                BlackBarPixels = 0;
+                HorseScrollY = 0xf0;
+                RidingScrollX = 0;
+                SetWhiteFade(0);
+                Counter = _data.Timing("horse-bobbing");
+                State = 2;
+                return;
+            case 2:
+                if (--Counter == 0)
+                {
+                    _screen.Scene = FrontendIntroScene.HorseCloseup;
+                    HorseScrollY = _data.Timing("horse-closeup-scroll");
+                    Rider = null;
+                    State = 7;
+                    return;
+                }
+                if (--_bobCounter == 0)
+                {
+                    _bobHigh = !_bobHigh;
+                    _bobCounter = _bobHigh ? 0x22 : 5;
+                }
+                HorseScrollY = _bobHigh ? 0xf5 : 0xf0;
+                RidingScrollX = _bobHigh ? 6 : 0;
+                return;
             default:
                 throw InvalidState();
         }
@@ -1068,7 +1130,7 @@ internal sealed class FrontendIntroController
     private void QueueRedraw()
     {
         if (_screen.Visible)
-            _screen.QueueRedraw();
+            _screen.RedrawFrame();
     }
 
     private InvalidOperationException InvalidState() =>
@@ -1089,6 +1151,8 @@ internal enum FrontendIntroStage
 internal enum FrontendIntroScene
 {
     Capcom,
+    HorseRiding,
+    HorseBobbing,
     HorseFar,
     HorseFront,
     HorseFace,

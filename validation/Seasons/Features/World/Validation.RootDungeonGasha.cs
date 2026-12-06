@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
                 void Press(string action) => app.Step(1, Vector2.Zero, [action], [action]);
                 Press("move_down"); Press("move_down"); Press("attack");
                 app.Step(31, Vector2.Zero, batched: batched);
-                FailIf(root._mainMenu is null, "Save and Quit must return to the title.");
+                FailIf(root._frontendIntro?.Stage != FrontendIntroStage.Title, "Save and Quit must return to the title.");
                 root.Step(1, batched); root.Step(1, batched, "inventory"); root.Step(32, batched);
                 root.Step(1, batched, "attack"); root.Step(1, batched);
                 root.Step(1, batched, "attack"); root.Step(32, batched);

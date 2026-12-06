@@ -75,8 +75,7 @@ public sealed partial class ValidationRoot
             save.SetRoomFlag(0, 0xb6, 0x40);
             save.SetLinkName("SEAS");
             var selector = root.InitializeGameSelect(); root.SeedFileSlot(0,save);
-            selector.RequestPointerSelection(OracleGame.Seasons,true); root.Step(1,false); root.CompleteBootLoading();
-            root.Step(1,false); root.Step(1,false,"inventory"); root.Step(32,false);
+            selector.RequestPointerSelection(OracleGame.Seasons,true); root.Step(1,false); root.OpenFileSelectFromBoot(false);
             root.Step(1,false,"attack"); root.Step(1,false); root.Step(1,false,"attack"); root.Step(32,false);
             var scene = root._seasonsOpening ?? throw new InvalidOperationException("Seasons checkpoint entry omitted its engine session.");
             Check(scene.Rooms, scene.Link, scene.Checkpoints);
