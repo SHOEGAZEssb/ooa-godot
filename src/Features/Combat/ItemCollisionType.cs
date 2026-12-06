@@ -18,6 +18,7 @@ public static class ItemCollisionType
     public const int SwordSpin = 0x08;
     // constants/common/itemCollisionTypes.s: ITEMCOLLISION_SWORD_HELD
     public const int SwordHeld = 0x09;
+    public const int FistPunch = 0x0a;
     // constants/common/itemCollisionTypes.s: ITEMCOLLISION_EXPERT_PUNCH
     public const int ExpertPunch = 0x0b;
     // constants/common/itemCollisionTypes.s: ITEMCOLLISION_SHOVEL (Ages)

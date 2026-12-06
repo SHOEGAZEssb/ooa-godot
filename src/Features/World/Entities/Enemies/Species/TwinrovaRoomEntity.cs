@@ -32,7 +32,7 @@ internal sealed class TwinrovaRoomEntity : CombatEnemyRoomEntityAdapter<Twinrova
     public override bool ApplySwordHit(Rect2 bounds, Vector2 origin, int damage, EnemyKnockbackStrength strength, ICollection<RoomEntitySpawn> spawns) => Hit(_sword, bounds);
     public bool ApplyItemCollision(RoomEntityItemCollision item, Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) => Hit((int)item, bounds);
     public bool ApplyExpertPunch(Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) => Hit(11, bounds);
-    public override bool ApplyBiggoronSwordCollision(Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) => Hit(7, bounds);
+    public override bool ApplyMeleeItemCollision(int collisionType, Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) => Hit(collisionType, bounds);
     public override bool ApplyBombCollision(IBombExplosionRoomEntity bomb, ICollection<RoomEntitySpawn> spawns) => bomb.CollisionEnabled &&
         RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ, bomb.CollisionZ, bomb.CollisionZRadius) && Hit(0x18, bomb.CollisionBounds);
     public override bool ApplySwitchHookHit(SwitchHookItem hook, Vector2 link)

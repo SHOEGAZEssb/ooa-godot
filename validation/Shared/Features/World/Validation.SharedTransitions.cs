@@ -178,6 +178,7 @@ public sealed partial class ValidationRoot
             select new { Point = point,Direction = direction }).FirstOrDefault();
         FailIf(approach is null,$"{game}: Gale input fixture needs a clear native floor approach.");
         floor = approach!.Point;
+        CheckPunchContact(root, floor, approach.Direction, batched);
         player.Inventory.GiveTreasure(TreasureId.SeedSatchel,1);
         player.Inventory.GiveTreasure(TreasureId.GaleSeeds,0x20);
         player.Inventory.SelectSatchelSeeds(3); player.Inventory.EquipA(0); player.Inventory.EquipB(TreasureId.SeedSatchel);
@@ -190,6 +191,9 @@ public sealed partial class ValidationRoot
             FailIf(!player.IsUsingSeedSatchel || entities.Entities<EmberSeedEffect>().Count != 1 ||
                 player.Inventory.GaleSeeds != ammo - ((ammo & 15) == 0 ? 7 : 1),
                 $"{game}: fresh Gale Satchel input must allocate its child and consume one BCD seed.");
+            (string Field, byte Value)[] gates = [("wWarpsDisabled", 1), ("wMenuDisabled", 1),
+                ("wDisableLinkCollisionsAndMenu", 1), ("wcc95", 0x80), ("wLinkGrabState2", 0x4f), ("wDisableWarpTiles", 1)];
+            int gateIndex = 0;
             for (int update = 0; update < 220 && !engine.Menus.Map.IsOpen; update++)
             {
                 Vector2 movement = Vector2.Zero;
@@ -197,8 +201,20 @@ public sealed partial class ValidationRoot
                 if (!player.GaleActive && child is { State: not EmberState.Flying } &&
                     (child.PrecisePosition - player.PrecisePosition).Dot((Vector2)approach.Direction) > 4)
                     movement = approach.Direction;
-                app.Step(1,movement,batched:batched);
+                if (gateIndex < gates.Length && child is { State: EmberState.Gale, GaleSubstate: 0 } &&
+                    (child.PrecisePosition - player.PrecisePosition).Length() <= 9)
+                {
+                    var (field, value) = gates[gateIndex++];
+                    byte previous = rooms.RuntimeState.ReadField(field);
+                    rooms.RuntimeState.SetField(field, value);
+                    app.Step(1,movement,batched:batched);
+                    rooms.RuntimeState.SetField(field, previous);
+                    FailIf(player.GaleActive != (field == "wDisableWarpTiles"),
+                        $"{game}: outdoor Gale capture with {field}=${value:x2} differs from galeSeedTryToWarpLink.");
+                }
+                else app.Step(1,movement,batched:batched);
             }
+            FailIf(gateIndex != gates.Length, $"{game}: Gale gate fixture missed outdoor overlap.");
             FailIf(!engine.Menus.Map.IsOpen || !player.GaleActive || !engine.Menus.Pause.IsLeased ||
                 root._scene.MapScreen.CursorRoom != target.Room,
                 $"{game}: physical Gale capture must reach the shared menu and native first visited tree.");

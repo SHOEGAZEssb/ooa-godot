@@ -195,11 +195,18 @@ public partial class Player
 		ApplyCollisionRecoil(sourcePosition, invincibilityFrames, knockbackFrames,ShieldCollisionBounds.GetCenter());
 	}
 
-	internal bool TryApplyHarmlessContactRecoil(Vector2 sourcePosition)
+	internal void SetNativeContactRecoilCounters(int angle, int counter)
+	{
+		_enemyKnockbackAngle = angle;
+		_enemyInvincibilityFrames = counter;
+		_enemyKnockbackFrames = counter;
+	}
+
+	internal bool TryApplyHarmlessContactRecoil(Vector2 sourcePosition, int invincibilityFrames = 0x0f, int knockbackFrames = 0x13)
 	{
 		if (_braceletLiftCollisionsDisabled || !PatchCollisionsEnabled || IsDying ||
 			_enemyInvincibilityFrames != 0 || _enemyKnockbackFrames != 0) return false;
-		ApplyCollisionRecoil(sourcePosition, 0x0f, 0x13);
+		ApplyCollisionRecoil(sourcePosition, invincibilityFrames, knockbackFrames);
 		return true;
 	}
 

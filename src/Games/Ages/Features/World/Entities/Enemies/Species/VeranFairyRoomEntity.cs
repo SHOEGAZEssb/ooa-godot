@@ -36,7 +36,7 @@ internal sealed class VeranFairyRoomEntity : CombatEnemyRoomEntityAdapter<VeranF
     public override bool ApplySwordHit(Rect2 bounds,Vector2 origin,int damage,EnemyKnockbackStrength strength,ICollection<RoomEntitySpawn> spawns)=>Hit(_sword,bounds,damage);
     public bool ApplyItemCollision(RoomEntityItemCollision item,Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)=>Hit((int)item,bounds,damage);
     public bool ApplyExpertPunch(Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)=>Hit(11,bounds,damage);
-    public override bool ApplyBiggoronSwordCollision(Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)=>Hit(7,bounds,damage);
+    public override bool ApplyMeleeItemCollision(int collisionType, Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)=>Hit(collisionType,bounds,damage);
     public override bool ApplySwitchHookHit(SwitchHookItem hook,Vector2 link)
     {
         if(!RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ,hook.ZHigh,7)||!Hit(13,hook.CollisionBounds,hook.HitDamage))return false;

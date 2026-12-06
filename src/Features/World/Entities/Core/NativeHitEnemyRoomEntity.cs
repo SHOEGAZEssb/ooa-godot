@@ -21,7 +21,7 @@ internal abstract class NativeHitEnemyRoomEntity<T>(T entity, Action<Vector2> se
     public bool ApplyItemCollision(RoomEntityItemCollision item, Rect2 bounds, Vector2 origin, int damage,
         ICollection<RoomEntitySpawn> spawns) => Hit((int)item, bounds, origin, damage);
     public bool ApplyExpertPunch(Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) => Hit(11, bounds, origin, damage);
-    public override bool ApplyBiggoronSwordCollision(Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) => Hit(7, bounds, origin, damage);
+    public override bool ApplyMeleeItemCollision(int collisionType, Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) => Hit(collisionType, bounds, origin, damage);
     public override bool ApplyBombCollision(IBombExplosionRoomEntity bomb, ICollection<RoomEntitySpawn> spawns) =>
         bomb.CollisionEnabled && RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ, bomb.CollisionZ, bomb.CollisionZRadius) &&
         Hit(0x18, bomb.CollisionBounds, bomb.CollisionBounds.GetCenter(), bomb.Damage);

@@ -24,7 +24,7 @@ internal sealed class VeranChildBeeRoomEntity : CombatEnemyRoomEntityAdapter<Ver
     private int _sword=4;
     public bool ApplyItemCollision(RoomEntityItemCollision item,Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)=>Hit((int)item,bounds,origin,damage,spawns);
     public override bool ApplySwordHit(Rect2 bounds,Vector2 origin,int damage,EnemyKnockbackStrength strength,ICollection<RoomEntitySpawn> spawns)=>Hit(_sword,bounds,origin,damage,spawns);
-    public override bool ApplyBiggoronSwordCollision(Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)=>Hit(7,bounds,origin,damage,spawns);
+    public override bool ApplyMeleeItemCollision(int collisionType, Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)=>Hit(collisionType,bounds,origin,damage,spawns);
     public bool ApplyExpertPunch(Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)=>Hit(11,bounds,origin,damage,spawns);
     public bool ApplyShovelHit(Rect2 bounds,Vector2 origin)=>RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ,0,7)&&
         Hit(ItemCollisionType.Shovel,bounds,origin,0,System.Array.Empty<RoomEntitySpawn>());

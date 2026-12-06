@@ -198,6 +198,67 @@ public sealed partial class ValidationRoot
         }
     }
 
+    private void ValidateSeasonsLateMakuSeedRom()
+    {
+        foreach (bool linked in new[] { false, true })
+        {
+            var root = StartSeasonsAfterImpa(false);
+            try
+            {
+                var s = root._seasonsGameplay!;
+                var app = new ApplicationValidationFixture(root);
+                s.Save.SetLinkedGame(linked); s.Memory.SetField("wIsLinkedGame", (byte)(linked?1:0));
+                for (int i = 0; i < 8; i++) s.Inventory.GiveTreasure(TreasureId.Essence, i);
+                s.Save.WriteWramByte(0xc6e5, 8);
+                s.DebugTravel(2, 0x7b);
+                s.Link.WarpTo(new(80, 104));
+                var native = new BraceletRom(s.Room, s.Link.Position, 0, 0xff, game: OracleGame.Seasons);
+                native.LoadSave(s.Save);
+                native.SetNativeByte(0xcc49, 2);
+                native[0xd140] = 1;
+                native[0xd141] = 0x87;
+                native.AdvanceInteractions(0);
+                void Await(Func<bool> ready, string condition)
+                {
+                    for (int tick = 0; tick < 1600 && !ready(); tick++) app.Step(1, Vector2.Zero);
+                    FailIf(!ready(), $"Maku Seed did not reach {condition}, room {s.Room.Group}:{s.RoomId:x2}, stage {s.Memory.ReadWramByte(0xcc39):x2}, cutscene {s.Phase} state {s.Memory.ReadField("wCutsceneState"):x2}, text {s.Dialogue.SourceTextId:x4}.");
+                }
+                void Text(int id)
+                {
+                    Await(() => s.Dialogue.IsOpen, $"TX_{id:x4}");
+                    FailIf(s.Dialogue.SourceTextId != id, $"Maku Seed expected TX_{id:x4}, saw TX_{s.Dialogue.SourceTextId:x4}.");
+                    if (id == 0x1719) FailIf(s.Dialogue.TextboxFlagsForValidation != 4, "Onox must use the native $04 textbox flags.");
+                    s.Dialogue.Close();
+                    app.Step(1, Vector2.Zero);
+                }
+                Text(0x1717);
+                FailIf(s.Memory.ReadWramByte(0xcc39) != native.ReadNativeByte(0xcc39) || native.ReadNativeByte(0xcc39) != 8,
+                    "The Maku Tree must select stage 8 after the eighth Essence in both the clone and clean Seasons ROM.");
+                Await(() => s.Entities.EntityAdapters<SeasonsFallingMakuSeedRoomEntity>().Any(), "INTERAC $93:$01");
+                Await(() => s.Dialogue.IsOpen, "TREASURE_MAKU_SEED pickup");
+                var seed = TreasureDatabase.For(SeasonsGameContent.AssetRoot).GetObject(0x36, 0);
+                FailIf(!s.Inventory.HasTreasure(0x36) || DialogueBox.PlainText(seed.Message) != DialogueBox.PlainText(s.Dialogue.CurrentMessage),
+                    "Maku Seed must use the shared treasure and its imported item-get text.");
+                s.Dialogue.Close();
+                Text(linked ? 0x1733 : 0x1718);
+                Text(0x1719);
+                Text(0x171a);
+                Await(() => s.Rooms.ActiveGroup == 2 && s.RoomId == 0x5d && !s.Transitions.IsTransitioning && s.Phase == SeasonsOpeningPhase.Complete, "return to Maku's canopy");
+                app.Step(5, Vector2.Zero);
+                if (linked)
+                {
+                    Text(0x0607);
+                    Await(() => s.Save.HasGlobalFlag(0x26), "Zelda's blessing and return to Link control");
+                    app.Step(4,Vector2.Zero);
+                }
+                FailIf(!s.Save.HasGlobalFlag(SeasonsGlobalFlag.GotMakuSeed) || s.Memory.ReadWramByte(0xcc39) != 12 ||
+                    s.Memory.ReadField("wDisabledObjects") != 0 || s.Memory.ReadField("wMenuDisabled") != 0,
+                    "Maku's return must select the post-seed script and release gameplay.");
+            }
+            finally { root.Free(); }
+        }
+    }
+
     private void ValidateSeasonsFirstMakuTree()
     {
         foreach(bool batched in new[]{false,true})

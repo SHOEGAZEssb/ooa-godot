@@ -103,7 +103,7 @@ internal sealed class WildTokayManagerScriptHost : CutsceneCommandHost
             case "PrizeSound":Context.Sound.PlaySound(_owner.Interactions.SoundGetSeed);return;
             case "ResetRoomFlag40":Context.Rooms.SaveData.SetRoomFlag(Npc.Record.Group,Npc.Record.Room,0x40,false);return;
             case "GivePrize":GivePrize();return;
-            case "BombCapacity":Context.Inventory.ApplyTokayBombCapacityUpgrade();return;
+            case "BombCapacity":Context.Inventory.IncreaseBombCapacityAndRefill();return;
             case "GenerateSecret":_secret=new LinkedGameNpcDatabase(AgesGameContent.AssetRoot).GenerateSecret(0x15,Context.Rooms.SaveData);return;
             case "AskSecret":
                 _secretPending=true;int generation=_generation;

@@ -120,7 +120,7 @@ public sealed partial class ValidationRoot
             !enemyData.TryGetImportedEnemyDefinition(fallingRope, out _) ||
             !enemyData.TryGetImportedEnemyDefinition(linkedGhini, out _) ||
             bosses.Enemy(AgesEnemyId.GiantGhiniChild) is not
-                { Health: 2, DamageQuarters: 128, SourceGrayscaleInverted: false } ||
+                { Health: 2, DamageQuarters: 0, SourceGrayscaleInverted: false } ||
             bosses.Enemy(AgesEnemyId.GiantGhini) is not
                 { Health: 12, DamageQuarters: 1, SourceGrayscaleInverted: false } ||
             bosses.Enemy(AgesEnemyId.PumpkinHead) is not { Health: 8, DamageQuarters: 2 } ||

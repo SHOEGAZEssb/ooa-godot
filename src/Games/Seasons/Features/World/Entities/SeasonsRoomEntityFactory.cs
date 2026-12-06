@@ -68,7 +68,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         return null;
     }
     public int OpenShutterTile => 0xa0; // constants/common/tileIndices.s:TILEINDEX_STANDARD_FLOOR
-    private readonly SeedTreeRefillData _refills = new(SeasonsGameContent.AssetRoot, 8);
+    private readonly SeedTreeDatabase _seedTrees = new(SeasonsGameContent.AssetRoot);
     private readonly HashSet<(int Group, int Room)> _objectRooms = GeneratedTable.Load(SeasonsGameContent.AssetRoot + "opening/supported_object_rooms.tsv",
         new("Seasons room object bindings", GeneratedTableKeySemantics.Unique,
             ["group", "room", "source"], ["group","room"], headerRequired: true)).Rows.Select(row =>
@@ -245,11 +245,15 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
         int? BoundLayoutOrder(NativeObjectInstruction source)
         {
-            if (source.IsInteraction && (source is { Id: 0x21 or 0x23 or 0xe6 }
+            if (source is { Opcode: 7, Id: 0x5a }) return 0;
+            if (source.IsInteraction && (source is { Id: 0x21 or 0x23 or 0xb6 or 0xe6 }
                 or { Id: 0x22, SubId: 0 or 0x0a }
+                or { Id: 0x6f, SubId: 0 }
+                or { Id: 0x53 or 0x5a, SubId: 0 }
+                or { Id: 0xd6, SubId: <= 2 }
                 or { Id: 0x4c, SubId: >= 0x0a and <= 0x0d }
                 or { Id: 0x9c, Opcode: 1 or 2 }
-                || group == 2 && room.Id == 0x0b && source is
+                || group == 2 && source is
                     ({ Id: 0x9d, SubId: 3 } or { Id: 0x44, SubId: 8 } or { Id: 0x87, SubId: 0 })
                 || SeasonsTalkNpcDatabase.Supports(source.Id, source.SubId))) return 0;
             GD.Print($"{source.Source}: layout navigation; unbound object ${source.Id:x2}:${source.SubId:x2} opcode ${source.Opcode:x2} remains unsupported.");
@@ -257,10 +261,15 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         }
     }
 
-    public IRoomEntity CreateStreamInteraction(NativeObjectInstruction source, OracleRoomData room, EnemyPlacementContext placement) =>
+    public IRoomEntity? CreateStreamInteraction(NativeObjectInstruction source, OracleRoomData room, EnemyPlacementContext placement) =>
         _common.TryCreateStreamInteraction(source,room,placement,_torches) ??
         (source switch
         {
+            { Id: 0x5a, SubId: 0 } => new SeasonsBoxingRoomEntity(session, TalkNpcs, source, room),
+            { Id: 0xd6, SubId: <= 2 } => new SeasonsDekuScrubRoomEntity(session, TalkNpcs, source, room),
+            { Id: 0xb6 } => CreateGashaSpot(source, room),
+            { Id: 0x6f, SubId: 0 } => new SeasonsBombFlowerRoomEntity(session, TalkNpcs, source, room),
+            { Id: 0x53, SubId: 0 } => new SeasonsTempleSmelterRoomEntity(session, TalkNpcs, source, room),
             { Id: 0x23 } => new SeasonsTempleScriptRoomEntity(session, TalkNpcs, Rod, source, room),
             { Id: 0xe6, SubId: >= 0 and <= 3 } => new SeasonsRodAcquisitionRoomEntity(session, TalkNpcs, Rod, source, room),
             { Id: 0x50, SubId: >= 0 and <= 3 } => new SeasonsSpiritRoomEntity(session, TalkNpcs, source, room, Rod),
@@ -272,10 +281,11 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             {Id:0x27,SubId:1}=>CreateTalkNpc(source,room),
             {Id:0x21}=>new SeasonsGnarledKeyholeRoomEntity(session,TalkNpcs,source),
             {Id:0x22,SubId:0}=>new SeasonsRemoteMakuRoomEntity(session,Essences,source),
-            { Id: 0x22, SubId: 0x0a } => new SeasonsMakuTreeRoomEntity(session, TalkNpcs, source, room),
-            { Id: 0x87, SubId: 0 } when room.Group == 2 && room.Id == 0x0b =>
-                new SeasonsMakuTreeRoomEntity(session, TalkNpcs, source, room),
-            { Id: 0x9d, SubId: 3 } or { Id: 0x44, SubId: 8 } when room.Group == 2 && room.Id == 0x0b =>
+            { Id: 0x22, SubId: 0x0a } => new SeasonsMakuTreeRoomEntity(session, TalkNpcs, Essences, source, room),
+            { Id: 0x87, SubId: 0 } when room.Group == 2 =>
+                new SeasonsMakuTreeRoomEntity(session, TalkNpcs, Essences, source, room),
+            { Id: 0x9d, SubId: 3 } or { Id: 0x44, SubId: 8 } when room.Group == 2 =>
+                session.Memory.ReadField("wIsLinkedGame") != 0 ? new SeasonsMakuVisitor(session, TalkNpcs, source, room) :
                 new SeasonsUnlinkedInteractionRoomEntity(session.Memory, source),
             { Id: 0x9c, Opcode: 1 or 2 } => new SeasonsNpcSpringBloomRoomEntity(session, TalkNpcs, source, room),
             {Id:InteractionId.Essence,SubId:0} when session.Rooms.CurrentDungeonIndex==1=>new DungeonEssence(
@@ -309,6 +319,17 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             _ when SeasonsTalkNpcDatabase.Supports(source.Id,source.SubId)=>CreateTalkNpc(source,room),
             _=>new SeasonsOpeningActor(session,source.Id,source.SubId,new(source.X,source.Y),source.Var03)
         });
+
+    private IRoomEntity? CreateGashaSpot(NativeObjectInstruction source, OracleRoomData room)
+    {
+        var database = GashaSpotDatabase.For(AssetRoot);
+        if (!database.TryGetSpot(room.Group, room.Id, out var spot) || spot.SubId != source.SubId ||
+            spot.X != source.X || spot.Y != source.Y)
+            throw new InvalidOperationException($"{source.Source}: INTERAC $b6 disagrees with its imported spot.");
+        if (session.Save.IsGashaSpotPlanted(spot.SubId) && session.Save.GetGashaSpotKillCounter(spot.SubId) < database.NutKills)
+            return null;
+        return GashaSpotInteraction.Create(database, spot, room, session.Save, owner);
+    }
 
     private IRoomEntity CreateVasuActor(NativeObjectInstruction source, OracleRoomData room)
     {
@@ -347,7 +368,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     public void UpdateSeedTreeRefillState(int group, int room)
     {
-        if (group == 0) _refills.UpdateRefillState(session.Memory, group, room);
+        if (group == 0) _seedTrees.UpdateRefillState(session.Memory, group, room);
     }
     private AquamentusRoomEntity CreateAquamentus(EnemyCombatSourceDescriptor source,OracleRoomData room,Vector2 position,AquamentusCharacter? parent=null)
     {
@@ -380,6 +401,14 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     public IRoomEntity? CreatePlacedEnemy(RoomObjectRecord source,
         OracleRoomData room, Vector2 position, int instance, int killableIndex, EnemyPlacementContext placement)
     {
+        if (source is { Kind: RoomObjectKind.FixedEnemy, Id: 0x5a })
+        {
+            var records = _seedTrees.GetRoomRecords(source.Group, source.Room);
+            foreach (var record in records)
+                if (record.SubId == source.SubId)
+                    return SeedTreeController.Create(_seedTrees, record, owner, room, position);
+            throw new InvalidOperationException($"{source.Source}: missing ENEMY $5a tree definition.");
+        }
         var handler = (_enemyCatalog ??= new(AssetRoot)).ResolveHandler(source);
         return TryCreateEnemy(handler,source,room,position,instance,killableIndex) ??
             throw new NotSupportedException($"{source.Source}: {handler.Source}: Seasons enemy ${source.Id:x2}:${source.SubId:x2} has no imported construction binding.");

@@ -112,6 +112,7 @@ public sealed class OracleRoomData
     private readonly byte[] _underlyingLayout;
     private readonly byte[] _mappings;
     private readonly Color[,] _tilesetPalette;
+    internal Color TilesetPaletteColor(int slot, int shade) => _tilesetPalette[slot-2,shade];
     private readonly BackgroundPaletteState _backgroundPalettes;
     private readonly RoomTexturePublication? _texturePublication;
     private bool _temporaryBackgroundPaletteActive;

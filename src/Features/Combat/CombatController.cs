@@ -54,9 +54,11 @@ public sealed class CombatController
             swordState: player.SwordCollisionState,
             swordLevel: player.Inventory.SwordLevel,
             itemZ: player.MeleeItemZ,
-            expertPunch: player.IsUsingExpertPunch,
             deferredContact: player.QueueSwordEnemyContact,
-            meleeActive: () => player.IsAttacking || player.IsUsingExpertPunch);
+            meleeActive: () => player.IsAttacking || player.IsUsingPunch && player.PunchFrame < Player.PunchCollisionFrames,
+            itemCollisionType: player.IsUsingPunch
+                ? player.IsUsingExpertPunch ? ItemCollisionType.ExpertPunch : ItemCollisionType.FistPunch
+                : null);
     }
 
     public bool ApplySwordTileHit(Player player, int direction, bool swordPoke)

@@ -4,7 +4,7 @@ internal partial class SeasonsGameplaySession
 {
     internal VasuShopEvent Vasu { get; private set; } = null!;
     internal RingMenuController RingMenu => Menus!.Rings;
-    internal SecretEntryController RingSecrets { get; private set; } = null!;
+    internal SecretEntryController SecretEntry { get; private set; } = null!;
 
     private void InitializeVasu()
     {
@@ -16,9 +16,9 @@ internal partial class SeasonsGameplaySession
             else Dialogue.ShowMessage(message, screen, position, sourceTextId: id);
         });
         Vasu.BindRingMenu(RingMenu);
-        RingSecrets = new(InterfaceLayer, Menus!.Lifecycle, Save, Inventory, Sound.PlaySound);
-        Vasu.SetRingSecretMenuOpener(RingSecrets.OpenRingSecret);
-        Vasu.SetRingSecretMenuCancellation(RingSecrets.CancelOwner);
+        SecretEntry = new(InterfaceLayer, Menus!.Lifecycle, Save, Inventory, Sound.PlaySound);
+        Vasu.SetRingSecretMenuOpener(SecretEntry.OpenRingSecret);
+        Vasu.SetRingSecretMenuCancellation(SecretEntry.CancelOwner);
         Entities.RoomInitializing += CancelVasuOnRoomInitialization;
     }
 
@@ -33,13 +33,13 @@ internal partial class SeasonsGameplaySession
         if (Vasu is null) return;
         Entities.RoomInitializing -= CancelVasuOnRoomInitialization;
         Vasu.Cancel();
-        RingSecrets.CancelOwner();
+        SecretEntry.CancelOwner();
     }
 
     bool IGameplayForegroundPhases.AdvanceAdditionalMenus(double delta)
     {
-        bool secretOwnedFrame = RingSecrets.IsActive;
-        RingSecrets.Update(delta);
-        return secretOwnedFrame || RingSecrets.IsActive;
+        bool secretOwnedFrame = SecretEntry.IsActive;
+        SecretEntry.Update(delta);
+        return secretOwnedFrame || SecretEntry.IsActive;
     }
 }

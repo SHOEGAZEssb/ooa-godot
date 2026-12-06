@@ -4,6 +4,12 @@ $presentation = Read-InteractionPresentation 'seasons'
 $bytes = $seasonsRomBytes
 $nativeConstants=@{}
 foreach($table in @($seasonsGlobalFlagValues,$treasureIds)){foreach($key in $table.Keys){$nativeConstants[$key]=$table[$key]}}
+# Quest IDs above $41 are game-specific. Resolve script treasure operands from the selected catalog.
+foreach ($label in $seasonTreasureObjectRecords.Keys) {
+    if ($label -match '^TREASURE_OBJECT_(.+)_00$') {
+        $nativeConstants['TREASURE_' + $Matches[1]] = $seasonTreasureObjectRecords[$label].Treasure
+    }
+}
 if($nativeConstants['GLOBALFLAG_FINISHEDGAME'] -ne 0x28 -or $nativeConstants['GLOBALFLAG_MOBLINS_KEEP_DESTROYED'] -ne 0x16){throw 'Seasons NPC global flag layout changed.'}
 function Read-NpcWord([int]$address) { return [int]$bytes[$address] -bor ([int]$bytes[$address+1] -shl 8) }
 function Npc-Physical([int]$pointer,[int]$bankAddress) { return ($bankAddress -band (-bnot 0x3fff)) + ($pointer -band 0x3fff) }
@@ -22,7 +28,10 @@ foreach ($name in @($seasonsSymbols.Keys | Sort-Object)) {
 $selectors = [Collections.Generic.List[string]]::new()
 $selectors.Add("# id`tvariant`tstate`tscript`tsource")
 $scripts = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-[void]$scripts.Add('stage0')
+$smelterScripts=@('zeldaScript_blessingBeforeFightingOnox','impaScript_gotMakuSeedDidntSeeZeldaKidnapped','blainoScript','blainoFightDoneScript','headSmelterAtTempleScript','headSmelterAtTempleScript_hideFromBomb','bombflower_unblockAutumnTemple')
+$secretScripts=@('unluckySailorScript','dekuScrubScript_notFinishedGame','dekuScrubScript_beginningSecret','dekuScrubScript_gaveSecret','dekuScrubScript_doneSecret')
+foreach($script in ($smelterScripts+$secretScripts)){[void]$scripts.Add($script)}
+[void]$scripts.Add('script710b')
 [void]$scripts.Add('makuTreeScript_gateHit')
 [void]$scripts.Add('gnarledKeyholeScript')
 [void]$scripts.Add('subrosianScript_templeFallenText')
@@ -57,9 +66,10 @@ foreach ($spec in @(
     if (!$table) { throw "Missing Seasons NPC table $($spec[2])." }
     foreach($state in 0..($spec[3]-1)){Add-NpcSelector $spec[0] $spec[1] $state ($table+$state*2) $spec[2]}
 }
-foreach ($subid in @((2..0x0f)+(0x14..0x24))) {
+foreach ($subid in @(@(0)+(2..0x0f)+(0x14..0x24))) {
     Add-NpcSelector 0x30 $subid 0 ((Npc-Symbol 'table_607f' 0x30)+$subid*2) 'subrosian.s:table_607f'
 }
+Add-NpcSelector 0x40 7 0 ((Npc-Symbol 'table_6cbf' 0x40)+14) 'piratian.s:table_6cbf'
 foreach ($subid in 0x10..0x16) {
     Add-NpcSelector 0xb1 $subid 0 ((Npc-Symbol 'table_6f4b' 0xb1)+$subid*2) 'shipPiratian.s:table_6f4b'
 }
@@ -74,7 +84,7 @@ foreach($subid in 0..1){
     $name="ringHelpBookSubid${subid}Script";[void]$scripts.Add($name)
     $selectors.Add("e5`t00`t$subid`t$name`tscripts/common/commonScripts.s:$name")
 }
-foreach($state in 1..3){Add-NpcSelector 0x8d 0 $state ((Npc-Symbol 'interactionCode8d@masterDiverScripts' 0x8d)+$state*2) 'sunkenCityNpcs.s:masterDiverScripts'}
+foreach($state in 0..3){Add-NpcSelector 0x8d 0 $state ((Npc-Symbol 'interactionCode8d@masterDiverScripts' 0x8d)+$state*2) 'sunkenCityNpcs.s:masterDiverScripts'}
 foreach($spec in @(@(0x2a,0,'knowItAllBirdScript'),@(0x2a,0x0b,'panickingBirdScript'),@(0xc8,0,'boomerangSubrosianScript'))){
     [void]$scripts.Add($spec[2]);$selectors.Add("$($spec[0].ToString('x2'))`t$($spec[1].ToString('x2'))`t0`t$($spec[2])`tscripts/seasons/scripts.s:$($spec[2])")
 }
@@ -122,7 +132,7 @@ foreach($family in 0..7){
 }
 foreach($id in @(0x2e,0x36,0x39,0x3e,0x8a,0x8b,0x8d)){
     foreach($state in 0..4){
-        if($id -eq 0x8d -and $state -notin 1..3){continue}
+        if($id -eq 0x8d -and $state -gt 3){continue}
         $subid=$state+$(if($id -eq 0x36){0x80}elseif($id -eq 0x3e){0x30}else{0})
         $conditions=@("seasons-sunken/-/-/$($state.ToString('x2'))/1")
         if($id -eq 0x8d){$conditions+=@('treasure/-/-/40/1','essence/-/-/fc/1')}
@@ -164,12 +174,12 @@ foreach($spec in @(@(0,@('treasure/-/-/40/0')),@(0,@('essence/-/-/fc/0')),
 Add-NpcVisibility 0xb8 4 0 @("$linked/1",'global/-/-/13/1') 'ambi.s:func_740a'
 Write-GeneratedTable((Join-Path $root 'objects/npc_visibility.tsv'),$visibility)
 $texts=[Collections.Generic.List[string]]::new();$texts.Add("# id`tmessage-base64`tsource")
-foreach($id in @((0x0100..0x0115)+(0x1700..0x1703)+(0x3200..0x3213)+@(0x3300,0x3301,0x3302,0x3700,0x3019,0x301a,0x3020,0x3025,0x3026,0x303d))){
+foreach($id in @((0x0100..0x0115)+(0x1700..0x1739)+(0x3200..0x3213)+@(0x0609,0x3300,0x3301,0x3302,0x3700,0x3019,0x301a,0x3020,0x3025,0x3026,0x303d))){
     $texts.Add("$($id.ToString('x4'))`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($seasonNpcTexts[$id])))`ttext/seasons/text.yaml")
 }
 Write-GeneratedTable((Join-Path $root 'npcs/texts.tsv'),$texts)
 $tables=[Collections.Generic.List[string]]::new();$tables.Add("# name`tbytes`tsource")
-foreach($spec in @(@('ball-speeds','table_7b59',8,0x83),@('bubble-speeds','partCode32@table_68b9',4,-1),@('piratian-counters','table_6c09',32,0x40),@('old-man-rupee-values','oldMan_rupeeValues',8,-1))){
+foreach($spec in @(@('ball-speeds','table_7b59',8,0x83),@('bubble-speeds','partCode32@table_68b9',4,-1),@('piratian-counters','table_6c09',32,0x40),@('deku-companions','interactionCoded6@table_7f74',3,0xd6),@('maku-seed-sparkle-offsets','interactionCode93@table_5328',16,0x93),@('deku-full-counts','table_65cf',3,-1),@('old-man-rupee-values','oldMan_rupeeValues',8,-1))){
     $address=if($spec[3] -ge 0){Npc-Symbol $spec[1] $spec[3]}else{$seasonsSymbols[$spec[1]]}
     if(!$address){throw "Missing Seasons native NPC table $($spec[1])."}
     $values=@($bytes[$address..($address+$spec[2]-1)] | ForEach-Object {$_.ToString('x2')})
@@ -185,26 +195,43 @@ if ($oldMan -notmatch '(?s)interactionInitGraphics.*?>TX_1f00.*?interactionSetHi
 
 $paths=@((Join-Path $Disassembly 'scripts/common/commonScripts.s'),(Join-Path $Disassembly 'scripts/seasons/scripts.s'),(Join-Path $Disassembly 'scripts/seasons/scripts2.s'))
 # Only owner $26:$01 is admitted: native state zero proves permanent room flag $40.
-$programRows=@(Read-AssemblyNpcProgramRows $paths @($scripts) @{mittensOwnerScript='jumpifroomflagset $40'})
+$sourceHost = Start-AssemblySourceHost 'ROM_SEASONS;SEASONS_ENGINE;REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES'
+try {
+    $programRows=@(Read-AssemblyNpcProgramRows $paths @($scripts) @{mittensOwnerScript='jumpifroomflagset $40'} $sourceHost)
+} finally {
+    [void](Invoke-AssemblySourceHost $sourceHost 'QUIT' '')
+    $sourceHost.WaitForExit()
+    $sourceHost.Dispose()
+}
 $bindings=@{};$memoryBindings=@{};$symbols=@{}
 foreach($key in $nativeConstants.Keys){
     $symbols[$key]=$nativeConstants[$key]
     $prefix=if($key.StartsWith('GLOBALFLAG_')){'flag:'}else{'treasure:'}
     $memoryBindings[$key]=$prefix+$nativeConstants[$key].ToString('x2')
 }
-$symbols['SPEED_080']=0x14;$symbols['SPEED_100']=0x28;$symbols['ANGLE_LEFT']=0x18;$symbols['ANGLE_RIGHT']=8;$symbols['ANGLE_DOWN']=0x10
+$memoryBindings['Interaction.var37']='$77';$memoryBindings['Interaction.var38']='$78'
+$symbols['SPEED_060']=0x0f;$symbols['SPEED_200']=0x50;$symbols['SPEED_080']=0x14;$symbols['SPEED_100']=0x28;$symbols['ANGLE_LEFT']=0x18;$symbols['ANGLE_RIGHT']=8;$symbols['ANGLE_DOWN']=0x10
 foreach($match in [regex]::Matches((Read-ImportText (Join-Path $Disassembly 'constants/common/music.s')),'(?m)^\s*(?<name>\w+)\s+db\s*;\s*\$(?<value>[0-9a-f]+)')){
     $symbols[$match.Groups['name'].Value]=[Convert]::ToInt32($match.Groups['value'].Value,16)
+}
+$secretConstants=@{}
+foreach($match in [regex]::Matches((Read-ImportText (Join-Path $Disassembly 'constants/common/secrets.s')),'(?m)^\s*(?<name>\w+)\s+db\s*;\s*\$(?<value>[0-9a-f]+)')){
+    $secretConstants[$match.Groups['name'].Value]=[Convert]::ToInt32($match.Groups['value'].Value,16)
 }
 foreach($row in $programRows | Select-Object -Skip 1){
     $fields=$row.Split([char]9);$op=$fields[4];$operands=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($fields[5]))
     $p=@($operands -split ',\s*');$binding=$null
     switch($op){
+        'checkheartdisplayupdated'{$binding=@{Opcode='gate';Payload='HeartDisplayUpdated'}}
         'checkrupeedisplayupdated'{$binding=@{Opcode='checkrupeedisplayupdated'}}
         'setsubstate'{$binding=@{Opcode='nativeyield';Payload=($op+' '+$operands)}}
         'spawninteraction'{$binding=@{Opcode='nativeyield';Payload=($op+' '+$operands)}}
         'setcounter1'{$binding=@{Opcode='nativeyield';Payload=($op+' '+$operands)}}
         {$_ -in @('setangleandanimation','settilehere')}{$binding=@{Opcode='native';Payload=($op+' '+$operands)}}
+        'checkflagset'{$binding=@{Opcode='gate';Payload=('flagset '+$operands)}}
+        'checkpalettefadedone'{$binding=@{Opcode='gate';Payload='PaletteDone'}}
+        'settileat'{$binding=@{Opcode='native';Payload=($op+' '+$operands)}}
+        'setstate'{$binding=@{Opcode='writeobjectbyte';Actor='Self';Arg0='44';Arg1=$p[0].TrimStart('$')}}
         'resetmusic'{$binding=@{Opcode='setmusic';Arg0='ff'}}
         'delay'{
             $address=$seasonsSymbols['scriptCmd_delay@delayLengths']
@@ -226,7 +253,7 @@ foreach($row in $programRows | Select-Object -Skip 1){
         {$_ -in @('jumpifmemoryeq','writememory','checkmemoryeq','checkobjectbyteeq')}{$symbols[$p[0]]=$p[0]}
         'jumpifmemoryset'{$memoryBindings[$p[0]+','+$p[1]]='mask:'+$p[0]+':'+$p[1].TrimStart('$')}
         'writeobjectbyte'{
-            $offset=if($p[0] -eq 'Interaction.var37'){'77'}else{$p[0].TrimStart('$')}
+            $offset=switch($p[0]){'Interaction.var37' {'77'} 'Interaction.pressedAButton' {'71'} default {$p[0].TrimStart('$')}}
             $binding=@{Opcode='writeobjectbyte';Actor='Self';Arg0=$offset;Arg1=$p[1].TrimStart('$')}
         }
         'incstate'{$binding=@{Opcode='nativeyield';Payload='incstate'}}
@@ -235,26 +262,33 @@ foreach($row in $programRows | Select-Object -Skip 1){
             $binding=@{Opcode='nativeyield';Payload='ShakeScreen120'}
         }
         'setmusic'{
-            if($operands -ne 'SNDCTRL_STOPMUSIC'){throw "Seasons keyhole: unexpected music $operands."}
-            $binding=@{Opcode='setmusic';Arg0='f0'}
+            if($operands -notin @('SNDCTRL_STOPMUSIC','MUS_MAKU_TREE','MUS_MINIBOSS')){throw "Seasons NPC: unknown setmusic $operands."}
+            $music=if($operands -eq 'SNDCTRL_STOPMUSIC'){0xf0}else{$symbols[$operands]}
+            $binding=@{Opcode='setmusic';Arg0=$music.ToString('x2')}
         }
         'giveitem'{
             if($operands -eq 'ITEM_SWORD, $03'){$binding=@{Opcode='nativeyield';Payload='gate-sword-grant'}}
-            elseif($p[0] -notin @('TREASURE_BOOMERANG','TREASURE_FLUTE','TREASURE_GASHA_SEED','TREASURE_ORE_CHUNKS') -or $p[1] -ne '$00'){
+            elseif($p[0] -notin @('TREASURE_BOOMERANG','TREASURE_FLUTE','TREASURE_GASHA_SEED','TREASURE_ORE_CHUNKS','TREASURE_FLIPPERS','TREASURE_BOMB_UPGRADE','TREASURE_SATCHEL_UPGRADE','TREASURE_MAKU_SEED','TREASURE_RICKY_GLOVES') -or $p[1] -ne '$00'){
                 throw "Seasons NPC: unexpected grant $operands."
             }
         }
         'playsound'{$value=if($p[0].StartsWith('$')){Convert-AssemblyInteger $p[0]}else{[int]$symbols[$p[0]]};$binding=@{Opcode='playsound';Arg0=$value.ToString('x2')}}
     }
+    if($op -in @('askforsecret','generatesecret')){
+        if(!$secretConstants.ContainsKey($operands)){throw "Unknown Seasons secret $operands."}
+        $binding=@{Opcode='nativeyield';Payload=($op+' '+$secretConstants[$operands].ToString('x2'))}
+    }
     if($null -ne $binding){$bindings[$op+'|'+$operands]=$binding}
 }
 $animations=@{};foreach($i in 0..15){$animations[$i]=[string]$i}
-$makuRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]) -in @('stage0','makuTreeScript_gateHit')})
+$makuRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]) -in @('script710b','makuTreeScript_gateHit')})
 $rosaRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]).StartsWith('rosaHidingScript_')})
 $danceRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]) -match '^dance(c?Leader)Script_'})
 $sokraRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]).StartsWith('sokraScript_')})
-$talkRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]) -notin @('stage0','makuTreeScript_gateHit') -and !($_.Split([char]9)[0]).StartsWith('rosaHidingScript_') -and !($_.Split([char]9)[0]).StartsWith('sokraScript_') -and ($_.Split([char]9)[0]) -notmatch '^dance(c?Leader)Script_'})
+$smelterRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]) -in ($smelterScripts+$secretScripts)})
+$talkRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]) -notin (@('script710b','makuTreeScript_gateHit')+$smelterScripts+$secretScripts) -and !($_.Split([char]9)[0]).StartsWith('rosaHidingScript_') -and !($_.Split([char]9)[0]).StartsWith('sokraScript_') -and ($_.Split([char]9)[0]) -notmatch '^dance(c?Leader)Script_'})
 $commands=@(ConvertTo-NpcProgramRows $talkRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings -yieldOnJump $true)
+$commands+=@(ConvertTo-NpcProgramRows $smelterRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings | Select-Object -Skip 1)
 $commands+=@(ConvertTo-NpcProgramRows $rosaRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings | Select-Object -Skip 1)
 $commands+=@(ConvertTo-NpcProgramRows $danceRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings | Select-Object -Skip 1)
 $commands+=@(ConvertTo-NpcProgramRows $sokraRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings | Select-Object -Skip 1)
@@ -270,7 +304,7 @@ $animationLabels=@{}
 foreach($name in @($presentation.Definitions.Keys | Sort-Object)){
     if($seasonsSymbols.ContainsKey($name)){$animationLabels[$seasonsSymbols[$name]]=$name}
 }
-foreach($id in @(0x25,0x26,0x27,0x2a,0x2d,0x2e,0x30,0x32,0x33,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x40,0x42,0x4b,0x4c,0x4e,0x50,0x6a,0x6c,0x80,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xe1,0xe5,0xe6)){
+foreach($id in @(0x25,0x26,0x27,0x2a,0x2d,0x2e,0x30,0x32,0x33,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x40,0x42,0x44,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6c,0x6f,0x72,0x80,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xd6,0xe1,0xe5,0xe6)){
     $hex=$id.ToString('x2')
     $entry=@(Read-AssemblyMacroInvocations $dataPath '' 'm_InteractionData' | Where-Object Comment -eq "`$$hex")
     if($entry.Count -ne 1){throw "NPC `$$hex has no unique graphics data."}
@@ -278,7 +312,7 @@ foreach($id in @(0x25,0x26,0x27,0x2a,0x2d,0x2e,0x30,0x32,0x33,0x36,0x37,0x38,0x3
     $lastAnimation=$presentation.Tables["interaction${hex}Animations"].Count-1
     for($subid=0;$subid -lt $records.Count;$subid++){
         if($id -eq 0xe6 -and $subid -eq 0){continue} # Invisible script controller has no OBJ graphics.
-        if($id -eq 0x84 -and $subid -notin @(0,1,7)){continue}
+        if($id -eq 0x84 -and $subid -notin @(0,1,3,7,8)){continue}
         $fields=$records[$subid].Operands;$header=Convert-AssemblyInteger $fields[0];$tile=(Convert-AssemblyInteger $fields[1]) -band 0x7f;$flags=Convert-AssemblyInteger $fields[2]
         $lastAnimation=[Math]::Max($lastAnimation,$flags -band 15)
         # addIndexToLoadedObjectGfx returns zero without loading: bank1 uses the resident common sheet.
@@ -367,6 +401,8 @@ $bubbleSprites=@($gfx[$bubbleData[0]].Operands[0],$gfx[$bubbleData[0]+1].Operand
 Write-GeneratedTable((Join-Path $root 'npcs/maku_bubble_visual.tsv'),@("# sprites`ttile-base`tpalette`tanimations-base64`tsource",
     "$bubbleSprites`t$(($bubbleData[3] -band 15)*2)`t$(($bubbleData[3] -shr 4) -band 7)`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($bubbleAnimations -join "`n")))`tdata/seasons/enemyAnimations.s:enemy56Animations;enemyData.s:`$56"))
 foreach($spec in @(@('maku-bubble-offsets','enemyCode56@bubbleOffsetAndCollisionRadius',24),
+    @('blaino-retreat','seasonsTable_0d_73d7',8),@('blaino-guard','seasonsTable_0d_78a3',8),
+    @('blaino-jab','enemyCode5f@seasonsTable_0d_772b',16),@('blaino-stunned','seasonsTable_0d_7982',4),
     @('maku-gate-tiles','interactionCode22@tileChangeTable',16),@('maku-gate-puffs','interactionCode22@table_563f',16))){
     $address=$seasonsSymbols[$spec[1]]
     if(!$address){throw "Maku native table $($spec[1]) is missing."}

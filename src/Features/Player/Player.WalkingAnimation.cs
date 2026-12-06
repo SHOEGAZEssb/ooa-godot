@@ -67,8 +67,7 @@ public partial class Player
         int walls = direction switch { 0 => 0xc0, 1 => 3, 2 => 0x30, _ => 0x0c };
         int key = direction switch { 0 => 0x40, 1 => 0x10, 2 => 0x80, _ => 0x20 };
         bool wallPush = (NativeAdjacentWalls & walls) == walls && (memory.ReadField("wGameKeysPressed") & key) != 0;
-        int grab = _braceletLiftCollisionsDisabled ? 0xc2 : _carriedObjectPose ? 0x83 : 0;
-        var selection = LinkWalkingAnimation.Select(new(_world.Underwater, grab,
+        var selection = LinkWalkingAnimation.Select(new(_world.Underwater, NativeBraceletGrabState,
             (memory.ReadField("wLinkObjectIndex") & 1) != 0 && memory.ReadWramByte(0xd101) == SpecialObjectId.Minecart,
             memory.ReadField("wMagnetGloveState"), memory.ReadField("wUsingShield"),
             memory.ReadField("wLinkTurningDisabled") != 0, memory.ReadField("wForceLinkPushAnimation"),

@@ -5,6 +5,9 @@ internal sealed class SeasonsOpeningData
 {
     internal const string Root = SeasonsGameContent.AssetRoot;
     internal SeasonsWorldData World { get; }
+    internal readonly byte[] OnoxFlash = OracleAssetCache.ReadBytes(Root + "opening/onox-flash.bin");
+    private readonly byte[] _dinHeights = OracleAssetCache.ReadBytes(Root + "opening/din-height.bin");
+    internal int OscillatingHeight(int frame) => unchecked((sbyte)_dinHeights[(frame >> 3) & 7]);
     internal NewGameIntroDatabase LinkSprites { get; } = NewGameIntroDatabase.For(Root);
     internal readonly Dictionary<string, IReadOnlyList<CutsceneCommand>> Scripts =
         CutsceneCommandCatalog.LoadPrograms(Root + "opening/commands.tsv");

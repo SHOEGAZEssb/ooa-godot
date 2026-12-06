@@ -12,7 +12,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         ISeedBurnTarget, IRoomEntityLifetime,
         IRoomEnemyCounterEntity, IRoomEnemyOutcomeSource,
         IObjectCollisionHeightRoomEntity, IDimitriMouthTarget, IGaleSeedTarget, ISwitchHookHittableRoomEntity,
-        IBiggoronSwordCollisionRoomEntity, IBombchuTargetRoomEntity, IBombCollisionRoomEntity,
+        IMeleeItemCollisionRoomEntity, IBombchuTargetRoomEntity, IBombCollisionRoomEntity,
         IThrownObjectCollisionRoomEntity, INativeShovelCollisionRoomEntity, IMinecartCollisionRoomEntity
     where T : EnemyCharacter
 {
@@ -441,17 +441,17 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         return true;
     }
 
-    public virtual bool ApplyBiggoronSwordCollision(Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)
+    public virtual bool ApplyMeleeItemCollision(int collisionType, Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)
     {
         var data=ObjectCollisionDatabase.For(AssetRoot);
         if(!Entity.CollisionEnabled || Entity.InvincibilityCounter!=0 || Entity.NativeHitPending ||
-            !data.EnemyEnabled(DimitriCollisionType, ItemCollisionType.BiggoronSword) || !combatDescriptor.Combat.Intersects(bounds)) return false;
-        int effect=data.Effect(DimitriCollisionMode, ItemCollisionType.BiggoronSword);
+            !data.EnemyEnabled(DimitriCollisionType, collisionType) || !combatDescriptor.Combat.Intersects(bounds)) return false;
+        int effect=data.Effect(DimitriCollisionMode, collisionType);
         // Even effect$00 ends this target's scan before its Link contact.
         if(effect==CollisionEffect.None) return true;
         if (effect == CollisionEffect.SwordNoKnockback)
             return ApplyNoKnockbackItemHit(origin, damage);
-        var strength = CollisionKnockback(ItemCollisionType.BiggoronSword, effect);
+        var strength = CollisionKnockback(collisionType, effect);
         bool accepted = ApplySwordHit(bounds, origin, damage, strength, spawns);
         // Common damaging rows publish JUST_HIT for their status owner.
         // Species-specific responses retain their own signal lifetime.

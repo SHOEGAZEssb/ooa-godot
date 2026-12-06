@@ -461,7 +461,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             placements.Bind(null, 0xbe, button.Subid, () => [new PalaceButtonRoomEntity(owner,
                 rooms ?? throw new InvalidOperationException($"{button.Source}: palace button requires live room/save ownership."), button, () => BeginPalacePassage?.Invoke())]);
         foreach (var record in Resources.SeedTrees.GetRoomRecords(group, room.Id))
-            placements.Bind(record.Order, record.Id, record.SubId, () => [CreateSeedTree(record, room)]);
+            placements.Bind(record.Order, record.Id, record.SubId, () => [SeedTreeController.Create(Resources.SeedTrees, record, owner, room)]);
 
         foreach (TokayEntranceEyeRecord eye in
             Resources.TokayEntranceEyes.GetRoomEyes(group, room.Id))
@@ -745,21 +745,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             Resources.GashaSpots.TryGetSpot(group, room.Id, out SpotRecord spot) &&
             (!_saveData.IsGashaSpotPlanted(spot.SubId) ||
              _saveData.GetGashaSpotKillCounter(spot.SubId) >= Resources.GashaSpots.NutKills))
-            placements.Bind(null, 0xb6, spot.SubId, () => [CreateSpot(spot)]);
-
-        IRoomEntity CreateSpot(SpotRecord spot)
-        {
-            var gasha = new GashaSpotInteraction
-            {
-                Name = $"GashaSpot_{spot.SubId:x2}",
-                ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex
-            };
-            gasha.Initialize(
-                _runtimeState, Resources.GashaSpots, spot, room, _saveData, _inventory,
-                owner.OnGashaInteractionRequested, owner.OnGashaNutCaught,
-                owner.OnSoundRequested, owner.OnRoomTileChanged, _animationTick);
-            return new GashaSpotRoomEntity(gasha);
-        }
+            placements.Bind(null, 0xb6, spot.SubId, () => [GashaSpotInteraction.Create(Resources.GashaSpots, spot, room, _saveData, owner)]);
 
         foreach (GroundTreasureDatabaseRecord record in
             Resources.GroundTreasures.GetRoomRecords(group, room.Id))
@@ -2326,59 +2312,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         if (_runtimeState.ReadWramByte(0xd104) is 0 or 0x0a)
             return CompanionScripts.CreateBody(SpecialObjectId.Moosh, spawn.Position);
         return _common.TryCreate(spawn, room) ?? throw new InvalidOperationException("Common SPECIALOBJECT $0d binding is missing.");
-    }
-
-    private IRoomEntity CreateSeedOnTree(
-        SeedTreeController controller,
-        SeedTreeTypeRecord type,
-        Vector2 position,
-        int index)
-    {
-        var seed = new SeedOnTree
-        {
-            Name = $"SeedOnTree_{index}",
-            ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex
-        };
-        seed.Initialize(
-            _runtimeState, Resources.SeedTrees,
-            controller,
-            type,
-            position,
-            index,
-            _inventory,
-            owner.OnSeedTreeMessageRequested,
-            owner.IsTextActive,
-            owner.OnSoundRequested);
-        return new SeedOnTreeRoomEntity(seed);
-    }
-
-    private IRoomEntity CreateSeedTree(
-        SeedTreePlacementRecord record,
-        OracleRoomData room)
-    {
-        // All ten Ages ENEMY $5a placements are counted. Harvest ends in plain enemyDelete.
-        owner.RetainPlacementCount(0);
-        var tree = new SeedTreeController
-        {
-            Name = $"SeedTree_{record.RefillIndex:x2}"
-        };
-        return new SeedTreeControllerRoomEntity(tree, (controller, slot) =>
-        {
-            controller.Initialize(Resources.SeedTrees, record, room, _runtimeState);
-            if (!controller.HasActiveSeeds)
-            {
-                // Clean US enemyCode5a calls interactionDelete on the ENEMY's page.
-                owner.ClearInteractionPage(slot);
-                return;
-            }
-            var type = Resources.SeedTrees.Type(record.SeedType);
-            for (int index = 0; index < Resources.SeedTrees.SeedCount; index++)
-            {
-                if (!owner.PartSlotAvailable)
-                    throw new NotSupportedException($"{record.Source}: ENEMY $5a unchecked full-PART write for seed ${index:x2}.");
-                owner.AddEntity(CreateSeedOnTree(controller, type, controller.SeedPosition(index), index));
-            }
-        });
     }
 
     private IRoomEntity CreateMovingPlatform(

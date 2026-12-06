@@ -5,6 +5,18 @@ namespace Oracles;
 
 internal static class SeasonsNpcStoryState
 {
+    internal static int MakuStage(OracleSaveData save)
+    {
+        if (save.HasGlobalFlag(0x28)) return 14;
+        int mask = save.HasTreasure(TreasureId.Essence) ? save.ReadField("wEssencesObtained") : 0;
+        if (mask == 0x17) { save.SetGlobalFlag(0x27); return 10; }
+        if (mask == 0x1f) return save.HasGlobalFlag(0x27) ? 11 : 5;
+        int stage = mask == 0 ? 0 : BitOperations.Log2((uint)mask) + 1;
+        if (stage == 1 && save.HasRoomFlag(1, 0x2a, 0x40)) return 9;
+        if (stage != 8) return stage;
+        return save.ReadWramByte(0xc6e5) == 9 ? 13 : save.HasGlobalFlag(GotMakuSeed) ? 12 : 8;
+    }
+
     private static readonly NpcStorySelector Horon = new("seasons-horon", 10,
         (_, save, memory, _) => HoronStage(save, memory ?? throw new InvalidOperationException("Horon stage requires live memory.")), NpcStoryRule.Visibility);
     private static readonly NpcStorySelector Sunken = new("seasons-sunken", 4, (_, save, _, _) => SunkenStage(save), NpcStoryRule.Visibility);

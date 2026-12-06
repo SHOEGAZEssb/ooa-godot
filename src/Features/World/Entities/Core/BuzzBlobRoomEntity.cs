@@ -40,6 +40,14 @@ internal sealed class BuzzBlobRoomEntity : CombatEnemyRoomEntityAdapter<BuzzBlob
         return ScreenTransitionPresentation.Visible;
     }
 
+    public override bool ApplyMeleeItemCollision(int collisionType, Rect2 hitbox, Vector2 origin,
+        int damage, ICollection<RoomEntitySpawn> spawns)
+    {
+        if (ObjectCollisionDatabase.For(AssetRoot).Effect(DimitriCollisionMode, collisionType) == CollisionEffect.ElectricShock)
+            return ApplySwordHit(hitbox, origin, damage, EnemyKnockbackStrength.None, spawns);
+        return base.ApplyMeleeItemCollision(collisionType, hitbox, origin, damage, spawns);
+    }
+
     public override bool ApplySwordHit(Rect2 hitbox, Vector2 sourcePosition,
         int damage, EnemyKnockbackStrength knockbackStrength, ICollection<RoomEntitySpawn> spawns)
     {

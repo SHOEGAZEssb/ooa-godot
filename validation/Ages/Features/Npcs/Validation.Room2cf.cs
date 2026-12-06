@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
                     Palette: 2,
                     RadiusY: 6,
                     RadiusX: 6,
-                    DamageQuarters: 128,
+                    DamageQuarters: 0,
                     Health: 32,
                     Animations.Length: 2
                 } ||

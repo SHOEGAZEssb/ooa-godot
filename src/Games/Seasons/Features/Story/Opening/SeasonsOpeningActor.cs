@@ -91,6 +91,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
             switch (Id)
             {
                 case 0xa5:
+                    if (Subid == 6) { Node.Position = new(0x80, 0x48); Node.Show(); return; }
                     if (Subid != 9) throw Unsupported();
                     if (_session.RoomFlag(0x40)) { Delete(); return; }
                     Script("dinScript_discoverLinkCollapsed_body"); return;
@@ -131,6 +132,13 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
         switch (Id)
         {
             case 0xa5:
+                if (Subid == 6)
+                {
+                    if ((_session.FrameCounter & 7) == 0)
+                        SetZ(_session.OpeningData.OscillatingHeight(_session.FrameCounter) << 8);
+                    Node.AdvanceAnimationUpdates(1);
+                    break;
+                }
                 if ((Bytes[0x78] & 0x80) == 0) Node.AdvanceAnimationUpdates((Bytes[0x78] & 0x7f) == 0 ? 1 : 2);
                 Runner.AdvanceFrame();
                 if (!Runner.Active && !_deleted)

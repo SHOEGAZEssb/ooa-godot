@@ -248,8 +248,8 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
 
     void IGameplayForegroundPhases.SelectRequestedCutscene(int index)
     {
-        if (index != 0x06) throw new NotSupportedException($"bank1: unbound Seasons cutscene ${index:x2}.");
-        StartOpening(SeasonsOpeningPhase.Troupe).SelectCutscene(index);
+        if (index is not (0x06 or 0x0e)) throw new NotSupportedException($"bank1: unbound Seasons cutscene ${index:x2}.");
+        StartOpening(index == 0x06 ? SeasonsOpeningPhase.Troupe : SeasonsOpeningPhase.OnoxTaunt).SelectCutscene(index);
     }
 
     void IGameplayForegroundPhases.AfterObjectCollisions(double delta)
@@ -313,11 +313,11 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         ButtonConsumed = Interactions.TryInteract(Link);
         return ButtonConsumed;
     }
-    internal void ShowText(int id, int? position = null)
+    internal void ShowText(int id, int? position = null, int textboxFlags = 0)
     {
         LastText = id;
         Dialogue.ShowMessage(OpeningData.Text(id), Opening?.Screen.Visible == true ? DialogueScreenContext.FullScreen(Link.Position.Y) :
-            DialogueScreenContext.Gameplay(Link.Position.Y,-Transitions.WorldToGameplayScreen(Vector2.Zero).Y), position, 0, id);
+            DialogueScreenContext.Gameplay(Link.Position.Y,-Transitions.WorldToGameplayScreen(Vector2.Zero).Y), position, textboxFlags, id);
     }
     internal void ShowText(int id, string message)
     {

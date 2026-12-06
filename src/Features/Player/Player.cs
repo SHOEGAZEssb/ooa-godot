@@ -107,7 +107,7 @@ public partial class Player : Node2D
 	private const int GrassTopDownSpeed = 0x1e;
 	private const int StairsTopDownSpeed = 0x14;
 	private static readonly Vector2 NormalSpriteOrigin = new(-8, -8);
-	private const int PunchCollisionFrames = 4;
+	internal const int PunchCollisionFrames = 4;
 	// specialObjectAnimationData.s: modes$21/$34 contain 8 and 3+8+3
 	// eligible animation advances before their terminal parameter$86.
 	private const int FistPunchFrames = 8;
@@ -819,6 +819,7 @@ public partial class Player : Node2D
 				ScriptedLinkAnimationTexture(mode, damagePalette: false).GetImage())
 			: 0;
 	internal bool IsCarryingObject => _carriedObjectPose;
+	internal int NativeBraceletGrabState => _braceletLiftCollisionsDisabled ? 0xc2 : _carriedObjectPose ? 0x83 : 0;
 	// bombsBraceletParent writes $41 for a wall grab, $c2 while lifting,
 	// and $83 while carrying/pulling a lever; throwing clears the byte.
 	internal bool GrabStateActive => _carriedObjectPose ||
@@ -827,7 +828,12 @@ public partial class Player : Node2D
 	internal Vector2 PrecisePosition => _precisePosition;
 	internal int CarriedObjectAnimationFrame => GetWalkAnimationFrame();
 	internal Vector2I? BraceletEntityOffset { get; private set; }
-	internal int BraceletObjectWeight { get; set; }
+	internal int BraceletObjectWeight
+	{
+		get => _inventory.RuntimeState.ReadField("wLinkGrabState2") >> 4;
+		set => _inventory.RuntimeState.SetField("wLinkGrabState2",
+			(byte)((_inventory.RuntimeState.ReadField("wLinkGrabState2") & 15) | (value << 4)));
+	}
 	internal int ShovelFrame => _shovelFrame;
 	internal bool ShovelChildActive => _world.ShovelChildActive;
 	internal Vector2 ShovelChildOffset =>

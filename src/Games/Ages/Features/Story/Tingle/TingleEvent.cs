@@ -150,7 +150,7 @@ internal sealed class TingleEvent : IRoomEvent
                     _stage = TingleEventStage.UpgradeCheckText;
                 break;
             case TingleEventStage.UpgradeCheckText:
-                RefillSeedSatchel();
+                _context.Inventory.RefillSeedSatchel();
                 if (_context.Inventory.SeedSatchelLevel == 3)
                     ShowLevelThreeResponse();
                 else
@@ -260,17 +260,6 @@ internal sealed class TingleEvent : IRoomEvent
         var reward = _context.Entities.TrySpawnScriptTreasure(_record.SatchelTreasure, 4, _context.Player, "tingleScript:$de");
         _counter = reward is null ? 0 : CutsceneGiveItemCommand.SuccessDelay;
         _stage = TingleEventStage.UpgradeReward;
-    }
-
-    private void RefillSeedSatchel()
-    {
-        for (int treasure = TreasureId.EmberSeeds;
-             treasure <= TreasureId.EmberSeeds + 4;
-             treasure++)
-        {
-            if (_context.Inventory.HasTreasure(treasure))
-                _context.Inventory.GiveTreasure(treasure, 0x99);
-        }
     }
 
     private void ResolvePostgameChoice(int choice)

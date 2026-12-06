@@ -13,6 +13,6 @@ public sealed class AgesRoomSessionResources
     internal SwitchTileReplacementDatabase SwitchTiles { get; } = new(AgesGameContent.AssetRoot);
     internal DungeonToggleTileDatabase ToggleTiles { get; } = new(AgesGameContent.AssetRoot);
     internal JabuWaterTileDatabase JabuWaterTiles { get; } = new();
-    internal GashaSpotDatabase GashaSpots { get; } = new(AgesGameContent.AssetRoot);
+    internal GashaSpotDatabase GashaSpots { get; } = GashaSpotDatabase.For(AgesGameContent.AssetRoot);
     internal DungeonMapDatabase DungeonMaps { get; } = DungeonMapDatabase.For(AgesGameContent.AssetRoot);
 }

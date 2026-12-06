@@ -286,7 +286,7 @@ function Get-EnemyDefinition([int]$id, [int]$subid = 0, [int[]]$fallthroughAnima
         throw "Enemy `$$hex extra-data index is out of range."
     }
     $extraRow = $extraEnemyRows[$extra]
-    $damage = (0x100 - $extraRow.Damage) / 2
+    $damage = ((-$extraRow.Damage) -band 0xff) / 2
     return @{
         Id = $id
         Gfx = Convert-AssemblyInteger $row.Operands[0]
@@ -507,10 +507,10 @@ if ($commonEnemyRows.Count -ne 106 -or
         $_ -match '^28\t00\tspr_ironmask\t24\t2\t1\t6\t6\t2\t5\t'
     }) -or
     -not ($commonEnemyRows | Where-Object {
-        $_ -match '^33\t00\tspr_chickens_dog_forestfairy_other\t14\t3\t1\t6\t6\t128\t127\t'
+        $_ -match '^33\t00\tspr_chickens_dog_forestfairy_other\t14\t3\t1\t6\t6\t0\t127\t'
     }) -or
     -not ($commonEnemyRows | Where-Object {
-        $_ -match '^36\t00\tspr_chickens_dog_forestfairy_other\t0\t2\t1\t6\t6\t128\t32\t'
+        $_ -match '^36\t00\tspr_chickens_dog_forestfairy_other\t0\t2\t1\t6\t6\t0\t32\t'
     }) -or
     -not ($commonEnemyRows | Where-Object {
         $_ -match '^3b\t00\tspr_giantcucco\t0\t2\t1\t7\t12\t2\t2\t'

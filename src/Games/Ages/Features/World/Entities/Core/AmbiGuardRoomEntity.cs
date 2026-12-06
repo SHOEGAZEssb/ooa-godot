@@ -60,8 +60,8 @@ internal sealed class AmbiGuardRoomEntity : CombatEnemyRoomEntityAdapter<AmbiGua
         _swordCollision = itemCollisionType ?? SwordCollision.Type(state, swordLevel);
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 bounds, Vector2 origin,
         int damage, ICollection<RoomEntitySpawn> spawns) => Hit((int)collision, bounds, origin, damage, spawns);
-    public override bool ApplyBiggoronSwordCollision(Rect2 bounds, Vector2 origin, int damage,
-        ICollection<RoomEntitySpawn> spawns) => Hit(7, bounds, origin, damage, spawns);
+    public override bool ApplyMeleeItemCollision(int collisionType, Rect2 bounds, Vector2 origin, int damage,
+        ICollection<RoomEntitySpawn> spawns) => Hit(collisionType, bounds, origin, damage, spawns);
     private bool Hit(int collision, Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns)
     {
         var response = _data.Collision(Entity.CollisionMode, collision);

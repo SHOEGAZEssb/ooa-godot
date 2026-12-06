@@ -2,8 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// Typed Ages data for ENEMY_SEEDS_ON_TREE ($5a), PART_SEED_ON_TREE ($10),
-/// and the sixteen session-local eight-room refill histories.
+/// Selected-game data for ENEMY_SEEDS_ON_TREE ($5a), PART_SEED_ON_TREE ($10),
+/// and the session-local eight-room refill histories.
 /// </summary>
 internal sealed class SeedTreeDatabase
 {
@@ -36,7 +36,7 @@ internal sealed class SeedTreeDatabase
 
         LoadConstants();
         LoadPlacements();
-        _refillData = new SeedTreeRefillData(assetRoot, 16);
+        _refillData = new SeedTreeRefillData(assetRoot, OracleAssetPack.GameFor(assetRoot) == OracleGame.Ages ? 16 : 8);
         LoadTypes();
         Visual = LoadVisual();
         Validate();
@@ -108,7 +108,7 @@ internal sealed class SeedTreeDatabase
     private void LoadConstants()
     {
         GeneratedTable table = GeneratedTable.Load(
-            AssetRoot + "metadata/seed_tree_constants.tsv",
+            OracleAssetPack.CommonRoot + "metadata/seed_tree_constants.tsv",
             new GeneratedTableSchema(
                 "seed-tree constants",
                 GeneratedTableKeySemantics.Unique,
@@ -128,7 +128,7 @@ internal sealed class SeedTreeDatabase
                 GeneratedTableKeySemantics.Grouped,
                 [
                     "group", "room", "order", "id", "subid", "seed-type",
-                    "refill-index", "source"
+                    "refill-index", "season", "source"
                 ],
                 ["group", "room"],
                 headerRequired: true));
@@ -140,9 +140,10 @@ internal sealed class SeedTreeDatabase
                 row.UnsignedDecimal(2),
                 row.HexByte(3),
                 row.HexByte(4),
-                row.UnsignedDecimal(5),
-                row.UnsignedDecimal(6),
-                row.RequiredString(7));
+                row.Decimal(5, 0, 4),
+                row.Decimal(6, 0, 15),
+                row.Decimal(7, -1, 3),
+                row.RequiredString(8));
             _placements.Add((record.Group, record.Room), record);
             PlacementCount++;
         }
@@ -218,8 +219,7 @@ internal sealed class SeedTreeDatabase
 
     private void Validate()
     {
-        if (PlacementCount != 10 ||
-            TreeTopLeftTile != 0x6e ||
+        if (TreeTopLeftTile != 0x6e ||
             SeedCount != 3 ||
             InitialSpeedZ != -0x140 ||
             SpeedRaw != ObjectSpeed.Speed100 ||
@@ -227,16 +227,10 @@ internal sealed class SeedTreeDatabase
             CollisionDelay != 2 ||
             TreasureParameter != 0x06 ||
             CollectionSound != SoundId.SndGetSeed ||
-            NoSatchelTextId != 0x0035 ||
-            !_placements.TryGetValues(
-                (0, 0x78),
-                out IReadOnlyList<SeedTreePlacementRecord> canonical) ||
-            canonical.Count != 1 ||
-            canonical[0] is not
-                { Id: 0x5a, SubId: 0x06, SeedType: 0, RefillIndex: 6 })
+            NoSatchelTextId != 0x0035)
         {
             throw new InvalidOperationException(
-                "Imported seed-tree data does not match the traced Ages records.");
+                "Imported seed-tree data does not match the shared PART $10 behavior.");
         }
     }
 }
@@ -249,6 +243,7 @@ internal readonly record struct SeedTreePlacementRecord(
     int SubId,
     int SeedType,
     int RefillIndex,
+    int RequiredSeason,
     string Source);
 
 internal readonly record struct SeedTreeTypeRecord(

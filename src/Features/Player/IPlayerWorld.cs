@@ -47,7 +47,6 @@ public interface IPlayerWorld
         throw new NotSupportedException("commonCode.s Link terrain mutation requires the shared changed-tile queue.");
     void BreakCrackedFloor(byte position, byte tile) =>
         throw new NotSupportedException("bank0.s:breakCrackedFloor requires the shared tile, audio and interaction owners.");
-    bool GaleWarpDisabled => false;
     bool NativeWarpsDisabled => false;
     void SetNativeWarpsDisabled(bool disabled) =>
         throw new NotSupportedException("Native Link grab states require the authoritative wWarpsDisabled owner.");

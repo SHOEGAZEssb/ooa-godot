@@ -3,6 +3,99 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedGashaHarvestRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        {
+            var root = new FrontendValidationRoot();
+            AddChild(root);
+            try
+            {
+                EnterGameplayCheckpoint(root, game, false);
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                var inventory = session.Inventory;
+                var memory = rooms.RuntimeState;
+                var save = rooms.SaveData;
+                var entities = session.Entities;
+                var app = new ApplicationValidationFixture(root);
+                var database = GashaSpotDatabase.For(rooms.AssetRoot);
+                var spot = database.GetSpot(game == OracleGame.Ages ? 3 : 15);
+                void Enter()
+                {
+                    if (game == OracleGame.Ages) root.LoadDebugRoom(spot.Group, spot.Room);
+                    else root._seasonsGameplay!.LoadRoom(spot.Room, 0, group: spot.Group);
+                    player.WarpTo(spot.Position + new Vector2(0, 9));
+                    player.Face(Vector2I.Up);
+                    app.Step(1, Vector2.Zero);
+                }
+
+                inventory.SetScriptedActiveRing((int)RingId.Discovery);
+                var sounds = new List<int>();
+                entities.SoundRequested += sounds.Add;
+                Enter();
+                FailIf(sounds.Count(id => id == SoundId.SndCompass) != 1 ||
+                    rooms.CurrentRoom.GetMetatile(spot.Position) != database.SoftSoilTile,
+                    $"{game} INTERAC $b6:${spot.SubId:x2}: expected exposed soil and one Discovery Ring cue.");
+                inventory.GiveTreasure(TreasureId.GashaSeed, 1);
+                FailIf(!session.Interactions.TryInteract(player) || !root._scene.Dialogue.ChoiceActive,
+                    $"{game} Gasha soil did not accept the planting interaction.");
+                root._scene.Dialogue.SubmitChoiceForValidation(0);
+                app.Step(1, Vector2.Zero);
+                FailIf(inventory.GashaSeeds != 0 || !save.IsGashaSpotPlanted(spot.SubId) ||
+                    !OracleSaveData.TryDeserialize(save.Serialize(), game, out var saved) ||
+                    !saved!.IsGashaSpotPlanted(spot.SubId) || saved.GetGashaSpotKillCounter(spot.SubId) != 0,
+                    $"{game} Gasha planting did not survive the native file round trip.");
+                inventory.SetScriptedActiveRing((int)RingId.Gasha);
+                for (int kills = 1; kills <= 20; kills++)
+                {
+                    inventory.RecordEnemyKill();
+                    if (kills is not (9 or 10 or 19 or 20)) continue;
+                    Enter();
+                    FailIf(save.GetGashaSpotKillCounter(spot.SubId) != 2 * kills ||
+                        rooms.CurrentRoom.GetMetatile(spot.Position) !=
+                            (kills < 10 ? database.PlantedSoilTile : database.TreeTopLeftTile + 16) ||
+                        entities.Entities<GashaSpotInteraction>().Count != (kills == 20 ? 1 : 0),
+                        $"{game} Gasha Ring kill {kills}: sprout, mature tree or collectible nut differs.");
+                }
+                var nut = entities.Entities<GashaSpotInteraction>().Single();
+                player.WarpTo(nut.Position);
+                entities.ApplySwordHit(new Rect2(nut.Position - Vector2.One * 4, Vector2.One * 8), player.Position);
+                app.Step(1, Vector2.Zero);
+                FailIf(!root._scene.Dialogue.IsOpen || nut.State != InteractionState.AwaitingNutText,
+                    $"{game} Gasha nut did not open TX_3501 after catch.");
+
+                var rng = entities.Random.CaptureState();
+                var native = new BraceletRom(rooms.CurrentRoom, player.Position, 0, inventory.ActiveRing, game: game);
+                native.LoadSave(save);
+                native[0xff94] = rng.Rng1;
+                native[0xff95] = rng.Rng2;
+                native[0xd140] = 1;
+                native[0xd141] = 0xb6;
+                native[0xd143] = (byte)spot.SubId;
+                native[0xd144] = 5;
+                native.AdvanceInteractions(entities.FrameCounter);
+                root._scene.Dialogue.Close();
+                app.Step(1, Vector2.Zero);
+                FailIf(!save.HasHarvestedFirstGashaNut || native[0xd142] != 4 ||
+                    inventory.UnappraisedRingAt(0) != native.ReadNativeByte(memory.FieldAddress("wUnappraisedRings")) ||
+                    entities.Random.Calls - rng.Calls != native.RandomCalls || native.RandomCalls != 1,
+                    $"{game} first harvest must use exactly one random draw and grant the same tier 3 ring as the ROM.");
+                root._scene.Dialogue.Close();
+                app.Step(100, Vector2.Zero);
+                int tile = rooms.CurrentRoom.GetMetatile(spot.TreeTopLeft);
+                FailIf(save.IsGashaSpotPlanted(spot.SubId) || rooms.CurrentRoom.IsSolid(spot.TreeTopLeft) ||
+                    tile != (game == OracleGame.Ages ? spot.ReplacementTile : database.TreeTopLeftTile),
+                    $"{game} completed Gasha harvest left incorrect soil, collision or planted flag.");
+                Enter();
+                FailIf(rooms.CurrentRoom.GetMetatile(spot.Position) != database.SoftSoilTile,
+                    $"{game} harvested Gasha soil did not return on room reload.");
+            }
+            finally { root.Free(); }
+        }
+    }
+
     private void ValidateGashaSpots()
     {
         var database = new GashaSpotDatabase(AgesGameContent.AssetRoot);

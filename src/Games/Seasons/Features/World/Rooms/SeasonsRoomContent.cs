@@ -15,7 +15,7 @@ internal sealed class SeasonsRoomContent(SeasonsWorldData data) : IRoomContent
     public DungeonMapDatabase DungeonMaps => _maps ??= DungeonMapDatabase.For(AssetRoot);
     public DungeonKeyDoorDatabase KeyDoors => _keyDoors ??= new(AssetRoot);
     // bank1.s:checkWarpsTopDown adds $05 before admitting the next room.
-    public int RoomLoadMaturity => 5;
+    public int RoomLoadMaturity => GashaSpotDatabase.For(AssetRoot).RoomLoadMaturity;
     public bool HasRoom(int group, int room) => data.HasRoom(group,room);
     public bool RequiresRoomPackFade(int group, int sourceRoom, int targetRoom) =>
         group == 0 && data.RoomPack(sourceRoom) != data.RoomPack(targetRoom);
@@ -31,6 +31,7 @@ internal sealed class SeasonsRoomContent(SeasonsWorldData data) : IRoomContent
         (_chests ??= new(AssetRoot)).ApplyOpenedChest(group, loaded, save, memory, animationTick);
         (_switchTiles ??= new(AssetRoot)).Apply(group,loaded,memory.ReadField("wSwitchState"),animationTick);
         data.ApplyScenery(loaded, save, animationTick);
+        GashaSpotDatabase.For(AssetRoot).ApplyRoomState(group, loaded, save, animationTick);
         return loaded;
     }
 

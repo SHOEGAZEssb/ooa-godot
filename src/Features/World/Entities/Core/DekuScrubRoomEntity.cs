@@ -10,7 +10,6 @@ internal sealed class DekuScrubRoomEntity
         ITalkTarget, IOrdinaryNpcEntity, IUpdatesDuringDialogueRoomEntity,
         IUpdatesDuringRoomEntityFreeze, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
-    private const int ProximityDistance = 0x20;
     private readonly DekuScrubDatabase _database;
     private bool _shown;
     private bool _storyInitialized;
@@ -50,18 +49,10 @@ internal sealed class DekuScrubRoomEntity
         if (!Entity.Active)
             return;
 
-        // dekuScrub.s runs interactionAnimateAsNpc before comparing Link's
-        // high-byte Manhattan distance. Exactly $20 is outside the range.
-        Entity.AnimateAsNpcOneUpdate(player);
-        Vector2 link = OracleObjectMath.ToPixelPosition(player.Position);
-        Vector2 scrub = OracleObjectMath.ToPixelPosition(Entity.Position);
-        bool close = Math.Abs(link.X - scrub.X) +
-            Math.Abs(link.Y - scrub.Y) < ProximityDistance;
-        if (close == _shown)
-            return;
-        _shown = close;
-        Entity.SetScriptAnimation(_database.Animation(close ? 1 : 3));
+        _shown = DekuScrubAnimation.Advance(Entity, player, _shown, SetAnimation);
     }
+
+    private void SetAnimation(int index) => Entity.SetScriptAnimation(_database.Animation(index));
 
     public bool BlocksLink(Vector2 linkCenter) => Entity.BlocksLinkCenter(linkCenter);
     public NpcCharacter? FindTalkTarget(Player player) =>

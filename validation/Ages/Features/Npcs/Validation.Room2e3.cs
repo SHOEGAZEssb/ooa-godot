@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
                         RadiusY: 6,
                         RadiusX: 6,
                         Health: 127,
-                        DamageQuarters: 128,
+                        DamageQuarters: 0,
                         Animations.Length: 2
                     }),
             "Room 2:e3 did not create its source-positioned Bombs pickup " +

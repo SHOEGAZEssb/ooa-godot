@@ -175,6 +175,13 @@ public partial class OracleSoundEngine : Node
         _volumePending = true;
     }
 
+    internal void RestartNativeSound()
+    {
+        int roomMusic = NativeRoomMusic, activeMusic = NativeActiveMusic;
+        RestartSound();
+        SetNativeMusicSelection(roomMusic, activeMusic);
+    }
+
     public void RestartSound()
     {
         _driver.Stop();

@@ -159,6 +159,11 @@ foreach ($palette in @('PALH_SEASONS_97', 'PALH_SEASONS_98', 'PALH_TILESET_ONOX_
     Export-SeasonPalette $headers "opening/$palette"
 }
 $castleLightning = [Collections.Generic.List[string]]::new()
+foreach ($spec in @(@('onox-flash','screenFlashingData@data1'),@('din-height','objectOscillateZ_body@zOffsets'))) {
+    $start = $seasonsSymbols[$spec[1]]
+    if (!$start) { throw "Missing Seasons cutscene table $($spec[1])." }
+    Write-GeneratedBytes((Join-Path $seasonDestination "opening/$($spec[0]).bin"), [byte[]]$seasonsRomBytes[$start..($start+7)])
+}
 $castleLightning.Add("# duration`tpalette`tsource")
 foreach ($entry in @(Read-AssemblyDataDirectives (Join-Path $Disassembly 'object_code/seasons/interactions/88.s') 'seasonsTable_09_7f33' '.db')) {
     if ($entry.Operands[0] -eq '$ff') { break }
@@ -204,6 +209,12 @@ foreach ($frame in 0..3) {
     $terrainRows.Add("puddle`tfa,fb,fc`t$frame`t8`t87`t3`t18`t6`tspr_common_sprites`t0`t0`t$(Read-SeasonTerrainOam $label)`tdata/terrainEffects.s:$label")
 }
 Write-GeneratedTable((Join-Path $seasonDestination 'effects/link_terrain_effects.tsv'), $terrainRows)
+$seedHeader = Read-SeasonHeader $seasonHeaders 'PALH_SEASONS_ab' 'PaletteHeader'
+if ($seedHeader -notmatch 'm_PaletteHeaderSpr\s+7,\s*1,\s*(\w+)') { throw 'Maku Seed palette header $ab lost its sprite slot.' }
+Write-GeneratedBytes((Join-Path $seasonDestination 'npcs/maku-seed-palette.bin'), [byte[]](Read-PaletteBytes $Matches[1] 4 $seasonPalettes))
+if ((Read-SeasonHeader $seasonHeaders 'PALH_SEASONS_86' 'PaletteHeader') -notmatch 'm_PaletteHeaderSpr\s+6,\s*1,\s*\$deb0') {
+    throw 'Deku Scrub palette header $86 must copy base tileset BG palette 6 to OBJ palette 6.'
+}
 $textboxPalettes = [Collections.Generic.List[byte]]::new()
 foreach ($header in @('PALH_0e', 'PALH_0d', 'PALH_0e')) {
     $body = Read-SeasonHeader $seasonHeaders $header 'PaletteHeader'
@@ -240,7 +251,7 @@ function Resolve-SeasonText([int]$id, [Collections.Generic.HashSet[int]]$visitin
     return Normalize-DialogueText $message -preservePosition $true
 }
 $texts = @{}; $textRows = [Collections.Generic.List[string]]::new(); $textRows.Add("# id`tmessage-base64`tsource")
-foreach ($id in @((0x0c00..0x0c18) + (0x1e00..0x1e06) + (0x2500..0x2505))) {
+foreach ($id in @((0x0c00..0x0c18) + @(0x1719,0x171a) + (0x1e00..0x1e06) + (0x2500..0x2505))) {
     if (-not $rawTexts.ContainsKey($id)) { continue }
     $texts[$id] = Resolve-SeasonText $id ([Collections.Generic.HashSet[int]]::new())
     $textRows.Add("$($id.ToString('x4'))`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($texts[$id])))`ttext/seasons/text.yaml:TX_$($id.ToString('x4'))")
@@ -541,7 +552,7 @@ $symbols['$d00f'] = 'LinkZ'; $symbols['wIsLinkedGame'] = 'IsLinkedGame'
 $delayLengths = @(Read-AssemblyLiteralValues (Join-Path $Disassembly 'code/scripting.s') '@delayLengths')
 if ($delayLengths.Count -ne 13) { throw 'scripting.s:scriptCmd_delay: expected thirteen native delay lengths.' }
 $supported = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-foreach ($opcode in @('initcollisions','asm15','checkabutton','showloadedtext','ormemory','scriptjump','setdisabledobjectsto11','cplinkx',
+foreach ($opcode in @('initcollisions','asm15','checkabutton','showloadedtext','ormemory','xorcfc0bit','scriptjump','setdisabledobjectsto11','cplinkx',
         'setanimationfromobjectbyte','enableallobjects','setcollisionradii','makeabuttonsensitive','setanimation','orroomflag',
         'scriptend','checkmemoryeq','delay','setspeed','movedown','writeobjectbyte','callscript','setcounter1','setglobalflag',
         'setzspeed','playsound','wait','jumpifobjectbyteeq','retscript','setcoords','setmusic','setangle','applyspeed','showtext',
@@ -552,7 +563,7 @@ $programs = @(
     @('scripts.s','troupeScript_startDanceScene',0x4e), @('scripts2.s','dinScript_discoverLinkCollapsed_body',0xa5),
     @('scripts2.s','tornadoScript_startDestruction',0x4e), @('scripts2.s','tornadoScript_endDestruction',0x4e),
     @('scripts.s','dinImprisonedScript_setDinCoords',0x4f), @('scripts2.s','dinImprisoned_OnoxExplainsMotive',0x4f),
-    @('scripts.s','dinImprisonedScript_OnoxSendsTempleDown',0x4f), @('scripts.s','impaScript_afterOnoxTakesDin',0x9d))
+    @('scripts2.s','dinImprisoned_OnoxSaysComeIfYouDare',0x4f), @('scripts.s','dinImprisonedScript_OnoxSendsTempleDown',0x4f), @('scripts.s','impaScript_afterOnoxTakesDin',0x9d))
 $commandRows = [Collections.Generic.List[string]]::new()
 $commandRows.Add("# script`tlabel`tindex`tsource-line`topcode`tactor`targ0`targ1`tpayload-base64")
 foreach ($spec in $programs) {
@@ -602,6 +613,7 @@ foreach ($spec in $programs) {
             'jumpifobjectbyteeq' {
                 $binding = @{ Opcode='jumpifmemoryeq'; Arg0=(Convert-AssemblyInteger $parts[1]).ToString('x2'); Arg1=[string]$targets[$parts[2]]; Payload=('object:' + $parts[0].TrimStart('$')) }
             }
+            'xorcfc0bit' { $binding=@{Opcode='nativeyield';Payload=('XorSignal '+$command.Operands)} }
             'writeobjectbyte' {
                 $address = switch ($parts[0]) { 'Interaction.var38' { 0x78 }; default { Convert-AssemblyInteger $_ } }
                 $binding = @{ Opcode='writeobjectbyte'; Actor='Self'; Arg0=$address.ToString('x2'); Arg1=(Convert-AssemblyInteger $parts[1]).ToString('x2') }

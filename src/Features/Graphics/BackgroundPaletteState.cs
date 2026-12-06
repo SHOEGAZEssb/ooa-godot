@@ -188,7 +188,7 @@ public sealed class BackgroundPaletteState
         }
     }
 
-    private static Color OffsetGbcColor(Color color, int offset)
+    internal static Color OffsetGbcColor(Color color, int offset)
     {
         int red = Mathf.Clamp(
             Mathf.RoundToInt(color.R * 31.0f) + offset, 0, 31);

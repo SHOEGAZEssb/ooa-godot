@@ -29,7 +29,7 @@ internal sealed class PossessedNayruRoomEntity : CombatEnemyRoomEntityAdapter<Po
         Hit(_swordCollision,bounds,origin,damage);
     public bool ApplyItemCollision(RoomEntityItemCollision item,Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns) =>
         Hit((int)item,bounds,origin,damage);
-    public override bool ApplyBiggoronSwordCollision(Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns) => Hit(7,bounds,origin,damage);
+    public override bool ApplyMeleeItemCollision(int collisionType, Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns) => Hit(collisionType,bounds,origin,damage);
     private bool Eligible(int item,Rect2 bounds) => Entity.CollisionEnabled && !Entity.JustHit && Entity.InvincibilityCounter==0 &&
         Entity.Data.ActiveCollision(item) && RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds,bounds);
     private bool Hit(int item,Rect2 bounds,Vector2 origin,int damage)

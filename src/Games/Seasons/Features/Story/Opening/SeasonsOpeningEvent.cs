@@ -2,7 +2,7 @@
 namespace Oracles;
 
 // code/seasons/cutscenes/introCutscenes.s: native controllers $06-$08.
-internal sealed class SeasonsOpeningEvent
+internal sealed partial class SeasonsOpeningEvent
 {
     private readonly SeasonsGameplaySession session;
     private readonly CanvasLayer _presentation;
@@ -13,7 +13,7 @@ internal sealed class SeasonsOpeningEvent
     internal bool Fading => _fadeRemaining != 0;
     internal SeasonsOpeningScreen Screen { get; }
     internal ColorRect Overlay { get; }
-    internal bool CallsOrdinaryGameplay => Phase is SeasonsOpeningPhase.Forest or SeasonsOpeningPhase.Troupe or SeasonsOpeningPhase.Aftermath;
+    internal bool CallsOrdinaryGameplay => Phase is SeasonsOpeningPhase.Forest or SeasonsOpeningPhase.Troupe or SeasonsOpeningPhase.Aftermath or SeasonsOpeningPhase.Complete;
     internal SeasonsOpeningLink NativeLink { get; }
     internal SeasonsOpeningPhase Phase { get; set; }
     private int State
@@ -83,6 +83,7 @@ internal sealed class SeasonsOpeningEvent
             0x06 => SeasonsOpeningPhase.Dance,
             0x07 => SeasonsOpeningPhase.Imprisonment,
             0x08 => SeasonsOpeningPhase.TempleSinking,
+            0x0e => SeasonsOpeningPhase.OnoxTaunt,
             _ => throw new NotSupportedException($"Seasons intro cutscene ${index:x2} is unbound.")
         };
         session.Memory.SetWramByte(NativeCutsceneRequest.IndexAddress, (byte)index);
@@ -142,13 +143,14 @@ internal sealed class SeasonsOpeningEvent
             return;
         }
         if (Phase is not (SeasonsOpeningPhase.Dance or SeasonsOpeningPhase.Capture or
-            SeasonsOpeningPhase.Imprisonment or SeasonsOpeningPhase.TempleSinking)) return;
+            SeasonsOpeningPhase.Imprisonment or SeasonsOpeningPhase.TempleSinking or SeasonsOpeningPhase.OnoxTaunt)) return;
         if (_paletteFrame != 0 && --_paletteFrame != 0) MixPalette(_paletteFrame);
         switch (CutsceneIndex)
         {
             case 0x06: Dance(); break;
             case 0x07: Imprisonment(); break;
             case 0x08: Temple(); break;
+            case 0x0e: OnoxTaunt(); break;
             default: throw new InvalidOperationException($"Unexpected Seasons opening cutscene ${CutsceneIndex:x2}.");
         }
         if (Screen.Visible) session.Transitions.SetCutsceneCameraOrigin(new(Screen.CameraX, Screen.CameraY));
@@ -412,4 +414,4 @@ internal sealed class SeasonsOpeningEvent
     }
 }
 
-internal enum SeasonsOpeningPhase { Pregame, Arrival, Forest, Troupe, Dance, Capture, Imprisonment, TempleSinking, Aftermath, Complete }
+internal enum SeasonsOpeningPhase { Pregame, Arrival, Forest, Troupe, Dance, Capture, Imprisonment, TempleSinking, Aftermath, Complete, OnoxTaunt }

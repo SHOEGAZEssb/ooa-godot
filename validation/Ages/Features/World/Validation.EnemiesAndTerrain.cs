@@ -1825,7 +1825,7 @@ public sealed partial class ValidationRoot
                 expertTarget.Position + Vector2.Left * 16,
                 damage: 4,
                 knockbackStrength: EnemyKnockbackStrength.High,
-                expertPunch: true) ||
+                itemCollisionType: ItemCollisionType.ExpertPunch) ||
             expertTarget.Health != 0 ||
             expertTarget.InvincibilityCounter != 21 ||
             expertTarget.KnockbackCounter != 11,

@@ -53,6 +53,8 @@ internal sealed class SeasonsOpeningScriptHost(SeasonsGameplaySession session, S
         string[] operands = parts.Length == 1 ? [] : parts[1].Split(", ", StringSplitOptions.TrimEntries);
         switch (parts[0])
         {
+            case "XorSignal":
+                session.Signal(0, session.Signal(0) ^ (1 << int.Parse(operands[0]))); return;
             case "ormemory":
                 int address = Hex(operands[0]);
                 session.Memory.SetWramByte(address, (byte)(session.Memory.ReadWramByte(address) | Hex(operands[1]))); return;

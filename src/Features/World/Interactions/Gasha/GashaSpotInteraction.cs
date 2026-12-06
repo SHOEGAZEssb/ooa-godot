@@ -49,6 +49,20 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
     internal int RewardType { get; private set; } = -1;
     internal int DisappearancePhase => _disappearancePhase;
 
+    internal static IRoomEntity Create(GashaSpotDatabase database, SpotRecord spot, OracleRoomData room,
+        OracleSaveData save, RoomEntityManager owner)
+    {
+        var gasha = new GashaSpotInteraction
+        {
+            Name = $"GashaSpot_{spot.SubId:x2}",
+            ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex
+        };
+        gasha.Initialize(owner.RuntimeState, database, spot, room, save, owner.Inventory,
+            owner.OnGashaInteractionRequested, owner.OnGashaNutCaught, owner.OnSoundRequested,
+            owner.OnRoomTileChanged, owner.AnimationTick);
+        return new GashaSpotRoomEntity(gasha);
+    }
+
     internal void Initialize(
         OracleRuntimeState memory,
         GashaSpotDatabase database,

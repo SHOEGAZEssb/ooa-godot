@@ -2,11 +2,15 @@
 namespace Oracles;
 
 /// <summary>
-/// Typed runtime view of INTERAC_GASHA_SPOT, its 16 Ages placements, reward
+/// Typed runtime view of INTERAC_GASHA_SPOT, its 16 placements, reward
 /// distributions, ring tiers, and dynamically loaded tree graphics.
 /// </summary>
 internal sealed class GashaSpotDatabase
 {
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<GashaSpotDatabase>> Packs = new();
+    internal static GashaSpotDatabase For(string root) =>
+        Packs.GetOrAdd(root, static key => new Lazy<GashaSpotDatabase>(() => new(key))).Value;
+
     public string AssetRoot { get; }
 
     private readonly Dictionary<int, SpotRecord> _spotsByRoom = new();
@@ -177,9 +181,13 @@ internal sealed class GashaSpotDatabase
     internal void CompleteHarvest(
         OracleRoomData room,
         SpotRecord spot,
-        long animationTick) =>
-        room.CompleteGashaHarvest(
-            spot.TreeTopLeft, (byte)spot.ReplacementTile, animationTick);
+        long animationTick)
+    {
+        // Only the clean US Ages handler rewrites wRoomLayout. Seasons retains
+        // the final VRAM frame and cleared collisions until the room reloads.
+        if (spot.ReplacementTile >= 0)
+            room.CompleteGashaHarvest(spot.TreeTopLeft, (byte)spot.ReplacementTile, animationTick);
+    }
 
     private Image TreeGraphics => _treeGraphics ??=
         OracleGraphicsCache.LoadImage(AssetRoot + "gfx/gfx_gasha_tree.png");
@@ -226,7 +234,7 @@ internal sealed class GashaSpotDatabase
             SpotRecord spot = new SpotRecord(
                 row.UnsignedDecimal(0), row.HexByte(1), row.HexByte(2),
                 row.HexByte(3), row.HexByte(4), row.UnsignedDecimal(5),
-                row.RequiredString(6), row.HexByte(7));
+                row.RequiredString(6), row.HexByteOrSentinel(7, "-", -1));
             _spotsByRoom.Add((spot.Group << 8) | spot.Room, spot);
             if (_spots[spot.SubId] != default)
                 throw new InvalidOperationException($"Duplicate Gasha subid ${spot.SubId:x2}.");
@@ -332,11 +340,10 @@ internal sealed class GashaSpotDatabase
     private void Validate()
     {
         if (_spotsByRoom.Count != 16 || _rewards.Length != 10 ||
-            DisappearancePhases != 9 ||
-            SoftSoilTile != 0xd2 || PlantedSoilTile != 0xf5 ||
-            TreeTopLeftTile != 0x4e)
+            DisappearancePhases != 9 || PlantedSoilTile != 0xf5 ||
+            _spots.Any(spot => spot.Rank is < 0 or > 4))
         {
-            throw new InvalidOperationException("Imported Ages Gasha tables are incomplete or inconsistent.");
+            throw new InvalidOperationException("Imported Gasha tables are incomplete or inconsistent.");
         }
     }
 }

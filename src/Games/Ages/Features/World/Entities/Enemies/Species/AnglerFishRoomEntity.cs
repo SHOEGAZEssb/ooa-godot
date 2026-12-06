@@ -50,8 +50,8 @@ internal sealed class AnglerFishRoomEntity : CombatEnemyRoomEntityAdapter<Angler
     public bool ApplyItemCollision(RoomEntityItemCollision item,Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)=>Hit((int)item,bounds,origin,damage);
     public bool ApplyExpertPunch(Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)=>Hit(ItemCollisionType.ExpertPunch,bounds,origin,damage);
     public override BombchuTarget BombchuTarget=>new(Entity.Record.Id,Entity.Visible,Entity.Position,Entity.CollisionBounds,Entity.Health);
-    public override bool ApplyBiggoronSwordCollision(Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)=>
-        Hit(ItemCollisionType.BiggoronSword,bounds,origin,damage);
+    public override bool ApplyMeleeItemCollision(int collisionType, Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)=>
+        Hit(collisionType,bounds,origin,damage);
     public override BoomerangCollisionResponse ApplyBoomerangCollision(BoomerangItem item,ICollection<RoomEntitySpawn> spawns)=>
         item.CollisionEnabled && RoomEntityManager.ObjectCollisionZOverlaps(0,item.ZHigh,7) &&
         Hit(ItemCollisionType.L1Boomerang,item.CollisionBounds,item.Position,item.Damage)

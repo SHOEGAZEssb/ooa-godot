@@ -376,15 +376,17 @@ public partial class Player
 		QueueRedraw();
 	}
 
+	// checkItemUsed only substitutes ITEM_PUNCH for the pressed empty button.
+	private bool CanPunchWith(int equippedItem) => equippedItem == TreasureId.None &&
+		(_inventory.RuntimeState.ReadField("wInBoxingMatch") != 0 ||
+		 RingEffects.CanPunch(_inventory, _inventory.EquippedA == TreasureId.None && _inventory.EquippedB == TreasureId.None));
+
 	internal void StartPunchActionForValidation(Vector2 facingInput) =>
 		StartPunchAction(facingInput);
 
 	private void StartPunchAction(Vector2 facingInput)
 	{
-		if (IsUsingItem || !RingEffects.CanPunch(
-			_inventory,
-			_inventory.EquippedA == TreasureId.None &&
-			_inventory.EquippedB == TreasureId.None))
+		if (IsUsingItem)
 		{
 			return;
 		}

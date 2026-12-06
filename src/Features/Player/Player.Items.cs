@@ -348,10 +348,7 @@ public partial class Player
 				if (!primaryItemInputSuppressed &&
 					!_world.ItemUsageDisabled &&
 					!_minecartRideControlled && !_raftRideControlled &&
-					RingEffects.CanPunch(
-					_inventory,
-					_inventory.EquippedA == TreasureId.None &&
-					_inventory.EquippedB == TreasureId.None))
+					CanPunchWith(_inventory.EquippedA))
 				{
 					StartPunchAction(input);
 					return true;
@@ -417,10 +414,7 @@ public partial class Player
 			}
 			else if (!IsUsingItem &&
 				!_minecartRideControlled && !_raftRideControlled &&
-				RingEffects.CanPunch(
-				_inventory,
-				_inventory.EquippedA == TreasureId.None &&
-				_inventory.EquippedB == TreasureId.None))
+				CanPunchWith(_inventory.EquippedB))
 			{
 				StartPunchAction(input);
 			}

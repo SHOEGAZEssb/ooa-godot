@@ -1,20 +1,22 @@
 namespace Oracles;
 
-// Seasons INTERAC$87:$00 stage0 and INTERAC$22:$0a retain separate native dispatch.
+// makuTree.s, INTERAC $87:$00, and the sword gate INTERAC $22:$0a.
 internal sealed class SeasonsMakuTreeRoomEntity : NativeNpcRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
     private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
+    private readonly SeasonsDungeonEssenceDatabase _essences;
+    internal int StageMapText => _essences.Table("maku-map-text")[_session.Memory.ReadWramByte(0xcc39)];
     internal bool Gate => Npc.Record.Id == 0x22;
     public override bool UpdatesDuringDialogue => NativeInitializationPending || !Gate;
     public override bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
 
     internal SeasonsMakuTreeRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
-        NativeObjectInstruction source, OracleRoomData room)
+        SeasonsDungeonEssenceDatabase essences, NativeObjectInstruction source, OracleRoomData room)
         : base(data.CreateMakuActor(source,room,session.World.SpritePalettes),session.Memory,session.Link,
             index=>data.Animation(0x87,index),data.Text)
     {
-        _session=session; _data=data;
+        _session=session; _data=data; _essences=essences;
         Npc.SetScriptVisible(false); Npc.SetScriptButtonSensitive(false); Npc.SetBlocksLink(false);
         Npc.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
     }
@@ -30,13 +32,13 @@ internal sealed class SeasonsMakuTreeRoomEntity : NativeNpcRoomEntity, IAlwaysUp
             Script.AdvanceObjectUpdate(frame.Player);
             return false;
         }
-        if(_session.Save.HasTreasure(TreasureId.Essence) || _session.Save.HasGlobalFlag(0x28))
-            throw new NotSupportedException($"makuTree.s: INTERAC$87:$00 in ${Npc.Record.Group:x1}:${Npc.Record.Room:x2} supports the first, no-Essence story stage only.");
         WriteByte(0x40,ReadByte(0x40)|0x80);
-        _session.Memory.SetWramByte(0xcc39,0);
+        int stage = SeasonsNpcStoryState.MakuStage(_session.Save);
+        _session.Memory.SetWramByte(0xcc39,(byte)stage);
+        WriteByte(0x44, stage == 0 ? 1 : 2);
         Npc.SetScriptVisible(true);
         if(!Flag(0x40) && Flag(0x80)) SpawnKey(false);
-        Script=new SeasonsMakuTreeScriptHost(this,_session,_data,"stage0");
+        Script=new SeasonsMakuTreeScriptHost(this,_session,_data,"script710b");
         Script.AdvanceObjectUpdate(frame.Player);
         Script.AdvanceObjectUpdate(frame.Player);
         Script.AdvanceObjectUpdate(frame.Player);
@@ -47,7 +49,7 @@ internal sealed class SeasonsMakuTreeRoomEntity : NativeNpcRoomEntity, IAlwaysUp
     {
         if(!Gate)
         {
-            if(!Flag(0x40) && _session.Save.HasTreasure(0x42))
+            if(ReadByte(0x44) == 1 && !Flag(0x40) && _session.Save.HasTreasure(0x42))
                 _session.Save.SetRoomFlag(_session.Rooms.ActiveGroup,_session.RoomId,0x40);
             return false;
         }

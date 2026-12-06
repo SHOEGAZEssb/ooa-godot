@@ -149,7 +149,7 @@ public sealed class EnemyDatabase
                     RadiusY: 6,
                     RadiusX: 6,
                     Health: 127,
-                    DamageQuarters: 128,
+                    DamageQuarters: 0,
                     Animations.Length: 2
                 } ||
             ImportedEnemy(EnemyId.Cucco) is not
@@ -159,7 +159,7 @@ public sealed class EnemyDatabase
                     RadiusY: 6,
                     RadiusX: 6,
                     Health: 32,
-                    DamageQuarters: 128,
+                    DamageQuarters: 0,
                     Animations.Length: 2
                 } ||
             ImportedEnemy(EnemyId.GiantCucco) is not

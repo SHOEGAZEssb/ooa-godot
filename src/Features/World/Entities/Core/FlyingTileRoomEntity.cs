@@ -78,12 +78,12 @@ internal sealed class FlyingTileRoomEntity
         return ApplyBreakingCollision(collisionType, hitbox);
     }
 
-    public override bool ApplyBiggoronSwordCollision(
+    public override bool ApplyMeleeItemCollision(int collisionType,
         Rect2 hitbox,
         Vector2 sourcePosition,
         int damage,
         ICollection<RoomEntitySpawn> spawns) =>
-        ApplyBreakingCollision(ItemCollisionType.BiggoronSword, hitbox);
+        ApplyBreakingCollision(collisionType, hitbox);
 
     public bool ApplyExpertPunch(
         Rect2 hitbox,

@@ -3,6 +3,79 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSeasonsSeedTreesRom()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var session = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            int refillAddress = session.Memory.FieldAddress("wSeedTreeRefilledBitset");
+            int seasonAddress = session.Memory.FieldAddress("wRoomStateModifier");
+            (int Room, int Season, int X, int Y)[] trees =
+                [(0xf8,3,80,32), (0x9e,1,80,48), (0x67,0,80,48),
+                 (0x72,2,80,48), (0x5f,1,64,48), (0x10,1,80,32)];
+            for (int id = 0; id < trees.Length; id++)
+            {
+                var tree = trees[id];
+                foreach ((int season, byte bits) in new (int, byte)[]
+                    { ((tree.Season + 1) & 3, 0xfc), (tree.Season, 0), (tree.Season, 0xfc) })
+                {
+                    session.Memory.SetField("wSeedTreeRefilledBitset", bits);
+                    session.LoadRoom(tree.Room, season);
+                    var native = new BraceletRom(session.Room, session.Link.Position, 0, 0xff, game: OracleGame.Seasons);
+                    native.SetNativeByte(refillAddress, bits);
+                    native.SetNativeByte(seasonAddress, (byte)season);
+                    native[0xd080] = 1;
+                    native[0xd081] = 0x5a;
+                    native[0xd082] = (byte)id;
+                    native[0xd08b] = (byte)tree.Y;
+                    native[0xd08d] = (byte)tree.X;
+                    native.AdvanceEnemies(1);
+                    app.Step(1, Vector2.Zero);
+                    var seeds = session.Entities.Entities<SeedOnTree>();
+                    var slots = Enumerable.Range(0, 8).Select(slot => 0xd0c0 + slot * 256)
+                        .Where(at => native[at] != 0 && native[at+1] == 0x10).ToArray();
+                    int expected = bits != 0 && tree.Season == season ? 3 : 0;
+                    FailIf(seeds.Count != expected || slots.Length != expected ||
+                        session.Entities.Entities<SeedTreeController>().Count != (native[0xd080] == 0 ? 0 : 1),
+                        $"Seasons ENEMY $5a:${id:x2} room ${tree.Room:x2} season {season} bits ${bits:x2}: expected {expected} children, clone {seeds.Count}, ROM {slots.Length}.");
+                    for (int index = 0; index < slots.Length; index++)
+                    {
+                        int at = slots[index];
+                        FailIf(seeds[index].Position != new Vector2(native[at+13], native[at+11]) ||
+                            seeds[index].AssetRoot != SeasonsGameContent.AssetRoot ||
+                            seeds[index].SeedType != native[at+2],
+                            $"Seasons PART $10 child {index} differs from its clean US placement or species.");
+                    }
+                }
+            }
+
+            session.LoadRoom(0xf8, 3);
+            app.Step(1, Vector2.Zero);
+            var first = session.Entities.Entities<SeedOnTree>()[0];
+            session.Entities.ApplySwordHit(first.CollisionBounds, session.Link.Position);
+            FailIf(!session.Dialogue.IsOpen || first.CollisionEnabled ||
+                session.Memory.ReadField("wSeedTreeRefilledBitset") != 0xfc,
+                "Without a Satchel the slash must show TX_0035 and retain the Ember refill bit.");
+            session.Dialogue.Close();
+            session.Link.Inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
+            for (int i = 0; i < 18; i++) session.Link.Inventory.TryConsumeSelectedSatchelSeed(out _);
+            session.LoadRoom(0xf8, 3);
+            session.Link.WarpTo(new(80, 65));
+            app.Step(1, Vector2.Zero);
+            foreach (var seed in session.Entities.Entities<SeedOnTree>().ToArray())
+            {
+                session.Entities.ApplySwordHit(seed.CollisionBounds, session.Link.Position);
+                app.Step(90, Vector2.Zero);
+            }
+            FailIf(session.Link.Inventory.EmberSeeds != 0x20 || session.Entities.Entities<SeedOnTree>().Count != 0 ||
+                session.Memory.ReadField("wSeedTreeRefilledBitset") != 0x7c,
+                "Collecting all three Ember fruits must grant BCD 18 and consume only refill bit $80.");
+        }
+        finally { root.Free(); }
+    }
+
     private void ValidateSeedTrees()
     {
         var database = new SeedTreeDatabase(AgesGameContent.AssetRoot);

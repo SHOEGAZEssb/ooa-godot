@@ -11,8 +11,14 @@ internal sealed class SeasonsMakuTreeScriptHost : NpcInteractionCommandHost
     {_owner=owner;_session=session;_data=data;}
     public override void PlaySound(int sound)=>_session.Sound.PlaySound(sound);
     public override void OrRoomFlag(int flag)=>_session.Save.SetRoomFlag(_session.Rooms.ActiveGroup,_session.RoomId,(byte)flag);
+    public override bool GateOpen(string gate) => gate == "flagset $00, $cd00"
+        ? (_session.Memory.ReadField("wScrollMode") & 1) != 0 : base.GateOpen(gate);
+    public override void SetMusic(int music)
+    { _session.Sound.SetNativeActiveMusic(music); _session.Sound.PlayNativeSound(music); }
     public override int ReadMemory(string binding)=>binding switch
     {
+        "wIsLinkedGame"=>_session.Memory.ReadField(binding),
+        "$cc39"=>_session.Memory.ReadWramByte(0xcc39),
         "cfc0bit7"=>(_session.Memory.ReadWramByte(0xcfc0)>>7)&1,
         "$cfc0"=>_session.Memory.ReadWramByte(0xcfc0),
         "wcc95"=>_session.Memory.ReadField(binding),
@@ -28,6 +34,8 @@ internal sealed class SeasonsMakuTreeScriptHost : NpcInteractionCommandHost
     }
     public override void RunNativeHandler(string handler)
     {
+        if(handler.StartsWith("setcounter1 ", StringComparison.Ordinal))
+        { _owner.WriteByte(0x46, Convert.ToInt32(handler["setcounter1 ".Length..].TrimStart('$'), 16)); return; }
         if(handler=="incstate"){_owner.WriteByte(0x44,_owner.ReadByte(0x44)+1);return;}
         if(handler=="gate-sword-grant")
         {
@@ -54,13 +62,35 @@ internal sealed class SeasonsMakuTreeScriptHost : NpcInteractionCommandHost
                     _session.Memory.SetWramByte(0xcfc0,1);
                 return;
             case "scriptHelp.makuTree_storeIntoVar37SpawnBubbleIf0":_owner.SetMakuAnimation(argument);return;
-            case "scriptHelp.makuTree_setMakuMapText":_session.Save.SetMakuMapTextPresent(argument);return;
-            case "scriptHelp.makuTree_showTextAndSetMapText":_session.Save.SetMakuMapTextPresent(argument);goto case "scriptHelp.makuTree_showText";
-            case "scriptHelp.makuTree_showText":ShowText(0x1700|argument,_data.Text(0x1700|argument));return;
+            case "scriptHelp.makuTree_setMakuMapText":_session.Save.SetMakuMapTextPresent(Localized(argument));return;
+            case "scriptHelp.makuTree_showTextAndSetMapTextBasedOnStage":argument=_owner.StageMapText;goto case "scriptHelp.makuTree_showTextAndSetMapText";
+            case "scriptHelp.makuTree_showTextBasedOnVar":ShowText(0x1700|argument,_data.Text(0x1700|argument));return;
+            case "scriptHelp.makuTree_dropMakuSeed":
+                _session.Entities.TryAllocateInteraction(() => new SeasonsFallingMakuSeedRoomEntity(_session,_data,
+                    new(0,0,2,false,0,0x93,1,(int)ScriptActor.Position.Y,(int)ScriptActor.Position.X,0,0,0,0,"scriptHelp.makuTree_dropMakuSeed")));
+                return;
+            case "scriptHelp.makuTree_OnoxTauntingAfterMakuSeedGet":
+                _session.Memory.SetField("wCutsceneTrigger",0x0e);_session.Save.SetGlobalFlag(SeasonsGlobalFlag.GotMakuSeed);return;
+            case "fadeoutToBlackWithDelay":
+                _session.StartOpening(SeasonsOpeningPhase.Complete).Fade(true,black:true);return;
+            case "scriptHelp.makuTree_disableEverythingIfUnlinked":
+                if (_session.Memory.ReadField("wIsLinkedGame")==0)
+                { _session.Memory.SetField("wMenuDisabled",0);_session.DisabledObjects=0; }
+                return;
+            case "scriptHelp.seasonsFunc_15_619a":
+                if (_session.Memory.ReadWramByte(0xcc66)==0)
+                {
+                    _session.Memory.SetField("wLinkForceState",8);_session.Memory.SetField("wcc50",0x80);
+                    _session.Link.SetScriptedPosition(new(0x50,0x68)); _session.Link.Face(Vector2I.Up);
+                }
+                return;
+            case "scriptHelp.makuTree_showTextAndSetMapText":_session.Save.SetMakuMapTextPresent(Localized(argument));goto case "scriptHelp.makuTree_showText";
+            case "scriptHelp.makuTree_showText":argument=Localized(argument);ShowText(0x1700|argument,_data.Text(0x1700|argument));return;
             case "scriptHelp.makuTree_dropGnarledKey":_owner.SpawnKey(true);return;
         }
         throw UnsupportedCommand(handler);
     }
+    private int Localized(int index)=>_session.Memory.ReadField("wIsLinkedGame")==0?index:index+0x1b;
     protected override void ResetHostState()
     {
         if(_movementLock && (_session.Memory.ReadField("wcc95")&0x80)!=0)_session.Memory.SetField("wcc95",0);

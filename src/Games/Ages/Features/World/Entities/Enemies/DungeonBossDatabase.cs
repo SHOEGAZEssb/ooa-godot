@@ -139,7 +139,7 @@ internal sealed class DungeonBossDatabase
             Enemy(AgesEnemyId.Eyesoar, 1) is not { Health: 20, Sprites.Length: 1 } ||
             Enemy(AgesEnemyId.EyesoarChild, 0) is not { Health: 4, RadiusY: 4, RadiusX: 4, DamageQuarters: 1, Animations.Length: 1 } ||
             Enemy(AgesEnemyId.GiantGhiniChild) is not
-                { Health: 2, DamageQuarters: 128, Sprites.Length: 2 } ||
+                { Health: 2, DamageQuarters: 0, Sprites.Length: 2 } ||
             Enemy(AgesEnemyId.ShadowHagBug) is not
                 { Health: 2, DamageQuarters: 1, Sprites.Length: 1 } ||
             Enemy(AgesEnemyId.GiantGhini) is not

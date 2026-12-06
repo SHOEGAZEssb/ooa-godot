@@ -60,7 +60,9 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         _selectedState = _source.Id == 0x3e ? SeasonsNpcStoryState.HoronStage(_session.Save,_session.Memory) : 0;
         Entity.SetScriptVisible(true);
         Entity.ZIndex=id==0xb8?ObjectDrawPriority.FixedHighPriorityZIndex:ObjectDrawPriority.BehindLinkZIndex;
-        Script = new SeasonsTalkNpcScriptHost(this, _session, _data, selected.Script);
+        Script = _source is { Id: 0x40, SubId: 7 }
+            ? new SeasonsUpgradeSecretScriptHost(this, _session, _data, selected.Script)
+            : new SeasonsTalkNpcScriptHost(this, _session, _data, selected.Script);
         if(_source.Id==0xe5)
         {
             Entity.SetBasePalette(Entity.Record.Palette+_source.SubId);
@@ -98,7 +100,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         {SetAnimation(2);Entity.AdvanceAnimationUpdates(1);return false;}
         if (_source.Id == 0x40)
         {
-            _room.SetPackedLayoutWithoutGraphics((byte)_room.GetPackedPosition(Entity.Position),0);
+            if (_source.SubId == 9) _room.SetPackedLayoutWithoutGraphics((byte)_room.GetPackedPosition(Entity.Position),0);
             SetAnimation(4);Script.AdvanceObjectUpdate(frame.Player);UpdatePiratian(frame.Player);return false;
         }
         if (_source.Id == 0x3b) { UpdateGoron(frame.Player); return false; }
@@ -126,6 +128,12 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
     }
     protected override bool UpdateNativeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
+        if (_source is { Id: 0x30, SubId: 0 } && ReadByte(0x44) == 4)
+        {
+            Npc.SetBlocksLink(false);
+            Script!.AdvanceObjectUpdate(frame.Player);
+            return true;
+        }
         if (Entity is KnowItAllBirdCharacter bird) { bird.UpdateBird(frame.Player); return true; }
         if(_source.Id==0xe5){Script?.AdvanceObjectUpdate(frame.Player);Entity.UpdateDrawPriority(frame.Player.Position,withTerrainEffects:true);return true;}
         if(_source.Id==0x25){UpdateMittens(frame.Player);return true;}

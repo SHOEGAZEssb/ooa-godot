@@ -11,6 +11,7 @@ internal sealed partial class SeasonsOpeningActor
         {
             case 0: Script("dinImprisonedScript_setDinCoords"); break;
             case 1: Script("dinImprisoned_OnoxExplainsMotive"); break;
+            case 5: Script("dinImprisoned_OnoxSaysComeIfYouDare"); break;
             case 2: break;
             case 3:
                 _counter2 = (_session.Random.Next().Value & 7) + 1;
@@ -24,6 +25,13 @@ internal sealed partial class SeasonsOpeningActor
     }
     private void Imprisonment()
     {
+        if (Subid == 5)
+        {
+            Node.AdvanceAnimationUpdates(1);
+            if (Node.ConsumeAnimationParameter() == 0x70) _session.Sound.PlaySound(0x70);
+            Runner.AdvanceFrame();
+            return;
+        }
         switch (Subid)
         {
             case 0:

@@ -64,10 +64,10 @@ linked-game and later-progression branches remain outside that supported boundar
 
 | Status | Records | Interpretation |
 | --- | ---: | --- |
-| **I** | 171 | Standard-opening, talk-only, cave-gift, Vasu ring-service, Sokra and Subrosian dance records with traced source scripts, visibility gates and focused NPC scenarios. |
-| **P** | 7 | Maku `$87:$00` supports the first story stage; Maku-room Impa `$9d:$03` and Zelda `$44:$08` support unlinked deletion; Impa `$9d:$04` linked activation, spring boy `$3e:$20` shared-flower Link launch, Mittens `$25:$00` trade-owner producer and Blue Snake `$89:$01` successful cable services remain incomplete. |
+| **I** | 206 | Standard-opening, talk-only, Maku canopy, Autumn Temple, secret upgrade, Master Diver, cave-gift, Vasu ring-service, Sokra and Subrosian dance records with traced source scripts, visibility gates and focused NPC scenarios. |
+| **P** | 4 | Impa `$9d:$04` linked activation, spring boy `$3e:$20` shared-flower Link launch, Mittens `$25:$00` trade-owner producer and Blue Snake `$89:$01` successful cable services remain incomplete. |
 | **D** | 0 | No listed source record is classified as a deliberately suppressed import. |
-| **M** | 128 | Quest, trade, shop, secret, minigame and event records without a Seasons production route in their placed context. |
+| **M** | 96 | Quest, trade, shop, secret, minigame and event records without a Seasons production route in their placed context. |
 | **Total** | **306** | **150 rooms and 265 unique ID/subid keys.** |
 
 ### Implementation classifications
@@ -75,10 +75,10 @@ linked-game and later-progression branches remain outside that supported boundar
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 31 | 0 | 31 |
-| Specialized native interaction | 136 | 0 | 136 |
+| Specialized native interaction | 168 | 0 | 168 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 128 | 72 | 200 |
+| No production owner | 96 | 72 | 168 |
 | **Total** | **306** | **72** | **378** |
 
 ## Bipin and Blossom family variants
@@ -136,9 +136,9 @@ generated Seasons NPC records.
 | `1:03` | [I] `$30:$15/v$00` subrosian<br>[I] `$30:$16/v$00` subrosian |
 | `1:05` | [I] `$30:$17/v$00` subrosian<br>[I] `$30:$18/v$00` subrosian |
 | `1:06` | [I] `$33:$80/v$00` miscNpcs (ordinary)<br>[M] `$33:$81/v$00` miscNpcs<br>[M] `$33:$82/v$00` miscNpcs |
-| `1:0a` | [M] `$53:$00/v$00` headSmelter<br>[M] `$30:$00/v$00` subrosian |
-| `1:0b` | [P] `$87:$00/v$00` makuTree<br>[P] `$9d:$03/v$00` impa<br>[P] `$44:$08/v$00` zelda |
-| `1:0c` | [M] `$87:$00/v$00` makuTree<br>[M] `$9d:$03/v$00` impa<br>[M] `$44:$08/v$00` zelda |
+| `1:0a` | [I] `$53:$00/v$00` headSmelter<br>[I] `$30:$00/v$00` subrosian |
+| `1:0b` | [I] `$87:$00/v$00` makuTree<br>[I] `$9d:$03/v$00` impa<br>[I] `$44:$08/v$00` zelda |
+| `1:0c` | [I] `$87:$00/v$00` makuTree<br>[I] `$9d:$03/v$00` impa<br>[I] `$44:$08/v$00` zelda |
 | `1:11` | [I] `$32:$01/v$00` subrosianWithBuckets |
 | `1:14` | [I] `$33:$83/v$00` miscNpcs (ordinary)<br>[M] `$33:$84/v$00` miscNpcs<br>[M] `$33:$85/v$00` miscNpcs |
 | `1:15` | [I] `$30:$19/v$00` subrosian |
@@ -148,9 +148,9 @@ generated Seasons NPC records.
 | `1:22` | [I] `$30:$1b/v$00` subrosian |
 | `1:25` | [I] `$30:$1c/v$00` subrosian<br>[I] `$c8:$00/v$00` boomerangSubrosian<br>[I] `$32:$03/v$00` subrosianWithBuckets |
 | `1:26` | [I] `$30:$1d/v$00` subrosian |
-| `1:2b` | [M] `$87:$00/v$00` makuTree<br>[M] `$9d:$03/v$00` impa<br>[M] `$44:$08/v$00` zelda |
-| `1:2c` | [M] `$87:$00/v$00` makuTree<br>[M] `$9d:$03/v$00` impa<br>[M] `$44:$08/v$00` zelda |
-| `1:2d` | [M] `$87:$00/v$00` makuTree<br>[M] `$9d:$03/v$00` impa<br>[M] `$44:$08/v$00` zelda |
+| `1:2b` | [I] `$87:$00/v$00` makuTree<br>[I] `$9d:$03/v$00` impa<br>[I] `$44:$08/v$00` zelda |
+| `1:2c` | [I] `$87:$00/v$00` makuTree<br>[I] `$9d:$03/v$00` impa<br>[I] `$44:$08/v$00` zelda |
+| `1:2d` | [I] `$87:$00/v$00` makuTree<br>[I] `$9d:$03/v$00` impa<br>[I] `$44:$08/v$00` zelda |
 | `1:31` | [I] `$30:$1e/v$00` subrosian |
 | `1:37` | [I] `$32:$04/v$00` subrosianWithBuckets |
 | `1:41` | [I] `$30:$1f/v$00` subrosian |
@@ -161,10 +161,10 @@ generated Seasons NPC records.
 | `1:54` | [I] `$30:$0f/v$00` subrosian |
 | `1:55` | [I] `$30:$22/v$00` subrosian |
 | `1:56` | [I] `$30:$0a/v$00` subrosian<br>[I] `$30:$0b/v$00` subrosian |
-| `1:5b` | [M] `$87:$00/v$00` makuTree<br>[M] `$9d:$03/v$00` impa<br>[M] `$44:$08/v$00` zelda |
-| `1:5c` | [M] `$87:$00/v$00` makuTree<br>[M] `$9d:$03/v$00` impa<br>[M] `$44:$08/v$00` zelda |
-| `1:5d` | [M] `$87:$00/v$00` makuTree<br>[M] `$9d:$03/v$00` impa<br>[M] `$44:$08/v$00` zelda |
-| `1:5e` | [M] `$87:$00/v$00` makuTree |
+| `1:5b` | [I] `$87:$00/v$00` makuTree<br>[I] `$9d:$03/v$00` impa<br>[I] `$44:$08/v$00` zelda |
+| `1:5c` | [I] `$87:$00/v$00` makuTree<br>[I] `$9d:$03/v$00` impa<br>[I] `$44:$08/v$00` zelda |
+| `1:5d` | [I] `$87:$00/v$00` makuTree<br>[I] `$9d:$03/v$00` impa<br>[I] `$44:$08/v$00` zelda |
+| `1:5e` | [I] `$87:$00/v$00` makuTree |
 | `1:65` | [I] `$30:$07/v$00` subrosian |
 | `1:66` | [I] `$30:$08/v$00` subrosian |
 | `1:67` | [I] `$30:$24/v$00` subrosian |
@@ -174,7 +174,7 @@ generated Seasons NPC records.
 | `1:75` | [I] `$30:$09/v$00` subrosian |
 | `1:76` | [I] `$30:$06/v$00` subrosian |
 | `1:77` | [M] `$31:$00/v$00` datingRosaEvent |
-| `1:7b` | [M] `$87:$00/v$00` makuTree<br>[M] `$9d:$03/v$00` impa<br>[M] `$44:$08/v$00` zelda |
+| `1:7b` | [I] `$87:$00/v$00` makuTree<br>[I] `$9d:$03/v$00` impa<br>[I] `$44:$08/v$00` zelda |
 | `1:80` | [M] `$2f:$80/v$00` miscNpcs |
 | `1:82` | [I] `$9d:$01/v$00` impa<br>[M] `$44:$09/v$00` zelda |
 | `1:83` | [M] `$3f:$80/v$00` miscNpcs |
@@ -183,7 +183,7 @@ generated Seasons NPC records.
 | `1:86` | [M] `$24:$00/v$00` miscNpcs |
 | `1:88` | [M] `$cb:$03/v$00` linkedGameGhini |
 | `1:8a` | [M] `$41:$00/v$00` piratian<br>[M] `$40:$01/v$00` piratian<br>[M] `$40:$02/v$00` piratian<br>[M] `$40:$03/v$00` piratian<br>[M] `$40:$04/v$00` piratian<br>[M] `$40:$05/v$00` piratian<br>[M] `$40:$06/v$00` piratian<br>[I] `$42:$01/v$00` pirateHouseSubrosian<br>[I] `$b8:$04/v$00` ambi |
-| `1:8b` | [M] `$40:$07/v$00` piratian<br>[M] `$40:$08/v$00` piratian<br>[I] `$42:$00/v$00` pirateHouseSubrosian |
+| `1:8b` | [I] `$40:$07/v$00` piratian<br>[M] `$40:$08/v$00` piratian<br>[I] `$42:$00/v$00` pirateHouseSubrosian |
 | `1:8e` | [M] `$53:$01/v$00` headSmelter<br>[I] `$30:$04/v$00` subrosian<br>[I] `$30:$05/v$00` subrosian |
 | `1:8f` | [M] `$5c:$00/v$00` lavaSoupSubrosian |
 | `1:91` | [I] `$89:$00/v$00` vasu<br>[P] `$89:$01/v$00` vasu (no-cable timeout)<br>[I] `$89:$06/v$00` vasu<br>[I] `$e5:$00/v$00` ringHelpBook<br>[I] `$e5:$01/v$00` ringHelpBook |
@@ -228,9 +228,9 @@ generated Seasons NPC records.
 | `5:06` | [M] `$99:$05/v$00` oldManWithRupees |
 | `5:07` | [M] `$99:$06/v$00` oldManWithRupees |
 | `5:08` | [M] `$99:$07/v$00` oldManWithRupees |
-| `5:0b` | [M] `$d6:$00/v$00` dekuScrub |
-| `5:0c` | [M] `$d6:$02/v$00` dekuScrub |
-| `5:0d` | [M] `$d6:$01/v$00` dekuScrub |
+| `5:0b` | [I] `$d6:$00/v$00` dekuScrub |
+| `5:0c` | [I] `$d6:$02/v$00` dekuScrub |
+| `5:0d` | [I] `$d6:$01/v$00` dekuScrub |
 | `5:0f` | [M] `$ca:$00/v$00` troy |
 | `5:11` | [M] `$dd:$00/v$00` goldenBeastOldMan |
 | `5:27` | [M] `$e4:$00/v$00` linkedHerosCaveOldMan |
@@ -239,7 +239,7 @@ generated Seasons NPC records.
 | `5:9a` | [M] `$44:$00/v$00` zelda |
 | `5:b3` | [M] `$d5:$01/v$00` greatFairy |
 | `5:b6` | [M] `$45:$00/v$00` talon |
-| `5:bd` | [M] `$8d:$00/v$00` sunkenCityNpcs<br>[I] `$8d:$01/v$00` sunkenCityNpcs<br>[I] `$8d:$02/v$00` sunkenCityNpcs<br>[I] `$8d:$03/v$00` sunkenCityNpcs |
+| `5:bd` | [I] `$8d:$00/v$00` sunkenCityNpcs<br>[I] `$8d:$01/v$00` sunkenCityNpcs<br>[I] `$8d:$02/v$00` sunkenCityNpcs<br>[I] `$8d:$03/v$00` sunkenCityNpcs |
 | `5:c5` | [M] `$3b:$16/v$00` goron |
 | `5:c8` | [I] `$3b:$14/v$00` goron<br>[I] `$3b:$15/v$00` goron<br>[M] `$3b:$07/v$00` goron |
 | `5:c9` | [I] `$3b:$20/v$00` goron<br>[I] `$3b:$11/v$00` goron<br>[I] `$3b:$02/v$00` goron<br>[I] `$3b:$13/v$00` goron |

@@ -58,6 +58,7 @@ function ConvertTo-NpcProgramRows {
                     $binding=@{Opcode='native';Payload=$payload}
                 }
                 'askforsecret' {
+                    if ($sourceBindings.ContainsKey($c.Opcode+'|'+$c.Operands)) { break }
                     if ($c.Operands -ne '$ff') { throw "$($c.Path):$($c.Line): expected askforsecret `$ff." }
                     $binding=@{Opcode='nativeyield';Payload='AskAnySecret'}
                 }

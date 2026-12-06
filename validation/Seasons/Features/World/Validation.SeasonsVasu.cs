@@ -220,14 +220,14 @@ public sealed partial class ValidationRoot
             app.Step(32, Vector2.Zero, batched: batched);
             PressSeasonsVasu(app); ChooseSeasonsVasu(session, app, 0);
             app.Step(22, Vector2.Zero, batched: batched);
-            FailIf(!session.RingSecrets.IsActive || session.RingSecrets.Screen is null,
+            FailIf(!session.SecretEntry.IsActive || session.SecretEntry.Screen is null,
                 "Telling the red snake a secret must open the selected-pack MENU_SECRET owner.");
-            session.RingSecrets.Submit(new byte[15]);
-            FailIf(!session.RingSecrets.IsActive || session.Inventory.HasAppraisedRing(0),
+            session.SecretEntry.Submit(new byte[15]);
+            FailIf(!session.SecretEntry.IsActive || session.Inventory.HasAppraisedRing(0),
                 "An invalid ring secret must retain the menu without changing ring ownership.");
             app.Step(16, Vector2.Zero, batched: batched); PressSeasonsVasu(app);
-            session.RingSecrets.Submit(secret);
-            for (int update = 0; session.RingSecrets.IsActive && update < 60; update++) app.Step(1, Vector2.Zero);
+            session.SecretEntry.Submit(secret);
+            for (int update = 0; session.SecretEntry.IsActive && update < 60; update++) app.Step(1, Vector2.Zero);
             FailIf(session.Vasu.Stage != EventStage.RedSecretInputWait || session.Vasu.Counter != 1,
                 "MENU_SECRET close must preserve the script's wait 1 on the callback update.");
             app.Step(1, Vector2.Zero);
@@ -239,7 +239,7 @@ public sealed partial class ValidationRoot
             PressSeasonsVasu(app); ChooseSeasonsVasu(session, app, 0);
             app.Step(22, Vector2.Zero, batched: batched);
             session.DebugTravel(0, 0xe8);
-            FailIf(session.Vasu.HasState || session.RingSecrets.IsActive || session.Menus!.Pause.IsLeased,
+            FailIf(session.Vasu.HasState || session.SecretEntry.IsActive || session.Menus!.Pause.IsLeased,
                 "Room replacement must cancel the red snake's secret menu and completion callback.");
             app.Step(20, Vector2.Zero, batched: batched);
             FailIf(session.Dialogue.IsOpen || session.Save.ReadWramByte(0xc616) != 0x81,

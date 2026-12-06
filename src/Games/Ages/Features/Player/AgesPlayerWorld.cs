@@ -35,9 +35,6 @@ public sealed class AgesPlayerWorld : PlayerWorld, IPlayerWorld
         get => unchecked((sbyte)_entities.RuntimeState.ReadField("wLinkRaisedFloorOffset"));
         set => _entities.RuntimeState.SetField("wLinkRaisedFloorOffset", unchecked((byte)value));
     }
-    public bool GaleWarpDisabled => _entities.WarpTilesDisabled ||
-        _entities.RuntimeState.ReadField("wWarpsDisabled") != 0 ||
-        _entities.PlayerMenusDisabled || _roomEvents.MenusDisabled || _roomEvents.Active;
     public bool PlayerContactDisabled => _transitions.TimeWarpActive || _entities.PlayerContactDisabled;
     public bool SeedShooterActive => _seedShooter.ShooterActive;
     public int SeedShooterAngle => _seedShooter.ShooterAngle;

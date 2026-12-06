@@ -3,6 +3,65 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSeasonsMasterDiverReward()
+    {
+        foreach (bool alreadyMet in new[] { false, true })
+        {
+            var root = StartSeasonsAfterImpa(false);
+            try
+            {
+                var session = root._seasonsGameplay!;
+                var app = new ApplicationValidationFixture(root);
+                session.Inventory.GiveTreasure(TreasureId.Essence, 2);
+                EnterSeasonsNpcRoom(session, 5, 0xbd);
+                app.Step(5, Vector2.Zero);
+                var diver = session.Entities.EntityAdapters<NativeNpcRoomEntity>()
+                    .Single(actor => !actor.Finished && actor.Npc.Record.Id == 0x8d);
+                void Talk()
+                {
+                    session.Link.WarpTo(diver.Npc.Position + new Vector2(0, 17));
+                    session.Link.Face(Vector2I.Up);
+                    for (int i = 0; i < 16 && diver.FindTalkTarget(session.Link) is null; i++)
+                        app.Step(1, Vector2.Up);
+                    app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                }
+                void ExpectText(int id)
+                {
+                    for (int i = 0; i < 150 && !session.Dialogue.IsOpen; i++) app.Step(1, Vector2.Zero);
+                    FailIf(!session.Dialogue.IsOpen || session.Dialogue.SourceTextId != id,
+                        $"Seasons $5:bd Master Diver expected TX_{id:x4}, got {session.Dialogue.SourceTextId:x4}.");
+                    session.Dialogue.Close();
+                    app.Step(1, Vector2.Zero);
+                }
+                if (alreadyMet)
+                {
+                    Talk();
+                    ExpectText(0x3400);
+                    app.Step(5, Vector2.Zero);
+                    FailIf((session.Save.GetRoomFlags(5, 0xbd) & 0x40) == 0 || session.Inventory.HasTreasure(TreasureId.Flippers),
+                        "Master Diver's first greeting must set room flag $40 without granting Flippers.");
+                }
+                var treasures = TreasureDatabase.For(SeasonsGameContent.AssetRoot);
+                session.Inventory.GiveTreasure(treasures.GetObject("TREASURE_OBJECT_MASTERS_PLAQUE_00"));
+                Talk();
+                if (!alreadyMet) ExpectText(0x3400);
+                ExpectText(0x3401);
+                for (int i = 0; i < 180 && !session.Dialogue.IsOpen; i++) app.Step(1, Vector2.Zero);
+                var flippers = treasures.GetObject("TREASURE_OBJECT_FLIPPERS_00");
+                FailIf(!session.Inventory.HasTreasure(TreasureId.Flippers) ||
+                    DialogueBox.PlainText(session.Dialogue.CurrentMessage) != DialogueBox.PlainText(flippers.Message),
+                    "The plaque must lead to the normal $2e:$00 treasure pickup and its text.");
+                session.Dialogue.Close();
+                app.Step(1, Vector2.Zero);
+                ExpectText(0x3404);
+                app.Step(5, Vector2.Zero);
+                Talk();
+                ExpectText(0x3404);
+            }
+            finally { root.Free(); }
+        }
+    }
+
     private void ValidateSeasonsTalkNpcPredicates()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -59,7 +118,7 @@ public sealed partial class ValidationRoot
                         $"Seasons Sunken ${family.Id:x2}:${subid|family.Base:x2} stage ${sample.State:x2}: visibility differs.");
                 }
             }
-            foreach(var sample in new (int Essences,bool Kidnapped,int? Subid)[]{(0,false,null),(8,false,1),(0x80,false,2),(2,true,null),(4,true,3)})
+            foreach(var sample in new (int Essences,bool Kidnapped,int? Subid)[]{(0,false,null),(4,false,0),(8,false,1),(0x80,false,2),(2,true,null),(4,true,3)})
             {
                 Stage(0);Essences(sample.Essences);session.Save.SetGlobalFlag(0x1f,sample.Kidnapped);
                 Enter(5,0xbd);var diver=Actors().Where(actor=>actor.Npc.Record.Id==0x8d).ToArray();
@@ -372,6 +431,7 @@ public sealed partial class ValidationRoot
             1:03 3015,3016
             1:05 3017,3018
             1:06 3380
+            1:0a 5300,3000
             1:11 3201
             1:14 3383
             1:15 3019
@@ -401,7 +461,7 @@ public sealed partial class ValidationRoot
             1:84 2a08,2a09,2a06,2a07,2a04,2a05,2a02,2a03,2a00,2a01
             1:85 c200
             1:8a 4201,b804
-            1:8b 4200
+            1:8b 4200,4007
             1:8e 3004,3005
             1:91 e500,e501
             1:96 3023
@@ -416,7 +476,7 @@ public sealed partial class ValidationRoot
             4:16 3800
             4:6b 3800
             5:30 3800
-            5:bd 8d01,8d02,8d03
+            5:bd 8d00,8d01,8d02,8d03
             5:c8 3b14,3b15
             5:c9 3b20,3b11,3b02,3b13
             5:d4 b112,b113,b114,b115,b116
@@ -463,7 +523,7 @@ public sealed partial class ValidationRoot
             }
             var missing=rows.SelectMany(row=>row[1].Split(',').Select(record=>row[0]+" "+record)).Where(key=>!seen.Contains(key)).ToArray();
             FailIf(missing.Length!=0,$"Seasons talk-only rows never constructed under their story predicates: {string.Join(',',missing)}.");
-            FailIf(seen.Count!=150,$"Expected 150 positioned talk-only source records, got {seen.Count}.");
+            FailIf(seen.Count!=154,$"Expected 154 positioned Seasons NPC script records, got {seen.Count}.");
         }
         finally{root.Free();}
     }

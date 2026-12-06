@@ -51,7 +51,7 @@ internal sealed class PlasmarineRoomEntity : CombatEnemyRoomEntityAdapter<Plasma
     public override bool ApplySwordHit(Rect2 bounds,Vector2 origin,int damage,EnemyKnockbackStrength strength,ICollection<RoomEntitySpawn> spawns)=>Hit(_sword,bounds);
     public bool ApplyItemCollision(RoomEntityItemCollision item,Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)=>Hit((int)item,bounds);
     public bool ApplyExpertPunch(Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)=>Hit(ItemCollisionType.ExpertPunch,bounds);
-    public override bool ApplyBiggoronSwordCollision(Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)=>Hit(ItemCollisionType.BiggoronSword,bounds);
+    public override bool ApplyMeleeItemCollision(int collisionType, Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)=>Hit(collisionType,bounds);
     public override BombchuTarget BombchuTarget=>new(AgesEnemyId.Plasmarine,Entity.Visible,Entity.Position,Entity.CollisionBounds,Entity.Health);
     public override BoomerangCollisionResponse ApplyBoomerangCollision(BoomerangItem item,ICollection<RoomEntitySpawn> spawns)=>
         item.CollisionEnabled && RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ,item.ZHigh,7) && Hit(ItemCollisionType.L1Boomerang,item.CollisionBounds)

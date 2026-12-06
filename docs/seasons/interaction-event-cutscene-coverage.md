@@ -22,7 +22,7 @@ rewriting; no-value placements initialize their other fields in native code.
 
 Room object declarations are imported as shared native control programs.
 Native story bindings cover the standard opening, first-sword Hero's Cave route
-and first Maku Tree story through the Gnarled Key; shared effect
+and Maku Tree story through the Gnarled Key and Maku Seed; shared effect
 and treasure services also operate through their explicitly bound producers.
 Shared dungeon spinners use their native placed room streams.
 Handler scripts and native cutscenes are imported only for implemented routes.
@@ -43,8 +43,8 @@ Enemies, items and parts are dependencies rather than additional interaction IDs
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 38 | 59 | 128 | 7 | 232 |
-| Expanded placed interaction contexts | 222 | 13 | 800 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 44 | 60 | 121 | 7 | 232 |
+| Expanded placed interaction contexts | 275 | 10 | 750 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -73,7 +73,7 @@ Shared Ages helpers and visual-only data do not close a Seasons item.
 | Standard-opening character rows listed as **I** in the NPC ledger | Implemented within the stated standard-opening boundary |
 | Hero's Cave first sword | Runtime route through shared push blocks, floor buttons, key chest, door contacts, shutters and scripted sword return. The revealed stairs in `$4:07` lead to the optional Gasha Seed in `$6:01`, with ladder return and one-time collection across save/reload. |
 | Gnarled Root Dungeon 1 | Runtime route from `$4:1c` through the keys, map, compass, minecart/switch, torches, Bomb passage, traps, Brother Goriyas/portal, `$6:09` Seed Satchel, Floormasters, boss key, Aquamentus/heart container and `$4:13` Fertile Soil Essence, returning to `$0:96`'s first-Essence Maku message; optional Gasha/ring chests and the wise man's room are reachable |
-| First Maku Tree story and sword gate | Runtime route through gate `$22:$0a`, Maku `$87:$00` stage0, unlinked Impa/Zelda initialization, sleeping bubble, quest choice, Gnarled Key drop/pickup and repeated advice; later Maku stages remain unbound |
+| First Maku Tree story and sword gate | Runtime route through gate `$22:$0a`, Maku `$87:$00` stage0, unlinked Impa/Zelda initialization, sleeping bubble, quest choice, Gnarled Key drop/pickup and repeated advice; later canopy stages use the shared script runner, including the Maku Seed drop, castle taunt and return |
 | Talk-only characters, source story predicates and native child handoffs | Runtime route for 150 positioned rows; spring-boy Link launch and Mittens' trade-owner producer retain their external-system limitations |
 | Sokra `$27:$00-$02` | Runtime route for the village introduction and progression hints, autumn portal explanation and departure, summer hint, native effects, cancellation and re-entry |
 | Old man's rupee cave `$5:03` | Runtime route from `$0:97`, one-time 100-rupee gift, completed dialogue and return doorway; other `$99` variants remain unbound |
@@ -83,6 +83,8 @@ Shared Ages helpers and visual-only data do not close a Seasons item.
 | Vasu Jewelers `$3:91` | Ring Box/Friendship Ring tutorial, appraisal, duplicates, ring list/box, special rewards, Red Snake ring-secret exchange, help books and Blue Snake no-cable timeout; successful Game Link services remain unbound |
 | Subrosian dance hall `$3:95` | Native leader/dancers, optional tutorial, remembered steps, difficulty progression, failures, boomerang and repeat prizes, and return to `$1:24` |
 | Missing character rows and family variants in the NPC ledger | Quest, trade, secret, minigame, event and family progression remain missing |
+| Gasha soft soil and Master Diver | Planting, growth, harvest and room re-entry through `$b6`. The `$8d:$00` plaque exchange awards Flippers through its source script. |
+| Shared-item quest rewards | Boxing ring-out grants Ricky’s Gloves. The Bracelet lifts the Bomb Flower and the temple script consumes it. The sailor and companion-cave Scrub check their native password and inventory gates before upgrading capacity. |
 | Other room placements listed as **M** below | Missing |
 | Additional native/script variants of **P** dispatch families | Missing beyond the explicit runtime boundary |
 | Shared tile-break effect producers | Partial; native Shovel and Bracelet routes are bound; additional producer contexts remain open |
@@ -97,7 +99,7 @@ Shared Ages helpers and visual-only data do not close a Seasons item.
 | Seasons attract cinematic and title-timeout replay | Runtime route through the logo, rider, temple, tree, title, Start and idle restart |
 | Seasons gameplay saving and resuming after the opening | Runtime route through the shared save/checkpoint flow for supported standard overworld and Hero's Cave files |
 | Overworld layout navigation after the opening | Runtime route; room `$00:$98` retains its after-event Octorok stream; talk-only NPC rows use native story predicates; other enemy, event and warp contexts remain unsupported |
-| Later Maku stages and other story/dungeon progression | Missing |
+| Maku canopy and subsequent progression | Canopy $00 includes the late Maku Seed and linked blessing. Subsequent dungeon and barrier events require separate bindings. |
 | Exhaustive executed clean-US-ROM comparison | Unproven |
 
 ## Interaction dispatch inventory
@@ -161,7 +163,7 @@ dispatch ID is retained even when no literal placement or symbol site exists.
 | `$2d` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80-$86` | — | — | 1 | **R** — Common NPC handler; Horon stage-selected talk scripts and source visibility whitelist. |
 | `$2e` | [fickleGirl](../../external/oracles-disasm/object_code/seasons/interactions/fickleGirl.s) | `$00-$04` | — | — | 0 | **R** — Sunken-stage talk scripts, wand `$8e` and PART`$32` bubbles through native interaction/part slots. |
 | `$2f` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80` | — | — | 0 | **M** — No Seasons production route. |
-| `$30` | [subrosian](../../external/oracles-disasm/object_code/seasons/interactions/subrosian.s) | `$00, $02-$0f, $12-$13, $15-$26` | — | — | 1 | **P** — Talk-only `$02-$0f,$14-$24` scripts, native predicates, palettes and jumps; quest, secret and signs variants remain unbound. |
+| `$30` | [subrosian](../../external/oracles-disasm/object_code/seasons/interactions/subrosian.s) | `$00, $02-$0f, $12-$13, $15-$26` | — | — | 1 | **P** — Temple assistant $00 and talk scripts $02–$0f and $14–$24. Remaining quest and sign variants lack bindings. |
 | `$31` | [datingRosaEvent](../../external/oracles-disasm/object_code/seasons/interactions/datingRosaEvent.s) | `$00, $02` | — | — | 2 | **M** — No Seasons production route. |
 | `$32` | [subrosianWithBuckets](../../external/oracles-disasm/object_code/seasons/interactions/subrosianWithBuckets.s) | `$00-$05` | — | — | 0 | **R** — Bucket Subrosian talk scripts, source-facing distance and native room-layout writes. |
 | `$33` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80-$85` | — | — | 1 | **P** — Common NPC handler; Speaking bathers `$80/$83`; silent/decorative variants remain unbound. |
@@ -177,11 +179,11 @@ dispatch ID is retained even when no literal placement or symbol site exists.
 | `$3d` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80` | — | — | 0 | **R** — Common NPC handler; Horon-stage fountain dialogue, linked text and native collision radii. |
 | `$3e` | [miscBoyNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscBoyNpcs.s) | `$00-$04, $10-$13, $20, $30-$34` | — | — | 0 | **P** — Horon/Sunken talk variants, boy/ball/dog and spring-boy flower signal; shared flower Link-launch states remain unbound. |
 | `$3f` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80` | — | — | 0 | **M** — No Seasons production route. |
-| `$40` | [piratian](../../external/oracles-disasm/object_code/seasons/interactions/piratian.s) | `$01-$0a, $0d-$0e` | — | — | 1 | **P** — Roof pirate `$09` dialogue, departure deletion, layout write and native animation/RNG; remaining pirates require quest/event owners. |
+| `$40` | [piratian](../../external/oracles-disasm/object_code/seasons/interactions/piratian.s) | `$01-$0a, $0d-$0e` | — | — | 1 | **P** — The sailor $07 runs the Ore Chunk and bomb upgrade secret. Roof pirate $09 runs his dialogue and departure. |
 | `$41` | [piratian](../../external/oracles-disasm/object_code/seasons/interactions/piratian.s) | `$00, $0b` | — | — | 0 | **M** — No Seasons production route. |
 | `$42` | [pirateHouseSubrosian](../../external/oracles-disasm/object_code/seasons/interactions/pirateHouseSubrosian.s) | `$00-$01` | — | — | 0 | **R** — Pirate-house Subrosian dialogue selected by pirates-left flag. |
 | `$43` | [syrup](../../external/oracles-disasm/object_code/common/interactions/syrup.s) | `$80` | `$80` | — | 0 | **M** — No Seasons production route. |
-| `$44` | [zelda](../../external/oracles-disasm/object_code/seasons/interactions/zelda.s) | `$00, $08-$09` | `$00-$01, $05` | — | 6 | **P** — First Maku room `$08` unlinked state-zero deletion; linked and endgame paths remain unbound. |
+| `$44` | [zelda](../../external/oracles-disasm/object_code/seasons/interactions/zelda.s) | `$00, $08-$09` | `$00-$01, $05` | — | 6 | **P** — Maku canopy $08 follows linked visibility, blessing, heart refill and repeat dialogue. Other Zelda appearances require their own bindings. |
 | `$45` | [talon](../../external/oracles-disasm/object_code/seasons/interactions/talon.s) | `$00` | — | `$01` | 1 | **M** — No Seasons production route. |
 | `$46` | [shopkeeper](../../external/oracles-disasm/object_code/common/interactions/shopkeeper.s) | `$00-$02` | — | — | 0 | **M** — No Seasons production route. |
 | `$47` | [shopItem](../../external/oracles-disasm/object_code/common/interactions/shopItem.s) | `$00-$05, $0e-$10` | — | `$07-$08, $0b` | 4 | **M** — No Seasons production route. |
@@ -192,18 +194,18 @@ dispatch ID is retained even when no literal placement or symbol site exists.
 | `$4c` | [miscStatusObjects](../../external/oracles-disasm/object_code/seasons/interactions/miscStatusObjects.s) | `$00-$03, $07-$0d` | `$07-$08` | `$09` | 2 | **P** — Rod chamber statues `$0a-$0d`; other variants remain unbound. |
 | `$4d` | [pirateSkull](../../external/oracles-disasm/object_code/seasons/interactions/pirateSkull.s) | `$00-$01` | — | — | 2 | **M** — No Seasons production route. |
 | `$4e` | [dinDancingEvent](../../external/oracles-disasm/object_code/seasons/interactions/dinDancingEvent.s) | `$0a-$0b` | `$00-$06, $08-$09` | — | 1 | **P** — Standard opening `$00-$07,$0b` and finished-game village dialogue `$0a`; other native/linked variants remain unbound. |
-| `$4f` | [dinImprisonedEvent](../../external/oracles-disasm/object_code/seasons/interactions/dinImprisonedEvent.s) | — | — | — | 6 | **P** — Standard imprisonment `$00-$04`; later variants are missing. |
+| `$4f` | [dinImprisonedEvent](../../external/oracles-disasm/object_code/seasons/interactions/dinImprisonedEvent.s) | — | — | — | 6 | **R** — Standard imprisonment $00–$04 and the post-Maku Seed taunt $05. |
 | `$50` | [seasonsFairy](../../external/oracles-disasm/object_code/common/interactions/seasonsFairy.s) | — | — | — | 1 | **R** — Four seasonal spirits, grant/repeat variants and native script handshake. |
 | `$51` | [smallVolcano](../../external/oracles-disasm/object_code/seasons/interactions/smallVolcano.s) | `$00-$01` | — | — | 0 | **M** — No Seasons production route. |
 | `$52` | [biggoron](../../external/oracles-disasm/object_code/seasons/interactions/biggoron.s) | `$00` | — | — | 0 | **M** — No Seasons production route. |
-| `$53` | [headSmelter](../../external/oracles-disasm/object_code/seasons/interactions/headSmelter.s) | `$00-$01` | — | — | 0 | **M** — No Seasons production route. |
+| `$53` | [headSmelter](../../external/oracles-disasm/object_code/seasons/interactions/headSmelter.s) | `$00-$01` | — | — | 0 | **P** — The temple entrance $00 runs the hint, Bomb Flower delivery and rock clearing. Furnace $01 remains unbound. |
 | `$54` | [subrosianAtD8Items](../../external/oracles-disasm/object_code/seasons/interactions/subrosianAtD8Items.s) | — | — | — | 1 | **M** — No Seasons production route. |
 | `$55` | [subrosianAtD8](../../external/oracles-disasm/object_code/seasons/interactions/subrosianAtD8.s) | `$00-$01` | — | — | 0 | **M** — No Seasons production route. |
 | `$56` | [explosion](../../external/oracles-disasm/object_code/common/interactions/explosion.s) | — | — | — | 4 | **M** — No Seasons production route. |
 | `$57` | [ingo](../../external/oracles-disasm/object_code/seasons/interactions/ingo.s) | `$00` | — | — | 0 | **M** — No Seasons production route. |
 | `$58` | [guruguru](../../external/oracles-disasm/object_code/seasons/interactions/guruguru.s) | `$00` | — | — | 0 | **M** — No Seasons production route. |
 | `$59` | [lostWoodsSword](../../external/oracles-disasm/object_code/seasons/interactions/lostWoodsSword.s) | `$00` | — | — | 0 | **M** — No Seasons production route. |
-| `$5a` | [blainoScript](../../external/oracles-disasm/object_code/seasons/interactions/blainoScript.s) | `$00` | — | — | 0 | **M** — No Seasons production route. |
+| `$5a` | [blainoScript](../../external/oracles-disasm/object_code/seasons/interactions/blainoScript.s) | `$00` | — | — | 0 | **R** — Boxing admission, result, rematch, first gloves and repeat purse use the gym scripts. |
 | `$5b` | [lostWoodsDekuScrub](../../external/oracles-disasm/object_code/seasons/interactions/lostWoodsDekuScrub.s) | `$80` | — | — | 0 | **M** — No Seasons production route. |
 | `$5c` | [lavaSoupSubrosian](../../external/oracles-disasm/object_code/seasons/interactions/lavaSoupSubrosian.s) | `$00` | — | — | 0 | **M** — No Seasons production route. |
 | `$5d` | [tradeItem](../../external/oracles-disasm/object_code/seasons/interactions/tradeItem.s) | — | — | `$06-$08` | 3 | **M** — No Seasons production route. |
@@ -224,10 +226,10 @@ dispatch ID is retained even when no literal placement or symbol site exists.
 | `$6c` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 1 | **R** — Standard overworld chase controller, spawned `$01`, first/repeat introduction, both patrol patterns, detection/escape and portal completion. |
 | `$6d` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 2 | **M** — No Seasons production route. |
 | `$6e` | [stealingFeather](../../external/oracles-disasm/object_code/seasons/interactions/stealingFeather.s) | `$01-$02` | — | — | 1 | **M** — No Seasons production route. |
-| `$6f` | [bombFlower](../../external/oracles-disasm/object_code/common/interactions/bombFlower.s) | `$00` | — | `$01` | 1 | **M** — No Seasons production route. |
+| `$6f` | [bombFlower](../../external/oracles-disasm/object_code/common/interactions/bombFlower.s) | `$00` | — | `$01` | 1 | **R** — Bracelet pickup $00 and temple delivery effect $01. |
 | `$70` | [holly](../../external/oracles-disasm/object_code/seasons/interactions/holly.s) | `$00-$01` | — | — | 0 | **M** — No Seasons production route. |
 | `$71` | [companionScripts](../../external/oracles-disasm/object_code/seasons/interactions/companionScripts.s) | `$00-$09` | — | — | 0 | **M** — No Seasons production route. |
-| `$72` | [blaino](../../external/oracles-disasm/object_code/seasons/interactions/blaino.s) | — | `$01` | — | 1 | **M** — No Seasons production route. |
+| `$72` | [blaino](../../external/oracles-disasm/object_code/seasons/interactions/blaino.s) | — | `$01` | — | 1 | **P** — Boxing stand-in $00. The separate cutscene appearance $01 remains unbound. |
 | `$73` | [animalMoblinBullies](../../external/oracles-disasm/object_code/seasons/interactions/animalMoblinBullies.s) | `$00-$02` | — | `$03-$05` | 3 | **M** — No Seasons production route. |
 | `$74` | [74](../../external/oracles-disasm/object_code/seasons/interactions/74.s) | `$02, $04, $07, $0c` | `$00-$01, $03, $05-$06, $08-$09` | — | 1 | **M** — No Seasons production route. |
 | `$75` | [75](../../external/oracles-disasm/object_code/seasons/interactions/75.s) | — | — | — | 2 | **R** — Scripted approaching rider and the two castle actors. |
@@ -245,22 +247,22 @@ dispatch ID is retained even when no literal placement or symbol site exists.
 | `$81` | [subrosianShop](../../external/oracles-disasm/object_code/seasons/interactions/subrosianShop.s) | `$00, $04, $0a, $0c-$0d` | — | — | 0 | **M** — No Seasons production route. |
 | `$82` | [horonDog](../../external/oracles-disasm/object_code/seasons/interactions/horonDog.s) | — | — | — | 1 | **R** — Native dog allocated by ball `$83`, consuming and publishing shared `$cceb` handoff. |
 | `$83` | [ballThrownToDog](../../external/oracles-disasm/object_code/seasons/interactions/ballThrownToDog.s) | — | — | — | 1 | **R** — Native ball allocated by boy `$3e`, spawning dog `$82` and preserving shared RNG/bounce/return order. |
-| `$84` | [sparkle](../../external/oracles-disasm/object_code/seasons/interactions/sparkle.s) | — | — | — | 19 | **P** — Attract temple `$06` and native `$00/$01/$07` temple sparkles and `$02` first-Essence Maku leaf components; other producers and variants remain unbound. |
+| `$84` | [sparkle](../../external/oracles-disasm/object_code/seasons/interactions/sparkle.s) | — | — | — | 19 | **P** — Temple and first-Essence sparkles, falling Maku Seed sparkles $03 and attached glow $08. Other variants remain unbound. |
 | `$85` | [introSceneMusic](../../external/oracles-disasm/object_code/seasons/interactions/introSceneMusic.s) | `$00` | — | — | 0 | **R** — Opening carnival-music route `$00`. |
 | `$86` | [templeSinkingExplosion](../../external/oracles-disasm/object_code/seasons/interactions/templeSinkingExplosion.s) | — | — | — | 1 | **R** — Opening temple explosions `$00-$04`. |
-| `$87` | [makuTree](../../external/oracles-disasm/object_code/seasons/interactions/makuTree.s) | `$00` | `$01-$02` | — | 0 | **P** — Standard first story stage in native group `$02` room `$0b`, Gnarled Key and repeat advice; later stages and endgame variants remain unbound. |
+| `$87` | [makuTree](../../external/oracles-disasm/object_code/seasons/interactions/makuTree.s) | `$00` | `$01-$02` | — | 0 | **P** — All canopy $00 story stages use the native stage and script tables. Endgame $01 and $02 remain unbound. |
 | `$88` | [88](../../external/oracles-disasm/object_code/seasons/interactions/88.s) | `$01` | — | — | 1 | **P** — Opening castle lightning `$00-$01`; the later room/story branches are missing. |
 | `$89` | [vasu](../../external/oracles-disasm/object_code/common/interactions/vasu.s) | `$00-$01, $06` | — | — | 0 | **P** — Ring tutorial, appraisal/list/box, special rewards, Red Snake ring-secret exchange and Blue Snake no-cable timeout; successful cable fortune and transfer remain unbound. |
 | `$8a` | [sunkenCityNpcs](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityNpcs.s) | `$00-$04` | — | — | 1 | **R** — Sunken-stage flooded-house dialogue and visibility. |
 | `$8b` | [sunkenCityNpcs](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityNpcs.s) | `$00-$04` | — | — | 2 | **R** — Sunken-stage wife dialogue and Moblin Keep room relocation. |
 | `$8c` | [flyingRooster](../../external/oracles-disasm/object_code/seasons/interactions/flyingRooster.s) | `$00-$01` | — | — | 1 | **M** — No Seasons production route. |
-| `$8d` | [sunkenCityNpcs](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityNpcs.s) | `$00-$03` | — | — | 1 | **P** — Talk-only `$01-$03` with source third-essence and Sunken-stage predicates; the `$00` Flippers reward remains unbound. |
+| `$8d` | [sunkenCityNpcs](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityNpcs.s) | `$00-$03` | — | — | 1 | **R** — The third essence and Sunken City story stage select the Master Diver. His plaque script awards Flippers once and returns to the diving hint. |
 | `$8e` | [8e](../../external/oracles-disasm/object_code/seasons/interactions/8e.s) | — | — | — | 1 | **R** — Fickle-girl wand child consuming the parent animation restart signal. |
 | `$8f` | [oldManWithJewel](../../external/oracles-disasm/object_code/seasons/interactions/oldManWithJewel.s) | `$00` | — | — | 0 | **M** — No Seasons production route. |
 | `$90` | [jewelHelper](../../external/oracles-disasm/object_code/seasons/interactions/jewelHelper.s) | `$00-$07` | — | — | 1 | **M** — No Seasons production route. |
 | `$91` | [bubble](../../external/oracles-disasm/object_code/common/interactions/bubble.s) | — | — | — | 2 | **M** — No Seasons production route. |
 | `$92` | [jewel](../../external/oracles-disasm/object_code/seasons/interactions/jewel.s) | — | — | — | 1 | **M** — No Seasons production route. |
-| `$93` | [makuSeed](../../external/oracles-disasm/object_code/seasons/interactions/makuSeed.s) | `$00` | — | — | 1 | **M** — No Seasons production route. |
+| `$93` | [makuSeed](../../external/oracles-disasm/object_code/seasons/interactions/makuSeed.s) | `$00` | — | — | 1 | **P** — Falling seed $01 spawns its glow and sparkles before the tree grants the treasure. Placed $00 remains unbound. |
 | `$94` | [ghastlyDoll](../../external/oracles-disasm/object_code/seasons/interactions/ghastlyDoll.s) | — | — | — | 1 | **R** — Maple's Lon Lon Egg flight, pickup and direct Ghastly Doll reward. |
 | `$95` | [kingMoblin](../../external/oracles-disasm/object_code/seasons/interactions/kingMoblin.s) | `$00` | — | — | 4 | **M** — No Seasons production route. |
 | `$96` | [moblin](../../external/oracles-disasm/object_code/seasons/interactions/moblin.s) | — | `$00` | — | 10 | **M** — No Seasons production route. |
@@ -270,7 +272,7 @@ dispatch ID is retained even when no literal placement or symbol site exists.
 | `$9a` | [9a](../../external/oracles-disasm/object_code/seasons/interactions/9a.s) | `$02` | — | — | 2 | **M** — No Seasons production route. |
 | `$9b` | [9b](../../external/oracles-disasm/object_code/seasons/interactions/9b.s) | — | `$00` | — | 0 | **M** — No Seasons production route. |
 | `$9c` | [springBloomFlower](../../external/oracles-disasm/object_code/seasons/interactions/springBloomFlower.s) | `$00` | `$00` | — | 0 | **P** — Spring-only flower NPC consumer states `$01/$05-$07`; separate Link-launch states `$02-$04` remain unbound. |
-| `$9d` | [impa](../../external/oracles-disasm/object_code/seasons/interactions/impa.s) | `$00-$01, $03-$05` | — | — | 1 | **P** — Standard opening `$00`, source advice `$01`, panic `$05`, standard-file `$04` deletion and first Maku room `$03` unlinked deletion; linked introduction/event variants remain unbound. |
+| `$9d` | [impa](../../external/oracles-disasm/object_code/seasons/interactions/impa.s) | `$00-$01, $03-$05` | — | — | 1 | **P** — Standard opening $00, advice $01, Maku visitor $03, standard-file $04 deletion and panic $05. Linked introduction and other event branches remain unbound. |
 | `$9e` | [samasaDesertGate](../../external/oracles-disasm/object_code/seasons/interactions/samasaDesertGate.s) | `$00` | — | — | 0 | **M** — No Seasons production route. |
 | `$9f` | [exclamationMark](../../external/oracles-disasm/object_code/common/interactions/exclamationMark.s) | — | — | — | 2 | **R** — Shared `$00` body with native pack graphics for opening, helper and silent companion-hover allocations. |
 | `$a0` | [floatingImage](../../external/oracles-disasm/object_code/common/interactions/floatingImage.s) | — | — | — | 1 | **P** — Native music-note `$01` and Sokra snore `$00` allocation, motion and lifetime; other producers remain unbound. |
@@ -278,7 +280,7 @@ dispatch ID is retained even when no literal placement or symbol site exists.
 | `$a2` | [movingSidescrollConveyor](../../external/oracles-disasm/object_code/common/interactions/movingSidescrollConveyor.s) | `$00-$04` | — | — | 0 | **M** — No Seasons production route. |
 | `$a3` | [disappearingSidescrollPlatform](../../external/oracles-disasm/object_code/seasons/interactions/disappearingSidescrollPlatform.s) | `$00-$02` | — | — | 0 | **M** — No Seasons production route. |
 | `$a4` | [subrosianSmithy](../../external/oracles-disasm/object_code/seasons/interactions/subrosianSmithy.s) | `$00` | — | — | 0 | **M** — No Seasons production route. |
-| `$a5` | [din](../../external/oracles-disasm/object_code/seasons/interactions/din.s) | `$08-$09` | `$02-$05, $07` | — | 3 | **P** — Standard collapsed-Link discovery `$09` and finished-game village dialogue `$08`; other native/linked variants remain unbound. |
+| `$a5` | [din](../../external/oracles-disasm/object_code/seasons/interactions/din.s) | `$08-$09` | `$02-$05, $07` | — | 3 | **P** — Collapsed-Link discovery $09, finished-game village talk $08 and imprisoned Din $06 during the Maku Seed taunt. Other variants remain unbound. |
 | `$a6` | [dinsCrystalFading](../../external/oracles-disasm/object_code/seasons/interactions/dinsCrystalFading.s) | — | — | — | 1 | **M** — No Seasons production route. |
 | `$a7` | [endgameCutsceneBipsomFamily](../../external/oracles-disasm/object_code/common/interactions/endgameCutsceneBipsomFamily.s) | — | `$00-$03` | — | 0 | **M** — No Seasons production route. |
 | `$a8` | [a8](../../external/oracles-disasm/object_code/seasons/interactions/a8.s) | — | `$00, $02-$04, $13-$14, $24, $34, $44, $54` | — | 0 | **M** — No Seasons production route. |
@@ -295,7 +297,7 @@ dispatch ID is retained even when no literal placement or symbol site exists.
 | `$b3` | [linkedCutscene](../../external/oracles-disasm/object_code/seasons/interactions/linkedCutscene.s) | `$00, $02` | `$01, $03` | — | 1 | **M** — No Seasons production route. |
 | `$b4` | [b4](../../external/oracles-disasm/object_code/seasons/interactions/b4.s) | — | — | — | 3 | **M** — No Seasons production route. |
 | `$b5` | [finalDungeonEnergy](../../external/oracles-disasm/object_code/common/interactions/finalDungeonEnergy.s) | `$00` | — | — | 0 | **M** — No Seasons production route. |
-| `$b6` | [gashaSpot](../../external/oracles-disasm/object_code/common/interactions/gashaSpot.s) | `$00-$0f` | — | — | 0 | **M** — No Seasons production route. |
+| `$b6` | [gashaSpot](../../external/oracles-disasm/object_code/common/interactions/gashaSpot.s) | `$00-$0f` | — | — | 0 | **R** — Sixteen soft-soil placements use the shared planting, growth and nut reward handler with Seasons ranks and room tiles. |
 | `$b7` | [kissHeart](../../external/oracles-disasm/object_code/common/interactions/kissHeart.s) | — | — | — | 1 | **M** — No Seasons production route. |
 | `$b8` | [ambi](../../external/oracles-disasm/object_code/seasons/interactions/ambi.s) | `$00-$02, $04` | — | — | 1 | **P** — Linked-stage talk `$00-$02/$04`, first/repeat dialogue flag and visibility; entering-house event `$03` remains unbound. |
 | `$b9` | [horonDogCredits](../../external/oracles-disasm/object_code/common/interactions/horonDogCredits.s) | — | `$00-$07` | — | 0 | **M** — No Seasons production route. |
@@ -327,7 +329,7 @@ dispatch ID is retained even when no literal placement or symbol site exists.
 | `$d3` | [introBird](../../external/oracles-disasm/object_code/common/interactions/introBird.s) | — | — | — | 1 | **R** — Eight ordered pre-title birds sharing the game RNG. |
 | `$d4` | [linkShip](../../external/oracles-disasm/object_code/common/interactions/linkShip.s) | — | `$00, $02, $11, $21, $31, $41, $51, $61, $71` | — | 0 | **M** — No Seasons production route. |
 | `$d5` | [greatFairy](../../external/oracles-disasm/object_code/seasons/interactions/greatFairy.s) | `$00-$01` | — | — | 0 | **M** — No Seasons production route. |
-| `$d6` | [dekuScrub](../../external/oracles-disasm/object_code/seasons/interactions/dekuScrub.s) | `$00-$02` | — | — | 0 | **M** — No Seasons production route. |
+| `$d6` | [dekuScrub](../../external/oracles-disasm/object_code/seasons/interactions/dekuScrub.s) | `$00-$02` | — | — | 0 | **R** — All three companion caves select their native Scrub, password, full-satchel gate, refill and return secret. |
 | `$d7` | [d7](../../external/oracles-disasm/object_code/seasons/interactions/d7.s) | — | — | — | 0 | **D** — Original dispatch deletes the object. |
 | `$d8` | [linkedFountainLady](../../external/oracles-disasm/object_code/seasons/interactions/linkedFountainLady.s) | `$00` | — | — | 0 | **M** — No Seasons production route. |
 | `$d9` | [faroreGiveItem](../../external/oracles-disasm/object_code/common/interactions/faroreGiveItem.s) | — | — | — | 1 | **M** — No Seasons production route. |
@@ -370,8 +372,8 @@ An opening implementation of the same ID does not cover another room's placement
 | `0:1a` | [M] `$6b:$05/v$00` miscellaneous1<br>[M] `$d0:$06/v$00` companionTutorial |
 | `0:1d` | [M] `$22:$03/v$00` makuCutscenes<br>[M] `$1f:$0a/v$00` specialWarp |
 | `0:1e` | [M] `$e1:$00/v$00` portalSpawner |
-| `0:1f` | [M] `$b6:$00/v$00` gashaSpot<br>[M] `$8c:$01/v$00` flyingRooster |
-| `0:22` | [M] `$b6:$01/v$00` gashaSpot |
+| `0:1f` | [R] `$b6:$00/v$00` gashaSpot<br>[M] `$8c:$01/v$00` flyingRooster |
+| `0:22` | [R] `$b6:$01/v$00` gashaSpot |
 | `0:23` | [M] `$6b:$12/v$00` miscellaneous1 |
 | `0:24` | [M] `$dc:$0e/v$00` miscPuzzles |
 | `0:25` | [M] `$e1:$00/v$00` portalSpawner |
@@ -384,12 +386,12 @@ An opening implementation of the same ID does not cover another room's placement
 | `0:2f` | [M] `$ce:$06/v$00` businessScrub<br>[M] `$5f:$05/v$00` companionSpawner<br>[M] `$71:$06/v$00` companionScripts |
 | `0:30` | [M] `$6b:$08/v$00` miscellaneous1 |
 | `0:33` | [M] `$6b:$1e/v$00` miscellaneous1 |
-| `0:38` | [M] `$b6:$02/v$00` gashaSpot |
-| `0:3b` | [M] `$b6:$03/v$00` gashaSpot |
+| `0:38` | [R] `$b6:$02/v$00` gashaSpot |
+| `0:3b` | [R] `$b6:$03/v$00` gashaSpot |
 | `0:3d` | [M] `$1f:$08/v$00` specialWarp |
-| `0:3f` | [M] `$b6:$05/v$00` gashaSpot |
+| `0:3f` | [R] `$b6:$05/v$00` gashaSpot |
 | `0:42` | [M] `$6b:$07/v$00` miscellaneous1<br>[M] `$6b:$07/v$00` miscellaneous1 |
-| `0:44` | [M] `$98:$03/v$00` woodenTunnel<br>[M] `$b6:$04/v$00` gashaSpot |
+| `0:44` | [M] `$98:$03/v$00` woodenTunnel<br>[R] `$b6:$04/v$00` gashaSpot |
 | `0:45` | [M] `$98:$02/v$00` woodenTunnel |
 | `0:4b` | [M] `$74:$0c/v$00` 74 |
 | `0:4d` | [R] `$36:$81/v$00` miscNpcs<br>[R] `$36:$82/v$00` miscNpcs<br>[R] `$36:$84/v$00` miscNpcs<br>[M] `$1f:$09/v$00` specialWarp |
@@ -414,31 +416,31 @@ An opening implementation of the same ID does not cover another room's placement
 | `0:71` | [R] `$27:$02/v$00` sokra |
 | `0:73` | [M] `$98:$01/v$00` woodenTunnel |
 | `0:74` | [M] `$d0:$00/v$00` companionTutorial |
-| `0:75` | [M] `$b6:$06/v$00` gashaSpot |
+| `0:75` | [R] `$b6:$06/v$00` gashaSpot |
 | `0:77` | [M] `$c3:$00/v$00` zeldaKidnappedRoom |
 | `0:7c` | [P] `$9c:$00/v$00` springBloomFlower |
 | `0:7f` | [M] `$1f:$00/v$00` specialWarp<br>[M] `$70:$01/v$00` holly |
-| `0:80` | [M] `$b6:$07/v$00` gashaSpot<br>[M] `$ce:$00/v$00` businessScrub |
+| `0:80` | [R] `$b6:$07/v$00` gashaSpot<br>[M] `$ce:$00/v$00` businessScrub |
 | `0:81` | [M] `$6b:$02/v$00` miscellaneous1 |
 | `0:82` | [M] `$6b:$18/v$00` miscellaneous1 |
 | `0:83` | [M] `$71:$00/v$00` companionScripts |
 | `0:87` | [M] `$71:$09/v$00` companionScripts<br>[M] `$6b:$13/v$00` miscellaneous1 |
-| `0:89` | [M] `$b6:$08/v$00` gashaSpot |
+| `0:89` | [R] `$b6:$08/v$00` gashaSpot |
 | `0:8a` | [M] `$22:$04/v$00` makuCutscenes |
 | `0:8d` | [M] `$22:$01/v$00` makuCutscenes |
 | `0:90` | [M] `$5f:$03/v$00` companionSpawner<br>[M] `$71:$01/v$00` companionScripts<br>[M] `$73:$00/v$00` animalMoblinBullies<br>[M] `$73:$01/v$00` animalMoblinBullies<br>[M] `$73:$02/v$00` animalMoblinBullies |
 | `0:92` | [M] `$5f:$02/v$00` companionSpawner<br>[M] `$71:$04/v$00` companionScripts<br>[M] `$73:$00/v$00` animalMoblinBullies<br>[M] `$73:$01/v$00` animalMoblinBullies<br>[M] `$73:$02/v$00` animalMoblinBullies |
 | `0:93` | [M] `$d0:$01/v$00` companionTutorial |
-| `0:95` | [M] `$b6:$09/v$00` gashaSpot |
+| `0:95` | [R] `$b6:$09/v$00` gashaSpot |
 | `0:96` | [R] `$22:$00/v$00` makuCutscenes<br>[R] `$21:$00/v$00` gnarledKeyhole |
 | `0:97` | [R] `$85:$00/v$00` introSceneMusic |
 | `0:98` | [R] `$4e:$0b/v$00` dinDancingEvent |
 | `0:9a` | [R] `$e1:$00/v$00` portalSpawner |
 | `0:9b` | [R] `$27:$01/v$00` sokra |
 | `0:a1` | [M] `$d0:$04/v$00` companionTutorial |
-| `0:a6` | [M] `$b6:$0a/v$00` gashaSpot |
+| `0:a6` | [R] `$b6:$0a/v$00` gashaSpot |
 | `0:a7` | [R] `$a5:$09/v$00` din |
-| `0:ac` | [M] `$b6:$0b/v$00` gashaSpot |
+| `0:ac` | [R] `$b6:$0b/v$00` gashaSpot |
 | `0:af` | [M] `$6b:$0a/v$00` miscellaneous1 |
 | `0:b0` | [M] `$e1:$00/v$00` portalSpawner |
 | `0:b1` | [M] `$6b:$0a/v$00` miscellaneous1 |
@@ -448,11 +450,11 @@ An opening implementation of the same ID does not cover another room's placement
 | `0:bd` | [M] `$5e:$00/v$00` quicksand<br>[M] `$5e:$01/v$00` quicksand<br>[M] `$c7:$bc/v$00` createObjectAtEachTileindex |
 | `0:be` | [M] `$5e:$00/v$00` quicksand<br>[M] `$c7:$bc/v$00` createObjectAtEachTileindex |
 | `0:bf` | [M] `$4d:$00/v$00` pirateSkull |
-| `0:c0` | [M] `$b6:$0c/v$00` gashaSpot |
+| `0:c0` | [R] `$b6:$0c/v$00` gashaSpot |
 | `0:c2` | [M] `$d0:$02/v$00` companionTutorial<br>[M] `$d0:$05/v$00` companionTutorial |
 | `0:c5` | [R] `$3c:$80/v$00` miscNpcs<br>[R] `$3e:$10/v$00` miscBoyNpcs |
 | `0:c6` | [P] `$9c:$00/v$00` springBloomFlower<br>[R] `$3e:$20/v$00` miscBoyNpcs<br>[R] `$2d:$80/v$00` miscNpcs<br>[R] `$2d:$86/v$00` miscNpcs<br>[R] `$37:$81/v$00` miscNpcs<br>[R] `$80:$02/v$00` fickleOldMan<br>[R] `$9d:$05/v$00` impa<br>[R] `$2a:$0b/v$00` bird |
-| `0:c8` | [M] `$b6:$0f/v$00` gashaSpot |
+| `0:c8` | [R] `$b6:$0f/v$00` gashaSpot |
 | `0:c9` | [M] `$59:$00/v$00` lostWoodsSword |
 | `0:cb` | [R] `$6c:$00/v$00` subrosiansHiding |
 | `0:cc` | [P] `$9c:$00/v$00` springBloomFlower |
@@ -481,8 +483,8 @@ An opening implementation of the same ID does not cover another room's placement
 | `0:ec` | [M] `$c7:$bc/v$00` createObjectAtEachTileindex |
 | `0:ed` | [M] `$c7:$bc/v$00` createObjectAtEachTileindex |
 | `0:ee` | [M] `$74:$02/v$00` 74<br>[M] `$6b:$15/v$00` miscellaneous1 |
-| `0:ef` | [M] `$b6:$0d/v$00` gashaSpot<br>[M] `$c7:$bc/v$00` createObjectAtEachTileindex |
-| `0:f0` | [M] `$b6:$0e/v$00` gashaSpot |
+| `0:ef` | [R] `$b6:$0d/v$00` gashaSpot<br>[M] `$c7:$bc/v$00` createObjectAtEachTileindex |
+| `0:f0` | [R] `$b6:$0e/v$00` gashaSpot |
 | `0:f2` | [M] `$74:$07/v$00` 74<br>[R] `$b1:$11/v$00` shipPiratian |
 | `0:f4` | [M] `$90:$03/v$00` jewelHelper |
 | `0:f6` | [R] `$3e:$02/v$00` miscBoyNpcs |
@@ -497,9 +499,9 @@ An opening implementation of the same ID does not cover another room's placement
 | `1:05` | [R] `$e1:$00/v$00` portalSpawner<br>[R] `$30:$17/v$00` subrosian<br>[R] `$30:$18/v$00` subrosian<br>[R] `$6b:$26/v$00` miscellaneous1 |
 | `1:06` | [M] `$6b:$09/v$00` miscellaneous1<br>[R] `$33:$80/v$00` miscNpcs<br>[M] `$33:$81/v$00` miscNpcs<br>[M] `$33:$82/v$00` miscNpcs |
 | `1:07` | [M] `$6b:$09/v$00` miscellaneous1<br>[M] `$51:$00/v$00` smallVolcano |
-| `1:0a` | [M] `$53:$00/v$00` headSmelter<br>[M] `$30:$00/v$00` subrosian |
-| `1:0b` | [P] `$87:$00/v$00` makuTree<br>[P] `$9d:$03/v$00` impa<br>[P] `$44:$08/v$00` zelda |
-| `1:0c` | [M] `$87:$00/v$00` makuTree<br>[M] `$9d:$03/v$00` impa<br>[M] `$44:$08/v$00` zelda |
+| `1:0a` | [R] `$53:$00/v$00` headSmelter<br>[R] `$30:$00/v$00` subrosian |
+| `1:0b` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
+| `1:0c` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
 | `1:10` | [M] `$51:$00/v$00` smallVolcano |
 | `1:11` | [R] `$32:$01/v$00` subrosianWithBuckets |
 | `1:13` | [M] `$e1:$00/v$00` portalSpawner<br>[M] `$6b:$0b/v$00` miscellaneous1 |
@@ -516,9 +518,9 @@ An opening implementation of the same ID does not cover another room's placement
 | `1:26` | [R] `$30:$1d/v$00` subrosian |
 | `1:29` | [R] `$23:$40/v$00` seasonSpiritsScripts |
 | `1:2a` | [M] `$22:$08/v$00` makuCutscenes |
-| `1:2b` | [M] `$87:$00/v$00` makuTree<br>[M] `$9d:$03/v$00` impa<br>[M] `$44:$08/v$00` zelda |
-| `1:2c` | [M] `$87:$00/v$00` makuTree<br>[M] `$9d:$03/v$00` impa<br>[M] `$44:$08/v$00` zelda |
-| `1:2d` | [M] `$87:$00/v$00` makuTree<br>[M] `$9d:$03/v$00` impa<br>[M] `$44:$08/v$00` zelda |
+| `1:2b` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
+| `1:2c` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
+| `1:2d` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
 | `1:30` | [M] `$51:$00/v$00` smallVolcano |
 | `1:31` | [R] `$30:$1e/v$00` subrosian<br>[M] `$51:$00/v$00` smallVolcano |
 | `1:34` | [M] `$51:$01/v$00` smallVolcano |
@@ -547,21 +549,21 @@ An opening implementation of the same ID does not cover another room's placement
 | `1:55` | [R] `$30:$22/v$00` subrosian<br>[M] `$6b:$0b/v$00` miscellaneous1<br>[M] `$6b:$0b/v$00` miscellaneous1 |
 | `1:56` | [R] `$30:$0a/v$00` subrosian<br>[R] `$30:$0b/v$00` subrosian |
 | `1:57` | [M] `$6b:$09/v$00` miscellaneous1<br>[M] `$e1:$00/v$00` portalSpawner<br>[M] `$51:$01/v$00` smallVolcano |
-| `1:5b` | [M] `$87:$00/v$00` makuTree<br>[M] `$9d:$03/v$00` impa<br>[M] `$44:$08/v$00` zelda |
-| `1:5c` | [M] `$87:$00/v$00` makuTree<br>[M] `$9d:$03/v$00` impa<br>[M] `$44:$08/v$00` zelda |
-| `1:5d` | [M] `$87:$00/v$00` makuTree<br>[M] `$9d:$03/v$00` impa<br>[M] `$44:$08/v$00` zelda |
-| `1:5e` | [M] `$87:$00/v$00` makuTree<br>[M] `$e1:$01/v$00` portalSpawner |
+| `1:5b` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
+| `1:5c` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
+| `1:5d` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
+| `1:5e` | [R] `$87:$00/v$00` makuTree<br>[M] `$e1:$01/v$00` portalSpawner |
 | `1:65` | [R] `$30:$07/v$00` subrosian |
 | `1:66` | [R] `$30:$08/v$00` subrosian<br>[M] `$31:$02/v$00` datingRosaEvent |
 | `1:67` | [R] `$30:$24/v$00` subrosian |
-| `1:69` | [M] `$6f:$00/v$00` bombFlower<br>[M] `$30:$25/v$00` subrosian |
+| `1:69` | [R] `$6f:$00/v$00` bombFlower<br>[M] `$30:$25/v$00` subrosian |
 | `1:6a` | [M] `$51:$01/v$00` smallVolcano |
 | `1:72` | [M] `$e1:$00/v$00` portalSpawner<br>[R] `$40:$09/v$00` piratian<br>[M] `$dc:$0b/v$00` miscPuzzles |
 | `1:74` | [M] `$41:$0b/v$00` piratian<br>[M] `$40:$0d/v$00` piratian<br>[M] `$40:$0e/v$00` piratian |
 | `1:75` | [R] `$30:$09/v$00` subrosian |
 | `1:76` | [R] `$30:$06/v$00` subrosian |
 | `1:77` | [M] `$31:$00/v$00` datingRosaEvent |
-| `1:7b` | [M] `$87:$00/v$00` makuTree<br>[M] `$9d:$03/v$00` impa<br>[M] `$44:$08/v$00` zelda |
+| `1:7b` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
 | `1:80` | [M] `$2f:$80/v$00` miscNpcs |
 | `1:82` | [R] `$9d:$01/v$00` impa<br>[M] `$44:$09/v$00` zelda |
 | `1:83` | [M] `$3f:$80/v$00` miscNpcs |
@@ -571,7 +573,7 @@ An opening implementation of the same ID does not cover another room's placement
 | `1:87` | [M] `$6b:$19/v$00` miscellaneous1 |
 | `1:88` | [M] `$cb:$03/v$00` linkedGameGhini |
 | `1:8a` | [M] `$41:$00/v$00` piratian<br>[M] `$40:$01/v$00` piratian<br>[M] `$40:$02/v$00` piratian<br>[M] `$40:$03/v$00` piratian<br>[M] `$40:$04/v$00` piratian<br>[M] `$40:$05/v$00` piratian<br>[M] `$40:$06/v$00` piratian<br>[R] `$42:$01/v$00` pirateHouseSubrosian<br>[R] `$b8:$04/v$00` ambi |
-| `1:8b` | [M] `$40:$07/v$00` piratian<br>[M] `$40:$08/v$00` piratian<br>[R] `$42:$00/v$00` pirateHouseSubrosian |
+| `1:8b` | [R] `$40:$07/v$00` piratian<br>[M] `$40:$08/v$00` piratian<br>[R] `$42:$00/v$00` pirateHouseSubrosian |
 | `1:8e` | [M] `$53:$01/v$00` headSmelter<br>[R] `$30:$04/v$00` subrosian<br>[R] `$30:$05/v$00` subrosian<br>[M] `$6b:$22/v$00` miscellaneous1 |
 | `1:8f` | [M] `$5c:$00/v$00` lavaSoupSubrosian |
 | `1:91` | [R] `$89:$00/v$00` vasu<br>[P] `$89:$01/v$00` vasu (no-cable timeout)<br>[R] `$89:$06/v$00` vasu<br>[R] `$e5:$00/v$00` ringHelpBook<br>[R] `$e5:$01/v$00` ringHelpBook |
@@ -603,7 +605,7 @@ An opening implementation of the same ID does not cover another room's placement
 | `1:b0` | [M] `$47:$00/v$00` shopItem<br>[M] `$47:$02/v$00` shopItem<br>[M] `$47:$05/v$00` shopItem<br>[M] `$46:$01/v$00` shopkeeper |
 | `1:b2` | [M] `$30:$12/v$00` subrosian<br>[M] `$30:$13/v$00` subrosian |
 | `1:b3` | [M] `$29:$00/v$00` miscNpcs<br>[R] `$b8:$00/v$00` ambi |
-| `1:b4` | [M] `$5a:$00/v$00` blainoScript |
+| `1:b4` | [R] `$5a:$00/v$00` blainoScript |
 | `1:b5` | [M] `$6b:$00/v$00` miscellaneous1<br>[M] `$6b:$01/v$00` miscellaneous1<br>[M] `$6b:$04/v$00` miscellaneous1<br>[M] `$db:$01/v$00` linkedSecredGivers |
 | `1:b6` | [R] `$8b:$00/v$00` sunkenCityNpcs<br>[R] `$8b:$01/v$00` sunkenCityNpcs<br>[M] `$cd:$00/v$00` linkedMasterDiver |
 | `1:b9` | [M] `$ab:$01/v$00` moblinKeepScenes |
@@ -763,9 +765,9 @@ An opening implementation of the same ID does not cover another room's placement
 | `5:06` | [M] `$99:$05/v$00` oldManWithRupees |
 | `5:07` | [M] `$99:$06/v$00` oldManWithRupees |
 | `5:08` | [M] `$99:$07/v$00` oldManWithRupees |
-| `5:0b` | [M] `$d6:$00/v$00` dekuScrub |
-| `5:0c` | [M] `$d6:$02/v$00` dekuScrub |
-| `5:0d` | [M] `$1f:$07/v$00` specialWarp<br>[M] `$d6:$01/v$00` dekuScrub |
+| `5:0b` | [R] `$d6:$00/v$00` dekuScrub |
+| `5:0c` | [R] `$d6:$02/v$00` dekuScrub |
+| `5:0d` | [M] `$1f:$07/v$00` specialWarp<br>[R] `$d6:$01/v$00` dekuScrub |
 | `5:0e` | [M] `$79:$08/v$00` movingPlatform<br>[M] `$79:$10/v$00` movingPlatform<br>[M] `$79:$08/v$00` movingPlatform |
 | `5:0f` | [M] `$ca:$00/v$00` troy |
 | `5:11` | [M] `$dd:$00/v$00` goldenBeastOldMan |
@@ -869,7 +871,7 @@ An opening implementation of the same ID does not cover another room's placement
 | `5:b6` | [M] `$45:$00/v$00` talon |
 | `5:bb` | [M] `$79:$05/v$00` movingPlatform<br>[M] `$6b:$0d/v$00` miscellaneous1 |
 | `5:bc` | [M] `$1f:$05/v$00` specialWarp<br>[M] `$6b:$0e/v$00` miscellaneous1 |
-| `5:bd` | [M] `$1f:$06/v$00` specialWarp<br>[M] `$8d:$00/v$00` sunkenCityNpcs<br>[R] `$8d:$01/v$00` sunkenCityNpcs<br>[R] `$8d:$02/v$00` sunkenCityNpcs<br>[R] `$8d:$03/v$00` sunkenCityNpcs |
+| `5:bd` | [M] `$1f:$06/v$00` specialWarp<br>[R] `$8d:$00/v$00` sunkenCityNpcs<br>[R] `$8d:$01/v$00` sunkenCityNpcs<br>[R] `$8d:$02/v$00` sunkenCityNpcs<br>[R] `$8d:$03/v$00` sunkenCityNpcs |
 | `5:c5` | [M] `$3b:$16/v$00` goron |
 | `5:c7` | [M] `$6b:$0a/v$00` miscellaneous1 |
 | `5:c8` | [R] `$3b:$14/v$00` goron<br>[R] `$3b:$15/v$00` goron<br>[M] `$3b:$07/v$00` goron |
@@ -980,6 +982,7 @@ Coordinates are `(Y, X)`. The default var03 is `$00` for this command.
 | Cutscene `$0d` | Standard pregame summons | Runtime route |
 | Cutscene `$06` | Din dancing and capture | Runtime route |
 | Cutscene `$07` | Din imprisoned by Onox | Runtime route |
+| Cutscene `$0e` | Din and Onox after the Maku Seed, followed by the canopy return | Runtime route |
 | Cutscene `$08` | Temple sinking and season changes | Runtime route |
 | Cutscene `$15`, Link `$0a` source `$08` | Subrosia portal round trip `$0:9a ↔ $1:05` | Runtime route |
 | Link `$08:$01` | Dance and tornado | Runtime route |

@@ -423,6 +423,11 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsVasuSnakes, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsVasuRingSecrets, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsVasuCancellation, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsMasterDiverReward, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsBombFlowerPickupRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsBombFlowerDelivery, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsBoxingRewardRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsUpgradeSecretRewards, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTalkNpcPredicates, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTalkNpcConversations, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsOldManCave, usesAgesFixture: false);
@@ -447,6 +452,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateGenericNpcScriptRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFirstSwordSequence, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFirstMakuTree, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsLateMakuSeedRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMakuBubbleRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMakuGate, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsGnarledKeyholeRom, requiresRom: true, usesAgesFixture: false);
@@ -1453,8 +1459,10 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateHarpPlaybackRom, requiresRom: true);
         RunIsolatedValidation(ValidateHarpEffectsRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeedTrees);
+        RunIsolatedValidation(ValidateSeasonsSeedTreesRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateRoom180OwlStatue);
         RunIsolatedValidation(ValidateGashaSpots);
+        RunIsolatedValidation(ValidateSharedGashaHarvestRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateMapleEvents, requiresRom: true);
         RunIsolatedValidation(ValidateSeasonsMapleEncounters, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMapleEggRom, requiresRom: true, usesAgesFixture: false);

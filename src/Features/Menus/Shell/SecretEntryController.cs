@@ -25,6 +25,8 @@ internal sealed class SecretEntryController(
     internal bool IsActive => lifecycle.IsOwnedBy(this);
     internal MainMenuScreen? Screen => _screen;
 
+    internal string GenerateShortSecret(int index) => _secrets.GenerateSecret(index, save);
+
     internal bool Open(int expectedIndex, Action<bool> completion)
     {
         if ((uint)expectedIndex >= 64) throw new ArgumentOutOfRangeException(nameof(expectedIndex));

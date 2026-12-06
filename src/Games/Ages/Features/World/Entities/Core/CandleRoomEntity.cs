@@ -29,8 +29,8 @@ internal sealed class CandleRoomEntity : CombatEnemyRoomEntityAdapter<CandleChar
     public override bool ApplySwordHit(Rect2 bounds, Vector2 origin, int damage,
         EnemyKnockbackStrength strength, ICollection<RoomEntitySpawn> spawns) =>
         Hit(ItemCollisionType.L1Sword, bounds, origin);
-    public override bool ApplyBiggoronSwordCollision(Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) =>
-        Hit(ItemCollisionType.BiggoronSword, bounds, origin);
+    public override bool ApplyMeleeItemCollision(int collisionType, Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) =>
+        Hit(collisionType, bounds, origin);
     private bool Hit(int collision, Rect2 bounds, Vector2 origin)
     {
         if (!Eligible(collision, bounds)) return false;

@@ -41,8 +41,8 @@ internal sealed class LynelRoomEntity(LynelCharacter enemy, EnemyCombatSourceDes
         _swordCollision = itemCollisionType ?? SwordCollision.Type(state, level);
     public override bool ApplySwordHit(Rect2 bounds, Vector2 origin, int damage, EnemyKnockbackStrength strength,
         ICollection<RoomEntitySpawn> spawns) => Hit(_swordCollision, bounds, origin, damage, spawns);
-    public override bool ApplyBiggoronSwordCollision(Rect2 bounds, Vector2 origin, int damage,
-        ICollection<RoomEntitySpawn> spawns) => Hit(ItemCollisionType.BiggoronSword, bounds, origin, damage, spawns);
+    public override bool ApplyMeleeItemCollision(int collisionType, Rect2 bounds, Vector2 origin, int damage,
+        ICollection<RoomEntitySpawn> spawns) => Hit(collisionType, bounds, origin, damage, spawns);
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 bounds, Vector2 origin, int damage,
         ICollection<RoomEntitySpawn> spawns) => Hit((int)collision, bounds, origin, damage, spawns);
     public bool ApplyExpertPunch(Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) =>

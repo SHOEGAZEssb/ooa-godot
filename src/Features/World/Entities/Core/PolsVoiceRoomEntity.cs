@@ -29,6 +29,15 @@ internal sealed class PolsVoiceRoomEntity
             collisionZ: () => polsVoice.ZHigh)
     { }
 
+    public override bool ApplyMeleeItemCollision(int collisionType, Rect2 bounds, Vector2 origin,
+        int damage, ICollection<RoomEntitySpawn> spawns)
+    {
+        if (collisionType != ItemCollisionType.FistPunch)
+            return base.ApplyMeleeItemCollision(collisionType, bounds, origin, damage, spawns);
+        RequireCollisionEffect(collisionType, CollisionEffect.BumpLowKnockback);
+        return base.ApplySwordHit(bounds, origin, 0, EnemyKnockbackStrength.Low, spawns);
+    }
+
     public override bool ApplySwordHit(
         Godot.Rect2 hitbox,
         Godot.Vector2 sourcePosition,

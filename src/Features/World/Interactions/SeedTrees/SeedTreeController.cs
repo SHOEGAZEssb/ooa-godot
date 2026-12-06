@@ -29,17 +29,55 @@ internal partial class SeedTreeController : TransitionOffsetNode2D
         SeedTreeDatabase database,
         SeedTreePlacementRecord record,
         OracleRoomData room,
-        OracleRuntimeState runtime)
+        OracleRuntimeState runtime,
+        Vector2 placement = default)
     {
         AssetRoot = database.AssetRoot;
         _database = database;
         _record = record;
         _runtime = runtime;
         Visible = false;
-        if (!database.TryFindTreeCenter(room, out Vector2 center)) return;
+        Vector2 center = placement;
+        if (record.RequiredSeason < 0 && !database.TryFindTreeCenter(room, out center))
+            return;
         TreeCenter = center;
         Position = center;
-        HasActiveSeeds = database.IsRefilled(runtime, record.RefillIndex);
+        HasActiveSeeds = database.IsRefilled(runtime, record.RefillIndex) &&
+            (record.RequiredSeason < 0 || record.RequiredSeason == runtime.ReadField("wRoomStateModifier"));
+        Finished = !HasActiveSeeds && record.RequiredSeason >= 0;
+    }
+
+    internal static IRoomEntity Create(SeedTreeDatabase database, SeedTreePlacementRecord record,
+        RoomEntityManager owner, OracleRoomData room, Vector2 placement = default)
+    {
+        // Both games allocate a counted ENEMY $5a and use plain enemyDelete after harvest.
+        owner.RetainPlacementCount(0);
+        var tree = new SeedTreeController { Name = $"SeedTree_{record.RefillIndex:x2}" };
+        return new SeedTreeControllerRoomEntity(tree, (controller, slot) =>
+        {
+            controller.Initialize(database, record, room, owner.RuntimeState, placement);
+            if (!controller.HasActiveSeeds)
+            {
+                // In clean US Ages, an exhausted tree calls interactionDelete on the enemy's page.
+                if (!controller.Finished) owner.ClearInteractionPage(slot);
+                return;
+            }
+
+            var type = database.Type(record.SeedType);
+            for (int index = 0; index < database.SeedCount; index++)
+            {
+                if (!owner.PartSlotAvailable)
+                    throw new NotSupportedException($"{record.Source}: ENEMY $5a unchecked full-PART write for seed ${index:x2}.");
+                var seed = new SeedOnTree
+                {
+                    Name = $"SeedOnTree_{index}",
+                    ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex
+                };
+                seed.Initialize(owner.RuntimeState, database, controller, type, controller.SeedPosition(index),
+                    index, owner.Inventory, owner.OnSeedTreeMessageRequested, owner.IsTextActive, owner.OnSoundRequested);
+                owner.AddEntity(new SeedOnTreeRoomEntity(seed));
+            }
+        });
     }
 
     internal Vector2 SeedPosition(int index)

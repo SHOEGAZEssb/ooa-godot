@@ -181,9 +181,7 @@ internal sealed class FamilyNpcScriptHost : NpcInteractionCommandHost
                 _inventory.Heal(0x40);
                 break;
             case "refillSeedSatchel":
-                foreach (int seed in new[] { TreasureId.EmberSeeds, TreasureId.ScentSeeds,
-                             TreasureId.PegasusSeeds, TreasureId.GaleSeeds, TreasureId.MysterySeeds })
-                    if (_inventory.HasTreasure(seed)) _inventory.GiveTreasure(seed, 0x99);
+                _inventory.RefillSeedSatchel();
                 break;
             case "scriptHelp.child_playMusic":
                 // constants/common/music.s: MUS_ZELDA_SAVED $38, MUS_PRECREDITS $4a.

@@ -4,6 +4,10 @@ namespace Oracles;
 internal static class SeasonsNpcPresentation
 {
     private const string Root = SeasonsGameContent.AssetRoot;
+    internal static void ApplySpritePalettes(NpcCharacter actor, Color[,] palettes) =>
+        actor.SetScriptPaletteOverrides(Enumerable.Range(0, 8).ToDictionary(index => index,
+            index => Enumerable.Range(0, 4).Select(shade => shade == 0 ? Colors.Transparent : palettes[index, shade]).ToArray()));
+
     internal static NpcCharacter CreateActor(GeneratedTableRow row, int id, int subid, Vector2 position,
         Func<int,string> animationFor, Color[,] palettes, int group = 0, int room = 0, bool canFace = false,
         NpcCharacter? presenter = null, NpcImplementationClassification implementation = NpcImplementationClassification.EventOwned, int var03 = 0)
@@ -25,8 +29,7 @@ internal static class SeasonsNpcPresentation
         }
         actor.SetGraphicsSourceOffset(row.HexWord(7));
         actor.SetScriptAnimation(animation);
-        actor.SetScriptPaletteOverrides(Enumerable.Range(0, 8).ToDictionary(index => index,
-            index => Enumerable.Range(0, 4).Select(shade => shade == 0 ? Colors.Transparent : palettes[index, shade]).ToArray()));
+        ApplySpritePalettes(actor,palettes);
         actor.ShowInitializedPresentation();
         return actor;
     }

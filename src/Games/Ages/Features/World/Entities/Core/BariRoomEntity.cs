@@ -87,10 +87,10 @@ internal sealed class BariRoomEntity : CombatEnemyRoomEntityAdapter<BariCharacte
         if (Entity.CollisionMode == _behavior.ElectricMode) return Shock();
         return base.ApplySwordHit(bounds, origin, damage, strength, spawns);
     }
-    public override bool ApplyBiggoronSwordCollision(Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns)
+    public override bool ApplyMeleeItemCollision(int collisionType, Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns)
     {
-        if (!CanHit(bounds) || _behavior.ActiveCollisions[ItemCollisionType.BiggoronSword].Value == 0) return false;
-        return ApplyEffect(ItemCollisionType.BiggoronSword, bounds, origin, damage, spawns);
+        if (!CanHit(bounds) || _behavior.ActiveCollisions[collisionType].Value == 0) return false;
+        return ApplyEffect(collisionType, bounds, origin, damage, spawns);
     }
     public bool ApplyExpertPunch(Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) =>
         ApplyEffect(ItemCollisionType.ExpertPunch, bounds, origin, damage, spawns);

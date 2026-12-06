@@ -20,7 +20,7 @@ foreach ($pack in @(
         $specs=@(@(0x10,@(0,1,2,3)),@(0x51,@(2,3)),@(0x2d,@(0)),@(0x16,@(0)),@(0x0a,@(0)),@(0x0c,@(0,1)),@(0x20,@(0,1)),@(0x22,@(0,1)),@(0x17,@(0,1,2)),@(0x34,@(0,1)),@(0x43,@(0)),@(0x08,@(0)))
         $specs+=,@(0x0e,$(if($pack.Name -eq 'seasons'){@(0,1,2,5)}else{@(0,1,5)}))
         $specs+=,@(0x35,@(0,1,2))
-        if ($pack.Name -eq 'seasons') { $specs+=,@(0x31,@(0));$specs+=,@(0x70,@(0,1));$specs+=,@(0x78,@(0,1,2,3)) }
+        if ($pack.Name -eq 'seasons') { $specs+=,@(0x54,@(0));$specs+=,@(0x5f,@(0));$specs+=,@(0x31,@(0));$specs+=,@(0x70,@(0,1));$specs+=,@(0x78,@(0,1,2,3)) }
         foreach ($spec in $specs) {
             $id = $spec[0]; $hex = $id.ToString('x2'); $at = $id * 4
             $nativeRow = $dataRows[$id]
@@ -100,6 +100,7 @@ foreach ($pack in @(
                 if ($animations.Count -ne 4) { throw "$($pack.Name): native Beetle animation pointer extent changed." }
                 $animations = @($animations[0])
             }
+            if ($id -eq 0x5f) { $animations=@($animations[0]) } # Blaino’s glove keeps its initial pose.
             if ($id -eq 0x16) {
                 # Beamos uses the first eight poses of a table aliased by other species.
                 if ($animations.Count -lt 8) { throw "$($pack.Name): native Beamos poses are missing from the shared pointer stream." }
@@ -124,7 +125,7 @@ foreach ($pack in @(
                 if($id -eq 0x78 -and $animation -eq 3){$stop=255} # The body changes pose when its renderer publishes $ff.
                 (Read-NativeEnemyAnimation $pack $animations[$animation] $oam $false ($id -in @(0x08,0x2d) -and $animation -eq 1) $stop).Encoded
             })
-            if ($encoded.Count -ne $(if ($id -eq 0x78) {9} elseif ($id -eq 0x51) { 1 } elseif ($id -in @(0x16,0x35)) { 8 } elseif ($id -eq 0x70) { 5 } elseif ($id -in @(0x0a,0x0c,0x20,0x22)) { 4 } elseif ($id -eq 0x34) { 6 } elseif ($id -in @(0x0e,0x43)) { 3 } else { 2 })) { throw "$($pack.Name): ENEMY `$$hex animation extent changed." }
+            if ($encoded.Count -ne $(if ($id -in @(0x54,0x78)) {9} elseif ($id -in @(0x51,0x5f)) { 1 } elseif ($id -in @(0x16,0x35)) { 8 } elseif ($id -eq 0x70) { 5 } elseif ($id -in @(0x0a,0x0c,0x20,0x22)) { 4 } elseif ($id -eq 0x34) { 6 } elseif ($id -in @(0x0e,0x43)) { 3 } else { 2 })) { throw "$($pack.Name): ENEMY `$$hex animation extent changed." }
             $base64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($encoded -join "`n"))
             $inverted = [int](Get-ImportSpriteSourceGrayscaleInverted $sprite)
             foreach ($subid in $spec[1]) {
@@ -139,7 +140,7 @@ foreach ($pack in @(
                 }
                 if ($propertyIndex -ge $extraRows.Count) { throw "$($pack.Name): ENEMY `$${hex}:`$$($subid.ToString('x2')) extra property index is outside extraEnemyData." }
                 $property = $propertyIndex * 4
-                $damage = (256 - $extra[$property + 2]) / 2
+                $damage = ((-$extra[$property + 2]) -band 0xff) / 2
                 $rows.Add("$hex`t$($subid.ToString('x2'))`t$($sprites -join ',')`t$(($flags -band 15) * 2)`t$(($flags -shr 4) -band 7)`t$inverted`t$($extra[$property])`t$($extra[$property + 1])`t$damage`t$($extra[$property + 3])`t$base64`t$($extra[$property + 2].ToString('x2'))")
                 if ($id -eq 0x31) {
                     Write-GeneratedTable((Join-Path $pack.Root 'objects/stalfos.tsv'),@(

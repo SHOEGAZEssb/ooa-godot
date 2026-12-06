@@ -1564,7 +1564,6 @@ public sealed partial class RoomEntityManager : IDisposable
         SwordActionState swordState = SwordActionState.Swing,
         int swordLevel = 1,
         int itemZ = -2,
-        bool expertPunch = false,
         Action? deferredContact = null,
         Func<bool>? meleeActive = null,int? itemCollisionType=null,bool deferAll=false)
     {
@@ -1580,13 +1579,12 @@ public sealed partial class RoomEntityManager : IDisposable
             if (!ObjectCollisionZOverlaps(targetZ, itemZ, radius: 0x07)) return false;
             if (entity is ILinkSwordStateAwareRoomEntity stateAware)
                 stateAware.SetLinkSwordState(swordState, swordLevel,itemCollisionType);
-            if(itemCollisionType==ItemCollisionType.BiggoronSword && entity is IDimitriMouthTarget nativeEnemy &&
-                !ObjectCollisionDatabase.For(AssetRoot).EnemyEnabled(nativeEnemy.DimitriCollisionType, ItemCollisionType.BiggoronSword)) return false;
-            bool accepted = itemCollisionType==ItemCollisionType.BiggoronSword &&
-                entity is not ILinkSwordStateAwareRoomEntity && entity is IBiggoronSwordCollisionRoomEntity biggoronTarget
-                ? biggoronTarget.ApplyBiggoronSwordCollision(hitbox,source,damage,_pendingSpawns)
-                : expertPunch && entity is IExpertPunchHittableRoomEntity expertTarget
+            if (itemCollisionType is int collision && entity is IDimitriMouthTarget nativeEnemy &&
+                !ObjectCollisionDatabase.For(AssetRoot).EnemyEnabled(nativeEnemy.DimitriCollisionType, collision)) return false;
+            bool accepted = itemCollisionType == ItemCollisionType.ExpertPunch && entity is IExpertPunchHittableRoomEntity expertTarget
                 ? expertTarget.ApplyExpertPunch(hitbox, source, damage, _pendingSpawns)
+                : itemCollisionType is int type && entity is not ILinkSwordStateAwareRoomEntity && entity is IMeleeItemCollisionRoomEntity meleeTarget
+                ? meleeTarget.ApplyMeleeItemCollision(type, hitbox, source, damage, _pendingSpawns)
                 : swordHittable.ApplySwordHit(hitbox, source, damage, knockbackStrength, _pendingSpawns);
             if (accepted && attackerKnockback is not null &&
                 entity is ISwordAttackerKnockbackRoomEntity recoilSource &&

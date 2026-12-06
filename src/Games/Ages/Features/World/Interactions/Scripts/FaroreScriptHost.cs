@@ -340,7 +340,7 @@ internal sealed class FaroreScriptHost : NpcInteractionCommandHost
                     _ => throw UnsupportedCommand("upgrade table")
                 };
                 GrantUpgradeTreasure(player, name, spin: false);
-                if (_rewardIndex == 5) _inventory.ApplyTokayBombCapacityUpgrade();
+                if (_rewardIndex == 5) _inventory.IncreaseBombCapacityAndRefill();
                 _rewardPhase = 8;
                 _rewardTimer = 30;
                 break;

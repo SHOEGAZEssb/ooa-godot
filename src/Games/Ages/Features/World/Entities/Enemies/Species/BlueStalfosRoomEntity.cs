@@ -63,7 +63,7 @@ internal sealed class BlueStalfosRoomEntity : CombatEnemyRoomEntityAdapter<BlueS
     public bool ApplyItemCollision(RoomEntityItemCollision item, Rect2 bounds, Vector2 origin, int damage,
         ICollection<RoomEntitySpawn> spawns) => Hit((int)item, bounds, origin, damage, spawns);
     public bool ApplyExpertPunch(Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) => Hit(ItemCollisionType.ExpertPunch, bounds, origin, damage, spawns);
-    public override bool ApplyBiggoronSwordCollision(Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) => Hit(ItemCollisionType.BiggoronSword, bounds, origin, damage, spawns);
+    public override bool ApplyMeleeItemCollision(int collisionType, Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) => Hit(collisionType, bounds, origin, damage, spawns);
     public bool TryGetSwordAttackerKnockback(EnemyKnockbackStrength strength, out SwordAttackerKnockback response)
     { response = new(Entity.Position, _attackerRecoil); bool pending = _attackerRecoil != 0; _attackerRecoil = 0; return pending; }
     public override BoomerangCollisionResponse ApplyBoomerangCollision(BoomerangItem item, ICollection<RoomEntitySpawn> spawns)

@@ -579,6 +579,12 @@ public sealed class InventoryState
         NotifyChanged();
     }
 
+    internal void RefillSeedSatchel()
+    {
+        for (int treasure = TreasureId.EmberSeeds; treasure <= TreasureId.MysterySeeds; treasure++)
+            if (HasTreasure(treasure)) GiveTreasure(treasure, 0x99);
+    }
+
     internal int[] ObtainedSeedTypes()
     {
         var seeds = new List<int>(5);
@@ -685,6 +691,24 @@ public sealed class InventoryState
         SetInventorySlot(buttonSlot, _inventoryStorage[storageIndex]);
         _inventoryStorage[storageIndex] = (byte)oldButtonItem;
         NotifyChanged();
+    }
+
+    internal (int B, int? A) StowEquippedItems()
+    {
+        int b = EquippedB, a = EquippedA;
+        EquippedB = EquippedA = TreasureId.None;
+        int bSlot = Store(b);
+        int? aSlot = a == TreasureId.BiggoronSword ? null : Store(a);
+        NotifyChanged();
+        return (bSlot, aSlot);
+
+        int Store(int item)
+        {
+            int slot = _inventoryStorage.IndexOf((byte)TreasureId.None);
+            if (slot < 0) throw new InvalidOperationException("No storage slot for the equipped item.");
+            _inventoryStorage[slot] = (byte)item;
+            return slot;
+        }
     }
 
     private void StoreInFirstBlankSlot(int item)
@@ -908,7 +932,7 @@ public sealed class InventoryState
     /// Mirrors scriptHelp.tokayGiveBombUpgrade's adjacent wMaxBombs/wNumBombs
     /// writes. The source adds packed-BCD $20 and fully refills the result.
     /// </summary>
-    internal void ApplyTokayBombCapacityUpgrade()
+    internal void IncreaseBombCapacityAndRefill()
     {
         int upgraded = (MaxBombs + 0x20) & 0xff;
         MaxBombs = upgraded;

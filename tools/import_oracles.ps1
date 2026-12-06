@@ -142,11 +142,6 @@ $stageContracts = @(
         -functionOutputs @('Resolve-NpcAnimation', 'Resolve-PartAnimation', 'Resolve-OceanText', 'Resolve-InteractionGraphics')
     New-ImportStageContract 'collapsing-floor' 'Ages/Import-CollapsingFloor.ps1' `
         -inputs @('mainObjectLines', 'soundIds')
-    New-ImportStageContract 'gasha' 'Ages/Import-GashaData.ps1' `
-        -inputs @(
-            'allTexts', 'gfxNames', 'interactionAnimationSource',
-            'interactionGraphics', 'mainObjectSource',
-            'npcAnimationDefinitions', 'npcAnimationTables', 'npcOamBlocks')
     New-ImportStageContract 'cutscene-commands' 'Shared/Import-CutsceneData.ps1' `
         -inputs @('assemblySourceHost') `
         -outputs @('cutsceneCommandHeader', 'generatedCutsceneCommandStreams') `
@@ -314,12 +309,7 @@ $stageContracts = @(
     New-ImportStageContract 'falling-boulders' 'Ages/Import-FallingBoulderData.ps1' `
         -inputs @('gfxNames') `
         -functionInputs @('Copy-EnemySprite', 'Get-EnemySpriteSourceGrayscaleInverted', 'Resolve-Oam')
-    New-ImportStageContract 'seed-trees' 'Ages/Import-SeedTreeData.ps1' `
-        -inputs @(
-            'allTexts', 'gfxNames', 'mainObjectLines', 'partAnimationSource',
-            'partDataSource') `
-        -functionInputs @(
-            'Copy-EnemySprite', 'Get-AssemblyLabelBody', 'Resolve-Oam')
+    New-ImportStageContract 'seed-tree-refills' 'Ages/Import-SeedTreeData.ps1'
     New-ImportStageContract 'spirits-grave' 'Ages/Import-SpiritsGrave.ps1' `
         -inputs @(
             'allTexts', 'gfxNames', 'interactionAnimationSource',
@@ -441,12 +431,22 @@ $stageContracts = @(
     New-ImportStageContract 'seasons-frontend' 'Seasons/Import-Frontend.ps1' `
         -inputs @('seasonsSymbols', 'seasonsRomBytes') `
         -functionInputs @('Read-AssemblyCutsceneCommands', 'ConvertTo-CutsceneCommandRows', 'Get-MenuLocalData', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Read-PaletteBytes')
+    New-ImportStageContract 'seed-trees' 'Shared/Import-SeedTrees.ps1' `
+        -inputs @('allTexts', 'seasonNpcTexts', 'agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') `
+        -functionInputs @('Resolve-Oam', 'Find-ImportSpriteSource')
+    New-ImportStageContract 'gasha' 'Shared/Import-GashaData.ps1' `
+        -inputs @('allTexts', 'seasonNpcTexts', 'agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') `
+        -functionInputs @('Read-InteractionPresentation', 'Resolve-InteractionPresentation', 'Find-ImportSpriteSource', 'Format-NpcAnimationFrame', 'Join-NpcAnimationFrames')
     New-ImportStageContract 'maple' 'Shared/Import-MapleData.ps1' `
         -inputs @('allTexts', 'gfxNames', 'interactionGraphics', 'seasonNpcTexts', 'agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') `
         -functionInputs @('Get-AssemblyLabelBody', 'Resolve-NpcAnimation', 'Resolve-Oam', 'Read-InteractionPresentation', 'Resolve-InteractionPresentation', 'Find-ImportSpriteSource')
+    New-ImportStageContract 'seasons-treasure-catalog' 'Seasons/Import-TreasureCatalog.ps1' `
+        -inputs @('seasonsSymbols', 'seasonsRomBytes', 'seasonTreasureTexts') `
+        -outputs @('seasonTreasureObjectRecords') `
+        -functionInputs @('Read-TreasureObjectCatalog', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost')
     New-ImportStageContract 'seasons-talk-npcs' 'Seasons/Import-TalkNpcs.ps1' `
-        -inputs @('seasonsRomBytes', 'seasonsSymbols', 'seasonsGlobalFlagValues', 'treasureIds', 'seasonNpcTexts', 'cutsceneCommandHeader') `
-        -functionInputs @('Read-InteractionPresentation', 'Resolve-InteractionPresentation', 'Read-IntroOamParts', 'Format-NpcAnimationFrame', 'Join-NpcAnimationFrames', 'Find-ImportSpriteSource', 'Get-ImportSpriteSourceGrayscaleInverted', 'Read-AssemblyNpcProgramRows', 'ConvertTo-NpcProgramRows', 'Write-CutsceneGeneratedTable')
+        -inputs @('seasonsRomBytes', 'seasonsSymbols', 'seasonsGlobalFlagValues', 'treasureIds', 'seasonTreasureObjectRecords', 'seasonNpcTexts', 'cutsceneCommandHeader') `
+        -functionInputs @('Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Read-InteractionPresentation', 'Resolve-InteractionPresentation', 'Read-IntroOamParts', 'Format-NpcAnimationFrame', 'Join-NpcAnimationFrames', 'Find-ImportSpriteSource', 'Get-ImportSpriteSourceGrayscaleInverted', 'Read-AssemblyNpcProgramRows', 'ConvertTo-NpcProgramRows', 'Write-CutsceneGeneratedTable')
     New-ImportStageContract 'seasons-room-runtime' 'Seasons/Import-RoomRuntime.ps1' `
         -inputs @('seasonsRomBytes', 'seasonsSymbols')
     New-ImportStageContract 'seasons-rod' 'Seasons/Import-RodOfSeasons.ps1' `
@@ -468,10 +468,6 @@ $stageContracts = @(
     New-ImportStageContract 'death-respawn' 'Shared/Import-DeathRespawnData.ps1' `
         -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes', 'continuousRespawnRows') `
         -functionInputs @('Start-AssemblySourceHost', 'Invoke-AssemblySourceHost')
-    New-ImportStageContract 'seasons-treasure-catalog' 'Seasons/Import-TreasureCatalog.ps1' `
-        -inputs @('seasonsSymbols', 'seasonsRomBytes', 'seasonTreasureTexts') `
-        -outputs @('seasonTreasureObjectRecords') `
-        -functionInputs @('Read-TreasureObjectCatalog', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost')
     New-ImportStageContract 'inventory-presentation' 'Shared/Import-InventoryPresentation.ps1' -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') `
         -functionOutputs @('Read-MenuRomBytes', 'Add-MenuRomOam')
     New-ImportStageContract 'minecart-native' 'Shared/Import-MinecartData.ps1' `

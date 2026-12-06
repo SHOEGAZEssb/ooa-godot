@@ -418,17 +418,5 @@ $offsets=@(Read-AssemblyLiteralValues (Join-Path $Disassembly 'object_code/commo
 if($offsets.Count -ne 8){throw 'objectOscillateZ requires eight source offsets.'}
 Write-GeneratedTable((Join-Path $destination 'objects/maple_credits_z.tsv'),@("# offsets`tsource",
     "$(( $offsets|ForEach-Object {$_.ToString('x2')}) -join ',')`tobject_code/common/interactions/seasonsFairy.s:objectOscillateZ_body"))
-} else {
-    $rows = [Collections.Generic.List[string]]::new()
-    $rows.Add("# tier`tindex`tring")
-    for ($tier = 0; $tier -lt 5; $tier++) {
-        $address = $seasonsSymbols["ringTierTable@tier$tier"]
-        if (!$address) { throw "Seasons ringTierTable@tier$tier is missing." }
-        $count = if ($tier -eq 4) { 2 } else { 8 }
-        for ($index = 0; $index -lt $count; $index++) {
-            $rows.Add("$tier`t$index`t$($seasonsRomBytes[$address + $index].ToString('x2'))")
-        }
-    }
-    Write-GeneratedTable((Join-Path $destination 'metadata/gasha_ring_tiers.tsv'), $rows)
 }
 }

@@ -13,11 +13,12 @@ public partial class Player
     internal int GaleZFixed => _topDownAirborne ? _topDownAirZFixed : 0;
     internal int GaleCollisionZ => GaleZFixed >> 8;
     internal Vector2 GalePosition => _precisePosition;
-    internal bool CanBeCaughtByGale => !GaleActive && !IsDying &&
-        _activeTransformation == 0 && !_world.RidingObject && !_world.GaleWarpDisabled &&
-        !_world.PlayerContactDisabled && !_braceletLiftCollisionsDisabled &&
-        !ElectricShockActive && _enemyInvincibilityFrames == 0 &&
-        _enemyKnockbackFrames == 0 && !_fallingInHole && !_drowning && !TopDownDiving;
+    internal bool CanBeCaughtByGale => NativeObjectVulnerable && _activeTransformation == 0 &&
+        !_world.RidingObject && (_inventory.RuntimeState.ReadField("wLinkObjectIndex") & 1) == 0 &&
+        !_world.NativeWarpsDisabled && !NativeMovementSuppressed &&
+        _inventory.RuntimeState.ReadField("wLinkDeathTrigger") == 0 && _inventory.RuntimeState.ReadField("wMenuDisabled") == 0 &&
+        _inventory.RuntimeState.ReadField("wDisableLinkCollisionsAndMenu") == 0 &&
+        (_inventory.RuntimeState.ReadField("wLinkInAir") & 0x80) == 0 && BraceletObjectWeight != 4;
 
     internal void BeginGale()
     {

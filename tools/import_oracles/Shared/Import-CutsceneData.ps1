@@ -142,9 +142,13 @@ function Test-GeneratedCutsceneCommandStreams {
 }
 
 function Read-AssemblyNpcProgramRows {
-    param([string[]]$paths,[string[]]$scripts,[hashtable]$takenBranches=@{})
+    param([string[]]$paths,[string[]]$scripts,[hashtable]$takenBranches=@{},[Diagnostics.Process]$sourceHost)
     $operations=[Collections.Generic.List[object]]::new();$labels=@{};$anonymous=@{}
-    foreach($path in $paths){foreach($node in Read-AssemblyNodes $path){
+    foreach($path in $paths){
+        $nodes = if ($sourceHost) {
+            (Invoke-AssemblySourceHost $sourceHost 'NODES' $path | ConvertFrom-Json) | Where-Object IsActive
+        } else { Read-AssemblyNodes $path }
+        foreach($node in $nodes){
         if($node.Kind -eq 'Label'){
             $name=$node.Name
             if($name -match '^[+-]+$'){
