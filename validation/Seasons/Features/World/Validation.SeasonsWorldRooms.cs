@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(batched);
             try
             {
-                var session = root._seasonsOpening!;
+                var session = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 session.DebugTravel(0, 0xe8);
                 var floor = new Vector2I(88, 100);
@@ -56,8 +56,8 @@ public sealed partial class ValidationRoot
         var root = StartSeasonsAfterImpa(false);
         try
         {
-            var session = root._seasonsOpening!;
-            var world = session.Data.World;
+            var session = root._seasonsGameplay!;
+            var world = session.World;
             var warps = WarpDatabase.For(SeasonsGameContent.AssetRoot);
             session.Memory.SetWramByte(0xc6df, 0); // Native group $2 destination-index growth offset.
             int total = 0, special = 0;
@@ -208,7 +208,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(batched);
             try
             {
-                var session = root._seasonsOpening!;
+                var session = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 byte[] disk = root.FileSlotSnapshot(0, OracleGame.Seasons);
                 session.Memory.SetField("wRoomStateModifier", batched ? (byte)3 : (byte)0);

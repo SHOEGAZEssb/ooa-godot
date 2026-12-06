@@ -1,9 +1,9 @@
 namespace Oracles;
 
 // INTERAC_MAKU_CUTSCENES $22:$00, the first Essence's exit advice.
-internal sealed class SeasonsRemoteMakuRoomEntity(SeasonsOpeningSession session,SeasonsDungeonEssenceDatabase data,
+internal sealed class SeasonsRemoteMakuRoomEntity(SeasonsGameplaySession session,SeasonsDungeonEssenceDatabase data,
     NativeObjectInstruction source) : CutsceneCommandHost,INativeInteractionRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,
-    IScreenTransitionPreloadRoomEntity
+    IScreenTransitionPreloadRoomEntity, ISeasonsPaletteUpdate
 {
     private NativeInteractionState _state=null!;
     private CutsceneCommandRunner _runner=null!;
@@ -35,7 +35,7 @@ internal sealed class SeasonsRemoteMakuRoomEntity(SeasonsOpeningSession session,
     public void SetTransitionDrawOffset(Vector2 offset) { }
     // This controller has no OAM; its native scroll gate defers the script.
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)=>ScreenTransitionPresentation.Hidden;
-    internal void AdvancePaletteBeforeObjects()
+    void ISeasonsPaletteUpdate.AdvancePaletteBeforeObjects()
     {
         if(!_fading||Finished)return;
         session.Transitions.AdvanceNativeWhiteFade();
@@ -79,7 +79,7 @@ internal sealed class SeasonsRemoteMakuRoomEntity(SeasonsOpeningSession session,
             case "scriptHelp.seasonsFunc_15_571a, $02":
                 _background=session.Rooms.BackgroundPalettes.Capture();
                 _previousSprites=session.Entities.NativeObjectPalettes;
-                _sprites=Enumerable.Range(0,8).ToDictionary(index=>index,index=>Enumerable.Range(0,4).Select(shade=>session.Data.World.SpritePalettes[index,shade]).ToArray());
+                _sprites=Enumerable.Range(0,8).ToDictionary(index=>index,index=>Enumerable.Range(0,4).Select(shade=>session.World.SpritePalettes[index,shade]).ToArray());
                 session.Transitions.BeginNativeMaskedFade(Colors.Black,true,0xff,0xfe,_background,_sprites,delay:2);_fading=true;return;
             case "SpawnLeaves":
                 if(session.Entities.InteractionSlotAvailable)session.Entities.AddEntity(new SeasonsMakuLeafRoomEntity(session.Entities,data,0));return;

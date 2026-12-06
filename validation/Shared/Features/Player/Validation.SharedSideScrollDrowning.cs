@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedSideScrollDrowning(FrontendValidationRoot root, bool batched)
     {
         var session = root._gameplaySession!; var rooms = session.Rooms; var memory = rooms.RuntimeState;
-        var entities = root._seasonsOpening?.Entities ?? root._entities;
+        var entities = root._seasonsGameplay?.Entities ?? root._entities;
         var player = root._scene.Player; var inventory = player.Inventory; var game = memory.Game;
         var app = new ApplicationValidationFixture(root);
         var flippers = TreasureDatabase.For(rooms.AssetRoot).GetObject("TREASURE_OBJECT_FLIPPERS_00");
@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             foreach (bool rawMarker in new[] { false, true })
             {
                 if (game == OracleGame.Ages) root.LoadDebugRoom(7, 0x07);
-                else root._seasonsOpening!.DebugTravel(6, 0x01);
+                else root._seasonsGameplay!.DebugTravel(6, 0x01);
                 entities.Clear(); player.ClearNativeItemParents();
                 Flippers(lava); // Lava must still drown Link with Flippers.
                 inventory.EquipA(0); inventory.EquipB(0); inventory.SetScriptedActiveRing(0xff);

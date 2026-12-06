@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var s=root._seasonsOpening!;s.Inventory.GiveTreasure(TreasureId.Essence,0);s.Save.SetRoomFlag(0,0x96,0x80);
+                var s=root._seasonsGameplay!;s.Inventory.GiveTreasure(TreasureId.Essence,0);s.Save.SetRoomFlag(0,0x96,0x80);
                 s.DebugTravel(0,0x96);s.Link.WarpTo(new(72,88));s.Link.Face(Vector2I.Up);
                 FailIf(s.Collision.Collides(s.Link.Position),"The isolated Maku comparison must stand on original floor outside the entrance warp.");
                 var entities=s.Entities;var maku=entities.EntityAdapters<SeasonsRemoteMakuRoomEntity>().Single();

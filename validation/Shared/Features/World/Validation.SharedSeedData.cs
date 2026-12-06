@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedSeedData(FrontendValidationRoot root)
     {
         var rooms = root._gameplaySession!.Rooms;
-        var entities = root._seasonsOpening?.Entities ?? root._entities;
+        var entities = root._seasonsGameplay?.Entities ?? root._entities;
         var inventory = root._scene.Player.Inventory;
         OracleGame game = rooms.SaveData.Game;
         bool ages = game == OracleGame.Ages;

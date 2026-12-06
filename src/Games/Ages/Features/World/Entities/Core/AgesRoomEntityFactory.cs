@@ -22,43 +22,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         throw new InvalidOperationException("Ages native animals require their script services.");
     public IRoomEntity? CreateStandaloneEnemy(int id, int subId, OracleRoomData room, Vector2 position,
         string source, out string error) => EnemyFactory.CreateStandaloneEnemy(id,subId,room,position,source,out error);
-    internal static RoomEntityManager CreateManager(
-        Node worldRoot,
-        NpcDatabase npcs,
-        EnemyDatabase enemies,
-        OracleSaveData? saveData = null,
-        OracleRuntimeState? runtimeState = null)
-    {
-        return CreateManager(worldRoot, npcs, enemies, new ItemDropDatabase(enemies.AssetRoot),
-            new TimePortalDatabase(), new OracleRandom(), saveData, runtimeState);
-    }
-
-    internal static RoomEntityManager CreateManager(
-        Node worldRoot,
-        NpcDatabase npcs,
-        EnemyDatabase enemies,
-        ItemDropDatabase itemDrops,
-        TimePortalDatabase timePortals,
-        OracleRandom random,
-        OracleSaveData? saveData = null,
-        OracleRuntimeState? runtimeState = null,
-        InventoryState? inventory = null,
-        Func<long>? animationTick = null,
-        TreasureDatabase? treasures = null,
-        RoomSession? rooms = null)
-    {
-        return new RoomEntityManager(worldRoot, RequireAgesEntityPack(npcs, enemies, rooms),
-            owner => owner.BindAgesFactory(npcs, enemies, timePortals, rooms), random, saveData,
-            runtimeState ?? OracleRuntimeState.CreateInitialized(OracleGame.Ages),
-            inventory, treasures ?? TreasureDatabase.For(enemies.AssetRoot), itemDrops, animationTick);
-    }
-
-    private static string RequireAgesEntityPack(NpcDatabase npcs, EnemyDatabase enemies, RoomSession? rooms)
-    {
-        if (enemies.AssetRoot != AgesGameContent.AssetRoot || npcs.AssetRoot != enemies.AssetRoot || rooms is not null && rooms.AssetRoot != enemies.AssetRoot)
-            throw new ArgumentException("The Ages entity binding requires matching Ages source packs.");
-        return enemies.AssetRoot;
-    }
 
     public string AssetRoot => enemies.AssetRoot;
     public bool CanReconstructDebugSpecialObject(OracleRuntimeState memory, int group, int room) =>

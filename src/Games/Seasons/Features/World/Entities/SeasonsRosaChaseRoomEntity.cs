@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class SeasonsRosaChaseRoomEntity : NativeNpcRoomEntity,
     IAlwaysUpdateDuringScreenTransitionRoomEntity, IScrollPersistentRoomEntity
 {
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
     private readonly NativeObjectInstruction _source;
     private readonly NativeScriptInputControl _control;
@@ -16,9 +16,9 @@ internal sealed class SeasonsRosaChaseRoomEntity : NativeNpcRoomEntity,
     public bool PersistsAcrossScroll => (ReadByte(0x40) & 2) != 0;
     public void EnterRoom(OracleRoomData room) { }
     public void UpdateDuringScreenTransition(RoomEntityFrame frame) => UpdateFrame(frame, []);
-    internal SeasonsRosaChaseRoomEntity(SeasonsOpeningSession session, SeasonsTalkNpcDatabase data,
+    internal SeasonsRosaChaseRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source, OracleRoomData room)
-        : base(data.Create(source, room, session.Data.World.SpritePalettes), session.Memory, session.Link,
+        : base(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => data.Animation(0x6c, index), data.Text)
     { _session = session; _data = data; _source = source; _control = new(session.Memory); Npc.SetBlocksLink(false); }
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

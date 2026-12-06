@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(batched);
             try
             {
-                var s = root._seasonsOpening!;
+                var s = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 string turningAnimation = new SeasonsTalkNpcDatabase().Animation(0x6a, 4);
                 byte[] disk = root.FileSlotSnapshot(0, OracleGame.Seasons);
@@ -115,7 +115,7 @@ public sealed partial class ValidationRoot
             finally { root.Free(); }
         }
     }
-    private static void EnterSeasonsDance(SeasonsOpeningSession s, ApplicationValidationFixture app, bool batched)
+    private static void EnterSeasonsDance(SeasonsGameplaySession s, ApplicationValidationFixture app, bool batched)
     {
         s.DebugTravel(1, 0x24); s.Link.WarpTo(new(72, 8));
         int guard = 0;
@@ -126,7 +126,7 @@ public sealed partial class ValidationRoot
             "The actual Subrosian dance hall entrance must load $3:95's native object stream.");
     }
     private static Vector2 DanceDirection(int keys) => (keys & 0x10) != 0 ? Vector2.Right : (keys & 0x20) != 0 ? Vector2.Left : Vector2.Zero;
-    private static int DanceAnswerKeys(SeasonsOpeningSession s, SeasonsDanceRoomEntity leader, bool wrong)
+    private static int DanceAnswerKeys(SeasonsGameplaySession s, SeasonsDanceRoomEntity leader, bool wrong)
     {
         int count = s.Memory.ReadWramByte(0xcfd9);
         if (leader.ReadByte(0x44) != 4 || leader.ReadByte(0x45) != 3 || count >= 3 ||

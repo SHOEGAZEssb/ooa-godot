@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Oracles;
 
-internal sealed class SeasonsOpeningScriptHost(SeasonsOpeningSession session, SeasonsOpeningActor owner) : CutsceneCommandHost
+internal sealed class SeasonsOpeningScriptHost(SeasonsGameplaySession session, SeasonsOpeningActor owner) : CutsceneCommandHost
 {
     public override bool DialogueOpen => session.Dialogue.IsOpen;
     public override bool IsLinkedGame => false;
@@ -65,7 +65,7 @@ internal sealed class SeasonsOpeningScriptHost(SeasonsOpeningSession session, Se
                 {
                     case "dinDancingEvent_setTextAdd_0a_ifLinked":
                         int id = Convert.ToInt32(operands[1].Replace("<TX_", "", StringComparison.Ordinal), 16);
-                        owner.Binding.SetText("Self", id, session.Data.Text(id)); return;
+                        owner.Binding.SetText("Self", id, session.OpeningData.Text(id)); return;
                     case "dinDancing_spinLink":
                         int direction = session.Link.FacingVector == Vector2I.Up ? 0 : session.Link.FacingVector == Vector2I.Right ? 1 : session.Link.FacingVector == Vector2I.Down ? 2 : 3;
                         owner.SetAnimation((direction ^ 2) + 9); return;

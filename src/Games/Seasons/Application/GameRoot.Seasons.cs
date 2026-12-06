@@ -3,8 +3,8 @@ namespace Oracles;
 
 public partial class GameRoot
 {
-    internal SeasonsOpeningSession? _seasonsOpening;
-    private SeasonsOpeningSession? _preparedSeasonsOpening;
+    internal SeasonsGameplaySession? _seasonsGameplay;
+    private SeasonsGameplaySession? _preparedSeasonsGameplay;
     private void StartSeasonsFromGameSelect()
     {
         GameSelectScreen screen = _gameSelect!;
@@ -18,21 +18,40 @@ public partial class GameRoot
 
     private void StartSeasonsGameplay(OracleSaveData save, DebugSavestateData? debugSavestate = null)
     {
-        _seasonsOpening = _preparedSeasonsOpening ?? GD.Load<PackedScene>("res://scenes/seasons/opening.tscn").Instantiate<SeasonsOpeningSession>();
-        _preparedSeasonsOpening = null;
-        SeasonsOpeningSession session = _seasonsOpening;
+        if (save.Game != OracleGame.Seasons || save.IsLinkedGame)
+            throw new NotSupportedException("Seasons content requires a standard Seasons file; linked-game opening content is not bound.");
+        _seasonsGameplay = _preparedSeasonsGameplay ?? GD.Load<PackedScene>("res://scenes/seasons/gameplay.tscn").Instantiate<SeasonsGameplaySession>();
+        _preparedSeasonsGameplay = null;
+        SeasonsGameplaySession session = _seasonsGameplay;
         AddChild(session);
-        session.Start(_sound,_random,save,new GameplayMenuBindings(
-            () => session.MenuOpeningAvailable, () => session.DebugOpeningAvailable,
-            session.DebugTravel,
-            SaveActiveFile, ReturnSeasonsToTitle, RestartGameplayAfterDeath,
-            () => session.DebugTravel(session.Rooms.ActiveGroup,session.RoomId),
-            () => session.DebugOpeningAvailable && session.MenuOpeningAvailable && session.Phase is
-                (SeasonsOpeningPhase.Forest or SeasonsOpeningPhase.Troupe or SeasonsOpeningPhase.Aftermath or SeasonsOpeningPhase.Complete)),
-            () => _presentationSettings.HudBottom,BeginPregame,debugSavestate);
-        _runtimeState = session.Memory; _scene = session;
-        BindGameplaySession(session.Engine!,ReleaseSeasonsGameplay,save => StartSeasonsGameplay(save),
+        _scene = session;
+        if (!session.ResourcesPrepared) foreach (bool _ in session.PrepareResources()) { }
+        _saveData = save;
+        _runtimeState = OracleRuntimeState.CreateInitialized(save.Game);
+        if (debugSavestate is null) GameplayInitialization.RestoreCheckpoint(save, _runtimeState);
+        else debugSavestate.RestoreRuntimeState(_runtimeState);
+        FileEntryRoute entry = debugSavestate is null ? GameplayInitialization.SelectFileEntry(save) : FileEntryRoute.Checkpoint;
+        int group = debugSavestate?.Group ?? save.RespawnGroup;
+        int room = debugSavestate?.Room ?? save.RespawnRoom;
+        if (!session.World.HasRoom(group, room))
+            throw new NotSupportedException($"bank1.initializeGame: Seasons checkpoint ${group:x2}:${room:x2} has no imported room content.");
+        CreateGameplayRoom(new SeasonsRoomContent(session.World), group, room,
+            () => session.AnimationTicks, () => session.AnimationTicks = 0, countAsRoomEntry: false);
+        if (debugSavestate is not null)
+        {
+            session.AnimationTicks = checked((int)debugSavestate.AnimationTicks);
+            _rooms.CurrentRoom.UpdateAnimation(session.AnimationTicks);
+        }
+        GameplaySession engine = CreateGameplaySession(session, owner => new SeasonsRoomEntityFactory(session, owner, _rooms),
+            new GameplayMenuBindings(
+                () => session.MenuOpeningAvailable, () => session.DebugOpeningAvailable,
+                session.DebugTravel, SaveActiveFile, ReturnSeasonsToTitle, RestartGameplayAfterDeath,
+                () => session.DebugTravel(session.Rooms.ActiveGroup, session.RoomId),
+                () => session.DebugOpeningAvailable && session.MenuOpeningAvailable && session.CallsOrdinaryGameplay),
+            ReleaseSeasonsGameplay, checkpoint => StartSeasonsGameplay(checkpoint),
             () => session.CanCaptureDebugState,() => session.AnimationTicks,RestoreSeasonsDebugSavestate);
+        session.BindControllers(engine);
+        session.EnterFile(entry, BeginPregame, debugSavestate);
     }
 
     private void RestoreSeasonsDebugSavestate(DebugSavestateData state)
@@ -44,21 +63,19 @@ public partial class GameRoot
         ReleaseSeasonsGameplay();
         _sound.RestartSound();
         _random = new OracleRandom();
-        _saveData = save;
         StartSeasonsGameplay(save,state);
     }
 
     private void ReleaseSeasonsGameplay()
     {
         _newGameIntro = null; _newGameIntroScreen = null;
-        _gameplaySession?.Dispose();
         _gameplaySession = null;
-        if (_seasonsOpening is not null)
+        if (_seasonsGameplay is not null)
         {
-            _seasonsOpening.ReleaseRuntime();
-            _seasonsOpening.QueueFree();
+            _seasonsGameplay.ReleaseRuntime();
+            _seasonsGameplay.QueueFree();
         }
-        _seasonsOpening = null;
+        _seasonsGameplay = null;
     }
 
     private void ReturnSeasonsToTitle()
@@ -69,7 +86,7 @@ public partial class GameRoot
     }
 
     private void AllocateSeasonsBootHierarchy() =>
-        _preparedSeasonsOpening = GD.Load<PackedScene>("res://scenes/seasons/opening.tscn").Instantiate<SeasonsOpeningSession>();
+        _preparedSeasonsGameplay = GD.Load<PackedScene>("res://scenes/seasons/gameplay.tscn").Instantiate<SeasonsGameplaySession>();
 
     private static PreparedBootData PrepareSeasonsBootData(string[] images) => new(images, static () => { });
 }

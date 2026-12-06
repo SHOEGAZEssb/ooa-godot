@@ -5,16 +5,16 @@ namespace Oracles;
 internal sealed class SeasonsNpcSpringBloomRoomEntity : NpcCharacterRoomEntityAdapter,
     IFixedRoomEntity, INativeInteractionRoomEntity, IRoomEntityLifetime
 {
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
     private bool _initialized, _reportedLink;
     private int _state;
     public bool Finished { get; private set; }
     public bool NativeInitializationPending => !_initialized;
-    internal SeasonsNpcSpringBloomRoomEntity(SeasonsOpeningSession session, SeasonsTalkNpcDatabase data,
+    internal SeasonsNpcSpringBloomRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source, OracleRoomData room)
-        : this(session,data,data.Create(source,room,session.Data.World.SpritePalettes)) { }
-    private SeasonsNpcSpringBloomRoomEntity(SeasonsOpeningSession session, SeasonsTalkNpcDatabase data, NpcCharacter npc)
+        : this(session,data,data.Create(source,room,session.World.SpritePalettes)) { }
+    private SeasonsNpcSpringBloomRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data, NpcCharacter npc)
         : base(npc,npc.SetTransitionDrawOffset) { _session=session;_data=data; }
     private void Animation(int index) => Entity.SetScriptAnimation(_data.Animation(0x9c,index));
     public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)

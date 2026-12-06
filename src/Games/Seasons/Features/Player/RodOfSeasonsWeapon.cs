@@ -2,7 +2,7 @@ namespace Oracles;
 
 internal sealed partial class RodOfSeasonsWeapon : TransitionOffsetNode2D
 {
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly EnemyAnimationPlayer _visual;
     private readonly RodOfSeasonsDatabase _data;
     private OracleRuntimeState Memory => _session.Memory;
@@ -10,7 +10,7 @@ internal sealed partial class RodOfSeasonsWeapon : TransitionOffsetNode2D
     internal bool Initializing => Memory.ReadWramByte(0xd604) == 0;
     internal int ZHigh => unchecked((sbyte)Memory.ReadWramByte(0xd60f));
     internal Rect2 Bounds => new(Position - new Vector2(Read(0x27), Read(0x26)), new Vector2(Read(0x27), Read(0x26)) * 2);
-    internal RodOfSeasonsWeapon(SeasonsOpeningSession session, RodOfSeasonsDatabase data)
+    internal RodOfSeasonsWeapon(SeasonsGameplaySession session, RodOfSeasonsDatabase data)
     {
         _session = session; _data = data; AssetRoot = SeasonsGameContent.AssetRoot;
         for (int offset = 0; offset < 0x40; offset++) Write(offset, 0);

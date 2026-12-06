@@ -1,19 +1,20 @@
 namespace Oracles;
 
 // getRodOfSeasons.s: controller, four orbiters, physical Rod, and its linked aura.
-internal sealed class SeasonsRodAcquisitionRoomEntity : NativeNpcRoomEntity
+internal sealed class SeasonsRodAcquisitionRoomEntity : NativeNpcRoomEntity, ISeasonsPaletteUpdate
 {
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _npcs;
     private readonly RodOfSeasonsDatabase _data;
     private readonly NativeObjectInstruction _source;
+    void ISeasonsPaletteUpdate.AdvancePaletteBeforeObjects() => Host?.AdvancePaletteBeforeObjects();
     internal SeasonsTempleScriptHost? Host { get; private set; }
     public override bool UpdatesDuringDialogue => NativeInitializationPending || ReadByte(0x42) == 3;
     public override bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
-    internal SeasonsRodAcquisitionRoomEntity(SeasonsOpeningSession session, SeasonsTalkNpcDatabase npcs,
+    internal SeasonsRodAcquisitionRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase npcs,
         RodOfSeasonsDatabase data, NativeObjectInstruction source, OracleRoomData room)
-        : base(source.SubId == 0 ? npcs.CreateUninitializedActor(source, room, session.Data.World.SpritePalettes) :
-            npcs.Create(source, room, session.Data.World.SpritePalettes), session.Memory, session.Link,
+        : base(source.SubId == 0 ? npcs.CreateUninitializedActor(source, room, session.World.SpritePalettes) :
+            npcs.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => npcs.Animation(0xe6, index), data.Text)
     {
         _session = session; _npcs = npcs; _data = data; _source = source;

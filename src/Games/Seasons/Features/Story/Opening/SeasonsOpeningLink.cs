@@ -2,23 +2,18 @@
 namespace Oracles;
 
 // object_code/seasons/specialObjects/linkInCutscene.s: linkCutscene1/2.
-internal sealed class SeasonsOpeningLink(SeasonsOpeningSession session)
+internal sealed class SeasonsOpeningLink(SeasonsGameplaySession session)
 {
     private int _mode = -1, _state, _counter, _z, _speedZ, _direction, _animation, _frame, _ticks, _savedX;
     internal bool Active => _mode >= 0;
     internal int State => _state;
     internal int Z => _z;
     private Player Link => session.Link;
+    private SeasonsOpeningActor? Din => session.Actors.FirstOrDefault(actor => actor is { Id: 0x4e, Subid: 6 });
     internal void Begin(bool dance)
     {
         Link.BeginCutsceneControl(owner: this); Link.Show();
         _mode = dance ? 1 : 2; _state = -1; _z = _speedZ = _direction = 0;
-    }
-    internal void BeginFall()
-    {
-        Begin(false); _mode = 3; _state = 0;
-        _z = Player.NewGameSlowFallInitialZ(0x38) << 8; _speedZ = 0x20; SetAnimation(8);
-        Link.SetCutsceneDrawZFixed(_z);
     }
     internal void End()
     {
@@ -29,15 +24,15 @@ internal sealed class SeasonsOpeningLink(SeasonsOpeningSession session)
     private void SetAnimation(int animation)
     {
         _animation = animation; _frame = 0;
-        var frame = session.Data.LinkFrames(animation, _direction)[0]; _ticks = frame.Duration;
+        var frame = session.OpeningData.LinkFrames(animation, _direction)[0]; _ticks = frame.Duration;
         Link.SetCutsceneSpriteFrame(frame);
     }
     private void Animate()
     {
         _ticks = (_ticks - 1) & 0xff;
         if (_ticks != 0) return;
-        var frames = session.Data.LinkFrames(_animation, _direction);
-        if (++_frame >= frames.Length) _frame = session.Data.LinkLoop(_animation);
+        var frames = session.OpeningData.LinkFrames(_animation, _direction);
+        if (++_frame >= frames.Length) _frame = session.OpeningData.LinkLoop(_animation);
         _ticks = frames[_frame].Duration; Link.SetCutsceneSpriteFrame(frames[_frame]);
     }
     private bool Tick() { _counter = (_counter - 1) & 0xff; return _counter == 0; }
@@ -52,17 +47,11 @@ internal sealed class SeasonsOpeningLink(SeasonsOpeningSession session)
     private void Jitter() => Link.SetScriptedCoordinateHigh(true, (_savedX + (session.Random.Next().Value & 0xf) - 8) & 0xff);
     private void DanceAnimation()
     {
-        SetAnimation(7); session.Din?.SetAnimation(8);
+        SetAnimation(7); Din?.SetAnimation(8);
     }
-    private void AnimatePair() { Animate(); session.Din?.Node.AdvanceAnimationUpdates(1); }
+    private void AnimatePair() { Animate(); Din?.Node.AdvanceAnimationUpdates(1); }
     internal void AdvanceFrame()
     {
-        if (_mode == 3)
-        {
-            Animate();
-            if (Gravity(0x0c)) { _mode = 2; _state = -1; }
-            return;
-        }
         if (_state == -1)
         {
             _state = 0;
@@ -76,14 +65,14 @@ internal sealed class SeasonsOpeningLink(SeasonsOpeningSession session)
                 if (session.Signal(0) != 0) return;
                 _state++; _counter = 0xaa; _direction = 0;
                 Link.SetScriptedPosition(new(0x50, 0x30));
-                if (session.Din is { } din) din.Node.Position = new(0x60, 0x30);
+                if (Din is { } din) din.Node.Position = new(0x60, 0x30);
                 DanceAnimation(); break;
             case 1:
                 if (!Tick()) { AnimatePair(); return; }
                 _counter = 0x1e; _state++; DanceAnimation(); break;
             case 2:
                 if (!Tick()) return;
-                _counter = 0x28; _state++; SetAnimation(0x10); session.Din?.SetAnimation(0x0d); break;
+                _counter = 0x28; _state++; SetAnimation(0x10); Din?.SetAnimation(0x0d); break;
             case 3:
                 if (!Tick()) return;
                 _counter = 0x3c; _state++; session.ShowText(0x0c17); break;
@@ -151,7 +140,7 @@ internal sealed class SeasonsOpeningLink(SeasonsOpeningSession session)
             case 0:
                 if (session.Signal(0) != 1) return;
                 Animate();
-                if (session.Data.LinkParameter(_animation, _frame) != 0xff) return;
+                if (session.OpeningData.LinkParameter(_animation, _frame) != 0xff) return;
                 _state++; _speedZ = -0x210; _direction = 2; SetAnimation(0x0a); session.Sound.PlaySound(SoundId.SndJump);
                 goto case 1;
             case 1:

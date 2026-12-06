@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(batched);
             try
             {
-                var session = root._seasonsOpening!;
+                var session = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 byte[] disk = root.FileSlotSnapshot(0, OracleGame.Seasons);
                 // The native cave is under a burnt tree; room flag $80 restores its stairs.

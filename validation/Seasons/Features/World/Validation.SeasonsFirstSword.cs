@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
         var selector=root.InitializeGameSelect(persistSaveData);root.SeedFileSlot(0,save);
         selector.RequestPointerSelection(OracleGame.Seasons,true);root.Step(1,batched);root.OpenFileSelectFromBoot(batched);
         root.Step(1,batched,"attack");root.Step(1,batched);root.Step(1,batched,"attack");root.Step(32,batched);
-        FailIf(root._seasonsOpening is not {Complete:true},"The first-sword fixture must enter the real post-Impa file through the frontend.");
+        FailIf(root._seasonsGameplay is not {Complete:true},"The first-sword fixture must enter the real post-Impa file through the frontend.");
         return root;
     }
 
@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
         var root=StartSeasonsAfterImpa(false);
         try
         {
-        var session=root._seasonsOpening!;
+        var session=root._seasonsGameplay!;
         var app=new ApplicationValidationFixture(root);
         foreach(int room in new[]{0xb5,0xb4,0xc4,0xd4})
         {
@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-            var session=root._seasonsOpening!;var app=new ApplicationValidationFixture(root);
+            var session=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
             byte[] diskBefore=root.FileSlotSnapshot(0,OracleGame.Seasons);
             session.DebugTravel(4,6);
             session.Link.WarpTo(new(120,88));
@@ -176,7 +176,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var session=root._seasonsOpening!;
+                var session=root._seasonsGameplay!;
                 // Contact grace isolates puzzle reachability from independently validated enemy combat.
                 var app=new ApplicationValidationFixture(root,session.Link.ApplyObjectInteractionGrace);
                 session.DebugTravel(4,5);session.Link.WarpTo(new(88,104));
@@ -240,7 +240,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(batched);
             try
             {
-                var session = root._seasonsOpening!;
+                var session = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 session.DebugTravel(4, 5);
                 session.Link.WarpTo(new(88, 88));
@@ -292,7 +292,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var session=root._seasonsOpening!;
+                var session=root._seasonsGameplay!;
                 var app=new ApplicationValidationFixture(root,session.Link.ApplyObjectInteractionGrace);
                 foreach(var exit in new[]{(Room:0xc6,Direction:Vector2.Down),(Room:0xc5,Direction:Vector2.Left),
                     (Room:0xc4,Direction:Vector2.Left),(Room:0xc3,Direction:Vector2.Left),

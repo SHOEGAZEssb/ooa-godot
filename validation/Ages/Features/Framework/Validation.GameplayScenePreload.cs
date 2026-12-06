@@ -92,7 +92,7 @@ public sealed partial class ValidationRoot
                 _random.Calls != rng || _player.Visible ||
                 !_scene!.Visible || !_scene.InterfaceLayer.Visible || !_roomCamera.Enabled ||
                 _rooms.ActiveGroup != save.RespawnGroup || _currentRoom.Id != save.RespawnRoom ||
-                _newGameArrivalFadeFrames != 65,
+                _arrival?.Tick != 0,
                 "Prepared handoff entered objects early or lost the source 65-update arrival fade.");
             FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wScrollMode) != 1,
                 "linkSummonedCutscene state $00 did not enable the room boundary pass before the arrival fade.");
@@ -101,7 +101,7 @@ public sealed partial class ValidationRoot
             for (int frame = 0; frame < 10; frame++)
                 base._Process(1.0 / 60.0);
             FailIf(_scene != scene || _random.Calls != handoffRng ||
-                _newGameArrivalPhase != 10 || _player.Visible || save.GashaMaturity != 0,
+                _arrival?.Tick != 10 || _player.Visible || save.GashaMaturity != 0,
                 "After handoff, gameplay was rebuilt or advanced objects during the arrival fade.");
             StepGameplayUpdates(55 + intro.Record.SummonFrames, Vector2.Zero, batched: batched);
             FailIf(_random.Calls != rng || save.HasGlobalFlag(AgesGlobalFlag.PregameIntroDone) ||

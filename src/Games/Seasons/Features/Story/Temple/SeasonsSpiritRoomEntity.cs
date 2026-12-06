@@ -3,15 +3,15 @@ namespace Oracles;
 // common/interactions/seasonsFairy.s: shared cfc0 handshake and native orbit centre.
 internal sealed class SeasonsSpiritRoomEntity : NativeNpcRoomEntity
 {
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
     private readonly NativeObjectInstruction _source;
     private readonly RodOfSeasonsDatabase _rod;
     public override bool UpdatesDuringDialogue => true;
     public override bool UpdatesDuringRoomEntityFreeze => true;
-    internal SeasonsSpiritRoomEntity(SeasonsOpeningSession session, SeasonsTalkNpcDatabase data,
+    internal SeasonsSpiritRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source, OracleRoomData room, RodOfSeasonsDatabase rod)
-        : base(data.Create(source, room, session.Data.World.SpritePalettes), session.Memory, session.Link,
+        : base(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => data.Animation(0x50, index), _ => string.Empty)
     { _session = session; _data = data; _source = source; _rod = rod; Npc.SetScriptVisible(false); Npc.SetBlocksLink(false); }
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

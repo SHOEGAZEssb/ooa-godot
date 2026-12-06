@@ -9,9 +9,9 @@ internal sealed class SeasonsFickleGirlEffectRoomEntity : NpcCharacterRoomEntity
     private readonly SeasonsTalkNpcDatabase _data;
     private bool _initialized;
     public bool NativeInitializationPending => !_initialized;
-    internal SeasonsFickleGirlEffectRoomEntity(SeasonsOpeningSession session,SeasonsTalkNpcDatabase data,
+    internal SeasonsFickleGirlEffectRoomEntity(SeasonsGameplaySession session,SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source,OracleRoomData room,SeasonsTalkNpcRoomEntity owner)
-        : this(data,owner,data.Create(source,room,session.Data.World.SpritePalettes)) { }
+        : this(data,owner,data.Create(source,room,session.World.SpritePalettes)) { }
     private SeasonsFickleGirlEffectRoomEntity(SeasonsTalkNpcDatabase data,SeasonsTalkNpcRoomEntity owner,NpcCharacter npc)
         : base(npc,npc.SetTransitionDrawOffset) { _owner=owner;_data=data; }
     public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)

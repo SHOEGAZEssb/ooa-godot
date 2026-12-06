@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     {
         var rooms=root._gameplaySession!.Rooms;var save=rooms.SaveData;
         if(save.Game!=OracleGame.Seasons)return;
-        var memory=rooms.RuntimeState;var entities=root._seasonsOpening!.Entities;
+        var memory=rooms.RuntimeState;var entities=root._seasonsGameplay!.Entities;
         var player=root._scene.Player;var inventory=player.Inventory;var app=new ApplicationValidationFixture(root);
         int oldGroup=rooms.ActiveGroup,oldRoom=rooms.CurrentRoom.Id,oldAnimal=inventory.AnimalCompanion;
         int oldA=inventory.EquippedA,oldB=inventory.EquippedB;
@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
         }
         try
         {
-            Clear();root._seasonsOpening.DebugTravel(0,0x97);Clear();
+            Clear();root._seasonsGameplay.DebugTravel(0,0x97);Clear();
             var room=rooms.CurrentRoom;
             Vector2 point=(from y in Enumerable.Range(1,room.HeightInTiles-2)
                 from x in Enumerable.Range(1,room.WidthInTiles-2)
@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
         {
             Clear();save.WriteField("wRickyState",oldFlags);inventory.AssignAnimalCompanion(oldAnimal);
             inventory.EquipA(oldA);inventory.EquipB(oldB);
-            root._seasonsOpening.DebugTravel(oldGroup,oldRoom);entities.Clear();
+            root._seasonsGameplay.DebugTravel(oldGroup,oldRoom);entities.Clear();
         }
     }
 }

@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var s=root._seasonsOpening!;var app=new ApplicationValidationFixture(root);var entities=s.Entities;
+                var s=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);var entities=s.Entities;
                 s.Inventory.GiveTreasure(TreasureId.Sword,1);s.Inventory.EquipA(TreasureId.Sword);s.Inventory.EquipB(0);
                 s.DebugTravel(4,0x0b);s.Link.WarpTo(new(120,146));
                 int dungeonMusic=s.Sound.NativeRoomMusic;
@@ -80,7 +80,7 @@ public sealed partial class ValidationRoot
         }
     }
 
-    private void CheckSeasonsMinibossPortalGraphics(SeasonsOpeningSession session)
+    private void CheckSeasonsMinibossPortalGraphics(SeasonsGameplaySession session)
     {
         var portal=session.Entities.Entities<MinibossPortal>().Single();
         var animation=SomariaPrivate<EnemyAnimationPlayer>(portal,"_animation");

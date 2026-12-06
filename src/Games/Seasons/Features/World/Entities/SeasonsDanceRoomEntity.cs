@@ -1,9 +1,9 @@
 namespace Oracles;
 
 // danceHallMinigame.s: each $6a actor owns one native visit; $cfc0-$cfdf are shared WRAM.
-internal sealed class SeasonsDanceRoomEntity : NativeNpcRoomEntity
+internal sealed class SeasonsDanceRoomEntity : NativeNpcRoomEntity, ISeasonsPaletteUpdate
 {
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
     private readonly NativeObjectInstruction _source;
     private readonly NativeScriptInputControl _control;
@@ -14,9 +14,9 @@ internal sealed class SeasonsDanceRoomEntity : NativeNpcRoomEntity
     private int Substate { get => ReadByte(0x45); set => WriteByte(0x45, value); }
     private int Shared(int low) => _session.Memory.ReadWramByte(0xcf00 | low);
     private void Shared(int low, int value) => _session.Memory.SetWramByte(0xcf00 | low, unchecked((byte)value));
-    internal SeasonsDanceRoomEntity(SeasonsOpeningSession session, SeasonsTalkNpcDatabase data,
+    internal SeasonsDanceRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source, OracleRoomData room)
-        : base(data.Create(source, room, session.Data.World.SpritePalettes), session.Memory, session.Link,
+        : base(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => data.Animation(0x6a, index), data.Text)
     { _session = session; _data = data; _source = source; _control = new(session.Memory); Npc.SetBlocksLink(false); }
 
@@ -295,7 +295,7 @@ internal sealed class SeasonsDanceRoomEntity : NativeNpcRoomEntity
         Npc.SetScriptDrawOffset(new(0, z >> 8));
     }
     internal void Fade(bool fadeOut) { _session.Transitions.BeginNativeWhiteFade(fadeOut, speed: 3); _palette = true; }
-    internal void AdvancePaletteBeforeObjects()
+    void ISeasonsPaletteUpdate.AdvancePaletteBeforeObjects()
     {
         if (!_palette) return;
         if (_session.Transitions.NativePaletteFadeActive) _session.Transitions.AdvanceNativeWhiteFade(); else _palette = false;

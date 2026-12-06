@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched,viewport);
             try
             {
-                var s=root._seasonsOpening!;var entities=s.Entities;var app=new ApplicationValidationFixture(root);
+                var s=root._seasonsGameplay!;var entities=s.Entities;var app=new ApplicationValidationFixture(root);
                 s.DebugTravel(4,0x12);s.Link.WarpTo(new(120,136));s.Link.BeginCutsceneControl();
                 s.Inventory.EquipA(0);s.Inventory.EquipB(0);entities.DisableLinkCollisionsAndMenu();
                 FailIf(entities.Entities<AquamentusCharacter>().Count!=1||entities.RoomEnemyCount!=1,

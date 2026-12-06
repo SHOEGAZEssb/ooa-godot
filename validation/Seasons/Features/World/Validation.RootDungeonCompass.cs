@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var s=root._seasonsOpening!;var app=new ApplicationValidationFixture(root);
+                var s=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
                 s.DebugTravel(4,0x0e);s.Memory.SetField("wDisabledObjects",4);
                 s.Inventory.EquipA(0);s.Inventory.EquipB(0);
                 // The cart handoff is covered separately. Begin on its real

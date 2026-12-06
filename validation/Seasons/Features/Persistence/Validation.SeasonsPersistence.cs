@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
                 root.OpenFileSelectFromBoot(batched);
                 root.Step(1, batched, "attack"); root.Step(1, batched);
                 root.Step(1, batched, "attack"); root.Step(32, batched);
-                var session = root._seasonsOpening!;
+                var session = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 void CheckSpawn()
                 {
@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
                 selector.RequestPointerSelection(OracleGame.Seasons, true); root.Step(1, batched);
                 root.CompleteBootToTitle(batched);
                 OpenExistingFile();
-                SeasonsOpeningSession session = Current();
+                SeasonsGameplaySession session = Current();
                 FailIf(session.Phase != SeasonsOpeningPhase.Complete || session.RoomId != 0xb6 ||
                     session.Memory.ReadField("wRoomStateModifier") != 3 || session.Inventory.HealthQuarters != 0x14 ||
                     session.Link.PrecisePosition != new Vector2(0x78, 0x48) || session.Link.LocalRespawnPosition != new Vector2(0x78, 0x48) ||
@@ -125,7 +125,7 @@ public sealed partial class ValidationRoot
                 app.Step(11, Vector2.Zero, batched: batched);
                 FailIf(!Current().Menus!.Inventory.SaveMenuOpen || Playtime(Current().Save) != stoppedClock || Current().Save.DeathCount != 1,
                     "Seasons game over must stop the main thread and count the death once while the shared menu fades in.");
-                SeasonsOpeningSession dying = Current();
+                SeasonsGameplaySession dying = Current();
                 Press("attack");
                 app.Step(29, Vector2.Zero, batched: batched);
                 FailIf(Current() != dying || dying.IsQueuedForDeletion() || dying.Inventory.HealthQuarters != 0 || !Disk().SequenceEqual(priorDeathDisk),
@@ -147,13 +147,13 @@ public sealed partial class ValidationRoot
                 FailIf(Current().Inventory.HealthQuarters != 0x10 || Committed().ReadField("wLinkHealth") != 0 || root._saveWriteRequests != 3,
                     "Seasons health restoration after Save and Continue must not rewrite the committed zero-health image.");
 
-                SeasonsOpeningSession quitting = Current();
+                SeasonsGameplaySession quitting = Current();
                 OpenSaveMenu(); Press("move_down"); Press("move_down"); Press("attack");
                 app.Step(29, Vector2.Zero, batched: batched);
-                FailIf(root._seasonsOpening is null || root._mainMenu is not null,
+                FailIf(root._seasonsGameplay is null || root._mainMenu is not null,
                     "Seasons Save and Quit must keep gameplay through update $1d of the selection delay.");
                 app.Step(1, Vector2.Zero);
-                FailIf(root._seasonsOpening is not null || root._frontendIntro?.Stage != FrontendIntroStage.Title || root._saveWriteRequests != 4 || ObservesSave(quitting),
+                FailIf(root._seasonsGameplay is not null || root._frontendIntro?.Stage != FrontendIntroStage.Title || root._saveWriteRequests != 4 || ObservesSave(quitting),
                     "Seasons Save and Quit must release the gameplay hierarchy and return to its native title.");
                 OpenExistingFile();
                 FailIf(Current().Inventory.Rupees != 100 || Current().Save.DeathCount != 2 ||
@@ -161,7 +161,7 @@ public sealed partial class ValidationRoot
                     Current().Memory.ReadField("wRoomStateModifier") != 3 || !root.FileSlotSnapshot(0, OracleGame.Ages).SequenceEqual(agesDisk),
                     "Reopening the explicitly saved Seasons file must preserve native checkpoint/season/inventory while leaving the Ages slot untouched.");
 
-                SeasonsOpeningSession Current() => root._seasonsOpening ?? throw new InvalidOperationException("The Seasons gameplay owner is absent.");
+                SeasonsGameplaySession Current() => root._seasonsGameplay ?? throw new InvalidOperationException("The Seasons gameplay owner is absent.");
                 byte[] Disk() => root.FileSlotSnapshot(0, OracleGame.Seasons);
                 OracleSaveData Committed()
                 {
@@ -203,7 +203,7 @@ public sealed partial class ValidationRoot
 
         static int Playtime(OracleSaveData save) => save.ReadField("wPlaytimeCounter") |
             save.ReadField("wPlaytimeCounter", 1) << 8 | save.ReadField("wPlaytimeCounter", 2) << 16;
-        static bool ObservesSave(SeasonsOpeningSession session) =>
+        static bool ObservesSave(SeasonsGameplaySession session) =>
             typeof(OracleSaveData).GetField("Changed", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(session.Save) is Delegate callbacks &&
             callbacks.GetInvocationList().Any(callback => ReferenceEquals(callback.Target, session.Entities));
     }

@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedCompanionMechanics(FrontendValidationRoot root)
     {
         var rooms=root._gameplaySession!.Rooms;
-        var entities=root._seasonsOpening?.Entities ?? root._entities;
+        var entities=root._seasonsGameplay?.Entities ?? root._entities;
         var game=rooms.RuntimeState.Game;
         var before=entities.Random.CaptureState();
         var data=new CompanionTerrainDatabase(rooms.AssetRoot);

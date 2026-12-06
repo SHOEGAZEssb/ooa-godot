@@ -8,7 +8,7 @@ internal sealed partial class SeasonsNpcBubbleRoomEntity : DungeonInteractionVis
     IPostObjectItemCollisionRoomEntity, IBoomerangCollisionRoomEntity
 {
     public NativeObjectPool NativePool => NativeObjectPool.Part;
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
     private readonly int _subid;
     private Vector2 _position;
@@ -19,7 +19,7 @@ internal sealed partial class SeasonsNpcBubbleRoomEntity : DungeonInteractionVis
     public bool UpdatesDuringDialogue => _state==0;
     public bool UpdatesDuringRoomEntityFreeze => _state==0;
     public bool MeleeReportsContact => false;
-    internal SeasonsNpcBubbleRoomEntity(SeasonsOpeningSession session,SeasonsTalkNpcDatabase data,SeasonsNpcBubbleSpawn spawn)
+    internal SeasonsNpcBubbleRoomEntity(SeasonsGameplaySession session,SeasonsTalkNpcDatabase data,SeasonsNpcBubbleSpawn spawn)
     {
         _session=session;_data=data;_position=spawn.Position;_subid=spawn.Subid;_angle=spawn.Angle;
         InitializeVisual(data.BubbleVisual,_position,_subid,positionedOam:true);Visible=false;

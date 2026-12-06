@@ -3,15 +3,15 @@ namespace Oracles;
 // Seasons INTERAC$87:$00 stage0 and INTERAC$22:$0a retain separate native dispatch.
 internal sealed class SeasonsMakuTreeRoomEntity : NativeNpcRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
     internal bool Gate => Npc.Record.Id == 0x22;
     public override bool UpdatesDuringDialogue => NativeInitializationPending || !Gate;
     public override bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
 
-    internal SeasonsMakuTreeRoomEntity(SeasonsOpeningSession session, SeasonsTalkNpcDatabase data,
+    internal SeasonsMakuTreeRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source, OracleRoomData room)
-        : base(data.CreateMakuActor(source,room,session.Data.World.SpritePalettes),session.Memory,session.Link,
+        : base(data.CreateMakuActor(source,room,session.World.SpritePalettes),session.Memory,session.Link,
             index=>data.Animation(0x87,index),data.Text)
     {
         _session=session; _data=data;

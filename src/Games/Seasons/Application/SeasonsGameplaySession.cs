@@ -1,0 +1,359 @@
+
+namespace Oracles;
+
+internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObjectPhases, IGameplayForegroundPhases
+{
+    internal SeasonsWorldData World { get; private set; } = null!;
+    private SeasonsOpeningData? _openingData;
+    // Some original room actors still use these records when revisiting after Impa.
+    internal SeasonsOpeningData OpeningData => _openingData ??= new(World);
+    internal SeasonsOpeningEvent? Opening { get; private set; }
+    internal SeasonsOpeningEvent StartOpening(SeasonsOpeningPhase phase) => Opening ??= new(this, phase);
+    internal SeasonsOpeningEvent ActiveOpening => Opening ?? throw new InvalidOperationException(
+        "An active Seasons opening cutscene is required by this interaction.");
+    internal Player Link => Player;
+    internal OracleSoundEngine Sound => _session?.Sound!;
+    internal OracleSaveData Save => _session?.Rooms.SaveData!;
+    internal OracleRuntimeState Memory => _session?.Rooms.RuntimeState!;
+    internal OracleRandom Random => _session?.Entities.Random!;
+    internal RoomSession Rooms => _session?.Rooms!;
+    internal DeathRespawnPointController Checkpoints => _session?.Checkpoints!;
+    internal OracleRoomData Room => Rooms.CurrentRoom;
+    internal RoomCollision Collision { get; private set; } = null!;
+    internal CombatController Combat => _session?.Combat!;
+    internal int FrameCounter => Memory.FrameCounter;
+    internal int RoomId => Room.Id;
+    internal byte DisabledObjects
+    {
+        get => Memory.ReadField("wDisabledObjects");
+        set => Memory.SetField("wDisabledObjects", value);
+    }
+    internal int Signal(int index) => Memory.ReadWramByte(0xcfd0 + index);
+    internal void Signal(int index, int value) => Memory.SetWramByte(0xcfd0 + index, unchecked((byte)value));
+    internal bool Fading => Opening?.Fading == true || Transitions.PaletteFadeActive;
+    internal SeasonsRoomTransitionController Transitions { get; private set; } = null!;
+    internal bool Scrolling => Transitions.ScrollActive || Transitions.RoomPackTransitionActive;
+    internal bool Complete => Phase == SeasonsOpeningPhase.Complete;
+    internal SeasonsOpeningPhase Phase => Opening?.Phase ?? SeasonsOpeningPhase.Complete;
+    internal RoomEntityManager Entities => _session?.Entities!;
+    internal IEnumerable<SeasonsOpeningActor> Actors => Engine is null ? [] :
+        Entities.EntityAdapters<SeasonsOpeningActor>().Where(actor => !actor.Finished);
+    internal InventoryState Inventory => _session?.Inventory!;
+    internal StatusBarController StatusBar => Engine!.StatusBar;
+    // A queued scene retains its own file and entities after its live bindings have been released.
+    private GameplaySession? _session;
+    private bool _released;
+    internal GameplaySession? Engine => _released ? null : _session;
+    internal GameplayMenus? Menus => Engine?.Menus;
+    internal InteractionController Interactions => Engine!.Interactions;
+    internal bool MenuOpeningAvailable => Transitions.GameplayMenusAvailable && Opening?.Fading != true && !Dialogue.IsOpen &&
+        !Link.GaleActive && !Link.IsDying && !Interactions.DialogueOpen && Memory.ReadField("wLinkPlayingInstrument") == 0 &&
+        Opening?.NativeLink.Active != true && !Entities.PlayerMenusDisabled && !Link.ElectricShockActive;
+    internal bool DebugOpeningAvailable => !Transitions.IsTransitioning && Opening?.Fading != true && !Dialogue.IsOpen &&
+        !Link.GaleActive && !Link.IsDying && Opening?.NativeLink.Active != true && Opening?.Screen.Visible != true;
+    // shortcut: Opening actor state is not serialized; add an event snapshot before permitting earlier captures.
+    internal bool CanCaptureDebugState => Phase == SeasonsOpeningPhase.Complete &&
+        Save.HasGlobalFlag(GlobalFlag.IntroDone) && MenuOpeningAvailable && DebugOpeningAvailable &&
+        Menus is { Pause.IsLeased: false };
+    internal int AnimationTicks { get; set; }
+    private NewGameIntroScreen? _pregameScreen;
+    private LinkSummonedArrival? _arrival;
+    private bool _arrivalInitializing, _arrivalVisiting;
+    private DungeonEssenceEvent? _essenceEvent;
+    private bool _foregroundScroll, _foregroundTransition, _arrivalPaletteAdvanced;
+    private bool _foregroundCollisions;
+    internal bool CallsOrdinaryGameplay => Opening?.CallsOrdinaryGameplay ?? true;
+    internal int LastText { get; private set; } = -1;
+    internal bool ButtonConsumed { get; private set; }
+
+    internal void BindControllers(GameplaySession engine)
+    {
+        _session = engine;
+        Entities.ScreenShakeChanged += offset => { if (Complete) RoomView.SetNativeScrollOffset(offset); };
+        engine.StatusBar.InitializeNativeState();
+        engine.Keyholes.SetEventHandler(
+            (group,room)=>group==Rooms.ActiveGroup && room==RoomId &&
+                Entities.EntityAdapters<SeasonsGnarledKeyholeRoomEntity>().Any(actor=>actor.CanTrigger),
+            (group,room)=>Entities.EntityAdapters<SeasonsGnarledKeyholeRoomEntity>().Single(actor=>actor.CanTrigger).Input);
+        Collision = new(Rooms,Entities,engine.Blocks,HasNeighbor,normalizeCornerWalls:false);
+        Transitions = new(Rooms,World,this,Entities,Checkpoints,Sound);
+        _essenceEvent=new(Rooms,Link,Inventory,Sound,Transitions,Dialogue,message=>ShowText(0x000e,message));
+        Entities.DungeonEssenceTriggered+=_essenceEvent.Begin;
+        Entities.RoomInitializing+=(_,_)=>_essenceEvent.Cancel();
+        Transitions.ScreenTransitionsDisabledSource = () => !RoomExitsEnabled;
+        engine.BindTransitions(Transitions);
+        InitializeVasu();
+        engine.BindInteractions(Vasu);
+        Entities.PaletteFadeActiveSource = () => Fading;
+        Entities.RoomInitialized += (group,room) =>
+        {
+            if (!Transitions.IsTransitioning || Transitions.SuppressesDestinationMusic) return;
+            Sound.SelectRoomMusic(group,room.Id,Save); Sound.CheckPlayRoomMusic();
+        };
+    }
+
+    internal void EnterFile(FileEntryRoute entry, Action<NewGameIntroScreen,Action> beginPregame, DebugSavestateData? debugSavestate)
+    {
+        int startingGroup = Rooms.ActiveGroup, startingRoom = RoomId;
+        bool restored = entry == FileEntryRoute.Checkpoint;
+        if (!restored) LoadRoom(startingRoom, Save.RespawnStateModifier, spawn: false, preserveActors: true, group: startingGroup);
+        else
+        {
+            RoomView.SetRoom(Room);
+            if (startingGroup == 0)
+            {
+                Memory.SetField("wRoomPack", (byte)World.RoomPack(startingRoom));
+                Memory.SetField("wLoadingRoomPack", (byte)World.RoomPack(startingRoom));
+            }
+            Memory.SetField("wScrollMode", 1);
+            if (debugSavestate is null) Rooms.MarkCurrentRoomVisited();
+        }
+        Link.Initialize(new SeasonsPlayerWorld(this), Inventory,
+            debugSavestate?.PlayerPosition ?? new Vector2(Save.RespawnX, Save.RespawnY), Random);
+        Link.SetPhysicsProcess(true); Link.SetProcess(true);
+        if (restored)
+        {
+            if (debugSavestate is null)
+            {
+                GameplayInitialization.RestorePlayer(Save, Link);
+                Transitions.DeactivateWarpAtPlayerPosition(Link);
+                Checkpoints.RecordRoomInitialization(Link.PrecisePosition, Save.RespawnFacing);
+            }
+            else debugSavestate.RestoreRoomParseState(Entities,Memory);
+            Entities.LoadRoom(startingGroup, Room, debugSavestate is null
+                ? EnemyPlacementContext.Warp(Room.GetPackedPosition(Link.PrecisePosition)) : EnemyPlacementContext.Unrestricted);
+            if (debugSavestate is null) EraOrSeasonInfoDatabase.For(Rooms.AssetRoot).TryDisplay(Rooms,Entities);
+            if (debugSavestate is not null)
+            {
+                debugSavestate.RestoreLiveState(Save,Memory,Random,Entities);
+                Link.Face(debugSavestate.PlayerFacing);
+            }
+            Sound.SelectRoomMusic(startingGroup, startingRoom, Save); Sound.CheckPlayRoomMusic();
+            Link.Show(); RoomView.Show();
+            if(debugSavestate is null)Hud.ShowStatusBar();else Hud.RestoreStatusBarPresentation();
+            return;
+        }
+        StartOpening(SeasonsOpeningPhase.Pregame);
+        if (entry == FileEntryRoute.Arrival) { BeginArrival(); return; }
+        Link.Hide(); RoomView.Hide(); Hud.Hide();
+        _pregameScreen = new NewGameIntroScreen { Name = "Pregame", AssetRoot = SeasonsGameContent.AssetRoot, ZIndex = 30 };
+        InterfaceLayer.AddChild(_pregameScreen);
+        beginPregame(_pregameScreen,BeginArrival);
+    }
+
+    GameplayForegroundMode IGameplayForegroundPhases.BeginFrame(double delta)
+    {
+        ButtonConsumed = false;
+        _foregroundScroll = Transitions.ScrollActive;
+        _foregroundTransition = Transitions.IsTransitioning;
+        _foregroundCollisions = CallsOrdinaryGameplay && !Transitions.SubrosiaWarpActive;
+        Opening?.AdvanceFade();
+        _arrivalInitializing = _arrival?.InitializingRoom == true;
+        _arrivalVisiting = _arrival?.VisitingRoom == true;
+        var wakingLink = _arrival is not null && Opening?.NativeLink is { Active: true } actor ? actor : null;
+        if (_arrival?.Advance() == true)
+        {
+            wakingLink?.AdvanceFrame();
+            return GameplayForegroundMode.Handled;
+        }
+        if (_arrivalInitializing) Hud.ShowStatusBar();
+        if (_arrivalInitializing || _arrivalVisiting) return GameplayForegroundMode.ObjectsOnly;
+        if (_foregroundScroll) return GameplayForegroundMode.ObjectsOnly;
+        return GameplayForegroundMode.Normal;
+    }
+
+    bool IGameplayForegroundPhases.PrepareElectricShock(double delta) =>
+        CallsOrdinaryGameplay && Transitions.GameplayMenusAvailable && Menus?.Inventory.GameOver != true;
+
+    GameplayMenuDispatch IGameplayForegroundPhases.PrepareMenus(double delta)
+    {
+        GameplayMenus menus = Menus ?? throw new InvalidOperationException("Seasons foreground requires its bound gameplay session.");
+        bool normal = CallsOrdinaryGameplay;
+        bool menuDispatch = normal && Transitions.GameplayMenusAvailable && !Dialogue.IsOpen && !Link.IsDying &&
+            Memory.ReadField("wLinkPlayingInstrument") == 0;
+        return new(menuDispatch || menus.Inventory.IsActive, normal || menus.Map.IsActive,
+            menuDispatch && MenuOpeningAvailable);
+    }
+
+    GameplayObjectUpdateMode IGameplayForegroundPhases.BeforeObjects(double delta)
+    {
+        if (_foregroundTransition) return GameplayObjectUpdateMode.Full;
+        Opening?.AdvanceFrame();
+        if (Opening?.SkipObjects != true) return GameplayObjectUpdateMode.Full;
+        UpdateRoomAnimation();
+        return GameplayObjectUpdateMode.ForegroundOnly;
+    }
+
+    bool IGameplayForegroundPhases.StatusBarUpdatesAllowed => !_foregroundScroll && Opening?.Screen.Visible != true;
+    // bank1.s:cutscene01 reaches collisions only after getNextActiveRoom returns NC.
+    bool IGameplayForegroundPhases.ObjectCollisionsAllowed => _foregroundCollisions && CallsOrdinaryGameplay &&
+        !_foregroundScroll && !Transitions.IsTransitioning && !Transitions.RoomExitPending;
+    void IGameplayForegroundPhases.AfterStatusBar(double delta)
+    {
+        if (_foregroundTransition || Complete) return;
+        Opening?.AdvanceShake();
+    }
+    DialogueBox? IGameplayForegroundPhases.FrameDialogue => Dialogue;
+    void IGameplayForegroundPhases.ApplyPresentation(bool hudBottom) => ApplyGameplayPresentation(hudBottom);
+
+    private void UpdateRoomAnimation()
+    {
+        if (!_foregroundScroll && Opening?.Screen.Visible != true && Room.UpdateAnimation(++AnimationTicks)) RoomView.SetRoom(Room);
+    }
+
+    bool IGameplayObjectPhases.PrepareObjectUpdate(double delta)
+    {
+        Transitions.AdvanceSubrosiaBeforeObjects();
+        foreach (var actor in Entities.EntityAdapters<ISeasonsPaletteUpdate>())
+            actor.AdvancePaletteBeforeObjects();
+        _essenceEvent?.AdvancePaletteBeforeObjects();
+        if (Transitions.AdvanceFadeOutWarpBeforeObjects(delta)) return false;
+        _arrivalPaletteAdvanced = Transitions.AdvanceStandingArrivalPaletteBeforeObjects(delta);
+        return true;
+    }
+
+    bool IGameplayObjectPhases.HandleSpecialLinkUpdate()
+    {
+        if (Transitions.ScrollActive) return true;
+        if (Opening?.NativeLink.Active != true) return _arrivalInitializing;
+        Opening.NativeLink.AdvanceFrame();
+        return true;
+    }
+    bool IGameplayObjectPhases.AdvanceShockDuringLinkUpdate => !CallsOrdinaryGameplay;
+    bool IGameplayObjectPhases.AdvanceWarpEffects => !_arrivalPaletteAdvanced;
+    bool IGameplayObjectPhases.UpdateRoomInteractions(double delta, bool resuming)
+    {
+        Interactions.Update(delta, Link);
+        _essenceEvent?.UpdateFrame();
+        return true;
+    }
+    bool IGameplayObjectPhases.CanSampleRoomExit => !_foregroundTransition && RoomExitsEnabled;
+    bool IGameplayObjectPhases.ScrollOwnedUpdate => _foregroundScroll;
+    void IGameplayObjectPhases.AfterObjectTail(double delta)
+    {
+        if (!_foregroundTransition) UpdateRoomAnimation();
+    }
+    bool IGameplayForegroundPhases.CutsceneRequestsAllowed => _foregroundCollisions && CallsOrdinaryGameplay &&
+        !_foregroundScroll && !_foregroundTransition && !Transitions.IsTransitioning;
+    void IGameplayForegroundPhases.AfterCutsceneRequests(double delta)
+    {
+        if (_arrivalInitializing || _arrivalVisiting || Transitions.BeginRequestedNativeWarp(Link)) return;
+        if (!_foregroundScroll && !_foregroundTransition && !Transitions.IsTransitioning)
+        {
+            Transitions.CheckRequestedTileWarp(Link);
+            if (!Transitions.IsTransitioning && Memory.ReadField("wcc4c") != 0) Transitions.BeginSeasonChange(Link);
+            if (!Transitions.IsTransitioning) Transitions.CommitRoomExit(Link);
+        }
+    }
+
+    void IGameplayForegroundPhases.SelectRequestedCutscene(int index)
+    {
+        if (index != 0x06) throw new NotSupportedException($"bank1: unbound Seasons cutscene ${index:x2}.");
+        StartOpening(SeasonsOpeningPhase.Troupe).SelectCutscene(index);
+    }
+
+    void IGameplayForegroundPhases.AfterObjectCollisions(double delta)
+    {
+        if (!_arrivalVisiting) return;
+        _arrival!.RecordVisit();
+        _arrival = null;
+        ActiveOpening.Phase = SeasonsOpeningPhase.Forest;
+    }
+
+    private void BeginArrival()
+    {
+        _pregameScreen?.QueueFree(); _pregameScreen = null;
+        var opening = ActiveOpening;
+        opening.Phase = SeasonsOpeningPhase.Arrival;
+        RoomView.Show(); Hud.HideStatusBar();
+        _arrival = new(Rooms, Link, RoomView, opening.Overlay, Entities,
+            () => Mathf.FloorToInt(Transitions.WorldToGameplayScreen(Link.Position).Y), Sound,
+            () => { DisabledObjects = 0; opening.NativeLink.Begin(false); });
+    }
+
+    internal void LoadRoom(int room, int season, bool spawn = true, bool preserveActors = false, int group = 0)
+    {
+        AnimationTicks = 0;
+        Memory.SetField("wRoomStateModifier", checked((byte)season));
+        if (group == 0)
+        {
+            Memory.SetField("wRoomPack", (byte)World.RoomPack(room));
+            Memory.SetField("wLoadingRoomPack", (byte)World.RoomPack(room));
+        }
+        if (preserveActors) Rooms.LoadCutsceneBackground(group, room);
+        else Rooms.Load(group, room);
+        RoomView.SetRoom(Room);
+        Memory.SetField("wScrollMode", 1);
+        if (preserveActors) Entities.RebindCutsceneBackground(Room);
+        else if (spawn) Entities.LoadRoom(group, Room);
+        else { Entities.Clear(); Entities.RebindCutsceneBackground(Room); }
+    }
+
+    internal void FinishOpening()
+    {
+        Opening?.ReleasePresentation();
+        Opening = null;
+    }
+    internal void DebugTravel(int group, int room)
+    {
+        if (!Rooms.HasRoom(group, room))
+            throw new NotSupportedException($"objects/seasons/mainData.s: debug destination ${group:x2}:${room:x2} is not imported.");
+        LoadRoom(room, Memory.ReadField("wRoomStateModifier") & 3,group:group);
+        for (int y = 8; y < Room.Height; y += 16)
+        for (int x = 8; x < Room.Width; x += 16)
+            if (!Collision.Collides(new(x, y)))
+            {
+                Link.WarpTo(new(x, y)); Link.Face(Vector2I.Down); Transitions.ResetCamera(); return;
+            }
+        throw new NotSupportedException($"objects/seasons/mainData.s: debug room ${group:x2}:${room:x2} has no walkable Link position.");
+    }
+    internal bool TryTalk()
+    {
+        if (Interactions.DialogueOpen || ButtonConsumed) return false;
+        ButtonConsumed = Interactions.TryInteract(Link);
+        return ButtonConsumed;
+    }
+    internal void ShowText(int id, int? position = null)
+    {
+        LastText = id;
+        Dialogue.ShowMessage(OpeningData.Text(id), Opening?.Screen.Visible == true ? DialogueScreenContext.FullScreen(Link.Position.Y) :
+            DialogueScreenContext.Gameplay(Link.Position.Y,-Transitions.WorldToGameplayScreen(Vector2.Zero).Y), position, 0, id);
+    }
+    internal void ShowText(int id, string message)
+    {
+        LastText = id;
+        Dialogue.ShowMessage(message,DialogueScreenContext.Gameplay(Link.Position.Y,-Transitions.WorldToGameplayScreen(Vector2.Zero).Y),null,0,id);
+    }
+    internal bool RoomFlag(int flag) => (Save.GetRoomFlags(0, RoomId) & flag) != 0;
+    internal void OrRoomFlag(int flag) => Save.SetRoomFlag(0, RoomId, (byte)flag);
+    internal void ApplyGameplayPresentation(bool bottom)
+    {
+        var screen = Opening?.Screen;
+        bool fullScreen = screen?.Visible == true;
+        int top = ApplyHudPlacement(bottom, fullScreen);
+        Transitions.NativeRoomUsesFullScreen = fullScreen;
+        Transitions.CutsceneCameraFrozen = fullScreen;
+        Transitions.SetGameplayScreenTop(top);
+        if (screen is { Visible: true }) Transitions.SetCutsceneCameraOrigin(new(screen.CameraX,screen.CameraY));
+        else Transitions.UpdateCamera();
+    }
+    private bool HasNeighbor(Vector2 sample) => RoomExitsEnabled &&
+        Transitions.HasNeighborFor(sample);
+    private bool RoomExitsEnabled => Opening is null || Opening.Phase == SeasonsOpeningPhase.Troupe;
+    internal void CheckRoomExit()
+    {
+        if (RoomExitsEnabled)
+            Transitions.SampleRoomExit(Link);
+    }
+
+
+    internal void ReleaseRuntime()
+    {
+        if (Engine is not { } engine) return;
+        ReleaseVasu();
+        _essenceEvent?.Cancel();
+        engine.Dispose();
+        _released = true;
+    }
+    public override void _ExitTree() => ReleaseRuntime();
+}

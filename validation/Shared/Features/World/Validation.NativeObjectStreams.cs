@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckNativeObjectStreams(FrontendValidationRoot root)
     {
         var rooms=root._gameplaySession!.Rooms;
-        var entities=root._seasonsOpening?.Entities ?? root._entities;
+        var entities=root._seasonsGameplay?.Entities ?? root._entities;
         var game=rooms.SaveData.Game;
         var database=NativeObjectStreamDatabase.For(rooms.AssetRoot);
         var memory=OracleRuntimeState.CreateInitialized(game);
@@ -105,7 +105,7 @@ public sealed partial class ValidationRoot
 
     private static void CheckSeasonsAfterEventObjects(FrontendValidationRoot root, bool batched)
     {
-        var session=root._seasonsOpening!; var rooms=session.Rooms; var entities=session.Entities;
+        var session=root._seasonsGameplay!; var rooms=session.Rooms; var entities=session.Entities;
         var memory=session.Memory; var player=root._scene.Player; var app=new ApplicationValidationFixture(root);
         byte flags=session.Save.GetRoomFlags(0,0x98);
         try

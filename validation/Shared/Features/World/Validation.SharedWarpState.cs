@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     {
         var engine = root._gameplaySession!;
         var rooms = engine.Rooms;
-        var entities = root._seasonsOpening?.Entities ?? root._entities;
+        var entities = root._seasonsGameplay?.Entities ?? root._entities;
         var player = root._scene.Player;
         var transitions = engine.Transitions;
         var app = new ApplicationValidationFixture(root);
@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
         player.Inventory.EquipA(0); player.Inventory.EquipB(0);
         if (game == OracleGame.Seasons)
         {
-            int pack = root._seasonsOpening!.Data.World.RoomPack(room);
+            int pack = root._seasonsGameplay!.World.RoomPack(room);
             int baseline = native.ResolveSeason(rooms.SaveData,pack,0);
             int sourceSeason = (baseline + 1) & 3;
             foreach (bool preserve in new[] { false,true,false })
@@ -130,7 +130,7 @@ public sealed partial class ValidationRoot
         FailIf(rooms.RuntimeState.ReadField("wEnteredWarpPosition") != 0,
             $"{game}: full loading must clear the same raw marker before its destination writer.");
         if (game == OracleGame.Ages) root.LoadDebugRoom(group,room);
-        else root._seasonsOpening!.DebugTravel(group,room);
+        else root._seasonsGameplay!.DebugTravel(group,room);
         entities.Clear(); player.WarpTo(new(72,80));
         byte marker = native.SetEnteredWarpPosition(72, 80);
         transitions.DeactivateWarpAtPlayerPosition(player);

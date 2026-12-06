@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedCompanionDebugGrants(FrontendValidationRoot root,bool batched)
     {
         var session=root._gameplaySession!;var rooms=session.Rooms;var save=rooms.SaveData;
-        var inventory=root._scene.Player.Inventory;var entities=root._seasonsOpening?.Entities??root._entities;
+        var inventory=root._scene.Player.Inventory;var entities=root._seasonsGameplay?.Entities??root._entities;
         var app=new ApplicationValidationFixture(root);var menus=session.Menus;var screen=root._scene.DebugFlagScreen;
         // data/{ages,seasons}/treasureObjectData.s: Seasons has only Flute subid $00, parameter $0c.
         (int SubId,int Companion)[] flutes=save.Game==OracleGame.Ages?[(0,0x0b),(1,0x0c),(2,0x0d)]:[(0,0x0c)];
@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
         int oldAnimal=inventory.AnimalCompanion,oldA=inventory.EquippedA,oldB=inventory.EquippedB;
         byte oldIcon=save.ReadField("wFluteIcon");bool oldFlute=inventory.HasTreasure(TreasureId.Flute);
         int oldGroup=rooms.ActiveGroup,oldRoom=rooms.CurrentRoom.Id;bool quest=save.HasGlobalFlag(0x23);
-        void Load(int group,int room){if(save.Game==OracleGame.Ages)root.LoadDebugRoom(group,room);else root._seasonsOpening!.DebugTravel(group,room);}
+        void Load(int group,int room){if(save.Game==OracleGame.Ages)root.LoadDebugRoom(group,room);else root._seasonsGameplay!.DebugTravel(group,room);}
         void Press(string action)=>app.Step(1,Vector2.Zero,held:[action],pressed:[action],batched:batched);
         try
         {

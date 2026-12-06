@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched,viewport);
             try
             {
-                var session=root._seasonsOpening!;
+                var session=root._seasonsGameplay!;
                 session.Inventory.GiveTreasure(TreasureId.Sword,1);session.Inventory.EquipA(TreasureId.Sword);
                 session.DebugTravel(2,0x0b);session.Link.WarpTo(new(80,112));
                 var rom=new LinkCollisionRom(game:OracleGame.Seasons);
@@ -138,7 +138,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var session=root._seasonsOpening!;var app=new ApplicationValidationFixture(root);
+                var session=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
                 session.DebugTravel(0,0xd9);session.Link.WarpTo(new(80,104));
                 void Step(int count,Vector2 movement=default)=>app.Step(count,movement,batched:batched);
                 Step(4);
@@ -205,7 +205,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var session=root._seasonsOpening!;var app=new ApplicationValidationFixture(root);
+                var session=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
                 byte[] disk=root.FileSlotSnapshot(0,OracleGame.Seasons);
                 session.Inventory.GiveTreasure(TreasureId.Sword,1);
                 session.Inventory.EquipA(TreasureId.Sword);

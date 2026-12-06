@@ -1,7 +1,7 @@
 namespace Oracles;
 
 // otherSwordsParent.s owns ParentItem2; its physical child occupies reserved ITEM $d6.
-internal sealed class RodOfSeasonsController(SeasonsOpeningSession session)
+internal sealed class RodOfSeasonsController(SeasonsGameplaySession session)
 {
     private RodOfSeasonsDatabase? _data;
     private readonly ParentItemUsageDatabase _parents = new(SeasonsGameContent.AssetRoot);

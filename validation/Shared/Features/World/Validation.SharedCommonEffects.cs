@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
                 root.SeedFileSlot(0, save);
                 selector.RequestPointerSelection(OracleGame.Seasons, true); root.Step(1, false); root.OpenFileSelectFromBoot(false);
                 root.Step(1, false, "attack"); root.Step(1, false); root.Step(1, false, "attack"); root.Step(32, false);
-                var session = root._seasonsOpening ?? throw new InvalidOperationException("Seasons file entry omitted gameplay.");
+                var session = root._seasonsGameplay ?? throw new InvalidOperationException("Seasons file entry omitted gameplay.");
                 Check(new ApplicationValidationFixture(root), session.Link, session.Rooms, session.Entities, root._sound);
                 CheckSeasonsSword(new ApplicationValidationFixture(root), session, batched);
                 CheckSeasonsDrowning(new ApplicationValidationFixture(root), session, batched);
@@ -117,7 +117,7 @@ public sealed partial class ValidationRoot
         }
     }
 
-    private static void CheckSeasonsDrowning(ApplicationValidationFixture app, SeasonsOpeningSession session, bool batched)
+    private static void CheckSeasonsDrowning(ApplicationValidationFixture app, SeasonsGameplaySession session, bool batched)
     {
         Vector2? dry = null;
         // Use a native $d4 shoreline and walk across it, rather than inserting

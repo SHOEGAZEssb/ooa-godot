@@ -26,9 +26,15 @@ menu and development nodes. Its single RNG owner spans that frontend
 and gameplay boundary; replaying or dwelling on the title must advance the same
 state later consumed by room objects.
 
-Both file-entry paths bind `GameplaySession`. It constructs HUD/dialogue,
-status, menus and pause ownership, entity sound bindings and the object
-dispatcher against the selected room, inventory and runtime owners. Its
+`GameRoot` constructs the room and inventory for both games from the selected
+room content, live save and runtime memory. It then constructs the entity manager
+with the selected factory, room animation clock and application RNG, and registers
+one `GameplaySession` for play, menus and debug capture. Each game binds its
+transitions and interaction scripts before entering the room. Ages can spread
+this preparation across host frames while the frontend owns the original updates.
+The session binds the scene's HUD and dialogue and creates the status, menu,
+checkpoint, tile-contact and combat controllers. It also connects entity sound
+and constructs the object dispatcher. Its
 foreground dispatch owns the main-thread clock, debug/menu ordering, shock,
 object-pass continuation, status, post-object collision dispatch and dialogue
 advancement. Each native caller supplies collision eligibility around source
@@ -79,13 +85,17 @@ held-item updates, mask release and deletion. NPC hosts borrow this reward
 owner; they do not install another ground-treasure completion path. Room or
 session retirement releases the active reward and its subscriptions.
 
-Choosing Seasons preloads a detached `scenes/seasons/opening.tscn`, then shows
+Choosing Seasons preloads a detached `scenes/seasons/gameplay.tscn`, then shows
 the selected game's logo, attract sequence, title and file menu. File selection binds the retained scene to
 the selected standard file. Existing overworld files use the common checkpoint
 initializer. Files with the pregame-complete flag clear enter arrival directly
 when the native skip flag is set. Other new files enter pregame. The application retains its
-fixed-update, input, RNG and audio owners. Seasons supplies room content,
-collision and native opening controllers to the shared session. Both pregame
+fixed-update, input, RNG and audio owners. Seasons supplies room content and collision bindings to the shared session.
+Both games run the same Link-summoning fade, slow fall, room initialization
+and deferred visit. On landing Ages plays the splash and Seasons gives Link
+to its waking interaction. Din's opening event owns native cutscenes $06–$08
+and retires after Impa. A dungeon checkpoint uses the same gameplay scene
+without constructing that event or its presentation. Both pregame
 introductions use the application's common controller, clock, graphics-wait and
 dialogue path, with their selected records and completion callbacks. Native interaction and part pools
 advance in original slot order; source signals and disabled-object masks retain
@@ -138,7 +148,7 @@ Game-specific boot recipes and content/controller construction belong to the
 corresponding `GameRoot` partial under `src/Games/`. The shared root owns scheduling,
 loading progress, input, pregame and file-store dispatch; `GameplaySession` owns
 common runtime composition and foreground advancement. Native story selectors
-and world construction remain game-owned. Debug savestate input, status,
+and world data remain game-owned. Debug savestate input, status,
 serialization and storage are shared; selected-session bindings supply stable
 capture eligibility and native reconstruction. Restore rejects a foreign game
 or unavailable room before releasing the active session.

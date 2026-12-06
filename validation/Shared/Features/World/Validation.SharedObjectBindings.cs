@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
 
     private static void CheckSharedDropProducerBinding(FrontendValidationRoot root, bool batched)
     {
-        var rooms=root._gameplaySession!.Rooms; var entities=root._seasonsOpening?.Entities ?? root._entities;
+        var rooms=root._gameplaySession!.Rooms; var entities=root._seasonsGameplay?.Entities ?? root._entities;
         var memory=rooms.RuntimeState; var player=root._scene.Player; var app=new ApplicationValidationFixture(root);
         var game=rooms.SaveData.Game; var room=rooms.CurrentRoom;
         Vector2 point=new(40,40); const int packed=0x22;

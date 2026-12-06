@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var s=root._seasonsOpening!;var app=new ApplicationValidationFixture(root);
+                var s=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
                 s.Save.SetRoomFlag(0,0x96,0x80);s.Save.SetRoomFlag(4,0x12,0xa0);s.DebugTravel(4,0x12);s.Link.WarpTo(new(216,88));
                 FailIf(s.Collision.Collides(s.Link.Position),"The Essence route must start on $4:12's original east-door approach.");
                 for(int tick=0;tick<240&&(s.RoomId!=0x13||s.Scrolling);tick++)app.Step(1,Vector2.Right,batched:batched);

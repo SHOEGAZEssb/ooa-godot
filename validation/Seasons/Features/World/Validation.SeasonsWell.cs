@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var session=root._seasonsOpening!;var app=new ApplicationValidationFixture(root);
+                var session=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
                 session.Inventory.GiveTreasure(TreasureId.Sword,1);session.Inventory.EquipA(TreasureId.Sword);
                 void EnterWell()
                 {

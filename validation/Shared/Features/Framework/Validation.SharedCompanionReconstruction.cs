@@ -13,13 +13,13 @@ public sealed partial class ValidationRoot
         Player player=null!;InventoryState inventory=null!;OracleRuntimeState memory=null!;
         void Bind()
         {
-            engine=root._gameplaySession!;rooms=engine.Rooms;entities=root._seasonsOpening?.Entities??root._entities;
+            engine=root._gameplaySession!;rooms=engine.Rooms;entities=root._seasonsGameplay?.Entities??root._entities;
             player=root._scene.Player;inventory=player.Inventory;memory=rooms.RuntimeState;
         }
         Bind();int oldGroup=rooms.ActiveGroup,oldRoom=rooms.CurrentRoom.Id;
         void Travel(int group,int room)
         {
-            if(game==OracleGame.Ages)root.LoadDebugRoom(group,room);else root._seasonsOpening!.DebugTravel(group,room);
+            if(game==OracleGame.Ages)root.LoadDebugRoom(group,room);else root._seasonsGameplay!.DebugTravel(group,room);
             Bind();entities.Clear();
         }
         IRoomEntity Body()=>entities.EntityAdapters<IRoomEntity>().SingleOrDefault(actor=>actor is INativeSpecialObjectRoomEntity)

@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     {
         var engine=root._gameplaySession!;
         var rooms=engine.Rooms;
-        var entities=root._seasonsOpening?.Entities ?? root._entities;
+        var entities=root._seasonsGameplay?.Entities ?? root._entities;
         var player=root._scene.Player;
         var memory=rooms.RuntimeState;
         var inventory=player.Inventory;
@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
         var app=new ApplicationValidationFixture(root);
         void Load(int group,int room)
         {
-            if(ages)root.LoadDebugRoom(group,room);else root._seasonsOpening!.DebugTravel(group,room);
+            if(ages)root.LoadDebugRoom(group,room);else root._seasonsGameplay!.DebugTravel(group,room);
         }
         try
         {

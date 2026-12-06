@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var s=root._seasonsOpening!;var app=new ApplicationValidationFixture(root);
+                var s=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
                 s.Memory.SetField("wSwitchState",0x80);s.DebugTravel(4,0x0f);
                 s.Memory.SetField("wDisabledObjects",4);
                 s.Inventory.GiveTreasure(TreasureId.Sword,1);s.Inventory.EquipA(TreasureId.Sword);s.Inventory.EquipB(0);

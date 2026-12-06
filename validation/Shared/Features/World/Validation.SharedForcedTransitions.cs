@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedForcedTransitions(FrontendValidationRoot root, bool batched)
     {
         var rooms = root._gameplaySession!.Rooms;
-        var entities = root._seasonsOpening?.Entities ?? root._entities;
+        var entities = root._seasonsGameplay?.Entities ?? root._entities;
         var player = root._scene.Player;
         var inventory = player.Inventory;
         var transitions = root._gameplaySession.Transitions;
@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
         void Load(int group, int room)
         {
             if (game == OracleGame.Ages) root.LoadDebugRoom(group,room);
-            else root._seasonsOpening!.DebugTravel(group,room);
+            else root._seasonsGameplay!.DebugTravel(group,room);
             entities.Clear(); inventory.EquipA(0); inventory.EquipB(0); inventory.SetScriptedActiveRing(0xff);
         }
         void ClearFloor(int group, OracleRoomData room)

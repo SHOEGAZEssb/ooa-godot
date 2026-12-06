@@ -2,12 +2,12 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private void WithSeasonsVasu(bool batched, Action<SeasonsOpeningSession, ApplicationValidationFixture> scenario)
+    private void WithSeasonsVasu(bool batched, Action<SeasonsGameplaySession, ApplicationValidationFixture> scenario)
     {
         var root = StartSeasonsAfterImpa(batched);
         try
         {
-            var session = root._seasonsOpening!;
+            var session = root._seasonsGameplay!;
             session.Save.SetTextSpeed(4);
             var app = new ApplicationValidationFixture(root);
             byte[] disk = root.FileSlotSnapshot(0, OracleGame.Seasons);
@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
-    private static void ApproachSeasonsVasu(SeasonsOpeningSession session, ApplicationValidationFixture app, int id = 0x89, int subid = 0)
+    private static void ApproachSeasonsVasu(SeasonsGameplaySession session, ApplicationValidationFixture app, int id = 0x89, int subid = 0)
     {
         var npc = session.Entities.Entities<NpcCharacter>().Single(actor => actor.Record.Id == id && actor.Record.SubId == subid);
         int updates = 0;
@@ -48,19 +48,19 @@ public sealed partial class ValidationRoot
     private static void PressSeasonsVasu(ApplicationValidationFixture app, string action = "attack") =>
         app.Step(1, Vector2.Zero, [action], [action]);
 
-    private static void ChooseSeasonsVasu(SeasonsOpeningSession session, ApplicationValidationFixture app, int choice)
+    private static void ChooseSeasonsVasu(SeasonsGameplaySession session, ApplicationValidationFixture app, int choice)
     {
         session.Dialogue.SubmitChoiceForValidation(choice);
         app.Step(1, Vector2.Zero);
     }
 
-    private static void CloseSeasonsVasuText(SeasonsOpeningSession session, ApplicationValidationFixture app)
+    private static void CloseSeasonsVasuText(SeasonsGameplaySession session, ApplicationValidationFixture app)
     {
         session.Dialogue.Close();
         app.Step(1, Vector2.Zero);
     }
 
-    private static void AppraiseSeasonsVasuRing(SeasonsOpeningSession session, ApplicationValidationFixture app, bool batched)
+    private static void AppraiseSeasonsVasuRing(SeasonsGameplaySession session, ApplicationValidationFixture app, bool batched)
     {
         app.Step(60, Vector2.Zero, batched: batched);
         PressSeasonsVasu(app);

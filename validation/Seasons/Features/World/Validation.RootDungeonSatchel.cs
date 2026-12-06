@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var s=root._seasonsOpening!;var entities=s.Entities;var app=new ApplicationValidationFixture(root);
+                var s=root._seasonsGameplay!;var entities=s.Entities;var app=new ApplicationValidationFixture(root);
                 int receivedText=-1;
                 entities.GroundTreasureDialogueRequested+=(_,record,_)=>receivedText=record.TextId;
                 // The paired defeat has its own focused regression.

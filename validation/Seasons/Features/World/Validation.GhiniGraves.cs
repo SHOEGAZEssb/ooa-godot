@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     {
         var rooms=root._gameplaySession!.Rooms;
         if(rooms.SaveData.Game!=OracleGame.Seasons)return;
-        var entities=root._seasonsOpening!.Entities;
+        var entities=root._seasonsGameplay!.Entities;
         var player=root._scene.Player;
         var memory=rooms.RuntimeState;
         var app=new ApplicationValidationFixture(root);
@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             for(int repeat=0;repeat<2;repeat++)
             {
                 memory.SetField("wIsMaplePresent",0);
-                root._seasonsOpening.DebugTravel(0,0xd1);entities.Clear();
+                root._seasonsGameplay.DebugTravel(0,0xd1);entities.Clear();
                 var room=rooms.CurrentRoom;
                 Vector2 center=new(56,56),start=new(56.25f,72.5f);
                 player.WarpTo(start);player.Face(Vector2I.Up);
@@ -84,7 +84,7 @@ public sealed partial class ValidationRoot
                     "Grave expiry must commit the raw layout write before checked, counted enemy admission.");
                 Step(16);
                 FailIf(entities.RoomEnemyCount!=(fixture.Full?16:1),"Held contact must not respawn a logically cleared grave.");
-                root._seasonsOpening.DebugTravel(0,0xd1);
+                root._seasonsGameplay.DebugTravel(0,0xd1);
                 FailIf(rooms.CurrentRoom.GetMetatile(center)!=0xd5 || rooms.CurrentRoom.GetTerrainInfo(center).Collision!=collision,
                     "Room re-entry must reconstruct the original grave: its raw one-room write has no persistent room flag.");
             }
@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
         {
             rooms.SaveData.SetRoomFlag(0,0xd1,0xff,false);rooms.SaveData.SetRoomFlag(0,0xd1,originalFlags);
             memory.SetField("wIsMaplePresent",maple);player.Inventory.EquipA(a);player.Inventory.EquipB(b);
-            root._seasonsOpening.DebugTravel(originalGroup,originalRoom);
+            root._seasonsGameplay.DebugTravel(originalGroup,originalRoom);
         }
     }
 }

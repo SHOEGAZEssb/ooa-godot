@@ -3,10 +3,10 @@ namespace Oracles;
 internal sealed class SeasonsRosaChaseScriptHost : NpcInteractionCommandHost
 {
     private readonly SeasonsRosaChaseRoomEntity _owner;
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
     internal bool Completed { get; private set; }
-    internal SeasonsRosaChaseScriptHost(SeasonsRosaChaseRoomEntity owner, SeasonsOpeningSession session,
+    internal SeasonsRosaChaseScriptHost(SeasonsRosaChaseRoomEntity owner, SeasonsGameplaySession session,
         SeasonsTalkNpcDatabase data, int step) : base(owner, session.Rooms, session.Entities, session.Dialogue, data.Program(0x6c, 1, step))
     { _owner = owner; _session = session; _data = data; }
     internal void BeginCaught() { Completed = false; ReplaceObjectScript(_data.Program(0x6c, 1, 5)); }

@@ -3,14 +3,14 @@ namespace Oracles;
 // object_code/seasons/interactions/sokra.s: interactionCode27.
 internal sealed class SeasonsSokraRoomEntity : NativeNpcRoomEntity
 {
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
     private readonly NativeObjectInstruction _source;
     private readonly OracleRoomData _room;
 
-    internal SeasonsSokraRoomEntity(SeasonsOpeningSession session, SeasonsTalkNpcDatabase data,
+    internal SeasonsSokraRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source, OracleRoomData room)
-        : base(data.Create(source, room, session.Data.World.SpritePalettes), session.Memory, session.Link,
+        : base(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => data.Animation(source.Id, index), data.Text)
     {
         _session = session;

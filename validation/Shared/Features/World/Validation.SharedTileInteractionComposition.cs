@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
         var app=new ApplicationValidationFixture(root);
         void Load(int group,int room)
         {
-            if(ages)root.LoadDebugRoom(group,room);else root._seasonsOpening!.DebugTravel(group,room);
+            if(ages)root.LoadDebugRoom(group,room);else root._seasonsGameplay!.DebugTravel(group,room);
         }
         void Step(int count,Vector2 movement=default,bool attack=false) =>
             app.Step(count,movement,held:attack?["attack"]:[],pressed:attack?["attack"]:[],batched:batched);

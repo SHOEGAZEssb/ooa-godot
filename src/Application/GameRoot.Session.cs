@@ -3,6 +3,11 @@ namespace Oracles;
 public partial class GameRoot
 {
     internal GameplaySceneGraph _scene = null!;
+    internal RoomSession _rooms = null!;
+    internal RoomEntityManager _entities = null!;
+    internal InventoryState _inventory = null!;
+    internal TreasureDatabase _treasures = null!;
+    internal OracleSaveData _saveData = null!;
     internal Godot.Label _roomDebug => _scene.RoomDebug;
     private NewGameIntroController? _newGameIntro;
     private NewGameIntroScreen? _newGameIntroScreen;
@@ -39,14 +44,34 @@ public partial class GameRoot
         },_sound,initializing:true,() => _saveData.ReadField("wPlaytimeCounter"));
     }
 
-    private void BindGameplaySession(GameplaySession session, System.Action release, System.Action<OracleSaveData> restore,
-        System.Func<bool> canCapture, System.Func<double> animationTicks, System.Action<DebugSavestateData> restoreDebug)
+    private void CreateGameplayRoom(IRoomContent content, int group, int room,
+        Func<long> animationTick, Action resetAnimationTick, bool countAsRoomEntry, Func<byte>? toggleState = null)
     {
+        var rooms = new RoomSession(content, group, room, animationTick, resetAnimationTick,
+            _saveData, _runtimeState, countAsRoomEntry, toggleState);
+        _rooms = rooms;
+        _treasures = TreasureDatabase.For(content.AssetRoot);
+        _inventory = new InventoryState(_treasures, _saveData, () => rooms.CurrentDungeonIndex, _runtimeState);
+    }
+
+    private GameplaySession CreateGameplaySession<T>(T phases, Func<RoomEntityManager, IRoomEntityFactory> createFactory,
+        GameplayMenuBindings menus, Action release, Action<OracleSaveData> restore, Func<bool> canCapture,
+        Func<double> animationTicks, Action<DebugSavestateData> restoreDebug)
+        where T : IGameplayForegroundPhases, IGameplayObjectPhases
+    {
+        RoomSession rooms = _rooms;
+        var entities = new RoomEntityManager(_scene.WorldRoot, rooms.AssetRoot, createFactory, _random,
+            rooms.SaveData, rooms.RuntimeState, _inventory, _treasures, ItemDropDatabase.For(rooms.AssetRoot),
+            rooms.AnimationTick);
+        var session = new GameplaySession(_scene, rooms, entities, _inventory, _sound, menus,
+            phases, phases, () => _presentationSettings.HudBottom);
         _gameplaySession?.Dispose();
+        _entities = entities;
         _gameplaySession = session;
         _canCaptureDebugState = canCapture; _debugAnimationTicks = animationTicks; _restoreDebugState = restoreDebug;
         _debugSavestateStatus = string.Empty; _debugSavestateStatusFrames = 0;
         BindGameplayMenus(session.Menus,release,restore);
+        return session;
     }
 
     private void AdvancePregameFrame()

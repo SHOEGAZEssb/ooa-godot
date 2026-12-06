@@ -3,9 +3,9 @@ namespace Oracles;
 internal sealed class SeasonsDanceScriptHost : NpcInteractionCommandHost
 {
     private readonly SeasonsDanceRoomEntity _owner;
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
-    internal SeasonsDanceScriptHost(SeasonsDanceRoomEntity owner, SeasonsOpeningSession session,
+    internal SeasonsDanceScriptHost(SeasonsDanceRoomEntity owner, SeasonsGameplaySession session,
         SeasonsTalkNpcDatabase data, string program) : base(owner, session.Rooms, session.Entities, session.Dialogue, data.Program(program))
     { _owner = owner; _session = session; _data = data; }
     internal void Replace(string program) => ReplaceObjectScript(_data.Program(program));

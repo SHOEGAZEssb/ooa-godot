@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     {
         var engine=root._gameplaySession!;
         var rooms=engine.Rooms;
-        var entities=root._seasonsOpening?.Entities ?? root._entities;
+        var entities=root._seasonsGameplay?.Entities ?? root._entities;
         var player=root._scene.Player;
         var memory=rooms.RuntimeState;
         var save=rooms.SaveData;
@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
         int group=ages?4:5,roomId=ages?0xb3:0x86;
         byte[] flags=Enumerable.Range(0,256).Select(id=>save.GetRoomFlags(group,id)).ToArray();
         var app=new ApplicationValidationFixture(root);
-        void Load(int g,int id) { if(ages)root.LoadDebugRoom(g,id);else root._seasonsOpening!.DebugTravel(g,id); }
+        void Load(int g,int id) { if(ages)root.LoadDebugRoom(g,id);else root._seasonsGameplay!.DebugTravel(g,id); }
         Load(group,roomId);
         int dungeon=rooms.CurrentDungeonIndex,originalKeys=inventory.GetDungeonSmallKeys(dungeon);
         void GiveKey()=>inventory.GiveTreasure(entities.Treasures.GetObject("TREASURE_OBJECT_SMALL_KEY_03"));

@@ -16,8 +16,8 @@ public sealed partial class ValidationRoot
                 if(seasons)
                 {
                     frontend=StartSeasonsAfterImpa(batched);
-                    frontend._seasonsOpening!.Save.SetRoomFlag(4,0x19,0x20,collected);
-                    frontend._seasonsOpening.DebugTravel(4,0x19);
+                    frontend._seasonsGameplay!.Save.SetRoomFlag(4,0x19,0x20,collected);
+                    frontend._seasonsGameplay.DebugTravel(4,0x19);
                 }
                 else
                 {
@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
                     _saveData.SetRoomFlag(4,0x65,0x20,collected);LoadValidationRoom(4,0x65);
                 }
                 GameRoot host=frontend is null?this:frontend;
-                var session=frontend?._seasonsOpening;
+                var session=frontend?._seasonsGameplay;
                 var rooms=seasons?session!.Rooms:_rooms;
                 var entities=seasons?session!.Entities:_entities;
                 var player=seasons?session!.Link:_player;

@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
         var root = StartSeasonsAfterImpa(false);
         try
         {
-            var session = root._seasonsOpening!;
+            var session = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
             session.DebugTravel(4, 4);
             session.Link.WarpTo(new(120, 88));

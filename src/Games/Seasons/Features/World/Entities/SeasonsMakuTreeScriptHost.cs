@@ -3,10 +3,10 @@ namespace Oracles;
 internal sealed class SeasonsMakuTreeScriptHost : NpcInteractionCommandHost
 {
     private readonly SeasonsMakuTreeRoomEntity _owner;
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
     private bool _movementLock;
-    internal SeasonsMakuTreeScriptHost(SeasonsMakuTreeRoomEntity owner,SeasonsOpeningSession session,
+    internal SeasonsMakuTreeScriptHost(SeasonsMakuTreeRoomEntity owner,SeasonsGameplaySession session,
         SeasonsTalkNpcDatabase data,string program):base(owner,session.Rooms,session.Entities,session.Dialogue,data.Program(program))
     {_owner=owner;_session=session;_data=data;}
     public override void PlaySound(int sound)=>_session.Sound.PlaySound(sound);

@@ -7,7 +7,7 @@ internal sealed partial class SeasonsMakuBubbleRoomEntity : DungeonInteractionVi
     IObjectCollisionHeightRoomEntity, ILinkSwordStateAwareRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsMakuTreeRoomEntity _parent;
     private readonly byte[] _offsets;
     private int _sword=ItemCollisionType.L1Sword;
@@ -22,7 +22,7 @@ internal sealed partial class SeasonsMakuBubbleRoomEntity : DungeonInteractionVi
     internal Vector2 DrawOffset=>CurrentDrawOffset+SourceOamDrawOffset+new Vector2(0,-8);
     public bool UpdatesDuringDialogue=>State==0;
     public bool UpdatesDuringRoomEntityFreeze=>State==0;
-    internal SeasonsMakuBubbleRoomEntity(SeasonsOpeningSession session,SeasonsTalkNpcDatabase data,SeasonsMakuTreeRoomEntity parent)
+    internal SeasonsMakuBubbleRoomEntity(SeasonsGameplaySession session,SeasonsTalkNpcDatabase data,SeasonsMakuTreeRoomEntity parent)
     {
         _session=session;_parent=parent;_offsets=data.NativeTable("maku-bubble-offsets");
         InitializeVisual(data.MakuBubbleVisual,parent.Npc.Position,positionedOam:true);
@@ -60,7 +60,7 @@ internal sealed partial class SeasonsMakuBubbleRoomEntity : DungeonInteractionVi
                     Write(5,1);
                     for(int i=0x24;i<0x2f;i++)Write(i,0);
                     Write(0x29,1);Write(0x1b,1);Write(0x1c,1);
-                    var palettes=_session.Data.World.SpritePalettes;
+                    var palettes=_session.World.SpritePalettes;
                     SetNativePalette(new Dictionary<int,Color[]>{{3,Enumerable.Range(0,4).Select(shade=>palettes[1,shade]).ToArray()}});
                     SetAnimation(1);Memory.SetWramByte(0xcfc0,(byte)(Memory.ReadWramByte(0xcfc0)|0x80));
                     Follow();return;

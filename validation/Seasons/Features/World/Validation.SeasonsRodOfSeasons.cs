@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(batched,viewport);
             try
             {
-                var session = root._seasonsOpening!;
+                var session = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 session.DebugTravel(3, 0xac); session.Link.WarpTo(new(80, 96));
                 app.Step(2, Vector2.Zero, batched: batched);
@@ -104,7 +104,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(batched);
             try
             {
-                var session = root._seasonsOpening!;
+                var session = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 session.Inventory.GiveTreasure(TreasureId.RodOfSeasons, 7);
                 foreach (var entry in new[] { (Room:0xf2, Season:3), (Room:0xf5, Season:0),
@@ -153,7 +153,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(batched,viewport);
             try
             {
-                var session = root._seasonsOpening!;
+                var session = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 session.Inventory.GiveTreasure(TreasureId.RodOfSeasons, 7); session.Inventory.EquipA(TreasureId.RodOfSeasons);
                 session.DebugTravel(0, 0x99);
@@ -225,7 +225,7 @@ public sealed partial class ValidationRoot
         var root = StartSeasonsAfterImpa(false);
         try
         {
-            var session = root._seasonsOpening!;
+            var session = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
             session.DebugTravel(1, 0x29); session.Link.WarpTo(new(80,112));
             for (int update = 0; update < 60 && session.DisabledObjects == 0; update++) app.Step(1, Vector2.Up);
@@ -267,7 +267,7 @@ public sealed partial class ValidationRoot
         var root = StartSeasonsAfterImpa(false);
         try
         {
-            var session = root._seasonsOpening!;
+            var session = root._seasonsGameplay!;
             session.DebugTravel(0, 0x99); session.Entities.Clear();
             var native = new LinkCollisionRom(game: OracleGame.Seasons, bankedStack: true);
             foreach (var gate in new[] { (Group:0,Pack:0,Menu:0,Death:0), (Group:0,Pack:0xf1,Menu:0,Death:0),

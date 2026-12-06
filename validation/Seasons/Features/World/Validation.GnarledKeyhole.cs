@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(batched);
             try
             {
-                var session = root._seasonsOpening!;
+                var session = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 session.Save.SetRoomFlag(0, 0x96, 0x80);
                 session.DebugTravel(0, 0x96);
@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var session=root._seasonsOpening!; var entities=session.Entities;
+                var session=root._seasonsGameplay!; var entities=session.Entities;
                 var memory=session.Memory; var player=session.Link;
                 session.Inventory.EquipA(0); session.Inventory.EquipB(0);
                 session.Inventory.GiveTreasure(0x42,1);

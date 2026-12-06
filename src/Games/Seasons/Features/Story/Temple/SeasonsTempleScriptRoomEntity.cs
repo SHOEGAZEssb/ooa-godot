@@ -1,15 +1,16 @@
 namespace Oracles;
 
 // INTERAC_SEASON_SPIRITS_SCRIPTS $23 remains an invisible, A-sensitive native slot.
-internal sealed class SeasonsTempleScriptRoomEntity : NativeNpcRoomEntity
+internal sealed class SeasonsTempleScriptRoomEntity : NativeNpcRoomEntity, ISeasonsPaletteUpdate
 {
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _npcs;
     private readonly RodOfSeasonsDatabase _data;
+    void ISeasonsPaletteUpdate.AdvancePaletteBeforeObjects() => Host?.AdvancePaletteBeforeObjects();
     internal SeasonsTempleScriptHost? Host { get; private set; }
-    internal SeasonsTempleScriptRoomEntity(SeasonsOpeningSession session, SeasonsTalkNpcDatabase npcs,
+    internal SeasonsTempleScriptRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase npcs,
         RodOfSeasonsDatabase data, NativeObjectInstruction source, OracleRoomData room)
-        : base(npcs.CreateUninitializedActor(source, room, session.Data.World.SpritePalettes), session.Memory, session.Link,
+        : base(npcs.CreateUninitializedActor(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => npcs.Animation(0x30, index), data.Text)
     {
         _session = session; _npcs = npcs; _data = data;

@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     {
         var engine = root._gameplaySession!;
         var rooms = engine.Rooms;
-        var entities = root._seasonsOpening?.Entities ?? root._entities;
+        var entities = root._seasonsGameplay?.Entities ?? root._entities;
         var transitions = engine.Transitions;
         var player = root._scene.Player;
         var app = new ApplicationValidationFixture(root);
@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
             // Controlled native inputs: an off-center chimney tile and live
             // invincibility. Ordinary tile centering would reject this point.
             // Use the bound Vasu doorway rather than another group's missing interior.
-            root._seasonsOpening!.DebugTravel(0,0xe8);
+            root._seasonsGameplay!.DebugTravel(0,0xe8);
             var sourceRoom = rooms.CurrentRoom;
             byte chimneyOriginalTile = sourceRoom.GetMetatile(floor);
             byte chimneyOriginalCollision = sourceRoom.GetTerrainInfo(floor).Collision;
@@ -97,7 +97,7 @@ public sealed partial class ValidationRoot
             FailIf(player.InvincibilityFrames != 0,"Native chimney entry must reset Link invincibility before warp initiation.");
             sourceRoom.SetPositionTileAndCollision(floor,chimneyOriginalTile,chimneyOriginalCollision,0);
             for (int update = 0; update < 200 && transitions.IsTransitioning; update++) app.Step(1,Vector2.Zero,batched:batched);
-            if (rooms.CurrentRoom.Id != initialRoom) root._seasonsOpening!.DebugTravel(initialGroup,initialRoom);
+            if (rooms.CurrentRoom.Id != initialRoom) root._seasonsGameplay!.DebugTravel(initialGroup,initialRoom);
             entities.Clear(); player.WarpTo(floor);
         }
         var target = trees.Get(rooms,0);
@@ -192,7 +192,7 @@ public sealed partial class ValidationRoot
             $"{game}: menu release must resume and complete the same arrival without a stale palette or pause owner.");
         app.Step(2,Vector2.Zero,batched:batched);
         if (game == OracleGame.Ages) root.LoadDebugRoom(initialGroup,initialRoom);
-        else root._seasonsOpening!.DebugTravel(initialGroup,initialRoom);
+        else root._seasonsGameplay!.DebugTravel(initialGroup,initialRoom);
         entities.Clear(); player.WarpTo(floor);
     }
 }

@@ -49,8 +49,8 @@ public partial class GameRoot : Node2D
         _gameplaySession?.Dispose();
         _preparedGameplayScene?.Free();
         _preparedGameplayScene = null;
-        _preparedSeasonsOpening?.Free();
-        _preparedSeasonsOpening = null;
+        _preparedSeasonsGameplay?.Free();
+        _preparedSeasonsGameplay = null;
         _bootCancellation?.Cancel();
         _bootCancellation?.Dispose();
         _bootResourceSteps?.Dispose();
@@ -170,7 +170,7 @@ public partial class GameRoot : Node2D
         _bootTasks.Enqueue(() => _gameplayScriptResources.Prepare().GetEnumerator());
         _bootTasks.Enqueue(() => PrepareBootSources().GetEnumerator());
         if (game == OracleGame.Seasons)
-            _bootTasks.Enqueue(() => _preparedSeasonsOpening!.PrepareResources().GetEnumerator());
+            _bootTasks.Enqueue(() => _preparedSeasonsGameplay!.PrepareResources().GetEnumerator());
         else
         {
             QueueAgesBootPresentation();

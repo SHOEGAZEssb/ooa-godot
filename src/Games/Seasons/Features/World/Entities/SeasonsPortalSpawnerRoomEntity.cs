@@ -3,13 +3,13 @@ namespace Oracles;
 // portalSpawner.s: the visible portal waits for the covered tile to become $e6.
 internal sealed class SeasonsPortalSpawnerRoomEntity : NativeNpcRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     public override bool UpdatesDuringDialogue => true;
     public override bool UpdatesDuringRoomEntityFreeze => true;
     public void UpdateDuringScreenTransition(RoomEntityFrame frame) => UpdateFrame(frame, []);
-    internal SeasonsPortalSpawnerRoomEntity(SeasonsOpeningSession session, SeasonsTalkNpcDatabase data,
+    internal SeasonsPortalSpawnerRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source, OracleRoomData room)
-        : base(data.Create(source, room, session.Data.World.SpritePalettes), session.Memory, session.Link,
+        : base(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => data.Animation(0xe1, index), data.Text)
     { _session = session; Npc.SetBlocksLink(false); }
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

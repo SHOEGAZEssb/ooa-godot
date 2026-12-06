@@ -5,13 +5,13 @@ namespace Oracles;
 internal sealed class SeasonsTempleScriptHost : NpcInteractionCommandHost
 {
     private readonly NativeNpcRoomEntity _owner;
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _npcs;
     private readonly RodOfSeasonsDatabase _data;
     private GroundTreasurePickup? _reward;
     private bool _palette;
     internal bool Completed { get; private set; }
-    internal SeasonsTempleScriptHost(NativeNpcRoomEntity owner, SeasonsOpeningSession session, SeasonsTalkNpcDatabase npcs,
+    internal SeasonsTempleScriptHost(NativeNpcRoomEntity owner, SeasonsGameplaySession session, SeasonsTalkNpcDatabase npcs,
         RodOfSeasonsDatabase data, string program) : base(owner, session.Rooms, session.Entities, session.Dialogue, data.Program(program))
     { _owner = owner; _session = session; _npcs = npcs; _data = data; }
     internal void AdvancePaletteBeforeObjects()

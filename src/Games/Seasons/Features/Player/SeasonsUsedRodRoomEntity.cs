@@ -1,7 +1,7 @@
 namespace Oracles;
 
 // INTERAC_USED_ROD_OF_SEASONS $15 is a one-visit consumer after ITEM $07.
-internal sealed class SeasonsUsedRodRoomEntity(SeasonsOpeningSession session, Vector2 position, int angle)
+internal sealed class SeasonsUsedRodRoomEntity(SeasonsGameplaySession session, Vector2 position, int angle)
     : INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime
 {
     private NativeInteractionState _state = null!;

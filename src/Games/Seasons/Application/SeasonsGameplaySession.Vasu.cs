@@ -1,6 +1,6 @@
 namespace Oracles;
 
-internal partial class SeasonsOpeningSession
+internal partial class SeasonsGameplaySession
 {
     internal VasuShopEvent Vasu { get; private set; } = null!;
     internal RingMenuController RingMenu { get; private set; } = null!;

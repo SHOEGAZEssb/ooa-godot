@@ -4,7 +4,7 @@ namespace Oracles;
 // miscBoyNpcs.s -> ballThrownToDog.s -> horonDog.s; each child retains its own slot visit.
 internal sealed class SeasonsBoyPlaymateRoomEntity : NpcCharacterRoomEntityAdapter, IFixedRoomEntity, INativeInteractionRoomEntity
 {
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
     private readonly OracleRoomData _room;
     private readonly NativeObjectInstruction _source;
@@ -13,10 +13,10 @@ internal sealed class SeasonsBoyPlaymateRoomEntity : NpcCharacterRoomEntityAdapt
     private bool _initialized;
     private int _state, _counter, _z, _speedZ, _speed, _angle;
     public bool NativeInitializationPending => !_initialized;
-    internal SeasonsBoyPlaymateRoomEntity(SeasonsOpeningSession session, SeasonsTalkNpcDatabase data,
+    internal SeasonsBoyPlaymateRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         OracleRoomData room, NativeObjectInstruction source, SeasonsBoyPlaymateRoomEntity? ball = null)
-        : this(session, data, room, source, ball, data.Create(source, room, session.Data.World.SpritePalettes)) { }
-    private SeasonsBoyPlaymateRoomEntity(SeasonsOpeningSession session, SeasonsTalkNpcDatabase data,
+        : this(session, data, room, source, ball, data.Create(source, room, session.World.SpritePalettes)) { }
+    private SeasonsBoyPlaymateRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         OracleRoomData room, NativeObjectInstruction source, SeasonsBoyPlaymateRoomEntity? ball, NpcCharacter npc)
         : base(npc, npc.SetTransitionDrawOffset)
     { _session=session; _data=data; _room=room; _source=source; _ball=ball; _anchor=npc.Position; }

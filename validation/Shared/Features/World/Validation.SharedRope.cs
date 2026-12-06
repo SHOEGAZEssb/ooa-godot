@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedRope(FrontendValidationRoot root, bool batched)
     {
         var rooms = root._gameplaySession!.Rooms;
-        var entities = root._seasonsOpening?.Entities ?? root._entities;
+        var entities = root._seasonsGameplay?.Entities ?? root._entities;
         var player = root._scene.Player;
         var app = new ApplicationValidationFixture(root);
         var game = rooms.SaveData.Game;
@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
         {
             root._scene.Dialogue.Close();
             if (game == OracleGame.Ages) root.LoadDebugRoom(group,room);
-            else root._seasonsOpening!.DebugTravel(group,room);
+            else root._seasonsGameplay!.DebugTravel(group,room);
             entities.Clear(); entities.DisableLinkCollisionsAndMenu(); player.BeginCutsceneControl();
             player.Inventory.EquipA(0); player.Inventory.EquipB(0); player.Inventory.SetScriptedActiveRing(0xff);
         }

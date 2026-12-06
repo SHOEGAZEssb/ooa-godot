@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedHoleWarp(FrontendValidationRoot root,bool batched)
     {
         var engine=root._gameplaySession!;var rooms=engine.Rooms;var memory=rooms.RuntimeState;
-        var entities=root._seasonsOpening?.Entities??root._entities;var player=root._scene.Player;
+        var entities=root._seasonsGameplay?.Entities??root._entities;var player=root._scene.Player;
         var transitions=engine.Transitions;var app=new ApplicationValidationFixture(root);
         OracleGame game=rooms.SaveData.Game;
         root._scene.Dialogue.Close();entities.Clear();player.Inventory.EquipA(0);player.Inventory.EquipB(0);

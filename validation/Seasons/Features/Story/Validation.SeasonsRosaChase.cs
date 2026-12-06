@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(batched);
             try
             {
-                var s = root._seasonsOpening!;
+                var s = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 var data = new SeasonsTalkNpcDatabase();
                 FailIf(!data.NativeTable("rosa-rooms").SequenceEqual(new byte[] { 0xcb, 0xbb, 0xab, 0x9b, 0x9a }) ||
@@ -82,7 +82,7 @@ public sealed partial class ValidationRoot
     }
     private void CheckSeasonsRosaPortalEntry(FrontendValidationRoot root, bool batched)
     {
-        var s = root._seasonsOpening!;
+        var s = root._seasonsGameplay!;
         var app = new ApplicationValidationFixture(root);
         s.DebugTravel(0, 0x9b);
         var data = new SeasonsTalkNpcDatabase();
@@ -139,7 +139,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(false);
             try
             {
-                var s = root._seasonsOpening!;
+                var s = root._seasonsGameplay!;
                 int room = step == 0 ? 0xcb : 0x9a;
                 s.Inventory.GiveTreasure(TreasureId.Essence, 0);
                 s.DebugTravel(0, room); s.Entities.Clear();
@@ -187,7 +187,7 @@ public sealed partial class ValidationRoot
             finally { root.Free(); }
         }
     }
-    private Vector2 SeasonsRosaNorthApproach(SeasonsOpeningSession session)
+    private Vector2 SeasonsRosaNorthApproach(SeasonsGameplaySession session)
     {
         for (int x = 8; x < 160; x += 8)
             if (!session.Collision.Collides(new(x, 12)) && !session.Collision.Collides(new(x, 5))) return new(x, 12);
@@ -202,7 +202,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(alternate);
             try
             {
-                var s = root._seasonsOpening!;
+                var s = root._seasonsGameplay!;
                 int room = new[] { 0xcb, 0xbb, 0xab, 0x9b, 0x9a, 0xbb }[step];
                 s.Inventory.GiveTreasure(TreasureId.Essence, 0);
                 s.Save.SetRoomFlag(0, 0xcb, 0x40, alternate);

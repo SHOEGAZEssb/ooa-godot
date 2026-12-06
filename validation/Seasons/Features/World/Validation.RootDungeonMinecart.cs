@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var s=root._seasonsOpening!;var app=new ApplicationValidationFixture(root);
+                var s=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
                 // Dungeon-entry/static initialization is verified separately.
                 // Freeze hostiles while isolating this two-room vehicle handoff.
                 StaticObjectState.LoadDungeon(s.Memory,1);s.DebugTravel(4,0x15);

@@ -21,6 +21,9 @@ public sealed partial class RoomEntityManager
     internal IRoomEntityFactory BindAgesFactory(NpcDatabase npcs, EnemyDatabase enemies,
         TimePortalDatabase timePortals, RoomSession? rooms)
     {
+        if (AssetRoot != AgesGameContent.AssetRoot || npcs.AssetRoot != AssetRoot || enemies.AssetRoot != AssetRoot ||
+            rooms is not null && rooms.AssetRoot != AssetRoot)
+            throw new ArgumentException("The Ages entity binding requires matching Ages source packs.");
         _familyState = new BipinBlossomFamilyStateResolver(npcs);
         return new AgesRoomEntityFactory(this, enemies, timePortals, rooms);
     }

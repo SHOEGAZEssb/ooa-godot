@@ -1,12 +1,12 @@
 
 namespace Oracles;
 
-internal sealed class SeasonsRoomEntityFactory(SeasonsOpeningSession session, RoomEntityManager owner) : IRoomEntityFactory
+internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, RoomEntityManager owner, RoomSession rooms) : IRoomEntityFactory
 {
     public string AssetRoot => SeasonsGameContent.AssetRoot;
     public IRoomEntity CreateMaple(OracleRoomData room) => _common.CreateMaple(room);
     public bool CanReconstructDebugSpecialObject(OracleRuntimeState memory,int group,int room)=>_common.CanReconstructCompanion(memory);
-    private readonly CommonRoomEntityFactory _common = new(owner,rooms:session.Rooms);
+    private readonly CommonRoomEntityFactory _common = new(owner,rooms:rooms);
     private LightableTorchState _torches=new();
     private EnemyHandlerRegistry? _enemyCatalog;
     private DimitriVisualDatabase? _dimitriVisual;
@@ -26,7 +26,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsOpeningSession session, Ro
         var data = TalkNpcs;
         if (source.Id == 0x27) return new SeasonsSokraRoomEntity(session, data, source, room);
         if (!SeasonsTalkNpcDatabase.UsesMiscNpcHandler(source.Id)) return new SeasonsTalkNpcRoomEntity(session, data, source, room);
-        return new(data.Create(source, room, session.Data.World.SpritePalettes), session.Memory, session.Link,
+        return new(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => data.Animation(source.Id, index), data.Text, (owner, player) =>
             {
                 // miscNpcs.s:miscNPC_state0. State selection is sampled only on this slot visit.
@@ -276,7 +276,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsOpeningSession session, Ro
             {Id:0x6b,SubId:0x1f or 0x20}=>new SeasonsStaticTreasureRoomEntity(source,room,owner),
             {Id:0x6b,SubId:0x26}=>new SeasonsTempleFallenTextRoomEntity(session,TalkNpcs,source,room),
             {Id:0xc6,SubId:0}=>new SeasonsHerosCaveSwordRoomEntity(session,HerosCave,
-                HerosCave.CreateSword(new(source.X,source.Y),session.Data.World.SpritePalettes)),
+                HerosCave.CreateSword(new(source.X,source.Y),session.World.SpritePalettes)),
             {Id:0xdc,SubId:1 or 2}=>new SeasonsUnlinkedInteractionRoomEntity(session.Memory,source),
             {Id:InteractionId.DungeonStuff,SubId:0} when session.Rooms.CurrentDungeonIndex==1=>
                 new DungeonEntranceRoomEntity(new(source.X,source.Y),DungeonEntrances.Entry(1),
@@ -303,7 +303,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsOpeningSession session, Ro
 
     private IRoomEntity CreateVasuActor(NativeObjectInstruction source, OracleRoomData room)
     {
-        var npc = TalkNpcs.Create(source, room, session.Data.World.SpritePalettes);
+        var npc = TalkNpcs.Create(source, room, session.World.SpritePalettes);
         npc.SetScriptVisible(true);
         if (source.Id == InteractionId.RingHelpBook) npc.SetBasePalette(npc.Record.Palette + source.SubId);
         return new VasuShopNpcRoomEntity(npc, session.Vasu.Database);

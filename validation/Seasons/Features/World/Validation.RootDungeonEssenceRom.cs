@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var s=root._seasonsOpening!;s.DebugTravel(4,0x13);s.Link.WarpTo(new(120,136));s.Link.Face(Vector2I.Up);
+                var s=root._seasonsGameplay!;s.DebugTravel(4,0x13);s.Link.WarpTo(new(120,136));s.Link.Face(Vector2I.Up);
                 s.Inventory.EquipA(0);s.Inventory.EquipB(0);var entities=s.Entities;
                 FailIf(s.Collision.Collides(s.Link.Position),"The native Essence comparison must approach from $4:13's actual south floor.");
                 var essence=entities.Entities<DungeonEssence>().Single();int at=((0xd0+entities.InteractionSlots.RequireIndex(essence))<<8)|0x40;

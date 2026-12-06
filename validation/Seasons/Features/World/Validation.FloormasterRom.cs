@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var s=root._seasonsOpening!;var entities=s.Entities;var app=new ApplicationValidationFixture(root);
+                var s=root._seasonsGameplay!;var entities=s.Entities;var app=new ApplicationValidationFixture(root);
                 s.DebugTravel(4,0x17);s.Link.WarpTo(new(120,88));s.Link.BeginCutsceneControl();entities.DisableLinkCollisionsAndMenu();
                 s.Inventory.EquipA(0);s.Inventory.EquipB(0);
                 FailIf(s.Collision.Collides(s.Link.Position)||entities.Entities<FloormasterCharacter>().Count!=1||entities.RoomEnemyCount!=1,
@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
         var root=StartSeasonsAfterImpa(batched);
         try
         {
-            var s=root._seasonsOpening!;var entities=s.Entities;var app=new ApplicationValidationFixture(root);
+            var s=root._seasonsGameplay!;var entities=s.Entities;var app=new ApplicationValidationFixture(root);
             s.DebugTravel(4,0x17);s.Link.WarpTo(new(120,88));s.Link.BeginCutsceneControl();entities.DisableLinkCollisionsAndMenu();
             var parent=entities.EntityAdapters<FloormasterRoomEntity>().Single();
             if(parentSlot!=0)

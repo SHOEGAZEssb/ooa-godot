@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     {
         var rooms = root._gameplaySession!.Rooms; var save = rooms.SaveData;
         if (save.Game != OracleGame.Seasons) return;
-        var memory = rooms.RuntimeState; var entities = root._seasonsOpening!.Entities;
+        var memory = rooms.RuntimeState; var entities = root._seasonsGameplay!.Entities;
         var player = root._scene.Player; var inventory = player.Inventory;
         var app = new ApplicationValidationFixture(root);
         int oldGroup = rooms.ActiveGroup, oldRoom = rooms.CurrentRoom.Id, oldAnimal = inventory.AnimalCompanion;
@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
                 (0x2f,0x20,true), (0x2f,0,true), (0x90,0,true), (0x90,0x20,true), (0x90,0x80,false), (0x90,0,false)
             })
             {
-                Clear(); root._seasonsOpening.DebugTravel(0, roomId); Clear();
+                Clear(); root._seasonsGameplay.DebugTravel(0, roomId); Clear();
                 var room = rooms.CurrentRoom;
                 Vector2 position = (from y in Enumerable.Range(1, room.HeightInTiles - 2)
                     from x in Enumerable.Range(1, room.WidthInTiles - 2)
@@ -102,7 +102,7 @@ public sealed partial class ValidationRoot
         {
             Clear(); save.WriteField("wMooshState", oldFlags); save.WriteField("wAnimalCompanion", (byte)oldAnimal);
             typeof(InventoryState).GetProperty(nameof(InventoryState.AnimalCompanion))!.SetValue(inventory, oldAnimal);
-            root._seasonsOpening.DebugTravel(oldGroup, oldRoom);
+            root._seasonsGameplay.DebugTravel(oldGroup, oldRoom);
         }
     }
 }

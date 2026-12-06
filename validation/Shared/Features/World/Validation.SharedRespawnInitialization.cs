@@ -6,12 +6,12 @@ public sealed partial class ValidationRoot
     private static void CheckSharedRespawnInitialization(FrontendValidationRoot root,bool batched)
     {
         var session=root._gameplaySession!;var rooms=session.Rooms;var memory=rooms.RuntimeState;
-        var entities=root._seasonsOpening?.Entities??root._entities;var player=root._scene.Player;
+        var entities=root._seasonsGameplay?.Entities??root._entities;var player=root._scene.Player;
         var inventory=player.Inventory;var game=memory.Game;var app=new ApplicationValidationFixture(root);
         int originalGroup=rooms.ActiveGroup,originalRoom=rooms.CurrentRoom.Id;
         int ring=inventory.ActiveRing,buttonA=inventory.EquippedA,buttonB=inventory.EquippedB,health=inventory.HealthQuarters;
         void Load(int group,int room)
-        {if(game==OracleGame.Ages)root.LoadDebugRoom(group,room);else root._seasonsOpening!.DebugTravel(group,room);entities.Clear();}
+        {if(game==OracleGame.Ages)root.LoadDebugRoom(group,room);else root._seasonsGameplay!.DebugTravel(group,room);entities.Clear();}
         try
         {
             Load(0,game==OracleGame.Ages?0x33:0x97);

@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     {
         var engine = root._gameplaySession!;
         var rooms = engine.Rooms;
-        var entities = root._seasonsOpening?.Entities ?? root._entities;
+        var entities = root._seasonsGameplay?.Entities ?? root._entities;
         var player = root._scene.Player;
         var transitions = engine.Transitions;
         var app = new ApplicationValidationFixture(root);

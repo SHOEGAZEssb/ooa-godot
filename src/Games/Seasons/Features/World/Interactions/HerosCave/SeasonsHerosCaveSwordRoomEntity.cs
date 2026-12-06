@@ -6,7 +6,7 @@ internal sealed class SeasonsHerosCaveSwordRoomEntity : NpcCharacterRoomEntityAd
     INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsHerosCaveDatabase _data;
     private int _address;
     private bool _retired, _finished;
@@ -19,7 +19,7 @@ internal sealed class SeasonsHerosCaveSwordRoomEntity : NpcCharacterRoomEntityAd
     public bool UpdatesDuringDialogue=>State==0 || _address!=0 && (Read(0)&0x80)!=0;
     public bool UpdatesDuringRoomEntityFreeze=>UpdatesDuringDialogue;
 
-    internal SeasonsHerosCaveSwordRoomEntity(SeasonsOpeningSession session,SeasonsHerosCaveDatabase data,NpcCharacter actor)
+    internal SeasonsHerosCaveSwordRoomEntity(SeasonsGameplaySession session,SeasonsHerosCaveDatabase data,NpcCharacter actor)
         :base(actor,actor.SetTransitionDrawOffset)
     {
         _session=session;_data=data;

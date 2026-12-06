@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
                 selector.RequestPointerSelection(OracleGame.Seasons,true); root.Step(1,batched);
                 var loading = root.GetNode<BootLoadingScreen>("BootLoading");
                 var din = loading.GetNode<NpcCharacter>("LoadingDin");
-                FailIf(!loading.Visible || loading.Progress != 0 || selector.IsActive || root._seasonsOpening is not null ||
+                FailIf(!loading.Visible || loading.Progress != 0 || selector.IsActive || root._seasonsGameplay is not null ||
                     din.CurrentAnimationOpaquePixels == 0 || loading.GetNodeOrNull("LoadingNayru") is not null,
                     "Seasons must enter its Din boot presentation before creating a live game.");
                 int frame = din.CurrentAnimationFrame; loading.AdvancePresentation(0.5);
@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
                 if (!batched) await CaptureSeasonsOpeningScreen("seasons-loading",root.GetViewport());
                 root.CompleteBootLoading();
                 const BindingFlags fields = BindingFlags.NonPublic | BindingFlags.Instance;
-                var prepared = (SeasonsOpeningSession)typeof(GameRoot).GetField("_preparedSeasonsOpening",fields)!.GetValue(root)!;
+                var prepared = (SeasonsGameplaySession)typeof(GameRoot).GetField("_preparedSeasonsGameplay",fields)!.GetValue(root)!;
                 FailIf(loading.Visible || loading.Progress != 1 || root._frontendIntro is not { Stage: FrontendIntroStage.Boot } || !root._mainMenuScreen!.ResourcesPrepared ||
                     prepared is null || prepared.IsInsideTree() || !prepared.ResourcesPrepared || prepared.Save is not null ||
                     prepared.Memory is not null || prepared.Actors.Any(actor => actor is not null) || root._random.Calls != 0 ||
@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
                     "Seasons title blinking must follow bit 5 of the descending native idle counter.");
                 if (!batched) await CaptureSeasonsOpeningScreen("seasons-title",root.GetViewport());
                 root.Step(1,batched,"inventory"); root.Step(31,batched);
-                FailIf(root._mainMenuScreen.CurrentPage != Page.Title || root._seasonsOpening is not null,
+                FailIf(root._mainMenuScreen.CurrentPage != Page.Title || root._seasonsGameplay is not null,
                     "Start must retain the title during its first 31 fade updates.");
                 root.Step(1,batched);
                 FailIf(root._mainMenu?.CurrentPage != Page.FileSelect || root._mainMenuScreen.WhiteFadeOffset != 0 || root._random.Calls != 66,
@@ -121,7 +121,7 @@ public sealed partial class ValidationRoot
                 for (int speed=0;speed<4;speed++) Press("move_right");
                 if (!batched) await CaptureSeasonsOpeningScreen("seasons-speed",root.GetViewport());
                 Press("attack"); root.Step(31,batched);
-                var session = root._seasonsOpening;
+                var session = root._seasonsGameplay;
                 FailIf(!ReferenceEquals(prepared,session) || session!.Phase!=SeasonsOpeningPhase.Pregame || session.Save.LinkName!="A" ||
                     session.Save.TextSpeed!=4 || !agesBytes.SequenceEqual(root.FileSlotSnapshot(0, OracleGame.Ages)),
                     "File start must reuse the prepared Seasons scene and selected save, retaining message speed and Ages files.");

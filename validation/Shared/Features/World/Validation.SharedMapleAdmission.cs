@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedMapleInitialization(FrontendValidationRoot root, bool batched)
     {
         var rooms = root._gameplaySession!.Rooms;
-        var entities = root._seasonsOpening?.Entities ?? root._entities;
+        var entities = root._seasonsGameplay?.Entities ?? root._entities;
         var memory = rooms.RuntimeState; var save = rooms.SaveData; var player = root._scene.Player;
         var app = new ApplicationValidationFixture(root);
         int originalGroup = rooms.ActiveGroup, originalRoom = rooms.CurrentRoom.Id, kills = save.MapleKillCounter;
@@ -88,7 +88,7 @@ public sealed partial class ValidationRoot
             {
                 CompanionRuntimeState.ForgetRemembered(memory);
                 save.SetMapleKillCounter(30);
-                root._seasonsOpening!.DebugTravel(0, 0x12);
+                root._seasonsGameplay!.DebugTravel(0, 0x12);
                 var maple = entities.Entities<MapleEncounter>().Single();
                 FailIf(maple.Stage != MapleEncounterStage.Initializing || maple.Visible || save.MapleKillCounter != 0 || memory.ReadField("wIsMaplePresent") != 1 ||
                     memory.ReadField("wcc85") != 1 || memory.ReadWramByte(0xd100) != 1 || memory.ReadWramByte(0xd101) != 0x0e ||
@@ -118,7 +118,7 @@ public sealed partial class ValidationRoot
                 memory.SetField("wcc05", load); save.SetGlobalFlag(AgesGlobalFlag.TuniNutPlaced, nut);
                 root.LoadDebugRoom(originalGroup, originalRoom);
             }
-            else root._seasonsOpening!.DebugTravel(originalGroup, originalRoom);
+            else root._seasonsGameplay!.DebugTravel(originalGroup, originalRoom);
             save.SetMapleKillCounter(kills);
             entities.EnableLinkCollisionsAndMenu(); player.EndCutsceneControl();
         }

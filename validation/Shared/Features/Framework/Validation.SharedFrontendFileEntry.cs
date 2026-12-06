@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
                 {
                     save.SetGlobalFlag(0x21);
                     save.SetGlobalFlag(0x0a);
-                    save.SetDeathRespawnPoint(0, game == OracleGame.Ages ? 0x45 : 0xb6, 3, 2, 0x48, 0x78);
+                    save.SetDeathRespawnPoint(game == OracleGame.Ages ? 0 : 4, game == OracleGame.Ages ? 0x45 : 0x05, 0, 2, 0x48, 0x78);
                 }
                 bool carry = route != FileEntryRoute.Pregame;
                 save.WriteField("wPlaytimeCounter", (byte)(carry ? 0xff : 0x7e));
@@ -86,18 +86,46 @@ public sealed partial class ValidationRoot
                         FileEntryRoute.Arrival => SeasonsOpeningPhase.Arrival,
                         _ => SeasonsOpeningPhase.Complete
                     };
-                    FailIf(root._seasonsOpening?.Phase != expected, $"Seasons {route}: expected {expected}.");
+                    FailIf(root._seasonsGameplay?.Phase != expected, $"Seasons {route}: expected {expected}.");
                 }
                 else if (route == FileEntryRoute.Arrival)
-                    FailIf(root._newGameArrivalFrames <= 0, "Ages $3d: selected file skipped its arrival.");
+                    FailIf(root._arrival is null, "Ages $3d: selected file skipped its arrival.");
                 else if (route == FileEntryRoute.Pregame)
                     FailIf(!root.GetChildren().OfType<NewGameIntroScreen>().Any(n => n.Visible),
                         "Ages: new file missed pregame.");
                 else
                 {
                     root.CompleteSavedGameLoading(false);
-                    FailIf(root._rooms.CurrentRoom.Id != 0x45 || root._newGameArrivalFrames > 0,
+                    FailIf(root._rooms.CurrentRoom.Id != 0x45 || root._arrival is not null,
                         "Ages $21+$3d: checkpoint lost precedence over arrival.");
+                }
+                if (route == FileEntryRoute.Checkpoint && game == OracleGame.Seasons)
+                {
+                    var session = root._seasonsGameplay!;
+                    root.Step(8, false);
+                    FailIf(session.Opening is not null || session.HasNode("DinOpening") || session.Rooms.ActiveGroup != 4 || session.RoomId != 0x05 ||
+                        !ReferenceEquals(session.Engine, root._gameplaySession),
+                        "A dungeon checkpoint must run ordinary Seasons gameplay without constructing Din's event.");
+                }
+                if (route == FileEntryRoute.Arrival)
+                {
+                    var rooms = root._gameplaySession!.Rooms;
+                    bool Visited() => rooms.HasVisited(rooms.ActiveGroup, rooms.CurrentRoom.Id);
+                    int Disabled() => rooms.RuntimeState.ReadField("wDisabledObjects");
+                    FailIf(Visited() || Disabled() != 0, $"{game}: arrival published the visit or disable mask on entry.");
+                    root.Step(64, false);
+                    FailIf(Visited() || Disabled() != 0, $"{game}: arrival armed the mask before the fade completed.");
+                    root.Step(1, false);
+                    FailIf(Visited() || Disabled() != 0x81, $"{game}: the wave must start with disable mask $81.");
+                    root.Step(128, false);
+                    FailIf(Visited() || rooms.SaveData.HasGlobalFlag(0x21) ||
+                        Disabled() != (game == OracleGame.Seasons ? 0 : 0x81),
+                        $"{game}: slow-fall landing or deferred initializeRoom diverged.");
+                    root.Step(1, false);
+                    FailIf(Visited() || !rooms.SaveData.HasGlobalFlag(0x21) || Disabled() != 0,
+                        $"{game}: initializeRoom must precede the visit write.");
+                    root.Step(1, false);
+                    FailIf(!Visited(), $"{game}: cutscene00 omitted the visit after the object update.");
                 }
                 if (game == OracleGame.Ages) root.CompleteScenePreload();
             }

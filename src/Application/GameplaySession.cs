@@ -23,47 +23,45 @@ internal sealed class GameplaySession : IDisposable
     internal InteractionController Interactions => _interactions ??
         throw new InvalidOperationException("Gameplay requires its bound common interaction service.");
 
-    internal InteractionController BindInteractions(INpcInteractionScripts? scripts, Func<long> animationTick,
-        Func<bool>? displayedCountersCaughtUp = null, IReadOnlyList<NpcInteractionHandler>? handlers = null)
+    internal InteractionController BindInteractions(INpcInteractionScripts? scripts,
+        IReadOnlyList<NpcInteractionHandler>? handlers = null)
     {
         if (!Active || _interactions is not null)
             throw new InvalidOperationException("Gameplay binds one interaction service for its active session.");
         return _interactions = new(_rooms,_entities,new SignDatabase(_rooms.AssetRoot),new ChestDatabase(_rooms.AssetRoot),
             _entities.Treasures,_scene.Dialogue,_scene.WorldRoot,_scene.RoomView,
-            point => _entities.WorldToScreen(point),animationTick,_inventory,scripts,GroundTreasures,
-            _soundPlayer,displayedCountersCaughtUp,handlers);
+            point => _entities.WorldToScreen(point),_entities.AnimationTick,_inventory,scripts,GroundTreasures,
+            _soundPlayer,() => StatusBar.DisplayedRupees == _inventory.Rupees &&
+                StatusBar.DisplayedHealth == _inventory.HealthQuarters,handlers);
     }
     private readonly Action<int> _soundPlayer;
     private readonly OracleSoundEngine _sound;
-    private OverworldKeyholeController? _keyholes;
-    internal OverworldKeyholeController Keyholes => _keyholes ??
-        throw new InvalidOperationException("Gameplay requires its bound overworld-keyhole owner.");
-    private (PushBlockController Blocks,DungeonKeyDoorController Keys)? _tileOwners;
-    internal (PushBlockController Blocks,DungeonKeyDoorController Keys) BindTileContacts(Func<long> animationTick,
-        Func<byte,bool>? blockPermitted = null,Action<int>? pushSomaria = null)
+    internal OverworldKeyholeController Keyholes { get; }
+    internal PushBlockController Blocks { get; }
+    internal DungeonKeyDoorController Keys { get; }
+    internal DeathRespawnPointController Checkpoints { get; }
+    internal CombatController Combat { get; }
+    private (PushBlockController, DungeonKeyDoorController, OverworldKeyholeController) CreateTileContacts()
     {
-        if (!Active || _tileOwners is not null)
-            throw new InvalidOperationException("Gameplay binds one native tile-contact owner set.");
         var blocks = new PushBlockController(_rooms,new PushableTileDatabase(_rooms.AssetRoot),_scene.RoomView,
-            animationTick,_soundPlayer,blockPermitted,pushSomaria,
+            _entities.AnimationTick,_soundPlayer,_entities.PushBlockPermittedByColoredCube,_entities.RequestSomariaPush,
             braceletLevelSource:() => _inventory.BraceletLevel,movementMemory:_memory)
         {
             Name="PushBlock",BraceletObtainedSource=() => _inventory.HasTreasure(TreasureId.Bracelet)
         };
         _scene.WorldRoot.AddChild(blocks);blocks.SetPhysicsProcess(false);
         _entities.ReservedPushBlock=blocks;
-        var keys = new DungeonKeyDoorController(_rooms,_inventory,_entities,_entities.Treasures,animationTick,_soundPlayer)
+        var keys = new DungeonKeyDoorController(_rooms,_inventory,_entities,_entities.Treasures,_entities.AnimationTick,_soundPlayer)
             { Name="DungeonKeyDoors" };
         _scene.WorldRoot.AddChild(keys);keys.SetPhysicsProcess(false);
         blocks.MessageRequested += TileInfoRequested;
         keys.MessageRequested += TileInfoRequested;
-        _keyholes = new(_rooms,_inventory,_entities,new OverworldKeyholeDatabase(_rooms.AssetRoot),_sound)
+        var keyholes = new OverworldKeyholeController(_rooms,_inventory,_entities,new OverworldKeyholeDatabase(_rooms.AssetRoot),_sound)
             { Name="OverworldKeyholes" };
-        _scene.WorldRoot.AddChild(_keyholes);_keyholes.SetPhysicsProcess(false);
-        _keyholes.MessageRequested += TileInfoRequested;
+        _scene.WorldRoot.AddChild(keyholes);keyholes.SetPhysicsProcess(false);
+        keyholes.MessageRequested += TileInfoRequested;
         blocks.EnteredHazard += PushBlockEnteredHazard;
-        _tileOwners=(blocks,keys);
-        return (blocks,keys);
+        return (blocks,keys,keyholes);
     }
     private void TileInfoRequested(string message) => Interactions.ShowRoomInteractionMessage(message,_scene.Player);
     private void PushBlockEnteredHazard(Vector2 position,HazardType hazard)
@@ -76,6 +74,9 @@ internal sealed class GameplaySession : IDisposable
         }
     }
     internal RoomSession Rooms => _rooms;
+    internal RoomEntityManager Entities => _entities;
+    internal InventoryState Inventory => _inventory;
+    internal OracleSoundEngine Sound => _sound;
     internal StatusBarController StatusBar => _status;
     internal bool Active { get; private set; } = true;
     internal bool CanCaptureDebugState => Active && _entities.CanCaptureDebugState;
@@ -124,6 +125,11 @@ internal sealed class GameplaySession : IDisposable
             position => Transitions.WorldToGameplayScreen(position),sound.PlaySound);
         scene.Player.GameOverRequested += Menus.BeginGameOver;
         _objects = new(scene.Player,entities,rooms,objects,CompleteObjects);
+        (Blocks, Keys, Keyholes) = CreateTileContacts();
+        Checkpoints = new(rooms, scene.Player);
+        Combat = new(rooms, scene.RoomView, entities, BreakableTileDatabase.For(rooms.AssetRoot),
+            rooms.SaveData, sound, entities.AnimationTick);
+        entities.DeathRespawnPointRequested += Checkpoints.RecordCurrentPoint;
         inventory.Changed += SynchronizeHud;
         entities.EnemyDefeated += inventory.RecordEnemyKill;
         rooms.RoomChanged += RoomChanged;
@@ -138,6 +144,7 @@ internal sealed class GameplaySession : IDisposable
         if (!Active || _transitions is not null || !transitions.UsesOwners(_rooms,_entities))
             throw new ArgumentException("Gameplay requires one transition owner bound to its authoritative room and entities.");
         _transitions = transitions;
+        _entities.WorldToScreen = transitions.WorldToGameplayScreen;
         _entities.RoomWarpRequested += ApplyRequestedWarp;
         transitions.CommonGraphicsReloadRequested += ReloadCommonGraphics;
         Menus.Map.ConfigureGale(_rooms,target => transitions.ApplyWarp(_scene.Player,new Warp(
@@ -241,14 +248,14 @@ internal sealed class GameplaySession : IDisposable
         try
         {
             _scene.TreeExiting -= Dispose;
-            if (_tileOwners is { } tiles)
-            {
-                tiles.Blocks.MessageRequested -= TileInfoRequested;
-                tiles.Keys.MessageRequested -= TileInfoRequested;
-                tiles.Blocks.EnteredHazard -= PushBlockEnteredHazard;
-                tiles.Blocks.ReleaseRuntime();tiles.Keys.ReleaseRuntime();
-            }
-            _keyholes?.ReleaseRuntime();
+            Blocks.MessageRequested -= TileInfoRequested;
+            Keys.MessageRequested -= TileInfoRequested;
+            Keyholes.MessageRequested -= TileInfoRequested;
+            Blocks.EnteredHazard -= PushBlockEnteredHazard;
+            Blocks.ReleaseRuntime();
+            Keys.ReleaseRuntime();
+            Keyholes.ReleaseRuntime();
+            _entities.DeathRespawnPointRequested -= Checkpoints.RecordCurrentPoint;
             _interactions?.Dispose();
             GroundTreasures.Dispose();
             Menus.Dispose();

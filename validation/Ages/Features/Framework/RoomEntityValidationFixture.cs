@@ -31,19 +31,14 @@ internal sealed class RoomEntityValidationFixture : IDisposable
     {
         Root = root;
         _ownsRoot = ownsRoot;
-        Manager = AgesRoomEntityFactory.CreateManager(
-            root,
-            options.Npcs ?? NpcDatabase.For(AgesGameContent.AssetRoot),
-            options.Enemies ?? EnemyDatabase.For(AgesGameContent.AssetRoot),
-            options.ItemDrops ?? ItemDropDatabase.For(AgesGameContent.AssetRoot),
-            options.TimePortals ?? new TimePortalDatabase(),
-            options.Random ?? new OracleRandom(),
-            options.SaveData,
-            options.RuntimeState,
-            options.Inventory,
-            options.AnimationTick,
-            options.Treasures,
-            options.Rooms);
+        string pack = AgesGameContent.AssetRoot;
+        Manager = new RoomEntityManager(root, pack, owner => owner.BindAgesFactory(
+            options.Npcs ?? NpcDatabase.For(pack), options.Enemies ?? EnemyDatabase.For(pack),
+            options.TimePortals ?? new TimePortalDatabase(), options.Rooms),
+            options.Random ?? new OracleRandom(), options.SaveData,
+            options.RuntimeState ?? OracleRuntimeState.CreateInitialized(OracleGame.Ages), options.Inventory,
+            options.Treasures ?? TreasureDatabase.For(pack), options.ItemDrops ?? ItemDropDatabase.For(pack),
+            options.AnimationTick);
     }
 
     internal static RoomEntityValidationFixture ForRoot(

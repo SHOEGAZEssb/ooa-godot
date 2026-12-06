@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
         var root = StartSeasonsAfterImpa(false);
         try
         {
-            var session = root._seasonsOpening!;
+            var session = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
             session.Memory.SetField("wRoomStateModifier",0);
             // miscNpcs.s:conditionalHoronNPCLookupTable, independently transcribed.
@@ -169,7 +169,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(batched);
             try
             {
-                var session = root._seasonsOpening!; var app = new ApplicationValidationFixture(root);
+                var session = root._seasonsGameplay!; var app = new ApplicationValidationFixture(root);
                 foreach (var sample in new (int Group,int Room,int Id,int Subid,int Text)[] {
                     (0,0xc6,0x2d,0x80,0x1600),
                     (1,0x9f,0x39,0,0x1b00), (1,3,0x30,0x15,0x3e01), (1,0x72,0x40,9,0x3a0f),
@@ -239,7 +239,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var session=root._seasonsOpening!;var app=new ApplicationValidationFixture(root);
+                var session=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
                 void Step(int count)=>app.Step(count,Vector2.Zero,batched:batched);
                 NativeNpcRoomEntity Actor(int id)=>session.Entities.EntityAdapters<NativeNpcRoomEntity>().Single(actor=>!actor.Finished&&actor.Npc.Record.Id==id);
                 EnterSeasonsNpcRoom(session,0,0xe9);Step(5);var boy=Actor(0x3e);
@@ -427,7 +427,7 @@ public sealed partial class ValidationRoot
         var root=StartSeasonsAfterImpa(false);
         try
         {
-            var session=root._seasonsOpening!;var app=new ApplicationValidationFixture(root);
+            var session=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
             session.Memory.SetField("wRoomStateModifier",0);
             session.Save.SetRoomFlag(0,0xe2,0x40);session.Save.SetGlobalFlag(0x17);
             for(int stage=0;stage<14;stage++)
@@ -475,7 +475,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var session=root._seasonsOpening!;var app=new ApplicationValidationFixture(root);
+                var session=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
                 void Step(int count)=>app.Step(count,Vector2.Zero,batched:batched);
                 NativeNpcRoomEntity[] Actors()=>session.Entities.EntityAdapters<NativeNpcRoomEntity>().Where(actor=>!actor.Finished).ToArray();
                 foreach(bool summer in new[]{false,true})
@@ -559,7 +559,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(batched);
             try
             {
-                var session = root._seasonsOpening!;
+                var session = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 session.Save.SetGlobalFlag(0x28, false);
                 session.Save.SetGlobalFlag(0x18, false);
@@ -652,7 +652,7 @@ public sealed partial class ValidationRoot
         }
     }
 
-    private static void EnterSeasonsNpcRoom(SeasonsOpeningSession session,int group,int room)
+    private static void EnterSeasonsNpcRoom(SeasonsGameplaySession session,int group,int room)
     {
         session.DebugTravel(group,room);
         // DebugTravel's first collision-free point may be a hole, water, or a warp.

@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
     {
         CheckSharedScreenVariableClear(root);
         var rooms = root._gameplaySession!.Rooms;
-        var entities = root._seasonsOpening?.Entities ?? root._entities;
+        var entities = root._seasonsGameplay?.Entities ?? root._entities;
         var player = root._scene.Player;
         var app = new ApplicationValidationFixture(root);
         bool ages = rooms.SaveData.Game == OracleGame.Ages;
@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
             foreach (int variant in Enumerable.Range(0,ages ? 2 : 5))
             {
                 if (ages) root.LoadDebugRoom(variant,variant == 0 ? 0x47 : 0x48);
-                else root._seasonsOpening!.DebugTravel(0,0xb6);
+                else root._seasonsGameplay!.DebugTravel(0,0xb6);
                 entities.Clear(); player.Inventory.EquipA(0); player.Inventory.EquipB(0);
                 player.WarpTo(new(72,80)); player.BeginCutsceneControl();
                 rooms.SaveData.SetGlobalFlag(suppress,false);
@@ -147,7 +147,7 @@ public sealed partial class ValidationRoot
             rooms.RuntimeState.SetField("wDisabledObjects",0); rooms.RuntimeState.SetField("wScrollMode",1);
             root._scene.Dialogue.Close(); player.EndCutsceneControl(); entities.Clear();
             if (ages) root.LoadDebugRoom(initialGroup,initialRoom);
-            else root._seasonsOpening!.DebugTravel(initialGroup,initialRoom);
+            else root._seasonsGameplay!.DebugTravel(initialGroup,initialRoom);
             rooms.RuntimeState.SetField("wLoadingRoomPack",initialPack);
             rooms.RuntimeState.SetField("wRoomStateModifier",initialSeason);
             entities.Clear();

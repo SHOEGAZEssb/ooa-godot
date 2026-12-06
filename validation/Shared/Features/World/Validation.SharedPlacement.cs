@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedPlacement(FrontendValidationRoot root, bool batched)
     {
         var rooms=root._gameplaySession!.Rooms;
-        var entities=root._seasonsOpening?.Entities ?? root._entities;
+        var entities=root._seasonsGameplay?.Entities ?? root._entities;
         var memory=rooms.RuntimeState; var player=root._scene.Player;
         var app=new ApplicationValidationFixture(root); var game=rooms.SaveData.Game;
         var initialRandom=entities.Random.CaptureState();
@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
         {
             root._scene.Dialogue.Close(); memory.SetField("wDisabledObjects",0);
             if (game==OracleGame.Ages) root.LoadDebugRoom(group,room);
-            else root._seasonsOpening!.DebugTravel(group,room);
+            else root._seasonsGameplay!.DebugTravel(group,room);
             entities.Clear(); entities.DisableLinkCollisionsAndMenu(); player.BeginCutsceneControl();
             player.Inventory.EquipA(0); player.Inventory.EquipB(0); player.WarpTo(new(120,24));
         }

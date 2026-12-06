@@ -5,7 +5,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity, IPlayerInteractable, IRoomBlocker
 {
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     internal int Slot => _session.Entities.InteractionSlots.RequireIndex(this);
     internal int Id { get; }
     internal int Subid { get; private set; }
@@ -44,10 +44,10 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
         return true;
     }
 
-    internal SeasonsOpeningActor(SeasonsOpeningSession session, int id, int subid, Vector2 position, int variable)
+    internal SeasonsOpeningActor(SeasonsGameplaySession session, int id, int subid, Vector2 position, int variable)
     {
         _session = session; Id = id; Subid = subid; Variable = variable;
-        Node = id == 0x85 ? new NpcCharacter { AssetRoot = SeasonsGameContent.AssetRoot } : session.Data.CreateActor(id, subid, position);
+        Node = id == 0x85 ? new NpcCharacter { AssetRoot = SeasonsGameContent.AssetRoot } : session.OpeningData.CreateActor(id, subid, position);
         Node.ZIndex = id switch {
             0x4e => subid == 7 ? ObjectDrawPriority.FixedHighPriorityZIndex : ObjectDrawPriority.FixedLowPriorityZIndex,
             0x4f => subid switch { 2 => ObjectDrawPriority.InFrontOfLinkZIndex, 3 => ObjectDrawPriority.FixedHighPriorityZIndex,
@@ -57,8 +57,8 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
             _ => ObjectDrawPriority.BehindLinkZIndex };
         if (id == 0xa5 || id == 0x4f && subid == 0)
             Node.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
-        Node.SetWorldToScreen(point => session.NativeScreen.Visible
-            ? point - new Vector2(session.NativeScreen.CameraX, session.NativeScreen.CameraY) : point,
+        Node.SetWorldToScreen(point => session.Opening?.Screen is { Visible: true } screen
+            ? point - new Vector2(screen.CameraX, screen.CameraY) : point,
             () => session.Scrolling);
         Binding.Bind(Node);
         Runner = new(new SeasonsOpeningScriptHost(session, this));
@@ -66,7 +66,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
     }
     internal void SetAnimation(int animation)
     {
-        Node.SetScriptAnimation(_session.Data.Animation(Id, animation));
+        Node.SetScriptAnimation(_session.OpeningData.Animation(Id, animation));
     }
     internal void SetZ(int zFixed) { ZFixed = zFixed; Node.SetScriptDrawOffset(new(0, zFixed >> 8)); }
     internal void Move(int speed, int angle) => Node.Position = NativeObjectMovement.ApplySpeed(_session.Memory,
@@ -80,12 +80,12 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
     private void Script(string name)
     {
         int speed = Runner.ActorSpeed("Self"), angle = Runner.ActorAngle("Self"), counter = Runner.NativeCounter1;
-        Runner.Start(_session.Data.Scripts[name]);
+        Runner.Start(_session.OpeningData.Scripts[name]);
         Runner.SetInitialMotionRegisters("Self", speed, angle); Runner.NativeCounter1 = counter;
         _scriptStarted = true;
     }
     private bool Tick() { _counter = (_counter - 1) & 0xff; return _counter == 0; }
-    private void Delete() { _deleted = true; Runner.Clear(); Binding.Clear(); Node.Hide(); _session.Delete(this); }
+    private void Delete() { _deleted = true; Runner.Clear(); Binding.Clear(); Node.Hide(); _session.Entities.RetireEntity(this); }
     internal void AdvanceFrame()
     {
         if (Id == 0x85) { MusicController(); return; }
@@ -104,7 +104,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
                     {
                         if (!_session.RoomFlag(0x40))
                         {
-                            foreach (var placement in _session.Data.TroupePlacements()) _session.Spawn(placement.Id, placement.Subid, placement.Position);
+                            foreach (var placement in _session.OpeningData.TroupePlacements()) _session.StartOpening(SeasonsOpeningPhase.Troupe).Spawn(placement.Id, placement.Subid, placement.Position);
                             _session.Signal(0, 0); _session.Signal(1, 0); _session.Signal(2, 0); _session.Sound.SetMusicVolume(3);
                         }
                         Delete(); return;
@@ -125,7 +125,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
                 case 0x86: ResetExplosion(); return;
                 case 0x88:
                     Node.Hide(); Node.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
-                    Node.Position = new(0, Subid == 0 ? 0x28 : (0x28 - _session.NativeScreen.ScrollY) & 255);
+                    Node.Position = new(0, Subid == 0 ? 0x28 : (0x28 - _session.ActiveOpening.Screen.ScrollY) & 255);
                     if (Subid == 0) { State = 1; SetLightningRow(0); }
                     else if (_session.Save.HasGlobalFlag(0x30)) Delete();
                     else _counter = 60;
@@ -140,8 +140,8 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
                 Runner.AdvanceFrame();
                 if (!Runner.Active && !_deleted)
                 {
-                    if (State == 0) { State = 1; _session.Fade(true); }
-                    else if (!_session.Fading) _session.FinishForest();
+                    if (State == 0) { State = 1; _session.StartOpening(SeasonsOpeningPhase.Forest).Fade(true); }
+                    else if (!_session.Fading) _session.ActiveOpening.FinishForest();
                 }
                 break;
             case 0x4e: Troupe(); break;
@@ -150,6 +150,16 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
                 if (Subid == 1) Node.FaceLinkImmediatelyAndAnimateAsNpcOneUpdate(_session.Link);
                 else
                 {
+                    if (State == 0)
+                    {
+                        // interactionCode9d@state1/subid0 takes over Link on Impa's first script update.
+                        State = 1;
+                        var opening = _session.StartOpening(SeasonsOpeningPhase.Aftermath);
+                        opening.Phase = SeasonsOpeningPhase.Aftermath;
+                        opening.NativeLink.Begin(false);
+                        _session.Link.SetScriptedPosition(new(0x58, 0x48));
+                        _session.Link.Face(Vector2I.Up);
+                    }
                     if (_session.RoomFlag(0x40)) Subid = 1;
                     Node.AdvanceAnimationUpdates(1); Node.PushPlayerAwayAndUpdateDrawPriority(_session.Link);
                 }
@@ -157,7 +167,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
             case 0x4f: Imprisonment(); break;
             case 0x77:
                 Node.SetScriptVisible((_session.Signal(3) & 0x80) == 0);
-                var screen = _session.NativeScreen;
+                var screen = _session.ActiveOpening.Screen;
                 Node.Position = Subid == 0 ? new((0x54 - screen.ScrollX) & 255, (0x7d - screen.ScrollY) & 255) :
                     new((0x19 + screen.WindowX + 7) & 255, (0xe9 + screen.WindowY) & 255); break;
             case 0x86: Explosion(); break;
@@ -178,12 +188,12 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
     }
     private void SetLightningRow(int row)
     {
-        if (row == _session.Data.CastleLightning.Length)
+        if (row == _session.OpeningData.CastleLightning.Length)
         {
             if (Subid == 0) Delete(); else { State = 0; _counter = 60; }
             return;
         }
-        _lightningRow = row; _counter = _session.Data.CastleLightning[row].Duration; _counter2 = 0;
+        _lightningRow = row; _counter = _session.OpeningData.CastleLightning[row].Duration; _counter2 = 0;
     }
     private void CastleLightning()
     {
@@ -195,12 +205,12 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
             if ((_session.Random.Next().Value & 1) == 0) return;
             _session.Random.Next(); State = 1; SetLightningRow(0); return;
         }
-        int palette = _session.Data.CastleLightning[_lightningRow].Palette;
+        int palette = _session.OpeningData.CastleLightning[_lightningRow].Palette;
         if (_counter2 == 0)
         {
             _counter2 = 1;
             string name = new[] { "PALH_TILESET_ONOX_CASTLE_OUTSIDE_WINTER", "PALH_SEASONS_99", "PALH_SEASONS_9a" }[palette];
-            _session.Data.World.Palettes.Restore(OracleGraphicsData.LoadPalette(SeasonsOpeningData.Root + $"opening/{name}-bg.bin"));
+            _session.World.Palettes.Restore(OracleGraphicsData.LoadPalette(SeasonsOpeningData.Root + $"opening/{name}-bg.bin"));
             if (palette != 0) _session.Sound.PlaySound(0xd2);
             if (palette != 2) Node.Hide();
             else
@@ -266,10 +276,13 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
             case 1:
                 Node.AdvanceAnimationUpdates(1); RunAndPush();
                 if ((_session.Signal(3) & 0x40) == 0) return;
-                _session.Fade(true, fast: true); State = 2; break;
+                _session.StartOpening(SeasonsOpeningPhase.Troupe).Fade(true, fast: true); State = 2; break;
             case 2:
                 if (_session.Fading) return;
-                _session.Signal(3, 0x80); _session.StartNativeLink(true); _session.StartCapture(); State = 3; break;
+                _session.Signal(3, 0x80);
+                _session.Memory.SetField("wCutsceneTrigger", 0x06);
+                _session.ActiveOpening.NativeLink.Begin(true);
+                State = 3; break;
             case 3:
                 if (_session.Signal(0) != 0) return;
                 RunAndPush(); State = 4; break;

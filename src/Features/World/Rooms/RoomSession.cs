@@ -12,6 +12,7 @@ public sealed partial class RoomSession
     internal RoomTexturePublicationScope DeferTexturePublication() => _content.DeferTexturePublication();
     internal int GetDungeonIndex(int group, int room) => _content.GetDungeonIndex(group, room);
     private readonly Func<long> _animationTick;
+    internal Func<long> AnimationTick => _animationTick;
     private readonly Action _resetAnimationTick;
     private readonly OracleSaveData _saveData;
     private readonly Func<byte> _toggleState;

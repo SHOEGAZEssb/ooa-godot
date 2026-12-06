@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(batched);
             try
             {
-                var session = root._seasonsOpening!;
+                var session = root._seasonsGameplay!;
                 var player = session.Link;
                 var memory = session.Memory;
                 var app = new ApplicationValidationFixture(root);

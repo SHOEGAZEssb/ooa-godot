@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class SeasonsOpeningData
 {
     internal const string Root = SeasonsGameContent.AssetRoot;
-    internal SeasonsWorldData World { get; } = new();
+    internal SeasonsWorldData World { get; }
     internal NewGameIntroDatabase LinkSprites { get; } = NewGameIntroDatabase.For(Root);
     internal readonly Dictionary<string, IReadOnlyList<CutsceneCommand>> Scripts =
         CutsceneCommandCatalog.LoadPrograms(Root + "opening/commands.tsv");
@@ -15,8 +15,9 @@ internal sealed class SeasonsOpeningData
     private readonly Dictionary<int, (int Loop, int[] Parameters)> _linkLoops = [];
     internal (int Duration, int Palette)[] CastleLightning { get; }
 
-    internal SeasonsOpeningData()
+    internal SeasonsOpeningData(SeasonsWorldData world)
     {
+        World = world;
         CastleLightning = Table("castle_lightning", ["duration", "palette", "source"]).Rows
             .Select(row => (row.Decimal(0, 1, 254), row.Decimal(1, 0, 2))).ToArray();
         foreach (var row in Table("actors", ["id", "subid", "sprite", "tile-base", "palette", "default-animation", "append-sprites", "source-offset", "source", "source-inverted"]).Rows)
@@ -41,22 +42,6 @@ internal sealed class SeasonsOpeningData
     internal ObjectSpriteFrame[] LinkFrames(int animation, int direction = 0) => LinkSprites.SpriteFrames($"link-native-{animation:x2}-{direction}");
     internal int LinkLoop(int animation) => _linkLoops[animation].Loop;
     internal int LinkParameter(int animation, int frame) => _linkLoops[animation].Parameters[frame];
-    // Imported graphics also contain neighboring variants outside this opening.
-    internal IEnumerable<(int Id, int Subid)> ActorVariants => _actors.Keys.Where(key => key.Item1 switch {
-        0xa5 => key.Item2 == 8, 0x4e => key.Item2 <= 7, 0x4f => key.Item2 <= 4,
-        0x9d or 0x9f or 5 or 8 or 0x27 or 0x77 or 0x86 or 0x88 => key.Item2 == 0, _ => false });
-    internal IEnumerable<string> ActorAnimations(int id, int subid)
-    {
-        int initial = _actors[(id, subid)].UnsignedDecimal(5);
-        // Only animations reachable with this variant's loaded OBJ graphics.
-        int[] extra = (id,subid) switch {
-            (0x4e,6) => [8,9,10,11,12,13], (0x4f,0) => [0x0e], (0x4f,1) => [1,2],
-            (0x4f,3) => [6,7,8,9,10,11,12,13], (0x4f,4) => [5],
-            (0xa5,_) => [0,1,2,3], (0x77,_) or (0x88,_) => [0,1], _ => [] };
-        return extra.Prepend(initial).Distinct().Select(index => Animation(id,index));
-    }
-    internal IEnumerable<ObjectSpriteFrame> OpeningLinkFrames() => new[] { 0,7,8,9,0x0a,0x10,0x14 }
-        .SelectMany(animation => Enumerable.Range(0,4).SelectMany(direction => LinkFrames(animation,direction)));
     internal string Animation(int id, int animation) => _actorAnimations.TryGetValue((id, animation), out var frames) ? frames :
         throw new NotSupportedException($"data/seasons/interactionAnimations.s: missing ${id:x2} animation ${animation:x2}.");
 

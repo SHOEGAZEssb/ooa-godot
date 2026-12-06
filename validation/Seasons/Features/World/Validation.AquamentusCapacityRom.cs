@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var s=root._seasonsOpening!;var entities=s.Entities;var app=new ApplicationValidationFixture(root);
+                var s=root._seasonsGameplay!;var entities=s.Entities;var app=new ApplicationValidationFixture(root);
                 s.DebugTravel(4,0x12);s.Link.WarpTo(new(120,136));s.Link.BeginCutsceneControl();s.Memory.SetField("wDisabledObjects",2);
                 var parent=entities.EntityAdapters<AquamentusRoomEntity>().Single();
                 if(parentSlot!=0)

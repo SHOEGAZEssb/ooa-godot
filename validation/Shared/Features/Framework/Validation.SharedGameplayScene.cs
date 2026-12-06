@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
         {
             bool seasons = game == OracleGame.Seasons;
-            string path = seasons ? "res://scenes/seasons/opening.tscn" : AgesGameplaySceneResource.ScenePath;
+            string path = seasons ? "res://scenes/seasons/gameplay.tscn" : AgesGameplaySceneResource.ScenePath;
             var scene = GD.Load<PackedScene>(path).Instantiate<GameplaySceneGraph>();
             try
             {
@@ -38,8 +38,8 @@ public sealed partial class ValidationRoot
                     scene.InventoryScreen.GetParent() != scene.InterfaceLayer || scene.DebugFlagScreen.GetParent() != scene.InterfaceLayer,
                     $"{game}: shared world, modal and development nodes must have the same ownership hierarchy.");
                 FailIf((scene.InterfaceLayer.GetNodeOrNull("EndingScreen") is not null) == seasons ||
-                    (scene.GetNodeOrNull("OpeningBackground/Cutscene") is not null) != seasons,
-                    "Game-specific story presenters must live only in their native scene additions.");
+                    scene.HasNode("DinOpening"),
+                    "Only Ages owns the ending screen. Din’s presentation is created by her active event.");
                 scene.Player.Position = new(32, 48);
                 scene.SetCameraOrigin(new(3, 5));
                 FailIf(scene.Player.Position != new Vector2(32, 48) ||

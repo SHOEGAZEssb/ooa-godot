@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateSeasonsOpeningAssets()
     {
-        var data = new SeasonsOpeningData();
+        var data = new SeasonsOpeningData(new SeasonsWorldData());
         var save = OracleSaveData.CreateStandardGame(OracleGame.Seasons);
         byte[] bytes = save.Serialize();
         foreach (int slot in Enumerable.Range(0, 3))
@@ -147,7 +147,7 @@ public sealed partial class ValidationRoot
                 selector.RequestPointerSelection(OracleGame.Seasons, true); root.Step(1, false);
                 root.CompleteBootToTitle(false);
                 StartSeasonsFileForValidation(root, batched);
-                var session = root._seasonsOpening ?? throw new InvalidOperationException("Seasons selection did not start its new game.");
+                var session = root._seasonsGameplay ?? throw new InvalidOperationException("Seasons selection did not start its new game.");
                 // Let Godot publish the new viewport/camera before inspecting
                 // canvas transforms during many manually scheduled updates.
                 var preparedFrame=session.FrameCounter;
@@ -224,7 +224,9 @@ public sealed partial class ValidationRoot
                                 }
                                 if ((restoredLightningBits & (1 << bit)) == 0)
                                 {
-                                    using Image image = session.Room.Texture.GetImage();
+                                    // The dummy renderer returns the initial upload after ImageTexture.SetImage.
+                                    using Image image = DisplayServer.GetName() == "headless"
+                                        ? session.Room.RenderBackground() : session.Room.Texture.GetImage();
                                     byte[] pixels = image.GetData();
                                     int reference = expectedTile == 4 ? 0x40 : 0x58;
                                     for (int y = 0; y < 16; y++)
@@ -232,7 +234,7 @@ public sealed partial class ValidationRoot
                                         int actual = (((position >> 4) * 16 + y) * 160 + (position & 15) * 16) * 4;
                                         int referenceOffset = (((reference >> 4) * 16 + y) * 160 + (reference & 15) * 16) * 4;
                                         FailIf(!pixels.AsSpan(actual, 64).SequenceEqual(pixels.AsSpan(referenceOffset, 64)),
-                                            $"Lightning destruction at ${position:x2} must render the same ground pixels as unaffected source terrain ${reference:x2}.");
+                                            $"Lightning destruction at ${position:x2} must render the same terrain pixels as ${reference:x2}.");
                                     }
                                 }
                             }
@@ -240,27 +242,39 @@ public sealed partial class ValidationRoot
                         }
                         previousLightningBits = session.Signal(2);
                     }
-                    if (session.NativeScreen.Visible && !session.NativeScreen.Dance)
+                    if (session.Opening?.Screen is { Visible: true, Dance: false })
                     foreach (var actor in session.Actors.Where(actor => actor.Id == 0x77 && actor.Initialized))
                     {
                         int minY = actor.Subid == 0 ? 8 : -8;
                         int priority = actor.Subid == 0 ? 9 : 8;
                         FailIf(actor.Node.GetGlobalTransformWithCanvas().Origin.Y + actor.Node.CurrentAnimationOffset.Y !=
-                            actor.Node.Position.Y - session.NativeScreen.CameraY + minY || actor.Node.ZIndex != priority,
+                            actor.Node.Position.Y - session.Opening!.Screen.CameraY + minY || actor.Node.ZIndex != priority,
                             $"INTERAC_77 must retain its $82/$83 buckets and native OAM Y origin: " +
                             $"screenY={actor.Node.GetGlobalTransformWithCanvas().Origin.Y + actor.Node.CurrentAnimationOffset.Y}, " +
-                            $"expected={actor.Node.Position.Y - session.NativeScreen.CameraY + minY}, priority={actor.Node.ZIndex}/{priority}, " +
+                            $"expected={actor.Node.Position.Y - session.Opening!.Screen.CameraY + minY}, priority={actor.Node.ZIndex}/{priority}, " +
                             $"camera={session.RoomCamera.Position}, current={session.RoomCamera.IsCurrent()}, " +
                             $"enabled={session.RoomCamera.Enabled}, tree={session.RoomCamera.IsInsideTree()}, " +
                             $"visible={session.WorldRoot.IsVisibleInTree()}, batch={batched}.");
                     }
-                    if (session.NativeScreen.Visible && session.NativeScreen.Dance && !session.Fading) danceUpdates++;
+                    if (session.Opening?.Screen is { Visible: true, Dance: true } && !session.Fading) danceUpdates++;
                     bool quake = session.Phase == SeasonsOpeningPhase.TempleSinking && session.Signal(3) == 0 &&
                         session.Actors.Count(actor => actor is { Id: 0x77 }) == 2 && !session.Actors.Any(actor => actor is { Id: 0x86 });
                     if (quake && quakeWithoutExplosions)
                         FailIf(session.Random.Calls - previousRng != 2, "Temple quake must consume one SCY and one WINY random sample per original update.");
                     previousRng = session.Random.Calls; quakeWithoutExplosions = quake;
                     if (session.Phase == preceding) return;
+                    int index = session.Memory.ReadWramByte(NativeCutsceneRequest.IndexAddress);
+                    if (session.Phase is SeasonsOpeningPhase.Dance or SeasonsOpeningPhase.Imprisonment or SeasonsOpeningPhase.TempleSinking)
+                    {
+                        int expected = session.Phase == SeasonsOpeningPhase.Dance ? 0x06 :
+                            session.Phase == SeasonsOpeningPhase.Imprisonment ? 0x07 : 0x08;
+                        FailIf(index != expected || session.Memory.ReadField("wCutsceneState") != 0 ||
+                            session.Memory.ReadField("wCutsceneTrigger") != 0,
+                            $"Seasons must enter cutscene ${expected:x2} at state zero with its request consumed.");
+                    }
+                    if (session.Phase == SeasonsOpeningPhase.Aftermath)
+                        FailIf(session.RoomId != 0xb6 || session.Room.TilesetStateModifier != 3,
+                            "The temple ending must load the winter $b6 checkpoint from respawn preset zero.");
                     preceding = session.Phase;
                     trace.Add($"{application.UpdateCount}:{session.Phase}:${session.Signal(0):x2}:{session.Random.Calls}");
                 }
@@ -269,7 +283,8 @@ public sealed partial class ValidationRoot
                     application.Step(chunk, Vector2.Zero, ["attack"], update % 4 == 0 ? ["attack"] : [], batched, ObservePhase);
                     if (!batched)
                     {
-                        var screen = session.NativeScreen;
+                        var screen = session.Opening?.Screen;
+                        if (screen is null) continue;
                         if (screen.Visible && screen.Dance && update > 40) await CaptureSeasonsOpeningScreen("dance",root.GetViewport());
                         if (session.Phase == SeasonsOpeningPhase.Capture && session.Signal(0) == 5) await CaptureSeasonsOpeningScreen("tornado",root.GetViewport());
                         if (session.Phase == SeasonsOpeningPhase.Capture && session.LastText == 0x0c08 && session.Dialogue.IsPageComplete) await CaptureSeasonsOpeningScreen("lightning-cleared",root.GetViewport());
@@ -289,6 +304,8 @@ public sealed partial class ValidationRoot
                     session.Save.GetRoomFlags(0, 0x98) != 0xd0 || session.Save.GetRoomFlags(0, 0xb6) != 0x50 ||
                     session.Save.GetRoomFlags(0, 0xb8) != 0 || session.Save.GetRoomFlags(0, 0xc6) != 0 || session.Save.GetRoomFlags(0, 0xc8) != 0,
                     "Normal entries must mark visited rooms; forceLoadRoom's season-montage pictures must not.");
+                FailIf(session.Opening is not null || !ReferenceEquals(session.Engine, root._gameplaySession),
+                    "Impa must retire the opening event while keeping the selected gameplay session.");
                 if (baseline is null) { baseline = session.Save.Serialize(); baselineRng = session.Random.Calls; baselineTrace = trace.ToArray(); }
                 else FailIf(!baseline.SequenceEqual(session.Save.Serialize()) || baselineRng != session.Random.Calls || !baselineTrace!.SequenceEqual(trace),
                     "Seasons cutscene timing, flags, playtime or shared RNG changed when four original updates shared one host frame.");
@@ -383,7 +400,7 @@ public sealed partial class ValidationRoot
                 FailIf(helpers.Count != 13 || session.Random.Calls != allocationRng ||
                     helpers.Select(session.Entities.InteractionSlots.RequireIndex).Distinct().Count() != 13,
                     "The shared allocator must admit exactly fourteen dynamic interactions including Impa, without construction RNG or unchecked over-allocation.");
-                var script=session.Data.Scripts.Values.First(script=>script.OfType<CutsceneNativeCommand>()
+                var script=session.OpeningData.Scripts.Values.First(script=>script.OfType<CutsceneNativeCommand>()
                     .Any(command=>command.Handler.Contains("din_createExclamationMark",StringComparison.Ordinal)));
                 var command=script.OfType<CutsceneNativeCommand>()
                     .First(command=>command.Handler.Contains("din_createExclamationMark",StringComparison.Ordinal));
@@ -413,7 +430,7 @@ public sealed partial class ValidationRoot
         image.SavePng(System.IO.Path.Combine(directory, name + ".png"));
     }
 
-    private void TalkSeasons(ApplicationValidationFixture application, SeasonsOpeningSession session, int subid, int id = 0x4e)
+    private void TalkSeasons(ApplicationValidationFixture application, SeasonsGameplaySession session, int subid, int id = 0x4e)
     {
         var actor = session.Actors.Single(value => value is not null && value.Id == id && value.Subid == subid)!;
         Vector2I[] facings = [Vector2I.Up,Vector2I.Right,Vector2I.Down,Vector2I.Left];
@@ -437,7 +454,7 @@ public sealed partial class ValidationRoot
         application.Step(8, Vector2.Zero);
     }
 
-    private void WalkSeasons(ApplicationValidationFixture application, SeasonsOpeningSession session, Func<Vector2I,bool> goal)
+    private void WalkSeasons(ApplicationValidationFixture application, SeasonsGameplaySession session, Func<Vector2I,bool> goal)
     {
         Vector2I start = (Vector2I)session.Link.Position;
         var queue = new Queue<Vector2I>(); queue.Enqueue(start);

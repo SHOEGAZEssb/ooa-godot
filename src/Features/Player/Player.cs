@@ -1066,10 +1066,7 @@ public partial class Player : Node2D
 			ref _newGameFallSpeedZ,
 			NewGameSlowFallGravity))
 		{
-			// Ages warpTransitionB@warpVar1 animates Link standing and
-			// requests SND_SPLASH as soon as the slow fall reaches zero.
 			EndNewGameSlowFall();
-			_world.PlaySound(SoundId.SndSplash);
 			return true;
 		}
 
@@ -2152,16 +2149,6 @@ public partial class Player : Node2D
 		if (frame is not null) _cutsceneSpriteRenderer ??= new CutsceneSpriteRenderer(AssetRoot);
 		_cutsceneSpriteFrame = frame;
 		QueueRedraw();
-	}
-	internal System.Collections.Generic.IEnumerable<bool> PrepareCutscenePresentation(
-		System.Collections.Generic.IEnumerable<ObjectSpriteFrame> frames, string assetRoot)
-	{
-		_cutsceneSpriteRenderer ??= new CutsceneSpriteRenderer(assetRoot);
-		foreach (var frame in frames)
-		{
-			foreach (ObjectSpritePart part in frame.Parts) _ = _cutsceneSpriteRenderer.CellTexture(frame,part);
-			yield return false;
-		}
 	}
 
 	internal void SetCutsceneIdleAnimation(int direction)

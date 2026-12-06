@@ -35,15 +35,20 @@ public sealed partial class ValidationRoot
                     root.Step(1,batched,"attack"); root.Step(1,batched); root.Step(1,batched,"attack"); root.Step(32,batched);
                 }
                 GameplaySession engine = root._gameplaySession ?? throw new InvalidOperationException($"{game}: real file entry omitted the shared gameplay session.");
-                var native = root._seasonsOpening;
-                RoomSession rooms = native?.Rooms ?? root._rooms;
-                RoomEntityManager entities = native?.Entities ?? root._entities;
-                Player player = native?.Link ?? root._player;
-                StatusBarController status = native?.StatusBar ?? root._statusBar;
+                var native = root._seasonsGameplay;
+                RoomSession rooms = root._rooms;
+                RoomEntityManager entities = root._entities;
+                Player player = root._scene.Player;
+                StatusBarController status = root._statusBar;
                 var app = new ApplicationValidationFixture(root);
                 FailIf(!engine.Active || !ReferenceEquals(engine.Menus,root._gameplayMenus) ||
                     native is not null && !ReferenceEquals(native.Engine,engine),
                     $"{game}: application, menus and native content must use one actual engine session.");
+                FailIf(!ReferenceEquals(rooms,engine.Rooms) || !ReferenceEquals(entities,engine.Entities) ||
+                    !ReferenceEquals(root._inventory,player.Inventory) || !ReferenceEquals(engine.Inventory,entities.Inventory) ||
+                    !ReferenceEquals(engine.Inventory,root._inventory) || !ReferenceEquals(rooms.SaveData,root._saveData) ||
+                    !ReferenceEquals(rooms.RuntimeState,root._runtimeState) || !ReferenceEquals(entities.Random,root._random),
+                    $"{game}: file entry must bind the player and entity factory to the application's room, inventory, save, memory and RNG.");
                 var foreign = new InventoryState(TreasureDatabase.For(rooms.AssetRoot),OracleSaveData.CreateStandardGame(game));
                 var owner = native is null ? (object)root : native;
                 var unusedBindings = new GameplayMenuBindings(() => true,() => true,
@@ -71,7 +76,7 @@ public sealed partial class ValidationRoot
                 CheckSharedObjectSpawner(root,rooms,entities,player,batched);
                 previousState = CheckSharedSavestates(root,batched,previousState);
                 engine = root._gameplaySession!;
-                native = root._seasonsOpening;
+                native = root._seasonsGameplay;
                 rooms = engine.Rooms; entities = native?.Entities ?? root._entities;
                 player = root._scene.Player; status = engine.StatusBar;
                 CheckSharedEnemyCore(root,batched);
@@ -141,7 +146,7 @@ public sealed partial class ValidationRoot
                 CheckSharedHudCurrency(root,batched);
                 CheckSharedHudHealth(root,batched);
                 CheckSharedCompanionReconstruction(root,batched);
-                engine = root._gameplaySession!; native = root._seasonsOpening;
+                engine = root._gameplaySession!; native = root._seasonsGameplay;
                 rooms = engine.Rooms; entities = native?.Entities ?? root._entities;
                 player = root._scene.Player; status = engine.StatusBar;
                 entities.Clear();

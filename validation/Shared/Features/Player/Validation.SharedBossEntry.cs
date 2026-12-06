@@ -6,13 +6,13 @@ public sealed partial class ValidationRoot
     private static void CheckSharedBossEntry(FrontendValidationRoot root, bool batched)
     {
         var session = root._gameplaySession!; var rooms = session.Rooms; var memory = rooms.RuntimeState;
-        var entities = root._seasonsOpening?.Entities ?? root._entities;
+        var entities = root._seasonsGameplay?.Entities ?? root._entities;
         var player = root._scene.Player; var inventory = player.Inventory; var game = memory.Game;
         var app = new ApplicationValidationFixture(root);
         int group = rooms.ActiveGroup, roomId = rooms.CurrentRoom.Id;
         int health = inventory.HealthQuarters, ring = inventory.ActiveRing, a = inventory.EquippedA, b = inventory.EquippedB;
         void Load(int targetGroup, int targetRoom)
-        { if (game == OracleGame.Ages) root.LoadDebugRoom(targetGroup, targetRoom); else root._seasonsOpening!.DebugTravel(targetGroup, targetRoom); entities.Clear(); }
+        { if (game == OracleGame.Ages) root.LoadDebugRoom(targetGroup, targetRoom); else root._seasonsGameplay!.DebugTravel(targetGroup, targetRoom); entities.Clear(); }
         try
         {
             Load(0, game == OracleGame.Ages ? 0x33 : 0x97);

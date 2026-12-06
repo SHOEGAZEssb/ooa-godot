@@ -4,7 +4,7 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     private void ValidateSeasonsSharedMenus(FrontendValidationRoot root, ApplicationValidationFixture application,
-        SeasonsOpeningSession session, bool batched)
+        SeasonsGameplaySession session, bool batched)
     {
         GameplayMenus menus = session.Menus ?? throw new InvalidOperationException("The production Seasons entry omitted shared gameplay menus.");
         FailIf(!ReferenceEquals(root._gameplayMenus, menus) || !ReferenceEquals(root._inventoryMenu, menus.Inventory) ||

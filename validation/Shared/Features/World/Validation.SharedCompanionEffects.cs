@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedCompanionEffects(FrontendValidationRoot root,bool batched)
     {
         var session=root._gameplaySession!;var rooms=session.Rooms;var memory=rooms.RuntimeState;
-        var entities=root._seasonsOpening?.Entities??root._entities;var app=new ApplicationValidationFixture(root);
+        var entities=root._seasonsGameplay?.Entities??root._entities;var app=new ApplicationValidationFixture(root);
         var player=root._scene.Player;var room=rooms.CurrentRoom;
         player.Inventory.SetScriptedHealth(player.Inventory.MaxHealthQuarters);session.StatusBar.SynchronizeHealth();
         var sounds=root._sound.AttachPlayRequestAudit();

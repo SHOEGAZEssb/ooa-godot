@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var s=root._seasonsOpening!;var app=new ApplicationValidationFixture(root);var entities=s.Entities;
+                var s=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);var entities=s.Entities;
                 s.DebugTravel(4,0x10);s.Memory.SetField("wDisabledObjects",4);
                 s.Link.WarpTo(new(120,136));s.Inventory.EquipA(0);s.Inventory.EquipB(0);
                 void Walk(Vector2 input,Func<bool> arrived,int limit=160)

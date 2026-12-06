@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
     IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
     private readonly NativeObjectInstruction _source;
     private readonly OracleRoomData _room;
@@ -14,11 +14,11 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
     public override bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
     public void UpdateDuringScreenTransition(RoomEntityFrame frame)
     {if(UpdatesDuringDialogue)UpdateFrame(frame,[]);}
-    internal SeasonsTalkNpcRoomEntity(SeasonsOpeningSession session, SeasonsTalkNpcDatabase data,
+    internal SeasonsTalkNpcRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source, OracleRoomData room)
-        : this(session, data, source, room, data.Create(source, room, session.Data.World.SpritePalettes,
+        : this(session, data, source, room, data.Create(source, room, session.World.SpritePalettes,
             source.Id==0x2a?new KnowItAllBirdCharacter():null)) { }
-    private SeasonsTalkNpcRoomEntity(SeasonsOpeningSession session, SeasonsTalkNpcDatabase data,
+    private SeasonsTalkNpcRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source, OracleRoomData room, NpcCharacter npc)
         : base(npc, session.Memory, session.Link, index => data.Animation(source.Id, index), data.Text)
     {

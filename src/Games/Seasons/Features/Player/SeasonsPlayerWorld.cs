@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-internal sealed class SeasonsOpeningWorld(SeasonsOpeningSession session)
+internal sealed class SeasonsPlayerWorld(SeasonsGameplaySession session)
     : PlayerWorld(session.Rooms, session.Transitions, session.Entities, session.Collision, session.Sound,
         () => session.Menus?.Collision.CollisionsDisabled == true, session.Combat, session), IPlayerWorld
 {

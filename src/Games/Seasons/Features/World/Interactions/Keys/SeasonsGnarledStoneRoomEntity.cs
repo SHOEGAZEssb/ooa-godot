@@ -3,11 +3,11 @@ namespace Oracles;
 // d1RisingStones.s: the entrance produces subids $00 (dust) and $01 (stone).
 internal sealed class SeasonsGnarledStoneRoomEntity : NativeNpcRoomEntity
 {
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
-    internal SeasonsGnarledStoneRoomEntity(SeasonsOpeningSession session,SeasonsTalkNpcDatabase data,
+    internal SeasonsGnarledStoneRoomEntity(SeasonsGameplaySession session,SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source,OracleRoomData room)
-        :base(data.Create(source,room,session.Data.World.SpritePalettes),session.Memory,session.Link,
+        :base(data.Create(source,room,session.World.SpritePalettes),session.Memory,session.Link,
             index=>data.Animation(0x4b,index),data.Text)
     {
         _session=session; _data=data;

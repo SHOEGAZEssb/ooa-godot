@@ -3,9 +3,9 @@ namespace Oracles;
 internal sealed class SeasonsSokraScriptHost : SeasonsTalkNpcScriptHost
 {
     private readonly SeasonsSokraRoomEntity _owner;
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
 
-    internal SeasonsSokraScriptHost(SeasonsSokraRoomEntity owner, SeasonsOpeningSession session,
+    internal SeasonsSokraScriptHost(SeasonsSokraRoomEntity owner, SeasonsGameplaySession session,
         SeasonsTalkNpcDatabase data, IReadOnlyList<CutsceneCommand> commands) : base(owner, session, data, commands)
     {
         _owner = owner;

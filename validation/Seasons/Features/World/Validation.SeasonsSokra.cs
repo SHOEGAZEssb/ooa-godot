@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var s=root._seasonsOpening!;var app=new ApplicationValidationFixture(root);
+                var s=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
                 s.Save.WriteField("wObtainedSeasons",(byte)(portal?0x88:stage>=0?0x80:0));
                 if(stage>=0)s.Inventory.GiveTreasure(TreasureId.RodOfSeasons,7);
                 s.Save.WriteField("wEssencesObtained",(byte)(stage>=1?2:0));
@@ -121,7 +121,7 @@ public sealed partial class ValidationRoot
         var root=StartSeasonsAfterImpa(false);
         try
         {
-            var s=root._seasonsOpening!;var app=new ApplicationValidationFixture(root);
+            var s=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
             foreach(bool finished in new[]{false,true})
             foreach(bool summer in new[]{false,true})
             foreach(bool visited in new[]{false,true})

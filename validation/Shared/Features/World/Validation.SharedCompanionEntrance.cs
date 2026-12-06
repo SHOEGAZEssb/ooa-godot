@@ -6,13 +6,13 @@ public sealed partial class ValidationRoot
     private static void CheckSharedCompanionEntrance(FrontendValidationRoot root,bool batched,int companionId)
     {
         var rooms=root._gameplaySession!.Rooms;var save=rooms.SaveData;var memory=rooms.RuntimeState;
-        var entities=root._seasonsOpening?.Entities??root._entities;var player=root._scene.Player;var inventory=player.Inventory;
+        var entities=root._seasonsGameplay?.Entities??root._entities;var player=root._scene.Player;var inventory=player.Inventory;
         var app=new ApplicationValidationFixture(root);var game=save.Game;
         int oldGroup=rooms.ActiveGroup,oldRoom=rooms.CurrentRoom.Id,oldAnimal=inventory.AnimalCompanion;
         string stateField=companionId==0x0b?"wRickyState":companionId==0x0c?"wDimitriState":"wMooshState";
         int oldA=inventory.EquippedA,oldB=inventory.EquippedB;byte oldFlags=save.ReadField(stateField);
         bool forest=game==OracleGame.Ages&&save.HasGlobalFlag(AgesGlobalFlag.SavedCompanionFromForest);
-        void Load(int group,int room){if(game==OracleGame.Ages)root.LoadDebugRoom(group,room);else root._seasonsOpening!.DebugTravel(group,room);}
+        void Load(int group,int room){if(game==OracleGame.Ages)root.LoadDebugRoom(group,room);else root._seasonsGameplay!.DebugTravel(group,room);}
         void Clear()
         {
             entities.Clear();player.ClearNativeItemParents();

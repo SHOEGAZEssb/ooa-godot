@@ -13,14 +13,14 @@ public sealed partial class ValidationRoot
         {
             var engine = root._gameplaySession!;
             var rooms = engine.Rooms;
-            var entities = root._seasonsOpening?.Entities ?? root._entities;
+            var entities = root._seasonsGameplay?.Entities ?? root._entities;
             var player = root._scene.Player;
             var inventory = player.Inventory;
             var transitions = engine.Transitions;
             var app = new ApplicationValidationFixture(root);
             OracleGame game = rooms.SaveData.Game;
             if (game == OracleGame.Ages) root.LoadDebugRoom(sourceGroup,sourceRoom);
-            else root._seasonsOpening!.DebugTravel(sourceGroup,sourceRoom);
+            else root._seasonsGameplay!.DebugTravel(sourceGroup,sourceRoom);
             entities.Clear(); player.WarpTo(new(72,80));
             inventory.EquipA(0); inventory.EquipB(0);
             var restore = root.CaptureDebugSavestate();
@@ -185,8 +185,8 @@ public sealed partial class ValidationRoot
             }
         }
         if (root._selectedGame == OracleGame.Ages) root.LoadDebugRoom(sourceGroup,sourceRoom);
-        else root._seasonsOpening!.DebugTravel(sourceGroup,sourceRoom);
-        (root._seasonsOpening?.Entities ?? root._entities).Clear();
+        else root._seasonsGameplay!.DebugTravel(sourceGroup,sourceRoom);
+        (root._seasonsGameplay?.Entities ?? root._entities).Clear();
         root._scene.Player.Inventory.EquipA(0); root._scene.Player.Inventory.EquipB(0);
         ((PlayerWorld)root._scene.Player.World).Satchel.Pegasus.Clear();
     }

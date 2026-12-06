@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(batched, viewport);
             try
             {
-                var session = root._seasonsOpening!;
+                var session = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 session.Inventory.GiveTreasure(TreasureId.Flippers, 1);
                 session.DebugTravel(3, 0xac);

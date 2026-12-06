@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
                 root.OpenFileSelectFromBoot(batched);
                 root.Step(1, batched, "attack"); root.Step(1, batched);
                 root.Step(1, batched, "attack"); root.Step(32, batched);
-                var session = root._seasonsOpening ?? throw new InvalidOperationException("Seasons file entry omitted gameplay.");
+                var session = root._seasonsGameplay ?? throw new InvalidOperationException("Seasons file entry omitted gameplay.");
                 session.Entities.Clear();
                 Check(new ApplicationValidationFixture(root), session.Entities, session.Rooms, session.Memory);
             }

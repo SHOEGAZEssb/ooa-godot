@@ -86,7 +86,7 @@ internal sealed partial class SeasonsOpeningActor
                 {
                     int camera = ((int)Node.Position.Y - 0x40) & 255;
                     if (Variable == 0 && camera < 0x10)
-                    { _session.NativeScreen.CameraY = camera; _session.NativeScreen.ScrollY = camera; _session.NativeScreen.QueueRedraw(); }
+                    { _session.ActiveOpening.Screen.CameraY = camera; _session.ActiveOpening.Screen.ScrollY = camera; _session.ActiveOpening.Screen.QueueRedraw(); }
                     return;
                 }
                 _angle = angles[Variable]; State++; break;
@@ -107,7 +107,7 @@ internal sealed partial class SeasonsOpeningActor
                 if (!Tick()) return;
                 _speed = 0x14; _counter = 0x3c; _angle = angles[Variable + 4]; State++;
                 for (int child = 1; child >= 0; child--)
-                    if (_session.Spawn(0x4f, 4, Node.Position, child) is { } actor) { actor._angle = _angle; actor._speed = _speed; }
+                    if (_session.ActiveOpening.Spawn(0x4f, 4, Node.Position, child) is { } actor) { actor._angle = _angle; actor._speed = _speed; }
                 break;
             case 7:
                 Move(_speed, _angle);
@@ -121,7 +121,7 @@ internal sealed partial class SeasonsOpeningActor
     private void EmitParticles(Vector2 origin, int lifetime, int kind)
     {
         for (int index = 7; index >= 0; index--)
-            if (_session.Spawn(0x4f, 3, origin, index) is { } actor)
+            if (_session.ActiveOpening.Spawn(0x4f, 3, origin, index) is { } actor)
             { actor._counter = lifetime; actor._beadOrigin = origin; actor._beadKind = kind; }
     }
     private void BeadParticles()

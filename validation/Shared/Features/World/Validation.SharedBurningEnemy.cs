@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedBurningEnemy(FrontendValidationRoot root, bool batched)
     {
         var rooms = root._gameplaySession!.Rooms;
-        var entities = root._seasonsOpening?.Entities ?? root._entities;
+        var entities = root._seasonsGameplay?.Entities ?? root._entities;
         var player = root._scene.Player;
         var app = new ApplicationValidationFixture(root);
         OracleGame game = rooms.SaveData.Game;

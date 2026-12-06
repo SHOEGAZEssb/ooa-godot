@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(batched);
             try
             {
-                var s = root._seasonsOpening!;
+                var s = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 s.DebugTravel(3, 0x95); app.Step(2, Vector2.Zero, batched: batched);
                 s.Save.WriteField("wNumTimesPlayedSubrosianDance", (byte)scenario.Difficulty);
@@ -108,7 +108,7 @@ public sealed partial class ValidationRoot
         var root = StartSeasonsAfterImpa(false);
         try
         {
-            var s = root._seasonsOpening!;
+            var s = root._seasonsGameplay!;
             s.DebugTravel(3, 0x95);
             new ApplicationValidationFixture(root).Step(2, Vector2.Zero);
             var leader = s.Entities.EntityAdapters<SeasonsDanceRoomEntity>().Single(actor => actor.ReadByte(0x42) == 1);

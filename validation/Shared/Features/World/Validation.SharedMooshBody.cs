@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedMooshBody(FrontendValidationRoot root, bool batched)
     {
         var rooms = root._gameplaySession!.Rooms;
-        var entities = root._seasonsOpening?.Entities ?? root._entities;
+        var entities = root._seasonsGameplay?.Entities ?? root._entities;
         var memory = rooms.RuntimeState; var save = rooms.SaveData; var game = save.Game;
         var player = root._scene.Player; var room = rooms.CurrentRoom; var inventory = player.Inventory;
         var app = new ApplicationValidationFixture(root);

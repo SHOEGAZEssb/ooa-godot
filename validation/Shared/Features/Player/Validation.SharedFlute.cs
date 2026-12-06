@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedFlute(FrontendValidationRoot root,bool batched)
     {
         var rooms=root._gameplaySession!.Rooms;
-        var entities=root._seasonsOpening?.Entities ?? root._entities;
+        var entities=root._seasonsGameplay?.Entities ?? root._entities;
         var player=root._scene.Player;
         var inventory=player.Inventory;
         var memory=rooms.RuntimeState;
@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
         void Load(int g,int r)
         {
             if (game==OracleGame.Ages) root.LoadDebugRoom(g,r);
-            else root._seasonsOpening!.DebugTravel(g,r);
+            else root._seasonsGameplay!.DebugTravel(g,r);
             entities.Clear();
         }
         try

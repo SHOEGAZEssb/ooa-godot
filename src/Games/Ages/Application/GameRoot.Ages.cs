@@ -56,7 +56,6 @@ public partial class GameRoot
 
     private void BeginAgesArrival(OracleSaveData save)
     {
-        NewGameIntroRecord record = NewGameIntroDatabase.For(AgesGameContent.AssetRoot).Record;
         _newGameIntroScreen?.QueueFree();
         _newGameIntroScreen = null;
         _newGameIntro = null;
@@ -71,98 +70,13 @@ public partial class GameRoot
             InitializeGameplay(save,
                 initialRoomLoadKind: InitialRoomLoadKind.LinkSummonedCutscene);
 
-        // bank1.linkSummonedCutscene state 0 enables the boundary pass when
-        // loading arrival graphics, before the fade and deferred initializeRoom.
-        _runtimeState.SetWramByte(AgesWramAddress.wScrollMode, 1);
-        // linkSummonedCutscene state 0 starts SND_WARP_START when it loads the
-        // arrival room and initializes the divisor-2 white fade/wave.
-        _sound.PlaySound(SoundId.SndWarpStart);
-        _newGameArrivalRoomPending = true;
-        _newGameArrivalTicks = 0.0;
-        _newGameArrivalFadeFrames = NewGameIntroController.ArrivalFadeWaitFrames;
-        _newGameArrivalFrames = record.SummonFrames;
-        _newGameArrivalPhase = 0;
-        _newGameArrivalLastFrame = 0;
-        _warpFade.Color = Colors.White;
-        _roomView.SetHorizontalWave(0xff, 0);
-        _player.Visible = false;
-        _player.SetPhysicsProcess(false);
-        _player.SetProcess(false);
+        StartAgesSummon();
     }
 
-    internal bool UpdateNewGameArrival(double delta)
-    {
-        if (_newGameArrivalFadeFrames <= 0 && _newGameArrivalFrames <= 0)
-        {
-            if (_newGameArrivalRoomPending)
-            {
-                // linkSummonedCutscene state 2, substate 2 runs on the update
-                // after the final wave step. Only now does initializeRoom
-                // create the native room objects and consume placement RNG.
-                _newGameArrivalRoomPending = false;
-                _newGameArrivalRoomVisitPending = true;
-                _saveData.SetGlobalFlag(AgesGlobalFlag.PregameIntroDone);
-                _entities.LoadRoom(_rooms.ActiveGroup, _rooms.CurrentRoom,
-                    EnemyPlacementContext.Warp(_rooms.CurrentRoom.GetPackedPosition(_player.Position)));
-            }
-            return false;
-        }
-
-        if (_newGameArrivalFadeFrames > 0)
-        {
-            _newGameArrivalTicks = Math.Min(
-                _newGameArrivalFadeFrames,
-                _newGameArrivalTicks + delta * 60.0);
-            int fadeFrame = Mathf.FloorToInt(_newGameArrivalTicks);
-            _newGameArrivalPhase = fadeFrame;
-            _roomView.SetHorizontalWave(0xff, _newGameArrivalPhase);
-            // The 32 palette offsets occur on updates 1,3,...63; updates 64-65
-            // retain the completed palette while the thread reports completion.
-            int paletteStep = Math.Min(32, (fadeFrame + 1) / 2);
-            _warpFade.Color = new Color(1, 1, 1, 1.0f - paletteStep / 32.0f);
-            if (_newGameArrivalTicks < _newGameArrivalFadeFrames)
-                return true;
-
-            _newGameArrivalFadeFrames = 0;
-            _newGameArrivalTicks = 0.0;
-            _warpFade.Color = new Color(1, 1, 1, 0);
-            return true;
-        }
-
-        _newGameArrivalTicks = Math.Min(
-            _newGameArrivalFrames,
-            _newGameArrivalTicks + delta * 60.0);
-        int frame = Mathf.FloorToInt(_newGameArrivalTicks);
-        int amplitude = Math.Max(0, 0xff - frame * 2);
-        _roomView.SetHorizontalWave(amplitude, _newGameArrivalPhase + frame);
-        int slowFallStartFrame = _newGameArrivalFrames / 2;
-        for (int update = _newGameArrivalLastFrame + 1; update <= frame; update++)
-        {
-            if (update == slowFallStartFrame)
-            {
-                int screenY = Mathf.FloorToInt(
-                    _transitions.WorldToGameplayScreen(_player.Position).Y);
-                _player.BeginNewGameSlowFall(
-                    Player.NewGameSlowFallInitialZ(screenY));
-            }
-            else if (update > slowFallStartFrame && _player.IsNewGameSlowFalling)
-            {
-                _player.AdvanceNewGameSlowFall();
-            }
-        }
-        _newGameArrivalLastFrame = frame;
-        if (_newGameArrivalTicks < _newGameArrivalFrames)
-            return true;
-
-        _newGameArrivalFrames = 0;
-        _player.EndNewGameSlowFall();
-        _roomView.ClearHorizontalWave();
-        _warpFade.Color = new Color(1, 1, 1, 0);
-        _player.Visible = true;
-        _player.SetPhysicsProcess(true);
-        _player.SetProcess(true);
-        return true;
-    }
+    internal void StartAgesSummon() =>
+        _arrival = new(_rooms, _player, _roomView, _warpFade, _entities,
+            () => Mathf.FloorToInt(_transitions.WorldToGameplayScreen(_player.Position).Y),
+            _sound, () => _sound.PlaySound(SoundId.SndSplash));
 
     private void PlayNayruApproachMusic()
     {
@@ -190,15 +104,8 @@ public partial class GameRoot
         var timePortals = new TimePortalDatabase();
         var enemies = EnemyDatabase.For(AgesGameContent.AssetRoot);
         yield return false;
-        _entities = AgesRoomEntityFactory.CreateManager(
-            _scene.WorldRoot, NpcDatabase.For(AgesGameContent.AssetRoot), enemies,
-            new ItemDropDatabase(AgesGameContent.AssetRoot), timePortals, _random, _saveData,
-            runtimeState: _runtimeState,
-            inventory: _inventory,
-            animationTick: () => (long)_animationTicks,
-            treasures: _treasures,
-            rooms: _rooms);
-        BindGameplaySession(new GameplaySession(_scene,_rooms,_entities,_inventory,_sound,
+        GameplaySession session = CreateGameplaySession(this,
+            owner => owner.BindAgesFactory(NpcDatabase.For(_rooms.AssetRoot), enemies, timePortals, _rooms),
             new GameplayMenuBindings(
                 () => _transitions.GameplayMenusAvailable && !DialogueOpen &&
                     !_player.GaleActive && !_player.IsDying && _harp.PlayingInstrument == 0 && !_roomEvents.Active &&
@@ -212,25 +119,17 @@ public partial class GameRoot
                     !_player.IsUsingHarp && !_player.ElectricShockActive &&
                     !_roomEvents.Active && !_roomEvents.MenusDisabled &&
                     !_entities.PlayerMenusDisabled && !_gameplayMenus!.KidName.IsActive),
-            this,this,() => _presentationSettings.HudBottom),
             () => ReleaseGameplayScene(), save => InitializeGameplay(save, forceDeathRespawn:true),
             CanCaptureAgesDebugSavestate,() => _animationTicks,RestoreAgesDebugSavestate);
         yield return false;
-        (_pushBlocks,_keyDoors) = _gameplaySession!.BindTileContacts(() => (long)_animationTicks,
-            _entities.PushBlockPermittedByColoredCube,_entities.RequestSomariaPush);
-        _keyholes = _gameplaySession.Keyholes;
         _collision = new RoomCollision(
             _rooms, _entities, _pushBlocks, point => _transitions.HasNeighborFor(point));
-        _deathRespawnPoints = new DeathRespawnPointController(
-            _rooms, _player);
-        _entities.DeathRespawnPointRequested += _deathRespawnPoints.RecordCurrentPoint;
         _transitions = new AgesRoomTransitionController(
             _rooms, WarpDatabase.For(AgesGameContent.AssetRoot), _roomView, _scene.RoomLoadReveal,
             _player, _roomCamera,
             _warpFade, _hud, _dialogue, _entities,
             _deathRespawnPoints, _sound, timePortals);
-        _gameplaySession!.BindTransitions(_transitions);
-        _entities.WorldToScreen = _transitions.WorldToGameplayScreen;
+        session.BindTransitions(_transitions);
         _dialogue.SetGameplayCameraYProvider(
             () => -_transitions.WorldToGameplayScreen(Vector2.Zero).Y);
         _transitions.ScrollingTransitionFinished += _ => ApplyDeferredIntroMusic();
@@ -253,10 +152,7 @@ public partial class GameRoot
             _rooms, _entities, _dialogue, _treasures, _entities.FamilyStateResolver,
             _inventory, () => _statusBar.DisplayedRupees == _inventory.Rupees,
             () => _roomView.QueueRedraw());
-        _interactions = _gameplaySession!.BindInteractions(_npcInteractionScripts, () => (long)_animationTicks,
-            () => _statusBar.DisplayedRupees == _inventory.Rupees &&
-                _statusBar.DisplayedHealth == _inventory.HealthQuarters,
-            _roomEvents.InteractionHandlers);
+        _interactions = session.BindInteractions(_npcInteractionScripts, _roomEvents.InteractionHandlers);
         yield return false;
         _entities.DungeonEntranceTriggered += (_, message) =>
         {
@@ -280,10 +176,6 @@ public partial class GameRoot
             (_runtimeState.ReadWramByte(AgesWramAddress.wTextIsActive) & 0x80) != 0;
         _entities.FloorToggle = new DungeonToggleController(_rooms, _runtimeState, _entities,
             _sound.PlaySound, () => (long)_animationTicks);
-        _combat = new CombatController(
-            _rooms, _roomView, _entities,
-            BreakableTileDatabase.For(AgesGameContent.AssetRoot), _saveData, _sound,
-            () => (long)_animationTicks);
         var seeds = new SeedSatchelDatabase(_rooms.AssetRoot);
         _seedShooter = new SeedShooterController(_inventory, _entities, seeds, _rooms, _sound.PlaySound);
         _entities.SwitchHook = new SwitchHookController(_scene.WorldRoot, _rooms, _entities, _sound.PlaySound,

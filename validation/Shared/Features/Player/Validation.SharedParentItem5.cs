@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedParentItem5(FrontendValidationRoot root, bool batched)
     {
         var rooms = root._gameplaySession!.Rooms;
-        var entities = root._seasonsOpening?.Entities ?? root._entities;
+        var entities = root._seasonsGameplay?.Entities ?? root._entities;
         var player = root._scene.Player;
         var inventory = player.Inventory;
         var memory = rooms.RuntimeState;

@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedFairyFlight(FrontendValidationRoot root,bool batched)
     {
         var rooms=root._gameplaySession!.Rooms;var player=root._scene.Player;
-        var entities=root._seasonsOpening?.Entities??root._entities;var memory=rooms.RuntimeState;
+        var entities=root._seasonsGameplay?.Entities??root._entities;var memory=rooms.RuntimeState;
         var app=new ApplicationValidationFixture(root);var room=rooms.CurrentRoom;
         const int part=0xd0c0;
         foreach(var (position,angle) in new (Vector2,int)[]

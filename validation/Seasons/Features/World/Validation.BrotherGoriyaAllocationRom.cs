@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var s=root._seasonsOpening!;var entities=s.Entities;var app=new ApplicationValidationFixture(root);
+                var s=root._seasonsGameplay!;var entities=s.Entities;var app=new ApplicationValidationFixture(root);
                 s.DebugTravel(4,0x0b);s.Link.WarpTo(new(120,136));s.Link.BeginCutsceneControl();
                 s.Inventory.EquipA(0);s.Inventory.EquipB(0);
                 var parent=entities.EntityAdapters<BrotherGoriyaRoomEntity>().Single();

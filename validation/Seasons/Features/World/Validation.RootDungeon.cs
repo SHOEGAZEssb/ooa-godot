@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var session=root._seasonsOpening!;var app=new ApplicationValidationFixture(root);
+                var session=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
                 session.Inventory.GiveTreasure(TreasureId.Sword,1);session.Inventory.EquipA(TreasureId.Sword);
                 session.DebugTravel(4,0x1a);session.Link.WarpTo(new(200,88));
                 // The block room has its own physical regression; stage its
@@ -104,7 +104,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var session=root._seasonsOpening!;var app=new ApplicationValidationFixture(root);
+                var session=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
                 session.Inventory.GiveTreasure(TreasureId.Sword,1);session.Inventory.EquipA(TreasureId.Sword);
                 session.DebugTravel(4,0x1a);session.Link.WarpTo(new(24,88));
                 // $50 is native key door$73. Stage the TREASURE_SMALL_KEY $30
@@ -170,7 +170,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var session=root._seasonsOpening!;
+                var session=root._seasonsGameplay!;
                 var app=new ApplicationValidationFixture(root);
                 for(int visit=0;visit<2;visit++)
                 {

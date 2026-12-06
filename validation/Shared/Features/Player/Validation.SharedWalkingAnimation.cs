@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedWalkingAnimation(FrontendValidationRoot root, bool batched)
     {
         var rooms = root._gameplaySession!.Rooms;
-        var entities = root._seasonsOpening?.Entities ?? root._entities;
+        var entities = root._seasonsGameplay?.Entities ?? root._entities;
         var player = root._scene.Player;
         var memory = rooms.RuntimeState;
         var game = rooms.SaveData.Game;
@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
         try
         {
             if (game == OracleGame.Ages) root.LoadDebugRoom(0, 0x45);
-            else root._seasonsOpening!.DebugTravel(0, 0xb6);
+            else root._seasonsGameplay!.DebugTravel(0, 0xb6);
             entities.Clear();
             inventory.SetScriptedEquippedItems(0, 0);
             var room = rooms.CurrentRoom;
@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
             memory.SetField("wUsingShield", 0);
             memory.SetField("wLinkClimbingVine", 0);
             if (game == OracleGame.Ages) root.LoadDebugRoom(originalGroup, originalRoom);
-            else root._seasonsOpening!.DebugTravel(originalGroup, originalRoom);
+            else root._seasonsGameplay!.DebugTravel(originalGroup, originalRoom);
             entities.Clear();
         }
 

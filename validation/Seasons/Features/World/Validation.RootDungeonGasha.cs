@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(batched, persistSaveData: true);
             try
             {
-                var session = root._seasonsOpening!;
+                var session = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 // Return visit after the enemies and pushblock have exposed the stairs in $4:07.
                 session.Save.SetRoomFlag(4, 7, 0x80);
@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
                 root.Step(1, batched); root.Step(1, batched, "inventory"); root.Step(32, batched);
                 root.Step(1, batched, "attack"); root.Step(1, batched);
                 root.Step(1, batched, "attack"); root.Step(32, batched);
-                session = root._seasonsOpening!;
+                session = root._seasonsGameplay!;
                 FailIf(session.Inventory.GashaSeeds != seeds + 1 || !session.Save.HasRoomFlag(6, 1, 0x20) ||
                     !agesFile.SequenceEqual(root.FileSlotSnapshot(0, OracleGame.Ages)), "Reload must keep the Seasons reward in its own file slot.");
                 session.DebugTravel(6, 1);
@@ -74,7 +74,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var s=root._seasonsOpening!;var app=new ApplicationValidationFixture(root);
+                var s=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
                 s.DebugTravel(4,0x0d);s.Link.WarpTo(new(232,88));
                 FailIf(s.Collision.Collides(s.Link.Position),"The optional Gasha puzzle must start on its original east entrance floor.");
                 void Walk(int packed)

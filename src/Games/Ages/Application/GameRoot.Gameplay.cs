@@ -15,17 +15,15 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     private AgesRoomSessionResources? _preparedRoomResources;
     private RoomEntryEffectDatabase? _roomEntryEffects;
 
-    internal RoomSession _rooms = null!;
     internal AgesRoomTransitionController _transitions = null!;
-    internal RoomEntityManager _entities = null!;
     internal InteractionController _interactions = null!;
     private AgesNpcInteractionScripts _npcInteractionScripts = null!;
     internal RoomEventController _roomEvents = null!;
-    internal PushBlockController _pushBlocks = null!;
-    internal DungeonKeyDoorController _keyDoors = null!;
-    internal OverworldKeyholeController _keyholes = null!;
+    internal PushBlockController _pushBlocks => _gameplaySession!.Blocks;
+    internal DungeonKeyDoorController _keyDoors => _gameplaySession!.Keys;
+    internal OverworldKeyholeController _keyholes => _gameplaySession!.Keyholes;
     internal TerrainController _terrain = null!;
-    internal CombatController _combat = null!;
+    internal CombatController _combat => _gameplaySession!.Combat;
     internal BombController _bomb => _playerWorld.Bombs;
     internal BraceletController _bracelet => _playerWorld.Bracelet;
     internal ShovelController _shovel => _playerWorld.Shovel;
@@ -37,17 +35,8 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     internal SecretListController _secretList = null!;
     internal RoomCollision _collision = null!;
     internal AgesPlayerWorld _playerWorld = null!;
-    internal TreasureDatabase _treasures = null!;
-    internal InventoryState _inventory = null!;
-    internal OracleSaveData _saveData = null!;
-    internal DeathRespawnPointController _deathRespawnPoints = null!;
-    internal double _newGameArrivalTicks;
-    internal int _newGameArrivalFadeFrames;
-    internal int _newGameArrivalFrames;
-    internal int _newGameArrivalPhase;
-    internal int _newGameArrivalLastFrame;
-    private bool _newGameArrivalRoomPending;
-    private bool _newGameArrivalRoomVisitPending;
+    internal DeathRespawnPointController _deathRespawnPoints => _gameplaySession!.Checkpoints;
+    internal LinkSummonedArrival? _arrival;
     private PirateShipCourse? _pirateShipCourse;
     private int _deferredIntroMusicGroup = -1;
     private int _deferredIntroMusicRoom = -1;
@@ -109,7 +98,6 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
             _animationTicks = debugSavestate.AnimationTicks;
         _random ??= new OracleRandom();
         _runtimeState = OracleRuntimeState.CreateInitialized(OracleGame.Ages);
-        _treasures = TreasureDatabase.For(AgesGameContent.AssetRoot);
         yield return false;
         bool useDebugSavestate = debugSavestate is not null;
         bool useSavedSpawn = !useDebugSavestate && (forceDeathRespawn ||
@@ -129,20 +117,14 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
             : useSavedSpawn
             ? _saveData.RespawnRoom
             : _launchOptions.StartingRoom;
-        _rooms = AgesRoomContent.CreateSession(
+        CreateGameplayRoom(new AgesRoomContent(_preparedRoomResources, _preparedWorld),
             startingGroup, startingRoom,
             () => (long)_animationTicks,
             () => _animationTicks = 0.0,
-            _saveData,
             countAsRoomEntry: !useDebugSavestate && !prepare && initialRoomLoadKind != InitialRoomLoadKind.LinkSummonedCutscene,
-            toggleState: () => _runtimeState.ReadWramByte(AgesGameContent.ToggleBlocksStateAddress),
-            resources: _preparedRoomResources,
-            world: _preparedWorld,
-            runtimeState: _runtimeState);
+            toggleState: () => _runtimeState.ReadWramByte(AgesGameContent.ToggleBlocksStateAddress));
         _preparedRoomResources = null;
         _preparedWorld = null;
-        _inventory = new InventoryState(
-            _treasures, _saveData, () => _rooms.CurrentDungeonIndex, _runtimeState);
         yield return false;
         PackedScene gameplayScene = _gameplaySceneResource.Load();
         _scene = _preparedGameplayScene ?? gameplayScene.Instantiate<GameplaySceneGraph>();
@@ -252,10 +234,9 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
 
     GameplayForegroundMode IGameplayForegroundPhases.BeginFrame(double delta)
     {
-        bool finishingArrival = _newGameArrivalRoomVisitPending;
-        bool initializingArrival = _newGameArrivalRoomPending &&
-            _newGameArrivalFadeFrames == 0 && _newGameArrivalFrames == 0;
-        if (UpdateNewGameArrival(delta))
+        bool finishingArrival = _arrival?.VisitingRoom == true;
+        bool initializingArrival = _arrival?.InitializingRoom == true;
+        if (_arrival?.Advance() == true)
             return GameplayForegroundMode.Handled;
         bool arrivalOwnsUpdate = initializingArrival || finishingArrival;
         _objectPass = new(arrivalOwnsUpdate, finishingArrival, false,
@@ -474,8 +455,8 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         {
             // cutscene00 records the visit after updateAllObjects. The
             // arrival path never calls cutscene01's addToGashaMaturity.
-            _newGameArrivalRoomVisitPending = false;
-            _rooms.MarkCurrentRoomVisited();
+            _arrival!.RecordVisit();
+            _arrival = null;
         }
     }
 
@@ -521,8 +502,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     }
 
     private bool CanCaptureAgesDebugSavestate() =>
-        _newGameArrivalFadeFrames <= 0 &&
-        _newGameArrivalFrames <= 0 &&
+        _arrival is null &&
         !IsTransitioning &&
         !DialogueOpen &&
         !MapMenuOpen &&
@@ -640,13 +620,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         _applicationUpdates.Reset();
         _applicationInput.Clear();
         _saveWriteRequests = 0;
-        _newGameArrivalTicks = 0.0;
-        _newGameArrivalFadeFrames = 0;
-        _newGameArrivalFrames = 0;
-        _newGameArrivalPhase = 0;
-        _newGameArrivalLastFrame = 0;
-        _newGameArrivalRoomPending = false;
-        _newGameArrivalRoomVisitPending = false;
+        _arrival = null;
         _deferredIntroMusicGroup = -1;
         _deferredIntroMusicRoom = -1;
         _debugSavestateStatus = string.Empty;

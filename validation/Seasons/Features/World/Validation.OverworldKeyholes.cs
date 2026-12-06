@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
         var engine=root._gameplaySession!;
         var rooms=engine.Rooms;
         if(rooms.SaveData.Game!=OracleGame.Seasons)return;
-        var entities=root._seasonsOpening!.Entities;
+        var entities=root._seasonsGameplay!.Entities;
         var player=root._scene.Player;
         var inventory=player.Inventory;
         var save=rooms.SaveData;
@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
                 for(int key=0x42;key<=0x44;key++)inventory.LoseTreasure(key);
                 inventory.GiveTreasure(owned?fixture.Treasure:0x42+(fixture.Treasure-0x42+1)%3,1);
                 save.SetRoomFlag(0,fixture.Room,0x80,false);
-                root._seasonsOpening.DebugTravel(0,fixture.Room);entities.Clear();
+                root._seasonsGameplay.DebugTravel(0,fixture.Room);entities.Clear();
                 var room=rooms.CurrentRoom;
                 Vector2 center=new((fixture.Position&15)*16+8,(fixture.Position>>4)*16+8);
                 Vector2 start=center+new Vector2(0.25f,fixture.Room==0x0d?16.5f:32.5f);
@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
                 inventory.LoseTreasure(0x42+index);if(originalKeys[index])inventory.GiveTreasure(0x42+index,1);
             }
             inventory.EquipA(a);inventory.EquipB(b);
-            root._seasonsOpening.DebugTravel(originalGroup,originalRoom);
+            root._seasonsGameplay.DebugTravel(originalGroup,originalRoom);
         }
     }
 }

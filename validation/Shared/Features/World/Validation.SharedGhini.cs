@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedGhini(FrontendValidationRoot root,bool batched)
     {
         var rooms=root._gameplaySession!.Rooms;
-        var entities=root._seasonsOpening?.Entities ?? root._entities;
+        var entities=root._seasonsGameplay?.Entities ?? root._entities;
         var player=root._scene.Player;
         var memory=rooms.RuntimeState;
         var game=memory.Game;
@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
         void Load()
         {
             root._scene.Dialogue.Close();
-            if(game==OracleGame.Ages)root.LoadDebugRoom(0,0x98);else root._seasonsOpening!.DebugTravel(0,0xc9);
+            if(game==OracleGame.Ages)root.LoadDebugRoom(0,0x98);else root._seasonsGameplay!.DebugTravel(0,0xc9);
             entities.Clear();player.BeginCutsceneControl();entities.DisableLinkCollisionsAndMenu();
             player.Inventory.EquipA(0);player.Inventory.EquipB(0);player.Inventory.SetScriptedActiveRing(0xff);
             player.WarpTo(new(136,112));player.Face(Vector2I.Down);
@@ -104,7 +104,7 @@ public sealed partial class ValidationRoot
         finally
         {
             player.EndCutsceneControl();entities.EnableLinkCollisionsAndMenu();memory.SetField("wDisabledObjects",0);
-            if(game==OracleGame.Ages)root.LoadDebugRoom(originalGroup,originalRoom);else root._seasonsOpening!.DebugTravel(originalGroup,originalRoom);
+            if(game==OracleGame.Ages)root.LoadDebugRoom(originalGroup,originalRoom);else root._seasonsGameplay!.DebugTravel(originalGroup,originalRoom);
             entities.Random.RestoreState(originalRandom);
         }
     }

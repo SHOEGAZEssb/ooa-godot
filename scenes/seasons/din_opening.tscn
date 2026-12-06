@@ -1,0 +1,27 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Games/Seasons/Features/Story/Opening/SeasonsOpeningScreen.cs" id="1_screen"]
+
+[sub_resource type="CanvasItemMaterial" id="white"]
+blend_mode = 1
+
+[node name="DinOpening" type="CanvasLayer"]
+layer = -1
+
+[node name="Cutscene" type="Control" parent="."]
+visible = false
+offset_right = 160.0
+offset_bottom = 144.0
+mouse_filter = 2
+clip_contents = true
+script = ExtResource("1_screen")
+
+[node name="Foreground" type="CanvasLayer" parent="."]
+layer = 11
+
+[node name="Fade" type="ColorRect" parent="Foreground"]
+offset_right = 160.0
+offset_bottom = 144.0
+mouse_filter = 2
+color = Color(1, 1, 1, 0)
+material = SubResource("white")

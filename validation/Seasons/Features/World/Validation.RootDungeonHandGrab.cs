@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var s=root._seasonsOpening!;var entities=s.Entities;var app=new ApplicationValidationFixture(root);
+                var s=root._seasonsGameplay!;var entities=s.Entities;var app=new ApplicationValidationFixture(root);
                 s.DebugTravel(4,0x17);s.Link.WarpTo(new(120,88));s.Inventory.EquipA(0);s.Inventory.EquipB(0);
                 FailIf(s.Collision.Collides(s.Link.Position)||s.Memory.ReadField("wDungeonWallmasterDestRoom")!=0x1c,
                     "The source $4:17 grab fixture must begin on original floor with dungeon$01's imported return room$1c.");

@@ -3,7 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private static void CheckSeasonsSword(ApplicationValidationFixture app, SeasonsOpeningSession session, bool batched)
+    private static void CheckSeasonsSword(ApplicationValidationFixture app, SeasonsGameplaySession session, bool batched)
     {
         Vector2? target = null;
         Vector2 far = default;

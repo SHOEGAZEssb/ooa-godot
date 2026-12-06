@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private static void CheckSharedRememberedInitialization(FrontendValidationRoot root, bool batched)
     {
         var rooms = root._gameplaySession!.Rooms; var save = rooms.SaveData;
-        var entities = root._seasonsOpening?.Entities ?? root._entities;
+        var entities = root._seasonsGameplay?.Entities ?? root._entities;
         var memory = rooms.RuntimeState; var player = root._scene.Player;
         var app = new ApplicationValidationFixture(root);
         int originalGroup = rooms.ActiveGroup, originalRoom = rooms.CurrentRoom.Id, kills = save.MapleKillCounter;
@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
                 foreach (string field in stateFields) save.WriteField(field, 0x80);
                 root.LoadDebugRoom(0, 1);
             }
-            else root._seasonsOpening!.DebugTravel(0, 0x12);
+            else root._seasonsGameplay!.DebugTravel(0, 0x12);
             var room = rooms.CurrentRoom;
             Vector2[] floor = Enumerable.Range(1, room.HeightInTiles - 2)
                 .SelectMany(y => Enumerable.Range(1, room.WidthInTiles - 2).Select(x => new Vector2(x * 16 + 8, y * 16 + 8)))
@@ -166,7 +166,7 @@ public sealed partial class ValidationRoot
                 for (int index = 0; index < stateFields.Length; index++) save.WriteField(stateFields[index], stateValues[index]);
                 root.LoadDebugRoom(originalGroup, originalRoom);
             }
-            else{save.WriteField("wDimitriState",dimitriState);save.WriteField("wMooshState",mooshState);save.WriteField("wRickyState",rickyState);root._seasonsOpening!.DebugTravel(originalGroup, originalRoom);}
+            else{save.WriteField("wDimitriState",dimitriState);save.WriteField("wMooshState",mooshState);save.WriteField("wRickyState",rickyState);root._seasonsGameplay!.DebugTravel(originalGroup, originalRoom);}
             CompanionRuntimeState.Remember(memory, remembered.Id, remembered.Group, remembered.Room, new(remembered.X, remembered.Y));
             save.SetLastAnimalMountPoint(mountY, mountX); save.SetMapleKillCounter(kills);
             memory.SetField("wScrollMode", 1); entities.EnableLinkCollisionsAndMenu(); player.EndCutsceneControl();

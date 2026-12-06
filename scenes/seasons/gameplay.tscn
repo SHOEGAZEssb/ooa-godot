@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/gameplay.tscn" id="1_gameplay"]
+[ext_resource type="Script" path="res://src/Games/Seasons/Application/SeasonsGameplaySession.cs" id="2_gameplay"]
+
+[node name="SeasonsGameplay" instance=ExtResource("1_gameplay")]
+script = ExtResource("2_gameplay")
+Game = 1

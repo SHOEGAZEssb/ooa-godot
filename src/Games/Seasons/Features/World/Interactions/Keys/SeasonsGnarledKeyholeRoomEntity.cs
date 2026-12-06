@@ -1,7 +1,7 @@
 namespace Oracles;
 
 // gnarledKeyhole.s: INTERAC$21 owns the script and rising entrance in its native slot.
-internal sealed class SeasonsGnarledKeyholeRoomEntity(SeasonsOpeningSession session,
+internal sealed class SeasonsGnarledKeyholeRoomEntity(SeasonsGameplaySession session,
     SeasonsTalkNpcDatabase data, NativeObjectInstruction source) : CutsceneCommandHost,
     INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity
 {
@@ -61,7 +61,7 @@ internal sealed class SeasonsGnarledKeyholeRoomEntity(SeasonsOpeningSession sess
                 if (step<4)
                 {
                     _state[0x47]=++step;
-                    session.Data.World.ApplyUniqueGraphics(session.Room,data.NativeTable("gnarled-graphics")[step]);
+                    session.World.ApplyUniqueGraphics(session.Room,data.NativeTable("gnarled-graphics")[step]);
                     session.Sound.PlaySound(0x82);
                     var counters=data.NativeTable("gnarled-counters");
                     _state[0x46]=counters[step*2];

@@ -4,9 +4,9 @@ namespace Oracles;
 internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
 {
     private readonly NativeNpcRoomEntity _owner;
-    private readonly SeasonsOpeningSession _session;
+    private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
-    internal SeasonsTalkNpcScriptHost(NativeNpcRoomEntity owner, SeasonsOpeningSession session,
+    internal SeasonsTalkNpcScriptHost(NativeNpcRoomEntity owner, SeasonsGameplaySession session,
         SeasonsTalkNpcDatabase data, IReadOnlyList<CutsceneCommand> commands) : base(owner, session.Rooms, session.Entities, session.Dialogue, commands)
     { _owner = owner; _session = session; _data = data; }
     public override bool GateOpen(string gate) => gate == "RupeeDisplayUpdated"

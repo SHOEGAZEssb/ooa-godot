@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var session=root._seasonsOpening!;var entities=session.Entities;
+                var session=root._seasonsGameplay!;var entities=session.Entities;
                 var app=new ApplicationValidationFixture(root);
                 foreach(var spec in new[]{(Id:0x08,SubId:0,Group:0,Room:0xb4),(Id:0x34,SubId:0,Group:4,Room:4),
                     (Id:0x34,SubId:1,Group:4,Room:4),(Id:0x31,SubId:0,Group:4,Room:0x1a)})

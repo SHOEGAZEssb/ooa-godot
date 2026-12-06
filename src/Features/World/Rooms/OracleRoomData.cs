@@ -54,7 +54,7 @@ public sealed class OracleRoomData
             if (_texture is null)
             {
                 using var diagnostics = OracleRoomLoadDiagnostics.Begin("publish-room", Group, Id);
-                using Image image = RenderRoom(_activeAnimationHeaders);
+                using Image image = RenderBackground();
                 _texture = ImageTexture.CreateFromImage(image);
                 RememberRoomTextureInputs();
             }
@@ -1387,6 +1387,8 @@ public sealed class OracleRoomData
         sources.Clear();
         return Image.CreateFromData(outputWidth, Height, false, Image.Format.Rgba8, output);
     }
+
+    internal Image RenderBackground() => RenderRoom(_activeAnimationHeaders);
 
     internal Image RenderUnderwaterBackground() =>
         RenderRoom(_activeAnimationHeaders, storageWidth: 256);

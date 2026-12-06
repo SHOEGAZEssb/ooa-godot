@@ -9,12 +9,12 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(batched);
             try
             {
-                var s = root._seasonsOpening!;
+                var s = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 s.Save.SetRoomFlag(0, 0xcb, 0x80); s.Save.SetRoomFlag(0, 0x9a, 0x40);
                 s.Inventory.GiveTreasure(TreasureId.Sword, 1);
                 s.Inventory.EquipA(TreasureId.Sword); s.Inventory.EquipB(0);
-                s.Memory.SetField("wRoomStateModifier", (byte)s.Data.World.DefaultSeason(s.Data.World.RoomPack(0x9a), s.Save.ReadField("wAnimalCompanion")));
+                s.Memory.SetField("wRoomStateModifier", (byte)s.World.DefaultSeason(s.World.RoomPack(0x9a), s.Save.ReadField("wAnimalCompanion")));
                 s.DebugTravel(0, 0x9a);
                 var portal = s.Entities.EntityAdapters<SeasonsPortalSpawnerRoomEntity>().Single();
                 FailIf(s.Room.GetPackedStorageMetatile(0x33) != 0xc5,
@@ -128,7 +128,7 @@ public sealed partial class ValidationRoot
             var root = StartSeasonsAfterImpa(batched);
             try
             {
-                var s = root._seasonsOpening!;
+                var s = root._seasonsGameplay!;
                 s.DebugTravel(0, 0x9a); s.Link.WarpTo(new(104,56));
                 // Stage only the source request: physical portal approach is covered above.
                 s.Transitions.ApplyWarp(s.Link, new(0,0x9a,0x33,0,8,1,6,0,0,1,DestinationIsIndex:true));

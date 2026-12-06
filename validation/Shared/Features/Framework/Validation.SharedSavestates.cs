@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
         OracleGame game = root._selectedGame;
         OracleGame other = game == OracleGame.Ages ? OracleGame.Seasons : OracleGame.Ages;
         var engine = root._gameplaySession!;
-        var native = root._seasonsOpening;
+        var native = root._seasonsGameplay;
         var rooms = engine.Rooms;
         var entities = native?.Entities ?? root._entities;
         var player = root._scene.Player;
@@ -171,6 +171,10 @@ public sealed partial class ValidationRoot
         Action retiredGameOver=engine.Menus.BeginGameOver;
         root._Input(new InputEventKey { Pressed = true,PhysicalKeycode = Key.Key7 });
         var restoredEngine = root._gameplaySession!;
+        FailIf(!ReferenceEquals(restoredEngine.Rooms,root._rooms) || !ReferenceEquals(restoredEngine.Entities,root._entities) ||
+            !ReferenceEquals(restoredEngine.Inventory,root._inventory) || ReferenceEquals(engine.Entities,root._entities) ||
+            ReferenceEquals(engine.Inventory,root._scene.Player.Inventory),
+            $"{game}: restoring a file must replace the application's room, entities and player inventory together.");
         FailIf(!ReferenceEquals(root._gameplayMenus,restoredEngine.Menus) ||
             !ReferenceEquals(root._gameplayPause,restoredEngine.Menus.Pause) ||
             !ReferenceEquals(root._menuLifecycle,restoredEngine.Menus.Lifecycle) ||
@@ -179,7 +183,7 @@ public sealed partial class ValidationRoot
             !ReferenceEquals(root._debugFlagMenu,restoredEngine.Menus.Flags) ||
             !ReferenceEquals(root._debugCollision,restoredEngine.Menus.Collision),
             $"{game}: every application menu/development accessor must resolve the replacement session's owner.");
-        native = root._seasonsOpening;
+        native = root._seasonsGameplay;
         rooms = restoredEngine.Rooms; entities = native?.Entities ?? root._entities; player = root._scene.Player;
         FailIf(restoredEngine.StatusBar.DisplayedRupees != 257 || root._scene.Hud.Rupees != 257,
             $"{game}: debug reconstruction must publish captured displayed-money BCD without advancing or snapping it to live inventory.");

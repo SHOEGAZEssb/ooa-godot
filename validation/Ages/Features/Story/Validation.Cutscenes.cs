@@ -168,54 +168,47 @@ public sealed partial class ValidationRoot
             "The new-game intro did not stop music and hand off to the summon transition exactly once.");
 
         _player.WarpTo(new Vector2(0x50, 0x48));
-        _newGameArrivalTicks = 0.0;
-        _newGameArrivalFadeFrames = NewGameIntroController.ArrivalFadeWaitFrames;
-        _newGameArrivalFrames = record.SummonFrames;
-        _newGameArrivalPhase = 0;
-        _newGameArrivalLastFrame = 0;
-        _player.Visible = false;
-        _player.SetPhysicsProcess(false);
-        _player.SetProcess(false);
+        StartAgesSummon();
         for (int frame = 1; frame <= NewGameIntroController.ArrivalFadeWaitFrames; frame++)
         {
             FailIf(
-                !UpdateNewGameArrival(1.0 / 60.0) || _player.Visible ||
+                !_arrival!.Advance() || _player.Visible ||
                 _player.IsNewGameSlowFalling,
                 "The new-game room fade exposed Link before transition $0b.");
         }
         for (int frame = 1; frame < record.SummonFrames / 2; frame++)
         {
             FailIf(
-                !UpdateNewGameArrival(1.0 / 60.0) || _player.Visible,
+                !_arrival!.Advance() || _player.Visible,
                 "Link appeared before summon-wave frame 64.");
         }
         FailIf(
-            !UpdateNewGameArrival(1.0 / 60.0) || !_player.Visible ||
+            !_arrival!.Advance() || !_player.Visible ||
             !_player.IsNewGameSlowFalling || _player.NewGameSlowFallFrame != 0 ||
             _player.NewGameSlowFallZ != -0x50,
             "Transition $0b did not begin at wave frame 64 and Z -$50.");
         for (int frame = 65; frame <= 67; frame++)
-            UpdateNewGameArrival(1.0 / 60.0);
+            _arrival!.Advance();
         FailIf(_player.NewGameSlowFallFrame != 0, "LINK_ANIM_MODE_FALL frame $e6 ended early.");
-        UpdateNewGameArrival(1.0 / 60.0);
+        _arrival!.Advance();
         FailIf(_player.NewGameSlowFallFrame != 1, "LINK_ANIM_MODE_FALL did not advance after four updates.");
         for (int frame = 69; frame <= 122; frame++)
-            UpdateNewGameArrival(1.0 / 60.0);
+            _arrival!.Advance();
         FailIf(
             !_player.IsNewGameSlowFalling || _player.NewGameSlowFallFrame != 2 ||
             _player.NewGameSlowFallZ != -3,
             "Transition $0b diverged before its 59th gravity update.");
         FailIf(
-            !UpdateNewGameArrival(1.0 / 60.0) || _player.IsNewGameSlowFalling,
+            !_arrival!.Advance() || _player.IsNewGameSlowFalling,
             "Transition $0b did not land on wave frame 123.");
         for (int frame = 124; frame < record.SummonFrames; frame++)
-            UpdateNewGameArrival(1.0 / 60.0);
+            _arrival!.Advance();
         FailIf(
-            !UpdateNewGameArrival(1.0 / 60.0) || !_player.Visible ||
+            !_arrival!.Advance() || !_player.Visible ||
             !_player.IsProcessing() || !_player.IsPhysicsProcessing(),
             "The summon wave did not restore Link control on frame 128.");
-        FailIf(UpdateNewGameArrival(1.0 / 60.0),
-            "The completed summon wave retained the next gameplay update.");
+        FailIf(!_arrival!.InitializingRoom, "The completed summon wave omitted room initialization.");
+        _arrival = null;
 
         int previousGroup = _rooms.ActiveGroup;
         int previousRoom = _rooms.CurrentRoom.Id;

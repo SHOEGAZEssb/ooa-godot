@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
         var engine=root._gameplaySession!;
         var rooms=engine.Rooms;
         if(rooms.SaveData.Game!=OracleGame.Seasons)return;
-        var entities=root._seasonsOpening!.Entities;
+        var entities=root._seasonsGameplay!.Entities;
         var player=root._scene.Player;
         var inventory=player.Inventory;
         var save=rooms.SaveData;
@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             {
                 bool dating=fixture.Dating;
                 save.SetGlobalFlag(datingRosa,dating);save.SetRoomFlag(1,0x08,0x40,false);
-                root._seasonsOpening.DebugTravel(1,0x08);entities.Clear();
+                root._seasonsGameplay.DebugTravel(1,0x08);entities.Clear();
                 var room=rooms.CurrentRoom;
                 Vector2 center=new(56,88),start=new(56.25f,104.5f);
                 player.WarpTo(start);player.Face(Vector2I.Up);
@@ -99,7 +99,7 @@ public sealed partial class ValidationRoot
                     }
                     if(fixture.Cancel)
                     {
-                        root._seasonsOpening.DebugTravel(1,0x08);
+                        root._seasonsGameplay.DebugTravel(1,0x08);
                         FailIf(entities.Entities<DungeonKeyUseEffect>().Count!=0 || !engine.CanCaptureDebugState ||
                             rooms.CurrentRoom.GetMetatile(center)!=0xe8 || !save.HasRoomFlag(1,0x08,0x40) ||
                             sounds.Requests.Count(cue=>cue==SoundId.SndOpenChest)!=1,
@@ -112,7 +112,7 @@ public sealed partial class ValidationRoot
                         sounds.Requests.Count(cue=>cue==SoundId.SndOpenChest)!=1 || !save.HasGlobalFlag(datingRosa),
                         "Seasons: the key sprite must retire, release capture admission and leave Rosa's date flag intact without repeating the door.");
                     engine.CaptureDebugState(0).ValidateReconstruction(entities);
-                    root._seasonsOpening.DebugTravel(1,0x08);
+                    root._seasonsGameplay.DebugTravel(1,0x08);
                     FailIf(rooms.CurrentRoom.GetMetatile(center)!=0xe8 || rooms.CurrentRoom.IsSolid(center),
                         "Seasons: re-entry must use the native ordered single-tile room-flag write.");
                 }
@@ -123,7 +123,7 @@ public sealed partial class ValidationRoot
             root._scene.Dialogue.Close();save.SetGlobalFlag(datingRosa,originalDate);
             save.SetRoomFlag(1,0x08,0xff,false);save.SetRoomFlag(1,0x08,originalFlags);
             inventory.EquipA(a);inventory.EquipB(b);
-            root._seasonsOpening.DebugTravel(originalGroup,originalRoom);
+            root._seasonsGameplay.DebugTravel(originalGroup,originalRoom);
         }
     }
 }
