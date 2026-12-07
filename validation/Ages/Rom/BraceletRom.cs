@@ -118,6 +118,15 @@ internal sealed class BraceletRom
         _rom.Call(_game == OracleGame.Ages ? 0x4a26 : 0x49df,bank:5);
     }
     internal void InitializeWalkingAnimation() => SetLinkAnimation(0x10);
+    internal Vector2 RevealCameraOrigin()
+    {
+        // screenTransitionState1@substate0 calls resetCamera before revealing columns.
+        _rom[0xcd0e] = (byte)(this[0xcc87] - 160);
+        _rom[0xcd0f] = (byte)(this[0xcc86] - 128);
+        _rom.Call(0x4088, bank: 1);
+        int y = _game == OracleGame.Ages ? 0xffaa : 0xffa8;
+        return new(_rom[y + 2], _rom[y]);
+    }
     internal void LoadDungeon(int index)
     {
         this[0xcc39]=(byte)index;

@@ -213,7 +213,7 @@ internal sealed partial class AgesRoomEntityFactory
                 DungeonObjectKind.MinibossReward => new DungeonRewardRoomEntity(record, DungeonRewardDatabase.For(AssetRoot),
                     _runtimeState, _saveData, () => owner.RoomEnemyCount, null, owner.EnableLinkCollisionsAndMenu, owner.TryCreateMinibossPortal, scriptTextActive: owner.IsScriptTextActive),
                 DungeonObjectKind.SwitchTileToggler => CreateSwitchTileToggler(record,room),
-                DungeonObjectKind.MovingPlatform => CreateMovingPlatform(record.Position, record.SubId,
+                DungeonObjectKind.MovingPlatform => _common.CreateMovingPlatform(record.Position, record.SubId,
                     rooms?.GetDungeonIndex(record.Group, record.Room) ?? -1),
                 DungeonObjectKind.MovingOrb => new MovingOrbRoomEntity(record, Resources.DungeonVisuals.Visual("grotto-orb"), _runtimeState, owner.OnSoundRequested, Resources.DungeonMechanics.SwitchSound),
                 DungeonObjectKind.OrbChest => new DungeonOrbChestRoomEntity(record,_runtimeState,owner.OnSoundRequested,

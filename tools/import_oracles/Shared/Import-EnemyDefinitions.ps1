@@ -17,10 +17,12 @@ foreach ($pack in @(
         $extra = Read-MenuRomBytes $pack 'extraEnemyData' ($extraRows.Count * 4)
         $gfxPath = Join-Path $Disassembly "data/$($pack.Name)/objectGfxHeaders.s"
         $gfxRows = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader" | ConvertFrom-Json) | Where-Object IsActive)
-        $specs=@(@(0x10,@(0,1,2,3)),@(0x51,@(2,3)),@(0x2d,@(0)),@(0x16,@(0)),@(0x0a,@(0)),@(0x0c,@(0,1)),@(0x20,@(0,1)),@(0x22,@(0,1)),@(0x17,@(0,1,2)),@(0x34,@(0,1)),@(0x43,@(0)),@(0x08,@(0)))
+        $specs=@(@(0x10,@(0,1,2,3)),@(0x51,$(if ($pack.Name -eq 'seasons') {@(1,2,3)} else {@(2,3)})),@(0x2d,@(0)),@(0x16,@(0)),@(0x0a,@(0)),@(0x0c,$(if ($pack.Name -eq 'seasons') {@(0,1,2)} else {@(0,1)})),@(0x20,@(0,1)),@(0x22,@(0,1)),@(0x17,@(0,1,2)),@(0x34,@(0,1)),@(0x43,@(0)),@(0x08,@(0)))
         $specs+=,@(0x0e,$(if($pack.Name -eq 'seasons'){@(0,1,2,5)}else{@(0,1,5)}))
         $specs+=,@(0x35,@(0,1,2))
-        if ($pack.Name -eq 'seasons') { $specs+=,@(0x54,@(0));$specs+=,@(0x5f,@(0));$specs+=,@(0x31,@(0));$specs+=,@(0x70,@(0,1));$specs+=,@(0x78,@(0,1,2,3)) }
+        if ($pack.Name -eq 'seasons') { $specs+=,@(0x71,@(0)); $specs+=,@(0x13,@(0)); $specs+=,@(0x23,@(0)); $specs+=,@(0x4d,@(0)); $specs+=,@(0x2a,@(2,3)) }
+        if ($pack.Name -eq 'seasons') { $specs+=,@(0x79,@(0));$specs+=,@(0x54,@(0));$specs+=,@(0x5f,@(0));$specs+=,@(0x31,@(0));$specs+=,@(0x70,@(0,1));$specs+=,@(0x78,@(0,1,2,3)) }
+        if ($pack.Name -eq 'seasons') { $specs+=,@(0x2e,@(0)); $specs+=,@(0x2f,@(0)) }
         foreach ($spec in $specs) {
             $id = $spec[0]; $hex = $id.ToString('x2'); $at = $id * 4
             $nativeRow = $dataRows[$id]
@@ -73,20 +75,20 @@ foreach ($pack in @(
                 (([int]$header[$gfxId * 3 + 1] -shl 8) -bor $header[$gfxId * 3 + 2]) -ne (($pack.Symbols[$sprite] -band 0x3fff) + 0x4000)) {
                 throw "$($pack.Name): ENEMY `$$hex compiled graphics pointer differs from selected source."
             }
-            if($id -eq 0x78) {
-                # enemyBoss_initializeRoom loads Aquamentus's entire native
-                # extra-GFX chain; its OAM addresses all five resident sheets.
+            if($id -in @(0x78,0x79)) {
+                # The native boss loader makes all five consecutive graphics sheets resident.
                 $sprites=@()
-                $headers=Read-MenuRomBytes $pack 'objectGfxHeaderTable' (0xa8*3)
-                foreach($index in 0xa3..0xa7) {
-                    $entry=$gfxRows[$index];$name='spr_aquamentus_'+($index-0xa2)
-                    $last=$index -eq 0xa7
+                $stem=$sprite -replace '_1$','_'
+                $headers=Read-MenuRomBytes $pack 'objectGfxHeaderTable' (($gfxId+5)*3)
+                foreach($index in $gfxId..($gfxId+4)) {
+                    $entry=$gfxRows[$index];$name=$stem+($index-$gfxId+1)
+                    $last=$index -eq $gfxId+4
                     if($entry.Operands[0] -cne $name -or $entry.Operands.Count -ne $(if($last){2}else{1}) -or
                         ($last -and $entry.Operands[1] -ne '1') -or
                         ($headers[$index*3]-band 0x3f) -ne [int][Math]::Floor($pack.Symbols[$name]/0x4000) -or
                         (([int]$headers[$index*3+1]-shl 8)-bor $headers[$index*3+2]) -ne
                             ((($pack.Symbols[$name]-band 0x3fff)+0x4000)-bor $(if($last){0x8000}else{0}))) {
-                        throw 'Seasons Aquamentus extra graphics chain $a3-$a7 changed.'
+                        throw "Seasons ENEMY `$$hex extra graphics chain at `$$($gfxId.ToString('x2')) changed."
                     }
                     $sprites+=$name
                 }
@@ -100,6 +102,9 @@ foreach ($pack in @(
                 if ($animations.Count -ne 4) { throw "$($pack.Name): native Beetle animation pointer extent changed." }
                 $animations = @($animations[0])
             }
+            if ($id -eq 0x2a) { $animations=@($animations[0]) } # Both wall-following traps retain pose zero.
+            if ($id -eq 0x23) { $animations=@($animations | Select-Object -First 2) } # Airborne and landed poses.
+            if ($id -eq 0x2e) { $animations=@($animations | Select-Object -First 2) } # Idle and falling Thwimp.
             if ($id -eq 0x5f) { $animations=@($animations[0]) } # Blaino’s glove keeps its initial pose.
             if ($id -eq 0x16) {
                 # Beamos uses the first eight poses of a table aliased by other species.
@@ -117,6 +122,10 @@ foreach ($pack in @(
                 # Podoboo's sinking handler consumes parameter $ff and stops
                 # advancing this stream until it selects animation $00 again.
                 $stop = if($id -eq 0x34 -and $animation -in @(0,3)){1}else{-1}
+                if ($id -eq 0x71 -and $animation -eq 2) { $stop=255 } # Facade closes its eyes and hides.
+                if ($id -eq 0x79 -and ($animation -band 3) -eq 1) { $stop=255 } # Mouth closes after the second fireball.
+                if ($id -eq 0x79 -and ($animation -band 3) -ge 2) { $stop=0 } # Swollen poses are set explicitly and never advanced.
+                if ($id -in @(0x2e,0x2f)) { $stop=0 } # These handlers set poses without calling enemyAnimate.
                 if($id -eq 0x35) {
                     # Emerging poses stop at parameter1; grabs cross into the
                     # sink label and both paths stop advancing at parameter3.
@@ -125,7 +134,7 @@ foreach ($pack in @(
                 if($id -eq 0x78 -and $animation -eq 3){$stop=255} # The body changes pose when its renderer publishes $ff.
                 (Read-NativeEnemyAnimation $pack $animations[$animation] $oam $false ($id -in @(0x08,0x2d) -and $animation -eq 1) $stop).Encoded
             })
-            if ($encoded.Count -ne $(if ($id -in @(0x54,0x78)) {9} elseif ($id -in @(0x51,0x5f)) { 1 } elseif ($id -in @(0x16,0x35)) { 8 } elseif ($id -eq 0x70) { 5 } elseif ($id -in @(0x0a,0x0c,0x20,0x22)) { 4 } elseif ($id -eq 0x34) { 6 } elseif ($id -in @(0x0e,0x43)) { 3 } else { 2 })) { throw "$($pack.Name): ENEMY `$$hex animation extent changed." }
+            if ($encoded.Count -ne $(if ($id -eq 0x79) {16} elseif ($id -in @(0x2f,0x54,0x78)) {9} elseif ($id -in @(0x13,0x2a,0x4d,0x51,0x5f)) { 1 } elseif ($id -in @(0x16,0x35)) { 8 } elseif ($id -eq 0x70) { 5 } elseif ($id -in @(0x0a,0x0c,0x20,0x22)) { 4 } elseif ($id -eq 0x34) { 6 } elseif ($id -in @(0x0e,0x43,0x71)) { 3 } else { 2 })) { throw "$($pack.Name): ENEMY `$$hex animation extent changed." }
             $base64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($encoded -join "`n"))
             $inverted = [int](Get-ImportSpriteSourceGrayscaleInverted $sprite)
             foreach ($subid in $spec[1]) {

@@ -124,4 +124,3 @@ internal sealed class VolcanoRoomEntity : RoomEntityAdapter<Node2D>, IFixedRoomE
 }
 
 internal sealed record VolcanoHandlerSpawn(VolcanoPlacement Placement) : RoomEntitySpawn;
-internal sealed record VolcanoRockSpawn(Vector2 Position) : RoomEntitySpawn;

@@ -44,7 +44,7 @@ internal sealed class VireProjectileRoomEntity(VireProjectile projectile, Action
     public bool ApplySwordHit(Rect2 bounds, Vector2 origin, int damage, EnemyKnockbackStrength strength,
         ICollection<RoomEntitySpawn> spawns) => Hit(_swordCollision, bounds);
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 bounds, Vector2 origin, int damage,
-        ICollection<RoomEntitySpawn> spawns) => Hit((int)collision, bounds);
+        ICollection<RoomEntitySpawn> spawns) => Hit(ObjectCollisionDatabase.For(AssetRoot).ItemColumn(collision), bounds);
     public bool ApplyBombCollision(IBombExplosionRoomEntity bomb, ICollection<RoomEntitySpawn> spawns) =>
         bomb.CollisionEnabled && RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ, bomb.CollisionZ, bomb.CollisionZRadius) &&
         Hit(ItemCollisionType.Bomb, bomb.CollisionBounds);

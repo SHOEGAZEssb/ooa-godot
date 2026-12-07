@@ -73,7 +73,7 @@ internal sealed class ArmMimicRoomEntity
                 nameof(collision), collision,
                 "Arm Mimic received an unknown direct item collision.")
         };
-        RequireCollisionEffect((int)collision, effect);
+        RequireCollisionEffect(ItemColumn(collision), effect);
         return ApplyDamage(
             hitbox, sourcePosition, damage, strength, spawns);
     }

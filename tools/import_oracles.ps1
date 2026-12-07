@@ -323,7 +323,6 @@ $stageContracts = @(
         -inputs @('allTexts', 'mainObjectSource')
     New-ImportStageContract 'skull-dungeon' 'Ages/Import-SkullDungeon.ps1' `
         -inputs @('mainObjectSource', 'allTexts', 'allTextPositions')
-    New-ImportStageContract 'moving-platforms' 'Ages/Import-MovingPlatforms.ps1'
     New-ImportStageContract 'crown-dungeon' 'Ages/Import-CrownDungeon.ps1' `
         -inputs @('allTexts', 'allTextPositions')
     New-ImportStageContract 'mermaid-dungeon' 'Ages/Import-MermaidDungeon.ps1' `
@@ -350,7 +349,7 @@ $stageContracts = @(
         -functionInputs @('Resolve-NpcAnimation','Copy-EnemySprite','Get-EnemySpriteSourceGrayscaleInverted')
     New-ImportStageContract 'pushblock-synchronizer' 'Ages/Import-PushblockSynchronizer.ps1'
     New-ImportStageContract 'puzzle-trap-reset' 'Ages/Import-PuzzleTrapReset.ps1'
-    New-ImportStageContract 'link-squish' 'Ages/Import-LinkSquish.ps1' `
+    New-ImportStageContract 'link-squish' 'Shared/Import-LinkSquish.ps1' `
         -functionInputs @('Read-HexBytes')
     New-ImportStageContract 'static-dungeon-objects' 'Shared/Import-StaticDungeonObjects.ps1' `
         -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes')
@@ -585,6 +584,27 @@ $stageContracts = @(
         -functionInputs @('Read-MenuRomBytes', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Read-NativeObjectPointerLabels')
     New-ImportStageContract 'enemy-definitions' 'Shared/Import-EnemyDefinitions.ps1' `
         -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes', 'commonEnemyRows') `
+        -functionInputs @('Read-MenuRomBytes', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Find-ImportSpriteSource', 'Get-ImportSpriteSourceGrayscaleInverted', 'Read-NativeObjectPointerLabels', 'Read-NativeEnemyAnimation')
+    New-ImportStageContract 'seasons-dodongo' 'Seasons/Import-Dodongo.ps1' `
+        -inputs @('seasonsSymbols', 'seasonsRomBytes') `
+        -functionInputs @('Read-MenuRomBytes', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Read-NativeObjectPointerLabels', 'Read-NativeEnemyAnimation')
+    New-ImportStageContract 'seasons-facade' 'Seasons/Import-Facade.ps1' `
+        -inputs @('seasonsSymbols', 'seasonsRomBytes') `
+        -functionInputs @('Read-MenuRomBytes', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Read-NativeObjectPointerLabels', 'Read-NativeEnemyAnimation')
+    New-ImportStageContract 'volcano-rocks' 'Shared/Import-VolcanoRocks.ps1' `
+        -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') `
+        -functionInputs @('Read-MenuRomBytes', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Read-NativeObjectPointerLabels', 'Read-NativeEnemyAnimation')
+    New-ImportStageContract 'owl-statues' 'Shared/Import-OwlStatues.ps1' `
+        -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes', 'allTexts', 'seasonNpcTexts') `
+        -functionInputs @('Read-MenuRomBytes', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Find-ImportSpriteSource', 'Read-NativeObjectPointerLabels', 'Read-NativeEnemyAnimation')
+    New-ImportStageContract 'business-scrubs' 'Shared/Import-BusinessScrubs.ps1' `
+        -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes', 'allTexts', 'seasonNpcTexts') `
+        -functionInputs @('Read-MenuRomBytes', 'Read-InteractionPresentation', 'Resolve-InteractionPresentation', 'Find-ImportSpriteSource', 'Get-ImportSpriteSourceGrayscaleInverted')
+    New-ImportStageContract 'moving-platforms' 'Shared/Import-MovingPlatforms.ps1' `
+        -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') `
+        -functionInputs @('Read-MenuRomBytes', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Find-ImportSpriteSource', 'Get-ImportSpriteSourceGrayscaleInverted', 'Read-NativeObjectPointerLabels', 'Read-NativeEnemyAnimation')
+    New-ImportStageContract 'dungeon-rollers' 'Shared/Import-DungeonRollers.ps1' `
+        -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') `
         -functionInputs @('Read-MenuRomBytes', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Find-ImportSpriteSource', 'Get-ImportSpriteSourceGrayscaleInverted', 'Read-NativeObjectPointerLabels', 'Read-NativeEnemyAnimation')
     New-ImportStageContract 'moblin-trap-data' 'Shared/Import-MoblinTrapData.ps1' `
         -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') `

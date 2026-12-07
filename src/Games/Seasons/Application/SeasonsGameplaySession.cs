@@ -79,18 +79,19 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
             (group,room)=>Entities.EntityAdapters<SeasonsGnarledKeyholeRoomEntity>().Single(actor=>actor.CanTrigger).Input);
         Collision = new(Rooms,Entities,engine.Blocks,HasNeighbor,normalizeCornerWalls:false);
         Transitions = new(Rooms,World,this,Entities,Checkpoints,Sound);
-        _essenceEvent=new(Rooms,Link,Inventory,Sound,Transitions,Dialogue,message=>ShowText(0x000e,message));
+        _essenceEvent=new(Rooms,Link,Inventory,Sound,Transitions,Dialogue,essence=>ShowText(essence.TextId,essence.Message));
         Entities.DungeonEssenceTriggered+=_essenceEvent.Begin;
         Entities.RoomInitializing+=(_,_)=>_essenceEvent.Cancel();
         Transitions.ScreenTransitionsDisabledSource = () => !RoomExitsEnabled;
         engine.BindTransitions(Transitions, Collision);
-        InitializeVasu();
-        engine.BindInteractions(Vasu);
+        InitializeShops();
+        engine.BindInteractions(this);
         Entities.PaletteFadeActiveSource = () => Fading;
         Entities.RoomInitialized += (group,room) =>
         {
-            if (!Transitions.IsTransitioning || Transitions.SuppressesDestinationMusic) return;
-            Sound.SelectRoomMusic(group,room.Id,Save); Sound.CheckPlayRoomMusic();
+            if (!Transitions.IsTransitioning) return;
+            Sound.SelectRoomMusic(group, room.Id, Save);
+            if (!Transitions.SuppressesDestinationMusic) Sound.CheckPlayRoomMusic();
         };
     }
 
@@ -129,7 +130,6 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
                 Link.WarpTo(DebugRoomTravel.RequireLanding(Room, Collision));
                 Transitions.DeactivateWarpAtPlayerPosition(Link);
                 Checkpoints.RecordRoomInitialization();
-                Transitions.ResetCamera();
             }
             if (debugSavestate is null) EraOrSeasonInfoDatabase.For(Rooms.AssetRoot).TryDisplay(Rooms,Entities);
             if (debugSavestate is not null)
@@ -137,6 +137,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
                 debugSavestate.RestoreLiveState(Save,Memory,Random,Entities);
                 Link.Face(debugSavestate.PlayerFacing);
             }
+            Transitions.ResetCamera();
             Sound.SelectRoomMusic(startingGroup, startingRoom, Save); Sound.CheckPlayRoomMusic();
             Link.Show(); RoomView.Show();
             if(debugSavestate is null)Hud.ShowStatusBar();else Hud.RestoreStatusBarPresentation();
@@ -346,7 +347,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     internal void ReleaseRuntime()
     {
         if (Engine is not { } engine) return;
-        ReleaseVasu();
+        ReleaseShops();
         _essenceEvent?.Cancel();
         engine.Dispose();
         _released = true;

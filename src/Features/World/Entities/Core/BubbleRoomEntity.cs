@@ -42,7 +42,7 @@ internal sealed class BubbleRoomEntity : CombatEnemyRoomEntityAdapter<BubbleChar
     public bool ApplyExpertPunch(Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) => false;
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 bounds, Vector2 origin,
         int damage, ICollection<RoomEntitySpawn> spawns) =>
-        ApplyIneffectiveWeaponCollision((int)collision, bounds, _behavior.ActiveCollisions, _behavior.CollisionEffects, out _);
+        ApplyIneffectiveWeaponCollision(ItemColumn(collision), bounds, out _);
     public bool ApplySomariaBlockCollision(SomariaBlock block, ICollection<RoomEntitySpawn> spawns) =>
         ApplySomariaBlockCollision(block, Entity.Record.RawDamage, Entity.NativeHitPending, spawns);
 
@@ -55,10 +55,8 @@ internal sealed class BubbleRoomEntity : CombatEnemyRoomEntityAdapter<BubbleChar
     public SeedCollisionResponse ApplySeedCollision(Rect2 bounds, Vector2 origin, SeedRecord seed,
         int collisionType, ICollection<RoomEntitySpawn> spawns)
     {
-        bool hit = ApplyIneffectiveWeaponCollision(collisionType, bounds,
-            _behavior.ActiveCollisions, _behavior.CollisionEffects, out _);
-        if (!hit) return default;
-        return _behavior.CollisionEffects[collisionType].Value == 0 ? new(true, SeedHitResult.None, false) :
+        if (WeaponCollisionEffect(collisionType, bounds) is not int effect) return default;
+        return effect == 0 ? new(true, SeedHitResult.None, false) :
             new(true, seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate, true);
     }
 }

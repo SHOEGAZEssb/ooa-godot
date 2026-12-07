@@ -16,9 +16,9 @@ internal sealed class PodobooTowerRoomEntity(PodobooTowerCharacter enemy,
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 hitbox, Vector2 origin,
         int damage, ICollection<RoomEntitySpawn> spawns)
     {
-        int effect = PodobooTowerDatabase.For(AssetRoot).CollisionEffects[(int)collision].Value;
+        int effect = PodobooTowerDatabase.For(AssetRoot).CollisionEffects[ItemColumn(collision)].Value;
         if (effect != CollisionEffect.SwordNoKnockback)
-            throw new InvalidOperationException($"podobooTower.s: collision ${(int)collision:x2} effect ${effect:x2} is unsupported.");
+            throw new InvalidOperationException($"podobooTower.s: collision ${ItemColumn(collision):x2} effect ${effect:x2} is unsupported.");
         return base.ApplySwordHit(hitbox, origin, damage, EnemyKnockbackStrength.Low, spawns);
     }
     public bool ApplyExpertPunch(Rect2 hitbox, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) =>

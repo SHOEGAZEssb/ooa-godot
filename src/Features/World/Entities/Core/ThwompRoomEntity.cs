@@ -71,7 +71,7 @@ internal sealed class ThwompRoomEntity
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns)
     {
-        Entity.UpdateFrame(frame.Player.Position);
+        Entity.UpdateFrame(frame.Player.Position, frame.EnemyTarget ?? frame.Player.EnemyContactPosition);
         _linkRiding = Entity.IsLinkRiding(
             frame.Player, out float targetY);
         if (_linkRiding)

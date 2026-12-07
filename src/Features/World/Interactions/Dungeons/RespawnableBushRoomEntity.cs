@@ -17,7 +17,7 @@ internal sealed partial class RespawnableBushRoomEntity : Node2D,
     private readonly int _packedPosition;
     private readonly int _dropSubId;
     private readonly OracleRoomData _room;
-    private readonly DungeonMechanicDatabase _data;
+    private readonly DungeonPuzzleDatabase _data;
     private readonly OracleRandom _random;
     private readonly Func<long> _animationTick;
     private readonly Action _roomTileChanged;
@@ -50,7 +50,7 @@ internal sealed partial class RespawnableBushRoomEntity : Node2D,
         int packedPosition,
         int dropSubId,
         OracleRoomData room,
-        DungeonMechanicDatabase data,
+        DungeonPuzzleDatabase data,
         OracleRandom random,
         Func<long> animationTick,
         Action roomTileChanged)
@@ -172,3 +172,5 @@ internal enum RespawnableBushState
     Regenerating,
     Arming
 }
+
+internal sealed record RespawnableBushSpawn(int PackedPosition, int DropSubId) : RoomEntitySpawn(UpdateThisFrame: true);

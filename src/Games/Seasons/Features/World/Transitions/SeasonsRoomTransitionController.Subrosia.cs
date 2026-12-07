@@ -53,7 +53,6 @@ internal sealed partial class SeasonsRoomTransitionController
         else if (state == 1 && substate == 2)
         {
             LoadWarpDestination();
-            _sound.SelectRoomMusic(_rooms.ActiveGroup, _rooms.CurrentRoom.Id, _rooms.SaveData);
             memory.SetField("wCutsceneState", 2); memory.SetField("wGenericCutscene.cbb3", 0);
             memory.SetField("wLinkForceState", 0); memory.SetField("wWarpTransition", 8);
             _player.SetSubrosiaWarpObjectMask(0x81);

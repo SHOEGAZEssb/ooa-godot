@@ -33,7 +33,7 @@ internal sealed partial class InteractionSparkleEffect : FixedEffectNode2D
         _yFixed=(int)(position.Y*256);_speedY=speedY;
         SourceAngle = sourceAngle;
         Subid=subid;
-        if(subid is not(0 or 2 or 9))throw new System.NotSupportedException($"sparkle.s: INTERAC $84:${subid:x2} is not represented by the stationary native sparkle.");
+        if(subid is not(0 or 2 or 5 or 9))throw new System.NotSupportedException($"sparkle.s: INTERAC $84:${subid:x2} is not represented by the stationary native sparkle.");
         _animation = new EnemyAnimationPlayer(this, 1);
         _animation.Load(
             OracleGraphicsCache.LoadImage(

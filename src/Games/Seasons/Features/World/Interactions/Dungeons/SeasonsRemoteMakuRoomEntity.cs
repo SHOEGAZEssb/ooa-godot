@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// INTERAC_MAKU_CUTSCENES $22:$00, the first Essence's exit advice.
+// INTERAC_MAKU_CUTSCENES outside a completed dungeon.
 internal sealed class SeasonsRemoteMakuRoomEntity(SeasonsGameplaySession session,SeasonsDungeonEssenceDatabase data,
     NativeObjectInstruction source) : CutsceneCommandHost,INativeInteractionRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,
     IScreenTransitionPreloadRoomEntity, ISeasonsPaletteUpdate
@@ -46,14 +46,14 @@ internal sealed class SeasonsRemoteMakuRoomEntity(SeasonsGameplaySession session
         if(Finished)return;
         if(_state[0x44]==0)
         {
-            if(session.Save.HasRoomFlag(session.Rooms.ActiveGroup,session.RoomId,0x40)||(session.Inventory.Essences&1)==0)
+            if(session.Save.HasRoomFlag(session.Rooms.ActiveGroup,session.RoomId,0x40)||!session.Inventory.HasTreasure(TreasureId.Essence))
             {Finished=true;return;}
             _state[0x7e]=session.Inventory.Essences;
             session.Memory.SetWramByte(0xc6e5,(byte)System.Numerics.BitOperations.PopCount((uint)session.Inventory.Essences));
+            if ((session.Inventory.Essences & (1 << source.SubId)) == 0) { Finished=true; return; }
             if((session.Memory.ReadField("wScrollMode")&1)==0)return;
             _state[0x44]=1;_runner.Start(data.MakuScript);_runner.AdvanceFrame();_runner.AdvanceFrame();
-            int stage=session.Save.HasRoomFlag(1,0x2a,0x40)?9:1;
-            if(session.Inventory.Essences!=1)throw new NotSupportedException($"{source.Source}: INTERAC$22:$00 requires the first-Essence Maku stage; mask${session.Inventory.Essences:x2}.");
+            int stage=SeasonsNpcStoryState.MakuStage(session.Save);
             session.Memory.SetWramByte(0xcc39,(byte)stage);session.Save.SetMakuMapTextPresent(data.Table("maku-map-text")[stage]);
         }
         _runner.AdvanceFrame();
@@ -66,10 +66,11 @@ internal sealed class SeasonsRemoteMakuRoomEntity(SeasonsGameplaySession session
         handler=="PaletteDone"?!session.Transitions.NativePaletteFadeActive:throw UnsupportedCommand(handler);
     public override void RunNativeHandler(string handler)
     {
-        if(handler.StartsWith("ShowMakuText\0",StringComparison.Ordinal))
+        if(handler=="ShowMakuText")
         {
-            session.Dialogue.ShowMessage(handler[13..],DialogueScreenContext.Gameplay(session.Link.Position.Y,
-                -session.Transitions.WorldToGameplayScreen(Vector2.Zero).Y),null,session.Memory.ReadField("wTextboxFlags"),0x1704);return;
+            var advice=data.Advice(source.SubId,session.Memory.ReadField("wIsLinkedGame")!=0);
+            session.Dialogue.ShowMessage(advice.Message,DialogueScreenContext.Gameplay(session.Link.Position.Y,
+                -session.Transitions.WorldToGameplayScreen(Vector2.Zero).Y),null,session.Memory.ReadField("wTextboxFlags"),advice.Id);return;
         }
         switch(handler)
         {

@@ -48,10 +48,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 () => owner.OnSoundRequested(SoundId.MusFairyFountain), owner.ReadDisplayedHealth, owner.TryCreatePart, _random);
         }
 
-        if (handler.Handler == EnemyHandlerKind.FireballShooter)
-            return new FireballShooterRoomEntity(room, position, source.SubId, source.Var03,
-                _random, owner.CanAllocateEnemies, () => owner.PartSlotAvailable, () => owner.RoomEnemyCount);
-
         if (handler.Handler == EnemyHandlerKind.VineSprout)
         {
             if (_saveData is null)
@@ -291,22 +287,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 lynel.Initialize(lynelRecord, room, position, _random);
                 return new LynelRoomEntity(lynel, combatSource, owner);
 
-            case EnemyHandlerKind.PolsVoice:
-                if (!enemies.TryGetImportedEnemyDefinition(
-                    source, out ImportedEnemyDefinition polsVoiceRecord))
-                {
-                    throw MissingEnemyDefinition(handler, source);
-                }
-                var polsVoice = new PolsVoiceCharacter
-                {
-                    Name = $"PolsVoice_{source.Order}_{instance}",
-                    ZIndex = ObjectDrawPriority.BehindLinkZIndex
-                };
-                polsVoice.Initialize(
-                    polsVoiceRecord, room, position, _random);
-                return new PolsVoiceRoomEntity(
-                    polsVoice, combatSource, owner.OnSoundRequested);
-
             case EnemyHandlerKind.Moldorm:
                 if (!enemies.TryGetImportedEnemyDefinition(
                     source, out ImportedEnemyDefinition moldormRecord))
@@ -321,22 +301,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 moldorm.Initialize(moldormRecord, room, position, _random, combatSource,
                     owner.CanAllocateEnemies, owner.KillMoldormRelatedParts, owner.OnSoundRequested);
                 return new MoldormSpawnerRoomEntity(moldorm);
-
-            case EnemyHandlerKind.Spark:
-                if (!enemies.TryGetImportedEnemyDefinition(
-                    source, out ImportedEnemyDefinition sparkRecord))
-                {
-                    throw MissingEnemyDefinition(handler, source);
-                }
-                var spark = new SparkCharacter
-                {
-                    Name = $"Spark_{source.Order}_{instance}",
-                    ZIndex = ObjectDrawPriority.BehindLinkZIndex
-                };
-                spark.Initialize(sparkRecord, room, position);
-                spark.ConfigureTransformation(owner.TryCreateTransformationPuff, owner.InteractionAnimationParameter, owner.TryCreateSparkFairy);
-                return new SparkRoomEntity(
-                    spark, combatSource, owner.OnSoundRequested);
 
             case EnemyHandlerKind.Whisp:
                 if (!enemies.TryGetImportedEnemyDefinition(
@@ -369,21 +333,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                     sandCrabRecord, room, position, _random);
                 return new SandCrabRoomEntity(
                     sandCrab, combatSource, owner.OnSoundRequested);
-
-            case EnemyHandlerKind.Thwomp:
-                if (!enemies.TryGetImportedEnemyDefinition(
-                    source, out ImportedEnemyDefinition thwompRecord))
-                {
-                    throw MissingEnemyDefinition(handler, source);
-                }
-                var thwomp = new ThwompCharacter
-                {
-                    Name = $"Thwomp_{source.Order}_{instance}",
-                    ZIndex = ObjectDrawPriority.BehindLinkZIndex
-                };
-                thwomp.Initialize(thwompRecord, room, position);
-                return new ThwompRoomEntity(
-                    thwomp, combatSource, owner.OnSoundRequested);
 
             case EnemyHandlerKind.Peahat:
                 if (!enemies.TryGetImportedEnemyDefinition(
@@ -419,11 +368,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                     _runtimeState, () => -owner.ToScreen(Vector2.Zero));
                 return new WizzrobeRoomEntity(wizzrobe, combatSource, owner.OnSoundRequested,
                     () => _random.Next().Value, () => owner.PartSlotAvailable);
-
-            case EnemyHandlerKind.GiantBladeTrap:
-                var giantTrap = new GiantBladeTrapCharacter { Name = $"GiantBladeTrap_{source.Order}_{instance}" };
-                giantTrap.Initialize(enemies.ImportedEnemy(source.Id, source.SubId), room, position, _random);
-                return new GiantBladeTrapRoomEntity(giantTrap, combatSource, owner.OnSoundRequested);
 
             case EnemyHandlerKind.Bubble:
                 var bubble = new BubbleCharacter { Name = $"Bubble_{source.Order}_{instance}" };

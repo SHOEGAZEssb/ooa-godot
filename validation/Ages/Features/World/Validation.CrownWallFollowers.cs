@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
         {
             LoadValidationRoom(4, 0xa8);
             var spark = _entities.Entities<SparkCharacter>().First();
-            spark.Initialize(spark.Record, _currentRoom, new(120, 89));
+            spark.Initialize(spark.Record, _currentRoom, new(120, 89), _random);
             for (int y = 4; y <= 6; y++)
             for (int x = 6; x <= 8; x++)
                 _currentRoom.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8),

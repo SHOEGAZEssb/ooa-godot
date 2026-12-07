@@ -25,6 +25,14 @@ internal class DungeonPuzzleDatabase
     internal int ButtonRadiusX => PuzzleConstant("button-radius-x");
     internal int ButtonObjectReleaseDelay => PuzzleConstant("button-object-release-delay");
     internal int ButtonSound => PuzzleConstant("button-sound");
+    internal int RespawningBushCutTile => PuzzleConstant("respawning-bush-cut-tile");
+    internal int RespawningBushRegenTile => PuzzleConstant("respawning-bush-regen-tile");
+    internal int RespawningBushReadyTile => PuzzleConstant("respawning-bush-ready-tile");
+    internal int RespawningBushDelay => PuzzleConstant("respawning-bush-delay");
+    internal int RespawningBushRegenWait => PuzzleConstant("respawning-bush-regen-wait");
+    internal int RespawningBushReadyWait => PuzzleConstant("respawning-bush-ready-wait");
+    internal int RespawningBushRadiusY => PuzzleConstant("respawning-bush-radius-y");
+    internal int RespawningBushRadiusX => PuzzleConstant("respawning-bush-radius-x");
     internal int EnemyStairTile(int sourceTile) => PuzzleConstant($"enemy-stair-tile-{sourceTile-0x40}");
     internal int DoorAngle(int subId) => subId switch
     {
@@ -48,7 +56,7 @@ internal class DungeonPuzzleDatabase
             new("native dungeon puzzle parameters",GeneratedTableKeySemantics.Unique,
                 ["key","value"],["key"],headerRequired:true));
         foreach(var row in table.Rows)_puzzleConstants.Add(row.RequiredString(0),row.Decimal(1));
-        if(_puzzleConstants.Count!=56)throw new InvalidOperationException($"{table.Path}: expected 56 native dungeon puzzle parameters.");
+        if(_puzzleConstants.Count!=64)throw new InvalidOperationException($"{table.Path}: expected 64 native dungeon puzzle parameters.");
     }
     protected int PuzzleConstant(string key) => _puzzleConstants.TryGetValue(key,out int value)?value:
         throw new KeyNotFoundException($"Native dungeon puzzle parameter '{key}' was not imported.");

@@ -99,11 +99,7 @@ internal sealed partial class AquamentusCharacter : EnemyCharacter
         {
             _world.Random.Next();
             _collision=true;
-            int z=(-(OracleObjectPosition.HighByte(Position.Y)+0x20))&255;
-            int sum=((-Mathf.FloorToInt(_world.ToScreen(Vector2.Zero).Y))&255)+z;
-            int high=sum>255?z:sum;
-            if((high&128)==0)high=128;
-            ZFixed=unchecked((short)(high<<8));
+            ZFixed=ZAboveScreen(-Mathf.FloorToInt(_world.ToScreen(Vector2.Zero).Y), 0x20, ZFixed);
             State=SubId==0?1:8;Speed=SubId;
             if(SubId==0){_world.RuntimeState.SetField("wEnemyIDToLoadExtraGfx",0x78);_world.InitializeBossRoom();}
             return;

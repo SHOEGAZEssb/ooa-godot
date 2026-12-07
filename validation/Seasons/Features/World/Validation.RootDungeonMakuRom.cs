@@ -17,6 +17,7 @@ public sealed partial class ValidationRoot
                 var native=new BraceletRom(s.Room,s.Link.Position,0,s.Inventory.ActiveRing,game:OracleGame.Seasons);native.LoadSave(s.Save);
                 native.LoadPaletteHeader(0x0f);
                 foreach(string field in new[]{"wActiveGroup","wActiveRoom","wDungeonIndex","wScrollMode"})native.SetNativeByte(s.Memory.FieldAddress(field),s.Memory.ReadField(field));
+                native.SetNativeByte(s.Memory.FieldAddress("wActiveMusic2"), 0x03); // group0Music[$96], already selected on room load.
                 native.SetNativeByte(at,1);native.SetNativeByte(at+1,0x22);native.SetNativeByte(at+11,72);native.SetNativeByte(at+13,72);
                 native.ClearSounds();s.Sound.AttachPlayRequestAudit();s.Sound.ClearPlayRequestAudit();
                 var app=new ApplicationValidationFixture(root);int updates=0;bool sawText=false,sawLeaf=false,sawSparkle=false;
@@ -54,7 +55,7 @@ public sealed partial class ValidationRoot
                         FailIf(native.ReadNativeByte(sparkle+1)!=0x84||adapter.Node.Position!=new Vector2(native.Word(sparkle+12)>>8,native.Word(sparkle+10)>>8),
                             $"Remote Maku update{updates}: native $84:$02 component movement differs.");
                     }
-                    foreach(int sound in new[]{0x1e,0x83})FailIf(s.Sound.PlayRequestsFor(sound)!=native.Sounds.Count(value=>value==sound),
+                    foreach(int sound in new[]{0x03,0x1e,0x83})FailIf(s.Sound.PlayRequestsFor(sound)!=native.Sounds.Count(value=>value==sound),
                         $"Remote Maku update{updates}: native sound${sound:x2} differs.");
                     if(s.Hud.StatusBarHidden&&native.ReadNativeByte(0xc2ff)!=0)
                     {

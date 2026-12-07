@@ -50,38 +50,6 @@ foreach ($row in Read-AssemblyDataDirectives $handlerPath '@script' '.db') {
 }
 if ($script.Count -ne 8) { throw 'volcanoHandler.s:@script: expected seven steps.' }
 Write-GeneratedTable((Join-Path $destination 'effects\volcano_script.tsv'), $script)
-$partPath = Join-Path $Disassembly 'data\ages\partAnimations.s'
-$tables = Read-AssemblyDwTables $partPath 'part[0-9a-f]{2}Animations' 'partAnimation[0-9a-f]+'
-$pointers = Read-AssemblyDwTables $partPath 'part[0-9a-f]{2}OamDataPointers' 'partOamData[0-9a-f]+'
-$definitions = Read-AssemblyAnimationDefinitions $partPath 'partAnimation[0-9a-f]+(?:Loop)?' $true
-$animations = [Collections.Generic.List[string]]::new()
-foreach ($label in $tables['part11Animations']) {
-    $frames = [Collections.Generic.List[string]]::new()
-    foreach ($frame in $definitions[$label].Frames) {
-        $index = [int]($frame.PointerOffset / 2)
-        if ($index -ge $pointers['part11OamDataPointers'].Count) { throw "PART_VOLCANO_ROCK ${label}: invalid OAM pointer." }
-        $frames.Add("$($frame.Duration),$($frame.Parameter)@$(Resolve-Oam 'data/ages/partOamData.s' $pointers['part11OamDataPointers'][$index])")
-        if ($frame.Parameter -eq 255) { break }
-    }
-    if (!$frames.Count) { throw "PART_VOLCANO_ROCK ${label}: empty animation." }
-    $animations.Add($frames -join '|')
-}
-if ($animations.Count -ne 4) { throw 'PART_VOLCANO_ROCK: expected four animations.' }
-$bytes = @((@(Read-AssemblyDataDirectives (Join-Path $Disassembly 'data\ages\partData.s') 'partData' '.db')[0x11]).Operands | ForEach-Object { Convert-AssemblyInteger $_ })
-if (($bytes -join ',') -ne '0,4,34,254,1,2,10,0') { throw 'PART_VOLCANO_ROCK $11 attributes changed.' }
-Copy-EnemySprite 'spr_common_sprites'
-Write-GeneratedTable((Join-Path $destination 'effects\volcano_rock.tsv'), @(
-    "# sprite`ttile-base`tpalette`tradius`tdamage-quarters`tanimations-base64`tsource",
-    "spr_common_sprites`t$($bytes[5])`t$($bytes[6] -band 7)`t$(($bytes[2] -band 15)*2)`t$(256-$bytes[3])`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($animations -join "`n")))`tvolcanoRock.s:volcanoRock_subid1"
-))
-$radii = @(Read-AssemblyDataDirectives (Join-Path $Disassembly 'object_code\common\parts\volcanoRock.s') '@data' '.db')
-$radiusRows = @("# parameter`ty`tx")
-foreach ($row in $radii) {
-    $values = @($row.Operands | ForEach-Object { Convert-AssemblyInteger $_ })
-    if ($values.Count -ne 2) { throw 'volcanoRock.s:@data: expected Y/X collision radii.' }
-    $radiusRows += "$((($radiusRows.Count-1)*2))`t$($values -join "`t")"
-}
-Write-GeneratedTable((Join-Path $destination 'effects\volcano_radii.tsv'), $radiusRows)
 $stopSfx = [regex]::Match((Read-ImportText (Join-Path $Disassembly 'constants\common\music.s')),
     '(?m)^\.define SNDCTRL_STOPSFX\s+\$(?<value>[0-9a-f]{2})')
 $lavaTile = [regex]::Match((Read-ImportText (Join-Path $Disassembly 'constants\common\tileIndices.s')),

@@ -16,7 +16,7 @@ internal sealed class GopongaFlowerRoomEntity(GopongaFlowerCharacter enemy,
         EnemyKnockbackStrength strength, ICollection<RoomEntitySpawn> spawns) =>
         Hit(_swordCollision, hitbox, origin, damage, spawns);
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 hitbox, Vector2 origin,
-        int damage, ICollection<RoomEntitySpawn> spawns) => Hit((int)collision, hitbox, origin, damage, spawns);
+        int damage, ICollection<RoomEntitySpawn> spawns) => Hit(ItemColumn(collision), hitbox, origin, damage, spawns);
     public bool ApplyExpertPunch(Rect2 hitbox, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) =>
         Hit(ItemCollisionType.ExpertPunch, hitbox, origin, damage, spawns);
 

@@ -54,6 +54,7 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
     internal int Room => _record.Room;
     internal int EssenceIndex => _definition.Index;
     internal string Message => _definition.Message;
+    internal int TextId => _definition.TextId;
     internal Warp ExitWarp => _definition.ExitWarp;
     internal int GlowFrameIndex => _glow?.AnimationFrame ?? 0;
     internal bool EnergyBeadVisible(int index) => _energyParts.Any(bead =>
@@ -266,4 +267,5 @@ internal enum MotionState
 internal readonly record struct DungeonEssenceDefinition(
     int Index,
     string Message,
-    Warp ExitWarp);
+    Warp ExitWarp,
+    int TextId = -1);

@@ -102,7 +102,7 @@ internal sealed partial class MovingOrbRoomEntity : TransitionOffsetNode2D, IRoo
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 hitbox, Vector2 source, int damage,
         ICollection<RoomEntitySpawn> spawns)
     {
-        return Accept(hitbox, (int)collision);
+        return Accept(hitbox, ObjectCollisionDatabase.For(AssetRoot).ItemColumn(collision));
     }
     public void ClearHealthAndCollision() => _collisionEnabled = false;
     public override void _Draw()

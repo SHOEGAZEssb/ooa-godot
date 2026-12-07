@@ -159,7 +159,7 @@ internal sealed partial class DungeonOrbRoomEntity : TransitionOffsetNode2D,
         int damage,
         ICollection<RoomEntitySpawn> spawns)
     {
-        return Accept(hitbox, (int)collision);
+        return Accept(hitbox, ObjectCollisionDatabase.For(AssetRoot).ItemColumn(collision));
     }
 
     public SeedHitResult ApplySeedHit(

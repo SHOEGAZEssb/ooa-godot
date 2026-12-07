@@ -10,7 +10,20 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     private readonly CommonRoomEntityFactory _common = new(owner,rooms:rooms);
     private LightableTorchState _torches=new();
     private BrotherGoriyaDatabase? _brotherGoriyas;
+    private FacadeData? _facade;
+    private FacadeData Facade => _facade ??= new(AssetRoot);
+    private DodongoData? _dodongo;
+    private DodongoData Dodongo => _dodongo ??= new(AssetRoot);
     private EnemyHandlerRegistry? _enemyCatalog;
+    private BusinessScrubDatabase? _businessScrubs;
+    private IRoomEntity CreateBusinessScrub(NativeObjectInstruction source, OracleRoomData room)
+    {
+        var data = _businessScrubs ??= new(AssetRoot);
+        var actor = data.CreateActor(source, room);
+        SeasonsNpcPresentation.ApplySpritePalettes(actor, session.World.SpritePalettes);
+        return new BusinessScrubRoomEntity(actor, data, room, owner.AnimationTick(), owner.OnRoomTileChanged,
+            session.Inventory.ShieldLevel);
+    }
     private DimitriVisualDatabase? _dimitriVisual;
     private CompanionVisualDatabase? _mooshVisual;
     private RickyDatabase? _ricky;
@@ -100,6 +113,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         AquamentusSpawn child=>CreateAquamentus(new(AssetRoot,SeasonsEnemyId.Aquamentus,child.SubId,0xc8,2,0,
             "object_code/seasons/enemies/aquamentus.s:aquamentus_state_spawner"),room,child.Parent.Position.Floor(),child.Parent),
         AquamentusProjectileSpawn projectile=>new AquamentusProjectileRoomEntity(projectile,AquamentusDatabase.For(AssetRoot).Projectile,owner),
+        FacadeBeetleSpawn beetle => CreateFacadeBeetle(beetle.Parent, room),
+        FacadeHoleSpawn hole => new FacadeHoleRoomEntity(hole.Target, room, owner, Facade),
+        DodongoFireballSpawn fire => new DodongoFireballRoomEntity(fire, Dodongo, owner),
         BrotherGoriyaSpawn brother => CreateBrotherGoriya(
             new(AssetRoot,SeasonsEnemyId.BrotherGoriyas,1,ObjectCollisionDatabase.For(AssetRoot).EnemyMode(SeasonsEnemyId.BrotherGoriyas),1,0,
                 "brotherGoriyas.s:@state0 ecom_spawnEnemyWithSubid01"),room,brother.Parent.Position.Floor(),brother.Parent),
@@ -251,7 +267,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             if (source is { Opcode: 7, Id: 0x5a }) return 0;
             if (source.IsInteraction && (source is { Id: 0x21 or 0x23 or 0xb6 or 0xe6 }
                 or { Id: 0x1f, SubId: 0 }
-                or { Id: 0x22, SubId: 0 or 0x0a }
+                or { Id: 0x22, SubId: 0 or 1 or 0x0a }
                 or { Id: 0x6f, SubId: 0 }
                 or { Id: 0x70, SubId: 1 }
                 or { Id: 0x53 or 0x5a, SubId: 0 }
@@ -271,6 +287,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         (source switch
         {
             { Id: 0x1f, SubId: 0 } => new SeasonsChimneyRoomEntity(session.Memory, room, source),
+            { Id: 0x1d } => new SeasonsRupeeRoomEntity(session,SeasonsRupeeRooms.Shared.Get(room,source.SubId)),
             { Id: 0x5a, SubId: 0 } => new SeasonsBoxingRoomEntity(session, TalkNpcs, source, room),
             { Id: 0xd6, SubId: <= 2 } => new SeasonsDekuScrubRoomEntity(session, TalkNpcs, source, room),
             { Id: 0xb6 } => CreateGashaSpot(source, room),
@@ -287,7 +304,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             {Id:0xe1,SubId:0}=>new SeasonsPortalSpawnerRoomEntity(session,TalkNpcs,source,room),
             {Id:0x27,SubId:1}=>CreateTalkNpc(source,room),
             {Id:0x21}=>new SeasonsGnarledKeyholeRoomEntity(session,TalkNpcs,source),
-            {Id:0x22,SubId:0}=>new SeasonsRemoteMakuRoomEntity(session,Essences,source),
+            {Id:0x22,SubId:0 or 1}=>new SeasonsRemoteMakuRoomEntity(session,Essences,source),
             { Id: 0x22, SubId: 0x0a } => new SeasonsMakuTreeRoomEntity(session, TalkNpcs, Essences, source, room),
             { Id: 0x87, SubId: 0 } when room.Group == 2 =>
                 new SeasonsMakuTreeRoomEntity(session, TalkNpcs, Essences, source, room),
@@ -295,24 +312,28 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 session.Memory.ReadField("wIsLinkedGame") != 0 ? new SeasonsMakuVisitor(session, TalkNpcs, source, room) :
                 new SeasonsUnlinkedInteractionRoomEntity(session.Memory, source),
             { Id: 0x9c, Opcode: 1 or 2 } => new SeasonsNpcSpringBloomRoomEntity(session, TalkNpcs, source, room),
-            {Id:InteractionId.Essence,SubId:0} when session.Rooms.CurrentDungeonIndex==1=>new DungeonEssence(
+            {Id:InteractionId.Essence,SubId:0} when session.Rooms.CurrentDungeonIndex is 1 or 2=>new DungeonEssence(
                 owner, new(room.Group,room.Id,source.Address,DungeonObjectKind.Essence,source.Id,source.SubId,source.Y,source.X,DungeonObjectCondition.Always,source.Source),
-                Essences.Visual("essence"),Essences.Visual("pedestal"),Essences.Visual("glow"),Essences.Visual("energy-bead"),room,
-                session.Save.HasRoomFlag(room.Group,room.Id,OracleSaveData.RoomFlagItem),owner.AnimationTick,owner.OnDungeonEssenceTriggered,Essences.Essence),
+                Essences.Visual($"essence-{session.Rooms.CurrentDungeonIndex-1}"),Essences.Visual("pedestal"),Essences.Visual("glow"),Essences.Visual("energy-bead"),room,
+                session.Save.HasRoomFlag(room.Group,room.Id,OracleSaveData.RoomFlagItem),owner.AnimationTick,owner.OnDungeonEssenceTriggered,Essences.Essence(session.Rooms.CurrentDungeonIndex-1,room)),
             {Id:0x6b,SubId:0x1f or 0x20}=>new SeasonsStaticTreasureRoomEntity(source,room,owner),
             {Id:0x6b,SubId:0x26}=>new SeasonsTempleFallenTextRoomEntity(session,TalkNpcs,source,room),
             {Id:0xc6,SubId:0}=>new SeasonsHerosCaveSwordRoomEntity(session,HerosCave,
                 HerosCave.CreateSword(new(source.X,source.Y),session.World.SpritePalettes)),
+            {Id:InteractionId.BusinessScrub,SubId:9} => CreateBusinessScrub(source, room),
             {Id:0xdc,SubId:1 or 2}=>new SeasonsUnlinkedInteractionRoomEntity(session.Memory,source),
-            {Id:InteractionId.DungeonStuff,SubId:0} when session.Rooms.CurrentDungeonIndex==1=>
-                new DungeonEntranceRoomEntity(new(source.X,source.Y),DungeonEntrances.Entry(1),
+            {Id:0xdc,SubId:0x0c} => new SeasonsDungeonWarpTitleRoomEntity(session.Memory, room.GetPackedPosition(new(source.X,source.Y)),
+                () => owner.DoorPaletteFadeActive, DungeonEntrances.Entry(2), (id,message) => session.ShowText(id,message)),
+            {Id:0x6b,SubId:0x1d} => new SeasonsTorchPuzzleRoomEntity(session.Rooms, room, source, () =>
+            {
+                var state = new DarkRoomState(room, LightableTorchDatabase.For(AssetRoot));
+                _torches = state;
+                owner.ParseNativeObjectStream("objectData7e96", placement);
+                return state;
+            }),
+            {Id:InteractionId.DungeonStuff,SubId:0} when session.Rooms.CurrentDungeonIndex is >= 0 and <= 2=>
+                new DungeonEntranceRoomEntity(new(source.X,source.Y),DungeonEntrances.Entry(session.Rooms.CurrentDungeonIndex),
                     DungeonEntrances.EntryMinimumY,DungeonEntrances.EntryRadius,session.Memory,
-                    placement.Kind==EnemyPlacementEntryKind.ScreenWarp,
-                    dungeon=>StaticObjectState.LoadDungeon(session.Memory,dungeon),
-                    (id,message)=>{session.ShowText(id,message);session.Checkpoints.RecordCurrentPoint();}),
-            {Id:InteractionId.DungeonStuff,SubId:0} when session.Rooms.CurrentDungeonIndex==0=>
-                new DungeonEntranceRoomEntity(new(source.X,source.Y),new(0,0x0200,HerosCave.Text(0x0200),0),
-                    HerosCave.Constant("entry-min-y"),HerosCave.Constant("entry-radius"),session.Memory,
                     placement.Kind==EnemyPlacementEntryKind.ScreenWarp,
                     dungeon=>StaticObjectState.LoadDungeon(session.Memory,dungeon),
                     (id,message)=>{session.ShowText(id,message);session.Checkpoints.RecordCurrentPoint();}),
@@ -321,8 +342,14 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 _common.CreateTriggerChest(source,room),
             {Id:InteractionId.DungeonScript,SubId:0} when session.Rooms.CurrentDungeonIndex==1=>
                 _common.CreateMinibossReward(source,room),
+            {Id:InteractionId.DungeonScript,SubId:1} when session.Rooms.CurrentDungeonIndex==2=>
+                _common.CreateMinibossReward(source,room),
+            {Id:InteractionId.DungeonScript,SubId:0} when session.Rooms.CurrentDungeonIndex==2=>
+                new DisappearingChestRoomEntity(owner,session.Rooms,source,room),
             {Id:InteractionId.DungeonScript,SubId:3} when session.Rooms.CurrentDungeonIndex==1=>
-                _common.CreateBossReward(source,room),
+                _common.CreateBossReward(source,room,new(120,88)),
+            {Id:InteractionId.DungeonScript,SubId:2} when session.Rooms.CurrentDungeonIndex==2=>
+                _common.CreateBossReward(source,room,Dodongo.HeartPosition),
             _ when SeasonsTalkNpcDatabase.Supports(source.Id,source.SubId)=>CreateTalkNpc(source,room),
             _=>new SeasonsOpeningActor(session,source.Id,source.SubId,new(source.X,source.Y),source.Var03)
         });
@@ -346,8 +373,15 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         return new VasuShopNpcRoomEntity(npc, session.Vasu.Database);
     }
 
-    public IRoomEntity CreatePlacedPart(RoomObjectRecord source,OracleRoomData room)=>_common.TryCreatePlacedPart(source,room)??
-        throw new NotSupportedException($"{source.Source}: Seasons PART${source.Id:x2}:${source.SubId:x2} has no native construction binding.");
+    public IRoomEntity CreatePlacedPart(RoomObjectRecord source,OracleRoomData room)
+    {
+        if (source is {Id:0x08, SubId:0} && _torches is DarkRoomState dark)
+            return new DarkRoomHandlerRoomEntity(new(source.Group, source.Room, source.Order,
+                DarkRoomDatabaseObjectKind.Handler, source.Id, source.SubId, -1, -1, source.PackedPosition, 0, "-", source.Source),
+                room, LightableTorchDatabase.For(AssetRoot), dark);
+        return _common.TryCreatePlacedPart(source,room)??
+            throw new NotSupportedException($"{source.Source}: Seasons PART${source.Id:x2}:${source.SubId:x2} has no native construction binding.");
+    }
 
     public void ValidateDebugNativeInteractions(OracleRuntimeState memory)
     {
@@ -386,6 +420,16 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         return new(actor,source,owner);
     }
 
+    private IRoomEntity CreateFacadeBeetle(FacadeCharacter parent, OracleRoomData room)
+    {
+        int roll = owner.Random.Next().Value;
+        var position = new Vector2(((roll & 7) << 4) + 0x40, (roll & 0x70) + 0x20);
+        var source = new EnemyCombatSourceDescriptor(AssetRoot, EnemyId.Beetle, 1,
+            ObjectCollisionDatabase.For(AssetRoot).EnemyMode(EnemyId.Beetle), 0, 0,
+            "facade.s:facade_spawnBeetle");
+        return _common.CreateBeetle(source, room, position, "FallingBeetle", parent.OnBeetleDeath);
+    }
+
     private BrotherGoriyaRoomEntity CreateBrotherGoriya(EnemyCombatSourceDescriptor source,OracleRoomData room,Vector2 position,
         BrotherGoriyaCharacter? parent=null)
     {
@@ -400,7 +444,13 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         if (!handler.SupportsOrderedConstruction) return null;
         return handler.Handler switch
         {
+            EnemyHandlerKind.Facade => new FacadeRoomEntity(new FacadeCharacter(
+                EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId), position, owner, Facade),
+                handler.CombatSource(source, killableIndex), owner.OnSoundRequested),
             EnemyHandlerKind.Aquamentus => CreateAquamentus(handler.CombatSource(source,killableIndex),room,position),
+            EnemyHandlerKind.Dodongo => new DodongoRoomEntity(new DodongoCharacter(
+                EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId), position, owner, room, Dodongo),
+                handler.CombatSource(source,killableIndex), owner, room, Dodongo),
             EnemyHandlerKind.BrotherGoriyas => CreateBrotherGoriya(handler.CombatSource(source,killableIndex),room,position),
             _ => _common.TryCreateEnemy(handler,source,room,position,instance,killableIndex)
         };

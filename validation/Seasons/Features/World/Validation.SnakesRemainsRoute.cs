@@ -1,0 +1,894 @@
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private async System.Threading.Tasks.Task ValidateSeasonsSnakesRemainsRoute()
+    {
+        var root = StartSeasonsAfterImpa(false, persistSaveData: true);
+        try
+        {
+            var session = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            session.Inventory.GiveTreasure(TreasureId.Sword, 1);
+            session.Inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
+            session.Inventory.GiveTreasure(TreasureId.EmberSeeds, 0x20);
+            session.Inventory.GiveTreasure(TreasureId.Bombs, 0x10);
+            session.Inventory.GiveTreasure(TreasureId.HeartContainer, 4);
+            // itemFromMaple.s permits a single Potion before entering this dungeon.
+            session.Inventory.GiveTreasure(TreasureId.Potion, 1);
+            // HEART_RING_L2 is a tier-1 Gasha reward in the shared ringTierTable.
+            session.Inventory.GiveTreasure(TreasureId.RingBox, 1);
+            session.Inventory.GrantAppraisedRingForDebug((int)RingId.HeartL2);
+            FailIf(!session.Inventory.SetRingBoxSlotFromList(0, (int)RingId.HeartL2) ||
+                !session.Inventory.EquipRingAt(0), "The entrance loadout must include the appraised Heart Ring.");
+            session.Save.WriteField("wEssencesObtained", 1);
+            session.Inventory.RefillHealth();
+            session.Inventory.SelectSatchelSeeds(0);
+            session.Inventory.EquipA(TreasureId.Sword);
+            session.Inventory.EquipB(TreasureId.SeedSatchel);
+            session.DebugTravel(0, 0x8d);
+            session.Link.WarpTo(new(72, 56));
+            var route = new SnakesRemainsRoute(session, app);
+            route.CollectEntranceKeyAndCompass();
+            route.CollectBraceletAndMap();
+            route.CollectRupeesAndSecondKey();
+            route.TakeExteriorStairsForTimedKey();
+            route.CrossSideviewAndRollers();
+            route.DefeatFacade();
+            route.CollectBossKey();
+            route.ClearPolsVoiceRoom();
+            route.ReachDodongoAndCollectEssence();
+            route.CloseText();
+            app.Step(90, Vector2.Zero);
+            await CaptureSeasonsOpeningScreen("snakes-remains-return", root.GetViewport());
+            var resumed = route.SaveQuitAndReopen(root);
+            FailIf(resumed.Inventory.Essences != 3 || !resumed.Inventory.HasTreasure(TreasureId.Bracelet) ||
+                !resumed.Inventory.HasDungeonMap(2) || !resumed.Inventory.HasDungeonCompass(2) ||
+                !resumed.Save.HasRoomFlag(4, 0x21, 0x80) || (resumed.Save.GetRoomFlags(4, 0x29) & 0xa0) != 0xa0,
+                "The resumed Seasons file must retain both D2 defeats, the Heart Container, dungeon equipment and Gift of Time.");
+        }
+        finally { root.Free(); }
+    }
+
+    // This driver only sends directional and button input after the entrance.
+    // The grid picks waypoints on the current room's real collision map.
+    private sealed class SnakesRemainsRoute(SeasonsGameplaySession session, ApplicationValidationFixture app)
+    {
+        private static readonly Vector2I[] Directions = [Vector2I.Left, Vector2I.Up, Vector2I.Right, Vector2I.Down];
+        private Vector2 Link => session.Link.Position;
+        private readonly List<string> _entries = [];
+        private string Location => $"room {session.Rooms.ActiveGroup}:{session.RoomId:x2}, Link {Link}, HP {session.Inventory.HealthQuarters}, text {session.Dialogue.SourceTextId:x4}, disabled ${session.DisabledObjects:x2}, tile ${session.Room.GetMetatile(Link):x2}";
+        internal SeasonsGameplaySession SaveQuitAndReopen(FrontendValidationRoot root)
+        {
+            app.Step(1, Vector2.Zero, ["inventory", "map"], ["inventory", "map"]);
+            WalkUntil(Vector2.Zero, () => session.Menus!.Inventory.SaveMenuOpen, "Save and Quit");
+            foreach (string button in new[] { "move_down", "move_down", "attack" })
+                app.Step(1, Vector2.Zero, [button], [button]);
+            app.Step(31, Vector2.Zero);
+            FailIf(root._frontendIntro?.Stage != FrontendIntroStage.Title, "Save and Quit must return to the title.");
+            root.Step(1, false);
+            root.Step(1, false, "inventory");
+            root.Step(32, false);
+            root.Step(1, false, "attack");
+            root.Step(1, false);
+            root.Step(1, false, "attack");
+            for (int tick = 0; tick < 32 && root._seasonsGameplay is null; tick++) root.Step(1, false);
+            return root._seasonsGameplay ?? throw new InvalidOperationException("The selected Seasons file did not reopen.");
+        }
+
+        internal void CollectEntranceKeyAndCompass()
+        {
+            Cross(Vector2.Up, 4, 0x39);
+            CloseText();
+            MoveTo(120, 88);
+            Cross(Vector2.Left, 4, 0x38);
+            MoveTo(120, 24);
+            Cross(Vector2.Up, 4, 0x34);
+            Fight<RopeCharacter>();
+            for (int tick = 0; tick < 320 && !session.Entities.Entities<GroundTreasurePickup>()
+                     .Any(key => key.State == PickupState.Waiting); tick++) app.Step(1, Vector2.Zero);
+            MoveTo(120, 88);
+            app.Step(12, Vector2.Zero);
+            FailIf(session.Inventory.GetDungeonSmallKeys(2) != 1, "The four-Rope room must yield the first key.");
+            MoveTo(120, 152);
+            Cross(Vector2.Down, 4, 0x38);
+            MoveTo(40, 88);
+            Chest(0x42);
+            MoveTo(216, 88);
+            Cross(Vector2.Right, 4, 0x39);
+            foreach (int x in new[] { 72, 168 })
+            {
+                MoveTo(x, 64);
+                app.Step(12, Vector2.Up);
+                app.Step(1, Vector2.Zero, ["item"], ["item"]);
+                app.Step(50, Vector2.Zero);
+            }
+            FailIf(!session.Save.HasRoomFlag(4, 0x39, 0x80), "Both entrance torches must light from reachable floor.");
+            MoveTo(120, 24);
+            Cross(Vector2.Up, 4, 0x35);
+            MoveTo(216, 136);
+            Cross(Vector2.Right, 4, 0x36);
+            Fight<RopeCharacter>();
+            MoveTo(136, 88);
+            app.Step(90, Vector2.Right);
+            FailIf(session.Room.Layout[0x57] != ChestDatabase.ClosedTile,
+                $"The released $59 block must reveal the Compass chest. Link {session.Link.Position}, enemies {session.Entities.RoomEnemyCount}.");
+            MoveTo(120, 104);
+            Chest(0x57);
+            FailIf(!session.Inventory.HasDungeonCompass(2), "$4:36 must award the Compass for Snake's Remains.");
+        }
+
+        internal void CollectBraceletAndMap()
+        {
+            MoveTo(24, 136);
+            Cross(Vector2.Left, 4, 0x35);
+            MoveTo(120, 24);
+            Cross(Vector2.Up, 4, 0x2f);
+            MoveTo(120, 24);
+            Cross(Vector2.Up, 4, 0x2b);
+            FailIf(session.Inventory.GetDungeonSmallKeys(2) != 0, "Opening the north door of $4:2f must spend the earned key.");
+            KnockBeetlesIntoPits();
+            MoveTo(24, 88);
+            Cross(Vector2.Left, 4, 0x2a);
+            EquipB(TreasureId.Bombs);
+            for (int attempt = 0; attempt < 10 && session.Inventory.Bombs > 0 && session.Entities.RoomEnemyCount > 0; attempt++)
+            {
+                var archer = session.Entities.Entities<ArrowMoblinCharacter>().FirstOrDefault(enemy => !enemy.IsDead && enemy.Health > 0);
+                if (archer is null) { app.Step(45, Vector2.Zero); break; }
+                int y = Math.Clamp((int)Math.Round(archer.Position.Y / 8) * 8, 24, 152);
+                MoveTo(160, y);
+                app.Step(1, Vector2.Left);
+                app.Step(1, Vector2.Zero, ["item"], ["item"]);
+                // Follow the archer while cooking the bomb and lead its current patrol.
+                for (int tick = 0; tick < 70; tick++)
+                {
+                    int lead = archer.State != ArrowMoblinState.Moving ? 0 : archer.Angle switch
+                    {
+                        ObjectAngle.Up => -24, ObjectAngle.Down => 24, _ => 0
+                    };
+                    float offset = Math.Clamp(archer.Position.Y + lead, 24, 152) - Link.Y;
+                    app.Step(1, Math.Abs(offset) > 1 ? Vector2.Down * Math.Sign(offset) : Vector2.Zero);
+                }
+                app.Step(1, Vector2.Left, ["item"], ["item"]);
+                app.Step(25, Vector2.Right);
+                app.Step(75, Vector2.Zero);
+            }
+            for (int tick = 0; tick < 100 && session.Room.Layout[0x5b] != ChestDatabase.ClosedTile; tick++) app.Step(1, Vector2.Zero);
+            FailIf(session.Room.Layout[0x5b] != ChestDatabase.ClosedTile,
+                $"Defeating the archers across the pit must reveal the Bracelet, room {session.RoomId:x2}, count {session.Entities.RoomEnemyCount}, HP {session.Inventory.HealthQuarters}, bombs {session.Inventory.Bombs:x2}.");
+            MoveTo(184, 104);
+            Chest(0x5b);
+            FailIf(!session.Inventory.HasTreasure(TreasureId.Bracelet), "The D2 chest must award the Power Bracelet.");
+            RecoverWithHeartRing(new(184, 104), new(216, 104));
+            MoveTo(216, 88);
+            Cross(Vector2.Right, 4, 0x2b);
+            EquipB(TreasureId.Bracelet);
+            MoveTo(120, 72);
+            for (int tick = 0; tick < 35 && (!session.Link.FacesTileWallForInteraction || session.Link.FacingVector != Vector2I.Up); tick++)
+                app.Step(1, Vector2.Up);
+            app.Step(1, Vector2.Zero, ["item"], ["item"]);
+            for (int tick = 0; tick < 25 && !session.Link.IsCarryingObject; tick++) app.Step(1, Vector2.Down, ["item"]);
+            app.Step(20, Vector2.Zero);
+            FailIf(session.Room.Layout[0x37] == 0x10, "The Bracelet must clear the pot immediately below the Map chest.");
+            if (session.Link.IsCarryingObject) app.Step(1, Vector2.Down, ["item"], ["item"]);
+            app.Step(8, Vector2.Zero);
+            Chest(0x27);
+            FailIf(!session.Inventory.HasDungeonMap(2), "$4:2b must award the D2 map.");
+        }
+
+        internal void CollectRupeesAndSecondKey()
+        {
+            app.Step(24, Vector2.Down);
+            MoveTo(120, 152);
+            Cross(Vector2.Down, 4, 0x2f);
+            Fight<EnemyCharacter>();
+            EquipB(TreasureId.Bombs);
+            MoveTo(24, 88);
+            Bomb(Vector2.Right);
+            MoveTo(24, 88);
+            Cross(Vector2.Left, 4, 0x2e);
+            for (int row = 2; row <= 8; row++)
+            {
+                MoveTo(72, row * 16 + 8);
+                MoveTo(152, row * 16 + 8);
+            }
+            FailIf(session.Inventory.Rupees < 30, "The rupee cache must fund the bomb merchant.");
+            MoveTo(216, 88);
+            Cross(Vector2.Right, 4, 0x2f);
+            EquipB(TreasureId.Bracelet);
+            MoveTo(120, 152);
+            Cross(Vector2.Down, 4, 0x35);
+            MoveTo(120, 152);
+            Cross(Vector2.Down, 4, 0x39);
+            // group4Map39EnemyObjectData supplies three guaranteed hearts under the southern pots.
+            foreach (var (pot, facing) in new[] { (new Vector2I(24, 120), Vector2I.Left), (new Vector2I(40, 136), Vector2I.Left), (new Vector2I(216, 120), Vector2I.Right) })
+            {
+                var beside = pot - 16 * facing;
+                MoveTo(beside.X, beside.Y);
+                app.Step(12, facing);
+                app.Step(1, Vector2.Zero, ["item"], ["item"]);
+                app.Step(12, -facing, ["item"]);
+                app.Step(22, Vector2.Zero);
+                if (session.Link.IsCarryingObject) app.Step(1, -facing, ["item"], ["item"]);
+                app.Step(16, Vector2.Zero);
+                MoveTo(pot.X, pot.Y);
+                app.Step(18, Vector2.Zero);
+            }
+            MoveTo(120, 24);
+            Cross(Vector2.Up, 4, 0x35);
+            MoveTo(120, 24);
+            Cross(Vector2.Up, 4, 0x2f);
+            MoveTo(216, 88);
+            Cross(Vector2.Right, 4, 0x30);
+            Fight<EnemyCharacter>();
+            MoveTo(152, 88);
+            app.Step(85, Vector2.Right);
+            MoveTo(216, 40);
+            Cross(Vector2.Right, 4, 0x31);
+            MoveTo(72, 88);
+            Chest(0x44);
+            FailIf(session.Inventory.GetDungeonSmallKeys(2) != 1, "The trap-room chest must supply the second key.");
+        }
+
+        internal void TakeExteriorStairsForTimedKey()
+        {
+            MoveTo(200, 152);
+            Cross(Vector2.Down, 4, 0x37);
+            MoveTo(104, 24);
+            PushRoller(Vector2.Left, 0, 64);
+            MoveTo(88, 64);
+            MoveTo(200, 72);
+            MoveTo(192, 104);
+            PushRoller(Vector2.Left, 1, 144);
+            MoveTo(168, 152);
+            RecoverWithHeartRing(new(184, 152), new(200, 152));
+            Stair(216, 152, 0, 0x8e);
+            MoveTo(8, 40);
+            Cross(Vector2.Left, 0, 0x8d);
+            Stair(136, 24, 4, 0x33);
+            CloseText();
+            BuyBombs();
+            EquipB(TreasureId.Bombs);
+            foreach (int x in new[] { 104, 120, 136 })
+            {
+                MoveTo(x, 72);
+                app.Step(6, Vector2.Up);
+                app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                app.Step(22, Vector2.Zero);
+                MoveTo(x, 56);
+            }
+            MoveTo(120, 24);
+            Cross(Vector2.Up, 4, 0x2d);
+            foreach (var (x, y, retreat) in new[] {
+                (184, 104, Vector2.Down), (136, 40, Vector2.Right), (104, 24, Vector2.Right),
+                (24, 72, Vector2.Up), (24, 104, Vector2.Up), (88, 120, Vector2.Left) })
+            {
+                MoveTo(x, y);
+                Bomb(retreat);
+            }
+            MoveTo(120, 104);
+            Chest(0x57);
+            FailIf(session.Inventory.GetDungeonSmallKeys(2) != 2, "The timed chest must supply the third earned key.");
+            MoveTo(120, 152);
+            Cross(Vector2.Down, 4, 0x33);
+            MoveTo(120, 40);
+            app.Step(8, Vector2.Down);
+            app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+            app.Step(24, Vector2.Zero);
+            BuyBombs();
+            Stair(24, 152, 0, 0x8d);
+            MoveTo(152, 40);
+            Cross(Vector2.Right, 0, 0x8e);
+            Stair(40, 24, 4, 0x37);
+            CloseText();
+            EquipB(TreasureId.Bracelet);
+            MoveTo(184, 152);
+            PushRoller(Vector2.Left, 1, 144);
+            MoveTo(168, 104);
+            MoveTo(200, 104);
+            MoveTo(200, 72);
+            MoveTo(104, 64);
+            PushRoller(Vector2.Left, 0, 64);
+            MoveTo(88, 24);
+            MoveTo(200, 24);
+            Cross(Vector2.Up, 4, 0x31);
+        }
+
+        internal void CrossSideviewAndRollers()
+        {
+            MoveTo(216, 104);
+            Cross(Vector2.Right, 4, 0x32);
+            EquipB(TreasureId.Bombs);
+            MoveTo(104, 88);
+            app.Step(1, Vector2.Right);
+            Bomb(Vector2.Left);
+            FailIf(session.Room.Layout[0x57] == 0x1f, "$4:32 requires a bomb to open the route to the ladder.");
+            Fight<RopeCharacter>();
+            RecoverWithHeartRing(new(104, 88), new(152, 88));
+            MoveTo(184, 88, enteringWarp: true);
+            WalkSnakesRemainsSideview(session, app);
+            EquipB(TreasureId.Bracelet);
+            MoveTo(72, 24);
+            PushRoller(Vector2.Right, 0, 144);
+            MoveTo(136, 40);
+            MoveTo(136, 72);
+            MoveTo(104, 72);
+            MoveTo(104, 120);
+            MoveTo(152, 120);
+            MoveTo(184, 136);
+            Chest(0x7b);
+            MoveTo(104, 120);
+            MoveTo(104, 72);
+            MoveTo(184, 72);
+            MoveTo(184, 40);
+            MoveTo(216, 24);
+            Cross(Vector2.Right, 4, 0x20);
+            MoveTo(56, 40);
+            PushRoller(Vector2.Right, 0, 104);
+            app.Step(66, Vector2.Down);
+            FailIf(session.Link.Position.Y < 84, $"The moving roller must leave a passage over the cracked floor. Link {session.Link.Position}, rollers {string.Join(", ", session.Entities.Entities<DungeonRollerRoomEntity>().Select(r => r.Position))}.");
+            MoveTo(88, 104);
+            app.Step(70, Vector2.Zero);
+            MoveTo(88, 88);
+            MoveTo(136, 88);
+            MoveTo(136, 104);
+            PushRoller(Vector2.Right, 1, 184);
+            WalkUntil(Vector2.Up, () => Link.Y <= 74, "safe floor north of the second roller");
+            MoveTo(184, 56);
+            MoveTo(200, 56);
+            app.Step(12, Vector2.Right);
+            app.Step(1, Vector2.Zero, ["item"], ["item"]);
+            app.Step(14, Vector2.Left, ["item"]);
+            app.Step(20, Vector2.Zero);
+            app.Step(1, Vector2.Left, ["item"], ["item"]);
+            app.Step(24, Vector2.Zero);
+            MoveTo(216, 56);
+            MoveTo(216, 152);
+            MoveTo(200, 152);
+            Cross(Vector2.Down, 4, 0x21);
+        }
+
+        internal void DefeatFacade()
+        {
+            EquipB(TreasureId.Bombs);
+            // Walking the empty north wall refills the equipped Heart Ring before waking Facade.
+            RecoverWithHeartRing(new(40, 32), new(200, 32));
+            var facade = session.Entities.Entities<FacadeCharacter>().Single();
+            MoveTo(120, 64);
+            MoveTo(120, 96);
+            int corner = 0;
+            Vector2[] corners = [new(192, 136), new(48, 136), new(48, 56), new(192, 56)];
+            for (int attempt = 0; attempt < 12 && facade.Health > 0; attempt++)
+            {
+                for (int tick = 0; tick < 1200 && !(facade.State == 10 && facade.Counter >= 72); tick++)
+                {
+                    if (facade.State == 9)
+                    {
+                        MoveTo(120, 96);
+                        app.Step(1, Vector2.Zero);
+                    }
+                    else
+                    {
+                        Vector2 delta = corners[corner] - session.Link.Position;
+                        if (delta.Length() < 3) corner = (corner + 1) % corners.Length;
+                        app.Step(1, Math.Abs(delta.X) > 2 ? new(Math.Sign(delta.X), 0) : new(0, Math.Sign(delta.Y)));
+                    }
+                    FailIf(session.Link.IsDying, $"Link died waiting for Facade after {attempt} bombs. Facade HP {facade.Health}, state {facade.State}, Link {session.Link.Position}.");
+                }
+                MoveTo(120, 96);
+                app.Step(1, Vector2.Up);
+                app.Step(1, Vector2.Zero, ["item"], ["item"]);
+                app.Step(30, Vector2.Zero);
+                app.Step(1, Vector2.Zero, ["item"], ["item"]);
+                app.Step(46, Vector2.Down);
+                app.Step(50, Vector2.Right);
+            }
+            FailIf(facade.Health != 0, $"The earned bomb stock must defeat Facade. Link {session.Link.Position}, HP {session.Inventory.HealthQuarters}, Facade HP {facade.Health}, bombs {session.Inventory.Bombs:x2}.");
+            for (int tick = 0; tick < 600 && !session.Save.HasRoomFlag(4, 0x21, 0x80); tick++)
+                app.Step(1, Vector2.Zero);
+        }
+
+        internal void CollectBossKey()
+        {
+            MoveTo(216, 72);
+            Cross(Vector2.Right, 4, 0x22);
+            MoveTo(216, 88);
+            Cross(Vector2.Right, 4, 0x23);
+            MoveTo(24, 88);
+            app.Step(60, Vector2.Right);
+            FailIf(session.Room.Layout[0x52] != 0xa0 || session.Inventory.GetDungeonSmallKeys(2) != 0,
+                "The last earned key must open the Spark room's block.");
+            MoveTo(216, 88);
+            Cross(Vector2.Right, 4, 0x24);
+            Fight<RopeCharacter>();
+            MoveTo(104, 88);
+            app.Step(54, Vector2.Down);
+            MoveTo(104, 152);
+            Cross(Vector2.Down, 4, 0x27);
+            MoveTo(104, 24);
+            // Defend the landing so a Keese cannot knock Link off a moving platform.
+            var bats = session.Entities.Entities<KeeseCharacter>().ToArray();
+            for (int tick = 0; tick < 9000 && bats.Any(bat => bat.Health > 0); tick++)
+            {
+                var bat = bats.FirstOrDefault(bat => bat.Health > 0 && InReach(bat.Position - Link));
+                if (bat is null)
+                    app.Step(1, Vector2.Zero);
+                else
+                {
+                    app.Step(1, Cardinal(bat.Position - Link));
+                    app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                    app.Step(10, Vector2.Zero);
+                }
+            }
+            MoveTo(104, 24);
+            var platforms = session.Entities.Entities<MovingPlatformRoomEntity>().OrderBy(p => p.Script).ToArray();
+            WalkUntil(Vector2.Zero, () => Math.Abs(platforms[0].Position.X - 104) < 4, "north platform");
+            WalkUntil(Vector2.Down, () => session.Link.Position.Y >= 45, "upper platform");
+            WalkUntil(Vector2.Zero, () => platforms[0].Position.X <= 68 && Math.Abs(platforms[1].Position.Y - Link.Y) < 8, "west platform transfer");
+            Board(platforms[1], Vector2.Left);
+            WalkUntil(Vector2.Left, () => session.Link.Position.X <= 40, "west deck center");
+            WalkUntil(Vector2.Zero, () => platforms[1].Position.Y >= 123 && platforms[2].Position.X <= 69, "south platform transfer");
+            Board(platforms[2], Vector2.Right);
+            app.Step(12, Vector2.Right);
+            WalkUntil(Vector2.Up, () => session.Link.Position.Y <= 115, "north edge of the south platform");
+            WalkUntil(Vector2.Zero, () => Math.Abs(platforms[3].Position.X - session.Link.Position.X) < 4, "east platform transfer");
+            Board(platforms[3], Vector2.Up);
+            WalkUntil(Vector2.Up, () => Link.Y <= 105, "east deck center");
+            WalkUntil(Vector2.Zero, () => platforms[3].Position.X >= 158, "east bank");
+            WalkUntil(Vector2.Right, () => session.Link.Position.X >= 190, "east landing");
+            MoveTo(216, 24);
+            Cross(Vector2.Up, 4, 0x24);
+            MoveTo(216, 120);
+            Chest(0x6d);
+            FailIf(!session.Inventory.HasDungeonBossKey(2), "The east ledge must yield Dodongo's Boss Key.");
+            RecoverWithHeartRing(new(216, 120), new(216, 152));
+            MoveTo(216, 152);
+            Cross(Vector2.Down, 4, 0x27);
+            MoveTo(184, 104);
+            platforms = session.Entities.Entities<MovingPlatformRoomEntity>().OrderBy(p => p.Script).ToArray();
+            WalkUntil(Vector2.Zero, () => platforms[3].Position.X >= 158, "return platform");
+            Board(platforms[3], Vector2.Left);
+            WalkUntil(Vector2.Zero, () => Math.Abs(platforms[2].Position.X - session.Link.Position.X) < 4, "south return platform");
+            Board(platforms[2], Vector2.Down);
+            WalkUntil(Vector2.Down, () => session.Link.Position.Y >= 123, "south return deck");
+            WalkUntil(Vector2.Zero, () => platforms[2].Position.X <= 67, "west return platform");
+            Board(platforms[1], Vector2.Left);
+            WalkUntil(Vector2.Zero, () => platforms[1].Position.Y <= 51, "north return platform");
+            Board(platforms[0], Vector2.Right);
+            WalkUntil(Vector2.Zero, () => Math.Abs(session.Link.Position.X - 104) < 3, "north landing");
+            WalkUntil(Vector2.Up, () => session.Link.Position.Y <= 25, "north bank");
+            MoveTo(104, 24);
+            Cross(Vector2.Up, 4, 0x24);
+            MoveTo(24, 88);
+            Cross(Vector2.Left, 4, 0x23);
+            MoveTo(24, 88);
+            Cross(Vector2.Left, 4, 0x22);
+        }
+
+        internal void ClearPolsVoiceRoom()
+        {
+            EquipB(TreasureId.Bracelet);
+            MoveTo(184, 120);
+            LiftPot(Vector2.Down);
+            EquipB(TreasureId.Bombs);
+            MoveTo(184, 152);
+            app.Step(6, Vector2.Down);
+            Bomb(Vector2.Up);
+            MoveTo(184, 152);
+            Cross(Vector2.Down, 4, 0x25);
+            var voices = session.Entities.Entities<PolsVoiceCharacter>();
+            StockBombs();
+            foreach (int x in new[] { 168, 72 })
+            {
+                for (int attempt = 0; attempt < 12 && voices.Any(e => e.Health > 0 && Math.Abs(e.Position.X - x) <= 24); attempt++)
+                {
+                    if (session.Inventory.Bombs == 0) StockBombs();
+                    var target = voices.First(e => e.Health > 0 && Math.Abs(e.Position.X - x) <= 24);
+                    int bank = x > 120 ? 104 : 136;
+                    int y = Math.Clamp((int)Math.Round(target.Position.Y / 8) * 8, 56, 120);
+                    MoveTo(bank, y);
+                    var aim = bank > x ? Vector2.Left : Vector2.Right;
+                    app.Step(1, aim);
+                    app.Step(1, Vector2.Zero, ["item"], ["item"]);
+                    app.Step(26, Vector2.Zero);
+                    app.Step(1, aim, ["item"], ["item"]);
+                    Vector2 dodge = y < 88 ? Vector2.Down : Vector2.Up;
+                    app.Step(35, dodge);
+                    app.Step(40, -dodge);
+                    app.Step(35, dodge);
+                    FailIf(session.Link.IsDying, $"Link died on Pols Voice throw {attempt}. Bombs {session.Inventory.Bombs:x2}, targets {string.Join(", ", voices.Where(v => v.Health > 0).Select(v => $"{v.Position}/{v.Health}"))}.");
+                }
+            }
+            FailIf(voices.Any(enemy => enemy.Health > 0), $"Bombs must clear the four Pols Voice. Bombs {session.Inventory.Bombs:x2}, HP {session.Inventory.HealthQuarters}, survivors {string.Join(", ", voices.Where(v => v.Health > 0).Select(v => $"{v.Position}/{v.Health}"))}.");
+            StockBombs();
+            MoveTo(216, 88);
+            Cross(Vector2.Right, 4, 0x26);
+        }
+
+        internal void ReachDodongoAndCollectEssence()
+        {
+            Spin(Vector2.Right, Vector2.Down, 0x28);
+            var platforms = session.Entities.Entities<MovingPlatformRoomEntity>().OrderBy(p => p.Script).ToArray();
+            void CrossPit()
+            {
+                MoveTo(120, 40);
+                foreach (var next in platforms)
+                {
+                    WalkUntil(Vector2.Zero, () => Math.Abs(next.Position.X - Link.X) < 5,
+                        $"platform {next.Script:x2} alongside Link");
+                    WalkUntil(Vector2.Down, () => Link.Y >= next.Position.Y - 3,
+                        $"platform {next.Script:x2} deck");
+                }
+                WalkUntil(Vector2.Down, () => Link.Y >= 112, "southern bank");
+            }
+            CrossPit();
+            Fight<RopeCharacter>();
+            if (Link.Y < 48) CrossPit();
+            RecoverWithHeartRing(new(56, 152), new(168, 152));
+            Equip(TreasureId.Bracelet, "attack");
+            MoveTo(216, 152);
+            LiftPot(Vector2.Up, "attack");
+            MoveTo(216, 120);
+            Cross(Vector2.Right, 4, 0x29);
+            FightDodongo();
+            MoveTo(120, 136, stop: () => session.Dialogue.IsOpen);
+            FailIf(!session.Save.HasRoomFlag(4, 0x29, OracleSaveData.RoomFlagItem), "Dodongo must yield the Heart Container.");
+            CloseText();
+            MoveTo(120, 144);
+            LeaveSnakesRemainsAfterDodongo(session, app);
+        }
+
+        internal void Cross(Vector2 direction, int group, int room)
+        {
+            _entries.Add($"{session.RoomId:x2}/{session.Inventory.HealthQuarters}");
+            var start = Link;
+            for (int tick = 0; tick < 350 && !session.Transitions.IsTransitioning; tick++)
+            {
+                var correction = direction.X == 0 ? new Vector2(start.X - Link.X, 0) : new Vector2(0, start.Y - Link.Y);
+                app.Step(1, correction.Length() > 2 ? Cardinal(correction) : direction);
+            }
+            for (int tick = 0; tick < 180 && session.Transitions.IsTransitioning; tick++) app.Step(1, Vector2.Zero);
+            FailIf(session.Rooms.ActiveGroup != group || session.RoomId != room || session.Transitions.IsTransitioning,
+                $"Could not walk {direction} to {group}:{room:x2}: {Location}. Room/health history {string.Join(", ", _entries)}.");
+        }
+
+        internal void CloseText()
+        {
+            if (session.Dialogue.IsOpen) session.Dialogue.Close();
+            app.Step(1, Vector2.Zero);
+            for (int tick = 0; tick < 60 && session.DisabledObjects != 0; tick++) app.Step(1, Vector2.Zero);
+        }
+
+        internal void Stair(int x, int y, int group, int room)
+        {
+            MoveTo(x, y, enteringWarp: true);
+            for (int tick = 0; tick < 240 &&
+                 (session.Rooms.ActiveGroup != group || session.RoomId != room || session.Transitions.IsTransitioning); tick++)
+                app.Step(1, Vector2.Zero);
+            FailIf(session.Rooms.ActiveGroup != group || session.RoomId != room || session.Transitions.IsTransitioning,
+                $"The stair must lead to {group}:{room:x2}. {Location}.");
+        }
+
+        internal void WalkUntil(Vector2 direction, Func<bool> arrived, string destination)
+        {
+            for (int tick = 0; tick < 650 && !arrived(); tick++) app.Step(1, direction);
+            FailIf(!arrived(), $"Could not reach {destination}. {Location}.");
+        }
+
+        internal void Board(MovingPlatformRoomEntity platform, Vector2 direction)
+        {
+            var start = Link;
+            var decks = session.Entities.Entities<MovingPlatformRoomEntity>();
+            string Decks() => string.Join(", ", decks.Select(deck => $"{deck.Script}:{deck.Position}/{deck.LinkRiding}"));
+            string initial = Decks();
+            for (int tick = 0; tick < 54 && !platform.LinkRiding && !session.Link.IsFallingInHole; tick++)
+                app.Step(1, direction);
+            FailIf(!platform.LinkRiding, $"Could not board {platform.Script} from {start} ({initial}). {Location}, falling {session.Link.IsFallingInHole}, decks {Decks()}.");
+        }
+
+        internal void Spin(Vector2 approach, Vector2 exit, int destination)
+        {
+            var spinner = session.Entities.Entities<DungeonSpinnerRoomEntity>().Single();
+            WalkUntil(approach, () => spinner.Phase == SpinnerPhase.Turning, "spinner");
+            WalkUntil(Vector2.Zero, () => spinner.Phase == SpinnerPhase.Waiting, "spinner release");
+            Cross(exit, 4, destination);
+        }
+
+        internal void Chest(int packed)
+        {
+            for (int attempt = 0; attempt < 4 && session.Room.Layout[packed] != ChestDatabase.OpenedTile; attempt++)
+            {
+                app.Step(15, Vector2.Up);
+                app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                app.Step(45, Vector2.Zero);
+            }
+            FailIf(session.Room.Layout[packed] != ChestDatabase.OpenedTile, $"Chest ${packed:x2} did not open: {Location}.");
+            CloseText();
+        }
+
+        internal void EquipB(int item) => Equip(item, "item");
+
+        internal void Equip(int item, string button)
+        {
+            int Equipped() => button == "item" ? session.Inventory.EquippedB : session.Inventory.EquippedA;
+            if (Equipped() == item) return;
+            void Press(string button)
+            {
+                app.Step(1, Vector2.Zero, [button], [button]);
+                app.Step(1, Vector2.Zero);
+            }
+            Press("inventory");
+            app.Step(32, Vector2.Zero);
+            FailIf(!session.InventoryScreen.Visible, $"Inventory must open to equip item ${item:x2}: {Location}.");
+            for (int step = 0; step < InventoryState.InventoryCapacity &&
+                 session.Inventory.StorageItemAt(session.InventoryScreen.Cursor) != item; step++) Press("move_right");
+            FailIf(session.Inventory.StorageItemAt(session.InventoryScreen.Cursor) != item, $"No stored item ${item:x2}.");
+            Press(button);
+            Press("inventory");
+            app.Step(32, Vector2.Zero);
+            FailIf(session.InventoryScreen.Visible || Equipped() != item,
+                $"Item ${item:x2} must be equipped on {button} when the inventory closes.");
+        }
+
+        internal void PushRoller(Vector2 direction, int index, int target)
+        {
+            var roller = session.Entities.Entities<DungeonRollerRoomEntity>()[index];
+            app.Step(14, direction);
+            for (int tick = 0; tick < 420 && Math.Sign(direction.X) * (roller.Position.X - target) < 0; tick++)
+                app.Step(1, direction, ["item"], tick == 0 ? ["item"] : []);
+            FailIf(Math.Sign(direction.X) * (roller.Position.X - target) < 0,
+                $"Could not push roller to {target}. {Location}, roller {roller.Position}, state {roller.State}, wait {roller.PushWait}, grip {session.Memory.ReadField("wBraceletGrabbingNothing"):x2}.");
+            app.Step(1, Vector2.Zero);
+        }
+
+        internal void FightDodongo()
+        {
+            var boss = session.Entities.Entities<DodongoCharacter>().Single();
+            for (int lives = 4; lives > 0; lives--)
+            {
+                for (int tick = 0; tick < 9000 && boss.State != 13; tick++)
+                {
+                    FailIf(session.Link.IsDying, $"Link died facing Dodongo with {lives} lives. {Location}.");
+                    Vector2 front = OracleObjectMath.StrictCardinalVector(boss.Angle);
+                    Vector2 toLink = Link - boss.Position;
+                    if (boss.State == 11 && toLink.Dot(front) is >= 20 and <= 48 && Math.Abs(toLink.Cross(front)) < 7)
+                    {
+                        app.Step(1, -front);
+                        app.Step(1, Vector2.Zero, ["item"], ["item"]);
+                        app.Step(22, Vector2.Zero);
+                        app.Step(1, -front, ["item"], ["item"]);
+                        app.Step(15, Vector2.Zero);
+                        continue;
+                    }
+                    var target = (Vector2I)((boss.Position + front * 32) / 8).Round() * 8;
+                    if (boss.State is not (10 or 11) || target.X < 24 || target.X > 216 || target.Y < 24 || target.Y > 152 ||
+                        session.Collision.Collides(target) || session.Room.GetMetatile(target) == 0x60) target = new(120, 40);
+                    var waypoint = NextWaypoint(point => point == target, avoidEnemies: true, avoidSpikes: true);
+                    for (int step = 0; step < 4; step++)
+                        app.Step(1, Link.DistanceTo(waypoint) > 1 ? WaypointDirection(waypoint - Link) : Vector2.Zero);
+                }
+                FailIf(boss.State != 13, $"Dodongo must swallow a bomb with {lives} lives. {Location}, boss {boss.Position}, bombs {session.Inventory.Bombs:x2}.");
+                for (int tick = 0; tick < 100 && boss.State == 13; tick++)
+                {
+                    var approach = Cardinal(boss.Position - Link);
+                    app.Step(1, approach);
+                    app.Step(1, approach, ["attack"], ["attack"]);
+                }
+                FailIf(boss.State != 2, $"Link must lift swollen Dodongo. {Location}, boss {boss.Position}.");
+                app.Step(24, Vector2.Zero);
+                ThrowDodongoOnSpikes(session, app, boss, lives);
+            }
+            WalkUntil(Vector2.Zero, () => session.Save.HasRoomFlag(4, 0x29, 0x80), "Dodongo's dungeon-clear flag");
+            app.Step(90, Vector2.Zero);
+        }
+
+        internal void Bomb(Vector2 retreat)
+        {
+            app.Step(1, Vector2.Zero, ["item"], ["item"]);
+            app.Step(30, Vector2.Zero);
+            app.Step(1, Vector2.Zero, ["item"], ["item"]);
+            app.Step(25, retreat);
+            app.Step(80, Vector2.Zero);
+        }
+
+        internal void LiftPot(Vector2 facing, string button = "item")
+        {
+            app.Step(12, facing);
+            app.Step(1, Vector2.Zero, [button], [button]);
+            app.Step(14, -facing, [button]);
+            app.Step(22, Vector2.Zero);
+            if (session.Link.IsCarryingObject) app.Step(1, -facing, [button], [button]);
+            app.Step(16, Vector2.Zero);
+        }
+
+        internal void RecoverWithHeartRing(Vector2I first, Vector2I second)
+        {
+            for (int lap = 0; lap < 70 && session.Inventory.HealthQuarters < session.Inventory.MaxHealthQuarters; lap++)
+            {
+                MoveTo(first.X, first.Y);
+                MoveTo(second.X, second.Y);
+            }
+        }
+
+        internal void StockBombs()
+        {
+            for (int pass = 0; pass < 5 && session.Inventory.Bombs < session.Inventory.MaxBombs; pass++)
+            {
+                foreach (int y in new[] { 24, 152 })
+                    foreach (int x in new[] { 200, 216, 40, 24 })
+                    {
+                        var bush = session.Entities.Entities<RespawnableBushRoomEntity>()
+                            .FirstOrDefault(actor => actor.Position == new Vector2(x, y) && actor.CollisionEnabled);
+                        if (bush is null) continue;
+                        Vector2 aim = y == 24 ? Vector2.Up : Vector2.Down;
+                        MoveTo(x, y == 24 ? 40 : 136);
+                        app.Step(4, aim);
+                        app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                        app.Step(24, Vector2.Zero);
+                        if (bush.CollisionEnabled) continue;
+                        MoveTo(x, y);
+                        app.Step(40, Vector2.Zero);
+                        if (session.Inventory.Bombs >= session.Inventory.MaxBombs) return;
+                    }
+            }
+            FailIf(session.Inventory.Bombs < 4, $"The corner bushes must supply bombs. {Location}, bombs {session.Inventory.Bombs}, bushes {string.Join(", ", session.Entities.Entities<RespawnableBushRoomEntity>().Select(b => $"{b.Position}/{b.State}"))}.");
+        }
+
+        internal void BuyBombs()
+        {
+            if (session.Inventory.Bombs == session.Save.ReadField("wMaxBombs")) return;
+            MoveTo(24, 72);
+            app.Step(3, Vector2.Up);
+            app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+            FailIf(session.Dialogue.SourceTextId != 0x450d, $"The bomb merchant must offer a refill. {Location}.");
+            session.Dialogue.SubmitChoiceForValidation(0);
+            app.Step(1, Vector2.Zero);
+            FailIf(session.Dialogue.SourceTextId != 0x4505, $"The merchant must sell Link bombs. {Location}.");
+            CloseText();
+        }
+
+        internal void MoveTo(int x, int y, bool enteringWarp = false, Func<bool>? stop = null)
+        {
+            var goal = new Vector2I(x, y);
+            Vector2I waypoint = default;
+            for (int attempt = 0; attempt < 120; attempt++)
+            {
+                if (enteringWarp && session.Transitions.IsTransitioning) return;
+                if (Link.DistanceTo(goal) <= 2 || stop?.Invoke() == true) return;
+                waypoint = NextWaypoint(point => point == goal, avoidEnemies: true);
+                for (int tick = 0; tick < 16 && Link.DistanceTo(waypoint) > 1; tick++)
+                    app.Step(1, WaypointDirection(waypoint - Link));
+            }
+            throw new InvalidOperationException($"Could not walk to {goal} via {waypoint}: {Location}. Room/health history {string.Join(", ", _entries)}.");
+        }
+
+        private Vector2I NextWaypoint(Func<Vector2I, bool> destination, bool avoidEnemies = false, Vector2I? fallback = null,
+            bool avoidSpikes = false)
+        {
+            var enemies = avoidEnemies ? session.Entities.Entities<EnemyCharacter>()
+                .Where(e => e.CollisionEnabled && !e.IsDead).Select(e => e.Position).ToArray() : [];
+            Vector2I start = (Vector2I)(Link / 8).Round() * 8;
+            if (session.Collision.Collides(start))
+            {
+                var nearest = start;
+                start = (from x in new[] { -8, 0, 8 } from y in new[] { -8, 0, 8 } select nearest + new Vector2I(x, y))
+                    .Where(point => !session.Collision.Collides(point))
+                    .OrderBy(point => Link.DistanceSquaredTo(point)).FirstOrDefault(nearest);
+            }
+            var parents = new Dictionary<Vector2I, Vector2I> { [start] = start };
+            var queue = new Queue<Vector2I>();
+            queue.Enqueue(start);
+            while (queue.TryDequeue(out var point))
+            {
+                if (destination(point))
+                {
+                    while (parents[point] != start) point = parents[point];
+                    return point;
+                }
+                foreach (var direction in Directions)
+                {
+                    var next = point + direction * 8;
+                    if (next.X < 8 || next.Y < 8 || next.X > session.Room.Width - 8 || next.Y > session.Room.Height - 8 ||
+                        parents.ContainsKey(next) || session.Collision.Collides(next) || session.Collision.Collides(point + direction * 4) ||
+                        session.Room.GetTerrainInfo(next).Hazard != HazardType.None || avoidSpikes && session.Room.GetMetatile(next) == 0x60 ||
+                        enemies.Any(enemy => enemy.DistanceSquaredTo(next) < 400 &&
+                            enemy.DistanceSquaredTo(next) < enemy.DistanceSquaredTo(point))) continue;
+                    parents.Add(next, point);
+                    queue.Enqueue(next);
+                }
+            }
+            if (avoidEnemies) return NextWaypoint(destination, fallback: fallback, avoidSpikes: avoidSpikes);
+            if (fallback is { } alternative) return NextWaypoint(point => point == alternative);
+            throw new InvalidOperationException($"No walkable path from {Location}. Reachable row endpoints: {string.Join(", ", parents.Keys.GroupBy(p => p.Y).OrderBy(row => row.Key).Select(row => $"{row.Key}={row.Min(p => p.X)}..{row.Max(p => p.X)}"))}.");
+        }
+
+        private static Vector2 Cardinal(Vector2 delta) => Math.Abs(delta.X) > Math.Abs(delta.Y)
+            ? new(Math.Sign(delta.X), 0) : new(0, Math.Sign(delta.Y));
+
+        private static Vector2 WaypointDirection(Vector2 delta)
+        {
+            if (Math.Abs(delta.X) > 1 && Math.Abs(delta.Y) > 1)
+                return Math.Abs(delta.X) < Math.Abs(delta.Y) ? new(Math.Sign(delta.X), 0) : new(0, Math.Sign(delta.Y));
+            return Cardinal(delta);
+        }
+
+        internal void Fight<T>() where T : EnemyCharacter
+        {
+            for (int attempt = 0; attempt < 400; attempt++)
+            {
+                FailIf(session.Link.IsDying, $"Link died during the {typeof(T).Name} fight: {Location}. Room/health history {string.Join(", ", _entries)}.");
+                var target = session.Entities.Entities<T>().Where(actor => !actor.IsDead && actor.Health > 0)
+                    .OrderBy(actor => actor.Position.DistanceSquaredTo(Link)).FirstOrDefault();
+                if (target is null)
+                {
+                    app.Step(36, Vector2.Zero);
+                    foreach (var drop in session.Entities.Entities<ItemDropEffect>().Where(drop => drop.SubId == ItemDropDatabase.Heart).ToArray())
+                    {
+                        var spot = (Vector2I)(drop.Position / 8).Round() * 8;
+                        if (!session.Collision.Collides(spot) && session.Room.GetTerrainInfo(spot).Hazard == HazardType.None)
+                            MoveTo(spot.X, spot.Y);
+                    }
+                    return;
+                }
+                var offset = target.Position - Link;
+                if (InReach(offset))
+                {
+                    app.Step(1, Cardinal(offset));
+                    app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                    app.Step(10, Vector2.Zero);
+                    continue;
+                }
+                var waypoint = NextWaypoint(point => InReach(target.Position - point));
+                if (Link.DistanceTo(waypoint) <= 1) app.Step(1, Cardinal(offset));
+                for (int tick = 0; tick < 9 && Link.DistanceTo(waypoint) > 1; tick++)
+                    app.Step(1, Cardinal(waypoint - Link));
+            }
+            throw new InvalidOperationException($"Could not defeat {typeof(T).Name}: {Location}, enemies {string.Join(", ", session.Entities.Entities<T>().Select(enemy => $"{enemy.Position}/{enemy.Health}"))}.");
+        }
+
+        private static bool InReach(Vector2 delta) => delta.Abs().Length() <= 21 && Math.Min(Math.Abs(delta.X), Math.Abs(delta.Y)) <= 9;
+
+        internal void KnockBeetlesIntoPits()
+        {
+            MoveTo(112, 120);
+            var history = new Queue<string>();
+            var pits = new List<Vector2>();
+            for (int y = 8; y < session.Room.Height; y += 16)
+                for (int x = 8; x < session.Room.Width; x += 16)
+                    if (session.Room.GetTerrainInfo(new(x, y)).Hazard == HazardType.Hole)
+                        pits.Add(new(x, y));
+            for (int attempt = 0; attempt < 400; attempt++)
+            {
+                FailIf(session.Link.IsDying, $"Link died during the Hardhat Beetle fight: {Location}. Approaches {string.Join("; ", history)}.");
+                var beetle = session.Entities.Entities<HardhatBeetleCharacter>().Where(enemy => !enemy.IsDead && !enemy.IsFallingIntoHole)
+                    .OrderBy(enemy => Link.DistanceSquaredTo(enemy.Position)).FirstOrDefault();
+                if (beetle is null) { app.Step(45, Vector2.Zero); return; }
+                Vector2 target = beetle.Position;
+                var pit = pits.MinBy(point => target.DistanceSquaredTo(point));
+                var towardsPit = Cardinal(pit - target);
+                var offset = target - Link;
+                if (attempt % 4 == 0)
+                {
+                    if (history.Count >= 12) history.Dequeue();
+                    history.Enqueue($"{Link}/{target}/{beetle.KnockbackCounter}/{session.Inventory.HealthQuarters}");
+                }
+                if (InReach(offset) && Cardinal(offset) == towardsPit)
+                {
+                    app.Step(1, Cardinal(offset));
+                    app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                    app.Step(14, Vector2.Zero);
+                    continue;
+                }
+                var waypoint = NextWaypoint(point =>
+                {
+                    Vector2 aim = target - point;
+                    return Cardinal(aim) == towardsPit && aim.Length() is >= 13 and <= 24 &&
+                        Math.Min(Math.Abs(aim.X), Math.Abs(aim.Y)) < 12;
+                }, avoidEnemies: true, fallback: new(112, 120));
+                for (int tick = 0; tick < 6; tick++)
+                    app.Step(1, Link.DistanceTo(waypoint) > 1 ? WaypointDirection(waypoint - Link) : Vector2.Zero);
+            }
+            throw new InvalidOperationException($"Could not knock the Hardhat Beetles into the pits: {Location}.");
+        }
+    }
+}

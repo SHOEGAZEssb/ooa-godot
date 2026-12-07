@@ -599,6 +599,36 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
 
     protected virtual void CompleteKnockbackDeath() => Finish();
 
+    internal void KillFromParent()
+    {
+        Health = 0;
+        _pendingKnockbackDeath = true;
+    }
+
+    // commonBossCode.s:enemyBoss_dead, after the species has retired its linked objects.
+    private protected int AdvanceBossDeath(RoomEntityManager world, int id, ref bool started, int counter,
+        ICollection<RoomEntitySpawn> spawns)
+    {
+        if (!started)
+        {
+            started = true;
+            counter = 120;
+            world.DisableLinkCollisionsAndMenu();
+            world.OnSoundRequested(SoundId.SndBossDead);
+        }
+        if (--counter != 0)
+        {
+            Visible = !Visible;
+            return counter;
+        }
+        if (!TrySpawnNativePart(new BossDeathExplosionSpawn(Position, id), spawns)) return 1;
+        int music = world.NativeRoomMusicSource();
+        world.SetNativeActiveMusic(music);
+        world.OnSoundRequested(music);
+        Finish();
+        return 1;
+    }
+
     internal bool HasCompletedKnockbackDeath => _completedKnockbackDeath;
 
     internal bool TakeCompletedKnockbackDeath()

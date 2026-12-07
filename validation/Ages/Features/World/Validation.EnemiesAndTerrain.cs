@@ -840,8 +840,8 @@ public sealed partial class ValidationRoot
                 ],
                 [32, 48, 7, -512, 32, 50, 44]) ||
             !ProfileMatches(
-                tables.HardhatBeetle.Sources,
-                [tables.HardhatBeetle.SpeedRaw],
+                [CommonEnemyBehavior.Shared.HardhatSpeed],
+                [CommonEnemyBehavior.Shared.HardhatSpeed.Value],
                 [15]) ||
             !ProfileMatches(
                 tables.SpikedBeetle.Sources,
@@ -1599,12 +1599,11 @@ public sealed partial class ValidationRoot
         normal.Initialize(definition, room, new Vector2(0x50, 0x50), normalRandom);
         normal.UpdateFrame(new Vector2(0x90, 0x50), instrumentPlaying: false);
         FailIf(
-            normal.State != PolsVoiceState.Waiting || normal.Counter != 31 ||
+            normal.State != PolsVoiceState.Waiting || normal.Counter != 21 ||
             !normal.Visible || normal.AnimationIndex != 1 ||
-            normalRandom.Calls != 1,
-            "The first Pols Voice update did not consume random $5e, enter " +
-            "visible animation 1, and select its source 31-update wait.");
-        for (int frame = 0; frame < 31; frame++)
+            normalRandom.Calls != 2,
+            "The first Pols Voice update must draw var3d before the $d4 roll selects a 21-update wait.");
+        for (int frame = 0; frame < 21; frame++)
         {
             normal.UpdateFrame(
                 new Vector2(0x90, 0x50), instrumentPlaying: false);
@@ -1612,10 +1611,9 @@ public sealed partial class ValidationRoot
         FailIf(
             normal.State != PolsVoiceState.Jumping ||
             normal.SpeedZ != -296 || normal.Gravity != 12 ||
-            normal.SpeedRaw != 20 || normal.Angle != 0x18 ||
-            normal.ZFixed != 0 || normalRandom.Calls != 2,
-            "The default second RNG value $d4/$76/$1a did not select the " +
-            "cardinal SPEED_80, speedZ -$128 Pols Voice jump at angle $18.");
+            normal.SpeedRaw != 20 || normal.Angle != 0x1c ||
+            normal.ZFixed != 0 || normalRandom.Calls != 3,
+            "The third RNG result must select the SPEED_80, speedZ -$128 Pols Voice jump at angle $1c.");
         int airborneUpdates = 0;
         while (normal.State == PolsVoiceState.Jumping && airborneUpdates++ < 120)
         {
@@ -1637,6 +1635,7 @@ public sealed partial class ValidationRoot
         for (int attempt = 0; attempt < 256 && !foundRareJump; attempt++)
         {
             OracleRandomState candidate = rareRandom.CaptureState();
+            rareRandom.Next(); // enemyStandardUpdate.var3d
             OracleRandomResult initial = rareRandom.Next();
             OracleRandomResult jump = rareRandom.Next();
             if ((jump.High & 0x0f) != 0)
@@ -1683,12 +1682,12 @@ public sealed partial class ValidationRoot
         _player.WarpTo(new Vector2(0x20, 0x20), recordSafe: false);
         _entities.AdvanceEntityFrames(update, _player);
         FailIf(
-            _entities.RandomCalls != roomRandomCalls + 7 ||
+            _entities.RandomCalls != roomRandomCalls + 9 ||
             live.Exists(enemy =>
                 enemy.State != PolsVoiceState.Waiting || !enemy.Visible ||
                 enemy.Counter is < 1 or > 64),
             "Room 4:65 did not initialize both Pols Voices in ordered enemy " +
-            "passes with one shared-RNG call apiece plus the five preceding ENEMY$59 producers.");
+            "passes with two shared-RNG calls apiece plus the five preceding ENEMY$59 producers.");
 
         PolsVoiceCharacter swordTarget = live[0];
         live[1].Position = new Vector2(0x20, 0x70);
@@ -2353,6 +2352,8 @@ public sealed partial class ValidationRoot
             "The Hardhat Beetle's ordinary sword collision did not preserve " +
             "health, apply 21-update invincibility / 11-update recoil, and " +
             "suppress generic enemy-hit audio.");
+
+        CheckHardhatThrownPotResponse(_entities, _player, hardhats[1]);
 
         LoadValidationRoom(5, 0xb5);
         SpinyBeetleCharacter spiny =

@@ -1,12 +1,11 @@
 
 namespace Oracles;
 
-// giantBladeTrap.s $2a:$03 accelerates along walls, choosing a counterclockwise
-// turn, then its reverse, then forward when the first two directions are solid.
+// giantBladeTrap.s shares acceleration and wall probes between the clockwise
+// ($02) and counterclockwise ($03) traps.
 internal sealed partial class GiantBladeTrapCharacter : EnemyCharacter
 {
-    private GiantBladeTrapBehaviorProfile? _behaviorSourceCache;
-    private GiantBladeTrapBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).GiantBladeTrap;
+    internal GiantBladeTrapBehaviorProfile Behavior { get; private set; } = null!;
     private OracleRoomData _room = null!;
     private OracleRandom _random = null!;
     internal ImportedEnemyDefinition Record { get; private set; }
@@ -20,8 +19,9 @@ internal sealed partial class GiantBladeTrapCharacter : EnemyCharacter
         Vector2 position, OracleRandom random)
     {
         AssetRoot = record.AssetRoot;
-        if (record is not { Id: EnemyId.GiantBladeTrap, SubId: 3 })
-            throw new ArgumentException("giantBladeTrap.s requires imported $2a:$03.", nameof(record));
+        if (record is not { Id: EnemyId.GiantBladeTrap, SubId: 2 or 3 })
+            throw new ArgumentException("giantBladeTrap.s requires imported $2a:$02/$03.", nameof(record));
+        Behavior = BladeTrapDatabase.For(AssetRoot).Giant;
         Record = record;
         _room = room;
         _random = random;
@@ -40,18 +40,18 @@ internal sealed partial class GiantBladeTrapCharacter : EnemyCharacter
                 _random.Next(); // enemyStandardUpdate's common var3d byte
                 // rst_jumpTable leaves this routine's low address byte in A
                 // for ecom_setSpeedAndState8; the first moving update replaces it.
-                Speed = _behavior.InitialSpeed;
+                Speed = Behavior.InitialSpeed;
                 State = 8;
                 Visible = true;
                 ZIndex = ObjectDrawPriority.BehindLinkZIndex;
                 return;
             case 8:
                 State = 9;
-                Angle = _behavior.InitialAngle;
-                Counter = _behavior.AccelerationUpdates;
+                Angle = Record.SubId == 2 ? 0 : Behavior.InitialAngle;
+                Counter = Record.SubId == 2 ? Behavior.ClockwiseInitialUpdates : Behavior.AccelerationUpdates;
                 return;
             case 9:
-                if (Counter != 0) Speed = _behavior.Speeds[(--Counter & 0xf0) >> 4].Value;
+                if (Counter != 0) Speed = Behavior.Speeds[(--Counter & 0xf0) >> 4].Value;
                 if (!Blocked())
                     Position += MovementDelta(Speed, Angle);
                 else
@@ -59,24 +59,25 @@ internal sealed partial class GiantBladeTrapCharacter : EnemyCharacter
                     State = 10;
                     // The source rounds only high bytes; retain fractions.
                     Position = new(RoundHigh(Position.X), RoundHigh(Position.Y));
-                    Counter = _behavior.TurnWaitUpdates;
+                    Counter = Behavior.TurnWaitUpdates;
                 }
                 QueueRedraw();
                 return;
             case 10:
                 Counter = (Counter - 1) & 0xff;
                 if (Counter != 0) return;
-                Angle = (Angle - 8) & 0x1f;
+                int turn = Record.SubId == 2 ? 8 : -8;
+                Angle = (Angle + turn) & 0x1f;
                 if (Blocked())
                 {
                     Angle ^= 0x10;
-                    if (Blocked()) Angle = (Angle + 8) & 0x1f;
+                    if (Blocked()) Angle = (Angle - turn) & 0x1f;
                 }
                 State = 9;
-                Counter = _behavior.AccelerationUpdates;
+                Counter = Behavior.AccelerationUpdates;
                 return;
             default:
-                throw new NotSupportedException($"giantBladeTrap.s $2a:$03 state ${State:x2} is not represented.");
+                throw new NotSupportedException($"giantBladeTrap.s $2a:${Record.SubId:x2} state ${State:x2} is not represented.");
         }
     }
 
@@ -93,15 +94,15 @@ internal sealed partial class GiantBladeTrapCharacter : EnemyCharacter
         for (int probe = 0; probe < 2; probe++)
         {
             int index = (Angle >> 1) + probe * 2;
-            int y = (Mathf.FloorToInt(Position.Y) + _behavior.ProbeOffsets[index].Value) & 0xff;
-            int x = (Mathf.FloorToInt(Position.X) + _behavior.ProbeOffsets[index + 1].Value) & 0xff;
+            int y = (Mathf.FloorToInt(Position.Y) + Behavior.ProbeOffsets[index].Value) & 0xff;
+            int x = (Mathf.FloorToInt(Position.X) + Behavior.ProbeOffsets[index + 1].Value) & 0xff;
             if (x >= _room.Width || y >= _room.Height ||
                 _room.GetTerrainInfo(new Vector2(x, y)).Collision != 0) return true;
         }
         return false;
     }
 
-    internal override bool TakeSwordHit(Vector2 _, int __) => AcceptArmoredSwordHit(_behavior.SwordInvincibility);
+    internal override bool TakeSwordHit(Vector2 _, int __) => AcceptArmoredSwordHit(Behavior.SwordInvincibility);
     internal override bool TakeBurnHit(int _) => false;
     internal bool TakeDeflectionHit() => AcceptArmoredSwordHit(20);
 }

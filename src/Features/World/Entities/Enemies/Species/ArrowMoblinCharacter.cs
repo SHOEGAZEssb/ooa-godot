@@ -3,7 +3,7 @@ namespace Oracles;
 
 /// <summary>
 /// ENEMY_ARROW_MOBLIN $0c, MASKED_MOBLIN $20 and ARROW_SHROUDED_STALFOS $22
-/// use one native handler for subids $00/$01. It alternates cardinal
+/// use one native handler. It alternates cardinal
 /// SPEED_80 routes with an eight-update stand and fires PART_ENEMY_ARROW $1a
 /// on every other route change when the selected direction faces Link.
 /// </summary>
@@ -34,14 +34,14 @@ internal partial class ArrowMoblinCharacter : EnemyCharacter, ISwitchHookEnemy, 
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal ArrowMoblinState State => _state;
-    internal int Counter => _counter;
+    internal int Counter { get => _counter; set => _counter = checked((byte)value); }
     internal int Angle => _angle;
     internal int MoveCycles => _moveCycles;
     internal int ScentAttractionCounter => _scentAttraction.Counter;
     protected virtual bool FollowsScentSeeds => true;
     protected virtual bool SupportsRecord(ImportedEnemyDefinition record) =>
-        record.Id is EnemyId.ArrowMoblin or EnemyId.MaskedMoblin or EnemyId.ArrowShroudedStalfos &&
-        record.SubId is 0 or 1;
+        (record.Id is EnemyId.ArrowMoblin or EnemyId.MaskedMoblin or EnemyId.ArrowShroudedStalfos &&
+         record.SubId is 0 or 1) || (record.Id == EnemyId.ArrowMoblin && record.SubId == 2);
     protected virtual int ChooseRouteAngle(OracleRandom random, Vector2 target) =>
         random.NextCardinalAngle();
 
@@ -84,7 +84,7 @@ internal partial class ArrowMoblinCharacter : EnemyCharacter, ISwitchHookEnemy, 
     /// <returns>The cardinal angle of an arrow to create, or -1.</returns>
     internal int UpdateFrame(
         Vector2 linkPosition,
-        Vector2? scentSeedTarget = null, int frameCounter = 0)
+        Vector2? scentSeedTarget = null, int frameCounter = 0, bool previouslyDefeated = false)
     {
         if (IsDead)
             return -1;
@@ -137,6 +137,11 @@ internal partial class ArrowMoblinCharacter : EnemyCharacter, ISwitchHookEnemy, 
                 // bank0.s:enemyStandardUpdate initializes Enemy.var3d before
                 // dispatching state 0, including enemies that ignore scent.
                 _scentAttraction.Initialize(_random.Next().Value);
+                if (previouslyDefeated)
+                {
+                    Finish();
+                    return -1;
+                }
                 // arrowDarknut_state_uninitialized selects the angle before
                 // arrowDarknut_setState8WithRandomAngleAndCounter consumes
                 // the second RNG value for the movement duration.

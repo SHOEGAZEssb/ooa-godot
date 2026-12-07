@@ -6,12 +6,17 @@ internal sealed class CommonEnemyBehavior
 {
     internal static CommonEnemyBehavior Shared { get; } = new();
     internal IReadOnlyList<EnemyBehaviorPair> EnemySwordDamageProfiles { get; }
+    internal IReadOnlyList<EnemyBehaviorValue> ArmoredSwordRecoil { get; }
     internal EnemyKnockbackBehaviorProfile EnemyKnockback { get; }
     internal EnemyHazardBehaviorProfile EnemyHazards { get; }
     internal ScentSeedAttractionBehaviorProfile ScentSeedAttraction { get; }
     internal ProjectileBounceBehaviorProfile ProjectileBounce { get; }
     internal IReadOnlyList<EnemyBehaviorPair> ProjectileBoundaryOffsets { get; }
     internal IReadOnlyList<EnemyBehaviorValue> AngleAnimations {get;}
+    internal FireballShooterBehaviorProfile FireballShooter { get; }
+    internal EnemyBehaviorValue HardhatSpeed { get; }
+    internal EnemyBehaviorValue SparkSpeed { get; }
+    internal PolsVoiceBehaviorProfile PolsVoice { get; }
 
     private CommonEnemyBehavior()
     {
@@ -35,6 +40,7 @@ internal sealed class CommonEnemyBehavior
             pair.Second == 0 ? new EnemyBehaviorValue(pair.First,pair.Source) :
                 throw new InvalidOperationException($"{table.Path}: native {name} has an unexpected secondary value.")).ToArray();
         EnemySwordDamageProfiles = Pairs("sword-damage-profiles",4);
+        ArmoredSwordRecoil = Values("armored-sword-recoil",3);
         var values = Values("knockback-speeds",2);
         EnemyKnockback = new(values[0].Value,values[1].Value,values);
         values = Values("hazard-profile",7);
@@ -46,8 +52,15 @@ internal sealed class CommonEnemyBehavior
         ProjectileBounce = new(values[0].Value,values[1].Value,values[2].Value,values[3].Value,values);
         ProjectileBoundaryOffsets = Pairs("projectile-boundary-offsets",8);
         AngleAnimations=Values("angle-animation",32);
-        if (groups.Count != 0 || table.Rows.Count != 61)
-            throw new InvalidOperationException($"{table.Path}: expected $3d common enemy rows without unclaimed profiles.");
+        FireballShooter = new(Values("fireball-shooter", 6), Values("fireball-timings", 4));
+        HardhatSpeed = Values("hardhat-speed",1)[0];
+        SparkSpeed = Values("spark-speed", 1)[0];
+        values = Values("pols-voice", 13);
+        PolsVoice = new(values[0].Value, values[1].Value, values[2].Value, values[3].Value,
+            values[4].Value, values[5].Value, values[6].Value, values[7].Value, values[8].Value,
+            values[9].Value, values[10].Value, values[11].Value, values[12].Value, values);
+        if (groups.Count != 0)
+            throw new InvalidOperationException($"{table.Path}: unclaimed common enemy profiles: {string.Join(", ", groups.Keys)}.");
     }
 }
 

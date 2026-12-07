@@ -3,8 +3,10 @@ namespace Oracles;
 
 internal sealed class RopeRoomEntity
     : CombatEnemyRoomEntityAdapter<RopeCharacter>, IFixedRoomEntity,
-        IScreenTransitionPreloadRoomEntity
+        IScreenTransitionPreloadRoomEntity, INativeEnemyCounter1RoomEntity
 {
+    public int Counter1 { get => Entity.Counter; set => Entity.Counter = value; }
+    public bool RetainsCounter1AfterDeletion => false;
     public RopeRoomEntity(
         RopeCharacter rope,
         EnemyCombatSourceDescriptor combatSource,

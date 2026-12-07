@@ -97,6 +97,14 @@ internal sealed class ObjectCollisionDatabase
         throw new ArgumentOutOfRangeException(nameof(id), $"{AssetRoot}: enemyData has no ID ${id:x2}.");
     internal int ItemType(int id) => id is >= 0 and < 0x2c ? _itemTypes[id] :
         throw new ArgumentOutOfRangeException(nameof(id), $"{AssetRoot}: itemAttributes has no ID ${id:x2}.");
+    internal int ItemColumn(RoomEntityItemCollision item) => item switch
+    {
+        RoomEntityItemCollision.Bomb => ItemType(ItemId.Bomb),
+        RoomEntityItemCollision.ThrownObject => ItemType(ItemId.Bracelet),
+        RoomEntityItemCollision.Boomerang => ItemType(ItemId.Boomerang),
+        // Punch, sword beam and seed columns coincide in both itemCollisionTypes tables.
+        _ => (int)item
+    };
     private static void CheckItem(int item)
     {
         if (item is < 0 or >= 0x20) throw new ArgumentOutOfRangeException(nameof(item), $"Native collision column ${item:x2} is outside $00..$1f.");

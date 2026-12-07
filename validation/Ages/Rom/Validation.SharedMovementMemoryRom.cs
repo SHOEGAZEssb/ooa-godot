@@ -45,10 +45,7 @@ public sealed partial class ValidationRoot
             {
                 // Declare dungeon4/script2, retaining the original source mini-script.
                 initial = new(112.25f, 64.5f);
-                var data = new DungeonInteractionDatabase(AgesGameContent.AssetRoot);
-                actor = new MovingPlatformRoomEntity(visuals.Visual("platform-01"), initial, 0x11,
-                    data.MovingPlatformCollisionRadii(0x11), data, new MovingPlatformDatabase(AgesGameContent.AssetRoot).Script(4, 2),
-                    _entities.PlatformRiding, _entities.ReadPlayingInstrument, _runtimeState);
+                actor = new MovingPlatformDatabase(AgesGameContent.AssetRoot).Create(initial, 0x11, 4, _entities);
             }
             else
             {

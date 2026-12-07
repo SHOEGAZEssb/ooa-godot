@@ -44,7 +44,7 @@ internal sealed class LynelRoomEntity(LynelCharacter enemy, EnemyCombatSourceDes
     public override bool ApplyMeleeItemCollision(int collisionType, Rect2 bounds, Vector2 origin, int damage,
         ICollection<RoomEntitySpawn> spawns) => Hit(collisionType, bounds, origin, damage, spawns);
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 bounds, Vector2 origin, int damage,
-        ICollection<RoomEntitySpawn> spawns) => Hit((int)collision, bounds, origin, damage, spawns);
+        ICollection<RoomEntitySpawn> spawns) => Hit(ItemColumn(collision), bounds, origin, damage, spawns);
     public bool ApplyExpertPunch(Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) =>
         Hit(ItemCollisionType.ExpertPunch, bounds, origin, damage, spawns);
     public bool ApplySomariaBlockCollision(SomariaBlock block, ICollection<RoomEntitySpawn> spawns) =>

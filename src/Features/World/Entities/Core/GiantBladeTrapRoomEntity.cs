@@ -8,8 +8,6 @@ internal sealed class GiantBladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<Gi
     IBoomerangCollisionRoomEntity
 {
     private readonly Action<int> _sound;
-    private GiantBladeTrapBehaviorProfile? _behaviorSourceCache;
-    private GiantBladeTrapBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).GiantBladeTrap;
     internal GiantBladeTrapRoomEntity(GiantBladeTrapCharacter enemy,
         EnemyCombatSourceDescriptor source, Action<int> sound)
         : base(enemy, enemy.SetTransitionDrawOffset,
@@ -58,7 +56,7 @@ internal sealed class GiantBladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<Gi
 
     public bool TryGetSwordAttackerKnockback(EnemyKnockbackStrength strength, out SwordAttackerKnockback response)
     {
-        var profile = EnemyBehaviorTables.For(AssetRoot).ArmoredSwordAttackerKnockback;
+        var profile = BladeTrapDatabase.For(AssetRoot).ArmoredKnockback;
         int frames = strength switch
         {
             EnemyKnockbackStrength.Low => profile.LowFrames,
@@ -80,9 +78,9 @@ internal sealed class GiantBladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<Gi
 
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 bounds, Vector2 origin,
         int damage, ICollection<RoomEntitySpawn> spawns) =>
-        ApplyIneffectiveWeaponCollision((int)collision, bounds, _behavior.ActiveCollisions, _behavior.CollisionEffects, out _);
+        ApplyIneffectiveWeaponCollision(ItemColumn(collision), bounds, out _);
     public bool ApplyExpertPunch(Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) =>
-        ApplyIneffectiveWeaponCollision(ItemCollisionType.ExpertPunch, bounds, _behavior.ActiveCollisions, _behavior.CollisionEffects, out _);
+        ApplyIneffectiveWeaponCollision(ItemCollisionType.ExpertPunch, bounds, out _);
     public bool ApplySomariaBlockCollision(SomariaBlock block, ICollection<RoomEntitySpawn> spawns) =>
         ApplySomariaBlockCollision(block, Entity.Record.RawDamage, Entity.NativeHitPending, spawns);
 
@@ -90,10 +88,7 @@ internal sealed class GiantBladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<Gi
     public SeedCollisionResponse ApplySeedCollision(Rect2 bounds, Vector2 origin, SeedRecord seed,
         int collisionType, ICollection<RoomEntitySpawn> spawns)
     {
-        bool hit = ApplyIneffectiveWeaponCollision(collisionType, bounds,
-            _behavior.ActiveCollisions, _behavior.CollisionEffects, out _);
-        if (!hit) return default;
-        int effect = _behavior.CollisionEffects[collisionType].Value;
+        if (WeaponCollisionEffect(collisionType, bounds) is not int effect) return default;
         return effect == 0 ? new(true, SeedHitResult.None, false) :
             new(true, seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate, true);
     }

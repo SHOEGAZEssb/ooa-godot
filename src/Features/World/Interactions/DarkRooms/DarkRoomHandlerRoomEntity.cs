@@ -11,7 +11,7 @@ internal sealed partial class DarkRoomHandlerRoomEntity : Node2D,
     public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly DarkRoomDatabaseRecord _record;
     private readonly OracleRoomData _room;
-    private readonly DarkRoomDatabase _data;
+    private readonly LightableTorchDatabase _data;
     private readonly DarkRoomState _state;
     private bool _initialized;
     private int _lastLitCount;
@@ -23,7 +23,7 @@ internal sealed partial class DarkRoomHandlerRoomEntity : Node2D,
     internal DarkRoomHandlerRoomEntity(
         DarkRoomDatabaseRecord record,
         OracleRoomData room,
-        DarkRoomDatabase data,
+        LightableTorchDatabase data,
         DarkRoomState state)
     {
         if (record is not

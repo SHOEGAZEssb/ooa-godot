@@ -6,8 +6,6 @@ internal sealed class PolsVoiceRoomEntity
         IInstrumentReactiveRoomEntity, IScreenTransitionPreloadRoomEntity,
         IItemCollisionHittableRoomEntity, IExpertPunchHittableRoomEntity
 {
-    private IReadOnlyList<EnemyBehaviorValue>? _collisionEffectsSourceCache;
-    private IReadOnlyList<EnemyBehaviorValue> _collisionEffects => _collisionEffectsSourceCache ??= EnemyBehaviorTables.For(AssetRoot).PolsVoiceCollisionEffects;
     private bool _instrumentDeathPuffQueued;
 
     internal PolsVoiceRoomEntity(
@@ -169,7 +167,7 @@ internal sealed class PolsVoiceRoomEntity
         EnemyKnockbackStrength knockbackStrength,
         ICollection<RoomEntitySpawn> spawns)
     {
-        int collisionType = (int)collision;
+        int collisionType = ItemColumn(collision);
         RequireCollisionEffect(
             collisionType,
             collision == RoomEntityItemCollision.Bomb ? CollisionEffect.SwordHighKnockback : CollisionEffect.Sword);
@@ -179,6 +177,7 @@ internal sealed class PolsVoiceRoomEntity
             return false;
         }
         Entity.ApplySwordKnockback(sourcePosition, knockbackStrength);
+        Entity.DeferNativeHitStatus();
         CombatDescriptor.RequestSound(SoundId.SndDamageEnemy);
         return true;
     }
@@ -190,7 +189,7 @@ internal sealed class PolsVoiceRoomEntity
         EnemyKnockbackStrength knockbackStrength,
         ICollection<RoomEntitySpawn> spawns)
     {
-        RequireCollisionEffect((int)collision, CollisionEffect.Bump);
+        RequireCollisionEffect(ItemColumn(collision), CollisionEffect.Bump);
         return base.ApplySwordHit(
             hitbox,
             sourcePosition,
@@ -201,12 +200,12 @@ internal sealed class PolsVoiceRoomEntity
 
     private void RequireCollisionEffect(int collisionType, int expectedEffect)
     {
-        EnemyBehaviorValue effect = _collisionEffects[collisionType];
-        if (effect.Value != expectedEffect)
+        int effect = ObjectCollisionDatabase.For(AssetRoot).Effect(DimitriCollisionMode, collisionType);
+        if (effect != expectedEffect)
         {
             throw new InvalidOperationException(
-                $"{effect.Source} maps ENEMYCOLLISION_POLS_VOICE $21 item " +
-                $"collision ${collisionType:x2} to effect ${effect.Value:x2}; " +
+                $"{AssetRoot}: ENEMYCOLLISION_POLS_VOICE ${DimitriCollisionMode:x2} maps item " +
+                $"collision ${collisionType:x2} to effect ${effect:x2}; " +
                 $"runtime support requires ${expectedEffect:x2}.");
         }
     }

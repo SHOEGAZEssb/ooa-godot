@@ -45,6 +45,7 @@ internal sealed class SeasonsRoomContent(SeasonsWorldData data) : IRoomContent
         OracleRoomData loaded = data.LoadRoom(room, memory.ReadField("wRoomStateModifier"),group);
         diagnostics?.Mark("data");
         loaded.ResetAndApplyRoomInitializationChanges(new Dictionary<int, byte>(), animationTick);
+        SeasonsRupeeRooms.Shared.ApplyLayout(loaded,save,animationTick);
         (_singleTiles ??= new(AssetRoot)).Apply(group,loaded,save,animationTick);
         (_substitutions ??= new(AssetRoot)).Apply(loaded,save.GetRoomFlags(group,room),animationTick);
         (_chests ??= new(AssetRoot)).ApplyOpenedChest(group, loaded, save, memory, animationTick);

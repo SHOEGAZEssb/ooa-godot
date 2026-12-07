@@ -3,6 +3,15 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private static Vector2 LargeCaveEntranceCamera(OracleRoomData room, OracleGame game)
+    {
+        var native = new BraceletRom(room, new(248, 248), 0, 0xff, game: game);
+        native[0xcc2d] = 4;
+        native[0xcc4a] = 0xff;
+        native.InitializeWarpArrival(0x13, 0);
+        return native.RevealCameraOrigin();
+    }
+
     private void ValidateSharedDoorwayHandoff()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

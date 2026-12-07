@@ -51,7 +51,7 @@ internal sealed class SwordEnemyRoomEntity : CombatEnemyRoomEntityAdapter<SwordE
 
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 hitbox,
         Vector2 sourcePosition, int damage, ICollection<RoomEntitySpawn> spawns) =>
-        ApplyDamageCollision((int)collision, hitbox, sourcePosition, damage, spawns);
+        ApplyDamageCollision(ItemColumn(collision), hitbox, sourcePosition, damage, spawns);
 
     private bool ApplyDamageCollision(int collision, Rect2 hitbox, Vector2 origin, int damage,
         ICollection<RoomEntitySpawn> spawns)

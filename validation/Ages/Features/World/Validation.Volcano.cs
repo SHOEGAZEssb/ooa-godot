@@ -147,7 +147,7 @@ public sealed partial class ValidationRoot
     private void ValidateVolcanoRockLifecycle()
     {
         LoadValidationRoom(1, 3);
-        var data = new VolcanoDatabase();
+        var data = new VolcanoRockData(_currentRoom.AssetRoot);
         var random = new OracleRandom();
         var expectedRandom = new OracleRandom();
         int angle = expectedRandom.Next().Value & 31;
@@ -193,7 +193,7 @@ public sealed partial class ValidationRoot
             for (int i = 0; i < fallFrames; i++) Tick();
             FailIf(rock.State != 4 || rock.Z != 0 || sounds.Count != 0, "$11:$01 falling phase did not land at two pixels/update.");
             Tick();
-            FailIf(rock.State != 5 || sounds.Count != 1 || sounds[0] != data.Constant("impact"),
+            FailIf(rock.State != 5 || sounds.Count != 1 || sounds[0] != SoundId.SndStrongPound,
                 "$11:$01 impact omitted animation $03 / SND_STRONG_POUND.");
             var contactSave = OracleSaveData.CreateStandardGame(OracleGame.Ages);
             var contactInventory = new InventoryState(_treasures, contactSave);

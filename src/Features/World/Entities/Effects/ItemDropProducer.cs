@@ -13,7 +13,7 @@ public partial class ItemDropProducer : Node2D
     private InventoryState? _inventory;
     private OracleRandom _random = null!;
     private ItemDropDatabase _drops = null!;
-    private int _subId;
+    internal int SubId { get; private set; }
     private byte _initialTile;
     private Func<RoomEntitySpawn, bool> _tryCreatePart = null!;
 
@@ -33,7 +33,7 @@ public partial class ItemDropProducer : Node2D
         OracleRandom random, Func<RoomEntitySpawn, bool> tryCreatePart)
     {
         _tryCreatePart = tryCreatePart;
-        _subId = subId;
+        SubId = subId;
         Position = position;
         _room = room;
         _drops = ItemDropDatabase.For(room.AssetRoot);
@@ -55,7 +55,7 @@ public partial class ItemDropProducer : Node2D
         if (_room.GetMetatile(Position) == _initialTile)
             return;
 
-        if (_drops.ResolveAvailableDrop(_subId, _inventory, _save) is int subId)
+        if (_drops.ResolveAvailableDrop(SubId, _inventory, _save) is int subId)
         {
             var spawn = new ItemDropSpawn(subId, Position, UpdateThisFrame: true);
             // enemyCode59 retries getFreePartSlot while the tile is changed.

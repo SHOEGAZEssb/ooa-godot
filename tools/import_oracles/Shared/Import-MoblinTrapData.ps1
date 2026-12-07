@@ -56,6 +56,37 @@ foreach($pack in @(
             $rows+="$($profile.Key)`t$index`t$($profile.Value[$index])`t$source"
         }
     }
+    $clockwise = Read-MenuRomBytes $pack 'giantBladeTrap_subid02_state8' 8
+    $counterclockwise = Read-MenuRomBytes $pack 'giantBladeTrap_subid03_state8' 12
+    $wall = Read-MenuRomBytes $pack 'giantBladeTrap_commonState9' 32
+    $rightTurn = Read-MenuRomBytes $pack 'giantBladeTrap_subid02_stateA' 45
+    $leftTurn = Read-MenuRomBytes $pack 'giantBladeTrap_subid03_stateA' 45
+    $dispatch = Read-MenuRomBytes $pack 'enemyCode2a' 24
+    $entry = $pack.Symbols['giantBladeTrap_state_uninitialized']
+    if ($dispatch -notcontains 0xc7 -or $dispatch[20] -ne ($entry -band 255) -or
+        ($clockwise[3..7] -join ',') -ne '46,134,54,60,201' -or
+        ($counterclockwise[3..11] -join ',') -ne '46,137,54,16,46,134,54,90,201' -or
+        ($wall[27..31] -join ',') -ne '46,134,54,16,201' -or
+        ($rightTurn[7..10] -join ',') -ne '198,8,230,31' -or
+        ($leftTurn[7..10] -join ',') -ne '214,8,230,31' -or $rightTurn[43] -ne $counterclockwise[10] -or
+        $leftTurn[43] -ne $rightTurn[43]) { throw "$($pack.Name): ENEMY $2a turning and state operands changed." }
+    $enemy = Read-MenuRomBytes $pack 'enemyData' (0x2b * 4)
+    $mode = $enemy[0x2a * 4 + 1] -band 0x7f
+    $effects = Read-MenuRomBytes $pack 'objectCollisionTable' (($mode + 1) * 32)
+    $mask = Read-MenuRomBytes $pack 'enemyActiveCollisions' (0x2b * 4)
+    $damage = Read-MenuRomBytes $pack 'applyDamageToEnemyOrPart@damageTypeTable' 0x38
+    $trapProfiles = @(
+        @('giant-state', @($counterclockwise[10],$wall[30],$counterclockwise[6],(256 - $damage[0x35]),$dispatch[20],$clockwise[6]), 'giantBladeTrap_subid02_state8+subid03_state8+commonState9;code/collisionEffects.s:ENEMYDMG_34'),
+        @('giant-speeds', (Read-MenuRomBytes $pack 'giantBladeTrap_updateSpeed@speeds' 6), 'giantBladeTrap_updateSpeed@speeds'),
+        @('giant-probes', (Read-MenuRomBytes $pack 'giantBladeTrap_checkCanMoveInDirection@positionOffsets' 16), 'giantBladeTrap_checkCanMoveInDirection@positionOffsets'),
+        @('giant-effects', $effects[($mode * 32)..(($mode + 1) * 32 - 1)], 'objectCollisionTable'),
+        @('giant-active', @(foreach ($bit in 0..31) { ($mask[0x2a * 4 + ($bit -shr 3)] -shr ($bit -band 7)) -band 1 }), 'enemyActiveCollisions')
+    )
+    foreach ($profile in $trapProfiles) {
+        for ($index = 0; $index -lt $profile[1].Count; $index++) {
+            $rows += "$($profile[0])`t$index`t$($profile[1][$index])`t$($pack.Name):$($profile[2])"
+        }
+    }
     Write-GeneratedTable((Join-Path $pack.Root 'metadata/blade_trap.tsv'),$rows)
     $connection=Start-AssemblySourceHost "$($pack.Defines);REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES"
     try {

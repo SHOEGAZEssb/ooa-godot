@@ -29,7 +29,7 @@ internal partial class RopeCharacter : EnemyCharacter, ITerrainShadowSource
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal RopeState State => _state;
-    internal int Counter => _counter;
+    internal int Counter { get => _counter; set => _counter = checked((byte)value); }
     internal int Cooldown => _cooldown;
     internal int Angle => _angle;
     internal int SpeedRaw => _speed;
@@ -140,13 +140,7 @@ internal partial class RopeCharacter : EnemyCharacter, ITerrainShadowSource
                 return;
             _spawnCollision = true;
             _speedZ = _behavior.InitialFallSpeedZ;
-            // ecom_setZAboveScreen does byte addition, falls back to c on
-            // carry, then clamps a nonnegative zh to $80.
-            int offset = (-(int)Position.Y - _behavior.FallScreenOffset) & 0xff;
-            int height = (_cameraY() & 0xff) + offset;
-            if (height > 0xff) height = offset;
-            if ((height & 0x80) == 0) height = 0x80;
-            _zFixed = (height - 0x100) << 8;
+            _zFixed = ZAboveScreen(_cameraY(), _behavior.FallScreenOffset, _zFixed);
             _state = RopeState.Falling;
             ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
             Visible = true;

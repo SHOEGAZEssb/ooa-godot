@@ -11,7 +11,7 @@ internal sealed partial class MovingPlatformRoomEntity : DungeonInteractionVisua
     private readonly MovingPlatformScript _program;
     private readonly MovingPlatformRidingState _riding;
     private readonly Func<int> _playingInstrument;
-    private readonly int _speed;
+    private int _speed;
     private readonly OracleRuntimeState _movementMemory;
     private Vector2 _precisePosition;
     private bool _initialized;
@@ -34,14 +34,14 @@ internal sealed partial class MovingPlatformRoomEntity : DungeonInteractionVisua
     internal bool Moving => _moving;
 
     internal MovingPlatformRoomEntity(DungeonInteractionVisual visual, Vector2 position, int rawSubId,
-        Vector2 collisionRadii, DungeonInteractionDatabase data, MovingPlatformScript program,
+        Vector2 collisionRadii, int initialSpeed, MovingPlatformScript program,
         MovingPlatformRidingState riding, Func<int> playingInstrument, OracleRuntimeState memory)
     {
         AssetRoot = visual.AssetRoot;
         _movementMemory = memory;
         Script = rawSubId >> 3;
         CollisionRadii = collisionRadii;
-        _speed = data.Constant("platform-speed");
+        _speed = initialSpeed;
         _program = program;
         _riding = riding;
         _playingInstrument = playingInstrument;
@@ -96,6 +96,7 @@ internal sealed partial class MovingPlatformRoomEntity : DungeonInteractionVisua
             if (_command >= _program.Commands.Count)
                 throw new InvalidOperationException($"Moving platform script escaped {_program.Source}.");
             var command = _program.Commands[_command++];
+            if (command.Opcode == 3) { _speed = command.Operand; continue; }
             if (command.Opcode == 4) { _command = command.Operand; continue; }
             _counter = command.Operand;
             _moving = command.Opcode != 0;
@@ -107,3 +108,5 @@ internal sealed partial class MovingPlatformRoomEntity : DungeonInteractionVisua
 
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) => SetTransitionDrawOffset(offset);
 }
+
+internal sealed record MovingPlatformSpawn(Vector2 Position, int SubId) : RoomEntitySpawn(UpdateThisFrame: true);

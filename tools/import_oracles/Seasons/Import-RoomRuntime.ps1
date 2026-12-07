@@ -2,7 +2,7 @@ $seasonDestination = Split-Path $previewDestination -Parent
 $rows = [Collections.Generic.List[string]]::new()
 $rows.Add("# group`troom`tsource")
 $path = Join-Path $Disassembly 'objects/seasons/mainData.s'
-foreach ($room in @(0x97, 0x98, 0xa7, 0xb6, 0xb5, 0xb4, 0xc4, 0xc3, 0xd3, 0xd4, 0xcb, 0xbb, 0xab, 0x9b, 0x9a)) {
+foreach ($room in @(0x8d, 0x8e, 0x97, 0x98, 0xa7, 0xb6, 0xb5, 0xb4, 0xc4, 0xc3, 0xd3, 0xd4, 0xcb, 0xbb, 0xab, 0x9b, 0x9a)) {
     $label = 'group0Map' + $room.ToString('x2') + 'ObjectData'
     $nodes = @(Read-AssemblyMacroInvocations $path $label)
     if ($nodes.Count -eq 0) {
@@ -10,13 +10,22 @@ foreach ($room in @(0x97, 0x98, 0xa7, 0xb6, 0xb5, 0xb4, 0xc4, 0xc3, 0xd3, 0xd4, 
     } elseif ($nodes[-1].Name -ne 'obj_End') { throw "${label}: missing object-stream terminator." }
     $rows.Add("0`t$($room.ToString('x2'))`tobjects/seasons/mainData.s:$label")
 }
-foreach ($room in @((0x02..0x08) + (0x0a..0x1c))) {
+foreach ($room in @((0x02..0x08) + (0x0a..0x1c) + (0x1f..0x25) + (0x27..0x39))) {
     $label = 'group4Map' + $room.ToString('x2') + 'ObjectData'
     $nodes = @(Read-AssemblyMacroInvocations $path $label)
     if ($nodes.Count -eq 0) {
         if (-not $seasonsSymbols.ContainsKey($label) -or $seasonsRomBytes[$seasonsSymbols[$label]] -ne 0xff) { throw "${label}: unresolved empty Hero's Cave stream alias." }
     } elseif ($nodes[-1].Name -ne 'obj_End') { throw "${label}: missing Hero's Cave object-stream terminator." }
     $rows.Add("4`t$($room.ToString('x2'))`tobjects/seasons/mainData.s:$label")
+}
+foreach ($room in @('1d','1e')) {
+    $label = "group4Map${room}ObjectData"
+    $nodes = @(Read-AssemblyMacroInvocations $path $label)
+    if ($nodes.Count -ne 2 -or $nodes[0].Name -ne 'obj_Pointer' -or
+        $nodes[0].Operands[0] -ne "group4Map${room}EnemyObjectData" -or $nodes[1].Name -ne 'obj_End') {
+        throw "${label}: unexpected Snake's Remains side-view enemy stream."
+    }
+    $rows.Add("6`t$room`tobjects/seasons/mainData.s:$label")
 }
 foreach ($placement in @(@('01','$6b,$1f,$48,$88'), @('09','$6b,$20,$58,$68'))) {
     $room, $operands = $placement
@@ -44,6 +53,25 @@ $rows.Add("1`t05`tobjects/seasons/mainData.s:group1Map05ObjectData")
 $rows.Add("3`t95`tobjects/seasons/mainData.s:group1Map95ObjectData")
 $rows.Add("3`t91`tobjects/seasons/mainData.s:group1Map91ObjectData")
 Write-GeneratedTable((Join-Path $seasonDestination 'opening/supported_object_rooms.tsv'), $rows)
+
+# $1d and replaceRupeeRoomRupees share the same 8-by-8 saved collection grid.
+$gridTable=$seasonsSymbols['interactionCode1d@state0@rupeeRoomTable']
+$values=$seasonsSymbols['interactionCode1d@state1@chosenRupeeVal']
+$grids=@("# group`troom`tsubid`tposition`tsave-address`trewards`tsource")
+foreach($entry in @(@(0,0x2e),@(1,0xbb))) {
+    $subId,$room=$entry
+    $label='tileReplacement_group4Map'+$room.ToString('x2')
+    $at=$seasonsSymbols[$label]
+    $pos=[int]$seasonsRomBytes[$gridTable+3*$subId]
+    $saveAddress=[BitConverter]::ToUInt16($seasonsRomBytes,$gridTable+3*$subId+1)
+    if ($seasonsRomBytes[$at] -ne 0x21 -or [BitConverter]::ToUInt16($seasonsRomBytes,$at+1) -ne (0xcf00+$pos) -or
+        ($seasonsRomBytes[($at+3)..($at+6)] -join ',') -ne '1,8,8,17' -or
+        [BitConverter]::ToUInt16($seasonsRomBytes,$at+7) -ne $saveAddress -or $saveAddress -lt 0xc800 -or $saveAddress -gt 0xc8f8) {
+        throw "${label}: $1d grid origin, dimensions or save pointer disagree with the room layout routine."
+    }
+    $grids+=("4`t{0:x2}`t{1}`t{2:x2}`t{3:x4}`t{4}`t{5}" -f $room,$subId,$pos,$saveAddress,($seasonsRomBytes[$values..($values+15)] -join ','),$label)
+}
+Write-GeneratedTable((Join-Path $seasonDestination 'objects/rupee_rooms.tsv'),$grids)
 
 $helper=$seasonsSymbols['misc1_spawnTreasureBCifRoomFlagBit5NotSet']
 $staticTreasures = [Collections.Generic.List[string]]::new()

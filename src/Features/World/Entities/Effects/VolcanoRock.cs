@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed partial class VolcanoRock : TransitionOffsetNode2D
 {
-    private readonly VolcanoDatabase _data;
+    private readonly VolcanoRockData _data;
     private readonly OracleRoomData _room;
     private readonly OracleRandom _random;
     private readonly Action<int> _sound;
@@ -14,7 +14,7 @@ internal sealed partial class VolcanoRock : TransitionOffsetNode2D
     private int _speedZ;
     private int _radiusY;
     private int _radiusX;
-    private readonly TerrainShadowDefinition _shadow = TerrainShadow.Load(AgesGameContent.AssetRoot);
+    private readonly TerrainShadowDefinition _shadow;
     private int _frameCounter;
     internal int PartSlot { get; private set; }
     internal bool ShadowDrawn => State == 3 && Z < 0 &&
@@ -31,15 +31,16 @@ internal sealed partial class VolcanoRock : TransitionOffsetNode2D
     private EnemyAnimationPlayer ActiveAnimation => State == 5 ? _impact : _animation;
     internal Rect2 CollisionBounds => new(Position - new Vector2(_radiusX, _radiusY), new(_radiusX * 2, _radiusY * 2));
 
-    internal VolcanoRock(Vector2 position, VolcanoDatabase data, OracleRoomData room,
+    internal VolcanoRock(Vector2 position, VolcanoRockData data, OracleRoomData room,
         OracleRandom random, Action<int> sound, Func<Vector2, Vector2> worldToScreen)
     {
         AssetRoot = room.AssetRoot;
+        _shadow = TerrainShadow.Load(AssetRoot);
         Position = position; _data = data; _room = room; _random = random;
         _sound = sound; _worldToScreen = worldToScreen;
         Name = "VolcanoRock"; Visible = false; ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex;
         _radiusX = _radiusY = data.Radius;
-        var image = OracleGraphicsCache.LoadImage(AgesGameContent.AssetRoot + $"gfx/{data.Sprite}.png");
+        var image = OracleGraphicsCache.LoadImage(AssetRoot + $"gfx/{data.Sprite}.png");
         _animation = new(this, 4);
         _animation.Load(image, data.Animations, data.TileBase, data.Palette);
         _impact = new(this, 1);
@@ -96,7 +97,7 @@ internal sealed partial class VolcanoRock : TransitionOffsetNode2D
                 _animation.Advance();
                 if (OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, 0x16))
                 {
-                    State = 5; _impact.SetAnimation(0); _sound(_data.Constant("impact"));
+                    State = 5; _impact.SetAnimation(0); _sound(SoundId.SndStrongPound);
                 }
                 else Position += OracleObjectMovement.Shared.Delta(0x05, Angle);
                 break;

@@ -3,6 +3,17 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private static void CheckHardhatThrownPotResponse(RoomEntityManager entities, Player link, HardhatBeetleCharacter beetle)
+    {
+        int health = beetle.Health;
+        var bounds = new Rect2(beetle.Position - new Vector2(6, 4), new(8, 8));
+        entities.ApplyThrownObjectHit(bounds, 0, 7, 4);
+        entities.ResolvePostObjectCollisions(link);
+        FailIf(beetle.Health != health || !beetle.NativeHitPending ||
+            beetle.InvincibilityCounter != -0x15 || beetle.KnockbackCounter != 0x0b,
+            "The $4d Hardhat's thrown-pot column must apply ENEMYDMG_14 recoil and preserve its health.");
+    }
+
     private void ValidateLiveEnemyShieldCollisions()
     {
         foreach (var game in new[] { OracleGame.Ages,OracleGame.Seasons })

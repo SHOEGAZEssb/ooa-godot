@@ -13,3 +13,5 @@ internal sealed class VolcanoRockRoomEntity(VolcanoRock rock)
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Entity.UpdateFrame(frame, spawns);
     public void HandleLinkContact(Player player) => Entity.HandleLinkContact(player);
 }
+
+internal sealed record VolcanoRockSpawn(Vector2 Position) : PartSlotSpawn;

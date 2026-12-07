@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 45 | 61 | 119 | 7 | 232 |
-| Expanded placed interaction contexts | 278 | 10 | 747 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 45 | 65 | 115 | 7 | 232 |
+| Expanded placed interaction contexts | 322 | 10 | 703 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -49,8 +49,8 @@
 | `$0f` | [fallDownHole](../../external/oracles-disasm/object_code/common/interactions/fallDownHole.s) | — | — | — | 6 | P | Falling-hole effect `$00`; dust missing |
 | `$10` | [farore](../../external/oracles-disasm/object_code/common/interactions/farore.s) | `$00` | — | — | 0 | M | — |
 | `$11` | [farore](../../external/oracles-disasm/object_code/common/interactions/farore.s) | — | `$01, $11, $21, $31, $41, $51, $61, $71` | — | 1 | M | — |
-| `$12` | [dungeonStuff](../../external/oracles-disasm/object_code/common/interactions/dungeonStuff.s) | `$00-$02, $04` | — | — | 0 | P | Dungeon entry `$00–$01`, Hero's Cave stairs, Gnarled Root `$4:19` chest and `$4:1b` key |
-| `$13` | [pushblockTrigger](../../external/oracles-disasm/object_code/common/interactions/pushblockTrigger.s) | `$01` | — | — | 0 | P | Push-block triggers at `$4:05`, `$4:07` and `$4:1a` |
+| `$12` | [dungeonStuff](../../external/oracles-disasm/object_code/common/interactions/dungeonStuff.s) | `$00-$02, $04` | — | — | 0 | P | Dungeon entrances `$00`–`$02`, enemy-clear chests and key drops in Gnarled Root and Snake's Remains, Hero's Cave stairs |
+| `$13` | [pushblockTrigger](../../external/oracles-disasm/object_code/common/interactions/pushblockTrigger.s) | `$01` | — | — | 0 | P | Push-block triggers in Hero's Cave, Gnarled Root and Snake's Remains |
 | `$14` | [pushblock](../../external/oracles-disasm/object_code/common/interactions/pushblock.s) | — | — | — | 2 | P | Normal and sliding block tile contacts; scripted sources incomplete |
 | `$15` | [usedRodOfSeasons](../../external/oracles-disasm/object_code/seasons/interactions/usedRodOfSeasons.s) | — | — | — | 1 | R | Rod on stump, season selection and reload |
 | `$16` | [minecart](../../external/oracles-disasm/object_code/common/interactions/minecart.s) | — | — | — | 1 | P | Gnarled Root minecart `$4:15` ↔ `$4:0f` |
@@ -60,12 +60,12 @@
 | `$1a` | `interactionDelete` | — | — | — | 0 | D | — |
 | `$1b` | `interactionDelete` | — | — | — | 0 | D | — |
 | `$1c` | [faroresMemory](../../external/oracles-disasm/object_code/common/interactions/faroresMemory.s) | `$00` | — | — | 0 | M | — |
-| `$1d` | [rupeeRoomRupees](../../external/oracles-disasm/object_code/seasons/interactions/rupeeRoomRupees.s) | `$00-$01` | — | — | 0 | M | — |
-| `$1e` | [doorController](../../external/oracles-disasm/object_code/common/interactions/doorController.s) | `$04-$0b, $10, $12, $14-$15` | `$14` | `$13` | 5 | P | Dungeon-key doors, Hero's Cave shutters, Gnarled Root shutters (`$4:1a/$19/$1b/$15/$0b`) and minecart doors (`$4:15/$0f`) |
+| `$1d` | [rupeeRoomRupees](../../external/oracles-disasm/object_code/seasons/interactions/rupeeRoomRupees.s) | `$00-$01` | — | — | 0 | P | Snake's Remains rupee grid `$00` |
+| `$1e` | [doorController](../../external/oracles-disasm/object_code/common/interactions/doorController.s) | `$04-$0b, $10, $12, $14-$15` | `$14` | `$13` | 5 | P | Dungeon-key doors, shutters in Hero's Cave, Gnarled Root and Snake's Remains, and Gnarled Root minecart doors |
 | `$1f` | [specialWarp](../../external/oracles-disasm/object_code/seasons/interactions/specialWarp.s) | `$00, $02-$0d` | — | — | 0 | P | Holly’s chimney `$00` |
-| `$20` | [dungeonScript](../../external/oracles-disasm/object_code/seasons/interactions/dungeonScript.s) | `$00-$0e` | — | — | 0 | P | Key chests (`$4:03/$4:11`), Gnarled Root miniboss (`$4:0b`) and boss/heart reward (`$4:12`) |
+| `$20` | [dungeonScript](../../external/oracles-disasm/object_code/seasons/interactions/dungeonScript.s) | `$00-$0e` | — | — | 0 | P | Hero's Cave and Gnarled Root key chests, Snake's Remains timed key chest, Dungeon 1–2 boss and miniboss rewards |
 | `$21` | [gnarledKeyhole](../../external/oracles-disasm/object_code/seasons/interactions/gnarledKeyhole.s) | `$00` | — | — | 0 | R | Gnarled Root entrance and rising stones |
-| `$22` | [makuCutscenes](../../external/oracles-disasm/object_code/seasons/interactions/makuCutscenes.s) | `$00-$08, $0a` | — | — | 1 | P | Sword gate `$0a` and first-Essence Maku `$00` in `$0:96` |
+| `$22` | [makuCutscenes](../../external/oracles-disasm/object_code/seasons/interactions/makuCutscenes.s) | `$00-$08, $0a` | — | — | 1 | P | Sword gate `$0a` and remote Maku after the first two Essences |
 | `$23` | [seasonSpiritsScripts](../../external/oracles-disasm/object_code/seasons/interactions/seasonSpiritsScripts.s) | `$01, $11, $21, $30-$31, $40` | — | — | 0 | R | Temple entry, winter orb bridge, four seasonal rewards and repeat dialogue |
 | `$24` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$00, $03` | — | — | 1 | M | — |
 | `$25` | [mittensAndOwner](../../external/oracles-disasm/object_code/seasons/interactions/mittensAndOwner.s) | `$00-$01` | — | — | 0 | P | Dialogue and jump response; trade-owner `$26:$00` missing |
@@ -138,7 +138,7 @@
 | `$68` | [swordShieldMazeGrabbableIce](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeGrabbableIce.s) | `$00` | — | — | 0 | M | — |
 | `$69` | [swordShieldMazeFreezingLavaEvent](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeFreezingLavaEvent.s) | `$00` | — | — | 4 | M | — |
 | `$6a` | [danceHallMinigame](../../external/oracles-disasm/object_code/seasons/interactions/danceHallMinigame.s) | `$00` | `$01-$02` | `$03` | 1 | R | Dance spawner, leader, dancers, tutorial and prizes |
-| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | P | Side-view Gasha Seed `$1f`, Satchel `$20` and script owner `$26` in `$1:05` |
+| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | P | Side-view Gasha Seed `$1f`, Satchel `$20`, script owner `$26`, and dungeon torch gate `$1d` |
 | `$6c` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 1 | R | Overworld chase, both patrol patterns, detection and portal |
 | `$6d` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 2 | M | — |
 | `$6e` | [stealingFeather](../../external/oracles-disasm/object_code/seasons/interactions/stealingFeather.s) | `$01-$02` | — | — | 1 | M | — |
@@ -152,13 +152,13 @@
 | `$76` | [sunkenCityBullies](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityBullies.s) | `$00-$02` | — | — | 0 | M | — |
 | `$77` | [77](../../external/oracles-disasm/object_code/seasons/interactions/77.s) | — | — | — | 1 | R | Opening temple-sinking scenery `$00–$01` |
 | `$78` | [switchTileToggler](../../external/oracles-disasm/object_code/common/interactions/switchTileToggler.s) | `$01-$02, $04, $08, $10` | — | — | 0 | P | Gnarled Root `$4:0f` rail switch, replacement row `$13` |
-| `$79` | [movingPlatform](../../external/oracles-disasm/object_code/common/interactions/movingPlatform.s) | `$00-$01, $05, $08-$09, $10-$11, $13, $15, $18, $1b, $1d, $20, $24-$25, $28, $2b-$2c, $30, $34, $38, $40, $48` | — | — | 0 | M | — |
-| `$7a` | [roller](../../external/oracles-disasm/object_code/common/interactions/roller.s) | `$00-$02` | — | — | 0 | M | — |
+| `$79` | [movingPlatform](../../external/oracles-disasm/object_code/common/interactions/movingPlatform.s) | `$00-$01, $05, $08-$09, $10-$11, $13, $15, $18, $1b, $1d, $20, $24-$25, $28, $2b-$2c, $30, $34, $38, $40, $48` | — | — | 0 | P | Snake’s Remains platform scripts `$00–$06` |
+| `$7a` | [roller](../../external/oracles-disasm/object_code/common/interactions/roller.s) | `$00-$02` | — | — | 0 | P | Snake’s Remains rollers |
 | `$7b` | [magnetSpinner](../../external/oracles-disasm/object_code/seasons/interactions/magnetSpinner.s) | `$00, $84` | — | — | 0 | M | — |
 | `$7c` | [trampoline](../../external/oracles-disasm/object_code/seasons/interactions/trampoline.s) | `$00-$01` | — | — | 1 | M | — |
 | `$7d` | [spinner](../../external/oracles-disasm/object_code/common/interactions/spinner.s) | `$00` | — | — | 1 | R | Dungeon spinners at `$4:26`, `$4:b1` and `$5:6f` |
-| `$7e` | [minibossPortal](../../external/oracles-disasm/object_code/common/interactions/minibossPortal.s) | `$00-$02` | — | `$00` | 3 | P | Gnarled Root miniboss portal `$00`, `$4:0b` ↔ `$4:15` |
-| `$7f` | [essence](../../external/oracles-disasm/object_code/common/interactions/essence.s) | `$00` | — | — | 2 | P | Gnarled Root Fertile Soil and exit warp |
+| `$7e` | [minibossPortal](../../external/oracles-disasm/object_code/common/interactions/minibossPortal.s) | `$00-$02` | — | `$00` | 3 | P | Gnarled Root `$4:0b` ↔ `$4:15` and Snake’s Remains `$4:21` ↔ `$4:39` |
+| `$7f` | [essence](../../external/oracles-disasm/object_code/common/interactions/essence.s) | `$00` | — | — | 2 | P | Fertile Soil and Gift of Time acquisition and exit warps |
 | `$80` | [fickleOldMan](../../external/oracles-disasm/object_code/seasons/interactions/fickleOldMan.s) | `$00-$03` | — | — | 0 | R | Horon-stage old-man dialogue and visibility |
 | `$81` | [subrosianShop](../../external/oracles-disasm/object_code/seasons/interactions/subrosianShop.s) | `$00, $04, $0a, $0c-$0d` | — | — | 0 | M | — |
 | `$82` | [horonDog](../../external/oracles-disasm/object_code/seasons/interactions/horonDog.s) | — | — | — | 1 | R | Ball-spawned dog |
@@ -230,14 +230,14 @@
 | `$c4` | [zeldaVillagersRoom](../../external/oracles-disasm/object_code/seasons/interactions/zeldaVillagersRoom.s) | `$00` | — | — | 0 | M | — |
 | `$c5` | [d4HolesFloortrapRoom](../../external/oracles-disasm/object_code/seasons/interactions/d4HolesFloortrapRoom.s) | `$00` | — | — | 0 | M | — |
 | `$c6` | [herosCaveSwordChest](../../external/oracles-disasm/object_code/seasons/interactions/herosCaveSwordChest.s) | `$00` | — | — | 0 | R | Unlinked Hero's Cave sword chest and return warp |
-| `$c7` | [createObjectAtEachTileindex](../../external/oracles-disasm/object_code/common/interactions/createObjectAtEachTileindex.s) | `$04, $08, $bc` | `$a0` | — | 0 | P | Gnarled Root `$4:1b` permanent torches, scanner `$08` |
+| `$c7` | [createObjectAtEachTileindex](../../external/oracles-disasm/object_code/common/interactions/createObjectAtEachTileindex.s) | `$04, $08, $bc` | `$a0` | — | 0 | P | Permanent torch scanner `$08` and replenishing bomb bushes `$04` |
 | `$c8` | [boomerangSubrosian](../../external/oracles-disasm/object_code/seasons/interactions/boomerangSubrosian.s) | `$00` | — | — | 0 | R | Boomerang Subrosian dialogue and returning child `$c9` |
 | `$c9` | [boomerang](../../external/oracles-disasm/object_code/seasons/interactions/boomerang.s) | — | — | — | 1 | R | Thrown boomerang and return to parent |
 | `$ca` | [troy](../../external/oracles-disasm/object_code/seasons/interactions/troy.s) | `$00` | — | — | 0 | M | — |
 | `$cb` | [linkedGameGhini](../../external/oracles-disasm/object_code/seasons/interactions/linkedGameGhini.s) | `$00, $03` | — | — | 1 | M | — |
 | `$cc` | [goldenCaveSubrosian](../../external/oracles-disasm/object_code/seasons/interactions/goldenCaveSubrosian.s) | `$00` | — | — | 0 | M | — |
 | `$cd` | [linkedMasterDiver](../../external/oracles-disasm/object_code/seasons/interactions/linkedMasterDiver.s) | `$00-$02` | — | — | 0 | M | — |
-| `$ce` | [businessScrub](../../external/oracles-disasm/object_code/common/interactions/businessScrub.s) | `$00, $03, $06, $09-$0a` | — | — | 1 | M | — |
+| `$ce` | [businessScrub](../../external/oracles-disasm/object_code/common/interactions/businessScrub.s) | `$00, $03, $06, $09-$0a` | — | — | 1 | P | Dungeon bomb merchant `$09` |
 | `$cf` | [cf](../../external/oracles-disasm/object_code/common/interactions/cf.s) | — | — | — | 1 | M | — |
 | `$d0` | [companionTutorial](../../external/oracles-disasm/object_code/common/interactions/companionTutorial.s) | `$00-$06` | — | — | 0 | M | — |
 | `$d1` | [gameCompleteDialog](../../external/oracles-disasm/object_code/common/interactions/gameCompleteDialog.s) | — | — | — | 1 | M | — |
@@ -251,7 +251,7 @@
 | `$d9` | [faroreGiveItem](../../external/oracles-disasm/object_code/common/interactions/faroreGiveItem.s) | — | — | — | 1 | M | — |
 | `$da` | [zeldaApproachTrigger](../../external/oracles-disasm/object_code/common/interactions/zeldaApproachTrigger.s) | `$00` | — | — | 0 | M | — |
 | `$db` | [linkedSecredGivers](../../external/oracles-disasm/object_code/seasons/interactions/linkedSecredGivers.s) | `$00-$02` | — | — | 0 | M | — |
-| `$dc` | [miscPuzzles](../../external/oracles-disasm/object_code/seasons/interactions/miscPuzzles.s) | `$00-$0f` | — | — | 1 | P | Unlinked `$0:d4` deletion paths `$01/$02`; linked entrance and other puzzles missing |
+| `$dc` | [miscPuzzles](../../external/oracles-disasm/object_code/seasons/interactions/miscPuzzles.s) | `$00-$0f` | — | — | 1 | P | Unlinked `$0:d4` deletion paths `$01/$02`, Snake’s Remains warp title `$0c` |
 | `$dd` | [goldenBeastOldMan](../../external/oracles-disasm/object_code/seasons/interactions/goldenBeastOldMan.s) | `$00` | — | — | 0 | M | — |
 | `$de` | [makuSeedAndEssences](../../external/oracles-disasm/object_code/seasons/interactions/makuSeedAndEssences.s) | — | — | — | 2 | M | — |
 | `$df` | [nayruRalphCredits](../../external/oracles-disasm/object_code/common/interactions/nayruRalphCredits.s) | — | `$00-$01` | — | 0 | M | — |
@@ -337,7 +337,7 @@
 | `0:87` | [M] `$71:$09/v$00` companionScripts<br>[M] `$6b:$13/v$00` miscellaneous1 |
 | `0:89` | [R] `$b6:$08/v$00` gashaSpot |
 | `0:8a` | [M] `$22:$04/v$00` makuCutscenes |
-| `0:8d` | [M] `$22:$01/v$00` makuCutscenes |
+| `0:8d` | [R] `$22:$01/v$00` makuCutscenes |
 | `0:90` | [M] `$5f:$03/v$00` companionSpawner<br>[M] `$71:$01/v$00` companionScripts<br>[M] `$73:$00/v$00` animalMoblinBullies<br>[M] `$73:$01/v$00` animalMoblinBullies<br>[M] `$73:$02/v$00` animalMoblinBullies |
 | `0:92` | [M] `$5f:$02/v$00` companionSpawner<br>[M] `$71:$04/v$00` companionScripts<br>[M] `$73:$00/v$00` animalMoblinBullies<br>[M] `$73:$01/v$00` animalMoblinBullies<br>[M] `$73:$02/v$00` animalMoblinBullies |
 | `0:93` | [M] `$d0:$01/v$00` companionTutorial |
@@ -541,26 +541,26 @@
 | `4:1a` | [R] `$13:$01/v$00` pushblockTrigger<br>[R] `$1e:$08/v$00` doorController<br>[R] `$1e:$09/v$00` doorController<br>[R] `$1e:$0a/v$00` doorController |
 | `4:1b` | [R] `$1e:$14/v$00` doorController<br>[R] `$12:$01/v$00` dungeonStuff<br>[R] `$1e:$0b/v$00` doorController<br>[R] `$c7:$08/v$00` createObjectAtEachTileindex |
 | `4:1c` | [R] `$12:$00/v$00` dungeonStuff<br>[R] `$e2:$01/v$00` statueEyeball |
-| `4:1f` | [M] `$7a:$00/v$00` roller<br>[M] `$7a:$00/v$00` roller |
-| `4:20` | [M] `$7a:$02/v$00` roller<br>[M] `$7a:$01/v$00` roller |
-| `4:21` | [M] `$7e:$00/v$00` minibossPortal<br>[M] `$20:$01/v$00` dungeonScript<br>[M] `$1e:$08/v$00` doorController<br>[M] `$1e:$09/v$00` doorController |
-| `4:25` | [M] `$1e:$09/v$00` doorController<br>[M] `$c7:$04/v$00` createObjectAtEachTileindex |
+| `4:1f` | [R] `$7a:$00/v$00` roller<br>[R] `$7a:$00/v$00` roller |
+| `4:20` | [R] `$7a:$02/v$00` roller<br>[R] `$7a:$01/v$00` roller |
+| `4:21` | [R] `$7e:$00/v$00` minibossPortal<br>[R] `$20:$01/v$00` dungeonScript<br>[R] `$1e:$08/v$00` doorController<br>[R] `$1e:$09/v$00` doorController |
+| `4:25` | [R] `$1e:$09/v$00` doorController<br>[R] `$c7:$04/v$00` createObjectAtEachTileindex |
 | `4:26` | [R] `$7d:$00/v$00` spinner |
-| `4:27` | [M] `$79:$05/v$00` movingPlatform<br>[M] `$79:$09/v$00` movingPlatform<br>[M] `$79:$15/v$00` movingPlatform<br>[M] `$79:$1b/v$00` movingPlatform |
-| `4:28` | [M] `$79:$24/v$00` movingPlatform<br>[M] `$79:$2c/v$00` movingPlatform<br>[M] `$79:$34/v$00` movingPlatform |
-| `4:29` | [M] `$20:$02/v$00` dungeonScript<br>[M] `$1e:$0b/v$00` doorController<br>[M] `$1e:$0a/v$00` doorController<br>[M] `$c7:$04/v$00` createObjectAtEachTileindex |
-| `4:2a` | [M] `$12:$02/v$00` dungeonStuff<br>[M] `$c7:$04/v$00` createObjectAtEachTileindex |
-| `4:2b` | [M] `$1e:$0b/v$00` doorController |
-| `4:2c` | [M] `$7f:$00/v$00` essence |
-| `4:2d` | [M] `$20:$00/v$00` dungeonScript |
-| `4:2e` | [M] `$1d:$00/v$00` rupeeRoomRupees |
-| `4:2f` | [M] `$1e:$09/v$00` doorController<br>[M] `$1e:$0a/v$00` doorController |
-| `4:30` | [M] `$13:$01/v$00` pushblockTrigger<br>[M] `$1e:$09/v$00` doorController |
-| `4:33` | [M] `$ce:$09/v$00` businessScrub<br>[M] `$dc:$0c/v$00` miscPuzzles |
-| `4:34` | [M] `$12:$01/v$00` dungeonStuff<br>[M] `$1e:$0a/v$00` doorController |
-| `4:36` | [M] `$13:$01/v$00` pushblockTrigger<br>[M] `$12:$02/v$00` dungeonStuff |
-| `4:37` | [M] `$7a:$02/v$00` roller<br>[M] `$7a:$02/v$00` roller<br>[M] `$dc:$0c/v$00` miscPuzzles |
-| `4:39` | [M] `$12:$00/v$00` dungeonStuff<br>[M] `$7e:$00/v$00` minibossPortal<br>[M] `$6b:$1d/v$00` miscellaneous1 |
+| `4:27` | [R] `$79:$05/v$00` movingPlatform<br>[R] `$79:$09/v$00` movingPlatform<br>[R] `$79:$15/v$00` movingPlatform<br>[R] `$79:$1b/v$00` movingPlatform |
+| `4:28` | [R] `$79:$24/v$00` movingPlatform<br>[R] `$79:$2c/v$00` movingPlatform<br>[R] `$79:$34/v$00` movingPlatform |
+| `4:29` | [R] `$20:$02/v$00` dungeonScript<br>[R] `$1e:$0b/v$00` doorController<br>[R] `$1e:$0a/v$00` doorController<br>[R] `$c7:$04/v$00` createObjectAtEachTileindex |
+| `4:2a` | [R] `$12:$02/v$00` dungeonStuff<br>[R] `$c7:$04/v$00` createObjectAtEachTileindex |
+| `4:2b` | [R] `$1e:$0b/v$00` doorController |
+| `4:2c` | [R] `$7f:$00/v$00` essence |
+| `4:2d` | [R] `$20:$00/v$00` dungeonScript |
+| `4:2e` | [R] `$1d:$00/v$00` rupeeRoomRupees |
+| `4:2f` | [R] `$1e:$09/v$00` doorController<br>[R] `$1e:$0a/v$00` doorController |
+| `4:30` | [R] `$13:$01/v$00` pushblockTrigger<br>[R] `$1e:$09/v$00` doorController |
+| `4:33` | [R] `$ce:$09/v$00` businessScrub<br>[R] `$dc:$0c/v$00` miscPuzzles |
+| `4:34` | [R] `$12:$01/v$00` dungeonStuff<br>[R] `$1e:$0a/v$00` doorController |
+| `4:36` | [R] `$13:$01/v$00` pushblockTrigger<br>[R] `$12:$02/v$00` dungeonStuff |
+| `4:37` | [R] `$7a:$02/v$00` roller<br>[R] `$7a:$02/v$00` roller<br>[R] `$dc:$0c/v$00` miscPuzzles |
+| `4:39` | [R] `$12:$00/v$00` dungeonStuff<br>[R] `$7e:$00/v$00` minibossPortal<br>[R] `$6b:$1d/v$00` miscellaneous1 |
 | `4:3a` | [M] `$a1:$03/v$00` movingSidescrollPlatform |
 | `4:3b` | [M] `$a1:$04/v$00` movingSidescrollPlatform<br>[M] `$a1:$05/v$00` movingSidescrollPlatform<br>[M] `$a1:$06/v$00` movingSidescrollPlatform |
 | `4:3c` | [M] `$a1:$07/v$00` movingSidescrollPlatform |

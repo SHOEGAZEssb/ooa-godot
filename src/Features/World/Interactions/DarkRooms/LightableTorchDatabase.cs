@@ -14,13 +14,15 @@ internal sealed class LightableTorchDatabase
     internal int TorchRadiusX=>Value("radius-x");
     internal int TorchItemCollision=>Value("item-collision");
     internal int LightSound=>Value("light-sound");
+    internal int FullDarkParameter=>Value("full-dark-parameter");
+    internal int PartialDarkParameter=>Value("partial-dark-parameter");
 
     private LightableTorchDatabase(string root)
     {
         var table=GeneratedTable.Load(root+"objects/lightable_torch_constants.tsv",
             new("PART$06 permanent torch parameters",GeneratedTableKeySemantics.Unique,["key","value"],["key"],headerRequired:true));
         foreach(var row in table.Rows)_values.Add(row.RequiredString(0),row.UnsignedDecimal(1));
-        if(_values.Count!=6)throw new InvalidOperationException($"{table.Path}: expected six permanent torch parameters.");
+        if(_values.Count!=8)throw new InvalidOperationException($"{table.Path}: expected eight torch and dark-room parameters.");
     }
     private int Value(string key)=>_values.TryGetValue(key,out int value)?value:
         throw new InvalidOperationException($"PART$06: missing imported parameter {key}.");

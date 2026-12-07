@@ -1734,67 +1734,6 @@ if ($businessScrubSource -notmatch '(?ms)^interactionCodece:.*?^@state0:.*?inter
     throw 'Business Scrub $ce shield sale, presentation, proximity, or purchase behavior changed.'
 }
 
-$businessScrubOfferRows = @(
-    "# shield-level`teffective-subid`tprice`ttreasure`tparameter`tsource",
-    "0`t03`t30`t01`t01`tbusinessScrub.s:@sellingShield;businessScrub.s:@rupeeValues;businessScrub.s:@treasuresToSell;businessScrub.s:@itemPrices",
-    "1`t03`t30`t01`t01`tbusinessScrub.s:@sellingShield;businessScrub.s:@rupeeValues;businessScrub.s:@treasuresToSell;businessScrub.s:@itemPrices",
-    "2`t04`t50`t01`t02`tbusinessScrub.s:@sellingShield;businessScrub.s:@rupeeValues;businessScrub.s:@treasuresToSell;businessScrub.s:@itemPrices",
-    "3`t05`t80`t01`t03`tbusinessScrub.s:@sellingShield;businessScrub.s:@rupeeValues;businessScrub.s:@treasuresToSell;businessScrub.s:@itemPrices"
-)
-$businessScrubConstantRows = @(
-    "# key`tvalue",
-    "group`t1",
-    "room`t129",
-    "interaction-id`t206",
-    "placed-subid`t3",
-    "collision-radius`t6",
-    "proximity-radius`t32",
-    "a-button-point-offset`t10",
-    "floor-tile`t0",
-    "floor-collision`t15",
-    "bush-tile`t197",
-    "source-grayscale-inverted`t0",
-    "bush-normal-offset`t0",
-    "bush-near-offset`t-8",
-    "bush-talk-offset`t-11",
-    "prompt-text`t17673",
-    "success-text`t17669",
-    "decline-text`t17670",
-    "insufficient-text`t17671",
-    "already-owned-text`t17672"
-)
-$businessScrubAllOfferRows = @("# subid`tprice`ttreasure`tparameter`tsource")
-$prices = [regex]::Match($businessScrubSource, '(?ms)^@itemPrices:\s+\.ifdef ROM_AGES\s+(?<rows>(?:\.dw \$[0-9a-f]{4}\s+){9})')
-if (-not $prices.Success) { throw 'Business Scrub Ages price table changed.' }
-$priceRows = [regex]::Matches($prices.Groups['rows'].Value, '\$([0-9a-f]{4})')
-for ($i = 0; $i -lt 9; $i++) {
-    $price = [int]::Parse($priceRows[$i].Groups[1].Value)
-    $businessScrubAllOfferRows += "$($i.ToString('x2'))`t$price`t01`t$(($i % 3 + 1).ToString('x2'))`tbusinessScrub.s:@itemPrices/@treasuresToSell"
-}
-Write-GeneratedTable((Join-Path $destination 'objects\business_scrub_all_offers.tsv'), $businessScrubAllOfferRows)
-$businessScrubAnimationRows =
-    [Collections.Generic.List[string]]::new()
-$businessScrubAnimationRows.Add(
-    "# animation`tencoded-animation")
-foreach ($animationIndex in 0..4) {
-    $animation = Resolve-NpcAnimation 0xce $animationIndex
-    if ([string]::IsNullOrWhiteSpace($animation)) {
-        throw "Could not resolve Business Scrub animation `$$($animationIndex.ToString('x2'))."
-    }
-    $businessScrubAnimationRows.Add(
-        "$($animationIndex.ToString('x2'))`t$animation")
-}
-$businessScrubTextRows = [Collections.Generic.List[string]]::new()
-$businessScrubTextRows.Add("# text-id`tutf8-base64")
-foreach ($textId in @(0x4505, 0x4506, 0x4507, 0x4508, 0x4509)) {
-    if (-not $allTexts.ContainsKey($textId)) {
-        throw "Could not resolve Business Scrub text TX_$($textId.ToString('x4'))."
-    }
-    $encoded = [Convert]::ToBase64String(
-        [Text.Encoding]::UTF8.GetBytes($allTexts[$textId]))
-    $businessScrubTextRows.Add(
-        "$($textId.ToString('x4'))`t$encoded")
-}
 
 $pastGuySource = Read-ImportText (
     Join-Path $Disassembly 'object_code\ages\interactions\pastGuy.s')
@@ -2607,14 +2546,6 @@ $dungeonMechanicConstantRows = @(
     "chest-tile`t241"
     "chest-wait`t15"
     "puff-sound`t152"
-    "respawning-bush-cut-tile`t2"
-    "respawning-bush-regen-tile`t3"
-    "respawning-bush-ready-tile`t4"
-    "respawning-bush-delay`t240"
-    "respawning-bush-regen-wait`t12"
-    "respawning-bush-ready-wait`t8"
-    "respawning-bush-radius-y`t3"
-    "respawning-bush-radius-x`t3"
     "moonlit-global-flag`t$($globalFlagValues['GLOBALFLAG_D3_CRYSTALS'])"
     "moonlit-all-crystals-mask`t240"
     "moonlit-room-flag`t64"
@@ -6962,22 +6893,6 @@ $lynnaShopConstantsPath = Join-Path $destination "objects\lynna_shop_constants.t
 Write-GeneratedTable(
     $lynnaShopConstantsPath,
     $lynnaShopConstantRows)
-$businessScrubOfferPath = Join-Path $destination "objects\business_scrub.tsv"
-Write-GeneratedTable(
-    $businessScrubOfferPath,
-    $businessScrubOfferRows)
-$businessScrubConstantsPath = Join-Path $destination "objects\business_scrub_constants.tsv"
-Write-GeneratedTable(
-    $businessScrubConstantsPath,
-    $businessScrubConstantRows)
-$businessScrubAnimationPath = Join-Path $destination "objects\business_scrub_animations.tsv"
-Write-GeneratedTable(
-    $businessScrubAnimationPath,
-    $businessScrubAnimationRows)
-$businessScrubTextPath = Join-Path $destination "objects\business_scrub_texts.tsv"
-Write-GeneratedTable(
-    $businessScrubTextPath,
-    $businessScrubTextRows)
 $dungeonMechanicPath = Join-Path $destination "objects\dungeon_mechanics.tsv"
 Write-GeneratedTable(
     $dungeonMechanicPath,

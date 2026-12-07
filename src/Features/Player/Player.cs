@@ -2049,17 +2049,11 @@ public partial class Player : Node2D
 		_cutsceneControlOwner = owner;
 	}
 	internal void ClearNativePegasusCounter()=>_world.Pegasus?.Clear();
-	internal void RequestState08Control(object owner, byte parameter = 0)
+	internal void RequestState08Control(object owner)
 	{
-		// setLinkForceStateToState08_withParam queues state08/wcc50. Link
-		// adopts it on his next dispatch and runs substate0 one update later.
-		_inventory.RuntimeState.SetField("wcc50", parameter);
-		_inventory.RuntimeState.SetField("wLinkForceState",8);
-		_scriptControl = ScriptControl.ForcedState08;
-		_cutsceneControlOwner = owner;
+		RequestNativeState08Control(owner);
 		_forcedState08LowPriority = true; // Portal writes visible=$82 immediately.
 		SetAlternateTextboxPalettePriority(false);
-		QueueRedraw();
 	}
 	internal void DropHeldItemsForScript() => InterruptCarriedItems(discard: false);
 	internal bool IsCutsceneControlOwner(object owner) =>
@@ -3291,7 +3285,7 @@ public partial class Player : Node2D
 		if (!IsUsingItem)
 			UpdateFacing(input);
 
-		if ((_inventory.RuntimeState.ReadField("wLinkImmobilized") & 0x10) != 0)
+		if (_inventory.RuntimeState.ReadField("wLinkImmobilized") != 0)
 		{
 			_topDownMovementSpeedRaw = 0;
 			return true;

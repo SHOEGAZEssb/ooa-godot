@@ -8,7 +8,7 @@ namespace Oracles;
 internal sealed class DungeonEssenceEvent(
     RoomSession rooms, Player player, InventoryState inventory,
     OracleSoundEngine sound, RoomTransitionController transitions, DialogueBox dialogue,
-    Action<string> showDialogue) : IRoomEvent
+    Action<DungeonEssence> showDialogue) : IRoomEvent
 {
 
     private readonly NativeScriptInputControl _input = new(rooms.RuntimeState);
@@ -52,9 +52,7 @@ internal sealed class DungeonEssenceEvent(
                 // essence.s keeps disabledObjects=$81 through the exit warp;
                 // its script never clears that mask. WarpTo resets state04.
                 player.RequestGetItemState(0x01);
-                showDialogue(
-                    (_essence ?? throw new InvalidOperationException(
-                        "The essence get event has no active essence.")).Message);
+                showDialogue(_essence);
                 rooms.SaveData.SetRoomFlag(
                     _essence.Group,
                     _essence.Room,

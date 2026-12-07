@@ -4,13 +4,13 @@ namespace Oracles;
 internal sealed class BeetleRoomEntity : CombatEnemyRoomEntityAdapter<BeetleCharacter>, IFixedRoomEntity
 {
     internal BeetleRoomEntity(BeetleCharacter beetle, EnemyCombatSourceDescriptor source,
-        Action<int> soundRequested)
+        Action<int> soundRequested, Action? finished = null)
         : base(beetle, beetle.SetTransitionDrawOffset,
             EnemyCombatDescriptor.WithContactDamage(source, beetle, beetle.Record.DamageQuarters,
                 beetle.TakeSwordHit, beetle.TakeBurnHit,
                 (position, strength) => { beetle.OnWeaponHit(); beetle.ApplySwordKnockback(position, strength); },
                 soundRequested),
-            collisionZ: () => beetle.ZFixed >> 8) { }
+            finished, collisionZ: () => beetle.ZFixed >> 8) { }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) =>
         Entity.UpdateFrame(frame.Player.Position,

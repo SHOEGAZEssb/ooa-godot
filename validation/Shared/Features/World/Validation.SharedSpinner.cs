@@ -38,6 +38,7 @@ public sealed partial class ValidationRoot
             FailIf(room.IsSolid(player.Position), $"{game}: spinner approach must begin on the actual north floor.");
             var native = new BraceletRom(room, player.PrecisePosition, 2, 0xff, game: game);
             native.LoadSave(rooms.SaveData); native.InitializeWalkingAnimation();
+            native[0xd01a] = 0xc1; // linkState00 calls objectSetVisiblec1 before entering normal play.
             native.SetNativeByte(memory.FieldAddress("wLinkStateParameter"),memory.ReadField("wLinkStateParameter"));
             native[0xcd00] = memory.ReadField("wScrollMode");
             native[0xd240] = 1; native[0xd241] = 0x7d; native[0xd24b] = 0x57; native[0xd24d] = 1;
@@ -99,6 +100,11 @@ public sealed partial class ValidationRoot
                     context + ": parent animation must retain this game's original OAM and clock.");
                 FailIf(spinner.Arrow is not { } || entities.InteractionSlot(spinner.Arrow) != 3,
                     context + ": the parent must allocate its native later arrow slot$d3.");
+                FailIf((native[0xd01a] & 3) != 1 || native[0xd25a] != 0x82 || native[0xd35a] != 0x82 ||
+                    player.ZIndex <= spinner.ZIndex || player.ZIndex <= spinner.Arrow!.ZIndex,
+                    context + $": Link must draw above both spinner sprites during {spinner.Phase}. " +
+                    $"ROM visible ${native[0xd01a]:x2}/${native[0xd25a]:x2}/${native[0xd35a]:x2}, " +
+                    $"scene Z {player.ZIndex}/{spinner.ZIndex}/{spinner.Arrow!.ZIndex}.");
                 var arrowAnimation = SomariaPrivate<EnemyAnimationPlayer>(spinner.Arrow!, "_animation");
                 string arrowOam = OracleGraphicsCache.GetAnimationDefinition(visual.Animations[arrowAnimation.AnimationIndex]).Frames[arrowAnimation.FrameIndex].EncodedOam;
                 FailIf(arrowAnimation.CurrentParameter != native[0xd361] || SomariaPrivate<int>(arrowAnimation, "_frameCounter") != native[0xd360] || arrowOam != Oam(0xd340),

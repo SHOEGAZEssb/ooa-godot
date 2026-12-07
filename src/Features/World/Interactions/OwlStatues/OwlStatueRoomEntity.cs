@@ -101,7 +101,7 @@ internal sealed partial class OwlStatueRoomEntity : TransitionOffsetNode2D,
                     int offsetIndex = (_counter >> 3) - 1;
                     _tryCreateSparkle(new OwlStatueSparkleSpawn(
                         Position + _record.SparkleOffsets[offsetIndex],
-                        _record.Sparkle));
+                        _record.Sparkle, _record.SparkleSubId));
                 }
                 return;
 
@@ -171,4 +171,4 @@ internal enum OwlStatueState
 
 internal sealed record OwlStatueSparkleSpawn(
     Vector2 Position,
-    InteractionSparkleVisual Visual) : RoomEntitySpawn;
+    InteractionSparkleVisual Visual, int SubId = 0) : RoomEntitySpawn;

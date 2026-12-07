@@ -9,8 +9,7 @@ internal sealed partial class FireballShooterRoomEntity : TransitionOffsetNode2D
 {
     public bool UpdatesDuringDialogue => State == 0;
     public bool UpdatesDuringRoomEntityFreeze => State == 0;
-    private FireballShooterBehaviorProfile? _dataSourceCache;
-    private FireballShooterBehaviorProfile _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot).FireballShooter;
+    private FireballShooterBehaviorProfile _data => CommonEnemyBehavior.Shared.FireballShooter;
     private readonly OracleRoomData _room;
     private readonly OracleRandom _random;
     private readonly Func<int, bool> _enemySlotsAvailable;

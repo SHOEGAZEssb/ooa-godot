@@ -50,7 +50,7 @@ internal sealed class LikeLikeRoomEntity : CombatEnemyRoomEntityAdapter<LikeLike
         EnemyKnockbackStrength strength, ICollection<RoomEntitySpawn> spawns) =>
         Hit(_swordCollision, hitbox, sourcePosition, damage, spawns);
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 hitbox, Vector2 sourcePosition,
-        int damage, ICollection<RoomEntitySpawn> spawns) => Hit((int)collision, hitbox, sourcePosition, damage, spawns);
+        int damage, ICollection<RoomEntitySpawn> spawns) => Hit(ItemColumn(collision), hitbox, sourcePosition, damage, spawns);
     private bool Hit(int collision, Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns)
     {
         var data = EnemyBehaviorTables.For(AssetRoot).LikeLike;

@@ -22,6 +22,9 @@ public sealed partial class ValidationRoot
                 : _entities.Entities<SparkCharacter>().First();
             IRoomEntity adapter = whisp ? _entities.EntityAdapters<WhispRoomEntity>().First()
                 : _entities.EntityAdapters<SparkRoomEntity>().First();
+            // Only the chosen wall follower should be able to interrupt Link's charge.
+            foreach (var (other, _) in _entities.EnemySlots.OccupiedSlots().ToArray())
+                if (other != adapter) _entities.RetireEntity(other);
             void Place(Vector2 point)
             {
                 actor.Position = point;

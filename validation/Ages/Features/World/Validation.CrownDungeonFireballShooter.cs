@@ -6,7 +6,7 @@ public partial class ValidationRoot
 {
     private void ValidateCrownDungeonFireballShooterSourceData()
     {
-        var data = EnemyBehaviorTables.For(AgesGameContent.AssetRoot).FireballShooter;
+        var data = CommonEnemyBehavior.Shared.FireballShooter;
         // Independent transcription of fireballShooter.s, not derived from
         // the generated rows consumed by the runtime reader.
         int[] timingOffsets = [0x4e, 0x7e, 0xae, 0xde];

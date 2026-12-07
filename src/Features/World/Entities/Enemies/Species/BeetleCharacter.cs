@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>ENEMY_BEETLE $51:$02/$03, including itemDrop_spawnEnemy's entry states.</summary>
+/// <summary>ENEMY_BEETLE $51:$01–$03, including ceiling and item-drop entries.</summary>
 internal partial class BeetleCharacter : EnemyCharacter, ITerrainShadowSource
 {
     internal override bool InitializationPending => State == 0;
@@ -12,6 +12,7 @@ internal partial class BeetleCharacter : EnemyCharacter, ITerrainShadowSource
     private EnemyTerrainMovement _movement = null!;
     private byte[] _counters = null!;
     private Action<int> _playSound = null!;
+    private Func<int> _cameraY = null!;
     private int _zFixed;
     private int _speedZ;
     private bool _collision;
@@ -28,10 +29,10 @@ internal partial class BeetleCharacter : EnemyCharacter, ITerrainShadowSource
         base.AnimationDrawOffset + new Vector2(0, _zFixed >> 8);
 
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room,
-        Vector2 position, OracleRandom random, byte[] counters, Action<int> playSound)
+        Vector2 position, OracleRandom random, byte[] counters, Action<int> playSound, Func<int> cameraY)
     {
         AssetRoot = record.AssetRoot;
-        if (record.Id != EnemyId.Beetle || record.SubId is not (2 or 3))
+        if (record.Id != EnemyId.Beetle || record.SubId is not (1 or 2 or 3))
             throw new InvalidOperationException($"beetle.s: unsupported dynamic enemy ${record.Id:x2}:${record.SubId:x2}.");
         Record = record;
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
@@ -39,6 +40,7 @@ internal partial class BeetleCharacter : EnemyCharacter, ITerrainShadowSource
         _movement = new EnemyTerrainMovement(this, room);
         _counters = counters;
         _playSound = playSound;
+        _cameraY = cameraY;
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain, checksHazards: true);
         ConfigureHazards(room, zPosition: () => _zFixed);
         Visible = false;
@@ -58,7 +60,14 @@ internal partial class BeetleCharacter : EnemyCharacter, ITerrainShadowSource
             case 8:
                 State = 9;
                 Visible = true;
-                if (Record.SubId == 2)
+                if (Record.SubId == 1)
+                {
+                    _collision = true;
+                    _zFixed = ZAboveScreen(_cameraY(), 8, _zFixed);
+                    ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
+                    _playSound(SoundId.SndFallInHole);
+                }
+                else if (Record.SubId == 2)
                 {
                     Counter = 30;
                     Angle = (OracleObjectMovement.Shared.RelativeAngle(
@@ -71,6 +80,18 @@ internal partial class BeetleCharacter : EnemyCharacter, ITerrainShadowSource
                     Speed = 0x1e; // SPEED_c0
                     Angle = linkDirection * 8;
                 }
+                return;
+            case 9 when Record.SubId == 1:
+                if (OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, 0x0e))
+                {
+                    _speedZ = 0;
+                    State = 0x0a;
+                    ZIndex = ObjectDrawPriority.BehindLinkZIndex;
+                    _playSound(SoundId.SndBombLand);
+                    ChooseDirection();
+                    AdvanceAnimation();
+                }
+                QueueRedraw();
                 return;
             case 9 when Record.SubId == 2:
                 if (--Counter == 0)

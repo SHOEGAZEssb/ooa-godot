@@ -329,7 +329,10 @@ public sealed class BraceletController
         OracleRoomData room = _rooms.CurrentRoom;
         Vector2 point = WallPoint(player);
         if (!_hasFullWall(player.Position, player.FacingVector))
+        {
+            _rooms.RuntimeState.SetField("wBraceletGrabbingNothing", (byte)(0x80 | CarriedObjectMotion.DirectionIndex(player.FacingVector)));
             return false;
+        }
 
         _targetPackedPosition = room.GetPackedPosition(point);
         _targetTile = room.GetMetatile(point);

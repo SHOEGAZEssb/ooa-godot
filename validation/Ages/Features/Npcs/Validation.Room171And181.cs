@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
             treasures,
             _sound,
             camera);
-        var scrubEvent = new BusinessScrubEvent(context);
+        var scrubEvent = context.CreateBusinessScrubEvent();
         var interactions = AgesInteractionValidation.Create(
             rooms,
             manager,
@@ -158,10 +158,10 @@ public sealed partial class ValidationRoot
         var database = new BusinessScrubDatabase(AgesGameContent.AssetRoot);
         BusinessScrubOffer[] offers =
         {
-            database.OfferForShieldLevel(0),
-            database.OfferForShieldLevel(1),
-            database.OfferForShieldLevel(2),
-            database.OfferForShieldLevel(3)
+            database.OfferFor(3, 0),
+            database.OfferFor(3, 1),
+            database.OfferFor(3, 2),
+            database.OfferFor(3, 3)
         };
         FailIf(
             offers.Select(offer => offer.Price).ToArray() is not
@@ -176,7 +176,7 @@ public sealed partial class ValidationRoot
         ulong underlyingTileHash = PixelHash(
             room181.BuildMimickedMetatileTexture(scrubPosition));
         Texture2D expectedBush =
-            room181.BuildMimickedMetatileTexture((byte)database.BushTile);
+            room181.BuildMimickedMetatileTexture((byte)database.BushTileFor(1));
         ulong expectedBushHash = PixelHash(expectedBush);
         manager.LoadRoom(1, room181);
         NpcCharacter scrub = manager.Entities<NpcCharacter>().Single();

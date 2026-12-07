@@ -111,7 +111,7 @@ internal sealed class ArmosRoomEntity
         return collision switch
         {
             RoomEntityItemCollision.Bomb => ApplyDamage(
-                (int)collision, CollisionEffect.SwordNoKnockback, hitbox, sourcePosition, damage, spawns),
+                ItemColumn(collision), CollisionEffect.SwordNoKnockback, hitbox, sourcePosition, damage, spawns),
             RoomEntityItemCollision.ThrownObject => ApplyHarmless(
                 collision, CollisionEffect.Effect1c, hitbox),
             RoomEntityItemCollision.SwordBeam => ApplyHarmless(
@@ -196,7 +196,7 @@ internal sealed class ArmosRoomEntity
         int expectedEffect,
         Rect2 hitbox)
     {
-        RequireCollisionEffect((int)collision, expectedEffect);
+        RequireCollisionEffect(ItemColumn(collision), expectedEffect);
         return Entity.CollisionEnabled &&
             Entity.InvincibilityCounter == 0 &&
             hitbox.Intersects(Entity.CollisionBounds) &&

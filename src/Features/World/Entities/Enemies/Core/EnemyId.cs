@@ -4,6 +4,8 @@ namespace Oracles;
 // masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
 public static class EnemyId
 {
+    public const int Thwimp = 0x2e;
+    public const int Thwomp = 0x2f;
     // constants/common/enemies.s: ENEMY_LYNEL
     public const int Lynel = 0x0d;
     // constants/common/enemies.s: ENEMY_VIRE

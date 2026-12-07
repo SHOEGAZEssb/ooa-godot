@@ -22,6 +22,12 @@ public sealed partial class ValidationRoot
 
             var seed = _random.CaptureState() with { Rng1 = 0x37, Rng2 = 0x0d };
             _random.RestoreState(seed);
+            if (batched)
+            {
+                var previous = new EnemySlotLifetimeProbe { Counter1 = 0xff, RetainsCounter1AfterDeletion = true };
+                _entities.EnemySlots.Bind(previous, 0);
+                _entities.EnemySlots.Retire(previous);
+            }
             FailIf(!_entities.TrySpawnEnemy(id, sub, new(80, 72), "native shared Moblin regression", out string error), error);
             var actor = _entities.Entities<ArrowMoblinCharacter>().Single();
             var animation = (EnemyAnimationPlayer)typeof(EnemyCharacter)
@@ -34,6 +40,8 @@ public sealed partial class ValidationRoot
             // Declare the resident sheet; execute original properties/AI/RNG without replacements.
             native[0xcc0a] = ValidationRom.LoadCleanUs().Span[0xfdd4b + id * 4];
             native[0xd080] = 1; native[0xd081] = (byte)id; native[0xd082] = (byte)sub;
+            native[0xd086] = batched ? (byte)0xff : (byte)0;
+            FailIf(actor.Counter != native[0xd086], $"ENEMY${id:x2} must inherit counter1 before state zero.");
             native.Word(0xd08a, 0x4880); native.Word(0xd08c, 0x5040);
             int updates = 0, turns = 0, expiries = 0;
             void Compare()

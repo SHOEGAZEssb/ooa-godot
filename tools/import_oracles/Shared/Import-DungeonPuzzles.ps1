@@ -43,6 +43,27 @@ foreach($pack in @(
     $puffWait=[regex]::Match($rewardSource,'(?ms)^spawnChestAfterPuff:\s+playsound SND_SOLVEPUZZLE\s+createpuff\s+wait (?<wait>\d+)\s+settilehere TILEINDEX_CHEST\s+scriptend')
     if(-not $puffWait.Success){throw "$($pack.Name): trigger chest puff/wait/tile command contract changed."}
     if($pack.Name -eq 'seasons') {
+        $timerLabel='snakesRemainsScript_timerForChestDisappearing'
+        $d2Scripts=Read-MenuRomBytes $pack 'interactionCode20@dungeon2' 6
+        foreach ($script in @($timerLabel,'dungeonScript_minibossDeath','snakesRemainsScript_bossDeath')) {
+            if (!$seasonsSymbols.ContainsKey($script)) { throw "dungeonScript.s: missing D2 target $script." }
+        }
+        if ([BitConverter]::ToUInt16($d2Scripts,0) -ne (0x4000 -bor ($seasonsSymbols[$timerLabel] -band 0x3fff)) -or
+            [BitConverter]::ToUInt16($d2Scripts,2) -ne (0x4000 -bor ($seasonsSymbols['dungeonScript_minibossDeath'] -band 0x3fff)) -or
+            [BitConverter]::ToUInt16($d2Scripts,4) -ne (0x4000 -bor ($seasonsSymbols['snakesRemainsScript_bossDeath'] -band 0x3fff))) {
+            throw 'dungeonScript.s: Dungeon $02 script dispatch changed.'
+        }
+        $ops=[Collections.Generic.HashSet[string]]::new([string[]]@('stopifitemflagset','wait','playsound','createpuff','settilehere','scriptend'))
+        $timer=@(Read-AssemblyCutsceneCommands (Join-Path $Disassembly 'scripts/seasons/dungeonScripts.s') $timerLabel $ops 'snakesRemainsScript_bossDeath')
+        if ($timer[-1].Opcode -ne 'scriptend') { throw "${timerLabel}: missing script terminator." }
+        $timerBindings=@{
+            'stopifitemflagset|'=@{Opcode='jumpifroomflagset';Arg0='20';Arg1=[string]($timer.Count-1)}
+            'playsound|SND_POOF'=@{Opcode='playsound';Arg0='98'}
+            'createpuff|'=@{Opcode='nativeyield';Payload='CreatePuff'}
+            'settilehere|TILEINDEX_STANDARD_FLOOR'=@{Opcode='native';Payload='WriteFloor'}
+        }
+        $timerRows=ConvertTo-CutsceneCommandRows $timer 'Chest' -bindings $timerBindings
+        Write-CutsceneGeneratedTable((Join-Path $pack.Root 'cutscenes/disappearing_chest.tsv'),$timerRows)
         if(-not $pack.Symbols.ContainsKey('dungeonScript_checkActiveTriggersEq01')){throw 'Seasons exact-trigger chest script symbol is missing.'}
         $target=([int]$pack.Symbols['dungeonScript_checkActiveTriggersEq01'] -band 0x3fff)+0x4000
         $scripts=Read-MenuRomBytes $pack 'interactionCode20@dungeon1' 8
@@ -65,8 +86,12 @@ foreach($pack in @(
         $torchMask -notmatch '(?m)^\s*dbrev %00000000 %00000000 %00000000 %00010000 ; 0x06\s*$') {
         throw "$($pack.Name): PART$06 must use radius4/4 and only Ember collision$1b."
     }
+    $dark=Read-MenuRomBytes $pack 'darkenRoom' 2
+    $partial=Read-MenuRomBytes $pack 'brightenRoomLightly' 2
+    if ($dark[0] -ne 6 -or $partial[0] -ne 6) { throw "$($pack.Name): expected dark-room palette targets in ld b,n." }
     Write-GeneratedTable((Join-Path $pack.Root 'objects/lightable_torch_constants.tsv'),@(
-        "# key`tvalue","unlit-tile`t8","lit-tile`t9","radius-y`t4","radius-x`t4","item-collision`t27","light-sound`t114"))
+        "# key`tvalue","unlit-tile`t8","lit-tile`t9","radius-y`t4","radius-x`t4","item-collision`t27","light-sound`t114",
+        "full-dark-parameter`t$($dark[1])","partial-dark-parameter`t$($partial[1])"))
     $treasureSource=Read-ImportText (Join-Path $Disassembly 'object_code/common/interactions/treasure.s')
     $puff=[regex]::Match($treasureSource,'(?ms)^@spawnMode1:.*?ld e,Interaction.counter1\s+ld a,(?<wait>\d+)\s+ld \(de\),a\s+call objectCreatePuff\s+ret nz')
     if(-not $puff.Success){throw 'treasure.s:@spawnMode1 requires its checked puff allocation and native wait.'}
@@ -128,7 +153,17 @@ foreach($pack in @(
         "button-object-release-delay`t28"
         "button-sound`t135"
     )
-    if($rows.Count -ne 57){throw "$($pack.Name): expected 56 common dungeon parameter rows, got $($rows.Count-1)."}
+    $cut=Read-MenuRomBytes $pack 'partCode0f' 16
+    $regen=Read-MenuRomBytes $pack 'partCode0f@state2' 15
+    $ready=Read-MenuRomBytes $pack 'partCode0f@state3' 10
+    $attribute=Read-MenuRomBytes $pack 'partData' (0x10*8)
+    if ($cut[8] -ne 0x36 -or $cut[14] -ne 0x3e -or $regen[9] -ne 0x36 -or $regen[13] -ne 0x3e -or
+        $ready[4] -ne 0x36 -or $ready[8] -ne 0x3e) { throw "$($pack.Name): PART_RESPAWNABLE_BUSH tile and counter instructions changed." }
+    $rows+=@("respawning-bush-cut-tile`t$($cut[15])","respawning-bush-regen-tile`t$($regen[14])",
+        "respawning-bush-ready-tile`t$($ready[9])","respawning-bush-delay`t$($cut[9])",
+        "respawning-bush-regen-wait`t$($regen[10])","respawning-bush-ready-wait`t$($ready[5])",
+        "respawning-bush-radius-y`t$($attribute[122] -shr 4)","respawning-bush-radius-x`t$($attribute[122] -band 15)")
+    if($rows.Count -ne 65){throw "$($pack.Name): expected 64 common dungeon parameter rows, got $($rows.Count-1)."}
     $shutters=Read-MenuRomBytes $pack 'interactionCode1e@shutterTiles' 24
     if(($shutters -join ',') -ne '160,112,160,113,160,114,160,115,160,116,160,117,160,118,160,119,160,120,160,121,160,122,160,123'){
         throw "$($pack.Name): native key/shutter mapping changed."

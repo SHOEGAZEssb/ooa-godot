@@ -20,14 +20,23 @@ if(($leafGraphics[(0x48*3)..(0x48*3+2)]-join ',') -ne '81,22,0' -or
     ($sparkleGraphics[6..8]-join ',') -ne '80,10,1' -or
     ($energyProperties[(0x53*8)..(0x53*8+7)]-join ',') -ne '107,0,0,0,64,0,4,0' -or
     $seasonsSymbols['wDeleteEnergyBeads'] -ne 0xcd2d) {throw 'Seasons Maku leaf/sparkle or PART$53 native properties changed.'}
-Write-GeneratedTable((Join-Path $pack.Root 'objects/root_dungeon_essence.tsv'),@(
-    "# index`ttext-id`ttext-base64`tdestination-group`tdestination-room`tdestination-position`tdestination-transition`tsource",
-    "0`t000e`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($seasonNpcTexts[0x000e])))`t0`t96`t44`t01`tessence.s:@essenceOamData/@getEssenceTextTable/@essenceWarps"))
+$entries=@("# index`ttext-id`ttext-base64`tdestination-group`tdestination-room`tdestination-position`tdestination-transition`tsource")
+for ($i=0; $i -lt 2; $i++) {
+    $textId=[int]$texts[$i]
+    if (!$seasonNpcTexts.ContainsKey($textId) -or ($warps[4*$i] -band 0xf8) -ne 0x80) {
+        throw "essence.s: unresolved Seasons Essence $i text or exit warp."
+    }
+    $encoded=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($seasonNpcTexts[$textId]))
+    $entries+=("{0}`t{1:x4}`t{2}`t{3}`t{4:x2}`t{5:x2}`t{6:x2}`tessence.s:@getEssenceTextTable/@essenceWarps" -f
+        $i,$textId,$encoded,($warps[4*$i] -band 7),$warps[4*$i+1],$warps[4*$i+2],$warps[4*$i+3])
+}
+Write-GeneratedTable((Join-Path $pack.Root 'objects/dungeon_essences.tsv'),$entries)
 $connection=Start-AssemblySourceHost 'ROM_SEASONS;SEASONS_ENGINE;REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES'
 try {
     $headers=@((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$(Join-Path $Disassembly 'data/seasons/objectGfxHeaders.s')`0objectGfxHeaderTable`0m_ObjectGfxHeader"|ConvertFrom-Json)|Where-Object IsActive)
     $rows=@("# key`tsprites`ttile-base`tpalette`tsource-grayscale-inverted`tanimations-base64")
-    foreach($spec in @(@('essence',0x7f,@(2),0x62,20,0),@('pedestal',0x7f,@(0),0x5b,0,4),
+    foreach($spec in @(@('essence-0',0x7f,@($oam[2]),0x62,$oam[0],$oam[1]),
+        @('essence-1',0x7f,@($oam[5]),0x62,$oam[3],$oam[4]),@('pedestal',0x7f,@(0),0x5b,0,4),
         @('glow',0x7f,@(3),0x5b,6,4),@('energy-bead',0x53,(0..15),0x6b,0,4),
         @('maku-leaf',0x48,@(0),0x51,22,0),@('leaf-sparkle',0x84,@(1),0x50,10,0))) {
         $part=$spec[0] -eq 'energy-bead';$kind=if($part){'part'}else{'interaction'}
@@ -92,13 +101,26 @@ for($index=0;$index -lt $parsed.Count;$index++) {
 }
 $ops=[Collections.Generic.HashSet[string]]::new([string[]]@('jumptable_objectbyte','asm15','retscript','jumpifobjectbyteeq','showtext'))
 $branches=@(Read-AssemblyCutsceneCommands $path 'script4e25' $ops 'script4e83')
-$selected=@($branches | Where-Object {$_.Opcode -eq 'asm15' -and $_.Operands -eq 'scriptHelp.seasonsFunc_15_5735, <TX_1704'})
-if($selected.Count -ne 1){throw 'Seasons remote Maku D1 text branch must resolve TX_1704.'}
+$advice=@("# subid`tlinked`ttext-id`ttext-base64")
+foreach($subid in 0,1) {
+    $label='@outsideDungeon'+($subid+1)
+    $branch=@($branches | Where-Object {$_.Label.EndsWith($label) -and $_.Opcode -eq 'asm15'})
+    if($branch.Count -ne 1 -or $branch[0].Operands -notmatch '^scriptHelp.seasonsFunc_15_5735, <TX_(17[0-9a-f]{2})$') {
+        throw "scripts.s: $label must select a remote Maku text."
+    }
+    $baseText=[Convert]::ToInt32($Matches[1],16)
+    foreach ($linked in 0,1) {
+        $id=$baseText+$linked*0x1b
+        if (!$seasonNpcTexts.ContainsKey($id)) {throw "Missing remote Maku text $id."}
+        $advice+=("{0}`t{1}`t{2:x4}`t{3}" -f $subid,$linked,$id,([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($seasonNpcTexts[$id]))))
+    }
+    $return=$branches[$branch[0].Index+1]
+    if($return.Opcode -ne 'retscript'){throw "Seasons remote Maku $label lost its return."}
+}
+Write-GeneratedTable((Join-Path $pack.Root 'objects/remote_maku_advice.tsv'),$advice)
 $index=$parsed.Count
 $rows+=New-CutsceneCommandRow 'remote-maku-d1' $index $branches[0].Label $branches[0].Line 'scriptjumpyield' '' ($index+1) '' ''
-$rows+=New-CutsceneCommandRow 'remote-maku-d1' ($index+1) $selected[0].Label $selected[0].Line 'native' '' '' '' ("ShowMakuText`0"+$seasonNpcTexts[0x1704])
-$return=$branches[$selected[0].Index+1]
-if($return.Opcode -ne 'retscript'){throw 'Seasons remote Maku D1 text branch lost its return.'}
+$rows+=New-CutsceneCommandRow 'remote-maku-d1' ($index+1) $branch[0].Label $branch[0].Line 'native' '' '' '' 'ShowMakuText'
 $rows+=New-CutsceneCommandRow 'remote-maku-d1' ($index+2) $return.Label $return.Line 'return' '' '' '' ''
 $commandPath=Join-Path $pack.Root 'cutscenes/root_dungeon_maku_commands.tsv'
 Test-GeneratedCutsceneCommandStreams @([pscustomobject]@{Path=$commandPath;Rows=$rows}) $cutsceneCommandSchemas

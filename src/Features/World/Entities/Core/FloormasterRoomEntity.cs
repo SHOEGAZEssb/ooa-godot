@@ -42,7 +42,7 @@ internal sealed class FloormasterRoomEntity : CombatEnemyRoomEntityAdapter<Floor
         EnemyKnockbackStrength strength, ICollection<RoomEntitySpawn> spawns) =>
         !Entity.NativeHitPending && base.ApplySwordHit(bounds, origin, damage, strength, spawns);
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 bounds, Vector2 origin,
-        int damage, ICollection<RoomEntitySpawn> spawns) => Hit((int)collision, bounds, origin, damage, spawns);
+        int damage, ICollection<RoomEntitySpawn> spawns) => Hit(ItemColumn(collision), bounds, origin, damage, spawns);
     private bool Hit(int collision, Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns)
     {
         if (!NativeCollisionEligible(collision, bounds, _behavior.ActiveCollisions, Entity.NativeHitPending)) return false;

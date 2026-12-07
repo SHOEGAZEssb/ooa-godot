@@ -800,7 +800,9 @@ public sealed partial class ValidationRoot
             _player.Position != new Vector2(0x78, 0xb0),
             $"Expected the original large-room entry coordinate $b0/$78, got {_player.Position}.");
 
-        UpdateRoomCamera();
+        var entranceCamera = LargeCaveEntranceCamera(_currentRoom, OracleGame.Ages);
+        FailIf(-_transitions.WorldToGameplayScreen(Vector2.Zero) != entranceCamera,
+            $"Ages $4:{destinationRoom:x2} must start its reveal at the ROM camera {entranceCamera}.");
         FailIf(
             WorldToScreen(_player.Position).DistanceSquaredTo(new Vector2(80, 144)) > 0.01f,
             $"Link did not begin the 4:{destinationRoom:x2} cave entry at screen position (80,144).");

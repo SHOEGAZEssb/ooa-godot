@@ -9,8 +9,6 @@ namespace Oracles;
 internal partial class HardhatBeetleCharacter : EnemyCharacter
 {
     internal override bool InitializationPending => !_initialized;
-    private HardhatBeetleBehaviorProfile? _behaviorSourceCache;
-    private HardhatBeetleBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).HardhatBeetle;
     private EnemyTerrainMovement _movement = null!;
     private bool _initialized;
     private int _angle;
@@ -74,7 +72,7 @@ internal partial class HardhatBeetleCharacter : EnemyCharacter
             OracleObjectMath.ToPixelPosition(linkPosition));
         _movement.MoveUsingAdjacentWalls(
             _angle,
-            _behavior.SpeedRaw,
+            CommonEnemyBehavior.Shared.HardhatSpeed.Value,
             allowHoles: false,
             topDown: false);
         AdvanceAnimation();

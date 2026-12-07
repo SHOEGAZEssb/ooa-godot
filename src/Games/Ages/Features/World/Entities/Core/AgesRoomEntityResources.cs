@@ -287,8 +287,6 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
     internal LeverDatabase Levers => _leversData ??= new();
     private LeverLavaDatabase? _leverLavaData;
     internal LeverLavaDatabase LeverLava => _leverLavaData ??= new();
-    private MovingPlatformDatabase? _movingPlatformsData;
-    internal MovingPlatformDatabase MovingPlatforms => _movingPlatformsData ??= new(AgesGameContent.AssetRoot);
     private GroundTreasureDatabase? _groundTreasuresData;
     internal GroundTreasureDatabase GroundTreasures => _groundTreasuresData ??= new(AgesGameContent.AssetRoot);
     private DungeonMechanicDatabase? _dungeonMechanicsData;
@@ -315,8 +313,6 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
     internal MapleEventDatabase Maple => _mapleData ??= new(AgesGameContent.AssetRoot);
     private SeedTreeDatabase? _seedTreesData;
     internal SeedTreeDatabase SeedTrees => _seedTreesData ??= new(AgesGameContent.AssetRoot);
-    private OwlStatueDatabase? _owlStatuesData;
-    internal OwlStatueDatabase OwlStatues => _owlStatuesData ??= new(AgesGameContent.AssetRoot);
     private RickyGlovesEventDatabase? _rickyData;
     internal RickyGlovesEventDatabase Ricky => _rickyData ??= new();
     private RickyDatabase? _rickyBody;
@@ -476,7 +472,6 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
         yield return false;
         _ = LeverLava;
         yield return false;
-        _ = MovingPlatforms;
         yield return false;
         yield return false;
         yield return false;
@@ -506,7 +501,6 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
         yield return false;
         _ = SeedTrees;
         yield return false;
-        _ = OwlStatues;
         yield return false;
         _ = Ricky;
         yield return false;

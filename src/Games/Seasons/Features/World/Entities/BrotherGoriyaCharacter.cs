@@ -173,16 +173,8 @@ internal sealed partial class BrotherGoriyaCharacter : EnemyCharacter
             // which can clear an earlier PART's related pointer or WRAM scratch.
             _world.RuntimeState.SetWramByte(((BoomerangHigh-2)<<8)|0xd7,0);BoomerangHigh=0;
         }
-        if(!_deathStarted)
-        {
-            _deathStarted=true;_collisionEnabled=false;Counter=120;
-            _world.DisableLinkCollisionsAndMenu();_world.OnSoundRequested(SoundId.SndBossDead);
-        }
-        Counter--;
-        if(Counter!=0){Visible=!Visible;return;}
-        Counter=1;
-        if(!TrySpawnNativePart(new BossDeathExplosionSpawn(Position,SeasonsEnemyId.BrotherGoriyas),spawns))return;
-        int music=_world.NativeRoomMusicSource();_world.SetNativeActiveMusic(music);_world.OnSoundRequested(music);Finish();
+        _collisionEnabled=false;
+        Counter=AdvanceBossDeath(_world,SeasonsEnemyId.BrotherGoriyas,ref _deathStarted,Counter,spawns);
     }
 }
 

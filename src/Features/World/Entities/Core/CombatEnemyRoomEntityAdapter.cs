@@ -62,7 +62,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         if (effect == CollisionEffect.None) return true;
         // Explicit species item handlers already own their non-sword Bomb row.
         if (this is IItemCollisionHittableRoomEntity native)
-            return native.ApplyItemCollision((RoomEntityItemCollision)collision, bomb.CollisionBounds,
+            return native.ApplyItemCollision(RoomEntityItemCollision.Bomb, bomb.CollisionBounds,
                 bomb.CollisionBounds.GetCenter(), bomb.Damage, spawns);
         if (effect == CollisionEffect.SwordNoKnockback)
             return ApplyNoKnockbackItemHit(bomb.CollisionBounds.GetCenter(), bomb.Damage);
@@ -92,9 +92,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         if (effect == CollisionEffect.SwordNoKnockback) return ApplyNoKnockbackItemHit(origin, 1);
         if (effect != CollisionEffect.Bump)
             throw new NotSupportedException($"{combatDescriptor.Source?.Source}: Shovel collision ${collision:x2}, mode ${DimitriCollisionMode:x2}, effect ${effect:x2} requires its native response.");
-        if (!Entity.TryApplyCollisionBump(bounds, origin, EnemyKnockbackStrength.Normal)) return false;
-        Entity.DeferNativeHitStatus();
-        return true;
+        return ApplyItemBump(bounds, origin);
     }
     public bool HasThrownObjectCollisionIdentity => DimitriCollisionType >= 0;
     public bool ApplyThrownObjectCollision(ReservedBraceletCollision thrown, ICollection<RoomEntitySpawn> spawns)
@@ -110,15 +108,29 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         int effect = data.Effect(DimitriCollisionMode, collision);
         if (effect == CollisionEffect.None) return true;
         if (this is IItemCollisionHittableRoomEntity native)
-            return native.ApplyItemCollision((RoomEntityItemCollision)collision, thrown.Bounds,
+            return native.ApplyItemCollision(RoomEntityItemCollision.ThrownObject, thrown.Bounds,
                 thrown.Bounds.GetCenter(), thrown.Damage, spawns);
+        if (effect == CollisionEffect.Effect1c)
+        {
+            // ENEMYDMG_1c publishes var2a without damage or recoil.
+            Entity.DeferNativeHitStatus();
+            return true;
+        }
         if (effect == CollisionEffect.SwordNoKnockback)
             return ApplyNoKnockbackItemHit(thrown.Bounds.GetCenter(), thrown.Damage);
+        if (effect == CollisionEffect.Bump)
+            return ApplyItemBump(thrown.Bounds, thrown.Bounds.GetCenter());
         var strength = CollisionKnockback(collision, effect);
         bool accepted = combatDescriptor.Combat.ApplyDamageAfterCollision(thrown.Bounds.GetCenter(), thrown.Damage,
             strength, spawns, combatDescriptor.CountsAsEnemy);
         if (accepted) Entity.DeferNativeHitStatus();
         return accepted;
+    }
+    private bool ApplyItemBump(Rect2 bounds, Vector2 origin)
+    {
+        if (!Entity.TryApplyCollisionBump(bounds, origin, EnemyKnockbackStrength.Normal)) return false;
+        Entity.DeferNativeHitStatus();
+        return true;
     }
     private readonly GaleSeedEnemyMotion _gale = new(entity);
     private bool _nativeGaleHitPending;
@@ -292,25 +304,28 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         CollisionEffect.SwordHighKnockback => EnemyKnockbackStrength.High,
         _ => throw new NotSupportedException($"{combatDescriptor.Source?.Source}: ENEMY ${DimitriCollisionType:x2}:${combatDescriptor.Source?.SubId:x2}, collision ${collision:x2}, effect ${effect:x2} requires its native response.")
     };
-    protected bool ApplyBoomerangTransformCollision(Rect2 bounds,
-        IReadOnlyList<EnemyBehaviorValue> mask, IReadOnlyList<EnemyBehaviorValue> effects, Action hit)
+    protected int? WeaponCollisionEffect(int collision, Rect2 bounds)
     {
-        const int collision = (int)RoomEntityItemCollision.Boomerang;
-        if (!Entity.CollisionEnabled || Entity.InvincibilityCounter != 0 || mask[collision].Value == 0 ||
-            !RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds, bounds)) return false;
-        if (effects[collision].Value != 0x35)
+        if (!Entity.CollisionEnabled || Entity.InvincibilityCounter != 0 ||
+            !RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds, bounds)) return null;
+        var data = ObjectCollisionDatabase.For(AssetRoot);
+        return data.EnemyEnabled(DimitriCollisionType, collision) ? data.Effect(DimitriCollisionMode, collision) : null;
+    }
+
+    protected bool ApplyBoomerangTransformCollision(Rect2 bounds, Action hit)
+    {
+        int collision = ItemColumn(RoomEntityItemCollision.Boomerang);
+        if (WeaponCollisionEffect(collision, bounds) is not int effect) return false;
+        if (effect != CollisionEffect.Effect35)
             throw new NotSupportedException($"Enemy${DimitriCollisionType:x2} boomerang transformation requires collisionEffect35.");
         hit();
         return true;
     }
-    protected bool ApplyIneffectiveWeaponCollision(int collision, Rect2 bounds,
-        IReadOnlyList<EnemyBehaviorValue> mask, IReadOnlyList<EnemyBehaviorValue> effects,
-        out bool reportsContact)
+    protected bool ApplyIneffectiveWeaponCollision(int collision, Rect2 bounds, out bool reportsContact)
     {
         reportsContact = false;
-        if (!Entity.CollisionEnabled || Entity.InvincibilityCounter != 0 || mask[collision].Value == 0 ||
-            !RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds, bounds)) return false;
-        switch (effects[collision].Value)
+        if (WeaponCollisionEffect(collision, bounds) is not int effect) return false;
+        switch (effect)
         {
             case 0: return true;
             case 0x20: return true; // Projectile owner consumes the hit; no enemy status changes.
@@ -320,7 +335,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
                 // helper must continue their AI on this non-boomerang hit.
                 reportsContact = true;
                 return true;
-            default: throw new NotSupportedException($"Enemy${DimitriCollisionType:x2} ineffective weapon column${collision:x2}: effect${effects[collision].Value:x2} is not represented.");
+            default: throw new NotSupportedException($"Enemy${DimitriCollisionType:x2} ineffective weapon column${collision:x2}: effect${effect:x2} is not represented.");
         }
     }
     protected bool ApplySomariaBlockCollision(SomariaBlock block, int rawDamage,
@@ -386,14 +401,17 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
     }
     protected virtual void OnNativeLinkHit() => Entity.DeferNativeHitStatus();
 
+    protected int ItemColumn(RoomEntityItemCollision item) => ObjectCollisionDatabase.For(AssetRoot).ItemColumn(item);
+
     protected bool ApplyNativeItemCollision(RoomEntityItemCollision collision, Rect2 bounds, Vector2 origin,
         int damage, ICollection<RoomEntitySpawn> spawns,
         IReadOnlyList<EnemyBehaviorValue> activeCollisions, IReadOnlyList<EnemyBehaviorValue> effects)
     {
-        if (!NativeCollisionEligible((int)collision, bounds, activeCollisions, Entity.NativeHitPending)) return false;
-        int effect = effects[(int)collision].Value;
+        int column = ItemColumn(collision);
+        if (!NativeCollisionEligible(column, bounds, activeCollisions, Entity.NativeHitPending)) return false;
+        int effect = effects[column].Value;
         if (effect is CollisionEffect.None or CollisionEffect.Effect20) return true;
-        var strength = CollisionKnockback((int)collision, effect);
+        var strength = CollisionKnockback(column, effect);
         return ApplySwordHit(bounds, origin, damage, strength, spawns);
     }
 

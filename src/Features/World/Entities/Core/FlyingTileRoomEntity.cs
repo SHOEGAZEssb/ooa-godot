@@ -103,9 +103,9 @@ internal sealed class FlyingTileRoomEntity
         RoomEntityItemCollision.ExpertPunch =>
             ApplyExpertPunch(hitbox, sourcePosition, damage, spawns),
         RoomEntityItemCollision.ThrownObject or RoomEntityItemCollision.Bomb =>
-            ApplyBreakingCollision((int)collision, hitbox),
+            ApplyBreakingCollision(ItemColumn(collision), hitbox),
         RoomEntityItemCollision.SwordBeam =>
-            ApplyStatusCollision((int)collision, hitbox),
+            ApplyStatusCollision(ItemColumn(collision), hitbox),
         _ => false
     };
 

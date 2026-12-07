@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 207 | Implemented for this record; traced production path and named regression. |
+| **I** | 208 | Implemented for this record; traced production path and named regression. |
 | **P** | 4 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 95 | No production route for this placement. |
+| **M** | 94 | No production route for this placement. |
 | **Total** | **306** | 150 rooms and 265 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 31 | 0 | 31 |
-| Specialized native interaction | 169 | 0 | 169 |
+| Specialized native interaction | 170 | 0 | 170 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 95 | 72 | 167 |
+| No production owner | 94 | 72 | 166 |
 | **Total** | **306** | **72** | **378** |
 
 ## Bipin and Blossom family variants
@@ -148,7 +148,7 @@
 | `1:b6` | [I] `$8b:$00/v$00` sunkenCityNpcs<br>[I] `$8b:$01/v$00` sunkenCityNpcs<br>[M] `$cd:$00/v$00` linkedMasterDiver |
 | `1:ba` | [M] `$cb:$00/v$00` linkedGameGhini |
 | `4:16` | [I] `$38:$00/v$00` miscNpcs (ordinary) |
-| `4:33` | [M] `$ce:$09/v$00` businessScrub |
+| `4:33` | [I] `$ce:$09/v$00` businessScrub |
 | `4:63` | [M] `$ce:$0a/v$00` businessScrub |
 | `4:6b` | [I] `$38:$00/v$00` miscNpcs (ordinary) |
 | `4:e8` | [M] `$10:$00/v$00` farore |

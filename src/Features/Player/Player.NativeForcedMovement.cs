@@ -11,9 +11,13 @@ public partial class Player
     }
     internal void RequestNativeState08Control(object owner, byte parameter = 0)
     {
-        RequestState08Control(owner, parameter);
-        // forceLinkDirection does not perform the portal's visible=$82 write.
-        _forcedState08LowPriority=false;
+        // setLinkForceStateToState08_withParam queues control for Link's next dispatch.
+        // The spinner leaves Link's current sprite priority intact.
+        _inventory.RuntimeState.SetField("wcc50", parameter);
+        _inventory.RuntimeState.SetField("wLinkForceState", 8);
+        _scriptControl = ScriptControl.ForcedState08;
+        _cutsceneControlOwner = owner;
+        QueueRedraw();
     }
     private void RetireState08Control(bool cancelRequest=false)
     {

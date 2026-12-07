@@ -28,7 +28,7 @@ internal sealed class OwlStatueDatabase
                     "mystery-collision", "activation-counter",
                     "speaking-counter", "text-counter", "sparkle-offsets",
                     "sparkle-sprite", "sparkle-tile-base", "sparkle-palette",
-                    "sparkle-animation", "source"
+                    "sparkle-animation", "source", "sparkle-subid"
                 ],
                 ["subid"],
                 headerRequired: true));
@@ -62,18 +62,17 @@ internal sealed class OwlStatueDatabase
                     row.HexByte(21),
                     row.HexByte(22),
                     row.RequiredString(23)),
-                row.RequiredString(24));
+                row.RequiredString(24), row.HexByte(25));
             _records.Add(subId, record);
         }
 
-        if (_records.Count != 0x14)
+        if (_records.Count == 0)
         {
             throw new InvalidOperationException(
-                $"Expected 20 PART_OWL_STATUE subids, got {_records.Count}.");
+                $"{table.Path}: missing PART_OWL_STATUE records.");
         }
-        for (int subId = 0; subId < 0x14; subId++)
+        foreach (var (subId, record) in _records)
         {
-            OwlStatueRecord record = Record(subId);
             if (record.TextId != 0x3900 + subId ||
                 string.IsNullOrWhiteSpace(record.Message) ||
                 record.CollisionMode != 0x82 ||
@@ -125,4 +124,4 @@ internal readonly record struct OwlStatueRecord(
     int TextCounter,
     Vector2[] SparkleOffsets,
     InteractionSparkleVisual Sparkle,
-    string Source);
+    string Source, int SparkleSubId);

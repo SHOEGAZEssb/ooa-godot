@@ -947,6 +947,7 @@ public sealed partial class RoomEntityManager : IDisposable
 
     internal void UpdateSpecialObjectsBeforePlayer(Player player)
     {
+        _runtimeState.SetField("wBraceletGrabbingNothing", 0);
         _runtimeState.SetField("wForceLinkPushAnimation", 0);
         _runtimeState.SetField("wLinkTurningDisabled", (byte)(_runtimeState.ReadField("wLinkTurningDisabled") & 0x7f));
         ReconcileSpecialObjectOwner();

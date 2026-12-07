@@ -15,6 +15,7 @@ internal partial class SparkCharacter : EnemyCharacter
     };
 
     private OracleRoomData _room = null!;
+    private OracleRandom _random = null!;
     private bool _initialized;
     private int _angle;
     private Vector2 _precisePosition;
@@ -43,11 +44,12 @@ internal partial class SparkCharacter : EnemyCharacter
     internal void Initialize(
         ImportedEnemyDefinition record,
         OracleRoomData room,
-        Vector2 position)
+        Vector2 position, OracleRandom random)
     {
         AssetRoot = record.AssetRoot;
         Record = record;
         _room = room;
+        _random = random;
         _precisePosition = position;
         InitializeEnemy(
             position,
@@ -83,7 +85,7 @@ internal partial class SparkCharacter : EnemyCharacter
 
         Position = ApplyMovementSpeed(
             ref _precisePosition,
-            EnemyBehaviorTables.For(AssetRoot).Spark.SpeedRaw,
+            CommonEnemyBehavior.Shared.SparkSpeed.Value,
             _angle);
         AdvanceAnimation();
     }
@@ -98,6 +100,7 @@ internal partial class SparkCharacter : EnemyCharacter
     {
         if (_initialized)
             return;
+        _random.Next(); // enemyStandardUpdate.var3d
         _initialized = true;
         _angle = InitialWallAngle();
         Visible = true;

@@ -67,8 +67,8 @@ internal sealed class SpinyBeetleCoverRoomEntity : CombatEnemyRoomEntityAdapter<
     {
         if (!Entity.CollisionEnabled || !RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds, bounds)) return false;
         var data = EnemyBehaviorTables.For(AssetRoot);
-        if (data.SpinyCoverActiveCollisions[(int)collision].Value == 0) return false;
-        int effect = (Entity.Rock ? data.SpinyRockEffects : data.SpinyBushEffects)[(int)collision].Value;
+        if (data.SpinyCoverActiveCollisions[ItemColumn(collision)].Value == 0) return false;
+        int effect = (Entity.Rock ? data.SpinyRockEffects : data.SpinyBushEffects)[ItemColumn(collision)].Value;
         if (effect is CollisionEffect.None or CollisionEffect.Effect20 or CollisionEffect.Effect1c) return true;
         return Entity.BreakCover(origin, damage);
     }

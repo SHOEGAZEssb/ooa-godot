@@ -8,17 +8,15 @@ namespace Oracles;
 internal sealed class DarkRoomState : LightableTorchState
 {
     private readonly OracleRoomData _room;
-    private readonly DarkRoomDatabase _data;
     private int _fadeOffset;
     private int _fadeDirection;
     internal int Parameter { get; private set; }
     internal int RenderedOffset => _fadeOffset;
     internal bool FadeActive { get; private set; }
 
-    internal DarkRoomState(OracleRoomData room, DarkRoomDatabase data)
+    internal DarkRoomState(OracleRoomData room, LightableTorchDatabase data)
     {
         _room = room;
-        _data = data;
         Parameter = data.FullDarkParameter;
         _fadeOffset = SignedParameter(Parameter);
         _room.SetTemporaryBackgroundPaletteOffset(_fadeOffset);
@@ -32,7 +30,8 @@ internal sealed class DarkRoomState : LightableTorchState
         if (!FadeActive)
             return;
         int target = SignedParameter(Parameter);
-        int candidate = _fadeOffset + _fadeDirection * _data.FadeSpeed;
+        // darkenRoom and brightenRoom both select a palette speed of one.
+        int candidate = _fadeOffset + _fadeDirection;
         bool finished = _fadeDirection > 0
             ? candidate >= target
             : candidate < target;

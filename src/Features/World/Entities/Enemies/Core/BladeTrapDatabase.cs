@@ -12,6 +12,7 @@ internal sealed class BladeTrapDatabase
     internal IReadOnlyList<EnemyBehaviorValue> Green {get;}
     internal int GoldSpeed {get;}
     internal ArmoredSwordAttackerKnockbackProfile ArmoredKnockback {get;}
+    internal GiantBladeTrapBehaviorProfile Giant { get; }
 
     private BladeTrapDatabase(string root)
     {
@@ -27,7 +28,9 @@ internal sealed class BladeTrapDatabase
         }
         IReadOnlyList<EnemyBehaviorValue> Profile(string name,int count)=>profiles.TryGetValue(name,out var values)&&values.Count==count?values:
             throw new InvalidOperationException($"{table.Path}: expected{count} ENEMY$0e {name} operands.");
-        if(profiles.Count!=5)throw new InvalidOperationException($"{table.Path}: expected five trap profiles.");
+        if(profiles.Count!=10)throw new InvalidOperationException($"{table.Path}: expected ten trap profiles.");
+        Giant = new(Profile("giant-state", 6), Profile("giant-speeds", 6), Profile("giant-probes", 16),
+            Profile("giant-effects", 32), Profile("giant-active", 32));
         Blue=Profile("blue",8);Red=Profile("red",3);Green=Profile("green",4);GoldSpeed=Profile("gold",1)[0].Value;
         var armor=Profile("armor",3);ArmoredKnockback=new(armor[0].Value,armor[1].Value,armor[2].Value,armor);
     }

@@ -30,7 +30,6 @@ internal sealed class EnemyBehaviorTables
     internal IReadOnlyList<EnemyBehaviorValue> LynelBeamActiveCollisions { get; }
     internal IReadOnlyList<EnemyBehaviorValue> LynelBeamEffects { get; }
     internal IReadOnlyList<EnemyBehaviorValue> Gibdo { get; }
-    internal FireballShooterBehaviorProfile FireballShooter { get; }
     internal LikeLikeBehaviorProfile LikeLike { get; }
     internal BallChainBehaviorProfile BallChain { get; }
     internal SmasherBehaviorProfile Smasher { get; }
@@ -112,7 +111,6 @@ internal sealed class EnemyBehaviorTables
     internal MoldormBehaviorProfile Moldorm { get; }
     internal IReadOnlyList<EnemyBehaviorValue> MoldormCollisionEffects { get; }
     internal StalfosBehaviorProfile Stalfos { get; }
-    internal HardhatBeetleBehaviorProfile HardhatBeetle { get; }
     internal SpikedBeetleBehaviorProfile SpikedBeetle { get; }
     internal SpinyBeetleBehaviorProfile SpinyBeetle { get; }
     internal WallmasterBehaviorProfile Wallmaster { get; }
@@ -135,7 +133,6 @@ internal sealed class EnemyBehaviorTables
     internal TektiteBehaviorProfile Tektite { get; }
     internal WaterTektiteBehaviorProfile WaterTektite { get; }
     internal BubbleBehaviorProfile Bubble { get; }
-    internal GiantBladeTrapBehaviorProfile GiantBladeTrap { get; }
     internal IReadOnlyList<EnemyBehaviorValue> SwordEnemyAngleAnimations { get; }
     internal IReadOnlyList<EnemyBehaviorValue> SwordEnemyBlockingBits { get; }
     internal IReadOnlyList<EnemyBehaviorValue> EnemySwordOffsets { get; }
@@ -416,10 +413,6 @@ internal sealed class EnemyBehaviorTables
             values[3].Value, values[4].Value, values[5].Value, values[6].Value, values);
 
         values = TakeValues(
-            groups, "hardhat-beetle", "state-profile", 1);
-        HardhatBeetle = new(values[0].Value, values);
-
-        values = TakeValues(
             groups, "spiked-beetle", "state-profile", 16);
         SpikedBeetle = new(
             values[0].Value,
@@ -532,11 +525,6 @@ internal sealed class EnemyBehaviorTables
         values = TakeValues(groups, "tektite", "state-profile", 7);
         WaterTektite = new(TakeValues(groups, "water-tektite", "state-profile", 7),
             TakeValues(groups, "water-tektite", "speeds", 16));
-        GiantBladeTrap = new(TakeValues(groups, "giant-blade-trap", "state-profile", 5),
-            TakeValues(groups, "giant-blade-trap", "speeds", 6),
-            TakeValues(groups, "giant-blade-trap", "probe-offsets", 16),
-            TakeValues(groups, "giant-blade-trap", "collision-effects", 32),
-            TakeValues(groups, "giant-blade-trap", "active-collisions", 32));
         Bubble = new(TakeValues(groups, "bubble", "state-profile", 7),
             TakeValues(groups, "bubble", "collision-effects", 32),
             TakeValues(groups, "bubble", "active-collisions", 32));
@@ -606,10 +594,6 @@ internal sealed class EnemyBehaviorTables
         FlyingTileCollisionEffects = TakeValues(
             groups, "flying-tile", "collision-effects", 32);
 
-        FireballShooter = new(
-            TakeValues(groups, "fireball-shooter", "state-profile", 6),
-            TakeValues(groups, "fireball-shooter", "timing-offsets", 4));
-
         LikeLike = new(
             TakeValues(groups, "like-like", "state-profile", 8),
             TakeValues(groups, "like-like", "link-release", 1),
@@ -661,10 +645,10 @@ internal sealed class EnemyBehaviorTables
             TakeValues(groups, "vire", "behaviors", 16), TakeValues(groups, "vire", "spawn-positions", 24),
             TakeValues(groups, "vire", "bat-z", 8), TakeValues(groups, "vire", "bat-offsets", 2),
             TakeValues(groups, "vire", "collision-effects", 32), TakeValues(groups, "vire", "active-collisions", 32));
-        if (table.Rows.Count != 2994 || groups.Count != 0)
+        if (table.Rows.Count != 2892 || groups.Count != 0)
         {
             throw new InvalidOperationException(
-                $"Enemy behavior table contract expected 2994 rows and no " +
+                $"Enemy behavior table contract expected 2892 rows and no " +
                 $"unclaimed groups; got {table.Rows.Count} rows and " +
                 $"{groups.Count} unclaimed groups.");
         }
@@ -888,10 +872,6 @@ internal readonly record struct StalfosBehaviorProfile(
     int JumpGravity,
     int JumpSpeedRaw,
     int DodgeDistance,
-    IReadOnlyList<EnemyBehaviorValue> Sources);
-
-internal readonly record struct HardhatBeetleBehaviorProfile(
-    int SpeedRaw,
     IReadOnlyList<EnemyBehaviorValue> Sources);
 
 internal readonly record struct SpikedBeetleBehaviorProfile(

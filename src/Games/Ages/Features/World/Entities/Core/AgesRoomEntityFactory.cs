@@ -395,7 +395,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             Resources.DarkRooms.GetRoomRecords(group, room.Id);
         if (darkRoomRecords.Count > 0)
         {
-            var darkRoomState = new DarkRoomState(room, Resources.DarkRooms);
+            var torches = LightableTorchDatabase.For(AssetRoot);
+            var darkRoomState = new DarkRoomState(room, torches);
             foreach (DarkRoomDatabaseRecord record in darkRoomRecords)
             {
                 placements.Bind(record.Order, record.Id, record.SubId, () => [record.Kind switch
@@ -405,7 +406,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                             record, Resources.DarkRooms, darkRoomState, _saveData),
                     DarkRoomDatabaseObjectKind.Handler =>
                         new DarkRoomHandlerRoomEntity(
-                            record, room, Resources.DarkRooms, darkRoomState),
+                            record, room, torches, darkRoomState),
                     _ => throw new InvalidOperationException(
                         $"Unsupported dark-room object kind in {record.Source}.")
                 }]);
@@ -812,7 +813,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     () => owner.RoomEnemyCount, treasure: null,
                     owner.EnableLinkCollisionsAndMenu, owner.TryCreateMinibossPortal, scriptTextActive: owner.IsScriptTextActive);
             case DungeonObjectKind.MovingPlatform:
-                return CreateMovingPlatform(record.Position, record.SubId,
+                return _common.CreateMovingPlatform(record.Position, record.SubId,
                     rooms?.GetDungeonIndex(record.Group, record.Room) ?? -1);
             case DungeonObjectKind.SpawnMovingPlatform:
                 return new SpiritsGraveMovingPlatformSpawner(
@@ -2166,8 +2167,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 return rooms.TrySetTile(position,tile);
             }),
         VolcanoHandlerSpawn volcano => CreateVolcanoController(volcano.Placement, room),
-        VolcanoRockSpawn rock => new VolcanoRockRoomEntity(new VolcanoRock(
-            rock.Position, Resources.Volcano, room, _random, owner.OnSoundRequested, owner.ToScreen)),
         MaskedMoblinSpawn moblin => CreateMaskedMoblin(moblin, room),
         ArmosSpawn armos => CreateArmos(armos, room),
         FlyingTileSpawn tile => CreateFlyingTile(tile, room),
@@ -2215,11 +2214,9 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         HeadThwompBombDropSpawn => throw new InvalidOperationException("headThwomp.s: bomb pair requires the manager's checked two-PART allocation."),
         HeadThwompBombDropperSpawn dropper => new HeadThwompBombDropRoomEntity(room, _random,
             () => owner.PartSlots.Resolve(dropper.DropSlot)?.Node as ItemDropEffect, dropper.Position, _runtimeState),
-        InteractionSparkleSpawn sparkle => CreateInteractionSparkle(sparkle.Position, sparkle.SourceAngle, sparkle.Visual,sparkle.Subid),
-        OwlStatueSparkleSpawn sparkle => CreateInteractionSparkle(sparkle.Position, 0, sparkle.Visual),
         GreenPoofSpawn poof => new GreenPoofRoomEntity(Resources.DungeonVisuals.Visual("green-poof"), poof.Position, poof.Z),
         TingleKoolooSparkleSpawn sparkle =>
-            CreateInteractionSparkle(sparkle.Position, sparkle.SourceAngle, sparkle.Visual),
+            CommonRoomEntityFactory.CreateInteractionSparkle(sparkle.Position, sparkle.SourceAngle, sparkle.Visual),
         GoronCaveNpcSpawn goron => new GoronCaveRoomEntity(NpcCharacter.CreateFromRecord(goron.Record, AgesGameContent.AssetRoot), goron.Interactive),
         GoronBombSpawn bomb => new GoronBombRoomEntity(NpcCharacter.CreateFromRecord(bomb.Owner.Database.BombRecord, AgesGameContent.AssetRoot),bomb.Owner,bomb.SubId),
         TargetCartDebrisSpawn debris => new TargetCartDebrisRoomEntity(NpcCharacter.CreateFromRecord(debris.Record, AgesGameContent.AssetRoot),debris.Position,debris.Direction,_runtimeState),
@@ -2234,14 +2231,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             new TokaySeedlingDecorationRoomEntity(seedling.Record),
         CutsceneNpcSpawn npc => CreateCutsceneNpc(npc),
         GroundTreasureSpawn treasure => _common.CreateGroundTreasure(new(treasure.Record, 0), room, hideUntilFirstUpdate: true),
-        RespawnableBushSpawn bush => new RespawnableBushRoomEntity(
-            bush.PackedPosition,
-            bush.DropSubId,
-            room,
-            Resources.DungeonMechanics,
-            _random,
-            _animationTick,
-            owner.OnRoomTileChanged),
         Room148DebrisSpawn debris => CreateRoom148Debris(debris),
         ShootingGalleryGameControllerSpawn controller =>
             CreateShootingGalleryController(controller, room),
@@ -2249,7 +2238,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             CreateShootingGalleryBall(ball, room),
         ShootingGalleryTargetDebrisSpawn debris =>
             CreateShootingGalleryTargetDebris(debris),
-        FireballShooterChildSpawn shooter => shooter.Parent.CreateChild(shooter.Position, shooter.TimingIndex),
         SmogProjectileSpawn smog => CreateSmogProjectile(smog, room),
         OctogonPartSpawn shot => new OctogonPartRoomEntity(new OctogonPart(shot,room,_runtimeState,_random,
             slot => owner.EnemySlots.Resolve(slot)?.Node.Visible == true,owner.TryCreatePart,owner.OnSoundRequested),owner.OnSoundRequested),
@@ -2261,8 +2249,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 shot.Position, shot.Angle, shot.ZHigh), () => -owner.ToScreen(Vector2.Zero), owner.OnSoundRequested),
         LynelBeamSpawn shot => new LynelBeamRoomEntity(enemies.LynelBeam, shot, owner),
         StatueEyeballSpawn eye => CreateStatueEyeball(eye),
-        MovingPlatformSpawn platform =>
-            CreateMovingPlatform(platform),
         GiantGhiniChildSpawn child => CreateGiantGhiniChild(child, room),
         ShadowHagBugSpawn bug => CreateShadowHagBug(bug),
         PumpkinHeadProjectileSpawn projectile =>
@@ -2304,16 +2290,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             return CompanionScripts.CreateBody(SpecialObjectId.Moosh, spawn.Position);
         return _common.TryCreate(spawn, room) ?? throw new InvalidOperationException("Common SPECIALOBJECT $0d binding is missing.");
     }
-
-    private IRoomEntity CreateMovingPlatform(
-        MovingPlatformSpawn spawn) =>
-        CreateMovingPlatform(spawn.Position, spawn.SubId, rooms?.CurrentDungeonIndex ?? -1);
-
-    private IRoomEntity CreateMovingPlatform(Vector2 position, int subid, int dungeon) =>
-        new MovingPlatformRoomEntity(
-            Resources.DungeonVisuals.Visual($"platform-{subid & 7:x2}"), position, subid,
-            Resources.DungeonInteractions.MovingPlatformCollisionRadii(subid), Resources.DungeonInteractions,
-            Resources.MovingPlatforms.Script(dungeon, subid >> 3), _platformRiding, owner.ReadPlayingInstrument, _runtimeState);
 
     private IRoomEntity CreateGiantGhiniChild(
         GiantGhiniChildSpawn spawn,
@@ -3558,21 +3534,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             InteractionExplosionEffect>(explosion, NativeObjectPool.Interaction);
     }
 
-    private static IRoomEntity CreateInteractionSparkle(
-        Vector2 position, int sourceAngle, InteractionSparkleVisual visual,int subid=0)
-    {
-        var sparkle = new InteractionSparkleEffect
-        {
-            Name = $"InteractionSparkle_84_{subid:x2}",
-            // sparkle.s selects visible81 for any nonzero source angle.
-            ZIndex = subid==2||sourceAngle == 0
-                ? ObjectDrawPriority.BehindLinkZIndex
-                : ObjectDrawPriority.InFrontOfLinkZIndex
-        };
-        sparkle.Initialize(position, sourceAngle, visual,subid);
-        return new InteractionSparkleRoomEntity(sparkle);
-    }
-
     private IRoomEntity CreateDungeonSwitch(DungeonMechanicDatabaseRecord record,OracleRoomData room) =>
         _common.CreateDungeonSwitch(record,room);
 
@@ -3941,8 +3902,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         Vector2 position=PointForPackedPosition(source.PackedPosition);
         return source.Id switch
         {
-            PartId.OwlStatue => new OwlStatueRoomEntity(source,Resources.OwlStatues.Record(source.SubId),room,
-                owner.OnOwlStatueMessageRequested,owner.TryCreateOwlSparkle,_animationTick),
+            PartId.OwlStatue => _common.CreateOwlStatue(source, room),
             PartId.WallArrowShooter => new WallArrowShooterRoomEntity(source,owner.TryCreateWallArrow),
             0x45 => new FallingBoulderRoomEntity(new FallingBoulder(_runtimeState, source.SubId,position,
                 Resources.FallingBoulders,_random,owner.OnSoundRequested,room,owner.ToScreen)),
@@ -3980,9 +3940,6 @@ internal sealed record CutsceneNpcSpawn(
 
 
 internal sealed record CuccoAttackerSpawn(int HitCount)
-    : RoomEntitySpawn(UpdateThisFrame: true);
-
-internal sealed record MovingPlatformSpawn(Vector2 Position, int SubId)
     : RoomEntitySpawn(UpdateThisFrame: true);
 
 internal sealed record SubterrorDirtSpawn(Vector2 Position)
@@ -4039,10 +3996,6 @@ internal sealed record EnemySmallKeyRewardSpawn(
     GroundTreasureGrantRequest Request)
     : RoomEntitySpawn;
 
-internal sealed record RespawnableBushSpawn(
-    int PackedPosition,
-    int DropSubId)
-    : RoomEntitySpawn(UpdateThisFrame: true);
 
 internal sealed record GroundTreasureSpawn(GroundTreasureDatabaseRecord Record)
     : RoomEntitySpawn;

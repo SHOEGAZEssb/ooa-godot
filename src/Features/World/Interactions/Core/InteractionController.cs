@@ -232,11 +232,10 @@ public sealed class InteractionController : IDisposable
         string message,
         Vector2 position)
     {
-        _ = textId;
         if (!string.IsNullOrEmpty(message))
         {
             _dialogue.ShowGameplayMessage(
-                message, _worldToScreen(position).Y);
+                message, _worldToScreen(position).Y, sourceTextId: textId);
         }
     }
 

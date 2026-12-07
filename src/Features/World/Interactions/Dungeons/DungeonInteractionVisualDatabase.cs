@@ -140,4 +140,17 @@ internal readonly record struct DungeonInteractionVisual(
     int TileBase,
     int Palette,
     bool SourceGrayscaleInverted,
-    string[] Animations);
+    string[] Animations)
+{
+    internal static DungeonInteractionVisual LoadStandalone(string root, string key)
+    {
+        var table = GeneratedTable.Load(root + $"objects/dungeon_{key}_visual.tsv",
+            new($"native {key} graphics", GeneratedTableKeySemantics.Unique,
+                ["sprite", "tile-base", "palette", "source-grayscale-inverted", "animations-base64", "source"],
+                ["sprite"], headerRequired: true));
+        var row = table.SingleRow();
+        _ = row.RequiredString(5);
+        return new(root, key, [row.RequiredString(0)], row.UnsignedDecimal(1),
+            row.UnsignedDecimal(2), row.Boolean01(3), row.EncodedAnimations(4));
+    }
+}

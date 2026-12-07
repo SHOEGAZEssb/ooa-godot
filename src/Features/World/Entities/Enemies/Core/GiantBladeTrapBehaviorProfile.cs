@@ -13,4 +13,5 @@ internal sealed record GiantBladeTrapBehaviorProfile(
     internal int InitialAngle => State[2].Value;
     internal int SwordInvincibility => State[3].Value;
     internal int InitialSpeed => State[4].Value;
+    internal int ClockwiseInitialUpdates => State[5].Value;
 }

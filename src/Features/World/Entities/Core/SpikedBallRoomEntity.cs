@@ -72,7 +72,7 @@ internal sealed class SpikedBallRoomEntity(SpikedBallPart part, Action<int> soun
     public bool ApplySwordHit(Rect2 bounds, Vector2 origin, int damage, EnemyKnockbackStrength strength,
         ICollection<RoomEntitySpawn> spawns) => ApplyItem(_swordCollision, bounds, spawns);
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 bounds, Vector2 origin, int damage,
-        ICollection<RoomEntitySpawn> spawns) => ApplyItem((int)collision, bounds, spawns);
+        ICollection<RoomEntitySpawn> spawns) => ApplyItem(ObjectCollisionDatabase.For(AssetRoot).ItemColumn(collision), bounds, spawns);
     public bool ApplyExpertPunch(Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) =>
         ApplyItem(ItemCollisionType.ExpertPunch, bounds, spawns);
     private bool ApplyItem(int collision, Rect2 bounds, ICollection<RoomEntitySpawn> spawns)

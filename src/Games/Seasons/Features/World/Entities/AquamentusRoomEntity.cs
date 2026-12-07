@@ -33,7 +33,7 @@ internal sealed class AquamentusRoomEntity : CombatEnemyRoomEntityAdapter<Aquame
     public override bool ApplySwordHit(Rect2 bounds,Vector2 origin,int damage,EnemyKnockbackStrength strength,ICollection<RoomEntitySpawn> spawns)=>
         Hit(_swordCollision,bounds,origin,damage,spawns);
     public bool ApplyItemCollision(RoomEntityItemCollision collision,Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)=>
-        Hit((int)collision,bounds,origin,damage,spawns);
+        Hit(_collisions.ItemColumn(collision),bounds,origin,damage,spawns);
     private bool Overlaps(int collision,Rect2 bounds)=>Entity.CollisionEnabled&&!Entity.NativeHitPending&&Entity.InvincibilityCounter==0&&
         _collisions.EnemyEnabled(SeasonsEnemyId.Aquamentus,collision)&&RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds,bounds);
     private bool Hit(int collision,Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)

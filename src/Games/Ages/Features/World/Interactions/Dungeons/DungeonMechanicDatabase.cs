@@ -47,14 +47,6 @@ internal sealed class DungeonMechanicDatabase : DungeonPuzzleDatabase
     internal int ChestTile => Constant("chest-tile");
     internal int ChestWait => Constant("chest-wait");
     internal int PuffSound => Constant("puff-sound");
-    internal int RespawningBushCutTile => Constant("respawning-bush-cut-tile");
-    internal int RespawningBushRegenTile => Constant("respawning-bush-regen-tile");
-    internal int RespawningBushReadyTile => Constant("respawning-bush-ready-tile");
-    internal int RespawningBushDelay => Constant("respawning-bush-delay");
-    internal int RespawningBushRegenWait => Constant("respawning-bush-regen-wait");
-    internal int RespawningBushReadyWait => Constant("respawning-bush-ready-wait");
-    internal int RespawningBushRadiusY => Constant("respawning-bush-radius-y");
-    internal int RespawningBushRadiusX => Constant("respawning-bush-radius-x");
     internal int MoonlitGlobalFlag => Constant("moonlit-global-flag");
     internal int MoonlitAllCrystalsMask => Constant("moonlit-all-crystals-mask");
     internal int MoonlitRoomFlag => Constant("moonlit-room-flag");
@@ -222,7 +214,7 @@ internal sealed class DungeonMechanicDatabase : DungeonPuzzleDatabase
         IReadOnlyList<DungeonMechanicDatabaseRecord> room7a = GetRoomRecords(4, 0x7a);
         IReadOnlyList<DungeonTilePatternRecord> room64Pattern =
             TilePattern(AgesInteractionId.DungeonEvents, 0x09);
-        if (RecordCount != 244 || _constants.Count != 72 || _texts.Count != 2 ||
+        if (RecordCount != 244 || _constants.Count != 64 || _texts.Count != 2 ||
             Constant("ancient-tomb-grave-tile") != 0x02 || Constant("ancient-tomb-solve-wait") != 45 ||
             GetRoomRecords(1, 0x8c) is not [{ Id: AgesInteractionId.Miscellaneous2, SubId: 0x0e, Order: 0, PackedPosition: 0x34 }] ||
             TilePattern(AgesInteractionId.Miscellaneous2, 0x0e).Count != 4 ||

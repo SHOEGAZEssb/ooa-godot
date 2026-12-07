@@ -22,8 +22,20 @@ public sealed partial class ValidationRoot
         if (seasons)
         {
             var native = new EnemyHandlerRegistry(rooms.AssetRoot).Handlers.ToArray();
-            FailIf(native.Length != 154 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 110 ||
-                native.Where(entry => entry.Id is not (0x08 or 0x09 or 0x0a or 0x0c or 0x0e or 0x10 or 0x17 or 0x20 or 0x22 or 0x2d or 0x31 or 0x32 or 0x34 or 0x35 or 0x43 or 0x51 or 0x70 or 0x78)).Any(entry => entry.SubId != 0 || entry.SupportsCombatSource) ||
+            FailIf(native.Length != 158 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 101 ||
+                native.Where(entry => entry.Classification == EnemyHandlerClassification.Unimplemented)
+                    .Any(entry => entry.SupportsCombatSource || entry.SupportsStandaloneConstruction) ||
+                native.Single(entry => entry.Id == 0x4d) is not {Handler:EnemyHandlerKind.HardhatBeetle,CollisionMode:0xb6,SupportsStandaloneConstruction:true} ||
+                native.Single(entry => entry.Id == EnemyId.Spark) is not { Handler: EnemyHandlerKind.Spark, CollisionMode: 0x96, SupportsStandaloneConstruction: true } ||
+                native.Single(entry => entry.Id == EnemyId.PolsVoice) is not { Handler: EnemyHandlerKind.PolsVoice, CollisionMode: 0xa1, SupportsStandaloneConstruction: true } ||
+                native.Single(entry => entry.Id == SeasonsEnemyId.Facade) is not { Handler: EnemyHandlerKind.Facade, CollisionMode: 0x0f } ||
+                native.Single(entry => entry.Id == SeasonsEnemyId.Dodongo) is not { Handler: EnemyHandlerKind.Dodongo, CollisionMode: 0xc9 } ||
+                native.Single(entry => entry.Id == EnemyId.Thwimp) is not { Handler: EnemyHandlerKind.Thwomp, CollisionMode: 0xa6 } ||
+                native.Single(entry => entry.Id == EnemyId.Thwomp) is not { Handler: EnemyHandlerKind.Thwomp, CollisionMode: 0xa7 } ||
+                native.Where(entry => entry.Id == 0x2a).Any(entry => entry.SubId is not (2 or 3) ||
+                    entry.Handler != EnemyHandlerKind.GiantBladeTrap || entry.CollisionMode != 0xa5 || !entry.SupportsStandaloneConstruction) ||
+                native.Where(entry => entry.Id == 0x50).Any(entry => entry.SubId is not (0 or 1) ||
+                    entry.Handler != EnemyHandlerKind.FireballShooter || entry.CollisionMode != 0 || entry.SupportsCombatSource) ||
                 native.Where(entry=>entry.Id==0x78).Any(entry=>entry.SubId is <0 or >3||entry.Handler!=EnemyHandlerKind.Aquamentus||entry.CollisionMode!=0xc8||entry.SupportsStandaloneConstruction) ||
                 native.Where(entry=>entry.Id==0x35).Any(entry=>entry.SubId is <0 or >2||entry.Handler!=EnemyHandlerKind.Floormaster||entry.CollisionMode!=0x24||!entry.SupportsStandaloneConstruction) ||
                 native.Where(entry=>entry.Id==0x70).Any(entry=>entry.SubId is not (0 or 1)||entry.Handler!=EnemyHandlerKind.BrotherGoriyas||entry.CollisionMode!=0x41||!entry.SupportsStandaloneConstruction) ||
@@ -34,7 +46,7 @@ public sealed partial class ValidationRoot
                 native.Single(entry => entry.Id == 0x43) is not {Handler:EnemyHandlerKind.Gel,CollisionMode:0xb1,SupportsStandaloneConstruction:true} ||
                 native.Where(entry => entry.Id == 0x34).Any(entry=>entry.SubId is <0 or >1 || entry.Handler!=EnemyHandlerKind.Zol ||
                     entry.CollisionMode!=0x2a || !entry.SupportsStandaloneConstruction) ||
-                native.Where(entry => entry.Id is 0x0c or 0x20 or 0x22).Any(entry => entry.SubId is < 0 or > 1 ||
+                native.Where(entry => entry.Id is 0x0c or 0x20 or 0x22).Any(entry => entry.SubId < 0 || entry.SubId > (entry.Id == 0x0c ? 2 : 1) ||
                     entry.Handler != EnemyHandlerKind.ArrowMoblin || !entry.SupportsStandaloneConstruction) ||
                 native.Where(entry => entry.Id == 0x09).Any(entry => entry.SubId is < 0 or > 3 ||
                     entry.CollisionMode != 0x90 || !entry.SupportsStandaloneConstruction || entry.Handler != EnemyHandlerKind.Octorok) ||
@@ -46,7 +58,7 @@ public sealed partial class ValidationRoot
                 native.Single(entry => entry.Id == 0x16) is not { Handler: EnemyHandlerKind.Beamos, CollisionMode: 0x00, SupportsStandaloneConstruction: true } ||
                 !native.Single(entry => entry.Id == 0x54).EnemyName.Equals("ENEMY_BLAINO",StringComparison.Ordinal) ||
                 native.Where(entry => entry.Id == 0x10).Any(entry => entry.SubId is < 0 or > 3 || entry.CollisionMode != 0x10 || entry.Handler != EnemyHandlerKind.Rope) ||
-                native.Where(entry => entry.Id == 0x51 && entry.SubId != 0).Any(entry => entry.SubId is not (2 or 3) || entry.CollisionMode != 0x39 || entry.Handler != EnemyHandlerKind.Beetle),
+                native.Where(entry => entry.Id == 0x51 && entry.SubId != 0).Any(entry => entry.SubId is not (1 or 2 or 3) || entry.CollisionMode != 0x39 || entry.Handler != EnemyHandlerKind.Beetle),
                 "Seasons debug identities must retain native handlers, collision modes and implemented common variants.");
         }
         int[] expectedDrops = seasons ? [0,1,2,3,4,5,6,7,8,9,0x0c,0x0d,0x0e,0x0f] : [0,1,2,3,4,5,6,7,8,9,0x0f];

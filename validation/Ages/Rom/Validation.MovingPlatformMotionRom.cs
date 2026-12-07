@@ -6,8 +6,6 @@ public partial class ValidationRoot
     private void CompareMovingPlatformMotionRom()
     {
         var programs = new MovingPlatformDatabase(AgesGameContent.AssetRoot);
-        var data = new DungeonInteractionDatabase(AgesGameContent.AssetRoot);
-        var visuals = new DungeonInteractionVisualDatabase(AgesGameContent.AssetRoot);
         int fixture = 0;
         // Six mainData.s placements, plus the distinct dungeon1 programs.
         foreach (var c in new[] {
@@ -26,9 +24,7 @@ public partial class ValidationRoot
                 "Platform motion comparison must keep Link on the room's original safe shore.");
             // Dungeon1 cases declare the table selector, excluding the room's
             // dungeon lookup; all script bytes/branches execute native code.
-            var platform = new MovingPlatformRoomEntity(visuals.Visual($"platform-{c.Sub&7:x2}"),new(c.X,c.Y),c.Sub,
-                data.MovingPlatformCollisionRadii(c.Sub),data,programs.Script(c.Dungeon,c.Sub>>3),
-                _entities.PlatformRiding, _entities.ReadPlayingInstrument, _runtimeState);
+            var platform = programs.Create(new(c.X,c.Y), c.Sub, c.Dungeon, _entities);
             _entities.AddEntity(platform);
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData,seed,_currentRoom,2,(int)start.X,(int)start.Y);

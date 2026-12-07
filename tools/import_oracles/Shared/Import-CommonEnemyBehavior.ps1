@@ -1,6 +1,20 @@
 # Shared enemy mechanics must not depend on a game's species or boss bundle.
 # Check selected source and compiled instruction operands before sharing data.
 $commonEnemyRows = $null
+$shooterPath = Join-Path $Disassembly 'object_code\common\enemies\fireballShooter.s'
+$shooterCode = Read-ImportText $shooterPath
+$shooterCooldown = [regex]::Match($shooterCode,
+    '(?ms)^fireballShooter_state9:\s+call fireballShooter_checkAllEnemiesKilled.*?ld c,\$(?<range>[0-9a-f]+)\s+call objectCheckLinkWithinDistance\s+ret c.*?call ecom_decCounter1\s+ret nz\s+ld b,PART_GOPONGA_PROJECTILE\s+call ecom_spawnProjectile.*?call getRandomNumber_noPreserveVars\s+and \$(?<mask>[0-9a-f]+)\s+add \$(?<base>[0-9a-f]+)')
+$shooterPosition = [regex]::Match($shooterCode,
+    '(?ms)ld a,c\s+and \$f0\s+add \$(?<y>[0-9a-f]+)\s+ld l,Enemy.yh\s+ldi \(hl\),a\s+ld a,c\s+and \$0f\s+swap a\s+add \$(?<x>[0-9a-f]+)')
+$shooterShutdown = [regex]::Match($shooterCode,
+    '(?ms)^fireballShooter_checkAllEnemiesKilled:\s+ld e,Enemy.subid\s+ld a,\(de\)\s+cp \$(?<subid>[0-9a-f]+)\s+ret nz\s+ld a,\(wNumEnemies\)\s+or a\s+ret nz\s+\.ifdef ENABLE_BUGFIXES.*?pop bc\s+\.endif\s+jp enemyDelete')
+if (-not $shooterCooldown.Success -or -not $shooterPosition.Success -or -not $shooterShutdown.Success -or
+    $shooterCode -notmatch '(?ms)^fireballShooter_state1:.*?ld e,Enemy.yh.*?ld b,LARGE_ROOM_HEIGHT<<4.*?call ecom_spawnUncountedEnemyWithSubid01\s+jr nz,@delete.*?ld e,l\s+ld a,\(de\)\s+set 7,a\s+ldi \(hl\),a.*?ldh a,\(<hFF8D\)\s+inc a\s+and \$03' -or
+    $shooterCode -notmatch '(?ms)^fireballShooter_state_uninitialized:.*?inc \(hl\).*?ld e,Enemy.subid.*?bit 7,a\s+ret z\s+ld \(hl\),\$08' -or
+    $shooterCode -notmatch '(?ms)^fireballShooter_state8:\s+ld a,\$09.*?ld e,Enemy.var03.*?ld hl,fireballShooter_timingOffsets.*?ld e,Enemy.counter1') {
+    throw 'ENEMY_FIREBALL_SHOOTER $50: source scanner, cooldown or clean-US deletion fallthrough changed.'
+}
 foreach ($pack in @(
     @{ Name = 'ages'; Bytes = $romBytes; Symbols = $agesSymbols; Defines = 'ROM_AGES;AGES_ENGINE' },
     @{ Name = 'seasons'; Bytes = $seasonsRomBytes; Symbols = $seasonsSymbols; Defines = 'ROM_SEASONS;SEASONS_ENGINE' }
@@ -50,6 +64,11 @@ foreach ($pack in @(
         $rows.Add("# profile`tindex`tvalue-a`tvalue-b`tsource")
         $angleCopies=@($pack.Symbols.Keys|Where-Object { $_.StartsWith('bank:',[StringComparison]::Ordinal) -and $_.EndsWith(':ecom_updateAnimationFromAngle@angleToAnimIndex',[StringComparison]::Ordinal) })
         if($angleCopies.Count -eq 0){throw "$($pack.Name): missing common enemy angle-animation tables."}
+        $armoredHit=Read-MenuRomBytes $pack 'applyDamageToLink@damageTypeTable' 28
+        for($index=0;$index -lt 3;$index++) {
+            $offset=16+4*$index
+            $rows.Add("armored-sword-recoil`t$index`t$($armoredHit[$offset+2])`t0`tcode/collisionEffects.s:applyDamageToLink@damageTypeTable+$($offset.ToString('x2'))")
+        }
         $angles=Read-MenuRomBytes $pack $angleCopies[0] 32
         foreach($copy in $angleCopies) {
             if(-not [Linq.Enumerable]::SequenceEqual([byte[]]$angles,[byte[]](Read-MenuRomBytes $pack $copy 32))){throw "$($pack.Name): common angle-animation tables differ."}
@@ -96,7 +115,45 @@ foreach ($pack in @(
             if ($y -ge 128) { $y -= 256 }; if ($x -ge 128) { $x -= 256 }
             $rows.Add("projectile-boundary-offsets`t$index`t$y`t$x`tobject_code/common/parts/commonCode.s:partCommon_anglePositionOffsets+$($index * 2)")
         }
-        if ($rows.Count -ne 62) { throw "$($pack.Name): incomplete common enemy profiles." }
+        $scanner=Read-MenuRomBytes $pack 'fireballShooter_state1' 55
+        $firing=Read-MenuRomBytes $pack 'fireballShooter_state9' 26
+        $shutdown=Read-MenuRomBytes $pack 'fireballShooter_checkAllEnemiesKilled' 6
+        if ($scanner[43] -ne 0xc6 -or $scanner[53] -ne 0xc6 -or $firing[3] -ne 0x0e -or
+            $firing[21] -ne 0xe6 -or $firing[23] -ne 0xc6 -or $shutdown[3] -ne 0xfe) {
+            throw "$($pack.Name): ENEMY_FIREBALL_SHOOTER scanner, range, cooldown or shutdown operands moved."
+        }
+        $operands=@($firing[4],$firing[22],$firing[24],$scanner[44],$scanner[54],$shutdown[4])
+        $timings=Read-MenuRomBytes $pack 'fireballShooter_timingOffsets' 4
+        for ($i=0; $i -lt $operands.Count; $i++) {
+            $rows.Add("fireball-shooter`t$i`t$($operands[$i])`t0`tobject_code/common/enemies/fireballShooter.s:enemyCode50")
+        }
+        for ($i=0; $i -lt $timings.Count; $i++) {
+            $rows.Add("fireball-timings`t$i`t$($timings[$i])`t0`tobject_code/common/enemies/fireballShooter.s:fireballShooter_timingOffsets")
+        }
+        # Ages checks the harmless beetle's palette before the common ld a,SPEED_60.
+        $speedCode=if($pack.Name -eq 'ages'){Read-MenuRomBytes $pack 'enemyCode5f@state_uninitialized' 15}
+            else{Read-MenuRomBytes $pack 'enemyCode4d@state_uninitialized' 5}
+        if ($speedCode[-5] -ne 0x3e -or $speedCode[-3] -ne 0xc3) {throw "$($pack.Name): hardhat beetle initialization changed."}
+        $rows.Add("hardhat-speed`t0`t$($speedCode[-4])`t0`tobject_code/common/enemies/hardhatBeetle.s:state-entry-operands")
+        $spark=Read-MenuRomBytes $pack 'spark_state_uninitialized' 9
+        if ($spark[6] -ne 0x3e -or $spark[8] -ne 0xcd) {throw "$($pack.Name): Spark speed operand moved."}
+        $rows.Add("spark-speed`t0`t$($spark[7])`t0`tobject_code/common/enemies/spark.s:spark_state_uninitialized")
+
+        $init=Read-MenuRomBytes $pack 'polsVoice_state_uninitialized' 14
+        $jump=Read-MenuRomBytes $pack 'polsVoice_state8' 50
+        $land=Read-MenuRomBytes $pack 'polsVoice_state9' 19
+        $speeds=Read-MenuRomBytes $pack 'polsVoice_state8@jumpSpeeds1' 8
+        if ($init[8] -ne 0xe6 -or $init[10] -ne 0x3c -or $jump[6] -ne 0x01 -or
+            $jump[43] -ne 0xc6 -or $jump[45] -ne 0xe6 -or $land[17] -ne 0x36 -or
+            $pack.Symbols['polsVoice_state8@jumpSpeeds2'] -ne $pack.Symbols['polsVoice_state8@jumpSpeeds1']+4) {
+            throw "$($pack.Name): Pols Voice wait, jump or landing operands moved."
+        }
+        $values=@($init[9],1,$jump[8],$jump[7],[BitConverter]::ToInt16($speeds,0),$speeds[2],$speeds[3],
+            [BitConverter]::ToInt16($speeds,4),$speeds[6],$speeds[7],$jump[44],$jump[46],$land[18])
+        for ($i=0; $i -lt $values.Count; $i++) {
+            $rows.Add("pols-voice`t$i`t$($values[$i])`t0`tobject_code/common/enemies/polsVoice.s:state-entry-operands")
+        }
+        if ($rows.Count -ne 90) { throw "$($pack.Name): incomplete common enemy profiles." }
         if ($null -eq $commonEnemyRows) { $commonEnemyRows = $rows.ToArray() }
         elseif (-not [Linq.Enumerable]::SequenceEqual([string[]]$commonEnemyRows,[string[]]$rows.ToArray())) { throw 'Common enemy behavior differs between the supported games.' }
     }

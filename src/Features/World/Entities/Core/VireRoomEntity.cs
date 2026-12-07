@@ -59,7 +59,7 @@ internal sealed class VireRoomEntity(VireCharacter actor,VireRoomEnvironment wor
     public bool ApplySwordHit(Rect2 bounds,Vector2 origin,int damage,EnemyKnockbackStrength strength,ICollection<RoomEntitySpawn> spawns) =>
         Hit(_swordCollision,bounds,origin,damage);
     public bool ApplyItemCollision(RoomEntityItemCollision collision,Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns) =>
-        Hit((int)collision,bounds,origin,damage);
+        Hit(ObjectCollisionDatabase.For(AssetRoot).ItemColumn(collision),bounds,origin,damage);
     public bool ApplyExpertPunch(Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns) =>
         Hit(ItemCollisionType.ExpertPunch,bounds,origin,damage);
     public BoomerangCollisionResponse ApplyBoomerangCollision(BoomerangItem item,ICollection<RoomEntitySpawn> spawns) =>

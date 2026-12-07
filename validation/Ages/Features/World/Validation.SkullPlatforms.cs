@@ -34,10 +34,7 @@ public sealed partial class ValidationRoot
             var placed = (c.Room == 0x15 ? new SpiritsGraveDatabase().GetRoomRecords(4,c.Room) : skull.GetRoomRecords(4,c.Room))
                 .Single(r=>r.SubId == c.Subid && r.Id == 0x79);
             FailIf(placed.X != c.X || placed.Y != c.Y,"INTERAC$79 lost an independently traced mainData.s placement.");
-            var platform = new MovingPlatformRoomEntity(
-                new DungeonInteractionVisualDatabase(AgesGameContent.AssetRoot).Visual($"platform-{c.Subid&7:x2}"),new(c.X,c.Y),c.Subid,
-                new DungeonInteractionDatabase(AgesGameContent.AssetRoot).MovingPlatformCollisionRadii(c.Subid),new DungeonInteractionDatabase(AgesGameContent.AssetRoot),
-                data.Script(4,c.Subid>>3),_entities.PlatformRiding, _entities.ReadPlayingInstrument, _runtimeState);
+            var platform = data.Create(new(c.X, c.Y), c.Subid, 4, _entities);
             FailIf(platform.CollisionRadii != new Vector2(c.RX,c.RY) ||
                 platform.CurrentTexture.GetWidth() < c.RX*2 || platform.CurrentTexture.GetHeight() < c.RY*2,
                 "INTERAC$79 lost its source geometry or clipped its long OAM axis.");

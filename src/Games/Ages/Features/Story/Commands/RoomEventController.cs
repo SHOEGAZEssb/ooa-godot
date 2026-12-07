@@ -71,7 +71,7 @@ public sealed class RoomEventController
         [
             () => new HarpOfAgesEvent(_context),
             () => new DungeonEssenceEvent(_context.Rooms,_context.Player,_context.Inventory,
-                _context.Sound,_context.Transitions,dialogue:_context.Dialogue,showDialogue:message=>_context.ShowDialogue(message)),
+                _context.Sound,_context.Transitions,dialogue:_context.Dialogue,showDialogue:essence=>_context.ShowDialogue(essence.Message)),
             () => new WallRetractionEvent(_context),
             () => new PalaceBootEvent(_context),
             () => new PalacePassageEvent(_context),
@@ -114,7 +114,7 @@ public sealed class RoomEventController
             () => new MakuSproutRescueEvent(_context),
             () => new DekuForestSoldierEvent(_context),
             () => new DekuForestPalaceEvent(_context),
-            () => new BusinessScrubEvent(_context),
+            _context.CreateBusinessScrubEvent,
             () => new LynnaShopEvent(_context),
             () => new SyrupShopEvent(_context),
             () => new VasuShopEvent(_context.Rooms, _context.Entities, _context.Inventory,

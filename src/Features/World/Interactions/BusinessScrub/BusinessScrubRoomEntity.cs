@@ -18,6 +18,7 @@ internal sealed class BusinessScrubRoomEntity
     private bool _linkWasNear;
 
     public NpcCharacter Npc => _npc;
+    internal BusinessScrubDatabase Data => _database;
     public Node2D Node => _npc;
     internal BusinessScrubOffer Offer { get; }
     internal bool Talking { get; set; }
@@ -38,7 +39,7 @@ internal sealed class BusinessScrubRoomEntity
         Offer = database.OfferFor(npc.Record.SubId, shieldLevel);
 
         Texture2D bushTexture = room.BuildMimickedMetatileTexture(
-            (byte)database.BushTile);
+            (byte)database.BushTileFor(room.Group));
         room.SetPositionTileAndCollision(
             npc.Position,
             (byte)database.FloorTile,
@@ -135,7 +136,7 @@ internal sealed class BusinessScrubRoomEntity
             throw new InvalidOperationException(
                 $"NPC {npc.Record.Group}:{npc.Record.Room:x2} " +
                 $"${npc.Record.Id:x2}:${npc.Record.SubId:x2} cannot use " +
-                "the room 1:81 Business Scrub adapter.");
+                "the Business Scrub adapter.");
         }
         return npc;
     }

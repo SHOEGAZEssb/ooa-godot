@@ -1,0 +1,151 @@
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private async System.Threading.Tasks.Task ValidateSeasonsFacadeBombDefeat()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var session = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            session.Inventory.GiveTreasure(TreasureId.Bombs, 0x10);
+            session.Inventory.EquipA(TreasureId.Bombs);
+            session.DebugTravel(4, 0x21);
+            var facade = session.Entities.Entities<FacadeCharacter>().Single();
+            session.Link.WarpTo(new(120, 112));
+            for (int attempt = 0; attempt < 10 && facade.Health > 0; attempt++)
+            {
+                for (int tick = 0; tick < 900 && !(facade.State == 10 && facade.Counter >= 108); tick++)
+                    app.Step(1, Vector2.Zero);
+                FailIf(facade.State != 10, "Link must trigger Facade's rumble before placing a bomb.");
+                session.Inventory.RefillHealth();
+                session.Link.WarpTo(new(120, 92));
+                session.Link.Face(Vector2I.Up);
+                app.Step(1, Vector2.Zero, held: ["attack"], pressed: ["attack"]);
+                app.Step(30, Vector2.Zero);
+                FailIf(!session.Link.IsCarryingObject, $"Bomb {attempt + 1}: Link {session.Link.Position}, HP {session.Inventory.HealthQuarters}, Facade HP {facade.Health}, bombs {session.Inventory.Bombs:x2}, active {session.Entities.ActiveBombCount}, disabled {session.DisabledObjects:x2}, room {session.RoomId:x2}.");
+                app.Step(1, Vector2.Zero, held: ["attack"], pressed: ["attack"]);
+                app.Step(35, Vector2.Down);
+                if (attempt == 0) await CaptureSeasonsOpeningScreen("snakes-remains-facade", root.GetViewport());
+                app.Step(100, Vector2.Zero);
+            }
+            FailIf(facade.Health != 0, $"D2 bombs must defeat Facade. {facade.Health} health remaining.");
+            for (int tick = 0; tick < 600 && !session.Save.HasRoomFlag(4, 0x21, 0x80); tick++) app.Step(1, Vector2.Zero);
+            app.Step(28, Vector2.Zero); // The reward script waits before spawning the portal.
+            FailIf(!session.Save.HasRoomFlag(4, 0x21, 0x80) || session.Entities.RoomEnemyCount != 0 ||
+                session.Entities.Entities<FacadeCharacter>().Count != 0 ||
+                session.Entities.EntityAdapters<MinibossPortalRoomEntity>().Count() != 1,
+                "The miniboss death and reward must remove Facade, count the explosion and open one portal.");
+            void WalkIntoPortal(int destination)
+            {
+                var portal = session.Entities.EntityAdapters<MinibossPortalRoomEntity>().Single().Node;
+                session.Link.WarpTo(portal.Position + new Vector2(0, 20));
+                app.Step(2, Vector2.Zero);
+                for (int tick = 0; tick < 200 && session.RoomId != destination; tick++) app.Step(1, Vector2.Up);
+                FailIf(session.RoomId != destination, $"The miniboss portal must deliver Link to $4:${destination:x2}. Got $4:${session.RoomId:x2} at {session.Link.Position}.");
+                app.Step(150, Vector2.Zero);
+            }
+            WalkIntoPortal(0x39);
+            if (session.Dialogue.IsOpen) session.Dialogue.Close();
+            WalkIntoPortal(0x21);
+            FailIf(session.Entities.Entities<FacadeCharacter>().Count != 0 ||
+                !session.Entities.EntityAdapters<MinibossPortalRoomEntity>().Any(),
+                "A cleared $4:21 must keep its portal and omit the before-event enemy on re-entry.");
+        }
+        finally { root.Free(); }
+    }
+
+    private void ValidateSeasonsFacadeAttacksRom()
+    {
+        var graphics = new LinkCollisionRom(game: OracleGame.Seasons);
+        graphics.Call(0x04e7, bank: 0, accumulator: 0x0f); // Standard OBJ palettes.
+        // objectGfxHeaderTable[$8a]: decompress spr_facade at tile base zero for comparison.
+        graphics.Call(0x064e, speed: 31, angle: 0xea, bank: 0, objectPage: 0x80,
+            objectOffset: 0, dataAddress: 0x68cf, restoresBank: false);
+        var poses = new HashSet<int>();
+        for (int attack = 0; attack < 3; attack++)
+        {
+            var root = StartSeasonsAfterImpa(false);
+            try
+            {
+                var session = root._seasonsGameplay!;
+                var entities = session.Entities;
+                var app = new ApplicationValidationFixture(root);
+                session.DebugTravel(4, 0x21);
+                session.Link.WarpTo(new(120, 120));
+                session.Link.BeginCutsceneControl();
+                var facade = entities.Entities<FacadeCharacter>().Single();
+                int at = 0xd080 + entities.EnemySlots.OccupiedSlots().Single(slot => slot.Entity.Node == facade).Index * 256;
+                var native = SharedNativeEnemyReference(session.Rooms, session.Link, SeasonsEnemyId.Facade);
+                native.LoadDungeon(2);
+                native[at] = 0x11;
+                native[at + 1] = SeasonsEnemyId.Facade;
+                native[at + 11] = (byte)facade.Position.Y;
+                native[at + 13] = (byte)facade.Position.X;
+                native.SetNativeByte(session.Memory.FieldAddress("wScrollMode"), 1);
+                native.SetNativeByte(session.Memory.FieldAddress("wNumEnemies"), 1);
+                native[0xcc0b] = 0x85;
+                bool sawAttack = false;
+                int children = 0;
+                for (int tick = 0; tick < 600; tick++)
+                {
+                    if (facade.State == 9 && facade.Counter == 1)
+                    {
+                        // Select a real RNG seed for each branch. The game and retail handler both make the decision.
+                        OracleRandomState seed;
+                        int value;
+                        do { seed = entities.Random.CaptureState(); value = entities.Random.Next().Value & 3; }
+                        while (Math.Min(value, 2) != attack);
+                        entities.Random.RestoreState(seed);
+                    }
+                    var rng = entities.Random.CaptureState();
+                    native[0xff94] = rng.Rng1;
+                    native[0xff95] = rng.Rng2;
+                    native[0xffae] = native[0xffb0] = (byte)session.Link.Position.Y;
+                    native[0xffaf] = native[0xffb1] = (byte)session.Link.Position.X;
+                    var camera = new Vector2(0, OracleRoomData.StatusBarHeight) - entities.ToScreen(Vector2.Zero);
+                    native[0xffa8] = (byte)camera.Y;
+                    native[0xffaa] = (byte)camera.X;
+                    app.Step(1, Vector2.Zero);
+                    native.AdvanceEnemies(entities.FrameCounter);
+                    native.AdvanceParts();
+                    if (facade.Visible && poses.Add(native.Word(at + 0x1e)))
+                        CompareSeasonsInteractionPixels(native, graphics, facade.CurrentAnimationTexture,
+                            facade.Animation.CurrentOffset, at, $"Facade attack {attack}, update {tick}", tileBase: 0);
+                    FailIf(facade.State != native[at + 4] || facade.Substate != native[at + 5] ||
+                        facade.Counter != native[at + 6] || facade.Attack != native[at + 3] ||
+                        facade.BeetleCount != native[at + 0x30],
+                        $"Facade attack {attack}, update {tick}: state {facade.State}/{native[at + 4]}, substate {facade.Substate}/{native[at + 5]}, counter {facade.Counter}/{native[at + 6]}, attack {facade.Attack}/{native[at + 3]}, beetles {facade.BeetleCount}/{native[at + 0x30]}.");
+                    sawAttack |= facade.State == 11;
+                    int count = attack switch
+                    {
+                        0 => entities.Entities<BeetleCharacter>().Count,
+                        1 => entities.Entities<FacadeHoleRoomEntity>().Count,
+                        _ => entities.Entities<VolcanoRock>().Count
+                    };
+                    int first = attack == 0 ? 0xd080 : 0xd0c0;
+                    int id = attack == 0 ? 0x51 : attack == 1 ? 0x2e : 0x11;
+                    int retailCount = Enumerable.Range(0, 16).Count(i => native[first + i * 256] != 0 &&
+                        native[first + i * 256 + 1] == id);
+                    foreach (var (entity, index) in entities.PartSlots.OccupiedSlots())
+                    {
+                        if (entity.Node is not FacadeHoleRoomEntity hole) continue;
+                        int addr = first + index * 256;
+                        var xy = new Vector2(native[addr + 13], native[addr + 11]);
+                        int pos = session.Room.GetPackedPosition(hole.Position);
+                        FailIf(native[addr] == 0 || hole.Position != xy || session.Room.GetMetatile(hole.Position) != native[0xcf00 + pos],
+                            $"Facade hole {index} update {tick}: {hole.Position}/{xy}, layout[{pos:x2}] {session.Room.GetMetatile(hole.Position):x2}/{native[0xcf00 + pos]:x2}, native state {native[addr + 4]}, parameter {native[addr + 0x21]:x2}, target {session.Link.Position}.");
+                    }
+                    FailIf(count != retailCount, $"Facade attack {attack}, update {tick}: child count {count}/{retailCount}.");
+                    children = Math.Max(children, count);
+                    if (sawAttack && facade.State == 9) break;
+                }
+                FailIf(facade.State != 9 || !sawAttack || children == 0,
+                    $"Facade must finish attack {attack} with at least one successful child allocation.");
+            }
+            finally { root.Free(); }
+        }
+        FailIf(poses.Count != 11, $"Expected all eleven Facade OAM poses; compared {poses.Count}.");
+    }
+}

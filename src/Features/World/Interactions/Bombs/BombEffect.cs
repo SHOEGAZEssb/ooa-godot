@@ -49,7 +49,7 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
     private int _breakProbe;
     private int _damage;
     private bool _setupPending;
-    private bool _mapleDeleteRequested;
+    private bool _deleteRequested; // Item.var2f bit 5, consumed on the next item update.
     private bool _linkHit;
     private bool _explosionCollisionEnabled;
     private int _explosionRadius;
@@ -66,6 +66,14 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
     internal int BreakProbe => _breakProbe;
     internal int ElapsedFrames { get; private set; }
     internal Vector2 PrecisePosition => _precisePosition;
+    internal bool TryEatThrownBomb(Vector2 mouth)
+    {
+        if (_state != BombState.Thrown || _deleteRequested || _explosionCollisionEnabled) return false;
+        Vector2 delta = Position.Floor() - mouth.Floor();
+        if ((byte)((int)delta.Y + 12) >= 25 || (byte)((int)delta.X + 8) >= 17) return false;
+        _deleteRequested = true;
+        return true;
+    }
     internal bool CanBePickedUp =>
         !Finished && !_setupPending &&
         _state is BombState.Thrown or BombState.Grounded &&
@@ -306,7 +314,7 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
             {
                 // mapleState7 sets Item.var2f bit5; itemCode03 performs
                 // itemDelete on its later visit. Link still sees occupancy.
-                _mapleDeleteRequested = true;
+                _deleteRequested = true;
                 return true;
             }
         }
@@ -320,7 +328,7 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
     {
         if (Finished)
             return;
-        if (_mapleDeleteRequested) { Finish(); return; }
+        if (_deleteRequested) { Finish(); return; }
         ElapsedFrames++;
         if (_setupPending)
         {

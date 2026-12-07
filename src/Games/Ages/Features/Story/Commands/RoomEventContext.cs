@@ -138,6 +138,14 @@ internal sealed class RoomEventContext(
 
     public bool TryTakeDialogueChoice(out int choice) =>
         _dialogue.TryTakeChoiceResult(out choice);
+    internal BusinessScrubEvent CreateBusinessScrubEvent() => new(Entities, Inventory, Sound.PlaySound,
+        () => DialogueOpen, () => TryTakeDialogueChoice(out int choice) ? choice :
+            throw new InvalidOperationException("Business Scrub prompt closed without a text-option result."),
+        (id, message, choice) =>
+        {
+            if (choice) ShowChoiceDialogue(message, sourceTextId: id);
+            else ShowDialogue(message, sourceTextId: id);
+        });
     internal void CloseDialogue()=>_dialogue.Close();
 
     public GroundTreasurePickup GrantNativeHelperTreasure(

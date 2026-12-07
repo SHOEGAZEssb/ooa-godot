@@ -11,8 +11,7 @@ internal partial class PolsVoiceCharacter : EnemyCharacter, ITerrainShadowSource
     internal override bool InitializationPending => _state == PolsVoiceState.Uninitialized;
 
     int? ITerrainShadowSource.TerrainShadowZHigh => ZHigh;
-    private PolsVoiceBehaviorProfile? _behaviorSourceCache;
-    private PolsVoiceBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).PolsVoice;
+    private static PolsVoiceBehaviorProfile Behavior => CommonEnemyBehavior.Shared.PolsVoice;
     private OracleRandom _random = null!;
     private EnemyTerrainMovement _movement = null!;
     private PolsVoiceState _state;
@@ -116,7 +115,7 @@ internal partial class PolsVoiceCharacter : EnemyCharacter, ITerrainShadowSource
 
                 _state = PolsVoiceState.Waiting;
                 ZIndex = ObjectDrawPriority.BehindLinkZIndex; // polsVoice_state9: visiblec2.
-                _counter = _behavior.LandingWaitFrames;
+                _counter = Behavior.LandingWaitFrames;
                 SetAnimation(1);
                 QueueRedraw();
                 return;
@@ -151,9 +150,10 @@ internal partial class PolsVoiceCharacter : EnemyCharacter, ITerrainShadowSource
 
     private void InitializeWaitingState()
     {
+        _random.Next(); // enemyStandardUpdate initializes var3d before the species dispatch.
         OracleRandomResult result = _random.Next();
-        _counter = (result.Value & _behavior.InitialCounterMask) +
-            _behavior.InitialCounterAdd;
+        _counter = (result.Value & Behavior.InitialCounterMask) +
+            Behavior.InitialCounterAdd;
         _state = PolsVoiceState.Waiting;
         SetAnimation(1);
         Visible = true;
@@ -164,24 +164,24 @@ internal partial class PolsVoiceCharacter : EnemyCharacter, ITerrainShadowSource
     {
         OracleRandomResult result = _random.Next();
         bool normalJump =
-            (result.High & _behavior.JumpTypeHighMask) != 0;
+            (result.High & Behavior.JumpTypeHighMask) != 0;
         if (normalJump)
         {
-            _speedZ = _behavior.NormalInitialSpeedZ;
-            _gravity = _behavior.NormalGravity;
-            _speed = _behavior.NormalSpeedRaw;
-            _angle = result.Low & _behavior.RandomAngleMask;
+            _speedZ = Behavior.NormalInitialSpeedZ;
+            _gravity = Behavior.NormalGravity;
+            _speed = Behavior.NormalSpeedRaw;
+            _angle = result.Low & Behavior.RandomAngleMask;
         }
         else
         {
-            _speedZ = _behavior.FastInitialSpeedZ;
-            _gravity = _behavior.FastGravity;
-            _speed = _behavior.FastSpeedRaw;
+            _speedZ = Behavior.FastInitialSpeedZ;
+            _gravity = Behavior.FastGravity;
+            _speed = Behavior.FastSpeedRaw;
             _angle = (OracleObjectMovement.Shared.RelativeAngle(
                 OracleObjectMath.ToPixelPosition(Position),
                 OracleObjectMath.ToPixelPosition(linkPosition)) +
-                _behavior.TargetAngleRounding) &
-                _behavior.TargetAngleMask;
+                Behavior.TargetAngleRounding) &
+                Behavior.TargetAngleMask;
         }
         _state = PolsVoiceState.Jumping;
         ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex; // polsVoice_state8: visiblec1.

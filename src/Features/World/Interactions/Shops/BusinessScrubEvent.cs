@@ -2,23 +2,15 @@
 namespace Oracles;
 
 /// <summary>
-/// Native INTERAC_BUSINESS_SCRUB $ce:$00/$03 shield purchases.
+/// Native INTERAC_BUSINESS_SCRUB $ce sale and result dialogue.
 /// </summary>
-internal sealed class BusinessScrubEvent : IRoomEvent
+internal sealed class BusinessScrubEvent(RoomEntityManager entities, InventoryState inventory,
+    Action<int> playSound, Func<bool> dialogueOpen, Func<int> takeChoice,
+    Action<int, string, bool> showText) : IRoomEvent
 {
-    private string AssetRoot => _context.Rooms.AssetRoot;
-
-    private readonly RoomEventContext _context;
-    private RoomEventResources? _resources;
-    private RoomEventResources EventResources => _resources ??= new(_context, this);
-    private BusinessScrubDatabase? _databaseSourceCache;
-    private BusinessScrubDatabase _database => _databaseSourceCache ??= new(AssetRoot);
-    private NpcCharacter? _scrub;
     private BusinessScrubEventStage _stage;
     private BusinessScrubOffer _offer;
     private BusinessScrubRoomEntity? _native;
-
-    public BusinessScrubEvent(RoomEventContext context) => _context = context;
 
     public bool HasState => _stage != BusinessScrubEventStage.Inactive;
     public bool BlocksGameplay => HasState;
@@ -27,35 +19,34 @@ internal sealed class BusinessScrubEvent : IRoomEvent
     public bool TryInteractNpc(NpcCharacter npc)
     {
         if (_stage != BusinessScrubEventStage.Inactive ||
-            !_database.Matches(npc.Record))
+            npc.Record.Id != InteractionId.BusinessScrub)
         {
             return false;
         }
 
-        _scrub = npc;
+        _native = entities.EntityAdapters<BusinessScrubRoomEntity>()
+            .SingleOrDefault(scrub => ReferenceEquals(scrub.Npc, npc));
+        if (_native is null) return false;
         npc.SetScriptButtonSensitive(false);
-        npc.SetScriptAnimation(_database.Animation(2));
-        _native = _context.Entities.EntityAdapters<BusinessScrubRoomEntity>()
-            .Single(scrub => ReferenceEquals(scrub.Npc, npc));
+        npc.SetScriptAnimation(_native.Data.Animation(2));
         _native.Talking = true;
         _offer = _native.Offer;
         BusinessScrubOffer offer = _offer;
-        _context.ShowChoiceDialogue(
-            _database.Text(_database.PromptText).Replace(
-                "\\num1", offer.Price.ToString(), StringComparison.Ordinal));
+        showText(offer.PromptText, _native.Data.Text(offer.PromptText).Replace(
+            "\\num1", offer.Price.ToString(), StringComparison.Ordinal), true);
         _stage = BusinessScrubEventStage.PurchasePrompt;
         return true;
     }
 
     public void UpdateFrame()
     {
-        if (_context.DialogueOpen)
+        if (dialogueOpen())
             return;
 
         switch (_stage)
         {
             case BusinessScrubEventStage.PurchasePrompt:
-                ResolvePurchase(TakeChoice());
+                ResolvePurchase(takeChoice());
                 break;
             case BusinessScrubEventStage.ResultText:
                 FinishTalk();
@@ -67,49 +58,46 @@ internal sealed class BusinessScrubEvent : IRoomEvent
 
     private void ResolvePurchase(int choice)
     {
+        if ((choice & 0x80) != 0) { FinishTalk(); return; }
         if (choice != 0)
         {
-            ShowResult(_database.DeclineText);
+            ShowResult(0x4506);
             return;
         }
 
         BusinessScrubOffer offer = _offer;
-        if (_context.Inventory.Rupees < offer.Price)
+        if (inventory.Rupees < offer.Price)
         {
-            ShowResult(_database.InsufficientText);
+            ShowResult(0x4507);
             return;
         }
-        if (_context.Inventory.HasTreasure(offer.Treasure))
+        if (offer.Treasure == TreasureId.Bombs ? inventory.Bombs == inventory.MaxBombs : inventory.HasTreasure(offer.Treasure))
         {
-            ShowResult(_database.AlreadyOwnedText);
+            ShowResult(0x4508);
             return;
         }
 
-        _context.Inventory.GiveTreasure(offer.Treasure, offer.Parameter);
-        _context.Inventory.AddRupees(-offer.Price);
-        _context.Sound.PlaySound(SoundId.SndGetSeed);
-        ShowResult(_database.SuccessText);
+        inventory.GiveTreasure(offer.Treasure, offer.Parameter);
+        inventory.AddRupees(-offer.Price);
+        playSound(SoundId.SndGetSeed);
+        ShowResult(0x4505);
     }
-
-    private int TakeChoice() =>
-        EventResources.RequireDialogueChoice("Business Scrub prompt closed without a text-option result.");
 
     private void ShowResult(int textId)
     {
-        _context.ShowDialogue(_database.Text(textId));
+        showText(textId, _native!.Data.Text(textId), false);
         _stage = BusinessScrubEventStage.ResultText;
     }
 
     private void FinishTalk()
     {
-        if (_native is not null) _native.Talking = false;
-        _native = null;
-        if (_scrub is not null)
+        if (_native is not null)
         {
-            _scrub.SetScriptAnimation(_database.Animation(4));
-            _scrub.SetScriptButtonSensitive(true);
+            _native.Talking = false;
+            _native.Npc.SetScriptAnimation(_native.Data.Animation(4));
+            _native.Npc.SetScriptButtonSensitive(true);
         }
-        _scrub = null;
+        _native = null;
         _stage = BusinessScrubEventStage.Inactive;
     }
 }

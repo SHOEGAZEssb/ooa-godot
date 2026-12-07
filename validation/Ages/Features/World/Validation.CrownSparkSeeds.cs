@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             // independently known rightward path throughout both shots.
             for (int column = 5; column <= 9; column++)
                 _currentRoom.SetPositionTileAndCollision(new(column * 16 + 8, 72), 0x2e, 0x0f, 0);
-            spark.Initialize(spark.Record, _currentRoom, new(120, 88));
+            spark.Initialize(spark.Record, _currentRoom, new(120, 88), _random);
             void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batched);
             Step(1);
             var adapter = _entities.EntityAdapters<SparkRoomEntity>().First();

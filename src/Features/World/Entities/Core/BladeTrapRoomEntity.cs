@@ -90,7 +90,7 @@ internal sealed class BladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<BladeTr
         Vector2 sourcePosition, int damage, ICollection<RoomEntitySpawn> spawns)
     {
         var collisions=ObjectCollisionDatabase.For(AssetRoot);
-        int effect = collisions.Effect(collisions.EnemyMode(EnemyId.BladeTrap),(int)collision);
+        int effect = collisions.Effect(collisions.EnemyMode(EnemyId.BladeTrap),collisions.ItemColumn(collision));
         if (!Entity.CollisionEnabled || Entity.InvincibilityCounter != 0 ||
             !CombatDescriptor.Combat.Intersects(hitbox)) return false;
         return effect switch
@@ -98,7 +98,7 @@ internal sealed class BladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<BladeTr
             CollisionEffect.None => false,
             CollisionEffect.Effect1c or CollisionEffect.Effect20 => true,
             _ => throw new InvalidOperationException(
-                $"Blade trap $0e:${Entity.Record.SubId:x2} item collision ${(int)collision:x2} has unsupported effect ${effect:x2}.")
+                $"Blade trap $0e:${Entity.Record.SubId:x2} item collision ${collisions.ItemColumn(collision):x2} has unsupported effect ${effect:x2}.")
         };
     }
 }

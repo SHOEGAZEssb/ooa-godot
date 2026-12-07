@@ -1498,178 +1498,6 @@ Write-GeneratedTable(
         "# kind`ttile`tframe`tduration`tsound`tsound-start`tsound-period`tsound-duration`tsprite`ttile-base`tpalette`toam`tsource"
     ) + $linkTerrainEffectRows)
 
-# INTERAC_KILLENEMYPUFF (`$08) is the non-dropping burst used when a red Zol
-# splits. It is visually and semantically distinct from PART_ENEMY_DESTROYED.
-$interactionDataSource = Read-ImportText (Join-Path $Disassembly 'data\ages\interactionData.s')
-$interactionAnimationSource = Read-ImportText (
-    Join-Path $Disassembly 'data\ages\interactionAnimations.s')
-
-# PART_OWL_STATUE (`$13) is a reserving enemy-pointer part. Mystery Seeds set
-# its collision status to `$9a`; the part then emits six ordinary
-# INTERAC_SPARKLE (`$84:$00) children, changes pose, and shows TX_39xx selected
-# by its subid. Export one typed row per valid text subid so every source
-# placement uses the same runtime state machine.
-$owlPartData = [regex]::Match(
-    $partDataSource,
-    '(?m)^\s*\.db \$(?<gfx>[0-9a-f]{2}) \$(?<collision>[0-9a-f]{2}) \$(?<radius>[0-9a-f]{2}) \$(?<damage>[0-9a-f]{2}) \$(?<health>[0-9a-f]{2}) \$(?<tile>[0-9a-f]{2}) \$(?<flags>[0-9a-f]{2}) \$00\s*; \$13')
-$owlCodeSource = Read-ImportText (
-    Join-Path $Disassembly 'object_code\common\parts\owlStatue.s')
-$bank0SourceForOwl = Read-ImportText (
-    Join-Path $Disassembly 'code\bank0.s')
-$collisionEffectsSourceForOwl = Read-ImportText (
-    Join-Path $Disassembly 'code\collisionEffects.s')
-if (-not $owlPartData.Success -or
-    [Convert]::ToInt32($owlPartData.Groups['gfx'].Value, 16) -ne 0x74 -or
-    [Convert]::ToInt32($owlPartData.Groups['collision'].Value, 16) -ne 0x82 -or
-    [Convert]::ToInt32($owlPartData.Groups['radius'].Value, 16) -ne 0x77 -or
-    [Convert]::ToInt32($owlPartData.Groups['damage'].Value, 16) -ne 0 -or
-    [Convert]::ToInt32($owlPartData.Groups['health'].Value, 16) -ne 0x40 -or
-    $owlCodeSource -notmatch
-        '(?ms)^partCode13:.*?cp \$9a.*?cp \$02.*?ld \(hl\),\$32.*?set 5,\(hl\).*?call objectMakeTileSolid.*?ld \(hl\),\$00.*?ld \(hl\),\$1e.*?cp \$16.*?ld b,\$39\s*jp showText' -or
-    $bank0SourceForOwl -notmatch
-        '(?ms)^objectMakeTileSolid:.*?ld \(hl\),\$0f' -or
-    $collisionEffectsSourceForOwl -notmatch
-        '(?ms)^func_07_47b7:.*?cp ITEM_MYSTERY_SEED.*?add Object\.var3f.*?cpl\s*bit 5,a\s*ret nz.*?ld l,Item\.var2a\s*ld \(hl\),\$40.*?ld l,Item\.collisionType\s*res 7,\(hl\).*?add Object\.var2a.*?ld a,\$80\|ITEMCOLLISION_MYSTERY_SEED\s*ld \(de\),a') {
-    throw 'PART_OWL_STATUE data, collision, counters, floor replacement, or TX_39 dispatch changed.'
-}
-$owlAnimationLabels = @([regex]::Matches(
-    (Get-AssemblyLabelBody $partAnimationSource 'part13Animations'),
-    '(?m)^\s*\.dw\s+(?<label>partAnimation[0-9a-f]+)') |
-    ForEach-Object { $_.Groups['label'].Value })
-$owlOamLabels = @([regex]::Matches(
-    (Get-AssemblyLabelBody $partAnimationSource 'part13OamDataPointers'),
-    '(?m)^\s*\.dw\s+(?<label>partOamData[0-9a-f]+)') |
-    ForEach-Object { $_.Groups['label'].Value })
-if ($owlAnimationLabels.Count -ne 2 -or $owlOamLabels.Count -ne 2) {
-    throw "Expected two PART_OWL_STATUE animations / OAM pointers, parsed $($owlAnimationLabels.Count) / $($owlOamLabels.Count)."
-}
-$owlAnimations = [Collections.Generic.List[string]]::new()
-for ($animationIndex = 0;
-     $animationIndex -lt $owlAnimationLabels.Count;
-     $animationIndex++) {
-    $owlAnimationBody = Get-AssemblyLabelBody `
-        $partAnimationSource $owlAnimationLabels[$animationIndex]
-    $frame = [regex]::Match(
-        $owlAnimationBody,
-        '(?m)^\s*\.db \$(?<duration>[0-9a-f]{2}) \$(?<offset>[0-9a-f]{2}) \$(?<parameter>[0-9a-f]{2})')
-    if (-not $frame.Success) {
-        throw "Could not parse PART_OWL_STATUE animation $animationIndex."
-    }
-    $pointerIndex = [Convert]::ToInt32(
-        $frame.Groups['offset'].Value, 16) / 2
-    if ($pointerIndex -ne $animationIndex) {
-        throw "PART_OWL_STATUE animation $animationIndex changed its OAM pointer."
-    }
-    $duration = [Convert]::ToInt32(
-        $frame.Groups['duration'].Value, 16)
-    $parameter = [Convert]::ToInt32(
-        $frame.Groups['parameter'].Value, 16)
-    $owlAnimations.Add(
-        "$duration,$parameter@$(Resolve-Oam 'data/ages/partOamData.s' $owlOamLabels[$pointerIndex])~0")
-}
-
-$owlSparkleData = [regex]::Match(
-    (Get-AssemblyLabelBody $interactionDataSource 'interaction84SubidData'),
-    '(?m)^\s*m_InteractionSubidData \$(?<gfx>[0-9a-f]{2}) \$(?<tile>[0-9a-f]{2}) \$(?<flags>[0-9a-f]{2})')
-$owlSparkleAnimationAliases = [regex]::Match(
-    $interactionAnimationSource,
-    '(?ms)^interaction11Animations:\s*^interaction84Animations:\s*^interactiondeAnimations:\s*(?<body>(?:\s*\.dw\s+interactionAnimation[0-9a-f]+\s*\r?\n){5})')
-$owlSparkleOamAliases = [regex]::Match(
-    $interactionAnimationSource,
-    '(?ms)^interaction11OamDataPointers:[^\r\n]*\r?\ninteraction84OamDataPointers:[^\r\n]*\r?\n(?<body>(?:\s*\.dw\s+interactionOamData[0-9a-f]+\s*\r?\n){11})')
-if (-not $owlSparkleData.Success -or
-    -not $owlSparkleAnimationAliases.Success -or
-    -not $owlSparkleOamAliases.Success -or
-    [Convert]::ToInt32($owlSparkleData.Groups['gfx'].Value, 16) -ne 0x6b -or
-    [Convert]::ToInt32($owlSparkleData.Groups['tile'].Value, 16) -ne 0x0a -or
-    [Convert]::ToInt32($owlSparkleData.Groups['flags'].Value, 16) -ne 0x01) {
-    throw 'INTERAC_SPARKLE `$84:$00 data or pointer aliases changed.'
-}
-$owlSparkleAnimationLabels = @([regex]::Matches(
-    $owlSparkleAnimationAliases.Groups['body'].Value,
-    '(?m)^\s*\.dw\s+(?<label>interactionAnimation[0-9a-f]+)') |
-    ForEach-Object { $_.Groups['label'].Value })
-$owlSparkleOamLabels = @([regex]::Matches(
-    $owlSparkleOamAliases.Groups['body'].Value,
-    '(?m)^\s*\.dw\s+(?<label>interactionOamData[0-9a-f]+)') |
-    ForEach-Object { $_.Groups['label'].Value })
-$owlSparkleAnimationIndex =
-    [Convert]::ToInt32($owlSparkleData.Groups['flags'].Value, 16) -band 0x0f
-$owlSparkleFrames = [Collections.Generic.List[string]]::new()
-$owlSparkleAnimationBody = Get-AssemblyLabelBody `
-    $interactionAnimationSource `
-    $owlSparkleAnimationLabels[$owlSparkleAnimationIndex]
-$owlSparkleLoopLabel =
-    $owlSparkleAnimationLabels[$owlSparkleAnimationIndex] + 'Loop'
-if ($interactionAnimationSource -match
-    "(?m)^$([regex]::Escape($owlSparkleLoopLabel)):$") {
-    $owlSparkleAnimationBody += "`n" + (
-        Get-AssemblyLabelBody `
-            $interactionAnimationSource `
-            $owlSparkleLoopLabel)
-}
-foreach ($frame in [regex]::Matches(
-    $owlSparkleAnimationBody,
-    '(?m)^\s*\.db \$(?<duration>[0-9a-f]{2}) \$(?<offset>[0-9a-f]{2}) \$(?<parameter>[0-9a-f]{2})')) {
-    $pointerOffset = [Convert]::ToInt32(
-        $frame.Groups['offset'].Value, 16)
-    if (($pointerOffset -band 1) -ne 0 -or
-        ($pointerOffset / 2) -ge $owlSparkleOamLabels.Count) {
-        throw "INTERAC_SPARKLE `$84:$00 references invalid OAM offset `$$($pointerOffset.ToString('x2'))."
-    }
-    $duration = [Convert]::ToInt32(
-        $frame.Groups['duration'].Value, 16)
-    $parameter = [Convert]::ToInt32(
-        $frame.Groups['parameter'].Value, 16)
-    $owlSparkleFrames.Add(
-        "$duration,$parameter@$(Resolve-Oam 'data/ages/interactionOamData.s' $owlSparkleOamLabels[$pointerOffset / 2])")
-}
-if ($owlSparkleFrames.Count -ne 5 -or
-    $owlSparkleFrames[$owlSparkleFrames.Count - 1] -notmatch '^1,255@') {
-    throw 'INTERAC_SPARKLE `$84:$00 terminal animation changed.'
-}
-$owlSparkleAnimation = ($owlSparkleFrames -join '|') + '~4'
-
-$owlOffsetMatches = @([regex]::Matches(
-    (Get-AssemblyLabelBody $owlCodeSource '@owlStatueSparkleOffset'),
-    '(?m)^\s*\.db \$(?<y>[0-9a-f]{2}) \$(?<x>[0-9a-f]{2})'))
-if ($owlOffsetMatches.Count -ne 6) {
-    throw "Expected six PART_OWL_STATUE sparkle offsets, parsed $($owlOffsetMatches.Count)."
-}
-$owlSparkleOffsets = @($owlOffsetMatches | ForEach-Object {
-    $rawY = [Convert]::ToInt32($_.Groups['y'].Value, 16)
-    $rawX = [Convert]::ToInt32($_.Groups['x'].Value, 16)
-    $y = if ($rawY -ge 0x80) { $rawY - 0x100 } else { $rawY }
-    $x = if ($rawX -ge 0x80) { $rawX - 0x100 } else { $rawX }
-    "$x,$y"
-}) -join ';'
-$owlSprite = $gfxNames[
-    [Convert]::ToInt32($owlPartData.Groups['gfx'].Value, 16)]
-$owlSparkleSprite = $gfxNames[
-    [Convert]::ToInt32($owlSparkleData.Groups['gfx'].Value, 16)]
-if ([string]::IsNullOrWhiteSpace($owlSprite) -or
-    [string]::IsNullOrWhiteSpace($owlSparkleSprite)) {
-    throw 'PART_OWL_STATUE or INTERAC_SPARKLE object GFX header was not resolved.'
-}
-Copy-EnemySprite $owlSprite
-Copy-EnemySprite $owlSparkleSprite
-
-$owlRows = [Collections.Generic.List[string]]::new()
-$owlRows.Add(
-    '# subid`ttext-id`tutf8-base64`tsprite`ttile-base`tpalette`tcollision-mode`tradius-y`tradius-x`tdamage`thealth`tidle-animation`tspeaking-animation`tfloor-tile`tfloor-collision`tmystery-collision`tactivation-counter`tspeaking-counter`ttext-counter`tsparkle-offsets`tsparkle-sprite`tsparkle-tile-base`tsparkle-palette`tsparkle-animation`tsource')
-for ($subid = 0; $subid -lt 0x14; $subid++) {
-    $textId = 0x3900 + $subid
-    if (-not $allTexts.ContainsKey($textId)) {
-        throw "Missing PART_OWL_STATUE text TX_$($textId.ToString('x4'))."
-    }
-    $message = [Convert]::ToBase64String(
-        [Text.Encoding]::UTF8.GetBytes($allTexts[$textId]))
-    $owlRows.Add(
-        "$($subid.ToString('x2'))`t$($textId.ToString('x4'))`t$message`t$owlSprite`t$($owlPartData.Groups['tile'].Value)`t$([Convert]::ToInt32($owlPartData.Groups['flags'].Value, 16) -band 7)`t$($owlPartData.Groups['collision'].Value)`t7`t7`t$($owlPartData.Groups['damage'].Value)`t$($owlPartData.Groups['health'].Value)`t$($owlAnimations[0])`t$($owlAnimations[1])`t00`t0f`t9a`t50`t30`t22`t$owlSparkleOffsets`t$owlSparkleSprite`t$($owlSparkleData.Groups['tile'].Value)`t$([Convert]::ToInt32($owlSparkleData.Groups['flags'].Value, 16) -shr 4 -band 7)`t$owlSparkleAnimation`tobject_code/common/parts/owlStatue.s:partCode13+TX_$($textId.ToString('x4'))")
-}
-Write-GeneratedTable(
-    (Join-Path $destination 'objects\owl_statues.tsv'),
-    $owlRows)
 
 
 # PART_ZORA_FIRE $19 uses fixed-bank common sprites, not its parent's sheet.
@@ -2851,19 +2679,6 @@ Add-EnemyBehaviorProfile 'stalfos' 'state-profile' `
     @(0x20, 0x30, 7, -0x200, 0x20, 0x32, 0x2c) `
     'object_code/common/enemies/stalfos.s:stalfos_moveInRandomAngle+subid02'
 
-$hardhatBeetleCodeSource = Read-ImportText (
-    Join-Path $Disassembly 'object_code\common\enemies\hardhatBeetle.s')
-if ($hardhatBeetleCodeSource -notmatch
-        '(?ms)^@state_uninitialized:.*?ld a,SPEED_60.*?' +
-        'ecom_setSpeedAndState8AndVisible' -or
-    $hardhatBeetleCodeSource -notmatch
-        '(?ms)^@state8:.*?ecom_updateAngleTowardTarget.*?' +
-        'ecom_applyVelocityForSideviewEnemyNoHoles.*?enemyAnimate') {
-    throw 'Hardhat Beetle speed, tracking, or movement path changed.'
-}
-Add-EnemyBehaviorProfile 'hardhat-beetle' 'state-profile' `
-    @(0x0f) `
-    'object_code/common/enemies/hardhatBeetle.s:state-entry-operands'
 
 $spikedBeetleCodeSource = Read-ImportText (
     Join-Path $Disassembly 'object_code\common\enemies\spikedBeetle.s')
@@ -3340,44 +3155,6 @@ Add-EnemyBehaviorProfile 'bubble' 'active-collisions' `
     @($bits.ToCharArray() | ForEach-Object { [int]::Parse([string]$_) }) `
     'data/ages/enemyActiveCollisions.s:enemyActiveCollisions/$15'
 
-$giantTrapSource = Read-ImportText (Join-Path $Disassembly 'object_code\common\enemies\giantBladeTrap.s')
-if ($giantTrapSource -notmatch '(?ms)^giantBladeTrap_subid03_state8:.*?ld \(hl\),\$10.*?ld \(hl\),90' -or
-    $giantTrapSource -notmatch '(?ms)^giantBladeTrap_commonState9:.*?giantBladeTrap_updateSpeed.*?giantBladeTrap_checkCanMoveInDirection.*?objectApplySpeed.*?add \$02\s+and \$f8.*?ld \(hl\),\$10' -or
-    $giantTrapSource -notmatch '(?ms)^giantBladeTrap_subid03_stateA:.*?ecom_decCounter1.*?sub \$08\s+and \$1f.*?xor \$10.*?add \$08\s+and \$1f.*?ld \(hl\),90' -or
-    $giantTrapSource -notmatch '(?ms)^enemyCode2a:\s+;.*?dec a\s+ret z\s+dec a\s+ret z' -or
-    $giantTrapSource -notmatch '(?ms)^giantBladeTrap_checkCanMoveInDirection:.*?rrca.*?@positionOffsets.*?wRoomCollisions.*?@checkTileAtOffsetSolid.*?@checkTileAtOffsetSolid') {
-    throw 'object_code/common/enemies/giantBladeTrap.s: $2a:$03 initialization, acceleration, collision or turn contract changed.'
-}
-$giantTrapSpeeds = @(Read-EnemyBehaviorValues (Get-AssemblyLabelBody $giantTrapSource '@speeds'))
-$giantTrapOffsets = @(Read-EnemyBehaviorValues (Get-AssemblyLabelBody $giantTrapSource '@positionOffsets'))
-if (($giantTrapSpeeds -join ',') -ne '100,80,60,40,20,5' -or
-    ($giantTrapOffsets -join ',') -ne '239,248,239,7,248,16,7,16,16,248,16,7,248,239,7,239') {
-    throw 'object_code/common/enemies/giantBladeTrap.s: acceleration or paired collision probes changed.'
-}
-# rst_jumpTable leaves the destination low byte in A. State zero calls
-# ecom_setSpeedAndState8 without loading A: its otherwise unused initial
-# speed is the clean-US routine address low byte, not SPEED_00.
-$giantTrapSignature = @(0x3d,0xc8,0x3d,0xc8,0xcd,0x26,0x44,0x38,0x0a,0x78,0xc7,
-    0xaa,0x63,0xab,0x63,0xde,0x63,0x3d,0x64,0xc7,0xa3,0x63)
-for ($i = 0; $i -lt $giantTrapSignature.Count; $i++) {
-    if ($romBytes[0x3637f + $i] -ne $giantTrapSignature[$i]) {
-        throw 'Clean-US giantBladeTrap.s enemyCode2a dispatch at $0d:$637f changed.'
-    }
-}
-Add-EnemyBehaviorProfile 'giant-blade-trap' 'state-profile' @(90,16,0x10,28,[int]$romBytes[0x36393]) `
-    'object_code/common/enemies/giantBladeTrap.s:state-entry-operands;code/collisionEffects.s:ENEMYDMG_34;ROM:$0d:$6393/rst_jumpTable'
-Add-EnemyBehaviorValueTable 'giant-blade-trap' 'speeds' $giantTrapSpeeds `
-    'object_code/common/enemies/giantBladeTrap.s:giantBladeTrap_updateSpeed@speeds'
-Add-EnemyBehaviorValueTable 'giant-blade-trap' 'probe-offsets' $giantTrapOffsets `
-    'object_code/common/enemies/giantBladeTrap.s:giantBladeTrap_checkCanMoveInDirection@positionOffsets'
-Add-EnemyBehaviorProfile 'giant-blade-trap' 'collision-effects' `
-    @(0..31 | ForEach-Object { $enemyCollisionTableValues[0x26 * 32 + $_] }) `
-    'data/ages/objectCollisionTable.s:ENEMYCOLLISION_GIANT_BLADE_TRAP/$26'
-$bits = ($seedActiveRows[0x2a].Operands -join '').Replace('%', '')
-if ($bits -notmatch '^[01]{32}$') { throw 'ENEMY_GIANT_BLADE_TRAP $2a requires 32 collision mask bits.' }
-Add-EnemyBehaviorProfile 'giant-blade-trap' 'active-collisions' `
-    @($bits.ToCharArray() | ForEach-Object { [int]::Parse([string]$_) }) `
-    'data/ages/enemyActiveCollisions.s:enemyActiveCollisions/$2a'
 
 $waterTektitePath = Join-Path $Disassembly 'object_code\common\enemies\waterTektite.s'
 $waterTektiteSource = Read-ImportText $waterTektitePath
@@ -3595,34 +3372,6 @@ Add-EnemyBehaviorProfile 'buzzblob' 'state-profile' `
     @(10, 0x1c, 0x30, 0x30, 60, 0x2f1e, 7) `
     'object_code/common/enemies/buzzblob.s:enemyCode18'
 
-$shooterPath = Join-Path $Disassembly 'object_code\common\enemies\fireballShooter.s'
-$shooterCode = Read-ImportText $shooterPath
-$shooterCooldown = [regex]::Match($shooterCode,
-    '(?ms)^fireballShooter_state9:\s+call fireballShooter_checkAllEnemiesKilled.*?ld c,\$(?<range>[0-9a-f]+)\s+call objectCheckLinkWithinDistance\s+ret c.*?call ecom_decCounter1\s+ret nz\s+ld b,PART_GOPONGA_PROJECTILE\s+call ecom_spawnProjectile.*?call getRandomNumber_noPreserveVars\s+and \$(?<mask>[0-9a-f]+)\s+add \$(?<base>[0-9a-f]+)')
-$shooterPosition = [regex]::Match($shooterCode,
-    '(?ms)ld a,c\s+and \$f0\s+add \$(?<y>[0-9a-f]+)\s+ld l,Enemy.yh\s+ldi \(hl\),a\s+ld a,c\s+and \$0f\s+swap a\s+add \$(?<x>[0-9a-f]+)')
-$shooterShutdown = [regex]::Match($shooterCode,
-    '(?ms)^fireballShooter_checkAllEnemiesKilled:\s+ld e,Enemy.subid\s+ld a,\(de\)\s+cp \$(?<subid>[0-9a-f]+)\s+ret nz\s+ld a,\(wNumEnemies\)\s+or a\s+ret nz\s+\.ifdef ENABLE_BUGFIXES.*?pop bc\s+\.endif\s+jp enemyDelete')
-if (-not $shooterCooldown.Success -or -not $shooterPosition.Success -or -not $shooterShutdown.Success -or
-    $shooterCode -notmatch '(?ms)^fireballShooter_state1:.*?ld e,Enemy.yh.*?ld b,LARGE_ROOM_HEIGHT<<4.*?call ecom_spawnUncountedEnemyWithSubid01\s+jr nz,@delete.*?ld e,l\s+ld a,\(de\)\s+set 7,a\s+ldi \(hl\),a.*?ldh a,\(<hFF8D\)\s+inc a\s+and \$03' -or
-    $shooterCode -notmatch '(?ms)^fireballShooter_state_uninitialized:.*?inc \(hl\).*?ld e,Enemy.subid.*?bit 7,a\s+ret z\s+ld \(hl\),\$08' -or
-    $shooterCode -notmatch '(?ms)^fireballShooter_state8:\s+ld a,\$09.*?ld e,Enemy.var03.*?ld hl,fireballShooter_timingOffsets.*?ld e,Enemy.counter1') {
-    throw 'ENEMY_FIREBALL_SHOOTER $50: source scanner, cooldown or clean-US deletion fallthrough changed.'
-}
-$shooterTimings = @(Read-AssemblyDataDirectives $shooterPath 'fireballShooter_timingOffsets' '.db' | ForEach-Object {
-    foreach ($operand in $_.Operands) { Convert-AssemblyInteger $operand }
-})
-if ($shooterTimings.Count -ne 4) { throw 'ENEMY_FIREBALL_SHOOTER $50 requires four timing offsets.' }
-Add-EnemyBehaviorProfile 'fireball-shooter' 'timing-offsets' $shooterTimings `
-    'object_code/common/enemies/fireballShooter.s:fireballShooter_timingOffsets'
-Add-EnemyBehaviorProfile 'fireball-shooter' 'state-profile' @(
-    [Convert]::ToInt32($shooterCooldown.Groups['range'].Value, 16),
-    [Convert]::ToInt32($shooterCooldown.Groups['mask'].Value, 16),
-    [Convert]::ToInt32($shooterCooldown.Groups['base'].Value, 16),
-    [Convert]::ToInt32($shooterPosition.Groups['y'].Value, 16),
-    [Convert]::ToInt32($shooterPosition.Groups['x'].Value, 16),
-    [Convert]::ToInt32($shooterShutdown.Groups['subid'].Value, 16)
-) 'object_code/common/enemies/fireballShooter.s:enemyCode50'
 
 # Like Like captures use a deferred Link state, not ordinary contact damage.
 # Keep the source operands available before registering the runtime handler.
@@ -3923,8 +3672,8 @@ $beamBits = ((@(Read-AssemblyMacroInvocations (Join-Path $Disassembly 'data/ages
 if ($beamBits -notmatch '^[01]{32}$') { throw 'PART$1b active mask malformed.' }
 Add-EnemyBehaviorProfile 'lynel-beam' 'active-collisions' @($beamBits.ToCharArray() | ForEach-Object {[int]::Parse([string]$_)}) 'data/ages/partActiveCollisions.s:PART$1b'
 Add-EnemyBehaviorProfile 'lynel-beam' 'effects' @(0..31 | ForEach-Object {$enemyCollisionTableValues[0x6f*32+$_]}) 'data/ages/objectCollisionTable.s:mode$6f'
-if ($enemyBehaviorRows.Count -ne 2995) {
-    throw "Expected 2994 enemy behavior-table rows, got " +
+if ($enemyBehaviorRows.Count -ne 2893) {
+    throw "Expected 2892 enemy behavior-table rows, got " +
         "$($enemyBehaviorRows.Count - 1)."
 }
 Write-GeneratedTable(

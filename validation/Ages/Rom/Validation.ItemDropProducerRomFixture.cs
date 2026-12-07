@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             int s=0xd080+pair.Index*256;
             for(int offset=0;offset<64;offset++) rom[s+offset]=0;
             rom[s]=1; rom[s+1]=0x59;
-            rom[s+2]=(byte)SomariaPrivate<int>(producer,"_subId");
+            rom[s+2]=(byte)producer.SubId;
             rom[s+11]=(byte)producer.Position.Y; rom[s+13]=(byte)producer.Position.X;
         }
     }

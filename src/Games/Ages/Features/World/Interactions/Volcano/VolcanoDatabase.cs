@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Oracles;
 
 internal sealed class VolcanoDatabase
@@ -7,13 +5,6 @@ internal sealed class VolcanoDatabase
     private readonly Lookup<(int Group, int Room), VolcanoPlacement> _placements = new();
     private readonly Dictionary<string, int> _constants = new();
     internal List<VolcanoStep> Steps { get; } = [];
-    internal Dictionary<int, (int Y, int X)> ImpactRadii { get; } = new();
-    internal string Sprite { get; }
-    internal int TileBase { get; }
-    internal int Palette { get; }
-    internal int Radius { get; }
-    internal int Damage { get; }
-    internal string[] Animations { get; }
 
     internal VolcanoDatabase()
     {
@@ -35,19 +26,7 @@ internal sealed class VolcanoDatabase
         if (Steps.Count != 7) throw new InvalidOperationException("volcanoHandler.s:@script requires seven steps.");
         foreach (var row in Load("effects/volcano_constants.tsv", "key value", "key").Rows)
             _constants.Add(row.RequiredString(0), row.Decimal(1, 0, 255));
-        foreach (var row in Load("effects/volcano_radii.tsv", "parameter y x", "parameter").Rows)
-            ImpactRadii.Add(row.UnsignedDecimal(0), (row.UnsignedDecimal(1), row.UnsignedDecimal(2)));
-        var visuals = Load("effects/volcano_rock.tsv", "sprite tile-base palette radius damage-quarters animations-base64 source", "sprite");
-        GeneratedTableRow visual = visuals.SingleRow();
-        Sprite = visual.RequiredString(0);
-        TileBase = visual.UnsignedDecimal(1);
-        Palette = visual.Decimal(2, 0, 7);
-        Radius = visual.UnsignedDecimal(3);
-        Damage = visual.UnsignedDecimal(4);
-        Animations = Encoding.UTF8.GetString(Convert.FromBase64String(visual.RequiredString(5))).Split('\n');
-        _ = visual.RequiredString(6);
-        if (Animations.Length != 4 || ImpactRadii.Count != 5 || _constants.Count != 5)
-            throw new InvalidOperationException("volcanoRock.s: incomplete animation, collision, or native constants.");
+        if (_constants.Count != 5) throw new InvalidOperationException("volcanoHandler.s: missing native constants.");
     }
 
     internal IReadOnlyList<VolcanoPlacement> Placements(int group, int room) => _placements.ValuesOrEmpty((group, room));

@@ -13,6 +13,7 @@ internal sealed class AnimatedPartDatabase
     internal string[] Animations { get; }
 
     internal static AnimatedPartDatabase Beam(string root) => new(root, "beamos_beam", "PART_BEAM $29", 8);
+    internal static AnimatedPartDatabase DodongoFireball(string root) => new(root, "dodongo_fireball", "PART_DODONGO_FIREBALL $41", 4);
     internal static AnimatedPartDatabase SpikedBall(string root) => new(root, "spiked_ball", "PART_SPIKED_BALL $2a", 2);
 
     private AnimatedPartDatabase(string root, string file, string source, int count)

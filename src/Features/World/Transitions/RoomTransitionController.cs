@@ -447,6 +447,8 @@ public class RoomTransitionController : IDisposable
 			if (_destinationWalk)
 			{
 				_player.BeginRoomWarpWalk(_warpWalkStart, (Vector2I)(_warpWalkEnd - _warpWalkStart).Sign());
+				// screenTransitionState1 resets the camera after warpTransition3 places Link, before revealing columns.
+				ResetCamera();
 				_entities.RuntimeState.SetField("wMenuDisabled", 1);
 			}
 		}
