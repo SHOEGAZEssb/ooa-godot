@@ -325,6 +325,7 @@ public class RoomTransitionController : IDisposable
 	private protected void RequireActive() => ObjectDisposedException.ThrowIf(_disposed,this);
 
 	private protected virtual bool ExtendedSequenceActive => false;
+	private protected virtual bool IsFallingArrival(WarpTransitionHandler handler) => handler == WarpTransitionHandler.Fall;
 	private protected virtual bool RetainsDestinationLinkPosition => _roomPackArrival is not null;
 	internal string PhaseName => _warpPhase.ToString();
 	private protected virtual void UpdateContinuingEffects() { }
@@ -1098,8 +1099,8 @@ public class RoomTransitionController : IDisposable
 				$"({source}) requires its native sequence before an ordinary room load.");
 		if (warp.DestinationIsIndex) return;
 		WarpTransitionHandler arrival = _warps.HandlerFor(warp.DestinationTransition);
-		if (arrival is not (WarpTransitionHandler.Standing or WarpTransitionHandler.SetRespawn or
-			WarpTransitionHandler.Walk or WarpTransitionHandler.Instant or WarpTransitionHandler.Fall or
+		if (!IsFallingArrival(arrival) && arrival is not (WarpTransitionHandler.Standing or WarpTransitionHandler.SetRespawn or
+			WarpTransitionHandler.Walk or WarpTransitionHandler.Instant or
 			WarpTransitionHandler.KeepFacing or WarpTransitionHandler.ParameterFacing or WarpTransitionHandler.Shifted or WarpTransitionHandler.Invisible))
 			throw new NotSupportedException($"{AssetRoot}{_warps.HandlerSource(warp.DestinationTransition)}: destination mode 0x{warp.DestinationTransition:x2} " +
 				$"({arrival}) is not bound to the ordinary arrival lifecycle.");
@@ -1160,8 +1161,8 @@ public class RoomTransitionController : IDisposable
 				}
 				break;
 			case WarpPhase.FadeIn:
-				bool destinationReady =
-					!_destinationFall || AdvanceDestinationFall();
+				bool destinationReady = !_destinationFall || AdvanceDestinationFall(_destinationFallInitializationPending);
+				_destinationFallInitializationPending = false;
 				if (_destinationWalk) AdvanceEntranceWalk();
 				SetFade((WarpFadeFrames - _warpFrame) / WarpFadeMaximumOffset);
 				if (_warpFrame >= WarpFadeInFrames && destinationReady)
@@ -1231,11 +1232,15 @@ public class RoomTransitionController : IDisposable
 		// cutscene03 clears w1Link before applyWarpDest places its coordinates.
 		if (_roomPackArrival is null && !ExtendedSequenceActive) _player.Face(Vector2I.Up);
 		WarpTransitionHandler arrivalHandler = _warps.HandlerFor(warp.DestinationTransition);
+		if (_roomPackArrival is null)
+		{
+			_entities.RuntimeState.SetField("wWarpDestPos", (byte)warp.DestinationPosition);
+			_entities.RuntimeState.SetField("wWarpTransition", (byte)(0x80 | warp.DestinationParameter << 4 | warp.DestinationTransition));
+		}
 		if (loadingRoom)
 		{
 			// applyWarpDest publishes the packed Link position before initializeRoom.
 			_player.SetScriptedPosition(new((warp.DestinationPosition & 15) * 16 + 8, (warp.DestinationPosition >> 4) * 16 + 8));
-			_entities.RuntimeState.SetField("wWarpTransition", (byte)(0x80 | warp.DestinationParameter << 4 | warp.DestinationTransition));
 			_entities.RuntimeState.SetField("wLinkForceState", 0x0a);
 		}
 		BeforeDestinationLayout(warp);
@@ -1337,7 +1342,7 @@ public class RoomTransitionController : IDisposable
 				_player.Face(direction);
 			}
 		}
-		else if (arrivalHandler == WarpTransitionHandler.Fall)
+		else if (IsFallingArrival(arrivalHandler))
 		{
 			int tileX = warp.DestinationPosition & 0x0f;
 			int tileY = (warp.DestinationPosition >> 4) & 0x0f;
@@ -1394,11 +1399,10 @@ public class RoomTransitionController : IDisposable
 		return EraOrSeasonInfoDatabase.For(AssetRoot).TryDisplay(_rooms,_entities);
 	}
 
-	private bool AdvanceDestinationFall()
+	private protected virtual bool AdvanceDestinationFall(bool initializing)
 	{
-		if (!_destinationFallInitializationPending)
+		if (!initializing)
 			return _player.AdvanceRoomWarpFall();
-		_destinationFallInitializationPending = false;
 		// objectGetZAboveScreen samples the packed destination before
 		// warpTransition5_00 subtracts $04 from Link's Y.
 		int screenY = Mathf.FloorToInt(WorldToGameplayScreen(_player.PrecisePosition).Y);

@@ -4,6 +4,65 @@ namespace Oracles;
 internal sealed partial class SeasonsRoomTransitionController : RoomTransitionController
 {
     private readonly SeasonsWorldData _data;
+    private protected override bool IsFallingArrival(WarpTransitionHandler handler) =>
+        handler == WarpTransitionHandler.HollyFall || base.IsFallingArrival(handler);
+
+    // link.s:warpTransition7. warpVar1 and warpVar2 alias Link.substate and counter1.
+    private protected override bool AdvanceDestinationFall(bool initializing)
+    {
+        if (_warps.HandlerFor(_pendingWarp.DestinationTransition) != WarpTransitionHandler.HollyFall)
+            return base.AdvanceDestinationFall(initializing);
+
+        var memory = _entities.RuntimeState;
+        const int substate = 0xd005, counter = 0xd006;
+        if (initializing)
+        {
+            _player.Face(Vector2I.Down);
+            _player.Visible = false;
+            memory.SetWramByte(0xd004, 0x0a);
+            memory.SetWramByte(0xd009, 0x10);
+            memory.SetWramByte(0xd010, ObjectSpeed.Speed100);
+            _player.SetScriptedLinkAnimationMode(0x04);
+            memory.SetWramByte(substate, 1);
+            memory.SetWramByte(counter, 120);
+            _sound.PlaySound(SoundId.SndLinkFall);
+            return false;
+        }
+
+        int state = memory.ReadWramByte(substate);
+        if (state == 2) LinkNativeAnimationDatabase.For(AssetRoot).Animate(memory);
+        if (state == 3) _deathRespawnPoints.RecordCurrentPoint();
+        byte remaining = (byte)(memory.ReadWramByte(counter) - 1);
+        memory.SetWramByte(counter, remaining);
+        if (remaining != 0)
+        {
+            if (state == 2) _player.AdvanceInteractionVelocity(memory.ReadWramByte(0xd010), memory.ReadWramByte(0xd009));
+            return false;
+        }
+        switch (state)
+        {
+            case 1:
+                _player.Visible = true;
+                memory.SetWramByte(substate, 2);
+                memory.SetWramByte(counter, 0x30);
+                _entities.BeginScreenShake(0x10);
+                _sound.PlaySound(SoundId.SndScentSeed);
+                return false;
+            case 2:
+                memory.SetWramByte(substate, 3);
+                memory.SetWramByte(counter, 0x1e);
+                _player.SetScriptedLinkAnimationMode(0x02);
+                _sound.PlaySound(SoundId.SndSplash);
+                return false;
+            case 3:
+                memory.SetWramByte(0xd004, 1);
+                memory.SetWramByte(0xd035, 0);
+                _player.SetScriptedLinkAnimationMode(0x10);
+                return true;
+            default: throw new InvalidOperationException($"warpTransition7: unexpected Link substate ${state:x2}.");
+        }
+    }
+
     internal void BeginSeasonChange(Player player)
     {
         // cutscene01 consumes wcc4c after objects; CUTSCENE_05 reloads the same room.

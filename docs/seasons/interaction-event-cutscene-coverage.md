@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 44 | 60 | 121 | 7 | 232 |
-| Expanded placed interaction contexts | 275 | 10 | 750 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 45 | 61 | 119 | 7 | 232 |
+| Expanded placed interaction contexts | 278 | 10 | 747 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -62,7 +62,7 @@
 | `$1c` | [faroresMemory](../../external/oracles-disasm/object_code/common/interactions/faroresMemory.s) | `$00` | — | — | 0 | M | — |
 | `$1d` | [rupeeRoomRupees](../../external/oracles-disasm/object_code/seasons/interactions/rupeeRoomRupees.s) | `$00-$01` | — | — | 0 | M | — |
 | `$1e` | [doorController](../../external/oracles-disasm/object_code/common/interactions/doorController.s) | `$04-$0b, $10, $12, $14-$15` | `$14` | `$13` | 5 | P | Dungeon-key doors, Hero's Cave shutters, Gnarled Root shutters (`$4:1a/$19/$1b/$15/$0b`) and minecart doors (`$4:15/$0f`) |
-| `$1f` | [specialWarp](../../external/oracles-disasm/object_code/seasons/interactions/specialWarp.s) | `$00, $02-$0d` | — | — | 0 | M | — |
+| `$1f` | [specialWarp](../../external/oracles-disasm/object_code/seasons/interactions/specialWarp.s) | `$00, $02-$0d` | — | — | 0 | P | Holly’s chimney `$00` |
 | `$20` | [dungeonScript](../../external/oracles-disasm/object_code/seasons/interactions/dungeonScript.s) | `$00-$0e` | — | — | 0 | P | Key chests (`$4:03/$4:11`), Gnarled Root miniboss (`$4:0b`) and boss/heart reward (`$4:12`) |
 | `$21` | [gnarledKeyhole](../../external/oracles-disasm/object_code/seasons/interactions/gnarledKeyhole.s) | `$00` | — | — | 0 | R | Gnarled Root entrance and rising stones |
 | `$22` | [makuCutscenes](../../external/oracles-disasm/object_code/seasons/interactions/makuCutscenes.s) | `$00-$08, $0a` | — | — | 1 | P | Sword gate `$0a` and first-Essence Maku `$00` in `$0:96` |
@@ -143,7 +143,7 @@
 | `$6d` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 2 | M | — |
 | `$6e` | [stealingFeather](../../external/oracles-disasm/object_code/seasons/interactions/stealingFeather.s) | `$01-$02` | — | — | 1 | M | — |
 | `$6f` | [bombFlower](../../external/oracles-disasm/object_code/common/interactions/bombFlower.s) | `$00` | — | `$01` | 1 | R | Bomb Flower pickup `$00` and temple delivery `$01` |
-| `$70` | [holly](../../external/oracles-disasm/object_code/seasons/interactions/holly.s) | `$00-$01` | — | — | 0 | M | — |
+| `$70` | [holly](../../external/oracles-disasm/object_code/seasons/interactions/holly.s) | `$00-$01` | — | — | 0 | R | Shovel gift, return dialogue, walkway snow |
 | `$71` | [companionScripts](../../external/oracles-disasm/object_code/seasons/interactions/companionScripts.s) | `$00-$09` | — | — | 0 | M | — |
 | `$72` | [blaino](../../external/oracles-disasm/object_code/seasons/interactions/blaino.s) | — | `$01` | — | 1 | P | Boxing stand-in `$00`; cutscene `$01` missing |
 | `$73` | [animalMoblinBullies](../../external/oracles-disasm/object_code/seasons/interactions/animalMoblinBullies.s) | `$00-$02` | — | `$03-$05` | 3 | M | — |
@@ -329,7 +329,7 @@
 | `0:75` | [R] `$b6:$06/v$00` gashaSpot |
 | `0:77` | [M] `$c3:$00/v$00` zeldaKidnappedRoom |
 | `0:7c` | [P] `$9c:$00/v$00` springBloomFlower |
-| `0:7f` | [M] `$1f:$00/v$00` specialWarp<br>[M] `$70:$01/v$00` holly |
+| `0:7f` | [R] `$1f:$00/v$00` specialWarp<br>[R] `$70:$01/v$00` holly |
 | `0:80` | [R] `$b6:$07/v$00` gashaSpot<br>[M] `$ce:$00/v$00` businessScrub |
 | `0:81` | [M] `$6b:$02/v$00` miscellaneous1 |
 | `0:82` | [M] `$6b:$18/v$00` miscellaneous1 |
@@ -502,7 +502,7 @@
 | `1:9f` | [R] `$39:$00/v$00` miscNpcs<br>[R] `$39:$01/v$00` miscNpcs<br>[R] `$39:$02/v$00` miscNpcs<br>[R] `$39:$03/v$00` miscNpcs<br>[R] `$39:$04/v$00` miscNpcs |
 | `1:a0` | [R] `$30:$0c/v$00` subrosian<br>[M] `$81:$00/v$00` subrosianShop<br>[M] `$81:$04/v$00` subrosianShop<br>[M] `$81:$0a/v$00` subrosianShop<br>[M] `$81:$0c/v$00` subrosianShop<br>[M] `$81:$0d/v$00` subrosianShop |
 | `1:a1` | [R] `$30:$0d/v$00` subrosian<br>[M] `$6b:$19/v$00` miscellaneous1 |
-| `1:a3` | [M] `$70:$00/v$00` holly<br>[M] `$db:$02/v$00` linkedSecredGivers |
+| `1:a3` | [R] `$70:$00/v$00` holly<br>[M] `$db:$02/v$00` linkedSecredGivers |
 | `1:a4` | [M] `$2c:$00/v$00` miscNpcs |
 | `1:a6` | [M] `$47:$01/v$00` shopItem<br>[M] `$47:$03/v$00` shopItem<br>[M] `$47:$04/v$00` shopItem<br>[M] `$46:$00/v$00` shopkeeper |
 | `1:a8` | [M] `$e1:$00/v$00` portalSpawner |

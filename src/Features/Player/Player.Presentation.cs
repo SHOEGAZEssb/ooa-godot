@@ -342,7 +342,7 @@ public partial class Player
 
 	private void DrawScriptedLinkAnimation(int mode)
 	{
-		if (mode == 0x18)
+		if (mode is 0x04 or 0x18)
 		{
 			var frame = NativeLinkBodyFrame;
 			DrawTexture(frame.Texture, frame.Offset);
@@ -386,7 +386,7 @@ public partial class Player
 				? Sprites.DamageGetItemTwoHandTexture
 				: Sprites.GetItemTwoHandTexture,
 			0x10 => ScriptedWalkingTexture(damagePalette),
-			0x18 => Sprites.NativeFrame(_inventory.RuntimeState.ReadWramByte(0xd031), (int)_facing, damagePalette).Texture,
+			0x04 or 0x18 => Sprites.NativeFrame(_inventory.RuntimeState.ReadWramByte(0xd031), (int)_facing, damagePalette).Texture,
 			0x1c => damagePalette
 				? Sprites.DamageGetItemOneHandRightTexture
 				: Sprites.GetItemOneHandRightTexture,

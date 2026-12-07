@@ -1,4 +1,6 @@
 
+using System.Threading.Tasks;
+
 namespace Oracles;
 
 public sealed partial class ValidationRoot
@@ -17,8 +19,8 @@ public sealed partial class ValidationRoot
                 session.Link.WarpTo(floor);
                 FailIf(session.Collision.Collides(floor), "Unavailable warp fixture must stand on real floor south of Vasu's doorway.");
                 byte[] disk = root.FileSlotSnapshot(0, OracleGame.Seasons);
-                // Native special arrival and custom WRAM renderer: neither may consume the current room.
-                foreach (var target in new[] { (Group: 3, Room: 0xa3, Position: 4, Mode: 7), (Group: 7, Room: 0xff, Position: 0x44, Mode: 4) })
+                // Custom WRAM renderer and an unbound destination handler.
+                foreach (var target in new[] { (Group: 3, Room: 0xa3, Position: 4, Mode: 6), (Group: 7, Room: 0xff, Position: 0x44, Mode: 4) })
                 for (int attempt = 0; attempt < 2; attempt++)
                 {
                     int rng = session.Random.Calls;
@@ -200,6 +202,70 @@ public sealed partial class ValidationRoot
     // warpSource75e3 $43 -> group3WarpDestTable[$03] = $83/$ff/$9/$3;
     // group3WarpSources $83 -> group0WarpDestTable[$11] = $d7/$43/$0/$1.
     private void ValidateSeasonsTickTockDoorway() => ValidateSeasonsInteriorDoorway(0xd7, 0x83, 0x43);
+
+    private async Task ValidateSeasonsHollyChimney()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var session = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            session.Memory.SetField("wRoomStateModifier", 3);
+            session.DebugTravel(0, 0x7f);
+            session.Link.WarpTo(new(0x78, 0x18));
+            app.Step(1, Vector2.Zero);
+            FailIf(session.Room.GetPackedStorageMetatile(0x27) != 0x20, "specialWarp_subid0 must arm the placed chimney at $27.");
+            bool jumped = false;
+            for (int i = 0; i < 120 && !session.Transitions.IsTransitioning; i++)
+            {
+                app.Step(1, Vector2.Down);
+                if (!session.Link.TopDownAirborne) continue;
+                jumped = true;
+                FailIf(session.Room.GetPackedStorageMetatile(0x27) != 0x20, "The chimney must wait for Link to land.");
+                if (session.Link.TopDownAirZ < -8)
+                    await CaptureSeasonsOpeningScreen("holly-chimney-jump", root.GetViewport());
+            }
+            FailIf(!jumped || !session.Transitions.IsTransitioning || session.Room.GetPackedStorageMetatile(0x27) != 0xeb,
+                $"Walking down from the winter ledge must jump and start source $09. XY={session.Link.Position}, tile=${session.Room.GetPackedStorageMetatile(0x27):x2}.");
+            for (int i = 0; i < 150 && session.Rooms.ActiveGroup == 0; i++) app.Step(1, Vector2.Zero);
+            var spawn = new Vector2(0x48, 0x08);
+            FailIf(session.Rooms.ActiveGroup != 3 || session.RoomId != 0xa3 || session.Memory.ReadField("wWarpDestPos") != 4 ||
+                session.Link.Position != spawn, "Holly's chimney must load $3:a3 at position $04.");
+            var rom = new HollyChimneyRom();
+            var holly = session.Entities.EntityAdapters<SeasonsTalkNpcRoomEntity>().Single(actor => actor.Npc.Record.Id == 0x70);
+            var native = new BraceletRom(session.Room, spawn, 2, 0xff, game: OracleGame.Seasons);
+            native.LoadSave(session.Save);
+            native.SetNativeByte(0xcc49, 3);
+            native.SetNativeByte(0xcc66, 4);
+            native[0xd140] = 1; native[0xd141] = 0x70;
+            native[0xd14b] = 0x38; native[0xd14d] = 0x58;
+            for (int update = 1; update <= 199; update++)
+            {
+                rom.Advance();
+                native.AdvanceInteractions(update);
+                app.Step(1, Vector2.Left);
+                FailIf(holly.Npc.ScriptDrawOffset.Y != (sbyte)native[0xd14f] ||
+                    holly.ReadByte(0x46) != native[0xd146],
+                    $"Holly chimney greeting update {update}: height {holly.Npc.ScriptDrawOffset.Y}/{(sbyte)native[0xd14f]}, wait {holly.ReadByte(0x46)}/{native[0xd146]}.");
+                FailIf(session.Link.Position != new Vector2(rom[0xd00d], rom[0xd00b]) ||
+                    session.Link.Visible != ((rom[0xd01a] & 0x80) != 0) ||
+                    session.Transitions.IsTransitioning != (rom[0xd004] == 0x0a) ||
+                    session.Memory.ReadWramByte(0xd005) != rom[0xd005] ||
+                    session.Memory.ReadWramByte(0xd006) != rom[0xd006] ||
+                    session.Memory.ReadWramByte(0xd030) != rom[0xd030] ||
+                    session.Memory.ReadWramByte(0xd031) != rom[0xd031],
+                    $"warpTransition7 update {update}: Link position, visibility, animation or control differs from the clean US ROM.");
+                if (rom[0xc62c] == 0xa3)
+                    FailIf(session.Save.ReadField("wDeathRespawnBuffer.room") != 0xa3 ||
+                        session.Save.ReadField("wDeathRespawnBuffer.y") != rom[0xc62f],
+                        $"warpTransition7 update {update}: collapsed Link must be the current respawn point.");
+                if (update == 154) await CaptureSeasonsOpeningScreen("holly-chimney-arrival", root.GetViewport());
+            }
+            app.Step(2, Vector2.Left);
+            FailIf(session.Link.Position.X >= spawn.X, "Ordinary movement must resume inside Holly's house.");
+        }
+        finally { root.Free(); }
+    }
 
     private void ValidateSeasonsInteriorDoorway(int exterior, int interior, int doorway)
     {

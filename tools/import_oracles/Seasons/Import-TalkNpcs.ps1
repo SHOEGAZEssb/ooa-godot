@@ -34,6 +34,10 @@ foreach($script in ($smelterScripts+$secretScripts)){[void]$scripts.Add($script)
 [void]$scripts.Add('script710b')
 [void]$scripts.Add('makuTreeScript_gateHit')
 [void]$scripts.Add('gnarledKeyholeScript')
+foreach($entry in @(@(0,'hollyScript_enteredNormally'), @(1,'hollyScript_enteredFromChimney'))){
+    [void]$scripts.Add($entry[1])
+    $selectors.Add("70`t00`t$($entry[0])`t$($entry[1])`tobject_code/seasons/interactions/holly.s:interactionCode70")
+}
 [void]$scripts.Add('subrosianScript_templeFallenText')
 foreach($name in @('dancecLeaderScript_promptToStartDancing','danceLeaderScript_promptForTutorial',
     'danceLeaderScript_boomerang','danceLeaderScript_giveFlute','danceLeaderScript_gashaSeed',
@@ -268,7 +272,7 @@ foreach($row in $programRows | Select-Object -Skip 1){
         }
         'giveitem'{
             if($operands -eq 'ITEM_SWORD, $03'){$binding=@{Opcode='nativeyield';Payload='gate-sword-grant'}}
-            elseif($p[0] -notin @('TREASURE_BOOMERANG','TREASURE_FLUTE','TREASURE_GASHA_SEED','TREASURE_ORE_CHUNKS','TREASURE_FLIPPERS','TREASURE_BOMB_UPGRADE','TREASURE_SATCHEL_UPGRADE','TREASURE_MAKU_SEED','TREASURE_RICKY_GLOVES') -or $p[1] -ne '$00'){
+            elseif($p[0] -notin @('TREASURE_BOOMERANG','TREASURE_FLUTE','TREASURE_GASHA_SEED','TREASURE_ORE_CHUNKS','TREASURE_SHOVEL','TREASURE_FLIPPERS','TREASURE_BOMB_UPGRADE','TREASURE_SATCHEL_UPGRADE','TREASURE_MAKU_SEED','TREASURE_RICKY_GLOVES') -or $p[1] -ne '$00'){
                 throw "Seasons NPC: unexpected grant $operands."
             }
         }
@@ -285,10 +289,11 @@ $makuRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Obje
 $rosaRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]).StartsWith('rosaHidingScript_')})
 $danceRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]) -match '^dance(c?Leader)Script_'})
 $sokraRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]).StartsWith('sokraScript_')})
-$smelterRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]) -in ($smelterScripts+$secretScripts)})
-$talkRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]) -notin (@('script710b','makuTreeScript_gateHit')+$smelterScripts+$secretScripts) -and !($_.Split([char]9)[0]).StartsWith('rosaHidingScript_') -and !($_.Split([char]9)[0]).StartsWith('sokraScript_') -and ($_.Split([char]9)[0]) -notmatch '^dance(c?Leader)Script_'})
+$directJumpScripts = $smelterScripts + $secretScripts + @('hollyScript_enteredNormally','hollyScript_enteredFromChimney')
+$directJumpRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]) -in $directJumpScripts})
+$talkRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]) -notin (@('script710b','makuTreeScript_gateHit')+$directJumpScripts) -and !($_.Split([char]9)[0]).StartsWith('rosaHidingScript_') -and !($_.Split([char]9)[0]).StartsWith('sokraScript_') -and ($_.Split([char]9)[0]) -notmatch '^dance(c?Leader)Script_'})
 $commands=@(ConvertTo-NpcProgramRows $talkRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings -yieldOnJump $true)
-$commands+=@(ConvertTo-NpcProgramRows $smelterRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings | Select-Object -Skip 1)
+$commands+=@(ConvertTo-NpcProgramRows $directJumpRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings | Select-Object -Skip 1)
 $commands+=@(ConvertTo-NpcProgramRows $rosaRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings | Select-Object -Skip 1)
 $commands+=@(ConvertTo-NpcProgramRows $danceRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings | Select-Object -Skip 1)
 $commands+=@(ConvertTo-NpcProgramRows $sokraRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings | Select-Object -Skip 1)
@@ -304,7 +309,7 @@ $animationLabels=@{}
 foreach($name in @($presentation.Definitions.Keys | Sort-Object)){
     if($seasonsSymbols.ContainsKey($name)){$animationLabels[$seasonsSymbols[$name]]=$name}
 }
-foreach($id in @(0x25,0x26,0x27,0x2a,0x2d,0x2e,0x30,0x32,0x33,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x40,0x42,0x44,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6c,0x6f,0x72,0x80,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xd6,0xe1,0xe5,0xe6)){
+foreach($id in @(0x25,0x26,0x27,0x2a,0x2d,0x2e,0x30,0x32,0x33,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x40,0x42,0x44,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6c,0x6f,0x70,0x72,0x80,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xd6,0xe1,0xe5,0xe6)){
     $hex=$id.ToString('x2')
     $entry=@(Read-AssemblyMacroInvocations $dataPath '' 'm_InteractionData' | Where-Object Comment -eq "`$$hex")
     if($entry.Count -ne 1){throw "NPC `$$hex has no unique graphics data."}

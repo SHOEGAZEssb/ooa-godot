@@ -11,6 +11,7 @@ internal static class SeasonsGlobalFlag
     internal const int ZeldaKidnappedSeen = 0x1f;
     internal const int ImpaAskedToSaveZelda = 0x22;
     internal const int ZeldaSavedFromVire = 0x23;
+    internal const int AllHollysSnowShovelled = 0x25;
     internal const int FinishedGame = 0x28;
     internal const int SeasonAlwaysSpring = 0x30;
     internal const int RingSecretGenerated = 0x31;

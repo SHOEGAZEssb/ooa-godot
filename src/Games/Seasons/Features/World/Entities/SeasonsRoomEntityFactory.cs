@@ -250,8 +250,10 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         {
             if (source is { Opcode: 7, Id: 0x5a }) return 0;
             if (source.IsInteraction && (source is { Id: 0x21 or 0x23 or 0xb6 or 0xe6 }
+                or { Id: 0x1f, SubId: 0 }
                 or { Id: 0x22, SubId: 0 or 0x0a }
                 or { Id: 0x6f, SubId: 0 }
+                or { Id: 0x70, SubId: 1 }
                 or { Id: 0x53 or 0x5a, SubId: 0 }
                 or { Id: 0xd6, SubId: <= 2 }
                 or { Id: 0x4c, SubId: >= 0x0a and <= 0x0d }
@@ -268,10 +270,12 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         _common.TryCreateStreamInteraction(source,room,placement,_torches) ??
         (source switch
         {
+            { Id: 0x1f, SubId: 0 } => new SeasonsChimneyRoomEntity(session.Memory, room, source),
             { Id: 0x5a, SubId: 0 } => new SeasonsBoxingRoomEntity(session, TalkNpcs, source, room),
             { Id: 0xd6, SubId: <= 2 } => new SeasonsDekuScrubRoomEntity(session, TalkNpcs, source, room),
             { Id: 0xb6 } => CreateGashaSpot(source, room),
             { Id: 0x6f, SubId: 0 } => new SeasonsBombFlowerRoomEntity(session, TalkNpcs, source, room),
+            { Id: 0x70, SubId: 1 } => new SeasonsHollySnowRoomEntity(session, room, source),
             { Id: 0x53, SubId: 0 } => new SeasonsTempleSmelterRoomEntity(session, TalkNpcs, source, room),
             { Id: 0x23 } => new SeasonsTempleScriptRoomEntity(session, TalkNpcs, Rod, source, room),
             { Id: 0xe6, SubId: >= 0 and <= 3 } => new SeasonsRodAcquisitionRoomEntity(session, TalkNpcs, Rod, source, room),

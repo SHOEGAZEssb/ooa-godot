@@ -32,7 +32,17 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             bird.ShowInitializedPresentation();
         }
     }
-    internal void SetSpeedZ(int value) => _speedZ = value;
+    internal void SetSpeedZ(int value) => Npc.NativeState!.SetWord(0x54, value);
+
+    private void AdvanceScriptedJump(int gravity)
+    {
+        var state = Npc.NativeState!;
+        int z = (short)state.Word(0x4e), speed = (short)state.Word(0x54);
+        OracleObjectMath.UpdateSpeedZ(ref z, ref speed, gravity);
+        state.SetWord(0x4e, z);
+        state.SetWord(0x54, speed);
+        Entity.SetScriptDrawOffset(new(0, z >> 8));
+    }
     protected override void ObjectByteWritten(int offset, int value)
     {
         if (Entity is not KnowItAllBirdCharacter bird) return;
@@ -63,6 +73,11 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         Script = _source is { Id: 0x40, SubId: 7 }
             ? new SeasonsUpgradeSecretScriptHost(this, _session, _data, selected.Script)
             : new SeasonsTalkNpcScriptHost(this, _session, _data, selected.Script);
+        if (id == 0x70)
+        {
+            WriteByte(0x5a, 0xc2);
+            return false; // Holly runs her selected script on the next slot visit.
+        }
         if(_source.Id==0xe5)
         {
             Entity.SetBasePalette(Entity.Record.Palette+_source.SubId);
@@ -150,7 +165,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         if (_source.Id is 0x30 or 0x32 or 0xb1)
         {
             if (_source.Id != 0x32)
-            { OracleObjectMath.UpdateSpeedZ(ref _z,ref _speedZ,0x20);Entity.SetScriptDrawOffset(new(0,unchecked((sbyte)(_z>>8)))); }
+                AdvanceScriptedJump(0x20);
             if (_source.Id is 0x30 or 0x32 && _room.Group == 1)
                 _room.SetPackedLayoutWithoutGraphics((byte)_room.GetPackedPosition(Entity.Position), 0);
         }
@@ -179,6 +194,11 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
     }
     protected override void AdvanceNpc(RoomEntityFrame frame)
     {
+        if (_source.Id == 0x70)
+        {
+            // holly.s: interactionRunScript, objectUpdateSpeedZ_paramC, npcFaceLinkAndAnimate.
+            AdvanceScriptedJump(0x0e);
+        }
         if (_source.Id == 0x40) {UpdatePiratian(frame.Player);return;}
         if (_source.Id == 0x32)
         {

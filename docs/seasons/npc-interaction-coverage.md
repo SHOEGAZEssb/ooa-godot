@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 206 | Implemented for this record; traced production path and named regression. |
+| **I** | 207 | Implemented for this record; traced production path and named regression. |
 | **P** | 4 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 96 | No production route for this placement. |
+| **M** | 95 | No production route for this placement. |
 | **Total** | **306** | 150 rooms and 265 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 31 | 0 | 31 |
-| Specialized native interaction | 168 | 0 | 168 |
+| Specialized native interaction | 169 | 0 | 169 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 96 | 72 | 168 |
+| No production owner | 95 | 72 | 167 |
 | **Total** | **306** | **72** | **378** |
 
 ## Bipin and Blossom family variants
@@ -134,7 +134,7 @@
 | `1:9f` | [I] `$39:$00/v$00` miscNpcs (ordinary)<br>[I] `$39:$01/v$00` miscNpcs (ordinary)<br>[I] `$39:$02/v$00` miscNpcs (ordinary)<br>[I] `$39:$03/v$00` miscNpcs (ordinary)<br>[I] `$39:$04/v$00` miscNpcs (ordinary) |
 | `1:a0` | [I] `$30:$0c/v$00` subrosian |
 | `1:a1` | [I] `$30:$0d/v$00` subrosian |
-| `1:a3` | [M] `$70:$00/v$00` holly<br>[M] `$db:$02/v$00` linkedSecredGivers |
+| `1:a3` | [I] `$70:$00/v$00` holly<br>[M] `$db:$02/v$00` linkedSecredGivers |
 | `1:a4` | [M] `$2c:$00/v$00` miscNpcs |
 | `1:a6` | [M] `$46:$00/v$00` shopkeeper |
 | `1:a9` | [M] `$30:$26/v$00` subrosian |

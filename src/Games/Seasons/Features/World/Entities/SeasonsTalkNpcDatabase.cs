@@ -59,6 +59,7 @@ internal sealed class SeasonsTalkNpcDatabase
         0x4e => subid == 0x0a,
         0x25 => subid is 0 or 1,
         0x26 => subid==1,
+        0x70 => subid == 0,
         0x27 => subid is >= 0 and <= 2,
         0xe5 => subid is 0 or 1,
         0x8d => subid is >= 0 and <= 3,
@@ -76,7 +77,7 @@ internal sealed class SeasonsTalkNpcDatabase
         int graphicsSubid = source.Id == 0x3e ? source.SubId >> 4 : source.Id == 0x3b ? source.SubId & 15 : source.SubId & 0x7f;
         int last = _visuals.Keys.Where(key => key.Id == source.Id).Max(key => key.Subid);
         bool faces = UsesMiscNpcHandler(source.Id) ? (source.SubId & 0x80) == 0 :
-            source.Id is 0x25 or 0x30 or 0x42 or 0x3b or 0x6a or 0x99 or 0x9d or 0xb1 or 0xb8;
+            source.Id is 0x25 or 0x30 or 0x42 or 0x3b or 0x6a or 0x70 or 0x99 or 0x9d or 0xb1 or 0xb8;
         var npc = SeasonsNpcPresentation.CreateActor(_visuals[(source.Id, Math.Min(graphicsSubid, last))], source.Id, source.SubId,
             new(source.X, source.Y), index => Animation(source.Id, index), palettes, room.Group, room.Id, faces,presenter,
             UsesMiscNpcHandler(source.Id) ? NpcImplementationClassification.OrdinaryGeneric : NpcImplementationClassification.SpecializedNative, source.Var03);
@@ -130,6 +131,7 @@ internal sealed class SeasonsTalkNpcDatabase
         else if(id is 0x8d or 0x42 or 0xe5 or 0x33 or 0x32)state=subid;
         else if(id is 0x27 or 0x30 or 0x99 or 0xb1 or 0xb8)variant=npc.SubId;
         else if(id==0x40 && subid==7)variant=7;
+        else if(id==0x70)state=memory.ReadField("wWarpDestPos")==0x04?1:0;
         else if(id==0x2a && subid==0x0b)variant=0x0b;
         else if(id==0x3b){variant=subid&15;state=save.ReadField("wTradeItem")>=5&&save.HasTreasure(TreasureId.TradeItem)?1:0;}
         else if(id==0x9d)

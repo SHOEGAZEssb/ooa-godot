@@ -2119,7 +2119,7 @@ public partial class Player : Node2D
 	/// </summary>
 	internal void SetScriptedLinkAnimationMode(int? mode)
 	{
-		if (mode is not null and not (0x02 or 0x06 or 0x07 or 0x08 or 0x09 or
+		if (mode is not null and not (0x02 or 0x04 or 0x06 or 0x07 or 0x08 or 0x09 or
 			  0x0a or 0x0d or 0x0e or 0x0f or 0x10 or 0x18 or 0x1c))
 		{
 			throw new NotSupportedException($"link.s: scripted Link animation ${mode:x2} requires its native presenter.");

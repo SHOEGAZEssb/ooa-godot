@@ -406,6 +406,11 @@ if($gateSource -notmatch '(?s)tileReplacement_group0Mapd9:.*?bit 7,\(hl\).*?ld h
 foreach($write in @(@(0x14,0xbf),@(0x15,0xbf),@(0x24,0xa9),@(0x25,0xaa))){
     $scenery.Add("d9`tgate-tile`t$($write[0].ToString('x3'))`t$($write[1].ToString('x2'))`t00`tcode/seasons/roomSpecificTileChanges.s:tileReplacement_group0Mapd9")
 }
+$hollyDoor = $seasonsSymbols['tileReplacement_group0Map7f']
+if (!$hollyDoor -or [Convert]::ToHexString($seasonsRomBytes[$hollyDoor..($hollyDoor+11)]) -notmatch '^FA4ECCFE(?<season>03)C021(?<position>[0-9A-F]{2})CF36(?<tile>[0-9A-F]{2})C9$') {
+    throw 'roomSpecificTileChanges.s: expected Holly winter door layout write.'
+}
+$scenery.Add("7f`tseason-tile`t0$($Matches.position.ToLowerInvariant())`t$($Matches.tile.ToLowerInvariant())`t$($Matches.season)`tcode/seasons/roomSpecificTileChanges.s:tileReplacement_group0Map7f")
 Write-GeneratedTable((Join-Path $seasonDestination 'world/scenery.tsv'), $scenery)
 
 # Native Link and the pregame orb use the same typed sprite-frame presentation
