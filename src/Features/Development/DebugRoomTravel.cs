@@ -49,7 +49,7 @@ internal sealed class DebugRoomTravel(GameplaySession session, GameplaySceneGrap
         }
         catch (NotSupportedException exception)
         {
-            GD.PushWarning(exception.Message);
+            GD.Print(exception.Message);
             return false;
         }
         Vector2 oldPosition = scene.Player.PrecisePosition;
@@ -81,7 +81,7 @@ internal sealed class DebugRoomTravel(GameplaySession session, GameplaySceneGrap
         }
         catch (NotSupportedException exception)
         {
-            GD.PushWarning(exception.Message);
+            GD.Print(exception.Message);
         }
 
         // Terrain was clear, but the normal object parse rejected the destination

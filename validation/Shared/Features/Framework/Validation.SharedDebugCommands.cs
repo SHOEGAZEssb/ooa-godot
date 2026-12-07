@@ -124,9 +124,12 @@ public sealed partial class ValidationRoot
         restored.Rooms.SaveData.SetGlobalFlag(0x21);
         restored.Inventory.GiveTreasure(TreasureId.Essence, 1);
         int beforeRescue = root.DebugStateWrites;
+        var sourceRoom = restored.Rooms.CurrentRoom;
+        Vector2 sourcePosition = root._scene.Player.PrecisePosition;
         Slot(true);
-        FailIf(root.DebugStateWrites != beforeRescue || restored.DebugRooms.TryTravel(0, 0xb6),
-            "Linked Impa's pending rescue must refuse debug re-entry and preserve the previous slot.");
+        FailIf(root.DebugStateWrites != beforeRescue || restored.DebugRooms.TryTravel(0, 0xb6) ||
+            restored.Rooms.CurrentRoom != sourceRoom || root._scene.Player.PrecisePosition != sourcePosition,
+            "Linked Impa's pending rescue must refuse debug re-entry and preserve the slot, room and player position.");
         restored.Rooms.SaveData.SetGlobalFlag(SeasonsGlobalFlag.ImpaAskedToSaveZelda);
         var seasons = root._seasonsGameplay!;
         seasons.Save.WriteField("wAnimalCompanion", SpecialObjectId.Ricky);

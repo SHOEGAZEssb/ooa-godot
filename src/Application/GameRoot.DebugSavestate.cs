@@ -125,7 +125,7 @@ public partial class GameRoot
             try { RestoreDebugSavestate(loaded.State!); }
             catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
             {
-                GD.PushWarning($"Could not load debug state slot {command.Slot}: {exception.Message}");
+                GD.Print($"Could not load debug state slot {command.Slot}: {exception.Message}");
                 SetDebugSavestateStatus($"S{command.Slot} LOAD ERR");
                 return;
             }
