@@ -1464,6 +1464,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateHarpEffectsRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeedTrees);
         RunIsolatedValidation(ValidateSeasonsSeedTreesRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsMysteryTreeArrivalRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateRoom180OwlStatue);
         RunIsolatedValidation(ValidateGashaSpots);
         RunIsolatedValidation(ValidateSharedGashaHarvestRom, requiresRom: true, usesAgesFixture: false);

@@ -6,11 +6,14 @@ internal sealed class SeedTreeControllerRoomEntity(
     : RoomEntityAdapter<SeedTreeController>(
         controller, controller.SetTransitionDrawOffset, NativeObjectPool.Enemy),
         IFixedRoomEntity, IRoomEntityLifetime, INativeEnemySlotRoomEntity,
-        IScreenTransitionPreloadRoomEntity
+        IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     public bool Finished => Entity.Finished;
     private int _slot = -1;
     private bool _initialized;
+    // bank0._updateEnemiesIfStateIsZero admits the tree during the destination fade.
+    public bool UpdatesDuringDialogue => !_initialized;
+    public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     public void BindEnemySlot(int slot, Func<int, IRoomEntity?> resolve) => _slot = slot;
 
     public void UpdateFrame(

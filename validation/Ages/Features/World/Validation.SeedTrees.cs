@@ -3,6 +3,58 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private async System.Threading.Tasks.Task ValidateSeasonsMysteryTreeArrivalRom()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var session = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            session.DebugTravel(0, 0x9d);
+            session.Link.WarpTo(new(150, 88));
+            for (int i = 0; i < 30 && !session.Scrolling; i++) app.Step(1, Vector2.Right);
+            FailIf(!session.Transitions.RoomPackTransitionActive, "Crossing east from $0:9d must start CUTSCENE_05.");
+            for (int i = 0; i < 60 && session.RoomId == 0x9d; i++) app.Step(1, Vector2.Zero);
+            FailIf(session.RoomId != 0x9e || !session.Fading || session.Memory.ReadField("wRoomStateModifier") != 1 ||
+                session.Entities.Entities<SeedOnTree>().Count != 0,
+                "The summer $0:9e room load must precede the tree's first object update.");
+
+            var rom = new BraceletRom(session.Room, session.Link.Position, 1, 0xff, game: OracleGame.Seasons);
+            rom.SetNativeByte(0xcc4e, 1); // Summer in Seasons.
+            rom.SetNativeByte(0xcc69, 0xfc);
+            // group0Map9eObjectData places ENEMY $5a:$01 at Y=$30, X=$50.
+            rom[0xd080] = 1; rom[0xd081] = 0x5a; rom[0xd082] = 1;
+            rom[0xd08b] = 0x30; rom[0xd08d] = 0x50;
+            rom[0xc4ab] = 2; // fadeinFromWhite, before cutscene00 calls updateAllObjects.
+            rom.AdvanceEnemies(1);
+            rom.AdvanceParts();
+            app.Step(1, Vector2.Zero);
+            var seeds = CheckVisibleSeedParts(session.Entities, address => rom[address]);
+            app.Step(16, Vector2.Zero);
+            FailIf(!session.Fading || !seeds.All(seed => seed.IsVisibleInTree()), "Mystery Seeds must be visible during the destination fade.");
+            await CaptureSeasonsOpeningScreen("mystery-tree-fade", root.GetViewport());
+            app.Step(32, Vector2.Zero);
+            FailIf(session.Scrolling || !seeds.SequenceEqual(session.Entities.Entities<SeedOnTree>()),
+                "Finishing the $0:9e fade must retain the same three seeds.");
+        }
+        finally { root.Free(); }
+    }
+
+    private static List<SeedOnTree> CheckVisibleSeedParts(RoomEntityManager entities, Func<int, byte> readRom)
+    {
+        var seeds = entities.Entities<SeedOnTree>();
+        FailIf(seeds.Count != 3, $"First destination update during fade: expected three PART $10 children, found {seeds.Count}.");
+        for (int i = 0; i < seeds.Count; i++)
+        {
+            int at = 0xd0c0 + 0x100 * i;
+            FailIf(readRom(at + 1) != 0x10 || readRom(at + 4) != 1 || readRom(at + 0x1a) != 0xc3 ||
+                !seeds[i].IsVisibleInTree() || seeds[i].State != SeedOnTreeState.Perched ||
+                seeds[i].SeedType != readRom(at + 2) || seeds[i].Position != new Vector2(readRom(at + 13), readRom(at + 11)),
+                $"Seed {i} during fade: port type={seeds[i].SeedType}, XY={seeds[i].Position}, visible={seeds[i].IsVisibleInTree()}; ROM slot ${at:x4} ID=${readRom(at + 1):x2}:${readRom(at + 2):x2}, state={readRom(at + 4)}, XY=({readRom(at + 13)}, {readRom(at + 11)}), visible=${readRom(at + 0x1a):x2}.");
+        }
+        return seeds;
+    }
+
     private void ValidateSeasonsSeedTreesRom()
     {
         var root = StartSeasonsAfterImpa(false);

@@ -56,6 +56,13 @@ public sealed partial class ValidationRoot
             _player.WarpTo(new(80.25f, 64.5f)); _player.Face(new((int)facing.X, (int)facing.Y));
             var randomSeed = _random.CaptureState();
             var rom = new SomariaRom(_saveData, randomSeed, _currentRoom, direction, 80, 64);
+            bool emberTreeArrival = group == 0 && destination.Room == 0x78;
+            if (emberTreeArrival)
+            {
+                rom[0xcc05] = 0xff; // Normal room parsing, including placed ENEMY $5a:$06.
+                rom[0xcc4d] = 0xf0; // initializeSeedTreeRefillData.
+                rom.HostileEnemiesEnabled = rom.HostilePartsEnabled = true;
+            }
             rom[0xd00a] = 0x80; rom[0xd00c] = 0x40; rom.InitializeLinkGameplay();
             var sounds = _sound.AttachPlayRequestAudit();
             var menus = rom.CreateMenuView();
@@ -165,6 +172,8 @@ public sealed partial class ValidationRoot
                         else
                         {
                             destinationLoaded = true;
+                            if (emberTreeArrival && elapsed == 33)
+                                CheckVisibleSeedParts(_entities, address => rom[address]);
                             // cutscene03 publishes the destination before Link's first warpTransition5 update.
                             if (elapsed is 32 or 33)
                             {
