@@ -156,6 +156,7 @@ public sealed partial class ValidationRoot
                         if (elapsed < 32)
                         {
                             FailIf(_rooms.ActiveGroup != group || _rooms.CurrentRoom.Id != 0x33 ||
+                                (_runtimeState.ReadField("wWarpTransition") & 0x80) != (rom[0xcc49] & 0x80) ||
                                 _player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f) ||
                                 _player.ObjectZHigh != rom[0xd00f], context + ": acceptance moved Link or loaded the destination before white.");
                             FailIf(Mathf.RoundToInt(_scene.MenuFade.Color.A * 31) != rom[0xc2ff],
@@ -164,6 +165,14 @@ public sealed partial class ValidationRoot
                         else
                         {
                             destinationLoaded = true;
+                            // cutscene03 publishes the destination before Link's first warpTransition5 update.
+                            if (elapsed is 32 or 33)
+                            {
+                                byte position = _runtimeState.ReadField("wWarpDestPos");
+                                byte transition = _runtimeState.ReadField("wWarpTransition");
+                                FailIf(position != rom[0xcc4a] || transition != rom[0xcc49],
+                                    $"{context}: arrival update {elapsed - 32}, wWarpDestPos=${position:x2}/${rom[0xcc4a]:x2}, wWarpTransition=${transition:x2}/${rom[0xcc49]:x2}.");
+                            }
                             FailIf(_rooms.ActiveGroup != rom[0xcc2d] || _rooms.CurrentRoom.Id != rom[0xcc30] ||
                                 elapsed == 32 && _transitions.ActiveWarpDestinationPosition != rom[0xcc4a] ||
                                 _mapMenu.IsActive || _gameplayPause.IsLeased,

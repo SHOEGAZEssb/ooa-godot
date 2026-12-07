@@ -18,7 +18,8 @@ internal sealed class SeasonsWorldData
     private Image? _caravanGraphics;
     private readonly byte[] _roomPacks = OracleAssetCache.ReadBytes(Root + "world/room_packs.bin");
     private readonly byte[] _packSeasons = OracleAssetCache.ReadBytes(Root + "world/pack_seasons.bin");
-    private readonly GeneratedTable _scenery = Table("scenery",["room","kind","position","tile","attribute","source"]);
+    private readonly ILookup<int, GeneratedTableRow> _sceneryByRoom =
+        Table("scenery",["room","kind","position","tile","attribute","source"]).Rows.ToLookup(row => row.HexByte(0));
 
     internal SeasonsWorldData()
     {
@@ -135,26 +136,25 @@ internal sealed class SeasonsWorldData
 
     internal void ApplyScenery(OracleRoomData room, OracleSaveData save, long tick)
     {
+        if (room.Group != 0) return;
         // loadTilesetData.s selects $20 only while the Gnarled entrance is closed.
-        if (room.Group == 0 && room.Id == 0x96)
+        if (room.Id == 0x96)
             ApplyUniqueGraphics(room, save.HasRoomFlag(0,0x96,0x80) ? 0x04 : 0x20);
-        bool troupe = room.Group == 0 && room.Id == 0x98 && !save.HasRoomFlag(0, 0x98, 0x40);
-        bool wagon = room.Group == 0 && room.Id == 0x97 && !save.HasGlobalFlag(0x0a);
-        bool gate = room.Group == 0 && room.Id == 0xd9 && save.HasRoomFlag(0,0xd9,0x80);
-        bool hollyDoor = room.Group == 0 && room.Id == 0x7f;
-        if (!troupe && !wagon && !gate && !hollyDoor) return;
+        bool troupe = room.Id == 0x98 && !save.HasRoomFlag(0, 0x98, 0x40);
+        bool wagon = room.Id == 0x97 && !save.HasGlobalFlag(0x0a);
         if (troupe)
         {
             room.SetPackedLayoutWithoutGraphics(0x14, 0);
             room.SetPackedLayoutWithoutGraphics(0x24, 0);
         }
-        foreach (var row in _scenery.Rows)
+        foreach (var row in _sceneryByRoom[room.Id])
         {
-            if (row.HexByte(0) != room.Id) continue;
             int position = row.HexWord(2);
             byte tile = (byte)row.HexByte(3), attribute = (byte)row.HexByte(4);
             string kind = row.RequiredString(1);
             if (kind == "season-tile" && room.TilesetStateModifier != attribute) continue;
+            if (kind == "gate-tile" && !save.HasRoomFlag(0, room.Id, 0x80)) continue;
+            if (kind is "mapping" or "collision" && !troupe && !wagon) continue;
             if (kind is "gate-tile" or "season-tile") room.SetPositionTileAndCollision(new((position&15)*16,(position>>4)*16),tile,null,tick);
             else if (kind == "collision") room.SetPackedTileCollision((byte)position, tile);
             else if (kind == "mapping")
