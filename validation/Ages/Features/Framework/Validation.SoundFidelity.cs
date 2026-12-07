@@ -530,9 +530,9 @@ public sealed partial class ValidationRoot
         GD.Print($"Matched independent clean-ROM WRAM/HRAM traces for sounds ${first:x2}-${end - 1:x2} over 4096 driver updates each, plus stop controls.");
     }
 
-    private void ValidateSoundApplicationBatching()
+    private static void CheckSoundBatching(OracleGame game)
     {
-        var data = new OracleSoundData(AgesGameContent.AssetRoot);
+        var data = new OracleSoundData(OracleAssetPack.ForGame(game));
         using var individualFixture = new SoundValidationFixture(data, true);
         using var batchFixture = new SoundValidationFixture(data, true);
         var individual = individualFixture.Sound;
@@ -562,30 +562,37 @@ public sealed partial class ValidationRoot
         batchScheduler.Advance(12.0 / 60, () => Advance(batched, ref batchUpdate));
         for (int address = 0xc014; address < 0xc085; address++)
             FailIf(individual.Driver.ReadState(address) != batched.Driver.ReadState(address),
-                $"Sound state ${address:x4} depends on host-frame batching.");
+                $"{game} sound state ${address:x4} depends on host-frame batching.");
         // Inspect the actual queued output, keeping audit access in validation.
         var field = typeof(OracleSoundEngine).GetField("_samples", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         var left = (Queue<Vector2>)field.GetValue(individual)!;
         var right = (Queue<Vector2>)field.GetValue(batched)!;
         FailIf(left.Count < 8800 || !left.SequenceEqual(right) || left.All(s => s == Vector2.Zero),
-            "Batched application updates dropped intermediate sound or produced different PCM samples.");
-        string pcmHash = Convert.ToHexString(SHA256.HashData(
-            System.Runtime.InteropServices.MemoryMarshal.AsBytes(left.ToArray().AsSpan())));
-        // Captured with instruction-by-instruction APU clocking before the
-        // driver coalesced clocks between register accesses. The independent
-        // clean-ROM catalog above separately establishes driver fidelity.
-        FailIf(left.Count != 8820 || individual.Apu.Clocks != 842774 ||
-            pcmHash != "32EC9BDF00FE866A8C38CF9157942D5F3A0130A3CEFFB132D72B9C3691755D88",
-            $"Driver clock barriers changed PCM or elapsed clocks: {left.Count} samples, " +
-            $"{individual.Apu.Clocks} clocks, SHA-256={pcmHash}.");
+            $"{game} batched application updates dropped intermediate sound or produced different PCM samples.");
+        if (game == OracleGame.Ages)
+        {
+            // Ages reference captured with instruction-by-instruction APU clocking.
+            string pcmHash = Convert.ToHexString(SHA256.HashData(
+                System.Runtime.InteropServices.MemoryMarshal.AsBytes(left.ToArray().AsSpan())));
+            FailIf(left.Count != 8820 || individual.Apu.Clocks != 842774 ||
+                pcmHash != "32EC9BDF00FE866A8C38CF9157942D5F3A0130A3CEFFB132D72B9C3691755D88",
+                $"Ages driver clock barriers changed PCM or elapsed clocks: {left.Count} samples, " +
+                $"{individual.Apu.Clocks} clocks, SHA-256={pcmHash}.");
+        }
 
         batched.AdvancePresentation(0.5 / 60);
-        FailIf(batched.Apu.Clocks != individual.Apu.Clocks,
-            "Standalone audio advanced on half of a fixed update.");
+        FailIf(batched.Apu.Clocks != individual.Apu.Clocks || right.Count != left.Count,
+            $"{game} standalone audio advanced on half of a fixed update.");
         batched.AdvancePresentation(2.5 / 60);
         for (int i = 0; i < 3; i++) individual.AdvanceApplicationUpdate();
         FailIf(batched.Apu.Clocks != individual.Apu.Clocks || !left.SequenceEqual(right),
-            "Standalone audio lost its fractional update or produced different PCM from three application ticks.");
+            $"{game} standalone audio lost its fractional update or produced different PCM from three application ticks.");
+    }
+
+    private void ValidateSoundApplicationBatching()
+    {
+        CheckSoundBatching(OracleGame.Ages);
+        CheckSoundBatching(OracleGame.Seasons);
 
         int[]? gameplayTrace = null;
         foreach (bool batchGameplay in new[] { false, true })
@@ -621,6 +628,6 @@ public sealed partial class ValidationRoot
                     "Actual sword gameplay requests and sound counters depend on host-frame batching.");
             gameplayTrace = trace;
         }
-        GD.Print("Validated identical driver state and PCM for twelve individual versus batched application updates.");
+        GD.Print("Validated audio batching and fractional-frame playback with both Ages and Seasons sound data.");
     }
 }
