@@ -14,6 +14,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     private FacadeData Facade => _facade ??= new(AssetRoot);
     private DodongoData? _dodongo;
     private DodongoData Dodongo => _dodongo ??= new(AssetRoot);
+    private SeasonsDungeonScriptDispatch? _dungeonScripts;
     private EnemyHandlerRegistry? _enemyCatalog;
     private BusinessScrubDatabase? _businessScrubs;
     private IRoomEntity CreateBusinessScrub(NativeObjectInstruction source, OracleRoomData room)
@@ -337,22 +338,23 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                     placement.Kind==EnemyPlacementEntryKind.ScreenWarp,
                     dungeon=>StaticObjectState.LoadDungeon(session.Memory,dungeon),
                     (id,message)=>{session.ShowText(id,message);session.Checkpoints.RecordCurrentPoint();}),
-            {Id:InteractionId.DungeonScript,SubId:1 or 2} when
-                session.Rooms.CurrentDungeonIndex==0&&source.SubId==1 || session.Rooms.CurrentDungeonIndex==1=>
-                _common.CreateTriggerChest(source,room),
-            {Id:InteractionId.DungeonScript,SubId:0} when session.Rooms.CurrentDungeonIndex==1=>
-                _common.CreateMinibossReward(source,room),
-            {Id:InteractionId.DungeonScript,SubId:1} when session.Rooms.CurrentDungeonIndex==2=>
-                _common.CreateMinibossReward(source,room),
-            {Id:InteractionId.DungeonScript,SubId:0} when session.Rooms.CurrentDungeonIndex==2=>
-                new DisappearingChestRoomEntity(owner,session.Rooms,source,room),
-            {Id:InteractionId.DungeonScript,SubId:3} when session.Rooms.CurrentDungeonIndex==1=>
-                _common.CreateBossReward(source,room,new(120,88)),
-            {Id:InteractionId.DungeonScript,SubId:2} when session.Rooms.CurrentDungeonIndex==2=>
-                _common.CreateBossReward(source,room,Dodongo.HeartPosition),
+            { Id: InteractionId.DungeonScript } => CreateDungeonScript(source, room),
             _ when SeasonsTalkNpcDatabase.Supports(source.Id,source.SubId)=>CreateTalkNpc(source,room),
             _=>new SeasonsOpeningActor(session,source.Id,source.SubId,new(source.X,source.Y),source.Var03)
         });
+
+    private IRoomEntity CreateDungeonScript(NativeObjectInstruction source, OracleRoomData room)
+    {
+        var entry = (_dungeonScripts ??= new(AssetRoot)).Resolve(session.Rooms.CurrentDungeonIndex, source);
+        return entry.Kind switch
+        {
+            SeasonsDungeonScriptDispatch.Handler.TriggerChest => _common.CreateTriggerChest(source, room),
+            SeasonsDungeonScriptDispatch.Handler.MinibossReward => _common.CreateMinibossReward(source, room),
+            SeasonsDungeonScriptDispatch.Handler.BossReward => _common.CreateBossReward(source, room, entry.Heart),
+            SeasonsDungeonScriptDispatch.Handler.DisappearingChest => new DisappearingChestRoomEntity(owner, rooms, source, room),
+            _ => throw new NotSupportedException($"{source.Source}: INTERAC $20:${source.SubId:x2} script {entry.Script} is unbound.")
+        };
+    }
 
     private IRoomEntity? CreateGashaSpot(NativeObjectInstruction source, OracleRoomData room)
     {

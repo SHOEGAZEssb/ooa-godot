@@ -476,6 +476,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsPassage, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsRoute, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsBombMerchant, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateBusinessScrubSalesRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsOwl, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsWallSparksRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsPolsVoiceRom, requiresRom: true, usesAgesFixture: false);

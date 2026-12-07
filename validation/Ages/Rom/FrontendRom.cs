@@ -6,7 +6,8 @@ namespace Oracles;
 // No interrupts, loading latency or serial partner; private VRAM/WRAM/SRAM.
 internal sealed class FrontendRom
 {
-    private readonly ReadOnlyMemory<byte> _rom = ValidationRom.LoadCleanUs();
+    private readonly ReadOnlyMemory<byte> _rom;
+    private readonly int _stubThreadStart, _restartThisThread;
     private readonly byte[] _memory = new byte[0x10000];
     private readonly byte[][] _wram = new byte[8][];
     private readonly byte[][] _vram = [new byte[0x2000], new byte[0x2000]];
@@ -140,15 +141,20 @@ internal sealed class FrontendRom
         UpdateMenu(0, 0);
     }
 
-    internal FrontendRom()
+    internal FrontendRom(OracleGame game = OracleGame.Ages)
     {
+        _rom = ValidationRom.LoadCleanUs(game);
+        bool ages = game == OracleGame.Ages;
+        _stubThreadStart = ages ? 0x08e2 : 0x08be;
+        _restartThisThread = ages ? 0x08c3 : 0x089f;
         _stopAtBoundary = StopAtBoundary;
         for (int bank = 2; bank < 8; bank++) _wram[bank] = new byte[0x1000];
         this[0xff70] = 0;
-        this[0xffb4] = this[0xffb5] = 0xa0;
+        int queue = ages ? 0xffb4 : 0xffb2;
+        this[queue] = this[queue + 1] = 0xa0;
         this[0xff96] = 1; // CGB, no serial partner
         this[0xff4d] = 0x80; // initialized double-speed CGB
-        this[0xcc2c] = 0xd0;
+        this[ages ? 0xcc2c : 0xcc48] = 0xd0;
         this[0xcd25] = 0xff;
         _cpu = new OracleCpu(Read, Write, static _ => { },
             (pc, detail) => new InvalidDataException($"Frontend ROM ${_bank:x2}:${pc:x4}: {detail}."));
@@ -226,7 +232,7 @@ internal sealed class FrontendRom
             ResetHandoff = true;
             throw new OperationCanceledException();
         }
-        if (address == _cpu.InstructionAddress && address == 0x08e2)
+        if (address == _cpu.InstructionAddress && address == _stubThreadStart)
         {
             // intro_titlescreen_state3 has already restarted THREAD_1 before
             // entering its stub. Observe the thread boundary; do not run the
@@ -234,7 +240,7 @@ internal sealed class FrontendRom
             FileSelectHandoff = true;
             throw new OperationCanceledException();
         }
-        if (address == _cpu.InstructionAddress && address == 0x08c3)
+        if (address == _cpu.InstructionAddress && address == _restartThisThread)
         {
             // restartThisThread: fileSelectMode1 has completed its fade and
             // selected mainThreadStart. Stop before entering the scheduler.

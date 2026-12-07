@@ -7,7 +7,8 @@ namespace Oracles;
 // comparisons instead let updateInteractions call showText and run its script.
 internal sealed class DialogueRom
 {
-    private readonly FrontendRom _rom = new();
+    private readonly FrontendRom _rom;
+    private readonly bool _ages;
     private bool _initialized;
     internal byte this[int address] { get => _rom[address]; set => _rom[address] = value; }
     internal byte Text(int address) => _rom.BankByte(7, address);
@@ -21,8 +22,10 @@ internal sealed class DialogueRom
 
     internal DialogueRom(OracleSaveData save)
     {
+        _rom = new(save.Game);
+        _ages = save.Game == OracleGame.Ages;
         for (int address = 0xc5b0; address < 0xcb00; address++) this[address] = save.ReadWramByte(address);
-        this[0xcc2b] = 0xff;
+        this[_ages ? 0xcc2b : 0xcc47] = 0xff;
         this[0xcd00] = 1;
         this[0xd000] = this[0xd004] = 1;
         this[0xd024] = 0x80;
@@ -48,10 +51,10 @@ internal sealed class DialogueRom
         if (!Active) { _initialized = false; return; }
         if (!_initialized)
         {
-            _rom.Call(0x4af7, 0x3f); // initTextbox, immediately before the first update.
+            _rom.Call(_ages ? 0x4af7 : 0x4b26, 0x3f); // initTextbox
             _initialized = true;
         }
-        _rom.Call(0x4b1f, 0x3f); // updateTextbox, after gameplay/object passes.
+        _rom.Call(_ages ? 0x4b1f : 0x4b4e, 0x3f); // updateTextbox, after gameplay/object passes.
         this[0xff70] = 0;
     }
 
@@ -90,7 +93,31 @@ internal sealed class DialogueRom
         this[address + 0x0b] = (byte)y; this[address + 0x0d] = (byte)x;
     }
 
-    internal void InitializeNpcInteractions() => _rom.Call(0x3b36, 0);
+    internal void InitializeNpcInteractions() => _rom.Call(_ages ? 0x3b36 : 0x3b0a, 0);
+
+    internal int? AdvanceTalkInteractions(int pressed, bool talk = false)
+    {
+        this[0xcc00]++;
+        if (talk)
+        {
+            this[_ages ? 0xcc2a : 0xcc46] = (byte)pressed;
+            // linkInteractWithAButtonSensitiveObjects expects DE to point to Link.
+            int entry = _ages ? 0x1b5d : 0x1b23;
+            byte[] caller = [0x11, 0, 0xd0, 0xc3, (byte)entry, (byte)(entry >> 8)];
+            for (int i = 0; i < caller.Length; i++) this[0xc100 + i] = caller[i];
+            _rom.Call(0xc100, 0);
+        }
+        int generation = _rom.TextGeneration;
+        InitializeNpcInteractions();
+        int? opened = null;
+        if (generation != _rom.TextGeneration)
+        {
+            opened = Word(0xcba2) - 0x400;
+            _initialized = false;
+        }
+        AdvanceText(pressed, pressed);
+        return opened;
+    }
 
     internal void AdvanceGameplay(int pressed, int held, int angle, int frameCounter)
     {

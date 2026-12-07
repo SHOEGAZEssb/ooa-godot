@@ -10,9 +10,6 @@ $paletteSource=Read-ImportText (Join-Path $Disassembly 'data/seasons/paletteHead
 if ($paletteSource -notmatch 'm_PaletteHeaderStart \$81, PALH_SEASONS_81\s+m_PaletteHeaderSpr 6, 1, paletteData4898') {throw 'Dodongo palette header $81 changed.'}
 $colors=Read-MenuRomBytes $pack 'paletteData4898' 8
 $profiles['palette']=@(0..3|ForEach-Object{[int]$colors[2*$_] -bor ([int]$colors[2*$_+1] -shl 8)})
-$reward=Read-MenuRomBytes $pack 'snakesRemainsScript_bossDeath' 11
-if ($reward[8] -ne 0x88) {throw 'snakesRemainsScript_bossDeath: expected setcoords after stopifitemflagset.'}
-$profiles['heart-position']=$reward[9..10]
 $rows=@("# profile`tindex`tvalue")
 foreach ($key in $profiles.Keys) {
     for ($i=0; $i -lt $profiles[$key].Count; $i++) { $rows+="$key`t$i`t$($profiles[$key][$i])" }

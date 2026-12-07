@@ -9,7 +9,6 @@ internal sealed class DodongoData
     internal int[] Attacks { get; }
     internal int[] Slimming { get; }
     internal int[] ProjectileOffsets { get; }
-    internal Vector2I HeartPosition { get; }
     internal IReadOnlyDictionary<int, Color[]> Palette { get; }
     internal AnimatedPartDatabase Fireball { get; }
     internal BraceletGrabGeometry Grab { get; }
@@ -41,8 +40,6 @@ internal sealed class DodongoData
         Attacks = Values("attacks", 2);
         Slimming = Values("slimming", 7);
         ProjectileOffsets = Values("projectile-offsets", 4).Select(value => (int)(sbyte)value).ToArray();
-        int[] heart = Values("heart-position", 2);
-        HeartPosition = new(heart[1], heart[0]);
         Palette = new Dictionary<int, Color[]> { [6] = Values("palette", 4).Select(value =>
             new Color((value & 31)/31f, ((value >> 5) & 31)/31f, ((value >> 10) & 31)/31f)).ToArray() };
         if (profiles.Count != 0) throw new InvalidOperationException($"{table.Path}: unknown Dodongo profile.");

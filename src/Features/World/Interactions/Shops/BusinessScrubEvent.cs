@@ -5,8 +5,8 @@ namespace Oracles;
 /// Native INTERAC_BUSINESS_SCRUB $ce sale and result dialogue.
 /// </summary>
 internal sealed class BusinessScrubEvent(RoomEntityManager entities, InventoryState inventory,
-    Action<int> playSound, Func<bool> dialogueOpen, Func<int> takeChoice,
-    Action<int, string, bool> showText) : IRoomEvent
+    Action<int> playSound, DialogueBox dialogue,
+    Action<int, string, int> showText) : IRoomEvent, IUpdatesDuringDialogueRoomEvent
 {
     private BusinessScrubEventStage _stage;
     private BusinessScrubOffer _offer;
@@ -33,22 +33,21 @@ internal sealed class BusinessScrubEvent(RoomEntityManager entities, InventorySt
         _offer = _native.Offer;
         BusinessScrubOffer offer = _offer;
         showText(offer.PromptText, _native.Data.Text(offer.PromptText).Replace(
-            "\\num1", offer.Price.ToString(), StringComparison.Ordinal), true);
+            "\\num1", offer.Price.ToString(), StringComparison.Ordinal), 0x02); // showTextNonExitable
         _stage = BusinessScrubEventStage.PurchasePrompt;
         return true;
     }
 
+    public void UpdateDuringDialogueFrame() => UpdateFrame();
+
     public void UpdateFrame()
     {
-        if (dialogueOpen())
-            return;
-
         switch (_stage)
         {
-            case BusinessScrubEventStage.PurchasePrompt:
-                ResolvePurchase(takeChoice());
+            case BusinessScrubEventStage.PurchasePrompt when dialogue.TryTakeChoiceResult(out int choice):
+                ResolvePurchase(choice);
                 break;
-            case BusinessScrubEventStage.ResultText:
+            case BusinessScrubEventStage.PurchasePrompt or BusinessScrubEventStage.ResultText when !dialogue.IsOpen:
                 FinishTalk();
                 break;
         }
@@ -78,6 +77,9 @@ internal sealed class BusinessScrubEvent(RoomEntityManager entities, InventorySt
         }
 
         inventory.GiveTreasure(offer.Treasure, offer.Parameter);
+        // giveTreasure plays the collection cue itself when mode bit 7 is clear.
+        var collection = entities.Treasures.GetBehaviour(offer.Treasure);
+        if ((collection.RawMode & 0x80) == 0 && collection.Sound != 0) playSound(collection.Sound);
         inventory.AddRupees(-offer.Price);
         playSound(SoundId.SndGetSeed);
         ShowResult(0x4505);
@@ -85,7 +87,7 @@ internal sealed class BusinessScrubEvent(RoomEntityManager entities, InventorySt
 
     private void ShowResult(int textId)
     {
-        showText(textId, _native!.Data.Text(textId), false);
+        showText(textId, _native!.Data.Text(textId), 0);
         _stage = BusinessScrubEventStage.ResultText;
     }
 

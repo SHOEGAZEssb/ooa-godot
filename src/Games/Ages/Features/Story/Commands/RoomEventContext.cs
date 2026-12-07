@@ -138,12 +138,10 @@ internal sealed class RoomEventContext(
 
     public bool TryTakeDialogueChoice(out int choice) =>
         _dialogue.TryTakeChoiceResult(out choice);
-    internal BusinessScrubEvent CreateBusinessScrubEvent() => new(Entities, Inventory, Sound.PlaySound,
-        () => DialogueOpen, () => TryTakeDialogueChoice(out int choice) ? choice :
-            throw new InvalidOperationException("Business Scrub prompt closed without a text-option result."),
-        (id, message, choice) =>
+    internal BusinessScrubEvent CreateBusinessScrubEvent() => new(Entities, Inventory, Sound.PlaySound, _dialogue,
+        (id, message, flags) =>
         {
-            if (choice) ShowChoiceDialogue(message, sourceTextId: id);
+            if (flags != 0) ShowChoiceDialogue(message, textboxFlags: flags, sourceTextId: id);
             else ShowDialogue(message, sourceTextId: id);
         });
     internal void CloseDialogue()=>_dialogue.Close();

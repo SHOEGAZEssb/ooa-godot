@@ -17,19 +17,17 @@ internal partial class SeasonsGameplaySession : INpcInteractionScripts
 
     private void InitializeShops()
     {
-        void ShowShopText(int id, string message, int? position, bool choice)
+        void ShowShopText(int id, string message, int? position, bool choice, int flags = 0)
         {
             LastText = id;
             var screen = DialogueScreenContext.Gameplay(Link.Position.Y, -Transitions.WorldToGameplayScreen(Vector2.Zero).Y);
-            if (choice) Dialogue.ShowChoiceMessage(message, screen, textPosition: position, sourceTextId: id);
+            if (choice) Dialogue.ShowChoiceMessage(message, screen, textPosition: position, textboxFlags: flags, sourceTextId: id);
             else Dialogue.ShowMessage(message, screen, position, sourceTextId: id);
         }
         Vasu = new(Rooms, Entities, Inventory, Link, Dialogue,
             (id, message, position, choice) => ShowShopText(id, message, position, choice));
-        _businessScrub = new(Entities, Inventory, Sound.PlaySound, () => Dialogue.IsOpen,
-            () => Dialogue.TryTakeChoiceResult(out int choice) ? choice :
-                throw new InvalidOperationException("Business Scrub prompt closed without a text-option result."),
-            (id, message, choice) => ShowShopText(id, message, null, choice));
+        _businessScrub = new(Entities, Inventory, Sound.PlaySound, Dialogue,
+            (id, message, flags) => ShowShopText(id, message, null, flags != 0, flags));
         Vasu.BindRingMenu(RingMenu);
         SecretEntry = new(InterfaceLayer, Menus!.Lifecycle, Save, Inventory, Sound.PlaySound);
         Vasu.SetRingSecretMenuOpener(SecretEntry.OpenRingSecret);

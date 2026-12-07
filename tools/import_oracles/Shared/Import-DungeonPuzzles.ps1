@@ -44,15 +44,40 @@ foreach($pack in @(
     if(-not $puffWait.Success){throw "$($pack.Name): trigger chest puff/wait/tile command contract changed."}
     if($pack.Name -eq 'seasons') {
         $timerLabel='snakesRemainsScript_timerForChestDisappearing'
-        $d2Scripts=Read-MenuRomBytes $pack 'interactionCode20@dungeon2' 6
-        foreach ($script in @($timerLabel,'dungeonScript_minibossDeath','snakesRemainsScript_bossDeath')) {
-            if (!$seasonsSymbols.ContainsKey($script)) { throw "dungeonScript.s: missing D2 target $script." }
+        $handlers=@{
+            dungeonScript_end='Unbound'; dungeonScript_checkActiveTriggersEq01='TriggerChest'
+            dungeonScript_minibossDeath='MinibossReward'; dungeonScript_bossDeath='BossReward'
+            snakesRemainsScript_bossDeath='BossReward'; $timerLabel='DisappearingChest'
         }
-        if ([BitConverter]::ToUInt16($d2Scripts,0) -ne (0x4000 -bor ($seasonsSymbols[$timerLabel] -band 0x3fff)) -or
-            [BitConverter]::ToUInt16($d2Scripts,2) -ne (0x4000 -bor ($seasonsSymbols['dungeonScript_minibossDeath'] -band 0x3fff)) -or
-            [BitConverter]::ToUInt16($d2Scripts,4) -ne (0x4000 -bor ($seasonsSymbols['snakesRemainsScript_bossDeath'] -band 0x3fff))) {
-            throw 'dungeonScript.s: Dungeon $02 script dispatch changed.'
+        $targets=@{}
+        foreach ($label in $handlers.Keys) {
+            # interactionSetScript uses the mainScripts bank for every pointer.
+            $code=Read-MenuRomBytes $pack $label 11 'dungeonScript_end'
+            $pointer=0x4000 -bor ($pack.Symbols[$label] -band 0x3fff)
+            $y=$x='-'
+            if ($handlers[$label] -eq 'BossReward') {
+                if ($code[8] -ne 0x88) { throw "${label}: expected setcoords in the heart-container script." }
+                $y='{0:x2}' -f $code[9]; $x='{0:x2}' -f $code[10]
+            }
+            $targets.Add($pointer,"$($handlers[$label])`t$y`t$x`t$label")
         }
+        $dispatch=@("# dungeon`tsubid`thandler`theart-y`theart-x`tscript")
+        $tables=Read-MenuRomBytes $pack 'interactionCode20@scriptTable' 8
+        foreach ($dungeon in 0..2) {
+            $label="interactionCode20@dungeon$dungeon"
+            $start=[BitConverter]::ToUInt16($tables,2*$dungeon)
+            $size=[BitConverter]::ToUInt16($tables,2*$dungeon+2)-$start
+            if ($start -ne (0x4000 -bor ($pack.Symbols[$label] -band 0x3fff)) -or $size -le 0 -or $size % 2) {
+                throw "${label}: invalid script pointer table bounds."
+            }
+            $pointers=Read-MenuRomBytes $pack $label $size 'interactionCode20'
+            for ($offset=0; $offset -lt $size; $offset+=2) {
+                $target=[int][BitConverter]::ToUInt16($pointers,$offset)
+                if (!$targets.ContainsKey($target)) { throw ('{0}+{1:x2}: unrecognized mainScripts pointer ${2:x4}.' -f $label,$offset,$target) }
+                $dispatch+=('{0:x2}	{1:x2}	{2}' -f $dungeon,($offset -shr 1),$targets[$target])
+            }
+        }
+        Write-GeneratedTable((Join-Path $pack.Root 'objects/dungeon_script_dispatch.tsv'),$dispatch)
         $ops=[Collections.Generic.HashSet[string]]::new([string[]]@('stopifitemflagset','wait','playsound','createpuff','settilehere','scriptend'))
         $timer=@(Read-AssemblyCutsceneCommands (Join-Path $Disassembly 'scripts/seasons/dungeonScripts.s') $timerLabel $ops 'snakesRemainsScript_bossDeath')
         if ($timer[-1].Opcode -ne 'scriptend') { throw "${timerLabel}: missing script terminator." }
@@ -64,14 +89,8 @@ foreach($pack in @(
         }
         $timerRows=ConvertTo-CutsceneCommandRows $timer 'Chest' -bindings $timerBindings
         Write-CutsceneGeneratedTable((Join-Path $pack.Root 'cutscenes/disappearing_chest.tsv'),$timerRows)
-        if(-not $pack.Symbols.ContainsKey('dungeonScript_checkActiveTriggersEq01')){throw 'Seasons exact-trigger chest script symbol is missing.'}
-        $target=([int]$pack.Symbols['dungeonScript_checkActiveTriggersEq01'] -band 0x3fff)+0x4000
-        $scripts=Read-MenuRomBytes $pack 'interactionCode20@dungeon1' 8
-        $heroScripts=Read-MenuRomBytes $pack 'interactionCode20@dungeon0' 4
-        if(([int]$scripts[2]-bor([int]$scripts[3]-shl 8)) -ne $target -or ([int]$scripts[4]-bor([int]$scripts[5]-shl 8)) -ne $target -or
-            ([int]$heroScripts[2]-bor([int]$heroScripts[3]-shl 8)) -ne $target -or
-            $rewardSource -notmatch '(?ms)^dungeonScript_checkActiveTriggersEq01:\s+stopifitemflagset\s+checkmemoryeq wActiveTriggers, \$01\s+spawnChestAfterPuff:') {
-            throw 'Seasons dungeon0:$01/dungeon1:$01/$02 must select the exact-trigger$01 chest script.'
+        if ($rewardSource -notmatch '(?ms)^dungeonScript_checkActiveTriggersEq01:\s+stopifitemflagset\s+checkmemoryeq wActiveTriggers, \$01\s+spawnChestAfterPuff:') {
+            throw 'Seasons dungeonScript_checkActiveTriggersEq01: unexpected trigger chest script.'
         }
     }
     $minibossWait=[regex]::Match($rewardSource,'(?ms)^dungeonScript_minibossDeath:\s+stopifroomflag80set\s+checknoenemies\s+orroomflag \$80\s+wait (?<wait>\d+)\s+spawninteraction INTERAC_MINIBOSS_PORTAL, \$00, \$00, \$00')
