@@ -90,7 +90,7 @@ internal sealed partial class SeasonsRoomTransitionController : RoomTransitionCo
             if (_entities.RuntimeState.ReadWramByte(0xd100) != 0 &&
                 _entities.RuntimeState.ReadWramByte(0xd101) is not (SpecialObjectId.Minecart or SpecialObjectId.Maple))
             {
-                _entities.RuntimeState.CompanionState = AnimalCompanionState.Initializing; _entities.RuntimeState.SetWramByte(0xd103, 0);
+                _entities.RuntimeState.SpecialObjectSlotState = AnimalCompanionState.Initializing; _entities.RuntimeState.SetWramByte(0xd103, 0);
                 _entities.RuntimeState.SetWramByte(0xd10b, (byte)y); _entities.RuntimeState.SetWramByte(0xd10d, (byte)x);
                 _entities.RuntimeState.SetWramByte(0xd10f, 0);
             }

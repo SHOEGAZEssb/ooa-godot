@@ -14,7 +14,7 @@ internal sealed class OracleMenuLifecycle : IDisposable
     private readonly FixedUpdateFadeController _fade;
     private readonly GameplayPauseController _pause;
     private readonly Action _roomGraphicsRestored;
-    private readonly FixedUpdateAccumulator _updates = new();
+    private readonly FixedUpdateClock _updates = new();
     private IOracleMenuLifecycleClient? _owner;
     private PauseLease? _pauseLease;
     private int _repeatKeys;

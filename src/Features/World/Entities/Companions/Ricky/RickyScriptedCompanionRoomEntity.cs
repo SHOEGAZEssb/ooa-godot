@@ -35,7 +35,7 @@ internal sealed class RickyScriptedCompanionRoomEntity(
                 transfer(this, frame.Player, false);
                 return;
             }
-            Memory.CompanionState = AnimalCompanionState.Scripted;
+            Memory.SpecialObjectSlotState = AnimalCompanionState.Scripted;
             Npc.SetScriptButtonSensitive(true);
             return;
         }

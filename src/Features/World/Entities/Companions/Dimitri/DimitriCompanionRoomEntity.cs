@@ -16,14 +16,14 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
 
     int INativeSpecialObjectRoomEntity.NativeSpecialObjectId => SpecialObjectId.Dimitri;
     bool INativeSpecialObjectRoomEntity.SupportsDebugReconstruction => _carried.ZFixed == 0 &&
-        _runtime.CompanionState is NativeState.WaitingForMount or NativeState.Riding;
+        _runtime.SpecialObjectSlotState is NativeState.WaitingForMount or NativeState.Riding;
     int INativeSpecialObjectRoomEntity.NativeSpecialObjectDirection => _direction;
     Vector2 INativeSpecialObjectRoomEntity.NativeSpecialObjectPosition
     {
         get => _precisePosition;
         set
         {
-            bool entering=_runtime.CompanionState == NativeState.FluteEntrance;
+            bool entering=_runtime.SpecialObjectSlotState == NativeState.FluteEntrance;
             if(value.X>=248 && (_precisePosition.X<0 || entering&&_direction==1))value.X-=256;
             if(value.Y>=248 && (_precisePosition.Y<0 || entering&&_direction==2))value.Y-=256;
             _precisePosition = value; Position = OracleObjectMath.ToPixelPosition(value);
@@ -34,7 +34,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     void INativeSpecialObjectRoomEntity.RestoreNativePresentation()=>RestoreNativePresentation();
     private void RestoreNativePresentation()
     {
-        if (_runtime.CompanionState is not (NativeState.WaitingForMount or NativeState.Riding) ||
+        if (_runtime.SpecialObjectSlotState is not (NativeState.WaitingForMount or NativeState.Riding) ||
             !CompanionNativeAnimationDatabase.For(AssetRoot).TryRestoreAnimation(_runtime,_animation))return;
         _carried.ZFixed=unchecked((short)(_runtime.ReadWramByte(0xd10e)|_runtime.ReadWramByte(0xd10f)<<8));
         _carried.SpeedZ=unchecked((short)(_runtime.ReadWramByte(0xd114)|_runtime.ReadWramByte(0xd115)<<8));
@@ -77,8 +77,8 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     private int _speed {get=>_runtime.ReadWramByte(0xd110);set=>_runtime.SetWramByte(0xd110,checked((byte)value));}
     private int _counter
     {
-        get => _runtime.ReadWramByte(_runtime.CompanionState == NativeState.FluteEntrance?0xd107:0xd106);
-        set => _runtime.SetWramByte(_runtime.CompanionState == NativeState.FluteEntrance?0xd107:0xd106,checked((byte)value));
+        get => _runtime.ReadWramByte(_runtime.SpecialObjectSlotState == NativeState.FluteEntrance?0xd107:0xd106);
+        set => _runtime.SetWramByte(_runtime.SpecialObjectSlotState == NativeState.FluteEntrance?0xd107:0xd106,checked((byte)value));
     }
     private int _bitePhase {get=>_runtime.ReadWramByte(0xd105);set=>_runtime.SetWramByte(0xd105,checked((byte)value));}
     private bool _swallowed {get=>_runtime.ReadWramByte(0xd135)!=0;set=>_runtime.SetWramByte(0xd135,value?(byte)1:(byte)0);}
@@ -91,7 +91,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     // Typed phases read the source union, including state writes made by scripts/items.
     private DimitriPhase _phase
     {
-        get=>_retired?DimitriPhase.Finished:_runtime.CompanionState switch
+        get=>_retired?DimitriPhase.Finished:_runtime.SpecialObjectSlotState switch
         {
             NativeState.Initializing or NativeState.WaitingForMount => DimitriPhase.Waiting,
             CarriedOrThrownState => _runtime.ReadWramByte(0xd105) switch
@@ -133,7 +133,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
                 DimitriPhase.Carpenter => CarpenterState,
                 _ => throw new ArgumentOutOfRangeException(nameof(value))
             };
-            _runtime.CompanionState = state;
+            _runtime.SpecialObjectSlotState = state;
             if(value is DimitriPhase.AwaitingDistance or DimitriPhase.Thrown)_runtime.SetWramByte(0xd105,2);
             if(value==DimitriPhase.ThrownLanding)_runtime.SetWramByte(0xd105,3);
             if(value==DimitriPhase.FluteEntering)_runtime.SetWramByte(0xd103,1);
@@ -163,9 +163,9 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     public Node2D Node => this;
     public bool Finished => _retired;
     // Construction may retain an opaque var03. Decode its dispatch only on an eligible visit.
-    public bool LinkRiding => _runtime.CompanionState is NativeState.Riding or NativeState.JumpingDownCliff or EatingState ||
-        _runtime.CompanionState == CarpenterState && _runtime.ReadWramByte(0xd13c) != 0 ||
-        _runtime.CompanionState is NativeState.FallingIntoHazard or NativeState.Dismounted or NativeState.Inactive or NativeState.Scripted &&
+    public bool LinkRiding => _runtime.SpecialObjectSlotState is NativeState.Riding or NativeState.JumpingDownCliff or EatingState ||
+        _runtime.SpecialObjectSlotState == CarpenterState && _runtime.ReadWramByte(0xd13c) != 0 ||
+        _runtime.SpecialObjectSlotState is NativeState.FallingIntoHazard or NativeState.Dismounted or NativeState.Inactive or NativeState.Scripted &&
             _runtime.ReadField("wLinkObjectIndex") == 0xd1;
     public bool DisablesSword => LinkRiding || _phase == DimitriPhase.Mounting;
     public bool DisablesItems => DisablesSword;
@@ -397,7 +397,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
                 break;
             case DimitriPhase.FluteEntering:
                 AdvanceNativeMovement(spawns);
-                _runtime.CompanionState = NativeState.FluteEntrance;
+                _runtime.SpecialObjectSlotState = NativeState.FluteEntrance;
                 Vector2 ahead = _precisePosition + _native.Probes("carry")[_direction];
                 // companionRetIfNotFinishedWalkingIn returns normally at an
                 // obstruction, or when the sixty clear-tile updates expire.
@@ -458,7 +458,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
             _hazardMounted=LinkRiding;_hazard=hazard;
             _phase=DimitriPhase.Hazard;_runtime.SetWramByte(0xd105,0);_runtime.SetWramByte(0xd106,0);
             if(hazard.Type==HazardType.Hole)return;
-            _runtime.CompanionState = NativeState.Riding;
+            _runtime.SpecialObjectSlotState = NativeState.Riding;
             if(_runtime.Game==OracleGame.Ages && _runtime.ReadField("wLinkForceState")==2)
             {
                 _runtime.SetField("wLinkForceState",0);_phase=DimitriPhase.Hazard;

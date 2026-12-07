@@ -45,12 +45,12 @@ public sealed class OracleRuntimeState
         _linkCollisionsAndMenuDisabledAddress=FieldAddress("wDisableLinkCollisionsAndMenu");
     }
     // include/structs.s: state byte of the reserved w1Companion special-object slot.
-    internal byte CompanionState
+    internal byte SpecialObjectSlotState
     {
-        get => ReadWramByte(CompanionStateAddress);
-        set => SetWramByte(CompanionStateAddress, value);
+        get => ReadWramByte(SpecialObjectSlotStateAddress);
+        set => SetWramByte(SpecialObjectSlotStateAddress, value);
     }
-    private const int CompanionStateAddress = 0xd104;
+    private const int SpecialObjectSlotStateAddress = 0xd104;
 
     internal byte ReadField(string symbol, int offset = 0) => OracleWramLayout.Shared.Value.Resolve(Game, symbol, offset) is int address ? ReadWramByte(address) : (byte)0;
     internal int FieldAddress(string symbol, int offset = 0) => OracleWramLayout.Shared.Value.Require(Game, symbol, offset);

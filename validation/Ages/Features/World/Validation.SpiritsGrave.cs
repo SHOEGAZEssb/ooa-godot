@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateSpiritsGrave()
     {
-        const double update = 1.0 / OracleSoundEngine.UpdatesPerSecond;
+        const double update = FixedUpdateClock.UpdateDelta;
         OracleRandomValidationSnapshot encounterRandom = CaptureOracleRandomForValidation();
         static bool IsGbcColor(Color color, int red, int green, int blue)
         {

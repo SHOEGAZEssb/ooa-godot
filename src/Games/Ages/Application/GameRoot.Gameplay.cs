@@ -484,7 +484,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         if (IsTransitioning || (_runtimeState.ReadWramByte(AgesWramAddress.wScrollMode) & 1) == 0)
             return;
 
-        _animationTicks += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+        _animationTicks += delta * FixedUpdateClock.UpdatesPerSecond;
         if (_rooms.CurrentRoom.UpdateAnimation((long)_animationTicks))
             _roomView.QueueRedraw();
     }

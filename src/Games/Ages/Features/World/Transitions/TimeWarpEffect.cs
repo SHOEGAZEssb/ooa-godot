@@ -189,7 +189,7 @@ public partial class TimeWarpEffect : Node2D
     {
         if (!_autoAdvance)
             return;
-        _ticks += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+        _ticks += delta * FixedUpdateClock.UpdatesPerSecond;
         while (_ticks >= 1.0)
         {
             _ticks -= 1.0;

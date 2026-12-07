@@ -146,7 +146,7 @@ public sealed partial class ValidationRoot
                 }
                 native[0xd100] = enabled; memory.SetWramByte(0xd100, enabled);
                 native[0xd101] = 0x0b; memory.SetWramByte(0xd101, 0x0b);
-                native[0xd104] = state; memory.SetWramByte(0xd104, state);
+                native[0xd104] = state; memory.SpecialObjectSlotState = state;
                 native[0xcc2d] = (byte)group; native[0xcc30] = (byte)roomId;
                 native[0xcc85] = gate; memory.SetField("wcc85", gate);
                 native[0xcdda] = 0x5a; memory.SetField("wIsMaplePresent", 0x5a);

@@ -579,6 +579,14 @@ public sealed partial class ValidationRoot
             $"Driver clock barriers changed PCM or elapsed clocks: {left.Count} samples, " +
             $"{individual.Apu.Clocks} clocks, SHA-256={pcmHash}.");
 
+        batched.AdvancePresentation(0.5 / 60);
+        FailIf(batched.Apu.Clocks != individual.Apu.Clocks,
+            "Standalone audio advanced on half of a fixed update.");
+        batched.AdvancePresentation(2.5 / 60);
+        for (int i = 0; i < 3; i++) individual.AdvanceApplicationUpdate();
+        FailIf(batched.Apu.Clocks != individual.Apu.Clocks || !left.SequenceEqual(right),
+            "Standalone audio lost its fractional update or produced different PCM from three application ticks.");
+
         int[]? gameplayTrace = null;
         foreach (bool batchGameplay in new[] { false, true })
         {

@@ -294,7 +294,7 @@ public partial class GameRoot : Node2D
 
     private void AdvanceApplicationState()
     {
-        const double delta = ApplicationFixedUpdateScheduler.UpdateDelta;
+        const double delta = FixedUpdateClock.UpdateDelta;
         if (_gameSelect is not null)
         {
             _gameSelect.AdvanceFrame();

@@ -303,7 +303,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
         if (!_warpActive) return;
         if (_timeWarp)
         {
-            _timeWarpTickAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+            _timeWarpTickAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
             if (_timeWarpTickAccumulator + 0.000001 >= 1.0)
             {
                 _timeWarpTickAccumulator -= 1.0;
@@ -536,7 +536,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
         if (TimeWarpActive)
         {
             if (destinationUpdate)
-                _entities.UpdateObjects(ApplicationFixedUpdateScheduler.UpdateDelta, _player, timeWarpArrival: true,
+                _entities.UpdateObjects(FixedUpdateClock.UpdateDelta, _player, timeWarpArrival: true,
                     enemiesDisabled: enemiesDisabled);
             else
                 _entities.UpdateTimeWarpSource(_player, interactionsDisabled: TimeWarpCreatesPortal,

@@ -124,7 +124,7 @@ public partial class DungeonKeyDoorController : Node
         if (!_opening || _outgoing || delta <= 0.0)
             return;
 
-        _openingTicks += delta * OracleSoundEngine.UpdatesPerSecond;
+        _openingTicks += delta * FixedUpdateClock.UpdatesPerSecond;
         while (_opening && _openingTicks >= 1.0)
         {
             _openingTicks -= 1.0;

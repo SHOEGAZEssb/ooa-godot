@@ -71,9 +71,9 @@ public partial class InventoryScreen : Node2D
     private readonly byte[] _composedShades = new byte[160 * 144];
     private readonly byte[] _composedAttributes = new byte[160 * 144];
     private int _pageScrollFrame;
-    private readonly FixedUpdateAccumulator _pageScrollUpdates = new();
-    private readonly FixedUpdateAccumulator _inventoryTextUpdates = new();
-    private readonly FixedUpdateAccumulator _itemSubmenuUpdates = new();
+    private readonly FixedUpdateClock _pageScrollUpdates = new();
+    private readonly FixedUpdateClock _inventoryTextUpdates = new();
+    private readonly FixedUpdateClock _itemSubmenuUpdates = new();
     private readonly int[] _inventoryTextWindow = new int[InventoryTextColumns];
     private int[] _inventoryTextName = Array.Empty<int>();
     private int[] _inventoryTextDescription = Array.Empty<int>();

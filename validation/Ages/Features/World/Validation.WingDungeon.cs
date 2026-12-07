@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
         CompareDungeonStateConsumersRom();
         CompareMinecartGateSignalsRom();
         CompareDungeonStateScrollRom();
-        const double update = 1.0 / OracleSoundEngine.UpdatesPerSecond;
+        const double update = FixedUpdateClock.UpdateDelta;
         static bool IsGbcColor(Color color, int red, int green, int blue)
         {
             const float textureTolerance = 1.5f / 255.0f;

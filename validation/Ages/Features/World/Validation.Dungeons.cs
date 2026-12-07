@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateSpiritsGraveEntranceInteractions()
     {
-        const double update = 1.0 / OracleSoundEngine.UpdatesPerSecond;
+        const double update = FixedUpdateClock.UpdateDelta;
         var data = new DungeonEntranceInteractionDatabase(AgesGameContent.AssetRoot);
         IReadOnlyList<PlacementRecord> placements =
             data.GetRoomRecords(4, 0x24);
@@ -233,7 +233,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateDungeonMechanics()
     {
-        const double update = 1.0 / OracleSoundEngine.UpdatesPerSecond;
+        const double update = FixedUpdateClock.UpdateDelta;
         var database = new DungeonMechanicDatabase();
         int switchRecordCount = 0;
         int buttonRecordCount = 0;

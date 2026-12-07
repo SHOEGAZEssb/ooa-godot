@@ -295,9 +295,10 @@ that returns to normal gameplay. A source controller can publish another
 request while its first cutscene runs. Do not replace this byte with direct
 event activation or clear it when that cutscene finishes.
 
-All sessions use `ApplicationFixedUpdateScheduler` to advance complete 60 Hz
-updates from host time. Gameplay counter deltas remain `1/60`; resource-loading
-time never becomes a larger gameplay delta. CPU instruction costs, LCD scanout
+The shared `FixedUpdateClock` defines the 60 Hz cadence for simulation and
+presentation. The application scheduler consumes whole updates from that clock
+and dispatches each one in order. Each gameplay update receives `1/60` second,
+including the first update after resource loading. CPU instruction costs, LCD scanout
 scheduling and sound interrupt phases do not schedule application updates.
 
 Each foreground update completes in this observable order before the next begins:

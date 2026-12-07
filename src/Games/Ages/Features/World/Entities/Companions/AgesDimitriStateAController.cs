@@ -19,7 +19,7 @@ internal sealed class AgesDimitriStateAController(OracleRuntimeState memory,Acti
                 return;
             case 4:
                 body.AdvanceNativeMovement(spawns);
-                memory.CompanionState = AnimalCompanionState.Scripted;
+                memory.SpecialObjectSlotState = AnimalCompanionState.Scripted;
                 if(unchecked((byte)(OracleObjectPosition.HighByte(body.PrecisePosition.X)+7))<0xaf &&
                     unchecked((byte)(OracleObjectPosition.HighByte(body.PrecisePosition.Y)+7))<0x8f)return;
                 memory.SetField("wDisabledObjects",0);memory.SetField("wMenuDisabled",0);memory.SetField("wUseSimulatedInput",0);

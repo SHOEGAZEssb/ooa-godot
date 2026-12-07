@@ -70,7 +70,7 @@ internal sealed class StatusBarController : IDisposable
         if (delta <= 0.0 || _memory.ReadField("wDontUpdateStatusBar") != 0)
             return;
 
-        _updateTicks += delta * OracleSoundEngine.UpdatesPerSecond;
+        _updateTicks += delta * FixedUpdateClock.UpdatesPerSecond;
         bool changed = false;
         while (_updateTicks >= 1.0)
         {
@@ -136,7 +136,7 @@ internal sealed class StatusBarController : IDisposable
             if (previous != selected) WriteDisplayedMoney(TargetMoney);
         }
         _hud.LoadCommonGraphics(tilesetFlags);
-        Update(ApplicationFixedUpdateScheduler.UpdateDelta);
+        Update(FixedUpdateClock.UpdateDelta);
     }
 
     internal void RestoreDisplay()

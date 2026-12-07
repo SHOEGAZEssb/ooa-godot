@@ -22,12 +22,12 @@ internal sealed class SeasonsDimitriScriptedCompanionRoomEntity(NpcCharacter npc
                 SetAnimation(0x1e+Memory.ReadWramByte(0xd138));SetVisible(0x81);
                 transfer(this,frame.Player,false);return;
             }
-            Memory.CompanionState = AnimalCompanionState.Scripted;Npc.SetScriptButtonSensitive(true);
+            Memory.SpecialObjectSlotState = AnimalCompanionState.Scripted;Npc.SetScriptButtonSensitive(true);
             Memory.SetWramByte(0xd13f,0x24);SetAnimation(0x24);
             Memory.SetWramByte(0xd126,4);Memory.SetWramByte(0xd127,8);SetVisible(0x81);return;
         }
-        if(Memory.CompanionState != AnimalCompanionState.Scripted)
-            throw new NotSupportedException($"dimitri.s: Seasons scripted SPECIALOBJECT $0c state${Memory.CompanionState:x2} is not state$0a.");
+        if(Memory.SpecialObjectSlotState != AnimalCompanionState.Scripted)
+            throw new NotSupportedException($"dimitri.s: Seasons scripted SPECIALOBJECT $0c state${Memory.SpecialObjectSlotState:x2} is not state$0a.");
         int animation=Memory.ReadWramByte(0xd13f);
         if(Memory.ReadWramByte(0xd130)!=animation)SetAnimation(animation);
         LinkObjectBlocking.PreventPassing(frame.Player,Npc.Position,4,8);

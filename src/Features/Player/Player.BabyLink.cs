@@ -77,7 +77,7 @@ public partial class Player
         _topDownMovementSpeedRaw >>= _transformedLink.BabySpeedShift;
         if (_enemyKnockbackFrames > 0)
         {
-            AdvanceKnockbackAfterItemParents(ApplicationFixedUpdateScheduler.UpdateDelta, false, _precisePosition);
+            AdvanceKnockbackAfterItemParents(FixedUpdateClock.UpdateDelta, false, _precisePosition);
             ResetBabyAnimation(); return true;
         }
         if (_topDownAirZFixed < 0 && OracleObjectMath.UpdateSpeedZ(ref _topDownAirZFixed, ref _topDownAirSpeedZ, 0x20))

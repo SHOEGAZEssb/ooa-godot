@@ -198,7 +198,7 @@ public partial class Player
 	{
 		int landingAngle = _topDownMovementAngle;
 		ActiveTerrainInfo? landedTerrain = null;
-		_topDownAirUpdateAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+		_topDownAirUpdateAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
 		while (_topDownAirUpdateAccumulator + 0.000001 >= 1.0 &&
 			_topDownAirborne)
 		{
@@ -442,7 +442,7 @@ public partial class Player
 		if (_ledgeJumpState == LedgeJumpState.WaitingForScroll)
 			return;
 
-		_ledgeUpdateAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+		_ledgeUpdateAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
 		while (_ledgeUpdateAccumulator + 0.000001 >= 1.0 &&
 			_ledgeJumpState is not (
 				LedgeJumpState.None or LedgeJumpState.WaitingForScroll))

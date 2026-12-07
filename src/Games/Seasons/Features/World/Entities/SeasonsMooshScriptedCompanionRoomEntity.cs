@@ -27,10 +27,10 @@ internal sealed class SeasonsMooshScriptedCompanionRoomEntity(NpcCharacter npc, 
                 SetAnimation(3 + Memory.ReadWramByte(0xd138)); SetVisible(0xc1);
                 transfer(this, frame.Player, false); return;
             }
-            Memory.CompanionState = AnimalCompanionState.Scripted;
+            Memory.SpecialObjectSlotState = AnimalCompanionState.Scripted;
         }
-        if (Memory.CompanionState != AnimalCompanionState.Scripted)
-            throw new NotSupportedException($"moosh.s: Seasons scripted state${Memory.CompanionState:x2} requires its ordinary body.");
+        if (Memory.SpecialObjectSlotState != AnimalCompanionState.Scripted)
+            throw new NotSupportedException($"moosh.s: Seasons scripted state${Memory.SpecialObjectSlotState:x2} requires its ordinary body.");
         switch (Memory.ReadWramByte(0xd103))
         {
             case 0:

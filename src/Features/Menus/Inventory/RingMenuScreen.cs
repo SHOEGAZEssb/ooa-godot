@@ -43,7 +43,7 @@ public partial class RingMenuScreen : Node2D
     private ImageTexture? _composedTexture;
     private InventoryState _inventory = null!;
     private RingPresentationDatabase _layouts = null!;
-    private readonly FixedUpdateAccumulator _animationUpdates = new();
+    private readonly FixedUpdateClock _animationUpdates = new();
     private int _listCursorFlickerCounter;
     private int _boxCursorFlickerCounter;
     private int _transitionPage;

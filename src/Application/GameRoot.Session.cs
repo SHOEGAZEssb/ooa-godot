@@ -83,7 +83,7 @@ public partial class GameRoot
         }
         MainThreadClock.Advance(_saveData,_runtimeState);
         Stage previous = _newGameIntro!.CurrentStage;
-        _newGameIntro.Update(ApplicationFixedUpdateScheduler.UpdateDelta);
+        _newGameIntro.Update(FixedUpdateClock.UpdateDelta);
         if (previous == Stage.PostVanish && _newGameIntro?.CurrentStage == Stage.RestartGame)
             _saveData.SetGlobalFlag(_newGameIntro.Record.LinkSummonedFlag);
         _newGameIntroScreen?.Dialogue.AdvanceApplicationUpdate();

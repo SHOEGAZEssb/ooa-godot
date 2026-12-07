@@ -1391,12 +1391,12 @@ public partial class Player : Node2D
 	internal void AdvanceApplicationUpdate(bool advanceElectricShock = true)
 	{
 		if (IsPhysicsProcessing())
-			AdvancePhysics(ApplicationFixedUpdateScheduler.UpdateDelta, advanceElectricShock);
+			AdvancePhysics(FixedUpdateClock.UpdateDelta, advanceElectricShock);
 		if (IsProcessing())
 			// Input already ran the new parent's state 0 during physics.
 			// Its animation advances on the next parent pass; the child's
 			// initialization and post-object collision still run this update.
-			AdvanceItems(ApplicationFixedUpdateScheduler.UpdateDelta,
+			AdvanceItems(FixedUpdateClock.UpdateDelta,
 				swordInitialized: Started(TreasureId.Sword, IsAttacking));
 	}
 
@@ -1893,7 +1893,7 @@ public partial class Player : Node2D
 		if (delta < 0.0)
 			throw new ArgumentOutOfRangeException(nameof(delta));
 
-		_deathUpdateAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+		_deathUpdateAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
 		while (_deathUpdateAccumulator + 0.000001 >= 1.0 &&
 			!_gameOverRequested)
 		{

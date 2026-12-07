@@ -816,7 +816,7 @@ public class RoomTransitionController : IDisposable
 	public void UpdateScroll(double delta)
 	{
 		if (_disposed) return;
-		_scrollTickAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+		_scrollTickAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
 		while (_scroll.Active && _scrollTickAccumulator + 0.000001 >= 1.0)
 		{
 			_scrollTickAccumulator -= 1.0;
@@ -1111,7 +1111,7 @@ public class RoomTransitionController : IDisposable
 	{
 		if (_disposed || !_warpActive)
 			return;
-		_warpTickAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+		_warpTickAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
 		while (_warpActive && _warpTickAccumulator + 0.000001 >= 1.0)
 		{
 			_warpTickAccumulator -= 1.0;

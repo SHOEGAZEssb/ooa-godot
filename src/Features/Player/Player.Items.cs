@@ -16,7 +16,7 @@ public partial class Player
 		if (GaleActive) return;
 		if (_enemyInvincibilityFrames != 0.0f)
 		{
-			float frameDelta = (float)delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+			float frameDelta = (float)delta * FixedUpdateClock.UpdatesPerSecond;
 			_enemyInvincibilityFrames = _enemyInvincibilityFrames > 0.0f
 				? Mathf.Max(
 					0.0f, _enemyInvincibilityFrames - frameDelta)
@@ -92,7 +92,7 @@ public partial class Player
 		if (IsAttacking && (swordInitialized || itemParentsFrozen || _swordUpdatedInPhysics)) ApplySwordCollision();
 		if (IsAttacking && !_swordUpdatedInPhysics && !swordInitialized && !itemParentsFrozen)
 		{
-			_swordFrameAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+			_swordFrameAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
 			while (_swordFrameAccumulator + 0.000001 >= 1.0 && IsAttacking)
 			{
 				_swordFrameAccumulator -= 1.0;
@@ -104,7 +104,7 @@ public partial class Player
 			AdvanceShovelAndSatchelParents(delta);
 		if (IsUsingPunch && !itemParentsFrozen && !Started(0x02, IsUsingPunch))
 		{
-			_punchFrameAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+			_punchFrameAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
 			while (_punchFrameAccumulator + 0.000001 >= 1.0 && IsUsingPunch)
 			{
 				_punchFrameAccumulator -= 1.0;
@@ -118,7 +118,7 @@ public partial class Player
 	{
 		if (IsUsingShovel && !Started(TreasureId.Shovel, IsUsingShovel))
 		{
-			_shovelFrameAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+			_shovelFrameAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
 			while (_shovelFrameAccumulator + 0.000001 >= 1.0 && IsUsingShovel)
 			{
 				_shovelFrameAccumulator -= 1.0;
@@ -128,7 +128,7 @@ public partial class Player
 		}
 		if (IsUsingSeedSatchel && !Started(TreasureId.SeedSatchel, IsUsingSeedSatchel))
 		{
-			_seedSatchelFrameAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+			_seedSatchelFrameAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
 			while (_seedSatchelFrameAccumulator + 0.000001 >= 1.0 &&
 				IsUsingSeedSatchel)
 			{
@@ -162,7 +162,7 @@ public partial class Player
 		// ParentItem5 publishes before Link can enter movement or standing animation.
 		if (IsUsingHarp)
 		{
-			_harpFrameAccumulator += _linkPhysicsDelta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+			_harpFrameAccumulator += _linkPhysicsDelta * FixedUpdateClock.UpdatesPerSecond;
 			while (_harpFrameAccumulator + 0.000001 >= 1.0 && IsUsingHarp)
 			{
 				_harpFrameAccumulator -= 1.0;

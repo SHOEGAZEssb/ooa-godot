@@ -4,7 +4,6 @@ namespace Oracles;
 /// <summary>Persistent sound request queue, original driver, and CGB audio output.</summary>
 public partial class OracleSoundEngine : Node
 {
-    public const int UpdatesPerSecond = 60;
     public const int SampleRate = 44100;
     // Capacity must also accommodate larger device mixer bursts. This is
     // storage capacity, not how far ahead we fill the playback.
@@ -27,7 +26,7 @@ public partial class OracleSoundEngine : Node
         MaximumQueuedOutputFrames + MaximumOutputLeadFrames - OutputLeadFrames + OutputQueueHeadroomFrames];
     private readonly bool _enableOutput;
     private readonly bool _allowHeadlessOutput;
-    private readonly ApplicationFixedUpdateScheduler _updates = new();
+    private readonly FixedUpdateClock _updates = new();
     private IOracleSoundRequestObserver? _requestObserver;
     private AudioStreamPlayer? _player;
     private AudioStreamGeneratorPlayback? _playback;
@@ -133,7 +132,11 @@ public partial class OracleSoundEngine : Node
     }
 
     internal void AdvanceApplicationUpdate() => Tick();
-    internal void AdvancePresentation(double delta) => _updates.Advance(delta, Tick);
+    internal void AdvancePresentation(double delta)
+    {
+        int updates = _updates.Consume(delta);
+        for (int i = 0; i < updates; i++) Tick();
+    }
     public void PlayRoomMusic(int group, int room)
     {
         int music=SelectRoomMusic(group,room);
@@ -248,7 +251,7 @@ public partial class OracleSoundEngine : Node
         _driver.Update();
         // Preserve every update's audio when a host frame batches gameplay.
         // Hardware clocks are independent of driver enable/mute state.
-        long target = _clockOrigin + ++_updateCount * OracleApu.ClockRate / UpdatesPerSecond;
+        long target = _clockOrigin + ++_updateCount * OracleApu.ClockRate / FixedUpdateClock.UpdatesPerSecond;
         if (_apu.Clocks < target) _apu.AdvanceClocks(checked((int)(target - _apu.Clocks)));
         if (_outputDiagnostics is not null) _outputDiagnostics.ObserveTick(diagnosticStart);
     }

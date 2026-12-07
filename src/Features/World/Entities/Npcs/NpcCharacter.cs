@@ -427,7 +427,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         if (!Record.CanFace)
             return;
 
-        _faceCooldownFrames = Math.Max(0.0, _faceCooldownFrames - delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond);
+        _faceCooldownFrames = Math.Max(0.0, _faceCooldownFrames - delta * FixedUpdateClock.UpdatesPerSecond);
         if (_faceCooldownFrames > 0.0)
             return;
 
@@ -975,7 +975,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
 
     private void AdvanceAnimation(double delta)
     {
-        AdvanceAnimationTicks(delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond * _animationRate);
+        AdvanceAnimationTicks(delta * FixedUpdateClock.UpdatesPerSecond * _animationRate);
     }
 
     private void AdvanceAnimationTicks(double ticks)

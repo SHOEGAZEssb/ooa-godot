@@ -294,7 +294,7 @@ public partial class Player
 	private void AdvanceKnockbackAfterItemParents(
 		double delta, bool recoilItemImmobilized, Vector2 recoilMovementStart)
 	{
-		float frameDelta = (float)delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+		float frameDelta = (float)delta * FixedUpdateClock.UpdatesPerSecond;
 		// The raft already decremented Link's counter and moved itself at
 		// SPEED_100. Link still runs his own SPEED_140 recoil here; func_410d
 		// replaces his position only after items/interactions have read it.
@@ -371,7 +371,7 @@ public partial class Player
 
 	private void AdvanceTopDownKnockback(double delta)
 	{
-		float frameDelta = (float)delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+		float frameDelta = (float)delta * FixedUpdateClock.UpdatesPerSecond;
 		float nextCounter = _enemyKnockbackFrames - (_topDownAirborne ? 2 : 1) * frameDelta;
 		// A borrow clears recoil without another step; zero still moves.
 		if (nextCounter >= 0)

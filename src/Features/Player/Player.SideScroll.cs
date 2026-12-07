@@ -7,7 +7,7 @@ public partial class Player
 		Vector2 input,
 		bool movementAllowed)
 	{
-		_sideScrollUpdateAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+		_sideScrollUpdateAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
 		while (_sideScrollUpdateAccumulator + 0.000001 >= 1.0)
 		{
 			_sideScrollUpdateAccumulator -= 1.0;

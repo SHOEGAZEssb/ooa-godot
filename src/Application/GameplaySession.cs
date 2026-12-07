@@ -182,7 +182,7 @@ internal sealed class GameplaySession : IDisposable
 
     private void AdvanceForeground()
     {
-        const double delta = ApplicationFixedUpdateScheduler.UpdateDelta;
+        const double delta = FixedUpdateClock.UpdateDelta;
         if (_phases.ObjectUpdateSuspended)
         {
             _objects.Resume(delta, Transitions);

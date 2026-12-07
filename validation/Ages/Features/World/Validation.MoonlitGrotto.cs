@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateRoom449EchoingHowl()
     {
-        const double update = 1.0 / OracleSoundEngine.UpdatesPerSecond;
+        const double update = FixedUpdateClock.UpdateDelta;
         void Step(int count = 1)
         {
             for (int index = 0; index < count; index++)
@@ -180,7 +180,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateRoom44aShadowHagBoss()
     {
-        const double Update = 1.0 / OracleSoundEngine.UpdatesPerSecond;
+        const double Update = FixedUpdateClock.UpdateDelta;
         static Vector2 Point(int packedPosition) => new(
             (packedPosition & 0x0f) * OracleRoomData.MetatileSize + 8,
             (packedPosition >> 4) * OracleRoomData.MetatileSize + 8);
@@ -607,7 +607,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateRoom44dSubterrorMiniboss()
     {
-        const double Update = 1.0 / OracleSoundEngine.UpdatesPerSecond;
+        const double Update = FixedUpdateClock.UpdateDelta;
         static bool IsGbcColor(Color color, int red, int green, int blue)
         {
             const float TextureTolerance = 1.5f / 255.0f;
@@ -876,7 +876,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateRoom44bMoonlitGrottoInteractions()
     {
-        const double Update = 1.0 / OracleSoundEngine.UpdatesPerSecond;
+        const double Update = FixedUpdateClock.UpdateDelta;
         static Vector2 Point(int packed) => new(
             (packed & 0x0f) * OracleRoomData.MetatileSize + 8,
             (packed >> 4) * OracleRoomData.MetatileSize + 8);
@@ -1077,7 +1077,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateRoom44eMoonlitGrotto()
     {
-        const double Update = 1.0 / OracleSoundEngine.UpdatesPerSecond;
+        const double Update = FixedUpdateClock.UpdateDelta;
         static Vector2 Point(int packed) => new(
             (packed & 0x0f) * OracleRoomData.MetatileSize + 8,
             (packed >> 4) * OracleRoomData.MetatileSize + 8);
@@ -1501,7 +1501,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateRoom456MoonlitGrotto()
     {
-        const double Update = 1.0 / OracleSoundEngine.UpdatesPerSecond;
+        const double Update = FixedUpdateClock.UpdateDelta;
         static Vector2 Point(int packed) => new(
             (packed & 0x0f) * OracleRoomData.MetatileSize + 8,
             (packed >> 4) * OracleRoomData.MetatileSize + 8);
@@ -1760,7 +1760,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateRoom45eMoonlitGrotto()
     {
-        const double Update = 1.0 / OracleSoundEngine.UpdatesPerSecond;
+        const double Update = FixedUpdateClock.UpdateDelta;
         static Vector2 Point(int packed) => new(
             (packed & 0x0f) * OracleRoomData.MetatileSize + 8,
             (packed >> 4) * OracleRoomData.MetatileSize + 8);
@@ -1947,7 +1947,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateRoom458MoonlitGrotto()
     {
-        const double Update = 1.0 / OracleSoundEngine.UpdatesPerSecond;
+        const double Update = FixedUpdateClock.UpdateDelta;
         static Vector2 Point(int packed) => new(
             (packed & 0x0f) * OracleRoomData.MetatileSize + 8,
             (packed >> 4) * OracleRoomData.MetatileSize + 8);
@@ -2261,7 +2261,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateRoom45bMoonlitGrotto()
     {
-        const double Update = 1.0 / OracleSoundEngine.UpdatesPerSecond;
+        const double Update = FixedUpdateClock.UpdateDelta;
         static Vector2 Point(int packed) => new(
             (packed & 0x0f) * OracleRoomData.MetatileSize + 8,
             (packed >> 4) * OracleRoomData.MetatileSize + 8);
@@ -2595,7 +2595,7 @@ public sealed partial class ValidationRoot
         CompareFloorPatternKeyRom(blockPatterns:true);
         ComparePatternKeyScrollRom(blockPatterns:true);
         CompareBlockPatternKeyHandoffRom();
-        const double Update = 1.0 / OracleSoundEngine.UpdatesPerSecond;
+        const double Update = FixedUpdateClock.UpdateDelta;
         static Vector2 Point(int packed) => new(
             (packed & 0x0f) * OracleRoomData.MetatileSize + 8,
             (packed >> 4) * OracleRoomData.MetatileSize + 8);
@@ -2692,7 +2692,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateMoonlitGrottoCrystalCutsceneFreeze()
     {
-        const double Update = 1.0 / OracleSoundEngine.UpdatesPerSecond;
+        const double Update = FixedUpdateClock.UpdateDelta;
         void Step(int count = 1)
         {
             for (int index = 0; index < count; index++)
@@ -2796,7 +2796,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateRoom461MoonlitGrotto()
     {
-        const double Update = 1.0 / OracleSoundEngine.UpdatesPerSecond;
+        const double Update = FixedUpdateClock.UpdateDelta;
         static Vector2 Point(int packed) => new(
             (packed & 0x0f) * OracleRoomData.MetatileSize + 8,
             (packed >> 4) * OracleRoomData.MetatileSize + 8);

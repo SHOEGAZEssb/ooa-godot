@@ -145,7 +145,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     private IRoomEntity CreateRicky(RickyCompanionSpawn spawn,OracleRoomData room)
     {
-        if(session.Memory.CompanionState is AnimalCompanionState.Initializing or AnimalCompanionState.Scripted)
+        if(session.Memory.SpecialObjectSlotState is AnimalCompanionState.Initializing or AnimalCompanionState.Scripted)
             return CreateRickyInitializer(spawn.Position,room);
         return _common.CreateRicky(spawn,room);
     }
@@ -172,7 +172,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     private IRoomEntity CreateMoosh(MooshCompanionSpawn spawn,OracleRoomData room)
     {
-        if(MooshCompanionRoomEntity.RequiresScriptedBody(session.Memory.CompanionState))
+        if(MooshCompanionRoomEntity.RequiresScriptedBody(session.Memory.SpecialObjectSlotState))
             return CreateMooshInitializer(spawn.Position,room);
         return _common.TryCreate(spawn,room)??throw new InvalidOperationException("Common SPECIALOBJECT $0d binding is missing.");
     }
@@ -198,7 +198,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     private IRoomEntity CreateDimitri(DimitriCompanionSpawn spawn,OracleRoomData room)
     {
-        if(session.Memory.CompanionState is AnimalCompanionState.Initializing or AnimalCompanionState.Scripted)
+        if(session.Memory.SpecialObjectSlotState is AnimalCompanionState.Initializing or AnimalCompanionState.Scripted)
             return CreateDimitriInitializer(spawn.Position,room);
         return _common.TryCreate(spawn,room)??throw new InvalidOperationException("Common SPECIALOBJECT $0c binding is missing.");
     }
@@ -226,8 +226,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     {
         if(source.IsInteraction || source.SpecialObjectId is not (SpecialObjectId.Ricky or SpecialObjectId.Dimitri or SpecialObjectId.Moosh))
             throw new NotSupportedException($"{source.Source}: Seasons remembered companion content is unbound.");
-        if(session.Memory.CompanionState != AnimalCompanionState.Initializing)
-            throw new NotSupportedException($"{source.Source}: retained state ${session.Memory.CompanionState:x2} has no fresh remembered-body binding.");
+        if(session.Memory.SpecialObjectSlotState != AnimalCompanionState.Initializing)
+            throw new NotSupportedException($"{source.Source}: retained state ${session.Memory.SpecialObjectSlotState:x2} has no fresh remembered-body binding.");
         return CreateCompanionInitializer(source.SpecialObjectId,source.Position,room);
     }
 

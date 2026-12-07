@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
     {
         WarpComponentUpdates.GetValue(_transitions, _ => new()).Advance(delta, () =>
         {
-            const double frame = ApplicationFixedUpdateScheduler.UpdateDelta;
+            const double frame = FixedUpdateClock.UpdateDelta;
             MainThreadClock.Advance(_saveData, _runtimeState);
             _transitions.BeginLinkUpdate();
             _transitions.UpdateWarp(frame);

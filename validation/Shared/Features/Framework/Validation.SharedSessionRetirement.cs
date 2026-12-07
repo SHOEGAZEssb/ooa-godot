@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             gameOver(); gameOver();
             FailIf(session.Menus.Pause.TryAcquire(session) is not null,
                 $"{save.Game}: a retired pause owner admitted another lease.");
-            FailIf(session.Menus.AdvanceNormal(ApplicationFixedUpdateScheduler.UpdateDelta,true,true,true),
+            FailIf(session.Menus.AdvanceNormal(FixedUpdateClock.UpdateDelta,true,true,true),
                 $"{save.Game}: retired menus claimed an original update.");
             using var input=new InputEventKey {PhysicalKeycode=Key.F6,Pressed=true};
             FailIf(session.Menus.HandleInput(input),$"{save.Game}: retired menus handled development input.");

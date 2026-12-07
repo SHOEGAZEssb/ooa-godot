@@ -189,7 +189,7 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
     internal static bool CanReconstruct(OracleRuntimeState memory, MinecartData data)
     {
         int mode = memory.ReadWramByte(0xd130), graphic = memory.ReadWramByte(0xd131);
-        if (memory.CompanionState != RidingState || memory.ReadField("wLinkObjectIndex") != 0xd1 ||
+        if (memory.SpecialObjectSlotState != RidingState || memory.ReadField("wLinkObjectIndex") != 0xd1 ||
             memory.ReadWramByte(0xd108) > 3 || memory.ReadWramByte(0xd10f) != 0 ||
             mode > 3 || graphic > 3 || graphic / 2 != (mode & 1) ||
             memory.ReadWramByte(0xd11a) != 0xc2 || memory.ReadWramByte(0xd132) != graphic) return false;

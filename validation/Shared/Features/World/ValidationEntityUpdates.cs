@@ -36,7 +36,7 @@ internal static class ValidationEntityUpdates
             MainThreadClock.Advance(clock.Save, entities.RuntimeState);
             if (!specialObjectsUpdated) entities.UpdateSpecialObjectsBeforePlayer(player);
             updateLink?.Invoke();
-            entities.UpdateObjects(ApplicationFixedUpdateScheduler.UpdateDelta, player, timeWarpArrival, enemiesDisabled);
+            entities.UpdateObjects(FixedUpdateClock.UpdateDelta, player, timeWarpArrival, enemiesDisabled);
         });
     }
 }

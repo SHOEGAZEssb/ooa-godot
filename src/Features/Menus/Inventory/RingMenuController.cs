@@ -19,7 +19,7 @@ internal sealed class RingMenuController : IOracleMenuLifecycleClient
     private readonly VasuShopDatabase _database;
     private readonly Action<int> _playSound;
     private readonly Action _loadCommonGraphics;
-    private readonly FixedUpdateAccumulator _updates = new();
+    private readonly FixedUpdateClock _updates = new();
     private RingMenuMode _mode;
     private AppraisalState _appraisalState;
     private Action? _completion;

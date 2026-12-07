@@ -26,7 +26,7 @@ internal sealed partial class LynnaShopEvent
         if (_chestPrizeVisual is null) return;
         if (!_chestPrizeVisual.Finished)
         {
-            _chestPrizeVisual.Advance(ApplicationFixedUpdateScheduler.UpdateDelta);
+            _chestPrizeVisual.Advance(FixedUpdateClock.UpdateDelta);
             if (_chestPrizeVisual.Finished)
                 _context.Sound.PlaySound(SoundId.SndGetItem);
         }

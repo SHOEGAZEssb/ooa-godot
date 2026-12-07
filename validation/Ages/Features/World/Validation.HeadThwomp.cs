@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateHeadThwompFidelity()
     {
-        const double update = 1.0 / OracleSoundEngine.UpdatesPerSecond;
+        const double update = FixedUpdateClock.UpdateDelta;
         var visuals = new DungeonInteractionVisualDatabase(AgesGameContent.AssetRoot);
         OracleRoomData isolatedRoom =
             new AgesWorldData().LoadRoom(4, 0x2b);

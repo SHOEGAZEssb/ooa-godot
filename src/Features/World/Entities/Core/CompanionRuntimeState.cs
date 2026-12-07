@@ -88,7 +88,7 @@ internal static class CompanionRuntimeState
                 $"SPECIALOBJECT ${id:x2} cannot finalize animal mounting.");
         Begin(state, id, position, direction);
         // commonCode.s:companionFinalizeMounting changes state, not just retention.
-        state.CompanionState = AnimalCompanionState.Riding;
+        state.SpecialObjectSlotState = AnimalCompanionState.Riding;
         state.SetWramByte(0xd109, 0xff);
         state.SetWramByte(0xd13c, 0xff);
         state.SetWramByte(0xd11a, (byte)((state.ReadWramByte(0xd11a) & 0xc0) | 1));

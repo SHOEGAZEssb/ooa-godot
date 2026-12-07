@@ -48,7 +48,7 @@ public partial class ChestTreasureEffect : Node2D
 
     public void Advance(double delta)
     {
-        _frames = Mathf.Min((float)(_frames + delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond), RiseFrames);
+        _frames = Mathf.Min((float)(_frames + delta * FixedUpdateClock.UpdatesPerSecond), RiseFrames);
         // SPEED_40 is one quarter-pixel per frame. Rendering uses the integer
         // object coordinate, so the sprite rises one pixel every four frames.
         Position = new Vector2(_start.X,Mathf.Floor(_start.Y - (float)_frames / 4.0f));

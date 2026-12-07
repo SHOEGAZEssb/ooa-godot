@@ -41,7 +41,7 @@ internal abstract class ScriptedCompanionRoomEntity(
         bool allowed=!CompanionRuntimeState.MountingDisabled(Memory) && player.CanMountCompanion;
         writeMenu(menu);
         if(!allowed)return false;
-        Memory.CompanionState = AnimalCompanionState.Mounting;
+        Memory.SpecialObjectSlotState = AnimalCompanionState.Mounting;
         Memory.SetField("wDisableWarpTiles",1);Memory.SetField("wWarpsDisabled",1);
         return true;
     }

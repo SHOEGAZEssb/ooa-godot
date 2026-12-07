@@ -185,7 +185,7 @@ public sealed partial class ValidationRoot
         if (batched)
         {
             scheduler.Advance(
-                updateCount * ApplicationFixedUpdateScheduler.UpdateDelta,
+                updateCount * FixedUpdateClock.UpdateDelta,
                 Advance);
         }
         else
@@ -193,7 +193,7 @@ public sealed partial class ValidationRoot
             for (int index = 0; index < updateCount; index++)
             {
                 scheduler.Advance(
-                    ApplicationFixedUpdateScheduler.UpdateDelta,
+                    FixedUpdateClock.UpdateDelta,
                     Advance);
             }
         }

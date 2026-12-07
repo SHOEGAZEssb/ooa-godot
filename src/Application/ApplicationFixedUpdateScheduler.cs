@@ -8,23 +8,15 @@ namespace Oracles;
 /// </summary>
 internal sealed class ApplicationFixedUpdateScheduler
 {
-    internal const int UpdatesPerSecond = 60;
-    internal const double UpdateDelta = 1.0 / UpdatesPerSecond;
-
-    private double _remainder;
+    private readonly FixedUpdateClock _clock = new();
 
     internal long UpdateCount { get; private set; }
-    internal double Remainder => _remainder;
+    internal double Remainder => _clock.Remainder;
 
     internal int Advance(double delta, Action update)
     {
         ArgumentNullException.ThrowIfNull(update);
-        if (!double.IsFinite(delta) || delta < 0.0)
-            throw new ArgumentOutOfRangeException(nameof(delta));
-
-        _remainder += delta * UpdatesPerSecond;
-        int updates = (int)Math.Floor(_remainder + 1e-9);
-        _remainder -= updates;
+        int updates = _clock.Consume(delta);
         for (int index = 0; index < updates; index++)
         {
             UpdateCount++;
@@ -35,7 +27,7 @@ internal sealed class ApplicationFixedUpdateScheduler
 
     internal void Reset()
     {
-        _remainder = 0.0;
+        _clock.Reset();
         UpdateCount = 0;
     }
 }

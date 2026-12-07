@@ -567,7 +567,7 @@ public partial class DialogueBox : Node2D
     }
 
     internal void AdvanceApplicationUpdate() =>
-        Advance(ApplicationFixedUpdateScheduler.UpdateDelta);
+        Advance(FixedUpdateClock.UpdateDelta);
 
     private void Advance(double delta)
     {
@@ -652,7 +652,7 @@ public partial class DialogueBox : Node2D
         if (IsPageComplete)
         {
             if (HasContinuation)
-                _arrowFrameCounter += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+                _arrowFrameCounter += delta * FixedUpdateClock.UpdatesPerSecond;
         }
         else
         {
@@ -828,7 +828,7 @@ public partial class DialogueBox : Node2D
     internal void AdvanceArrowClockForValidation(double delta)
     {
         if (IsAwaitingNextMessage)
-            _arrowFrameCounter += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+            _arrowFrameCounter += delta * FixedUpdateClock.UpdatesPerSecond;
     }
 
     internal bool AdvanceCharacterClockForValidation(double delta)
@@ -1021,7 +1021,7 @@ public partial class DialogueBox : Node2D
             return false;
 
         bool faceInputBlocked = false;
-        _characterFrameAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+        _characterFrameAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
         while (_visibleGlyphs < CurrentWindowGlyphCount &&
                _characterFrameAccumulator >= 1.0)
         {
@@ -1152,7 +1152,7 @@ public partial class DialogueBox : Node2D
         if (_heartPieceLine < 0 || _heartPieceTimer == 0)
             return false;
 
-        _heartPieceTickAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+        _heartPieceTickAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
         while (_heartPieceTimer > 0 && _heartPieceTickAccumulator >= 1.0)
         {
             _heartPieceTickAccumulator -= 1.0;
@@ -1219,7 +1219,7 @@ public partial class DialogueBox : Node2D
         if (!_scrollingText)
             return;
 
-        _textScrollTickAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+        _textScrollTickAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
         while (_scrollingText && _textScrollTickAccumulator >= 1.0)
         {
             _textScrollTickAccumulator -= 1.0;

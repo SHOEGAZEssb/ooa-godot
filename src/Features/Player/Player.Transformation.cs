@@ -109,7 +109,7 @@ public partial class Player
         Vector2 input = Input.GetVector("move_left","move_right","move_up","move_down");
         _lastMovementInput = input;
         NativeAdjacentWalls = _world.GetAdjacentWallsBitset(_precisePosition);
-        if (_enemyKnockbackFrames > 0) AdvanceTopDownKnockback(ApplicationFixedUpdateScheduler.UpdateDelta);
+        if (_enemyKnockbackFrames > 0) AdvanceTopDownKnockback(FixedUpdateClock.UpdateDelta);
         SetTopDownTerrainSpeed(0,GetTopDownMovementSpeed(),writeSpeedDirectly:true);
         if (_enemyKnockbackFrames > 0)
         {

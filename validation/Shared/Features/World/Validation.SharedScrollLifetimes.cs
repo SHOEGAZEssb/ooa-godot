@@ -144,8 +144,8 @@ public sealed partial class ValidationRoot
                 FailIf(callback?.GetInvocationList().Any(handler => ReferenceEquals(handler.Target,transitions)) == true,
                     $"{game}: retired transition owner remains subscribed to room changes.");
                 int clock = rooms.RuntimeState.FrameCounter, rng = entities.Random.Calls;
-                engine.Advance(); transitions.UpdateScroll(ApplicationFixedUpdateScheduler.UpdateDelta);
-                transitions.UpdateWarp(ApplicationFixedUpdateScheduler.UpdateDelta); transitions.UpdateCamera();
+                engine.Advance(); transitions.UpdateScroll(FixedUpdateClock.UpdateDelta);
+                transitions.UpdateWarp(FixedUpdateClock.UpdateDelta); transitions.UpdateCamera();
                 bool rejected = false;
                 try { transitions.BeginScroll(player,direction,destination); }
                 catch (ObjectDisposedException) { rejected = true; }

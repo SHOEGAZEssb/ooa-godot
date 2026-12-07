@@ -705,7 +705,7 @@ public sealed partial class RoomEntityManager : IDisposable
         ValidateDebugTransientInteractions();
         _factory.ValidateDebugNativeInteractions(_runtimeState);
         if (!CanCaptureDebugState)
-            throw new NotSupportedException($"Debug capture cannot reconstruct SPECIALOBJECT ${_runtimeState.ReadWramByte(0xd101):x2} state ${_runtimeState.CompanionState:x2} and its source controller.");
+            throw new NotSupportedException($"Debug capture cannot reconstruct SPECIALOBJECT ${_runtimeState.ReadWramByte(0xd101):x2} state ${_runtimeState.SpecialObjectSlotState:x2} and its source controller.");
         return new(_activeTriggers, _enemyFrameAccumulator, _enemyFrameCounter, _recentEnemyDefeats.CaptureState());
     }
 
@@ -1009,9 +1009,9 @@ public sealed partial class RoomEntityManager : IDisposable
         bool disabled = TextActiveSource() || InitializedObjectsDisabledSource() || (NativeObjectMask & 2) != 0;
         InitializedInteractionUpdatesAllowed = !disabled;
         var frame = new RoomEntityFrame(player, counter, false, null);
-        ReservedKeyDoor?.Advance(ApplicationFixedUpdateScheduler.UpdateDelta, player, disabled);
+        ReservedKeyDoor?.Advance(FixedUpdateClock.UpdateDelta, player, disabled);
         if (ReservedPushBlock is { Active: true } push && (!push.NativeInitialized || !disabled))
-            push.Advance(ApplicationFixedUpdateScheduler.UpdateDelta, player);
+            push.Advance(FixedUpdateClock.UpdateDelta, player);
         foreach (IRoomEntity entity in EntitiesForUpdatePhase(2))
         {
             if (entity.NativePool != NativeObjectPool.Interaction || entity is IRoomEntityLifetime { Finished: true } ||
@@ -1081,7 +1081,7 @@ public sealed partial class RoomEntityManager : IDisposable
         }
 
         bool anyButtonJustPressed = GameButtonJustPressedSource();
-        _enemyFrameAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+        _enemyFrameAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
         while (_enemyFrameAccumulator >= 1.0)
         {
             _nativeEntityWalkActive = true;
@@ -1242,12 +1242,12 @@ public sealed partial class RoomEntityManager : IDisposable
                     PartPhaseUpdate();
                 }
                 if (phase == 2)
-                    ReservedKeyDoor?.Advance(ApplicationFixedUpdateScheduler.UpdateDelta, player,
+                    ReservedKeyDoor?.Advance(FixedUpdateClock.UpdateDelta, player,
                         InitializedObjectsDisabledSource() || (NativeObjectMask&0x02) != 0 || FloorToggle?.Frozen == true || _activeEntities.Any(entity => entity is IRoomEntityUpdateFreeze
                             { FreezesRoomEntities: true, FreezesInteractions: true }));
                 if (phase == 2 && ReservedPushBlock is { Active: true } push &&
                     (!push.NativeInitialized || !textActive && !categoryFrozen))
-                    push.Advance(ApplicationFixedUpdateScheduler.UpdateDelta,player);
+                    push.Advance(FixedUpdateClock.UpdateDelta,player);
                 foreach (IRoomEntity entity in EntitiesForUpdatePhase(phase))
                 {
                     if (phase == 0 && entity.PresentationNode is EnemyCharacter statusEnemy)
@@ -2590,7 +2590,7 @@ public sealed partial class RoomEntityManager : IDisposable
     internal void InitializeCompanionRoomEntity(IRoomEntity entity)
     {
         if(entity is not IRoomInitializedCompanion companion || companion.RoomInitialization is not null ||
-            entity is IPlayerRideableRoomEntity{LinkRiding:true} || _runtimeState.CompanionState != AnimalCompanionState.Initializing)return;
+            entity is IPlayerRideableRoomEntity{LinkRiding:true} || _runtimeState.SpecialObjectSlotState != AnimalCompanionState.Initializing)return;
         companion.RoomInitialization=CreateCompanionRoomInitialization();
         entity.Node.Visible=false;
     }
@@ -3581,7 +3581,7 @@ public sealed partial class RoomEntityManager : IDisposable
 
     private void UpdateAlwaysEntitiesDuringScreenTransition(double delta, Player player)
     {
-        _screenTransitionFrameAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
+        _screenTransitionFrameAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
         while (_screenTransitionFrameAccumulator >= 1.0)
         {
             _nativeEntityWalkActive = true;

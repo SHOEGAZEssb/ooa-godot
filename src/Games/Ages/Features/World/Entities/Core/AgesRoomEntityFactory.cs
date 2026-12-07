@@ -154,7 +154,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         {
             ActiveCompanion active = CompanionRuntimeState.Read(_runtimeState);
             bool riding = _runtimeState.ReadField("wLinkObjectIndex") == 0xd1;
-            IRoomEntity dimitri = _runtimeState.CompanionState == AnimalCompanionState.Initializing ? CompanionScripts.CreateBody(SpecialObjectId.Dimitri, active.Position)
+            IRoomEntity dimitri = _runtimeState.SpecialObjectSlotState == AnimalCompanionState.Initializing ? CompanionScripts.CreateBody(SpecialObjectId.Dimitri, active.Position)
                 : CreateDimitri(new(active.Position, active.Direction, activeGroup, room.Id, Riding: riding), room);
             companionEntity = dimitri;
         }
@@ -174,7 +174,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 _runtimeState, SpecialObjectId.Ricky))
         {
             ActiveCompanion active = CompanionRuntimeState.Read(_runtimeState);
-            IRoomEntity ricky = _runtimeState.CompanionState == AnimalCompanionState.Initializing ? CompanionScripts.CreateBody(SpecialObjectId.Ricky, active.Position) : _common.CreateRicky(new RickyCompanionSpawn(
+            IRoomEntity ricky = _runtimeState.SpecialObjectSlotState == AnimalCompanionState.Initializing ? CompanionScripts.CreateBody(SpecialObjectId.Ricky, active.Position) : _common.CreateRicky(new RickyCompanionSpawn(
                 active.Position, active.Direction, activeGroup, room.Id,
                 Riding: _runtimeState.ReadField("wLinkObjectIndex") == 0xd1), room);
             companionEntity = ricky;
@@ -183,7 +183,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 _runtimeState, SpecialObjectId.Moosh))
         {
             ActiveCompanion active = CompanionRuntimeState.Read(_runtimeState);
-            companionEntity = _runtimeState.CompanionState == AnimalCompanionState.Initializing
+            companionEntity = _runtimeState.SpecialObjectSlotState == AnimalCompanionState.Initializing
                 ? Resources.MooshGoodbye.Matches(activeGroup, room.Id)
                     ? (MooshGoodbye ?? throw new InvalidOperationException("Moosh native initialization requires its Ages content binding.")).CreateBody(active.Position)
                     : CompanionScripts.CreateBody(SpecialObjectId.Moosh, active.Position)
@@ -206,8 +206,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         }
         if (source.SpecialObjectId is not (SpecialObjectId.Ricky or SpecialObjectId.Dimitri or SpecialObjectId.Moosh))
             throw new NotSupportedException($"{source.Source}: no native animal body binding.");
-        if (_runtimeState.CompanionState != AnimalCompanionState.Initializing)
-            throw new NotSupportedException($"{source.Source}: retained state ${_runtimeState.CompanionState:x2} has no fresh remembered-body binding.");
+        if (_runtimeState.SpecialObjectSlotState != AnimalCompanionState.Initializing)
+            throw new NotSupportedException($"{source.Source}: retained state ${_runtimeState.SpecialObjectSlotState:x2} has no fresh remembered-body binding.");
         return source.SpecialObjectId == SpecialObjectId.Moosh && Resources.MooshGoodbye.Matches(room.Group, room.Id)
             ? (MooshGoodbye ?? throw new InvalidOperationException($"{source.Source}: the room's native Moosh host is unbound.")).CreateBody(source.Position)
             : CompanionScripts.CreateBody(source.SpecialObjectId, source.Position);
@@ -2279,14 +2279,14 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     {
         _=_saveData??throw new InvalidOperationException("Dimitri requires live save state.");
         // State0 samples live flags on its visit, never during construction.
-        if(!spawn.Riding && spawn.FluteDestination is null && _runtimeState.CompanionState == AnimalCompanionState.Initializing)
+        if(!spawn.Riding && spawn.FluteDestination is null && _runtimeState.SpecialObjectSlotState == AnimalCompanionState.Initializing)
             return CompanionScripts.CreateBody(SpecialObjectId.Dimitri,spawn.Position);
         return _common.TryCreate(spawn,room)??throw new InvalidOperationException("Common SPECIALOBJECT $0c binding is missing.");
     }
 
     private IRoomEntity CreateMoosh(MooshCompanionSpawn spawn, OracleRoomData room)
     {
-        if (MooshCompanionRoomEntity.RequiresScriptedBody(_runtimeState.CompanionState))
+        if (MooshCompanionRoomEntity.RequiresScriptedBody(_runtimeState.SpecialObjectSlotState))
             return CompanionScripts.CreateBody(SpecialObjectId.Moosh, spawn.Position);
         return _common.TryCreate(spawn, room) ?? throw new InvalidOperationException("Common SPECIALOBJECT $0d binding is missing.");
     }

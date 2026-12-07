@@ -339,7 +339,7 @@ internal sealed class TingleEvent : IRoomEvent
         // tingleScript writes these bytes even if the physical companion slot is inactive.
         memory.SetWramByte(0xd103,2);
         memory.SetField("wDisabledObjects",1);memory.SetField("wMenuDisabled",1);
-        memory.CompanionState = AnimalCompanionState.Scripted;
+        memory.SpecialObjectSlotState = AnimalCompanionState.Scripted;
         Finish(enableInput: false);
     }
 

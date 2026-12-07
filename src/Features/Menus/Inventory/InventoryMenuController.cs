@@ -21,7 +21,7 @@ public sealed class InventoryMenuController : IOracleMenuLifecycleClient
     private readonly Action _continueAfterGameOver;
     private readonly Action<int> _playSound;
     private readonly Action _loadCommonGraphics;
-    private readonly FixedUpdateAccumulator _saveDelayUpdates = new();
+    private readonly FixedUpdateClock _saveDelayUpdates = new();
     private OpenMenu _openMenu;
     private bool _saveSelectionDelay;
     private bool _gameOver;

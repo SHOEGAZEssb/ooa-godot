@@ -178,7 +178,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
         {
             var memory = _owner.RuntimeState;
             CompanionRuntimeState.UpdatePosition(memory, SpecialObjectId.Maple, _precisePosition);
-            memory.CompanionState = (byte)Stage;
+            memory.SpecialObjectSlotState = (byte)Stage;
             memory.SetWramByte(0xd10e, unchecked((byte)_zFixed));
             memory.SetWramByte(0xd10f, unchecked((byte)(_zFixed >> 8)));
         }
