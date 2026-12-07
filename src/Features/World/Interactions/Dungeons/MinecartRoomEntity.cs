@@ -36,6 +36,9 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
     private OracleRoomData? _transitionDestination;
     private int _direction { get => _nativeBound ? Read(8) : _spawn.Direction; set => Write(8, value); }
     private int _angle { get => Read(9); set => Write(9, value); }
+    private const byte InitializingState = 0x00;
+    private const byte RidingState = 0x01;
+    private const byte DismountingState = 0x02;
     private int NativeState { get => Read(4); set => Write(4, value); }
     private bool _nativeBound, _finished;
 
@@ -57,12 +60,12 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
     public bool DisablesItems => false;
     public bool DisablesMovement => !Finished;
     public bool DisablesMenus => false;
-    public bool LinkRiding => !Finished && (_nativeBound ? NativeState == 1 : _spawn.Riding);
+    public bool LinkRiding => !Finished && (_nativeBound ? NativeState == RidingState : _spawn.Riding);
     public bool ControlsPlayerScreenTransition => LinkRiding;
     public bool BypassesScreenTransitionInputGate => true;
     public Vector2 ScreenTransitionPosition => _precisePosition;
     internal bool Riding => LinkRiding;
-    internal bool AllocationPending => !Finished && NativeState == 0;
+    internal bool AllocationPending => !Finished && NativeState == InitializingState;
     public bool PersistsAcrossScroll => !Finished && (Read(0) & 3) == 3;
     public void EnterRoom(OracleRoomData room) => _room = room;
     internal int Direction => _direction;
@@ -118,13 +121,13 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
         // This checked child allocation precedes every state and freeze gate.
         if (Read(0x36) == 0 && _owner.TryCreateNativeItem(() => new MinecartCollisionRoomEntity(_runtime, _data)) is not null)
             Write(0x36, 1);
-        if (NativeState == 1 && (_owner.PaletteFadeActiveSource() || _runtime.ReadField("wPaletteThread_mode") != 0 ||
+        if (NativeState == RidingState && (_owner.PaletteFadeActiveSource() || _runtime.ReadField("wPaletteThread_mode") != 0 ||
             _owner.IsTextActive() || _runtime.ReadField("wTextIsActive") != 0 ||
             (_runtime.ReadField("wScrollMode") & 0x0e) != 0 || (_runtime.ReadField("wDisabledObjects") & 0x81) != 0)) return;
         switch (NativeState)
         {
-            case 0:
-                NativeState = 1;
+            case InitializingState:
+                NativeState = RidingState;
                 // common/specialObjects/commonCode.s OAM row $0a.
                 Write(0x32, 0xff); Write(0x1d, _data.Constant("mounted-tile-base"));
                 Write(0x1b, _data.Constant("mounted-oam-flags")); Write(0x1c, _data.Constant("mounted-oam-flags"));
@@ -137,7 +140,7 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
                 frame.Player.FinishMinecartMount(_precisePosition, _direction, Read(0x21));
                 Write(0x1a, 0xc2); Visible = true;
                 break;
-            case 1:
+            case RidingState:
                 RestoreNativeAnimation();
                 UpdateRide(frame.Player, spawns);
                 break;
@@ -151,9 +154,9 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
     void INativeSpecialObjectRoomEntity.OnNativeSpecialObjectBound()
     {
         _nativeBound = true;
-        if (NativeState > 1 || _direction > 3)
+        if (NativeState > RidingState || _direction > 3)
             throw new NotSupportedException($"SPECIALOBJECT $0a state${NativeState:x2}/direction${_direction:x2}: unsupported native binding.");
-        if (NativeState == 1) RestoreNativeAnimation();
+        if (NativeState == RidingState) RestoreNativeAnimation();
         Position = _precisePosition.Floor();
         Visible = (Read(0x1a) & 0x80) != 0;
     }
@@ -186,7 +189,7 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
     internal static bool CanReconstruct(OracleRuntimeState memory, MinecartData data)
     {
         int mode = memory.ReadWramByte(0xd130), graphic = memory.ReadWramByte(0xd131);
-        if (memory.ReadWramByte(0xd104) != 1 || memory.ReadField("wLinkObjectIndex") != 0xd1 ||
+        if (memory.CompanionState != RidingState || memory.ReadField("wLinkObjectIndex") != 0xd1 ||
             memory.ReadWramByte(0xd108) > 3 || memory.ReadWramByte(0xd10f) != 0 ||
             mode > 3 || graphic > 3 || graphic / 2 != (mode & 1) ||
             memory.ReadWramByte(0xd11a) != 0xc2 || memory.ReadWramByte(0xd132) != graphic) return false;
@@ -317,7 +320,7 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
         player.ClearNativeParentAnimationClaims();
         int rideAngle = _angle;
         Vector2 linkJumpPosition = player.PrecisePosition + Vector2.Down * 6;
-        NativeState = 2;
+        NativeState = DismountingState;
         player.BeginMinecartJump(
             linkJumpPosition,
             rideAngle,

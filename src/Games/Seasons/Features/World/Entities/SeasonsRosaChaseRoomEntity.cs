@@ -74,7 +74,7 @@ internal sealed class SeasonsRosaChaseRoomEntity : NativeNpcRoomEntity,
             WriteByte(0x40, 0x83);
             _control.SetDisabledObjects(1); _control.SetMenuDisabled(1);
             WriteByte(0x79, _session.RoomId);
-            _session.Sound.SetNativeActiveMusic(0); _session.Sound.PlayNativeSound(0x0b);
+            _session.Sound.SetNativeActiveMusic(0); _session.Sound.PlayNativeSound(SeasonsSoundId.MusHideAndSeek);
             SpawnHider(); return;
         }
         if (ReadByte(0x78) == 0)

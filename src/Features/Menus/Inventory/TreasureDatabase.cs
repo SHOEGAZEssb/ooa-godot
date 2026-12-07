@@ -18,6 +18,7 @@ public sealed class TreasureDatabase
     private readonly Dictionary<int, ExtraTreasureRecord> _extraItems = new();
     private readonly Dictionary<int, TreasureRemovalRecord> _removedItems = new();
     private readonly int[] _rupeeValues = new int[0x15];
+    private readonly byte[] _seedSatchelCapacities;
     private readonly Lookup<string, DisplayRecord> _displayRows =
         new(StringComparer.Ordinal);
     private readonly List<InventoryDisplaySelector> _displaySelectors = new();
@@ -46,6 +47,9 @@ public sealed class TreasureDatabase
     {
         _ = OracleAssetPack.GameFor(assetRoot);
         AssetRoot = assetRoot;
+        _seedSatchelCapacities = OracleAssetCache.ReadBytes(assetRoot + "metadata/seed_satchel_capacities.bin");
+        if (_seedSatchelCapacities.Length != 4)
+            throw new InvalidOperationException($"{assetRoot} giveTreasure_body@modef requires satchel levels 0 through 3.");
 
         _objectSources = new(() => { LoadObjects(); return true; });
         _visualSources = new(() => { LoadObjectVisuals(); return true; });
@@ -100,6 +104,10 @@ public sealed class TreasureDatabase
         _ = _collectionSources.Value;
         return GashaMaturityGain(treasureId, parameter);
     }
+
+    internal byte SeedSatchelCapacity(int level) => (uint)level < _seedSatchelCapacities.Length
+        ? _seedSatchelCapacities[level]
+        : throw new NotSupportedException($"{AssetRoot} giveTreasure_body@modef: unsupported satchel level ${level:x2}.");
 
     private int GashaMaturityGain(int treasureId, int parameter)
     {

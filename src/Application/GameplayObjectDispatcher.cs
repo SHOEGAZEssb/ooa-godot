@@ -23,7 +23,7 @@ internal sealed class GameplayObjectDispatcher(
         memory.SetField("wcc92",0);
         memory.SetField("wcc95", (byte)(memory.ReadField("wcc95") | 0x7f));
         int mode = memory.ReadField("wUseSimulatedInput");
-        int? simulatedKeys = mode is not (0 or 2) && (mode & 0x80) == 0 && memory.ReadField("wPaletteThread_mode") == 0 ?
+        int? simulatedKeys = mode is not (0 or NativeSimulatedInput.ReverseDirections) && (mode & NativeSimulatedInput.HoldLastKeyMask) == 0 && memory.ReadField("wPaletteThread_mode") == 0 ?
             phases.SampleSimulatedInput() : null;
         Input.PublishGameKeys(memory, simulatedKeys, player.IsDying);
         entities.UpdateSpecialObjectsBeforePlayer(player);

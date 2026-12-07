@@ -16,6 +16,15 @@ public sealed class OracleRoomData
     public const int LargeRoomWidthInTiles = 15;
     public const int LargeRoomHeightInTiles = 11;
 
+    private const int LargeRoomStride = 16;
+    private const int LargeLayoutLength = LargeRoomStride * LargeRoomHeightInTiles;
+
+    internal void RequireLargeLayout(string source)
+    {
+        if (Layout.Length != LargeLayoutLength)
+            throw new InvalidOperationException($"{source} in room ${Group:x1}:{Id:x2} requires the {LargeLayoutLength}-byte large-room layout.");
+    }
+
     public int Group { get; }
     public int Id { get; }
     public int TilesetId { get; }
@@ -193,7 +202,7 @@ public sealed class OracleRoomData
             // stride, but LARGE_ROOM_WIDTH is $0f. The final byte of each row
             // is padding and must never be treated as playable. Underwater
             // SCX waves can expose its pixels beyond the playable boundary.
-            176 => (LargeRoomWidthInTiles, LargeRoomHeightInTiles, 16),
+            LargeLayoutLength => (LargeRoomWidthInTiles, LargeRoomHeightInTiles, LargeRoomStride),
             _ => throw new InvalidOperationException(
                 $"Room {group:x1}:{id:x2} has unsupported layout size {layout.Length}.")
         };

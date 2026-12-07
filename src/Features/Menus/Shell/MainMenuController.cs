@@ -98,7 +98,7 @@ public sealed class MainMenuController
         }
 
         // The file thread advances its actor clock before mode initialization.
-        _menuTicks += delta * 60.0;
+        _menuTicks += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
         _screen.SetActorFrame((((int)_menuTicks >> 4) & 1) != 0);
 
         if (_pendingInitialization is { } initialization)
@@ -626,7 +626,7 @@ public sealed class MainMenuController
     {
         if (_fadeTicks < WhiteFadeFrames - 1)
         {
-            _fadeTicks = Math.Min(WhiteFadeFrames - 1, _fadeTicks + delta * 60.0);
+            _fadeTicks = Math.Min(WhiteFadeFrames - 1, _fadeTicks + delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond);
             float fade = (float)((_fadeTicks + 1) / WhiteFadeFrames);
             _screen.SetWhiteFade(fade);
             // paletteFadeHandler01 stops on the $20 boundary without a

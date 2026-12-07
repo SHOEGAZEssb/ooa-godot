@@ -3,34 +3,51 @@ namespace Oracles;
 
 // bank0.s:setSimulatedInputAddress/getSimulatedInput. The live union stays in
 // WRAM; this owner retains only the immutable program and its cursor.
-internal sealed class NativeSimulatedInput(OracleRuntimeState runtime,Action clearPegasus)
+internal sealed class NativeSimulatedInput(OracleRuntimeState runtime, Action clearPegasus)
 {
+    internal const byte ReverseDirections = 2;
+    internal const byte HoldLastKeyMask = 0x80;
     private IReadOnlyList<NativeSimulatedInputEntry>? _program;
     private int _index;
-    internal bool Enabled=>runtime.ReadWramByte(0xcbc3)!=0;
+    internal bool Enabled => runtime.ReadField("wUseSimulatedInput") != 0;
+    private int Counter
+    {
+        get => runtime.ReadField("wSimulatedInputCounter") | (runtime.ReadField("wSimulatedInputCounter", 1) << 8);
+        set
+        {
+            runtime.SetField("wSimulatedInputCounter", (byte)value);
+            runtime.SetField("wSimulatedInputCounter", (byte)(value >> 8), 1);
+        }
+    }
+
     internal void Install(IReadOnlyList<NativeSimulatedInputEntry> program)
     {
-        _program=program;_index=0;Counter(0);runtime.SetWramByte(0xcbc3,1);clearPegasus();
+        _program = program;
+        _index = 0;
+        Counter = 0;
+        SetEnabled(1);
+        clearPegasus();
     }
-    internal void SetEnabled(int value)=>runtime.SetWramByte(0xcbc3,(byte)value);
-    private int CounterValue=>runtime.ReadWramByte(0xcbc4)|(runtime.ReadWramByte(0xcbc5)<<8);
-    private void Counter(int value){runtime.SetWramByte(0xcbc4,(byte)value);runtime.SetWramByte(0xcbc5,(byte)(value>>8));}
+    internal void SetEnabled(int value) => runtime.SetField("wUseSimulatedInput", (byte)value);
     internal int Sample(int paletteMode)
     {
         // The source returns A=palette mode without touching its counter.
-        if(paletteMode!=0)return paletteMode;
-        if((runtime.ReadWramByte(0xcbc3)&128)==0)
+        if (paletteMode != 0) return paletteMode;
+        if ((runtime.ReadField("wUseSimulatedInput") & HoldLastKeyMask) == 0)
         {
-            int count=Math.Max(0,CounterValue-1);Counter(count);
-            if(count==0)
+            int remaining = Math.Max(0, Counter - 1);
+            Counter = remaining;
+            if (remaining == 0)
             {
-                if(_program is null||_index>=_program.Count)throw new NotSupportedException("bank0.s:getSimulatedInput ran beyond its imported native stream.");
-                var entry=_program[_index++];Counter(entry.Frames);
-                if((entry.Frames&0x8000)!=0)runtime.SetWramByte(0xcbc3,255);
-                else runtime.SetWramByte(0xcbc9,entry.Keys);
+                if (_program is null || _index >= _program.Count)
+                    throw new NotSupportedException("bank0.s:getSimulatedInput ran beyond its imported native stream.");
+                var entry = _program[_index++];
+                Counter = entry.Frames;
+                if ((entry.Frames & 0x8000) != 0) SetEnabled(0xff);
+                else runtime.SetField("wSimulatedInputValue", entry.Keys);
             }
         }
-        return runtime.ReadWramByte(0xcbc9);
+        return runtime.ReadField("wSimulatedInputValue");
     }
 }
 

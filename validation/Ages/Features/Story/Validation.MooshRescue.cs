@@ -432,7 +432,7 @@ public sealed partial class ValidationRoot
             companion is null || !companion.Mounted ||
             !_player.CompanionRideActive || !rescue.CompanionMounted ||
             !CompanionRuntimeState.IsActive(
-                _runtimeState, CompanionRuntimeState.MooshId) ||
+                _runtimeState, SpecialObjectId.Moosh) ||
             companion.AnimationIndex != 0x15 ||
             companion.Direction != 2 ||
             companion.LinkAnimationParameter != 0x1d ||
@@ -643,7 +643,7 @@ public sealed partial class ValidationRoot
             _player.CompanionJumpActive ||
             !_player.CompanionRideActive ||
             !CompanionRuntimeState.IsActive(
-                _runtimeState, CompanionRuntimeState.MooshId) ||
+                _runtimeState, SpecialObjectId.Moosh) ||
             CompanionRuntimeState.ReadRemembered(_runtimeState) !=
                 rememberedBeforeDismount ||
             _player.LocalRespawnPosition != localRespawnBeforeDismount,
@@ -666,12 +666,12 @@ public sealed partial class ValidationRoot
             _player.TopDownAirZ != -8 ||
             _player.TopDownAirSpeedZ != -0x01c0 ||
             !CompanionRuntimeState.IsActive(
-                _runtimeState, CompanionRuntimeState.MooshId) ||
+                _runtimeState, SpecialObjectId.Moosh) ||
             _runtimeState.ReadWramByte(0xd100) != 1 ||
             _runtimeState.ReadField("wLinkObjectIndex") != 0xd0 ||
             !CompanionRuntimeState.TryGetRemembered(
                 _runtimeState,
-                CompanionRuntimeState.MooshId,
+                SpecialObjectId.Moosh,
                 group,
                 room,
                 out Vector2 remembered) ||
@@ -747,7 +747,7 @@ public sealed partial class ValidationRoot
         FailIf(
             _saveData.ReadWramByte(
                 0xc631) !=
-                    CompanionRuntimeState.MooshId ||
+                    SpecialObjectId.Moosh ||
             _saveData.ReadWramByte(
                 0xc632) != group ||
             _saveData.ReadWramByte(
@@ -762,7 +762,7 @@ public sealed partial class ValidationRoot
                     Mathf.FloorToInt(companion.Position.X) ||
             !CompanionRuntimeState.TryGetRemembered(
                 restoredCompanionRuntime,
-                CompanionRuntimeState.MooshId,
+                SpecialObjectId.Moosh,
                 group,
                 room,
                 out Vector2 restoredPosition) ||
@@ -986,7 +986,7 @@ public sealed partial class ValidationRoot
                 out Vector2 safePosition),
             "Could not find a canonical hole and companion-safe local respawn.");
         CompanionRuntimeState.Clear(
-            _runtimeState, CompanionRuntimeState.MooshId);
+            _runtimeState, SpecialObjectId.Moosh);
         CompanionRuntimeState.Remember(
             _runtimeState, SpecialObjectId.Link, 0, 0, Vector2.Zero);
         LoadValidationRoom(holeGroup, holeRoom);
@@ -1001,7 +1001,7 @@ public sealed partial class ValidationRoot
                 Riding: true));
         CompanionRuntimeState.BeginAnimalRide(
             _runtimeState, _saveData,
-            CompanionRuntimeState.MooshId,
+            SpecialObjectId.Moosh,
             holeCenter,
             ObjectDirection.Down);
         int splashSounds =
@@ -1049,7 +1049,7 @@ public sealed partial class ValidationRoot
                 out string waterMovementAction),
             "Could not find imported companion-safe floor adjacent to water.");
         CompanionRuntimeState.Clear(
-            _runtimeState, CompanionRuntimeState.MooshId);
+            _runtimeState, SpecialObjectId.Moosh);
         CompanionRuntimeState.Remember(
             _runtimeState, SpecialObjectId.Link, 0, 0, Vector2.Zero);
         LoadValidationRoom(waterGroup, waterRoom);
@@ -1063,7 +1063,7 @@ public sealed partial class ValidationRoot
                 Riding: true));
         CompanionRuntimeState.BeginAnimalRide(
             _runtimeState, _saveData,
-            CompanionRuntimeState.MooshId,
+            SpecialObjectId.Moosh,
             waterStart,
             waterDirection);
         StepGameplayUpdates(1, Vector2.Zero);

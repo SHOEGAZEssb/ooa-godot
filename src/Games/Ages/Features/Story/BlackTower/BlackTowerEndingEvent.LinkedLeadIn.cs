@@ -121,7 +121,7 @@ internal sealed partial class BlackTowerEndingEvent
             case 4:if(LinkedDelay())LinkedText(0x281b,flags:4);return;
             case 5:
                 if(!LinkedDelay(text:true))return;
-                MaskedFade(true,false,0,0x10,speed:3);context.Sound.PlayNativeSound(0x72);NextLinked(30);return;
+                MaskedFade(true,false,0,0x10,speed:3);context.Sound.PlayNativeSound(SoundId.SndLightTorch);NextLinked(30);return;
             case 6:
                 if(!LinkedDelay(palette:true))return;
                 MaskedFade(true,false,255,0xaf);SpawnLinked(0xb0,2,new(0x8e,0x4c));SpawnLinked(0xb0,3,new(0x62,0x4c));

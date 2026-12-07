@@ -53,18 +53,11 @@ internal sealed class BombRom
     // independently traced native fields. CPU reads/writes use actual addresses.
     private int Address(int address) => _game == OracleGame.Ages ? address : address switch
     {
-        0xc688 => 0xc680, 0xc689 => 0xc681, // Inventory B/A.
         0xc6aa => 0xc6a2, 0xc6ab => 0xc6a3, // Link health/max.
-        0xc6b0 => 0xc6aa, 0xc6b1 => 0xc6ab, 0xc6cb => 0xc6c5, // Bombs/max, active ring.
-        0xcc08 => 0xcc07, 0xcc09 => 0xcc08, // Resident graphics slots.
-        0xcc29 => 0xcc45, 0xcc2a => 0xcc46, 0xcc2b => 0xcc47, // Keys/edge/angle.
-        0xcc2c => 0xcc48, 0xcc2d => 0xcc49, 0xcc2e => 0xcc4a, 0xcc30 => 0xcc4c, // Link/group/large/room.
-        0xcc33 => 0xcc4f, 0xcc34 => 0xcc50, // Collision set/tileset flags.
-        0xcc5a => 0xcc75, 0xcc61 => 0xcc7c, // Grab state/immobilized.
-        0xcc86 => 0xcca0, 0xcc87 => 0xcca1, // Room edges.
+        0xc6b0 => 0xc6aa, 0xc6b1 => 0xc6ab, // Bombs/max.
         0xffae => 0xffac, 0xffaf => 0xffad, // Active object type/page.
         0xffb5 => 0xffb3, // hMusicQueueTail.
-        _ => address
+        _ => ItemRomFixtureAddress.ForSeasons(address)
     };
     internal byte this[int address] { get => _memory[Address(address)]; set => _memory[Address(address)] = value; }
     internal int Word(int address) => this[address] | this[address + 1] << 8;

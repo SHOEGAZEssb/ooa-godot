@@ -188,7 +188,7 @@ public sealed partial class ValidationRoot
         FailIf(approach is null,$"{game}: Gale input fixture needs a clear native floor approach.");
         floor = approach!.Point;
         CheckPunchContact(root, floor, approach.Direction, batched);
-        player.Inventory.GiveTreasure(TreasureId.SeedSatchel,1);
+        EnsureSeedSatchel(player.Inventory);
         player.Inventory.GiveTreasure(TreasureId.GaleSeeds,0x20);
         player.Inventory.SelectSatchelSeeds(3); player.Inventory.EquipA(0); player.Inventory.EquipB(TreasureId.SeedSatchel);
         void OpenPhysicalGale()

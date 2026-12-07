@@ -15,7 +15,7 @@ internal static class MinecartRuntimeState
         out ActiveMinecart cart)
     {
         if (CompanionRuntimeState.IsActive(
-                state, CompanionRuntimeState.MinecartId) &&
+                state, SpecialObjectId.Minecart) &&
             state.ReadField("wLinkObjectIndex") == 0xd1 &&
             CompanionRuntimeState.Read(state) is ActiveCompanion active)
         {
@@ -34,8 +34,8 @@ internal static class MinecartRuntimeState
 
     internal static void ClearActive(OracleRuntimeState state)
     {
-        bool minecartOwnedSlot = CompanionRuntimeState.IsActive(state, CompanionRuntimeState.MinecartId);
-        CompanionRuntimeState.Clear(state, CompanionRuntimeState.MinecartId);
+        bool minecartOwnedSlot = CompanionRuntimeState.IsActive(state, SpecialObjectId.Minecart);
+        CompanionRuntimeState.Clear(state, SpecialObjectId.Minecart);
         if (minecartOwnedSlot) state.SetField("wLinkObjectIndex", 0xd0);
     }
 

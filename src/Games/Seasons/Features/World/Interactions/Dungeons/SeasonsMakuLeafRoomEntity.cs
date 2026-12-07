@@ -35,12 +35,12 @@ internal sealed partial class SeasonsMakuLeafRoomEntity : DungeonInteractionVisu
             case 2:
                 _state[0x44]=3;var positions=_data.Table("leaf-positions");
                 _state.Position=new(positions[_subId*2+1],positions[_subId*2]);_state[0x7b]=11;
-                ReadMotion(0);_state[0x7c]=0x70;_owner.OnSoundRequested(0x83);Visible=true;Present();return;
+                ReadMotion(0);_state[0x7c]=0x70;_owner.OnSoundRequested(SoundId.SndMagicPowder);Visible=true;Present();return;
             case 3:
                 _state.Position=NativeObjectMovement.ApplySpeed(_owner.RuntimeState,OracleObjectPosition.FromPixels(_state.Position),_state[0x50],_state[0x49]).PrecisePosition;
                 Present();
                 bool sound=_state[0x7c]!=0&&--_state[0x7c]==0;
-                if(sound)_owner.OnSoundRequested(0x83);
+                if(sound)_owner.OnSoundRequested(SoundId.SndMagicPowder);
                 // playSound leaves H=$c0; the following probes alias audio
                 // instead of this leaf until interactionDecCounter1 reloads H.
                 int x=sound?_owner.NativeSoundAllocationAliasSource(0xc04d):_state[0x4d];

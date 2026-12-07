@@ -63,7 +63,7 @@ internal sealed class FinalDungeonEnergyRoomEntity(RoomEventContext context,
                 if (context.Transitions.NativePaletteFadeActive) return;
                 Write(AgesWramAddress.wDisabledObjects, 0);
                 Write(AgesWramAddress.wMenuDisabled, 0);
-                Write(0xcbc3, 0); // include/wram.s:wUseSimulatedInput.
+                context.Entities.RuntimeState.SetField("wUseSimulatedInput", 0);
                 Finished = true; owner.Complete();
                 return;
         }

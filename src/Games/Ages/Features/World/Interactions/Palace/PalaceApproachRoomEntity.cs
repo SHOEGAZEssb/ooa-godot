@@ -148,7 +148,7 @@ internal sealed class PalaceApproachRoomEntity : CutsceneCommandHost, IRoomEntit
             case "ForceState08": _player.PutOnGroundForScript(); _player.RequestState08Control(this); return;
             case "SpawnRalph":
                 if (_owner.InteractionSlotAvailable) _spawns.Add(new PalaceApproachRalphSpawn()); return;
-            case "RalphMusic": _owner.SetNativeActiveMusic(0x35); _owner.OnSoundRequested(0x35); return;
+            case "RalphMusic": _owner.SetNativeActiveMusic(SoundId.MusRalph); _owner.OnSoundRequested(SoundId.MusRalph); return;
             case "ResetRoomMusic": _owner.OnRoomMusicRequested(_rooms.ActiveGroup, _rooms.CurrentRoom.Id); return;
             case "BeginJump": _speedZ = -0x200; _owner.OnSoundRequested(SoundId.SndJump); return;
             case "UpdateGravity":

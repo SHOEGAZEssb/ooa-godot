@@ -56,22 +56,15 @@ internal sealed partial class LightableTorchScannerRoomEntity :
     {
         if (Finished)
             return;
-        if (_room.Layout.Length != 176)
-        {
-            throw new InvalidOperationException(
-                $"INTERAC_CREATE_OBJECT_AT_EACH_TILEINDEX $c7:$08 in room " +
-                $"{_record.Group:x1}:{_record.Room:x2} requires the original " +
-                "176-byte large-room layout.");
-        }
+        _room.RequireLargeLayout("INTERAC_CREATE_OBJECT_AT_EACH_TILEINDEX $c7:$08");
 
         int count = 0;
         for (int index = 0; index < _room.Layout.Length; index++)
         {
             if (_room.Layout[index] != _data.UnlitTile)
                 continue;
-            int packedPosition = (index / 16 << 4) | index % 16;
             // interactionCodec7 continues the scan even when getFreePartSlot fails.
-            _ = _createTorch(_state, packedPosition);
+            _ = _createTorch(_state, index);
             count++;
         }
         _state.SetTotalTorches(count);

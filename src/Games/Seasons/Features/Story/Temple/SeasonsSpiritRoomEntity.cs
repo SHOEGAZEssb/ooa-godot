@@ -18,7 +18,7 @@ internal sealed class SeasonsSpiritRoomEntity : NativeNpcRoomEntity
     {
         WriteByte(0x44, 0); WriteByte(0x45, 1); WriteByte(0x46, 1); WriteByte(0x4f, 0);
         WriteByte(0x40, ReadByte(0x40) | 0x80);
-        _session.Sound.SetNativeActiveMusic(0x0d); _session.Sound.PlaySound(0x0d); return false;
+        _session.Sound.SetNativeActiveMusic(SoundId.MusEssenceRoom); _session.Sound.PlaySound(SoundId.MusEssenceRoom); return false;
     }
     protected override bool Initialized
     { get => Npc.NativeState is not null && (ReadByte(0x45) != 0 || ReadByte(0x44) != 0); set { } }

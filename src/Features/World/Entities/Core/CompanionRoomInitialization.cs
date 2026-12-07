@@ -11,7 +11,7 @@ internal sealed class CompanionRoomInitialization(Func<OracleRoomData> currentRo
     internal bool Rejected { get; private set; }
     internal bool Advance(ref Vector2 position)
     {
-        if (memory.ReadWramByte(0xd104) == 0)
+        if (memory.CompanionState == AnimalCompanionState.Initializing)
         {
             if (saveData.Game == OracleGame.Ages)
             {
@@ -34,7 +34,7 @@ internal sealed class CompanionRoomInitialization(Func<OracleRoomData> currentRo
             }
         }
         SpecialObjectOamDatabase.For(currentRoom().AssetRoot).InitializeCompanion(memory);
-        memory.SetWramByte(0xd104, unchecked((byte)(memory.ReadWramByte(0xd103) + 1)));
+        memory.CompanionState = unchecked((byte)(memory.ReadWramByte(0xd103) + 1));
         memory.SetWramByte(0xd124, 0x80);
         _completed = true;
         return true;

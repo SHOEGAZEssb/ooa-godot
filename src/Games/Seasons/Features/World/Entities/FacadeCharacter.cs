@@ -58,8 +58,8 @@ internal sealed partial class FacadeCharacter : EnemyCharacter
                 if (OracleObjectPosition.HighByte(target.Y) < 0x58) return;
                 State = 9;
                 Counter = 1;
-                _world.SetNativeActiveMusic(0x2d);
-                _world.OnSoundRequested(0x2d);
+                _world.SetNativeActiveMusic(SoundId.MusMiniboss);
+                _world.OnSoundRequested(SoundId.MusMiniboss);
                 return;
             case 9:
                 if (--Counter != 0) return;

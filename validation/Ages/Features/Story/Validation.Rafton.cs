@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
         oceanRaft.QueueFree();
 
         CompanionRuntimeState.Clear(
-            _entities.RuntimeState, CompanionRuntimeState.RaftId);
+            _entities.RuntimeState, SpecialObjectId.Raft);
         CompanionRuntimeState.ForgetRemembered(_entities.RuntimeState);
         LoadValidationRoom(1, 0xa8);
         FailIf(
@@ -97,7 +97,7 @@ public sealed partial class ValidationRoot
             !raft.LinkRiding || !_player.RaftRideActive ||
             raft.ZIndex >= _player.ZIndex ||
             !CompanionRuntimeState.IsActive(
-                _entities.RuntimeState, CompanionRuntimeState.RaftId),
+                _entities.RuntimeState, SpecialObjectId.Raft),
             "INTERAC_RAFT did not promote to SPECIALOBJECT_RAFT $13.");
         RememberedCompanion remembered =
             CompanionRuntimeState.ReadRemembered(_entities.RuntimeState);
@@ -159,7 +159,7 @@ public sealed partial class ValidationRoot
         _player.EndRaftRide(_player.PrecisePosition, ObjectDirection.Up);
 
         CompanionRuntimeState.Clear(
-            _entities.RuntimeState, CompanionRuntimeState.RaftId);
+            _entities.RuntimeState, SpecialObjectId.Raft);
         LoadValidationRoom(1, 0xa7);
         _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter);
         FailIf(
@@ -212,7 +212,7 @@ public sealed partial class ValidationRoot
 
         _saveData.SetRoomFlag(1, 0xa8, record.RoomFlag, value: false);
         CompanionRuntimeState.Clear(
-            _entities.RuntimeState, CompanionRuntimeState.RaftId);
+            _entities.RuntimeState, SpecialObjectId.Raft);
         CompanionRuntimeState.ForgetRemembered(_entities.RuntimeState);
         StageRidingRaftForValidation(new(0x60, record.InitialY), ObjectDirection.Left);
         LoadValidationRoom(1, 0xa8);
@@ -305,7 +305,7 @@ public sealed partial class ValidationRoot
             frames != 1078 ||
             !_saveData.HasRoomFlag(1, 0xa8, record.RoomFlag) ||
             CompanionRuntimeState.IsActive(
-                _entities.RuntimeState, CompanionRuntimeState.RaftId) ||
+                _entities.RuntimeState, SpecialObjectId.Raft) ||
             _rooms.ActiveGroup != 1 || _rooms.CurrentRoom.Id != 0xa8 ||
             !_transitions.IsTransitioning || flashMismatch ||
             _random.Calls != randomCallsBefore + 31 ||
@@ -324,7 +324,7 @@ public sealed partial class ValidationRoot
             "bit $40, raft retirement, and cutscene-$03 white fade start " +
             $"(frames={frames}, flag=" +
             $"{_saveData.HasRoomFlag(1, 0xa8, record.RoomFlag)}, companion=" +
-            $"{CompanionRuntimeState.IsActive(_entities.RuntimeState, CompanionRuntimeState.RaftId)}, " +
+            $"{CompanionRuntimeState.IsActive(_entities.RuntimeState, SpecialObjectId.Raft)}, " +
             $"room={_rooms.ActiveGroup:x1}:{_rooms.CurrentRoom.Id:x2}, transition=" +
             $"{_transitions.IsTransitioning}, rng=" +
             $"{_random.Calls - randomCallsBefore}, lightning=" +

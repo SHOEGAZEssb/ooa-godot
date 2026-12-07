@@ -59,7 +59,7 @@ public partial class GameRoot
 
         _debugSavestateStatusFrames = Math.Max(
             0.0,
-            _debugSavestateStatusFrames + delta * -60.0);
+            _debugSavestateStatusFrames - delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond);
         if (_debugSavestateStatusFrames == 0.0)
             _debugSavestateStatus = string.Empty;
     }

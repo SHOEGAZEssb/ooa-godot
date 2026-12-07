@@ -3,6 +3,34 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedSeedCapacityRom()
+    {
+        foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        {
+            bool ages = game == OracleGame.Ages;
+            int entry = ages ? 0x45fe : 0x4604; // giveTreasure_body@modef in bank $3f
+            int stock = ages ? 0xc6b9 : 0xc6b5;
+            int satchel = ages ? 0xc6b4 : 0xc6ae;
+            var rom = new LinkCollisionRom(game: game);
+            var save = OracleSaveData.CreateStandardGame(game);
+            var inventory = new InventoryState(TreasureDatabase.For(OracleAssetPack.ForGame(game)), save);
+            for (byte level = 0; level <= 3; level++)
+            {
+                foreach (byte grant in new byte[] { 0x30, 0x99 })
+                {
+                    rom[satchel] = level;
+                    rom[stock] = 0;
+                    rom.Call(entry, bank: 0x3f, objectPage: stock >> 8, objectOffset: stock & 255, angle: grant);
+                    save.WriteField("wSeedSatchelLevel", level);
+                    save.WriteField("wNumEmberSeeds", 0);
+                    inventory.GiveTreasure(TreasureId.EmberSeeds, grant);
+                    FailIf(inventory.EmberSeeds != rom[stock],
+                        $"{game} mode $0f, level {level}, grant ${grant:x2}: expected ${rom[stock]:x2}, got ${inventory.EmberSeeds:x2}.");
+                }
+            }
+        }
+    }
+
     private void ValidateSharedTreasureCollection()
     {
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })

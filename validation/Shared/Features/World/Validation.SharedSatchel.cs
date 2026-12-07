@@ -3,6 +3,12 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private static void EnsureSeedSatchel(InventoryState inventory)
+    {
+        if (!inventory.HasTreasure(TreasureId.SeedSatchel))
+            inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
+    }
+
     private static void CheckSharedSatchel(FrontendValidationRoot root, bool batched)
     {
         var rooms = root._gameplaySession!.Rooms;
@@ -22,11 +28,12 @@ public sealed partial class ValidationRoot
         foreach (var tile in tiles) room.SetPositionTileAndCollision(tile.Point,(byte)(game == OracleGame.Ages ? 0x3a : 0x04),0,0);
         try
         {
+            EnsureSeedSatchel(inventory);
             foreach (var scenario in new (int Item,int Direction,bool Primary)[] { (0x20,0,true), (0x21,1,false), (0x24,2,true), (0x23,3,false), (0x22,0,true), (0x22,1,false), (0x20,0,true) })
             {
                 entities.Clear(); player.WarpTo(new(72,64)); player.Face((Vector2I)OracleObjectMath.StrictCardinalVector(scenario.Direction * 8));
                 satchel.Pegasus.Clear();
-                inventory.GiveTreasure(TreasureId.SeedSatchel,1); inventory.GiveTreasure(scenario.Item,0x20);
+                inventory.GiveTreasure(scenario.Item, 0x20);
                 inventory.SelectSatchelSeeds(scenario.Item - 0x20);
                 inventory.EquipA(scenario.Primary ? TreasureId.SeedSatchel : 0);
                 inventory.EquipB(scenario.Primary ? 0 : TreasureId.SeedSatchel);

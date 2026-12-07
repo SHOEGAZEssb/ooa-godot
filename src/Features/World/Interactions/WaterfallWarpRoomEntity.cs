@@ -24,7 +24,7 @@ internal sealed partial class WaterfallWarpRoomEntity(WaterfallWarpRecord record
             Math.Abs(position.Y - record.Position.Y) < record.Radii.Y + 6;
         if (State == 0)
         {
-            if (record.Subid == 1 && save.ReadField("wAnimalCompanion") != CompanionRuntimeState.DimitriId)
+            if (record.Subid == 1 && save.ReadField("wAnimalCompanion") != SpecialObjectId.Dimitri)
             { Finished = true; return; }
             State = record.Subid == 1 && !colliding ? 2 : 1;
             return;
@@ -34,7 +34,7 @@ internal sealed partial class WaterfallWarpRoomEntity(WaterfallWarpRecord record
             if (!colliding) State = 2;
             return;
         }
-        if (!riding() || !CompanionRuntimeState.IsActive(runtime, CompanionRuntimeState.DimitriId)) return;
+        if (!riding() || !CompanionRuntimeState.IsActive(runtime, SpecialObjectId.Dimitri)) return;
         if (record.Subid == 1 ? !colliding :
             !player.AcceptsRoomEntityContact || CompanionRuntimeState.Read(runtime).Position.Y < record.ExitY) return;
         Finished = true;

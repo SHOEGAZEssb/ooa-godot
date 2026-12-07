@@ -28,7 +28,7 @@ internal sealed partial class SeasonsOpeningActor
         if (Subid == 5)
         {
             Node.AdvanceAnimationUpdates(1);
-            if (Node.ConsumeAnimationParameter() == 0x70) _session.Sound.PlaySound(0x70);
+            if (Node.ConsumeAnimationParameter() == 0x70) _session.Sound.PlaySound(SoundId.SndDoorClose);
             Runner.AdvanceFrame();
             return;
         }
@@ -50,7 +50,7 @@ internal sealed partial class SeasonsOpeningActor
                     else
                     {
                         Node.AdvanceAnimationUpdates(1);
-                        if (Node.ConsumeAnimationParameter() == 0x70) _session.Sound.PlaySound(0x70);
+                        if (Node.ConsumeAnimationParameter() == 0x70) _session.Sound.PlaySound(SoundId.SndDoorClose);
                     }
                 }
                 else if (State == 1 && _session.Signal(0) == 0x0e)
@@ -75,7 +75,7 @@ internal sealed partial class SeasonsOpeningActor
         switch (State)
         {
             case 0:
-                State = 1; if (Variable == 0) _session.Sound.PlaySound(0x7c);
+                State = 1; if (Variable == 0) _session.Sound.PlaySound(SoundId.SndAquamentusHover);
                 _angle = (Variable & 1) == 0 ? 0x1c : 4;
                 _targetY = Variable < 2 ? 0x30 : 0x60;
                 _delay = new[] { 0x3c, 0x46, 0x50, 0x5a }[Variable];
@@ -121,7 +121,7 @@ internal sealed partial class SeasonsOpeningActor
                 Move(_speed, _angle);
                 if (!Tick()) return;
                 _session.Signal(0, 0x0c); State++;
-                if (Variable == 0) _session.Sound.PlaySound(0x79); break;
+                if (Variable == 0) _session.Sound.PlaySound(SoundId.SndBigExplosion); break;
             case 8:
                 if (_session.Signal(0) == 0x0d) Delete(); break;
         }

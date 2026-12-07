@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
         void Configure(int mooshState, bool hasRope)
         {
             CompanionRuntimeState.Clear(
-                _runtimeState, CompanionRuntimeState.MooshId);
+                _runtimeState, SpecialObjectId.Moosh);
             CompanionRuntimeState.ForgetRemembered(_runtimeState);
             _inventory.LoseTreasure(record.TreasureId);
             if (hasRope)
@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
         Configure(record.RescuedMask, hasRope: true);
         CompanionRuntimeState.Remember(
             _runtimeState,
-            CompanionRuntimeState.MooshId,
+            SpecialObjectId.Moosh,
             group: 1,
             room: 0x23,
             position: new Vector2(0x45, 0x67));

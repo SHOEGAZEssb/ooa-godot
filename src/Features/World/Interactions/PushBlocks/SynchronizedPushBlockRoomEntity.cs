@@ -26,7 +26,7 @@ internal sealed class SynchronizedPushBlockRoomEntity(PushBlockController actor,
             Entity.StartNativeMovement(sourcePosition,angle,braceletLevel());
         }
         // Native state0 falls through: initialize, move and decrement once.
-        Entity.Advance(1.0 / 60.0,player);
+        Entity.Advance(ApplicationFixedUpdateScheduler.UpdateDelta,player);
     }
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns) =>
         throw new InvalidOperationException("INTERAC $14 state0 requires live Link contact.");

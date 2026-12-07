@@ -35,6 +35,15 @@ $chestBindings=@{
     'incstate|'=@{Opcode='nativeyield';Payload='IncState'}
 }
 $chestRows=ConvertTo-CutsceneCommandRows $chestCommands 'Chest' -bindings $chestBindings
+function Read-DungeonImmediate($pack, [string]$label, [int]$offset, [byte]$opcode, [byte]$expected) {
+    $bytes = Read-MenuRomBytes $pack $label ($offset + 2)
+    if ($bytes[$offset] -ne $opcode -or $bytes[$offset + 1] -ne $expected) {
+        throw ('{0} {1}+${2:x2}: expected instruction ${3:x2} ${4:x2}.' -f $pack.Name,$label,$offset,$opcode,$expected)
+    }
+    return $bytes[$offset + 1]
+}
+$solveWait = [regex]::Match($commonScriptSource, '(?m)^doorController_shutUntilEnemiesDead:\s+callscript \w+\s+jumpifnoenemies @end\s+setstate \$03\s+checknoenemies\s+playsound SND_SOLVEPUZZLE\s+wait (?<frames>\d+)\s+incstate')
+if (!$solveWait.Success -or $solveWait.Groups['frames'].Value -ne '8') { throw 'Unexpected enemy-clear shutter script.' }
 foreach($pack in @(
     @{Name='ages';Bytes=$romBytes;Symbols=$agesSymbols;Root=$destination},
     @{Name='seasons';Bytes=$seasonsRomBytes;Symbols=$seasonsSymbols;Root=(Split-Path $previewDestination -Parent)}
@@ -100,16 +109,22 @@ foreach($pack in @(
         throw "$($pack.Name): falling Small Key must use mode2/no-change grab and ROOMFLAG_ITEM."
     }
     $torchData=Read-MenuRomBytes $pack 'partData' 56
-    $torchMask=Read-ImportText (Join-Path $Disassembly "data/$($pack.Name)/partActiveCollisions.s")
+    $torchMasks=Read-MenuRomBytes $pack 'partActiveCollisions' (7*4)
+    $torchMask=[BitConverter]::ToUInt32($torchMasks,6*4)
+    $lit=Read-MenuRomBytes $pack 'partCode06@subid0State2' 23
+    $scan=Read-MenuRomBytes $pack 'partCode08@state0' 14
     if(($torchData[48..55] -join ',') -ne '0,130,68,255,64,0,0,0' -or
-        $torchMask -notmatch '(?m)^\s*dbrev %00000000 %00000000 %00000000 %00010000 ; 0x06\s*$') {
-        throw "$($pack.Name): PART$06 must use radius4/4 and only Ember collision$1b."
+        $torchMask -ne (1 -shl 0x1b) -or $scan[12] -ne 0xfe -or $scan[13] -ne 8 -or
+        $lit[4] -ne 0x3e -or $lit[5] -ne 0x72 -or $lit[21] -ne 0x3e -or $lit[22] -ne 9) {
+        throw "$($pack.Name): unexpected PART`$06 collision, sound or dungeon torch tile operands."
     }
     $dark=Read-MenuRomBytes $pack 'darkenRoom' 2
     $partial=Read-MenuRomBytes $pack 'brightenRoomLightly' 2
     if ($dark[0] -ne 6 -or $partial[0] -ne 6) { throw "$($pack.Name): expected dark-room palette targets in ld b,n." }
     Write-GeneratedTable((Join-Path $pack.Root 'objects/lightable_torch_constants.tsv'),@(
-        "# key`tvalue","unlit-tile`t8","lit-tile`t9","radius-y`t4","radius-x`t4","item-collision`t27","light-sound`t114",
+        "# key`tvalue","unlit-tile`t$($scan[13])","lit-tile`t$($lit[22])",
+        "radius-y`t$($torchData[50] -shr 4)","radius-x`t$($torchData[50] -band 15)",
+        "item-collision`t$([System.Numerics.BitOperations]::TrailingZeroCount($torchMask))","light-sound`t$($lit[5])",
         "full-dark-parameter`t$($dark[1])","partial-dark-parameter`t$($partial[1])"))
     $treasureSource=Read-ImportText (Join-Path $Disassembly 'object_code/common/interactions/treasure.s')
     $puff=[regex]::Match($treasureSource,'(?ms)^@spawnMode1:.*?ld e,Interaction.counter1\s+ld a,(?<wait>\d+)\s+ld \(de\),a\s+call objectCreatePuff\s+ret nz')
@@ -146,6 +161,23 @@ foreach($pack in @(
     }
     $doorScriptConstants.Add("door-torch-wait`t$($torchWait.Groups['wait'].Value)")
     $doorScriptConstants.Add("door-entry-scratch-mask`t$(1 -shl [int]$entryFlip.Groups['bit'].Value)")
+    $shutters=Read-MenuRomBytes $pack 'interactionCode1e@shutterTiles' 24
+    if(($shutters -join ',') -ne '160,112,160,113,160,114,160,115,160,116,160,117,160,118,160,119,160,120,160,121,160,122,160,123'){
+        throw "$($pack.Name): native key/shutter mapping changed."
+    }
+    # Native instruction offsets are relative to the selected build's handler labels.
+    $pushTile = Read-DungeonImmediate $pack 'interactionCode13@state0' 17 0x3e 0x1d
+    $pushDelay = Read-DungeonImmediate $pack 'interactionCode13@state2' 17 0x3e 0x1e
+    $solveSound = Read-DungeonImmediate $pack 'interactionCode12@subid04' 16 0x3e 0x4d
+    $doorSound = Read-DungeonImmediate $pack 'interactionCode1e@interleaveDoorTile' 0 0x3e 0x70
+    $doorWait = Read-DungeonImmediate $pack 'interactionCode1e@interleaveDoorTile' 37 0x36 6
+    $buttonTile = Read-DungeonImmediate $pack 'partCode09@updateTileBeforeDeletion' 12 0xfe 0x0c
+    $pressedTile = Read-DungeonImmediate $pack 'partCode09@updateTileBeforeDeletion' 4 0x06 0x0d
+    $releaseDelay = Read-DungeonImmediate $pack 'partCode09@somethingOnButton' 14 0x36 0x1c
+    $buttonSound = Read-DungeonImmediate $pack 'partCode09@setTriggerAndPlaySound' 14 0x3e 0x87
+    $partAttributes = Read-MenuRomBytes $pack 'partData' (0x10 * 8)
+    $buttonRadii = $partAttributes[9 * 8 + 2]
+    if ($buttonRadii -ne 0x22) { throw "$($pack.Name): unexpected PART_BUTTON collision radii." }
     $rows=@(
         "# key`tvalue"
         $doorScriptConstants
@@ -153,40 +185,35 @@ foreach($pack in @(
         "enemy-stair-tile-1`t$($enemyStairTiles[1])"
         "enemy-stair-tile-2`t$($enemyStairTiles[2])"
         "enemy-stair-tile-3`t$($enemyStairTiles[3])"
-        "pushable-block`t29"
-        "push-delay`t30"
-        "solve-wait`t8"
+        "pushable-block`t$pushTile"
+        "push-delay`t$pushDelay"
+        "solve-wait`t$($solveWait.Groups['frames'].Value)"
         "chest-puff-wait`t$($puffWait.Groups['wait'].Value)"
-        "door-frame-wait`t6"
-        "open-tile`t160"
-        "closed-up`t120"
-        "closed-right`t121"
-        "closed-down`t122"
-        "closed-left`t123"
-        "solve-sound`t77"
-        "door-sound`t112"
-        "button-tile`t12"
-        "pressed-button-tile`t13"
-        "button-radius-y`t2"
-        "button-radius-x`t2"
-        "button-object-release-delay`t28"
-        "button-sound`t135"
+        "door-frame-wait`t$doorWait"
+        "open-tile`t$($shutters[16])"
+        "closed-up`t$($shutters[17])"
+        "closed-right`t$($shutters[19])"
+        "closed-down`t$($shutters[21])"
+        "closed-left`t$($shutters[23])"
+        "solve-sound`t$solveSound"
+        "door-sound`t$doorSound"
+        "button-tile`t$buttonTile"
+        "pressed-button-tile`t$pressedTile"
+        "button-radius-y`t$($buttonRadii -shr 4)"
+        "button-radius-x`t$($buttonRadii -band 15)"
+        "button-object-release-delay`t$releaseDelay"
+        "button-sound`t$buttonSound"
     )
     $cut=Read-MenuRomBytes $pack 'partCode0f' 16
     $regen=Read-MenuRomBytes $pack 'partCode0f@state2' 15
     $ready=Read-MenuRomBytes $pack 'partCode0f@state3' 10
-    $attribute=Read-MenuRomBytes $pack 'partData' (0x10*8)
     if ($cut[8] -ne 0x36 -or $cut[14] -ne 0x3e -or $regen[9] -ne 0x36 -or $regen[13] -ne 0x3e -or
         $ready[4] -ne 0x36 -or $ready[8] -ne 0x3e) { throw "$($pack.Name): PART_RESPAWNABLE_BUSH tile and counter instructions changed." }
     $rows+=@("respawning-bush-cut-tile`t$($cut[15])","respawning-bush-regen-tile`t$($regen[14])",
         "respawning-bush-ready-tile`t$($ready[9])","respawning-bush-delay`t$($cut[9])",
         "respawning-bush-regen-wait`t$($regen[10])","respawning-bush-ready-wait`t$($ready[5])",
-        "respawning-bush-radius-y`t$($attribute[122] -shr 4)","respawning-bush-radius-x`t$($attribute[122] -band 15)")
+        "respawning-bush-radius-y`t$($partAttributes[122] -shr 4)","respawning-bush-radius-x`t$($partAttributes[122] -band 15)")
     if($rows.Count -ne 65){throw "$($pack.Name): expected 64 common dungeon parameter rows, got $($rows.Count-1)."}
-    $shutters=Read-MenuRomBytes $pack 'interactionCode1e@shutterTiles' 24
-    if(($shutters -join ',') -ne '160,112,160,113,160,114,160,115,160,116,160,117,160,118,160,119,160,120,160,121,160,122,160,123'){
-        throw "$($pack.Name): native key/shutter mapping changed."
-    }
     Write-GeneratedTable((Join-Path $pack.Root 'objects/dungeon_puzzle_constants.tsv'),$rows)
     Write-CutsceneGeneratedTable((Join-Path $pack.Root 'cutscenes/enemy_clear_chest_commands.tsv'),$chestRows)
 }

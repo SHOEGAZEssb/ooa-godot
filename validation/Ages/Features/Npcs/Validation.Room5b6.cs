@@ -32,12 +32,12 @@ public sealed partial class ValidationRoot
         // Give/Lose preserves the behaviour variable, letting the test prove
         // TREASURE_CHEVAL_ROPE parameter $00 clears the death-respawn copy.
         _inventory.GiveTreasure(
-            record.TreasureId, CompanionRuntimeState.MooshId);
+            record.TreasureId, SpecialObjectId.Moosh);
         FailIf(!_inventory.LoseTreasure(record.TreasureId),
             "Could not arrange an unowned Cheval Rope for room 5:b6.");
         CompanionRuntimeState.Remember(
             _entities.RuntimeState,
-            CompanionRuntimeState.MooshId,
+            SpecialObjectId.Moosh,
             group: 0,
             room: 0x80,
             new Vector2(0x58, 0x68));
@@ -110,7 +110,7 @@ public sealed partial class ValidationRoot
                 record.Room,
                 checked((byte)record.ItemRoomFlag)) ||
             _inventory.RememberedCompanionId != 0 ||
-            duringHeldItem.Id != CompanionRuntimeState.MooshId ||
+            duringHeldItem.Id != SpecialObjectId.Moosh ||
             !_dialogue.IsOpen ||
             !_dialogue.CurrentMessage.Contains(
                 "Cheval", StringComparison.Ordinal) ||
@@ -130,7 +130,7 @@ public sealed partial class ValidationRoot
         FailIf(
             !pickup.Finished ||
             CompanionRuntimeState.ReadRemembered(_entities.RuntimeState).Id !=
-                CompanionRuntimeState.MooshId,
+                SpecialObjectId.Moosh,
             "The room 5:b6 Rope did not finish its held-item command before " +
             "the following wRememberedCompanionId write.");
 

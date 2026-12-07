@@ -256,7 +256,7 @@ public partial class MapScreen : Node2D
         if (!Visible)
             return;
         _frameCounter = _frameCounterSource();
-        _popupFrameAccumulator += delta * 60.0;
+        _popupFrameAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
         while (_popupFrameAccumulator >= 1.0)
         {
             _popupFrameAccumulator -= 1.0;

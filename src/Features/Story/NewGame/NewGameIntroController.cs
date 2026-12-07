@@ -69,7 +69,7 @@ public sealed class NewGameIntroController
         if (CurrentStage == Stage.Complete)
             return;
 
-        _tickAccumulator += delta * 60.0;
+        _tickAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
         while (_tickAccumulator >= 1.0 && CurrentStage != Stage.Complete)
         {
             _tickAccumulator -= 1.0;

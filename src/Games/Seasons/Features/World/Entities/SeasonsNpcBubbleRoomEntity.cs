@@ -34,7 +34,7 @@ internal sealed partial class SeasonsNpcBubbleRoomEntity : DungeonInteractionVis
             _counter=(_session.Random.Next().Value&0x3f)+0x78;_counter2=16;Visible=true;return;
         }
         if(_state==2){AdvanceAnimation();if(AnimationParameter==0xff){Finished=true;Visible=false;}return;}
-        if(_hit){Pop();_session.Sound.PlaySound(0xaf);return;}
+        if(_hit){Pop();_session.Sound.PlaySound(SeasonsSoundId.SndMagnetGloves);return;}
         Position=NativeObjectMovement.ApplySpeed(_session.Memory,ref _position,_speed,_angle);
         if(_counter!=0)--_counter;
         if(_counter==0){Pop();return;}

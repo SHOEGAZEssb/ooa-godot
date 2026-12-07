@@ -101,7 +101,7 @@ internal sealed partial class AquamentusCharacter : EnemyCharacter
             _collision=true;
             ZFixed=ZAboveScreen(-Mathf.FloorToInt(_world.ToScreen(Vector2.Zero).Y), 0x20, ZFixed);
             State=SubId==0?1:8;Speed=SubId;
-            if(SubId==0){_world.RuntimeState.SetField("wEnemyIDToLoadExtraGfx",0x78);_world.InitializeBossRoom();}
+            if(SubId==0){_world.RuntimeState.SetField("wEnemyIDToLoadExtraGfx",SeasonsEnemyId.Aquamentus);_world.InitializeBossRoom();}
             return;
         }
         if(State==1)

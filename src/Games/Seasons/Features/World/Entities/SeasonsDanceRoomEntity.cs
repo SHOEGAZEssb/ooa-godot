@@ -95,8 +95,8 @@ internal sealed class SeasonsDanceRoomEntity : NativeNpcRoomEntity, ISeasonsPale
                 Substate = 1; int difficulty = Math.Min(8, (int)_session.Save.ReadField("wNumTimesPlayedSubrosianDance"));
                 Shared(0xd7, difficulty); Shared(0xdc, difficulty); ConfigureTempo();
                 Shared(0xd5, _data.NativeTable("dance-round-counts")[difficulty] + (_session.Random.Next().Value & 3));
-                Shared(0xd4, 0); Shared(0xdb, 0); _session.Sound.PlayNativeSound(0xcc);
-                WriteByte(0x47, 0x3c); _session.Sound.PlayNativeSound(0x22); return;
+                Shared(0xd4, 0); Shared(0xdb, 0); _session.Sound.PlayNativeSound(SoundId.SndWhistle);
+                WriteByte(0x47, 0x3c); _session.Sound.PlayNativeSound(SeasonsSoundId.MusSubrosianDance); return;
             case 1:
                 if (!Tick(0x47)) return;
                 WriteByte(0x47, 1); Substate = 2;
@@ -117,7 +117,7 @@ internal sealed class SeasonsDanceRoomEntity : NativeNpcRoomEntity, ISeasonsPale
                 if (Shared(0xd5) == 0)
                 {
                     State = 5; Substate = 0; Shared(0xd0, 1);
-                    _session.Sound.PlayNativeSound(0xfb); _session.ShowText(0x010a, _data.Text(0x010a)); return;
+                    _session.Sound.PlayNativeSound(SoundId.SndCtrlMediumFadeOut); _session.ShowText(0x010a, _data.Text(0x010a)); return;
                 }
                 int rounds = Math.Min(8, Shared(0xdb)) + 1; Shared(0xdb, rounds);
                 if ((rounds & 3) == 0) { Shared(0xd7, Shared(0xd7) + ((rounds >> 2) & 3)); ConfigureTempo(); }
@@ -158,7 +158,7 @@ internal sealed class SeasonsDanceRoomEntity : NativeNpcRoomEntity, ISeasonsPale
     private void FailDance()
     {
         _session.ShowText(0x0104, _data.Text(0x0104)); Substate = 4; Shared(0xd0, 0xff);
-        _session.Sound.PlayNativeSound(0xcc); _session.Sound.PlayNativeSound(0xfb);
+        _session.Sound.PlayNativeSound(SoundId.SndWhistle); _session.Sound.PlayNativeSound(SoundId.SndCtrlMediumFadeOut);
     }
     private void UpdatePrize(Player player)
     {

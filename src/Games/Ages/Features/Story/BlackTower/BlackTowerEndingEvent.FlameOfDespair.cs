@@ -43,9 +43,9 @@ internal sealed partial class BlackTowerEndingEvent
             case 3:
                 if(!DespairDelay(palette:true))return;
                 Write(0xcbb3,32);int index=Read(0xcbb4);Write(0xcbb4,index+1);
-                int mask=Data.Table("flame-masks")[index];if(index<3)context.Sound.PlayNativeSound(0x72);
+                int mask=Data.Table("flame-masks")[index];if(index<3)context.Sound.PlayNativeSound(SoundId.SndLightTorch);
                 if(mask!=0){MaskedFade(true,false,0,mask,speed:3);return;}
-                MaskedFade(true,false,255,1);Write(0xcbb3,60);context.Sound.PlayNativeSound(0x1d);Write(0xcbc1,4);return;
+                MaskedFade(true,false,255,1);Write(0xcbb3,60);context.Sound.PlayNativeSound(SoundId.MusRoomOfRites);Write(0xcbc1,4);return;
             case 4:if(DespairDelay(palette:true))DespairText(0x2826,40);return;
             case 5:if(DespairDelay(text:true))DespairText(0x2827,40);return;
             case 6:if(DespairDelay(text:true))DespairText(0x2828,60);return;
@@ -75,7 +75,7 @@ internal sealed partial class BlackTowerEndingEvent
                 {
                     if(context.Entities.InteractionSlotAvailable)context.Entities.Spawn(new ExclamationMarkSpawn(context.Player.Position+new Vector2(4,-8),Duration:255,Record:Data.ActorRecord(0x9f,1)));
                 });
-                Write(0xcbb3,90);context.Sound.PlayNativeSound(0x4a);return;
+                Write(0xcbb3,90);context.Sound.PlayNativeSound(SoundId.MusPrecredits);return;
             case 11:
                 if(!DespairDelay())return;
                 Write(0xcbc1,12);Write(0xcbb3,180);context.Entities.CreateEnergySwirl(new(0x60,0x48),outgoing:true);return;

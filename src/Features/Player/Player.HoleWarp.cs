@@ -3,19 +3,21 @@ namespace Oracles;
 
 public partial class Player
 {
+    // constants/common/linkStates.s: LINK_STATE_WARPING
+    internal const byte WarpingState = 0x0a;
     private bool _holeWarpActive;
 
     internal void RequestHoleWarp()
     {
         _holeWarpActive=true;
-        _inventory.RuntimeState.SetField("wLinkForceState",0x0a);
+        _inventory.RuntimeState.SetField("wLinkForceState",WarpingState);
     }
 
     internal void CancelHoleWarp()
     {
         if(!_holeWarpActive)return;
         _holeWarpActive=false;
-        if(_inventory.RuntimeState.ReadField("wLinkForceState")==0x0a)
+        if(_inventory.RuntimeState.ReadField("wLinkForceState")==WarpingState)
             _inventory.RuntimeState.SetField("wLinkForceState",0);
         SetScriptedLinkAnimationMode(null);
     }
@@ -24,7 +26,7 @@ public partial class Player
     {
         if(!_holeWarpActive)return false;
         var memory=_inventory.RuntimeState;
-        if(memory.ReadField("wLinkForceState")==0x0a)
+        if(memory.ReadField("wLinkForceState")==WarpingState)
         {
             if(_world.NativePaletteChanging || memory.ReadField("wPaletteThread_mode")!=0 ||
                 (memory.ReadField("wScrollMode")&0x0e)!=0)return true;

@@ -95,7 +95,7 @@ public sealed partial class ValidationRoot
         }
         CompanionRuntimeState.BeginAnimalRide(
             _runtimeState, _saveData,
-            CompanionRuntimeState.MooshId,
+            SpecialObjectId.Moosh,
             new Vector2(record.X - 8, record.Y),
             direction: ObjectDirection.Right);
         LoadValidationRoom(group, room);
@@ -132,7 +132,7 @@ public sealed partial class ValidationRoot
         RoomEntityFrame frame = new(_player, _entities.FrameCounter, false);
         CompanionRuntimeState.Update(
             _runtimeState,
-            CompanionRuntimeState.MooshId,
+            SpecialObjectId.Moosh,
             new Vector2(record.X, record.Y),
             direction: ObjectDirection.Right);
         tutorial.UpdateFrame(frame, spawns);
@@ -144,7 +144,7 @@ public sealed partial class ValidationRoot
 
         CompanionRuntimeState.Update(
             _runtimeState,
-            CompanionRuntimeState.MooshId,
+            SpecialObjectId.Moosh,
             new Vector2(record.X + 1, record.Y),
             direction: ObjectDirection.Right);
         tutorial.UpdateFrame(frame, spawns);
@@ -174,11 +174,11 @@ public sealed partial class ValidationRoot
                 (byte)(_saveData.ReadWramByte(record.FlagAddress) & ~flagMask));
         }
         CompanionRuntimeState.Clear(
-            _runtimeState, CompanionRuntimeState.MooshId);
+            _runtimeState, SpecialObjectId.Moosh);
         const int leftNeighbor = 0x5a;
         CompanionRuntimeState.BeginAnimalRide(
             _runtimeState, _saveData,
-            CompanionRuntimeState.MooshId,
+            SpecialObjectId.Moosh,
             new Vector2(0x88, record.Y),
             direction: ObjectDirection.Right);
         LoadValidationRoom(group, leftNeighbor);

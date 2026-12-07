@@ -62,7 +62,8 @@ internal sealed partial class SeasonsMakuBubbleRoomEntity : DungeonInteractionVi
                     Write(0x29,1);Write(0x1b,1);Write(0x1c,1);
                     var palettes=_session.World.SpritePalettes;
                     SetNativePalette(new Dictionary<int,Color[]>{{3,Enumerable.Range(0,4).Select(shade=>palettes[1,shade]).ToArray()}});
-                    SetAnimation(1);Memory.SetWramByte(0xcfc0,(byte)(Memory.ReadWramByte(0xcfc0)|0x80));
+                    SetAnimation(1);
+                    _parent.BubblePopped = true;
                     Follow();return;
                 }
                 if((AnimationParameter&0x80)==0){AdvanceAnimation();return;}
@@ -85,7 +86,7 @@ internal sealed partial class SeasonsMakuBubbleRoomEntity : DungeonInteractionVi
     private void Follow()
     {
         int parameter=AnimationParameter;
-        if(State==1 && parameter==0 && AnimationCounter==1)_session.Sound.PlaySound(0x92);
+        if(State==1 && parameter==0 && AnimationCounter==1)_session.Sound.PlaySound(SeasonsSoundId.SndMakuTreeSnore);
         int offset=parameter*4;
         if(offset+2>=_offsets.Length)throw new InvalidOperationException($"makuTreeBubble.s: invalid offset index ${parameter:x2}.");
         int y=unchecked((byte)((int)_parent.Npc.Position.Y+(sbyte)_offsets[offset]));

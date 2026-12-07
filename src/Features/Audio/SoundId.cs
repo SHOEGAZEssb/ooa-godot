@@ -4,9 +4,12 @@ namespace Oracles;
 // masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
 public static class SoundId
 {
+    // constants/common/music.s: MUS_ONOX_CASTLE
+    public const int MusOnoxCastle = 0x1c;
     // constants/common/music.s: MUS_CREDITS_2
     public const int MusCredits2 = 0x2a;
     public const int MusCredits1 = 0x29;
+    public const int MusPrecredits = 0x4a;
     // constants/common/music.s: MUS_FINAL_BOSS (Veran battle and transformations).
     public const int MusFinalBoss = 0x32;
     public const int MusTwinrova = 0x33;
@@ -191,7 +194,8 @@ public static class SoundId
     public const int SndMinecart = 0x80;
     // constants/common/music.s: SND_STRONG_POUND
     public const int SndStrongPound = 0x81;
-    // constants/common/music.s: SND_DODONGO_OPEN_MOUTH (Seasons).
+    // constants/common/music.s: SND_DODONGO_EAT and SND_DODONGO_OPEN_MOUTH (Seasons).
+    public const int SndDodongoEat = 0x94;
     public const int SndDodongoOpenMouth = 0x7f;
     // constants/common/music.s: SND_ROLLER
     public const int SndRoller = 0x82;

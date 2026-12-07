@@ -275,7 +275,7 @@ internal sealed partial class SeasonsOpeningEvent
             case 0:
                 if (session.Fading) return;
                 State++; session.Signal(0, 9); _counter = 0x158;
-                OutsideCastle(9); session.Sound.PlaySound(0x1c); Fade(false); break;
+                OutsideCastle(9); session.Sound.PlaySound(SoundId.MusOnoxCastle); Fade(false); break;
             case 1:
                 if (session.Fading) return;
                 if (Tick()) { Screen.ScrollY = 0; State++; Fade(true); }
@@ -323,7 +323,7 @@ internal sealed partial class SeasonsOpeningEvent
                 Screen.Load("GFXH_TEMPLEFALL_SCENE1", "PALH_SEASONS_98", 0x0e);
                 Spawn(0x77, 1, Vector2.Zero); Spawn(0x77, 0, Vector2.Zero);
                 _windowY = Screen.WindowY; _counter = 60; session.Signal(3, 0); _shakePhase = 2;
-                session.Sound.PlaySound(0x21); Fade(false); State++; break;
+                session.Sound.PlaySound(SoundId.MusDisaster); Fade(false); State++; break;
             case 1:
                 if (!session.Fading && Tick())
                 {

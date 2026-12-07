@@ -49,7 +49,7 @@ internal sealed class SeasonsFallingMakuSeedRoomEntity : NativeNpcRoomEntity
             sparkle.WriteByte(0x4b, (int)Npc.Position.Y + height + offsets[index]);
             sparkle.WriteByte(0x4d, (int)Npc.Position.X + unchecked((sbyte)offsets[index + 1]));
         }
-        if ((phase & 63) == 0) _session.Sound.PlaySound(0x83);
+        if ((phase & 63) == 0) _session.Sound.PlaySound(SoundId.SndMagicPowder);
         Npc.UpdateDrawPriority(frame.Player.Position, withTerrainEffects: true);
         return true;
     }

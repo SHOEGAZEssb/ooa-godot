@@ -145,7 +145,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     private IRoomEntity CreateRicky(RickyCompanionSpawn spawn,OracleRoomData room)
     {
-        if(session.Memory.ReadWramByte(0xd104) is 0 or 0x0a)
+        if(session.Memory.CompanionState is AnimalCompanionState.Initializing or AnimalCompanionState.Scripted)
             return CreateRickyInitializer(spawn.Position,room);
         return _common.CreateRicky(spawn,room);
     }
@@ -172,7 +172,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     private IRoomEntity CreateMoosh(MooshCompanionSpawn spawn,OracleRoomData room)
     {
-        if(session.Memory.ReadWramByte(0xd104) is 0 or 0x0a)
+        if(MooshCompanionRoomEntity.RequiresScriptedBody(session.Memory.CompanionState))
             return CreateMooshInitializer(spawn.Position,room);
         return _common.TryCreate(spawn,room)??throw new InvalidOperationException("Common SPECIALOBJECT $0d binding is missing.");
     }
@@ -198,7 +198,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     private IRoomEntity CreateDimitri(DimitriCompanionSpawn spawn,OracleRoomData room)
     {
-        if(session.Memory.ReadWramByte(0xd104)==0 || session.Memory.ReadWramByte(0xd104)==0x0a)
+        if(session.Memory.CompanionState is AnimalCompanionState.Initializing or AnimalCompanionState.Scripted)
             return CreateDimitriInitializer(spawn.Position,room);
         return _common.TryCreate(spawn,room)??throw new InvalidOperationException("Common SPECIALOBJECT $0c binding is missing.");
     }
@@ -226,8 +226,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     {
         if(source.IsInteraction || source.SpecialObjectId is not (SpecialObjectId.Ricky or SpecialObjectId.Dimitri or SpecialObjectId.Moosh))
             throw new NotSupportedException($"{source.Source}: Seasons remembered companion content is unbound.");
-        if(session.Memory.ReadWramByte(0xd104)!=0)
-            throw new NotSupportedException($"{source.Source}: retained state ${session.Memory.ReadWramByte(0xd104):x2} has no fresh remembered-body binding.");
+        if(session.Memory.CompanionState != AnimalCompanionState.Initializing)
+            throw new NotSupportedException($"{source.Source}: retained state ${session.Memory.CompanionState:x2} has no fresh remembered-body binding.");
         return CreateCompanionInitializer(source.SpecialObjectId,source.Position,room);
     }
 
@@ -266,53 +266,75 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         int? BoundLayoutOrder(NativeObjectInstruction source)
         {
             if (source is { Opcode: 7, Id: 0x5a }) return 0;
-            if (source.IsInteraction && (source is { Id: 0x21 or 0x23 or 0xb6 or 0xe6 }
-                or { Id: 0x1f, SubId: 0 }
-                or { Id: 0x22, SubId: 0 or 1 or 0x0a }
-                or { Id: 0x6f, SubId: 0 }
-                or { Id: 0x70, SubId: 1 }
-                or { Id: 0x53 or 0x5a, SubId: 0 }
-                or { Id: 0xd6, SubId: <= 2 }
-                or { Id: 0x4c, SubId: >= 0x0a and <= 0x0d }
-                or { Id: 0x9c, Opcode: 1 or 2 }
-                || group == 2 && source is
-                    ({ Id: 0x9d, SubId: 3 } or { Id: 0x44, SubId: 8 } or { Id: 0x87, SubId: 0 })
-                || SeasonsTalkNpcDatabase.Supports(source.Id, source.SubId))) return 0;
+            if (source.IsInteraction && BindNavigationInteraction(source, group) is not null) return 0;
             GD.Print($"{source.Source}: layout navigation; unbound object ${source.Id:x2}:${source.SubId:x2} opcode ${source.Opcode:x2} remains unsupported.");
             return null;
         }
     }
 
-    public IRoomEntity? CreateStreamInteraction(NativeObjectInstruction source, OracleRoomData room, EnemyPlacementContext placement) =>
-        _common.TryCreateStreamInteraction(source,room,placement,_torches) ??
-        (source switch
+    private delegate IRoomEntity? NavigationInteraction(SeasonsRoomEntityFactory factory, NativeObjectInstruction source, OracleRoomData room);
+    private SeasonsGameplaySession Session => session;
+
+    // Layout-only rooms admit exactly these interactions before allocating a native slot.
+    private static NavigationInteraction? BindNavigationInteraction(NativeObjectInstruction source, int group) => source switch
+    {
+        { Id: SeasonsInteractionId.SpecialWarp, SubId: 0 } =>
+            static (factory, row, room) => new SeasonsChimneyRoomEntity(factory.Session.Memory, room, row),
+        { Id: SeasonsInteractionId.BlainoScript, SubId: 0 } =>
+            static (factory, row, room) => new SeasonsBoxingRoomEntity(factory.Session, factory.TalkNpcs, row, room),
+        { Id: SeasonsInteractionId.DekuScrub, SubId: <= 2 } =>
+            static (factory, row, room) => new SeasonsDekuScrubRoomEntity(factory.Session, factory.TalkNpcs, row, room),
+        { Id: InteractionId.GashaSpot } =>
+            static (factory, row, room) => factory.CreateGashaSpot(row, room),
+        { Id: SeasonsInteractionId.BombFlower, SubId: 0 } =>
+            static (factory, row, room) => new SeasonsBombFlowerRoomEntity(factory.Session, factory.TalkNpcs, row, room),
+        { Id: SeasonsInteractionId.Holly, SubId: 1 } =>
+            static (factory, row, room) => new SeasonsHollySnowRoomEntity(factory.Session, room, row),
+        { Id: SeasonsInteractionId.HeadSmelter, SubId: 0 } =>
+            static (factory, row, room) => new SeasonsTempleSmelterRoomEntity(factory.Session, factory.TalkNpcs, row, room),
+        { Id: SeasonsInteractionId.SeasonSpiritsScripts } =>
+            static (factory, row, room) => new SeasonsTempleScriptRoomEntity(factory.Session, factory.TalkNpcs, factory.Rod, row, room),
+        { Id: SeasonsInteractionId.GetRodOfSeasons, SubId: >= 0 and <= 3 } =>
+            static (factory, row, room) => new SeasonsRodAcquisitionRoomEntity(factory.Session, factory.TalkNpcs, factory.Rod, row, room),
+        { Id: SeasonsInteractionId.GetRodOfSeasons } =>
+            static (factory, row, _) => factory.CreateOpeningActor(row),
+        { Id: SeasonsInteractionId.MiscStaticObjects, SubId: >= 0x0a and <= 0x0d } =>
+            static (factory, row, room) => new SeasonsTempleDecorationRoomEntity(factory.Session, factory.TalkNpcs, row, room),
+        { Id: SeasonsInteractionId.GnarledKeyhole } =>
+            static (factory, row, _) => new SeasonsGnarledKeyholeRoomEntity(factory.Session, factory.TalkNpcs, row),
+        { Id: SeasonsInteractionId.MakuCutscenes, SubId: 0 or 1 } =>
+            static (factory, row, _) => new SeasonsRemoteMakuRoomEntity(factory.Session, factory.Essences, row),
+        { Id: SeasonsInteractionId.MakuCutscenes, SubId: 0x0a } => CreateMakuTree,
+        { Id: SeasonsInteractionId.MakuTree, SubId: 0 } when group == 2 => CreateMakuTree,
+        { Id: SeasonsInteractionId.Impa, SubId: 3 } or { Id: SeasonsInteractionId.Zelda, SubId: 8 } when group == 2 =>
+            static (factory, row, room) => factory.Session.Memory.ReadField("wIsLinkedGame") != 0
+                ? new SeasonsMakuVisitor(factory.Session, factory.TalkNpcs, row, room) : new SeasonsUnlinkedInteractionRoomEntity(factory.Session.Memory, row),
+        { Id: SeasonsInteractionId.SpringbloomFlower, Opcode: 1 or 2 } =>
+            static (factory, row, room) => new SeasonsNpcSpringBloomRoomEntity(factory.Session, factory.TalkNpcs, row, room),
+        _ when SeasonsTalkNpcDatabase.Supports(source.Id, source.SubId) =>
+            static (factory, row, room) => factory.CreateTalkNpc(row, room),
+        _ => null
+    };
+
+    private static IRoomEntity CreateMakuTree(SeasonsRoomEntityFactory factory, NativeObjectInstruction source, OracleRoomData room) =>
+        new SeasonsMakuTreeRoomEntity(factory.Session, factory.TalkNpcs, factory.Essences, source, room);
+
+    private SeasonsOpeningActor CreateOpeningActor(NativeObjectInstruction source) =>
+        new(session, source.Id, source.SubId, new(source.X, source.Y), source.Var03);
+
+    public IRoomEntity? CreateStreamInteraction(NativeObjectInstruction source, OracleRoomData room, EnemyPlacementContext placement)
+    {
+        if (_common.TryCreateStreamInteraction(source, room, placement, _torches) is { } common) return common;
+        if (room.Group == 3 && room.Id == 0x91 && source.Id is InteractionId.Vasu or InteractionId.RingHelpBook)
+            return CreateVasuActor(source, room);
+        if (BindNavigationInteraction(source, room.Group) is { } create) return create(this, source, room);
+        return source switch
         {
-            { Id: 0x1f, SubId: 0 } => new SeasonsChimneyRoomEntity(session.Memory, room, source),
             { Id: 0x1d } => new SeasonsRupeeRoomEntity(session,SeasonsRupeeRooms.Shared.Get(room,source.SubId)),
-            { Id: 0x5a, SubId: 0 } => new SeasonsBoxingRoomEntity(session, TalkNpcs, source, room),
-            { Id: 0xd6, SubId: <= 2 } => new SeasonsDekuScrubRoomEntity(session, TalkNpcs, source, room),
-            { Id: 0xb6 } => CreateGashaSpot(source, room),
-            { Id: 0x6f, SubId: 0 } => new SeasonsBombFlowerRoomEntity(session, TalkNpcs, source, room),
-            { Id: 0x70, SubId: 1 } => new SeasonsHollySnowRoomEntity(session, room, source),
-            { Id: 0x53, SubId: 0 } => new SeasonsTempleSmelterRoomEntity(session, TalkNpcs, source, room),
-            { Id: 0x23 } => new SeasonsTempleScriptRoomEntity(session, TalkNpcs, Rod, source, room),
-            { Id: 0xe6, SubId: >= 0 and <= 3 } => new SeasonsRodAcquisitionRoomEntity(session, TalkNpcs, Rod, source, room),
             { Id: 0x50, SubId: >= 0 and <= 3 } => new SeasonsSpiritRoomEntity(session, TalkNpcs, source, room, Rod),
-            { Id: 0x4c, SubId: >= 0x0a and <= 0x0d } => new SeasonsTempleDecorationRoomEntity(session, TalkNpcs, source, room),
-            {Id:InteractionId.Vasu or InteractionId.RingHelpBook} when room.Group == 3 && room.Id == 0x91 => CreateVasuActor(source, room),
             {Id:0x6c,SubId:0 or 1}=>new SeasonsRosaChaseRoomEntity(session,TalkNpcs,source,room),
             {Id:0x6a,SubId:>=0 and <=3}=>new SeasonsDanceRoomEntity(session,TalkNpcs,source,room),
             {Id:0xe1,SubId:0}=>new SeasonsPortalSpawnerRoomEntity(session,TalkNpcs,source,room),
-            {Id:0x27,SubId:1}=>CreateTalkNpc(source,room),
-            {Id:0x21}=>new SeasonsGnarledKeyholeRoomEntity(session,TalkNpcs,source),
-            {Id:0x22,SubId:0 or 1}=>new SeasonsRemoteMakuRoomEntity(session,Essences,source),
-            { Id: 0x22, SubId: 0x0a } => new SeasonsMakuTreeRoomEntity(session, TalkNpcs, Essences, source, room),
-            { Id: 0x87, SubId: 0 } when room.Group == 2 =>
-                new SeasonsMakuTreeRoomEntity(session, TalkNpcs, Essences, source, room),
-            { Id: 0x9d, SubId: 3 } or { Id: 0x44, SubId: 8 } when room.Group == 2 =>
-                session.Memory.ReadField("wIsLinkedGame") != 0 ? new SeasonsMakuVisitor(session, TalkNpcs, source, room) :
-                new SeasonsUnlinkedInteractionRoomEntity(session.Memory, source),
-            { Id: 0x9c, Opcode: 1 or 2 } => new SeasonsNpcSpringBloomRoomEntity(session, TalkNpcs, source, room),
             {Id:InteractionId.Essence,SubId:0} when session.Rooms.CurrentDungeonIndex is 1 or 2=>new DungeonEssence(
                 owner, new(room.Group,room.Id,source.Address,DungeonObjectKind.Essence,source.Id,source.SubId,source.Y,source.X,DungeonObjectCondition.Always,source.Source),
                 Essences.Visual($"essence-{session.Rooms.CurrentDungeonIndex-1}"),Essences.Visual("pedestal"),Essences.Visual("glow"),Essences.Visual("energy-bead"),room,
@@ -339,9 +361,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                     dungeon=>StaticObjectState.LoadDungeon(session.Memory,dungeon),
                     (id,message)=>{session.ShowText(id,message);session.Checkpoints.RecordCurrentPoint();}),
             { Id: InteractionId.DungeonScript } => CreateDungeonScript(source, room),
-            _ when SeasonsTalkNpcDatabase.Supports(source.Id,source.SubId)=>CreateTalkNpc(source,room),
-            _=>new SeasonsOpeningActor(session,source.Id,source.SubId,new(source.X,source.Y),source.Var03)
-        });
+            _ => CreateOpeningActor(source)
+        };
+    }
 
     private IRoomEntity CreateDungeonScript(NativeObjectInstruction source, OracleRoomData room)
     {

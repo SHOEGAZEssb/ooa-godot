@@ -259,7 +259,7 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
 
     public void Update(double delta)
     {
-        _frameAccumulator += delta * 60.0;
+        _frameAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
         while (_frameAccumulator >= 1.0)
         {
             _frameAccumulator -= 1.0;

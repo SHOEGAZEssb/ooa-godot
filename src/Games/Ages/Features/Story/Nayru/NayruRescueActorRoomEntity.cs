@@ -289,7 +289,7 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
     public override void ShowText(int id,string message,int? position) => _context.ShowDialogue(message,position,sourceTextId:id);
     public override void ScriptEnded() => _scriptEnded=true;
     public override int ReadMemory(string binding) => binding switch {"RescueSignal"=>Read(0xcfd0),"EscapeSignal"=>Read(0xcbb5),"Linked"=>IsLinkedGame?1:0,
-        "EndingJump"=>_endingJump,"EndingLinkY"=>(int)_context.Player.Position.Y,"EndingInput"=>Read(0xcbc3),"CreditsSignal"=>Read(0xcfc0),_=>throw UnsupportedCommand(binding)};
+        "EndingJump"=>_endingJump,"EndingLinkY"=>(int)_context.Player.Position.Y,"EndingInput"=>_context.Entities.RuntimeState.ReadField("wUseSimulatedInput"),"CreditsSignal"=>Read(0xcfc0),_=>throw UnsupportedCommand(binding)};
     public override void WriteMemory(string binding,int value)
     {
         switch(binding)
@@ -298,7 +298,7 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
             case "CreditsSignal":Write(0xcfc0,value);return;
             case "MakuMapText":_context.Rooms.SaveData.SetMakuMapTextPresent(value);return;
             case "EscapeSignal":Write(0xcbb5,value);return;
-            case "EndingInput":Write(0xcbc3,value);return;
+            case "EndingInput":_context.Entities.RuntimeState.SetField("wUseSimulatedInput", (byte)value);return;
             case "EscapeLinkDirection":_context.Player.Face(value switch {0=>Vector2I.Up,1=>Vector2I.Right,2=>Vector2I.Down,3=>Vector2I.Left,_=>throw UnsupportedCommand(binding)});return;
             case "EscapeShakeY":_context.Entities.SetScreenShake(value,_context.Entities.HorizontalScreenShakeCounter,0);return;
             case "EscapeShakeX":_context.Entities.SetScreenShake(_context.Entities.ScreenShakeCounter,value,0);return;

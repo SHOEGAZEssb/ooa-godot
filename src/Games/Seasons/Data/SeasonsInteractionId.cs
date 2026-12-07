@@ -1,0 +1,22 @@
+namespace Oracles;
+
+// constants/seasons/interactions.s
+internal static class SeasonsInteractionId
+{
+    internal const byte SpecialWarp = 0x1f;
+    internal const byte GnarledKeyhole = 0x21;
+    internal const byte MakuCutscenes = 0x22;
+    internal const byte SeasonSpiritsScripts = 0x23;
+    internal const byte Zelda = 0x44;
+    internal const byte MiscStaticObjects = 0x4c;
+    internal const byte HeadSmelter = 0x53;
+    internal const byte BlainoScript = 0x5a;
+    internal const byte BombFlower = 0x6f;
+    internal const byte Holly = 0x70;
+    internal const byte MakuTree = 0x87;
+    internal const byte SpringbloomFlower = 0x9c;
+    internal const byte Impa = 0x9d;
+    internal const byte Din = 0xa5;
+    internal const byte DekuScrub = 0xd6;
+    internal const byte GetRodOfSeasons = 0xe6;
+}

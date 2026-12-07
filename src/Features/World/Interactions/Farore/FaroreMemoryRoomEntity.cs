@@ -15,7 +15,7 @@ internal sealed class FaroreMemoryRoomEntity(NpcCharacter actor, OracleSaveData 
     private void Initialize()
     {
         _initialized = true;
-        Finished = !save.IsLinkedGame && !save.HasGlobalFlag(AgesGlobalFlag.FinishedGame);
+        Finished = !save.IsLinkedGame && !save.HasFinishedGame;
         if (Finished) return;
         Entity.ShowInitializedPresentation(); Entity.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(0x83));
     }

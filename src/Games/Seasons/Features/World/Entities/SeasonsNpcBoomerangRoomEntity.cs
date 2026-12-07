@@ -22,7 +22,7 @@ internal sealed class SeasonsNpcBoomerangRoomEntity : NpcCharacterRoomEntityAdap
         Entity.Position=NativeObjectMovement.ApplySpeed(_session.Memory,OracleObjectPosition.FromPixels(Entity.Position),0x41,_returning?8:0x18).PrecisePosition;
         if(_returning && unchecked((byte)((int)Entity.Position.X+8))>=unchecked((byte)_owner.Npc.Position.X))
         { _owner.WriteByte(0x77,0);Finished=true;Entity.SetActive(false);return; }
-        if(Entity.ConsumeAnimationParameter()!=0)_session.Sound.PlaySound(0x78);
+        if(Entity.ConsumeAnimationParameter()!=0)_session.Sound.PlaySound(SoundId.SndBoomerang);
         Entity.AdvanceAnimationUpdates(1);
     }
     public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)

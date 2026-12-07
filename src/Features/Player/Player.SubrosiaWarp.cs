@@ -5,19 +5,19 @@ public partial class Player
     private bool _subrosiaWarpActive;
     private NativeScriptInputControl? _subrosiaWarpControl;
     internal bool SubrosiaWarpActive => _subrosiaWarpActive;
-    internal bool SubrosiaWarpPending => _subrosiaWarpActive && _inventory.RuntimeState.ReadField("wLinkForceState") == 0x0a;
+    internal bool SubrosiaWarpPending => _subrosiaWarpActive && _inventory.RuntimeState.ReadField("wLinkForceState") == WarpingState;
     internal void RequestSubrosiaWarp()
     {
         _subrosiaWarpActive = true;
         _subrosiaWarpControl = new(_inventory.RuntimeState);
-        _inventory.RuntimeState.SetField("wLinkForceState", 0x0a);
+        _inventory.RuntimeState.SetField("wLinkForceState", WarpingState);
     }
     internal void CancelSubrosiaWarp()
     {
         if (!_subrosiaWarpActive) return;
         _subrosiaWarpActive = false;
         _subrosiaWarpControl?.Cancel(); _subrosiaWarpControl = null;
-        if (_inventory.RuntimeState.ReadField("wLinkForceState") == 0x0a) _inventory.RuntimeState.SetField("wLinkForceState", 0);
+        if (_inventory.RuntimeState.ReadField("wLinkForceState") == WarpingState) _inventory.RuntimeState.SetField("wLinkForceState", 0);
         SetCutsceneDrawZFixed(0);
         SetScriptedLinkAnimationMode(null);
     }
@@ -29,12 +29,12 @@ public partial class Player
     {
         if (!_subrosiaWarpActive) return false;
         var memory = _inventory.RuntimeState;
-        if (memory.ReadField("wLinkForceState") == 0x0a)
+        if (memory.ReadField("wLinkForceState") == WarpingState)
         {
             if (IsDying) return false;
             if (_world.NativePaletteChanging || (memory.ReadField("wScrollMode") & 0x0e) != 0) return true;
             memory.SetField("wLinkForceState", 0);
-            memory.SetWramByte(0xd004, 0x0a); NativeLinkSubstate = 0;
+            memory.SetWramByte(0xd004, WarpingState); NativeLinkSubstate = 0;
         }
         void Spin() { byte direction = (byte)((memory.ReadWramByte(0xd008) + 1) & 3); memory.SetWramByte(0xd008, direction); Face((Vector2I)OracleObjectMath.StrictCardinalVector(direction * 8)); }
         void OddSpin() { if ((memory.FrameCounter & 1) != 0) Spin(); }

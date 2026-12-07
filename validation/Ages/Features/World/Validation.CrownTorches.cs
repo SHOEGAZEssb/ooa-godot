@@ -88,12 +88,14 @@ public partial class ValidationRoot
         LoadValidationRoom(4,0xa6);
         var record = new DungeonMechanicDatabase().GetRoomRecords(4,0xa6).Single(r=>r.Id==0xc7 && r.SubId==8);
         var attempts = new List<int>();
+        // The native scan visits padding at column $f and the final storage byte $af.
+        _currentRoom.Layout[0x0f] = _currentRoom.Layout[0xaf] = 0x08;
         var isolated = new LightableTorchScannerRoomEntity(record,_currentRoom,new LightableTorchState(),LightableTorchDatabase.For(AgesGameContent.AssetRoot),
             (_,p)=>{ attempts.Add(p); return p==0x82; });
         var frame = new RoomEntityFrame(_player,0,false);
         isolated.UpdateFrame(frame,new List<RoomEntitySpawn>());
         isolated.UpdateFrame(frame,new List<RoomEntitySpawn>());
-        FailIf(!isolated.Finished || !attempts.SequenceEqual(positions),
+        FailIf(!isolated.Finished || !attempts.SequenceEqual(new int[] {0x0f,0x22,0x2a,0x82,0x8a,0xaf}),
             "INTERAC$c7 must skip failed allocations, try later tiles, delete, and never retry the scan.");
         isolated.Free();
         var translatorRecord = new DungeonMechanicDatabase().GetRoomRecords(4,0xa6).Single(r=>r.Id==0x24);

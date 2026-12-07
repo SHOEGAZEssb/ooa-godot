@@ -117,10 +117,7 @@ internal sealed class RoomEventContext(
         int textboxFlags = 0,
         int? sourceTextId = null)
     {
-        float playerScreenY = _worldToScreen(Player.Position).Y;
-        DialogueScreenContext screen = NativeDialogueScreen() ??
-            DialogueScreenContext.Gameplay(Player.Position.Y, Player.Position.Y - playerScreenY);
-        _dialogue.ShowMessage(message, screen, textboxPosition, textboxFlags, sourceTextId);
+        _dialogue.ShowMessage(message, CurrentDialogueScreen(), textboxPosition, textboxFlags, sourceTextId);
     }
 
     public void ShowChoiceDialogue(
@@ -130,20 +127,16 @@ internal sealed class RoomEventContext(
         int textboxFlags = 0,
         int? sourceTextId = null)
     {
-        float playerScreenY = _worldToScreen(Player.Position).Y;
-        DialogueScreenContext screen = NativeDialogueScreen() ??
-            DialogueScreenContext.Gameplay(Player.Position.Y, Player.Position.Y - playerScreenY);
-        _dialogue.ShowChoiceMessage(message, screen, initialChoice, textboxPosition, textboxFlags,sourceTextId);
+        _dialogue.ShowChoiceMessage(message, CurrentDialogueScreen(), initialChoice, textboxPosition, textboxFlags,sourceTextId);
     }
+
+    private DialogueScreenContext CurrentDialogueScreen() => NativeDialogueScreen() ??
+        DialogueScreenContext.Gameplay(Player.Position.Y, Player.Position.Y - _worldToScreen(Player.Position).Y);
 
     public bool TryTakeDialogueChoice(out int choice) =>
         _dialogue.TryTakeChoiceResult(out choice);
     internal BusinessScrubEvent CreateBusinessScrubEvent() => new(Entities, Inventory, Sound.PlaySound, _dialogue,
-        (id, message, flags) =>
-        {
-            if (flags != 0) ShowChoiceDialogue(message, textboxFlags: flags, sourceTextId: id);
-            else ShowDialogue(message, sourceTextId: id);
-        });
+        (id, message, choice, flags) => _dialogue.ShowShopMessage(id, message, CurrentDialogueScreen(), choice, flags));
     internal void CloseDialogue()=>_dialogue.Close();
 
     public GroundTreasurePickup GrantNativeHelperTreasure(

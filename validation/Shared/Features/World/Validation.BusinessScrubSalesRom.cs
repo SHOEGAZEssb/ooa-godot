@@ -82,6 +82,11 @@ public sealed partial class ValidationRoot
             FailIf(scrub.Talking || rom[0xd171] != 0 || rom[0xcba5] != 0xff ||
                 scrub.Npc.CurrentScriptAnimationSource != scrub.Data.Animation(4),
                 $"{game}: closing the result must release the merchant in animation $04.");
+            text.ShowShopMessage(0x4505, "  Thank you!", DialogueScreenContext.Gameplay(player.Position.Y),
+                choice: false, flags: 0x08, position: 1);
+            FailIf(!text.IsOpen || text.ChoiceActive || text.TextboxFlagsForValidation != 0x08 || text.SourceTextId != 0x4505,
+                $"{game}: positioning an ordinary shop message must retain its flags and open standard text.");
+            text.Close();
         }
     }
 }

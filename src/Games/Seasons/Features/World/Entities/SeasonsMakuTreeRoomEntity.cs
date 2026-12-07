@@ -7,6 +7,17 @@ internal sealed class SeasonsMakuTreeRoomEntity : NativeNpcRoomEntity, IAlwaysUp
     private readonly SeasonsTalkNpcDatabase _data;
     private readonly SeasonsDungeonEssenceDatabase _essences;
     internal int StageMapText => _essences.Table("maku-map-text")[_session.Memory.ReadWramByte(0xcc39)];
+    private const int BubbleSignalAddress = 0xcfc0;
+    private const byte BubblePoppedMask = 0x80;
+    internal bool BubblePopped
+    {
+        get => (_session.Memory.ReadWramByte(BubbleSignalAddress) & BubblePoppedMask) != 0;
+        set
+        {
+            int signals = _session.Memory.ReadWramByte(BubbleSignalAddress);
+            _session.Memory.SetWramByte(BubbleSignalAddress, (byte)(value ? signals | BubblePoppedMask : signals & ~BubblePoppedMask));
+        }
+    }
     internal bool Gate => Npc.Record.Id == 0x22;
     public override bool UpdatesDuringDialogue => NativeInitializationPending || !Gate;
     public override bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
@@ -73,9 +84,9 @@ internal sealed class SeasonsMakuTreeRoomEntity : NativeNpcRoomEntity, IAlwaysUp
         byte[] puffs=_data.NativeTable("maku-gate-puffs");
         for(int i=first?0:8;i<(first?8:16);i+=2)
             if(_session.Entities.TryCreateInteraction(new KillEnemyPuffSpawn(new(puffs[i+1],puffs[i]))) is null)break;
-        _session.Sound.PlaySound(0x73);
+        _session.Sound.PlaySound(SoundId.SndKillEnemy);
         _session.Entities.BeginScreenShake(6);
-        _session.Sound.PlaySound(0x70);
+        _session.Sound.PlaySound(SoundId.SndDoorClose);
         _session.Entities.OnRoomTileChanged();
         return true;
     }
@@ -96,7 +107,7 @@ internal sealed class SeasonsMakuTreeRoomEntity : NativeNpcRoomEntity, IAlwaysUp
             if(bubble is not null)
             {
                 WriteByte(0x56,0x80);WriteByte(0x57,0xd0+bubble.Slot);
-                _session.Memory.SetWramByte(0xcfc0,(byte)(_session.Memory.ReadWramByte(0xcfc0)&0x7f));
+                BubblePopped = false;
             }
         }
         WriteByte(0x77,animation);SetAnimation(animation);

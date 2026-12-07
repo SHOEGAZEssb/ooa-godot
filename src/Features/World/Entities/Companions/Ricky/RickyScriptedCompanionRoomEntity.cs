@@ -30,12 +30,12 @@ internal sealed class RickyScriptedCompanionRoomEntity(
             Memory.SetWramByte(0xd11a, 0xc1);
             Memory.SetWramByte(0xd130, (byte)animation);
             PublishAnimation();
-            if (initial.State == 1)
+            if (initial.State == AnimalCompanionState.WaitingForMount)
             {
                 transfer(this, frame.Player, false);
                 return;
             }
-            Memory.SetWramByte(0xd104, 0x0a);
+            Memory.CompanionState = AnimalCompanionState.Scripted;
             Npc.SetScriptButtonSensitive(true);
             return;
         }
@@ -79,7 +79,7 @@ internal sealed class RickyScriptedCompanionRoomEntity(
         // rickyState0's ROM_SEASONS branch ignores the Ages quest bits $20/$40.
         bool permanent = (flags & 0x80) != 0;
         bool ages = game == OracleGame.Ages;
-        return (permanent || ages && (flags & 0x60) == 0x20 ? 1 : 0x0a,
+        return (permanent || ages && (flags & 0x60) == 0x20 ? AnimalCompanionState.WaitingForMount : AnimalCompanionState.Scripted,
             permanent || ages && (flags & 0x60) != 0 ? 0x17 : 0);
     }
 }

@@ -51,7 +51,7 @@ internal sealed class LinkedLeadInActorRoomEntity : RoomCutsceneCommandHost,IRoo
                 case 0x3a:_actor.SetBasePalette(6);Animation(13);break;
                 case 0x43:_actor.SetBasePalette(6);break;
                 case 0x4d:break; // ambiSubid09 is a native RET.
-                case 0x6b:_actor.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(0x81));Context.Sound.PlayNativeSound(0x72);break;
+                case 0x6b:_actor.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(0x81));Context.Sound.PlayNativeSound(SoundId.SndLightTorch);break;
                 default:throw UnsupportedCommand($"linked lead-in actor ${Id:x2}:${SubId:x2}");
             }
             if(script is not null)_runner.Start(_data.Commands(script));

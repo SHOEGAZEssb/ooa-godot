@@ -47,6 +47,18 @@ foreach ($pack in @(
             $rows.Add("$($id.ToString('x2'))`t$variable`t$($mode.ToString('x2'))`t$sound")
         }
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/treasure_behaviours.tsv'), $rows)
+        # Mode $f indexes @seedSatchelCapacities-1 with the live satchel level, including zero.
+        $capacityLabel = 'giveTreasure_body@seedSatchelCapacities'
+        $capacities = Read-MenuRomBytes $pack $capacityLabel 3
+        $mode = Read-MenuRomBytes $pack 'giveTreasure_body@modef' 19
+        $base = 0x4000 -bor (($pack.Symbols[$capacityLabel] - 1) -band 0x3fff)
+        if ($mode[9] -ne 0x21 -or [BitConverter]::ToUInt16($mode, 10) -ne $base -or
+            $pack.Symbols[$capacityLabel] -ne $pack.Symbols['giveTreasure_body@modef'] + $mode.Length -or
+            $mode[-1] -ne 0xc9 -or ($capacities -join ',') -ne '32,80,153') {
+            throw "$($pack.Name) giveTreasure_body@modef: unexpected satchel capacity lookup."
+        }
+        [IO.File]::WriteAllBytes((Join-Path $pack.Root 'metadata/seed_satchel_capacities.bin'),
+            [byte[]](@($mode[-1]) + $capacities))
         foreach ($spec in @(
             @('giveTreasure_body@extraItemsToAddTable', 'treasure_extra_items.tsv', "# treasure-id`tadditional-treasure-id`tparameter", $(if ($pack.Name -eq 'ages') { 4 } else { 3 })),
             @('giveTreasure_body@itemsToRemoveTable', 'treasure_removed_items.tsv', "# treasure-id`tfirst-treasure-id`tsecond-treasure-id", $(if ($pack.Name -eq 'ages') { 0 } else { 3 }))

@@ -78,19 +78,13 @@ internal sealed partial class DarkRoomHandlerRoomEntity : Node2D,
 
     private void InitializeTorches(ICollection<RoomEntitySpawn> spawns)
     {
-        if (_room.Layout.Length != 176)
-        {
-            throw new InvalidOperationException(
-                $"PART_DARK_ROOM_HANDLER $08 in room {_record.Group:x1}:" +
-                $"{_record.Room:x2} requires the 176-byte large-room layout.");
-        }
+        _room.RequireLargeLayout("PART_DARK_ROOM_HANDLER $08");
         int count = 0;
         for (int index = 0; index < _room.Layout.Length; index++)
         {
             if (_room.Layout[index] != _data.UnlitTile)
                 continue;
-            int packedPosition = (index / 16 << 4) | index % 16;
-            spawns.Add(new LightableTorchSpawn(_state, packedPosition));
+            spawns.Add(new LightableTorchSpawn(_state, index));
             count++;
         }
         _state.SetTotalTorches(count);

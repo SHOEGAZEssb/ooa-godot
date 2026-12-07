@@ -19,7 +19,7 @@ internal sealed class SeasonsMakuTreeScriptHost : NpcInteractionCommandHost
     {
         "wIsLinkedGame"=>_session.Memory.ReadField(binding),
         "$cc39"=>_session.Memory.ReadWramByte(0xcc39),
-        "cfc0bit7"=>(_session.Memory.ReadWramByte(0xcfc0)>>7)&1,
+        "cfc0bit7"=>_owner.BubblePopped ? 1 : 0,
         "$cfc0"=>_session.Memory.ReadWramByte(0xcfc0),
         "wcc95"=>_session.Memory.ReadField(binding),
         "Interaction.state"=>_owner.ReadByte(0x44),

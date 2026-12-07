@@ -60,6 +60,7 @@ internal sealed class DialogueRom
 
     internal void InitializeGameplay(OracleRoomData room, OracleRandomState random, int x, int y)
     {
+        RequireAgesGameplay();
         this[0xff94] = random.Rng1; this[0xff95] = random.Rng2;
         this[0xcc2d] = (byte)room.Group; this[0xcc30] = (byte)room.Id; this[0xcc2e] = 1;
         this[0xcc33] = (byte)room.ActiveCollisions; this[0xcc34] = room.TilesetFlags;
@@ -121,6 +122,7 @@ internal sealed class DialogueRom
 
     internal void AdvanceGameplay(int pressed, int held, int angle, int frameCounter)
     {
+        RequireAgesGameplay();
         this[0xff70] = 0;
         this[0xcc00] = (byte)frameCounter;
         this[0xcc29] = (byte)held; this[0xcc2a] = (byte)pressed; this[0xcc2b] = (byte)angle;
@@ -135,6 +137,11 @@ internal sealed class DialogueRom
         _rom.Call(0x2b25, 0);
         _rom.Call(0x491a, 7);
         AdvanceText(pressed, held);
+    }
+
+    private void RequireAgesGameplay()
+    {
+        if (!_ages) throw new NotSupportedException("DialogueRom's full gameplay update is bound to the Ages ROM.");
     }
 
     private void CallLink(int entry)

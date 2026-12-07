@@ -43,12 +43,7 @@ internal sealed class StatueEyeballSpawnerRoomEntity : RoomEntityAdapter<Node2D>
         if (Finished)
             return;
         if (_prepare is not null && !_prepare()) return;
-        if (_room.Layout.Length != 176)
-        {
-            throw new InvalidOperationException(
-                $"INTERAC_STATUE_EYEBALL $e2:$01 requires a large room, got " +
-                $"{_room.Group:x1}:{_room.Id:x2}.");
-        }
+        _room.RequireLargeLayout("INTERAC_STATUE_EYEBALL $e2:$01");
 
         // The source starts at packed position $ae and decrements C through
         // $01, so child slot/first-update order is descending room position.

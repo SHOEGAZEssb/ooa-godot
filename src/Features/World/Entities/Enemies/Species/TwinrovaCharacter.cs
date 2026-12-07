@@ -69,7 +69,7 @@ internal sealed partial class TwinrovaCharacter : EnemyCharacter
             switch (State)
             {
                 case 0:
-                    World.Entities.RuntimeState.SetWramByte(0xcc1d, 3); // wEnemyIDToLoadExtraGfx.
+                    World.Entities.RuntimeState.SetField("wEnemyIDToLoadExtraGfx", 3);
                     World.Entities.RuntimeState.SetField("wLoadedTreeGfxIndex", 1);
                     if ((Var03 & 1) != 0) { Initialize(frame); break; }
                     State = 1; frame.Player.Face(Vector2I.Up); Input(false);

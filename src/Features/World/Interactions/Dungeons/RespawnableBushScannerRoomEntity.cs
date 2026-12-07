@@ -34,21 +34,14 @@ internal sealed partial class RespawnableBushScannerRoomEntity :
     {
         if (Finished)
             return;
-        if (_room.Layout.Length != 176)
-        {
-            throw new InvalidOperationException(
-                $"INTERAC_CREATE_OBJECT_AT_EACH_TILEINDEX $c7:$04 in room " +
-                $"{_record.Group:x1}:{_record.Room:x2} requires the original " +
-                "176-byte large-room layout.");
-        }
+        _room.RequireLargeLayout("INTERAC_CREATE_OBJECT_AT_EACH_TILEINDEX $c7:$04");
 
         int dropSubId = _record.Parameter & 0x0f;
         for (int index = 0; index < _room.Layout.Length; index++)
         {
             if (_room.Layout[index] != _record.SubId)
                 continue;
-            int packedPosition = (index / 16 << 4) | index % 16;
-            spawns.Add(new RespawnableBushSpawn(packedPosition, dropSubId));
+            spawns.Add(new RespawnableBushSpawn(index, dropSubId));
             BushCount++;
         }
         Finished = true;

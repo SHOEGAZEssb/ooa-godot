@@ -32,7 +32,7 @@ internal sealed partial class GanonCharacter
                 Counter2=World.Data.Bytes("reverse-delays")[World.Entities.Random.Next().Value&7];
                 World.BlackFade(false,1);return;
             case 7:
-                World.Entities.RuntimeState.SetWramByte(0xcbc3,2);
+                World.Entities.RuntimeState.SetField("wUseSimulatedInput", NativeSimulatedInput.ReverseDirections);
                 if((World.Entities.FrameCounter&3)==0)
                 {
                     Counter2=(Counter2-1)&255;
@@ -43,7 +43,7 @@ internal sealed partial class GanonCharacter
                 new EnemyTerrainMovement(this,World.Entities.ActiveRoom).MoveAtAngle(Angle,Speed,allowHoles:false);
                 AdvanceAnimation();ReversePalette();return;
             case 8:
-                World.Entities.RuntimeState.SetWramByte(0xcbc3,2);ReversePalette();
+                World.Entities.RuntimeState.SetField("wUseSimulatedInput", NativeSimulatedInput.ReverseDirections);ReversePalette();
                 if((World.Entities.FrameCounter&3)==0)Counter2=(Counter2-1)&255;
                 if(Dec()==0){Substate=7;Counter=60;RestartAnimation(2);return;}
                 if(Counter==60){RestartAnimation(5);Part(0x52,2);}return;

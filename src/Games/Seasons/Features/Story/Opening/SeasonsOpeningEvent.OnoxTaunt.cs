@@ -21,7 +21,7 @@ internal sealed partial class SeasonsOpeningEvent
                 if (Fading) return;
                 session.Hud.Hide();
                 session.Entities.ClearDynamicInteractions();
-                session.Sound.PlaySound(0xfa);
+                session.Sound.PlaySound(SoundId.SndCtrlFastFadeOut);
                 session.Link.Hide();
                 session.Signal(0, 0);
                 _counter = 60; State++;
@@ -41,7 +41,7 @@ internal sealed partial class SeasonsOpeningEvent
                 Spawn(0xa5, 6, Vector2.Zero);
                 Overlay.Material = _whiteFade;
                 _animationTicks = _counter = 0;
-                session.Sound.PlaySound(0xd2);
+                session.Sound.PlaySound(SoundId.SndLightning);
                 State++;
                 break;
             case 3:
@@ -53,7 +53,7 @@ internal sealed partial class SeasonsOpeningEvent
                 _castleFade = -16;
                 ShadeCastle(_castleFade, sprites: true, background: true);
                 _counter = 60;
-                session.Sound.PlaySound(0x21);
+                session.Sound.PlaySound(SoundId.MusDisaster);
                 State++;
                 break;
             case 4:
@@ -72,7 +72,7 @@ internal sealed partial class SeasonsOpeningEvent
                 break;
             case 7:
                 if (session.Signal(0) == 0) return;
-                session.Sound.PlaySound(0xfa);
+                session.Sound.PlaySound(SoundId.SndCtrlFastFadeOut);
                 session.Memory.SetWramByte(0xcc66, 0);
                 session.Memory.SetWramByte(NativeCutsceneRequest.IndexAddress, 1);
                 Screen.Hide();

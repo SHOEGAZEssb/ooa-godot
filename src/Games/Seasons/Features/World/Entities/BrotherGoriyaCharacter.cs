@@ -91,7 +91,7 @@ internal sealed partial class BrotherGoriyaCharacter : EnemyCharacter
                     if(SubId==0)_world.OnRoomEntityDialogueRequested(0x2f00,_data.IntroText,Position);
                     return;
                 }
-                if(SubId==0&&Substate==1){Substate=2;_world.SetNativeActiveMusic(0x2d);_world.OnSoundRequested(0x2d);}
+                if(SubId==0&&Substate==1){Substate=2;_world.SetNativeActiveMusic(SoundId.MusMiniboss);_world.OnSoundRequested(SoundId.MusMiniboss);}
                 Vector2 approach=new((OracleObjectPosition.HighByte(frame.Player.Position.X)+(SubId==0?-0x28:0x28))&255,
                     OracleObjectPosition.HighByte(frame.Player.Position.Y));
                 int x=OracleObjectPosition.HighByte(Position.X);

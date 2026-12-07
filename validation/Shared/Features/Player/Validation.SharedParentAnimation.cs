@@ -22,7 +22,8 @@ public sealed partial class ValidationRoot
         try
         {
             player.WarpTo(new(72, 64)); player.Face(Vector2I.Down);
-            inventory.GiveTreasure(TreasureId.SeedSatchel, 1); inventory.GiveTreasure(TreasureId.EmberSeeds, 0x20);
+            EnsureSeedSatchel(inventory);
+            inventory.GiveTreasure(TreasureId.EmberSeeds, 0x20);
             inventory.SelectSatchelSeeds(0); inventory.SetScriptedEquippedItems(0, TreasureId.SeedSatchel);
             var native = new BraceletRom(room, player.PrecisePosition, 2, 0xff, game: game);
             native.LoadSave(rooms.SaveData); native.InitializeWalkingAnimation();

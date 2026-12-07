@@ -343,8 +343,7 @@ public class RoomTransitionController : IDisposable
 			_deathRespawnPoints.RecordRoomInitialization();
 		else
 			_deathRespawnPoints.RecordRoomInitialization(
-				new Vector2((warp.DestinationPosition & 0x0f) * 16 + 8,
-					(warp.DestinationPosition >> 4) * 16 + 8), facing: 0);
+				PackedPositionCenter(warp.DestinationPosition), facing: 0);
 		// bank1.loadingRoom leaves bit $02 set through destination state0.
 		_entities.RuntimeState.SetField("wScrollMode", 2);
 		_entities.LoadRoom(
@@ -441,7 +440,7 @@ public class RoomTransitionController : IDisposable
 	{
 		_tileWarpCheckRequested = false;
 		if (_warpPhase == WarpPhase.RoomLoadColumnReveal && _warpFrame == 0 &&
-			_entities.RuntimeState.ReadField("wLinkForceState") == 0x0a)
+			_entities.RuntimeState.ReadField("wLinkForceState") == Player.WarpingState)
 		{
 			_entities.RuntimeState.SetField("wLinkForceState", 0);
 			if (_destinationWalk)
@@ -817,7 +816,7 @@ public class RoomTransitionController : IDisposable
 	public void UpdateScroll(double delta)
 	{
 		if (_disposed) return;
-		_scrollTickAccumulator += delta * 60.0;
+		_scrollTickAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
 		while (_scroll.Active && _scrollTickAccumulator + 0.000001 >= 1.0)
 		{
 			_scrollTickAccumulator -= 1.0;
@@ -1078,7 +1077,7 @@ public class RoomTransitionController : IDisposable
 				// still runs with the native category mask on the next visit.
 				_entities.RuntimeState.SetField("wScrollMode", 0);
 				_entities.RuntimeState.SetField("wDisabledObjects", 0x1e);
-				_entities.RuntimeState.SetField("wLinkForceState", 0x0a);
+				_entities.RuntimeState.SetField("wLinkForceState", Player.WarpingState);
 				_entities.RuntimeState.SetField("wWarpTransition", (byte)(warp.SourceParameter << 4 | warp.SourceTransition));
 				_warpPhase = WarpPhase.InstantSource;
 				break;
@@ -1112,7 +1111,7 @@ public class RoomTransitionController : IDisposable
 	{
 		if (_disposed || !_warpActive)
 			return;
-		_warpTickAccumulator += delta * 60.0;
+		_warpTickAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
 		while (_warpActive && _warpTickAccumulator + 0.000001 >= 1.0)
 		{
 			_warpTickAccumulator -= 1.0;
@@ -1129,7 +1128,7 @@ public class RoomTransitionController : IDisposable
 			case WarpPhase.AwaitingLinkState:
 				break;
 			case WarpPhase.InstantSource:
-				if (_entities.RuntimeState.ReadField("wLinkForceState") != 0x0a ||
+				if (_entities.RuntimeState.ReadField("wLinkForceState") != Player.WarpingState ||
 					NativePaletteFadeActive || _entities.RuntimeState.ReadField("wPaletteThread_mode") != 0 ||
 					(_entities.RuntimeState.ReadField("wScrollMode") & 0x0e) != 0) break;
 				_entities.RuntimeState.SetField("wLinkForceState", 0);
@@ -1242,8 +1241,8 @@ public class RoomTransitionController : IDisposable
 		if (loadingRoom)
 		{
 			// applyWarpDest publishes the packed Link position before initializeRoom.
-			_player.SetScriptedPosition(new((warp.DestinationPosition & 15) * 16 + 8, (warp.DestinationPosition >> 4) * 16 + 8));
-			_entities.RuntimeState.SetField("wLinkForceState", 0x0a);
+			_player.SetScriptedPosition(PackedPositionCenter(warp.DestinationPosition));
+			_entities.RuntimeState.SetField("wLinkForceState", Player.WarpingState);
 		}
 		BeforeDestinationLayout(warp);
 		// Full room loading retains the mounted animal slot. Update its room
@@ -1251,10 +1250,9 @@ public class RoomTransitionController : IDisposable
 		if (_entities.PlayerRidingObject && CompanionRuntimeState.AnyActive(_entities.RuntimeState))
 		{
 			ActiveCompanion companion = CompanionRuntimeState.Read(_entities.RuntimeState);
-			if (companion.Id is CompanionRuntimeState.RickyId or CompanionRuntimeState.DimitriId or CompanionRuntimeState.MooshId)
+			if (companion.Id is SpecialObjectId.Ricky or SpecialObjectId.Dimitri or SpecialObjectId.Moosh)
 			{
-				Vector2 destination = new((warp.DestinationPosition & 15) * 16 + 8,
-					(warp.DestinationPosition >> 4) * 16 + 8);
+				Vector2 destination = PackedPositionCenter(warp.DestinationPosition);
 				if (arrivalHandler == WarpTransitionHandler.Shifted) destination.X -= 8;
 				CompanionRuntimeState.Update(_entities.RuntimeState, companion.Id,
 					destination, companion.Direction);

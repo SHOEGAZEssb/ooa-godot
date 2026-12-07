@@ -90,7 +90,7 @@ internal readonly record struct CompanionBarrierRecord(
 
     private static int CompanionIndex(int companionId)
     {
-        int index = companionId - CompanionRuntimeState.RickyId;
+        int index = companionId - SpecialObjectId.Ricky;
         if (index is < 0 or > 2)
             throw new ArgumentOutOfRangeException(nameof(companionId));
         return index;

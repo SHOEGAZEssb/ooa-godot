@@ -374,6 +374,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedInventoryPresentation, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedTreasureDisplay, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedTreasureCollection, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedSeedCapacityRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedTreasureVisualsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedParentItemUsage, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedLinkItemData, requiresRom: true, usesAgesFixture: false);

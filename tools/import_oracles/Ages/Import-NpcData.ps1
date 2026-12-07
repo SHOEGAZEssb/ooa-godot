@@ -5696,17 +5696,9 @@ $torchEffect = [Convert]::ToInt32($torchEffects[$torchCollision].Groups['value']
 if ($torchEffect -ne 0x20) { throw 'PART_LIGHTABLE_TORCH dormant-mode Ember collision must use effect$20.' }
 $darkRoomConstantRows = @(
     "# key`tvalue"
-    "torch-item-collision`t$torchCollision"
     "torch-item-effect`t$torchEffect"
-    "unlit-tile`t8"
-    "lit-tile`t9"
     "torch-collision-mode`t130"
-    "torch-radius-y`t4"
-    "torch-radius-x`t4"
-    "full-dark-parameter`t240"
-    "partial-dark-parameter`t247"
     "fade-speed`t1"
-    "light-sound`t114"
     "reward-spawn-mode`t2"
     "reward-grab-mode`t1"
     "spawn-delay`t40"

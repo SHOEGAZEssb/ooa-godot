@@ -21,13 +21,12 @@ internal partial class SeasonsGameplaySession : INpcInteractionScripts
         {
             LastText = id;
             var screen = DialogueScreenContext.Gameplay(Link.Position.Y, -Transitions.WorldToGameplayScreen(Vector2.Zero).Y);
-            if (choice) Dialogue.ShowChoiceMessage(message, screen, textPosition: position, textboxFlags: flags, sourceTextId: id);
-            else Dialogue.ShowMessage(message, screen, position, sourceTextId: id);
+            Dialogue.ShowShopMessage(id, message, screen, choice, flags, position);
         }
         Vasu = new(Rooms, Entities, Inventory, Link, Dialogue,
             (id, message, position, choice) => ShowShopText(id, message, position, choice));
         _businessScrub = new(Entities, Inventory, Sound.PlaySound, Dialogue,
-            (id, message, flags) => ShowShopText(id, message, null, flags != 0, flags));
+            (id, message, choice, flags) => ShowShopText(id, message, null, choice, flags));
         Vasu.BindRingMenu(RingMenu);
         SecretEntry = new(InterfaceLayer, Menus!.Lifecycle, Save, Inventory, Sound.PlaySound);
         Vasu.SetRingSecretMenuOpener(SecretEntry.OpenRingSecret);

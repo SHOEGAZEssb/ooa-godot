@@ -5,6 +5,20 @@ public sealed partial class ValidationRoot
 {
     private void ValidateFaroreMemory()
     {
+        // Isolate the shared book's visibility gate from game-specific room construction.
+        foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (bool finished in new[] { false, true })
+        {
+            var save = OracleSaveData.CreateStandardGame(game);
+            save.SetGlobalFlag(game == OracleGame.Ages ? 0x28 : 0x14);
+            if (finished) save.SetGlobalFlag(game == OracleGame.Ages ? 0x14 : 0x28);
+            var npc = new NpcCharacter();
+            var book = new FaroreMemoryRoomEntity(npc, save);
+            var presentation = book.PrepareForScreenTransition([]);
+            FailIf(book.Finished == finished || (presentation == ScreenTransitionPresentation.Visible) != finished,
+                $"{game}: Farore's unlinked book must use this game's finished flag.");
+            npc.Free();
+        }
         foreach (bool batch in new[] { false, true })
         foreach (bool linked in new[] { false, true })
         {

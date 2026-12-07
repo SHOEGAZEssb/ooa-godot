@@ -97,6 +97,20 @@ public sealed partial class ValidationRoot
                 FailIf(!rejected, $"{game}: missing simulated-input data must fail with source context.");
             }
             finally { Input.EndOriginalUpdate(); }
+            // Exercise the stream producer across a high-byte borrow, a key change and the terminal hold.
+            byte[] stream = [0x01,0x01,0x20, 0x02,0x00,0x40, 0x00,0x80];
+            for (int i = 0; i < stream.Length; i++) native[0xc400 + i] = stream[i];
+            native[0xc4ab] = 0;
+            native.Call(game == OracleGame.Ages ? 0x2a1d : 0x2964, bank: 1, accumulator: 1, dataAddress: 0xc400);
+            var input = new NativeSimulatedInput(memory, () => { });
+            input.Install([new(257, 0x20), new(2, 0x40), new(0x8000, 0)]);
+            for (int update = 0; update < 262; update++)
+            {
+                native.Call(game == OracleGame.Ages ? 0x2a33 : 0x297a, bank: 1);
+                FailIf(input.Sample(0) != native[0xc200] || memory.ReadWramByte(0xcbc3) != native[0xcbc3] ||
+                    memory.ReadWramByte(0xcbc4) != native[0xcbc4] || memory.ReadWramByte(0xcbc5) != native[0xcbc5] ||
+                    memory.ReadWramByte(0xcbc9) != native[0xcbc9], $"{game}: simulated-input stream differs at update {update}.");
+            }
         }
         GD.Print($"Validated {cases} game-key samples against both clean-US ROMs, including physical/reversed/terminal input, fresh edges, raw angle bytes and death suppression.");
     }

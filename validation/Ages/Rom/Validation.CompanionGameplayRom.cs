@@ -22,10 +22,11 @@ public sealed partial class ValidationRoot
             void Compare(Vector2 movement, byte buttons)
             {
                 rom.Update(CompanionMovement.AngleForInput(movement), buttons); update++;
-                if(id==0x0b)
-                    foreach(int address in new[]{0xd104,0xd105})
-                        FailIf(_runtimeState.ReadWramByte(address)!=rom[address],
-                            $"Ricky mount/dismount update{update}: native state alias${address:x4} runtime${_runtimeState.ReadWramByte(address):x2}/ROM${rom[address]:x2} differs.");
+                FailIf(_runtimeState.CompanionState != rom[0xd104],
+                    $"Companion ${id:x2} mount/dismount update {update}: state ${_runtimeState.CompanionState:x2}, ROM ${rom[0xd104]:x2}.");
+                if (id == SpecialObjectId.Ricky)
+                    FailIf(_runtimeState.ReadWramByte(0xd105) != rom[0xd105],
+                        $"Ricky mount/dismount update {update}: substate ${_runtimeState.ReadWramByte(0xd105):x2}, ROM ${rom[0xd105]:x2}.");
                 bool riding = rom[0xcc2c] == 0xd1;
                 finalized |= riding;
                 if (finalized)

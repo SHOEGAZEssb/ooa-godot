@@ -8,12 +8,6 @@ namespace Oracles;
 /// </summary>
 internal static class CompanionRuntimeState
 {
-    internal const int MinecartId = 0x0a;
-    internal const int RickyId = 0x0b;
-    internal const int DimitriId = 0x0c;
-    internal const int MooshId = 0x0d;
-    internal const int RaftId = 0x13;
-
     private const int Active = 0xd100;
     private const int Id = 0xd101;
     // include/structs.s: SpecialObject motion; $02-$05 are subid/var03/state/substate.
@@ -89,12 +83,12 @@ internal static class CompanionRuntimeState
         int direction)
     {
         RequireSameGame(state, saveData);
-        if (id is not (RickyId or DimitriId or MooshId))
+        if (id is not (SpecialObjectId.Ricky or SpecialObjectId.Dimitri or SpecialObjectId.Moosh))
             throw new ArgumentOutOfRangeException(nameof(id), id,
                 $"SPECIALOBJECT ${id:x2} cannot finalize animal mounting.");
         Begin(state, id, position, direction);
         // commonCode.s:companionFinalizeMounting changes state, not just retention.
-        state.SetWramByte(0xd104, 5);
+        state.CompanionState = AnimalCompanionState.Riding;
         state.SetWramByte(0xd109, 0xff);
         state.SetWramByte(0xd13c, 0xff);
         state.SetWramByte(0xd11a, (byte)((state.ReadWramByte(0xd11a) & 0xc0) | 1));
@@ -128,7 +122,7 @@ internal static class CompanionRuntimeState
 
     internal static void DismountAnimal(OracleRuntimeState state, int id)
     {
-        if (id is not (RickyId or DimitriId or MooshId) || !IsActive(state, id))
+        if (id is not (SpecialObjectId.Ricky or SpecialObjectId.Dimitri or SpecialObjectId.Moosh) || !IsActive(state, id))
             throw new InvalidOperationException($"SPECIALOBJECT ${id:x2} cannot dismount without owning w1Companion.");
         // commonCode.s:companionDismount retains the animal; Link owns its jump.
         state.SetWramByte(0xd11c, state.ReadWramByte(0xd11b));
@@ -215,14 +209,14 @@ internal static class CompanionRuntimeState
     {
         if(!ReferenceEquals(state,inventory.RuntimeState))
             throw new ArgumentException("companionDismountAndSavePosition requires the live inventory/runtime owner.",nameof(inventory));
-        if(id is not (RickyId or DimitriId or MooshId))throw new ArgumentOutOfRangeException(nameof(id),$"Not a dismounted animal ${id:x2}.");
+        if(id is not (SpecialObjectId.Ricky or SpecialObjectId.Dimitri or SpecialObjectId.Moosh))throw new ArgumentOutOfRangeException(nameof(id),$"Not a dismounted animal ${id:x2}.");
         Remember(state,id,group,room,position);
         // commonCode.s: Seasons forgets a temporary animal only after saving its position.
         if(state.Game==OracleGame.Seasons && inventory.AnimalCompanion!=id && (id switch
         {
-            RickyId=>inventory.FluteIcon!=0,
-            DimitriId=>inventory.HasTreasure(TreasureId.Flippers),
-            MooshId=>(inventory.Essences&0x10)!=0,
+            SpecialObjectId.Ricky=>inventory.FluteIcon!=0,
+            SpecialObjectId.Dimitri=>inventory.HasTreasure(TreasureId.Flippers),
+            SpecialObjectId.Moosh=>(inventory.Essences&0x10)!=0,
             _=>throw new ArgumentOutOfRangeException(nameof(id),$"Not a dismounted animal ${id:x2}.")
         }))ForgetRemembered(state);
     }

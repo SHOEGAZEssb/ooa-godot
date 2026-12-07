@@ -6137,13 +6137,16 @@ public sealed partial class ValidationRoot
         goldSeeds.GiveTreasure(mysteryTreasure, 0);
         Collect(goldSeeds, ItemDropDatabase.MysterySeeds);
         InventoryState fullSeeds = CreateInventory();
+        fullSeeds.GiveTreasure(TreasureId.SeedSatchel, 1);
         fullSeeds.GiveTreasure(mysteryTreasure, 0x20);
         Collect(fullSeeds, ItemDropDatabase.MysterySeeds);
+        InventoryState noSatchel = CreateInventory();
+        noSatchel.GiveTreasure(mysteryTreasure, 0x20);
+        Collect(noSatchel, ItemDropDatabase.MysterySeeds);
         FailIf(
             seeds.MysterySeeds != 0x05 || goldSeeds.MysterySeeds != 0x10 ||
-            fullSeeds.MysterySeeds != 0x20,
-            "ITEM_DROP_MYSTERY_SEEDS did not grant 5/Gold-Joy 10 seeds or " +
-            "retain the level-0 `$20 capacity while remaining collectible.");
+            fullSeeds.MysterySeeds != 0x20 || noSatchel.MysterySeeds != 0x25,
+            "Mystery Seed drops must grant 5 seeds (10 with Gold Joy), cap at 20 with a level-one satchel, and grant 25 from 20 at level zero.");
 
         InventoryState redJoy = CreateInventory(RingId.RedJoy);
         Collect(redJoy, ItemDropDatabase.FiveRupees);

@@ -47,10 +47,11 @@ internal sealed partial class SpiritsGraveTorchStairs : Node2D,
         _lightTorchSound = lightTorchSound;
         Name = "SpiritsGraveTorchStairs";
         Position = record.Position;
+        room.RequireLargeLayout(record.Source);
         for (int index = 0; index < room.Layout.Length; index++)
         {
             if (room.Layout[index] == 0x08)
-                _unlit.Add((index / 16 << 4) | index % 16);
+                _unlit.Add(index);
         }
         if (_unlit.Count != _torchCount)
             throw new InvalidOperationException(

@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
         Configure(prerequisite: true, state: 0, gloves: false);
         CompanionRuntimeState.BeginAnimalRide(
             _runtimeState, _saveData,
-            CompanionRuntimeState.MooshId,
+            SpecialObjectId.Moosh,
             new Vector2(0x30, 0x30),
             direction: ObjectDirection.Down);
         LoadValidationRoom(record.Group, record.Room);
@@ -155,7 +155,7 @@ public sealed partial class ValidationRoot
             "wAnimalCompanion `$00.");
         CompanionRuntimeState.Remember(
             _runtimeState,
-            CompanionRuntimeState.RickyId,
+            SpecialObjectId.Ricky,
             record.Group,
             leftNeighbor,
             new Vector2(0x22, 0x33));
@@ -336,7 +336,7 @@ public sealed partial class ValidationRoot
             companion.Phase != RickyCompanionPhase.Riding ||
             !companion.LinkRiding || !_player.CompanionRideActive ||
             !CompanionRuntimeState.IsActive(
-                _runtimeState, CompanionRuntimeState.RickyId) ||
+                _runtimeState, SpecialObjectId.Ricky) ||
             companion.AnimationIndex != 0x22 ||
             rickyEvent.CurrentCommandIndex != 19 ||
             !rickyEvent.MenusDisabled || !_roomEvents.MenusDisabled ||
@@ -353,7 +353,7 @@ public sealed partial class ValidationRoot
             rickyEvent.HasState || rickyEvent.MenusDisabled ||
             _roomEvents.MenusDisabled ||
             !CompanionRuntimeState.IsActive(
-                _runtimeState, CompanionRuntimeState.RickyId),
+                _runtimeState, SpecialObjectId.Ricky),
             "Closing TX_2005 did not set wRickyState bit `$20, enable menus, " +
             "end $71:$03, and retain live Ricky companion ownership.");
 

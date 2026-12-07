@@ -39,7 +39,7 @@ internal sealed class SeasonsNpcSpringBloomRoomEntity : NpcCharacterRoomEntityAd
             case 5:
                 Entity.AdvanceAnimationUpdates(1);
                 if(Entity.CurrentAnimationParameter==0)return;
-                _session.Sound.PlaySound(0x52);_state=6;Animation(2);return;
+                _session.Sound.PlaySound(SoundId.SndBombLand);_state=6;Animation(2);return;
             case 6:
                 Entity.AdvanceAnimationUpdates(1);
                 int parameter=Entity.CurrentAnimationParameter;

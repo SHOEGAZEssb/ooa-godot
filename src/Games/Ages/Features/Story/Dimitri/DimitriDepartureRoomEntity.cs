@@ -30,7 +30,7 @@ internal sealed class DimitriDepartureRoomEntity : INativeInteractionRoomEntity,
             if(Memory.ReadWramByte(0xd138)!=0)return;
             Write(4,1);_script.Begin();
             _script.SetTransitions(1);
-            Memory.SetWramByte(0xd103,2);Memory.SetWramByte(0xd104,0x0a);
+            Memory.SetWramByte(0xd103,2);Memory.CompanionState = AnimalCompanionState.Scripted;
             return;
         }
         if(Read(4)!=1)throw new NotSupportedException($"companionScripts.s:$71:$06 state${Read(4):x2}.");

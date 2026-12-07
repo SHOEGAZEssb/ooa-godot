@@ -209,7 +209,7 @@ public partial class PushBlockController : Node2D
     internal void BeginScreenTransition() => _outgoing = _active;
     internal void UpdateDuringScreenTransition(Player player)
     {
-        if (_outgoing && !NativeInitialized) Advance(1.0 / 60.0, player);
+        if (_outgoing && !NativeInitialized) Advance(ApplicationFixedUpdateScheduler.UpdateDelta, player);
     }
     internal void SetScreenTransitionOffset(Vector2 offset)
     {
@@ -365,7 +365,7 @@ public partial class PushBlockController : Node2D
         else
         {
             NativeObjectMovement.Velocity(_movementMemory, _activeSpeedRaw,angle);
-            _moveFrame = Mathf.Min(_activeMoveFrames, _moveFrame + (float)(delta * 60.0));
+            _moveFrame = Mathf.Min(_activeMoveFrames, _moveFrame + (float)(delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond));
             _collisionCenter = _sourceTopLeft + new Vector2(8, 6) +
                 (Vector2)_moveDirection * (_moveFrame * _activeMoveSpeedPerFrame);
         }

@@ -53,7 +53,7 @@ internal static class Input
         UseGameKeys(memory);
         int keys = ReadSnapshotGameKeys();
         int mode = memory.ReadField("wUseSimulatedInput");
-        if (mode == 2)
+        if (mode == NativeSimulatedInput.ReverseDirections)
         {
             memory.SetField("wUseSimulatedInput", 0);
             keys = (keys & 15) | ((keys & 0xa0) >> 1) | ((keys & 0x50) << 1);
@@ -62,7 +62,7 @@ internal static class Input
         {
             int paletteMode = memory.ReadField("wPaletteThread_mode");
             if (paletteMode != 0) keys = paletteMode;
-            else if ((mode & 0x80) != 0) keys = memory.ReadField("wSimulatedInputValue");
+            else if ((mode & NativeSimulatedInput.HoldLastKeyMask) != 0) keys = memory.ReadField("wSimulatedInputValue");
             else keys = simulatedKeys ?? throw new NotSupportedException(
                     $"{memory.Game}: specialObjects.s:updateGameKeysPressed requires an imported simulated-input stream; wUseSimulatedInput=${mode:x2}.");
         }

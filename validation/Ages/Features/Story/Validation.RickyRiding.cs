@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
                 Riding: true));
         CompanionRuntimeState.BeginAnimalRide(
             _runtimeState, _saveData,
-            CompanionRuntimeState.RickyId,
+            SpecialObjectId.Ricky,
             mountPosition,
             direction: ObjectDirection.Right);
         StepRickyApplicationInput(pressed: [], justPressed: []);
@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
             !companion.LinkRiding || !_player.CompanionRideActive ||
             _player.PrecisePosition != companion.PrecisePosition ||
             !CompanionRuntimeState.IsActive(
-                _runtimeState, CompanionRuntimeState.RickyId),
+                _runtimeState, SpecialObjectId.Ricky),
             "Ricky did not finish the ordinary state-$03 mount into the " +
             $"live ridden owner (phase={companion.Phase}, " +
             $"ride={_player.CompanionRideActive}, " +

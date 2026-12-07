@@ -1,3 +1,4 @@
+using NativeState = Oracles.AnimalCompanionState;
 
 namespace Oracles;
 
@@ -16,6 +17,10 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
     IRoomEntityLifetime,
     ICompanionBarrierTarget, IRoomInitializedCompanion, INativeSpecialObjectRoomEntity
 {
+    private const byte JumpingUpCliffState = 0x02;
+    private const byte PunchingOrChargingState = 0x08;
+    private const byte AlternateInitializationState = 0x0b;
+
     int INativeSpecialObjectRoomEntity.NativeSpecialObjectId => SpecialObjectId.Ricky;
     bool INativeSpecialObjectRoomEntity.SupportsDebugReconstruction => !ScriptedState && _zFixed == 0 &&
         _phase is RickyCompanionPhase.Waiting or RickyCompanionPhase.Riding;
@@ -25,7 +30,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         get => _precisePosition;
         set
         {
-            bool entering=_runtime.ReadWramByte(0xd104)==0x0c;
+            bool entering=_runtime.CompanionState == NativeState.FluteEntrance;
             if(value.X>=248 && (_precisePosition.X<0 || entering&&_direction==1))value.X-=256;
             if(value.Y>=248 && (_precisePosition.Y<0 || entering&&_direction==2))value.Y-=256;
             _precisePosition = value; Position = OracleObjectMath.ToPixelPosition(value);
@@ -36,7 +41,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
     void INativeSpecialObjectRoomEntity.RestoreNativePresentation()=>RestoreNativePresentation();
     private void RestoreNativePresentation()
     {
-        if(_runtime.ReadWramByte(0xd104) is not (1 or 5) ||
+        if (_runtime.CompanionState is not (NativeState.WaitingForMount or NativeState.Riding) ||
             !CompanionNativeAnimationDatabase.For(AssetRoot).TryRestoreAnimation(_runtime,_animation))return;
         _zFixed=unchecked((short)(_runtime.ReadWramByte(0xd10e)|_runtime.ReadWramByte(0xd10f)<<8));
         _speedZ=unchecked((short)(_runtime.ReadWramByte(0xd114)|_runtime.ReadWramByte(0xd115)<<8));
@@ -55,7 +60,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         player.BeginCompanionMount(player.PrecisePosition);
     }
 
-    private bool _fluteEntrance => _runtime.ReadWramByte(0xd104)==0x0c;
+    private bool _fluteEntrance => _runtime.CompanionState == NativeState.FluteEntrance;
     private bool _hazardMounted;
     private bool _flutePending => _fluteEntrance && _runtime.ReadWramByte(0xd103)==0;
     private int _fluteHops {get=>_runtime.ReadWramByte(0xd107);set=>_runtime.SetWramByte(0xd107,(byte)value);}
@@ -83,8 +88,8 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
             case 3: UpdateLanding(frame.Player,spawns); break;
             default: throw new NotSupportedException($"ricky.s: state$0c state5 substate${_runtime.ReadWramByte(0xd105):x2} has no native dispatch.");
         }
-        if(_runtime.ReadWramByte(0xd104)==4)return false;
-        _runtime.SetWramByte(0xd104,0x0c);
+        if (_runtime.CompanionState == NativeState.FallingIntoHazard)return false;
+        _runtime.CompanionState = NativeState.FluteEntrance;
         if(_runtime.ReadWramByte(0xd105)!=3)return false;
         foreach (var offset in _behavior.LandingProbes)
             spawns.Add(new RickyTileBreakSpawn(_precisePosition + offset,
@@ -118,7 +123,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
     private readonly RickyDatabase _data;
     private readonly Action<INativeSpecialObjectRoomEntity,RoomEntityFrame,ICollection<RoomEntitySpawn>> _initialize;
     private readonly Action<RickyCompanionRoomEntity,RoomEntityFrame>? _scriptedState;
-    private bool ScriptedState => _runtime.ReadWramByte(0xd104)==0x0a;
+    private bool ScriptedState => _runtime.CompanionState == NativeState.Scripted;
     internal EnemyAnimationPlayer NativeAnimation => _animation;
     private readonly CompanionVisualDatabase _visual;
     private readonly RickyCompanionBehaviorRecord _behavior;
@@ -161,51 +166,54 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
     // Scripts and items dispatch through this same native state/substate union.
     private RickyCompanionPhase _phase
     {
-        get => _runtime.ReadWramByte(0xd104) switch
+        get => _runtime.CompanionState switch
         {
-            0 or 0x0b => RickyCompanionPhase.Initializing,
-            1 => RickyCompanionPhase.Waiting,
-            2 => RickyCompanionPhase.JumpingUpCliff,
-            3 => RickyCompanionPhase.Mounting,
-            4 => RickyCompanionPhase.HazardFalling,
-            5 => _runtime.ReadWramByte(0xd105) switch
+            NativeState.Initializing or AlternateInitializationState => RickyCompanionPhase.Initializing,
+            NativeState.WaitingForMount => RickyCompanionPhase.Waiting,
+            JumpingUpCliffState => RickyCompanionPhase.JumpingUpCliff,
+            NativeState.Mounting => RickyCompanionPhase.Mounting,
+            NativeState.FallingIntoHazard => RickyCompanionPhase.HazardFalling,
+            NativeState.Riding => _runtime.ReadWramByte(0xd105) switch
             {
                 0 => RickyCompanionPhase.Riding, 1 => RickyCompanionPhase.Hopping,
                 2 => RickyCompanionPhase.JumpingOverHole, 3 => RickyCompanionPhase.Landing,
                 var sub => throw new NotSupportedException($"ricky.s: state$05 substate${sub:x2} has no native dispatch.")
             },
-            6 => _runtime.ReadWramByte(0xd105) switch
+            NativeState.Dismounted => _runtime.ReadWramByte(0xd105) switch
             {
                 0 or 1 => RickyCompanionPhase.Dismounting,
                 2 => RickyCompanionPhase.AwaitingDistance,
                 var sub => throw new NotSupportedException($"ricky.s: state$06 substate${sub:x2} has no native dispatch.")
             },
-            7 => RickyCompanionPhase.JumpingDownCliff,
-            8 => _runtime.ReadWramByte(0xd105) switch
+            NativeState.JumpingDownCliff => RickyCompanionPhase.JumpingDownCliff,
+            PunchingOrChargingState => _runtime.ReadWramByte(0xd105) switch
             {
                 0 => RickyCompanionPhase.Punching, 1 => RickyCompanionPhase.Charging,
                 var sub => throw new NotSupportedException($"ricky.s: state$08 substate${sub:x2} has no native dispatch.")
             },
-            9 => RickyCompanionPhase.Inactive,
-            0x0a => RickyCompanionPhase.Scripted,
-            0x0c => RickyCompanionPhase.FluteEntering,
+            NativeState.Inactive => RickyCompanionPhase.Inactive,
+            NativeState.Scripted => RickyCompanionPhase.Scripted,
+            NativeState.FluteEntrance => RickyCompanionPhase.FluteEntering,
             var state => throw new NotSupportedException($"ricky.s: {_runtime.Game} state${state:x2} has no native dispatch.")
         };
         set
         {
             byte state = value switch
             {
-                RickyCompanionPhase.Waiting => 1, RickyCompanionPhase.JumpingUpCliff => 2,
-                RickyCompanionPhase.Mounting => 3, RickyCompanionPhase.HazardFalling => 4,
+                RickyCompanionPhase.Waiting => NativeState.WaitingForMount,
+                RickyCompanionPhase.JumpingUpCliff => JumpingUpCliffState,
+                RickyCompanionPhase.Mounting => NativeState.Mounting,
+                RickyCompanionPhase.HazardFalling => NativeState.FallingIntoHazard,
                 RickyCompanionPhase.Riding or RickyCompanionPhase.Hopping or
-                    RickyCompanionPhase.JumpingOverHole or RickyCompanionPhase.Landing => 5,
-                RickyCompanionPhase.Dismounting or RickyCompanionPhase.AwaitingDistance => 6,
-                RickyCompanionPhase.JumpingDownCliff => 7,
-                RickyCompanionPhase.Punching or RickyCompanionPhase.Charging => 8,
+                    RickyCompanionPhase.JumpingOverHole or RickyCompanionPhase.Landing => NativeState.Riding,
+                RickyCompanionPhase.Dismounting or RickyCompanionPhase.AwaitingDistance => NativeState.Dismounted,
+                RickyCompanionPhase.JumpingDownCliff => NativeState.JumpingDownCliff,
+                RickyCompanionPhase.Punching or RickyCompanionPhase.Charging => PunchingOrChargingState,
                 _ => throw new ArgumentOutOfRangeException(nameof(value))
             };
-            _runtime.SetWramByte(0xd104,state);
-            if(state is 2 or 4 or 5 or 6 or 7 or 8)
+            _runtime.CompanionState = state;
+            if (state is JumpingUpCliffState or NativeState.FallingIntoHazard or NativeState.Riding or NativeState.Dismounted or
+                NativeState.JumpingDownCliff or PunchingOrChargingState)
                 _runtime.SetWramByte(0xd105,value switch
                 {
                     RickyCompanionPhase.Hopping or RickyCompanionPhase.Charging => 1,
@@ -239,7 +247,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
     public bool ControlsPlayerScreenTransition => LinkRiding;
     public bool BypassesScreenTransitionInputGate => false;
     public Vector2 ScreenTransitionPosition => _precisePosition;
-    int ICompanionBarrierTarget.CompanionId => CompanionRuntimeState.RickyId;
+    int ICompanionBarrierTarget.CompanionId => SpecialObjectId.Ricky;
     bool ICompanionBarrierTarget.BarrierMounted => LinkRiding;
     Vector2 ICompanionBarrierTarget.BarrierPosition => _precisePosition;
 
@@ -438,11 +446,11 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         }
 
         Position = OracleObjectMath.ToPixelPosition(_precisePosition);
-        if (LinkRiding || CompanionRuntimeState.IsActive(_runtime, CompanionRuntimeState.RickyId))
+        if (LinkRiding || CompanionRuntimeState.IsActive(_runtime, SpecialObjectId.Ricky))
         {
             CompanionRuntimeState.Update(
                 _runtime,
-                CompanionRuntimeState.RickyId,
+                SpecialObjectId.Ricky,
                 _precisePosition,
                 _direction);
             _runtime.SetWramByte(0xd10e, unchecked((byte)_zFixed));
@@ -537,14 +545,14 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         if (!player.CompanionJumpReadyToRide)
             return;
 
-        _runtime.SetWramByte(0xd104,5); // companionFinalizeMounting retains substate.
+        _runtime.CompanionState = NativeState.Riding; // companionFinalizeMounting retains substate.
         _angle = 0xff;
         _screenTransitionsDisabled = false;
         ZIndex = ObjectDrawPriority.BehindLinkZIndex;
         SetAnimation(_behavior.IdleAnimation + _direction);
         CompanionRuntimeState.BeginAnimalRide(
             _runtime, _saveData,
-            CompanionRuntimeState.RickyId,
+            SpecialObjectId.Ricky,
             _precisePosition,
             _direction);
         _playSound(SoundId.SndRicky);
@@ -638,7 +646,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
 
     private void UpdateHopping(ICollection<RoomEntitySpawn> spawns)
     {
-        bool riddenState=_runtime.ReadWramByte(0xd104)==5;
+        bool riddenState=_runtime.CompanionState == NativeState.Riding;
         if (riddenState && _attackJustPressed)
         {
             StartPunch(spawns);
@@ -1027,7 +1035,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
             _screenTransitionsDisabled = false;
             CompanionRuntimeState.DismountAnimal(
                 _runtime,
-                CompanionRuntimeState.RickyId);
+                SpecialObjectId.Ricky);
             player.BeginCompanionDismount(_precisePosition, _direction);
             CompanionRuntimeState.RememberAfterDismount(_runtime,player.Inventory,SpecialObjectId.Ricky,_group,_roomId,_precisePosition);
             SetAnimation(0x17);
@@ -1061,7 +1069,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
             _precisePosition.Y = coordinate + _precisePosition.Y - Mathf.Floor(_precisePosition.Y);
         _speed = 0; // companionScript_restrict*: writes yh/xh only, then SPEED_0.
         Position = OracleObjectMath.ToPixelPosition(_precisePosition);
-        CompanionRuntimeState.Update(_runtime, CompanionRuntimeState.RickyId, _precisePosition, _direction);
+        CompanionRuntimeState.Update(_runtime, SpecialObjectId.Ricky, _precisePosition, _direction);
     }
 
     void ICompanionBarrierTarget.SynchronizeRiderAfterObjects(Player player) =>
@@ -1313,7 +1321,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         Position = OracleObjectMath.ToPixelPosition(_precisePosition);
         CompanionRuntimeState.Update(
             _runtime,
-            CompanionRuntimeState.RickyId,
+            SpecialObjectId.Ricky,
             _precisePosition,
             _direction);
         SynchronizePlayer(player, Vector2.Zero);
@@ -1357,7 +1365,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         CompanionRuntimeState.SetLastAnimalMountPosition(_saveData, respawn);
         CompanionRuntimeState.Update(
             _runtime,
-            CompanionRuntimeState.RickyId,
+            SpecialObjectId.Ricky,
             position,
             _direction);
         SynchronizePlayer(player, Vector2.Zero);

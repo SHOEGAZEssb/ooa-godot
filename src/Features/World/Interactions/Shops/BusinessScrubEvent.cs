@@ -6,7 +6,7 @@ namespace Oracles;
 /// </summary>
 internal sealed class BusinessScrubEvent(RoomEntityManager entities, InventoryState inventory,
     Action<int> playSound, DialogueBox dialogue,
-    Action<int, string, int> showText) : IRoomEvent, IUpdatesDuringDialogueRoomEvent
+    Action<int, string, bool, int> showText) : IRoomEvent, IUpdatesDuringDialogueRoomEvent
 {
     private BusinessScrubEventStage _stage;
     private BusinessScrubOffer _offer;
@@ -33,7 +33,7 @@ internal sealed class BusinessScrubEvent(RoomEntityManager entities, InventorySt
         _offer = _native.Offer;
         BusinessScrubOffer offer = _offer;
         showText(offer.PromptText, _native.Data.Text(offer.PromptText).Replace(
-            "\\num1", offer.Price.ToString(), StringComparison.Ordinal), 0x02); // showTextNonExitable
+            "\\num1", offer.Price.ToString(), StringComparison.Ordinal), true, DialogueBox.NonExitableFlag);
         _stage = BusinessScrubEventStage.PurchasePrompt;
         return true;
     }
@@ -87,7 +87,7 @@ internal sealed class BusinessScrubEvent(RoomEntityManager entities, InventorySt
 
     private void ShowResult(int textId)
     {
-        showText(textId, _native!.Data.Text(textId), 0);
+        showText(textId, _native!.Data.Text(textId), false, 0);
         _stage = BusinessScrubEventStage.ResultText;
     }
 

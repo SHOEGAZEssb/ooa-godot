@@ -59,7 +59,7 @@ public sealed partial class RoomEntityManager
         _factory.ValidateDebugNativeInteractions(memory);
         ValidateDebugNativeItems(memory);
         if (CompanionRuntimeState.AnyActive(memory) && !_factory.CanReconstructDebugSpecialObject(memory, group, room))
-            throw new ArgumentException($"Debug state SPECIALOBJECT ${memory.ReadWramByte(0xd101):x2} state ${memory.ReadWramByte(0xd104):x2} cannot be reconstructed in room ${group:x2}:${room:x2} by the selected game's factory.", nameof(snapshot));
+            throw new ArgumentException($"Debug state SPECIALOBJECT ${memory.ReadWramByte(0xd101):x2} state ${memory.CompanionState:x2} cannot be reconstructed in room ${group:x2}:${room:x2} by the selected game's factory.", nameof(snapshot));
     }
 
     internal void SetSpecialObjectBarrierCoordinate(bool horizontal, int coordinate)
@@ -167,8 +167,8 @@ public sealed partial class RoomEntityManager
             {
                 CompanionRuntimeState.Begin(_runtimeState, entity.NativeSpecialObjectId,
                     entity.NativeSpecialObjectPosition, entity.NativeSpecialObjectDirection);
-                if (entity.NativeSpecialObjectId is >= 0x0b and <= 0x0d)
-                    _runtimeState.SetWramByte(0xd104, 5);
+                if (entity.NativeSpecialObjectId is >= SpecialObjectId.Ricky and <= SpecialObjectId.Moosh)
+                    _runtimeState.CompanionState = AnimalCompanionState.Riding;
             }
             else
                 CompanionRuntimeState.BeginIdle(_runtimeState, entity.NativeSpecialObjectId, entity.NativeSpecialObjectPosition);
@@ -212,7 +212,7 @@ public sealed partial class RoomEntityManager
             if (animal.Riding)
             {
                 CompanionRuntimeState.Begin(_runtimeState, animal.Id, animal.Position, animal.Direction);
-                _runtimeState.SetWramByte(0xd104, 5);
+                _runtimeState.CompanionState = AnimalCompanionState.Riding;
                 _runtimeState.SetWramByte(0xd109, 0xff);
                 _runtimeState.SetWramByte(0xd11a, 0x81);
             }
@@ -220,7 +220,7 @@ public sealed partial class RoomEntityManager
         }
         if (animal.Flute || animal.Force)
         {
-            _runtimeState.SetWramByte(0xd104, animal.Flute ? (byte)0x0c : (byte)3);
+            _runtimeState.CompanionState = animal.Flute ? AnimalCompanionState.FluteEntrance : AnimalCompanionState.Mounting;
             _runtimeState.SetWramByte(0xd108, (byte)animal.Direction);
             _runtimeState.SetWramByte(0xd109, animal.Flute ? (byte)(animal.Direction * 8) : (byte)0xff);
         }

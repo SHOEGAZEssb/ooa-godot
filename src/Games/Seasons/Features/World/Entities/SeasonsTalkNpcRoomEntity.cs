@@ -73,7 +73,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         Script = _source is { Id: 0x40, SubId: 7 }
             ? new SeasonsUpgradeSecretScriptHost(this, _session, _data, selected.Script)
             : new SeasonsTalkNpcScriptHost(this, _session, _data, selected.Script);
-        if (id == 0x70)
+        if (id == SeasonsInteractionId.Holly)
         {
             WriteByte(0x5a, 0xc2);
             return false; // Holly runs her selected script on the next slot visit.
@@ -103,10 +103,11 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             Entity.SetAnimationCounter(1);Entity.AdvanceAnimationUpdates(1);UpdateBoomerangSubrosian(frame.Player);return false;
         }
         if (_source.Id == 0x42) SetAnimation(2);
-        if (_source.Id == 0xa5)
+        if (_source.Id == SeasonsInteractionId.Din)
         {
             SetAnimation(6);
-            _session.Memory.SetWramByte(0xcc1d,0xa5);_session.Memory.SetField("wLoadedTreeGfxIndex",0xa5);
+            _session.Memory.SetField("wInteractionIDToLoadExtraGfx", SeasonsInteractionId.Din);
+            _session.Memory.SetField("wLoadedTreeGfxIndex", SeasonsInteractionId.Din);
             return false;
         }
         if (_source.Id == 0x4e)
@@ -155,7 +156,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         if (_source.Id == 0x2e) { UpdateFickleGirl(frame.Player,true);return true; }
         if (_source.Id == 0xc8) { UpdateBoomerangSubrosian(frame.Player);return true; }
         if (_source.Id == 0x4e) {UpdateTroupe(frame.Player);return true;}
-        if (_source.Id == 0xa5)
+        if (_source.Id == SeasonsInteractionId.Din)
         {
             Script?.AdvanceObjectUpdate(frame.Player);
             if(ReadByte(0x78)==0)Entity.AdvanceAnimationUpdates(1);
@@ -194,7 +195,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
     }
     protected override void AdvanceNpc(RoomEntityFrame frame)
     {
-        if (_source.Id == 0x70)
+        if (_source.Id == SeasonsInteractionId.Holly)
         {
             // holly.s: interactionRunScript, objectUpdateSpeedZ_paramC, npcFaceLinkAndAnimate.
             AdvanceScriptedJump(0x0e);
@@ -235,10 +236,10 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
                 WriteByte(0x78,1);WriteByte(0x49,8);WriteByte(0x50,0x28);_speedZ=-0x200;WriteByte(0x79,4);SetAnimation(7);break;
             case 1:
                 WriteByte(0x79,ReadByte(0x79)-1);
-                if(ReadByte(0x79)==0){WriteByte(0x78,2);WriteByte(0x79,4);SetAnimation(8);_session.Sound.PlaySound(0x53);}break;
+                if(ReadByte(0x79)==0){WriteByte(0x78,2);WriteByte(0x79,4);SetAnimation(8);_session.Sound.PlaySound(SoundId.SndJump);}break;
             case 2:
                 if(!OracleObjectMath.UpdateSpeedZ(ref _z,ref _speedZ,0x28)){Move(ReadByte(0x50),ReadByte(0x49));break;}
-                WriteByte(0x78,3);WriteByte(0x79,4);SetAnimation(7);_session.Sound.PlaySound(0x57);break;
+                WriteByte(0x78,3);WriteByte(0x79,4);SetAnimation(7);_session.Sound.PlaySound(SoundId.SndGainHeart);break;
             case 3:
                 WriteByte(0x79,ReadByte(0x79)-1);
                 if(ReadByte(0x79)==0){_session.Memory.SetWramByte(0xcceb,0);SetAnimation(2);}break;
@@ -314,7 +315,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             case 4:
                 int high=_session.Memory.ReadWramByte(0xccc3);_z=unchecked((short)((_z&255)|(high<<8)));
                 if(high==0)
-                { Advance();_speedZ=-0x2c0;_z=unchecked((short)((_z&255)|0xf600));WriteByte(0x50,0x28);WriteByte(0x49,0);_session.Sound.PlaySound(0x53); }
+                { Advance();_speedZ=-0x2c0;_z=unchecked((short)((_z&255)|0xf600));WriteByte(0x50,0x28);WriteByte(0x49,0);_session.Sound.PlaySound(SoundId.SndJump); }
                 break;
             case 5:
                 if(!OracleObjectMath.UpdateSpeedZ(ref _z,ref _speedZ,0x20)){MoveBoy();break;}

@@ -66,7 +66,7 @@ internal sealed class GreatFairyRoomEntity
             _appearanceState = GreatFairyAppearanceState.Ready;
         }
 
-        Entity.UpdateNpc(1.0 / 60.0, frame.Player.Position);
+        Entity.UpdateNpc(ApplicationFixedUpdateScheduler.UpdateDelta, frame.Player.Position);
         if ((frame.Counter & 0x07) != 0)
             return;
 

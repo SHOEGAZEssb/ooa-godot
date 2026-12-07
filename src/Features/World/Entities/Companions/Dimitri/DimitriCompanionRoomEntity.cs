@@ -1,3 +1,4 @@
+using NativeState = Oracles.AnimalCompanionState;
 
 namespace Oracles;
 
@@ -8,16 +9,21 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     IRoomEntityLifetime, ICompanionBarrierTarget,
     IBraceletInteractableRoomEntity, IBraceletChildRoomEntity, IRoomInitializedCompanion, INativeSpecialObjectRoomEntity
 {
+    private const byte CarriedOrThrownState = 0x02;
+    private const byte EatingState = 0x08;
+    private const byte ReturningToLandState = 0x0b;
+    private const byte CarpenterState = 0x0d;
+
     int INativeSpecialObjectRoomEntity.NativeSpecialObjectId => SpecialObjectId.Dimitri;
     bool INativeSpecialObjectRoomEntity.SupportsDebugReconstruction => _carried.ZFixed == 0 &&
-        _runtime.ReadWramByte(0xd104) is 1 or 5;
+        _runtime.CompanionState is NativeState.WaitingForMount or NativeState.Riding;
     int INativeSpecialObjectRoomEntity.NativeSpecialObjectDirection => _direction;
     Vector2 INativeSpecialObjectRoomEntity.NativeSpecialObjectPosition
     {
         get => _precisePosition;
         set
         {
-            bool entering=_runtime.ReadWramByte(0xd104)==0x0c;
+            bool entering=_runtime.CompanionState == NativeState.FluteEntrance;
             if(value.X>=248 && (_precisePosition.X<0 || entering&&_direction==1))value.X-=256;
             if(value.Y>=248 && (_precisePosition.Y<0 || entering&&_direction==2))value.Y-=256;
             _precisePosition = value; Position = OracleObjectMath.ToPixelPosition(value);
@@ -28,7 +34,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     void INativeSpecialObjectRoomEntity.RestoreNativePresentation()=>RestoreNativePresentation();
     private void RestoreNativePresentation()
     {
-        if(_runtime.ReadWramByte(0xd104) is not (1 or 5) ||
+        if (_runtime.CompanionState is not (NativeState.WaitingForMount or NativeState.Riding) ||
             !CompanionNativeAnimationDatabase.For(AssetRoot).TryRestoreAnimation(_runtime,_animation))return;
         _carried.ZFixed=unchecked((short)(_runtime.ReadWramByte(0xd10e)|_runtime.ReadWramByte(0xd10f)<<8));
         _carried.SpeedZ=unchecked((short)(_runtime.ReadWramByte(0xd114)|_runtime.ReadWramByte(0xd115)<<8));
@@ -71,8 +77,8 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     private int _speed {get=>_runtime.ReadWramByte(0xd110);set=>_runtime.SetWramByte(0xd110,checked((byte)value));}
     private int _counter
     {
-        get=>_runtime.ReadWramByte(_runtime.ReadWramByte(0xd104)==0x0c?0xd107:0xd106);
-        set=>_runtime.SetWramByte(_runtime.ReadWramByte(0xd104)==0x0c?0xd107:0xd106,checked((byte)value));
+        get => _runtime.ReadWramByte(_runtime.CompanionState == NativeState.FluteEntrance?0xd107:0xd106);
+        set => _runtime.SetWramByte(_runtime.CompanionState == NativeState.FluteEntrance?0xd107:0xd106,checked((byte)value));
     }
     private int _bitePhase {get=>_runtime.ReadWramByte(0xd105);set=>_runtime.SetWramByte(0xd105,checked((byte)value));}
     private bool _swallowed {get=>_runtime.ReadWramByte(0xd135)!=0;set=>_runtime.SetWramByte(0xd135,value?(byte)1:(byte)0);}
@@ -85,23 +91,27 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     // Typed phases read the source union, including state writes made by scripts/items.
     private DimitriPhase _phase
     {
-        get=>_retired?DimitriPhase.Finished:_runtime.ReadWramByte(0xd104) switch
+        get=>_retired?DimitriPhase.Finished:_runtime.CompanionState switch
         {
-            0 or 1=>DimitriPhase.Waiting,
-            2=>_runtime.ReadWramByte(0xd105) switch
+            NativeState.Initializing or NativeState.WaitingForMount => DimitriPhase.Waiting,
+            CarriedOrThrownState => _runtime.ReadWramByte(0xd105) switch
                 {0 or 1=>DimitriPhase.Carried,2=>DimitriPhase.Thrown,3=>DimitriPhase.ThrownLanding,
                 var sub=>throw new NotSupportedException($"dimitri.s: state$02 substate${sub:x2}.")},
-            3=>DimitriPhase.Mounting,4=>DimitriPhase.Hazard,5=>DimitriPhase.Riding,
-            6=>_runtime.ReadWramByte(0xd105) switch
+            NativeState.Mounting => DimitriPhase.Mounting,
+            NativeState.FallingIntoHazard => DimitriPhase.Hazard,
+            NativeState.Riding => DimitriPhase.Riding,
+            NativeState.Dismounted => _runtime.ReadWramByte(0xd105) switch
                 {0 or 1=>DimitriPhase.Dismounting,2=>DimitriPhase.AwaitingDistance,
                 var sub=>throw new NotSupportedException($"dimitri.s: state$06 substate${sub:x2}.")},
-            7=>DimitriPhase.CliffJump,8=>DimitriPhase.Eating,9=>DimitriPhase.Inactive,
-            0x0a=>DimitriPhase.Scripted,
-            0x0b=>DimitriPhase.ReturningToLand,
-            0x0c=>_runtime.ReadWramByte(0xd103) switch
+            NativeState.JumpingDownCliff => DimitriPhase.CliffJump,
+            EatingState => DimitriPhase.Eating,
+            NativeState.Inactive => DimitriPhase.Inactive,
+            NativeState.Scripted => DimitriPhase.Scripted,
+            ReturningToLandState => DimitriPhase.ReturningToLand,
+            NativeState.FluteEntrance => _runtime.ReadWramByte(0xd103) switch
                 {0=>DimitriPhase.FlutePending,1=>DimitriPhase.FluteEntering,
                 var parameter=>throw new NotSupportedException($"dimitri.s: state$0c parameter${parameter:x2}.")},
-            0x0d=>DimitriPhase.Carpenter,
+            CarpenterState => DimitriPhase.Carpenter,
             var state=>throw new NotSupportedException($"dimitri.s: {_runtime.Game} ordinary body state${state:x2} has no native dispatch.")
         };
         set
@@ -109,14 +119,21 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
             if(value==DimitriPhase.Finished){_retired=true;return;}
             byte state=value switch
             {
-                DimitriPhase.Waiting=>1,DimitriPhase.Carried or DimitriPhase.Thrown or DimitriPhase.ThrownLanding=>2,
-                DimitriPhase.Mounting=>3,DimitriPhase.Hazard=>4,DimitriPhase.Riding=>5,
-                DimitriPhase.Dismounting or DimitriPhase.AwaitingDistance=>6,DimitriPhase.CliffJump=>7,
-                DimitriPhase.Eating=>8,DimitriPhase.Inactive=>9,
-                DimitriPhase.ReturningToLand=>0x0b,DimitriPhase.FlutePending or DimitriPhase.FluteEntering=>0x0c,
-                DimitriPhase.Carpenter=>0x0d,_=>throw new ArgumentOutOfRangeException(nameof(value))
+                DimitriPhase.Waiting => NativeState.WaitingForMount,
+                DimitriPhase.Carried or DimitriPhase.Thrown or DimitriPhase.ThrownLanding => CarriedOrThrownState,
+                DimitriPhase.Mounting => NativeState.Mounting,
+                DimitriPhase.Hazard => NativeState.FallingIntoHazard,
+                DimitriPhase.Riding => NativeState.Riding,
+                DimitriPhase.Dismounting or DimitriPhase.AwaitingDistance => NativeState.Dismounted,
+                DimitriPhase.CliffJump => NativeState.JumpingDownCliff,
+                DimitriPhase.Eating => EatingState,
+                DimitriPhase.Inactive => NativeState.Inactive,
+                DimitriPhase.ReturningToLand => ReturningToLandState,
+                DimitriPhase.FlutePending or DimitriPhase.FluteEntering => NativeState.FluteEntrance,
+                DimitriPhase.Carpenter => CarpenterState,
+                _ => throw new ArgumentOutOfRangeException(nameof(value))
             };
-            _runtime.SetWramByte(0xd104,state);
+            _runtime.CompanionState = state;
             if(value is DimitriPhase.AwaitingDistance or DimitriPhase.Thrown)_runtime.SetWramByte(0xd105,2);
             if(value==DimitriPhase.ThrownLanding)_runtime.SetWramByte(0xd105,3);
             if(value==DimitriPhase.FluteEntering)_runtime.SetWramByte(0xd103,1);
@@ -146,9 +163,10 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     public Node2D Node => this;
     public bool Finished => _retired;
     // Construction may retain an opaque var03. Decode its dispatch only on an eligible visit.
-    public bool LinkRiding => _runtime.ReadWramByte(0xd104) is 5 or 7 or 8 ||
-        _runtime.ReadWramByte(0xd104)==0x0d && _runtime.ReadWramByte(0xd13c)!=0 ||
-        _runtime.ReadWramByte(0xd104) is 4 or 6 or 9 or 0x0a && _runtime.ReadField("wLinkObjectIndex")==0xd1;
+    public bool LinkRiding => _runtime.CompanionState is NativeState.Riding or NativeState.JumpingDownCliff or EatingState ||
+        _runtime.CompanionState == CarpenterState && _runtime.ReadWramByte(0xd13c) != 0 ||
+        _runtime.CompanionState is NativeState.FallingIntoHazard or NativeState.Dismounted or NativeState.Inactive or NativeState.Scripted &&
+            _runtime.ReadField("wLinkObjectIndex") == 0xd1;
     public bool DisablesSword => LinkRiding || _phase == DimitriPhase.Mounting;
     public bool DisablesItems => DisablesSword;
     public bool DisablesMovement => DisablesSword;
@@ -158,7 +176,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     public bool ControlsPlayerScreenTransition => LinkRiding || _phase == DimitriPhase.Carried;
     public bool BypassesScreenTransitionInputGate => false;
     public Vector2 ScreenTransitionPosition => _holder?.PrecisePosition ?? _precisePosition;
-    int ICompanionBarrierTarget.CompanionId => CompanionRuntimeState.DimitriId;
+    int ICompanionBarrierTarget.CompanionId => SpecialObjectId.Dimitri;
     bool ICompanionBarrierTarget.BarrierMounted => LinkRiding;
     Vector2 ICompanionBarrierTarget.BarrierPosition => _precisePosition;
     internal DimitriPhase Phase => _phase;
@@ -379,7 +397,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
                 break;
             case DimitriPhase.FluteEntering:
                 AdvanceNativeMovement(spawns);
-                _runtime.SetWramByte(0xd104,0x0c);
+                _runtime.CompanionState = NativeState.FluteEntrance;
                 Vector2 ahead = _precisePosition + _native.Probes("carry")[_direction];
                 // companionRetIfNotFinishedWalkingIn returns normally at an
                 // obstruction, or when the sixty clear-tile updates expire.
@@ -440,7 +458,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
             _hazardMounted=LinkRiding;_hazard=hazard;
             _phase=DimitriPhase.Hazard;_runtime.SetWramByte(0xd105,0);_runtime.SetWramByte(0xd106,0);
             if(hazard.Type==HazardType.Hole)return;
-            _runtime.SetWramByte(0xd104,5);
+            _runtime.CompanionState = NativeState.Riding;
             if(_runtime.Game==OracleGame.Ages && _runtime.ReadField("wLinkForceState")==2)
             {
                 _runtime.SetField("wLinkForceState",0);_phase=DimitriPhase.Hazard;

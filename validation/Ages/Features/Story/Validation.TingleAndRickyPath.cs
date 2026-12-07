@@ -13,12 +13,12 @@ public sealed partial class ValidationRoot
             tutorialDatabase.GetRoomRecords(0, 0x79).Single();
 
         CompanionRuntimeState.Clear(
-            _runtimeState, CompanionRuntimeState.RickyId);
+            _runtimeState, SpecialObjectId.Ricky);
         // This is the post-gloves visit; source rickyState0 otherwise selects state $0a.
         _saveData.WriteWramByte(AgesWramAddress.wCompanionStates, 0x20);
         CompanionRuntimeState.Remember(
             _runtimeState,
-            CompanionRuntimeState.RickyId,
+            SpecialObjectId.Ricky,
             0,
             0x79,
             // Exercise state $0a from the valid upper-left ledge beside
@@ -469,7 +469,7 @@ public sealed partial class ValidationRoot
             _dialogue.Close();
             _saveData.SetGlobalFlag(tingleRecord.UpgradeFlag, false);
             CompanionRuntimeState.Clear(
-                _runtimeState, CompanionRuntimeState.RickyId);
+                _runtimeState, SpecialObjectId.Ricky);
             CompanionRuntimeState.ForgetRemembered(_runtimeState);
             if (_inventory.SeedSatchelLevel == 0)
                 _inventory.GiveTreasure(TreasureId.SeedSatchel, 1);

@@ -29,6 +29,8 @@ public sealed partial class ValidationRoot
             rom[at] = 1; rom[at + 1] = 3; rom[at + 3] = combat ? (byte)0x80 : (byte)0;
             rom[0xcc08] = 0x33; rom[0xcc0a] = 0x34; rom[0xcc0c] = 0x35; rom[0xcc0e] = 0x36;
             rom[0xcdd1] = 1;
+            _runtimeState.SetWramByte(0xcc1e, 0x55);
+            rom[0xcc1e] = 0x55;
             int cutscene = 0, update = 0, textGeneration = 0, hold = 0;
             _entities.TwinrovaCutscene = value => cutscene = value;
             var sounds = _sound.AttachPlayRequestAudit();
@@ -36,6 +38,10 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(combat ? 1100 : 340, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 rom.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter); ++update;
+                if (update == 1)
+                    FailIf(_runtimeState.ReadWramByte(0xcc1d) != rom[0xcc1d] || rom[0xcc1d] != 3 ||
+                        _runtimeState.ReadWramByte(0xcc1e) != rom[0xcc1e] || rom[0xcc1e] != 0x55,
+                        "Ages Twinrova must publish enemy graphics $03 and preserve the adjacent interaction request.");
                 foreach (int slot in Enumerable.Range(0, 16))
                 {
                     int address = 0xd080 + slot * 256;

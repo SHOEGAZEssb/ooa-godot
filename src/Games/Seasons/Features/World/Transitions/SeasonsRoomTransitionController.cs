@@ -19,7 +19,7 @@ internal sealed partial class SeasonsRoomTransitionController : RoomTransitionCo
         {
             _player.Face(Vector2I.Down);
             _player.Visible = false;
-            memory.SetWramByte(0xd004, 0x0a);
+            memory.SetWramByte(0xd004, Player.WarpingState);
             memory.SetWramByte(0xd009, 0x10);
             memory.SetWramByte(0xd010, ObjectSpeed.Speed100);
             _player.SetScriptedLinkAnimationMode(0x04);
@@ -90,7 +90,7 @@ internal sealed partial class SeasonsRoomTransitionController : RoomTransitionCo
             if (_entities.RuntimeState.ReadWramByte(0xd100) != 0 &&
                 _entities.RuntimeState.ReadWramByte(0xd101) is not (SpecialObjectId.Minecart or SpecialObjectId.Maple))
             {
-                _entities.RuntimeState.SetWramByte(0xd104, 0); _entities.RuntimeState.SetWramByte(0xd103, 0);
+                _entities.RuntimeState.CompanionState = AnimalCompanionState.Initializing; _entities.RuntimeState.SetWramByte(0xd103, 0);
                 _entities.RuntimeState.SetWramByte(0xd10b, (byte)y); _entities.RuntimeState.SetWramByte(0xd10d, (byte)x);
                 _entities.RuntimeState.SetWramByte(0xd10f, 0);
             }

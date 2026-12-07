@@ -32,7 +32,7 @@ internal sealed class AgesMooshScriptedCompanionRoomEntity(
                 transfer(this, frame.Player, false);
                 return;
             }
-            Memory.SetWramByte(0xd104, 0x0a);
+            Memory.CompanionState = AnimalCompanionState.Scripted;
         }
         switch (Memory.ReadWramByte(0xd103))
         {
@@ -139,7 +139,7 @@ internal sealed class AgesMooshScriptedCompanionRoomEntity(
         bool allowed = !CompanionRuntimeState.MountingDisabled(Memory) && player.CanMountCompanion;
         writeMenu(menu);
         if (!allowed) return false;
-        Memory.SetWramByte(0xd104, 3);
+        Memory.CompanionState = AnimalCompanionState.Mounting;
         Memory.SetField("wDisableWarpTiles", 1); Memory.SetField("wWarpsDisabled", 1);
         PublishAnimation();
         transfer(this, player, true);

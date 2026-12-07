@@ -1893,7 +1893,7 @@ public partial class Player : Node2D
 		if (delta < 0.0)
 			throw new ArgumentOutOfRangeException(nameof(delta));
 
-		_deathUpdateAccumulator += delta * 60.0;
+		_deathUpdateAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
 		while (_deathUpdateAccumulator + 0.000001 >= 1.0 &&
 			!_gameOverRequested)
 		{

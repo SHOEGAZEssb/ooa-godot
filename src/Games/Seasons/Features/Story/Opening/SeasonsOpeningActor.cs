@@ -122,7 +122,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
                         Subid == 0 && _session.Save.HasTreasure(TreasureId.Essence)) { Delete(); return; }
                     if (Subid != 0) throw Unsupported();
                     if (_session.RoomFlag(0x40)) { Node.Position = new(0x18, 0x28); Subid = 1; }
-                    else _session.Sound.PlaySound(0x1f);
+                    else _session.Sound.PlaySound(SoundId.MusSadness);
                     Script("impaScript_afterOnoxTakesDin"); return;
                 case 0x4f: InitializeImprisonment(); return;
                 case 0x77: SetAnimation(Subid); return;
@@ -192,7 +192,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
             Initialized = true;
             if ((_session.Save.GetRoomFlags(0, 0x98) & 0x40) != 0) { Delete(); return; }
             if (_session.Signal(7) != 0) return;
-            _session.Signal(7, 1); _session.Sound.PlaySound(0x08);
+            _session.Signal(7, 1); _session.Sound.PlaySound(SeasonsSoundId.MusCarnival);
         }
         int volume = _session.Link.Position.X < 0x70 ? 1 : 2;
         if (Bytes[0x77] != volume) { Bytes[0x77] = (byte)volume; _session.Sound.SetMusicVolume(volume); }
@@ -222,7 +222,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
             _counter2 = 1;
             string name = new[] { "PALH_TILESET_ONOX_CASTLE_OUTSIDE_WINTER", "PALH_SEASONS_99", "PALH_SEASONS_9a" }[palette];
             _session.World.Palettes.Restore(OracleGraphicsData.LoadPalette(SeasonsOpeningData.Root + $"opening/{name}-bg.bin"));
-            if (palette != 0) _session.Sound.PlaySound(0xd2);
+            if (palette != 0) _session.Sound.PlaySound(SoundId.SndLightning);
             if (palette != 2) Node.Hide();
             else
             {
@@ -247,7 +247,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
             else if (State == 1 && _session.Signal(0) == 6) { State = 2; Script("tornadoScript_endDestruction"); }
             else if (State == 2 && !Runner.Active) { Delete(); return; }
             Node.AdvanceAnimationUpdates(1);
-            if ((_session.FrameCounter & 0x3f) == 0) _session.Sound.PlaySound(0xd3);
+            if ((_session.FrameCounter & 0x3f) == 0) _session.Sound.PlaySound(SoundId.SndWind);
             return;
         }
         if (Subid == 5)

@@ -111,7 +111,7 @@ internal sealed partial class DodongoCharacter : EnemyCharacter
                         _collision = false;
                         Counter2 = 120;
                         RestartAnimation(Direction + 2);
-                        _world.OnSoundRequested(0x94); // SND_DODONGO_EAT
+                        _world.OnSoundRequested(SoundId.SndDodongoEat);
                         return;
                     }
                 }

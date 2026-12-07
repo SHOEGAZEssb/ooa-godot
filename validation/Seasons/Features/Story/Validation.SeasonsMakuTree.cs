@@ -29,12 +29,15 @@ public sealed partial class ValidationRoot
                 Step(4);
                 WalkSeasons(app,session,point=>point.X==48&&point.Y==64);
                 session.Link.Face(Vector2I.Right);
+                session.Memory.SetWramByte(0xcfc0, 0x04);
+                rom[0xcfc0] = 0x04;
                 for(int i=0;i<16&&(session.Memory.ReadWramByte(0xcfc0)&0x80)==0;i++)
                 {
                     app.Step(1,Vector2.Zero,["attack"],["attack"],batched:batched);
                     for(int update=0;update<25&&(session.Memory.ReadWramByte(0xcfc0)&0x80)==0;update++)Step(1);
                 }
-                FailIf((session.Memory.ReadWramByte(0xcfc0)&0x80)==0,"A right-facing sword arc must reach Maku's bubble from native floor (48,64).");
+                FailIf(session.Memory.ReadWramByte(0xcfc0) != 0x84 || rom[0xcfc0] != 0x84,
+                    "Popping Maku's bubble must raise only bit 7 on the native hit update.");
                 for(int i=0;i<100&&animation!.CurrentParameter!=0x7f;i++)Step(1);
                 FailIf(animation!.CurrentParameter!=0x7f || bubble!.Position!=new Vector2(48,255),
                     "The first falling sweat-drop update must retain native ground Y=$ff before wrapping to $00.");
@@ -67,6 +70,10 @@ public sealed partial class ValidationRoot
                     "Popping ENEMY$56 must retain Link's right-facing direction through Maku's wake and TX_1700.");
                 FailIf(dropUpdates!=40 || checks<150 || rom[address]!=0,
                     $"Maku native comparison must cover breathing, pop and all 40 sweat-drop updates before deletion; checks={checks}, drop={dropUpdates}.");
+                var tree = session.Entities.EntityAdapters<SeasonsMakuTreeRoomEntity>().Single();
+                tree.SetMakuAnimation(0);
+                FailIf(session.Memory.ReadWramByte(0xcfc0) != 0x04 || tree.BubblePopped,
+                    "Spawning the next Maku bubble must clear only its consumed signal.");
 
                 async Task FlushDraws()
                 {

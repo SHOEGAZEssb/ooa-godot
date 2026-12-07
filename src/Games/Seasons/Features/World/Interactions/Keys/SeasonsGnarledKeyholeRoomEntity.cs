@@ -62,7 +62,7 @@ internal sealed class SeasonsGnarledKeyholeRoomEntity(SeasonsGameplaySession ses
                 {
                     _state[0x47]=++step;
                     session.World.ApplyUniqueGraphics(session.Room,data.NativeTable("gnarled-graphics")[step]);
-                    session.Sound.PlaySound(0x82);
+                    session.Sound.PlaySound(SoundId.SndRoller);
                     var counters=data.NativeTable("gnarled-counters");
                     _state[0x46]=counters[step*2];
                     if (counters[step*2+1]!=0) _state[0x44]++;
@@ -74,7 +74,7 @@ internal sealed class SeasonsGnarledKeyholeRoomEntity(SeasonsGameplaySession ses
                 SetCollisions("gnarled-open-collisions");
                 session.Memory.SetField("wDisableWarpTiles",0);
                 Input.SetDisabledObjects(0); Input.SetMenuDisabled(0);
-                session.Sound.PlaySound(0x4d);
+                session.Sound.PlaySound(SoundId.SndSolvePuzzle);
                 int music=session.Sound.NativeRoomMusic; // gnarledKeyhole.s reads raw Seasons $cc62 (wActiveMusic2).
                 session.Sound.SetNativeActiveMusic(music); session.Sound.PlayNativeSound(music);
                 Finished=true;

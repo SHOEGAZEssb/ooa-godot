@@ -39,6 +39,10 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
     private readonly EnemyAnimationPlayer _mountedAnimation;
     private OracleRoomData? _transitionDestination;
     private bool _nativeBound, _cutsceneControlled;
+    private const byte InitializingState = 0x00;
+    private const byte RidingState = 0x01;
+    private const byte DismountingState = 0x02;
+    private const byte SpawningParkedRaftState = 0x03;
     private int NativeState { get => Read(4); set => Write(4, value); }
     private int _direction { get => _nativeBound ? Read(8) : _spawn.Direction; set => Write(8, value); }
     private int _angle { get => Read(9); set => Write(9, value); }
@@ -64,10 +68,10 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
     public bool DisablesSword => false;
     public bool DisablesItems => false;
     public bool DisablesMovement => false;
-    public bool DisablesMenus => !Finished && NativeState == 2;
-    public bool DisablesRingTransformations => !Finished && NativeState is 0 or 1;
+    public bool DisablesMenus => !Finished && NativeState == DismountingState;
+    public bool DisablesRingTransformations => !Finished && NativeState is InitializingState or RidingState;
     internal bool UsesSpecialObjectSlot => !Finished;
-    public bool LinkRiding => !Finished && _nativeBound && NativeState == 1;
+    public bool LinkRiding => !Finished && _nativeBound && NativeState == RidingState;
     public bool ControlsPlayerScreenTransition => LinkRiding;
     public bool BypassesScreenTransitionInputGate => false;
     public Vector2 ScreenTransitionPosition => _precisePosition;
@@ -82,7 +86,7 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
     internal static bool CanReconstruct(OracleRuntimeState memory, RaftBehavior behavior)
     {
         int mode = memory.ReadWramByte(0xd130), graphic = memory.ReadWramByte(0xd131);
-        if (memory.ReadWramByte(0xd104) != 1 || memory.ReadField("wLinkObjectIndex") != 0xd1 ||
+        if (memory.CompanionState != RidingState || memory.ReadField("wLinkObjectIndex") != 0xd1 ||
             memory.ReadWramByte(0xd108) > 3 || memory.ReadWramByte(0xd10f) != 0 || mode > 3 || graphic > 3 ||
             graphic / 2 != (mode & 1) || memory.ReadWramByte(0xd11a) != 0xc3 || memory.ReadWramByte(0xd132) != graphic) return false;
         var frame = behavior.MountedNativeFrames[mode & 1][graphic & 1];
@@ -109,9 +113,9 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
     void INativeSpecialObjectRoomEntity.OnNativeSpecialObjectBound()
     {
         _nativeBound = true;
-        if (NativeState > 3)
+        if (NativeState > SpawningParkedRaftState)
             throw new NotSupportedException($"SPECIALOBJECT $13 state${NativeState:x2}: unsupported raft state.");
-        if (NativeState != 0)
+        if (NativeState != InitializingState)
         {
             _mountedAnimation.SetAnimation(Read(0x30) & 1);
             _mountedAnimation.RestoreFrame(Read(0x31) & 1, Read(0x20));
@@ -135,16 +139,16 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
         if (Finished) return;
         _runtime.SetField("wLinkRidingObject", 0xd1);
         // Only state1 uses this gate; raft does not call companionRetIfInactive.
-        if (NativeState == 1 && (_owner.PaletteFadeActiveSource() || _runtime.ReadField("wPaletteThread_mode") != 0 ||
+        if (NativeState == RidingState && (_owner.PaletteFadeActiveSource() || _runtime.ReadField("wPaletteThread_mode") != 0 ||
             _owner.IsTextActive() || _runtime.ReadField("wTextIsActive") != 0 ||
             (_runtime.ReadField("wScrollMode") & 0x0e) != 0 || (_runtime.ReadField("wDisabledObjects") & 0x81) != 0)) return;
         switch (NativeState)
         {
-            case 0:
+            case InitializingState:
                 Write(0x32, 0xff); Write(0x1d, _behavior.MountedTileBase);
                 Write(0x1b, _behavior.MountedOamFlags); Write(0x1c, _behavior.MountedOamFlags);
                 SetAnimation(0);
-                NativeState = 1;
+                NativeState = RidingState;
                 Write(0x24, 0x80); Write(0x26, 6); Write(0x27, 6);
                 _stateCounter = _behavior.DismountWaitFrames;
                 frame.Player.BeginRaftRide(_precisePosition);
@@ -152,22 +156,22 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
                 _runtime.SetField("wCameraFocusedObjectType", 0);
                 SavePosition(frame.Player);
                 break;
-            case 1:
+            case RidingState:
                 UpdateRiding(frame.Player);
                 break;
-            case 2:
+            case DismountingState:
                 _runtime.SetField("wcc92", 0x80);
                 _stateCounter = (_stateCounter - 1) & 0xff;
                 if (_stateCounter != 0) break;
                 _runtime.SetField("wMenuDisabled", 0);
                 Write(0, 1);
                 frame.Player.SetLocalRespawnPosition(frame.Player.PrecisePosition.Floor());
-                NativeState = 3;
-                goto case 3;
-            case 3:
+                NativeState = SpawningParkedRaftState;
+                goto case SpawningParkedRaftState;
+            case SpawningParkedRaftState:
                 if (_owner.TryCreateInteractionEntity(new RaftInteractionSpawn(
                     _precisePosition.Floor(), _owner.ActiveRoom.Group, _owner.ActiveRoom.Id, Direction: _direction, ZHigh: Read(0x0f))) is null) break;
-                CompanionRuntimeState.Clear(_runtime, CompanionRuntimeState.RaftId);
+                CompanionRuntimeState.Clear(_runtime, SpecialObjectId.Raft);
                 Finished = true; Visible = false;
                 break;
             default:
@@ -194,7 +198,7 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
             // LINK_STATE_RESPAWNING handler owns his position and animation.
             Vector2 fraction = _precisePosition - OracleObjectMath.ToPixelPosition(_precisePosition);
             _precisePosition = OracleObjectMath.ToPixelPosition(player.LocalRespawnPosition) + fraction;
-            CompanionRuntimeState.Update(_runtime, CompanionRuntimeState.RaftId, _precisePosition, _direction);
+            CompanionRuntimeState.Update(_runtime, SpecialObjectId.Raft, _precisePosition, _direction);
             Write(0x1a, Read(0x1a) & 0x7f);
             Visible = false;
             return;
@@ -275,7 +279,7 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
 
         _direction = direction;
         _angle = direction * 8;
-        NativeState = 2;
+        NativeState = DismountingState;
         _runtime.SetField("wMenuDisabled", 1);
         _runtime.SetField("wCameraFocusedObject", 0xd0);
         _runtime.SetField("wCameraFocusedObjectType", 0);
@@ -334,7 +338,7 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
         Vector2 linkPosition = _precisePosition.Floor() + player.PrecisePosition - player.PrecisePosition.Floor();
         int direction = _direction;
         _cutsceneControlled = false;
-        CompanionRuntimeState.Clear(_runtime, CompanionRuntimeState.RaftId);
+        CompanionRuntimeState.Clear(_runtime, SpecialObjectId.Raft);
         player.EndRaftRide(linkPosition, direction);
         Finished = true;
         Visible = false;
@@ -352,7 +356,7 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
         Vector2 pixels = OracleObjectMath.ToPixelPosition(_precisePosition);
         CompanionRuntimeState.SetLastAnimalMountPosition(_saveData, pixels);
         CompanionRuntimeState.Remember(
-            _runtime, CompanionRuntimeState.RaftId, _owner.ActiveRoom.Group, _owner.ActiveRoom.Id, pixels);
+            _runtime, SpecialObjectId.Raft, _owner.ActiveRoom.Group, _owner.ActiveRoom.Id, pixels);
         player.SetLocalRespawnPosition(pixels, DirectionVector(_direction));
     }
 

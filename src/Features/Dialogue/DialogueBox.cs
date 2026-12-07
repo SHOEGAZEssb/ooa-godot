@@ -4,6 +4,8 @@ namespace Oracles;
 
 public partial class DialogueBox : Node2D
 {
+    internal const int NonExitableFlag = 0x02; // bank0.s:showTextNonExitable
+
     // Immutable grammar is prepared with the dialogue type during UI loading,
     // rather than parsed through Regex's shared, evictable cache on first talk.
     private static readonly Regex InitialPositionPattern = new(@"^\\pos\(([0-3])\)");
@@ -438,6 +440,12 @@ public partial class DialogueBox : Node2D
         QueueRedraw();
     }
 
+    internal void ShowShopMessage(int id, string message, DialogueScreenContext screen, bool choice, int flags, int? position = null)
+    {
+        if (choice) ShowChoiceMessage(message, screen, textPosition: position, textboxFlags: flags, sourceTextId: id);
+        else ShowMessage(message, screen, position, flags, id);
+    }
+
     internal void ShowChoiceMessage(
         string message,
         DialogueScreenContext screen,
@@ -644,7 +652,7 @@ public partial class DialogueBox : Node2D
         if (IsPageComplete)
         {
             if (HasContinuation)
-                _arrowFrameCounter += delta * 60.0;
+                _arrowFrameCounter += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
         }
         else
         {
@@ -660,9 +668,9 @@ public partial class DialogueBox : Node2D
         }
         if (!pageWasComplete)
             return;
-        if ((_textboxFlags & 2) != 0 && !HasContinuation)
+        if ((_textboxFlags & NonExitableFlag) != 0 && !HasContinuation)
         {
-            _textboxFlags &= ~2;
+            _textboxFlags &= ~NonExitableFlag;
             _nonExitableReady = true;
             return;
         }
@@ -820,7 +828,7 @@ public partial class DialogueBox : Node2D
     internal void AdvanceArrowClockForValidation(double delta)
     {
         if (IsAwaitingNextMessage)
-            _arrowFrameCounter += delta * 60.0;
+            _arrowFrameCounter += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
     }
 
     internal bool AdvanceCharacterClockForValidation(double delta)
@@ -900,9 +908,9 @@ public partial class DialogueBox : Node2D
         _choiceResult = _selectedChoice;
         _choicePhase = 3;
         _choiceClosingUpdates = 3;
-        if ((_textboxFlags & 2) != 0)
+        if ((_textboxFlags & NonExitableFlag) != 0)
         {
-            _textboxFlags &= ~2;
+            _textboxFlags &= ~NonExitableFlag;
             _nonExitableReady = true;
             _choiceClosingUpdates = 0;
         }
@@ -1013,7 +1021,7 @@ public partial class DialogueBox : Node2D
             return false;
 
         bool faceInputBlocked = false;
-        _characterFrameAccumulator += delta * 60.0;
+        _characterFrameAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
         while (_visibleGlyphs < CurrentWindowGlyphCount &&
                _characterFrameAccumulator >= 1.0)
         {
@@ -1144,7 +1152,7 @@ public partial class DialogueBox : Node2D
         if (_heartPieceLine < 0 || _heartPieceTimer == 0)
             return false;
 
-        _heartPieceTickAccumulator += delta * 60.0;
+        _heartPieceTickAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
         while (_heartPieceTimer > 0 && _heartPieceTickAccumulator >= 1.0)
         {
             _heartPieceTickAccumulator -= 1.0;
@@ -1211,7 +1219,7 @@ public partial class DialogueBox : Node2D
         if (!_scrollingText)
             return;
 
-        _textScrollTickAccumulator += delta * 60.0;
+        _textScrollTickAccumulator += delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond;
         while (_scrollingText && _textScrollTickAccumulator >= 1.0)
         {
             _textScrollTickAccumulator -= 1.0;

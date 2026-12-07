@@ -20,7 +20,7 @@ internal sealed class SeasonsGnarledStoneRoomEntity : NativeNpcRoomEntity
         switch(ReadByte(0x44))
         {
             case 1:
-                WriteByte(0x44,2); _session.Sound.PlaySound(0x6f); Show(0x81); return true;
+                WriteByte(0x44,2); _session.Sound.PlaySound(SoundId.SndExplosion); Show(0x81); return true;
             case 2:
                 if(Npc.CurrentAnimationParameter==0xff)Delete();
                 else Npc.AdvanceAnimationUpdates(1);

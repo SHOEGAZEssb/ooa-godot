@@ -36,8 +36,8 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
 
     internal IRoomEntity CreateMaple(OracleRoomData room)
     {
-        if (owner.RuntimeState.ReadWramByte(0xd104) != 0)
-            throw new NotSupportedException($"code/roomInitialization.s:checkAndSpawnMaple: room ${room.Group:x1}:${room.Id:x2} retains SPECIALOBJECT $0e state ${owner.RuntimeState.ReadWramByte(0xd104):x2}; encounter reconstruction is unbound.");
+        if (owner.RuntimeState.CompanionState != (byte)MapleEncounterStage.Initializing)
+            throw new NotSupportedException($"code/roomInitialization.s:checkAndSpawnMaple: room ${room.Group:x1}:${room.Id:x2} retains SPECIALOBJECT $0e state ${owner.RuntimeState.CompanionState:x2}; encounter reconstruction is unbound.");
         var maple = new MapleEncounter { Name = "Maple", ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex };
         var actor = new MapleEncounterRoomEntity(maple, owner);
         maple.Initialize(_maple ??= new(AssetRoot), room, owner, spawn => owner.TryCreateSpecialObjectPart(actor, spawn));
@@ -264,12 +264,12 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private bool CanReconstructCompanion(OracleRuntimeState memory)
     {
         // shortcut: offscreen projection and rider $32 retain unsaved presentation history; admit them when that history is captured.
-        int id=memory.ReadWramByte(0xd101),state=memory.ReadWramByte(0xd104),link=memory.ReadField("wLinkObjectIndex");
-        return id is >= SpecialObjectId.Ricky and <= SpecialObjectId.Moosh && state is 1 or 5 &&
+        int id=memory.ReadWramByte(0xd101),state=memory.CompanionState,link=memory.ReadField("wLinkObjectIndex");
+        return id is >= SpecialObjectId.Ricky and <= SpecialObjectId.Moosh && state is AnimalCompanionState.WaitingForMount or AnimalCompanionState.Riding &&
             memory.ReadWramByte(0xd105)==0 && memory.ReadWramByte(0xd10e)==0 && memory.ReadWramByte(0xd10f)==0 &&
             memory.ReadWramByte(0xd10b)<248 && memory.ReadWramByte(0xd10d)<248 &&
-            memory.ReadWramByte(0xd108)<4 && link is 0xd0 or 0xd1 && (state==5)==(link==0xd1) &&
-            (state!=5 || (memory.ReadWramByte(0xd121)&0x3f)<0x32) &&
+            memory.ReadWramByte(0xd108)<4 && link is 0xd0 or 0xd1 && (state == AnimalCompanionState.Riding)==(link==0xd1) &&
+            (state != AnimalCompanionState.Riding || (memory.ReadWramByte(0xd121)&0x3f)<0x32) &&
             CompanionNativeAnimationDatabase.For(AssetRoot).CanRestorePresentation(memory);
     }
 
@@ -377,7 +377,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
 
     private IRoomEntity CreateDimitri(DimitriCompanionSpawn spawn,OracleRoomData room)
     {
-        if(owner.RuntimeState.ReadWramByte(0xd104)==0)
+        if(owner.RuntimeState.CompanionState == AnimalCompanionState.Initializing)
             throw new InvalidOperationException($"dimitri.s: {owner.RuntimeState.Game} state$00 requires its game-native initialization owner.");
         return new DimitriCompanionRoomEntity(spawn,room,_dimitri??=new(AssetRoot),
             owner.SaveData??throw new InvalidOperationException("SPECIALOBJECT $0c requires the live save owner."),
@@ -400,8 +400,8 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
 
     private IRoomEntity CreateMoosh(MooshCompanionSpawn spawn, OracleRoomData room)
     {
-        if (owner.RuntimeState.ReadWramByte(0xd104) is 0 or 0x0a)
-            throw new NotSupportedException($"moosh.s: {owner.RuntimeState.Game} state${owner.RuntimeState.ReadWramByte(0xd104):x2} requires its native initialization/story binding.");
+        if (MooshCompanionRoomEntity.RequiresScriptedBody(owner.RuntimeState.CompanionState))
+            throw new NotSupportedException($"moosh.s: {owner.RuntimeState.Game} state${owner.RuntimeState.CompanionState:x2} requires its native initialization/story binding.");
         return new MooshCompanionRoomEntity(spawn, room, _moosh ??= new(AssetRoot), owner.SaveData,
             owner.RuntimeState, owner.OnSoundRequested, owner.SetVerticalScreenShake,
             destination => CreateCompanionTileBreaker(spawn.Group,destination.Id,destination), owner.ReinitializeCompanion);

@@ -1326,7 +1326,7 @@ public sealed class InventoryState
             case CollectionMode.AddSeeds:
                 SetVariable(variable, Math.Min(
                     AddBcd(GetVariable(variable), parameter),
-                    SeedSatchelLevel switch { 2 => 0x50, >= 3 => 0x99, _ => 0x20 }));
+                    _treasures.SeedSatchelCapacity(SeedSatchelLevel)));
                 return;
             default:
                 throw new InvalidOperationException(

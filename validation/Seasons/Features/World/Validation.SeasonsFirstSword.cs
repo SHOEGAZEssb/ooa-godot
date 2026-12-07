@@ -255,6 +255,8 @@ public sealed partial class ValidationRoot
                 FailIf(native[slot + 1] != 0x13 || native[slot + 2] != 1 || native[slot + 11] != 0x48 || native[slot + 13] != 0x58,
                     "Seasons $4:05 must allocate the $13:$01 trigger before its three shutters.");
                 byte[] doors = [0x07, 0xa7, 0x50];
+                var cues = root._sound.AttachPlayRequestAudit();
+                native.ClearSounds();
                 int elapsed = 0, pushed = -1, released = -1;
                 void Step(int count, Vector2 direction) => app.Step(count, direction, batched: batched, afterUpdate: () =>
                 {
@@ -266,7 +268,12 @@ public sealed partial class ValidationRoot
                         native[0xcf45] = 0xa0;
                         pushed = elapsed;
                     }
+                    Vector2 camera = -session.Transitions.WorldToGameplayScreen(Vector2.Zero);
+                    native.SetNativeByte(0xffa8, (byte)camera.Y);
+                    native.SetNativeByte(0xffaa, (byte)camera.X);
                     native.AdvanceInteractions(session.FrameCounter);
+                    FailIf(!cues.Requests.Where(cue => cue is 0x4d or 0x70).SequenceEqual(native.Sounds),
+                        $"Seasons $4:05 update {elapsed}: shutter solve/door sound order differs.");
                     if (trigger.Finished && released < 0) released = elapsed;
                     FailIf(trigger.Finished != (native[slot] == 0) || session.Entities.RoomEnemyCount != native[0xcdd1],
                         $"Seasons $4:05 update {elapsed}: $13:$01 lifetime or wNumEnemies differs from ROM.");
@@ -280,9 +287,52 @@ public sealed partial class ValidationRoot
                 Step(20, Vector2.Zero);
                 FailIf(pushed < 0 || released != pushed + 30 || doors.Any(pos => room.Layout[pos] != 0xa0),
                     $"Seasons $4:05: push update {pushed}, release {released}, expected a $1e-update delay and three open shutters.");
+                if (!batched) CompareSeasonsButtonRelease(session);
             }
             finally { root.Free(); }
         }
+    }
+
+    private static void CompareSeasonsButtonRelease(SeasonsGameplaySession session)
+    {
+        // Isolate the reusable button from the other objects in its later dungeon room.
+        session.DebugTravel(4, 0x45);
+        var room = session.Room;
+        var data = NativeObjectStreamDatabase.For(SeasonsGameContent.AssetRoot);
+        var row = data.At(data.Entry("group4Map45EnemyObjectData"), "Seasons reusable button");
+        var placement = NativeObjectDeclarations.Placement(row, 4, room.Id, 0, 0xff);
+        var button = (GroundButtonRoomEntity)session.Entities.PlaceRoomObject(placement, room, EnemyPlacementContext.Unrestricted).Single();
+        try
+        {
+            session.Link.WarpTo(new(72, 72));
+            const int position = 0x95;
+            FailIf(button.SubId != 0x80 || button.PackedPosition != position ||
+                room.Layout[position] != 0x0c, "Seasons $4:45 must place the reusable button on tile $0c at $95.");
+            var native = new BraceletRom(room, session.Link.Position, 0, 0xff, game: OracleGame.Seasons);
+            native[0xd0c0] = 1; native[0xd0c1] = 9; native[0xd0c2] = 0x80;
+            native[0xd0cb] = 0x98; native[0xd0cd] = 0x58;
+            session.Entities.SetTrigger(7, true); native.SetNativeByte(0xccba, 0x80);
+            var cues = session.Sound.AttachPlayRequestAudit();
+            native.ClearSounds();
+            for (int tick = 0; tick <= 29; tick++)
+            {
+                if (tick <= 1)
+                {
+                    // Cover, then uncover the button before its native release countdown.
+                    byte tile = (byte)(tick == 0 ? 0x2a : 0x0d);
+                    room.SetPositionTileAndCollision(button.Position, tile, null, 0);
+                    native[0xcf95] = tile;
+                }
+                button.UpdateFrame(new(session.Link, tick, false), []);
+                native.AdvanceParts();
+                FailIf(button.Pressed != (native[0xd0f0] != 0) || button.ReleaseCounter != native[0xd0c6] ||
+                    room.Layout[position] != native[0xcf95] || session.Entities.ActiveTriggers != native.ReadNativeByte(0xccba) ||
+                    !cues.Requests.SequenceEqual(native.Sounds), $"Seasons $4:45 button release differs on update {tick}.");
+            }
+            FailIf(button.Pressed || room.Layout[position] != 0x0c || session.Entities.ActiveTriggers != 0x80 ||
+                !native.Sounds.SequenceEqual(new int[] {0x87,0x87}), "The reusable button must complete one press and release.");
+        }
+        finally { button.Free(); }
     }
 
     private void ValidateSeasonsFirstSwordApproach()

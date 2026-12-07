@@ -26,7 +26,7 @@ internal sealed class AgesDimitriScriptedCompanionRoomEntity(
                 SetAnimation(0x1c + 2 + Memory.ReadWramByte(0xd138)); SetVisible(0x81);
                 transfer(this, frame.Player, false); return;
             }
-            Memory.SetWramByte(0xd104, 0x0a);
+            Memory.CompanionState = AnimalCompanionState.Scripted;
             Npc.SetScriptButtonSensitive(true);
             int animation = save.HasGlobalFlag(AgesGlobalFlag.SavedCompanionFromForest) ? 0x1e : 0x24;
             Memory.SetWramByte(0xd13f, (byte)animation); SetAnimation(animation);

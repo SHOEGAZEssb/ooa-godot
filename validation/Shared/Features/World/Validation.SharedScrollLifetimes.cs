@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             var restore = root.CaptureDebugSavestate();
             var satchel = ((PlayerWorld)player.World).Satchel;
             satchel.Pegasus.Clear();
-            inventory.GiveTreasure(TreasureId.SeedSatchel,1);
+            EnsureSeedSatchel(inventory);
             inventory.GiveTreasure(TreasureId.PegasusSeeds,0x20);
             inventory.SelectSatchelSeeds(2); inventory.EquipB(TreasureId.SeedSatchel);
             var native = new BraceletRom(rooms.CurrentRoom,player.Position,0,0xff,game:game);

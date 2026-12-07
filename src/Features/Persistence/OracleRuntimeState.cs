@@ -44,6 +44,14 @@ public sealed class OracleRuntimeState
         _screenTransitionsDisabledAddress = FieldAddress("wDisableScreenTransitions");
         _linkCollisionsAndMenuDisabledAddress=FieldAddress("wDisableLinkCollisionsAndMenu");
     }
+    // include/structs.s: state byte of the reserved w1Companion special-object slot.
+    internal byte CompanionState
+    {
+        get => ReadWramByte(CompanionStateAddress);
+        set => SetWramByte(CompanionStateAddress, value);
+    }
+    private const int CompanionStateAddress = 0xd104;
+
     internal byte ReadField(string symbol, int offset = 0) => OracleWramLayout.Shared.Value.Resolve(Game, symbol, offset) is int address ? ReadWramByte(address) : (byte)0;
     internal int FieldAddress(string symbol, int offset = 0) => OracleWramLayout.Shared.Value.Require(Game, symbol, offset);
     internal void SetField(string symbol, byte value, int offset = 0)

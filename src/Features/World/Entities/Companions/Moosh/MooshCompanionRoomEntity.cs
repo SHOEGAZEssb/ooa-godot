@@ -1,3 +1,4 @@
+using NativeState = Oracles.AnimalCompanionState;
 
 namespace Oracles;
 
@@ -11,16 +12,22 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
     IPlayerScreenTransitionRoomEntity, IRoomEntityLifetime,
     ICompanionBarrierTarget, IRoomInitializedCompanion, INativeSpecialObjectRoomEntity
 {
+    private const byte UnusedState02 = 0x02;
+    private const byte AirborneState = 0x08;
+    private const byte UnusedState0B = 0x0b;
+
+    internal static bool RequiresScriptedBody(byte state) => state is NativeState.Initializing or NativeState.Scripted;
+
     int INativeSpecialObjectRoomEntity.NativeSpecialObjectId => SpecialObjectId.Moosh;
     bool INativeSpecialObjectRoomEntity.SupportsDebugReconstruction => _zFixed == 0 &&
-        _runtime.ReadWramByte(0xd104) is 1 or 5;
+        _runtime.CompanionState is NativeState.WaitingForMount or NativeState.Riding;
     int INativeSpecialObjectRoomEntity.NativeSpecialObjectDirection => _direction;
     Vector2 INativeSpecialObjectRoomEntity.NativeSpecialObjectPosition
     {
         get => _precisePosition;
         set
         {
-            bool entering = _runtime.ReadWramByte(0xd104) == 0x0c;
+            bool entering = _runtime.CompanionState == NativeState.FluteEntrance;
             if (value.X >= 248 && (_precisePosition.X < 0 || entering && _direction == 1)) value.X -= 256;
             if (value.Y >= 248 && (_precisePosition.Y < 0 || entering && _direction == 2)) value.Y -= 256;
             _precisePosition = value; Position = OracleObjectMath.ToPixelPosition(value);
@@ -31,7 +38,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
     void INativeSpecialObjectRoomEntity.RestoreNativePresentation()=>RestoreNativePresentation();
     private void RestoreNativePresentation()
     {
-        if(_runtime.ReadWramByte(0xd104) is not (1 or 5) ||
+        if (_runtime.CompanionState is not (NativeState.WaitingForMount or NativeState.Riding) ||
             !CompanionNativeAnimationDatabase.For(AssetRoot).TryRestoreAnimation(_runtime,_animation))return;
         _zFixed=unchecked((short)(_runtime.ReadWramByte(0xd10e)|_runtime.ReadWramByte(0xd10f)<<8));
         _speedZ=unchecked((short)(_runtime.ReadWramByte(0xd114)|_runtime.ReadWramByte(0xd115)<<8));
@@ -149,21 +156,21 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
     // The native state/substate union also receives writes from scripts and items.
     private MooshCompanionPhase _phase
     {
-        get => _runtime.ReadWramByte(0xd104) switch
+        get => _runtime.CompanionState switch
         {
-            1 => MooshCompanionPhase.Waiting,
-            2 or 9 or 0x0b => MooshCompanionPhase.Inactive,
-            3 => MooshCompanionPhase.Mounting,
-            4 => MooshCompanionPhase.HazardFalling,
-            5 => MooshCompanionPhase.Riding,
-            6 => _runtime.ReadWramByte(0xd105) switch
+            NativeState.WaitingForMount => MooshCompanionPhase.Waiting,
+            UnusedState02 or NativeState.Inactive or UnusedState0B => MooshCompanionPhase.Inactive,
+            NativeState.Mounting => MooshCompanionPhase.Mounting,
+            NativeState.FallingIntoHazard => MooshCompanionPhase.HazardFalling,
+            NativeState.Riding => MooshCompanionPhase.Riding,
+            NativeState.Dismounted => _runtime.ReadWramByte(0xd105) switch
             {
                 0 or 1 => MooshCompanionPhase.Dismounting,
                 2 => MooshCompanionPhase.AwaitingDistance,
                 var sub => throw new NotSupportedException($"moosh.s: state$06 substate${sub:x2} has no native dispatch.")
             },
-            7 => MooshCompanionPhase.CliffJump,
-            8 => _runtime.ReadWramByte(0xd105) switch
+            NativeState.JumpingDownCliff => MooshCompanionPhase.CliffJump,
+            AirborneState => _runtime.ReadWramByte(0xd105) switch
             {
                 0 or 1 => MooshCompanionPhase.Airborne,
                 2 => MooshCompanionPhase.Charging,
@@ -172,23 +179,25 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
                 5 => MooshCompanionPhase.HoveringOverWater,
                 var sub => throw new NotSupportedException($"moosh.s: state$08 substate${sub:x2} has no native dispatch.")
             },
-            0x0c => MooshCompanionPhase.FluteEntering,
+            NativeState.FluteEntrance => MooshCompanionPhase.FluteEntering,
             var state => throw new NotSupportedException($"moosh.s: {_runtime.Game} body state${state:x2} requires its native initialization/story binding.")
         };
         set
         {
             byte state = value switch
             {
-                MooshCompanionPhase.Waiting => 1, MooshCompanionPhase.Mounting => 3,
-                MooshCompanionPhase.HazardFalling => 4, MooshCompanionPhase.Riding => 5,
-                MooshCompanionPhase.Dismounting or MooshCompanionPhase.AwaitingDistance => 6,
-                MooshCompanionPhase.CliffJump => 7,
+                MooshCompanionPhase.Waiting => NativeState.WaitingForMount,
+                MooshCompanionPhase.Mounting => NativeState.Mounting,
+                MooshCompanionPhase.HazardFalling => NativeState.FallingIntoHazard,
+                MooshCompanionPhase.Riding => NativeState.Riding,
+                MooshCompanionPhase.Dismounting or MooshCompanionPhase.AwaitingDistance => NativeState.Dismounted,
+                MooshCompanionPhase.CliffJump => NativeState.JumpingDownCliff,
                 MooshCompanionPhase.Airborne or MooshCompanionPhase.Charging or MooshCompanionPhase.Falling or
-                    MooshCompanionPhase.StompRecovery or MooshCompanionPhase.HoveringOverWater => 8,
+                    MooshCompanionPhase.StompRecovery or MooshCompanionPhase.HoveringOverWater => AirborneState,
                 _ => throw new ArgumentOutOfRangeException(nameof(value))
             };
-            _runtime.SetWramByte(0xd104, state);
-            if (state is 5 or 6 or 7 or 8)
+            _runtime.CompanionState = state;
+            if (state is NativeState.Riding or NativeState.Dismounted or NativeState.JumpingDownCliff or AirborneState)
                 _runtime.SetWramByte(0xd105, value switch
                 {
                     MooshCompanionPhase.AwaitingDistance or MooshCompanionPhase.Charging => 2,
@@ -212,12 +221,13 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         MooshCompanionPhase.StompRecovery or
         MooshCompanionPhase.HazardFalling;
     public bool Finished => _finished;
-    public bool LinkRiding => _runtime.ReadWramByte(0xd104) is 5 or 7 or 8 ||
-        _runtime.ReadWramByte(0xd104) is 2 or 4 or 6 or 9 or 0x0b && _runtime.ReadField("wLinkObjectIndex") == 0xd1;
+    public bool LinkRiding => _runtime.CompanionState is NativeState.Riding or NativeState.JumpingDownCliff or AirborneState ||
+        _runtime.CompanionState is UnusedState02 or NativeState.FallingIntoHazard or NativeState.Dismounted or NativeState.Inactive or UnusedState0B &&
+            _runtime.ReadField("wLinkObjectIndex") == 0xd1;
     public bool ControlsPlayerScreenTransition => LinkRiding;
     public bool BypassesScreenTransitionInputGate => false;
     public Vector2 ScreenTransitionPosition => _precisePosition;
-    int ICompanionBarrierTarget.CompanionId => CompanionRuntimeState.MooshId;
+    int ICompanionBarrierTarget.CompanionId => SpecialObjectId.Moosh;
     bool ICompanionBarrierTarget.BarrierMounted => LinkRiding;
     Vector2 ICompanionBarrierTarget.BarrierPosition => _precisePosition;
 
@@ -395,9 +405,9 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         }
 
         Position = OracleObjectMath.ToPixelPosition(_precisePosition);
-        if (LinkRiding || CompanionRuntimeState.IsActive(_runtime, CompanionRuntimeState.MooshId))
+        if (LinkRiding || CompanionRuntimeState.IsActive(_runtime, SpecialObjectId.Moosh))
             CompanionRuntimeState.Update(
-                _runtime, CompanionRuntimeState.MooshId, _precisePosition, _direction);
+                _runtime, SpecialObjectId.Moosh, _precisePosition, _direction);
         if (LinkRiding)
         {
             SynchronizePlayer(frame.Player, Vector2.Zero);
@@ -470,7 +480,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         ZIndex = ObjectDrawPriority.BehindLinkZIndex;
         SetAnimation(0x13 + _direction);
         CompanionRuntimeState.BeginAnimalRide(
-            _runtime, _saveData, CompanionRuntimeState.MooshId, _precisePosition, _direction);
+            _runtime, _saveData, SpecialObjectId.Moosh, _precisePosition, _direction);
         SynchronizePlayer(player, Vector2.Zero, finishMount: true);
     }
 
@@ -678,7 +688,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
             // saves both respawn anchors, and selects animation $01+direction.
             _runtime.SetWramByte(0xd105, 1);
             CompanionRuntimeState.DismountAnimal(
-                _runtime, CompanionRuntimeState.MooshId);
+                _runtime, SpecialObjectId.Moosh);
             player.BeginCompanionDismount(_precisePosition, _direction);
             CompanionRuntimeState.RememberAfterDismount(_runtime,player.Inventory,SpecialObjectId.Moosh,_group,_roomId,_precisePosition);
             SetAnimation(0x01 + _direction);
@@ -891,7 +901,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
             _precisePosition.Y = coordinate + _precisePosition.Y - Mathf.Floor(_precisePosition.Y);
         _speed = 0; // companionScript_restrict*: writes yh/xh only, then SPEED_0.
         Position = OracleObjectMath.ToPixelPosition(_precisePosition);
-        CompanionRuntimeState.Update(_runtime, CompanionRuntimeState.MooshId, _precisePosition, _direction);
+        CompanionRuntimeState.Update(_runtime, SpecialObjectId.Moosh, _precisePosition, _direction);
     }
 
     void ICompanionBarrierTarget.SynchronizeRiderAfterObjects(Player player) =>
@@ -976,7 +986,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
 
     private void UpdateDrawPriority(Player player)
     {
-        if (_runtime.ReadWramByte(0xd104) != 1)
+        if (_runtime.CompanionState != NativeState.WaitingForMount)
         {
             ZIndex = ObjectDrawPriority.FromVisible(_runtime.ReadWramByte(0xd11a));
             return;
@@ -1010,7 +1020,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         }
         Position = OracleObjectMath.ToPixelPosition(_precisePosition);
         CompanionRuntimeState.Update(
-            _runtime, CompanionRuntimeState.MooshId, _precisePosition, _direction);
+            _runtime, SpecialObjectId.Moosh, _precisePosition, _direction);
         SynchronizePlayer(player, Vector2.Zero);
     }
 
@@ -1050,7 +1060,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         player.SetLocalRespawnPosition(respawn);
         CompanionRuntimeState.SetLastAnimalMountPosition(_saveData, respawn);
         CompanionRuntimeState.Update(
-            _runtime, CompanionRuntimeState.MooshId, position, _direction);
+            _runtime, SpecialObjectId.Moosh, position, _direction);
         SynchronizePlayer(player, Vector2.Zero);
     }
 

@@ -157,9 +157,9 @@ public sealed class InteractionController : IDisposable
             // dispatch moves the treasure or decrements its rise counter.
             if (_chestSetupTicks > 0)
             {
-                double setup = Math.Min(_chestSetupTicks, delta * 60.0);
+                double setup = Math.Min(_chestSetupTicks, delta * ApplicationFixedUpdateScheduler.UpdatesPerSecond);
                 _chestSetupTicks -= setup;
-                delta -= setup / 60.0;
+                delta -= setup / ApplicationFixedUpdateScheduler.UpdatesPerSecond;
                 if (_chestSetupTicks > 0) return;
                 _chestTreasure.Visible = true;
                 _entities.RuntimeState.SetField("wDisableLinkCollisionsAndMenu",1);
