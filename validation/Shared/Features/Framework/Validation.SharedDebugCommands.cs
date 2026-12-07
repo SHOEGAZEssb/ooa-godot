@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
             player.PrecisePosition != DebugRoomTravel.RequireLanding(rooms.CurrentRoom, collision),
             $"{game}: the F-map command must land at the nearest clear tile in the destination.");
         var loaded = rooms.CurrentRoom;
-        FailIf(session.DebugRooms.TryTravel(8, 0) || rooms.CurrentRoom != loaded,
+        FailIf(session.DebugRooms.TryTravel(8, 0).RejectionReason is null || rooms.CurrentRoom != loaded,
             $"{game}: refusing an unavailable map destination must preserve the live room.");
 
         var blocked = new RoomCollision(() => rooms.CurrentRoom, (_, _) => true, rooms.RuntimeState, _ => false, true);
@@ -47,10 +47,23 @@ public sealed partial class ValidationRoot
         var sourceRng = session.Entities.Random.CaptureState();
         var originalPosition = player.PrecisePosition;
         byte[] sourceFile = rooms.SaveData.Serialize();
-        FailIf(blockedTravel.TryTravel(group, room) || rooms.CurrentRoom != loaded ||
+        FailIf(blockedTravel.TryTravel(group, room).RejectionReason is null || rooms.CurrentRoom != loaded ||
             originalPosition != player.PrecisePosition || !sourceFile.SequenceEqual(rooms.SaveData.Serialize()) ||
             sourceRng.Calls != session.Entities.Random.Calls || session.Entities.ReconstructingDebugObjects,
             $"{game}: a destination with every landing occupied must restore the source room, file, RNG and player.");
+
+        var collisionError = new NotSupportedException("Unexpected destination collision failure.");
+        var brokenCollision = new RoomCollision(() => rooms.CurrentRoom, (_, _) => throw collisionError,
+            rooms.RuntimeState, _ => false, true);
+        try
+        {
+            new DebugRoomTravel(session, root._scene, brokenCollision).TryTravel(group, room);
+            throw new InvalidOperationException($"{game}: an unexpected travel failure was consumed as a refusal.");
+        }
+        catch (NotSupportedException error) when (ReferenceEquals(error, collisionError)) { }
+        FailIf(rooms.CurrentRoom != loaded || player.PrecisePosition != originalPosition ||
+            !sourceFile.SequenceEqual(rooms.SaveData.Serialize()) || sourceRng.Calls != session.Entities.Random.Calls,
+            $"{game}: an unexpected destination failure must roll back before reaching the command handler.");
 
         Press("debug_object_spawner");
         var picker = root._scene.DebugObjectSpawnerScreen;
@@ -117,7 +130,10 @@ public sealed partial class ValidationRoot
         Press("attack"); Press("debug_flags");
         Slot(true);
         FailIf(root.DebugStateWrites != 1, "Seasons must preserve the slot when the edited file would restart the pregame.");
-        root.StoreDebugStateSlot(3, root.CaptureDebugSavestate());
+        var unsupportedCheckpoint = root.CaptureDebugSavestate();
+        FailIf(root.TryRestoreDebugSavestate(unsupportedCheckpoint).RejectionReason is null,
+            "The unsupported Seasons opening must return a restore refusal before replacing the session.");
+        root.StoreDebugStateSlot(3, unsupportedCheckpoint);
         Slot(false);
         FailIf(root._gameplaySession != restored || !restored.Active || !root._scene.RoomDebug.Text.Contains("LOAD ERR"),
             "A Seasons slot with an unsupported opening must leave the running session playable.");
@@ -127,7 +143,7 @@ public sealed partial class ValidationRoot
         var sourceRoom = restored.Rooms.CurrentRoom;
         Vector2 sourcePosition = root._scene.Player.PrecisePosition;
         Slot(true);
-        FailIf(root.DebugStateWrites != beforeRescue || restored.DebugRooms.TryTravel(0, 0xb6) ||
+        FailIf(root.DebugStateWrites != beforeRescue || restored.DebugRooms.TryTravel(0, 0xb6).RejectionReason is null ||
             restored.Rooms.CurrentRoom != sourceRoom || root._scene.Player.PrecisePosition != sourcePosition,
             "Linked Impa's pending rescue must refuse debug re-entry and preserve the slot, room and player position.");
         restored.Rooms.SaveData.SetGlobalFlag(SeasonsGlobalFlag.ImpaAskedToSaveZelda);

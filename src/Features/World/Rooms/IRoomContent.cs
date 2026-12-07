@@ -4,7 +4,8 @@ internal interface IRoomContent
 {
     string AssetRoot { get; }
     IRoomContent CreateDebugPreview();
-    void PrepareDebugDestination(int group, int room, OracleSaveData save, OracleRuntimeState memory) { }
+    DebugCommandResult PrepareDebugDestination(int group, int room, OracleSaveData save, OracleRuntimeState memory) =>
+        DebugCommandResult.Success;
     int DebugRoomGroup(int group, int room) => group;
     BackgroundPaletteState BackgroundPalettes { get; }
     DungeonMapDatabase? DungeonMaps { get; }

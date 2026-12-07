@@ -15,17 +15,17 @@ internal sealed class SeasonsRoomContent(SeasonsWorldData data) : IRoomContent
     internal static bool RequiresLinkedImpaScene(int group, int room, OracleSaveData save) =>
         group == 0 && room == 0xb6 && SeasonsOpeningActor.LinkedImpaRescuePending(save);
 
-    public void PrepareDebugDestination(int group, int room, OracleSaveData save, OracleRuntimeState memory)
+    public DebugCommandResult PrepareDebugDestination(int group, int room, OracleSaveData save, OracleRuntimeState memory)
     {
-        if (group != 0) return;
+        if (group != 0) return DebugCommandResult.Success;
         if (RequiresLinkedImpaScene(group, room, save))
-            throw new NotSupportedException("impa.s: linked Impa rescue $9d:$04 in $0:$b6 is not bound.");
+            return DebugCommandResult.Rejected("impa.s: linked Impa rescue $9d:$04 in $0:$b6 is not bound.");
         int previousPack = memory.ReadField("wRoomPack");
         int pack = data.RoomPack(room);
         memory.SetField("wRoomPack", (byte)pack);
         memory.SetField("wLoadingRoomPack", (byte)pack);
-        if (pack != 0xff && previousPack == pack) return;
-        data.ApplyWarpSeason(pack, save, memory);
+        if (pack == 0xff || previousPack != pack) data.ApplyWarpSeason(pack, save, memory);
+        return DebugCommandResult.Success;
     }
     public string AssetRoot => SeasonsGameContent.AssetRoot;
     public BackgroundPaletteState BackgroundPalettes => data.Palettes;

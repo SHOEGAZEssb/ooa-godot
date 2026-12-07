@@ -38,7 +38,8 @@ public partial class GameRoot
         if (!session.World.HasRoom(group, room))
             throw new NotSupportedException($"bank1.initializeGame: Seasons checkpoint ${group:x2}:${room:x2} has no imported room content.");
         var content = new SeasonsRoomContent(session.World);
-        if (directRoom.HasValue) content.PrepareDebugDestination(group, room, save, _runtimeState);
+        if (directRoom.HasValue && content.PrepareDebugDestination(group, room, save, _runtimeState).RejectionReason is { } reason)
+            throw new NotSupportedException(reason);
         CreateGameplayRoom(content, group, room,
             () => session.AnimationTicks, () => session.AnimationTicks = 0, countAsRoomEntry: false);
         if (debugSavestate is not null)
@@ -57,21 +58,23 @@ public partial class GameRoot
         session.EnterFile(entry, BeginPregame, debugSavestate, directRoom.HasValue);
     }
 
-    private void RestoreSeasonsDebugSavestate(DebugSavestateData state)
+    private DebugCommandResult RestoreSeasonsDebugSavestate(DebugSavestateData state)
     {
         OracleSaveData save = state.CreateSaveData();
-        if (!SeasonsGameplaySession.SupportsDebugCheckpoint(save, state.Group, state.Room) ||
-            state.AnimationTicks > int.MaxValue || state.AnimationTicks != Math.Truncate(state.AnimationTicks))
-            throw new ArgumentException("Seasons debug states require a reconstructible checkpoint and a native room-animation counter.",nameof(state));
+        if (!SeasonsGameplaySession.SupportsDebugCheckpoint(save, state.Group, state.Room))
+            return DebugCommandResult.Rejected("Seasons debug states require a reconstructible checkpoint.");
+        if (state.AnimationTicks > int.MaxValue || state.AnimationTicks != Math.Truncate(state.AnimationTicks))
+            return DebugCommandResult.Rejected("Seasons debug states require a native room-animation counter.");
         var memory = new OracleRuntimeState(save.Game);
         state.RestoreRuntimeState(memory);
         int season = memory.ReadField("wRoomStateModifier");
         if (!_seasonsGameplay!.World.HasRoom(state.Group, state.Room, season))
-            throw new ArgumentException($"Seasons debug room ${state.Group:x2}:${state.Room:x2} has no imported modifier ${season:x2}.", nameof(state));
+            return DebugCommandResult.Rejected($"Seasons debug room ${state.Group:x2}:${state.Room:x2} has no imported modifier ${season:x2}.");
         ReleaseSeasonsGameplay();
         _sound.RestartSound();
         _random = new OracleRandom();
         StartSeasonsGameplay(save,state);
+        return DebugCommandResult.Success;
     }
 
     private void ReleaseSeasonsGameplay()

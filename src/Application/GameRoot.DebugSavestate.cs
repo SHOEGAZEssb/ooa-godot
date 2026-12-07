@@ -7,7 +7,7 @@ public partial class GameRoot
     private double _debugSavestateStatusFrames;
     private Func<bool>? _canCaptureDebugState;
     private Func<double>? _debugAnimationTicks;
-    private Action<DebugSavestateData>? _restoreDebugState;
+    private Func<DebugSavestateData, DebugCommandResult>? _restoreDebugState;
 
     internal virtual SaveResult StoreDebugStateSlot(int slot, DebugSavestateData state) =>
         DebugSavestateStore.SaveSlot(slot,state);
@@ -23,16 +23,24 @@ public partial class GameRoot
 
     internal void RestoreDebugSavestate(DebugSavestateData state)
     {
+        if (TryRestoreDebugSavestate(state).RejectionReason is { } reason)
+            throw new ArgumentException(reason, nameof(state));
+    }
+
+    internal DebugCommandResult TryRestoreDebugSavestate(DebugSavestateData state)
+    {
         ArgumentNullException.ThrowIfNull(state);
         if (_gameplaySession is not { Active: true } session || _restoreDebugState is null)
             throw new InvalidOperationException("No active gameplay session for savestate restore.");
         if (state.Game != _selectedGame)
-            throw new ArgumentException("Cannot load another game's debug savestate.",nameof(state));
+            return DebugCommandResult.Rejected("Cannot load another game's debug savestate.");
         if (!session.Rooms.HasRoom(state.Group,state.Room))
-            throw new ArgumentException($"Debug state room ${state.Group:x2}:${state.Room:x2} has no imported content.",nameof(state));
+            return DebugCommandResult.Rejected($"Debug state room ${state.Group:x2}:${state.Room:x2} has no imported content.");
         session.ValidateDebugState(state);
-        _restoreDebugState(state);
-        (_gameplaySession ?? throw new InvalidOperationException("Debug restore did not compose a gameplay session.")).RestoreDebugPlayerBindings();
+        DebugCommandResult result = _restoreDebugState(state);
+        if (result.RejectionReason is null)
+            (_gameplaySession ?? throw new InvalidOperationException("Debug restore did not compose a gameplay session.")).RestoreDebugPlayerBindings();
+        return result;
     }
 
     internal void UpdateRoomDebugLabel()
@@ -122,10 +130,18 @@ public partial class GameRoot
             LoadDebugStateSlot(command.Slot);
         if (loaded.Success)
         {
-            try { RestoreDebugSavestate(loaded.State!); }
+            try
+            {
+                if (TryRestoreDebugSavestate(loaded.State!).RejectionReason is { } reason)
+                {
+                    GD.Print($"Could not load debug state slot {command.Slot}: {reason}");
+                    SetDebugSavestateStatus($"S{command.Slot} LOAD ERR");
+                    return;
+                }
+            }
             catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
             {
-                GD.Print($"Could not load debug state slot {command.Slot}: {exception.Message}");
+                GD.PushWarning($"Could not load debug state slot {command.Slot}: {exception}");
                 SetDebugSavestateStatus($"S{command.Slot} LOAD ERR");
                 return;
             }

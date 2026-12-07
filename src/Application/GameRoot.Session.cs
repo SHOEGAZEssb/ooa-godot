@@ -56,7 +56,7 @@ public partial class GameRoot
 
     private GameplaySession CreateGameplaySession<T>(T phases, Func<RoomEntityManager, IRoomEntityFactory> createFactory,
         GameplayMenuBindings menus, Action release, Action<OracleSaveData> restore, Func<bool> canCapture,
-        Func<double> animationTicks, Action<DebugSavestateData> restoreDebug)
+        Func<double> animationTicks, Func<DebugSavestateData, DebugCommandResult> restoreDebug)
         where T : IGameplayForegroundPhases, IGameplayObjectPhases
     {
         RoomSession rooms = _rooms;

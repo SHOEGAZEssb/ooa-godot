@@ -39,10 +39,8 @@ public sealed partial class ValidationRoot
         byte[] encoded = captured.Serialize();
         if (previousState is not null && previousState.Game != game)
         {
-            bool rejected = false;
-            try { root.RestoreDebugSavestate(previousState); }
-            catch (ArgumentException) { rejected = true; }
-            FailIf(!rejected || !engine.Active || !ReferenceEquals(root._gameplaySession,engine) ||
+            var result = root.TryRestoreDebugSavestate(previousState);
+            FailIf(result.RejectionReason is null || !engine.Active || !ReferenceEquals(root._gameplaySession,engine) ||
                 !save.Serialize().AsSpan().SequenceEqual(expectedSave) || root._random.Calls != expectedRandom.Calls,
                 "A foreign game's valid debug state must fail before releasing or modifying the current session.");
         }

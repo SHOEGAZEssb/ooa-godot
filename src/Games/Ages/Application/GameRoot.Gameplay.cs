@@ -489,7 +489,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
             _roomView.QueueRedraw();
     }
 
-    private void RestoreAgesDebugSavestate(DebugSavestateData debugSavestate)
+    private DebugCommandResult RestoreAgesDebugSavestate(DebugSavestateData debugSavestate)
     {
         ArgumentNullException.ThrowIfNull(debugSavestate);
         ReleaseGameplayScene();
@@ -498,6 +498,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         InitializeGameplay(
             debugSavestate.CreateSaveData(),
             debugSavestate: debugSavestate);
+        return DebugCommandResult.Success;
     }
 
     private void ReturnToTitle()

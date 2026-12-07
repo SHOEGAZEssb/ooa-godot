@@ -31,102 +31,116 @@ internal sealed class DebugRoomTravel(GameplaySession session, GameplaySceneGrap
         FindLanding(room, collision, Center(room)) ??
         throw new NotSupportedException($"Debug room ${room.Group:x2}:${room.Id:x2} has no walkable Link position.");
 
-    internal bool TryTravel(int group, int room, bool refreshCompanion = false)
+    internal DebugCommandResult TryTravel(int group, int room, bool refreshCompanion = false)
     {
-        if (!Rooms.HasRoom(group, room)) return false;
+        if (!Rooms.HasRoom(group, room))
+            return DebugCommandResult.Rejected($"{Rooms.AssetRoot}: debug destination ${group:x2}:${room:x2} is not imported.");
         var memory = new OracleRuntimeState(Rooms.SaveData.Game);
         var sourceMemory = Rooms.RuntimeState.CaptureState();
         memory.RestoreState(sourceMemory);
         _preview ??= Rooms.Content.CreateDebugPreview();
         int targetGroup = _preview.DebugRoomGroup(group, room);
         var saved = Rooms.SaveData.Copy();
-        OracleRoomData target;
-        try
-        {
-            _preview.PrepareDebugDestination(targetGroup, room, saved, memory);
-            memory.ClearRoomReloadGlobals();
-            target = _preview.LoadRoom(targetGroup, room, saved, memory, Rooms.AnimationTick(), Rooms.ToggleState);
-        }
-        catch (NotSupportedException exception)
-        {
-            GD.Print(exception.Message);
-            return false;
-        }
+        var admission = _preview.PrepareDebugDestination(targetGroup, room, saved, memory);
+        if (admission.RejectionReason is not null) return admission;
+        memory.ClearRoomReloadGlobals();
+        var target = _preview.LoadRoom(targetGroup, room, saved, memory, Rooms.AnimationTick(), Rooms.ToggleState);
         Vector2 oldPosition = scene.Player.PrecisePosition;
         Vector2 preferred = refreshCompanion ? oldPosition : Center(target);
         var terrain = new RoomCollision(() => target, (_, _) => false, memory, _ => false, true);
-        if (FindLanding(target, terrain, preferred, refreshCompanion) is null) return false;
+        if (FindLanding(target, terrain, preferred, refreshCompanion) is null)
+            return DebugCommandResult.Rejected($"Debug room ${targetGroup:x2}:${room:x2} has no walkable terrain for Link.");
 
         int oldGroup = Rooms.ActiveGroup, oldRoom = Rooms.CurrentRoom.Id;
         var oldFacing = scene.Player.FacingVector;
         var random = Entities.Random.CaptureState();
         RoomEntityManagerState? previousEntities = Entities.CanCaptureDebugState ? Entities.CaptureDebugState() : null;
-        if (refreshCompanion)
-        {
-            foreach (int id in new[] { SpecialObjectId.Ricky, SpecialObjectId.Dimitri, SpecialObjectId.Moosh })
-                CompanionRuntimeState.Clear(Rooms.RuntimeState, id);
-            CompanionRuntimeState.ForgetRemembered(Rooms.RuntimeState);
-        }
-
+        bool arrived = false;
         try
         {
-            Load(targetGroup, room, countAsEntry: !refreshCompanion);
-            if (FindLanding(Rooms.CurrentRoom, collision, preferred, refreshCompanion) is { } landing)
+            if (refreshCompanion)
             {
-                scene.Player.WarpTo(landing);
-                scene.Player.Face(refreshCompanion ? oldFacing : Vector2I.Down);
-                session.Transitions.ResetCamera();
-                return true;
+                foreach (int id in new[] { SpecialObjectId.Ricky, SpecialObjectId.Dimitri, SpecialObjectId.Moosh })
+                    CompanionRuntimeState.Clear(Rooms.RuntimeState, id);
+                CompanionRuntimeState.ForgetRemembered(Rooms.RuntimeState);
             }
+            admission = TryLoad(targetGroup, room, countAsEntry: !refreshCompanion);
+            if (admission.RejectionReason is not null) return admission;
+            if (FindLanding(Rooms.CurrentRoom, collision, preferred, refreshCompanion) is not { } landing)
+                return DebugCommandResult.Rejected($"Debug room ${targetGroup:x2}:${room:x2} has no unoccupied landing for Link.");
+            scene.Player.WarpTo(landing);
+            scene.Player.Face(refreshCompanion ? oldFacing : Vector2I.Down);
+            session.Transitions.ResetCamera();
+            arrived = true;
+            return DebugCommandResult.Success;
         }
-        catch (NotSupportedException exception)
+        finally
         {
-            GD.Print(exception.Message);
+            if (!arrived) RestoreSource();
         }
 
-        // Terrain was clear, but the normal object parse rejected the destination
-        // or occupied its last landing. Reparse with the original slot/RNG state.
-        Rooms.SaveData.RestoreFrom(saved);
-        Rooms.RuntimeState.RestoreState(sourceMemory);
-        var original = Rooms.Load(oldGroup, oldRoom, countAsEntry: false);
-        Rooms.RuntimeState.RestoreState(sourceMemory);
-        if (previousEntities is { } beforeParse) Entities.RestoreDebugStateBeforeRoomParse(beforeParse);
-        Publish(original);
-        Rooms.SaveData.RestoreFrom(saved);
-        Rooms.RuntimeState.RestoreState(sourceMemory);
-        if (previousEntities is { } afterParse)
+        void RestoreSource()
         {
-            Entities.RestoreDebugStateAfterRoomParse(afterParse);
-            session.RestoreDebugPlayerBindings();
+            Rooms.SaveData.RestoreFrom(saved);
+            Rooms.RuntimeState.RestoreState(sourceMemory);
+            var original = Rooms.Load(oldGroup, oldRoom, countAsEntry: false);
+            Rooms.RuntimeState.RestoreState(sourceMemory);
+            if (previousEntities is { } beforeParse) Entities.RestoreDebugStateBeforeRoomParse(beforeParse);
+            Publish(original);
+            Rooms.SaveData.RestoreFrom(saved);
+            Rooms.RuntimeState.RestoreState(sourceMemory);
+            if (previousEntities is { } afterParse)
+            {
+                Entities.RestoreDebugStateAfterRoomParse(afterParse);
+                session.RestoreDebugPlayerBindings();
+            }
+            Entities.Random.RestoreState(random);
+            scene.Player.WarpTo(oldPosition);
+            scene.Player.Face(oldFacing);
+            session.Transitions.ResetCamera();
         }
-        Entities.Random.RestoreState(random);
-        scene.Player.WarpTo(oldPosition);
-        scene.Player.Face(oldFacing);
-        session.Transitions.ResetCamera();
-        return false;
     }
 
-    internal void FromMap(int group, int room)
-    {
-        if (!TryTravel(group, room)) session.Sound.PlaySound(SoundId.SndError);
-    }
+    internal void FromMap(int group, int room) => HandleTravelCommand(group, room, refreshCompanion: false);
 
     internal void RefreshCompanion()
     {
-        if (Rooms.CurrentRoom.IsCompanionRegion && !TryTravel(Rooms.ActiveGroup, Rooms.CurrentRoom.Id, refreshCompanion: true))
-            session.Sound.PlaySound(SoundId.SndError);
+        if (Rooms.CurrentRoom.IsCompanionRegion)
+            HandleTravelCommand(Rooms.ActiveGroup, Rooms.CurrentRoom.Id, refreshCompanion: true);
+    }
+
+    private void HandleTravelCommand(int group, int room, bool refreshCompanion)
+    {
+        try
+        {
+            if (TryTravel(group, room, refreshCompanion).RejectionReason is not { } reason) return;
+            GD.Print(reason);
+        }
+        catch (Exception exception) when (exception is NotSupportedException or ArgumentException)
+        {
+            GD.PushWarning($"Debug travel to ${group:x2}:${room:x2} failed: {exception}");
+        }
+        session.Sound.PlaySound(SoundId.SndError);
     }
 
     internal void Load(int group, int room, bool countAsEntry = true)
     {
+        if (TryLoad(group, room, countAsEntry).RejectionReason is { } reason)
+            throw new NotSupportedException(reason);
+    }
+
+    private DebugCommandResult TryLoad(int group, int room, bool countAsEntry)
+    {
         if (!Rooms.HasRoom(group, room))
-            throw new NotSupportedException($"{Rooms.AssetRoot}: debug destination ${group:x2}:${room:x2} is not imported.");
+            return DebugCommandResult.Rejected($"{Rooms.AssetRoot}: debug destination ${group:x2}:${room:x2} is not imported.");
         group = Rooms.Content.DebugRoomGroup(group, room);
+        var admission = Rooms.Content.PrepareDebugDestination(group, room, Rooms.SaveData, Rooms.RuntimeState);
+        if (admission.RejectionReason is not null) return admission;
         scene.Dialogue.Close();
         session.Transitions.ClearDeactivatedWarp();
         if (countAsEntry) Entities.ClearRecentEnemyDefeats();
-        Rooms.Content.PrepareDebugDestination(group, room, Rooms.SaveData, Rooms.RuntimeState);
         Publish(Rooms.Load(group, room, countAsEntry));
+        return DebugCommandResult.Success;
     }
 
     private void Publish(OracleRoomData loaded)
