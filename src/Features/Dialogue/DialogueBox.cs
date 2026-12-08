@@ -1403,7 +1403,6 @@ public partial class DialogueBox : Node2D
         int colorIndex = !noColors && (textboxFlags & 0x14) == 4 ? 4 : 0;
         int characterSound = SoundId.SndText;
         int pendingSoundEffect = 0;
-        bool skipNextNewline = false;
         slowdownRequested = false;
 
         void AddGlyph(int code, FontSource source = FontSource.Main)
@@ -1445,21 +1444,27 @@ public partial class DialogueBox : Node2D
         }
 
         string source = message.Replace("\r", string.Empty);
+        void FinishPage(ref int nextIndex)
+        {
+            FinishLine();
+            FinishSegment();
+            // A newline after a stop ends the old line. The source can spell it as
+            // a line break or as the escape \n. Both encode the ROM's $01.
+            if (nextIndex < source.Length && source[nextIndex] == '\n')
+                nextIndex++;
+            else if (TryReadTextCommand(source, nextIndex, out string name, out _, out int end) && name == "n")
+                nextIndex = end;
+        }
+
         for (int index = 0; index < source.Length;)
         {
             char character = source[index];
             if (character == '\n')
             {
                 index++;
-                if (skipNextNewline)
-                {
-                    skipNextNewline = false;
-                    continue;
-                }
                 FinishLine();
                 continue;
             }
-            skipNextNewline = false;
 
             if (character != '\\')
             {
@@ -1491,9 +1496,7 @@ public partial class DialogueBox : Node2D
                     }
                     break;
                 case "stop":
-                    FinishLine();
-                    FinishSegment();
-                    skipNextNewline = true;
+                    FinishPage(ref index);
                     break;
                 case "sym":
                     if (TryParseCommandNumber(argument, out int symbolCode))
@@ -1516,9 +1519,7 @@ public partial class DialogueBox : Node2D
                 // 30 updates before revealing the newly collected quarter.
                 case "heartpiece":
                     heartPieceColumn = glyphs.Count;
-                    FinishLine();
-                    FinishSegment();
-                    skipNextNewline = true;
+                    FinishPage(ref index);
                     break;
                 case "up": AddGlyph(0x15); break;
                 case "down": AddGlyph(0x16); break;

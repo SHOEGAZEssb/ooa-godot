@@ -44,28 +44,32 @@ function Export-SeasonGfxHeader([string]$label, [bool]$unique = $false) {
     $source = if ($unique) { $seasonUnique } else { $seasonGfx }
     $macro = if ($unique) { 'UniqueGfxHeader' } else { 'GfxHeader' }
     $body = Read-SeasonHeader $source $label $macro
-    foreach ($line in $body -split '\r?\n') {
-        if ($line -notmatch '^\s*m_GfxHeader\s+(?<name>\w+),\s*(?<destination>[^;]+)') { continue }
-        $address = $Matches.destination.Trim()
-        if ($address.StartsWith('$')) { continue }
-        # These source uploads mirror an identical VRAM upload for UNCMP_GFXH_0e.
-        $expected = if ($address -eq 'w3VramTiles') { '9800' } elseif ($address -eq 'w3VramAttributes') { '9801' } else { $null }
-        if (-not $expected -or $body -notmatch ('m_GfxHeader\s+' + [regex]::Escape($Matches.name) + ',\s*\$' + $expected)) {
-            throw "Seasons $label has unsupported graphics destination '$address'."
-        }
-    }
     $order = 0
-    foreach ($node in [regex]::Matches($body, '(?m)^\s*m_GfxHeader\s+(?<name>\w+),\s*\$(?<address>[0-9a-f]{4})(?:,\s*\$(?<count>[0-9a-f]+),\s*\$(?<offset>[0-9a-f]+))?\s*$')) {
-        $name = $node.Groups['name'].Value
+    foreach ($line in $body -split '\r?\n') {
+        $line = ($line -split ';', 2)[0].Trim()
+        if ($line -notmatch '^m_GfxHeader\s') { continue }
+        if ($line -notmatch '^m_GfxHeader\s+(?<name>\w+),\s*(?<destination>\$[0-9a-f]{4}|\w+)(?:,\s*\$(?<count>[0-9a-f]+)(?:,\s*\$(?<offset>[0-9a-f]+))?)?$') {
+            throw "Seasons ${label}: unexpected upload '$line'."
+        }
+        $name = $Matches.name
+        $address = $Matches.destination
+        $count = if ($Matches.ContainsKey('count')) { $Matches.count } else { '00' }
+        $offset = if ($Matches.ContainsKey('offset')) { $Matches.offset } else { '0000' }
+        if (!$address.StartsWith('$')) {
+            # UNCMP_GFXH_0e mirrors its VRAM writes into WRAM.
+            $expected = if ($address -eq 'w3VramTiles') { '9800' } elseif ($address -eq 'w3VramAttributes') { '9801' } else { $null }
+            if (!$expected -or $body -notmatch ('m_GfxHeader\s+' + [regex]::Escape($name) + ',\s*\$' + $expected)) {
+                throw "Seasons $label has unsupported graphics destination '$address'."
+            }
+            continue
+        }
         $asset = if ($name.StartsWith('map_') -or $name.StartsWith('flg_')) {
             $relative = "gfx_compressible/seasons/$name.bin"
             if (-not (Test-Path -LiteralPath (Join-Path $Disassembly $relative))) { $relative = "gfx_compressible/common/$name.bin" }
             Copy-GeneratedFile $relative "opening/$name.bin" $seasonDestination
             "opening/$name.bin"
         } else { Copy-SeasonGraphic $name; "gfx/$name.png" }
-        $offset = if ($node.Groups['offset'].Success) { $node.Groups['offset'].Value } else { '0000' }
-        $count = if ($node.Groups['count'].Success) { $node.Groups['count'].Value } else { '00' }
-        $graphicsRows.Add("$label`t$order`t$asset`t$($node.Groups['address'].Value)`t$offset`t$count")
+        $graphicsRows.Add("$label`t$order`t$asset`t$($address.Substring(1))`t$offset`t$count")
         $order++
     }
     if ($order -eq 0 -and $label -ne 'UNIQUE_GFXH_NONE' -and $body -notmatch '(?m)^\s*m_GfxHeaderEnd\s+PALH_\w+\s*$') { throw "Seasons ${label}: no supported graphics or palette uploads." }
@@ -412,6 +416,31 @@ if (!$hollyDoor -or [Convert]::ToHexString($seasonsRomBytes[$hollyDoor..($hollyD
 }
 $scenery.Add("7f`tseason-tile`t0$($Matches.position.ToLowerInvariant())`t$($Matches.tile.ToLowerInvariant())`t$($Matches.season)`tcode/seasons/roomSpecificTileChanges.s:tileReplacement_group0Map7f")
 Write-GeneratedTable((Join-Path $seasonDestination 'world/scenery.tsv'), $scenery)
+
+# roomSpecificTileChanges.s applies these initial layout writes while house bit 6 is clear.
+$floodTiles = [Collections.Generic.List[string]]::new()
+$floodTiles.Add("# group`troom`tflag-group`tflag-room`tmask`tposition`ttile`tsource")
+$outside = $seasonsSymbols['tileReplacement_group0Map62']
+$inside = $seasonsSymbols['tileReplacement_group2_3Mapb5']
+$rect = $seasonsSymbols['tileReplacement_group0Map62@rect']
+if ([Convert]::ToHexString($seasonsRomBytes[$outside..($outside+18)]) -notmatch '^26C82E(?<room>..)CB76C021....CD....21(?<pos>..)CF36(?<tile>..)C9$') {
+    throw 'Unexpected floodgate exterior flag predicate or water layout.'
+}
+$flagRoom = $Matches.room.ToLowerInvariant()
+$waterPosition = $Matches.pos.ToLowerInvariant()
+$waterTile = $Matches.tile.ToLowerInvariant()
+$origin, $height, $width, $puddle = $seasonsRomBytes[$rect..($rect+3)]
+foreach ($y in 0..($height-1)) { foreach ($x in 0..($width-1)) {
+    $floodTiles.Add(("0`t62`t1`t{0}`t40`t{1:x2}`t{2:x2}`ttileReplacement_group0Map62" -f $flagRoom,($origin+16*$y+$x),$puddle))
+}}
+$floodTiles.Add("0`t62`t1`t$flagRoom`t40`t$waterPosition`t$waterTile`ttileReplacement_group0Map62")
+if ([Convert]::ToHexString($seasonsRomBytes[$inside..($inside+11)]) -notmatch '^CD....CB76C021(?<pos>..)CF36(?<tile>..)C9$') {
+    throw 'Unexpected floodgate interior flag predicate or puddle layout.'
+}
+foreach ($group in 2,3) {
+    $floodTiles.Add("$group`t$flagRoom`t1`t$flagRoom`t40`t$($Matches.pos.ToLowerInvariant())`t$($Matches.tile.ToLowerInvariant())`ttileReplacement_group2_3Mapb5")
+}
+Write-GeneratedTable((Join-Path $seasonDestination 'world/room_flag_clear_tiles.tsv'), $floodTiles)
 
 # Native Link and the pregame orb use the same typed sprite-frame presentation
 # as Ages, resolved from Seasons' own pointer/animation/OAM tables.

@@ -634,8 +634,9 @@ public sealed partial class OracleSaveData
         return normalized;
     }
 
-    private static int GetRoomFlagTableOffset(int group) => group switch
+    private int GetRoomFlagTableOffset(int group) => group switch
     {
+        2 when Game == OracleGame.Seasons => Group1RoomFlagsOffset, // flagLocationGroupTable: wSubrosiaRoomFlags
         0 or 2 => Group0RoomFlagsOffset,
         1 or 3 => Group1RoomFlagsOffset,
         4 or 6 => Group4RoomFlagsOffset,
@@ -659,7 +660,7 @@ public sealed partial class OracleSaveData
             throw new ArgumentOutOfRangeException(nameof(flag));
     }
 
-    private static void ValidateRoom(int group, int room)
+    private void ValidateRoom(int group, int room)
     {
         _ = GetRoomFlagTableOffset(group);
         if (room is < 0 or >= RoomsPerFlagTable)

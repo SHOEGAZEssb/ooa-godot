@@ -21,11 +21,7 @@ internal sealed partial class SeasonsStaticTreasureRoomEntity : Node2D,
         var row = table.Rows.SingleOrDefault(candidate => candidate.HexByte(0) == source.SubId)
             ?? throw new InvalidOperationException($"{table.Path}: missing INTERAC$6b:${source.SubId:x2} at {source.Source}.");
         var treasure=world.Treasures.GetObject(row.HexByte(1),row.HexByte(2));
-        _request=new(room.Group,room.Id,source.Address,source.Y,source.X,treasure.Name,row.RequiredString(3))
-        {
-            SpawnMode=(treasure.NativeFlags>>4)&7,GrabMode=treasure.NativeFlags&7,
-            RoomFlagTiming=(treasure.NativeFlags&8)!=0?GroundTreasureRoomFlagTiming.OnActivation:GroundTreasureRoomFlagTiming.Never
-        };
+        _request=GroundTreasureGrantRequest.FromPlacedObject(room,source,treasure);
     }
     public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {

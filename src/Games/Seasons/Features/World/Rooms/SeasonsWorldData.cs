@@ -20,6 +20,18 @@ internal sealed class SeasonsWorldData
     private readonly byte[] _packSeasons = OracleAssetCache.ReadBytes(Root + "world/pack_seasons.bin");
     private readonly ILookup<int, GeneratedTableRow> _sceneryByRoom =
         Table("scenery",["room","kind","position","tile","attribute","source"]).Rows.ToLookup(row => row.HexByte(0));
+    private readonly ILookup<(int Group, int Room), TileWhileFlagClear> _tilesWhileFlagClear =
+        Table("room_flag_clear_tiles", ["group", "room", "flag-group", "flag-room", "mask", "position", "tile", "source"])
+            .Rows.ToLookup(
+                row => (row.Decimal(0, 0, 7), row.HexByte(1)),
+                row => new TileWhileFlagClear(
+                    FlagGroup: row.Decimal(2, 0, 7),
+                    FlagRoom: row.HexByte(3),
+                    FlagMask: (byte)row.HexByte(4),
+                    TileOrigin: MetatileOrigin(row.HexByte(5)),
+                    TileId: (byte)row.HexByte(6)));
+
+    private readonly record struct TileWhileFlagClear(int FlagGroup, int FlagRoom, byte FlagMask, Vector2 TileOrigin, byte TileId);
 
     internal SeasonsWorldData()
     {
@@ -136,6 +148,12 @@ internal sealed class SeasonsWorldData
 
     internal void ApplyScenery(OracleRoomData room, OracleSaveData save, long tick)
     {
+        // The keeper's house flag controls the water both inside the house and outside its door.
+        foreach (var tile in _tilesWhileFlagClear[(room.Group, room.Id)])
+        {
+            if (!save.HasRoomFlag(tile.FlagGroup, tile.FlagRoom, tile.FlagMask))
+                room.SetPositionTileAndCollision(tile.TileOrigin, tile.TileId, collision: null, animationTick: tick);
+        }
         if (room.Group != 0) return;
         // loadTilesetData.s selects $20 only while the Gnarled entrance is closed.
         if (room.Id == 0x96)
@@ -155,13 +173,21 @@ internal sealed class SeasonsWorldData
             if (kind == "season-tile" && room.TilesetStateModifier != attribute) continue;
             if (kind == "gate-tile" && !save.HasRoomFlag(0, room.Id, 0x80)) continue;
             if (kind is "mapping" or "collision" && !troupe && !wagon) continue;
-            if (kind is "gate-tile" or "season-tile") room.SetPositionTileAndCollision(new((position&15)*16,(position>>4)*16),tile,null,tick);
+            if (kind is "gate-tile" or "season-tile")
+                room.SetPositionTileAndCollision(MetatileOrigin(position), tile, collision: null, animationTick: tick);
             else if (kind == "collision") room.SetPackedTileCollision((byte)position, tile);
             else if (kind == "mapping")
                 room.SetBackgroundMappingRectangle(new((position & 31) * 8, (position >> 5) * 8), 1,
                     new byte[] { tile, attribute, (byte)(tile + 1), attribute }, tick);
             else throw row.Invalid(1, "a scenery mapping, collision or tile write");
         }
+    }
+
+    private static Vector2 MetatileOrigin(int packedPosition)
+    {
+        int column = packedPosition & 0x0f;
+        int row = packedPosition >> 4;
+        return new Vector2(column, row) * OracleRoomData.MetatileSize;
     }
 
     internal void ActivateRoom(OracleRoomData room)

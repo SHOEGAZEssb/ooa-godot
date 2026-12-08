@@ -16,6 +16,13 @@ internal readonly record struct GroundTreasureGrantRequest(
     string Source)
 {
     internal int SpawnMode { get; init; }
+    internal static GroundTreasureGrantRequest FromPlacedObject(OracleRoomData room, NativeObjectInstruction source, TreasureObjectRecord treasure) =>
+        new(room.Group, room.Id, source.Address, source.Y, source.X, treasure.Name, source.Source)
+        {
+            SpawnMode = (treasure.NativeFlags >> 4) & 7,
+            GrabMode = treasure.NativeFlags & 7,
+            RoomFlagTiming = (treasure.NativeFlags & 8) != 0 ? GroundTreasureRoomFlagTiming.OnActivation : GroundTreasureRoomFlagTiming.Never
+        };
     internal int GrabMode { get; init; } = 2;
     internal int SpawnDelayFrames { get; init; }
     internal int InitialZPixels { get; init; }

@@ -297,7 +297,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
         NativePlacementBinding? BindLayoutPart(NativeObjectInstruction source)
         {
-            if (source.Opcode != 8) return null;
+            if (source.Opcode != 8 || source.Id == PartId.Switch) return null;
             // Even a PART without a presenter reserves its tile before the next random enemy.
             GD.Print($"{source.Source}: reserving tile for unbound PART ${source.Id:x2}:${source.SubId:x2}.");
             return new(layoutOrder++, static (_, _) => []);
@@ -305,7 +305,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
         int? BoundLayoutOrder(NativeObjectInstruction source)
         {
-            if (exteriorLayout && (source.Opcode is 6 or 7 or 10 || source is { Opcode: 9, Flags: 1 }))
+            if (exteriorLayout && (source.Opcode is 6 or 7 or 10 || source is { Opcode: 9, Flags: 1 } or { Opcode: 8, Id: PartId.Switch }))
                 return layoutOrder++;
             if (source is { Opcode: 7, Id: 0x5a }) return 0;
             if (source.IsInteraction && BindNavigationInteraction(source, group) is not null) return 0;
@@ -320,6 +320,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     // Layout-only rooms admit exactly these interactions before allocating a native slot.
     private static NavigationInteraction? BindNavigationInteraction(NativeObjectInstruction source, int group) => source switch
     {
+        { Id: 0x6b, SubId: SeasonsFloodgateRoomEntity.Keeper or SeasonsFloodgateRoomEntity.Drain or SeasonsFloodgateRoomEntity.Key } =>
+            static (factory, row, room) => new SeasonsFloodgateRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.SpecialWarp, SubId: 0 } =>
             static (factory, row, room) => new SeasonsChimneyRoomEntity(factory.Session.Memory, room, row),
         { Id: SeasonsInteractionId.BlainoScript, SubId: 0 } =>
@@ -479,7 +481,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             if(id==0x87 || id==0x22&&subid==0x0a)
                 throw new NotSupportedException($"Seasons INTERAC${id:x2}:${subid:x2} slot${slot:x2}: Maku sequence has no transient debug reconstruction.");
             // shortcut: native dialogue/flower lanes need transient reconstruction before admitting debug captures.
-            if(id==0x9c || SeasonsTalkNpcDatabase.Supports(id,subid))
+            if(id==0x9c || id==0x6b && subid is SeasonsFloodgateRoomEntity.Keeper or SeasonsFloodgateRoomEntity.Drain or SeasonsFloodgateRoomEntity.Key || SeasonsTalkNpcDatabase.Supports(id,subid))
                 throw new NotSupportedException($"Seasons INTERAC${id:x2}:${subid:x2} slot${slot:x2}: native dialogue/flower state has no transient debug reconstruction.");
             // shortcut: the first-sword sequence has no event snapshot; add one before admitting active captures.
             if(id==0xc6 && memory.ReadWramByte(address+4)>=2)

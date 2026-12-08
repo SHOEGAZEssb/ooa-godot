@@ -34,6 +34,10 @@ foreach($script in ($smelterScripts+$secretScripts)){[void]$scripts.Add($script)
 [void]$scripts.Add('script710b')
 [void]$scripts.Add('makuTreeScript_gateHit')
 [void]$scripts.Add('gnarledKeyholeScript')
+foreach ($entry in @(@(0,'floodgateKeeperScript'), @(1,'floodgateSwitchScript'), @(4,'floodgateKeyScript_keeperNoticesKey'))) {
+    [void]$scripts.Add($entry[1])
+    $selectors.Add("6b`t$($entry[0].ToString('x2'))`t0`t$($entry[1])`tobject_code/seasons/interactions/miscellaneous1.s")
+}
 foreach($entry in @(@(0,'hollyScript_enteredNormally'), @(1,'hollyScript_enteredFromChimney'))){
     [void]$scripts.Add($entry[1])
     $selectors.Add("70`t00`t$($entry[0])`t$($entry[1])`tobject_code/seasons/interactions/holly.s:interactionCode70")
@@ -222,6 +226,15 @@ try {
     $sourceHost.Dispose()
 }
 $bindings=@{};$memoryBindings=@{};$symbols=@{}
+# getTextAddress adds four dictionary groups before indexing the US text table.
+# The keeper reads past group $24's last entry into the first pointer in group $25.
+$textTable = $seasonsSymbols['textTableENG']
+if ((Read-NpcWord ($textTable + 2 * (4 + 0x24))) + 2 * 4 -ne (Read-NpcWord ($textTable + 2 * (4 + 0x25)))) {
+    throw 'textbox.s: keeper text $2404 no longer aliases TX_2500.'
+}
+$bindings['showtext|$2404'] = @{Opcode='showtext';Arg0='2404';Payload=$seasonNpcTexts[0x2500]}
+if ((Read-ImportText (Join-Path $Disassembly 'constants/common/music.s')) -notmatch '(?m)^\.define SNDCTRL_STOPSFX\s+\$([0-9a-f]+)') { throw 'Missing SNDCTRL_STOPSFX.' }
+$symbols['SNDCTRL_STOPSFX'] = [Convert]::ToInt32($Matches[1],16)
 foreach($key in $nativeConstants.Keys){
     $symbols[$key]=$nativeConstants[$key]
     $prefix=if($key.StartsWith('GLOBALFLAG_')){'flag:'}else{'treasure:'}
@@ -315,7 +328,7 @@ $animationLabels=@{}
 foreach($name in @($presentation.Definitions.Keys | Sort-Object)){
     if($seasonsSymbols.ContainsKey($name)){$animationLabels[$seasonsSymbols[$name]]=$name}
 }
-foreach($id in @(0x25,0x26,0x27,0x2a,0x2d,0x2e,0x30,0x32,0x33,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x40,0x42,0x44,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6c,0x6f,0x70,0x71,0x72,0x80,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xd6,0xe1,0xe5,0xe6)){
+foreach($id in @(0x25,0x26,0x27,0x2a,0x2d,0x2e,0x30,0x32,0x33,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x40,0x42,0x44,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xd6,0xe1,0xe5,0xe6)){
     $hex=$id.ToString('x2')
     $entry=@(Read-AssemblyMacroInvocations $dataPath '' 'm_InteractionData' | Where-Object Comment -eq "`$$hex")
     if($entry.Count -ne 1){throw "NPC `$$hex has no unique graphics data."}

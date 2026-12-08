@@ -6,6 +6,7 @@ public static class PartId
 {
     // constants/common/parts.s: PART_ORB
     public const int Orb = 0x03;
+    public const int Switch = 0x05;
     // constants/common/parts.s: PART_BUTTON
     public const int Button = 0x09;
     // constants/common/parts.s: PART_RESPAWNABLE_BUSH

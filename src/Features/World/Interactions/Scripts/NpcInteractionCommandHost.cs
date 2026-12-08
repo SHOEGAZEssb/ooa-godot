@@ -53,6 +53,7 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
     protected RoomSession Rooms => _rooms ?? throw UnsupportedCommand("read room session");
     protected string AssetRoot => Rooms.AssetRoot;
     protected RoomEntityManager Entities { get; }
+    protected NativeScriptInputControl InputControl => _input;
     protected DialogueBox Dialogue
     {
         get => _dialogue ?? throw UnsupportedCommand("access dialogue before selection");

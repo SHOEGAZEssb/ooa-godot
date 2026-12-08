@@ -55,7 +55,7 @@ internal sealed partial class DungeonSwitchRoomEntity : DungeonMechanicRoomEntit
         OracleSaveData? save = null)
         : base(record, $"DungeonSwitch_{record.SubId:x2}_{record.Order}", NativeObjectPool.Part)
     {
-        if (record.Id != InteractionId.Puff || record.SubId == 0)
+        if (record.Id != PartId.Switch || record.SubId == 0)
             throw new ArgumentOutOfRangeException(nameof(record));
         _record = record;
         _room = room;
