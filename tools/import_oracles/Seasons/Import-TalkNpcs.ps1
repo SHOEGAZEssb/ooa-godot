@@ -300,28 +300,11 @@ foreach($row in $programRows | Select-Object -Skip 1){
         if(!$secretConstants.ContainsKey($operands)){throw "Unknown Seasons secret $operands."}
         $binding=@{Opcode='nativeyield';Payload=($op+' '+$secretConstants[$operands].ToString('x2'))}
     }
-    if($fields[0] -in @('companionScript_RickyInNorthHoron','companionScript_RickyLeavingYouInSpoolSwamp')){
-        # scriptCmd_df ends the update on either outcome; jumpIfMemorySet yields only on a miss.
-        if($op -eq 'jumpifitemobtained'){$binding=@{BranchOpcode='jumpifmemoryeqyield'}}
-        if($op -eq 'jumpifmemoryset'){$binding=@{BranchOpcode='jumpifmemoryeqyieldonmiss'}}
-    }
     if($null -ne $binding){$bindings[$op+'|'+$operands]=$binding}
 }
 $animations=@{};foreach($i in 0..15){$animations[$i]=[string]$i}
-$makuRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]) -in @('script710b','makuTreeScript_gateHit')})
-$rosaRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]).StartsWith('rosaHidingScript_')})
-$danceRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]) -match '^dance(c?Leader)Script_'})
-$sokraRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]).StartsWith('sokraScript_')})
-$directJumpScripts = $smelterScripts + $secretScripts + @('companionScript_RickyInNorthHoron','companionScript_RickyLeavingYouInSpoolSwamp','hollyScript_enteredNormally','hollyScript_enteredFromChimney')
-$directJumpRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]) -in $directJumpScripts})
-$talkRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]) -notin (@('script710b','makuTreeScript_gateHit')+$directJumpScripts) -and !($_.Split([char]9)[0]).StartsWith('rosaHidingScript_') -and !($_.Split([char]9)[0]).StartsWith('sokraScript_') -and ($_.Split([char]9)[0]) -notmatch '^dance(c?Leader)Script_'})
-$commands=@(ConvertTo-NpcProgramRows $talkRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings -yieldOnJump $true)
-$commands+=@(ConvertTo-NpcProgramRows $directJumpRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings | Select-Object -Skip 1)
-$commands+=@(ConvertTo-NpcProgramRows $rosaRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings | Select-Object -Skip 1)
-$commands+=@(ConvertTo-NpcProgramRows $danceRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings | Select-Object -Skip 1)
-$commands+=@(ConvertTo-NpcProgramRows $sokraRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings | Select-Object -Skip 1)
-# Seasons scriptCmd_jump has no copied-buffer branch and continues at its ROM target.
-$commands+=@(ConvertTo-NpcProgramRows $makuRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings -yieldOnMemoryJumpTable $true | Select-Object -Skip 1)
+# Seasons scriptCmd_jump continues at the target. Its jump-table opcodes return through scriptFunc_jump.
+$commands=@(ConvertTo-NpcProgramRows $programRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings -yieldOnMemoryJumpTable $true)
 Write-CutsceneGeneratedTable((Join-Path $root 'npcs/commands.tsv'),$commands)
 
 $visuals=[Collections.Generic.List[string]]::new();$visuals.Add("# id`tsubid`tsprite`ttile-base`tpalette`tdefault-animation`tappend-sprites`tsource-offset`tsource`tsource-inverted")

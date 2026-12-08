@@ -32,7 +32,7 @@ $cutsceneVocabularyRows = @(
     "checkrupeedisplayupdated`tcheckrupeedisplayupdated`t1`tCutsceneCheckRupeeDisplayCommand`tnone`tnone`tnone`tnone`tblock|continue`t-`tgate-read`tWait for displayed rupees to equal the wallet, then continue in the same update.",
     "checkmemoryeq`tcheckmemoryeq`t4`tCutsceneMemoryGateCommand`tnone`thex`tnone`trequired`tblock|yield`t-`tmemory-read`tHold until a WRAM binding equals the operand.",
     "jumpifmemoryeq`tjumpifmemoryeq`t6`tCutsceneMemoryBranchCommand`tnone`thex`tdecimal`trequired`tcontinue`t-`tmemory-read`tConditionally branch on a WRAM binding.",
-    "jumpifmemoryeqyield`tjumpifitemobtained:wBigBuffer`t4`tCutsceneMemoryBranchYieldCommand`tnone`thex`tdecimal`trequired`tyield`t-`tmemory-read`tConditionally relocate a binding target and end this update on either outcome.",
+    "jumpifmemoryeqyield`tjumpifitemobtained`t4`tCutsceneMemoryBranchYieldCommand`tnone`thex`tdecimal`trequired`tyield`t-`tmemory-read`tConditionally relocate a binding target and end this update on either outcome.",
     "jumpifmemoryeqyieldonmiss`tjumpifmemoryset`t6`tCutsceneMemoryBranchYieldOnMissCommand`tnone`thex`tdecimal`trequired`tcontinue|yield`t-`tmemory-read`tBranch and continue on a normalized match; otherwise advance and yield.",
     "jumptablememory`tjumptable_objectbyte`t2+table`tCutsceneMemoryJumpTableCommand`tnone`tnone`tnone`tmemory-jump-table`tcontinue`t-`tmemory-read`tIndex a normalized branch table with a binding.",
     "jumptablememoryyield`tjumptable_memoryaddress`t2+table`tCutsceneMemoryJumpTableYieldCommand`tnone`tnone`tnone`tmemory-jump-table`tyield`t-`tmemory-read`tRelocate the selected memory-address table target and end this update.",

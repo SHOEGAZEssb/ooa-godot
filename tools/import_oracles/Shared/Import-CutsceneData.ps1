@@ -192,7 +192,6 @@ function Read-AssemblyNpcProgramRows {
             if($op -eq 'jumprandom'){
                 foreach($target in $parts){$targets+=Resolve-ProgramTarget $target $node $index}
                 if($targets.Count -ne 2){throw "$($node.Path):$($node.Line): jumprandom requires two targets."}
-                $op='jumptable_memoryaddress';$parts=@('random-bit')
             }elseif($op.StartsWith('jumptable_')){
                 while($next -lt $operations.Count -and $operations[$next].Name -eq '.dw'){
                     foreach($target in $operations[$next].Operands){$targets+=Resolve-ProgramTarget $target $node $index};$next++

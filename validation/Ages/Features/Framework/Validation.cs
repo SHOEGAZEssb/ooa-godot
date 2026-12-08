@@ -438,6 +438,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsBlainoPunchesRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsUpgradeSecretRewards, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTalkNpcPredicates, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsNpcBranchTimingRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTalkNpcConversations, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsOldManCave, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRosaChase, usesAgesFixture: false);
@@ -1341,7 +1342,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateInitialNayruPossessionCounters);
         RunIsolatedValidation(ValidateMakuTreeDisappearanceCutscene);
         RunIsolatedValidation(ValidateMakuSproutRescueCutscene);
-        RunIsolatedValidation(ValidateRoom05bCompanionTutorial);
+        RunIsolatedValidation(ValidateRoom05bCompanionTutorial, requiresRom: true);
         RunIsolatedValidation(ValidateRooms079And089Interactions);
         RunIsolatedValidation(ValidateRoom025Carpenters);
         RunIsolatedValidation(ValidateSymmetryNpcs);

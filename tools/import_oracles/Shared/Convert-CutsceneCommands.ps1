@@ -39,19 +39,26 @@ function ConvertTo-NpcProgramRows {
                     $target = $parts[-1]
                     if (-not $targets.ContainsKey($target)) { throw "$($c.Path):$($c.Line): unresolved target $target." }
                     $payload=if($memoryBindings.ContainsKey($parts[0])){$memoryBindings[$parts[0]]}else{$parts[0]}
-                    $binding=@{Opcode='jumpifmemoryeq';Arg0=$value;Arg1=[string]$targets[$target];Payload=$payload}
+                    # $df returns with carry clear on both paths. The equality branches continue.
+                    $opcode = if ($c.Opcode -eq 'jumpifitemobtained') { 'jumpifmemoryeqyield' } else { 'jumpifmemoryeq' }
+                    $binding=@{Opcode=$opcode;Arg0=$value;Arg1=[string]$targets[$target];Payload=$payload}
                 }
                 'jumpifmemoryset' {
                     $key=$parts[0]+','+$parts[1]
                     if(!$memoryBindings.ContainsKey($key)){throw "$($c.Path):$($c.Line): unbound memory mask $key."}
-                    $binding=@{Opcode='jumpifmemoryeq';Arg0='01';Arg1=[string]$targets[$parts[2]];Payload=$memoryBindings[$key]}
+                    if(!$targets.ContainsKey($parts[2])){throw "$($c.Path):$($c.Line): unresolved target $($parts[2])."}
+                    # $c7 selects scriptFunc_jump_scf only when the mask matches.
+                    $binding=@{Opcode='jumpifmemoryeqyieldonmiss';Arg0='01';Arg1=[string]$targets[$parts[2]];Payload=$memoryBindings[$key]}
                 }
-                { $_ -in @('jumptable_memoryaddress','jumptable_objectbyte') } {
+                { $_ -in @('jumprandom','jumptable_memoryaddress','jumptable_objectbyte') } {
                     $indices = foreach ($target in $c.JumpTargets.Split(',')) {
                         if (-not $targets.ContainsKey($target)) { throw "$($c.Path):$($c.Line): unresolved table target $target." }
                         $targets[$target]
                     }
-                    $binding=@{Opcode=$(if($yieldOnMemoryJumpTable){'jumptablememoryyield'}else{'jumptablememory'});Payload=($parts[0]+'|'+($indices -join ','))}
+                    # $c4 uses scriptFunc_jump_scf, unlike the memory and object tables.
+                    $selector = if ($c.Opcode -eq 'jumprandom') { 'random-bit' } else { $parts[0] }
+                    $opcode = if ($c.Opcode -ne 'jumprandom' -and $yieldOnMemoryJumpTable) { 'jumptablememoryyield' } else { 'jumptablememory' }
+                    $binding=@{Opcode=$opcode;Payload=($selector+'|'+($indices -join ','))}
                 }
                 { $_ -in @('asm15','writeobjectbyte','getrandombits','addobjectbyte') } {
                     $payload = if ($actor -eq 'Family') { $c.Opcode+' '+$c.Operands } else { $c.Operands }
@@ -73,13 +80,7 @@ function ConvertTo-NpcProgramRows {
             }
             if($c.Label.StartsWith('__fallthrough')){$binding=@{Opcode='scriptjump';Arg0=[string]$targets[$c.Operands]}}
             $key=$c.Opcode+'|'+$c.Operands
-            if($sourceBindings.ContainsKey($key)){
-                $override=$sourceBindings[$key]
-                if($override.ContainsKey('BranchOpcode')){
-                    if($binding.Opcode -ne 'jumpifmemoryeq'){throw "$($c.Path):$($c.Line): expected a resolved memory branch."}
-                    $binding.Opcode=$override.BranchOpcode
-                }else{$binding=$override}
-            }
+            if($sourceBindings.ContainsKey($key)){$binding=$sourceBindings[$key]}
             if ($null -ne $binding) { $bindings[$c.Index.ToString()+'|'+$c.Opcode+'|'+$c.Operands]=$binding }
         }
         $positions = @{}

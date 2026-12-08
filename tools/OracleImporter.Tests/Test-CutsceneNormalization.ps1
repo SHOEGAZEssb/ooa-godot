@@ -162,7 +162,7 @@ function Read-AssemblyNodes([string]$path) {
     }
 }
 $chaseProgram=@(Read-AssemblyNpcProgramRows @('chase.s') @('chase'))
-$chaseCommands=@(ConvertTo-NpcProgramRows $chaseProgram 'Self' @{})
+$chaseCommands=@(ConvertTo-NpcProgramRows $chaseProgram 'Self' @{} -yieldOnMemoryJumpTable $true)
 $branch=$chaseCommands[1].Split([char]9)
 Assert-Normalization ($branch[4] -eq 'jumptablememory' -and
     [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($branch[8])) -eq 'random-bit|1,2') 'Random script branch lost either source target.'

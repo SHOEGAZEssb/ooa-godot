@@ -3,6 +3,50 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSeasonsNpcBranchTimingRom()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var session = root._seasonsGameplay!;
+            var data = new SeasonsTalkNpcDatabase();
+            // Subrosian $0d checks TREASURE_FEATHER ($df). Subrosian $21 tests
+            // room $160 flag $20 ($c7) after writing its object byte.
+            foreach (var (room, subId, entry, missText, hitText) in new[] {
+                (0xa1, 0x0d, 0x5699, 0x2807, 0x280a),
+                (0x52, 0x21, 0x575e, 0x3e29, 0x3e16) })
+            foreach (bool matched in new[] { false, true })
+            {
+                if (subId == 0x21) session.Save.SetRoomFlag(1, 0x60, 0x20, matched);
+                else if (matched) session.Inventory.GiveTreasure(TreasureId.Feather, 1);
+                else session.Inventory.LoseTreasure(TreasureId.Feather);
+                session.LoadRoom(room, 0, group: 1);
+                var actor = session.Entities.EntityAdapters<SeasonsTalkNpcRoomEntity>()
+                    .Single(npc => npc.Npc.Record.Id == 0x30 && npc.Npc.Record.SubId == subId);
+                var script = new SeasonsTalkNpcScriptHost(actor, session, data, data.Program(0x30, subId, 0));
+                var rom = new DialogueRom(session.Save);
+                rom.AddNpc(1, 0x30, subId, (int)actor.Npc.Position.X, (int)actor.Npc.Position.Y);
+                // interactionCode30 state 1 calls interactionRunScript once per update.
+                rom[0xd144] = 1;
+                rom[0xd158] = (byte)entry;
+                rom[0xd159] = (byte)(entry >> 8);
+                int text = matched ? hitText : missText;
+                int selectAt = subId == 0x21 && !matched ? 3 : 2;
+                for (int visit = 1; visit <= selectAt; visit++)
+                {
+                    rom.InitializeNpcInteractions();
+                    script.AdvanceObjectUpdate(session.Link);
+                    int romText = rom.Word(0xd172);
+                    FailIf((romText == text) != (visit == selectAt) ||
+                        (actor.Npc.TextId == text) != (romText == text),
+                        $"Seasons $30:${subId:x2} matched={matched}, script visit {visit}: " +
+                        $"expected TX_{text:x4} on visit {selectAt}, ROM ${romText:x4}, port ${actor.Npc.TextId:x4}.");
+                }
+            }
+        }
+        finally { root.Free(); }
+    }
+
     private void ValidateSeasonsMasterDiverReward()
     {
         foreach (bool alreadyMet in new[] { false, true })

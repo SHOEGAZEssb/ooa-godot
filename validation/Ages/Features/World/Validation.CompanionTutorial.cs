@@ -93,12 +93,25 @@ public sealed partial class ValidationRoot
                 record.FlagAddress,
                 (byte)(_saveData.ReadWramByte(record.FlagAddress) & ~flagMask));
         }
+        // initTextbox chooses its side at screen Y=$48. Place mounted Link
+        // above that boundary and keep the original marker below it.
+        const byte mooshY = 0x38;
+        const byte riderY = mooshY - 16;
+        Vector2 entry = new(record.X - 8, mooshY);
         CompanionRuntimeState.BeginAnimalRide(
             _runtimeState, _saveData,
             SpecialObjectId.Moosh,
-            new Vector2(record.X - 8, record.Y),
+            entry,
             direction: ObjectDirection.Right);
         LoadValidationRoom(group, room);
+        _player.WarpTo(new Vector2(entry.X, riderY));
+        var rom = new DialogueRom(_saveData);
+        rom.AddNpc(1, InteractionId.CompanionTutorial, record.SubId, record.X, record.Y);
+        rom[0xd100] = 1;
+        rom[0xd101] = SpecialObjectId.Moosh;
+        rom[0xd00b] = riderY;
+        rom[0xd10b] = mooshY;
+        rom[0xcc2c] = 0xd1; // wLinkObjectIndex
 
         CompanionTutorialRoomEntity tutorial =
             _entities.Entities<CompanionTutorialRoomEntity>().Single();
@@ -111,16 +124,22 @@ public sealed partial class ValidationRoot
 
         StepRoomEventFrames(1);
         FailIf(
+            rom.AdvanceTalkInteractions(0).HasValue ||
             tutorial.State != 1 || tutorial.TextShown || _dialogue.IsOpen,
             "INTERAC_COMPANION_TUTORIAL state 0 did not consume exactly its " +
             "first update without showing text.");
 
         int tutorialSoundRequests = _sound.PlayRequestsFor(SoundId.SndMoosh);
         StepRoomEventFrames(1);
+        int? romText = rom.AdvanceTalkInteractions(0);
         FailIf(
             tutorial.State != 2 || !tutorial.TextShown || !_dialogue.IsOpen ||
+            romText != 0x2207 || _dialogue.SourceTextId != romText ||
             _dialogue.CurrentMessage != DialogueBox.PlainText(record.Message),
             "Mounted Moosh did not show imported TX_2207 on the state-1 update.");
+        FailIf(_player.Position.Y != riderY || rom[0xcbac] != 2 || _dialogue.Position.Y != 96,
+            $"Ages TX_2207 with Link at {_player.Position} and marker at {tutorial.Position}: " +
+            $"expected the bottom textbox, ROM wTextboxPosition=${rom[0xcbac]:x2}, port Y={_dialogue.Position.Y}.");
         // initialFileVariables selects speed $02; textSpeedData waits four updates.
         _dialogue.AdvanceNeutralCharacterClockForValidation(4.0 / 60.0);
         FailIf(
