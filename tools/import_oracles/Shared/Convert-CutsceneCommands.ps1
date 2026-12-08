@@ -1,3 +1,12 @@
+function Resolve-CutscenePredicateOpcode([string]$nativeOpcode) {
+    switch ($nativeOpcode) {
+        # scriptCmd_df returns with carry clear after either outcome, including a copied-script jump.
+        'jumpifitemobtained' { return 'jumpifmemoryeqyield' }
+        'jumpifglobalflagset' { return 'jumpifmemoryeq' }
+        default { throw "Unsupported script predicate '$nativeOpcode'." }
+    }
+}
+
 function ConvertTo-NpcProgramRows {
     param([string[]]$sourceRows, [string]$actor, [hashtable]$texts, [hashtable]$animations = @{}, [hashtable]$symbols = @{},
         [hashtable]$sourceBindings=@{}, [hashtable]$memoryBindings=@{}, [bool]$yieldOnJump=$false,
@@ -12,6 +21,7 @@ function ConvertTo-NpcProgramRows {
     }
     $result = [Collections.Generic.List[string]]::new()
     $result.Add($cutsceneCommandHeader)
+    $branchBindings = $memoryBindings.Clone()
     foreach ($program in $programs.Values) {
         $expanded = [Collections.Generic.List[object]]::new()
         foreach ($command in $program) {
@@ -32,16 +42,15 @@ function ConvertTo-NpcProgramRows {
             $parts = @($c.Operands -split ',\s*')
             $binding = $null
             switch ($c.Opcode) {
-                {$_ -in @('setdisabledobjectsto11','setdisabledobjectsto91')} { $binding=@{Opcode='setdisabledobjects';Arg0=$c.Opcode.Substring(20)} }
                 'enableallobjects' { $binding=@{Opcode='setdisabledobjects';Arg0='00'} }
-                { $_ -in @('jumpifmemoryeq','jumpifobjectbyteeq','jumpifglobalflagset','jumpifitemobtained') } {
-                    $value = if ($c.Opcode -in @('jumpifglobalflagset','jumpifitemobtained')) { '01' } else { $parts[1].TrimStart('$') }
+                { $_ -in @('jumpifglobalflagset','jumpifitemobtained') } {
+                    if (!$branchBindings.ContainsKey($parts[0])) { $branchBindings[$parts[0]] = $parts[0] }
+                }
+                { $_ -in @('jumpifmemoryeq','jumpifobjectbyteeq') } {
                     $target = $parts[-1]
                     if (-not $targets.ContainsKey($target)) { throw "$($c.Path):$($c.Line): unresolved target $target." }
                     $payload=if($memoryBindings.ContainsKey($parts[0])){$memoryBindings[$parts[0]]}else{$parts[0]}
-                    # $df returns with carry clear on both paths. The equality branches continue.
-                    $opcode = if ($c.Opcode -eq 'jumpifitemobtained') { 'jumpifmemoryeqyield' } else { 'jumpifmemoryeq' }
-                    $binding=@{Opcode=$opcode;Arg0=$value;Arg1=[string]$targets[$target];Payload=$payload}
+                    $binding=@{Opcode='jumpifmemoryeq';Arg0=$parts[1].TrimStart('$');Arg1=[string]$targets[$target];Payload=$payload}
                 }
                 'jumpifmemoryset' {
                     $key=$parts[0]+','+$parts[1]
@@ -86,7 +95,7 @@ function ConvertTo-NpcProgramRows {
         $positions = @{}
         if ($actor -eq 'Farore') { foreach ($id in $texts.Keys) { $positions[$id]=2 } }
         $rows = @(ConvertTo-CutsceneCommandRows @($expanded) $actor -texts $texts -animations $animations `
-            -symbols $symbols -bindings $bindings -positions $positions -yieldOnJump $yieldOnJump)
+            -symbols $symbols -bindings $bindings -positions $positions -yieldOnJump $yieldOnJump -branchBindings $branchBindings)
         foreach ($row in $rows | Select-Object -Skip 1) { $result.Add($row) }
     }
     return $result
@@ -102,7 +111,8 @@ function ConvertTo-CutsceneCommandRows {
         [hashtable]$bindings = @{},
         [hashtable]$positions = @{},
         [bool]$yieldOnJump = $false,
-        [hashtable]$externalTargets = @{})
+        [hashtable]$externalTargets = @{},
+        [hashtable]$branchBindings = @{})
     $targets = @{}
     foreach ($command in $commands) {
         if (-not $targets.ContainsKey($command.Label)) {
@@ -154,6 +164,9 @@ function ConvertTo-CutsceneCommandRows {
         } else {
             switch ($opcode) {
                 { $_ -in @('disableinput','enableinput','disablemenu','enablemenu','scriptend','showloadedtext','checktext') } { & $arity 0 }
+                { $_ -in @('setdisabledobjectsto11','setdisabledobjectsto91') } {
+                    & $arity 0; $arg0 = $opcode.Substring(20); $opcode = 'setdisabledobjects'
+                }
                 { $_ -in @('initcollisions','makeabuttonsensitive','checkabutton','entergenericnpc') } {
                     & $arity 0; $commandActor = $actor
                 }
@@ -196,6 +209,13 @@ function ConvertTo-CutsceneCommandRows {
                 { $_ -in @('jumpifroomflagset','jumpiftradeitemeq','jumpiftextoptioneq') } {
                     & $arity 2
                     $arg0 = (& $number $operands[0]).ToString('x2'); $arg1 = & $target $operands[1]
+                }
+                { $_ -in @('jumpifitemobtained','jumpifglobalflagset') } {
+                    & $arity 2
+                    if (!$branchBindings.ContainsKey($operands[0])) { throw "$where unbound $opcode operand '$($operands[0])'." }
+                    $payload = $branchBindings[$operands[0]]
+                    $arg0 = '01'; $arg1 = & $target $operands[1]
+                    $opcode = Resolve-CutscenePredicateOpcode $opcode
                 }
                 'scriptjump' {
                     & $arity 1; $arg0 = & $target $operands[0]

@@ -222,6 +222,37 @@ public sealed partial class ValidationRoot
         GD.Print("Validated clean-US Book of Seals live fairy gate, three wait30 boundaries, flag/decorative-book order, native reward allocation/collection and completed repeat through gameplay.");
     }
 
+    private void ValidateLibraryPodiumBookBranchRom()
+    {
+        foreach (bool hasBook in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetRoomFlag(5, 0xe4, 0x40, false);
+            _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, false);
+            if (hasBook) _inventory.GiveTreasure(TreasureId.BookOfSeals, 0);
+            else _inventory.LoseTreasure(TreasureId.BookOfSeals);
+            LoadValidationRoom(5, 0xe4);
+            var rom = CreateLibraryInteractionRom();
+            var podium = _entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0xb4 && n.Record.SubId == 0);
+            StepGameplayUpdates(3, Vector2.Zero, afterUpdate: () => rom.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter));
+            ApproachLibraryActorRom(podium, false, rom);
+            int expected = hasBook ? 0x1212 : 0x1211;
+            for (int tick = 0; tick < 2; tick++)
+            {
+                string[] buttons = tick == 0 ? ["attack"] : [];
+                StepGameplayUpdates(1, Vector2.Zero, buttons, buttons);
+                int press = tick == 0 ? 1 : 0;
+                rom.UpdateGameplay(press, press, 0xff, _entities.FrameCounter);
+                CompareLibraryInteractionRom(rom, $"Book of Seals podium, book={hasBook}, A+{tick}");
+                FailIf(_dialogue.IsOpen != (tick == 1) || tick == 1 &&
+                    (rom.Word(0xcba2) - 0x400 != expected ||
+                     _dialogue.CurrentMessage != DialogueBox.PlainText(_roomEvents.Get<LibraryEvent>().Database.Podium
+                         .OfType<CutsceneShowTextCommand>().Single(c => c.TextId == expected).Message)),
+                    $"Book of Seals podium should open TX_{expected:x4} one update after A.");
+            }
+        }
+    }
+
     private void ValidateLibraryPodiumPathRom()
     {
         foreach(bool batch in RomHostSchedules(0))

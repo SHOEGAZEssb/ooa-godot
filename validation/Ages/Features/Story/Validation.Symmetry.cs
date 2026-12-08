@@ -61,6 +61,52 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Symmetry $0:$03 dungeon entrance restoration, collision, warp gating and cached reload.");
     }
 
+    private void ValidateSymmetryItemBranchesRom()
+    {
+        foreach (bool ringBox in new[] { false, true })
+        foreach (bool owned in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            int treasure = ringBox ? TreasureId.RingBox : TreasureId.TuniNut;
+            if (owned) _inventory.GiveTreasure(treasure, ringBox ? 1 : 0);
+            else _inventory.LoseTreasure(treasure);
+            LoadValidationRoom(ringBox ? 5 : 3, ringBox ? 0xf6 : 0x6e);
+            var actor = _entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0xbf && n.Record.SubId == (ringBox ? 8 : 6));
+            var quest = _roomEvents.Get<SymmetryEvent>();
+            var commands = quest.Database.Commands;
+            string binding = ringBox ? "Treasure:TREASURE_RING_BOX" : "Treasure:TREASURE_TUNI_NUT";
+            var branch = commands.OfType<CutsceneMemoryBranchCommand>().Single(c => c.Binding == binding);
+            var runner = new CutsceneCommandRunner(new SymmetryScriptHost(quest, actor));
+            runner.Start(commands, branch.Source.CommandIndex);
+
+            var rom = new DialogueRom(_saveData);
+            rom.AddNpc(1, 0xbf, actor.Record.SubId, (int)actor.Position.X, (int)actor.Position.Y);
+            rom.InitializeNpcInteractions(); // Install the script, then let loadscript copy the helper to wBigBuffer.
+            rom.InitializeNpcInteractions();
+            // Start both interpreters on the actual item check. Limit the search to this
+            // helper: loadscript copies 256 bytes, including bytes from the next script.
+            const int buffer = 0xc300;
+            int pc = Enumerable.Range(buffer, ringBox ? 0x96 : 0x51).Single(p => rom[p] == 0xdf && rom[p + 1] == treasure);
+            rom[0xd158] = (byte)pc;
+            rom[0xd159] = (byte)(pc >> 8);
+            int textId = ringBox ? (owned ? 0x2d28 : 0x2d2a) : (owned ? 0x2d01 : 0x2d00);
+            string message = DialogueBox.PlainText(commands.OfType<CutsceneShowTextCommand>().First(c => c.TextId == textId).Message);
+            for (int visit = 1; visit <= 2; visit++)
+            {
+                int? opened = rom.AdvanceTalkInteractions(0);
+                runner.AdvanceFrame();
+                // The sister opens text. The brother's rungenericnpclowindex loads
+                // text and transfers to genericNpcScript for a later conversation.
+                bool selected = ringBox ? _dialogue.IsOpen : actor.TextId == textId;
+                bool nativeSelected = ringBox ? opened == textId : rom.Word(0xd158) == 0x45f0 && rom.Word(0xd172) == textId;
+                FailIf(nativeSelected != (visit == 2) || selected != nativeSelected ||
+                    ringBox && selected && _dialogue.CurrentMessage != message,
+                    $"Symmetry $bf:${actor.Record.SubId:x2}, item ${treasure:x2} owned={owned}, visit {visit}: " +
+                    $"expected TX_{textId:x4} on visit 2, port={selected}, ROM={nativeSelected} (PC ${rom.Word(0xd158):x4}).");
+            }
+        }
+    }
+
     private void ValidateSymmetryFidelity()
     {
         var commands = _roomEvents.Get<SymmetryEvent>().Database.Commands;

@@ -66,7 +66,7 @@ foreach($spec in @(
             'callscript' {$target=$args -replace '^mainScripts\.','';if(!$targets.ContainsKey($target)){throw "Missing library call $args"};$a=[string]$targets[$target]}
             'retscript' {$op='return'}
             {$_ -in @('jumpifroomflagset','jumpiftextoptioneq')} {$a=$parts[0].Substring(1);$b=[string]$targets[$parts[1]]}
-            'jumpifglobalflagset' {$op='jumpifmemoryeq';$a='01';$b=[string]$targets[$parts[1]];$payload='Global:'+([int]$globalFlagValues[$parts[0]])}
+            'jumpifglobalflagset' {$op=Resolve-CutscenePredicateOpcode $op;$a='01';$b=[string]$targets[$parts[1]];$payload='Global:'+([int]$globalFlagValues[$parts[0]])}
             'setglobalflag' {$a=([int]$globalFlagValues[$args]).ToString('x2')}
             'orroomflag' {$a=$args.Substring(1)}
             'setangleandanimation' {$op='setanimationcontinue';$actor='Library';$a=([int]([Convert]::ToInt32($args.Substring(1),16)/8)).ToString('x2');$payload=Resolve-NpcAnimation 0x52 ([Convert]::ToInt32($args.Substring(1),16)/8)}
@@ -79,7 +79,7 @@ foreach($spec in @(
                 $reward=$treasureObjectRecords[$rewardName];if(!$reward){throw "Unknown library reward $args"}
                 $a=$reward.Treasure.ToString('x2');$b=$reward.SubId.ToString('x2')
             }
-            'jumpifitemobtained' {if($parts[0] -ne 'TREASURE_BOOK_OF_SEALS'){throw "Unknown library item $args"};$op='jumpifmemoryeq';$a='01';$b=[string]$targets[$parts[1]];$payload='Book'}
+            'jumpifitemobtained' {if($parts[0] -ne 'TREASURE_BOOK_OF_SEALS'){throw "Unknown library item $args"};$op=Resolve-CutscenePredicateOpcode $op;$a='01';$b=[string]$targets[$parts[1]];$payload='Book'}
             'askforsecret' {if($args -ne 'LIBRARY_SECRET'){throw "Unknown library secret $args"};$op='nativeyield';$payload='AskSecret'}
             'generatesecret' {if($args -ne 'LIBRARY_RETURN_SECRET'){throw "Unknown library return secret $args"};$op='nativeyield';$payload='GenerateSecret'}
             'jumpifmemoryeq' {if($parts[0] -ne 'wTextInputResult'){throw "Unknown library memory $args"};$a=$parts[1].Substring(1);$b=[string]$targets[$parts[2]];$payload='SecretResult'}

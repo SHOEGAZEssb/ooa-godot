@@ -159,15 +159,22 @@ public sealed partial class ValidationRoot
             var book=podiums[0];
             FailIf(book.Npc.Visible || podiums.Skip(1).Any(p => !p.Npc.Visible),
                 "Empty podium $00 must remain invisible while child books publish their state-one poses.");
-            ApproachLibraryActor(book.Npc,batched); Press();
+            void ReadEmptyPodium()
+            {
+                ApproachLibraryActor(book.Npc, batched);
+                Press();
+                FailIf(_dialogue.IsOpen, "The empty podium opened text on the Book of Seals check update.");
+                Step();
+            }
+            ReadEmptyPodium();
             FailIf(!_dialogue.IsOpen || !_dialogue.CurrentMessage.Contains("It's a podium",StringComparison.Ordinal) || _saveData.HasRoomFlag(5,0xe4,0x40),"Missing Book of Seals did not select TX_1211 without committing flag $40.");
             _dialogue.Close();Step(2);
             _inventory.GiveTreasure(TreasureId.BookOfSeals,0);
-            ApproachLibraryActor(book.Npc,batched);Press();
+            ReadEmptyPodium();
             FailIf(!_dialogue.IsOpen,"Book of Seals placement prompt was not reachable.");
             _dialogue.SubmitChoiceForValidation(1);Step(2);
             FailIf(_saveData.HasRoomFlag(5,0xe4,0x40)||!_inventory.HasTreasure(TreasureId.BookOfSeals),"Declining book placement consumed the book or set flag $40.");
-            ApproachLibraryActor(book.Npc,batched);Press();_dialogue.SubmitChoiceForValidation(0);Step();
+            ReadEmptyPodium();_dialogue.SubmitChoiceForValidation(0);Step();
             FailIf(!_saveData.HasRoomFlag(5,0xe4,0x40)||!_inventory.HasTreasure(TreasureId.BookOfSeals),"Book placement must yield after flag $40 before consuming the book.");
             Step();
             FailIf(_inventory.HasTreasure(TreasureId.BookOfSeals)||book.Host!.State!=3||book.Host.Counter!=2||!_dialogue.IsOpen||!book.Npc.Visible,

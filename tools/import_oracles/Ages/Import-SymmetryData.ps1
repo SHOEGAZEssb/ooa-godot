@@ -72,8 +72,8 @@ foreach ($entry in $symmetryNodes) {
         'initcollisions' { $actor='Symmetry' }
         'checkabutton' { $actor='Symmetry' }
         'incstate' { $op='nativeyield'; $payload='ListenForNut' }
-        'jumpifglobalflagset' { if (!$globalFlagValues.ContainsKey($parts[0])) { throw "Unknown symmetry flag $args" }; $op='jumpifmemoryeq'; $a='01'; $b=Resolve-SymmetryTarget $entry.Root $parts[1]; $payload="Global:$($globalFlagValues[$parts[0]])" }
-        'jumpifitemobtained' { $op='jumpifmemoryeq'; $a='01'; $b=Resolve-SymmetryTarget $entry.Root $parts[1]; $payload="Treasure:$($parts[0])" }
+        'jumpifglobalflagset' { if (!$globalFlagValues.ContainsKey($parts[0])) { throw "Unknown symmetry flag $args" }; $op=Resolve-CutscenePredicateOpcode $op; $a='01'; $b=Resolve-SymmetryTarget $entry.Root $parts[1]; $payload="Global:$($globalFlagValues[$parts[0]])" }
+        'jumpifitemobtained' { $op=Resolve-CutscenePredicateOpcode $op; $a='01'; $b=Resolve-SymmetryTarget $entry.Root $parts[1]; $payload="Treasure:$($parts[0])" }
         'jumpifroomflagset' { $a=(Read-SymmetryValue $parts[0]).ToString('x2'); $b=Resolve-SymmetryTarget $entry.Root $parts[1] }
         'jumpiftextoptioneq' { $a=(Read-SymmetryValue $parts[0]).ToString('x2'); $b=Resolve-SymmetryTarget $entry.Root $parts[1] }
         'jumpifmemoryeq' { $a=(Read-SymmetryValue $parts[1]).ToString('x2'); $b=Resolve-SymmetryTarget $entry.Root $parts[2]; $payload=$parts[0] }

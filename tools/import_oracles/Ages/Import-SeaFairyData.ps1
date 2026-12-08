@@ -23,27 +23,14 @@ $supported = [Collections.Generic.HashSet[string]]@('initcollisions','checkabutt
     'disablemenu','asm15','wait','scriptend')
 $commands = @(Read-AssemblyCutsceneCommands $scriptPath 'greatFairyOctorokScript' $supported 'childScript00')
 if ($commands.Count -ne 15) { throw "greatFairyOctorokScript expected 15 commands, got $($commands.Count)." }
-$targets = @{}
-foreach ($command in $commands) { if (!$targets.ContainsKey($command.Label)) { $targets[$command.Label] = $command.Index } }
-$rows = [Collections.Generic.List[string]]::new(); $rows.Add($cutsceneCommandHeader)
-foreach ($command in $commands) {
-    $op=$command.Opcode; $args=$command.Operands.Trim(); $parts=@($args.Split(',') | ForEach-Object {$_.Trim()})
-    $actor=''; $a=''; $b=''; $payload=''
-    switch ($op) {
-        {$_ -in @('initcollisions','checkabutton')} {$actor='Octorok'}
-        'jumpifglobalflagset' {$op='jumpifmemoryeq';$a='01';$b=[string]$targets[$parts[1]];$payload='Talked'}
-        'jumpifitemobtained' {if($parts[0] -ne 'TREASURE_FAIRY_POWDER'){throw "Sea fairy treasure $args"};$op='jumpifmemoryeq';$a='01';$b=[string]$targets[$parts[1]];$payload='Powder'}
-        'showtextlowindex' {if($args -notmatch '^<TX_(410[678])$'){throw "Sea fairy text $args"};$a=$Matches[1];$op='showtext';$payload=Resolve-OceanText ([Convert]::ToInt32($a,16)) ([Collections.Generic.HashSet[int]]::new())}
-        'setglobalflag' {if($args -ne 'GLOBALFLAG_TALKED_TO_OCTOROK_FAIRY'){throw "Sea fairy flag $args"};$a=([int]$globalFlagValues[$args]).ToString('x2')}
-        'scriptjump' {$a=[string]$targets[$args]}
-        'setdisabledobjectsto11' {$op='setdisabledobjects';$a='11'}
-        'asm15' {if($args -ne 'scriptHelp.greatFairyOctorok_createMagicPowderAnimation'){throw "Sea fairy helper $args"};$op='native';$payload='MagicPowder'}
-        'wait' {$a=$args}
-        {$_ -in @('disablemenu','scriptend')} {}
-        default {throw "Sea fairy opcode $op"}
-    }
-    $rows.Add((New-CutsceneCommandRow $command.Script $command.Index $command.Label $command.Line $op $actor $a $b $payload))
+$fairyTexts = @{}
+foreach ($id in 0x4106..0x4108) {
+    $fairyTexts[$id] = Resolve-OceanText $id ([Collections.Generic.HashSet[int]]::new())
 }
+$rows = @(ConvertTo-CutsceneCommandRows $commands 'Octorok' -texts $fairyTexts `
+    -symbols @{ GLOBALFLAG_TALKED_TO_OCTOROK_FAIRY = $globalFlagValues['GLOBALFLAG_TALKED_TO_OCTOROK_FAIRY'] } `
+    -branchBindings @{ GLOBALFLAG_TALKED_TO_OCTOROK_FAIRY = 'Talked'; TREASURE_FAIRY_POWDER = 'Powder' } `
+    -bindings @{ 'asm15|scriptHelp.greatFairyOctorok_createMagicPowderAnimation' = @{ Opcode='native'; Payload='MagicPowder' } })
 Write-CutsceneGeneratedTable((Join-Path $destination 'cutscenes\sea_fairy_commands.tsv'),$rows)
 
 foreach ($subid in @(0x0c,0x0d)) {

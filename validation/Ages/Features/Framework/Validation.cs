@@ -1105,6 +1105,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateKingZoraOceanStory);
         RunIsolatedValidation(ValidateKingZoraQuestChoiceHandoff);
         RunIsolatedValidation(ValidateRoom3efSeaFairy);
+        RunIsolatedValidation(ValidateSeaFairyPowderBranchRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoom3efSeaFairyRom, requiresRom: true);
         RunIsolatedValidation(ValidateOceanScaleAndStormGuardsRom, requiresRom: true);
         RunIsolatedValidation(ValidateOceanZoraPublicationRom, requiresRom: true);
@@ -1288,6 +1289,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateLibraryReadersRom, requiresRom: true);
         RunIsolatedValidation(ValidateLibraryBookRewardRom, requiresRom: true);
         RunIsolatedValidation(ValidateLibraryPodiumPathRom, requiresRom: true);
+        RunIsolatedValidation(ValidateLibraryPodiumBookBranchRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoom23eToiletHand);
         RunIsolatedValidation(ValidateRoom2e9ShootingGallery);
         RunIsolatedValidation(ValidateRoom39eInteractions);
@@ -1353,6 +1355,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateTuniNutPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateSymmetryHouseExitPalette);
         RunIsolatedValidation(ValidateSymmetryFidelity);
+        RunIsolatedValidation(ValidateSymmetryItemBranchesRom, requiresRom: true);
         RunIsolatedValidation(ValidateSymmetryDungeonEntrance);
         RunIsolatedValidation(ValidateVolcanoEruption);
         RunIsolatedValidation(ValidateVolcanoRockLifecycle);

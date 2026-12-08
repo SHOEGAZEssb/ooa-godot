@@ -3,6 +3,48 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSeaFairyPowderBranchRom()
+    {
+        foreach (bool hasPowder in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetGlobalFlag(AgesGlobalFlag.TalkedToOctorokFairy);
+            _saveData.SetGlobalFlag(AgesGlobalFlag.WaterPollutionFixed, false);
+            if (hasPowder) _inventory.GiveTreasure(TreasureId.FairyPowder, 0);
+            else _inventory.LoseTreasure(TreasureId.FairyPowder);
+            LoadValidationRoom(3, 0xef);
+            var fairy = _entities.EntityAdapters<SeaFairyNpcRoomEntity>().Single().Npc;
+            _player.WarpTo(new(0x50, 0x68));
+            _player.Face(Vector2I.Up);
+            StepGameplayUpdates(2, Vector2.Zero);
+            for (int i = 0; i < 80 && !fairy.CanTalkTo(_player); i++)
+                StepGameplayUpdates(1, Vector2.Up, ["move_up"], []);
+            FailIf(!fairy.CanTalkTo(_player), "Could not approach the Sea Fairy in 3:ef.");
+            var rom = new DialogueRom(_saveData);
+            rom.InitializeGameplay(_rooms.CurrentRoom, _random.CaptureState(), (int)_player.Position.X, (int)_player.Position.Y);
+            rom[0xcc2c] = 0xd0; // wLinkObjectIndex for the unmounted A-button interaction
+            rom.AddNpc(_entities.InteractionSlot(fairy), 0x32, 2, 0x50, 0x28);
+            rom.InitializeNpcInteractions();
+
+            int textId = hasPowder ? 0x4108 : 0x4107;
+            int textTick = hasPowder ? 2 : 1;
+            for (int tick = 0; tick <= textTick; tick++)
+            {
+                string[] buttons = tick == 0 ? ["attack"] : [];
+                StepGameplayUpdates(1, Vector2.Zero, buttons, buttons);
+                int? opened = rom.AdvanceTalkInteractions(tick == 0 ? 1 : 0, talk: tick == 0);
+                int? portText = _dialogue.IsOpen ? _dialogue.SourceTextId : null;
+                int? expectedText = tick == textTick ? textId : null;
+                FailIf(portText != opened || opened != expectedText ||
+                    _runtimeState.ReadField("wDisabledObjects") != rom[0xcc8a] ||
+                    _runtimeState.ReadField("wMenuDisabled") != rom[0xcc02],
+                    $"Ages Sea Fairy powder={hasPowder}, A+{tick}: text port/ROM {portText:x4}/{opened:x4}, " +
+                    $"object mask {_runtimeState.ReadField("wDisabledObjects"):x2}/{rom[0xcc8a]:x2}, " +
+                    $"menu mask {_runtimeState.ReadField("wMenuDisabled"):x2}/{rom[0xcc02]:x2}.");
+            }
+        }
+    }
+
     private void ValidateRoom3efSeaFairyRom()
     {
         var data = new SeaFairyDatabase();
