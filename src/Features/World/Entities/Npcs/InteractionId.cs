@@ -4,6 +4,7 @@ namespace Oracles;
 // masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
 public static class InteractionId
 {
+    public const int CompanionTutorial = 0xd0;
     // constants/common/interactions.s: INTERAC_GASHA_SPOT
     public const int GashaSpot = 0xb6;
     // constants/common/interactions.s: INTERAC_GRASSDEBRIS

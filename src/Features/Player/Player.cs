@@ -603,7 +603,7 @@ public partial class Player : Node2D
 		RoomEntityManager.ObjectCollisionZOverlaps(enemyZ, EnemyContactZ, 7);
 
 	internal int EnemyContactZ => _companionRideControlled || _raftRideControlled
-		? _companionRideZFixed >> 8 : _topDownAirborne ? TopDownAirZ : 0;
+		? _companionRideZFixed >> 8 : TopDownAirZ;
 
 	internal bool OverlapsEnemyCollision(Rect2 bounds, int enemyZ = 0)
 	{
@@ -1729,6 +1729,7 @@ public partial class Player : Node2D
 			// linkUpdateInAir's @notInAir branch adopts negative object Z.
 			// An item may leave that Z behind after clearing its parent in
 			// the preceding post pass; swimming must not bypass gravity.
+			_cutsceneDrawZFixed = 0;
 			_topDownAirborne = true;
 			UpdateTopDownAirMovement(delta, input, movementAllowed: !IsUsingItem, movementStart);
 			return;

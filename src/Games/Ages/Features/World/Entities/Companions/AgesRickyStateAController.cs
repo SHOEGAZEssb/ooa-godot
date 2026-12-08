@@ -22,11 +22,6 @@ internal sealed class AgesRickyStateAController(OracleRuntimeState memory,RoomSe
     }
     private void SetAnimation(RickyCompanionRoomEntity body,int mode)
     {body.NativeAnimation.SetAnimation(mode);memory.SetWramByte(0xd130,(byte)mode);}
-    private void Hop()
-    {
-        Word(0xd114,data.Behavior.HopSpeedZ);Speed=data.Behavior.HopSpeed;
-        memory.SetWramByte(0xd105,1);Counter=departure.Parameters.HopDelay;
-    }
     internal void Update(RickyCompanionRoomEntity body,RoomEntityFrame frame)
     {
         var p=departure.Parameters;var behavior=data.Behavior;
@@ -37,7 +32,7 @@ internal sealed class AgesRickyStateAController(OracleRuntimeState memory,RoomSe
                 showText(0x2006,(_text??=new()).Text(0x2006),body.PrecisePosition);
                 Direction=OracleObjectPosition.HighByte(body.PrecisePosition.Y)<OracleObjectPosition.HighByte(frame.Player.PrecisePosition.Y)?2:0;
                 memory.SetWramByte(0xd13f,(byte)p.AirAnimation);
-                SetAnimation(body,p.AirAnimation);Stage=3;Hop();return;
+                SetAnimation(body,p.AirAnimation);Stage=3;body.StartCutsceneHop();return;
             case 3:
                 if(textActive())return;
                 Direction=2;Angle=p.DiagonalAngle;
@@ -46,11 +41,7 @@ internal sealed class AgesRickyStateAController(OracleRuntimeState memory,RoomSe
             case 7:
                 int air=memory.ReadWramByte(0xd13f);
                 if(body.NativeAnimation.AnimationIndex!=air)SetAnimation(body,air);
-                if(!Gravity(behavior.HopGravity))
-                {body.ApplyCompanionMovement(Speed);return;}
-                SetAnimation(body,p.GroundAnimationBase+Direction);
-                if(Counter!=0)Counter--;
-                if(Counter!=0)return;
+                if(!body.DepartureHopComplete(p.GroundAnimationBase))return;
                 Angle=p.WallProbeAngle;
                 if(CompanionMovement.FacingWallMask(Angle,memory.ReadWramByte(0xd133))!=0)
                 {
@@ -61,10 +52,9 @@ internal sealed class AgesRickyStateAController(OracleRuntimeState memory,RoomSe
                         SetAnimation(body,behavior.LongJumpAnimation+Direction);playSound(behavior.JumpSound);Stage++;return;
                     }
                 }
-                int x=OracleObjectPosition.HighByte(body.PrecisePosition.X),y=OracleObjectPosition.HighByte(body.PrecisePosition.Y);
-                if(unchecked((byte)(y+7))>=0x8f || unchecked((byte)(x+7))>=0xaf)
-                {Finish(frame.Player);return;}
-                Angle=Stage==7?p.ExitAngle:p.DiagonalAngle;Hop();return;
+                if(!OracleObjectMath.IsInsideOriginalScreenBoundary(body.PrecisePosition))
+                {Finish(body,frame.Player);return;}
+                Angle=Stage==7?p.ExitAngle:p.DiagonalAngle;body.StartCutsceneHop();return;
             case 5:
                 body.NativeAnimation.Advance();body.ApplyRawMovement(Speed);
                 if(!Gravity(behavior.HopGravity))return;
@@ -73,20 +63,16 @@ internal sealed class AgesRickyStateAController(OracleRuntimeState memory,RoomSe
                 body.NativeAnimation.Advance();int parameter=body.NativeAnimation.CurrentParameter;
                 if(parameter==0){playSound(SoundId.SndRicky);return;}
                 if((parameter&0x80)==0)return;
-                Hop();Angle=p.ExitAngle;SetAnimation(body,p.GroundAnimationBase+Direction);Stage=7;return;
+                body.StartCutsceneHop();Angle=p.ExitAngle;SetAnimation(body,p.GroundAnimationBase+Direction);Stage=7;return;
             default:
                 throw new NotSupportedException($"ricky.s: Ages state$0a var03${Stage:x2} has no bound departure handler ($02-$07).");
         }
     }
-    private void Finish(Player player)
+    private void Finish(RickyCompanionRoomEntity body,Player player)
     {
         memory.SetField("wDisabledObjects",0);memory.SetField("wMenuDisabled",0);
         CompanionRuntimeState.ForgetRemembered(memory);
-        CompanionRuntimeState.Clear(memory,SpecialObjectId.Ricky);
         rooms.SaveData.WriteField("wRickyState",(byte)(rooms.SaveData.ReadField("wRickyState")|departure.Parameters.LeftMask));
-        // saveLinkLocalRespawnAndCompanionPosition reads the slot after itemDelete cleared it.
-        CompanionRuntimeState.Remember(memory,0,rooms.ActiveGroup,rooms.CurrentRoom.Id,Vector2.Zero);
-        memory.SetField("wLinkLocalRespawnY",0);memory.SetField("wLinkLocalRespawnX",0);memory.SetField("wLinkLocalRespawnDir",0);
-        player.SetLocalRespawnPosition(Vector2.Zero,Vector2I.Up);
+        body.FinishDeparture(player);
     }
 }

@@ -107,11 +107,8 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
 
     private void StartFluteHop()
     {
-        _speed = _behavior.HopSpeed;
-        _speedZ = -0x180;
-        _landingCounter = 8;
-        _runtime.SetWramByte(0xd105,1);
-        SetAnimation(1 + _direction);
+        StartCutsceneHop();
+        SetAnimation(1 + _direction + _runtime.ReadWramByte(0xd138));
     }
 
     private static readonly Vector2[] CollisionSamples =
@@ -241,6 +238,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         RickyCompanionPhase.JumpingDownCliff or
         RickyCompanionPhase.Punching or
         RickyCompanionPhase.Charging ||
+        (ScriptedState && (_runtime.ReadField("wLinkObjectIndex") & 1) != 0) ||
         (_phase == RickyCompanionPhase.HazardFalling && _hazardMounted) ||
         (_phase == RickyCompanionPhase.Dismounting &&
             _runtime.ReadWramByte(0xd105)==0);
@@ -1280,6 +1278,47 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
                 _linkTextureOffsets[parameter],
                 screenOffset);
         }
+    }
+
+    // rickySetJumpSpeedForCutscene and rickyWaitUntilJumpDone in both ROMs.
+    internal void StartCutsceneHop()
+    {
+        _speedZ = _behavior.HopSpeedZ;
+        _runtime.SetWramByte(0xd114, unchecked((byte)_speedZ));
+        _runtime.SetWramByte(0xd115, unchecked((byte)(_speedZ >> 8)));
+        _runtime.SetWramByte(0xd105, 1);
+        _speed = _behavior.HopSpeed;
+        _landingCounter = _behavior.LandingDelay;
+    }
+
+    internal bool DepartureHopComplete(int groundAnimation)
+    {
+        int z = unchecked((short)(_runtime.ReadWramByte(0xd10e) | _runtime.ReadWramByte(0xd10f) << 8));
+        int speedZ = unchecked((short)(_runtime.ReadWramByte(0xd114) | _runtime.ReadWramByte(0xd115) << 8));
+        bool landed = OracleObjectMath.UpdateSpeedZ(ref z, ref speedZ, _behavior.HopGravity);
+        _runtime.SetWramByte(0xd10e, unchecked((byte)z));
+        _runtime.SetWramByte(0xd10f, unchecked((byte)(z >> 8)));
+        _runtime.SetWramByte(0xd114, unchecked((byte)speedZ));
+        _runtime.SetWramByte(0xd115, unchecked((byte)(speedZ >> 8)));
+        if (!landed)
+        {
+            ApplyCompanionMovement(_speed);
+            return false;
+        }
+        SetAnimation(groundAnimation + _direction + _runtime.ReadWramByte(0xd138));
+        if (_landingCounter != 0) _landingCounter--;
+        return _landingCounter == 0;
+    }
+
+    internal void FinishDeparture(Player player)
+    {
+        CompanionRuntimeState.Clear(_runtime, SpecialObjectId.Ricky);
+        // saveLinkLocalRespawnAndCompanionPosition reads D1 after itemDelete.
+        CompanionRuntimeState.Remember(_runtime, 0, _group, _roomId, Vector2.Zero);
+        _runtime.SetField("wLinkLocalRespawnY", 0);
+        _runtime.SetField("wLinkLocalRespawnX", 0);
+        _runtime.SetField("wLinkLocalRespawnDir", 0);
+        player.SetLocalRespawnPosition(Vector2.Zero, Vector2I.Up);
     }
 
     private void SetAnimation(int index)

@@ -376,9 +376,15 @@ public sealed partial class ValidationRoot
                 FailIf(!session.Scrolling || session.RoomId != 0xa6,
                     "Same-pack north exits must use ordinary vertical scrolling after the opening.");
                 int scrollingRng = session.Random.Calls;
-                application.Step(39, Vector2.Zero, batched: batched);
-                FailIf(session.Scrolling || session.Random.Calls != scrollingRng || session.Link.CutsceneControlled,
-                    "A vertical scroll must finish its native graphics/movement/cleanup updates without advancing destination actors.");
+                bool scrollFinished = false;
+                application.Step(39, Vector2.Zero, batched: batched, afterUpdate: () =>
+                {
+                    if (scrollFinished) return;
+                    FailIf(session.Random.Calls != scrollingRng, "Enemies in $0:a6 must stay frozen through scroll cleanup.");
+                    scrollFinished = !session.Scrolling;
+                });
+                FailIf(!scrollFinished || session.Link.CutsceneControlled,
+                    "The vertical scroll into $0:a6 must finish and release Link.");
                 application.Step(20, Vector2.Down, batched: batched);
                 application.Step(39, Vector2.Zero, batched: batched);
                 FailIf(session.RoomId != 0xb6 || session.Scrolling,

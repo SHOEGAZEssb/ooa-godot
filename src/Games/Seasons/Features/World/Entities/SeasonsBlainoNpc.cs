@@ -13,11 +13,17 @@ internal sealed class SeasonsBlainoNpc : NativeNpcRoomEntity
     {
         bool standing = _session.Memory.ReadWramByte(0xcced) == 1;
         WriteByte(0x78,standing ? 0 : 1);
-        WriteByte(0x77,2);
         Npc.SetScriptVisible(true);
         Npc.SetBlocksLink(true);
-        SetAnimation(standing ? 1 : 0);
-        _speedZ=-0x80;
+        if (standing)
+            SetAnimation(ObjectDirection.Right);
+        else
+        {
+            WriteByte(0x77, ObjectDirection.Down);
+            _speedZ = -0x80;
+            // interactionInitGraphics selected the imported default pose before @animate.
+            Npc.AdvanceAnimationUpdates(1);
+        }
         return false;
     }
 

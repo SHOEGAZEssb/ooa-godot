@@ -220,12 +220,24 @@ public partial class Player
 		// dismounting. Bit 0 requests SND_JUMP on the first in-air update.
 		_topDownJumpSoundPending = true;
 		_companionJumpAngle = angle;
+		_companionJumpSpeed = parameters.CompanionJumpSpeedRaw;
 		_companionJumpControlled = true;
 		_companionDismountJump = dismount;
 		_companionJumpAnimationDeferred = dismount;
 		_walking = false;
 
 		QueueRedraw();
+	}
+
+	private int _companionJumpSpeed;
+
+	internal void SetCompanionJumpMovement(int angle, int speed)
+	{
+		_companionJumpAngle = angle;
+		_companionJumpSpeed = speed;
+		_inventory.RuntimeState.SetField("wLinkAngle", (byte)angle);
+		_inventory.RuntimeState.SetWramByte(0xd009, (byte)angle);
+		_inventory.RuntimeState.SetWramByte(0xd010, (byte)speed);
 	}
 
 	private bool AdvanceCompanionJumpUpdate()
@@ -247,17 +259,6 @@ public partial class Player
 			InitializeNativeJumpAnimation();
 		}
 
-		// setLinkMountingSpeed initially writes direction*8 to wLinkAngle,
-		// but companionDismount then writes $ff to w1Link.angle. The airborne
-		// movement path consumes the object angle, so an ordinary animal
-		// dismount has no lateral motion. Mounting also uses $ff while the
-		// companion nudges Link toward its center.
-		if (_companionJumpAngle != 0xff)
-		{
-			_precisePosition += OracleObjectMovement.Shared.Delta(
-				parameters.CompanionJumpSpeedRaw,
-				_companionJumpAngle);
-		}
 		bool landed = OracleObjectMath.UpdateSpeedZ(
 			ref _topDownAirZFixed,
 			ref _topDownAirSpeedZ,
@@ -275,6 +276,10 @@ public partial class Player
 			QueueRedraw();
 			return resumeOrdinaryMovement;
 		}
+		// linkUpdateInAir resolves landing before movement. A script may
+		// replace the dismount's $ff angle while Link is still airborne.
+		if (_companionJumpAngle != 0xff)
+			_precisePosition = _world.ApplyNativeUnblockedMovement(_precisePosition, _companionJumpSpeed, _companionJumpAngle);
 		if (_topDownAirSpeedZ > parameters.MaximumFallSpeed)
 			_topDownAirSpeedZ = parameters.MaximumFallSpeed;
 		AdvanceNativeLinkAnimation();

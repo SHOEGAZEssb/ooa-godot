@@ -7,7 +7,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     public IRoomEntity CreateMaple(OracleRoomData room) => _common.CreateMaple(room);
     public bool CanReconstructDebugSpecialObject(OracleRuntimeState memory,int group,int room)=>
         _common.CanReconstructDebugSpecialObject(memory, group, room);
-    private readonly CommonRoomEntityFactory _common = new(owner,rooms:rooms);
+    private readonly CommonRoomEntityFactory _common = new(owner, rooms: rooms,
+        rickyScriptedState: (body, frame) => SeasonsRickyDeparture.Update(body, frame.Player, session));
     private LightableTorchState _torches=new();
     private BrotherGoriyaDatabase? _brotherGoriyas;
     private FacadeData? _facade;
@@ -72,7 +73,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         string source, out string error)
     {
         _enemyCatalog ??= new(AssetRoot);
-        EnemyHandlerDescriptor? record = _enemyCatalog.Handlers.FirstOrDefault(entry => entry.Id == id && entry.SubId == subId);
+        EnemyHandlerDescriptor? record = _enemyCatalog.FindHandler(id, subId);
         if (record is { SupportsStandaloneConstruction: true } && TryCreateEnemy(record,record.StandaloneSource(session.Rooms.ActiveGroup,room,position,source),room,position,0,0) is { } entity)
         {
             error = string.Empty;
@@ -145,7 +146,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     private IRoomEntity CreateRicky(RickyCompanionSpawn spawn,OracleRoomData room)
     {
-        if(session.Memory.SpecialObjectSlotState is AnimalCompanionState.Initializing or AnimalCompanionState.Scripted)
+        if(session.Memory.SpecialObjectSlotState == AnimalCompanionState.Initializing ||
+            session.Memory.SpecialObjectSlotState == AnimalCompanionState.Scripted && session.Memory.ReadWramByte(0xd103) < 2)
             return CreateRickyInitializer(spawn.Position,room);
         return _common.CreateRicky(spawn,room);
     }
@@ -159,6 +161,33 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             ()=>session.Rooms.CurrentRoom,data.Visual,data.IdleHopSpeedZ,data.IdleGravity,TransferRicky,
             value=>session.Memory.SetField("wMenuDisabled",value));
     }
+
+    private IRoomEntity CreateRickyTutorial(NativeObjectInstruction source, OracleRoomData room)
+    {
+        var entry = TalkNpcs.NativeTable($"ricky-tutorial-{source.SubId}");
+        int textId = entry[0] | entry[1] << 8;
+        var completion = source.SubId == 0 ? CompanionTutorialCompletion.CompanionBelow : CompanionTutorialCompletion.CompanionAbove;
+        return new CompanionTutorialRoomEntity(new(rooms.ActiveGroup, room.Id, source.Address, source.Id, source.SubId,
+            source.Y, source.X, SpecialObjectId.Ricky, textId, session.Memory.FieldAddress("wCompanionTutorialTextShown"),
+            entry[2], completion, 0, 0, TalkNpcs.Text(textId), source.Source), session.Memory, session.Save,
+            owner.OnRoomEntityDialogueRequested);
+    }
+
+    private IRoomEntity CreateRickyPreset(NativeObjectInstruction source, OracleRoomData room) =>
+        new CompanionPresetSpawnerRoomEntity(source.Id, source.SubId, () =>
+        {
+            int flags = session.Save.ReadField("wRickyState");
+            if (!owner.SpecialObjectSlotAvailable || (session.Save.ReadField("wEssencesObtained") & 2) == 0 ||
+                (flags & SeasonsRickyConversation.HasLeft) != 0 ||
+                (session.Inventory.AnimalCompanion == SpecialObjectId.Ricky && (flags & SeasonsRickyConversation.GlovesReturned) != 0))
+                return;
+
+            var presets = TalkNpcs.NativeTable("companion-presets");
+            int offset = source.SubId * 4;
+            Vector2 position = new(presets[offset + 2], presets[offset + 1]);
+            CompanionRuntimeState.InstallPreset(session.Memory, session.Save, position);
+            owner.AddEntity(CreateCompanionInitializer(presets[offset], position, room));
+        });
 
     private void TransferRicky(ScriptedCompanionRoomEntity previous,Player player,bool mounting)
     {
@@ -259,12 +288,25 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         diagnostics?.Mark("before-npcs");
         var data = NativeObjectStreamDatabase.For(AssetRoot);
         bool declared = _objectRooms.Contains((group, room.Id));
+        bool exteriorLayout = !declared && rooms.GetDungeonIndex(group, room.Id) < 0;
+        int layoutOrder = 0;
         foreach (var entity in owner.CreateNativeObjectStream(group, room, data.Root(group, room.Id), placement,
-            () => session.Save.GetRoomFlags(group, room.Id), declared ? null : BoundLayoutOrder))
+            () => session.Save.GetRoomFlags(group, room.Id), declared ? null : BoundLayoutOrder,
+            exteriorLayout ? BindLayoutPart : null))
             yield return entity;
+
+        NativePlacementBinding? BindLayoutPart(NativeObjectInstruction source)
+        {
+            if (source.Opcode != 8) return null;
+            // Even a PART without a presenter reserves its tile before the next random enemy.
+            GD.Print($"{source.Source}: reserving tile for unbound PART ${source.Id:x2}:${source.SubId:x2}.");
+            return new(layoutOrder++, static (_, _) => []);
+        }
 
         int? BoundLayoutOrder(NativeObjectInstruction source)
         {
+            if (exteriorLayout && (source.Opcode is 6 or 7 or 10 || source is { Opcode: 9, Flags: 1 }))
+                return layoutOrder++;
             if (source is { Opcode: 7, Id: 0x5a }) return 0;
             if (source.IsInteraction && BindNavigationInteraction(source, group) is not null) return 0;
             GD.Print($"{source.Source}: layout navigation; unbound object ${source.Id:x2}:${source.SubId:x2} opcode ${source.Opcode:x2} remains unsupported.");
@@ -282,6 +324,19 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SeasonsChimneyRoomEntity(factory.Session.Memory, room, row),
         { Id: SeasonsInteractionId.BlainoScript, SubId: 0 } =>
             static (factory, row, room) => new SeasonsBoxingRoomEntity(factory.Session, factory.TalkNpcs, row, room),
+        { Id: SeasonsInteractionId.CompanionSpawner, SubId: 1 } =>
+            static (factory, row, room) => factory.CreateRickyPreset(row, room),
+        { Id: SeasonsInteractionId.CompanionSpawner, SubId: 6 } =>
+            static (factory, row, _) => new CompanionPresetSpawnerRoomEntity(row.Id, row.SubId, () =>
+            {
+                var session = factory.Session;
+                if (session.Inventory.AnimalCompanion != SpecialObjectId.Ricky && session.Inventory.FluteIcon != 0)
+                    session.Save.WriteField("wRickyState", (byte)(session.Save.ReadField("wRickyState") | SeasonsRickyConversation.HasLeft));
+            }),
+        { Id: SeasonsInteractionId.CompanionScripts, SubId: 0 or 3 } =>
+            static (factory, row, room) => new SeasonsRickyConversation(factory.Session, factory.TalkNpcs, row, room),
+        { Id: InteractionId.CompanionTutorial, SubId: 0 or 1 } =>
+            static (factory, row, room) => factory.CreateRickyTutorial(row, room),
         { Id: SeasonsInteractionId.DekuScrub, SubId: <= 2 } =>
             static (factory, row, room) => new SeasonsDekuScrubRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         { Id: InteractionId.GashaSpot } =>
@@ -491,7 +546,15 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                     return SeedTreeController.Create(_seedTrees, record, owner, room, position);
             throw new InvalidOperationException($"{source.Source}: missing ENEMY $5a tree definition.");
         }
-        var handler = (_enemyCatalog ??= new(AssetRoot)).ResolveHandler(source);
+        var catalog = _enemyCatalog ??= new(AssetRoot);
+        if (!_objectRooms.Contains((source.Group, source.Room)) && rooms.GetDungeonIndex(source.Group, source.Room) < 0 &&
+            catalog.FindHandler(source.Id, source.SubId) is not { SupportsOrderedConstruction: true })
+        {
+            // PlaceEnemies retains the native slot, kill index and tile reservation for this declaration.
+            GD.Print($"{source.Source}: ENEMY ${source.Id:x2}:${source.SubId:x2} has no Seasons actor.");
+            return null;
+        }
+        var handler = catalog.ResolveHandler(source);
         return TryCreateEnemy(handler,source,room,position,instance,killableIndex) ??
             throw new NotSupportedException($"{source.Source}: {handler.Source}: Seasons enemy ${source.Id:x2}:${source.SubId:x2} has no imported construction binding.");
     }

@@ -73,7 +73,13 @@ function ConvertTo-NpcProgramRows {
             }
             if($c.Label.StartsWith('__fallthrough')){$binding=@{Opcode='scriptjump';Arg0=[string]$targets[$c.Operands]}}
             $key=$c.Opcode+'|'+$c.Operands
-            if($sourceBindings.ContainsKey($key)){$binding=$sourceBindings[$key]}
+            if($sourceBindings.ContainsKey($key)){
+                $override=$sourceBindings[$key]
+                if($override.ContainsKey('BranchOpcode')){
+                    if($binding.Opcode -ne 'jumpifmemoryeq'){throw "$($c.Path):$($c.Line): expected a resolved memory branch."}
+                    $binding.Opcode=$override.BranchOpcode
+                }else{$binding=$override}
+            }
             if ($null -ne $binding) { $bindings[$c.Index.ToString()+'|'+$c.Opcode+'|'+$c.Operands]=$binding }
         }
         $positions = @{}

@@ -156,6 +156,7 @@ internal enum CompanionTutorialCompletion
 {
     CompanionRight,
     CompanionAbove,
+    CompanionBelow,
     CompanionBelowOrLeft,
     CompanionAboveWithLinkXRange
 }

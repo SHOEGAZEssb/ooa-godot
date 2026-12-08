@@ -170,16 +170,17 @@ internal sealed class BraceletRom
     }
     internal void LoadPaletteHeader(int header)=>_rom.Call(_game==OracleGame.Ages?0x050b:0x04e7,bank:0,accumulator:header);
     internal int FadingBackgroundColor(int index)=>_rom.BankByte(2,0xdf80+index*2)|(_rom.BankByte(2,0xdf81+index*2)<<8);
-    internal void CheckDeclaredItemCollision(int collision,int damage,Vector2 position,int zHigh)
+    internal void CheckDeclaredItemCollision(int collision,int damage,Vector2 position,int zHigh,byte radius=6)
     {
         // One declared ITEM, then the complete clean-US ENEMY/PART scan.
         for(int offset=0;offset<64;offset++)_rom[0xd700+offset]=0;
         _rom[0xd724]=(byte)(0x80|collision);_rom[0xd728]=unchecked((byte)-damage);
-        _rom[0xd726]=_rom[0xd727]=6;
+        _rom[0xd726]=_rom[0xd727]=radius;
         _rom[0xd70b]=(byte)position.Y;_rom[0xd70d]=(byte)position.X;_rom[0xd70f]=unchecked((byte)zHigh);
-        _rom.Call(_game==OracleGame.Ages?0x41d1:0x41b9,bank:7);
+        CheckEnemyAndPartCollisions();
         _rom[0xd724]=0;
     }
+    internal void CheckEnemyAndPartCollisions() => _rom.Call(_game==OracleGame.Ages?0x41d1:0x41b9,bank:7);
     internal bool LinkVulnerable()
     {
         _rom.Call(_game == OracleGame.Ages ? 0x1d28 : 0x1ce6, bank: 0);

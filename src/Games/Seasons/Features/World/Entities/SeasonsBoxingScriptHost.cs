@@ -1,8 +1,9 @@
 namespace Oracles;
 
 internal sealed class SeasonsBoxingScriptHost(SeasonsBoxingRoomEntity owner, SeasonsGameplaySession session,
-    SeasonsTalkNpcDatabase data, string program) : SeasonsTalkNpcScriptHost(owner,session,data,data.Program(program))
+    SeasonsTalkNpcDatabase data) : SeasonsTalkNpcScriptHost(owner,session,data,data.Program("blainoScript"))
 {
+    internal void BeginFightResult() => ReplaceObjectScript(NpcData.Program("blainoFightDoneScript"));
     private int Price => TreasureDatabase.For(SeasonsGameContent.AssetRoot).RupeeValue(Owner.ReadByte(0x78));
     public override void ShowText(int id, string message) =>
         base.ShowText(id, message.Replace("\\num1", Price.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));

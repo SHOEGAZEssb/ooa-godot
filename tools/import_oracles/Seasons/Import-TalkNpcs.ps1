@@ -49,6 +49,13 @@ function Add-NpcSelector([int]$id,[int]$variant,[int]$state,[int]$address,[strin
     [void]$scripts.Add($name)
     $selectors.Add("$($id.ToString('x2'))`t$($variant.ToString('x2'))`t$state`t$name`t$source")
 }
+# The state-zero tail loads HL with the conversation pointer and jumps to interactionSetScript.
+$rickyTail=(Npc-Symbol 'companionScript_subid03@state2' 0x71)-6
+if($bytes[$rickyTail] -ne 0x21 -or $bytes[$rickyTail+3] -ne 0xc3){throw 'Unexpected North Horon Ricky script dispatch.'}
+Add-NpcSelector 0x71 3 0 ($rickyTail+1) 'companionScripts.s:companionScript_subid03'
+$departureTail=(Npc-Symbol 'companionScript_subid01' 0x71)-6
+if($bytes[$departureTail] -ne 0x21 -or $bytes[$departureTail+3] -ne 0xc3){throw 'Unexpected Spool Swamp Ricky script dispatch.'}
+Add-NpcSelector 0x71 0 0 ($departureTail+1) 'companionScripts.s:companionScript_subid00'
 $misc = $seasonsSymbols['miscNPC_scriptTable']
 foreach ($id in @(0x2d,0x33,0x36,0x37,0x38,0x39,0x3c,0x3d)) {
     $table = Npc-Physical (Read-NpcWord ($misc+($id-0x24)*2)) $misc
@@ -178,12 +185,19 @@ foreach($spec in @(@(0,@('treasure/-/-/40/0')),@(0,@('essence/-/-/fc/0')),
 Add-NpcVisibility 0xb8 4 0 @("$linked/1",'global/-/-/13/1') 'ambi.s:func_740a'
 Write-GeneratedTable((Join-Path $root 'objects/npc_visibility.tsv'),$visibility)
 $texts=[Collections.Generic.List[string]]::new();$texts.Add("# id`tmessage-base64`tsource")
-foreach($id in @((0x0100..0x0115)+(0x1700..0x1739)+(0x3200..0x3213)+@(0x0609,0x3300,0x3301,0x3302,0x3700,0x3019,0x301a,0x3020,0x3025,0x3026,0x303d))){
+$tutorialTextAddress=Npc-Symbol 'interactionCoded0@tutorialTextToShow' 0xd0
+$rickyTutorialTexts=@((Read-NpcWord $tutorialTextAddress),(Read-NpcWord ($tutorialTextAddress+2)))
+foreach($id in @((0x0100..0x0115)+(0x1700..0x1739)+(0x3200..0x3213)+$rickyTutorialTexts+@(0x0609,0x3300,0x3301,0x3302,0x3700,0x3019,0x301a,0x3020,0x3025,0x3026,0x303d))){
     $texts.Add("$($id.ToString('x4'))`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($seasonNpcTexts[$id])))`ttext/seasons/text.yaml")
 }
 Write-GeneratedTable((Join-Path $root 'npcs/texts.tsv'),$texts)
 $tables=[Collections.Generic.List[string]]::new();$tables.Add("# name`tbytes`tsource")
-foreach($spec in @(@('ball-speeds','table_7b59',8,0x83),@('bubble-speeds','partCode32@table_68b9',4,-1),@('piratian-counters','table_6c09',32,0x40),@('deku-companions','interactionCoded6@table_7f74',3,0xd6),@('maku-seed-sparkle-offsets','interactionCode93@table_5328',16,0x93),@('deku-full-counts','table_65cf',3,-1),@('old-man-rupee-values','oldMan_rupeeValues',8,-1))){
+$tutorialFlagAddress=Npc-Symbol 'interactionCoded0@flagNumbers' 0xd0
+foreach($i in 0..1){
+    $values=@($bytes[$tutorialTextAddress+2*$i],$bytes[$tutorialTextAddress+2*$i+1],$bytes[$tutorialFlagAddress+$i])
+    $tables.Add("ricky-tutorial-$i`t$(($values | ForEach-Object {$_.ToString('x2')}) -join ',')`tcompanionTutorial.s:@tutorialTextToShow/@flagNumbers")
+}
+foreach($spec in @(@('companion-presets','interactionCode5f@presetCompanionData',24,0x5f),@('ball-speeds','table_7b59',8,0x83),@('bubble-speeds','partCode32@table_68b9',4,-1),@('piratian-counters','table_6c09',32,0x40),@('deku-companions','interactionCoded6@table_7f74',3,0xd6),@('maku-seed-sparkle-offsets','interactionCode93@table_5328',16,0x93),@('deku-full-counts','table_65cf',3,-1),@('old-man-rupee-values','oldMan_rupeeValues',8,-1))){
     $address=if($spec[3] -ge 0){Npc-Symbol $spec[1] $spec[3]}else{$seasonsSymbols[$spec[1]]}
     if(!$address){throw "Missing Seasons native NPC table $($spec[1])."}
     $values=@($bytes[$address..($address+$spec[2]-1)] | ForEach-Object {$_.ToString('x2')})
@@ -235,6 +249,10 @@ foreach($row in $programRows | Select-Object -Skip 1){
         'checkflagset'{$binding=@{Opcode='gate';Payload=('flagset '+$operands)}}
         'checkpalettefadedone'{$binding=@{Opcode='gate';Payload='PaletteDone'}}
         'settileat'{$binding=@{Opcode='native';Payload=($op+' '+$operands)}}
+        'ormemory'{
+            if($operands -ne 'wRickyState, $10'){throw "Unexpected Seasons NPC ormemory $operands."}
+            $binding=@{Opcode='native';Payload='remember-ricky-conversation'}
+        }
         'setstate'{$binding=@{Opcode='writeobjectbyte';Actor='Self';Arg0='44';Arg1=$p[0].TrimStart('$')}}
         'resetmusic'{$binding=@{Opcode='setmusic';Arg0='ff'}}
         'delay'{
@@ -282,6 +300,11 @@ foreach($row in $programRows | Select-Object -Skip 1){
         if(!$secretConstants.ContainsKey($operands)){throw "Unknown Seasons secret $operands."}
         $binding=@{Opcode='nativeyield';Payload=($op+' '+$secretConstants[$operands].ToString('x2'))}
     }
+    if($fields[0] -in @('companionScript_RickyInNorthHoron','companionScript_RickyLeavingYouInSpoolSwamp')){
+        # scriptCmd_df ends the update on either outcome; jumpIfMemorySet yields only on a miss.
+        if($op -eq 'jumpifitemobtained'){$binding=@{BranchOpcode='jumpifmemoryeqyield'}}
+        if($op -eq 'jumpifmemoryset'){$binding=@{BranchOpcode='jumpifmemoryeqyieldonmiss'}}
+    }
     if($null -ne $binding){$bindings[$op+'|'+$operands]=$binding}
 }
 $animations=@{};foreach($i in 0..15){$animations[$i]=[string]$i}
@@ -289,7 +312,7 @@ $makuRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Obje
 $rosaRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]).StartsWith('rosaHidingScript_')})
 $danceRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]) -match '^dance(c?Leader)Script_'})
 $sokraRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]).StartsWith('sokraScript_')})
-$directJumpScripts = $smelterScripts + $secretScripts + @('hollyScript_enteredNormally','hollyScript_enteredFromChimney')
+$directJumpScripts = $smelterScripts + $secretScripts + @('companionScript_RickyInNorthHoron','companionScript_RickyLeavingYouInSpoolSwamp','hollyScript_enteredNormally','hollyScript_enteredFromChimney')
 $directJumpRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]) -in $directJumpScripts})
 $talkRows=@($programRows[0])+@($programRows | Select-Object -Skip 1 | Where-Object {($_.Split([char]9)[0]) -notin (@('script710b','makuTreeScript_gateHit')+$directJumpScripts) -and !($_.Split([char]9)[0]).StartsWith('rosaHidingScript_') -and !($_.Split([char]9)[0]).StartsWith('sokraScript_') -and ($_.Split([char]9)[0]) -notmatch '^dance(c?Leader)Script_'})
 $commands=@(ConvertTo-NpcProgramRows $talkRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings -yieldOnJump $true)
@@ -309,13 +332,14 @@ $animationLabels=@{}
 foreach($name in @($presentation.Definitions.Keys | Sort-Object)){
     if($seasonsSymbols.ContainsKey($name)){$animationLabels[$seasonsSymbols[$name]]=$name}
 }
-foreach($id in @(0x25,0x26,0x27,0x2a,0x2d,0x2e,0x30,0x32,0x33,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x40,0x42,0x44,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6c,0x6f,0x70,0x72,0x80,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xd6,0xe1,0xe5,0xe6)){
+foreach($id in @(0x25,0x26,0x27,0x2a,0x2d,0x2e,0x30,0x32,0x33,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x40,0x42,0x44,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6c,0x6f,0x70,0x71,0x72,0x80,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xd6,0xe1,0xe5,0xe6)){
     $hex=$id.ToString('x2')
     $entry=@(Read-AssemblyMacroInvocations $dataPath '' 'm_InteractionData' | Where-Object Comment -eq "`$$hex")
     if($entry.Count -ne 1){throw "NPC `$$hex has no unique graphics data."}
     $records=@(if($entry[0].Operands[0].StartsWith('$')){$entry}else{Read-AssemblyMacroInvocations $dataPath $entry[0].Operands[0] 'm_InteractionSubidData'})
     $lastAnimation=$presentation.Tables["interaction${hex}Animations"].Count-1
     for($subid=0;$subid -lt $records.Count;$subid++){
+        if($id -eq 0x71 -and $subid -ne 1){continue} # companionScript_giveFlute selects graphic subid $01.
         if($id -eq 0xe6 -and $subid -eq 0){continue} # Invisible script controller has no OBJ graphics.
         if($id -eq 0x84 -and $subid -notin @(0,1,3,7,8)){continue}
         $fields=$records[$subid].Operands;$header=Convert-AssemblyInteger $fields[0];$tile=(Convert-AssemblyInteger $fields[1]) -band 0x7f;$flags=Convert-AssemblyInteger $fields[2]

@@ -10,10 +10,9 @@ internal sealed partial class SeasonsBlainoEnemy : SeasonsBoxingEnemy
     internal SeasonsBlainoEnemy(SeasonsGameplaySession session,SeasonsTalkNpcDatabase data)
         : base(session,data,0x54,new(0x40,0x40)) { }
 
-    public override void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
+    protected override void UpdateEnemy(RoomEntityFrame frame)
     {
-        if(Finished) return;
-        int contact=Read(0x2a); Write(0x2a,contact&0x7f);
+        int contact=Read(0x2a);
         if(State==0) { Write(0x3d,Session.Random.Next().Value); Write(0x3e,1); }
         else if(contact is 0x8a or 0x8b)
         {
@@ -33,16 +32,15 @@ internal sealed partial class SeasonsBlainoEnemy : SeasonsBoxingEnemy
             if(!EnemyTerrainMovement.ApplyGivenAdjacentWalls(ref position,angle,OracleObjectMovement.Shared.Velocity(0x50,angle),walls,Speed))
                 Write(0x2d,0);
             SetXY(position);
-            AdvanceInvincibility(); return;
+            return;
         }
         else if((contact&0x80)==0 && Read(0x2e)!=0)
         {
             int stun=Read(0x2e), z=(short)ReadWord(0x0e), fall=(short)ReadWord(0x14);
             SetXY(EnemyStunMotion.Update(Precise,State,frame.Counter,ref stun,ref z,ref fall));
             Write(0x2e,stun); Word(0x0e,z); Word(0x14,fall);
-            AdvanceInvincibility(); return;
+            return;
         }
-        AdvanceInvincibility();
         if((State!=12 || Read(0x31)==1) && (frame.Counter&7)==0)
         {
             int facing=((LinkAngle+4)&0x18)>>3;
@@ -87,11 +85,6 @@ internal sealed partial class SeasonsBlainoEnemy : SeasonsBoxingEnemy
         }
     }
 
-    private void AdvanceInvincibility()
-    {
-        int value=(sbyte)Read(0x2b);
-        if(value!=0) Write(0x2b,value-Math.Sign(value));
-    }
     private void Reset() { State=8; Mode=0x56; Speed=0x0f; Write(0x31,0); }
     private bool Bounce()
     {

@@ -427,8 +427,11 @@ pointer gate before checking event flags, including its one-shot direction
 clear. Preserve category-specific allocation failure: a full fixed-enemy,
 ordinary-interaction or item-producer run skips its remaining records;
 parameter-object and ordinary PART failure skip only that record.
-Imported programs and roots do not establish that every
-referenced handler is supported. Unbound construction fails with source context.
+Seasons non-dungeon rooms with partial bindings select actors by enemy ID and
+subid in the Seasons handler registry. An unimplemented enemy still takes its
+place in the slot, defeat-index and position allocation order. This preserves
+later supported enemies' placement in a mixed room. Fully bound rooms require
+a constructor for each admitted enemy.
 
 Object conditions read live `wRoomStateModifier`. Room initialization owns
 publishing that byte: Ages calculates its room mode, while Seasons retains the

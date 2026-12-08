@@ -14,6 +14,8 @@ internal sealed class EnemyHandlerRegistry
 
     internal IEnumerable<EnemyHandlerDescriptor> Handlers => _handlers.Values;
 
+    internal EnemyHandlerDescriptor? FindHandler(int id, int subId) => _handlers.GetValueOrDefault((id, subId));
+
     internal EnemyHandlerRegistry(string assetRoot)
     {
         AssetRoot = assetRoot;

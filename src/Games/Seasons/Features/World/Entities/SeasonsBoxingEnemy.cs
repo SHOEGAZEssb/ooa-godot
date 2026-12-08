@@ -61,7 +61,18 @@ internal abstract partial class SeasonsBoxingEnemy : DungeonInteractionVisualEnt
     public void Delete() { Write(0,0); Visible=false; }
     public void ReleaseEnemySlot() { for(int i=0;i<64;i++) Write(i,0); }
     internal int NativeAnimationParameter => AnimationParameter;
-    public abstract void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns);
+    public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
+    {
+        if (Finished) return;
+        UpdateEnemy(frame);
+        if (Finished) return;
+        // updateEnemies consumes the contact and advances invincibility after each slot runs.
+        Write(0x2a, Read(0x2a) & 0x7f);
+        int invincibility = (sbyte)Read(0x2b);
+        if (invincibility != 0) Write(0x2b, invincibility - Math.Sign(invincibility));
+        QueueRedraw();
+    }
+    protected abstract void UpdateEnemy(RoomEntityFrame frame);
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset)=>SetTransitionDrawOffset(offset);
     protected void DrawFacing(int facing) => ZIndex=ObjectDrawPriority.FromVisible(facing<2 ? 0x82 : 0x81);
     public override void _Draw()

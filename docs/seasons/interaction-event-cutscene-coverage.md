@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 45 | 65 | 115 | 7 | 232 |
-| Expanded placed interaction contexts | 322 | 10 | 703 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 45 | 67 | 113 | 7 | 232 |
+| Expanded placed interaction contexts | 328 | 10 | 697 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -126,7 +126,7 @@
 | `$5c` | [lavaSoupSubrosian](../../external/oracles-disasm/object_code/seasons/interactions/lavaSoupSubrosian.s) | `$00` | — | — | 0 | M | — |
 | `$5d` | [tradeItem](../../external/oracles-disasm/object_code/seasons/interactions/tradeItem.s) | — | — | `$06-$08` | 3 | M | — |
 | `$5e` | [quicksand](../../external/oracles-disasm/object_code/seasons/interactions/quicksand.s) | `$00-$05` | — | — | 1 | M | — |
-| `$5f` | [companionSpawner](../../external/oracles-disasm/object_code/common/interactions/companionSpawner.s) | `$01-$06` | — | — | 1 | P | Flute caller `$80` for all three companions; placed subids missing |
+| `$5f` | [companionSpawner](../../external/oracles-disasm/object_code/common/interactions/companionSpawner.s) | `$01-$06` | — | — | 1 | P | North Horon Ricky preset `$01`, departure flag `$06`, and flute caller `$80` for all three companions |
 | `$60` | [treasure](../../external/oracles-disasm/object_code/common/interactions/treasure.s) | — | — | — | 17 | P | Dynamically created treasure; placed and other native sources incomplete |
 | `$61` | `interactionDelete` | — | — | — | 0 | D | — |
 | `$62` | [unicornsCave4ChestPuzzle](../../external/oracles-disasm/object_code/seasons/interactions/unicornsCave4ChestPuzzle.s) | `$00` | — | — | 1 | M | — |
@@ -144,7 +144,7 @@
 | `$6e` | [stealingFeather](../../external/oracles-disasm/object_code/seasons/interactions/stealingFeather.s) | `$01-$02` | — | — | 1 | M | — |
 | `$6f` | [bombFlower](../../external/oracles-disasm/object_code/common/interactions/bombFlower.s) | `$00` | — | `$01` | 1 | R | Bomb Flower pickup `$00` and temple delivery `$01` |
 | `$70` | [holly](../../external/oracles-disasm/object_code/seasons/interactions/holly.s) | `$00-$01` | — | — | 0 | R | Shovel gift, return dialogue, walkway snow |
-| `$71` | [companionScripts](../../external/oracles-disasm/object_code/seasons/interactions/companionScripts.s) | `$00-$09` | — | — | 0 | M | — |
+| `$71` | [companionScripts](../../external/oracles-disasm/object_code/seasons/interactions/companionScripts.s) | `$00-$09` | — | — | 0 | P | Temporary Ricky departure `$00`; glove conversation and mount `$03` |
 | `$72` | [blaino](../../external/oracles-disasm/object_code/seasons/interactions/blaino.s) | — | `$01` | — | 1 | P | Boxing stand-in `$00`; cutscene `$01` missing |
 | `$73` | [animalMoblinBullies](../../external/oracles-disasm/object_code/seasons/interactions/animalMoblinBullies.s) | `$00-$02` | — | `$03-$05` | 3 | M | — |
 | `$74` | [74](../../external/oracles-disasm/object_code/seasons/interactions/74.s) | `$02, $04, $07, $0c` | `$00-$01, $03, $05-$06, $08-$09` | — | 1 | M | — |
@@ -239,7 +239,7 @@
 | `$cd` | [linkedMasterDiver](../../external/oracles-disasm/object_code/seasons/interactions/linkedMasterDiver.s) | `$00-$02` | — | — | 0 | M | — |
 | `$ce` | [businessScrub](../../external/oracles-disasm/object_code/common/interactions/businessScrub.s) | `$00, $03, $06, $09-$0a` | — | — | 1 | P | Dungeon bomb merchant `$09` |
 | `$cf` | [cf](../../external/oracles-disasm/object_code/common/interactions/cf.s) | — | — | — | 1 | M | — |
-| `$d0` | [companionTutorial](../../external/oracles-disasm/object_code/common/interactions/companionTutorial.s) | `$00-$06` | — | — | 0 | M | — |
+| `$d0` | [companionTutorial](../../external/oracles-disasm/object_code/common/interactions/companionTutorial.s) | `$00-$06` | — | — | 0 | P | Ricky hole and cliff tutorials `$00-$01` |
 | `$d1` | [gameCompleteDialog](../../external/oracles-disasm/object_code/common/interactions/gameCompleteDialog.s) | — | — | — | 1 | M | — |
 | `$d2` | [titlescreenClouds](../../external/oracles-disasm/object_code/common/interactions/titlescreenClouds.s) | — | — | — | 1 | R | Pre-title tree clouds |
 | `$d3` | [introBird](../../external/oracles-disasm/object_code/common/interactions/introBird.s) | — | — | — | 1 | R | Pre-title birds |
@@ -309,7 +309,7 @@
 | `0:4f` | [M] `$d0:$03/v$00` companionTutorial |
 | `0:52` | [M] `$6b:$06/v$00` miscellaneous1 |
 | `0:53` | [P] `$9c:$00/v$00` springBloomFlower |
-| `0:54` | [M] `$5f:$01/v$00` companionSpawner<br>[M] `$71:$03/v$00` companionScripts |
+| `0:54` | [R] `$5f:$01/v$00` companionSpawner<br>[R] `$71:$03/v$00` companionScripts |
 | `0:56` | [M] `$6b:$11/v$00` miscellaneous1<br>[M] `$98:$00/v$00` woodenTunnel |
 | `0:5a` | [M] `$1f:$04/v$00` specialWarp (season mask `$04`) |
 | `0:5b` | [M] `$ab:$02/v$00` moblinKeepScenes<br>[M] `$db:$00/v$00` linkedSecredGivers |
@@ -318,14 +318,14 @@
 | `0:5e` | [R] `$3e:$30/v$00` miscBoyNpcs<br>[R] `$3e:$31/v$00` miscBoyNpcs<br>[R] `$3e:$32/v$00` miscBoyNpcs<br>[R] `$3e:$33/v$00` miscBoyNpcs<br>[R] `$3e:$34/v$00` miscBoyNpcs<br>[R] `$8a:$01/v$00` sunkenCityNpcs<br>[R] `$b8:$01/v$00` ambi |
 | `0:60` | [M] `$22:$02/v$00` makuCutscenes |
 | `0:63` | [M] `$98:$00/v$00` woodenTunnel<br>[M] `$90:$00/v$00` jewelHelper |
-| `0:64` | [M] `$5f:$06/v$00` companionSpawner |
+| `0:64` | [R] `$5f:$06/v$00` companionSpawner |
 | `0:66` | [M] `$98:$01/v$00` woodenTunnel<br>[M] `$6b:$1a/v$00` miscellaneous1 |
 | `0:6d` | [R] `$2e:$02/v$00` fickleGirl<br>[R] `$2e:$03/v$00` fickleGirl<br>[M] `$5f:$04/v$00` companionSpawner<br>[M] `$71:$05/v$00` companionScripts<br>[M] `$76:$00/v$00` sunkenCityBullies<br>[M] `$76:$01/v$00` sunkenCityBullies<br>[M] `$76:$02/v$00` sunkenCityBullies |
 | `0:6e` | [M] `$1f:$0d/v$00` specialWarp<br>[R] `$3e:$31/v$00` miscBoyNpcs |
 | `0:6f` | [M] `$9a:$02/v$00` 9a<br>[M] `$71:$07/v$00` companionScripts |
 | `0:71` | [R] `$27:$02/v$00` sokra |
 | `0:73` | [M] `$98:$01/v$00` woodenTunnel |
-| `0:74` | [M] `$d0:$00/v$00` companionTutorial |
+| `0:74` | [R] `$d0:$00/v$00` companionTutorial |
 | `0:75` | [R] `$b6:$06/v$00` gashaSpot |
 | `0:77` | [M] `$c3:$00/v$00` zeldaKidnappedRoom |
 | `0:7c` | [P] `$9c:$00/v$00` springBloomFlower |
@@ -333,14 +333,14 @@
 | `0:80` | [R] `$b6:$07/v$00` gashaSpot<br>[M] `$ce:$00/v$00` businessScrub |
 | `0:81` | [M] `$6b:$02/v$00` miscellaneous1 |
 | `0:82` | [M] `$6b:$18/v$00` miscellaneous1 |
-| `0:83` | [M] `$71:$00/v$00` companionScripts |
+| `0:83` | [R] `$71:$00/v$00` companionScripts |
 | `0:87` | [M] `$71:$09/v$00` companionScripts<br>[M] `$6b:$13/v$00` miscellaneous1 |
 | `0:89` | [R] `$b6:$08/v$00` gashaSpot |
 | `0:8a` | [M] `$22:$04/v$00` makuCutscenes |
 | `0:8d` | [R] `$22:$01/v$00` makuCutscenes |
 | `0:90` | [M] `$5f:$03/v$00` companionSpawner<br>[M] `$71:$01/v$00` companionScripts<br>[M] `$73:$00/v$00` animalMoblinBullies<br>[M] `$73:$01/v$00` animalMoblinBullies<br>[M] `$73:$02/v$00` animalMoblinBullies |
 | `0:92` | [M] `$5f:$02/v$00` companionSpawner<br>[M] `$71:$04/v$00` companionScripts<br>[M] `$73:$00/v$00` animalMoblinBullies<br>[M] `$73:$01/v$00` animalMoblinBullies<br>[M] `$73:$02/v$00` animalMoblinBullies |
-| `0:93` | [M] `$d0:$01/v$00` companionTutorial |
+| `0:93` | [R] `$d0:$01/v$00` companionTutorial |
 | `0:95` | [R] `$b6:$09/v$00` gashaSpot |
 | `0:96` | [R] `$22:$00/v$00` makuCutscenes<br>[R] `$21:$00/v$00` gnarledKeyhole |
 | `0:97` | [R] `$85:$00/v$00` introSceneMusic |
@@ -828,7 +828,7 @@
 | Interaction `$9f:$00` | Opening, helper and companion-hover exclamation | R |
 | Interaction `$05:$00` | Puff effect | R |
 | Interaction `$08:$00` | Destruction debris | R |
-| Special object `$0b` | Ricky: waiting, mounting, punch, tornado and flute arrival. Gaps in quests, departure and riding/hazards. | P |
+| Special object `$0b` | North Horon glove handoff, mounting, punch, tornado, flute arrival and Spool Swamp farewell. Partial riding and hazards. | P |
 | Special object `$0c` | Dimitri: waiting, mounting, mouth and flute arrival. Gaps in carrying, hazards and transient states. | P |
 | Special object `$0d` | Moosh: waiting, mounting, stomp and flute arrival. Gaps in scripted movement, departure and transient states. | P |
 | Special object `$0e` | Maple encounters and Lon Lon Egg trade; retained-state reconstruction unavailable. | R |

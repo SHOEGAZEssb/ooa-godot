@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
                     "Seasons rickyState0 must ignore Ages quest bits $20/$40 and animal assignment.");
                 Step(48);
                 if(ordinary)continue;
-                // Stage the native script's force-mount signal; the glove quest itself is not bound.
+                // Isolate the special-object update from the North Horon interaction.
                 Write(0xd103,1);Step(44);
                 FailIf(!player.CompanionRideActive || player.CompanionJumpActive ||
                     entities.Entities<RickyCompanionRoomEntity>().Count!=1,

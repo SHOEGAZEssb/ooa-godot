@@ -18,7 +18,7 @@ internal sealed class SeasonsBoxingRoomEntity : NativeNpcRoomEntity, ISeasonsPal
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         WriteByte(0x40,0x81);
-        Script = new SeasonsBoxingScriptHost(this,_session,_data,"blainoScript");
+        Script = new SeasonsBoxingScriptHost(this,_session,_data);
         return true;
     }
 
@@ -84,7 +84,7 @@ internal sealed class SeasonsBoxingRoomEntity : NativeNpcRoomEntity, ISeasonsPal
         _session.Memory.SetField("wLinkPlayingInstrument",0);
         _session.Memory.SetField("wInBoxingMatch",0);
         frame.Player.ResetEnemyInvincibility();
-        Script = new SeasonsBoxingScriptHost(this,_session,_data,"blainoFightDoneScript");
+        ((SeasonsBoxingScriptHost)Script!).BeginFightResult();
         return false;
     }
 

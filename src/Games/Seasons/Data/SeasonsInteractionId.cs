@@ -11,8 +11,10 @@ internal static class SeasonsInteractionId
     internal const byte MiscStaticObjects = 0x4c;
     internal const byte HeadSmelter = 0x53;
     internal const byte BlainoScript = 0x5a;
+    internal const byte CompanionSpawner = 0x5f;
     internal const byte BombFlower = 0x6f;
     internal const byte Holly = 0x70;
+    internal const byte CompanionScripts = 0x71;
     internal const byte MakuTree = 0x87;
     internal const byte SpringbloomFlower = 0x9c;
     internal const byte Impa = 0x9d;

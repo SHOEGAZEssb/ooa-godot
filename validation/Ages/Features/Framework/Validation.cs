@@ -399,6 +399,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsGhiniGravesCheckpoint, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMooshInitializationCheckpoint, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRickyInitializationCheckpoint, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsNorthHoronRickyRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRickyTutorialsAndDepartureRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDrowningCheckpoint, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSwordCheckpoint, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDungeonLayouts, requiresRom: true, usesAgesFixture: false);
@@ -432,6 +434,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsBombFlowerPickupRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsBombFlowerDelivery, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsBoxingRewardRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsBlainoEntranceRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsBlainoPunchesRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsUpgradeSecretRewards, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTalkNpcPredicates, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTalkNpcConversations, usesAgesFixture: false);
@@ -464,6 +468,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsGnarledEntranceWarp, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsEntranceRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsExteriorEnemiesRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsNonDungeonEnemyPlacementRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsShooterSlotReuse, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsTimedKeyRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsWestKeyRoute, usesAgesFixture: false);

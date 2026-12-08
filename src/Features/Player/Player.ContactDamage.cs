@@ -195,9 +195,9 @@ public partial class Player
 		ApplyCollisionRecoil(sourcePosition, invincibilityFrames, knockbackFrames,ShieldCollisionBounds.GetCenter());
 	}
 
-	internal void SetNativeContactRecoilCounters(int angle, int counter)
+	internal void SetNativeContactRecoilCounters(int counter, int? angle = null)
 	{
-		_enemyKnockbackAngle = angle;
+		if (angle.HasValue) _enemyKnockbackAngle = angle.Value;
 		_enemyInvincibilityFrames = counter;
 		_enemyKnockbackFrames = counter;
 	}

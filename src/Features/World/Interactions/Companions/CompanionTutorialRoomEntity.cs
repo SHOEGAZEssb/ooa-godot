@@ -31,7 +31,7 @@ internal sealed partial class CompanionTutorialRoomEntity : Node2D,
         OracleSaveData save,
         Action<int, string, Vector2> showText)
     {
-        if (record.Id != 0xd0 || record.SubId is < 0 or > 5)
+        if (record.Id != InteractionId.CompanionTutorial || record.SubId is < 0 or > 5)
         {
             throw new ArgumentOutOfRangeException(nameof(record));
         }
@@ -58,8 +58,6 @@ internal sealed partial class CompanionTutorialRoomEntity : Node2D,
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns)
     {
-        _ = frame;
-        _ = spawns;
         if (Finished)
             return;
 
@@ -107,10 +105,10 @@ internal sealed partial class CompanionTutorialRoomEntity : Node2D,
 
         // wLinkObjectIndex bit 0 is independent of w1Companion.enabled: the
         // remembered on-screen animal can remain active after Link dismounts.
-        if (player.CompanionRideActive)
+        if ((_runtime.ReadField("wLinkObjectIndex") & 1) != 0)
         {
             TextShown = true;
-            _showText(_record.TextId, _record.Message, Position);
+            _showText(_record.TextId, _record.Message, player.Position);
         }
 
         if (_record.SubId is 0x02 or 0x05)
@@ -131,6 +129,8 @@ internal sealed partial class CompanionTutorialRoomEntity : Node2D,
                 companionX > _record.X,
             CompanionTutorialCompletion.CompanionAbove =>
                 companionY <= _record.Y,
+            CompanionTutorialCompletion.CompanionBelow =>
+                companionY > _record.Y,
             CompanionTutorialCompletion.CompanionBelowOrLeft =>
                 companionY > _record.Y || companionX <= _record.X,
             CompanionTutorialCompletion.CompanionAboveWithLinkXRange =>
