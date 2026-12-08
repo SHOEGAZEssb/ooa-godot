@@ -119,6 +119,59 @@ public sealed partial class ValidationRoot
         GD.Print("Validated clean-US dictionary-expanded text, two-line scrolling, automatic second lines, stop clearing, A/B reveal/continue, sounds and closing through split/batched gameplay.");
     }
 
+    private void ValidateAgesDialoguePageBreaksRom()
+    {
+        var tokay = new TokayInteractionDatabase();
+        var gasha = GashaSpotDatabase.For(AgesGameContent.AssetRoot);
+        (int Id, string Message, string Pause, string NextLine)[] cases =
+        [
+            (0x0a32, tokay.Text(0x0a32), @"\stop", "10 Scent Seeds"),
+            (0x0017, _treasures.GetObject("TREASURE_OBJECT_HEART_PIECE_00").Message, @"\heartpiece", "Collect four in"),
+            (0x3503, gasha.Text(0x3503), @"\heartpiece", "Piece of Heart!")
+        ];
+        foreach (var entry in cases)
+        foreach (bool escaped in new[] { false, true })
+        {
+            // Ages imports $01 as a line break, even where TX_0a32 spells it \n.
+            // Exercise both parser inputs against the same unmodified ROM message.
+            string boundary = entry.Pause + "\n";
+            FailIf(!entry.Message.Contains(boundary), $"TX_{entry.Id:x4} is missing the imported {entry.Pause} and newline.");
+            string message = escaped ? entry.Message.Replace(boundary, entry.Pause + @"\n") : entry.Message;
+            InitializeCompletedIntroRoom(4, 0x91);
+            _dialogue.MessageSpeed = 2;
+            if (entry.Id == 0x0a32)
+                _dialogue.ShowGameplayChoiceMessage(message, _player.Position.Y, textPosition: 2);
+            else
+            {
+                _inventory.GiveTreasure(TreasureId.HeartPiece, 1);
+                _dialogue.ShowGameplayMessage(message, _player.Position.Y);
+            }
+            var rom = new DialogueRom(_saveData);
+            rom.Open(entry.Id, _dialogue.MessageSpeed, (int)_player.Position.Y);
+
+            string context = $"Ages TX_{entry.Id:x4} after {entry.Pause} (escaped newline={escaped})";
+            bool sawNextLine = false;
+            const int updatesBetweenPresses = 120;
+            for (int update = 1; update <= 600 && rom.Active; update++)
+            {
+                bool pressA = update % updatesBetweenPresses == 0;
+                string[] buttons = pressA ? ["attack"] : [];
+                StepGameplayUpdates(1, Vector2.Zero, buttons, buttons);
+                rom.AdvanceText(pressA ? 1 : 0, pressA ? 1 : 0);
+                // Standard text state 2 prepares the top row in w7LineTextBuffer ($d400).
+                if (rom.State != 2 || rom[0xcba1] != 0 || rom.Text(0xd0d0) != 0) continue;
+                string topRow = new(Enumerable.Range(0, 16).Select(i => rom.Text(0xd400 + i))
+                    .TakeWhile(code => code != 0).Select(code => (char)code).ToArray());
+                if (topRow != entry.NextLine) continue;
+                FailIf(!_dialogue.IsOpen, $"{context}: the textbox closed before '{topRow}'.");
+                CompareDialogueLineRom(rom, context);
+                sawNextLine = true;
+                break;
+            }
+            FailIf(!sawNextLine, $"{context}: the ROM never prepared '{entry.NextLine}' on the top row.");
+        }
+    }
+
     private void ValidateDialogueFormattingRom()
     {
         var postD7 = new PostD7EventDatabase();

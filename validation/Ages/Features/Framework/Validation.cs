@@ -1034,6 +1034,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateNameEntryEditingRom, requiresRom: true);
         RunIsolatedValidation(ValidateNameEntryAutofireRom, requiresRom: true);
         RunIsolatedValidation(ValidateDialoguePagingRom, requiresRom: true);
+        RunIsolatedValidation(ValidateAgesDialoguePageBreaksRom, requiresRom: true);
         RunIsolatedValidation(ValidateDialogueFormattingRom, requiresRom: true);
         RunIsolatedValidation(ValidateDialogueChoicesRom, requiresRom: true);
         RunIsolatedValidation(ValidateDialogueDefaultChoiceRom, requiresRom: true);
