@@ -20,6 +20,28 @@ public sealed partial class ValidationRoot
             memory.SetField("wLinkObjectIndex",0xd0);memory.SetField("wDisabledObjects",0);memory.SetField("wMenuDisabled",0);
             memory.SetField("wDisableScreenTransitions",0);memory.SetField("wWarpsDisabled",0);memory.SetField("wDisableWarpTiles",0);
         }
+        void CheckInteractionOverlap(Vector2 linkPosition)
+        {
+            // From north of Ricky, his waiting state selects bucket 0, the
+            // same fixed priority as INTERAC_PUFF ($05) in breakTileDebris.s.
+            Vector2 overlap = linkPosition + Vector2.Down * 16;
+            player.WarpTo(linkPosition);
+            save.WriteField("wRickyState", 0x80);
+            // Allocate the puff first so creation order alone would put Ricky in front.
+            var puff = entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(overlap, SoundId.MusNone));
+            entities.Spawn(new RickyCompanionSpawn(overlap, ObjectDirection.Down, 0, rooms.CurrentRoom.Id));
+            app.Step(3, Vector2.Zero, batched: batched);
+
+            var ricky = entities.Entities<RickyCompanionRoomEntity>().Single();
+            FailIf(!puff.IsVisibleInTree() || !ricky.IsVisibleInTree() || puff.Position != overlap ||
+                ricky.GlobalPosition != puff.GlobalPosition || ricky.GetParent() != puff.GetParent(),
+                "Seasons $0:97 must have visible, overlapping Ricky and INTERAC_PUFF siblings.");
+            FailIf((memory.ReadWramByte(0xd11a) & 3) != 0 ||
+                puff.ZIndex != ObjectDrawPriority.FixedHighPriorityZIndex || ricky.ZIndex != puff.ZIndex,
+                $"Seasons $0:97 expected a bucket-0 tie: Ricky visible=${memory.ReadWramByte(0xd11a):x2}, Ricky/puff Z={ricky.ZIndex}/{puff.ZIndex}.");
+            FailIf(puff.GetIndex() <= ricky.GetIndex(),
+                "Seasons $0:97 INTERAC_PUFF must draw in front of Ricky when their sprites overlap at equal priority.");
+        }
         try
         {
             Clear();root._seasonsGameplay.DebugTravel(0,0x97);Clear();
@@ -30,6 +52,7 @@ public sealed partial class ValidationRoot
                 where Enumerable.Range(-6,31).All(dy=>Enumerable.Range(-6,13).All(dx=>
                     !room.IsSolid(p+new Vector2(dx,dy))&&room.GetTerrainInfo(p+new Vector2(dx,dy)).Hazard==HazardType.None))
                 select p).First();
+            CheckInteractionOverlap(point);
             foreach(var (flags,assigned) in new (int,bool)[]{(0x80,true),(0x80,false),(0,true),(0,false),(0x20,true),(0x40,true),(0x60,false)})
             {
                 Clear();save.WriteField("wRickyState",(byte)flags);inventory.AssignAnimalCompanion(assigned?0x0b:0x0d);
