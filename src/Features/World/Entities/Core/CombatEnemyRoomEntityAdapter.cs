@@ -449,7 +449,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         // suppresses ordinary Link contact while the enemy remains stunned.
         if (!Stunned) combatDescriptor.Combat.HandleLinkContact(player);
     }
-    private bool ApplyNoKnockbackItemHit(Vector2 origin, int damage)
+    protected bool ApplyNoKnockbackItemHit(Vector2 origin, int damage)
     {
         // collisionEffects.s:collisionEffect0b shares ENEMYDMG_0c across
         // item types: damage, JUST_HIT, $20 invincibility and zero recoil.

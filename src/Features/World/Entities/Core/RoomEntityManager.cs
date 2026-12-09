@@ -275,6 +275,7 @@ public sealed partial class RoomEntityManager : IDisposable
     private Warp? _pendingRoomWarp;
     private OracleRoomData _roomForActiveEntities = null!;
     private bool _screenTransitionActive;
+    private HashSet<IRoomEntity>? _preparedBeforeFirstScrollUpdate;
     private Vector2 _incomingTransitionDrawOffset;
     private double _enemyFrameAccumulator;
     private double _screenTransitionFrameAccumulator;
@@ -897,6 +898,7 @@ public sealed partial class RoomEntityManager : IDisposable
         _screenTransitionFrameAccumulator = 0.0;
         _roomForActiveEntities = room;
         AddRoomEntities(group, room, placementContext);
+        _preparedBeforeFirstScrollUpdate = null;
         PrepareIncomingEntitiesForScreenTransition(player);
         SetScreenTransitionOffsets(Vector2.Zero, incomingOffset);
     }
@@ -940,6 +942,7 @@ public sealed partial class RoomEntityManager : IDisposable
         foreach (IRoomEntity entity in _activeEntities)
             entity.SetTransitionDrawOffset(Vector2.Zero);
         _screenTransitionActive = false;
+        _preparedBeforeFirstScrollUpdate = null;
         _incomingTransitionDrawOffset = Vector2.Zero;
         EnemySlots.ClearOutgoingReservations();
         _screenTransitionFrameAccumulator = 0.0;
@@ -2306,6 +2309,7 @@ public sealed partial class RoomEntityManager : IDisposable
         _pendingSpawns.Clear();
         _pendingRoomWarp = null;
         _screenTransitionActive = false;
+        _preparedBeforeFirstScrollUpdate = null;
         _incomingTransitionDrawOffset = Vector2.Zero;
         _enemyFrameAccumulator = 0.0;
         _screenTransitionFrameAccumulator = 0.0;
@@ -3164,7 +3168,9 @@ public sealed partial class RoomEntityManager : IDisposable
         // is exposed, then freeze ordinary state-8+ updates. Native dispatch
         // order is ENEMY, PART, INTERACTION, each in slot order; object-stream
         // insertion order can place a controller before the enemy it observes.
-        var prepared = new HashSet<IRoomEntity>(_activeEntities.Count);
+        bool firstScrollUpdate = _preparedBeforeFirstScrollUpdate is not null;
+        var prepared = _preparedBeforeFirstScrollUpdate ?? new HashSet<IRoomEntity>(_activeEntities.Count);
+        _preparedBeforeFirstScrollUpdate = null;
         while (HasPending())
         {
             for (int phase = 0; phase < 3; phase++)
@@ -3176,13 +3182,16 @@ public sealed partial class RoomEntityManager : IDisposable
                     {
                         if (entity.NativePool != NativeObjectPool.Enemy || EnemySlots.IndexOf(entity) >= 0 ||
                             prepared.Contains(entity) || EntityPhase(entity) != 0) continue;
-                        Prepare(entity);
+                        if (!TryPrepare(entity)) return;
                         break;
                     }
                 }
                 for (int slot = 0; slot < ObjectSlotPool.Capacity; slot++)
-                    if (NativeSlotAt(phase, slot) is { } entity && _activeEntities.Contains(entity) && EntityPhase(entity) == phase)
-                        Prepare(entity);
+                {
+                    if (NativeSlotAt(phase, slot) is not { } entity || !_activeEntities.Contains(entity) || EntityPhase(entity) != phase)
+                        continue;
+                    if (!TryPrepare(entity)) return;
+                }
 
                 if (phase == 0) continue;
                 // Auxiliary objects keep their live list position as the cursor.
@@ -3190,16 +3199,24 @@ public sealed partial class RoomEntityManager : IDisposable
                 for (int index = 0; index < _activeEntities.Count; index++)
                 {
                     var entity = _activeEntities[index];
-                    if (EntityPhase(entity) == phase &&
-                        (phase == 1 ? PartSlots.IndexOf(entity) : InteractionSlots.IndexOf(entity)) < 0)
-                        Prepare(entity);
+                    if (EntityPhase(entity) != phase ||
+                        (phase == 1 ? PartSlots.IndexOf(entity) : InteractionSlots.IndexOf(entity)) >= 0) continue;
+                    if (!TryPrepare(entity)) return;
                 }
             }
         }
 
-        void Prepare(IRoomEntity entity)
+        bool TryPrepare(IRoomEntity entity)
         {
+            // Room parsing is at the tail of cutscene01. Resume here in
+            // cutscene00 before allowing a later slot to take this RNG draw.
+            if (!firstScrollUpdate && entity is IScreenTransitionPreloadRoomEntity { RequiresFirstScrollUpdate: true })
+            {
+                _preparedBeforeFirstScrollUpdate = prepared;
+                return false;
+            }
             if (prepared.Add(entity)) PrepareIncomingEntityForScreenTransition(entity, player);
+            return true;
         }
 
         bool HasPending()
@@ -3605,6 +3622,8 @@ public sealed partial class RoomEntityManager : IDisposable
                     !_specialObjectsUpdatedBeforePlayer.Contains(entity))
                     AdvanceNativeSpecialObject(entity, frame);
             UpdateNativeItemsDuringScroll(frame);
+            if (_preparedBeforeFirstScrollUpdate is not null)
+                PrepareIncomingEntitiesForScreenTransition(player);
             ReservedKeyDoor?.UpdateDuringScreenTransition();
             ReservedPushBlock?.UpdateDuringScreenTransition(player);
             foreach (IRoomEntity entity in ScreenTransitionUpdateOrder())

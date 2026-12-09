@@ -21,6 +21,7 @@ internal sealed partial class GopongaFlowerCharacter : EnemyCharacter
         Record = record;
         _random = random;
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        Visible = false;
     }
 
     internal void PrepareForScreenTransition()
@@ -29,6 +30,7 @@ internal sealed partial class GopongaFlowerCharacter : EnemyCharacter
         _random.Next(); // enemyStandardUpdate seeds var3d before the flower's first dispatch.
         State = 8;
         Counter = _timers.FirstWait;
+        Visible = true;
     }
 
     internal void UpdateFrame(ICollection<RoomEntitySpawn> spawns)
@@ -36,7 +38,7 @@ internal sealed partial class GopongaFlowerCharacter : EnemyCharacter
         if (IsDead) return;
         // enemyCode25 ignores living recoil. Animations change only on state
         // entry; the native routine never calls enemyAnimate.
-        AdvanceInvincibilityCounter();
+        if (BeginFrame(continueDuringHitAndKnockback: Health > 0)) return;
         if (State == 0) { PrepareForScreenTransition(); return; }
         Counter = (Counter - 1) & 0xff;
         if (State == 8)

@@ -141,8 +141,10 @@ pack data. Their shared factory serves ordered placement, counted scripted
 spawns and uncounted standalone allocation; it does not perform another
 placement/RNG pass. Native state-zero
 work, including visibility and species initialization draws, runs through the
-same initializer for ordinary visits and transition preload. State zero may
-remain eligible under text while the initialized AI is frozen.
+same initializer for ordinary visits and transition preload. Room parsing happens
+at the end of the exit update. When a handler needs the first scrolling object
+update, later slots wait with it so their RNG draws stay in order. State zero
+may remain eligible under text while the initialized AI is frozen.
 Invisible native controllers need no graphics preload. Keep their state-zero
 control and allocation work in the physical slot walk when it depends on
 earlier objects in that same update; resolve their presentation as hidden.

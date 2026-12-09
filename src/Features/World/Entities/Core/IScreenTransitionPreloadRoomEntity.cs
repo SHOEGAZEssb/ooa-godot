@@ -14,6 +14,10 @@ namespace Oracles;
 /// </summary>
 internal interface IScreenTransitionPreloadRoomEntity
 {
+    // Some handlers need their physical slot visit (e.g. a shared RNG draw).
+    // Later slots must wait with them to preserve native producer order.
+    bool RequiresFirstScrollUpdate => false;
+
     ScreenTransitionPresentation PrepareForScreenTransition(
         ICollection<RoomEntitySpawn> spawns);
 

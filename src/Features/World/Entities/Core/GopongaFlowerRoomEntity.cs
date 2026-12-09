@@ -8,26 +8,29 @@ internal sealed class GopongaFlowerRoomEntity(GopongaFlowerCharacter enemy,
             enemy.TakeSwordHit, enemy.TakeBurnHit, enemy.ApplySwordNoKnockback,
             soundRequested)),
         IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, ILinkSwordStateAwareRoomEntity,
-        IItemCollisionHittableRoomEntity, IExpertPunchHittableRoomEntity
+        IItemCollisionHittableRoomEntity, IExpertPunchHittableRoomEntity, IPostObjectMeleeCollisionRoomEntity
 {
+    public bool MeleeReportsContact => true;
+    public bool RequiresFirstScrollUpdate => Entity.InitializationPending;
     private int _swordCollision = ItemCollisionType.L1Sword;
     public void SetLinkSwordState(SwordActionState state, int level,int? itemCollisionType=null) => _swordCollision = itemCollisionType??SwordCollision.Type(state, level);
     public override bool ApplySwordHit(Rect2 hitbox, Vector2 origin, int damage,
         EnemyKnockbackStrength strength, ICollection<RoomEntitySpawn> spawns) =>
-        Hit(_swordCollision, hitbox, origin, damage, spawns);
+        Hit(_swordCollision, hitbox, origin, damage);
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 hitbox, Vector2 origin,
-        int damage, ICollection<RoomEntitySpawn> spawns) => Hit(ItemColumn(collision), hitbox, origin, damage, spawns);
+        int damage, ICollection<RoomEntitySpawn> spawns) => Hit(ItemColumn(collision), hitbox, origin, damage);
     public bool ApplyExpertPunch(Rect2 hitbox, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns) =>
-        Hit(ItemCollisionType.ExpertPunch, hitbox, origin, damage, spawns);
+        Hit(ItemCollisionType.ExpertPunch, hitbox, origin, damage);
 
-    private bool Hit(int collision, Rect2 hitbox, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns)
+    private bool Hit(int collision, Rect2 hitbox, Vector2 origin, int damage)
     {
-        if (!Entity.CollisionEnabled || Entity.InvincibilityCounter != 0 || !hitbox.Intersects(Entity.CollisionBounds)) return false;
+        if (!Entity.CollisionEnabled || Entity.NativeHitPending || Entity.InvincibilityCounter != 0 || !hitbox.Intersects(Entity.CollisionBounds)) return false;
         int effect = ObjectCollisionDatabase.For(AssetRoot).Effect(DimitriCollisionMode, collision);
-        if (effect == CollisionEffect.SwordNoKnockback) return base.ApplySwordHit(hitbox, origin, damage, EnemyKnockbackStrength.Low, spawns);
+        if (effect == CollisionEffect.SwordNoKnockback) return ApplyNoKnockbackItemHit(origin, damage);
         if (effect == CollisionEffect.Effect1c)
         {
-            spawns.Add(new EnemyClinkSpawn(CollisionMidpoint(Entity.Position, hitbox.GetCenter())));
+            // ENEMYDMG_1c publishes contact without damage, sound or a clink interaction.
+            Entity.DeferNativeHitStatus();
             return true;
         }
         if (effect is CollisionEffect.None or CollisionEffect.Effect20) return false;

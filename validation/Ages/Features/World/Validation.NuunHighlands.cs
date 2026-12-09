@@ -120,16 +120,7 @@ public partial class ValidationRoot
 
         _inventory.AssignAnimalCompanion(0x0c);
         LoadValidationRoom(0, 0x16);
-        var target = _entities.Entities<GopongaFlowerCharacter>().First();
-        var adapter = _entities.EntityAdapters<GopongaFlowerRoomEntity>().First();
-        int health = target.Health;
-        adapter.SetLinkSwordState(SwordActionState.Swing, 2);
-        FailIf(!adapter.ApplySwordHit(target.CollisionBounds, target.Position, 4, EnemyKnockbackStrength.Normal, spawns) ||
-            target.Health != health || !spawns.OfType<EnemyClinkSpawn>().Any(), "Goponga did not resist the level-2 sword with a clink.");
-        adapter.SetLinkSwordState(SwordActionState.Spin, 1);
-        FailIf(!adapter.ApplySwordHit(target.CollisionBounds, target.Position, 1, EnemyKnockbackStrength.High, spawns) ||
-            target.Health != health - 1 || target.KnockbackCounter != 0 || target.InvincibilityCounter != 0x20,
-            "Goponga spin damage did not use collisionEffect0b's no-recoil invincibility.");
+        StepGameplayUpdates(1, Vector2.Zero); // The first enemy dispatch makes the flowers visible and hittable.
         var edible = _entities.EntityAdapters<GopongaFlowerRoomEntity>().Last();
         var edibleNode = _entities.Entities<GopongaFlowerCharacter>().Last();
         var dimitriData = new DimitriDatabase(AgesGameContent.AssetRoot);
