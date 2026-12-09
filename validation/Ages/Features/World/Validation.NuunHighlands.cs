@@ -107,15 +107,15 @@ public partial class ValidationRoot
         flower.Initialize(database.ImportedEnemy(EnemyId.GopongaFlower), new Vector2(72, 72), rng);
         flower.PrepareForScreenTransition();
         for (int i = 0; i < 89; i++) flower.UpdateFrame(spawns);
-        FailIf(flower.State != 8 || flower.Counter != 1 || rng.Calls != 0, "Goponga initial closed timer is not 90 updates.");
+        FailIf(flower.State != 8 || flower.Counter != 1 || rng.Calls != 1, "Goponga initial closed timer or initialization RNG differs.");
         flower.UpdateFrame(spawns);
         FailIf(flower.State != 9 || flower.Counter != 60 || flower.AnimationIndex != 1, "Goponga did not open for 60 updates.");
         for (int i = 0; i < 19; i++) flower.UpdateFrame(spawns);
-        FailIf(rng.Calls != 0, "Goponga consumed RNG before counter 40.");
+        FailIf(rng.Calls != 1, "Goponga consumed shooting RNG before counter 40.");
         flower.UpdateFrame(spawns);
-        FailIf(rng.Calls != 1, "Goponga did not consume one RNG call at counter 40.");
+        FailIf(rng.Calls != 2, "Goponga did not consume one RNG call at counter 40.");
         for (int i = 0; i < 40; i++) flower.UpdateFrame(spawns);
-        FailIf(flower.State != 8 || flower.Counter != 120 || flower.AnimationIndex != 0 || rng.Calls != 1, "Goponga close cycle or RNG cadence changed.");
+        FailIf(flower.State != 8 || flower.Counter != 120 || flower.AnimationIndex != 0 || rng.Calls != 2, "Goponga close cycle or RNG cadence changed.");
         flower.Free();
 
         _inventory.AssignAnimalCompanion(0x0c);

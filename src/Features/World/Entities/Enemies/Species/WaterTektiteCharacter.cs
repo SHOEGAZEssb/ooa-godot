@@ -2,11 +2,11 @@
 namespace Oracles;
 
 // object_code/common/enemies/waterTektite.s. This swimmer has no jump/hazard
-// handler: raw layout tiles $f9-$fd are traversable regardless of solidity.
+// handler: the ROM's water tile range is traversable regardless of solidity.
 internal sealed partial class WaterTektiteCharacter : EnemyCharacter
 {
     private WaterTektiteBehaviorProfile? _behaviorSourceCache;
-    private WaterTektiteBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).WaterTektite;
+    private WaterTektiteBehaviorProfile _behavior => _behaviorSourceCache ??= WaterTektiteBehaviorProfile.For(AssetRoot);
     private OracleRoomData _room = null!;
     private OracleRandom _random = null!;
     private EnemyTerrainMovement _movement = null!;
@@ -60,7 +60,7 @@ internal sealed partial class WaterTektiteCharacter : EnemyCharacter
                 }
                 else
                 {
-                    Speed = _behavior.Speeds[Counter >> 2].Value;
+                    Speed = _behavior.Speeds[Counter >> 2];
                     var walls = EnemyAdjacentWallResolver.Shared.Probe(Position, Angle, IsWaterWall);
                     _movement.MoveGivenAdjacentWalls(Angle, Speed, walls);
                     // Only room collision-buffer $ff boundaries turn it around.

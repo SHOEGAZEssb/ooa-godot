@@ -2069,14 +2069,6 @@ if ($leeverCodeSource -notmatch '(?ms)^@subid01_stateA:.*?getRandomNumber_noPres
     $leeverCodeSource -notmatch '(?ms)^@@chooseRandomSpot:\s+call getRandomNumber_noPreserveVars\s+and \$77') {
     throw 'leever.s: red Leever random spawn/retarget operands changed.'
 }
-$gopongaSource = Read-ImportText (Join-Path $Disassembly 'object_code\common\enemies\gopongaFlower.s')
-if ($gopongaSource -notmatch '(?ms)^@state_uninitialized:.*?ld \(hl\),90.*?^@state8:.*?ld \(hl\),60.*?^@state9:.*?cp 40.*?call nz,getRandomNumber_noPreserveVars\s+and \$03.*?PART_GOPONGA_PROJECTILE' -or
-    $gopongaSource -notmatch '(?m)^\s*\.db \$78 \$b4\s*$') {
-    throw 'gopongaFlower.s: unsupported flower state operands.'
-}
-Add-EnemyBehaviorProfile 'goponga-flower' 'state-profile' @(90,60,40,120,3) 'object_code/common/enemies/gopongaFlower.s:states8-9'
-$gopongaCollisionEffects = @(0..0x1f | ForEach-Object { $enemyCollisionTableValues[0x23 * 0x20 + $_] })
-Add-EnemyBehaviorProfile 'goponga-flower' 'collision-effects' $gopongaCollisionEffects 'data/ages/objectCollisionTable.s:objectCollisionTable+$0460'
 $leeverCounterValues = @(
     Read-EnemyBehaviorValues (
         Get-AssemblyLabelBody $leeverCodeSource '@counter1Vals'))
@@ -3145,50 +3137,6 @@ Add-EnemyBehaviorProfile 'bubble' 'active-collisions' `
     'data/ages/enemyActiveCollisions.s:enemyActiveCollisions/$15'
 
 
-$waterTektitePath = Join-Path $Disassembly 'object_code\common\enemies\waterTektite.s'
-$waterTektiteSource = Read-ImportText $waterTektitePath
-if ($waterTektiteSource -notmatch '(?ms)^waterTektike_decideNewAngle:.*?ld \(hl\),\$08.*?ld \(hl\),\$40.*?wScentSeedActive.*?and \$18\s+add \$04' -or
-    $waterTektiteSource -notmatch '(?ms)^waterTektike_state8:.*?ecom_decCounter1.*?ld \(hl\),\$08.*?waterTektike_setSpeedFromCounter1.*?waterTektite_getAdjacentWallsBitset.*?ecom_applyVelocityGivenAdjacentWalls.*?ecom_bounceOffScreenBoundary' -or
-    $waterTektiteSource -notmatch '(?ms)^waterTektite_getAdjacentWallsBitsetGivenAngle:.*?ecom_sideviewAdjacentWallOffsetTable.*?sub TILEINDEX_PUDDLE.*?cp TILEINDEX_FD-TILEINDEX_PUDDLE\+1' -or
-    $waterTektiteSource -notmatch '(?ms)^enemyCode3a:.*?ld a,SPEED_200.*?waterTektite_getAdjacentWallsBitsetGivenAngle.*?ecom_applyVelocityGivenAdjacentWalls' -or
-    $waterTektiteSource -notmatch '(?ms)^waterTektike_setSpeedFromCounter1:.*?srl a\s+srl a') {
-    throw 'object_code/common/enemies/waterTektite.s: water probes, state/counter, scent or recoil contract changed.'
-}
-$waterTektiteSpeeds = @(Read-EnemyBehaviorValues ((Get-AssemblyLabelBody $waterTektiteSource '@speedVals').Replace('SPEED_020','SPEED_20').Replace('SPEED_040','SPEED_40').Replace('SPEED_080','SPEED_80').Replace('SPEED_0c0','SPEED_c0')))
-if (($waterTektiteSpeeds -join ',') -ne '5,10,20,30,40,50,50,50,40,40,30,30,20,20,10,10') {
-    throw 'object_code/common/enemies/waterTektite.s:@speedVals changed.'
-}
-Add-EnemyBehaviorValueTable 'water-tektite' 'speeds' $waterTektiteSpeeds `
-    'object_code/common/enemies/waterTektite.s:waterTektike_setSpeedFromCounter1@speedVals'
-Add-EnemyBehaviorProfile 'water-tektite' 'state-profile' @(0x40,8,0x18,4,0xf9,5,0x50) `
-    'object_code/common/enemies/waterTektite.s:state-entry-operands;constants/common/tileIndices.s:TILEINDEX_PUDDLE/TILERANGE_WATER'
-
-$tektiteSource = Read-ImportText (
-    Join-Path $Disassembly 'object_code\common\enemies\tektite.s')
-if ($tektiteSource -notmatch
-        '(?ms)^@state_uninitialized:.*?bit 0,\(hl\).*?ld \(hl\),90.*?ld \(hl\),45.*?and \$7f\s+inc a.*?ld a,SPEED_140' -or
-    $tektiteSource -notmatch
-        '(?ms)^@state8:.*?and \$7f.*?add \(hl\).*?ld \(hl\),\$18.*?ld a,\$01.*?^@state9:.*?ld a,\$02' -or
-    $tektiteSource -notmatch
-        '(?ms)^@stateA:.*?and \$07.*?@smallLeap.*?@bigLeap.*?ecom_updateAngleTowardTarget.*?SND_ENEMY_JUMP.*?objectSetVisiblec1' -or
-    $tektiteSource -notmatch
-        '(?ms)^@stateB:\s+call ecom_bounceOffScreenBoundary.*?objectUpdateSpeedZ_paramC\s+jp nz,ecom_applyVelocityForSideviewEnemy.*?^@gotoState8:.*?and \$7f.*?add \(hl\).*?objectSetVisiblec2') {
-    throw 'object_code/common/enemies/tektite.s: state/counter/jump operands changed.'
-}
-Add-EnemyBehaviorProfile 'tektite' 'state-profile' `
-    @(90, 45, 0x7f, 0x18, 0x32, 7, 0x8f) `
-    'object_code/common/enemies/tektite.s:state-entry-operands'
-foreach ($leap in @('smallLeap', 'bigLeap')) {
-    $match = [regex]::Match($tektiteSource,
-        ('(?m)^@' + [regex]::Escape($leap) +
-            ':\s+dwb\s+\$(?<speed>[0-9a-f]{4}),\s*\$(?<gravity>[0-9a-f]{2})'))
-    if (-not $match.Success) { throw "tektite.s:@$leap is not a speedZ/gravity row." }
-    $speedZ = [Convert]::ToInt32($match.Groups['speed'].Value, 16)
-    if ($speedZ -ge 0x8000) { $speedZ -= 0x10000 }
-    Add-EnemyBehaviorProfile 'tektite' $leap `
-        @($speedZ, [Convert]::ToInt32($match.Groups['gravity'].Value, 16)) `
-        "object_code/common/enemies/tektite.s:@$leap"
-}
 
 $angleBody = [regex]::Match($enemyCommonCodeSource,
     '(?ms)^ecom_updateAnimationFromAngle:.*?^@angleToAnimIndex:(?<body>.*?)(?=^;;)').Groups['body'].Value
@@ -3646,8 +3594,8 @@ $beamBits = ((@(Read-AssemblyMacroInvocations (Join-Path $Disassembly 'data/ages
 if ($beamBits -notmatch '^[01]{32}$') { throw 'PART$1b active mask malformed.' }
 Add-EnemyBehaviorProfile 'lynel-beam' 'active-collisions' @($beamBits.ToCharArray() | ForEach-Object {[int]::Parse([string]$_)}) 'data/ages/partActiveCollisions.s:PART$1b'
 Add-EnemyBehaviorProfile 'lynel-beam' 'effects' @(0..31 | ForEach-Object {$enemyCollisionTableValues[0x6f*32+$_]}) 'data/ages/objectCollisionTable.s:mode$6f'
-if ($enemyBehaviorRows.Count -ne 2886) {
-    throw "Expected 2885 enemy behavior-table rows, got " +
+if ($enemyBehaviorRows.Count -ne 2815) {
+    throw "Expected 2814 enemy behavior-table rows, got " +
         "$($enemyBehaviorRows.Count - 1)."
 }
 Write-GeneratedTable(

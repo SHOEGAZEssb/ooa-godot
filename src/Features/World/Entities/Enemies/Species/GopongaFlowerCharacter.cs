@@ -4,8 +4,7 @@ namespace Oracles;
 internal sealed partial class GopongaFlowerCharacter : EnemyCharacter
 {
     internal override bool InitializationPending => State == 0;
-    private IReadOnlyList<EnemyBehaviorValue>? _profileSourceCache;
-    private IReadOnlyList<EnemyBehaviorValue> _profile => _profileSourceCache ??= EnemyBehaviorTables.For(AssetRoot).GopongaFlower;
+    private GopongaFlowerTimers _timers;
     private OracleRandom _random = null!;
     internal ImportedEnemyDefinition Record { get; private set; }
     internal int State { get; private set; }
@@ -14,6 +13,11 @@ internal sealed partial class GopongaFlowerCharacter : EnemyCharacter
     internal void Initialize(ImportedEnemyDefinition record, Vector2 position, OracleRandom random)
     {
         AssetRoot = record.AssetRoot;
+        var row = GeneratedTable.Load(AssetRoot + "metadata/goponga_flower.tsv", new("Goponga Flower timers",
+            GeneratedTableKeySemantics.Unique, ["first-wait", "open", "fire-counter", "repeat-wait", "fire-mask", "source"],
+            ["source"], headerRequired: true)).SingleRow();
+        _timers = new(row.UnsignedDecimal(0), row.UnsignedDecimal(1), row.UnsignedDecimal(2),
+            row.UnsignedDecimal(3), row.UnsignedDecimal(4));
         Record = record;
         _random = random;
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
@@ -22,8 +26,9 @@ internal sealed partial class GopongaFlowerCharacter : EnemyCharacter
     internal void PrepareForScreenTransition()
     {
         if (State != 0) return;
+        _random.Next(); // enemyStandardUpdate seeds var3d before the flower's first dispatch.
         State = 8;
-        Counter = _profile[0].Value;
+        Counter = _timers.FirstWait;
     }
 
     internal void UpdateFrame(ICollection<RoomEntitySpawn> spawns)
@@ -38,16 +43,18 @@ internal sealed partial class GopongaFlowerCharacter : EnemyCharacter
         {
             if (Counter != 0) return;
             State = 9;
-            Counter = _profile[1].Value;
+            Counter = _timers.Open;
             RestartAnimation(1);
         }
         else if (Counter == 0)
         {
             State = 8;
-            Counter = _profile[3].Value;
+            Counter = _timers.RepeatWait;
             RestartAnimation(0);
         }
-        else if (Counter == _profile[2].Value && (_random.Next().Value & _profile[4].Value) == 0)
+        else if (Counter == _timers.FireCounter && (_random.Next().Value & _timers.FireMask) == 0)
             spawns.Add(new ZoraFireSpawn(Position, PartId.GopongaProjectile)); // PART_$31 shares partCode19.
     }
 }
+
+internal readonly record struct GopongaFlowerTimers(int FirstWait, int Open, int FireCounter, int RepeatWait, int FireMask);

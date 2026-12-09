@@ -203,10 +203,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 return new CrowRoomEntity(
                     crow, combatSource, owner.OnSoundRequested);
 
-            case EnemyHandlerKind.GopongaFlower:
-                var flower = new GopongaFlowerCharacter { Name = $"GopongaFlower_{source.Order}_{instance}", ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex };
-                flower.Initialize(enemies.ImportedEnemy(source.Id, source.SubId), position, _random);
-                return new GopongaFlowerRoomEntity(flower, combatSource, owner.OnSoundRequested);
 
             case EnemyHandlerKind.Gibdo:
                 var gibdo = new GibdoCharacter { Name = $"Gibdo_{source.Order}_{instance}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
@@ -340,18 +336,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 return new PeahatRoomEntity(
                     peahat, combatSource, owner.OnSoundRequested);
 
-            case EnemyHandlerKind.Tektite:
-                if (!enemies.TryGetImportedEnemyDefinition(source, out ImportedEnemyDefinition tektiteRecord))
-                    throw MissingEnemyDefinition(handler, source);
-                var tektite = new TektiteCharacter { Name = $"Tektite_{source.Order}_{instance}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
-                tektite.Initialize(tektiteRecord, room, position, _random, owner.OnSoundRequested);
-                return new TektiteRoomEntity(tektite, combatSource, owner.OnSoundRequested);
-
-            case EnemyHandlerKind.WaterTektite:
-                var waterTektite = new WaterTektiteCharacter { Name = $"WaterTektite_{source.Order}_{instance}" };
-                waterTektite.Initialize(enemies.ImportedEnemy(source.Id, source.SubId), room, position, _random);
-                return new WaterTektiteRoomEntity(waterTektite, combatSource, owner.OnSoundRequested,
-                    owner.ActiveScentSeedTarget);
 
             case EnemyHandlerKind.Wizzrobe:
                 var wizzrobe = new WizzrobeCharacter { Name = $"Wizzrobe_{source.Order}_{instance}" };

@@ -9,7 +9,7 @@ internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource
 
     int? ITerrainShadowSource.TerrainShadowZHigh => ZHigh;
     private TektiteBehaviorProfile? _behaviorSourceCache;
-    private TektiteBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Tektite;
+    private TektiteBehaviorProfile _behavior => _behaviorSourceCache ??= TektiteBehaviorProfile.For(AssetRoot);
     private OracleRandom _random = null!;
     private OracleRoomData _room = null!;
     private EnemyTerrainMovement _movement = null!;

@@ -84,8 +84,6 @@ internal sealed class EnemyBehaviorTables
     internal ZolBehaviorProfile Zol => GelZolDatabase.For(_assetRoot).Zol;
     internal LeeverBehaviorProfile Leever { get; }
     internal RiverZoraBehaviorProfile RiverZora => RiverZoraBehaviorProfile.For(_assetRoot);
-    internal IReadOnlyList<EnemyBehaviorValue> GopongaFlower { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> GopongaFlowerCollisionEffects { get; }
     internal SandCrabBehaviorProfile SandCrab { get; }
     internal BoomerangMoblinBehaviorProfile BoomerangMoblin { get; }
     internal RopeBehaviorProfile Rope => RopeDatabase.For(_assetRoot).Behavior;
@@ -129,8 +127,6 @@ internal sealed class EnemyBehaviorTables
     internal IReadOnlyList<EnemyBehaviorValue> SwordEnemyActiveCollisions { get; }
     private readonly Dictionary<int, IReadOnlyList<EnemyBehaviorValue>> _swordEnemyCollisions = new();
     internal int SwordEnemyCollisionEffect(int mode, int collision) => _swordEnemyCollisions[mode][collision].Value;
-    internal TektiteBehaviorProfile Tektite { get; }
-    internal WaterTektiteBehaviorProfile WaterTektite { get; }
     internal BubbleBehaviorProfile Bubble { get; }
     internal IReadOnlyList<EnemyBehaviorValue> SwordEnemyAngleAnimations { get; }
     internal IReadOnlyList<EnemyBehaviorValue> SwordEnemyBlockingBits { get; }
@@ -285,10 +281,8 @@ internal sealed class EnemyBehaviorTables
         SpinyCoverActiveCollisions = TakeValues(groups, "spiny-beetle", "cover-active-collisions", 32);
         GreenBladeTrap = TakeValues(groups, "blade-trap", "green-state-profile", 4);
 
-        GopongaFlower = TakeValues(groups, "goponga-flower", "state-profile", 5);
         ArrowDarknutDirectionMask = TakeValues(groups, "arrow-darknut", "direction-mask", 1);
         ArrowDarknutCollisionEffects = TakeValues(groups, "arrow-darknut", "collision-effects", 32);
-        GopongaFlowerCollisionEffects = TakeValues(groups, "goponga-flower", "collision-effects", 32);
 
         values = TakeValues(groups, "leever", "state-profile", 6);
         EnemyBehaviorValue[] leeverUndergroundCounters = TakeValues(
@@ -518,17 +512,9 @@ internal sealed class EnemyBehaviorTables
             TakeValues(groups, "peahat", "speeds", 9),
             TakeValues(groups, "peahat", "animation-frequencies", 8));
 
-        values = TakeValues(groups, "tektite", "state-profile", 7);
-        WaterTektite = new(TakeValues(groups, "water-tektite", "state-profile", 7),
-            TakeValues(groups, "water-tektite", "speeds", 16));
         Bubble = new(TakeValues(groups, "bubble", "state-profile", 7),
             TakeValues(groups, "bubble", "collision-effects", 32),
             TakeValues(groups, "bubble", "active-collisions", 32));
-        EnemyBehaviorValue[] smallLeap = TakeValues(groups, "tektite", "smallLeap", 2);
-        EnemyBehaviorValue[] bigLeap = TakeValues(groups, "tektite", "bigLeap", 2);
-        Tektite = new(values[0].Value, values[1].Value, values[2].Value,
-            values[3].Value, values[4].Value, values[5].Value, values[6].Value,
-            smallLeap[0].Value, smallLeap[1].Value, bigLeap[0].Value, bigLeap[1].Value);
         SwordEnemyAngleAnimations = TakeValues(groups, "sword-enemy", "angle-to-animation", 32);
         SwordEnemyBlockingBits = TakeValues(groups, "sword-enemy", "blocking-angle-bits", 16);
         SwordDarknutChase = TakeValues(groups, "sword-enemy", "darknut-chase", 2);
@@ -641,10 +627,10 @@ internal sealed class EnemyBehaviorTables
             TakeValues(groups, "vire", "behaviors", 16), TakeValues(groups, "vire", "spawn-positions", 24),
             TakeValues(groups, "vire", "bat-z", 8), TakeValues(groups, "vire", "bat-offsets", 2),
             TakeValues(groups, "vire", "collision-effects", 32), TakeValues(groups, "vire", "active-collisions", 32));
-        if (table.Rows.Count != 2885 || groups.Count != 0)
+        if (table.Rows.Count != 2814 || groups.Count != 0)
         {
             throw new InvalidOperationException(
-                $"Enemy behavior table contract expected 2885 rows and no " +
+                $"Enemy behavior table contract expected 2814 rows and no " +
                 $"unclaimed groups; got {table.Rows.Count} rows and " +
                 $"{groups.Count} unclaimed groups.");
         }

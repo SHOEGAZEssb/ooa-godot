@@ -600,6 +600,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateMapleDepartureMovementRom, requiresRom: true);
         RunIsolatedValidation(ValidateMapleRiseHandoffRom, requiresRom: true);
         RunIsolatedValidation(ValidateWaterTektiteRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedTektitesAndFlowersRom, requiresRom: true);
         RunIsolatedValidation(ValidateGiantBladeTrapRom, requiresRom: true);
         RunIsolatedValidation(ValidateBubbleRom, requiresRom: true);
         RunIsolatedValidation(ValidateBariRom, requiresRom: true);

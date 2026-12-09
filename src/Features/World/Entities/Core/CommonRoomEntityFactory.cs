@@ -564,6 +564,9 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                 owner.OnSoundRequested, () => owner.PartSlotAvailable, owner.AnimationTick);
             return new BeamosRoomEntity(beamos, (source.Flags & 2) == 0);
         }
+        if (handler.Handler is EnemyHandlerKind.Tektite or EnemyHandlerKind.WaterTektite or EnemyHandlerKind.GopongaFlower)
+            return CreateNativeEnemy(handler.CombatSource(source, killableEnemyIndex), room, position,
+                $"{handler.Handler}_{source.Order}_{instance}");
         if (handler.Handler == EnemyHandlerKind.BuzzBlob)
             return CreateNativeEnemy(handler.CombatSource(source, killableEnemyIndex), room, position,
                 $"BuzzBlob_{source.Order}_{instance}");
@@ -617,6 +620,18 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             source.Id == EnemyId.PodobooTower ? 0 : source.SubId) with { SubId = source.SubId };
         switch (source.Id)
         {
+            case EnemyId.Tektite:
+                var tektite = new TektiteCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
+                tektite.Initialize(record, room, position, owner.Random, owner.OnSoundRequested);
+                return new TektiteRoomEntity(tektite, source, owner.OnSoundRequested);
+            case EnemyId.WaterTektite:
+                var swimmer = new WaterTektiteCharacter { Name = name };
+                swimmer.Initialize(record, room, position, owner.Random);
+                return new WaterTektiteRoomEntity(swimmer, source, owner.OnSoundRequested, owner.ActiveScentSeedTarget);
+            case EnemyId.GopongaFlower:
+                var flower = new GopongaFlowerCharacter { Name = name, ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex };
+                flower.Initialize(record, position, owner.Random);
+                return new GopongaFlowerRoomEntity(flower, source, owner.OnSoundRequested);
             case EnemyId.Buzzblob:
                 var blob = new BuzzBlobCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
                 blob.Initialize(record, room, position, owner.Random);
