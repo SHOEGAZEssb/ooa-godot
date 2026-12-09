@@ -25,18 +25,17 @@ public sealed partial class ValidationRoot
             _entities.EnemySlots.Bind(before,0);_entities.AddEntity(before);
             var after=new PartMovementScratchProbe(observedCapture.Capture);
             _entities.EnemySlots.Bind(after,15);_entities.AddEntity(after);
+            Func<int, byte> read = address => native[address];
+            string scenario = $"Ages Buzz Blob $18, seed ${randomByte:x2}, fractional {fractional}, batched {batched}";
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
             {
                 byte[] expected=new byte[4];for(int i=0;i<4;i++)native[0xcec0+i]=(byte)(0xa5+i);
                 int old=native[at+4];native.Update(_entities.FrameCounter,_player.Position,afterEnemies:()=>
                 {for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];});updates++;
                 if(expected[3]!=0xa8)moves++;if(old==8&&native[at+4]==9)choices++;
-                FailIf(actor.IsDead||native[at]==0||actor.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
-                    actor.State!=native[at+4]||actor.Counter!=native[at+6]||actor.Angle!=native[at+9]||
-                    observedCapture.Samples!=1||!observedCapture.Bytes.SequenceEqual(expected),
-                    $"Buzz Blob$18 seed${randomByte:x2}/fraction{fractional}/update{updates}: original roaming, counter, bounce/admission or scratch differs.");
-                FailIf(RandomDiffers(seed, native[0xff94], native[0xff95], native.RandomCalls),
-                    "Buzz Blob must preserve original common initialization and high/low movement-choice RNG draws.");
+                CompareBuzzBlobRoamingUpdate(actor, _random, seed.Calls, read, native.RandomCalls, at, updates, scenario);
+                FailIf(observedCapture.Samples != 1 || !observedCapture.Bytes.SequenceEqual(expected),
+                    $"{scenario}, update {updates}: movement scratch differs.");
                 observedCapture.Samples=0;
             });
             Step(1);

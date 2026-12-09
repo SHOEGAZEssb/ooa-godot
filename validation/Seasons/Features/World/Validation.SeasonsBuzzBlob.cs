@@ -2,6 +2,46 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSeasonsBuzzBlobRoamingRom()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var session = root._seasonsGameplay!;
+            session.LoadRoom(0x58, season: 1);
+            var blob = session.Entities.Entities<BuzzBlobCharacter>().Single();
+            session.Entities.DisableLinkCollisionsAndMenu();
+            var rom = SharedNativeEnemyReference(session.Rooms, session.Link, EnemyId.Buzzblob);
+            const int slot = 0xd080;
+            rom[slot] = 1;
+            rom[slot + 1] = EnemyId.Buzzblob;
+            rom.Word(slot + 10, (int)(blob.Position.Y * 256));
+            rom.Word(slot + 12, (int)(blob.Position.X * 256));
+            // After initialization this seed selects all four roaming durations and a diagonal.
+            var random = session.Entities.Random;
+            var seed = random.CaptureState() with { Rng1 = 0x13, Rng2 = 0x12 };
+            random.RestoreState(seed);
+            rom[0xff94] = seed.Rng1;
+            rom[0xff95] = seed.Rng2;
+            Func<int, byte> read = address => rom[address];
+            int update = 0;
+            var durations = new HashSet<int>();
+            bool movedDiagonally = false;
+            new ApplicationValidationFixture(root).Step(260, Vector2.Zero, afterUpdate: () =>
+            {
+                int previousState = rom[slot + 4], x = rom.Word(slot + 12), y = rom.Word(slot + 10);
+                rom.AdvanceEnemies(session.Entities.FrameCounter);
+                CompareBuzzBlobRoamingUpdate(blob, random, seed.Calls, read, rom.RandomCalls, slot,
+                    ++update, "Seasons summer Buzz Blob $18 in room 0:58");
+                if (previousState == 8 && rom[slot + 4] == 9) durations.Add(rom[slot + 6]);
+                movedDiagonally |= x != rom.Word(slot + 12) && y != rom.Word(slot + 10);
+            });
+            FailIf(durations.Count != 4 || !movedDiagonally,
+                "Seasons roaming comparison must exercise every duration and diagonal subpixel movement.");
+        }
+        finally { root.Free(); }
+    }
+
     private void ValidateSeasonsBuzzBlobRom()
     {
         var root = StartSeasonsAfterImpa(false);
