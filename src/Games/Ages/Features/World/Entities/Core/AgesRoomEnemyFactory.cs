@@ -208,15 +208,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 flower.Initialize(enemies.ImportedEnemy(source.Id, source.SubId), position, _random);
                 return new GopongaFlowerRoomEntity(flower, combatSource, owner.OnSoundRequested);
 
-            case EnemyHandlerKind.BuzzBlob:
-                var buzzBlob = new BuzzBlobCharacter
-                {
-                    Name = $"BuzzBlob_{source.Order}_{instance}", ZIndex = ObjectDrawPriority.BehindLinkZIndex
-                };
-                buzzBlob.Initialize(enemies.ImportedEnemy(source.Id, source.SubId), room, position, _random);
-                return new BuzzBlobRoomEntity(buzzBlob, combatSource, owner.OnSoundRequested,
-                    (id, _, origin) => owner.OnRoomEntityDialogueRequested(id, enemies.CukemanText(id), origin));
-
             case EnemyHandlerKind.Gibdo:
                 var gibdo = new GibdoCharacter { Name = $"Gibdo_{source.Order}_{instance}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
                 gibdo.Initialize(enemies.ImportedEnemy(source.Id, source.SubId), room, position, _random);

@@ -9,6 +9,7 @@ public abstract class PlayerWorld
     private InteractableTileDatabase _interactableTiles => _interactableTilesSourceCache ??= new(_rooms.AssetRoot);
     internal InstrumentController Instruments { get; }
     public int PlayingInstrument => Instruments.PlayingInstrument;
+    public void UpdateElectricShockPresentation(int counter) => _entities.UpdateElectricShockPresentation(counter);
     public int BeginHarp(Player player) => Instruments.TryStartHarp(player);
     public int BeginFlute(Player player) => Instruments.TryStartFlute(player);
     public void AdvanceHarp(Player player,int actionUpdate) => Instruments.Advance(player,actionUpdate);

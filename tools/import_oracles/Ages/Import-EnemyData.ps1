@@ -388,17 +388,6 @@ $commonEnemySpecs = @(
     # moldorm_state1 allocates three separately initialized ENEMY objects.
     @(0x4f, 0x01), @(0x4f, 0x02), @(0x4f, 0x03)
 )
-$cukemanTexts = [Collections.Generic.List[string]]::new()
-Write-GeneratedBytes((Join-Path $destination 'metadata\electric_shock_bg_palette.bin'),
-    (Read-PaletteBytes 'paletteData49b0' 32))
-Write-GeneratedBytes((Join-Path $destination 'metadata\electric_shock_obj_palette.bin'),
-    (Read-PaletteBytes 'paletteData49f0' 32))
-$cukemanTexts.Add("# text-id`ttext-base64`tsource")
-for ($textId = 0x2f1e; $textId -le 0x2f25; $textId++) {
-    if (-not $allTexts.ContainsKey($textId)) { throw "Missing Cukeman text $textId." }
-    $cukemanTexts.Add("$($textId.ToString('x4'))`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($allTexts[$textId])))`tobject_code/common/enemies/buzzblob.s:buzzblob_checkShowText")
-}
-Write-GeneratedTable((Join-Path $destination 'objects\cukeman_text.tsv'), $cukemanTexts)
 $likeLikeTexts = [Collections.Generic.List[string]]::new()
 $likeLikeTexts.Add("# text-id`ttext-base64`tsource")
 if (-not $allTexts.ContainsKey(0x510b)) { throw 'ENEMY_LIKE_LIKE $24 requires shield-loss text TX_510b.' }
@@ -3358,21 +3347,6 @@ Add-EnemyBehaviorProfile 'flying-tile' 'collision-effects' `
     $flyingTileCollisionEffects `
     'data/ages/objectCollisionTable.s:objectCollisionTable+$0780'
 
-$riverZoraCode = Read-ImportText (Join-Path $Disassembly 'object_code\common\enemies\riverZora.s')
-$buzzblobCode = Read-ImportText (Join-Path $Disassembly 'object_code\common\enemies\buzzblob.s')
-if ($riverZoraCode -notmatch 'ld \(hl\),48' -or
-    $riverZoraCode -notmatch 'and \$1f\s+add \$18' -or
-    $buzzblobCode -notmatch 'ldbc \$1c,\$30' -or
-    $buzzblobCode -notmatch 'ld \(hl\),60' -or
-    $buzzblobCode -notmatch 'ld a,SPEED_40' -or
-    $buzzblobCode -notmatch 'and \$07\s+add <TX_2f1e') {
-    throw 'River Zora $08 or Buzz Blob $18 state operands changed.'
-}
-Add-EnemyBehaviorProfile 'buzzblob' 'state-profile' `
-    @(10, 0x1c, 0x30, 0x30, 60, 0x2f1e, 7) `
-    'object_code/common/enemies/buzzblob.s:enemyCode18'
-
-
 # Like Like captures use a deferred Link state, not ordinary contact damage.
 # Keep the source operands available before registering the runtime handler.
 $likeLikePath = Join-Path $Disassembly 'object_code/common/enemies/likelike.s'
@@ -3672,8 +3646,8 @@ $beamBits = ((@(Read-AssemblyMacroInvocations (Join-Path $Disassembly 'data/ages
 if ($beamBits -notmatch '^[01]{32}$') { throw 'PART$1b active mask malformed.' }
 Add-EnemyBehaviorProfile 'lynel-beam' 'active-collisions' @($beamBits.ToCharArray() | ForEach-Object {[int]::Parse([string]$_)}) 'data/ages/partActiveCollisions.s:PART$1b'
 Add-EnemyBehaviorProfile 'lynel-beam' 'effects' @(0..31 | ForEach-Object {$enemyCollisionTableValues[0x6f*32+$_]}) 'data/ages/objectCollisionTable.s:mode$6f'
-if ($enemyBehaviorRows.Count -ne 2893) {
-    throw "Expected 2892 enemy behavior-table rows, got " +
+if ($enemyBehaviorRows.Count -ne 2886) {
+    throw "Expected 2885 enemy behavior-table rows, got " +
         "$($enemyBehaviorRows.Count - 1)."
 }
 Write-GeneratedTable(

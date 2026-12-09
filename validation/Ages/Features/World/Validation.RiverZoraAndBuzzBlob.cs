@@ -109,7 +109,7 @@ public partial class ValidationRoot
             "Mystery Seed did not transform Buzz Blob $18 into Cukeman without health damage.");
         int beforeText = blobRandom.Calls;
         int text = blob.ChooseText();
-        FailIf(text is < 0x2f1e or > 0x2f25 || string.IsNullOrWhiteSpace(database.CukemanText(text)) ||
+        FailIf(text is < 0x2f1e or > 0x2f25 || string.IsNullOrWhiteSpace(BuzzBlobBehaviorProfile.For(database.AssetRoot).CukemanText(text)) ||
             blobRandom.Calls != beforeText + 1, "Cukeman did not select one of TX_2f1e..TX_2f25 with one RNG call.");
         // var3d retains $5e through roaming and shock; steering refreshes
         // only when its decrement reaches $50 on attraction update 14.

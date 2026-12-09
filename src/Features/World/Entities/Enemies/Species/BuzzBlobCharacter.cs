@@ -5,7 +5,7 @@ internal sealed partial class BuzzBlobCharacter : EnemyCharacter
 {
     internal override bool InitializationPending => State == 0;
     private BuzzBlobBehaviorProfile? _behaviorSourceCache;
-    private BuzzBlobBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).BuzzBlob;
+    private BuzzBlobBehaviorProfile _behavior => _behaviorSourceCache ??= BuzzBlobBehaviorProfile.For(AssetRoot);
     private ScentSeedAttraction? _scentCache;
     private ScentSeedAttraction _scent => _scentCache ??= new();
     private OracleRoomData _room = null!;

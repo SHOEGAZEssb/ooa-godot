@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class BuzzBlobRoomEntity : CombatEnemyRoomEntityAdapter<BuzzBlobCharacter>,
-    IFixedRoomEntity, IItemCollisionHittableRoomEntity, IPlayerInteractable,
+    IFixedRoomEntity, IPostObjectItemCollisionRoomEntity, IPlayerInteractable,
     IScreenTransitionPreloadRoomEntity
 {
     private readonly Action<int, string, Vector2> _showText;
@@ -24,7 +24,8 @@ internal sealed class BuzzBlobRoomEntity : CombatEnemyRoomEntityAdapter<BuzzBlob
         if (_talkPending)
         {
             _talkPending = false;
-            _showText(Entity.ChooseText(), "Cukeman", Entity.Position);
+            int id = Entity.ChooseText();
+            _showText(id, BuzzBlobBehaviorProfile.For(AssetRoot).CukemanText(id), Entity.Position);
         }
         if (_shockLink)
         {
@@ -59,15 +60,7 @@ internal sealed class BuzzBlobRoomEntity : CombatEnemyRoomEntityAdapter<BuzzBlob
 
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 hitbox,
         Vector2 sourcePosition, int damage, ICollection<RoomEntitySpawn> spawns)
-    {
-        // ENEMYCOLLISION_BUZZBLOB $1b: beams/punches shock ($36),
-        // thrown objects and bombs apply damage without recoil ($0b).
-        if (collision is RoomEntityItemCollision.SwordBeam or RoomEntityItemCollision.ExpertPunch)
-            return ApplySwordHit(hitbox, sourcePosition, damage, EnemyKnockbackStrength.None, spawns);
-        if (collision is not (RoomEntityItemCollision.ThrownObject or RoomEntityItemCollision.Bomb))
-            throw new ArgumentOutOfRangeException(nameof(collision));
-        return base.ApplySwordHit(hitbox, sourcePosition, damage, EnemyKnockbackStrength.Low, spawns);
-    }
+        => ApplyMeleeItemCollision(ItemColumn(collision), hitbox, sourcePosition, damage, spawns);
 
     public override SeedHitResult ApplySeedHit(Rect2 hitbox, Vector2 sourcePosition,
         int seedItem, ICollection<RoomEntitySpawn> spawns)

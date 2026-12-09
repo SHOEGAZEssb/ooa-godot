@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
             var s = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
             foreach (var (group, room, season, expectedActors) in new (int, int, int, int)[] {
-                (0, 0x77, 0, 2), (0, 0x76, 0, 2), (0, 0xeb, 0, 2), (0, 0xe0, 0, 1),
+                (0, 0x77, 0, 4), (0, 0x69, 1, 3), (0, 0x69, 3, 0), (0, 0x76, 0, 2), (0, 0xeb, 0, 2), (0, 0xe0, 0, 1),
                 (0, 0xa2, 1, 0), (0, 0xa2, 3, 3), (1, 0x68, 0, 2), (5, 0xb7, 0, 4), (5, 0xbb, 0, 4) })
             {
                 s.Entities.ClearRecentEnemyDefeats();
@@ -40,11 +40,12 @@ public sealed partial class ValidationRoot
                         0x08 => actor is RiverZoraCharacter,
                         0x09 => actor is OctorokCharacter,
                         0x17 => actor is GhiniCharacter,
+                        0x18 => actor is BuzzBlobCharacter,
                         0x20 => actor is ArrowMoblinCharacter,
                         0x2d => actor is PodobooTowerCharacter,
                         0x32 => actor is KeeseCharacter,
                         0x34 => actor is ZolCharacter,
-                        0x18 or 0x1b or 0x25 or 0x3a when actor is null => false,
+                        0x1b or 0x25 or 0x3a when actor is null => false,
                         _ => throw new InvalidOperationException($"{where}: unexpected ENEMY ${native[at + 1]:x2} or actor {actor}.")
                     };
                     if (!implemented) continue;

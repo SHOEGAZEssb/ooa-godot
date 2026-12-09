@@ -564,6 +564,9 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                 owner.OnSoundRequested, () => owner.PartSlotAvailable, owner.AnimationTick);
             return new BeamosRoomEntity(beamos, (source.Flags & 2) == 0);
         }
+        if (handler.Handler == EnemyHandlerKind.BuzzBlob)
+            return CreateNativeEnemy(handler.CombatSource(source, killableEnemyIndex), room, position,
+                $"BuzzBlob_{source.Order}_{instance}");
         if (handler.Handler == EnemyHandlerKind.Ghini)
             return CreateNativeEnemy(handler.CombatSource(source,killableEnemyIndex),room,position,
                 source.SubId==2?$"Ghini_{source.SubId:x2}_{source.Order}_{instance}":$"Ghini_{source.Order}_{instance}");
@@ -614,6 +617,10 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             source.Id == EnemyId.PodobooTower ? 0 : source.SubId) with { SubId = source.SubId };
         switch (source.Id)
         {
+            case EnemyId.Buzzblob:
+                var blob = new BuzzBlobCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
+                blob.Initialize(record, room, position, owner.Random);
+                return new BuzzBlobRoomEntity(blob, source, owner.OnSoundRequested, owner.OnRoomEntityDialogueRequested);
             case EnemyId.RiverZora:
                 var zora=new RiverZoraCharacter {Name=name,ZIndex=ObjectDrawPriority.FixedLowPriorityZIndex};
                 zora.Initialize(record,room,position,owner.Random);

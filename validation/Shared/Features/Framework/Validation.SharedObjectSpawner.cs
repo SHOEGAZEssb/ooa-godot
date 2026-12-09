@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
         if (seasons)
         {
             var native = new EnemyHandlerRegistry(rooms.AssetRoot).Handlers.ToArray();
-            FailIf(native.Length != 158 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 101 ||
+            FailIf(native.Length != 158 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 100 ||
                 native.Where(entry => entry.Classification == EnemyHandlerClassification.Unimplemented)
                     .Any(entry => entry.SupportsCombatSource || entry.SupportsStandaloneConstruction) ||
                 native.Single(entry => entry.Id == 0x4d) is not {Handler:EnemyHandlerKind.HardhatBeetle,CollisionMode:0xb6,SupportsStandaloneConstruction:true} ||
@@ -43,6 +43,7 @@ public sealed partial class ValidationRoot
                 native.Where(entry=>entry.Id==0x0e).Any(entry=>entry.SubId is not (0 or 1 or 2 or 5) || entry.Handler!=EnemyHandlerKind.BladeTrap || entry.CollisionMode!=0x93 || !entry.SupportsStandaloneConstruction) ||
                 native.Single(entry => entry.Id == 0x31) is not {Handler:EnemyHandlerKind.Stalfos,SubId:0,CollisionMode:0xa8,SupportsStandaloneConstruction:true} ||
                 native.Single(entry => entry.Id == 0x08) is not {Handler:EnemyHandlerKind.RiverZora,CollisionMode:0x0f,SupportsStandaloneConstruction:true} ||
+                native.Single(entry => entry.Id == EnemyId.Buzzblob) is not { Handler: EnemyHandlerKind.BuzzBlob, CollisionMode: 0x9a, SupportsStandaloneConstruction: true } ||
                 native.Single(entry => entry.Id == 0x43) is not {Handler:EnemyHandlerKind.Gel,CollisionMode:0xb1,SupportsStandaloneConstruction:true} ||
                 native.Where(entry => entry.Id == 0x34).Any(entry=>entry.SubId is <0 or >1 || entry.Handler!=EnemyHandlerKind.Zol ||
                     entry.CollisionMode!=0x2a || !entry.SupportsStandaloneConstruction) ||

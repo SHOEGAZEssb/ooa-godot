@@ -28,11 +28,8 @@ public sealed class EnemyDatabase
         _colorChangingGelPalettes;
     internal EnemyHandlerRegistry EnemyHandlers { get; }
     internal VineSproutDatabase VineSprouts { get; } = new();
-    private readonly Dictionary<int, string> _cukemanTexts = new();
     internal string LikeLikeShieldText { get; }
     internal string SmogIntroText { get; }
-    internal string CukemanText(int id) => _cukemanTexts.TryGetValue(id, out string? text)
-        ? text : throw new InvalidOperationException($"Missing Cukeman text ${id:x4}.");
 
     public EnemyDatabase(string assetRoot)
     {
@@ -55,19 +52,6 @@ public sealed class EnemyDatabase
             throw new InvalidOperationException("likelike_stateB requires TX_510b.");
         LikeLikeShieldText = likeLikeText.Rows[0].Base64Utf8(1);
         _ = likeLikeText.Rows[0].RequiredString(2);
-        GeneratedTable texts = GeneratedTable.Load(AssetRoot + "objects/cukeman_text.tsv",
-            new GeneratedTableSchema("Cukeman dialogue", GeneratedTableKeySemantics.Unique,
-                ["text-id", "text-base64", "source"], ["text-id"], headerRequired: true));
-        foreach (GeneratedTableRow row in texts.Rows)
-        {
-            int id = row.HexWord(0);
-            if (id is < 0x2f1e or > 0x2f25)
-                throw row.Invalid(0, "TX_2f1e through TX_2f25");
-            _cukemanTexts.Add(id, row.Base64Utf8(1));
-            _ = row.RequiredString(2);
-        }
-        if (_cukemanTexts.Count != 8)
-            throw new InvalidOperationException("Cukeman requires TX_2f1e through TX_2f25.");
         GeneratedTable table;
         if (_importedDefinitions.Count != 105 ||
             ImportedEnemy(EnemyId.LikeLike) is not

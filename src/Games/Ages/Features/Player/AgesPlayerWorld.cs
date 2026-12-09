@@ -12,8 +12,6 @@ public sealed class AgesPlayerWorld : PlayerWorld, IPlayerWorld
     private readonly RoomEventController _roomEvents;
     private readonly InventoryState _inventory;
 
-    public void UpdateElectricShockPresentation(int counter) =>
-        _entities.UpdateElectricShockPresentation(counter);
     public bool RequestDeepWaterDive(Player player, int packedPosition) =>
         _transitions.RequestDeepWaterDive(player, packedPosition);
     public bool RequestUnderwaterSurface(Player player, ActiveTerrainInfo terrain) =>

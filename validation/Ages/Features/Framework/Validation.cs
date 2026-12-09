@@ -472,6 +472,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsEntranceRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsExteriorEnemiesRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsNonDungeonEnemyPlacementRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsBuzzBlobRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsShooterSlotReuse, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsTimedKeyRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsWestKeyRoute, usesAgesFixture: false);
@@ -490,6 +491,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsWallSparksRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsPolsVoiceRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPolsVoiceBombRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedBuzzBlobBeamRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeasonsFacadeVolcanoRockRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFacadeAttacksRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDodongoAttacksRom, requiresRom: true, usesAgesFixture: false);

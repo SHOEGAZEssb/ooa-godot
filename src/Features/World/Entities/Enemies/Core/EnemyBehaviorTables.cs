@@ -86,7 +86,6 @@ internal sealed class EnemyBehaviorTables
     internal RiverZoraBehaviorProfile RiverZora => RiverZoraBehaviorProfile.For(_assetRoot);
     internal IReadOnlyList<EnemyBehaviorValue> GopongaFlower { get; }
     internal IReadOnlyList<EnemyBehaviorValue> GopongaFlowerCollisionEffects { get; }
-    internal BuzzBlobBehaviorProfile BuzzBlob { get; }
     internal SandCrabBehaviorProfile SandCrab { get; }
     internal BoomerangMoblinBehaviorProfile BoomerangMoblin { get; }
     internal RopeBehaviorProfile Rope => RopeDatabase.For(_assetRoot).Behavior;
@@ -290,9 +289,6 @@ internal sealed class EnemyBehaviorTables
         ArrowDarknutDirectionMask = TakeValues(groups, "arrow-darknut", "direction-mask", 1);
         ArrowDarknutCollisionEffects = TakeValues(groups, "arrow-darknut", "collision-effects", 32);
         GopongaFlowerCollisionEffects = TakeValues(groups, "goponga-flower", "collision-effects", 32);
-        values = TakeValues(groups, "buzzblob", "state-profile", 7);
-        BuzzBlob = new(values[0].Value, values[1].Value, values[2].Value,
-            values[3].Value, values[4].Value, values[5].Value, values[6].Value);
 
         values = TakeValues(groups, "leever", "state-profile", 6);
         EnemyBehaviorValue[] leeverUndergroundCounters = TakeValues(
@@ -645,10 +641,10 @@ internal sealed class EnemyBehaviorTables
             TakeValues(groups, "vire", "behaviors", 16), TakeValues(groups, "vire", "spawn-positions", 24),
             TakeValues(groups, "vire", "bat-z", 8), TakeValues(groups, "vire", "bat-offsets", 2),
             TakeValues(groups, "vire", "collision-effects", 32), TakeValues(groups, "vire", "active-collisions", 32));
-        if (table.Rows.Count != 2892 || groups.Count != 0)
+        if (table.Rows.Count != 2885 || groups.Count != 0)
         {
             throw new InvalidOperationException(
-                $"Enemy behavior table contract expected 2892 rows and no " +
+                $"Enemy behavior table contract expected 2885 rows and no " +
                 $"unclaimed groups; got {table.Rows.Count} rows and " +
                 $"{groups.Count} unclaimed groups.");
         }
