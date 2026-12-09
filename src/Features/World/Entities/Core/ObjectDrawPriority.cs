@@ -28,6 +28,10 @@ internal static class ObjectDrawPriority
         _ => throw new ArgumentOutOfRangeException(nameof(zIndex), zIndex,
             "A native object priority must map to visible bucket $00-$03.")
     };
+
+    // Link and the companion share bucket 1. Their scene order breaks the tie.
+    internal static int FromCompanionVisible(int visible) =>
+        (visible & 3) == 1 ? Player.NormalZIndex : FromVisible(visible);
     // bank0.s: objectSetPriorityRelativeToLink/@getPriority. These are byte
     // comparisons of yh/zh, not comparisons of subpixel or screen positions.
     internal static int RelativeToLink(float objectY, float linkY, int zHigh = 0)

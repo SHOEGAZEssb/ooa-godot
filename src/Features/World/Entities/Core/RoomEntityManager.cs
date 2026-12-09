@@ -2719,7 +2719,6 @@ public sealed partial class RoomEntityManager : IDisposable
         if (enemySlot >= 0) return 0x10 + enemySlot;
         int partSlot = PartSlots.IndexOf(entity);
         if (partSlot >= 0) return 0x20 + partSlot;
-        if (UsesSpecialObjectSlot(entity)) return 1; // w1Companion, before ordinary object slots.
         int interactionSlot = InteractionSlots.IndexOf(entity);
         if (interactionSlot >= 0) return 0x30 + interactionSlot;
         return null;
@@ -2728,6 +2727,14 @@ public sealed partial class RoomEntityManager : IDisposable
     private void ApplyNativeDrawOrder(IRoomEntity entity)
     {
         if (entity.PresentationNode is null) return;
+        // drawAllSpritesUnconditionally queues ordinary objects, then Link, then
+        // the companion. Paint D1 first so every earlier OAM entry wins a tie.
+        if (UsesSpecialObjectSlot(entity))
+        {
+            if (entity.PresentationNode.GetIndex() != 0)
+                _worldRoot.MoveChild(entity.PresentationNode, 0);
+            return;
+        }
         if (NativeDrawOrder(entity) is not int order) return;
         // Godot paints equal-Z siblings last-to-front; Game Boy OAM gives
         // earlier slots precedence. This changes presentation, never dispatch.

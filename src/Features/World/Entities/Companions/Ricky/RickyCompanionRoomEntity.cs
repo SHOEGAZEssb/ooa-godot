@@ -46,7 +46,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         _zFixed=unchecked((short)(_runtime.ReadWramByte(0xd10e)|_runtime.ReadWramByte(0xd10f)<<8));
         _speedZ=unchecked((short)(_runtime.ReadWramByte(0xd114)|_runtime.ReadWramByte(0xd115)<<8));
         Visible=(_runtime.ReadWramByte(0xd11a)&0x80)!=0;
-        ZIndex=LinkRiding?ObjectDrawPriority.BehindLinkZIndex:ObjectDrawPriority.FromVisible(_runtime.ReadWramByte(0xd11a));
+        UpdateDrawPriority();
     }
 
     internal void ContinueNativePresentation(Player player, int frame, int counter, bool mounting)
@@ -330,9 +330,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         SetAnimation(initialAnimation);
         Position = OracleObjectMath.ToPixelPosition(_precisePosition);
         Name = $"Ricky_{_group:x1}_{_roomId:x2}";
-        ZIndex = LinkRiding
-            ? ObjectDrawPriority.BehindLinkZIndex
-            : Player.NormalZIndex;
+        UpdateDrawPriority();
         Visible = !_flutePending;
     }
 
@@ -369,6 +367,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
                     _runtime.SetWramByte(0xd121, (byte)_animation.CurrentParameter);
                     _runtime.SetWramByte(0xd130, (byte)_animation.AnimationIndex);
                     _runtime.SetWramByte(0xd11a, 0xc1);
+                    UpdateDrawPriority();
                 }
                 Visible = !_finished;
             }
@@ -462,7 +461,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         {
             SynchronizePlayer(frame.Player, Vector2.Zero);
         }
-        UpdateDrawPriority(frame.Player);
+        UpdateDrawPriority();
         QueueRedraw();
     }
 
@@ -481,8 +480,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
     private void UpdateWaiting(Player player)
     {
         _animation.Advance();
-        int priority=ObjectDrawPriority.CompanionRelativeToLink(_precisePosition.Y,player.Position.Y,_zFixed>>8);
-        _runtime.SetWramByte(0xd11a,(byte)(0xc0|ObjectDrawPriority.ToVisibleBucket(priority)));
+        SetPriorityRelativeToLink(player);
         if (!CompanionRuntimeState.MountingDisabled(_runtime) && player.CanMountCompanion &&
             LinkWithinMountDistance(player.PrecisePosition))
         {
@@ -546,7 +544,6 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         _runtime.SpecialObjectSlotState = NativeState.Riding; // companionFinalizeMounting retains substate.
         _angle = 0xff;
         _screenTransitionsDisabled = false;
-        ZIndex = ObjectDrawPriority.BehindLinkZIndex;
         SetAnimation(_behavior.IdleAnimation + _direction);
         CompanionRuntimeState.BeginAnimalRide(
             _runtime, _saveData,
@@ -1046,6 +1043,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
 
     private void UpdateAwaitingDistance(Player player)
     {
+        SetPriorityRelativeToLink(player);
         // State $06 substate $02 deliberately does not call
         // specialObjectAnimate. The $17 idle clock resumes only after Link
         // has moved far enough away and Ricky returns to state $01.
@@ -1327,15 +1325,15 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         QueueRedraw();
     }
 
-    private void UpdateDrawPriority(Player player)
+    private void SetPriorityRelativeToLink(Player player)
     {
-        if (LinkRiding)
-        {
-            ZIndex = ObjectDrawPriority.BehindLinkZIndex;
-            return;
-        }
-        ZIndex = ObjectDrawPriority.CompanionRelativeToLink(Position.Y, player.Position.Y, _zFixed >> 8);
+        int priority = ObjectDrawPriority.CompanionRelativeToLink(_precisePosition.Y, player.Position.Y, _zFixed >> 8);
+        _runtime.SetWramByte(0xd11a, (byte)(0xc0 | ObjectDrawPriority.ToVisibleBucket(priority)));
     }
+
+    // State 3 keeps the priority from takeoff while Link moves into the pouch.
+    private void UpdateDrawPriority() =>
+        ZIndex = ObjectDrawPriority.FromCompanionVisible(_runtime.ReadWramByte(0xd11a));
 
     public void SetScreenTransitionBoundaryCoordinate(
         bool horizontal,

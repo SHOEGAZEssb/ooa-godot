@@ -38,13 +38,16 @@ public sealed partial class ValidationRoot
                 entities.Spawn(new RickyCompanionSpawn(point,2,0,room.Id));
                 var native=new BraceletRom(room,player.PrecisePosition,0,0xff,game:OracleGame.Seasons);
                 native.LoadSave(save);native.InitializeWalkingAnimation();
+                native[0xd01a] = 0xc1; // Ordinary Link after linkState0.
                 for(int at=0xd100;at<0xd140;at++)native[at]=memory.ReadWramByte(at);
                 var sounds=root._sound.AttachPlayRequestAudit();int updates=0;
                 void Write(int address,byte value){memory.SetWramByte(address,value);native[address]=value;}
-                void Step(int count=1)=>app.Step(count,Vector2.Zero,batched:batched,afterUpdate:()=>
+                void Step(int count=1, bool walkNorth=false)=>app.Step(count,walkNorth ? Vector2.Up : Vector2.Zero,batched:batched,afterUpdate:()=>
                 {
-                    native.UpdateLinkItems(entities.FrameCounter,0);
+                    native.UpdateLinkItems(entities.FrameCounter,walkNorth ? 0x40 : 0);
                     string context=$"Seasons Ricky/flags${flags:x2}/assigned{assigned}/batch{batched}/update{++updates}";
+                    if (entities.Entities<RickyCompanionRoomEntity>().SingleOrDefault() is { } ricky)
+                        CompareRickyDrawOrder(ricky, player, native[0xd11a], native[0xd01a], context);
                     for(int at=0xd100;at<0xd140;at++)
                         FailIf(memory.ReadWramByte(at)!=native[at],context+$": byte${at:x4} runtime${memory.ReadWramByte(at):x2}/native${native[at]:x2}.");
                     FailIf(memory.ReadField("wDisabledObjects")!=native[0xcc8a] || memory.ReadField("wMenuDisabled")!=native[0xcc02],
@@ -58,7 +61,16 @@ public sealed partial class ValidationRoot
                 FailIf(memory.ReadWramByte(0xd104)!=(ordinary?1:0x0a),
                     "Seasons rickyState0 must ignore Ages quest bits $20/$40 and animal assignment.");
                 Step(48);
-                if(ordinary)continue;
+                if (ordinary)
+                {
+                    for (int i = 0; i < 32 && native[0xd104] == 1; i++)
+                        Step(walkNorth: true);
+                    FailIf(native[0xd104] != 3 || player.Position.Y <= point.Y,
+                        "Seasons Link must start the ordinary pouch jump from south of Ricky.");
+                    Step(35);
+                    FailIf(!player.CompanionRideActive, "The south-side pouch jump must finish in Ricky's riding state.");
+                    continue;
+                }
                 // Isolate the special-object update from the North Horon interaction.
                 Write(0xd103,1);Step(44);
                 FailIf(!player.CompanionRideActive || player.CompanionJumpActive ||

@@ -92,8 +92,9 @@ alter presentation.
 
 For entities allocated in native object pools, equal-priority sprites retain
 the original OAM queue order: items, enemies, parts, then interactions, with
-ascending slots within each pool. The entity manager reverses their Godot
-sibling painting order, including reused slots. Event actors may retain a
+ascending slots within each pool. The ROM then queues Link and the companion.
+Link draws in front when both use the same priority. The entity manager paints
+Godot siblings in reverse queue order, including when a slot is reused. Event actors may retain a
 managed node after deactivation, but release their native interaction slot;
 reactivation acquires a new slot. Link-relative priority remains owned by each
 native handler and uses unsigned Y high bytes, the wrapping Link Y + $0b

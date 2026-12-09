@@ -3,8 +3,31 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private static void CompareRickyDrawOrder(Node2D ricky, Player link, byte rickyVisible, byte linkVisible, string context)
+    {
+        // Earlier OAM entries win: Link ($d0) precedes Ricky ($d1) in the same bucket.
+        bool linkInFront = link.ZIndex > ricky.ZIndex ||
+            (link.ZIndex == ricky.ZIndex && link.GetIndex() > ricky.GetIndex());
+        FailIf(linkInFront != ((linkVisible & 3) <= (rickyVisible & 3)),
+            $"{context}: native Link/Ricky visible=${linkVisible:x2}/${rickyVisible:x2}, Godot Z={link.ZIndex}/{ricky.ZIndex}, Link in front={linkInFront}.");
+    }
+
     private void ValidateCompanionMountRom()
     {
+        // drawAllSpritesUnconditionally clears each consumed entry's low byte
+        // but leaves its object page in wObjectsToDraw. Read bucket 1 in OAM order.
+        foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        {
+            var renderer = new FrontendRom(game);
+            foreach (int slot in new[] { 0xd000, 0xd100, 0xd240 })
+            {
+                renderer[slot] = 1;
+                renderer[slot + 0x1a] = 0xc1;
+            }
+            renderer.Call(game == OracleGame.Ages ? 0x0da2 : 0x0d7e, 0);
+            FailIf(renderer[0xc521] != 0xd2 || renderer[0xc523] != 0xd0 || renderer[0xc525] != 0xd1,
+                $"{game}: equal-priority interaction, Link and companion queue pages were ${renderer[0xc521]:x2}, ${renderer[0xc523]:x2}, ${renderer[0xc525]:x2}.");
+        }
         int hostCase2 = 0;
         foreach (int id in new[] { 0x0b, 0x0c, 0x0d })
         foreach (int cancel in new[] { 0, 1, 2 })
@@ -16,6 +39,7 @@ public sealed partial class ValidationRoot
             _player.WarpTo(position + new Vector2(0, 8));
             var rom = new CompanionRom(id, position, 2, _currentRoom);
             rom.WaitForMount(_player.PrecisePosition);
+            rom[0xd01a] = 0xc1; // Ordinary Link after linkState0.
             int saveWrites = _saveWriteRequests;
             int update = 0;
             bool finalized = false;
@@ -25,8 +49,11 @@ public sealed partial class ValidationRoot
                 FailIf(_runtimeState.SpecialObjectSlotState != rom[0xd104],
                     $"Companion ${id:x2} mount/dismount update {update}: state ${_runtimeState.SpecialObjectSlotState:x2}, ROM ${rom[0xd104]:x2}.");
                 if (id == SpecialObjectId.Ricky)
+                {
+                    CompareRickyDrawOrder(actor.Node, _player, rom[0xd11a], rom[0xd01a], $"Ages Ricky mount/dismount update {update}");
                     FailIf(_runtimeState.ReadWramByte(0xd105) != rom[0xd105],
                         $"Ricky mount/dismount update {update}: substate ${_runtimeState.ReadWramByte(0xd105):x2}, ROM ${rom[0xd105]:x2}.");
+                }
                 bool riding = rom[0xcc2c] == 0xd1;
                 finalized |= riding;
                 if (finalized)

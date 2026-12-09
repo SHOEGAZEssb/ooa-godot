@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(0, 0x6a);
             StepGameplayUpdates(1, Vector2.Zero); // The actual placed $67 birth leaves D1 state0 pending.
             _inventory.EquipA(0); _inventory.EquipB(0);
-            _player.WarpTo(new(112, 88), recordSafe: false);
+            _player.WarpTo(fractional ? new(72, 40) : new(112, 88), recordSafe: false);
             FailIf(_collision.Collides(_player.Position), "Ricky D1 fixture requires original room $0:$6a floor.");
             var body = _entities.EntityAdapters<ScriptedCompanionRoomEntity>().Single();
             var npc = body.Npc;
@@ -43,6 +43,7 @@ public sealed partial class ValidationRoot
             // fabricated initialized actor, runs alongside actual Link updates.
             var native = new CompanionRom(0x0b, position, 2, _currentRoom);
             native.InitializeRemembered(_player.Position, CompanionRuntimeState.ReadLastAnimalMountPosition(_saveData), false);
+            native[0xd01a] = 0xc1;
             native[0xc646] = 0; native[0xd124] = 0;
             int visits = 0, observedCounter = -1;
             var probe = new PartMovementScratchProbe(() => observedCounter = _runtimeState.ReadWramByte(0xd120));
@@ -58,9 +59,14 @@ public sealed partial class ValidationRoot
                             $"Ricky scripted D1 update{visits}, batch={batched}, fraction={fractional}: ${address:x4} native=${native[address]:x2}, runtime=${_runtimeState.ReadWramByte(address):x2}.");
                     if (native[0xd104] == 0) return;
                     if (_entities.IsSpecialObjectOwner(body))
-                        FailIf(npc.ZIndex != ObjectDrawPriority.FromVisible(native[0xd11a]) ||
-                            _runtimeState.ReadWramByte(0xd11a) != native[0xd11a],
+                    {
+                        CompareRickyDrawOrder(npc, _player, native[0xd11a], native[0xd01a], $"Ages scripted Ricky update {visits}");
+                        FailIf(_runtimeState.ReadWramByte(0xd11a) != native[0xd11a],
                             $"Ricky scripted D1 update{visits}: source visible=${native[0xd11a]:x2}, runtime=${_runtimeState.ReadWramByte(0xd11a):x2}, priority={npc.ZIndex}.");
+                    }
+                    else
+                        CompareRickyDrawOrder(_entities.Entities<RickyCompanionRoomEntity>().Single(), _player,
+                            native[0xd11a], native[0xd01a], $"Ages scripted mount update {visits}");
                     FailIf(_runtimeState.ReadWramByte(0xd120) != native[0xd120] ||
                         _runtimeState.ReadWramByte(0xd121) != native[0xd121] || observedCounter != native[0xd120],
                         $"Ricky scripted D1 animation must publish before enemies on update{visits}: counter={_runtimeState.ReadWramByte(0xd120)}/{native[0xd120]}, observed={observedCounter}.");
@@ -110,9 +116,6 @@ public sealed partial class ValidationRoot
                 _entities.CanCaptureDebugState ||
                 !union.SequenceEqual(Enumerable.Range(0xd100, 0x40).Select(_runtimeState.ReadWramByte)),
                 "Force-mount must transfer the same native slot to its riding presentation and restore menu $80.");
-            int transferredPriority = _entities.Entities<RickyCompanionRoomEntity>().Single().ZIndex;
-            FailIf(transferredPriority != ObjectDrawPriority.FromVisible(native[0xd11a]),
-                $"Ricky presentation transfer priority {transferredPriority}, native visible=${native[0xd11a]:x2}, batch={batched}, fraction={fractional}, retry={retry}.");
             _entities.RetireEntity(body);
             FailIf(!union.SequenceEqual(Enumerable.Range(0xd100, 0x40).Select(_runtimeState.ReadWramByte)),
                 "Late retirement of the pre-mount presentation must not clear or mutate its same-ID successor.");

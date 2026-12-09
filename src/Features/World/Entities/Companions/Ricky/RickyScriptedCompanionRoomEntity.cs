@@ -26,8 +26,8 @@ internal sealed class RickyScriptedCompanionRoomEntity(
             int animation = initial.Animation;
             Npc.SetScriptAnimation(visual.Animations[animation], visual.SourceOffsets[animation]);
             Npc.SetActive(true);
-            Npc.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex);
             Memory.SetWramByte(0xd11a, 0xc1);
+            Npc.SetFixedDrawPriority(ObjectDrawPriority.FromCompanionVisible(0xc1));
             Memory.SetWramByte(0xd130, (byte)animation);
             PublishAnimation();
             if (initial.State == AnimalCompanionState.WaitingForMount)
@@ -47,8 +47,9 @@ internal sealed class RickyScriptedCompanionRoomEntity(
                 Npc.AnimateAndUpdateDrawPriorityOneUpdate(frame.Player);
                 int z = unchecked((short)(Memory.ReadWramByte(0xd10e) | Memory.ReadWramByte(0xd10f) << 8));
                 int priority = ObjectDrawPriority.CompanionRelativeToLink(Npc.Position.Y, frame.Player.Position.Y, z >> 8);
-                Npc.SetFixedDrawPriority(priority, withTerrainEffects: true);
-                Memory.SetWramByte(0xd11a, (byte)(0xc0 | ObjectDrawPriority.ToVisibleBucket(priority)));
+                byte visible = (byte)(0xc0 | ObjectDrawPriority.ToVisibleBucket(priority));
+                Memory.SetWramByte(0xd11a, visible);
+                Npc.SetFixedDrawPriority(ObjectDrawPriority.FromCompanionVisible(visible), withTerrainEffects: true);
                 int speedZ = unchecked((short)(Memory.ReadWramByte(0xd114) | Memory.ReadWramByte(0xd115) << 8));
                 if ((Npc.CurrentAnimationParameter & 0x80) != 0) speedZ = jumpSpeedZ;
                 else OracleObjectMath.UpdateSpeedZ(ref z, ref speedZ, jumpGravity);
