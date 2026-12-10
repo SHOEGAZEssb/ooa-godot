@@ -5,6 +5,54 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSeasonsWaterLiliesRom() => WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+    {
+        const int roomId = 0x71, autumn = 2;
+        var session = root._seasonsGameplay!;
+        session.LoadRoom(roomId, autumn);
+
+        var rom = new FrontendRom(OracleGame.Seasons) { VramDmaTransfersEnabled = true };
+        rom[0xcc49] = 0;      // wActiveGroup
+        rom[0xcc4c] = roomId; // wActiveRoom
+        rom[0xcc4e] = autumn; // wRoomStateModifier
+        rom.Call(0x381a, 0);  // loadTilesetData
+        rom.Call(0x37b9, 0);  // loadTilesetUniqueGfx
+        rom.Call(0x574c, 4);  // initializeAnimations
+        rom[0xcd00] = 1;      // wScrollMode: update animations during ordinary play
+
+        // Metatile $fc at (6,2) uses tiles $69/$6a over $79/$7a in BG palette 6.
+        // Metatile $fb at (4,5) mirrors the same image horizontally.
+        using Image palette = Image.CreateEmpty(4, 1, false, Image.Format.Rgba8);
+        for (int shade = 0; shade < 4; shade++)
+            palette.SetPixel(shade, 0, session.Room.BackgroundPalettes.Resolve(6, shade));
+        int update = 0;
+        void CompareLilies()
+        {
+            using Image background = session.Room.RenderBackground();
+            for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 16; x++)
+            {
+                int tile = 0x69 + x / 8 + (y / 8) * 0x10;
+                int row = 0x9000 + tile * 16 + (y % 8) * 2;
+                int bit = 7 - x % 8;
+                int shade = ((rom.VramByte(1, row) >> bit) & 1) | (((rom.VramByte(1, row + 1) >> bit) & 1) << 1);
+                Color expected = palette.GetPixel(shade, 0);
+                if (background.GetPixel(96 + x, 32 + y) != expected ||
+                    background.GetPixel(64 + 15 - x, 80 + y) != expected)
+                    throw new InvalidOperationException($"Seasons $0:71 water lilies differ from ROM tile ${tile:x2} at ({x},{y}) on update {update}.");
+            }
+        }
+
+        CompareLilies();
+        // Two full loops of the four 8-update water frames.
+        new ApplicationValidationFixture(root).Step(64, Vector2.Zero, batched: batched, afterUpdate: () =>
+        {
+            update++;
+            rom.Call(0x575e, 4); // updateAnimations
+            CompareLilies();
+        });
+    });
+
     private void ValidateSeasonsUnavailableWarps()
     {
         foreach (bool batched in new[] { false, true })

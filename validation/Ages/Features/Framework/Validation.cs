@@ -414,6 +414,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsNativeWarpDestinations, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsUnavailableWarps, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsWaterfallPriority, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsWaterLiliesRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRodAcquisition, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSeasonPowers, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRodUse, usesAgesFixture: false);

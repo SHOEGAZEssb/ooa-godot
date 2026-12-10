@@ -29,20 +29,27 @@ if ($animationHeaderIndex -ne $expectedHeaders) {
     throw "Expected $expectedHeaders animation graphics headers, parsed $animationHeaderIndex."
 }
 
-$animationDataSource = Read-ImportText (Join-Path $Disassembly "data\$game\animationData.s")
+$animationDataPath = Join-Path $Disassembly "data\$game\animationData.s"
 $animationSequences = @{}
-$animationBlocks = [regex]::Matches(
-    $animationDataSource,
-    '(?ms)^(?<label>animationData[A-Za-z0-9_]+):[^\r\n]*\r?\n(?<body>.*?)(?=^animationData[A-Za-z0-9_]+:|\z)'
-)
-foreach ($block in $animationBlocks) {
-    $frames = [regex]::Matches($block.Groups['body'].Value, '\.db\s+\$(?<duration>[0-9a-f]{2})\s+\$(?<gfx>[0-9a-f]{2})')
-    if ($frames.Count -eq 0) { continue }
-    $sequence = $frames | ForEach-Object {
-        "$([Convert]::ToInt32($_.Groups['duration'].Value, 16)):$([Convert]::ToInt32($_.Groups['gfx'].Value, 16))"
+$frames = [Collections.Generic.List[string]]::new()
+foreach ($node in Read-AssemblyNodes $animationDataPath) {
+    if ($node.Kind -in @('Blank', 'Comment')) { continue }
+    if ($node.Kind -eq 'Data' -and $node.Name -eq '.db' -and $node.Operands.Count -eq 2) {
+        $duration = Convert-AssemblyInteger $node.Operands[0]
+        $header = Convert-AssemblyInteger $node.Operands[1]
+        $frames.Add("${duration}:$header")
+    } elseif ($node.Kind -eq 'MacroInvocation' -and $node.Name -eq 'm_AnimationLoop') {
+        $label = $node.EnclosingGlobalLabel
+        if ($node.Operands.Count -ne 1 -or $node.Operands[0] -cne $label -or $frames.Count -eq 0) {
+            throw "${animationDataPath}: expected $label to loop back to its first frame."
+        }
+        $animationSequences.Add($label, ($frames -join ','))
+        $frames.Clear()
+    } elseif ($node.Kind -ne 'Label' -or $frames.Count -ne 0) {
+        throw "${animationDataPath}: unexpected $($node.Code) in a background animation sequence."
     }
-    $animationSequences[$block.Groups['label'].Value] = $sequence -join ','
 }
+if ($frames.Count -ne 0) { throw "${animationDataPath}: missing final m_AnimationLoop." }
 
 $animationGroupLines = Read-ImportLines (Join-Path $Disassembly "data\$game\animationGroups.s")
 $animationGroups = @{}
