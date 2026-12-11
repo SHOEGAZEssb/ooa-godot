@@ -102,17 +102,6 @@ internal sealed class DepressedBoyEvent :
             _record.Group, _record.Room, (byte)flag);
     }
 
-    bool ICutsceneCommandHost.TradeItemEquals(int value)
-    {
-        if (value != _record.RequiredTradeItem)
-        {
-            throw new InvalidOperationException(
-                $"boySubid07Script cannot compare trade item ${value:x2}.");
-        }
-        return Context.Inventory.HasTreasure(TreasureId.TradeItem) &&
-            Context.Inventory.TradeItem == value;
-    }
-
     bool ICutsceneCommandHost.TextOptionEquals(int value) =>
         EventResources.RequireDialogueChoice("boySubid07Script text-option branch has no completed choice result.") == value;
 

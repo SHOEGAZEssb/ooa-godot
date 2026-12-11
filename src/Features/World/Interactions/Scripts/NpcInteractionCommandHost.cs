@@ -72,6 +72,7 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
     public override bool ScriptExecutionBlocked =>
         DialogueOpen && !Dialogue.AllowsNativeScriptCommands || _player?.IsDying == true;
     public override bool IsLinkedGame => Rooms.SaveData.IsLinkedGame;
+    public override int? ObtainedTradeItem => ScriptPlayer.Inventory.ObtainedTradeItem;
     public override int FrameCounter => Entities.FrameCounter;
     public override ICutsceneCommandTraceSink? TraceSink => _traceSink;
     protected CutsceneCommand? CurrentCommand => _runner.CurrentCommand;

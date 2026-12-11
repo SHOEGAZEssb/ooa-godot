@@ -29,8 +29,7 @@ internal abstract class CutsceneCommandHost : ICutsceneCommandHost
         throw UnsupportedCommand($"read '{binding}'");
     public virtual bool RoomFlagSet(int flag) =>
         throw UnsupportedCommand($"read room flag ${flag:x2}");
-    public virtual bool TradeItemEquals(int value) =>
-        throw UnsupportedCommand($"compare trade item ${value:x2}");
+    public virtual int? ObtainedTradeItem => throw UnsupportedCommand("read obtained trade item");
     public virtual bool TextOptionEquals(int value) =>
         throw UnsupportedCommand($"read text option ${value:x2}");
     public virtual bool TryConsumeActorButton(CutsceneActorId actor) =>

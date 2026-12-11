@@ -4,21 +4,15 @@ namespace Oracles;
 /// <summary>Room 2:2f INTERAC_POSTMAN $55:$00 and postmanScript.</summary>
 internal sealed class PostmanScriptHost : NpcInteractionCommandHost
 {
-    private const int PoeClock = 0x00;
-    private const int Stationery = 0x01;
     private const int Var3f = 0x3f;
-
-    private readonly InventoryState _inventory;
 
     internal PostmanScriptHost(
         RoomSession rooms,
         RoomEntityManager entities,
         DialogueBox dialogue,
-        IReadOnlyList<CutsceneCommand> commands,
-        InventoryState inventory)
+        IReadOnlyList<CutsceneCommand> commands)
         : base("Postman", rooms, entities, dialogue, commands)
     {
-        _inventory = inventory;
     }
 
     internal int MovementCounter => ActorMovementCounter("Postman");
@@ -50,17 +44,6 @@ internal sealed class PostmanScriptHost : NpcInteractionCommandHost
             Rooms.ActiveGroup,
             Rooms.CurrentRoom.Id,
             OracleSaveData.RoomFlagItem);
-    }
-
-    public override bool TradeItemEquals(int value)
-    {
-        if (value != PoeClock)
-        {
-            throw new InvalidOperationException(
-                $"postmanScript cannot compare trade item ${value:x2}.");
-        }
-        return _inventory.HasTreasure(TreasureId.TradeItem) &&
-            _inventory.TradeItem == PoeClock;
     }
 
     public override void ShowText(int textId, string message)

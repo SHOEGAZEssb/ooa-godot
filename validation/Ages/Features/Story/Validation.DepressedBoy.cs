@@ -86,7 +86,8 @@ public sealed partial class ValidationRoot
                 !_interactions.TryInteract(_player),
                 "Room 2:f3 depressed boy was not reachable through the normal " +
                 "A-button path.");
-            StepRoomEventFrames(1);
+            // Before the trade, $c8 yields before either response. The post-trade flag skips it.
+            StepRoomEventFrames(_saveData.HasRoomFlag(group, room, OracleSaveData.RoomFlagItem) ? 1 : 2);
             ExpectDialogue(expectedText, "interaction");
             FailIf(
                 !boyEvent.BlocksGameplay || _runtimeState.ReadField("wDisabledObjects") != 0x81 ||

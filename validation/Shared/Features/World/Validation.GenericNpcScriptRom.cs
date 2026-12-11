@@ -2,6 +2,53 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateTradeItemBranchRom()
+    {
+        LoadValidationRoom(2, 0x3e);
+        var hand = _roomEvents.Get<ToiletHandEvent>();
+        Compare(OracleGame.Ages, _inventory, hand, hand.Database.Commands, 0x6683,
+            new() { [0x6687] = 22, [0x668d] = 25, [0x66ce] = 56 });
+
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            s.LoadRoom(0xb3, 0, group: 3);
+            new ApplicationValidationFixture(root).Step(8, Vector2.Zero);
+            var ruul = s.Entities.EntityAdapters<NativeNpcRoomEntity>().Single(n => n.Npc.Record.Id == 0x29);
+            Compare(OracleGame.Seasons, s.Inventory, ruul.Script!, new SeasonsTalkNpcDatabase().Program(0x29, 0, 0), 0x504a,
+                new() { [0x504e] = 5, [0x5050] = 6, [0x5046] = 2 });
+        }
+        finally { root.Free(); }
+
+        // Execute the actual $c8 in toiletHandScript and mrsRuulScript. Each map
+        // associates the ROM's next PC with its row in the imported program.
+        static void Compare(OracleGame game, InventoryState inventory, ICutsceneCommandHost host,
+            IReadOnlyList<CutsceneCommand> commands, int entry, Dictionary<int, int> nextRows)
+        {
+            bool ages = game == OracleGame.Ages;
+            var branch = commands.OfType<CutsceneTradeItemBranchCommand>().Single();
+            foreach (int? held in new int?[] { null, branch.Value - 1, branch.Value, branch.Value + 1 })
+            {
+                var rom = new LinkCollisionRom(bankedStack: true, game: game);
+                inventory.GiveTreasure(TreasureId.TradeItem, held ?? branch.Value);
+                if (held is null) inventory.LoseTreasure(TreasureId.TradeItem);
+                rom[ages ? 0xc6c0 : 0xc6bc] = (byte)(held ?? branch.Value);
+                if (held.HasValue) rom[ages ? 0xc6a2 : 0xc69a] |= 2;
+                rom[ages ? 0xffae : 0xffac] = 0x40;
+                rom[ages ? 0xffaf : 0xffad] = 0xd2;
+                rom.Word(0xd258, entry);
+                var runner = new CutsceneCommandRunner(host);
+                runner.Start(commands, branch.Source.CommandIndex);
+                runner.AdvanceFrame();
+                rom.Call(ages ? 0x2552 : 0x250c, bank: 1, objectPage: 0xd2);
+                int next = rom.Word(0xd258);
+                FailIf(!nextRows.TryGetValue(next, out int row) || runner.Instruction != row,
+                    $"{game} $c8 with trade item {held?.ToString("x2") ?? "absent"}: ROM PC ${next:x4}, port row {runner.Instruction}.");
+            }
+        }
+    }
+
     private void ValidateGenericNpcScriptRom()
     {
         // US symbols: impaScript_waitForRockToBeMoved and fickleLadyScript_text1.

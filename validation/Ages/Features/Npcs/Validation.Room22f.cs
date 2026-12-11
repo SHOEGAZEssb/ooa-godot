@@ -119,6 +119,7 @@ public sealed partial class ValidationRoot
                 Text("This isn't good!");
                 _dialogue.Close();
                 Wait30();
+                Step(); // $c8 yielded before the copied-buffer jump.
                 FailIf(host.CurrentCommandIndex != 12 || !host.InputDisabled,
                     "Copied-buffer no-clock jump must yield before enableinput.");
                 Step();
@@ -131,6 +132,7 @@ public sealed partial class ValidationRoot
             Press();
             _dialogue.Close();
             Wait30();
+            Step();
             Text("Poe Clock", choice: true);
             _dialogue.SubmitChoiceForValidation(1);
             Wait30();
@@ -143,6 +145,7 @@ public sealed partial class ValidationRoot
             Press();
             _dialogue.Close();
             Wait30();
+            Step();
             _dialogue.SubmitChoiceForValidation(0);
             Wait30();
             Text("Hmm? Tick, tock?");
@@ -265,7 +268,7 @@ public sealed partial class ValidationRoot
             WalkToPostman(batched);
             StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
             FailIf(!_dialogue.IsOpen, "Postman cancellation fixture did not open TX_0b03.");
-            _dialogue.Close(); Step(31);
+            _dialogue.Close(); Step(32);
             _dialogue.SubmitChoiceForValidation(0); Step(31);
             _dialogue.Close();
             if (cancelAt >= 1) Step(36); // setup plus three rightward movements

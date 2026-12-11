@@ -45,7 +45,7 @@ internal sealed class SeasonsTalkNpcDatabase
     private static GeneratedTable Table(string name, string[] columns) => GeneratedTable.Load(Root + $"npcs/{name}.tsv",
         new($"Seasons NPC {name}", GeneratedTableKeySemantics.Ordered, columns, headerRequired: true));
 
-    internal static bool UsesMiscNpcHandler(int id) => id is 0x2d or 0x33 or 0x36 or 0x37 or 0x38 or 0x39 or 0x3c or 0x3d;
+    internal static bool UsesMiscNpcHandler(int id) => id is SeasonsInteractionId.MrsRuul or 0x2d or 0x33 or 0x36 or 0x37 or 0x38 or 0x39 or 0x3c or 0x3d;
 
     internal static bool Supports(int id, int subid) => id switch
     {
@@ -60,6 +60,7 @@ internal sealed class SeasonsTalkNpcDatabase
         0x25 => subid is 0 or 1,
         0x26 => subid==1,
         SeasonsInteractionId.Holly => subid == 0,
+        SeasonsInteractionId.MrsRuul => subid == 0,
         0x27 => subid is >= 0 and <= 2,
         0xe5 => subid is 0 or 1,
         0x8d => subid is >= 0 and <= 3,

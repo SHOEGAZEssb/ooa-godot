@@ -18,7 +18,7 @@ internal interface ICutsceneCommandHost
     bool MemoryEquals(string binding, int value);
     int ReadMemory(string binding);
     bool RoomFlagSet(int flag);
-    bool TradeItemEquals(int value);
+    int? ObtainedTradeItem { get; }
     bool TextOptionEquals(int value);
     bool TryConsumeActorButton(CutsceneActorId actor);
     void ShowText(int textId, string message);

@@ -95,7 +95,7 @@ public sealed partial class ValidationRoot
                 "The second TX_0b0e did not select Mask Salesman animation $01.");
 
             _dialogue.Close();
-            StepRoomEventFrames(31);
+            StepRoomEventFrames(32); // $c8 yields after the wait reaches zero.
             if (expectTradePrompt)
             {
                 ExpectDialogue(0x0b10, "Tasty Meat prompt");
@@ -107,7 +107,7 @@ public sealed partial class ValidationRoot
                     _dialogue.IsOpen || maskEvent.BlocksGameplay ||
                     _player.CutsceneControlled ||
                     maskEvent.CurrentCommandIndex != 2,
-                    "Missing Tasty Meat did not restore input after the exact 30-update wait.");
+                    "Missing Tasty Meat did not restore input after the wait and trade-item check.");
             }
         }
 

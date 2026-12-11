@@ -848,7 +848,7 @@ public sealed partial class ValidationRoot
         StepRoomEventFrames(30);
         FailIf(raftonEvent.Counter != 1 || raftonEvent.BlocksGameplay == false,
             "Missing-oar wait 30 ended early or released input prematurely.");
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(2); // $c8 yields before enableinput.
         FailIf(
             raftonEvent.CurrentCommandIndex != 11 ||
             raftonEvent.BlocksGameplay || _player.CutsceneControlled,
@@ -859,7 +859,7 @@ public sealed partial class ValidationRoot
         StepRoomEventFrames(1);
         Talk(0x28, 1, 0x2710, "Magic Oar introduction");
         _dialogue.Close();
-        StepRoomEventFrames(31);
+        StepRoomEventFrames(32);
         ExpectDialogue(0x2711, "Magic Oar prompt");
         FailIf(!_dialogue.ChoiceActive,
             "TX_2711 did not expose Rafton's Yes/No trade options.");
@@ -875,7 +875,7 @@ public sealed partial class ValidationRoot
 
         Talk(0x28, 1, 0x2710, "repeated Magic Oar introduction");
         _dialogue.Close();
-        StepRoomEventFrames(31);
+        StepRoomEventFrames(32);
         ExpectDialogue(0x2711, "repeated Magic Oar prompt");
         _dialogue.SubmitChoiceForValidation(0);
         StepRoomEventFrames(31);

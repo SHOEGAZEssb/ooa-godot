@@ -430,9 +430,12 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
                 return CommandResult.Continue;
 
             case CutsceneTradeItemBranchCommand branch:
-                if (host.TradeItemEquals(branch.Value))
+                int? heldItem = host.ObtainedTradeItem;
+                if (heldItem == branch.Value)
                     _nextInstruction = branch.TargetCommand;
-                return CommandResult.Continue;
+                // $c8 compares the operand against the held item. Only an unsigned
+                // borrow carries into the next command. A taken jump clears carry.
+                return heldItem > branch.Value ? CommandResult.Continue : CommandResult.Yield;
 
             case CutsceneTextOptionBranchCommand branch:
                 if (host.TextOptionEquals(branch.Value))

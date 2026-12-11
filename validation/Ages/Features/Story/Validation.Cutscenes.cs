@@ -3361,7 +3361,7 @@ public sealed partial class ValidationRoot
         BeginTalk();
         ExpectDialogue(0x0b2e, "post-Moonlit-Grotto branch");
         _dialogue.Close();
-        StepRoomEventFrames(31);
+        StepRoomEventFrames(32); // wait 30, then $c8 yields before the response
         ExpectDialogue(0x0b31, "missing-trade-item branch");
         FinishSimpleTalk();
 
@@ -3371,7 +3371,7 @@ public sealed partial class ValidationRoot
         BeginTalk();
         ExpectDialogue(0x0b2e, "trade preamble");
         _dialogue.Close();
-        StepRoomEventFrames(31);
+        StepRoomEventFrames(32);
         ExpectDialogue(0x0b2f, "trade prompt");
         _dialogue.SubmitChoiceForValidation(1);
         StepRoomEventFrames(31);
@@ -3385,7 +3385,7 @@ public sealed partial class ValidationRoot
         BeginTalk();
         ExpectDialogue(0x0b2e, "accepted-trade preamble");
         _dialogue.Close();
-        StepRoomEventFrames(31);
+        StepRoomEventFrames(32);
         ExpectDialogue(0x0b2f, "accepted-trade prompt");
         _dialogue.SubmitChoiceForValidation(0);
         StepRoomEventFrames(31);

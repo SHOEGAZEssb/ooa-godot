@@ -170,6 +170,7 @@ public sealed class InventoryState
         get => _saveData.ReadField("wTradeItem");
         private set => _saveData.WriteField("wTradeItem", (byte)value);
     }
+    internal int? ObtainedTradeItem => HasTreasure(TreasureId.TradeItem) ? TradeItem : null;
     public int TuniNutState
     {
         get => _saveData.ReadField("wTuniNutState");

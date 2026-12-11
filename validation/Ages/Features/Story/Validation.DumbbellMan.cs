@@ -59,6 +59,7 @@ public sealed partial class ValidationRoot
             WaitAfterText();
             ExpectText(0x0b20);
             WaitAfterText();
+            StepRoomEventFrames(1); // $c8 yields before the response or enableinput.
             if (hasDumbbell) ExpectText(0x0b1e);
             else FailIf(_dialogue.IsOpen || script.BlocksGameplay ||
                 _player.CutsceneControlled || script.CurrentCommandIndex != 5,

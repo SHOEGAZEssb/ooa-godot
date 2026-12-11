@@ -3,6 +3,107 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSeasonsMrsRuulRom() => WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+    {
+        var s = root._seasonsGameplay!;
+        var app = new ApplicationValidationFixture(root);
+        void Step(int count = 1) => app.Step(count, Vector2.Zero, batched: batched);
+        void EnterHouse()
+        {
+            s.LoadRoom(0xa3, 0);
+            s.Link.WarpTo(new(0x28, 0x58));
+            for (int i = 0; i < 80 && !s.Transitions.IsTransitioning; i++) app.Step(1, Vector2.Up);
+            for (int i = 0; i < 160 && s.Transitions.IsTransitioning; i++) Step();
+            FailIf(s.Rooms.ActiveGroup != 3 || s.RoomId != 0xb3, "The $0:a3 front door must lead to Mrs. Ruul's house.");
+            Step(8);
+        }
+        DialogueRom LoadNativeHouse(bool linked)
+        {
+            var rom = new DialogueRom(s.Save);
+            rom[0xcc01] = (byte)(linked ? 1 : 0);
+            rom[0xcc49] = 3; rom[0xcc4c] = 0xb3;
+            rom.AddNpc(1, 0x29, 0, 0x28, 0x48);
+            rom.AddNpc(2, 0xb8, 0, 0x18, 0x38);
+            for (int i = 0; i < 8; i++) rom.InitializeNpcInteractions();
+            bool ambiPresent = s.Entities.Entities<NpcCharacter>().Any(n => n.Record.Id == 0xb8 && n.Active);
+            FailIf(ambiPresent != (rom[0xd240] != 0) || ambiPresent != linked,
+                "Ambi's early linked-game placement in $3:b3 differs from the ROM.");
+            return rom;
+        }
+        EnterHouse();
+        var native = LoadNativeHouse(false);
+        void Talk(int id, int slot)
+        {
+            var npc = s.Entities.Entities<NpcCharacter>().Single(n => n.Record.Id == id && n.Active);
+            s.Link.WarpTo(npc.Position + Vector2.Down * 14);
+            s.Link.Face(Vector2I.Up);
+            native[0xd00b] = (byte)s.Link.Position.Y; native[0xd00d] = (byte)s.Link.Position.X;
+            native[0xd071 + slot * 0x100] = 1;
+            app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+            native.InitializeNpcInteractions();
+        }
+        void ExpectText(int id)
+        {
+            for (int i = 0; i < 160 && !s.Dialogue.IsOpen; i++) Step();
+            for (int i = 0; i < 160 && !native.Active; i++) native.InitializeNpcInteractions();
+            FailIf(!s.Dialogue.IsOpen || !native.Active || s.Dialogue.SourceTextId != id || native.Word(0xcba2) - 0x400 != id,
+                $"Mrs. Ruul's house expected TX_{id:x4}, got port {s.Dialogue.SourceTextId:x4}, ROM {native.Word(0xcba2)-0x400:x4}.");
+        }
+        void CloseText()
+        {
+            s.Dialogue.Close();
+            native[0xcba0] = 0;
+        }
+        void Settle()
+        {
+            Step(12);
+            for (int i = 0; i < 12; i++) native.InitializeNpcInteractions();
+        }
+        void Choose(int choice)
+        {
+            for (int i = 0; i < 1200 && !s.Dialogue.ChoiceCursorVisible; i++)
+            {
+                string[] buttons = i % 2 == 0 ? ["attack"] : [];
+                app.Step(1, Vector2.Zero, buttons, buttons);
+            }
+            FailIf(!s.Dialogue.ChoiceCursorVisible, "Mrs. Ruul's offer never reached its choice cursor.");
+            Step();
+            if (choice == 1) app.Step(1, Vector2.Right, ["move_right"], ["move_right"]);
+            FailIf(s.Dialogue.SelectedChoice != choice, "Mrs. Ruul's choice cursor selected the wrong answer.");
+            app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+            for (int i = 0; i < 12 && s.Dialogue.IsOpen; i++) Step();
+            // Textbox completion and its selected option are inputs to the native object pass.
+            native[0xcba5] = (byte)choice;
+            native[0xcba0] = 0;
+        }
+
+        Talk(0x29, 1); ExpectText(0x0b1a); CloseText(); Settle();
+        FailIf(s.Dialogue.IsOpen || native.Active || s.Save.HasRoomFlag(3, 0xb3, 0x40),
+            "Mrs. Ruul must stop after her greeting when Link has no doll.");
+
+        s.Inventory.GiveTreasure(TreasureId.TradeItem, 2);
+        s.Save.SetLinkedGame(true);
+        s.Memory.SetField("wIsLinkedGame", 1);
+        EnterHouse();
+        native = LoadNativeHouse(true);
+        Talk(0xb8, 2); ExpectText(0x3a39); CloseText(); Settle();
+        Talk(0xb8, 2); ExpectText(0x3a36); CloseText(); Settle();
+        Talk(0x29, 1); ExpectText(0x0b1a); CloseText();
+        ExpectText(0x0b1b); Choose(1); ExpectText(0x0b1e); CloseText(); Settle();
+        FailIf(s.Inventory.TradeItem != 2 || native[0xc6bc] != 2 ||
+            s.Save.HasRoomFlag(3, 0xb3, 0x40) || (native[0xc8b3] & 0x40) != 0,
+            "Refusing Mrs. Ruul's offer must keep the doll and leave the trade open.");
+        Talk(0x29, 1); ExpectText(0x0b1b); Choose(0); ExpectText(0x0b1c); CloseText();
+        ExpectText(0x005d); CloseText(); Settle();
+        FailIf(s.Inventory.ObtainedTradeItem != 3 || native[0xc6bc] != 3 ||
+            !s.Save.HasRoomFlag(3, 0xb3, 0x40) || (native[0xc8b3] & 0x40) == 0,
+            "Accepting must replace the doll with the Iron Pot and record the trade.");
+        Talk(0x29, 1); ExpectText(0x0b1d); CloseText(); Settle();
+        EnterHouse();
+        native = LoadNativeHouse(true);
+        Talk(0x29, 1); ExpectText(0x0b1d);
+    });
+
     private void ValidateSeasonsNpcBranchTimingRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -515,7 +616,7 @@ public sealed partial class ValidationRoot
             1:a0 300c
             1:a1 300d
             1:af 3786
-            1:b3 b800
+            1:b3 2900,b800
             1:b6 8b00,8b01
             4:16 3800
             4:6b 3800
@@ -557,7 +658,7 @@ public sealed partial class ValidationRoot
                         string record=$"{actor.Npc.Record.Id:x2}{actor.Npc.Record.SubId:x2}";
                         FailIf(!row[1].Split(',').Contains(record),$"Unexpected Seasons talk-only source row {row[0]} ${record}.");
                         seen.Add(row[0]+" "+record);
-                        bool ordinary = actor.Npc.Record.Id is 0x2d or 0x33 or 0x36 or 0x37 or 0x38 or 0x39 or 0x3c or 0x3d;
+                        bool ordinary = actor.Npc.Record.Id is 0x29 or 0x2d or 0x33 or 0x36 or 0x37 or 0x38 or 0x39 or 0x3c or 0x3d;
                         FailIf(ordinary && (actor.GetType() != typeof(NativeNpcRoomEntity) ||
                             actor.Npc.Record.Implementation != NpcImplementationClassification.OrdinaryGeneric),
                             $"Seasons {row[0]} ${record}: miscNPC source family requires the common handler and imported script.");
@@ -567,7 +668,7 @@ public sealed partial class ValidationRoot
             }
             var missing=rows.SelectMany(row=>row[1].Split(',').Select(record=>row[0]+" "+record)).Where(key=>!seen.Contains(key)).ToArray();
             FailIf(missing.Length!=0,$"Seasons talk-only rows never constructed under their story predicates: {string.Join(',',missing)}.");
-            FailIf(seen.Count!=154,$"Expected 154 positioned Seasons NPC script records, got {seen.Count}.");
+            FailIf(seen.Count!=155,$"Expected 155 positioned Seasons NPC script records, got {seen.Count}.");
         }
         finally{root.Free();}
     }

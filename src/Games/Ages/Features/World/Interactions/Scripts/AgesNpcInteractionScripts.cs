@@ -72,8 +72,7 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
             rooms,
             entities,
             dialogue,
-            scripts.Postman,
-            inventory);
+            scripts.Postman);
         _oldMan = new OldManRupeesScriptHost(rooms, entities, dialogue,
             scripts.OldManRupees, inventory, rupeeDisplayUpdated);
         _hosts = [_linked, _pastBipin, _hardhat, _postman, _oldMan];

@@ -30,10 +30,6 @@ internal abstract class TradeNpcEvent(RoomEventContext context, string actorName
         ? Context.Rooms.SaveData.HasRoomFlag(record.Group, record.Room, (byte)flag)
         : throw UnsupportedCommand($"read room flag ${flag:x2}");
 
-    public override bool TradeItemEquals(int value) => value == record.RequiredTradeItem
-        ? Context.Inventory.HasTreasure(TreasureId.TradeItem) && Context.Inventory.TradeItem == value
-        : throw UnsupportedCommand($"compare trade item ${value:x2}");
-
     public override bool TextOptionEquals(int value) =>
         EventResources.RequireDialogueChoice($"{ScriptActorName} text-option branch has no completed choice result.") == value;
 

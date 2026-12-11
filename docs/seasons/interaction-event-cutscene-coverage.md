@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 45 | 67 | 113 | 7 | 232 |
-| Expanded placed interaction contexts | 331 | 10 | 694 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 46 | 67 | 112 | 7 | 232 |
+| Expanded placed interaction contexts | 332 | 10 | 693 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -72,7 +72,7 @@
 | `$26` | [mittensAndOwner](../../external/oracles-disasm/object_code/seasons/interactions/mittensAndOwner.s) | `$00-$01` | — | — | 1 | P | Post-trade dialogue `$01`; trade sequence `$00` missing |
 | `$27` | [sokra](../../external/oracles-disasm/object_code/seasons/interactions/sokra.s) | `$00-$02` | — | — | 0 | R | Village, autumn portal, summer hint and departure |
 | `$28` | [bipin](../../external/oracles-disasm/object_code/common/interactions/bipin.s) | — | — | — | 23 | M | — |
-| `$29` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$00` | — | — | 0 | M | — |
+| `$29` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$00` | — | — | 0 | R | Mrs. Ruul’s doll for Iron Pot trade |
 | `$2a` | [bird](../../external/oracles-disasm/object_code/seasons/interactions/bird.s) | `$00-$09, $0b` | — | — | 1 | P | Know-It-All `$00–$09` and panic `$0b`; Impa event `$0a` missing |
 | `$2b` | [blossom](../../external/oracles-disasm/object_code/common/interactions/blossom.s) | — | — | — | 25 | M | — |
 | `$2c` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$00` | — | — | 1 | M | — |
@@ -514,7 +514,7 @@
 | `1:af` | [M] `$47:$0e/v$00` shopItem<br>[M] `$47:$0f/v$00` shopItem<br>[M] `$47:$10/v$00` shopItem<br>[M] `$46:$02/v$00` shopkeeper<br>[R] `$37:$86/v$00` miscNpcs |
 | `1:b0` | [M] `$47:$00/v$00` shopItem<br>[M] `$47:$02/v$00` shopItem<br>[M] `$47:$05/v$00` shopItem<br>[M] `$46:$01/v$00` shopkeeper |
 | `1:b2` | [M] `$30:$12/v$00` subrosian<br>[M] `$30:$13/v$00` subrosian |
-| `1:b3` | [M] `$29:$00/v$00` miscNpcs<br>[R] `$b8:$00/v$00` ambi |
+| `1:b3` | [R] `$29:$00/v$00` Mrs. Ruul<br>[R] `$b8:$00/v$00` ambi |
 | `1:b4` | [R] `$5a:$00/v$00` blainoScript |
 | `1:b5` | [R] `$6b:$00/v$00` miscellaneous1<br>[R] `$6b:$01/v$00` miscellaneous1<br>[R] `$6b:$04/v$00` miscellaneous1<br>[M] `$db:$01/v$00` linkedSecredGivers |
 | `1:b6` | [R] `$8b:$00/v$00` sunkenCityNpcs<br>[R] `$8b:$01/v$00` sunkenCityNpcs<br>[M] `$cd:$00/v$00` linkedMasterDiver |

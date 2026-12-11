@@ -63,10 +63,6 @@ internal sealed class TokayCookEvent :
         Context.Rooms.SaveData.HasRoomFlag(
             Context.Rooms.ActiveGroup, Context.Rooms.CurrentRoom.Id, (byte)flag);
 
-    public override bool TradeItemEquals(int value) =>
-        Context.Inventory.HasTreasure(TreasureId.TradeItem) &&
-        Context.Inventory.TradeItem == value;
-
     public override bool TextOptionEquals(int value) =>
         EventResources.RequireDialogueChoice("tokayCookScript has no completed text option.") == value;
 

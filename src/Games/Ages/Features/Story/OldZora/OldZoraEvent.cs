@@ -37,11 +37,6 @@ internal sealed class OldZoraEvent : InteractiveInfiniteScriptHost<OldZoraCharac
         ? Context.Rooms.SaveData.HasRoomFlag(2, 0xf5, (byte)flag)
         : throw new InvalidOperationException($"oldZoraScript unknown room flag ${flag:x2}.");
 
-    bool ICutsceneCommandHost.TradeItemEquals(int value) => value == 0x0a
-        ? Context.Inventory.HasTreasure(TreasureId.TradeItem) &&
-            Context.Inventory.TradeItem == value
-        : throw new InvalidOperationException($"oldZoraScript unknown trade item ${value:x2}.");
-
     bool ICutsceneCommandHost.TextOptionEquals(int value) =>
         EventResources.RequireDialogueChoice("oldZoraScript has no completed choice.") == value;
 

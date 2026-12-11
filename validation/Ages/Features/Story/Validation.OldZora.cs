@@ -59,6 +59,11 @@ public sealed partial class ValidationRoot
                 FailIf(trade.BlocksGameplay || _player.CutsceneControlled || trade.CurrentCommandIndex != 1,
                     "Old Zora did not release input and return to checkabutton.");
             }
+            void CheckTradeItem()
+            {
+                Wait30();
+                Step(1); // $c8 yields before either response.
+            }
 
             FailIf(zora.Position != new Vector2(0x68, 0x28) ||
                 zora.Record is not { Id: AgesInteractionId.OldZora, SubId: 0, SpriteName: "spr_oldzora_cheval" } ||
@@ -74,7 +79,7 @@ public sealed partial class ValidationRoot
             Step(24);
             FailIf(zora.CurrentAnimationFrame == frame || trade.CurrentCommandIndex != 5,
                 "Old Zora always-update animation or dialogue script gate changed.");
-            Wait30();
+            CheckTradeItem();
             Text(0x0b34, "Back in my day,");
             Finish();
             FailIf(_inventory.TradeItem != 9 || _saveData.HasRoomFlag(2, 0xf5, 0x20),
@@ -82,15 +87,15 @@ public sealed partial class ValidationRoot
             // A stale value without the obtained bit must not qualify.
             _inventory.GiveTreasure(TreasureId.TradeItem, 0x0a);
             _inventory.LoseTreasure(TreasureId.TradeItem);
-            Talk(); Wait30(); Text(0x0b34, "Back in my day,"); Finish();
+            Talk(); CheckTradeItem(); Text(0x0b34, "Back in my day,"); Finish();
             _inventory.GiveTreasure(TreasureId.TradeItem, 0x0a);
-            Talk(); Wait30(); Text(0x0b35, "Sea Ukulele");
+            Talk(); CheckTradeItem(); Text(0x0b35, "Sea Ukulele");
             FailIf(!_dialogue.ChoiceActive, "TX_0b35 lost Yes/No options.");
             _dialogue.SubmitChoiceForValidation(1);
             Step(31); Text(0x0b38, "Why do I smell"); Finish();
             FailIf(_inventory.TradeItem != 0x0a || _saveData.HasRoomFlag(2, 0xf5, 0x20),
                 "Old Zora refusal committed the trade.");
-            Talk(); Wait30(); Text(0x0b35, "Sea Ukulele");
+            Talk(); CheckTradeItem(); Text(0x0b35, "Sea Ukulele");
             _dialogue.SubmitChoiceForValidation(0);
             Step(30);
             FailIf(_dialogue.IsOpen || trade.Counter != 1, "Old Zora accepted choice before wait 30.");

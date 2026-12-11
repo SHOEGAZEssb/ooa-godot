@@ -53,6 +53,11 @@ public sealed partial class ValidationRoot
                 _dialogue.Close(); Step(5);
                 FailIf(trade.BlocksGameplay || _player.CutsceneControlled, "Mamamu failed to release input.");
             }
+            void CheckTradeItem()
+            {
+                Wait30();
+                Step(1); // $c8 yields before either response.
+            }
             Step(2);
             FailIf(trade.Commands.Count != 78 || mamamu.Position != new Vector2(0x18, 0x1a) ||
                 !mamamu.Record.CanFace || !trade.ButtonSensitive || mamamu.CurrentAnimationOpaquePixels == 0 ||
@@ -66,15 +71,15 @@ public sealed partial class ValidationRoot
             Step(24);
             FailIf(frame != mamamu.CurrentAnimationFrame || dogCounter != dog.Script.MovementCounter,
                 "Mamamu/dog updated during text without the source always-update bit.");
-            Wait30(); Text(0x0b17, "hide its face"); Finish();
+            CheckTradeItem(); Text(0x0b17, "hide its face"); Finish();
             _inventory.GiveTreasure(TreasureId.TradeItem, 4);
             _inventory.LoseTreasure(TreasureId.TradeItem);
-            Talk(); Wait30(); Text(0x0b17, "hide its face"); Finish();
+            Talk(); CheckTradeItem(); Text(0x0b17, "hide its face"); Finish();
             _inventory.GiveTreasure(TreasureId.TradeItem, 4);
-            Talk(); Wait30(); Text(0x0b18, "Give her the");
+            Talk(); CheckTradeItem(); Text(0x0b18, "Give her the");
             _dialogue.SubmitChoiceForValidation(1); Step(31); Text(0x0b1b, "Bad boy"); Finish();
             FailIf(_inventory.TradeItem != 4 || _saveData.HasRoomFlag(2, 0xe7, 0x20), "Mamamu refusal consumed Doggie Mask.");
-            Talk(); Wait30(); _dialogue.SubmitChoiceForValidation(0); Step(31); Text(0x0b19, "Good boy");
+            Talk(); CheckTradeItem(); _dialogue.SubmitChoiceForValidation(0); Step(31); Text(0x0b19, "Good boy");
             Wait30();
             for (int i=0; i<90 && !_dialogue.IsOpen; i++) Step(1);
             Text(0x005f, "Dumbbell");

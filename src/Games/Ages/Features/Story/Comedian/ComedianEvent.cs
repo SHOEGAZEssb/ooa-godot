@@ -76,17 +76,6 @@ internal sealed class ComedianEvent :
             _record.Group, _record.Room, (byte)flag);
     }
 
-    bool ICutsceneCommandHost.TradeItemEquals(int value)
-    {
-        if (value != _record.RequiredTradeItem)
-        {
-            throw new InvalidOperationException(
-                $"comedianScript cannot compare trade item ${value:x2}.");
-        }
-        return Context.Inventory.HasTreasure(TreasureId.TradeItem) &&
-            Context.Inventory.TradeItem == value;
-    }
-
     bool ICutsceneCommandHost.TextOptionEquals(int value) =>
         EventResources.RequireDialogueChoice("comedianScript text-option branch has no completed choice result.") == value;
 

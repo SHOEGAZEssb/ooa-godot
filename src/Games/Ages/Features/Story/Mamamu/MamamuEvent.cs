@@ -38,7 +38,6 @@ internal sealed class MamamuEvent : InteractiveInfiniteScriptHost<NpcCharacter>,
     public override void SetActorCoordinates(string actor, int y, int x) => RequireScriptActor(actor).SetStatePosition(new Vector2(x, y));
     public override bool RoomFlagSet(int flag) => Context.Rooms.SaveData.HasRoomFlag(2, 0xe7, (byte)flag);
     public override void OrRoomFlag(int flag) => Context.Rooms.SaveData.SetRoomFlag(2, 0xe7, (byte)flag);
-    public override bool TradeItemEquals(int value) => Context.Inventory.HasTreasure(TreasureId.TradeItem) && Context.Inventory.TradeItem == value;
     public override bool TextOptionEquals(int value) => EventResources.RequireDialogueChoice("mamamuYanScript has no completed choice.") == value;
     public override bool MemoryEquals(string binding, int value)
     {

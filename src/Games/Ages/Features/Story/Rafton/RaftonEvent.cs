@@ -134,17 +134,6 @@ internal sealed class RaftonEvent :
             _record.Group, _record.RightRoom, (byte)flag);
     }
 
-    public override bool TradeItemEquals(int value)
-    {
-        if (!_rightRoom || value != _record.RequiredTradeItem)
-        {
-            throw new InvalidOperationException(
-                $"rafton_subid01Script cannot compare trade item ${value:x2}.");
-        }
-        return Context.Inventory.HasTreasure(TreasureId.TradeItem) &&
-            Context.Inventory.TradeItem == value;
-    }
-
     public override bool TextOptionEquals(int value)
     {
         if (value != 0 || !Context.TryTakeDialogueChoice(out int choice))
