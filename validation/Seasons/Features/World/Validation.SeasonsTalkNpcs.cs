@@ -3,7 +3,13 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private void ValidateSeasonsMrsRuulRom() => WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+    private void ValidateSeasonsMrsRuulRom()
+    {
+        foreach (bool linked in new[] { false, true })
+            WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) => CheckMrsRuulTrade(root, batched, linked));
+    }
+
+    private static void CheckMrsRuulTrade(FrontendValidationRoot root, bool batched, bool linked)
     {
         var s = root._seasonsGameplay!;
         var app = new ApplicationValidationFixture(root);
@@ -17,7 +23,7 @@ public sealed partial class ValidationRoot
             FailIf(s.Rooms.ActiveGroup != 3 || s.RoomId != 0xb3, "The $0:a3 front door must lead to Mrs. Ruul's house.");
             Step(8);
         }
-        DialogueRom LoadNativeHouse(bool linked)
+        DialogueRom LoadNativeHouse()
         {
             var rom = new DialogueRom(s.Save);
             rom[0xcc01] = (byte)(linked ? 1 : 0);
@@ -30,8 +36,7 @@ public sealed partial class ValidationRoot
                 "Ambi's early linked-game placement in $3:b3 differs from the ROM.");
             return rom;
         }
-        EnterHouse();
-        var native = LoadNativeHouse(false);
+        DialogueRom native;
         void Talk(int id, int slot)
         {
             var npc = s.Entities.Entities<NpcCharacter>().Single(n => n.Record.Id == id && n.Active);
@@ -77,32 +82,48 @@ public sealed partial class ValidationRoot
             native[0xcba0] = 0;
         }
 
-        Talk(0x29, 1); ExpectText(0x0b1a); CloseText(); Settle();
-        FailIf(s.Dialogue.IsOpen || native.Active || s.Save.HasRoomFlag(3, 0xb3, 0x40),
-            "Mrs. Ruul must stop after her greeting when Link has no doll.");
+        if (linked)
+        {
+            s.Save.SetLinkedGame(true);
+            s.Memory.SetField("wIsLinkedGame", 1);
+        }
+        else
+        {
+            EnterHouse();
+            native = LoadNativeHouse();
+            Talk(0x29, 1); ExpectText(0x0b1a); CloseText(); Settle();
+            FailIf(s.Dialogue.IsOpen || native.Active || s.Save.HasRoomFlag(3, 0xb3, 0x40),
+                "Mrs. Ruul must stop after her greeting when Link has no doll.");
+        }
 
         s.Inventory.GiveTreasure(TreasureId.TradeItem, 2);
-        s.Save.SetLinkedGame(true);
-        s.Memory.SetField("wIsLinkedGame", 1);
         EnterHouse();
-        native = LoadNativeHouse(true);
-        Talk(0xb8, 2); ExpectText(0x3a39); CloseText(); Settle();
-        Talk(0xb8, 2); ExpectText(0x3a36); CloseText(); Settle();
+        native = LoadNativeHouse();
+        if (linked)
+        {
+            Talk(0xb8, 2); ExpectText(0x3a39); CloseText(); Settle();
+            Talk(0xb8, 2); ExpectText(0x3a36); CloseText(); Settle();
+        }
         Talk(0x29, 1); ExpectText(0x0b1a); CloseText();
-        ExpectText(0x0b1b); Choose(1); ExpectText(0x0b1e); CloseText(); Settle();
-        FailIf(s.Inventory.TradeItem != 2 || native[0xc6bc] != 2 ||
-            s.Save.HasRoomFlag(3, 0xb3, 0x40) || (native[0xc8b3] & 0x40) != 0,
-            "Refusing Mrs. Ruul's offer must keep the doll and leave the trade open.");
-        Talk(0x29, 1); ExpectText(0x0b1b); Choose(0); ExpectText(0x0b1c); CloseText();
+        ExpectText(0x0b1b);
+        if (linked)
+        {
+            Choose(1); ExpectText(0x0b1e); CloseText(); Settle();
+            FailIf(s.Inventory.TradeItem != 2 || native[0xc6bc] != 2 ||
+                s.Save.HasRoomFlag(3, 0xb3, 0x40) || (native[0xc8b3] & 0x40) != 0,
+                "Refusing Mrs. Ruul's offer must keep the doll and leave the trade open.");
+            Talk(0x29, 1); ExpectText(0x0b1b);
+        }
+        Choose(0); ExpectText(0x0b1c); CloseText();
         ExpectText(0x005d); CloseText(); Settle();
         FailIf(s.Inventory.ObtainedTradeItem != 3 || native[0xc6bc] != 3 ||
             !s.Save.HasRoomFlag(3, 0xb3, 0x40) || (native[0xc8b3] & 0x40) == 0,
-            "Accepting must replace the doll with the Iron Pot and record the trade.");
+            $"Accepting must replace the doll with the Iron Pot and record the trade (linked={linked}).");
         Talk(0x29, 1); ExpectText(0x0b1d); CloseText(); Settle();
         EnterHouse();
-        native = LoadNativeHouse(true);
+        native = LoadNativeHouse();
         Talk(0x29, 1); ExpectText(0x0b1d);
-    });
+    }
 
     private void ValidateSeasonsNpcBranchTimingRom()
     {
