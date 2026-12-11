@@ -1719,7 +1719,7 @@ public partial class DialogueBox : Node2D
         for (int x = 0; x < source.GetWidth(); x++)
         {
             int shade = OracleGraphicsData.TwoBitShade(source.GetPixel(x, y));
-            output.SetPixel(x, y, _backgroundPaletteColor(4, shade));
+            output.SetPalettePixel(x, y, _backgroundPaletteColor(4, shade));
         }
         return ImageTexture.CreateFromImage(output);
     }
@@ -1783,7 +1783,7 @@ public partial class DialogueBox : Node2D
                         2 => NormalTextColor,
                         _ => BackgroundColor
                     };
-                    output.SetPixel((right ? 8 : 0) + x,
+                    output.SetPalettePixel((right ? 8 : 0) + x,
                         (bottom ? 8 : 0) + y, color);
                 }
             }

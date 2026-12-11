@@ -6,7 +6,9 @@ Headless regressions live in the separate
 `validation/oracles.validation.csproj` assembly and run through
 `validation/validation.tscn`. Production compilation excludes
 `validation/**/*.cs`; the validation project references production through a
-narrow `InternalsVisibleTo` surface.
+narrow `InternalsVisibleTo` surface. Both assemblies generate Godot method
+bindings so the engine dispatches lifecycle callbacks to validation overrides.
+Only the production assembly generates the native plugin entry point.
 
 `ValidationRoot` is a partial class organized by use case under
 `validation/Ages/Features/`, `validation/Seasons/Features/` and `validation/Shared/Features/`.
@@ -328,7 +330,7 @@ and completion handling without requiring a game build.
 
 Add the Godot executable's directory to `PATH`, as described in
 [Development](development.md#requirements). The launcher automatically resolves
-`Godot_v4.7.1-stable_mono_win64_console.exe` on `PATH`. Use `-Godot` to select
+`Godot_v4.8-stable_mono_win64_console.exe` on `PATH`. Use `-Godot` to select
 another executable name or an explicit path. Missing executables fail before
 ROM resolution, result deletion, or worker startup. `-TimeoutSeconds` sets the
 overall deadline (default 600 seconds; zero disables it, as used in CI). The launcher fails on a

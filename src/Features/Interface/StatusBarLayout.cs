@@ -22,7 +22,7 @@ internal static class StatusBarLayout
                 if (output is null)
                     canvas.DrawRect(new Rect2(position, Vector2.One), palette[3, shade]);
                 else
-                    output.SetPixel((int)position.X, (int)position.Y, palette[3, shade]);
+                    output.SetPalettePixel((int)position.X, (int)position.Y, palette[3, shade]);
             }
         }
     }

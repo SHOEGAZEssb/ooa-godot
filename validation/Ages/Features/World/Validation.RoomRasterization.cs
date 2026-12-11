@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
                 int py = (attribute & 0x40) != 0 ? 7 - y % 8 : y % 8;
                 float red = vram.GetPixel(tile % 16 * 8 + px, tile / 16 * 8 + py).R;
                 int shade = Mathf.Clamp(Mathf.RoundToInt((1 - red) * 3), 0, 3);
-                expected.SetPixel(x, y, room.BackgroundPalettes.Resolve(attribute & 7, shade));
+                expected.SetPixel(x, y, ExpectedRgba8(room.BackgroundPalettes.Resolve(attribute & 7, shade)));
             }
             // Inspect the CPU result directly: the dummy rendering backend
             // may retain a prior readback within one synchronous host frame.
@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
             for (int x = 0; x < 8; x++)
             {
                 int shade = Mathf.RoundToInt((1 - hud.GetPixel(x % 8, y % 8).R) * 3);
-                expectedClear.SetPixel(x, y, room.BackgroundPalettes.Resolve(0, shade));
+                expectedClear.SetPixel(x, y, ExpectedRgba8(room.BackgroundPalettes.Resolve(0, shade)));
             }
             FailIf(!expectedClear.GetData().SequenceEqual(clear.GetData()),
                 $"Room {room.Group:x1}:{room.Id:x2} cleared BG tilemap changed.");
@@ -192,7 +192,7 @@ public sealed partial class ValidationRoot
             {
                 float red = source.GetPixel(digit * 8 + x, 8 + y).R;
                 int shade = Mathf.Clamp(Mathf.RoundToInt((1 - red) * 3), 0, 3);
-                expected.SetPixel(x, y, room.BackgroundPalettes.Resolve(palette, shade));
+                expected.SetPixel(x, y, ExpectedRgba8(room.BackgroundPalettes.Resolve(palette, shade)));
             }
             FailIf(!expected.GetData().SequenceEqual(actual.GetData()),
                 $"Shop digit {digit} palette {palette} differs from the BG tile reference.");
@@ -206,7 +206,7 @@ public sealed partial class ValidationRoot
             using Texture2D texture = room.BuildBackgroundTileTexture(mutable, 0x10, 6);
             using Image actual = texture.GetImage();
             using Image expected = Image.CreateEmpty(8, 8, false, Image.Format.Rgba8);
-            expected.Fill(room.BackgroundPalettes.Resolve(6, color == Colors.White ? 0 : 3));
+            expected.Fill(ExpectedRgba8(room.BackgroundPalettes.Resolve(6, color == Colors.White ? 0 : 3)));
             FailIf(!expected.GetData().SequenceEqual(actual.GetData()), "Mutable shop tile used a stale pixel snapshot.");
         }
         for (int run = 1; run <= 2; run++)

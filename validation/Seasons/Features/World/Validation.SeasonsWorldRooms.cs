@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
         // Metatile $fb at (4,5) mirrors the same image horizontally.
         using Image palette = Image.CreateEmpty(4, 1, false, Image.Format.Rgba8);
         for (int shade = 0; shade < 4; shade++)
-            palette.SetPixel(shade, 0, session.Room.BackgroundPalettes.Resolve(6, shade));
+            palette.SetPixel(shade, 0, ExpectedRgba8(session.Room.BackgroundPalettes.Resolve(6, shade)));
         int update = 0;
         void CompareLilies()
         {

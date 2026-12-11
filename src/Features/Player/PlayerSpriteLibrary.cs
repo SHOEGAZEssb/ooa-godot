@@ -554,7 +554,7 @@ internal sealed class PlayerSpriteLibrary(string assetRoot)
                 int readY = part.FlipY ? 15 - y : y;
                 Color pixel = RecolorSwordPixel(source.GetPixel(readX, readY), chargedPalette);
                 if (pixel.A > 0.0f)
-                    output.SetPixel(destinationX + x, destinationY + y, pixel);
+                    output.SetPalettePixel(destinationX + x, destinationY + y, pixel);
             }
         }
         return ImageTexture.CreateFromImage(output);
@@ -812,7 +812,7 @@ internal sealed class PlayerSpriteLibrary(string assetRoot)
                 int sourceX = cellX + (mirrorX ? 7 - x : x);
                 int sourceY = cellY + (flipY ? 15 - y : y);
                 Color sourceColor = source.GetPixel(sourceX, sourceY);
-                output.SetPixel(
+                output.SetPalettePixel(
                     destinationX + destinationPart * 8 + x,
                     destinationY + y,
                     RecolorLinkPixel(sourceColor, damagePalette));
@@ -836,7 +836,7 @@ internal sealed class PlayerSpriteLibrary(string assetRoot)
         for (int x = 0; x < 8; x++)
         {
             Color sourceColor = source.GetPixel(cellX + x, cellY + y);
-            output.SetPixel(
+            output.SetPalettePixel(
                 destinationX + 4 + x,
                 destinationY + y,
                 RecolorLinkPixel(sourceColor, damagePalette));
@@ -863,7 +863,7 @@ internal sealed class PlayerSpriteLibrary(string assetRoot)
             int sourceX = cellX + (destinationPart == 0 ? x : 7 - x);
             int sourceY = cellY + (flipY ? 15 - y : y);
             Color sourceColor = source.GetPixel(sourceX, sourceY);
-            output.SetPixel(
+            output.SetPalettePixel(
                 destinationX + destinationPart * 8 + x,
                 destinationY + y,
                 RecolorLinkPixel(sourceColor, damagePalette));

@@ -400,7 +400,7 @@ public sealed class OracleRoomData
                     color = _backgroundPalettes.Resolve(rawPalette, shade);
                 }
 
-                output.SetPixel(
+                output.SetPalettePixel(
                     quarterX * 8 + pixelX,
                     quarterY * 8 + pixelY,
                     color);
@@ -1421,7 +1421,7 @@ public sealed class OracleRoomData
             {
                 Color color = _backgroundPalettes.Resolve(palette, shade);
                 paletteChanged |= _capturedPalette[palette, shade] != color;
-                colors.SetPixel(shade, palette, color);
+                colors.SetPalettePixel(shade, palette, color);
                 _capturedPalette[palette, shade] = color;
             }
             if (paletteChanged) _paletteRevisions[palette]++;

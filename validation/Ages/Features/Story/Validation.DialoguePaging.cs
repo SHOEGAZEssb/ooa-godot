@@ -114,7 +114,7 @@ public sealed partial class ValidationRoot
         {
             int code = (row == 0 ? first : second)[column];
             if (font.GetPixel((code & 15) * 8 + x, (code >> 4) * 16 + y).R > 0.5f)
-                expected.SetPixel(16 + column * 8 + x, row * 16 + y, ink);
+                expected.SetPixel(16 + column * 8 + x, row * 16 + y, ExpectedRgba8(ink));
         }
         using (Image actual = _dialogue.ComposeImage())
             FailIf(!System.Linq.Enumerable.SequenceEqual(expected.GetData(), actual.GetData()),
@@ -146,7 +146,7 @@ public sealed partial class ValidationRoot
             var canvas = new OracleImageCanvas(12, 20);
             canvas.Fill(background);
             using Image expected = Image.CreateEmpty(12, 20, false, Image.Format.Rgba8);
-            expected.Fill(background);
+            expected.Fill(ExpectedRgba8(background));
             // Compare with the original native Image operations, including
             // clipped glyphs, subrectangles, overlap, alpha and RGBA8 rounding.
             foreach (Vector2I destination in new[] { new Vector2I(-2, -3), new Vector2I(8, 14), new Vector2I(2, 3) })
@@ -162,10 +162,10 @@ public sealed partial class ValidationRoot
                     if (ink.A == 0) continue;
                     Color under = expected.GetPixel(targetX, targetY);
                     float alpha = ink.A + under.A * (1 - ink.A);
-                    expected.SetPixel(targetX, targetY, new Color(
+                    expected.SetPixel(targetX, targetY, ExpectedRgba8(new Color(
                         (ink.R * ink.A + under.R * under.A * (1 - ink.A)) / alpha,
                         (ink.G * ink.A + under.G * under.A * (1 - ink.A)) / alpha,
-                        (ink.B * ink.A + under.B * under.A * (1 - ink.A)) / alpha, alpha));
+                        (ink.B * ink.A + under.B * under.A * (1 - ink.A)) / alpha, alpha)));
                 }
             }
             using Image actual = canvas.ToImage();

@@ -1,7 +1,7 @@
 # Oracles: Godot reconstruction
 
 This project reconstructs *The Legend of Zelda: Oracle of Ages* and
-*Oracle of Seasons* using one shared engine in Godot 4.7.1/.NET.
+*Oracle of Seasons* using one shared engine in Godot 4.8/.NET.
 
 The project aims to reproduce the supported clean US game exactly. ROM behavior
 and `oracles-disasm` are the authority for data, timing, coordinates, object
@@ -9,15 +9,15 @@ order, RNG, collision, animation, audio, transitions, and state.
 
 ## Requirements
 
-- Godot 4.7.1 with .NET support, with its executable directory on `PATH`
-- .NET 8 SDK and PowerShell (PowerShell 7 on Linux)
+- Godot 4.8 with .NET support, with its executable directory on `PATH`
+- .NET 10 SDK and PowerShell (PowerShell 7 on Linux)
 - The pinned `external/oracles-disasm` Git submodule
 - ROM build tools: MSYS2 on Windows; Bash and WLA-DX 10.6 on Linux
   (see [setup](docs/development.md#requirements))
 
 Add the Godot executable's directory to `PATH`. The examples use the Windows
 .NET console executable's original name,
-`Godot_v4.7.1-stable_mono_win64_console.exe`. On other platforms, substitute
+`Godot_v4.8-stable_mono_win64_console.exe`. On other platforms, substitute
 your installed executable's filename.
 
 Initialize the disassembly after cloning (or clone with `--recurse-submodules`):
@@ -57,7 +57,7 @@ Change the importer and regenerate them; never edit generated files directly.
 Launch the game selector:
 
 ```powershell
-Godot_v4.7.1-stable_mono_win64_console.exe --path .
+Godot_v4.8-stable_mono_win64_console.exe --path .
 ```
 
 Choose a game, then press Start at the title to open its file menu. Each game
@@ -67,7 +67,7 @@ uses its own save slots. For implementation coverage, see the
 Launch directly into a hexadecimal group and room for development:
 
 ```powershell
-Godot_v4.7.1-stable_mono_win64_console.exe --path . -- --group=4 --room=04
+Godot_v4.8-stable_mono_win64_console.exe --path . -- --group=4 --room=04
 ```
 
 Arguments after `--` belong to the project. Direct room launches bypass normal
@@ -91,7 +91,7 @@ Development controls and launch options are in the
 
 ```powershell
 dotnet build -t:Rebuild -p:Optimize=true
-& .\tools\validate_parallel.ps1 -Godot (Get-Command Godot_v4.7.1-stable_mono_win64_console.exe).Source
+& .\tools\validate_parallel.ps1 -Godot (Get-Command Godot_v4.8-stable_mono_win64_console.exe).Source
 ```
 
 Gameplay changes require a focused regression and a passing full suite. See

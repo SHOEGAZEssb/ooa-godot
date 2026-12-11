@@ -92,7 +92,7 @@ public partial class ClinkEffect : Node2D, INativeInteractionTiming
                 int readX = sourceCellX + (half == 0 ? x : 7 - x);
                 Color pixel = RecolorPalette1(source.GetPixel(readX, sourceCellY + y));
                 if (pixel.A > 0.0f)
-                    output.SetPixel(frame * 16 + half * 8 + x, y, pixel);
+                    output.SetPalettePixel(frame * 16 + half * 8 + x, y, pixel);
             }
         }
         return ImageTexture.CreateFromImage(output);

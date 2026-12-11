@@ -3,8 +3,36 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private static Color ExpectedRgba8(Color color)
+    {
+        static float Channel(float value) => MathF.Floor(Math.Clamp(value, 0f, 1f) * 255f) / 255f;
+        return new Color(Channel(color.R), Channel(color.G), Channel(color.B), Channel(color.A));
+    }
+
     private static void ValidateBulkPaletteShades()
     {
+        using Image native = Image.CreateEmpty(32, 1, false, Image.Format.Rgba8);
+        var canvas = new OracleImageCanvas(32, 1);
+        for (int level = 0; level < 32; level++)
+        {
+            Color color = new(level / 31f, (31 - level) / 31f, level / 31f, level / 31f);
+            native.SetPalettePixel(level, 0, color);
+            canvas.SetPixel(level, 0, color);
+        }
+        using Image managed = canvas.ToImage();
+        foreach (Image image in new[] { native, managed })
+        {
+            byte[] pixels = image.GetData();
+            for (int level = 0; level < 32; level++)
+            {
+                int expected = level * 255 / 31;
+                int offset = level * 4;
+                FailIf(pixels[offset] != expected || pixels[offset + 1] != (31 - level) * 255 / 31 ||
+                    pixels[offset + 2] != expected || pixels[offset + 3] != expected,
+                    $"RGBA8 palette conversion changed at 5-bit level ${level:x2}.");
+            }
+        }
+
         using Image source = Image.CreateEmpty(256, 1, false, Image.Format.Rgba8);
         for (int red = 0; red < 256; red++)
             source.SetPixel(red, 0, new Color(red / 255f, 0.25f, 0.75f, red % 2));

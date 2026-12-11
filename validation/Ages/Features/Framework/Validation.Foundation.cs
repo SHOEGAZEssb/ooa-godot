@@ -1084,6 +1084,8 @@ public sealed partial class ValidationRoot
             using AudioStreamGeneratorPlayback stoppedPlayback = retainedPlayback.As<AudioStreamGeneratorPlayback>();
             playbackId = stoppedPlayback.GetInstanceId();
             stoppedPlayback.MixAudio(1, 64);
+            FailIf(!GodotObject.IsInstanceIdValid(generatorId),
+                "The stopped playback lost its generator during the final mixer read.");
         }
         await WaitForValidationAudioOutputShutdown(playbackId, generatorId);
 

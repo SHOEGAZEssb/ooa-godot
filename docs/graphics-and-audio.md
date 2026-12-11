@@ -39,6 +39,10 @@ Chained sheets with opposite source grayscale encodings normalize only the
 appended pixels; that conversion participates in the composite cache key.
 Shared background-tile blits clip to the destination image while retaining
 the original source coordinates, flip flags, and palette selection.
+Keep full precision for palette arithmetic. At the RGBA8 image boundary,
+truncate each normalized channel multiplied by 255, including transparent RGB.
+Godot 4.8 rounds by default, so native image writes must use the same explicit
+conversion as the managed canvas.
 
 OAM composition and PNG shade conversion belong to graphics, so shared caches
 and renderers do not depend on NPC or inventory owners. Native menu artwork is
@@ -331,9 +335,8 @@ Compare driver sequencing and hardware-register writes with independent ROM
 execution. A comparison against the same imported tables only checks decoding.
 
 On shutdown, stop generated playback, detach buffers and signals, and release
-references. Playback retains its generator through a native metadata reference
-until the mixer's asynchronous retirement completes; Godot 4.7.1's playback
-stores only a raw generator pointer, which mixing still reads after stopping.
+references. Godot 4.8 playback holds a native reference to its generator
+until the mixer finishes retiring playback asynchronously.
 Validation must not leave an `AudioStreamGeneratorPlayback`
 retained. Rendered validation waits for the mixer's native reference handoff
 and collects its managed binding before exit; two process frames alone do not

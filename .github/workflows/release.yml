@@ -24,9 +24,11 @@ env:
   UseSharedCompilation: 'false'
   MSBUILDDISABLENODEREUSE: '1'
   DOTNET_CLI_USE_MSBUILD_SERVER: '0'
-  GODOT_VERSION: 4.7.1-stable
-  GODOT_ARCHIVE_SHA256: 764a089809fb1a6f745686ce9f6d3ca83adce8fb60fb9a4e2324b63baaebaa45
-  GODOT_TEMPLATES_SHA256: ef9a708be51ecd974cd7dccdcafd7a1870da3d3e1c24c072bdbb9818c7a7db63
+  GODOT_VERSION: 4.8-stable
+  GODOT_ARCHIVE_SHA256: b541d52f0da14d4e568d1bea2a60f3d3d35fd3598d9ccf18c831ba5b276dadf6
+  GODOT_TEMPLATES_SHA256: f2c760514f465d963bd50a213e3f13c8eac1dd225cd2ed1985f854e80ff79cfd
+  DOTNET_SDK: 10.0.405
+  BUILD_TFM: net10.0
 
 jobs:
   release:
@@ -78,6 +80,17 @@ jobs:
           "GAME_PROJECT=$gameBase.csproj" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "VALIDATION_PROJECT=validation/$gameBase.validation.csproj" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "GAME_ASSEMBLY=$gameBase" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          # Rebuild earlier tags with the editor and templates their assemblies target.
+          $project = [xml](Get-Content -Raw "$gameBase.csproj")
+          if ($project.Project.Sdk -eq 'Godot.NET.Sdk/4.7.1') {
+              @(
+                  'GODOT_VERSION=4.7.1-stable'
+                  'GODOT_ARCHIVE_SHA256=764a089809fb1a6f745686ce9f6d3ca83adce8fb60fb9a4e2324b63baaebaa45'
+                  'GODOT_TEMPLATES_SHA256=ef9a708be51ecd974cd7dccdcafd7a1870da3d3e1c24c072bdbb9818c7a7db63'
+                  'DOTNET_SDK=9.0.320'
+                  'BUILD_TFM=net8.0'
+              ) | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
 
       - name: Prepare release export presets
         shell: python
@@ -106,20 +119,21 @@ jobs:
           with path.open("w", encoding="utf-8", newline="\n") as stream:
               presets.write(stream, space_around_delimiters=False)
 
+      - name: Install .NET 8 runtime for older tags
+        if: env.BUILD_TFM == 'net8.0'
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 8.0.427
+
       - name: Set up .NET
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           # Exact versions bypass the broken aka.ms download redirect.
-          dotnet-version: |
-            8.0.427
-            9.0.320
+          dotnet-version: ${{ env.DOTNET_SDK }}
 
       - name: Select the Android SDK toolchain
         run: |
-          $sdkVersion = dotnet --list-sdks | Where-Object { $_ -match '^9\.' } |
-              ForEach-Object { ($_ -split ' ')[0] } | Select-Object -Last 1
-          if (-not $sdkVersion) { throw '.NET 9 SDK was not installed.' }
-          @{ sdk = @{ version = $sdkVersion; rollForward = 'latestPatch' } } |
+          @{ sdk = @{ version = $env:DOTNET_SDK; rollForward = 'latestPatch' } } |
               ConvertTo-Json | Set-Content -LiteralPath global.json -Encoding utf8
           dotnet workload install android --skip-manifest-update
           if ($LASTEXITCODE -ne 0) { throw 'Android .NET workload installation failed.' }
@@ -131,7 +145,7 @@ jobs:
           "JAVA_HOME=$env:JAVA_HOME" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           $sdkManager = Join-Path $env:ANDROID_HOME 'cmdline-tools/latest/bin/sdkmanager.bat'
           & $sdkManager 'platform-tools' 'platforms;android-35' 'platforms;android-36' `
-              'build-tools;35.0.0' 'build-tools;35.0.1' 'build-tools;36.0.0'
+              'build-tools;35.0.0' 'build-tools;35.0.1' 'build-tools;36.0.0' 'build-tools;36.1.0'
           if ($LASTEXITCODE -ne 0) { throw 'Android SDK installation failed.' }
 
       - name: Set up ROM build environment
@@ -158,7 +172,7 @@ jobs:
           "ORACLES_ROM=$rom" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           # The importer expects this output path; compile its contents as Release.
           dotnet build tools/OracleImporter/OracleImporter.csproj --configuration Release `
-              -t:Rebuild -p:Optimize=true --warnaserror --output tools/OracleImporter/bin/Debug/net8.0
+              -t:Rebuild -p:Optimize=true --warnaserror --output "tools/OracleImporter/bin/Debug/$env:BUILD_TFM"
           if ($LASTEXITCODE -ne 0) { throw 'Release importer build failed.' }
           & ./tools/import_oracles.ps1 -Rom $rom -SkipBuild
 
@@ -205,13 +219,14 @@ jobs:
           $settingsRoot = Join-Path $env:APPDATA 'Godot'
           $javaPath = $env:JAVA_HOME.Replace('\', '/')
           $androidPath = $env:ANDROID_HOME.Replace('\', '/')
+          $editorVersion = ([version]($env:GODOT_VERSION.Split('-')[0])).ToString(2)
           @"
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
           export/android/java_sdk_path = "$javaPath"
           export/android/android_sdk_path = "$androidPath"
-          "@ | Set-Content -LiteralPath (Join-Path $settingsRoot 'editor_settings-4.7.tres') -Encoding utf8
+          "@ | Set-Content -LiteralPath (Join-Path $settingsRoot "editor_settings-$editorVersion.tres") -Encoding utf8
 
       - name: Build Release production and validation assemblies
         run: |
@@ -223,7 +238,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Release game build failed.' }
           dotnet build $env:VALIDATION_PROJECT --configuration Release `
               -t:Rebuild -p:Optimize=true -p:BuildProjectReferences=false --warnaserror `
-              --output validation/bin/Debug/net8.0
+              --output "validation/bin/Debug/$env:BUILD_TFM"
           if ($LASTEXITCODE -ne 0) { throw 'Release validation build failed.' }
 
       - name: Import Godot resources
@@ -354,10 +369,10 @@ jobs:
         run: |
           python $env:GODOT_EXPORT_LAUNCHER Android builds/android/oracle-of-ages.apk
           if ($LASTEXITCODE -ne 0) { throw 'Android export failed.' }
-          $signer = Join-Path $env:ANDROID_HOME 'build-tools/36.0.0/apksigner.bat'
+          $signer = Join-Path $env:ANDROID_HOME 'build-tools/36.1.0/apksigner.bat'
           & $signer verify builds/android/oracle-of-ages.apk
           if ($LASTEXITCODE -ne 0) { throw 'Android APK signature verification failed.' }
-          $aapt = Join-Path $env:ANDROID_HOME 'build-tools/36.0.0/aapt2.exe'
+          $aapt = Join-Path $env:ANDROID_HOME 'build-tools/36.1.0/aapt2.exe'
           $badging = @(& $aapt dump badging builds/android/oracle-of-ages.apk)
           if ($LASTEXITCODE -ne 0) { throw 'Android manifest inspection failed.' }
           if ($badging -match '^application-debuggable') { throw 'Android release must not be debuggable.' }

@@ -93,7 +93,7 @@ public partial class SplashEffect : FixedEffectNode2D
                 int readX = sourceCellX + (part.FlipX ? 7 - x : x);
                 Color pixel = RecolorSpritePixel(source.GetPixel(readX, sourceCellY + y), palette);
                 if (pixel.A > 0.0f)
-                    output.SetPixel(destinationX + x, destinationY + y, pixel);
+                    output.SetPalettePixel(destinationX + x, destinationY + y, pixel);
             }
         }
         return ImageTexture.CreateFromImage(output);

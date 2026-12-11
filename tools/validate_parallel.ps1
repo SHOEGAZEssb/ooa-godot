@@ -1,7 +1,7 @@
 param(
     [ValidateRange(1, 64)]
     [int]$Workers = 8,
-    [string]$Godot = 'Godot_v4.7.1-stable_mono_win64_console.exe',
+    [string]$Godot = 'Godot_v4.8-stable_mono_win64_console.exe',
     [ValidateNotNullOrEmpty()]
     [ValidatePattern('^Validate[A-Za-z0-9_]+$')]
     [string[]]$ValidateOnly,
@@ -50,7 +50,7 @@ if ($Godot -and (Test-Path -LiteralPath $Godot -PathType Leaf -ErrorAction Silen
             Select-Object -First 1
     }
     if (-not $godotCommand) {
-        throw "Godot executable '$Godot' was not found. Add the Godot 4.7.1 .NET executable's directory to PATH or pass -Godot with its executable path."
+        throw "Godot executable '$Godot' was not found. Add the Godot 4.8 .NET executable's directory to PATH or pass -Godot with its executable path."
     }
     $Godot = $godotCommand.Source
 }

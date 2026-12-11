@@ -2,8 +2,8 @@
 
 ## Requirements
 
-- Godot 4.7.1 with .NET support, with its executable directory on `PATH`
-- .NET 8 SDK and PowerShell
+- Godot 4.8 with .NET support, with its executable directory on `PATH`
+- .NET 10 SDK and PowerShell
 - The pinned vanilla `external/oracles-disasm` Git submodule
 - Windows: MSYS2 with `git`, `make`, `python`, `python-yaml`, `curl` and `unzip`.
   Install these in an MSYS2 shell with
@@ -24,7 +24,7 @@ Disassembly:    external/oracles-disasm
 
 Add the Godot executable's directory to `PATH`. The examples use the Windows
 .NET console executable's original name,
-`Godot_v4.7.1-stable_mono_win64_console.exe`. On other platforms, substitute
+`Godot_v4.8-stable_mono_win64_console.exe`. On other platforms, substitute
 your installed executable's filename. The validation launcher automatically
 finds this Windows executable on `PATH`. Use `-Godot` to select another
 executable name or an explicit path. A missing executable fails before ROM
@@ -66,14 +66,14 @@ dotnet build -t:Rebuild -p:Optimize=true
 Run the normal game flow:
 
 ```powershell
-Godot_v4.7.1-stable_mono_win64_console.exe --path .
+Godot_v4.8-stable_mono_win64_console.exe --path .
 ```
 
 Start directly in a hexadecimal room for development:
 
 ```powershell
-Godot_v4.7.1-stable_mono_win64_console.exe --path . -- --game=ages --group=5 --room=26
-Godot_v4.7.1-stable_mono_win64_console.exe --path . -- --game=seasons --group=0 --room=b6
+Godot_v4.8-stable_mono_win64_console.exe --path . -- --game=ages --group=5 --room=26
+Godot_v4.8-stable_mono_win64_console.exe --path . -- --game=seasons --group=0 --room=b6
 ```
 
 Project arguments follow `--`. A game selector, room override or `--skip-menu`
@@ -110,9 +110,9 @@ After building with optimization and running validation, export with:
 
 ```powershell
 New-Item -ItemType Directory -Force builds/windows, builds/linux, builds/macos | Out-Null
-Godot_v4.7.1-stable_mono_win64_console.exe --headless --path . --export-release Windows builds/windows/oracle-of-ages.exe
-Godot_v4.7.1-stable_mono_win64_console.exe --headless --path . --export-release Linux builds/linux/oracle-of-ages.x86_64
-Godot_v4.7.1-stable_mono_win64_console.exe --headless --path . --export-release macOS builds/macos/oracle-of-ages.zip
+Godot_v4.8-stable_mono_win64_console.exe --headless --path . --export-release Windows builds/windows/oracle-of-ages.exe
+Godot_v4.8-stable_mono_win64_console.exe --headless --path . --export-release Linux builds/linux/oracle-of-ages.x86_64
+Godot_v4.8-stable_mono_win64_console.exe --headless --path . --export-release macOS builds/macos/oracle-of-ages.zip
 ```
 
 Distribute each complete output directory, including its `.pck` and .NET
@@ -126,8 +126,9 @@ copies require explicit approval in macOS Privacy & Security before first launch
 
 The `Android` export preset produces an ARM64 APK for sideloading. Install the
 matching Godot .NET Android export templates, and configure the Java SDK and
-Android SDK paths in Godot's editor settings. The project targets .NET 9 for
-Android; the .NET SDK must support publishing that target.
+Android SDK paths in Godot's editor settings. Install Android SDK Platform 36,
+Platform-Tools, Build-Tools 36.1.0 and the latest Command-line Tools.
+Android and desktop builds use .NET 10.
 Android exports enable C# optimization even for debug-signed APKs, since the
 original sound interpreter and APU must synthesize audio in real time.
 
@@ -135,7 +136,7 @@ After building and running validation, export with:
 
 ```powershell
 New-Item -ItemType Directory -Force builds/android | Out-Null
-Godot_v4.7.1-stable_mono_win64_console.exe --headless --path . --export-debug Android builds/android/oracle-of-ages.apk
+Godot_v4.8-stable_mono_win64_console.exe --headless --path . --export-debug Android builds/android/oracle-of-ages.apk
 ```
 
 This creates a debug-signed APK, not a store release. Release exports require a

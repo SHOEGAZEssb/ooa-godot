@@ -60,7 +60,7 @@ if (-not $SkipBuild) {
     Write-Host ('Optimized importer host build: {0:F3}s.' -f $importerBuildTimer.Elapsed.TotalSeconds)
 }
 $importerHost = Join-Path $project `
-    'tools\OracleImporter\bin\Debug\net8.0\Oracles.Importer.dll'
+    'tools\OracleImporter\bin\Debug\net10.0\Oracles.Importer.dll'
 if (-not (Test-Path -LiteralPath $importerHost -PathType Leaf)) {
     throw "Importer source host build did not produce: $importerHost"
 }

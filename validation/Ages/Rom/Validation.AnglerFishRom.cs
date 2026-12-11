@@ -131,7 +131,7 @@ public sealed partial class ValidationRoot
             "00000000","00000000","00000000","00000000","00000000"];
         Color[] colors=[new(0,0,0,0),new(1,22/31f,6/31f),new(27/31f,0,0),new(0,0,0)];
         using Image expected=Image.CreateEmpty(8,16,false,Image.Format.Rgba8);
-        for(int y=0;y<16;y++)for(int x=0;x<8;x++)expected.SetPixel(x,y,colors[pixels[y][x]-'0']);
+        for(int y=0;y<16;y++)for(int x=0;x<8;x++)expected.SetPixel(x,y,ExpectedRgba8(colors[pixels[y][x]-'0']));
         using Image actual=texture.GetImage();
         for(int y=0;y<16;y++)for(int x=0;x<8;x++)
             FailIf(actual.GetPixel(x,y)!=expected.GetPixel(x,y),

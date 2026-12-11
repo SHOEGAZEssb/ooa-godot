@@ -699,7 +699,7 @@ public partial class MainMenuScreen : Node2D
         var textures = new Texture2D[count];
         using Image colors = Image.CreateEmpty(4, 1, false, Image.Format.Rgba8);
         for (int shade = 0; shade < 4; shade++)
-            colors.SetPixel(shade, 0, palette[6, shade]);
+            colors.SetPalettePixel(shade, 0, palette[6, shade]);
         byte[] colorPixels = colors.GetData();
         byte[] pixels = source.GetData();
         for (int offset = 0; offset < pixels.Length; offset += 4)
@@ -1045,7 +1045,7 @@ public partial class MainMenuScreen : Node2D
         Image source = LoadPng(AssetRoot + "gfx/gfx_font.png");
         using Image colors = Image.CreateEmpty(2, 1, false, Image.Format.Rgba8);
         colors.SetPixel(0, 0, Colors.Transparent);
-        colors.SetPixel(1, 0, color);
+        colors.SetPalettePixel(1, 0, color);
         byte[] palette = colors.GetData();
         byte[] pixels = source.GetData();
         for (int offset = 0; offset < pixels.Length; offset += 4)

@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $launcher = Join-Path $PSScriptRoot 'validate_parallel.ps1'
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('ooa-validation-launcher [fixture] ' + [Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($temporary)
-$fixture = Join-Path $temporary 'Godot_v4.7.1-stable_mono_win64_console.exe'
+$fixture = Join-Path $temporary 'Godot_v4.8-stable_mono_win64_console.exe'
 $fixtureSource = Join-Path $temporary 'fixture.cs'
 $timingProfile = Join-Path $temporary 'timing profile [fixture].tsv'
 $childPidFile = Join-Path $temporary 'child.pid'
@@ -238,7 +238,8 @@ public static class ValidationLauncherFixture {
         # No ROM override: missing Godot must fail before any ROM build or result deletion.
         try { & $launcher -ResultPath $discoveryResult }
         catch { $failure = $_.ToString() }
-        if ($null -eq $failure -or -not $failure.Contains('Godot executable') -or
+        if ($null -eq $failure -or -not $failure.Contains([IO.Path]::GetFileName($fixture)) -or
+            -not $failure.Contains('Godot 4.8 .NET') -or
             -not $failure.Contains('PATH') -or -not $failure.Contains('pass -Godot')) {
             throw "Missing PATH executable did not fail with actionable guidance: $failure"
         }

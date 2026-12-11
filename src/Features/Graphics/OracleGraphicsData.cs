@@ -4,6 +4,18 @@ namespace Oracles;
 /// <summary>Shared validated asset reads and Game Boy palette conversion.</summary>
 internal static class OracleGraphicsData
 {
+    // Godot 4.8 rounds normalized channels. Keep the port's truncation at the
+    // RGBA8 write boundary so palette arithmetic still uses the full source color.
+    internal static byte ChannelByte(float channel) =>
+        (byte)Math.Clamp(channel * 255f, 0, 255);
+
+    internal static Color TruncateRgba8(this Color color) =>
+        Color.Color8(ChannelByte(color.R), ChannelByte(color.G),
+            ChannelByte(color.B), ChannelByte(color.A));
+
+    internal static void SetPalettePixel(this Image image, int x, int y, Color color) =>
+        image.SetPixel(x, y, color.TruncateRgba8());
+
     public static Image LoadPng(string path) => OracleGraphicsCache.LoadImage(path);
 
     public static byte[] ReadBytes(string path, int expectedLength)

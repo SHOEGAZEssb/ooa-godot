@@ -92,7 +92,7 @@ Graphics uploads
 past an individual source image's end use the pinned ROM's actual adjacent
 bytes; they must not be padded or silently truncated.
 
-On Linux, install PowerShell 7, the .NET 8 SDK and the ROM build dependencies
+On Linux, install PowerShell 7, the .NET 10 SDK and the ROM build dependencies
 listed in [Development](development.md#requirements), then invoke the same entry
 point with `pwsh -NoProfile -File tools/import_oracles.ps1`. ROM and disassembly
 overrides accept native Linux paths. Windows PowerShell 5.1 remains supported.

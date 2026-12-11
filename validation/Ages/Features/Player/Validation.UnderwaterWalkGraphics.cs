@@ -82,7 +82,7 @@ public sealed partial class ValidationRoot
                     : value < 0.9f ? new(27 / 31f, 0, 0) : Colors.Black
                 : value < 0.5f ? Colors.Black
                     : value < 0.9f ? new(2 / 31f, 21 / 31f, 8 / 31f) : new(31 / 31f, 26 / 31f, 17 / 31f);
-            expected.SetPixel(x, y, color);
+            expected.SetPixel(x, y, ExpectedRgba8(color));
         }
         FailIf(OracleGraphicsCache.PixelHash(actual) != OracleGraphicsCache.PixelHash(expected),
             $"{context}: selected WALK graphic ${graphic:x2} pixels differ (damage={_player.DamagePaletteActive}).");

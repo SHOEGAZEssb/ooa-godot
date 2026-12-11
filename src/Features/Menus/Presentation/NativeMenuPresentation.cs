@@ -153,8 +153,8 @@ internal sealed class NativeMenuPresentation(string assetRoot)
                 for (int y = 0; y < 2; y++)
                 for (int x = 0; x < 2; x++)
                 {
-                    output.SetPixel(pen + 1 + x, top + 6 + y, palette[3, 3]);
-                    output.SetPixel(pen + 1 + x, top + 11 + y, palette[3, 3]);
+                    output.SetPalettePixel(pen + 1 + x, top + 6 + y, palette[3, 3]);
+                    output.SetPalettePixel(pen + 1 + x, top + 11 + y, palette[3, 3]);
                 }
             }
             else if (letter != ' ')
@@ -185,7 +185,7 @@ internal sealed class NativeMenuPresentation(string assetRoot)
                     // Leave the panel grain continuous instead of pasting
                     // rectangular wood fragments from unrelated letter sheets.
                     if (ink)
-                        output.SetPixel(pen + 2 + x, top + 4 + y - (title ? 2 : 0), palette[3, 3]);
+                        output.SetPalettePixel(pen + 2 + x, top + 4 + y - (title ? 2 : 0), palette[3, 3]);
                 }
             }
             pen += cell.Width + 2;

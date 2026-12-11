@@ -112,13 +112,12 @@ internal static class OracleTileRenderer
         }
         int width = columns * 8;
         byte[] pixels = new byte[width * rows * 8 * 4];
-        // Quantize the palette with Godot, exactly as SetPixel did. Sources
-        // and palette snapshots belong to this draw, not a persistent cache:
+        // Sources and palette snapshots belong to this draw:
         // frontend animation can replace tiles or mutate their graphics.
         using Image colors = Image.CreateEmpty(4, palettes.GetLength(0), false, Image.Format.Rgba8);
         for (int palette = 0; palette < palettes.GetLength(0); palette++)
         for (int shade = 0; shade < 4; shade++)
-            colors.SetPixel(shade, palette, palettes[palette, shade]);
+            colors.SetPalettePixel(shade, palette, palettes[palette, shade]);
         byte[] palettePixels = colors.GetData();
         var sources = new Dictionary<Image, (byte[] Shades, int Width)>();
         for (int row = 0; row < rows; row++)
@@ -227,7 +226,7 @@ internal static class OracleTileRenderer
             Color pixel = source.GetPixel(
                 origin.X + (flipX ? 7 - x : x),
                 origin.Y + (flipY ? 7 - y : y));
-            output.SetPixel(destinationX + x, destinationY + y,
+            output.SetPalettePixel(destinationX + x, destinationY + y,
                 palette[paletteIndex,
                     OracleGraphicsData.PaletteShade(pixel, spriteEncoding)]);
         }

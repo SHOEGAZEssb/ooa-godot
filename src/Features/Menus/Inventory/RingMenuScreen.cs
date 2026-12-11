@@ -448,7 +448,7 @@ public partial class RingMenuScreen : Node2D
         // BG0's ink is opaque, so the original Lerp/SetPixel is an exact RGBA
         // replacement. Keep the composed background and upload once.
         using Image colors = Image.CreateEmpty(1, 1, false, Image.Format.Rgba8);
-        colors.SetPixel(0, 0, _bgPalette[0, 2]);
+        colors.SetPalettePixel(0, 0, _bgPalette[0, 2]);
         byte[] ink = colors.GetData();
         byte[] pixels = output.GetData();
         for (int index = 0; index < _ringName.Length; index++)
@@ -576,7 +576,7 @@ public partial class RingMenuScreen : Node2D
         // Ring Box instead.
         output.Fill(Mode == RingMenuMode.Appraisal
             ? Colors.Transparent
-            : _bgPalette[0, 0]);
+            : _bgPalette[0, 0].TruncateRgba8());
 
         // Gfx register states $0f/$10 start the window at WY=$10. Once its
         // first one or two rows have been drawn, the LCD interrupt disables
@@ -692,7 +692,7 @@ public partial class RingMenuScreen : Node2D
     private static void SetMenuPixel(Image output, Vector2 position, Color color)
     {
         int x = (int)position.X, y = (int)position.Y;
-        if ((uint)x < 160 && (uint)y < 144) output.SetPixel(x, y, color);
+        if ((uint)x < 160 && (uint)y < 144) output.SetPalettePixel(x, y, color);
     }
 
     private void DrawVramTileToImage(

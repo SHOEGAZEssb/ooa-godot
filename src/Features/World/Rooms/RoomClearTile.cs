@@ -40,7 +40,7 @@ internal sealed class RoomClearTile(Image hud, BackgroundPaletteState palettes)
         for (int x = 0; x < 8; x++)
         {
             int shade = Mathf.RoundToInt((1 - hud.GetPixel(x, y).R) * 3);
-            image.SetPixel(x, y, palettes.Resolve(0, shade));
+            image.SetPalettePixel(x, y, palettes.Resolve(0, shade));
         }
         return image;
     }

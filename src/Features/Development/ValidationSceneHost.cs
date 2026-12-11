@@ -47,7 +47,7 @@ public partial class ValidationSceneHost : Node
         [
             Path.Combine(
                 ProjectSettings.GlobalizePath("res://"),
-                "validation", "bin", "Debug", "net8.0", ValidationAssemblyName),
+                "validation", "bin", "Debug", "net10.0", ValidationAssemblyName),
             Path.Combine(
                 Path.GetDirectoryName(typeof(GameRoot).Assembly.Location) ?? string.Empty,
                 ValidationAssemblyName)

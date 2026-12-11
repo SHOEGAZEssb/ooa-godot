@@ -474,7 +474,7 @@ public partial class InventoryScreen : Node2D
     {
         int x = (int)position.X, y = (int)position.Y;
         if ((uint)x >= 160 || (uint)y >= 144) return;
-        output.SetPixel(x, y, color);
+        output.SetPalettePixel(x, y, color);
         _composedShades[y * 160 + x] = (byte)shade;
         _composedAttributes[y * 160 + x] = (byte)attributes;
     }
@@ -483,7 +483,7 @@ public partial class InventoryScreen : Node2D
     {
         int x = (int)position.X, y = (int)position.Y;
         if ((uint)x < OracleRoomData.ViewportWidth && (uint)y < OracleRoomData.ScreenHeight)
-            output.SetPixel(x, y, color);
+            output.SetPalettePixel(x, y, color);
     }
 
     private void DrawFixedStatusAndText(Image output)
@@ -1035,10 +1035,10 @@ public partial class InventoryScreen : Node2D
         // BG1 colors are opaque. Quantize through Godot as SetPixel did, then
         // compose the entire published name/description strip in one upload.
         Image output = Image.CreateEmpty(128, 16, false, Image.Format.Rgba8);
-        output.Fill(_bgPalette[1, 3]);
+        output.Fill(_bgPalette[1, 3].TruncateRgba8());
         if (_inventoryTextPhase == InventoryTextPhase.Hidden) return output;
         using Image colors = Image.CreateEmpty(1, 1, false, Image.Format.Rgba8);
-        colors.SetPixel(0, 0, _bgPalette[1, 2]);
+        colors.SetPalettePixel(0, 0, _bgPalette[1, 2]);
         byte[] palette = colors.GetData();
         byte[] pixels = output.GetData();
         for (int column = 0; column < InventoryTextColumns; column++)
@@ -1291,7 +1291,7 @@ public partial class InventoryScreen : Node2D
         var sources = new Dictionary<(Image Image, bool SpriteEncoding), (byte[] Shades, int Width)>();
         using Image colors = Image.CreateEmpty(4, 8, false, Image.Format.Rgba8);
         for (int palette = 0; palette < 8; palette++)
-        for (int shade = 0; shade < 4; shade++) colors.SetPixel(shade, palette, _bgPalette[palette, shade]);
+        for (int shade = 0; shade < 4; shade++) colors.SetPalettePixel(shade, palette, _bgPalette[palette, shade]);
         byte[] palettePixels = colors.GetData();
         for (int row = 0; row < ScreenRows; row++)
         for (int column = 0; column < ScreenColumns; column++)
@@ -1497,7 +1497,7 @@ public partial class InventoryScreen : Node2D
                 out Color pixel,
                 out bool spriteEncoding))
             {
-                output.SetPixel(
+                output.SetPalettePixel(
                     position.X + x,
                     position.Y + y,
                     _bgPalette[palette, PaletteShade(pixel, spriteEncoding)]);
@@ -1589,7 +1589,7 @@ public partial class InventoryScreen : Node2D
             int shade = PaletteShade(pixel, spriteEncoding);
             if (shade != 0)
             {
-                output.SetPixel(
+                output.SetPalettePixel(
                     position.X + x,
                     position.Y + y,
                     ResolveSpriteColor(palette, shade));
@@ -1667,7 +1667,7 @@ public partial class InventoryScreen : Node2D
                 int offset = y * 160 + x;
                 if (_composedShades[offset] == 0 ||
                     (!sprite.BackgroundPriority && (_composedAttributes[offset] & 0x80) == 0))
-                    output.SetPixel(x, y, ResolveSpriteColor(sprite.Palette, shade));
+                    output.SetPalettePixel(x, y, ResolveSpriteColor(sprite.Palette, shade));
                 break; // First opaque OBJ owns the pixel even when BG masks it.
             }
         }

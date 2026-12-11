@@ -641,7 +641,7 @@ public partial class MapScreen : Node2D
             int row = (attributes & 0x40) != 0 ? 7 - y : y;
             int bit = (attributes & 0x20) != 0 ? x : 7 - x;
             int shade = ((vram[address + row * 2] >> bit) & 1) | (((vram[address + row * 2 + 1] >> bit) & 1) << 1);
-            output.SetPixel(left + x, top + y, palette[attributes & 7, shade]);
+            output.SetPalettePixel(left + x, top + y, palette[attributes & 7, shade]);
         }
     }
 
@@ -1020,7 +1020,7 @@ public partial class MapScreen : Node2D
             int address = (tile & 0xfe) * 16 + spriteY * 2;
             int bit = flipX ? x : 7 - x;
             int shade = ((vram[address] >> bit) & 1) | (((vram[address + 1] >> bit) & 1) << 1);
-            if (shade != 0) output.SetPixel(destinationX, destinationY, paletteData[palette, shade]);
+            if (shade != 0) output.SetPalettePixel(destinationX, destinationY, paletteData[palette, shade]);
         }
     }
 

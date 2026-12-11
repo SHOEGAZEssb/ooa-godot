@@ -1,17 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <RootNamespace>Oracles</RootNamespace>
     <AssemblyName>oracles.validation</AssemblyName>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GodotProjectDir>$(MSBuildProjectDirectory)/../</GodotProjectDir>
+    <!-- The game assembly already provides the native entry point. -->
+    <GodotDisabledSourceGenerators>GodotPluginsInitializer</GodotDisabledSourceGenerators>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Keep build ordering without importing the Godot source generators a
-         second time; this assembly only derives from already-generated types. -->
+    <!-- Godot 4.8 needs generated method bindings for the validation roots'
+         lifecycle overrides, even though their base class is in the game. -->
     <ProjectReference Include="..\oracles.csproj"
                       ReferenceOutputAssembly="false" />
-    <PackageReference Include="GodotSharp" Version="4.7.1" />
+    <PackageReference Include="GodotSharp" Version="4.8.0" />
+    <PackageReference Include="Godot.SourceGenerators" Version="4.8.0" PrivateAssets="all" />
     <Reference Include="oracles">
       <HintPath>..\.godot\mono\temp\bin\Debug\oracles.dll</HintPath>
       <Private>false</Private>

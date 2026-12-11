@@ -67,11 +67,10 @@ internal sealed class OracleImageCanvas
 
     internal void SetPixel(int x, int y, Color color)
     {
-        // Match Image.SetPixel's RGBA8 truncation, including transparent RGB.
         int offset = (y * _width + x) * 4;
-        _pixels[offset] = (byte)Math.Clamp(color.R * 255.0f, 0, 255);
-        _pixels[offset + 1] = (byte)Math.Clamp(color.G * 255.0f, 0, 255);
-        _pixels[offset + 2] = (byte)Math.Clamp(color.B * 255.0f, 0, 255);
-        _pixels[offset + 3] = (byte)Math.Clamp(color.A * 255.0f, 0, 255);
+        _pixels[offset] = OracleGraphicsData.ChannelByte(color.R);
+        _pixels[offset + 1] = OracleGraphicsData.ChannelByte(color.G);
+        _pixels[offset + 2] = OracleGraphicsData.ChannelByte(color.B);
+        _pixels[offset + 3] = OracleGraphicsData.ChannelByte(color.A);
     }
 }

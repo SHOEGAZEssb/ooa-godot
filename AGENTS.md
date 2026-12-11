@@ -1,6 +1,6 @@
 # Oracles Godot port: agent guide
 
-Reconstruct *Oracle of Ages* and *Oracle of Seasons* in Godot 4.7.1/.NET with
+Reconstruct *Oracle of Ages* and *Oracle of Seasons* in Godot 4.8/.NET with
 1:1 fidelity to each supported clean US source. Scope and content boundaries
 live in the README and coverage ledgers. The pinned disassembly is
 `external/oracles-disasm`.
@@ -96,8 +96,8 @@ workers and the complete registered scenario count. Focused or serial runs do
 not replace the full parallel run; report failures or incomplete runs. Use 8
 workers unless the user explicitly requests otherwise.
 
-Put the Godot 4.7.1 .NET executable on `PATH`, or pass `-Godot PATH` to the
-launcher. Its default filename is `Godot_v4.7.1-stable_mono_win64_console.exe`;
+Put the Godot 4.8 .NET executable on `PATH`, or pass `-Godot PATH` to the
+launcher. Its default filename is `Godot_v4.8-stable_mono_win64_console.exe`;
 substitute the installed filename on other platforms. See
 [validation commands](docs/validation.md#run-validations) for options and
 [performance measurements](docs/validation.md#performance-measurements) for

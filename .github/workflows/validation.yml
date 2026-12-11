@@ -26,8 +26,8 @@ concurrency:
 env:
   DOTNET_NOLOGO: 'true'
   DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
-  GODOT_VERSION: 4.7.1-stable
-  GODOT_ARCHIVE_SHA256: 764a089809fb1a6f745686ce9f6d3ca83adce8fb60fb9a4e2324b63baaebaa45
+  GODOT_VERSION: 4.8-stable
+  GODOT_ARCHIVE_SHA256: b541d52f0da14d4e568d1bea2a60f3d3d35fd3598d9ccf18c831ba5b276dadf6
 
 jobs:
   schedule:

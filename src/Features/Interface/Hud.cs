@@ -51,7 +51,7 @@ public partial class Hud : Node2D
         _hudTileWidth = _hudTiles.GetWidth();
         using (Image colors = Image.CreateEmpty(4, 1, false, Image.Format.Rgba8))
         {
-            for (int shade = 0; shade < 4; shade++) colors.SetPixel(shade, 0, HudPalette[shade]);
+            for (int shade = 0; shade < 4; shade++) colors.SetPalettePixel(shade, 0, HudPalette[shade]);
             _hudPalettePixels = colors.GetData();
         }
         _itemIcons1 = LoadPng(AssetRoot + "gfx/spr_item_icons_1.png");
@@ -99,7 +99,7 @@ public partial class Hud : Node2D
         // palette-0 shade 2. Supported callers clear HUD OAM or retain the
         // background priority that hides equipped-item sprites.
         Image result = Image.CreateEmpty(160, 16, false, Image.Format.Rgba8);
-        result.Fill(HudPalette[2]);
+        result.Fill(HudPalette[2].TruncateRgba8());
         return result;
     }
 
@@ -401,7 +401,7 @@ public partial class Hud : Node2D
         if (output is null)
             DrawRect(new Rect2(position, Vector2.One), color);
         else
-            output.SetPixel((int)position.X, (int)position.Y, color);
+            output.SetPalettePixel((int)position.X, (int)position.Y, color);
     }
 
     // paletteData48e0, background palette 0 used by the status bar.
