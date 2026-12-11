@@ -47,6 +47,9 @@ one-off cleanup directly; do not add cleanup scripts or legacy-deletion blocks.
   HUD, dialogue, fades, menus and debug overlays use screen space.
 - Stable nodes belong in scenes; runtime owners create content-dependent actors
   and effects. Validation-only traces and orchestration stay in validation.
+- Never use magic numbers. Use named constants, enum members or typed imported
+  values for IDs, masks, offsets, durations and other domain-specific numbers.
+  Reuse existing definitions and include units in names where relevant.
 - Keep hexadecimal source IDs in diagnostics, failures and source comments.
 - Place types with their owning feature and original dispatch boundary. Keep
   one class/interface per matching C# file; narrow records/enums may stay beside
