@@ -23,6 +23,11 @@ public sealed partial class ValidationRoot
                 var priorityView = root._scene.RoomView.GetNode<RoomPriorityView>("Priority");
                 FailIf(priorityView.ZIndex != 14 || priorityView.ZIndex <= Player.AlternateTextboxPaletteZIndex,
                     "Seasons $3:ac BG priority must cover Link's ordinary OBJ queue.");
+                var reveal = root._scene.RoomLoadReveal;
+                int revealLayer = reveal.GetCanvasLayerNode()?.Layer ?? 0;
+                FailIf(revealLayer <= (session.Link.GetCanvasLayerNode()?.Layer ?? 0) ||
+                    revealLayer <= (priorityView.GetCanvasLayerNode()?.Layer ?? 0),
+                    "Seasons $3:ac room reveal must draw above both Link and the waterfall.");
                 Texture2D texture = session.Room.GetPriorityTexture();
                 int zeroPixels = 0, coveredPixels = 0;
                 app.Step(48, Vector2.Zero, batched: batched, afterUpdate: () =>
@@ -97,6 +102,38 @@ public sealed partial class ValidationRoot
                     }
                     FailIf(linkPixels == 0, "The rendered fixture must actually overlap Link with the waterfall.");
                     await CaptureSeasonsOpeningScreen("waterfall-priority", viewport);
+
+                    // Freeze the scene. bank1.screenTransitionState1 publishes [72,80)
+                    // first, then [80,88). The second strip must hide both layers.
+                    const int center = OracleRoomData.ViewportWidth / 2, columnWidth = 8;
+                    using Image clear = session.Room.ClearedTilemapTexture.GetImage();
+                    reveal.SetReveal(session.Room.ClearedTilemapTexture, 1);
+                    await FlushDraws();
+                    using Image first = viewport.GetTexture().GetImage();
+                    reveal.SetLoadedColumns(2);
+                    await FlushDraws();
+                    using Image second = viewport.GetTexture().GetImage();
+                    reveal.ClearReveal();
+
+                    bool hiddenLink = false, hiddenWaterfall = false;
+                    for (int y = 0; y < 32; y++)
+                    for (int x = center - columnWidth; x < center + columnWidth; x++)
+                    {
+                        int screenY = y + OracleRoomData.GameplayScreenTop;
+                        Color exposed = screen.GetPixel(x, screenY);
+                        Color covered = clear.GetPixel(x % clear.GetWidth(), y % clear.GetHeight());
+                        Color expected = x < center ? exposed : covered;
+                        FailIf(first.GetPixel(x, screenY) != expected || second.GetPixel(x, screenY) != exposed,
+                            $"Seasons $3:ac reveal at ({x},{y}): first/second column pixels " +
+                            $"{first.GetPixel(x, screenY)}/{second.GetPixel(x, screenY)}, expected {expected}/{exposed}.");
+                        if (x < center || exposed == covered) continue;
+                        Color actor = withoutPriority.GetPixel(x, screenY);
+                        if (actor == background.GetPixel(x, y)) continue;
+                        hiddenLink |= mask.GetPixel(x, y).A == 0;
+                        hiddenWaterfall |= mask.GetPixel(x, y).A != 0 && exposed != actor;
+                    }
+                    FailIf(!hiddenLink || !hiddenWaterfall,
+                        $"Seasons $3:ac second reveal column needs distinct Link and waterfall pixels, got Link={hiddenLink}, waterfall={hiddenWaterfall}.");
                 }
 
                 int uploads = 0;
