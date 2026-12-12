@@ -387,6 +387,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         if (BindNavigationInteraction(source, room.Group) is { } create) return create(this, source, room);
         return source switch
         {
+            { Id: SeasonsInteractionId.OldManWithRupees } => CreateTalkNpc(source, room),
             { Id: 0x1d } => new SeasonsRupeeRoomEntity(session,SeasonsRupeeRooms.Shared.Get(room,source.SubId)),
             { Id: 0x50, SubId: >= 0 and <= 3 } => new SeasonsSpiritRoomEntity(session, TalkNpcs, source, room, Rod),
             {Id:0x6c,SubId:0 or 1}=>new SeasonsRosaChaseRoomEntity(session,TalkNpcs,source,room),
@@ -481,7 +482,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             if(id==0x87 || id==0x22&&subid==0x0a)
                 throw new NotSupportedException($"Seasons INTERAC${id:x2}:${subid:x2} slot${slot:x2}: Maku sequence has no transient debug reconstruction.");
             // shortcut: native dialogue/flower lanes need transient reconstruction before admitting debug captures.
-            if(id==0x9c || id==0x6b && subid is SeasonsFloodgateRoomEntity.Keeper or SeasonsFloodgateRoomEntity.Drain or SeasonsFloodgateRoomEntity.Key || SeasonsTalkNpcDatabase.Supports(id,subid))
+            if (id is SeasonsInteractionId.SpringbloomFlower or SeasonsInteractionId.OldManWithRupees ||
+                id == 0x6b && subid is SeasonsFloodgateRoomEntity.Keeper or SeasonsFloodgateRoomEntity.Drain or SeasonsFloodgateRoomEntity.Key ||
+                SeasonsTalkNpcDatabase.Supports(id, subid))
                 throw new NotSupportedException($"Seasons INTERAC${id:x2}:${subid:x2} slot${slot:x2}: native dialogue/flower state has no transient debug reconstruction.");
             // shortcut: the first-sword sequence has no event snapshot; add one before admitting active captures.
             if(id==0xc6 && memory.ReadWramByte(address+4)>=2)

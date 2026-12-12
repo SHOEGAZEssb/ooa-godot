@@ -110,7 +110,10 @@ foreach($healed in 0..1){
 }
 foreach($subid in @(0,1,2,4)){Add-NpcSelector 0xb8 $subid 0 ((Npc-Symbol 'table_7432' 0xb8)+$subid*2) 'ambi.s:table_7432'}
 foreach($state in @((0..7)+@(11,12))){Add-NpcSelector 0x9d 0 $state ((Npc-Symbol 'table_5ec8' 0x9d)+$state*2) 'impa.s:table_5ec8'}
-Add-NpcSelector 0x99 2 0 ((Npc-Symbol 'table_587b' 0x99)+4) 'oldManWithRupees.s:table_587b'
+$oldManScripts = Npc-Symbol 'table_587b' 0x99
+foreach ($subid in 0..7) {
+    Add-NpcSelector 0x99 $subid 0 ($oldManScripts + 2 * $subid) 'oldManWithRupees.s:table_587b'
+}
 foreach($step in 0..5){Add-NpcSelector 0x6c 1 $step ((Npc-Symbol 'table_6931' 0x6c)+$step*2) 'subrosiansHiding.s:table_6931'}
 Write-GeneratedTable((Join-Path $root 'npcs/selectors.tsv'),$selectors)
 
@@ -213,6 +216,9 @@ $oldManHelper = Read-ImportText (Join-Path $Disassembly 'scripts/seasons/scriptH
 if ($oldMan -notmatch '(?s)interactionInitGraphics.*?>TX_1f00.*?interactionSetHighTextIndex.*?table_587b.*?interactionSetScript.*?ld l,\$4b\s+ld \(hl\),\$38\s+ld l,\$4d\s+ld \(hl\),\$80.*?interactionRunScript\s+jp npcFaceLinkAndAnimate' -or
     $oldManHelper -notmatch '(?s)oldMan_giveRupees:\s+ld e,\$42\s+ld a,\(de\)\s+ld hl,oldMan_rupeeValues\s+rst_addAToHl\s+ld c,\(hl\)\s+ld a,\$28\s+jp giveTreasure') {
     throw 'oldManWithRupees.s initialization or scriptHelp.oldMan_giveRupees changed.'
+}
+if ($oldManHelper -notmatch '(?m)^oldMan_takeRupees:\s+ld hl,wNumRupees\s+ldi a,\(hl\)\s+or \(hl\)\s+ld e,\$7f\s+ld \(de\),a\s+ret z\s+ld a,\$01\s+ld \(de\),a\s+ld e,\$42\s+ld a,\(de\)\s+ld hl,oldMan_rupeeValues\s+rst_addAToHl\s+ld a,\(hl\)\s+jp removeRupeeValue') {
+    throw 'scripts/seasons/scriptHelper.s: oldMan_takeRupees wallet test, var3f or rupee lookup changed.'
 }
 
 $paths=@((Join-Path $Disassembly 'scripts/common/commonScripts.s'),(Join-Path $Disassembly 'scripts/seasons/scripts.s'),(Join-Path $Disassembly 'scripts/seasons/scripts2.s'))

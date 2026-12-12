@@ -1,7 +1,160 @@
+using System.Threading.Tasks;
+
 namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private readonly record struct DoorRepairCave(byte Room, byte SubId, byte Exterior, byte Stairs,
+        Vector2 Approach, int Fee);
+
+    private async Task ValidateSeasonsOldManPaymentRom()
+    {
+        // warpSources.s, warpDestinations.s and scriptHelper.s:oldMan_rupeeValues.
+        DoorRepairCave[] caves =
+        [
+            new(0x06, 0x05, 0x02, 0x18, Vector2.Up, 200),
+            new(0x07, 0x06, 0x8f, 0x32, Vector2.Up, 50),
+            new(0x08, 0x07, 0xa4, 0x56, Vector2.Right, 100)
+        ];
+        foreach (var cave in caves)
+        foreach (int wallet in new[] { 0, 1, cave.Fee, 245 })
+        foreach (bool batched in new[] { false, true })
+        {
+            var root = StartSeasonsAfterImpa(batched);
+            try { await CheckOldManPayment(root, batched, cave, wallet); }
+            finally { root.Free(); }
+        }
+    }
+
+    private async Task CheckOldManPayment(FrontendValidationRoot root, bool batched, DoorRepairCave cave, int wallet)
+    {
+        var s = root._seasonsGameplay!;
+        var app = new ApplicationValidationFixture(root);
+        var disk = root.FileSlotSnapshot(0, OracleGame.Seasons);
+        var (room, subId, exterior, stairs, approach, fee) = cave;
+        const int demand = 0x1f00, repeat = 0x1f01, broke = 0x1f02;
+        const int walletAddress = 0xc6a5, displayed = 0xcbe6, group5Flags = 0xca00, paymentResult = 0x7f;
+        int flags = group5Flags + room;
+        string context = $"Seasons $5:{room:x2} INTERAC $99:${subId:x2}, wallet {wallet}, batched={batched}";
+        Vector2 entrance = PackedPosition(stairs);
+        s.Save.SetRoomFlag(0, exterior, OracleSaveData.RoomFlag80);
+        s.DebugTravel(0, exterior);
+        s.Link.WarpTo(entrance - approach * OracleRoomData.MetatileSize);
+        s.Inventory.AddRupees(wallet - s.Inventory.Rupees);
+        s.StatusBar.SynchronizeRupees();
+        s.Save.SetTextSpeed(4);
+        s.Dialogue.MessageSpeed = 4;
+
+        void Enter()
+        {
+            // Room flag $80 restores the uncovered stairs. Walk in from adjacent floor.
+            FailIf(s.Collision.Collides(s.Link.Position) || s.Room.GetPackedStorageMetatile(stairs) != 0xe7,
+                $"{context}: expected open approach and stairs at $0:{exterior:x2}/${stairs:x2}, Link={s.Link.Position}, tile=${s.Room.GetPackedStorageMetatile(stairs):x2}.");
+            for (int i = 0; i < 32 && !s.Transitions.IsTransitioning; i++) app.Step(1, approach);
+            app.Step(160, Vector2.Zero, batched: batched);
+            FailIf(s.Rooms.ActiveGroup != 5 || s.RoomId != room || s.Link.Position != new Vector2(184, 120),
+                $"{context}: $0:{exterior:x2}/${stairs:x2} must lead to $5:{room:x2}/$7b, got {s.Rooms.ActiveGroup}:{s.RoomId:x2} {s.Link.Position}.");
+            FailIf(s.Entities.RoomEnemyCount != 0 ||
+                s.Entities.Entities<ItemDropProducer>().SingleOrDefault()?.Position != new Vector2(136, 120),
+                $"{context}: missing uncounted ENEMY $59:$05 at ($88,$78).");
+            ApproachCaveOldMan(s, app, batched);
+        }
+
+        Enter();
+        var actor = CaveOldMan(s);
+        var rom = new DialogueRom(s.Save);
+        rom[0xcc49] = 5; rom[0xcc4c] = room;
+        rom[0xd00b] = (byte)s.Link.Position.Y;
+        rom[0xd00d] = (byte)s.Link.Position.X;
+        rom[0xcbe5] = 0xa5; // loadCommonGraphics selects wNumRupees.
+        rom[displayed] = rom[walletAddress];
+        rom[displayed + 1] = rom[walletAddress + 1];
+        rom.AddNpc(1, 0x99, subId, 0, 0);
+        for (int i = 0; i < 8; i++) rom.InitializeNpcInteractions();
+        FailIf(!actor.Npc.Visible || actor.Npc.Position != new Vector2(rom[0xd14d], rom[0xd14b]) ||
+            actor.Npc.Record.SubId != rom[0xd142], $"{context}: placement differs from ROM initialization.");
+
+        int tick = 0;
+        int? Step(bool press = false, bool talk = false)
+        {
+            string[] buttons = press ? ["attack"] : [];
+            app.Step(1, Vector2.Zero, buttons, buttons);
+            int? opened = rom.AdvanceTalkInteractions(press ? 1 : 0, talk);
+            rom.UpdateStatusBar();
+            tick++;
+            FailIf(s.Dialogue.IsOpen != rom.Active || opened.HasValue && s.Dialogue.SourceTextId != opened ||
+                s.DisabledObjects != rom[0xcca4],
+                $"{context} +{tick}: text {s.Dialogue.IsOpen}/{rom.Active} {s.Dialogue.SourceTextId:x4}/{opened:x4}, mask ${s.DisabledObjects:x2}/${rom[0xcca4]:x2}.");
+            FailIf(s.Save.ReadWramByte(walletAddress) != rom[walletAddress] || s.Save.ReadWramByte(walletAddress + 1) != rom[walletAddress + 1] ||
+                s.Memory.ReadField("wDisplayedRupees") != rom[displayed] || s.Memory.ReadField("wDisplayedRupees", 1) != rom[displayed + 1],
+                $"{context} +{tick}: wallet {s.Inventory.Rupees}/BCD${rom.Word(walletAddress):x4}, HUD {s.StatusBar.DisplayedRupees}/BCD${rom.Word(displayed):x4}.");
+            FailIf(actor.ReadByte(paymentResult) != rom[0xd17f] || s.Save.GetRoomFlags(5, room) != rom[flags],
+                $"{context} +{tick}: var3f {actor.ReadByte(paymentResult)}/{rom[0xd17f]}, flags ${s.Save.GetRoomFlags(5, room):x2}/${rom[flags]:x2}.");
+            return opened;
+        }
+
+        async Task Message(int text, bool talk)
+        {
+            int? opened = Step(talk, talk);
+            for (int i = 0; i < 40 && !opened.HasValue; i++) opened = Step();
+            FailIf(opened != text, $"{context}: expected TX_{text:x4}, got {opened:x4}.");
+            for (int i = 0; i < 400 && s.Dialogue.IsOpen; i++)
+            {
+                Step(i % 4 == 2);
+                if (!batched && wallet == 0 && s.Dialogue.IsPageComplete)
+                    await CaptureSeasonsOpeningScreen($"old-man-5-{room:x2}-{text:x4}", root.GetViewport());
+            }
+            FailIf(s.Dialogue.IsOpen, $"{context}: TX_{text:x4} did not close.");
+        }
+
+        await Message(demand, true);
+        if (wallet == 0) await Message(broke, false);
+        // Allow one HUD update per rupee plus the script wait and flag/input handoff.
+        const int paymentWait = 8, handoffUpdates = 2;
+        for (int i = 0; i < fee + paymentWait + handoffUpdates && actor.Script!.InputDisabled; i++) Step();
+        int balance = Math.Max(0, wallet - fee);
+        FailIf(actor.Script!.InputDisabled || s.Inventory.Rupees != balance ||
+            s.Save.HasRoomFlag(5, room, OracleSaveData.RoomFlag40) != (wallet != 0),
+            $"{context}: expected balance {balance}, flag $40 only on payment and restored input.");
+        Step();
+        await Message(repeat, true);
+        Step();
+        ExitCave(s, app, batched);
+        FailIf(s.Rooms.ActiveGroup != 0 || s.RoomId != exterior || s.Link.Position != entrance,
+            $"{context}: exit must return to $0:{exterior:x2}/${stairs:x2}, got {s.Rooms.ActiveGroup}:{s.RoomId:x2} {s.Link.Position}.");
+        app.Step(OracleRoomData.MetatileSize, -approach, batched: batched);
+        Enter();
+        app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+        app.Step(4, Vector2.Zero, batched: batched);
+        FailIf(!s.Dialogue.IsOpen || s.Dialogue.SourceTextId != (wallet == 0 ? demand : repeat) ||
+            s.Inventory.Rupees != balance || !root.FileSlotSnapshot(0, OracleGame.Seasons).SequenceEqual(disk),
+            $"{context}: re-entry must retry only an empty wallet and leave the file slot unchanged.");
+    }
+
+    private static NativeNpcRoomEntity CaveOldMan(SeasonsGameplaySession session) =>
+        session.Entities.EntityAdapters<NativeNpcRoomEntity>().Single(actor => !actor.Finished && actor.Npc.Record.Id == 0x99);
+
+    private static void ApproachCaveOldMan(SeasonsGameplaySession session, ApplicationValidationFixture app, bool batched)
+    {
+        var actor = CaveOldMan(session);
+        app.Step(48, Vector2.Up, batched: batched);
+        int updates = 0;
+        while (session.Link.Position.X > 128 && updates++ < 90) app.Step(1, Vector2.Left);
+        while (actor.FindTalkTarget(session.Link) is null && updates++ < 150) app.Step(1, Vector2.Up);
+        FailIf(actor.FindTalkTarget(session.Link) is null || actor.Npc.BlocksLinkCenter(session.Link.PrecisePosition),
+            $"$5:{session.RoomId:x2} old man must be reachable outside his hitbox: Link={session.Link.Position}.");
+    }
+
+    private static void ExitCave(SeasonsGameplaySession session, ApplicationValidationFixture app, bool batched)
+    {
+        app.Step(48, Vector2.Down, batched: batched);
+        int updates = 0;
+        while (!session.Transitions.IsTransitioning && session.Link.Position.X < 184 && updates++ < 90) app.Step(1, Vector2.Right);
+        while (!session.Transitions.IsTransitioning && updates++ < 180) app.Step(1, Vector2.Down);
+        FailIf(!session.Transitions.IsTransitioning, $"$5:{session.RoomId:x2} must initiate the return warp.");
+        app.Step(160, Vector2.Zero, batched: batched);
+    }
+
     private void ValidateSeasonsOldManCave()
     {
         foreach (bool batched in new[] { false, true })
@@ -23,12 +176,12 @@ public sealed partial class ValidationRoot
                 CutBush(Vector2I.Left);
                 app.Step(16, Vector2.Left, batched: batched);
                 Enter();
-                var oldMan = Actor();
+                var oldMan = CaveOldMan(session);
                 FailIf(oldMan.Npc.Position != new Vector2(128, 56) || oldMan.ReadByte(0x73) != 0x1f ||
                     !oldMan.Npc.Visible || session.Entities.RoomEnemyCount != 0 ||
                     session.Entities.Entities<ItemDropProducer>().Single().Position != new Vector2(136, 120),
                     $"$5:03 must initialize INTERAC$99:$02 at XY($80,$38), text page $1f and its uncounted ENEMY$59:$05 at XY($88,$78): NPC={oldMan.Npc.Position}, text=${oldMan.ReadByte(0x73):x2}, visible={oldMan.Npc.Visible}, enemies={session.Entities.RoomEnemyCount}, drop={session.Entities.Entities<ItemDropProducer>().Single().Position}.");
-                Approach(); Talk(0x1f03);
+                ApproachCaveOldMan(session, app, batched); Talk(0x1f03);
                 int beforeCancellation = session.Inventory.Rupees;
                 session.DebugTravel(0, 0x97);
                 FailIf(session.Dialogue.IsOpen || oldMan.Script!.InputDisabled || session.DisabledObjects != 0 ||
@@ -36,8 +189,8 @@ public sealed partial class ValidationRoot
                     "Replacing the cave during TX_1f03 must cancel input/dialogue without granting money or completing the gift.");
                 session.Link.WarpTo(new(72, 56)); CutBush(Vector2I.Left);
                 app.Step(16, Vector2.Left, batched: batched);
-                Enter(); oldMan = Actor();
-                Approach();
+                Enter(); oldMan = CaveOldMan(session);
+                ApproachCaveOldMan(session, app, batched);
                 Talk(0x1f03);
                 int wallet = session.Inventory.Rupees;
                 Vector2 talkingPosition = session.Link.PrecisePosition;
@@ -67,15 +220,13 @@ public sealed partial class ValidationRoot
                 FailIf(session.Inventory.Rupees != wallet + 100, "Repeat talk must not grant another 100 rupees.");
                 Exit();
                 Enter();
-                Approach(); Talk(0x1f07);
+                ApproachCaveOldMan(session, app, batched); Talk(0x1f07);
                 session.Dialogue.Close(); app.Step(2, Vector2.Zero, batched: batched);
                 FailIf(session.Inventory.Rupees != wallet + 100 || !session.Save.HasRoomFlag(5, 3, 0x40),
                     "Re-entering $5:03 must retain the reward flag and select the completed dialogue.");
                 FailIf(!root.FileSlotSnapshot(0, OracleGame.Seasons).SequenceEqual(disk),
                     "The cave visit must not write the file slot without an explicit save.");
 
-                NativeNpcRoomEntity Actor() => session.Entities.EntityAdapters<NativeNpcRoomEntity>()
-                    .Single(actor => !actor.Finished && actor.Npc.Record.Id == 0x99);
                 void Enter()
                 {
                     int updates = 0;
@@ -88,16 +239,6 @@ public sealed partial class ValidationRoot
                         session.Link.Position != new Vector2I(184, 120),
                         $"Cave entry must resolve $5:03, packed destination $7b: group={session.Rooms.ActiveGroup}, room=${session.RoomId:x2}, XY={session.Link.Position}.");
                     app.Step(2, Vector2.Zero, batched: batched);
-                }
-                void Approach()
-                {
-                    // Walk from the actual warp arrival, outside the old man's collision box.
-                    app.Step(48, Vector2.Up, batched: batched);
-                    int updates = 0;
-                    while (session.Link.Position.X > 128 && updates++ < 90) app.Step(1, Vector2.Left);
-                    while (Actor().FindTalkTarget(session.Link) is null && updates++ < 150) app.Step(1, Vector2.Up);
-                    FailIf(Actor().FindTalkTarget(session.Link) is null || Actor().Npc.BlocksLinkCenter(session.Link.PrecisePosition),
-                        $"The old man must be reachable through the cave floor outside his hitbox: Link={session.Link.Position}.");
                 }
                 void Talk(int text)
                 {
@@ -117,12 +258,7 @@ public sealed partial class ValidationRoot
                 }
                 void Exit()
                 {
-                    app.Step(48, Vector2.Down, batched: batched);
-                    int updates = 0;
-                    while (!session.Transitions.IsTransitioning && session.Link.Position.X < 184 && updates++ < 90) app.Step(1, Vector2.Right);
-                    while (!session.Transitions.IsTransitioning && updates++ < 180) app.Step(1, Vector2.Down);
-                    FailIf(!session.Transitions.IsTransitioning, "$5:03's doorway must initiate the original return warp.");
-                    app.Step(160, Vector2.Zero, batched: batched);
+                    ExitCave(session, app, batched);
                     // group5WarpSources $03 -> group0WarpDestTable $6b ($97/$23).
                     FailIf(session.Rooms.ActiveGroup != 0 || session.RoomId != 0x97 || session.Transitions.IsTransitioning ||
                         session.Link.Position != new Vector2I(56, 40),

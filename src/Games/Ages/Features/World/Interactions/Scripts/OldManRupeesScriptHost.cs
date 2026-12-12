@@ -44,10 +44,8 @@ internal sealed class OldManRupeesScriptHost : NpcInteractionCommandHost
     public override void RunNativeHandler(string handler)
     {
         if (handler != "oldMan_takeRupees100") throw UnsupportedCommand(handler);
-        // scriptHelper.s checks for any money, not enough money. The BCD
-        // subtraction saturates at zero; var3f still records a successful charge.
-        _var3f = _inventory.Rupees == 0 ? 0 : 1;
-        if (_var3f != 0) _inventory.AddRupees(-100);
+        const int feeRupees = 100; // scripts/ages/scriptHelper.s: oldMan_rupeeValues[$01]
+        _var3f = _inventory.TryTakeRupeesUpTo(feeRupees) ? 1 : 0;
     }
 
     public override bool MemoryEquals(string binding, int value) =>

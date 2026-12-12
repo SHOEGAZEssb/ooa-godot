@@ -447,6 +447,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateTradeItemBranchRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeasonsTalkNpcConversations, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsOldManCave, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsOldManPaymentRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRosaChase, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDance, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDanceRom, requiresRom: true, usesAgesFixture: false);
@@ -1290,7 +1291,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRooms193And194NpcInteractions);
         RunIsolatedValidation(ValidateRoom22fPostman, requiresRom: true);
         RunIsolatedValidation(ValidateRoom3f7KnowItAllBirds);
-        RunIsolatedValidation(ValidateRoom24eOldMan);
+        RunIsolatedValidation(ValidateRoom24eOldMan, requiresRom: true);
         RunIsolatedValidation(ValidateRoom5ecLibraryNpcs);
         RunIsolatedValidation(ValidateRoom5e4FairyPowder);
         RunIsolatedValidation(ValidateRoom5e4BookPaths);

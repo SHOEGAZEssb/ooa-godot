@@ -47,7 +47,16 @@ foreach ($placement in @(@(4, 0x26, 0x57), @(4, 0xb1, 0x57), @(5, 0x6f, 0x67))) 
     }
     $rows.Add("$group`t$($room.ToString('x2'))`tobjects/seasons/mainData.s:$label")
 }
-$rows.Add("5`t03`tobjects/seasons/mainData.s:group5Map03ObjectData")
+foreach ($room in @('03','06','07','08')) {
+    $label = "group5Map${room}ObjectData"
+    $nodes = @(Read-AssemblyMacroInvocations $path $label)
+    if ($nodes.Count -ne 3 -or $nodes[0].Name -ne 'obj_Interaction' -or
+        $nodes[0].Operands[0] -ne '$99' -or $nodes[1].Name -ne 'obj_Pointer' -or
+        $nodes[1].Operands[0] -ne "group5Map${room}EnemyObjectData" -or $nodes[2].Name -ne 'obj_End') {
+        throw "${label}: expected the rupee old man followed by the cave enemy stream."
+    }
+    $rows.Add("5`t$room`tobjects/seasons/mainData.s:$label")
+}
 $rows.Add("5`tf0`tobjects/seasons/mainData.s:group5Mapf0ObjectData")
 $rows.Add("1`t05`tobjects/seasons/mainData.s:group1Map05ObjectData")
 $rows.Add("3`t95`tobjects/seasons/mainData.s:group1Map95ObjectData")

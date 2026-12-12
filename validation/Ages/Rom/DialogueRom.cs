@@ -96,6 +96,12 @@ internal sealed class DialogueRom
 
     internal void InitializeNpcInteractions() => _rom.Call(_ages ? 0x3b36 : 0x3b0a, 0);
 
+    internal void UpdateStatusBar()
+    {
+        this[0xff70] = 0;
+        _rom.Call(_ages ? 0x518d : 0x5173, 2); // bank2.updateStatusBar_body
+    }
+
     internal int? AdvanceTalkInteractions(int pressed, bool talk = false)
     {
         this[0xcc00]++;

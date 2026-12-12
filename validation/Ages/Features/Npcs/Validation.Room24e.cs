@@ -54,8 +54,17 @@ public sealed partial class ValidationRoot
             _statusBar.SynchronizeRupees();
             NpcCharacter npc = Approach();
             OldManRupeesScriptHost host = _interactions.AgesScripts().OldMan;
+            // Start the US interaction at the same reachable talk position.
+            var rom = new DialogueRom(_saveData);
+            rom[0xcc2d] = 2; rom[0xcc30] = 0x4e;
+            rom[0xd00b] = (byte)_player.Position.Y;
+            rom[0xd00d] = (byte)_player.Position.X;
+            rom.AddNpc(1, 0x2e, 1, 0, 0);
+            for (int i = 0; i < 8; i++) rom.InitializeNpcInteractions();
             PressA();
             RequireText(0x3315);
+            FailIf(rom.AdvanceTalkInteractions(1, talk: true) != 0x3315,
+                "Ages $2:4e INTERAC $2e:$01 did not open TX_3315 on A.");
             FailIf(!host.InputDisabled || _inventory.Rupees != wallet,
                 "Room 2:4e charged before TX_3315 closed or failed to disable input.");
             Vector2 heldPosition = _player.Position;
@@ -63,7 +72,13 @@ public sealed partial class ValidationRoot
             FailIf(_player.Position != heldPosition || _inventory.Rupees != wallet,
                 "Room 2:4e dialogue did not hold Link and defer the payment helper.");
             _dialogue.Close();
+            rom[0xcba0] = 0; // Both scripts resume on the first update after text closes.
+            rom.InitializeNpcInteractions();
             Step();
+            const int rupees = 0xc6ad, paymentResult = 0xd17f, waitCounter = 0xd146;
+            FailIf(_saveData.ReadWramByte(rupees) != rom[rupees] || _saveData.ReadWramByte(rupees + 1) != rom[rupees + 1] ||
+                rom[paymentResult] != (wallet == 0 ? 0 : 1) || host.Counter != rom[waitCounter],
+                $"Ages $2:4e wallet {wallet}: balance {_inventory.Rupees}/BCD${rom.Word(rupees):x4}, ROM var3f {rom[paymentResult]}, wait {host.Counter}/{rom[waitCounter]}.");
             FailIf(_inventory.Rupees != Math.Max(0, wallet - 100) ||
                 host.Counter != (wallet == 0 ? 30 : 8) ||
                 _saveData.HasRoomFlag(2, 0x4e, 0x40),

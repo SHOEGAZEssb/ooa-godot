@@ -14,7 +14,7 @@
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Interaction IDs `$00-$e7` | 46 | 67 | 112 | 7 | 232 |
-| Expanded placed interaction contexts | 332 | 10 | 693 | 0 | 1035 |
+| Expanded placed interaction contexts | 335 | 10 | 690 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -184,7 +184,7 @@
 | `$96` | [moblin](../../external/oracles-disasm/object_code/seasons/interactions/moblin.s) | — | `$00` | — | 10 | M | — |
 | `$97` | [97](../../external/oracles-disasm/object_code/seasons/interactions/97.s) | — | — | — | 1 | M | — |
 | `$98` | [woodenTunnel](../../external/oracles-disasm/object_code/common/interactions/woodenTunnel.s) | `$00-$03` | — | — | 0 | M | — |
-| `$99` | [oldManWithRupees](../../external/oracles-disasm/object_code/seasons/interactions/oldManWithRupees.s) | `$00-$07` | — | — | 0 | P | Rupee gift `$02` at `$5:03` |
+| `$99` | [oldManWithRupees](../../external/oracles-disasm/object_code/seasons/interactions/oldManWithRupees.s) | `$00-$07` | — | — | 0 | P | Rupee gift `$02` at `$5:03`, door repair payments `$05-$07` at `$5:06-$5:08` |
 | `$9a` | [9a](../../external/oracles-disasm/object_code/seasons/interactions/9a.s) | `$02` | — | — | 2 | M | — |
 | `$9b` | [9b](../../external/oracles-disasm/object_code/seasons/interactions/9b.s) | — | `$00` | — | 0 | M | — |
 | `$9c` | [springBloomFlower](../../external/oracles-disasm/object_code/seasons/interactions/springBloomFlower.s) | `$00` | `$00` | — | 0 | P | Spring flower states `$01/$05–$07`; Link launch `$02–$04` missing |
@@ -672,9 +672,9 @@
 | `5:03` | [R] `$99:$02/v$00` oldManWithRupees |
 | `5:04` | [M] `$99:$03/v$00` oldManWithRupees |
 | `5:05` | [M] `$99:$04/v$00` oldManWithRupees |
-| `5:06` | [M] `$99:$05/v$00` oldManWithRupees |
-| `5:07` | [M] `$99:$06/v$00` oldManWithRupees |
-| `5:08` | [M] `$99:$07/v$00` oldManWithRupees |
+| `5:06` | [R] `$99:$05/v$00` oldManWithRupees |
+| `5:07` | [R] `$99:$06/v$00` oldManWithRupees |
+| `5:08` | [R] `$99:$07/v$00` oldManWithRupees |
 | `5:0b` | [R] `$d6:$00/v$00` dekuScrub |
 | `5:0c` | [R] `$d6:$02/v$00` dekuScrub |
 | `5:0d` | [M] `$1f:$07/v$00` specialWarp<br>[R] `$d6:$01/v$00` dekuScrub |

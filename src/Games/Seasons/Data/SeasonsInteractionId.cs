@@ -17,6 +17,7 @@ internal static class SeasonsInteractionId
     internal const byte Holly = 0x70;
     internal const byte CompanionScripts = 0x71;
     internal const byte MakuTree = 0x87;
+    internal const byte OldManWithRupees = 0x99;
     internal const byte SpringbloomFlower = 0x9c;
     internal const byte Impa = 0x9d;
     internal const byte Din = 0xa5;

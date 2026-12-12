@@ -1112,6 +1112,16 @@ public sealed class InventoryState
         NotifyChanged();
     }
 
+    // Both games' scriptHelp.oldMan_takeRupees accept a partial payment.
+    // Only an empty wallet takes the broke branch.
+    internal bool TryTakeRupeesUpTo(int amount)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
+        if (Rupees == 0) return false;
+        AddRupees(-amount);
+        return true;
+    }
+
     public void AddRupees(int amount)
     {
         using (_saveData.BeginMutation())

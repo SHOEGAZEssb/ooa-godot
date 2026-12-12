@@ -11,6 +11,14 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
     { Owner = owner; Session = session; NpcData = data; }
     public override bool GateOpen(string gate) => gate == "RupeeDisplayUpdated"
         ? Session.StatusBar.DisplayedRupees == Session.Inventory.Rupees : base.GateOpen(gate);
+    private int OldManRupeeParameter
+    {
+        get
+        {
+            const int subId = 0x42; // oldMan_rupeeValues is indexed by the live Interaction.subid.
+            return NpcData.NativeTable("old-man-rupee-values")[Owner.ReadByte(subId)];
+        }
+    }
     public override void OrRoomFlag(int flag) => Rooms.SaveData.SetRoomFlag(Rooms.ActiveGroup, Rooms.CurrentRoom.Id, checked((byte)flag));
     public override bool IsLinkedGame => Session.Memory.ReadField("wIsLinkedGame")!=0;
     public override int ReadMemory(string binding)
@@ -73,7 +81,13 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
                 switch (args[0])
                 {
                     case "scriptHelp.oldMan_giveRupees":
-                        Session.Inventory.GiveTreasure(TreasureId.Rupees, NpcData.NativeTable("old-man-rupee-values")[Owner.ReadByte(0x42)]); return;
+                        Session.Inventory.GiveTreasure(TreasureId.Rupees, OldManRupeeParameter);
+                        return;
+                    case "scriptHelp.oldMan_takeRupees":
+                        const int paymentResult = 0x7f; // Interaction.var3f
+                        int fee = Session.Entities.Treasures.RupeeValue(OldManRupeeParameter);
+                        Owner.WriteByte(paymentResult, Session.Inventory.TryTakeRupeesUpTo(fee) ? 1 : 0);
+                        return;
                     case "scriptHelp.din_animateAndLookAtLink":
                         int direction=((OracleObjectMovement.Shared.RelativeAngle(ScriptActor.Position,ScriptPlayer.Position)+4)>>3)&3;
                         Owner.WriteByte(0x48,direction);Owner.SetAnimation(direction);return;
