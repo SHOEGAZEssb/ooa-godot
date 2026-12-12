@@ -32,6 +32,15 @@ internal static class CompanionRuntimeState
     internal static bool DamagePaletteActive(OracleRuntimeState state) =>
         state.ReadWramByte(CompanionFlags) == DamageFlags;
 
+    // companionFlashFromChargingAnimation runs before updateLinkInvincibilityCounter.
+    // Any nonzero counter overwrites the charge palette, even when it reaches zero
+    // on this update and restores the normal colors.
+    internal static bool ShouldFlashCharge(RoomEntityFrame frame)
+    {
+        const int flashPhaseBit = 0x04;
+        return frame.Player.InvincibilityFrames == 0 && (frame.Counter & flashPhaseBit) == 0;
+    }
+
     internal static void CopyRiderPalette(OracleRuntimeState state, bool flashing)
     {
         // func_410d@label_05_010 keeps the animal's own palette unless Link has an override.

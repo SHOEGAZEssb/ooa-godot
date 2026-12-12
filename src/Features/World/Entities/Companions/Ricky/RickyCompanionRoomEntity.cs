@@ -265,7 +265,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
     internal bool ChargePaletteActive => _chargePaletteActive;
     internal int LinkAnimationParameter => _animation.CurrentParameter & 0x3f;
     internal ulong RickyTexturePixelHash => OracleGraphicsCache.PixelHash(
-        CurrentRickyTexture.GetImage());
+        CurrentDrawTexture.GetImage());
     internal ulong NormalRickyTexturePixelHash => OracleGraphicsCache.PixelHash(
         _animation.CurrentTexture.GetImage());
     internal ulong LinkTexturePixelHash => OracleGraphicsCache.PixelHash(
@@ -430,7 +430,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
                 UpdatePunching(spawns);
                 break;
             case RickyCompanionPhase.Charging:
-                UpdateCharging(frame.Counter, spawns);
+                UpdateCharging(frame, spawns);
                 break;
             case RickyCompanionPhase.Dismounting:
                 UpdateDismounting(frame.Player);
@@ -472,7 +472,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
     public override void _Draw()
     {
         DrawTexture(
-            CurrentRickyTexture,
+            CurrentDrawTexture,
             _animation.CurrentOffset +
             new Vector2(0, _zFixed >> 8) +
             SourceOamDrawOffset);
@@ -964,7 +964,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
     }
 
     private void UpdateCharging(
-        int frameCounter,
+        RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns)
     {
         Vector2 input = Input.GetVector(
@@ -1013,7 +1013,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
             _group,
             _roomId));
         TryBeginHazard();
-        _chargePaletteActive = (frameCounter & 0x04) == 0;
+        _chargePaletteActive = CompanionRuntimeState.ShouldFlashCharge(frame);
     }
 
     private void ReturnToRiding(int animationBase)
@@ -1409,7 +1409,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         SynchronizePlayer(player, Vector2.Zero);
     }
 
-    private Texture2D CurrentRickyTexture => LinkRiding && CompanionRuntimeState.DamagePaletteActive(_runtime)
+    internal Texture2D CurrentDrawTexture => LinkRiding && CompanionRuntimeState.DamagePaletteActive(_runtime)
         ? _animation.DamageTexture
         : _chargePaletteActive
         ? _animation.CurrentTextureForPalette(2)

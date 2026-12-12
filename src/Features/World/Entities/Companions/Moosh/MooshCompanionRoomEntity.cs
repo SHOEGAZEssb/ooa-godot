@@ -245,7 +245,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
     internal bool ChargePaletteActive => _chargePaletteActive;
     internal HazardType Hazard => _hazard.Type;
     internal ulong MooshTexturePixelHash => OracleGraphicsCache.PixelHash(
-        CurrentMooshTexture.GetImage());
+        CurrentDrawTexture.GetImage());
     internal ulong NormalMooshTexturePixelHash => OracleGraphicsCache.PixelHash(
         _animation.CurrentTexture.GetImage());
     internal ulong LinkTexturePixelHash => OracleGraphicsCache.PixelHash(
@@ -383,7 +383,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
                 UpdateHoveringOverWater(frame.Player, spawns);
                 break;
             case MooshCompanionPhase.Charging:
-                UpdateCharging(frame.Player, frame.Counter);
+                UpdateCharging(frame);
                 break;
             case MooshCompanionPhase.Falling:
                 UpdateFalling(frame.Player, spawns);
@@ -434,7 +434,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
     public override void _Draw()
     {
         DrawTexture(
-            CurrentMooshTexture,
+            CurrentDrawTexture,
             _animation.CurrentOffset +
             new Vector2(0, _zFixed >> 8) +
             SourceOamDrawOffset);
@@ -609,14 +609,13 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         }
     }
 
-    private void UpdateCharging(Player player, int frameCounter)
+    private void UpdateCharging(RoomEntityFrame frame)
     {
-        _ = player;
         _animation.Advance();
         if (_attackPressed)
         {
             if (_chargeCounter >= 40)
-                _chargePaletteActive = (frameCounter & 0x04) == 0;
+                _chargePaletteActive = CompanionRuntimeState.ShouldFlashCharge(frame);
             _chargeCounter++;
             if (_chargeCounter < 40) return;
             if (_chargeCounter == 40)
@@ -1065,7 +1064,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         SynchronizePlayer(player, Vector2.Zero);
     }
 
-    private Texture2D CurrentMooshTexture => LinkRiding && CompanionRuntimeState.DamagePaletteActive(_runtime)
+    internal Texture2D CurrentDrawTexture => LinkRiding && CompanionRuntimeState.DamagePaletteActive(_runtime)
         ? _animation.DamageTexture
         : _chargePaletteActive
         ? _animation.CurrentTextureForPalette(2)

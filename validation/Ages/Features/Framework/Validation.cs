@@ -1386,7 +1386,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRickyRiding);
         RunIsolatedValidation(ValidateCompanionWaitingFidelity);
         RunIsolatedValidation(ValidateMountedCompanionHurtbox);
-        RunIsolatedValidation(ValidateSharedRickyContactRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedCompanionContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateMooshCliffFidelity);
         RunIsolatedValidation(ValidateCompanionAttackFidelity);
         RunIsolatedValidation(ValidateRoom098RickyGlovesPickup);

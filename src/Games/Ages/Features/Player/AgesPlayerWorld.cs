@@ -33,7 +33,7 @@ public sealed class AgesPlayerWorld : PlayerWorld, IPlayerWorld
         get => unchecked((sbyte)_entities.RuntimeState.ReadField("wLinkRaisedFloorOffset"));
         set => _entities.RuntimeState.SetField("wLinkRaisedFloorOffset", unchecked((byte)value));
     }
-    public bool PlayerContactDisabled => _transitions.TimeWarpActive || _entities.PlayerContactDisabled;
+    public override bool PlayerContactDisabled => _transitions.TimeWarpActive || base.PlayerContactDisabled;
     public bool SeedShooterActive => _seedShooter.ShooterActive;
     public int SeedShooterAngle => _seedShooter.ShooterAngle;
     public bool SwitchHookActive => _entities.SwitchHook?.Active == true;
