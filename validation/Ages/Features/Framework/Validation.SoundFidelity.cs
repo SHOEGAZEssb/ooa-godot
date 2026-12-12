@@ -535,6 +535,7 @@ public sealed partial class ValidationRoot
         var data = new OracleSoundData(OracleAssetPack.ForGame(game));
         using var individualFixture = new SoundValidationFixture(data, true);
         using var batchFixture = new SoundValidationFixture(data, true);
+        using var silentFixture = new SoundValidationFixture(data, false);
         var individual = individualFixture.Sound;
         var batched = batchFixture.Sound;
         var individualScheduler = new ApplicationFixedUpdateScheduler();
@@ -558,11 +559,18 @@ public sealed partial class ValidationRoot
             }
             sound.AdvanceApplicationUpdate();
         }
-        for (int i = 0; i < 12; i++) individualScheduler.Advance(1.0 / 60, () => Advance(individual, ref individualUpdate));
+        int silentUpdate = 0;
+        for (int i = 0; i < 12; i++)
+        {
+            individualScheduler.Advance(1.0 / 60, () => Advance(individual, ref individualUpdate));
+            Advance(silentFixture.Sound, ref silentUpdate);
+            CompareSilentApu(individual.Apu, silentFixture.Sound.Apu);
+        }
         batchScheduler.Advance(12.0 / 60, () => Advance(batched, ref batchUpdate));
         for (int address = 0xc014; address < 0xc085; address++)
-            FailIf(individual.Driver.ReadState(address) != batched.Driver.ReadState(address),
-                $"{game} sound state ${address:x4} depends on host-frame batching.");
+            FailIf(individual.Driver.ReadState(address) != batched.Driver.ReadState(address) ||
+                individual.Driver.ReadState(address) != silentFixture.Sound.Driver.ReadState(address),
+                $"{game} sound state ${address:x4} depends on host-frame batching or PCM output.");
         // Inspect the actual queued output, keeping audit access in validation.
         var field = typeof(OracleSoundEngine).GetField("_samples", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         var left = (Queue<Vector2>)field.GetValue(individual)!;

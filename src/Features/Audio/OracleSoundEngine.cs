@@ -64,20 +64,22 @@ public partial class OracleSoundEngine : Node
     internal void WriteNativeAllocationAlias(int address, byte value) => _driver.WriteNativeAllocationAlias(address, value);
     internal bool OutputResourcesActiveForValidation => _player is not null || _playback is not null;
 
-    public OracleSoundEngine()
+    public OracleSoundEngine() : this(enableOutput: true) { }
+
+    internal OracleSoundEngine(bool enableOutput)
     {
-        _enableOutput = true;
-        _apu = new OracleApu(QueueSample);
+        _enableOutput = enableOutput;
+        _apu = new OracleApu(enableOutput ? QueueSample : null);
         _clockOrigin = _apu.Clocks;
     }
 
     internal OracleSoundEngine(OracleSoundData data, bool enableOutput, bool allowHeadlessOutput = false)
+        : this(enableOutput)
     {
         _data = data;
-        _enableOutput = enableOutput;
         _allowHeadlessOutput = allowHeadlessOutput;
-        _apu = new OracleApu(enableOutput ? QueueSample : null);
         _driver = new OracleSoundDriver(data, _apu);
+        // Driver initialization clocks the APU before the first standalone tick.
         _clockOrigin = _apu.Clocks;
         _samples.Clear();
         for (int i = 0; i < 8; i++) _channels[i] = new ChannelState(i, data, _driver);

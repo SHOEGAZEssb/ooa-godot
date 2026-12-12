@@ -5,22 +5,41 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private static void CompareSilentApu(OracleApu mixed, OracleApu silent)
+    {
+        FailIf(mixed.Clocks != silent.Clocks || mixed.Read(0xff26) != silent.Read(0xff26),
+            $"Output-disabled APU diverged at clock {mixed.Clocks}.");
+        for (int i = 0; i < 4; i++)
+        {
+            var a = mixed.Voice(i);
+            var b = silent.Voice(i);
+            FailIf(a.Timer != b.Timer || a.Position != b.Position || a.Sample != b.Sample || a.Lfsr != b.Lfsr ||
+                a.Volume != b.Volume || a.DutyStarted != b.DutyStarted || a.EnvelopeCounter != b.EnvelopeCounter ||
+                a.EnvelopeRunning != b.EnvelopeRunning || a.Length != b.Length || mixed.DigitalOutput(i) != silent.DigitalOutput(i),
+                $"Output-disabled voice {i} diverged at clock {mixed.Clocks}, timer {a.Timer}/{b.Timer}, position {a.Position}/{b.Position}.");
+        }
+    }
+
     private void ValidateSoundMixerBoundaries()
     {
         var bulkSamples = new List<Vector2>();
         var splitSamples = new List<Vector2>();
         var bulk = new OracleApu(bulkSamples.Add);
         var split = new OracleApu(splitSamples.Add);
+        var silent = new OracleApu();
         void Write(int address, int value)
         {
             bulk.Write(address, value);
             split.Write(address, value);
+            silent.Write(address, value);
             bulk.AdvanceClocks(0);
             split.AdvanceClocks(0);
         }
         void Advance(int clocks)
         {
             bulk.AdvanceClocks(clocks);
+            silent.AdvanceClocks(clocks);
+            CompareSilentApu(bulk, silent);
             // Instruction-sized fragments, including single-clock calls,
             // must publish mixer edges at exactly the same sample phase.
             int[] chunks = [1, 2, 3, 4, 7, 31, 97, 256];

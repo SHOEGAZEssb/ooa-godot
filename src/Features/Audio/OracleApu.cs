@@ -169,13 +169,18 @@ internal sealed class OracleApu
         while (clocks > 0)
         {
             int step = Math.Min(clocks, _divider);
-            step = Math.Min(step, (ClockRate - _samplePhase + OracleSoundEngine.SampleRate - 1) / OracleSoundEngine.SampleRate);
-            for (int i = 0; i < 4; i++)
-                if (_powered && _voices[i].Clocked) step = Math.Min(step, _voices[i].Timer);
-            if (_sampleSink is not null && _mixerDirty)
+            // Only a live mixer observes the order of edges between register
+            // accesses and frame-sequencer ticks. Each voice runs independently.
+            if (_sampleSink is not null)
             {
-                UpdateMixer();
-                _mixerDirty = false;
+                step = Math.Min(step, (ClockRate - _samplePhase + OracleSoundEngine.SampleRate - 1) / OracleSoundEngine.SampleRate);
+                for (int i = 0; i < _voices.Length; i++)
+                    if (_powered && _voices[i].Clocked) step = Math.Min(step, _voices[i].Timer);
+                if (_mixerDirty)
+                {
+                    UpdateMixer();
+                    _mixerDirty = false;
+                }
             }
             clocks -= step;
             Clocks += step;
@@ -186,25 +191,32 @@ internal sealed class OracleApu
                 OracleApuVoice voice = _voices[i];
                 if (!_powered || !voice.Clocked) continue;
                 voice.Timer -= step;
-                if (voice.Timer != 0) continue;
+                if (voice.Timer > 0) continue;
                 _mixerDirty = true;
-                voice.Timer = Period(i);
+                // The first edge uses the previous countdown. Only subsequent
+                // edges use the current period, which a register write can change.
+                int period = Period(i);
+                int edges = voice.Timer == 0 ? 1 : 1 + (-voice.Timer / period);
+                voice.Timer += edges * period;
                 if (i < 2)
                 {
-                    voice.Position = (voice.Position + 1) & 7;
+                    voice.Position = (voice.Position + edges) & 7;
                     voice.DutyStarted = true;
                 }
                 else if (i == 2)
                 {
-                    voice.Position = (voice.Position + 1) & 31;
+                    voice.Position = (voice.Position + edges) & 31;
                     int packed = _registers[0x20 + voice.Position / 2];
                     voice.Sample = (voice.Position & 1) == 0 ? packed >> 4 : packed & 15;
                 }
                 else if ((_registers[0x12] >> 4) < 14)
                 {
-                    int bit = (~(voice.Lfsr ^ (voice.Lfsr >> 1))) & 1;
-                    voice.Lfsr = (voice.Lfsr >> 1) | (bit << 14);
-                    if ((_registers[0x12] & 8) != 0) voice.Lfsr = (voice.Lfsr & ~0x40) | (bit << 6);
+                    for (int edge = 0; edge < edges; edge++)
+                    {
+                        int bit = (~(voice.Lfsr ^ (voice.Lfsr >> 1))) & 1;
+                        voice.Lfsr = (voice.Lfsr >> 1) | (bit << 14);
+                        if ((_registers[0x12] & 8) != 0) voice.Lfsr = (voice.Lfsr & ~0x40) | (bit << 6);
+                    }
                 }
             }
             if (_divider == 0)
@@ -215,7 +227,7 @@ internal sealed class OracleApu
             }
             if (_samplePhase >= ClockRate)
             {
-                _samplePhase -= ClockRate;
+                _samplePhase %= ClockRate;
                 if (_sampleSink is not null) EmitSample();
             }
         }

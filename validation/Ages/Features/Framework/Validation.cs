@@ -52,7 +52,9 @@ public sealed partial class ValidationRoot : GameRoot
 
     private void AddFixtureSound()
     {
-        var sound = new OracleSoundEngine { Name = "SoundEngine" };
+        // Audio fidelity scenarios request their own PCM sinks. Headless gameplay
+        // needs the driver and CGB voices, but has no playback consuming samples.
+        var sound = new OracleSoundEngine(enableOutput: DisplayServer.GetName() != "headless") { Name = "SoundEngine" };
         sound.SelectContent(new OracleSoundData(OracleAssetPack.ForGame(OracleGame.Ages)));
         AddChild(sound);
         sound.Owner = this;

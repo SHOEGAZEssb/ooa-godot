@@ -302,6 +302,11 @@ caller. Register edges, elapsed clocks and emitted PCM retain their original tim
 The analog mixer recalculates after register writes, oscillator edges, and
 frame-sequencer events. Unchanged inputs reuse the current level; oscillator
 clocks, sample phase, resampling, and filter updates still advance normally.
+Headless gameplay checks run the sound driver and all four voices without a
+PCM sink. In this mode the APU can count oscillator edges between register
+accesses and frame-sequencer ticks. Digital voice state must match playback
+at each boundary. Checks that inspect audio samples enable the mixer explicitly.
+
 Output is submitted after the complete host-frame batch, with a small reserve for the
 independent audio mixer. Bound latency across both managed and native queues;
 buffer capacity is not the desired amount of queued audio. Only presentation
