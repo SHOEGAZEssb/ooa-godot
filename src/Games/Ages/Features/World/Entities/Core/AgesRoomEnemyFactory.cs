@@ -211,8 +211,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
 
             case EnemyHandlerKind.IronMask:
                 return CreateIronMask(enemies.ImportedEnemy(source.Id,source.SubId),room,position,combatSource);
-            case EnemyHandlerKind.Pincer:
-                return CreatePincer(room,position,combatSource);
 
             case EnemyHandlerKind.LikeLike:
                 var likeLike = new LikeLikeCharacter { Name = $"LikeLike_{source.Order}_{instance}" };
@@ -600,35 +598,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
         return new(actor,source,owner.OnSoundRequested) {RandomSource=()=>_random.Next().Value,PartSlotAvailable=()=>owner.PartSlotAvailable};
     }
 
-    private PincerRoomEntity CreatePincer(OracleRoomData room,Vector2 position,EnemyCombatSourceDescriptor source,Func<PincerCharacter?>? parent=null)
-    {
-        var actor=new PincerCharacter {Name=$"Pincer_45_{source.SubId:x2}"};
-        actor.Initialize(enemies.ImportedEnemy(0x45,source.SubId),room,position,_random,()=>
-        {
-            if(!owner.CanAllocateEnemies(EnemyBehaviorTables.For(AssetRoot).PincerState[0].Value))return false;
-            var head=(PincerRoomEntity)owner.TryAllocateEnemy(_=>CreatePincer(room,actor.Position.Floor(),source with {SubId=1}))!;
-            int headSlot=((PincerCharacter)head.Node).NativeSlot;
-            for(int subid=2;subid<=4;subid++)
-            {
-                int childSubid=subid;
-                owner.TryAllocateEnemy(_=>CreatePincer(room,Vector2.Zero,source with {SubId=childSubid,ObjectFlags=2,KillableEnemyIndex=0},
-                    ()=>owner.EnemySlots.Resolve(headSlot)?.Node as PincerCharacter));
-            }
-            return true;
-        },(point,spawns)=>
-        {
-            var breakables=BreakableTileDatabase.For(AssetRoot);
-            if(breakables.TryBreak(room,BreakableTileDatabase.SourceShovel,point,_saveData,room.Group,_animationTick,null,out var tile)==BreakableTileBreakStatus.Broken)
-            {
-                tile.ApplyCommonEffects(owner.OnSoundRequested,owner.SpawnBreakableDrop);
-                if(BreakableTileEffectSpawn.Create(room,point,tile.Record.Effect) is {} effect)spawns.Add(effect);
-                owner.OnRoomTileChanged();
-            }
-            if(room.GetTerrainInfo(point).Hazard==HazardType.Water && owner.InteractionSlotAvailable)
-                spawns.Add(new EnemySplashSpawn(point+Vector2.Up*6,HazardType.Water));
-        },parent);
-        return new(actor,source,owner.OnSoundRequested) {PartSlotAvailable=()=>owner.PartSlotAvailable};
-    }
 
 
     private (int Group, int Room) ResolveWallmasterDestination(

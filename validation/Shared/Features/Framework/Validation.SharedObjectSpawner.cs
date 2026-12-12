@@ -25,7 +25,8 @@ public sealed partial class ValidationRoot
             var preview = new DebugObjectPreview(rooms.AssetRoot);
             foreach (var (id, subId, kind, mode) in new[] {
                 (0x25, 0, EnemyHandlerKind.GopongaFlower, 0xa3), (0x30, 0, EnemyHandlerKind.Tektite, 0x91),
-                (0x30, 1, EnemyHandlerKind.Tektite, 0x91), (0x3a, 0, EnemyHandlerKind.WaterTektite, 0x90) })
+                (0x30, 1, EnemyHandlerKind.Tektite, 0x91), (0x3a, 0, EnemyHandlerKind.WaterTektite, 0x90),
+                (0x45, 0, EnemyHandlerKind.Pincer, 0x32) })
             {
                 var handler = native.Single(entry => entry.Id == id && entry.SubId == subId);
                 var entry = catalog.Enemies.Single(enemy => enemy.Id == id && enemy.SubId == subId);
@@ -33,7 +34,9 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 159 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 97 ||
+            FailIf(native.Length != 163 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 96 ||
+                native.Where(entry => entry.Id == 0x45 && entry.SubId != 0).Any(entry =>
+                    entry.Handler != EnemyHandlerKind.Pincer || entry.SupportsStandaloneConstruction) ||
                 native.Where(entry => entry.Classification == EnemyHandlerClassification.Unimplemented)
                     .Any(entry => entry.SupportsCombatSource || entry.SupportsStandaloneConstruction) ||
                 native.Single(entry => entry.Id == 0x4d) is not {Handler:EnemyHandlerKind.HardhatBeetle,CollisionMode:0xb6,SupportsStandaloneConstruction:true} ||

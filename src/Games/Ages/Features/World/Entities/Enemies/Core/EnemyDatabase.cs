@@ -474,7 +474,7 @@ public sealed class EnemyDatabase
         EnemyHandlerKind.BladeTrap =>
             HasImportedDefinition(descriptor, 0x0e),
         EnemyHandlerKind.IronMask => HasImportedDefinition(descriptor, 0x1c),
-        EnemyHandlerKind.Pincer => HasImportedDefinition(descriptor,0x45),
+        EnemyHandlerKind.Pincer => HasImportedDefinition(descriptor, EnemyId.Pincer),
         EnemyHandlerKind.Gibdo =>
             HasImportedDefinition(descriptor, 0x12),
         EnemyHandlerKind.LikeLike => HasImportedDefinition(descriptor, 0x24),

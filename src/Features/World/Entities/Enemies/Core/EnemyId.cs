@@ -97,6 +97,8 @@ public static class EnemyId
     public const int Crow = 0x41;
     // constants/common/enemies.s: ENEMY_GEL
     public const int Gel = 0x43;
+    // constants/common/enemies.s: ENEMY_PINCER
+    public const int Pincer = 0x45;
     // constants/common/enemies.s: ENEMY_SWORD_DARKNUT
     public const int SwordDarknut = 0x48;
     // constants/common/enemies.s: ENEMY_SWORD_SHROUDED_STALFOS

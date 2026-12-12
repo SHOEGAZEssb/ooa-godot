@@ -282,6 +282,7 @@ internal sealed record EnemyHandlerDescriptor(
 
     internal bool CompletesDungeonEnemyCount => SupportsOrderedConstruction;
     internal bool SupportsStandaloneConstruction => SupportsOrderedConstruction && Handler!=EnemyHandlerKind.Aquamentus &&
+        (Handler != EnemyHandlerKind.Pincer || SubId == PincerCharacter.Spawner) &&
         (SupportsCombatSource || Handler is EnemyHandlerKind.TargetCartCrystal or EnemyHandlerKind.GreatFairy or EnemyHandlerKind.Beamos);
 
     internal EnemyCombatSourceDescriptor CombatSource(

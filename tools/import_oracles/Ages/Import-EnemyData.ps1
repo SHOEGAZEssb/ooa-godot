@@ -3550,19 +3550,6 @@ Add-EnemyBehaviorProfile 'iron-mask' 'collision-mask' @($ironMaskBits.ToCharArra
 foreach ($mode in @(0x1d,0x53)) {
     Add-EnemyBehaviorProfile 'iron-mask' ('effects-'+$mode.ToString('x2')) @(0..31 | ForEach-Object {$enemyCollisionTableValues[$mode*32+$_]}) "data/ages/objectCollisionTable.s:mode`$$($mode.ToString('x2'))"
 }
-$pincerSource = Read-ImportText (Join-Path $Disassembly 'object_code/common/enemies/pincer.s')
-if ($pincerSource -notmatch '(?ms)^pincer_state1:.*?ld b,\$04.*?checkBEnemySlotsAvailable.*?Enemy.enabled.*?objectCopyPosition.*?pincer_setChildRelatedObj1.*?enemyDelete' -or
-    $pincerSource -notmatch '(?ms)^pincer_head_state9:.*?ld c,\$28.*?objectCheckLinkWithinDistance' -or
-    $pincerSource -notmatch '(?ms)^pincer_head_stateB:.*?pincer_updatePosition.*?add \$02.*?cp \$20.*?ld \(hl\),\$08' -or
-    $pincerSource -notmatch '(?ms)^pincer_head_stateD:.*?pincer_updatePosition.*?dec \(hl\).*?ld \(hl\),30.*?res 7,\(hl\)' -or
-    $pincerSource -notmatch '(?ms)^pincer_body:.*?ld a,\$09.*?enemySetAnimation.*?Object.id.*?enemyDelete.*?Enemy.angle.*?Enemy.invincibilityCounter.*?cp \$0b') {
-    throw 'object_code/common/enemies/pincer.s: four-slot allocation, head extension/cooldown, or body lifetime contract changed.'
-}
-Add-EnemyBehaviorProfile 'pincer' 'state' @(4,40,32,2,8,30,0x34,9,0xfa) 'object_code/common/enemies/pincer.s:state-operands'
-$pincerBits = ($seedActiveRows[0x45].Operands -join '').Replace('%','')
-if ($pincerBits -notmatch '^[01]{32}$') { throw 'ENEMY_PINCER $45 requires 32 collision mask bits.' }
-Add-EnemyBehaviorProfile 'pincer' 'collision-mask' @($pincerBits.ToCharArray() | ForEach-Object {[int]::Parse([string]$_)}) 'data/ages/enemyActiveCollisions.s:enemy$45'
-Add-EnemyBehaviorProfile 'pincer' 'effects' @(0..31 | ForEach-Object {$enemyCollisionTableValues[0x34*32+$_]}) 'data/ages/objectCollisionTable.s:ENEMYCOLLISION_PINCER$34'
 $lynelSource = Read-ImportText (Join-Path $Disassembly 'object_code/common/enemies/lynel.s')
 foreach ($pattern in @(
     '@var30Vals:\s+\.db \$07 \$03 \$01',
@@ -3594,8 +3581,8 @@ $beamBits = ((@(Read-AssemblyMacroInvocations (Join-Path $Disassembly 'data/ages
 if ($beamBits -notmatch '^[01]{32}$') { throw 'PART$1b active mask malformed.' }
 Add-EnemyBehaviorProfile 'lynel-beam' 'active-collisions' @($beamBits.ToCharArray() | ForEach-Object {[int]::Parse([string]$_)}) 'data/ages/partActiveCollisions.s:PART$1b'
 Add-EnemyBehaviorProfile 'lynel-beam' 'effects' @(0..31 | ForEach-Object {$enemyCollisionTableValues[0x6f*32+$_]}) 'data/ages/objectCollisionTable.s:mode$6f'
-if ($enemyBehaviorRows.Count -ne 2815) {
-    throw "Expected 2814 enemy behavior-table rows, got " +
+if ($enemyBehaviorRows.Count -ne 2742) {
+    throw "Expected 2741 enemy behavior-table rows, got " +
         "$($enemyBehaviorRows.Count - 1)."
 }
 Write-GeneratedTable(

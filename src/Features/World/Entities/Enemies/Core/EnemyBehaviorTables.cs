@@ -95,9 +95,6 @@ internal sealed class EnemyBehaviorTables
     internal IReadOnlyList<EnemyBehaviorValue> IronMaskCollisionMask { get; }
     internal IReadOnlyList<EnemyBehaviorValue> IronMaskMaskedEffects { get; }
     internal IReadOnlyList<EnemyBehaviorValue> IronMaskUnmaskedEffects { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> PincerState { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> PincerCollisionMask { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> PincerEffects { get; }
     internal IReadOnlyList<EnemyBehaviorValue> BladeTrapCollisionEffects { get; }
     internal ArmosBehaviorProfile Armos { get; }
     internal IReadOnlyList<EnemyBehaviorValue> ArmosCollisionEffects { get; }
@@ -329,9 +326,6 @@ internal sealed class EnemyBehaviorTables
         LynelBeamOffsets = TakeValues(groups,"lynel-beam","offsets",16);
         LynelBeamActiveCollisions = TakeValues(groups,"lynel-beam","active-collisions",32);
         LynelBeamEffects = TakeValues(groups,"lynel-beam","effects",32);
-        PincerState=TakeValues(groups,"pincer","state",9);
-        PincerCollisionMask=TakeValues(groups,"pincer","collision-mask",32);
-        PincerEffects=TakeValues(groups,"pincer","effects",32);
         Gibdo = TakeValues(groups, "gibdo", "state-profile", 7);
         KeeseFireCollisionEffects = TakeValues(groups, "keese-fire", "collision-effects", 32);
         GibdoCollisionEffects = TakeValues(groups, "gibdo", "collision-effects", 32);
@@ -627,10 +621,10 @@ internal sealed class EnemyBehaviorTables
             TakeValues(groups, "vire", "behaviors", 16), TakeValues(groups, "vire", "spawn-positions", 24),
             TakeValues(groups, "vire", "bat-z", 8), TakeValues(groups, "vire", "bat-offsets", 2),
             TakeValues(groups, "vire", "collision-effects", 32), TakeValues(groups, "vire", "active-collisions", 32));
-        if (table.Rows.Count != 2814 || groups.Count != 0)
+        if (table.Rows.Count != 2741 || groups.Count != 0)
         {
             throw new InvalidOperationException(
-                $"Enemy behavior table contract expected 2814 rows and no " +
+                $"Enemy behavior table contract expected 2741 rows and no " +
                 $"unclaimed groups; got {table.Rows.Count} rows and " +
                 $"{groups.Count} unclaimed groups.");
         }

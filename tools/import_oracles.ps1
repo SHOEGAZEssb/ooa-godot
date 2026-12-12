@@ -598,6 +598,8 @@ $stageContracts = @(
     New-ImportStageContract 'owl-statues' 'Shared/Import-OwlStatues.ps1' `
         -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes', 'allTexts', 'seasonNpcTexts') `
         -functionInputs @('Read-MenuRomBytes', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Find-ImportSpriteSource', 'Read-NativeObjectPointerLabels', 'Read-NativeEnemyAnimation')
+    New-ImportStageContract 'pincer' 'Shared/Import-Pincer.ps1' `
+        -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') -functionInputs @('Read-MenuRomBytes')
     New-ImportStageContract 'tektites-and-flowers' 'Shared/Import-TektitesAndFlowers.ps1' `
         -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') -functionInputs @('Read-MenuRomBytes')
     New-ImportStageContract 'buzzblob-data' 'Shared/Import-BuzzBlobData.ps1' `

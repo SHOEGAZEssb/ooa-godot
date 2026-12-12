@@ -10,6 +10,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private string AssetRoot => owner.AssetRoot;
     private SwordBeamDatabase? _swordBeam;
     private BreakableTileDatabase? _breakables;
+    private PincerBehaviorProfile? _pincer;
     private ZoraFireDatabase? _zoraFire;
     private AnimatedPartDatabase? _beamosBeam;
     private VolcanoRockData? _volcanoRock;
@@ -564,6 +565,8 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                 owner.OnSoundRequested, () => owner.PartSlotAvailable, owner.AnimationTick);
             return new BeamosRoomEntity(beamos, (source.Flags & 2) == 0);
         }
+        if (handler.Handler == EnemyHandlerKind.Pincer)
+            return CreatePincer(room, position, handler.CombatSource(source, killableEnemyIndex));
         if (handler.Handler is EnemyHandlerKind.Tektite or EnemyHandlerKind.WaterTektite or EnemyHandlerKind.GopongaFlower)
             return CreateNativeEnemy(handler.CombatSource(source, killableEnemyIndex), room, position,
                 $"{handler.Handler}_{source.Order}_{instance}");
@@ -694,6 +697,46 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     {
         foreach(var ghini in owner.Entities<GhiniCharacter>())
             if(ghini.Record.SubId==1)ghini.KillFromParentDeath();
+    }
+
+    private PincerRoomEntity CreatePincer(OracleRoomData room, Vector2 position, EnemyCombatSourceDescriptor source,
+        Func<PincerCharacter?>? parent = null)
+    {
+        var profile = _pincer ??= PincerBehaviorProfile.For(AssetRoot);
+        var actor = new PincerCharacter { Name = $"Pincer_{source.Id:x2}_{source.SubId:x2}" };
+        var record = EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId);
+        actor.Initialize(record, profile, position, owner.Random, SpawnParts, Emerge, parent);
+        return new(actor, source, owner.OnSoundRequested) { PartSlotAvailable = () => owner.PartSlotAvailable };
+
+        bool SpawnParts()
+        {
+            // pincer_state1 keeps the spawner occupied until all four children are bound.
+            if (!owner.CanAllocateEnemies(profile.Slots)) return false;
+            var head = owner.TryAllocateEnemy(_ => CreatePincer(room, actor.Position.Floor(),
+                source with { SubId = PincerCharacter.Head }))!;
+            int headSlot = ((PincerCharacter)head.Node).NativeSlot;
+            for (int subId = PincerCharacter.FirstBody; subId <= profile.Slots; subId++)
+            {
+                var body = source with { SubId = subId, ObjectFlags = EnemyCombatSourceDescriptor.Uncounted, KillableEnemyIndex = 0 };
+                owner.TryAllocateEnemy(_ => CreatePincer(room, Vector2.Zero, body,
+                    () => owner.EnemySlots.Resolve(headSlot)?.Node as PincerCharacter));
+            }
+            return true;
+        }
+
+        void Emerge(Vector2 point, ICollection<RoomEntitySpawn> spawns)
+        {
+            var breakables = _breakables ??= BreakableTileDatabase.For(AssetRoot);
+            if (breakables.TryBreak(room, BreakableTileDatabase.SourceShovel, point, owner.SaveData, room.Group,
+                owner.AnimationTick, null, out var tile) == BreakableTileBreakStatus.Broken)
+            {
+                tile.ApplyCommonEffects(owner.OnSoundRequested, owner.SpawnBreakableDrop);
+                if (BreakableTileEffectSpawn.Create(room, point, tile.Record.Effect) is { } effect) spawns.Add(effect);
+                owner.OnRoomTileChanged();
+            }
+            if (profile.SplashYOffset != 0 && room.GetTerrainInfo(point).Hazard == HazardType.Water && owner.InteractionSlotAvailable)
+                spawns.Add(new EnemySplashSpawn(point + Vector2.Down * profile.SplashYOffset, HazardType.Water));
+        }
     }
 
     private IRoomEntity CreateFloormasterChild(FloormasterRoomEntity parent,OracleRoomData room)

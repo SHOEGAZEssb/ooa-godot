@@ -24,6 +24,7 @@ foreach ($pack in @(
             $specs += ,@(0x25,@(0))
             $specs += ,@(0x30,@(0,1))
             $specs += ,@(0x3a,@(0))
+            $specs += ,@(0x45,@(0..4))
         }
         $specs+=,@(0x35,@(0,1,2))
         if ($pack.Name -eq 'seasons') { $specs+=,@(0x71,@(0)); $specs+=,@(0x13,@(0)); $specs+=,@(0x23,@(0)); $specs+=,@(0x4d,@(0)); $specs+=,@(0x2a,@(2,3)) }
@@ -128,6 +129,10 @@ foreach ($pack in @(
                 # Podoboo's sinking handler consumes parameter $ff and stops
                 # advancing this stream until it selects animation $00 again.
                 $stop = if($id -eq 0x34 -and $animation -in @(0,3)){1}else{-1}
+                if ($id -eq 0x45) {
+                    # Warning eyes stop at parameter $01. Head directions and body are static.
+                    $stop = if ($animation -eq 0) { 1 } else { 0 }
+                }
                 if ($id -eq 0x71 -and $animation -eq 2) { $stop=255 } # Facade closes its eyes and hides.
                 if ($id -eq 0x79 -and ($animation -band 3) -eq 1) { $stop=255 } # Mouth closes after the second fireball.
                 if ($id -eq 0x79 -and ($animation -band 3) -ge 2) { $stop=0 } # Swollen poses are set explicitly and never advanced.
@@ -140,7 +145,7 @@ foreach ($pack in @(
                 if($id -eq 0x78 -and $animation -eq 3){$stop=255} # The body changes pose when its renderer publishes $ff.
                 (Read-NativeEnemyAnimation $pack $animations[$animation] $oam $false ($id -in @(0x08,0x2d) -and $animation -eq 1) $stop).Encoded
             })
-            if ($encoded.Count -ne $(if ($id -eq 0x79) {16} elseif ($id -in @(0x2f,0x54,0x78)) {9} elseif ($id -in @(0x13,0x3a,0x2a,0x4d,0x51,0x5f)) { 1 } elseif ($id -in @(0x16,0x35)) { 8 } elseif ($id -eq 0x70) { 5 } elseif ($id -in @(0x0a,0x0c,0x20,0x22)) { 4 } elseif ($id -eq 0x34) { 6 } elseif ($id -in @(0x0e,0x18,0x30,0x43,0x71)) { 3 } else { 2 })) { throw "$($pack.Name): ENEMY `$$hex animation extent changed." }
+            if ($encoded.Count -ne $(if ($id -eq 0x45) {10} elseif ($id -eq 0x79) {16} elseif ($id -in @(0x2f,0x54,0x78)) {9} elseif ($id -in @(0x13,0x3a,0x2a,0x4d,0x51,0x5f)) { 1 } elseif ($id -in @(0x16,0x35)) { 8 } elseif ($id -eq 0x70) { 5 } elseif ($id -in @(0x0a,0x0c,0x20,0x22)) { 4 } elseif ($id -eq 0x34) { 6 } elseif ($id -in @(0x0e,0x18,0x30,0x43,0x71)) { 3 } else { 2 })) { throw "$($pack.Name): ENEMY `$$hex animation extent changed." }
             $base64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($encoded -join "`n"))
             $inverted = [int](Get-ImportSpriteSourceGrayscaleInverted $sprite)
             foreach ($subid in $spec[1]) {

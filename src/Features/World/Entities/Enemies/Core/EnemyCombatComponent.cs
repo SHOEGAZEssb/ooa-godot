@@ -217,7 +217,8 @@ internal readonly record struct EnemyCombatSourceDescriptor(
     int KillableEnemyIndex,
     string Source)
 {
-    internal bool CountsAsEnemy => (ObjectFlags & 0x02) == 0;
+    internal const int Uncounted = 0x02;
+    internal bool CountsAsEnemy => (ObjectFlags & Uncounted) == 0;
     internal bool CollisionInitiallyEnabled => (CollisionMode & 0x80) != 0;
 
     internal EnemyShieldBumpResponse? ShieldBumpResponse(int shieldLevel, int? liveMode = null, int? liveType = null)

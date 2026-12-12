@@ -4,8 +4,13 @@ namespace Oracles;
 /// <summary>ENEMY_PINCER $45: spawner, head, and three independently dispatched body slots.</summary>
 internal sealed partial class PincerCharacter : EnemyCharacter,ITerrainShadowSource
 {
-    private IReadOnlyList<EnemyBehaviorValue>? _dataSourceCache;
-    private IReadOnlyList<EnemyBehaviorValue> _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot).PincerState;
+    internal const int Spawner = 0, Head = 1, FirstBody = 2;
+    // pincer.s dispatches the head and body through separate tables from state $08.
+    private const int AwaitSlots = 0x01, InitializePart = 0x08, WaitForLink = 0x09, FollowHead = 0x09;
+    private const int Warn = 0x0a, Extend = 0x0b, Hold = 0x0c, Retract = 0x0d, Cooldown = 0x0e;
+    private const int EyesAnimation = 0, AttackSignal = 1, FirstHeadAnimation = 1;
+    private const int AnglesPerPose = 4, PoseAngleMask = 0x1c;
+    private PincerBehaviorProfile _profile = null!;
     private OracleRandom _random=null!;
     private Func<bool> _spawn=null!;
     private Action<Vector2,ICollection<RoomEntitySpawn>> _dig=null!;
@@ -31,10 +36,11 @@ internal sealed partial class PincerCharacter : EnemyCharacter,ITerrainShadowSou
     int? ITerrainShadowSource.TerrainShadowZHigh=>ZFixed>>8;
     protected override Vector2 AnimationDrawOffset=>base.AnimationDrawOffset+Vector2.Down*(ZFixed>>8);
 
-    internal void Initialize(ImportedEnemyDefinition record,OracleRoomData room,Vector2 position,OracleRandom random,
+    internal void Initialize(ImportedEnemyDefinition record,PincerBehaviorProfile profile,Vector2 position,OracleRandom random,
         Func<bool> spawn,Action<Vector2,ICollection<RoomEntitySpawn>> dig,Func<PincerCharacter?>? parent=null)
     {
         AssetRoot = record.AssetRoot;
+        _profile = profile;
         Record=record;_random=random;_spawn=spawn;_dig=dig;_parent=parent;
         InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(record));Visible=false;
     }
@@ -56,60 +62,118 @@ internal sealed partial class PincerCharacter : EnemyCharacter,ITerrainShadowSou
             if(stunned)
             {int z=ZFixed;Position=EnemyStunMotion.Update(Position,State,frame,ref _stun,ref z,ref _speedZ);ZFixed=z;}
             if(BeginFrame(advanceInvincibility:false,continueDuringHitAndKnockback:true) || stunned)return;
-            if(State==0)
+            if (InitializationPending)
             {
-                _random.Next();CollisionMode=_data[6].Value;
-                if(Record.SubId==0)State=1;
-                else {State=8;Speed=Record.SubId;return;}
-            }
-            if(Record.SubId==0)
-            {
-                if(!_spawn())return;
-                Spawned=true;Finish();return;
-            }
-            if(Record.SubId>=2)
-            {
-                var parent=_parent?.Invoke();
-                if(State==8)
+                _random.Next();
+                CollisionMode = ObjectCollisionDatabase.For(AssetRoot).EnemyMode(Record.Id);
+                if (Record.SubId != Spawner)
                 {
-                    if(parent is null)throw new InvalidOperationException("pincer.s: initializing body lost relatedObj1 ENEMY$45.");
-                    _origin=parent.Position.Floor();State=9;SetAnimation(_data[7].Value);return;
+                    State = InitializePart;
+                    Speed = Record.SubId;
+                    return;
                 }
-                if(parent is null || parent.IsDead) {BodyDeleted=true;Finish();return;}
-                Angle=parent.Angle;InvincibilityCounter=parent.InvincibilityCounter;
-                if(parent.State>=11)Visible=parent.Visible;
-                Extended=(parent.Extended>>2)*(5-Record.SubId);UpdatePosition();return;
+                State = AwaitSlots;
             }
-            switch(State)
+            if (Record.SubId == Spawner)
             {
-                case 8:_origin=Position.Floor();State=9;return;
-                case 9:
-                    int distance=Math.Abs((int)link.Y-(int)Position.Y)+Math.Abs((int)link.X-(int)Position.X);
-                    if(distance<_data[1].Value) {State=10;Visible=true;}
-                    return;
-                case 10:
-                    if(AnimationParameter!=1) {AdvanceAnimation();return;}
-                    State=11;_collision=true;Extended=0;_dig(Position.Floor(),spawns);
-                    Angle=OracleObjectMovement.Shared.RelativeAngle(Position,link);
-                    SetAnimation((((Angle+2)&0x1c)>>2)+1);return;
-                case 11:
-                    UpdatePosition();
-                    if(Extended+_data[3].Value>=_data[2].Value) {State=12;Counter1=_data[4].Value;}
-                    else Extended+=_data[3].Value;
-                    return;
-                case 12:if(DecrementCounter())State=13;return;
-                case 13:
-                    UpdatePosition();
-                    if(--Extended==0) {State=14;Counter1=_data[5].Value;_collision=false;Visible=false;}
-                    return;
-                case 14:
-                    if(!DecrementCounter())return;
-                    State=9;Position=_origin+Position-Position.Floor();SetAnimation(0);return;
-                default:throw new InvalidOperationException($"pincer.s $45:${Record.SubId:x2}: unsupported state${State:x2}.");
+                if (!_spawn()) return;
+                Spawned = true;
+                Finish();
+                return;
             }
+            if (Record.SubId >= FirstBody) UpdateBody();
+            else UpdateHead(link, spawns);
         }
         finally {AdvanceInvincibilityCounter();}
     }
+
+    private void UpdateBody()
+    {
+        var parent = _parent?.Invoke();
+        if (State == InitializePart)
+        {
+            if (parent is null) throw new InvalidOperationException("pincer.s: initializing body lost relatedObj1 ENEMY$45.");
+            _origin = parent.Position.Floor();
+            State = FollowHead;
+            SetAnimation(_profile.BodyAnimation);
+            return;
+        }
+        if (parent is null || parent.IsDead)
+        {
+            BodyDeleted = true;
+            Finish();
+            return;
+        }
+        Angle = parent.Angle;
+        InvincibilityCounter = parent.InvincibilityCounter;
+        if (parent.State >= Extend) Visible = parent.Visible;
+        // pincer_body_updateExtendedAmount truncates to quarters before scaling.
+        int quarters = _profile.Slots - Record.SubId + 1;
+        Extended = parent.Extended / _profile.Slots * quarters;
+        UpdatePosition();
+    }
+
+    private void UpdateHead(Vector2 link, ICollection<RoomEntitySpawn> spawns)
+    {
+        switch (State)
+        {
+            case InitializePart:
+                _origin = Position.Floor();
+                State = WaitForLink;
+                return;
+            case WaitForLink:
+                int distance = Math.Abs((int)link.Y - (int)Position.Y) + Math.Abs((int)link.X - (int)Position.X);
+                if (distance >= _profile.ApproachDistance) return;
+                State = Warn;
+                Visible = true;
+                return;
+            case Warn:
+                if (AnimationParameter != AttackSignal)
+                {
+                    AdvanceAnimation();
+                    return;
+                }
+                State = Extend;
+                _collision = true;
+                Extended = 0;
+                _dig(Position.Floor(), spawns);
+                Angle = OracleObjectMovement.Shared.RelativeAngle(Position, link);
+                int pose = ((Angle + AnglesPerPose / 2) & PoseAngleMask) / AnglesPerPose;
+                SetAnimation(FirstHeadAnimation + pose);
+                return;
+            case Extend:
+                UpdatePosition();
+                // The limit is exclusive. The hold keeps the last position below it.
+                if (Extended + _profile.ExtendStep < _profile.ExtendLimit)
+                {
+                    Extended += _profile.ExtendStep;
+                    return;
+                }
+                State = Hold;
+                Counter1 = _profile.HoldUpdates;
+                return;
+            case Hold:
+                if (DecrementCounter()) State = Retract;
+                return;
+            case Retract:
+                UpdatePosition();
+                if (--Extended != 0) return;
+                State = Cooldown;
+                Counter1 = _profile.CooldownUpdates;
+                _collision = false;
+                Visible = false;
+                return;
+            case Cooldown:
+                if (!DecrementCounter()) return;
+                State = WaitForLink;
+                Position = _origin + Position - Position.Floor();
+                SetAnimation(EyesAnimation);
+                return;
+            default:
+                throw new InvalidOperationException($"pincer.s $45:${Record.SubId:x2}: unsupported state ${State:x2}.");
+        }
+    }
+
     private bool DecrementCounter() {Counter1=(Counter1-1)&255;return Counter1==0;}
     private void UpdatePosition()
     {
