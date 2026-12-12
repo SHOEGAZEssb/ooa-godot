@@ -3,6 +3,12 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    private void ValidateCrownOwlHintRom()
+    {
+        LoadValidationRoom(4, 0x9b);
+        CompareOwlHintRom(this, 0x3900, "Bring all to me.");
+    }
+
     private void ValidateCrownOwlDialogue()
     {
         foreach(bool batch in new[]{false,true})

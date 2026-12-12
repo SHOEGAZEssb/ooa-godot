@@ -450,6 +450,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsOldManCave, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsOldManPaymentRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTimedBridgeRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsTimedBridgeOwlRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRosaChase, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDance, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDanceRom, requiresRom: true, usesAgesFixture: false);
@@ -1946,6 +1947,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateCrownOwlAllocation);
         RunIsolatedValidation(ValidateTingleSparkleLifecycle);
         RunIsolatedValidation(ValidateCrownOwlDialogue);
+        RunIsolatedValidation(ValidateCrownOwlHintRom, requiresRom: true);
         RunIsolatedValidation(ValidateCrownShutterContact, requiresRom: true);
         RunIsolatedValidation(ValidateCrownShutterSwitchHook, requiresRom: true);
         RunIsolatedValidation(ValidateCrownShutterTriggers, requiresRom: true);

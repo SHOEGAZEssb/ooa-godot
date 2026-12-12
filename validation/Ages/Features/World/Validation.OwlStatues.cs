@@ -173,6 +173,11 @@ public sealed partial class ValidationRoot
                 mystery,
                 1));
         manager.AdvanceEntityFrames(1.0 / 60.0, _player);
+        manager.ResolvePostObjectCollisions(_player);
+        FailIf(!projectile.HasPendingNativeCollision || projectile.CollisionEnabled ||
+            owl.State != OwlStatueState.Idle || owl.Counter != 0 || sounds.Contains(SoundId.SndMysterySeed),
+            "The post-object hit must disable the seed and defer both responses until the next update.");
+        manager.AdvanceEntityFrames(1.0 / 60.0, _player);
         FailIf(
             manager.RandomCalls != randomCallsBefore + 1 ||
             projectile.SeedItem != 0x24 ||

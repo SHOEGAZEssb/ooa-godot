@@ -7,14 +7,16 @@ namespace Oracles;
 /// its source subid.
 /// </summary>
 internal sealed partial class OwlStatueRoomEntity : TransitionOffsetNode2D,
-    IRoomEntity, IFixedRoomEntity, ISeedHittableRoomEntity
+    IRoomEntity, IFixedRoomEntity, ISeedCollisionTarget, IObjectCollisionHeightRoomEntity
 {
     public NativeObjectPool NativePool => NativeObjectPool.Part;
+    public int CollisionZ => 0;
     private readonly OwlStatueRecord _record;
     private readonly Action<int, string, Vector2> _messageRequested;
     private readonly EnemyAnimationPlayer _animation;
     private readonly Func<OwlStatueSparkleSpawn,bool> _tryCreateSparkle;
     private int _counter;
+    private bool _activationPending;
 
     internal OwlStatueRoomEntity(
         RoomObjectRecord source,
@@ -82,6 +84,14 @@ internal sealed partial class OwlStatueRoomEntity : TransitionOffsetNode2D,
         ICollection<RoomEntitySpawn> spawns)
     {
         ElapsedUpdates++;
+        // partCode13 consumes the post-object hit on its next visit and
+        // decrements the activation counter on that same visit.
+        if (_activationPending)
+        {
+            _activationPending = false;
+            State = OwlStatueState.Activating;
+            _counter = _record.ActivationCounter;
+        }
         switch (State)
         {
             case OwlStatueState.Idle:
@@ -128,14 +138,21 @@ internal sealed partial class OwlStatueRoomEntity : TransitionOffsetNode2D,
         }
     }
 
+    public SeedCollisionResponse ApplySeedCollision(Rect2 hitbox, Vector2 sourcePosition,
+        SeedRecord seed, int collisionType, ICollection<RoomEntitySpawn> spawns)
+    {
+        var result = ApplySeedHit(hitbox, sourcePosition, seed.SeedItem, spawns);
+        return result == SeedHitResult.None ? default : new(true, result, DisableCollision: true);
+    }
+
     public SeedHitResult ApplySeedHit(
         Rect2 hitbox,
         Vector2 sourcePosition,
         int seedItem,
         ICollection<RoomEntitySpawn> spawns)
     {
-        if (seedItem != TreasureId.MysterySeeds ||
-            !hitbox.Intersects(CollisionBounds))
+        if (seedItem != ItemId.MysterySeed ||
+            !RoomEntityManager.ObjectCollisionXYOverlaps(CollisionBounds, hitbox))
         {
             return SeedHitResult.None;
         }
@@ -144,10 +161,7 @@ internal sealed partial class OwlStatueRoomEntity : TransitionOffsetNode2D,
         // guarded Owl while the part's state >= 2; only the activation is
         // suppressed.
         if (State == OwlStatueState.Idle)
-        {
-            State = OwlStatueState.Activating;
-            _counter = _record.ActivationCounter;
-        }
+            _activationPending = true;
         return SeedHitResult.Activate;
     }
 

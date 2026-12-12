@@ -4,6 +4,22 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private async Task ValidateSeasonsTimedBridgeOwlRom()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var session = root._seasonsGameplay!;
+            session.DebugTravel(4, 0xe7);
+            CompareOwlHintRom(root, 0x391d, "Blue seeds will\ngive you speed.");
+            var app = new ApplicationValidationFixture(root);
+            for (int i = 0; i < 240 && !session.Dialogue.IsPageComplete; i++) app.Step(1, Vector2.Zero);
+            FailIf(!session.Dialogue.IsPageComplete, "The Spool Swamp owl hint must finish printing.");
+            await CaptureSeasonsOpeningScreen("spool-swamp-owl", root.GetViewport());
+        }
+        finally { root.Free(); }
+    }
+
     private async Task ValidateSeasonsTimedBridgeRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -67,6 +83,7 @@ public sealed partial class ValidationRoot
                 void Step(int count, Vector2 move) => app.Step(count, move, batched: batched, afterUpdate: Compare);
                 void WalkToButton()
                 {
+                    writes = 0;
                     for (int i = 0; i < 32 && !button.Pressed; i++) Step(1, Vector2.Right);
                     FailIf(!button.Pressed, $"Seasons $4:e7 Link could not walk onto the button from {s.Link.Position}.");
                 }
@@ -78,6 +95,53 @@ public sealed partial class ValidationRoot
                     "Holding the button must produce exactly one extension and retraction.");
                 Step(10, Vector2.Left);
                 FailIf(button.Pressed, "Leaving the button must reset its trigger.");
+
+                // Force func_6744 to fail once in each direction. The short-lived
+                // marks free their slots well before counter1 counts back to zero.
+                const int interactionBase = 0xd040, slotStride = 0x100, state = 4, counter1 = 6;
+                var controller = s.Entities.EntityAdapters<SeasonsTimedBridgeRoomEntity>().Single();
+                int bridgeSlot = interactionBase + s.Entities.InteractionSlots.RequireIndex(controller) * slotStride;
+                void CheckFullPool(byte first, byte next, byte tile)
+                {
+                    const byte lifetime = 8;
+                    const int id = 1, yHigh = 0x0b, xHigh = 0x0d;
+                    var position = PackedPosition(0x71);
+                    while (s.Entities.InteractionSlotAvailable)
+                    {
+                        var mark = s.Entities.TryCreateInteractionEntity(
+                            new ExclamationMarkSpawn(position, Duration: lifetime, PlaySound: false))!;
+                        int slot = interactionBase + s.Entities.InteractionSlots.RequireIndex(mark) * slotStride;
+                        native[slot] = 1;
+                        native[slot + id] = InteractionId.ExclamationMark;
+                        native[slot + counter1] = lifetime;
+                        native[slot + yHigh] = (byte)position.Y;
+                        native[slot + xHigh] = (byte)position.X;
+                    }
+                    int before = writes;
+                    int Poofs() => sounds.Requests.Count(cue => cue == SoundId.SndPoof);
+                    int poofs = Poofs();
+                    Step(1, Vector2.Zero);
+                    FailIf(writes != before + 1 || room.Layout[first] != tile || Poofs() != poofs ||
+                        s.Entities.Entities<StationaryDebrisEffect>().Any() ||
+                        native[bridgeSlot + counter1] != 0 || s.Entities.InteractionSlotAvailable,
+                        $"Full pool must still write ${tile:x2} at ${first:x2} without a puff or timer reload.");
+                    Step(byte.MaxValue, Vector2.Zero);
+                    FailIf(!s.Entities.InteractionSlotAvailable || writes != before + 1 || Poofs() != poofs ||
+                        native[bridgeSlot + counter1] != 1,
+                        $"Freeing slots early must not retry the puff or change ${next:x2} within 255 updates.");
+                    Step(1, Vector2.Zero);
+                    FailIf(writes != before + 2 || room.Layout[next] != tile || Poofs() != poofs + 1,
+                        $"The next tile at ${next:x2} must change with a puff on update 256.");
+                }
+                WalkToButton();
+                CheckFullPool(0x65, 0x64, bridge);
+                const byte retract = 4;
+                for (int i = 0; i < 128 && native[bridgeSlot + state] != retract; i++) Step(1, Vector2.Zero);
+                FailIf(native[bridgeSlot + state] != retract, "Bridge did not reach the first retraction.");
+                CheckFullPool(0x63, 0x64, pit);
+                Step(80, Vector2.Zero);
+                FailIf(writes != 6 || room.Layout[0x65] != pit, "The full-pool cycle must finish normally.");
+                Step(10, Vector2.Left);
                 EnsureSeedSatchel(s.Inventory);
                 s.Inventory.GiveTreasure(TreasureId.PegasusSeeds, 0x20);
                 s.Inventory.SelectSatchelSeeds(2);
@@ -85,13 +149,13 @@ public sealed partial class ValidationRoot
                 WalkToButton();
                 app.Step(1, Vector2.Zero, held: ["item"], pressed: ["item"], afterUpdate: Compare);
                 Step(40, Vector2.Left);
-                FailIf(writes != 9 || room.Layout[0x63] != bridge, "A second press must extend the entire bridge after release.");
+                FailIf(writes != 3 || room.Layout[0x63] != bridge, "A new press must extend the entire bridge after release.");
                 await CaptureSeasonsOpeningScreen("spool-swamp-bridge", root.GetViewport());
                 for (int i = 0; i < 60 && s.Link.Position.X > PackedPosition(0x62).X; i++) Step(1, Vector2.Left);
                 FailIf(room.GetPackedPosition(s.Link.Position) != 0x62 || s.Link.ObjectZHigh != 0,
                     $"Pegasus crossing did not reach the west bank, Link={s.Link.Position}.");
                 Step(180, Vector2.Zero);
-                FailIf(writes != 12 || room.Layout[0x65] != pit, "The second crossing must retract behind Link.");
+                FailIf(writes != 6 || room.Layout[0x65] != pit, "The bridge must retract behind Link.");
             }
             finally { root.Free(); }
         }
