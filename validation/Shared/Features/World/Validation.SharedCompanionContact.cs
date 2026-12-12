@@ -67,6 +67,7 @@ public sealed partial class ValidationRoot
         // Contact on update 1, rider copy on 2, HP debit on 3. After $22
         // invincibility updates the next contact is on 36, with HP debit on 38.
         const int secondDamageUpdate = 38, damageSound = 0x5f, damageFlags = 0x0d, chargeFlags = 0x02;
+        const int chargeCounter = 0xd13b;
         const byte lastVulnerableCount = 40;
         int[] animalContactFields = [CompanionRuntimeState.DamageToApply, CompanionRuntimeState.ContactSignal,
             CompanionRuntimeState.InvincibilityCounter, CompanionRuntimeState.KnockbackAngle, CompanionRuntimeState.KnockbackCounter];
@@ -104,10 +105,16 @@ public sealed partial class ValidationRoot
                 const int collisionEnabled = 0x80;
                 FailIf(link.World.PlayerContactDisabled != ((rom[0xd024] & collisionEnabled) == 0),
                     $"{context}: Moosh contact gate differs from Link's ROM collision type ${rom[0xd024]:x2}.");
-                if (moosh.Phase == MooshCompanionPhase.Charging && moosh.ChargeCounter > lastVulnerableCount)
+                if (moosh.Phase == MooshCompanionPhase.Charging)
                 {
-                    damageOverCharge |= flashing;
-                    chargeAfterDamage |= damageOverCharge && rom[0xd02b] == 0 && charging;
+                    bool pastReadyUpdate = rom[chargeCounter] > lastVulnerableCount;
+                    FailIf(moosh.ChargeCounter != rom[chargeCounter] || link.World.PlayerContactDisabled != pastReadyUpdate,
+                        $"{context}: charge {moosh.ChargeCounter}/{rom[chargeCounter]}, contact disabled={link.World.PlayerContactDisabled}.");
+                    if (pastReadyUpdate)
+                    {
+                        damageOverCharge |= flashing;
+                        chargeAfterDamage |= damageOverCharge && rom[0xd02b] == 0 && charging;
+                    }
                 }
             }
             FailIf(sounds.Requests.Count(cue => cue == SoundId.SndDamageLink) != rom.Sounds.Count(cue => cue == damageSound),
@@ -125,7 +132,7 @@ public sealed partial class ValidationRoot
             // contact. Counter 40 still accepts damage. At 41 charge flashing
             // starts and collisions close. Hold A until the damage flash expires.
             const byte charging = 2;
-            const int substate = 0xd105, chargeCounter = 0xd13b, chargeSampleUpdates = 44;
+            const int substate = 0xd105, chargeSampleUpdates = 44;
             rooms.RuntimeState.SetWramByte(substate, charging);
             rom[substate] = charging;
             rooms.RuntimeState.SetWramByte(chargeCounter, lastVulnerableCount - 1);

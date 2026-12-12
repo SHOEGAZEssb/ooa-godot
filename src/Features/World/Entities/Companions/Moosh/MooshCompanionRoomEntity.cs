@@ -16,6 +16,12 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
     private const byte AirborneState = 0x08;
     private const byte UnusedState0B = 0x0b;
 
+    // object_code/common/specialObjects/moosh.s, mooshState8Substate1–3.
+    // All three thresholds use the same held-A counter (SpecialObject.var3b).
+    private const int StompChargeStartUpdates = 10;
+    private const int StompChargeReadyUpdates = 40;
+    private const int StompAutoReleaseUpdates = 120;
+
     internal static bool RequiresScriptedBody(byte state) => state is NativeState.Initializing or NativeState.Scripted;
 
     int INativeSpecialObjectRoomEntity.NativeSpecialObjectId => SpecialObjectId.Moosh;
@@ -532,7 +538,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
             _chargeCounter = _attackPressed
                 ? _chargeCounter + 1
                 : 0;
-            if (_chargeCounter >= 10)
+            if (_chargeCounter >= StompChargeStartUpdates)
             {
                 _phase = MooshCompanionPhase.Charging;
                 return;
@@ -614,24 +620,23 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         _animation.Advance();
         if (_attackPressed)
         {
-            if (_chargeCounter >= 40)
+            if (_chargeCounter >= StompChargeReadyUpdates)
                 _chargePaletteActive = CompanionRuntimeState.ShouldFlashCharge(frame);
             _chargeCounter++;
-            if (_chargeCounter < 40) return;
-            if (_chargeCounter == 40)
+            if (_chargeCounter < StompChargeReadyUpdates) return;
+            if (_chargeCounter == StompChargeReadyUpdates)
             {
+                // Moosh can still take a hit on the charge sound update.
                 _playSound(SoundId.SndChargeSword);
                 return;
             }
-            // State $08:$02 returns immediately at 40; collision bit 7 is
-            // first cleared at 41 and stays clear until recovery or a hazard.
-            if (_chargeCounter > 40) _stompContactDisabled = true;
-            if (_chargeCounter != 120)
+            _stompContactDisabled = true;
+            if (_chargeCounter != StompAutoReleaseUpdates)
                 return;
         }
         _chargePaletteActive = false;
         _phase = MooshCompanionPhase.Falling;
-        if (_chargeCounter >= 40)
+        if (_chargeCounter >= StompChargeReadyUpdates)
             SetAnimation(0x17 + _direction);
     }
 
@@ -644,7 +649,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         {
             return;
         }
-        if (_chargeCounter < 40)
+        if (_chargeCounter < StompChargeReadyUpdates)
         {
             LandAndCheckGround(spawns);
             return;
