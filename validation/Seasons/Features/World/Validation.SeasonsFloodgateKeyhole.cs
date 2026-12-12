@@ -5,6 +5,7 @@ public sealed partial class ValidationRoot
     private async System.Threading.Tasks.Task ValidateSeasonsFloodgateKeyholeRom()
     {
         foreach (bool batched in new[] { false, true })
+        foreach (bool hasKey in new[] { false, true })
         {
             var root = StartSeasonsAfterImpa(batched);
             try
@@ -17,8 +18,10 @@ public sealed partial class ValidationRoot
                 const int gateFlags = 0xc781, music = 0xcc51, roomMusic = 0xcc62;
                 const int layout = 0xcf00, collisions = 0xce00, shakeY = 0xcd18, shakeX = 0xcd19;
                 var disk = root.FileSlotSnapshot(0, OracleGame.Seasons);
-                if (!batched) CompareSwampLayouts(s, false);
-                s.Inventory.GiveTreasure(SeasonsTreasureId.FloodgateKey, 1);
+                if (!batched && !hasKey) CompareSwampLayouts(s, false);
+                if (hasKey) s.Inventory.GiveTreasure(SeasonsTreasureId.FloodgateKey, 1);
+                FailIf(s.Inventory.HasTreasure(SeasonsTreasureId.FloodgateKey) != hasKey,
+                    $"Floodgate approach requires key ownership={hasKey}.");
                 s.LoadRoom(gate, 1);
                 player.WarpTo(PackedPosition(0x32));
                 player.Face(Vector2I.Up);
@@ -32,7 +35,7 @@ public sealed partial class ValidationRoot
                 rom[0xcc2e] = 0;
                 rom.SetNativeByte(music, (byte)s.Sound.NativeActiveMusic);
                 rom.SetNativeByte(roomMusic, (byte)s.Sound.NativeRoomMusic);
-                foreach (string field in new[] { "wPushingAgainstTileCounter", "wLinkPushingDirection", "wScrollMode", "wRoomStateModifier" })
+                foreach (string field in new[] { "wPushingAgainstTileCounter", "wLinkPushingDirection", "wScrollMode", "wRoomStateModifier", "wInformativeTextsShown" })
                     rom.SetNativeByte(memory.FieldAddress(field), memory.ReadField(field));
                 rom.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(0, gate));
                 rom.AdvanceInteractions(s.FrameCounter);
@@ -43,7 +46,8 @@ public sealed partial class ValidationRoot
                 int updates = 0, interleavedWrites = 0;
                 const int vblankTail = 0xffa3;
                 bool sawDam = false, sawWater = false;
-                string[] fields = ["wDisabledObjects", "wMenuDisabled", "wTmpcfc0", "wPushingAgainstTileCounter"];
+                string[] fields = ["wDisabledObjects", "wMenuDisabled", "wTmpcfc0", "wPushingAgainstTileCounter", "wInformativeTextsShown"];
+                int textActive = memory.FieldAddress("wTextIsActive");
                 void Step(int count, Vector2 movement = default) => app.Step(count, movement, batched: batched, afterUpdate: () =>
                 {
                     // Direct interleaved writes precede the ordinary changed-tile queue.
@@ -53,7 +57,7 @@ public sealed partial class ValidationRoot
                     rom.AdvanceChangedTiles();
                     CompareFloodgateGraphics(rom, s.Room, rom.ReadNativeByte(vblankTail), updates + 1);
                     rom.AdvanceScreenShake();
-                    string context = $"Floodgate update {++updates}, batched={batched}";
+                    string context = $"Floodgate update {++updates}, key={hasKey}, batched={batched}";
                     foreach (string field in fields)
                         FailIf(memory.ReadField(field) != rom.ReadNativeByte(memory.FieldAddress(field)),
                             $"{context}: {field}=${memory.ReadField(field):x2}/${rom.ReadNativeByte(memory.FieldAddress(field)):x2}.");
@@ -68,12 +72,27 @@ public sealed partial class ValidationRoot
                     FailIf(s.Entities.ScreenShakeCounter != rom[shakeY] || s.Entities.HorizontalScreenShakeCounter != rom[shakeX] ||
                         rng.Rng1 != rom[0xff94] || rng.Rng2 != rom[0xff95] || rng.Calls - seed.Calls != rom.RandomCalls,
                         $"{context}: shake {s.Entities.ScreenShakeCounter},{s.Entities.HorizontalScreenShakeCounter}/{rom[shakeY]},{rom[shakeX]}, draws {rng.Calls-seed.Calls}/{rom.RandomCalls}.");
-                    foreach (var child in s.Entities.EntityAdapters<SeasonsDamRoomEntity>())
+                    if (!hasKey)
                     {
+                        FailIf((rom[gateFlags] & OracleSaveData.RoomFlag80) != 0 || !controller.CanTrigger ||
+                            memory.ReadField("wTmpcfc0") != 0 || s.DisabledObjects != 0 ||
+                            s.Dialogue.IsOpen != (rom.ReadNativeByte(textActive) != 0),
+                            $"{context}: missing key must leave the gate closed and waiting, with only the native hint.");
+                    }
+                    // Scan both pools so a ROM-only dam cannot escape the comparison.
+                    const int interactionBase = 0xd040, stride = 0x100, id = 1, subId = 2, counter = 6;
+                    for (int slot = 0; slot < ObjectSlotPool.Capacity; slot++)
+                    {
+                        int address = interactionBase + slot * stride;
+                        bool nativeDam = rom[address] != 0 && rom[address + id] == SeasonsInteractionId.Miscellaneous1 &&
+                            rom[address + subId] == SeasonsDamRoomEntity.Dam;
+                        bool portDam = s.Entities.InteractionSlots.Resolve(slot) is SeasonsDamRoomEntity;
+                        FailIf(portDam != nativeDam || (portDam && !hasKey),
+                            $"{context}: dam slot ${slot:x2} port={portDam}, ROM={nativeDam}.");
+                        if (!portDam) continue;
                         sawDam = true;
-                        int address = 0xd040 + s.Entities.InteractionSlots.RequireIndex(child) * 0x100;
-                        FailIf(rom[address+2] != SeasonsDamRoomEntity.Dam || memory.ReadWramByte(address+6) != rom[address+6],
-                            $"{context}: dam slot or simple-script counter differs.");
+                        FailIf(memory.ReadWramByte(address + counter) != rom[address + counter],
+                            $"{context}: dam simple-script counter differs.");
                     }
                     for (int y = 0; y < 8; y++)
                     for (int x = 4; x <= 6; x++)
@@ -85,6 +104,23 @@ public sealed partial class ValidationRoot
                     }
                     sawWater |= rom[layout+0x44] == 0xff;
                 });
+                if (!hasKey)
+                {
+                    const int keyholeHint = 0x5109, dictionaryBias = 0x400, approachLimit = 64;
+                    while (!s.Dialogue.IsOpen && updates < approachLimit) Step(1, Vector2.Up);
+                    FailIf(!s.Dialogue.IsOpen || rom.Word(memory.FieldAddress("wTextIndex")) - dictionaryBias != keyholeHint ||
+                        s.Dialogue.CurrentMessage != "Huh? This has a\nkeyhole.",
+                        "A push without the Floodgate Key must reach the native TX_5109 refusal.");
+                    // Dismiss the hint in both fixtures, then keep pushing beyond
+                    // the keyed script's two wait 60 commands and dam spawn.
+                    s.Dialogue.Close();
+                    rom.SetNativeByte(textActive, 0);
+                    const int repeatedPushUpdates = 180;
+                    Step(repeatedPushUpdates, Vector2.Up);
+                    FailIf(s.Dialogue.IsOpen || sawWater || interleavedWrites != 0,
+                        "Repeated keyless contact must suppress the hint and leave the dam untouched.");
+                    continue;
+                }
                 Step(48, Vector2.Up);
                 FailIf(!s.Save.HasRoomFlag(0, gate, OracleSaveData.RoomFlag80) || s.DisabledObjects == 0 ||
                     !s.Inventory.HasTreasure(SeasonsTreasureId.FloodgateKey), "Key contact must retain the key, unlock the gate and hold Link.");
