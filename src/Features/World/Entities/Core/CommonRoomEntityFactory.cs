@@ -222,7 +222,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private RoomSession RequireActiveRoom(OracleRoomData room) => rooms is not null && ReferenceEquals(rooms.CurrentRoom,room)
         ?rooms:throw new InvalidOperationException($"{AssetRoot}: native tile mutation requires its active room session.");
 
-    private bool SetPuzzleTile(OracleRoomData room,byte position,byte tile)
+    internal bool SetPuzzleTile(OracleRoomData room,byte position,byte tile)
     {
         bool changed=RequireActiveRoom(room).TrySetTile(position,tile);
         if(changed)owner.OnRoomTileChanged();

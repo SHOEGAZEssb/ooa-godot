@@ -47,6 +47,16 @@ foreach ($placement in @(@(4, 0x26, 0x57), @(4, 0xb1, 0x57), @(5, 0x6f, 0x67))) 
     }
     $rows.Add("$group`t$($room.ToString('x2'))`tobjects/seasons/mainData.s:$label")
 }
+$label = 'group4Mape7ObjectData'
+$nodes = @(Read-AssemblyMacroInvocations $path $label)
+$parts = @(Read-AssemblyMacroInvocations (Join-Path $Disassembly 'objects/seasons/enemyData.s') 'group4Mape7EnemyObjectData')
+if (($nodes.Name -join ',') -ne 'obj_Interaction,obj_Part,obj_Pointer,obj_End' -or
+    ($nodes[0].Operands -join ',') -ne '$dc,$00' -or ($nodes[1].Operands -join ',') -ne '$09,$80,$6b' -or
+    $nodes[2].Operands[0] -ne 'group4Mape7EnemyObjectData' -or
+    ($parts.Name -join ',') -ne 'obj_Part,obj_EndPointer' -or ($parts[0].Operands -join ',') -ne '$13,$1d,$48') {
+    throw "${label}: expected the timed bridge, pressure button and owl statue."
+}
+$rows.Add("4`te7`tobjects/seasons/mainData.s:$label")
 foreach ($room in @('03','06','07','08')) {
     $label = "group5Map${room}ObjectData"
     $nodes = @(Read-AssemblyMacroInvocations $path $label)
@@ -62,6 +72,34 @@ $rows.Add("1`t05`tobjects/seasons/mainData.s:group1Map05ObjectData")
 $rows.Add("3`t95`tobjects/seasons/mainData.s:group1Map95ObjectData")
 $rows.Add("3`t91`tobjects/seasons/mainData.s:group1Map91ObjectData")
 Write-GeneratedTable((Join-Path $seasonDestination 'opening/supported_object_rooms.tsv'), $rows)
+
+# miscPuzzles.s uses the same position table in both directions. Check the
+# cp, ld hl, ld b and ld (hl) instructions before reading their operands.
+$extend = $seasonsSymbols['interactionCodedc_subid0@state1']
+$retract = $seasonsSymbols['interactionCodedc_subid0@state3']
+$puff = $seasonsSymbols['func_6744']
+$table = $seasonsSymbols['table_675a']
+$pointer = ($table -band 0x3fff) + 0x4000
+if ($seasonsRomBytes[$extend+7] -ne 0xfe -or $seasonsRomBytes[$extend+12] -ne 0x21 -or
+    $seasonsRomBytes[$retract+13] -ne 0x21 -or [BitConverter]::ToUInt16($seasonsRomBytes,$extend+13) -ne $pointer -or
+    [BitConverter]::ToUInt16($seasonsRomBytes,$retract+14) -ne $pointer -or
+    $seasonsRomBytes[$extend+17] -ne 6 -or $seasonsRomBytes[$retract+18] -ne 6 -or
+    $seasonsRomBytes[$puff+19] -ne 0x36 -or $seasonsRomBytes[$extend+26] -ne 0x36 -or
+    $seasonsRomBytes[$retract+23] -ne 0x36) {
+    throw 'interactionCodedc_subid0: unexpected bridge table, tile or counter instructions.'
+}
+$length = $seasonsRomBytes[$extend+8]
+if ($length -le 0 -or $table + $length -ne $seasonsSymbols['interactionCodedc_subid1']) {
+    throw 'interactionCodedc_subid0: bridge length disagrees with table_675a.'
+}
+$positions = $seasonsRomBytes[$table..($table+$length-1)]
+if (@($positions | Where-Object { $_ -ge 0xb0 -or ($_ -band 15) -eq 15 }).Count -ne 0) {
+    throw 'table_675a: bridge position outside the playable large room.'
+}
+$bridge = @("# positions`tbridge-tile`tgap-tile`textend-ticks`thold-ticks`tretract-ticks")
+$bridge += (@(($positions -join ','), $seasonsRomBytes[$extend+18], $seasonsRomBytes[$retract+19],
+    $seasonsRomBytes[$puff+20], $seasonsRomBytes[$extend+27], $seasonsRomBytes[$retract+24]) -join "`t")
+Write-GeneratedTable((Join-Path $seasonDestination 'objects/timed_bridge.tsv'), $bridge)
 
 # $1d and replaceRupeeRoomRupees share the same 8-by-8 saved collection grid.
 $gridTable=$seasonsSymbols['interactionCode1d@state0@rupeeRoomTable']

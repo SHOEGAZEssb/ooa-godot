@@ -14,7 +14,7 @@
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Interaction IDs `$00-$e7` | 46 | 67 | 112 | 7 | 232 |
-| Expanded placed interaction contexts | 335 | 10 | 690 | 0 | 1035 |
+| Expanded placed interaction contexts | 336 | 10 | 689 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -251,7 +251,7 @@
 | `$d9` | [faroreGiveItem](../../external/oracles-disasm/object_code/common/interactions/faroreGiveItem.s) | — | — | — | 1 | M | — |
 | `$da` | [zeldaApproachTrigger](../../external/oracles-disasm/object_code/common/interactions/zeldaApproachTrigger.s) | `$00` | — | — | 0 | M | — |
 | `$db` | [linkedSecredGivers](../../external/oracles-disasm/object_code/seasons/interactions/linkedSecredGivers.s) | `$00-$02` | — | — | 0 | M | — |
-| `$dc` | [miscPuzzles](../../external/oracles-disasm/object_code/seasons/interactions/miscPuzzles.s) | `$00-$0f` | — | — | 1 | P | Unlinked `$0:d4` deletion paths `$01/$02`, Snake’s Remains warp title `$0c` |
+| `$dc` | [miscPuzzles](../../external/oracles-disasm/object_code/seasons/interactions/miscPuzzles.s) | `$00-$0f` | — | — | 1 | P | Timed bridge `$00`, unlinked `$0:d4` deletion paths `$01/$02`, Snake’s Remains warp title `$0c` |
 | `$dd` | [goldenBeastOldMan](../../external/oracles-disasm/object_code/seasons/interactions/goldenBeastOldMan.s) | `$00` | — | — | 0 | M | — |
 | `$de` | [makuSeedAndEssences](../../external/oracles-disasm/object_code/seasons/interactions/makuSeedAndEssences.s) | — | — | — | 2 | M | — |
 | `$df` | [nayruRalphCredits](../../external/oracles-disasm/object_code/common/interactions/nayruRalphCredits.s) | — | `$00-$01` | — | 0 | M | — |
@@ -658,7 +658,7 @@
 | `4:d3` | [M] `$7c:$00/v$00` trampoline |
 | `4:d5` | [M] `$1e:$0a/v$00` doorController<br>[M] `$20:$0b/v$00` dungeonScript |
 | `4:d6` | [M] `$20:$0a/v$00` dungeonScript |
-| `4:e7` | [M] `$dc:$00/v$00` miscPuzzles |
+| `4:e7` | [R] `$dc:$00/v$00` miscPuzzles |
 | `4:e8` | [M] `$10:$00/v$00` farore<br>[M] `$1c:$00/v$00` faroresMemory |
 | `4:ef` | [M] `$55:$00/v$00` subrosianAtD8<br>[M] `$55:$01/v$00` subrosianAtD8 |
 | `4:f0` | [M] `$cc:$00/v$00` goldenCaveSubrosian |

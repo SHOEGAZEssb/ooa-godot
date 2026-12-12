@@ -1,7 +1,7 @@
 # partCode13 uses the same seed reaction, but assigns a different sparkle subid in Seasons.
 foreach ($pack in @(
     @{Name='ages'; Defines='ROM_AGES;AGES_ENGINE'; Bytes=$romBytes; Symbols=$agesSymbols; Root=$destination; Texts=$allTexts; Subids=0..0x13},
-    @{Name='seasons'; Defines='ROM_SEASONS;SEASONS_ENGINE'; Bytes=$seasonsRomBytes; Symbols=$seasonsSymbols; Root=(Split-Path $previewDestination -Parent); Texts=$seasonNpcTexts; Subids=@(0x0d)}
+    @{Name='seasons'; Defines='ROM_SEASONS;SEASONS_ENGINE'; Bytes=$seasonsRomBytes; Symbols=$seasonsSymbols; Root=(Split-Path $previewDestination -Parent); Texts=$seasonNpcTexts; Subids=@(0x0d,0x1d)}
 )) {
     $connection=Start-AssemblySourceHost "$($pack.Defines);REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES"
     try {

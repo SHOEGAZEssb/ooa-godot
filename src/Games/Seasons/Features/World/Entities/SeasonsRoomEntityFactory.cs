@@ -402,8 +402,10 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             {Id:0xc6,SubId:0}=>new SeasonsHerosCaveSwordRoomEntity(session,HerosCave,
                 HerosCave.CreateSword(new(source.X,source.Y),session.World.SpritePalettes)),
             {Id:InteractionId.BusinessScrub,SubId:9} => CreateBusinessScrub(source, room),
-            {Id:0xdc,SubId:1 or 2}=>new SeasonsUnlinkedInteractionRoomEntity(session.Memory,source),
-            {Id:0xdc,SubId:0x0c} => new SeasonsDungeonWarpTitleRoomEntity(session.Memory, room.GetPackedPosition(new(source.X,source.Y)),
+            { Id: SeasonsInteractionId.Miscellaneous2, SubId: 0 } => new SeasonsTimedBridgeRoomEntity(
+                owner, (position, tile) => _common.SetPuzzleTile(room, position, tile)),
+            { Id: SeasonsInteractionId.Miscellaneous2, SubId: 1 or 2 } => new SeasonsUnlinkedInteractionRoomEntity(session.Memory,source),
+            { Id: SeasonsInteractionId.Miscellaneous2, SubId: 0x0c } => new SeasonsDungeonWarpTitleRoomEntity(session.Memory, room.GetPackedPosition(new(source.X,source.Y)),
                 () => owner.DoorPaletteFadeActive, DungeonEntrances.Entry(2), (id,message) => session.ShowText(id,message)),
             {Id:0x6b,SubId:0x1d} => new SeasonsTorchPuzzleRoomEntity(session.Rooms, room, source, () =>
             {

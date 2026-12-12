@@ -448,6 +448,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsTalkNpcConversations, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsOldManCave, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsOldManPaymentRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsTimedBridgeRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRosaChase, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDance, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDanceRom, requiresRom: true, usesAgesFixture: false);
