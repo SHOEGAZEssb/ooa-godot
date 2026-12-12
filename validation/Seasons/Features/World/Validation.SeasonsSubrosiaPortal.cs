@@ -106,6 +106,46 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    private void ValidateSeasonsOutgoingPortalScroll()
+    {
+        const int overworld = 0, garden = 0x9a, west = 0x99, chaseStart = 0xcb;
+        const byte position = 0x33, covered = 0xc5, exposed = 0xe6;
+        const byte discovered = OracleSaveData.RoomFlagPortalSpotDiscovered;
+        const int approachLimit = 48, scrollLimit = 80;
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.Save.SetRoomFlag(overworld, chaseStart, OracleSaveData.RoomFlag80);
+            s.Save.SetRoomFlag(overworld, garden, OracleSaveData.RoomFlag40);
+            s.DebugTravel(overworld, garden);
+            var source = s.Room;
+            var portal = s.Entities.EntityAdapters<SeasonsPortalSpawnerRoomEntity>().Single();
+            s.Link.WarpTo(PackedPosition(0x31));
+            for (int tick = 0; tick < approachLimit && !s.Scrolling; tick++) app.Step(1, Vector2.Left);
+            FailIf(!s.Transitions.ScrollActive || s.RoomId != west || !s.Entities.IsOutgoingEntity(portal) ||
+                portal.Npc.Visible || source.GetPackedStorageMetatile(position) != covered ||
+                s.Room.GetPackedStorageMetatile(position) == exposed ||
+                s.Save.HasRoomFlag(overworld, garden, discovered) || s.Save.HasRoomFlag(overworld, west, discovered),
+                $"Expected a covered outgoing portal at $0:9a:$33 while scrolling into $0:99, got ${s.RoomId:x2} at {s.Link.Position}.");
+
+            // Stage a reveal only in the outgoing layout after the session has
+            // switched rooms. The normal scroll dispatcher must run the actor.
+            source.SetPositionTileAndCollision(PackedPosition(position), exposed, null, (long)s.AnimationTicks);
+            app.Step(1, Vector2.Zero);
+            FailIf(!s.Transitions.ScrollActive || !s.Entities.IsOutgoingEntity(portal) || !portal.Npc.Visible ||
+                !s.Save.HasRoomFlag(overworld, garden, discovered) || s.Save.HasRoomFlag(overworld, west, discovered),
+                "The outgoing $e1:$00 must read $0:9a:$33 and mark discovery only in $0:9a.");
+
+            for (int tick = 0; tick < scrollLimit && s.Scrolling; tick++) app.Step(1, Vector2.Zero);
+            FailIf(s.Scrolling || s.RoomId != west || !portal.Finished || s.Entities.IsOutgoingEntity(portal) ||
+                !s.Save.HasRoomFlag(overworld, garden, discovered) || s.Save.HasRoomFlag(overworld, west, discovered),
+                "Arrival in $0:99 must retire the outgoing portal and preserve only $0:9a's discovery.");
+        }
+        finally { root.Free(); }
+    }
+
     private async System.Threading.Tasks.Task ValidateSeasonsSpoolSwampPortalRom()
     {
         const int swamp = 0xb0, subrosia = 0x57;
