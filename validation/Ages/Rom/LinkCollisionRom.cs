@@ -23,6 +23,7 @@ internal sealed class LinkCollisionRom
     internal const int Dying = 0x5033; // bank $05 linkState03
     internal const int OverHazard = 0x2216; // bank $00 objectCheckIsOverHazard
     private readonly ReadOnlyMemory<byte> _rom;
+    private readonly OracleGame _game;
     private readonly byte[] _memory = new byte[0x10000];
     private readonly byte[][] _wram = new byte[8][];
     private readonly byte[][] _vram = [new byte[0x2000], new byte[0x2000]];
@@ -35,6 +36,7 @@ internal sealed class LinkCollisionRom
 
     internal LinkCollisionRom(bool bankedStack = false, OracleGame game = OracleGame.Ages)
     {
+        _game = game;
         _rom = ValidationRom.LoadCleanUs(game);
         _bankedStack = bankedStack;
         for (int bank = 2; bank < 8; bank++) _wram[bank] = new byte[0x1000];
@@ -89,6 +91,12 @@ internal sealed class LinkCollisionRom
         if (address < 0x8000 && _bank is >= 1 and < 0x40)
             return _rom.Span[_bank * 0x4000 + address - 0x4000];
         if (address is >= 0x8000 and < 0xa000) return _vram[_memory[0xff4f] & 1][address - 0x8000];
+        // loadAnimationData@helper reads four pointers even for two-channel
+        // group $01. The fourth straddles group $02's pointers ($5c,$a8).
+        // Supply an empty cartridge byte only for this unused counter read.
+        const int loadCounter = 0x3643, unusedPointer = 0xa85c, animationState = 0xcd30, channelFour = 0x08;
+        if (address == unusedPointer && _game == OracleGame.Seasons && _cpu.InstructionAddress == loadCounter &&
+            (_memory[animationState] & channelFour) == 0) return byte.MaxValue;
         if (address >= 0xc100 && address < 0xc100 + _caller.Length) return _caller[address - 0xc100];
         if (address is >= 0xd000 and < 0xe000 && _memory[0xff70] > 1)
             return _wram[_memory[0xff70]][address - 0xd000];

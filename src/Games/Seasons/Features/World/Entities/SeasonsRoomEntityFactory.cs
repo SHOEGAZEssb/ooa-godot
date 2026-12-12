@@ -326,6 +326,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SeasonsFloodgateRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.SpecialWarp, SubId: 0 } =>
             static (factory, row, room) => new SeasonsChimneyRoomEntity(factory.Session.Memory, room, row),
+        { Id: SeasonsInteractionId.PortalSpawner, SubId: 0 } =>
+            static (factory, row, room) => new SeasonsPortalSpawnerRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.BlainoScript, SubId: 0 } =>
             static (factory, row, room) => new SeasonsBoxingRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.CompanionSpawner, SubId: 1 } =>
@@ -394,7 +396,6 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             { Id: 0x50, SubId: >= 0 and <= 3 } => new SeasonsSpiritRoomEntity(session, TalkNpcs, source, room, Rod),
             {Id:0x6c,SubId:0 or 1}=>new SeasonsRosaChaseRoomEntity(session,TalkNpcs,source,room),
             {Id:0x6a,SubId:>=0 and <=3}=>new SeasonsDanceRoomEntity(session,TalkNpcs,source,room),
-            {Id:0xe1,SubId:0}=>new SeasonsPortalSpawnerRoomEntity(session,TalkNpcs,source,room),
             {Id:InteractionId.Essence,SubId:0} when session.Rooms.CurrentDungeonIndex is 1 or 2=>new DungeonEssence(
                 owner, new(room.Group,room.Id,source.Address,DungeonObjectKind.Essence,source.Id,source.SubId,source.Y,source.X,DungeonObjectCondition.Always,source.Source),
                 Essences.Visual($"essence-{session.Rooms.CurrentDungeonIndex-1}"),Essences.Visual("pedestal"),Essences.Visual("glow"),Essences.Visual("energy-bead"),room,

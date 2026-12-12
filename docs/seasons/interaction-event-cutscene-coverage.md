@@ -14,7 +14,7 @@
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Interaction IDs `$00-$e7` | 46 | 67 | 112 | 7 | 232 |
-| Expanded placed interaction contexts | 337 | 10 | 688 | 0 | 1035 |
+| Expanded placed interaction contexts | 349 | 10 | 676 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -256,7 +256,7 @@
 | `$de` | [makuSeedAndEssences](../../external/oracles-disasm/object_code/seasons/interactions/makuSeedAndEssences.s) | — | — | — | 2 | M | — |
 | `$df` | [nayruRalphCredits](../../external/oracles-disasm/object_code/common/interactions/nayruRalphCredits.s) | — | `$00-$01` | — | 0 | M | — |
 | `$e0` | [eraOrSeasonInfo](../../external/oracles-disasm/object_code/common/interactions/eraOrSeasonInfo.s) | — | — | — | 1 | P | Ordinary room-load banner; placed and other event sources incomplete |
-| `$e1` | [portalSpawner](../../external/oracles-disasm/object_code/seasons/interactions/portalSpawner.s) | `$00-$01` | — | — | 1 | P | Portal `$00` at `$0:9a` and `$1:05` |
+| `$e1` | [portalSpawner](../../external/oracles-disasm/object_code/seasons/interactions/portalSpawner.s) | `$00-$01` | — | — | 1 | P | Overworld, Subrosia and indoor portals `$00` |
 | `$e2` | [statueEyeball](../../external/oracles-disasm/object_code/common/interactions/statueEyeball.s) | `$00-$01, $03` | — | — | 1 | P | Gnarled entrance scanner `$01` and children `$02` |
 | `$e3` | [vire](../../external/oracles-disasm/object_code/seasons/interactions/vire.s) | — | — | — | 0 | M | — |
 | `$e4` | [linkedHerosCaveOldMan](../../external/oracles-disasm/object_code/seasons/interactions/linkedHerosCaveOldMan.s) | `$00` | — | — | 0 | M | — |
@@ -281,12 +281,12 @@
 | `0:17` | [M] `$dc:$0e/v$00` miscPuzzles |
 | `0:1a` | [M] `$6b:$05/v$00` miscellaneous1<br>[M] `$d0:$06/v$00` companionTutorial |
 | `0:1d` | [M] `$22:$03/v$00` makuCutscenes<br>[M] `$1f:$0a/v$00` specialWarp |
-| `0:1e` | [M] `$e1:$00/v$00` portalSpawner |
+| `0:1e` | [R] `$e1:$00/v$00` portalSpawner |
 | `0:1f` | [R] `$b6:$00/v$00` gashaSpot<br>[M] `$8c:$01/v$00` flyingRooster |
 | `0:22` | [R] `$b6:$01/v$00` gashaSpot |
 | `0:23` | [M] `$6b:$12/v$00` miscellaneous1 |
 | `0:24` | [M] `$dc:$0e/v$00` miscPuzzles |
-| `0:25` | [M] `$e1:$00/v$00` portalSpawner |
+| `0:25` | [R] `$e1:$00/v$00` portalSpawner |
 | `0:26` | [M] `$dc:$0e/v$00` miscPuzzles |
 | `0:27` | [M] `$dc:$0e/v$00` miscPuzzles |
 | `0:2a` | [M] `$d0:$05/v$00` companionTutorial |
@@ -352,11 +352,11 @@
 | `0:a7` | [R] `$a5:$09/v$00` din |
 | `0:ac` | [R] `$b6:$0b/v$00` gashaSpot |
 | `0:af` | [M] `$6b:$0a/v$00` miscellaneous1 |
-| `0:b0` | [M] `$e1:$00/v$00` portalSpawner |
+| `0:b0` | [R] `$e1:$00/v$00` portalSpawner |
 | `0:b1` | [M] `$6b:$0a/v$00` miscellaneous1 |
 | `0:b6` | [R] `$9d:$00/v$00` impa<br>[P] `$9d:$04/v$00` impa |
 | `0:b7` | [M] `$26:$00/v$00` mittensAndOwner<br>[R] `$26:$01/v$00` mittensAndOwner<br>[R] `$25:$00/v$00` mittensAndOwner<br>[R] `$25:$01/v$00` mittensAndOwner |
-| `0:b9` | [M] `$e1:$00/v$00` portalSpawner |
+| `0:b9` | [R] `$e1:$00/v$00` portalSpawner |
 | `0:bd` | [M] `$5e:$00/v$00` quicksand<br>[M] `$5e:$01/v$00` quicksand<br>[M] `$c7:$bc/v$00` createObjectAtEachTileindex |
 | `0:be` | [M] `$5e:$00/v$00` quicksand<br>[M] `$c7:$bc/v$00` createObjectAtEachTileindex |
 | `0:bf` | [M] `$4d:$00/v$00` pirateSkull |
@@ -414,7 +414,7 @@
 | `1:0c` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
 | `1:10` | [M] `$51:$00/v$00` smallVolcano |
 | `1:11` | [R] `$32:$01/v$00` subrosianWithBuckets |
-| `1:13` | [M] `$e1:$00/v$00` portalSpawner<br>[M] `$6b:$0b/v$00` miscellaneous1 |
+| `1:13` | [R] `$e1:$00/v$00` portalSpawner<br>[M] `$6b:$0b/v$00` miscellaneous1 |
 | `1:14` | [R] `$33:$83/v$00` miscNpcs<br>[M] `$33:$84/v$00` miscNpcs<br>[M] `$33:$85/v$00` miscNpcs |
 | `1:15` | [R] `$30:$19/v$00` subrosian |
 | `1:17` | [R] `$32:$02/v$00` subrosianWithBuckets |
@@ -422,7 +422,7 @@
 | `1:1b` | [M] `$6b:$19/v$00` miscellaneous1<br>[M] `$4c:$02/v$00` miscStatusObjects |
 | `1:1c` | [M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
 | `1:1d` | [M] `$6b:$19/v$00` miscellaneous1<br>[M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
-| `1:20` | [M] `$6b:$09/v$00` miscellaneous1<br>[M] `$e1:$00/v$00` portalSpawner<br>[R] `$30:$1a/v$00` subrosian |
+| `1:20` | [M] `$6b:$09/v$00` miscellaneous1<br>[R] `$e1:$00/v$00` portalSpawner<br>[R] `$30:$1a/v$00` subrosian |
 | `1:22` | [R] `$30:$1b/v$00` subrosian |
 | `1:25` | [R] `$30:$1c/v$00` subrosian<br>[R] `$c8:$00/v$00` boomerangSubrosian<br>[R] `$32:$03/v$00` subrosianWithBuckets |
 | `1:26` | [R] `$30:$1d/v$00` subrosian |
@@ -447,18 +447,18 @@
 | `1:44` | [M] `$6b:$0b/v$00` miscellaneous1 |
 | `1:47` | [M] `$6b:$09/v$00` miscellaneous1<br>[R] `$32:$05/v$00` subrosianWithBuckets |
 | `1:48` | [M] `$6b:$0b/v$00` miscellaneous1 |
-| `1:4a` | [M] `$e1:$00/v$00` portalSpawner |
+| `1:4a` | [R] `$e1:$00/v$00` portalSpawner |
 | `1:4b` | [M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
 | `1:4c` | [M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
 | `1:4d` | [M] `$4c:$02/v$00` miscStatusObjects |
 | `1:4e` | [M] `$4c:$02/v$00` miscStatusObjects |
 | `1:51` | [M] `$6d:$00/v$00` subrosiansHiding |
 | `1:52` | [M] `$6e:$02/v$00` stealingFeather<br>[R] `$30:$21/v$00` subrosian |
-| `1:53` | [M] `$e1:$00/v$00` portalSpawner<br>[M] `$6e:$01/v$00` stealingFeather |
+| `1:53` | [R] `$e1:$00/v$00` portalSpawner<br>[M] `$6e:$01/v$00` stealingFeather |
 | `1:54` | [R] `$30:$0f/v$00` subrosian |
 | `1:55` | [R] `$30:$22/v$00` subrosian<br>[M] `$6b:$0b/v$00` miscellaneous1<br>[M] `$6b:$0b/v$00` miscellaneous1 |
 | `1:56` | [R] `$30:$0a/v$00` subrosian<br>[R] `$30:$0b/v$00` subrosian |
-| `1:57` | [M] `$6b:$09/v$00` miscellaneous1<br>[M] `$e1:$00/v$00` portalSpawner<br>[M] `$51:$01/v$00` smallVolcano |
+| `1:57` | [M] `$6b:$09/v$00` miscellaneous1<br>[R] `$e1:$00/v$00` portalSpawner<br>[M] `$51:$01/v$00` smallVolcano |
 | `1:5b` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
 | `1:5c` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
 | `1:5d` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
@@ -468,7 +468,7 @@
 | `1:67` | [R] `$30:$24/v$00` subrosian |
 | `1:69` | [R] `$6f:$00/v$00` bombFlower<br>[M] `$30:$25/v$00` subrosian |
 | `1:6a` | [M] `$51:$01/v$00` smallVolcano |
-| `1:72` | [M] `$e1:$00/v$00` portalSpawner<br>[R] `$40:$09/v$00` piratian<br>[M] `$dc:$0b/v$00` miscPuzzles |
+| `1:72` | [R] `$e1:$00/v$00` portalSpawner<br>[R] `$40:$09/v$00` piratian<br>[M] `$dc:$0b/v$00` miscPuzzles |
 | `1:74` | [M] `$41:$0b/v$00` piratian<br>[M] `$40:$0d/v$00` piratian<br>[M] `$40:$0e/v$00` piratian |
 | `1:75` | [R] `$30:$09/v$00` subrosian |
 | `1:76` | [R] `$30:$06/v$00` subrosian |
@@ -505,10 +505,10 @@
 | `1:a3` | [R] `$70:$00/v$00` holly<br>[M] `$db:$02/v$00` linkedSecredGivers |
 | `1:a4` | [M] `$2c:$00/v$00` miscNpcs |
 | `1:a6` | [M] `$47:$01/v$00` shopItem<br>[M] `$47:$03/v$00` shopItem<br>[M] `$47:$04/v$00` shopItem<br>[M] `$46:$00/v$00` shopkeeper |
-| `1:a8` | [M] `$e1:$00/v$00` portalSpawner |
+| `1:a8` | [R] `$e1:$00/v$00` portalSpawner |
 | `1:a9` | [M] `$30:$26/v$00` subrosian |
 | `1:aa` | [M] `$95:$00/v$00` kingMoblin |
-| `1:ab` | [M] `$e1:$00/v$00` portalSpawner<br>[M] `$6b:$17/v$00` miscellaneous1 |
+| `1:ab` | [R] `$e1:$00/v$00` portalSpawner<br>[M] `$6b:$17/v$00` miscellaneous1 |
 | `1:ac` | [R] `$4c:$0a/v$00` miscStatusObjects<br>[R] `$4c:$0b/v$00` miscStatusObjects<br>[R] `$4c:$0d/v$00` miscStatusObjects<br>[R] `$4c:$0c/v$00` miscStatusObjects<br>[R] `$e6:$00/v$00` getRodOfSeasons |
 | `1:ad` | [M] `$d5:$00/v$00` greatFairy |
 | `1:af` | [M] `$47:$0e/v$00` shopItem<br>[M] `$47:$0f/v$00` shopItem<br>[M] `$47:$10/v$00` shopItem<br>[M] `$46:$02/v$00` shopkeeper<br>[R] `$37:$86/v$00` miscNpcs |
@@ -812,7 +812,7 @@
 | Cutscene `$07` | Din imprisoned by Onox | R |
 | Cutscene `$0e` | Din and Onox after the Maku Seed, followed by the canopy return | R |
 | Cutscene `$08` | Temple sinking and season changes | R |
-| Cutscene `$15`, Link `$0a` source `$08` | Subrosia portal round trip `$0:9a ↔ $1:05` | R |
+| Cutscene `$15`, Link `$0a` source `$08` | Subrosia portal round trips `$0:9a ↔ $1:05` and `$0:b0 ↔ $1:57` | R |
 | Link `$08:$01` | Dance and tornado | R |
 | Link `$01` | Subrosian dance input, movement, spin and collapse | R |
 | Link `$08:$02` | Collapsed wake-up | R |

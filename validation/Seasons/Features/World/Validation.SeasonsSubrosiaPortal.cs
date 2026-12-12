@@ -17,7 +17,8 @@ public sealed partial class ValidationRoot
                 s.Memory.SetField("wRoomStateModifier", (byte)s.World.DefaultSeason(s.World.RoomPack(0x9a), s.Save.ReadField("wAnimalCompanion")));
                 s.DebugTravel(0, 0x9a);
                 var portal = s.Entities.EntityAdapters<SeasonsPortalSpawnerRoomEntity>().Single();
-                FailIf(s.Room.GetPackedStorageMetatile(0x33) != 0xc5,
+                FailIf(s.Room.GetPackedStorageMetatile(0x33) != 0xc5 || portal.Npc.Visible ||
+                    s.Save.HasRoomFlag(0, 0x9a, OracleSaveData.RoomFlagPortalSpotDiscovered),
                     "Rosa's completed chase must leave its covered portal at $0:9a:$33.");
                 var approach = (Direction: Vector2.Left, Position: new Vector2(104,56));
                 FailIf(s.Collision.Collides(approach.Position), "The garden's eastern entrance must be collision-valid.");
@@ -33,74 +34,10 @@ public sealed partial class ValidationRoot
                         if (s.Link.PrecisePosition == before) break;
                     }
                 }
-                FailIf(s.Room.GetPackedStorageMetatile(0x33) != 0xe6 || !portal.Npc.Visible || !s.Save.HasRoomFlag(0,0x9a,8),
+                FailIf(s.Room.GetPackedStorageMetatile(0x33) != 0xe6 || !portal.Npc.Visible ||
+                    !s.Save.HasRoomFlag(0, 0x9a, OracleSaveData.RoomFlagPortalSpotDiscovered),
                     $"Actual sword swings through the garden must uncover Rosa's portal at $0:9a:$33: tile=${s.Room.GetPackedStorageMetatile(0x33):x2}, Link={s.Link.Position}.");
-                int health = s.Inventory.HealthQuarters;
-                int visits = 0;
-                while (!s.Transitions.IsTransitioning && visits++ < 90) app.Step(1, approach.Direction);
-                FailIf(!s.Transitions.IsTransitioning, "Link must enter the uncovered portal through the garden's real approach.");
-                void CompletePortal(int group, int room, Vector2 position)
-                {
-                    int ticks = 0, substates = 0;
-                    var native = new BraceletRom(s.Room, s.Link.PrecisePosition, group == 1 ? 3 : 0,
-                        s.Inventory.ActiveRing, game: OracleGame.Seasons);
-                    native.LoadSave(s.Save);
-                    native.InitializeWalkingAnimation();
-                    native.SetNativeByte(0xc2ef,0);
-                    native.SetNativeByte(0xcc03,s.Memory.ReadField("wCutsceneState"));
-                    native.SetNativeByte(0xcc49,(byte)s.Rooms.ActiveGroup); native.SetNativeByte(0xcc4c,(byte)s.RoomId);
-                    native.SetNativeByte(0xcc55,0xff); native.SetNativeByte(0xcc62,(byte)s.Sound.NativeRoomMusic);
-                    native.SetNativeByte(0xcc63,(byte)group); native.SetNativeByte(0xcc64,(byte)(group == 1 ? 6 : 0x1a));
-                    native.SetNativeByte(0xcc65,8); native.SetNativeByte(0xd004,0x0a);
-                    native.SetNativeByte(s.Memory.FieldAddress("wRoomStateModifier"),s.Memory.ReadField("wRoomStateModifier"));
-                    for(int address=0xcbb3;address<=0xcbbf;address++) native.SetNativeByte(address,s.Memory.ReadWramByte(address));
-                    for(int address=0xc300;address<0xc400;address++) native.SetNativeByte(address,s.Memory.ReadWramByte(address));
-                    var seed = s.Random.CaptureState(); native.SetNativeByte(0xff94,seed.Rng1); native.SetNativeByte(0xff95,seed.Rng2);
-                    native.ClearSounds(); s.Sound.AttachPlayRequestAudit(); s.Sound.ClearPlayRequestAudit();
-                    bool finished = false;
-                    void Compare()
-                    {
-                        if(finished)return;
-                        ticks++; substates |= 1 << s.Memory.ReadWramByte(0xd005);
-                        bool wave = native.ReadNativeByte(0xc2ef)==0x15 &&
-                            (native.ReadNativeByte(0xcc03)==1 && native.ReadNativeByte(0xcbb3)==1 ||
-                             native.ReadNativeByte(0xcc03)==2 && native.ReadNativeByte(0xcbb3)==0);
-                        native.AdvanceSubrosiaBeforeLink(s.FrameCounter); native.AdvanceSubrosiaLink();
-                        foreach(int offset in new[]{4,5,6,8,0x0e,0x0f,0x14,0x15})
-                            FailIf(s.Memory.ReadWramByte(0xd000+offset)!=native.ReadNativeByte(0xd000+offset),
-                                $"Subrosia ${group:x1}:${room:x2}/tick{ticks}: Link byte${offset:x2} differs: port${s.Memory.ReadWramByte(0xd000+offset):x2}, ROM${native.ReadNativeByte(0xd000+offset):x2}.");
-                        foreach(string field in new[]{"wCutsceneState","wGenericCutscene.cbb3","wGenericCutscene.cbbc","wGenericCutscene.cbbd","wDisabledObjects","wMenuDisabled"})
-                            FailIf(s.Memory.ReadField(field)!=native.ReadNativeByte(s.Memory.FieldAddress(field)),
-                                $"Subrosia tick{ticks}: {field} differs: port${s.Memory.ReadField(field):x2}, ROM${native.ReadNativeByte(s.Memory.FieldAddress(field)):x2}.");
-                        FailIf(s.Link.PrecisePosition != new Vector2(native.Word(0xd00c)/256f,native.Word(0xd00a)/256f) ||
-                            s.Rooms.ActiveGroup!=native.ReadNativeByte(0xcc49) || s.RoomId!=native.ReadNativeByte(0xcc4c),
-                            $"Subrosia tick{ticks}: native room or exact Link position differs.");
-                        if(wave)
-                            for(int address=0xc300;address<0xc400;address++)
-                                FailIf(s.Memory.ReadWramByte(address)!=native.ReadNativeByte(address),
-                                    $"Subrosia tick{ticks}: inverted native wave differs at ${address:x4}.");
-                        foreach(int cue in new[]{SoundId.SndFadeOut,SoundId.SndCtrlStopSfx})
-                            FailIf(s.Sound.PlayRequestsFor(cue)!=native.Sounds.Count(sound=>sound==cue),
-                                $"Subrosia tick{ticks}: cue ${cue:x2} differs.");
-                        int paletteMode = native.ReadNativeByte(s.Memory.FieldAddress("wPaletteThread_mode"));
-                        FailIf(s.Transitions.NativePaletteThreadMode != paletteMode,
-                            $"Subrosia tick{ticks}: native delayed palette-thread lifetime differs.");
-                        if(paletteMode!=0)
-                            FailIf(!Mathf.IsEqualApprox(root._scene.WarpFade.Color.A, Math.Min((int)native.ReadNativeByte(0xc2ff),31)/31f),
-                                $"Subrosia tick{ticks}: source palette offset $c2ff must drive the visible white fade.");
-                        finished=!s.Transitions.IsTransitioning;
-                    }
-                    while (s.Transitions.IsTransitioning && ticks < 400)
-                    {
-                        app.Step(batched ? 4 : 1, Vector2.Zero, batched: batched, afterUpdate: () =>
-                        { Compare(); });
-                    }
-                    FailIf(ticks >= 400 || s.Rooms.ActiveGroup != group || s.RoomId != room || s.Link.PrecisePosition != position ||
-                        s.DisabledObjects != 0 || s.Memory.ReadField("wMenuDisabled") != 0 || s.Link.SubrosiaWarpActive ||
-                        s.Link.FacingVector != Vector2I.Down || (substates & 0xfe) != 0xfe || s.Inventory.HealthQuarters != health,
-                        $"Subrosia portal must complete all eight native Link substates at ${group:x1}:${room:x2}, XY={position}: actual ${s.Rooms.ActiveGroup:x1}:${s.RoomId:x2}, XY={s.Link.PrecisePosition}, substateMask=${substates:x2}, tick={ticks}.");
-                }
-                CompletePortal(1, 0x05, new(72,40));
+                WalkThroughPortal(root, batched, approach.Direction, 1, 0x06, 0x05, new(72,40));
                 FailIf(s.Entities.EntityAdapters<SeasonsPortalSpawnerRoomEntity>().Count() != 1 ||
                     s.Entities.EntityAdapters<SeasonsTalkNpcRoomEntity>().Count(actor => actor.Npc.Record.Id == 0x30) != 2 ||
                     s.Entities.EntityAdapters<SeasonsTempleFallenTextRoomEntity>().Single().Npc.Visible,
@@ -109,10 +46,7 @@ public sealed partial class ValidationRoot
                 FailIf(s.Transitions.IsTransitioning || s.Memory.ReadField("wEnteredWarpPosition") != 0x24,
                     "Arrival must suppress an immediate return while Link remains on the portal.");
                 app.Step(16, Vector2.Down, batched: batched);
-                visits = 0;
-                while (!s.Transitions.IsTransitioning && visits++ < 90) app.Step(1, Vector2.Up);
-                FailIf(!s.Transitions.IsTransitioning, "Leaving and approaching the Subrosia portal again must select the native return warp.");
-                CompletePortal(0, 0x9a, new(56,56));
+                WalkThroughPortal(root, batched, Vector2.Up, 0, 0x1a, 0x9a, new(56,56));
                 app.Step(8, Vector2.Zero, batched: batched);
                 FailIf(s.Transitions.IsTransitioning || !s.Entities.EntityAdapters<SeasonsPortalSpawnerRoomEntity>().Single().Npc.Visible,
                     "Returning to $0:9a must preserve the uncovered portal without immediately retriggering it.");
@@ -121,6 +55,171 @@ public sealed partial class ValidationRoot
             CheckSeasonsSubrosiaCancellation(batched);
         }
     }
+
+    private void ValidateSeasonsPortalPlacementsRom()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            var streams = NativeObjectStreamDatabase.For(s.Rooms.AssetRoot);
+            // objects/seasons/mainData.s: all $e1:$00 placements. The two
+            // indoor aliases use group 3 and mark their overworld entrances.
+            void Check(int group, int room, int season = 0, int? entrance = null)
+            {
+                int flagGroup = entrance.HasValue ? 0 : group, flagRoom = entrance ?? room;
+                int flags = s.Memory.FieldAddress(flagGroup == 0 ? "wGroup0RoomFlags" : "wGroup1RoomFlags", flagRoom);
+                s.Save.SetRoomFlag(flagGroup, flagRoom, OracleSaveData.RoomFlagPortalSpotDiscovered, false);
+                byte initialFlags = s.Save.GetRoomFlags(flagGroup, flagRoom);
+                s.LoadRoom(room, season, group: group);
+                var native = new BraceletRom(s.Room, s.Link.PrecisePosition, ObjectDirection.Down,
+                    s.Inventory.ActiveRing, game: OracleGame.Seasons);
+                native.LoadSave(s.Save);
+                // The native fixture begins at object parsing, after room entry
+                // marks the current map visited. Indoor portals flag a different map.
+                if (!entrance.HasValue) initialFlags |= OracleSaveData.RoomFlagVisited;
+                native.SetNativeByte(flags, initialFlags);
+                native.SetNativeByte(s.Memory.FieldAddress("wActiveGroup"), (byte)group);
+                native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"), 1);
+                native.ParseObjectAddress(streams.Root(group, room));
+                native.AdvanceInteractions(s.FrameCounter);
+                app.Step(1, Vector2.Zero);
+                const int firstPage = 0xd000, stride = 0x100, enabled = 0x40, id = 0x41, state = 0x44;
+                const int y = 0x4b, x = 0x4d, visible = 0x5a;
+                const int portalId = 0xe1, visibleBit = 0x80;
+                int slot = Enumerable.Range(0, ObjectSlotPool.Capacity).Select(i => firstPage + i * stride)
+                    .Single(at => native[at + enabled] != 0 && native[at + id] == portalId);
+                var portal = s.Entities.EntityAdapters<SeasonsPortalSpawnerRoomEntity>().SingleOrDefault();
+                FailIf(portal is null || portal.Npc.Position != new Vector2(native[slot + x], native[slot + y]) ||
+                    portal.ReadByte(state) != native[slot + state] || portal.Npc.Visible != ((native[slot + visible] & visibleBit) != 0) ||
+                    s.Save.GetRoomFlags(flagGroup, flagRoom) != native.ReadNativeByte(flags),
+                    $"Seasons ${group:x1}:${room:x2} season {season}: portal {portal?.Npc.Position} vs ({native[slot+x]}, {native[slot+y]}), " +
+                    $"state {portal?.ReadByte(state)}/{native[slot+state]}, flags ${s.Save.GetRoomFlags(flagGroup,flagRoom):x2}/${native.ReadNativeByte(flags):x2}.");
+            }
+            for (int season = 0; season < 4; season++) Check(0, 0xb0, season);
+            foreach (int room in new[] { 0x1e, 0x25, 0x9a, 0xb9 }) Check(0, room);
+            foreach (int room in new[] { 0x05, 0x13, 0x20, 0x4a, 0x53, 0x57, 0x72 }) Check(1, room);
+            Check(3, 0xa8, entrance: 0x04);
+            Check(3, 0xab, entrance: 0xf7);
+        }
+        finally { root.Free(); }
+    }
+
+    private async System.Threading.Tasks.Task ValidateSeasonsSpoolSwampPortalRom()
+    {
+        const int swamp = 0xb0, subrosia = 0x57;
+        const byte swampTile = 0x35, subrosiaTile = 0x22;
+        const byte portalTile = 0xe6, discovered = OracleSaveData.RoomFlagPortalSpotDiscovered;
+        foreach (bool batched in new[] { false, true })
+        {
+            var root = StartSeasonsAfterImpa(batched);
+            try
+            {
+                var s = root._seasonsGameplay!;
+                var app = new ApplicationValidationFixture(root);
+                void CheckPortal(byte tile)
+                {
+                    var portal = s.Entities.EntityAdapters<SeasonsPortalSpawnerRoomEntity>().SingleOrDefault();
+                    FailIf(portal is null || portal.Npc.Position != PackedPosition(tile) || !portal.Npc.Visible ||
+                        s.Room.GetPackedStorageMetatile(tile) != portalTile ||
+                        !s.Save.HasRoomFlag(s.Rooms.ActiveGroup, s.RoomId, discovered),
+                        $"Expected a visible, discovered portal at ${s.Rooms.ActiveGroup:x1}:${s.RoomId:x2} tile ${tile:x2}.");
+                }
+
+                s.DebugTravel(0, swamp);
+                s.Link.WarpTo(PackedPosition(0x37));
+                app.Step(8, Vector2.Zero, batched: batched);
+                CheckPortal(swampTile);
+                await CaptureSeasonsOpeningScreen("spool-swamp-portal", root.GetViewport());
+                WalkThroughPortal(root, batched, Vector2.Left, 1, 0x07, subrosia, PackedPosition(subrosiaTile));
+                app.Step(8, Vector2.Zero, batched: batched);
+                CheckPortal(subrosiaTile);
+                FailIf(s.Transitions.IsTransitioning || s.Memory.ReadField("wEnteredWarpPosition") != subrosiaTile,
+                    "Subrosia arrival must not retrigger the return warp.");
+                app.Step(16, Vector2.Down, batched: batched);
+                await CaptureSeasonsOpeningScreen("subrosia-swamp-portal", root.GetViewport());
+                WalkThroughPortal(root, batched, Vector2.Up, 0, 0x1b, swamp, PackedPosition(swampTile));
+                app.Step(8, Vector2.Zero, batched: batched);
+                CheckPortal(swampTile);
+                FailIf(s.Transitions.IsTransitioning || s.Memory.ReadField("wEnteredWarpPosition") != swampTile ||
+                    !s.Save.HasRoomFlag(1, subrosia, discovered),
+                    "The return to Spool Swamp must retain both discovery flags and suppress immediate re-entry.");
+            }
+            finally { root.Free(); }
+        }
+    }
+
+    private static void WalkThroughPortal(FrontendValidationRoot root, bool batched, Vector2 direction,
+        int group, byte destinationIndex, int room, Vector2 position)
+    {
+        var s = root._seasonsGameplay!;
+        var app = new ApplicationValidationFixture(root);
+        int health = s.Inventory.HealthQuarters;
+        const int approachLimit = 90;
+        for (int tick = 0; tick < approachLimit && !s.Transitions.IsTransitioning; tick++) app.Step(1, direction);
+        FailIf(!s.Transitions.IsTransitioning,
+            $"Failed to enter portal in ${s.Rooms.ActiveGroup:x1}:${s.RoomId:x2}, Link={s.Link.Position}.");
+        int ticks = 0, substates = 0;
+        var native = new BraceletRom(s.Room, s.Link.PrecisePosition, CarriedObjectMotion.DirectionIndex(s.Link.FacingVector),
+            s.Inventory.ActiveRing, game: OracleGame.Seasons);
+        native.LoadSave(s.Save);
+        native.InitializeWalkingAnimation();
+        native.SetNativeByte(0xc2ef,0);
+        native.SetNativeByte(0xcc03,s.Memory.ReadField("wCutsceneState"));
+        native.SetNativeByte(0xcc49,(byte)s.Rooms.ActiveGroup); native.SetNativeByte(0xcc4c,(byte)s.RoomId);
+        native.SetNativeByte(0xcc55,0xff); native.SetNativeByte(0xcc62,(byte)s.Sound.NativeRoomMusic);
+        native.SetNativeByte(s.Memory.FieldAddress("wWarpDestGroup"), (byte)group);
+        native.SetNativeByte(s.Memory.FieldAddress("wWarpDestRoom"), destinationIndex);
+        native.SetNativeByte(0xcc65,8); native.SetNativeByte(0xd004,0x0a);
+        native.SetNativeByte(s.Memory.FieldAddress("wRoomStateModifier"),s.Memory.ReadField("wRoomStateModifier"));
+        for(int address=0xcbb3;address<=0xcbbf;address++) native.SetNativeByte(address,s.Memory.ReadWramByte(address));
+        for(int address=0xc300;address<0xc400;address++) native.SetNativeByte(address,s.Memory.ReadWramByte(address));
+        var seed = s.Random.CaptureState(); native.SetNativeByte(0xff94,seed.Rng1); native.SetNativeByte(0xff95,seed.Rng2);
+        native.ClearSounds(); s.Sound.AttachPlayRequestAudit(); s.Sound.ClearPlayRequestAudit();
+        bool finished = false;
+        void Compare()
+        {
+            if(finished)return;
+            ticks++; substates |= 1 << s.Memory.ReadWramByte(0xd005);
+            bool wave = native.ReadNativeByte(0xc2ef)==0x15 &&
+                (native.ReadNativeByte(0xcc03)==1 && native.ReadNativeByte(0xcbb3)==1 ||
+                 native.ReadNativeByte(0xcc03)==2 && native.ReadNativeByte(0xcbb3)==0);
+            native.AdvanceSubrosiaBeforeLink(s.FrameCounter); native.AdvanceSubrosiaLink();
+            foreach(int offset in new[]{4,5,6,8,0x0e,0x0f,0x14,0x15})
+                FailIf(s.Memory.ReadWramByte(0xd000+offset)!=native.ReadNativeByte(0xd000+offset),
+                    $"Subrosia ${group:x1}:${room:x2}/tick{ticks}: Link byte${offset:x2} differs: port${s.Memory.ReadWramByte(0xd000+offset):x2}, ROM${native.ReadNativeByte(0xd000+offset):x2}.");
+            foreach(string field in new[]{"wCutsceneState","wGenericCutscene.cbb3","wGenericCutscene.cbbc","wGenericCutscene.cbbd","wDisabledObjects","wMenuDisabled"})
+                FailIf(s.Memory.ReadField(field)!=native.ReadNativeByte(s.Memory.FieldAddress(field)),
+                    $"Subrosia tick{ticks}: {field} differs: port${s.Memory.ReadField(field):x2}, ROM${native.ReadNativeByte(s.Memory.FieldAddress(field)):x2}.");
+            FailIf(s.Link.PrecisePosition != new Vector2(native.Word(0xd00c)/256f,native.Word(0xd00a)/256f) ||
+                s.Rooms.ActiveGroup!=native.ReadNativeByte(0xcc49) || s.RoomId!=native.ReadNativeByte(0xcc4c),
+                $"Subrosia tick{ticks}: native room or exact Link position differs.");
+            if(wave)
+                for(int address=0xc300;address<0xc400;address++)
+                    FailIf(s.Memory.ReadWramByte(address)!=native.ReadNativeByte(address),
+                        $"Subrosia tick{ticks}: inverted native wave differs at ${address:x4}.");
+            foreach(int cue in new[]{SoundId.SndFadeOut,SoundId.SndCtrlStopSfx})
+                FailIf(s.Sound.PlayRequestsFor(cue)!=native.Sounds.Count(sound=>sound==cue),
+                    $"Subrosia tick{ticks}: cue ${cue:x2} differs.");
+            int paletteMode = native.ReadNativeByte(s.Memory.FieldAddress("wPaletteThread_mode"));
+            FailIf(s.Transitions.NativePaletteThreadMode != paletteMode,
+                $"Subrosia tick{ticks}: native delayed palette-thread lifetime differs.");
+            if(paletteMode!=0)
+                FailIf(!Mathf.IsEqualApprox(root._scene.WarpFade.Color.A, Math.Min((int)native.ReadNativeByte(0xc2ff),31)/31f),
+                    $"Subrosia tick{ticks}: source palette offset $c2ff must drive the visible white fade.");
+            finished=!s.Transitions.IsTransitioning;
+        }
+        while (s.Transitions.IsTransitioning && ticks < 400)
+        {
+            app.Step(batched ? 4 : 1, Vector2.Zero, batched: batched, afterUpdate: Compare);
+        }
+        FailIf(ticks >= 400 || s.Rooms.ActiveGroup != group || s.RoomId != room || s.Link.PrecisePosition != position ||
+            s.DisabledObjects != 0 || s.Memory.ReadField("wMenuDisabled") != 0 || s.Link.SubrosiaWarpActive ||
+            s.Link.FacingVector != Vector2I.Down || (substates & 0xfe) != 0xfe || s.Inventory.HealthQuarters != health,
+            $"Subrosia portal must complete all eight native Link substates at ${group:x1}:${room:x2}, XY={position}: actual ${s.Rooms.ActiveGroup:x1}:${s.RoomId:x2}, XY={s.Link.PrecisePosition}, substateMask=${substates:x2}, tick={ticks}.");
+    }
+
     private void CheckSeasonsSubrosiaCancellation(bool batched)
     {
         foreach (int updates in new[] { 0, 20, 150 })

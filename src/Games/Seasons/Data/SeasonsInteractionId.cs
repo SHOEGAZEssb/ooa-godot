@@ -24,5 +24,6 @@ internal static class SeasonsInteractionId
     internal const byte Din = 0xa5;
     internal const byte DekuScrub = 0xd6;
     internal const byte Miscellaneous2 = 0xdc;
+    internal const byte PortalSpawner = 0xe1;
     internal const byte GetRodOfSeasons = 0xe6;
 }
