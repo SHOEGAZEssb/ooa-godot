@@ -46,9 +46,14 @@ public sealed partial class ValidationRoot
                 database.EnemyHandlers.ResolveHandler(source).CombatSource(source, killableEnemyIndex: 1), _ => { });
             int health = _player.HealthQuarters;
             adapter.HandleLinkContact(_player);
-            FailIf(_player.HealthQuarters != health || (_player.PendingContactDamageRaw & 0xff) != 0xfe,
-                $"Companion ${id:x2}, direction ${direction:x2}: enemy below companion missed (health={health}->{_player.HealthQuarters}, raw=${_player.PendingContactDamageRaw & 0xff:x2}, invincibility={_player.InvincibilityFrames}, knockback={_player.KnockbackFrames}, contact={_player.AcceptsRoomEntityContact}, z={_player.CompanionRideZFixed}, dying={_player.IsDying}, point={_player.EnemyContactPosition}, enemy={enemy.Position}).");
-            _player.ResetEnemyInvincibility();
+            FailIf(_player.HealthQuarters != health || _player.PendingContactDamageRaw != 0 ||
+                _runtimeState.ReadWramByte(0xd125) != 0xfe,
+                $"Companion ${id:x2}, direction ${direction:x2}: expected damage $fe on the animal before the rider copy.");
+            _entities.SynchronizeCompanionRiderAfterObjects(_player);
+            FailIf((_player.PendingContactDamageRaw & 0xff) != 0xfe,
+                $"Companion ${id:x2}: the rider copy did not forward the enemy hit to Link.");
+            _player.ResetLinkInvincibility();
+            _runtimeState.SetWramByte(0xd125, 0); // Isolate the height probes from this hit.
 
             // Exercise exact Z boundaries without depending on a particular
             // companion's jump speed or animation cadence.
@@ -58,7 +63,7 @@ public sealed partial class ValidationRoot
                 texture, texture, Vector2.Zero, Vector2.Zero);
             health = _player.HealthQuarters;
             adapter.HandleLinkContact(_player);
-            FailIf(_player.HealthQuarters != health,
+            FailIf(_player.HealthQuarters != health || _runtimeState.ReadWramByte(0xd125) != 0,
                 $"Companion ${id:x2}: ground enemy hit at relative Z +$07.");
             Rect2 centered = new(point - Vector2.One * 2, Vector2.One * 4);
             foreach (int difference in new[] { -8, -7, 6, 7 })
@@ -75,7 +80,7 @@ public sealed partial class ValidationRoot
             rock.Position = point;
             rock.UpdateFrame(_player);
             ((ILinkContactEntity)rock).HandleLinkContact(_player);
-            FailIf(rock.Finished || _player.HealthQuarters != health || (_player.PendingContactDamageRaw & 0xff) != 0xfc,
+            FailIf(rock.Finished || _player.HealthQuarters != health || _runtimeState.ReadWramByte(0xd125) != 0xfc,
                 $"Companion ${id:x2}: projectile failed to hit at relative Z +$06.");
             rock.UpdateFrame(_player);
             FailIf(!rock.Finished, $"Companion ${id:x2}: contacted projectile did not delete on its following dispatch.");

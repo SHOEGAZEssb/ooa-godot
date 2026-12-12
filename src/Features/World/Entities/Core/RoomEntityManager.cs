@@ -388,10 +388,8 @@ public sealed partial class RoomEntityManager : IDisposable
             companion.SynchronizeRiderAfterObjects(player);
             if (companion.CompanionId is SpecialObjectId.Ricky or SpecialObjectId.Dimitri or SpecialObjectId.Moosh)
             {
-                // func_410d@label_05_010 copies Link's override, otherwise the animal's own backup.
-                byte flags = _runtimeState.ReadWramByte(0xd01c);
-                _runtimeState.SetWramByte(0xd11c, flags == _runtimeState.ReadWramByte(0xd01b)
-                    ? _runtimeState.ReadWramByte(0xd11b) : flags);
+                player.SynchronizeAnimalContact();
+                CompanionRuntimeState.CopyRiderPalette(_runtimeState, player.DamagePaletteActive);
             }
         }
     }
@@ -414,7 +412,7 @@ public sealed partial class RoomEntityManager : IDisposable
     internal ItemThrowParent BombchuParent => BombchuParentSourceCache ??= new(AssetRoot, _runtimeState, TreasureId.Bombchus);
     internal bool RaftSpecialObjectPresent => _activeEntities.OfType<RaftRoomEntity>().Any(raft => !raft.Finished && raft.UsesSpecialObjectSlot);
     internal DungeonToggleController? FloorToggle { get; set; }
-    private readonly HashSet<IRoomEntity> _deferredSwitchHookContacts = [];
+    private readonly HashSet<IRoomEntity> _postObjectLinkContacts = [];
     private readonly Dictionary<IRoomEntity, Func<bool>> _postObjectMeleeHits = [];
     private Func<IRoomEntity, Func<bool>?>? _postObjectMeleeHitFactory;
     private readonly List<(Rect2 Bounds, int Z, int Radius, int Damage)> _postObjectThrownHits = [];
@@ -449,7 +447,7 @@ public sealed partial class RoomEntityManager : IDisposable
                 if (entity is ISwitchHookHittableRoomEntity target && SwitchHook?.Item is { CollisionEnabled: true } hook &&
                     target.ApplySwitchHookHit(hook, SwitchHook.Player.Position)) continue;
                 if (entity is IMinecartCollisionRoomEntity or IPostObjectItemCollisionRoomEntity or ISeedCollisionTarget or ISomariaBlockCollisionRoomEntity or IBoomerangCollisionRoomEntity or IBombCollisionRoomEntity or IThrownObjectCollisionRoomEntity && ResolveNativeItemCollision(entity)) continue;
-                if (_deferredSwitchHookContacts.Contains(entity) &&
+                if (_postObjectLinkContacts.Contains(entity) &&
                     !_linkCollisionsAndMenuDisabled && entity is ILinkContactEntity contact)
                 {
                     if (LinkContactDispatchEnabled(player, entity))
@@ -461,7 +459,7 @@ public sealed partial class RoomEntityManager : IDisposable
                 }
             }
         }
-        _deferredSwitchHookContacts.Clear();
+        _postObjectLinkContacts.Clear();
         _postObjectMeleeHits.Clear();
         _postObjectThrownHits.Clear();
         _postObjectMeleeHitFactory = null;
@@ -1062,7 +1060,7 @@ public sealed partial class RoomEntityManager : IDisposable
     {
         InitializedInteractionUpdatesAllowed = false;
         InitializedPartUpdatesAllowed = false;
-        _deferredSwitchHookContacts.Clear();
+        _postObjectLinkContacts.Clear();
         // The original engine freezes both enabled $02 outgoing objects and
         // enabled $01 destination objects until scrolling has completed,
         // except interactions carrying the explicit always-update bit.
@@ -1356,11 +1354,16 @@ public sealed partial class RoomEntityManager : IDisposable
                     entity is TimePortalRoomEntity && player.AcceptsTimePortalContact) &&
                 entity is ILinkContactEntity contactEntity)
             {
-                if (entity is IPostObjectMeleeCollisionRoomEntity or ISeedCollisionTarget or IPostObjectLinkContactRoomEntity or ISomariaBlockCollisionRoomEntity or IBoomerangCollisionRoomEntity ||
+                // checkEnemyAndPartCollisions runs after func_410d copies the rider.
+                // A new hit must stay on the animal until the next object pass.
+                bool mountedContact = player.CompanionRideActive &&
+                    (EnemySlots.IndexOf(entity) >= 0 || PartSlots.IndexOf(entity) >= 0);
+                if (mountedContact ||
+                    entity is IPostObjectMeleeCollisionRoomEntity or ISeedCollisionTarget or IPostObjectLinkContactRoomEntity or ISomariaBlockCollisionRoomEntity or IBoomerangCollisionRoomEntity ||
                     bombCollisionActive && entity is IBombCollisionRoomEntity { HasBombCollisionIdentity: true } ||
                     Biggoron?.Weapon is not null && entity is ISwordHittableRoomEntity ||
                     entity is ISwitchHookHittableRoomEntity && SwitchHook?.Item is { CollisionEnabled: true })
-                    _deferredSwitchHookContacts.Add(entity);
+                    _postObjectLinkContacts.Add(entity);
                 else contactEntity.HandleLinkContact(player);
             }
         }
@@ -2283,7 +2286,7 @@ public sealed partial class RoomEntityManager : IDisposable
         _grabbableObjects.Clear();
         _postObjectMeleeHits.Clear();
         _postObjectMeleeHitFactory = null;
-        _deferredSwitchHookContacts.Clear();
+        _postObjectLinkContacts.Clear();
         _postObjectThrownHits.Clear();
         SwitchHook?.Cancel();
         Somaria?.Cancel();

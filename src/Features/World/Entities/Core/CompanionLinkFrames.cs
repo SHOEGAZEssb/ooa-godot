@@ -36,7 +36,7 @@ internal static class CompanionLinkFrames
                     frame.EncodedOam,
                     0,
                     palette,
-                    OracleOamCompositor.GetStandardSpritePalette(5),
+                    OracleOamCompositor.GetStandardSpritePalette(CompanionRuntimeState.DamagePalette),
                     sourceGrayscaleInverted: true,
                     sourceOffset: sourceOffsets[index]);
             (chargeTextures[index], Vector2 chargeOffset) =

@@ -206,7 +206,8 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
         }
         _animation = new EnemyAnimationPlayer(this, data.Visual.Animations.Length);
         _animation.Load(OracleGraphicsCache.LoadImage(AssetRoot + "gfx/spr_dimitri.png"),
-            data.Visual.Animations, 0, 2, positionedOam: true, animationSourceOffsets: data.Visual.SourceOffsets);
+            data.Visual.Animations, 0, 2, damagePalette: CompanionRuntimeState.DamagePalette,
+            positionedOam: true, animationSourceOffsets: data.Visual.SourceOffsets);
         int initialWater = IsWater(_precisePosition) ? 4 : 0;
         _animation.SetAnimation((LinkRiding ? 0 : 0x1c) + initialWater + _direction);
         Position = OracleObjectMath.ToPixelPosition(_precisePosition);
@@ -765,7 +766,8 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
         else player.SetCompanionRidePosition(_precisePosition, offset, _direction, _carried.ZFixed,
             _data.Visual.LinkTextures[parameter], _data.Visual.LinkDamageTextures[parameter], _data.Visual.LinkOffsets[parameter], screenOffset);
     }
-    public override void _Draw() => DrawTexture(_animation.CurrentTexture,
+    public override void _Draw() => DrawTexture(LinkRiding && CompanionRuntimeState.DamagePaletteActive(_runtime)
+        ? _animation.DamageTexture : _animation.CurrentTexture,
         _animation.CurrentOffset + SourceOamDrawOffset + new Vector2(0, _carried.ZFixed >> 8));
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) => SetTransitionDrawOffset(offset);
     void ICompanionBarrierTarget.SetBarrierCoordinate(bool horizontal, int coordinate)

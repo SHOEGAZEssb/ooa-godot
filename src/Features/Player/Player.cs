@@ -512,6 +512,8 @@ public partial class Player : Node2D
 	internal float KnockbackFrames => _enemyKnockbackFrames;
 	internal bool DamagePaletteActive =>
 		_enemyInvincibilityFrames > 0.0f &&
+		// The rider receives a fresh contact after updateLinkInvincibilityCounter.
+		!(_companionRideControlled && _nativeContactSignal) &&
 		(_world.FrameCounter & 0x04) == 0;
 	internal bool DeathAnimationActive => _deathAnimationActive;
 	internal int DeathAnimationFrame => _deathAnimationFrame;
@@ -1663,6 +1665,10 @@ public partial class Player : Node2D
 			// wLinkObjectIndex points at the companion. The companion reads
 			// A/B itself; ordinary equipped parent items must not turn those
 			// presses into Link sword, feather, shield, or other item poses.
+			// linkRidingAnimal.s still runs linkUpdateKnockback. The later
+			// rider copy restores Link's high coordinates from the animal.
+			if (_enemyKnockbackFrames > 0)
+				AdvanceTopDownKnockback(delta);
 			_walking = false;
 
 			Position = OracleObjectMath.ToPixelPosition(_precisePosition);

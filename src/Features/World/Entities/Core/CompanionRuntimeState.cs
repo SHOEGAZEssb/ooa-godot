@@ -14,7 +14,31 @@ internal static class CompanionRuntimeState
     private const int Direction = 0xd108;
     private const int Y = 0xd10a;
     private const int X = 0xd10c;
+    // include/structs.s: w1Companion contact fields shared by animals and the raft.
+    internal const int DamageToApply = 0xd125;
+    internal const int ContactSignal = 0xd12a;
+    internal const int InvincibilityCounter = 0xd12b;
+    internal const int KnockbackAngle = 0xd12c;
+    internal const int KnockbackCounter = 0xd12d;
 
+    // commonCode.s:updateLinkInvincibilityCounter uses palette 5 in OBJ bank 1.
+    internal const int DamagePalette = 5;
+    private const byte DamageFlags = 0x0d;
+    private const int LinkBackupFlags = 0xd01b;
+    private const int LinkFlags = 0xd01c;
+    private const int CompanionBackupFlags = 0xd11b;
+    private const int CompanionFlags = 0xd11c;
+
+    internal static bool DamagePaletteActive(OracleRuntimeState state) =>
+        state.ReadWramByte(CompanionFlags) == DamageFlags;
+
+    internal static void CopyRiderPalette(OracleRuntimeState state, bool flashing)
+    {
+        // func_410d@label_05_010 keeps the animal's own palette unless Link has an override.
+        byte flags = flashing ? DamageFlags : state.ReadWramByte(LinkFlags);
+        state.SetWramByte(CompanionFlags, flags == state.ReadWramByte(LinkBackupFlags)
+            ? state.ReadWramByte(CompanionBackupFlags) : flags);
+    }
 
     // Ages wDisallowMountingCompanion. The interaction owns its countdown.
     internal static bool MountingDisabled(OracleRuntimeState state) => state.ReadField("wDisallowMountingCompanion") != 0;
@@ -125,11 +149,11 @@ internal static class CompanionRuntimeState
         if (id is not (SpecialObjectId.Ricky or SpecialObjectId.Dimitri or SpecialObjectId.Moosh) || !IsActive(state, id))
             throw new InvalidOperationException($"SPECIALOBJECT ${id:x2} cannot dismount without owning w1Companion.");
         // commonCode.s:companionDismount retains the animal; Link owns its jump.
-        state.SetWramByte(0xd11c, state.ReadWramByte(0xd11b));
-        state.SetWramByte(0xd125, 0);
-        state.SetWramByte(0xd12b, 0);
-        state.SetWramByte(0xd12c, 0);
-        state.SetWramByte(0xd12d, 0);
+        state.SetWramByte(CompanionFlags, state.ReadWramByte(CompanionBackupFlags));
+        state.SetWramByte(DamageToApply, 0);
+        state.SetWramByte(InvincibilityCounter, 0);
+        state.SetWramByte(KnockbackAngle, 0);
+        state.SetWramByte(KnockbackCounter, 0);
         state.SetWramByte(0xd13c, 0);
         state.SetField("wLinkForceState",0);state.SetField("wcc50",0);
         state.SetWramByte(Active, 1);

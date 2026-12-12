@@ -17,15 +17,44 @@ public partial class Player
         OracleRuntimeState memory = _inventory.RuntimeState;
         if (_enemyInvincibilityFrames == 0 && !_nativeContactSignal)
         {
-            if (memory.ReadWramByte(0xd12a) == 0) return;
-            _nativeContactSignal = true;
-            _enemyInvincibilityFrames = unchecked((sbyte)memory.ReadWramByte(0xd12b));
-            _enemyKnockbackAngle = memory.ReadWramByte(0xd12c);
-            _enemyKnockbackFrames = memory.ReadWramByte(0xd12d);
-            _pendingContactDamageRaw = memory.ReadWramByte(0xd125);
+            if (memory.ReadWramByte(CompanionRuntimeState.ContactSignal) == 0) return;
+            ReadCompanionContact(memory);
         }
-        memory.SetWramByte(0xd12a, 0);
-        memory.SetWramByte(0xd12b, 0);
+        memory.SetWramByte(CompanionRuntimeState.ContactSignal, 0);
+        memory.SetWramByte(CompanionRuntimeState.InvincibilityCounter, 0);
+    }
+
+    // specialObjects.s:func_410d@companion runs after Link and before collisions.
+    // A hit on the animal reaches Link at the next rider copy. While recovering,
+    // Link instead publishes his remaining counters back to the animal.
+    internal void SynchronizeAnimalContact()
+    {
+        var memory = _inventory.RuntimeState;
+        if (!_nativeContactSignal && _enemyInvincibilityFrames == 0 && _enemyKnockbackFrames == 0 &&
+            memory.ReadWramByte(CompanionRuntimeState.DamageToApply) != 0)
+            ReadCompanionContact(memory);
+        else
+            WriteCompanionContact(_pendingContactDamageRaw, _nativeContactSignal,
+                (int)_enemyInvincibilityFrames, _enemyKnockbackAngle, (int)_enemyKnockbackFrames);
+    }
+
+    private void ReadCompanionContact(OracleRuntimeState memory)
+    {
+        _pendingContactDamageRaw = unchecked((sbyte)memory.ReadWramByte(CompanionRuntimeState.DamageToApply));
+        _nativeContactSignal = memory.ReadWramByte(CompanionRuntimeState.ContactSignal) != 0;
+        _enemyInvincibilityFrames = unchecked((sbyte)memory.ReadWramByte(CompanionRuntimeState.InvincibilityCounter));
+        _enemyKnockbackAngle = memory.ReadWramByte(CompanionRuntimeState.KnockbackAngle);
+        _enemyKnockbackFrames = memory.ReadWramByte(CompanionRuntimeState.KnockbackCounter);
+    }
+
+    private void WriteCompanionContact(int raw, bool signal, int invincibility, int angle, int knockback)
+    {
+        var memory = _inventory.RuntimeState;
+        memory.SetWramByte(CompanionRuntimeState.DamageToApply, unchecked((byte)raw));
+        memory.SetWramByte(CompanionRuntimeState.ContactSignal, Convert.ToByte(signal));
+        memory.SetWramByte(CompanionRuntimeState.InvincibilityCounter, unchecked((byte)invincibility));
+        memory.SetWramByte(CompanionRuntimeState.KnockbackAngle, (byte)angle);
+        memory.SetWramByte(CompanionRuntimeState.KnockbackCounter, (byte)knockback);
     }
 
     private void ClearContactDamage()
@@ -142,6 +171,8 @@ public partial class Player
 			IsDying || _enemyInvincibilityFrames != 0.0f ||
 			_enemyKnockbackFrames > 0.0f || quarters < 0 || quarters == 0 && !allowZeroDamage)
 			return false;
+		// collisionEffects.s retains all five angle bits, including oblique recoil.
+		int angle = OracleObjectMovement.Shared.RelativeAngle(sourcePosition, EnemyContactPosition);
 		if (source == RingDamageSource.OwnBomb)
 		{
 			// bombs.s explicitly calls linkApplyDamage during the item pass.
@@ -151,21 +182,21 @@ public partial class Player
 		{
 			int raw = RingEffects.ContactDamageRaw(_inventory, quarters, source);
 			if (quarters != 0 && raw == 0) return false;
+			_world.PlaySound(SoundId.SndDamageLink);
+			if (_companionRideControlled)
+			{
+				// @checkHitLink targets wLinkObjectIndex ($d1), not the rider.
+				WriteCompanionContact(raw, true, invincibilityFrames, angle, knockbackFrames);
+				return true;
+			}
 			_pendingContactDamageRaw = raw;
 			_nativeContactSignal = true;
 		}
 
-		// LINKDMG_00/_04 select SND_DAMAGE_LINK ($5f) when the collision is
-		// accepted. Rejected contacts during Link's invincibility do not
-		// enqueue another request.
-		if (source != RingDamageSource.OwnBomb)
-			_world.PlaySound(SoundId.SndDamageLink);
 		_enemyInvincibilityFrames = invincibilityFrames;
 		_enemyKnockbackFrames = source == RingDamageSource.OwnBomb
 			? RingEffects.KnockbackFrames(_inventory, knockbackFrames) : knockbackFrames;
-		// collisionEffects.s retains all five angle bits. Converting through
-		// an input vector quantizes oblique native recoil to eight directions.
-		_enemyKnockbackAngle = OracleObjectMovement.Shared.RelativeAngle(sourcePosition, EnemyContactPosition);
+		_enemyKnockbackAngle = angle;
 		_walking = false;
 
 		if (source == RingDamageSource.OwnBomb)

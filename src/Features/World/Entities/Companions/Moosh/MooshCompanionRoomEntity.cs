@@ -299,6 +299,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
             visual.Animations,
             visual.TileBase,
             visual.Palette,
+            damagePalette: CompanionRuntimeState.DamagePalette,
             positionedOam: true,
             paletteVariants: [2], animationSourceOffsets: visual.SourceOffsets);
         (_linkTextures, _chargeLinkTextures, _damageLinkTextures,
@@ -1064,7 +1065,9 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         SynchronizePlayer(player, Vector2.Zero);
     }
 
-    private Texture2D CurrentMooshTexture => _chargePaletteActive
+    private Texture2D CurrentMooshTexture => LinkRiding && CompanionRuntimeState.DamagePaletteActive(_runtime)
+        ? _animation.DamageTexture
+        : _chargePaletteActive
         ? _animation.CurrentTextureForPalette(2)
         : _animation.CurrentTexture;
 
