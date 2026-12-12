@@ -7,14 +7,25 @@ public sealed partial class ValidationRoot
 {
     private void ValidateSeasonsWaterLiliesRom() => WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
     {
-        const int roomId = 0x71, autumn = 2;
+        const int roomId = 0x71, gateRoom = 0x81, autumn = 2;
         var session = root._seasonsGameplay!;
-        session.LoadRoom(roomId, autumn);
-
         var rom = new FrontendRom(OracleGame.Seasons) { VramDmaTransfersEnabled = true };
         rom[0xcc49] = 0;      // wActiveGroup
         rom[0xcc4c] = roomId; // wActiveRoom
         rom[0xcc4e] = autumn; // wRoomStateModifier
+        // The autumn lilies are submerged until the floodgate opens.
+        foreach (bool opened in new[] { false, true })
+        {
+            session.Save.SetRoomFlag(0, gateRoom, OracleSaveData.RoomFlag80, opened);
+            session.LoadRoom(roomId, autumn);
+            rom[0xc700 + gateRoom] = session.Save.GetRoomFlags(0, gateRoom);
+            byte[] lilies = [0x26, 0x54];
+            foreach (byte p in lilies) rom[0xcf00 + p] = session.Room.GetOriginalMetatile(PackedPosition(p));
+            rom.Call(0x60ab, 4); // applyRoomSpecificTileChanges
+            foreach (byte p in lilies)
+                FailIf(session.Room.GetPackedStorageMetatile(p) != rom[0xcf00 + p],
+                    $"Seasons $0:71 lily ${p:x2} differs from ROM with floodgate open={opened}.");
+        }
         rom.Call(0x381a, 0);  // loadTilesetData
         rom.Call(0x37b9, 0);  // loadTilesetUniqueGfx
         rom.Call(0x574c, 4);  // initializeAnimations

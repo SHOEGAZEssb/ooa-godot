@@ -320,7 +320,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     // Layout-only rooms admit exactly these interactions before allocating a native slot.
     private static NavigationInteraction? BindNavigationInteraction(NativeObjectInstruction source, int group) => source switch
     {
-        { Id: 0x6b, SubId: SeasonsFloodgateRoomEntity.Keeper or SeasonsFloodgateRoomEntity.Drain or SeasonsFloodgateRoomEntity.Key } =>
+        { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsFloodgateKeyholeRoomEntity.Keyhole } =>
+            static (factory, row, _) => new SeasonsFloodgateKeyholeRoomEntity(factory.Session, factory.TalkNpcs, row),
+        { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsFloodgateRoomEntity.Keeper or SeasonsFloodgateRoomEntity.Drain or SeasonsFloodgateRoomEntity.Key } =>
             static (factory, row, room) => new SeasonsFloodgateRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.SpecialWarp, SubId: 0 } =>
             static (factory, row, room) => new SeasonsChimneyRoomEntity(factory.Session.Memory, room, row),
@@ -397,8 +399,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 owner, new(room.Group,room.Id,source.Address,DungeonObjectKind.Essence,source.Id,source.SubId,source.Y,source.X,DungeonObjectCondition.Always,source.Source),
                 Essences.Visual($"essence-{session.Rooms.CurrentDungeonIndex-1}"),Essences.Visual("pedestal"),Essences.Visual("glow"),Essences.Visual("energy-bead"),room,
                 session.Save.HasRoomFlag(room.Group,room.Id,OracleSaveData.RoomFlagItem),owner.AnimationTick,owner.OnDungeonEssenceTriggered,Essences.Essence(session.Rooms.CurrentDungeonIndex-1,room)),
-            {Id:0x6b,SubId:0x1f or 0x20}=>new SeasonsStaticTreasureRoomEntity(source,room,owner),
-            {Id:0x6b,SubId:0x26}=>new SeasonsTempleFallenTextRoomEntity(session,TalkNpcs,source,room),
+            {Id:SeasonsInteractionId.Miscellaneous1,SubId:0x1f or 0x20}=>new SeasonsStaticTreasureRoomEntity(source,room,owner),
+            {Id:SeasonsInteractionId.Miscellaneous1,SubId:0x26}=>new SeasonsTempleFallenTextRoomEntity(session,TalkNpcs,source,room),
             {Id:0xc6,SubId:0}=>new SeasonsHerosCaveSwordRoomEntity(session,HerosCave,
                 HerosCave.CreateSword(new(source.X,source.Y),session.World.SpritePalettes)),
             {Id:InteractionId.BusinessScrub,SubId:9} => CreateBusinessScrub(source, room),
@@ -407,7 +409,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             { Id: SeasonsInteractionId.Miscellaneous2, SubId: 1 or 2 } => new SeasonsUnlinkedInteractionRoomEntity(session.Memory,source),
             { Id: SeasonsInteractionId.Miscellaneous2, SubId: 0x0c } => new SeasonsDungeonWarpTitleRoomEntity(session.Memory, room.GetPackedPosition(new(source.X,source.Y)),
                 () => owner.DoorPaletteFadeActive, DungeonEntrances.Entry(2), (id,message) => session.ShowText(id,message)),
-            {Id:0x6b,SubId:0x1d} => new SeasonsTorchPuzzleRoomEntity(session.Rooms, room, source, () =>
+            {Id:SeasonsInteractionId.Miscellaneous1,SubId:0x1d} => new SeasonsTorchPuzzleRoomEntity(session.Rooms, room, source, () =>
             {
                 var state = new DarkRoomState(room, LightableTorchDatabase.For(AssetRoot));
                 _torches = state;
@@ -478,14 +480,16 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             if(id==0x6a)throw new NotSupportedException($"danceHallMinigame.s: INTERAC$6a:${subid:x2} slot${slot:x2} has no transient script/dance reconstruction.");
             if(id==0x6c)throw new NotSupportedException($"subrosiansHiding.s: INTERAC$6c:${subid:x2} slot${slot:x2} chase cursors and detection rays cannot be reconstructed.");
             // shortcut: restore the script cursor and entrance graphics before admitting active captures.
-            if(id is 0x21 or 0x4b)
+            if (id == SeasonsInteractionId.Miscellaneous1 && subid is SeasonsFloodgateKeyholeRoomEntity.Keyhole or SeasonsDamRoomEntity.Dam)
+                throw new NotSupportedException($"miscellaneous1.s: INTERAC$6b:${subid:x2} slot${slot:x2} has no transient floodgate script reconstruction.");
+            if(id is SeasonsInteractionId.GnarledKeyhole or 0x4b)
                 throw new NotSupportedException($"gnarledKeyhole.s: INTERAC${id:x2}:${subid:x2} slot${slot:x2} has no transient debug reconstruction.");
             // shortcut: Maku's scripts and bubble need transient reconstruction before admitting active captures.
             if(id==0x87 || id==0x22&&subid==0x0a)
                 throw new NotSupportedException($"Seasons INTERAC${id:x2}:${subid:x2} slot${slot:x2}: Maku sequence has no transient debug reconstruction.");
             // shortcut: native dialogue/flower lanes need transient reconstruction before admitting debug captures.
             if (id is SeasonsInteractionId.SpringbloomFlower or SeasonsInteractionId.OldManWithRupees ||
-                id == 0x6b && subid is SeasonsFloodgateRoomEntity.Keeper or SeasonsFloodgateRoomEntity.Drain or SeasonsFloodgateRoomEntity.Key ||
+                id == SeasonsInteractionId.Miscellaneous1 && subid is SeasonsFloodgateRoomEntity.Keeper or SeasonsFloodgateRoomEntity.Drain or SeasonsFloodgateRoomEntity.Key ||
                 SeasonsTalkNpcDatabase.Supports(id, subid))
                 throw new NotSupportedException($"Seasons INTERAC${id:x2}:${subid:x2} slot${slot:x2}: native dialogue/flower state has no transient debug reconstruction.");
             // shortcut: the first-sword sequence has no event snapshot; add one before admitting active captures.

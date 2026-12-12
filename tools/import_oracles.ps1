@@ -467,6 +467,7 @@ $stageContracts = @(
     New-ImportStageContract 'death-respawn' 'Shared/Import-DeathRespawnData.ps1' `
         -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes', 'continuousRespawnRows') `
         -functionInputs @('Start-AssemblySourceHost', 'Invoke-AssemblySourceHost')
+    New-ImportStageContract 'simple-scripts' 'Shared/Import-SimpleScripts.ps1' -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes')
     New-ImportStageContract 'inventory-presentation' 'Shared/Import-InventoryPresentation.ps1' -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') `
         -functionOutputs @('Read-MenuRomBytes', 'Add-MenuRomOam')
     New-ImportStageContract 'minecart-native' 'Shared/Import-MinecartData.ps1' `

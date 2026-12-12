@@ -20,18 +20,21 @@ internal sealed class SeasonsWorldData
     private readonly byte[] _packSeasons = OracleAssetCache.ReadBytes(Root + "world/pack_seasons.bin");
     private readonly ILookup<int, GeneratedTableRow> _sceneryByRoom =
         Table("scenery",["room","kind","position","tile","attribute","source"]).Rows.ToLookup(row => row.HexByte(0));
-    private readonly ILookup<(int Group, int Room), TileWhileFlagClear> _tilesWhileFlagClear =
-        Table("room_flag_clear_tiles", ["group", "room", "flag-group", "flag-room", "mask", "position", "tile", "source"])
+    private readonly ILookup<(int Group, int Room), RoomFlagTile> _roomFlagTiles =
+        Table("room_flag_tiles", ["group", "room", "flag-group", "flag-room", "mask", "position", "tile", "when-set", "season", "source"])
             .Rows.ToLookup(
                 row => (row.Decimal(0, 0, 7), row.HexByte(1)),
-                row => new TileWhileFlagClear(
+                row => new RoomFlagTile(
                     FlagGroup: row.Decimal(2, 0, 7),
                     FlagRoom: row.HexByte(3),
                     FlagMask: (byte)row.HexByte(4),
                     TileOrigin: MetatileOrigin(row.HexByte(5)),
-                    TileId: (byte)row.HexByte(6)));
+                    TileId: (byte)row.HexByte(6),
+                    WhenSet: row.Decimal(7, 0, 1) != 0,
+                    Season: row.RequiredString(8) == "*" ? null : row.Decimal(8, 0, 3)));
 
-    private readonly record struct TileWhileFlagClear(int FlagGroup, int FlagRoom, byte FlagMask, Vector2 TileOrigin, byte TileId);
+    private readonly record struct RoomFlagTile(int FlagGroup, int FlagRoom, byte FlagMask,
+        Vector2 TileOrigin, byte TileId, bool WhenSet, int? Season);
 
     internal SeasonsWorldData()
     {
@@ -148,11 +151,12 @@ internal sealed class SeasonsWorldData
 
     internal void ApplyScenery(OracleRoomData room, OracleSaveData save, long tick)
     {
-        // The keeper's house flag controls the water both inside the house and outside its door.
-        foreach (var tile in _tilesWhileFlagClear[(room.Group, room.Id)])
+        // A flag in one room can control the water level across several screens.
+        foreach (var tile in _roomFlagTiles[(room.Group, room.Id)])
         {
-            if (!save.HasRoomFlag(tile.FlagGroup, tile.FlagRoom, tile.FlagMask))
-                room.SetPositionTileAndCollision(tile.TileOrigin, tile.TileId, collision: null, animationTick: tick);
+            if (tile.Season is int season && season != room.TilesetStateModifier) continue;
+            if (save.HasRoomFlag(tile.FlagGroup, tile.FlagRoom, tile.FlagMask) != tile.WhenSet) continue;
+            room.SetPositionTileAndCollision(tile.TileOrigin, tile.TileId, collision: null, animationTick: tick);
         }
         if (room.Group != 0) return;
         // loadTilesetData.s selects $20 only while the Gnarled entrance is closed.

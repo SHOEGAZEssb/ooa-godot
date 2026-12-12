@@ -13,6 +13,7 @@ internal static class SeasonsInteractionId
     internal const byte HeadSmelter = 0x53;
     internal const byte BlainoScript = 0x5a;
     internal const byte CompanionSpawner = 0x5f;
+    internal const byte Miscellaneous1 = 0x6b;
     internal const byte BombFlower = 0x6f;
     internal const byte Holly = 0x70;
     internal const byte CompanionScripts = 0x71;

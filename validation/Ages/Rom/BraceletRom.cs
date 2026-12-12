@@ -36,6 +36,11 @@ internal sealed class BraceletRom
     };
     internal byte this[int address] { get => _rom[Address(address)]; set => _rom[Address(address)] = value; }
     internal byte ReadNativeByte(int address) => _rom[address];
+    internal void LoadTileMappings(byte[] mappings)
+    {
+        const int mappingBase = 0xd000, mappingBank = 3;
+        for (int i = 0; i < mappings.Length; i++) _rom.Bank(mappingBank, mappingBase + i, mappings[i]);
+    }
     internal byte UniqueGraphicsByte(int offset) => _rom.BankByte(7,0xd800+offset);
     internal void LoadUniqueGraphics(int index) => _rom.Call(_game==OracleGame.Ages?0x380b:0x379c,bank:0,accumulator:index);
     internal int InitializeBossRoom()

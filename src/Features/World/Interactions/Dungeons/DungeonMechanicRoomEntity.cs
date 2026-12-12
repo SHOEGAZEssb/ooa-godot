@@ -17,7 +17,7 @@ internal abstract partial class DungeonMechanicRoomEntity : Node2D, IRoomEntity
     {
         Name = name;
         NativePool = nativePool;
-        Position = PositionFromPacked(packedPosition);
+        Position = OracleRoomData.MetatileCenter(packedPosition);
     }
 
     public void SetTransitionDrawOffset(Vector2 offset)
@@ -26,7 +26,4 @@ internal abstract partial class DungeonMechanicRoomEntity : Node2D, IRoomEntity
         // Destination room entities are frozen until scrolling completes.
     }
 
-    internal static Vector2 PositionFromPacked(int packedPosition) => new(
-        (packedPosition & 0x0f) * OracleRoomData.MetatileSize + 8,
-        (packedPosition >> 4) * OracleRoomData.MetatileSize + 8);
 }

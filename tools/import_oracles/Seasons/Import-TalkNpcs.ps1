@@ -34,7 +34,8 @@ foreach($script in ($smelterScripts+$secretScripts)){[void]$scripts.Add($script)
 [void]$scripts.Add('script710b')
 [void]$scripts.Add('makuTreeScript_gateHit')
 [void]$scripts.Add('gnarledKeyholeScript')
-foreach ($entry in @(@(0,'floodgateKeeperScript'), @(1,'floodgateSwitchScript'), @(4,'floodgateKeyScript_keeperNoticesKey'))) {
+foreach ($entry in @(@(0,'floodgateKeeperScript'), @(1,'floodgateSwitchScript'),
+    @(2,'floodgateKeyholeScript_keyEntered'), @(4,'floodgateKeyScript_keeperNoticesKey'))) {
     [void]$scripts.Add($entry[1])
     $selectors.Add("6b`t$($entry[0].ToString('x2'))`t0`t$($entry[1])`tobject_code/seasons/interactions/miscellaneous1.s")
 }
@@ -239,8 +240,11 @@ if ((Read-NpcWord ($textTable + 2 * (4 + 0x24))) + 2 * 4 -ne (Read-NpcWord ($tex
     throw 'textbox.s: keeper text $2404 no longer aliases TX_2500.'
 }
 $bindings['showtext|$2404'] = @{Opcode='showtext';Arg0='2404';Payload=$seasonNpcTexts[0x2500]}
-if ((Read-ImportText (Join-Path $Disassembly 'constants/common/music.s')) -notmatch '(?m)^\.define SNDCTRL_STOPSFX\s+\$([0-9a-f]+)') { throw 'Missing SNDCTRL_STOPSFX.' }
-$symbols['SNDCTRL_STOPSFX'] = [Convert]::ToInt32($Matches[1],16)
+$musicSource = Read-ImportText (Join-Path $Disassembly 'constants/common/music.s')
+foreach ($control in 'SNDCTRL_STOPMUSIC','SNDCTRL_STOPSFX') {
+    if ($musicSource -notmatch ('(?m)^\.define ' + $control + '\s+\$([0-9a-f]+)')) { throw "Missing $control." }
+    $symbols[$control] = [Convert]::ToInt32($Matches[1],16)
+}
 foreach($key in $nativeConstants.Keys){
     $symbols[$key]=$nativeConstants[$key]
     $prefix=if($key.StartsWith('GLOBALFLAG_')){'flag:'}else{'treasure:'}
@@ -304,7 +308,7 @@ foreach($row in $programRows | Select-Object -Skip 1){
         }
         'setmusic'{
             if($operands -notin @('SNDCTRL_STOPMUSIC','MUS_MAKU_TREE','MUS_MINIBOSS')){throw "Seasons NPC: unknown setmusic $operands."}
-            $music=if($operands -eq 'SNDCTRL_STOPMUSIC'){0xf0}else{$symbols[$operands]}
+            $music=$symbols[$operands]
             $binding=@{Opcode='setmusic';Arg0=$music.ToString('x2')}
         }
         'giveitem'{
@@ -317,7 +321,12 @@ foreach($row in $programRows | Select-Object -Skip 1){
                 throw "Seasons NPC: unexpected grant $operands."
             }
         }
-        'playsound'{$value=if($p[0].StartsWith('$')){Convert-AssemblyInteger $p[0]}else{[int]$symbols[$p[0]]};$binding=@{Opcode='playsound';Arg0=$value.ToString('x2')}}
+        'playsound'{
+            if ($p[0].StartsWith('$')) { $value = Convert-AssemblyInteger $p[0] }
+            elseif ($symbols.ContainsKey($p[0])) { $value = [int]$symbols[$p[0]] }
+            else { throw "$($fields[7]): unbound sound $($p[0])." }
+            $binding=@{Opcode='playsound';Arg0=$value.ToString('x2')}
+        }
     }
     if($op -in @('askforsecret','generatesecret')){
         if(!$secretConstants.ContainsKey($operands)){throw "Unknown Seasons secret $operands."}

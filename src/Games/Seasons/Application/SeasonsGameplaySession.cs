@@ -75,8 +75,8 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         engine.StatusBar.InitializeNativeState();
         engine.Keyholes.SetEventHandler(
             (group,room)=>group==Rooms.ActiveGroup && room==RoomId &&
-                Entities.EntityAdapters<SeasonsGnarledKeyholeRoomEntity>().Any(actor=>actor.CanTrigger),
-            (group,room)=>Entities.EntityAdapters<SeasonsGnarledKeyholeRoomEntity>().Single(actor=>actor.CanTrigger).Input);
+                Entities.EntityAdapters<SeasonsKeyholeRoomEntity>().Any(actor=>actor.CanTrigger),
+            (group,room)=>Entities.EntityAdapters<SeasonsKeyholeRoomEntity>().Single(actor=>actor.CanTrigger).Input);
         Collision = new(Rooms,Entities,engine.Blocks,HasNeighbor,normalizeCornerWalls:false);
         Transitions = new(Rooms,World,this,Entities,Checkpoints,Sound);
         _essenceEvent=new(Rooms,Link,Inventory,Sound,Transitions,Dialogue,essence=>ShowText(essence.TextId,essence.Message));

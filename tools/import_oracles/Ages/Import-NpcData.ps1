@@ -2096,27 +2096,6 @@ if ($nuunNative -notmatch '(?s)interaction6b_subid0f:.*?and \$40.*?PART_SWITCH.*
     $bank0Source -notmatch '(?s)interactionRunSimpleScript:.*?@command1:.*?Interaction.counter1.*?xor a.*?@command2:.*?call playSound.*?@command3:.*?scf.*?@command4:.*?setInterleavedTile') {
     throw 'miscellaneous1.s:$6b:$0f / bank0.s simple-script native contract changed.'
 }
-$nuunCommandRows = [Collections.Generic.List[string]]::new()
-$nuunCommandRows.Add("# order`topcode`ta`tb`tc`td`tsource")
-$nuunOpcode = @{ ss_end = 0; ss_wait = 1; ss_playsound = 2; ss_settile = 3; ss_setinterleavedtile = 4 }
-$nuunOperandCounts = @(0, 1, 1, 2, 4)
-foreach ($node in Read-AssemblyMacroInvocations (Join-Path $Disassembly 'scripts\ages\scripts.s') 'interaction6b_bridgeToNuunSimpleScript') {
-    if (-not $nuunOpcode.ContainsKey($node.Name)) { throw "Unknown Nuun simple command $($node.Name)." }
-    $opcode = $nuunOpcode[$node.Name]
-    if ($node.Operands.Count -ne $nuunOperandCounts[$opcode]) { throw "Invalid Nuun operands for $($node.Name)." }
-    $nuunOperands = @(0, 0, 0, 0)
-    for ($i = 0; $i -lt $node.Operands.Count; $i++) {
-        $nuunOperands[$i] = switch ($node.Operands[$i]) {
-            'SND_DOORCLOSE' { 0x70 }
-            'SND_SOLVEPUZZLE' { 0x4d }
-            default { Convert-AssemblyInteger $_ }
-        }
-    }
-    $order = $nuunCommandRows.Count - 1
-    $nuunCommandRows.Add("$order`t$opcode`t$($nuunOperands[0])`t$($nuunOperands[1])`t$($nuunOperands[2])`t$($nuunOperands[3])`tscripts/ages/scripts.s:interaction6b_bridgeToNuunSimpleScript/$order")
-}
-if ($nuunCommandRows.Count -ne 21) { throw 'Expected 20 Nuun bridge simple commands.' }
-Write-GeneratedTable((Join-Path $destination 'objects\nuun_bridge_commands.tsv'), $nuunCommandRows)
 $dungeonMechanicRows.Add("# group`troom`torder`tid`tsubid`tposition`tparameter`ttrigger-predicate`tcount-source-complete")
 $specializedEnemyFallingKeyRooms = [Collections.Generic.HashSet[string]]::new(
     [StringComparer]::Ordinal)

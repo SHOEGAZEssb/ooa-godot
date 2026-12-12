@@ -69,7 +69,7 @@ internal sealed class SeasonsTimedBridgeRoomEntity(RoomEntityManager entities, A
         setTile(position, tile);
         // func_6744 writes counter1 only on successful allocation. Otherwise
         // the next interactionDecCounter1 wraps the zero byte to $ff.
-        if (entities.TryCreatePuzzlePuff(DungeonMechanicRoomEntity.PositionFromPacked(position)))
+        if (entities.TryCreatePuzzlePuff(OracleRoomData.MetatileCenter(position)))
             _ticks = delay;
     }
 

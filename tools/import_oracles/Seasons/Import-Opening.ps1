@@ -419,7 +419,7 @@ Write-GeneratedTable((Join-Path $seasonDestination 'world/scenery.tsv'), $scener
 
 # roomSpecificTileChanges.s applies these initial layout writes while house bit 6 is clear.
 $floodTiles = [Collections.Generic.List[string]]::new()
-$floodTiles.Add("# group`troom`tflag-group`tflag-room`tmask`tposition`ttile`tsource")
+$floodTiles.Add("# group`troom`tflag-group`tflag-room`tmask`tposition`ttile`twhen-set`tseason`tsource")
 $outside = $seasonsSymbols['tileReplacement_group0Map62']
 $inside = $seasonsSymbols['tileReplacement_group2_3Mapb5']
 $rect = $seasonsSymbols['tileReplacement_group0Map62@rect']
@@ -431,16 +431,63 @@ $waterPosition = $Matches.pos.ToLowerInvariant()
 $waterTile = $Matches.tile.ToLowerInvariant()
 $origin, $height, $width, $puddle = $seasonsRomBytes[$rect..($rect+3)]
 foreach ($y in 0..($height-1)) { foreach ($x in 0..($width-1)) {
-    $floodTiles.Add(("0`t62`t1`t{0}`t40`t{1:x2}`t{2:x2}`ttileReplacement_group0Map62" -f $flagRoom,($origin+16*$y+$x),$puddle))
+    $floodTiles.Add(("0`t62`t1`t{0}`t40`t{1:x2}`t{2:x2}`t0`t*`ttileReplacement_group0Map62" -f $flagRoom,($origin+16*$y+$x),$puddle))
 }}
-$floodTiles.Add("0`t62`t1`t$flagRoom`t40`t$waterPosition`t$waterTile`ttileReplacement_group0Map62")
+$floodTiles.Add("0`t62`t1`t$flagRoom`t40`t$waterPosition`t$waterTile`t0`t*`ttileReplacement_group0Map62")
 if ([Convert]::ToHexString($seasonsRomBytes[$inside..($inside+11)]) -notmatch '^CD....CB76C021(?<pos>..)CF36(?<tile>..)C9$') {
     throw 'Unexpected floodgate interior flag predicate or puddle layout.'
 }
 foreach ($group in 2,3) {
-    $floodTiles.Add("$group`t$flagRoom`t1`t$flagRoom`t40`t$($Matches.pos.ToLowerInvariant())`t$($Matches.tile.ToLowerInvariant())`ttileReplacement_group2_3Mapb5")
+    $floodTiles.Add("$group`t$flagRoom`t1`t$flagRoom`t40`t$($Matches.pos.ToLowerInvariant())`t$($Matches.tile.ToLowerInvariant())`t0`t*`ttileReplacement_group2_3Mapb5")
 }
-Write-GeneratedTable((Join-Path $seasonDestination 'world/room_flag_clear_tiles.tsv'), $floodTiles)
+
+# The four upstream rooms test the keyhole's flag, not their own. Follow the
+# ROM's rectangle pointers in call order. Open rooms use their normal layouts.
+function Add-FloodRectangle($roomId, $flagRoomId, $pointerAt, $whenSet, $season, $label) {
+    $pointer = [BitConverter]::ToUInt16($seasonsRomBytes, $pointerAt)
+    $at = ($pointerAt -band 0xffffc000) + ($pointer -band 0x3fff)
+    if ($at -ne $seasonsSymbols[$label]) { throw "${label}: unexpected floodgate rectangle pointer." }
+    $origin, $height, $width, $tile = $seasonsRomBytes[$at..($at+3)]
+    if (!$height -or !$width -or ($origin -shr 4)+$height -gt 8 -or ($origin -band 15)+$width -gt 10) {
+        throw "${label}: rectangle falls outside the overworld layout."
+    }
+    for ($y=0; $y -lt $height; $y++) {
+        for ($x=0; $x -lt $width; $x++) {
+            $position = $origin + 16*$y + $x
+            $floodTiles.Add(("0`t{0:x2}`t0`t{1:x2}`t80`t{2:x2}`t{3:x2}`t{4}`t{5}`t{6}" -f
+                $roomId,$flagRoomId,$position,$tile,$whenSet,$season,$label))
+        }
+    }
+}
+$keyholeRoom = 0x81
+foreach ($roomId in 0x60,0x61,0x70,0x71) {
+    $label = 'tileReplacement_group0Map' + $roomId.ToString('x2')
+    $at = $seasonsSymbols[$label]
+    $code = [Convert]::ToHexString($seasonsRomBytes[$at..($at+19)])
+    if ($code -notmatch '^3E81CD....CB7EC021....(CD....21....)?C3....') {
+        throw "${label}: unexpected keyhole flag test or rectangle calls."
+    }
+    if ($seasonsSymbols.ContainsKey("$label@rect")) {
+        Add-FloodRectangle $roomId $keyholeRoom ($at+9) 0 '*' "$label@rect"
+    } else {
+        Add-FloodRectangle $roomId $keyholeRoom ($at+9) 0 '*' "$label@rect1"
+        Add-FloodRectangle $roomId $keyholeRoom ($at+15) 0 '*' "$label@rect2"
+    }
+}
+$label = 'tileReplacement_group0Map81'
+$at = $seasonsSymbols[$label]
+if ([Convert]::ToHexString($seasonsRomBytes[$at..($at+28)]) -notmatch '^CD....CB7E200621....C3....21....FA4ECCFE03280321....C3....$') {
+    throw "${label}: unexpected keyhole flag or winter check."
+}
+Add-FloodRectangle $keyholeRoom $keyholeRoom ($at+8) 0 '*' "$label@rect1"
+foreach ($season in 0..3) {
+    if ($season -eq $seasonsRomBytes[$at+20]) {
+        Add-FloodRectangle $keyholeRoom $keyholeRoom ($at+14) 1 $season "$label@rect3"
+    } else {
+        Add-FloodRectangle $keyholeRoom $keyholeRoom ($at+24) 1 $season "$label@rect2"
+    }
+}
+Write-GeneratedTable((Join-Path $seasonDestination 'world/room_flag_tiles.tsv'), $floodTiles)
 
 # Native Link and the pregame orb use the same typed sprite-frame presentation
 # as Ages, resolved from Seasons' own pointer/animation/OAM tables.

@@ -584,6 +584,10 @@ public sealed class OracleRoomData
         };
     }
 
+    internal static Vector2 MetatileCenter(int packedPosition) => new(
+        (packedPosition & 0x0f) * MetatileSize + MetatileSize / 2,
+        (packedPosition >> 4) * MetatileSize + MetatileSize / 2);
+
     public int GetPackedPosition(Vector2 localPoint)
     {
         int tileX = Mathf.FloorToInt(localPoint.X / MetatileSize);
