@@ -615,6 +615,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedTektitesAndFlowersRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedFlowerScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedFlowerSwordRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedPincerMysterySeedRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateGiantBladeTrapRom, requiresRom: true);
         RunIsolatedValidation(ValidateBubbleRom, requiresRom: true);
         RunIsolatedValidation(ValidateBariRom, requiresRom: true);

@@ -24,7 +24,8 @@ internal sealed class PincerRoomEntity : CombatEnemyRoomEntityAdapter<PincerChar
     {if(Entity.State==0)Entity.UpdateFrame(Vector2.Zero,0,spawns);return ScreenTransitionPresentation.Hidden;}
     public override void HandleLinkContact(Player player)
     {
-        if(!Entity.CollisionEnabled || Entity.NativeHitPending || Entity.InvincibilityCounter!=0 ||
+        // enemyCheckCollisions skips items during invincibility but still checks Link.
+        if(!Entity.CollisionEnabled || Entity.NativeHitPending ||
             !player.EnemyContactHeightOverlaps(CollisionZ))return;
         if(player.IsUsingShield && RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds,player.ShieldCollisionBounds))
         {
@@ -38,8 +39,9 @@ internal sealed class PincerRoomEntity : CombatEnemyRoomEntityAdapter<PincerChar
             player.ApplyShieldCollisionRecoil(Entity.Position,invincibility,recoil);
             Entity.DeferNativeHitStatus();return;
         }
-        if(!Stunned && player.OverlapsEnemyCollision(Entity.CollisionBounds))
-        {player.ApplyEnemyContactDamage(Entity.Position,Entity.Record.DamageQuarters);Entity.DeferNativeHitStatus();}
+        if (!Stunned && player.OverlapsEnemyCollision(Entity.CollisionBounds) &&
+            player.ApplyEnemyContactDamage(Entity.Position, Entity.Record.DamageQuarters))
+            Entity.DeferNativeHitStatus();
     }
     protected override bool TryApplySwitchHookEffect(int effect,SwitchHookItem hook,Vector2 linkPosition)
     {
@@ -54,19 +56,32 @@ internal sealed class PincerRoomEntity : CombatEnemyRoomEntityAdapter<PincerChar
     public SeedCollisionResponse ApplySeedCollision(Rect2 bounds,Vector2 origin,SeedRecord seed,int collision,ICollection<RoomEntitySpawn> spawns)
     {
         if (Entity.NativeHitPending || WeaponCollisionEffect(collision, bounds) is not int effect) return default;
-        if(effect==CollisionEffect.None)return new(true,SeedHitResult.None,false);
-        if (effect == CollisionEffect.Effect1c)
+        switch (effect)
         {
-            Entity.DeferNativeHitStatus();
-            return new(true, SeedHitResult.ActivateRandomSeed, false);
+            case CollisionEffect.None:
+                return new(true, SeedHitResult.None, false);
+            case CollisionEffect.Effect1c:
+            case CollisionEffect.Effect20:
+                Entity.DeferNativeHitStatus();
+                break;
+            case CollisionEffect.SwordNoKnockback:
+                ApplyNoKnockbackItemHit(origin, -(sbyte)seed.Damage);
+                break;
+            case CollisionEffect.Burn:
+                Entity.BeginEmberHit(-(sbyte)seed.Damage);
+                if (PartSlotAvailable()) spawns.Add(new BurningEnemySpawn(this));
+                break;
+            case CollisionEffect.PegasusSeed:
+                Entity.BeginPegasusHit();
+                CombatDescriptor.RequestSound(SoundId.SndDamageEnemy);
+                break;
+            default:
+                throw new NotSupportedException($"pincer.s $45: seed ${collision:x2} effect ${effect:x2} unsupported.");
         }
-        if(effect==CollisionEffect.SwordNoKnockback)Entity.Hit(origin,-(sbyte)seed.Damage);
-        else if(effect==CollisionEffect.Burn) {Entity.BeginEmberHit();if(PartSlotAvailable())spawns.Add(new BurningEnemySpawn(this));}
-        else if(effect==CollisionEffect.PegasusSeed) {Entity.ApplyBoomerangStun(240);Entity.InvincibilityCounter=-16;}
-        else if(effect!=CollisionEffect.Effect20)throw new NotSupportedException($"pincer.s $45: seed${collision:x2} effect${effect:x2} unsupported.");
-        if(effect!=CollisionEffect.Effect20)CombatDescriptor.RequestSound(SoundId.SndDamageEnemy);
-        return new(true,seed.SeedItem==ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate,effect!=CollisionEffect.SwordNoKnockback);
+        var result = seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate;
+        return new(true, result, effect is CollisionEffect.Burn or CollisionEffect.PegasusSeed or CollisionEffect.Effect20);
     }
+    public override void ReleaseBurn() => Entity.ReleaseBurn();
     internal Func<bool> PartSlotAvailable {private get;set;}=null!;
     public int BurnTargetId => EnemyId.Pincer;
     public int BurnZFixed {get=>Entity.ZFixed;set=>Entity.ZFixed=value;}

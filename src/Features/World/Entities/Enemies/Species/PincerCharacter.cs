@@ -49,8 +49,29 @@ internal sealed partial class PincerCharacter : EnemyCharacter,ITerrainShadowSou
         if(!TakeDeferredNoKnockbackHit(origin,damage))return false;
         DeferNativeHitStatus();return true;
     }
-    internal void BeginEmberHit()
-    {Health=Math.Max(0,Health-2);if(Health==0)_collision=false;InvincibilityCounter=-90;_stun=90;DeferNativeHitStatus();}
+    internal void BeginEmberHit(int damage)
+    {
+        const int burnStunUpdates = 90; // collisionEffects.s ENEMYDMG_2c
+        Health = Math.Max(0, Health - damage);
+        if (Health == 0) _collision = false;
+        InvincibilityCounter = -burnStunUpdates;
+        _stun = burnStunUpdates;
+        DeferNativeHitStatus();
+    }
+
+    internal void ReleaseBurn()
+    {
+        // flame.s restores HP and leaves one last stun update before the head resumes.
+        InvincibilityCounter = 0;
+        _stun = 1;
+    }
+
+    internal void BeginPegasusHit()
+    {
+        const int stunUpdates = 240, invincibilityUpdates = 16; // ENEMYDMG_38
+        _stun = stunUpdates;
+        InvincibilityCounter = -invincibilityUpdates;
+    }
 
     internal void UpdateFrame(Vector2 link,int frame,ICollection<RoomEntitySpawn> spawns)
     {
