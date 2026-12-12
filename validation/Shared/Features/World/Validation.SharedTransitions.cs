@@ -3,13 +3,79 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private static Vector2 LargeCaveEntranceCamera(OracleRoomData room, OracleGame game)
+    private static Vector2 PackedPosition(int packed) => new(
+        (packed & 0x0f) * OracleRoomData.MetatileSize + OracleRoomData.MetatileSize / 2,
+        (packed >> 4) * OracleRoomData.MetatileSize + OracleRoomData.MetatileSize / 2);
+
+    private static BraceletRom LargeRoomArrival(OracleRoomData room, OracleGame game, byte position, int transition)
     {
-        var native = new BraceletRom(room, new(248, 248), 0, 0xff, game: game);
-        native[0xcc2d] = 4;
-        native[0xcc4a] = 0xff;
-        native.InitializeWarpArrival(0x13, 0);
-        return native.RevealCameraOrigin();
+        var native = new BraceletRom(room, PackedPosition(position), 0, 0xff, game: game);
+        native[0xcc2d] = (byte)room.Group; // wActiveGroup
+        native[AgesWramAddress.wWarpDestPos] = position;
+        native.InitializeWarpArrival(transition, 0);
+        return native;
+    }
+
+    private const byte CaveEntrancePosition = 0xff;
+    private const int CaveEntranceTransition = 0x13; // Enter screen from below.
+    private static Vector2 LargeCaveEntranceCamera(OracleRoomData room, OracleGame game) =>
+        LargeRoomArrival(room, game, CaveEntrancePosition, CaveEntranceTransition).RevealCameraOrigin();
+
+    private void ValidateSharedLargeRoomRevealRom()
+    {
+        foreach (var game in new[] { OracleGame.Seasons, OracleGame.Ages })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var app = new ApplicationValidationFixture(root);
+                var overlay = root._scene.RoomLoadReveal;
+                bool seasons = game == OracleGame.Seasons;
+                int destination = seasons ? 0xe7 : 0x04;
+                if (seasons)
+                {
+                    var gameplay = root._seasonsGameplay!;
+                    gameplay.Save.SetRoomFlag(3, 0xb5, SeasonsFloodgateRoomEntity.PoolDrained);
+                    gameplay.LoadRoom(0x62, 0);
+                }
+                else root.LoadDebugRoom(0, 0x48);
+                // warpSources.s: drained pool 0:62/$27 and cave 0:48/$21.
+                root._scene.Player.WarpTo(PackedPosition(seasons ? 0x27 : 0x21));
+                const int requestThroughLoad = 3;
+                app.Step(requestThroughLoad, Vector2.Zero, batched: batched);
+                FailIf(rooms.ActiveGroup != 4 || rooms.CurrentRoom.Id != destination || !overlay.Active ||
+                    !ReferenceEquals(overlay.ClearedTilemap, rooms.CurrentRoom.ClearedTilemapTexture),
+                    $"{game} expected reveal in 4:{destination:x2}, got {rooms.ActiveGroup}:{rooms.CurrentRoom.Id:x2}.");
+
+                var native = seasons
+                    ? LargeRoomArrival(rooms.CurrentRoom, game, 0x4a, WarpDestinationTransition.DontSetRespawn)
+                    : LargeRoomArrival(rooms.CurrentRoom, game, CaveEntrancePosition, CaveEntranceTransition);
+                Vector2 camera = native.RevealCameraOrigin();
+                // Destination initialization, camera reset, then bank1's column setup.
+                app.Step(RoomTransitionController.RoomLoadRevealInitializationFrames, Vector2.Zero, batched: batched);
+                native.AdvanceRoomReveal();
+                FailIf(overlay.LoadedColumns != 0, $"{game} revealed a column before camera setup.");
+                const int tileSize = RoomTransitionController.RoomLoadRevealColumnWidth;
+                int left = OracleRoomData.ViewportWidth / 2, right = left;
+                app.Step(RoomTransitionController.RoomLoadRevealColumnUpdates, Vector2.Zero, batched: batched, afterUpdate: () =>
+                {
+                    native.AdvanceRoomReveal();
+                    int x = native.RevealColumn * tileSize - (int)camera.X;
+                    if (x >= 0 && x < OracleRoomData.ViewportWidth)
+                    {
+                        left = Math.Min(left, x);
+                        right = Math.Max(right, x + tileSize);
+                    }
+                    var bounds = RoomTransitionController.RoomLoadRevealBounds(overlay.LoadedColumns);
+                    var origin = -session.Transitions.WorldToGameplayScreen(Vector2.Zero);
+                    FailIf(!overlay.Visible || origin != camera || overlay.LoadedColumns != native.RevealColumnCount ||
+                        bounds != (left, right),
+                        $"{game} reveal: camera {origin}/{camera}, columns {overlay.LoadedColumns}/{native.RevealColumnCount}, bounds {bounds}/({left},{right}).");
+                });
+                native.AdvanceRoomReveal();
+                app.Step(1, Vector2.Zero, batched: batched);
+                FailIf(!native.RevealFinished || overlay.Active, $"{game} reveal release differs from ROM.");
+            });
     }
 
     private void ValidateSharedDoorwayHandoff()

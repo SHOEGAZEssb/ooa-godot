@@ -116,11 +116,21 @@ internal sealed class BraceletRom
     internal Vector2 RevealCameraOrigin()
     {
         // screenTransitionState1@substate0 calls resetCamera before revealing columns.
+        _rom[0xcd04] = 1; // wScreenTransitionState
         _rom[0xcd0e] = (byte)(this[0xcc87] - 160);
         _rom[0xcd0f] = (byte)(this[0xcc86] - 128);
         _rom.Call(0x4088, bank: 1);
         int y = _game == OracleGame.Ages ? 0xffaa : 0xffa8;
         return new(_rom[y + 2], _rom[y]);
+    }
+    internal int RevealColumn => _rom[0xff8b]; // hFF8B, BG column queued for VBlank
+    internal int RevealColumnCount => _rom[0xcd13]; // wScreenScrollCounter
+    internal bool RevealFinished => _rom[0xcd04] == 2; // screenTransitionState2
+    internal void AdvanceRoomReveal()
+    {
+        // Call bank1's screen transition dispatcher after the previous VBlank.
+        _rom[_game == OracleGame.Ages ? 0xffa5 : 0xffa3] = 0; // hVBlankFunctionQueueTail
+        _rom.Call(0x4000, bank: 1);
     }
     internal void LoadDungeon(int index)
     {

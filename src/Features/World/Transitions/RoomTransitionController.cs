@@ -62,7 +62,6 @@ public class RoomTransitionController : IDisposable
 	private double _warpTickAccumulator;
 	private float _warpFadeOutFrames = WarpFadeFrames;
 	private bool _roomLoadColumnReveal;
-	private int _roomLoadRevealLoadedColumns;
 	private Vector2 _warpWalkStart;
 	private Vector2 _warpWalkEnd;
 	private protected bool _destinationWalk;
@@ -252,7 +251,6 @@ public class RoomTransitionController : IDisposable
 		_ => false
 	});
 	internal bool RoomLoadColumnRevealActive => _roomLoadColumnReveal;
-	internal int RoomLoadRevealLoadedColumns => _roomLoadRevealLoadedColumns;
 	public RoomTransitionController(
 		RoomSession rooms,
 		WarpDatabase warps,
@@ -1024,7 +1022,6 @@ public class RoomTransitionController : IDisposable
 		_warpFadeOutFrames = delayedFadeOut ? DelayedWarpFadeFrames : WarpFadeFrames;
 		_warpTickAccumulator = 0;
 		ClearRoomLoadColumnReveal();
-		_roomLoadColumnReveal = false;
 		_destinationWalk = false;
 		_destinationFall = false;
 		_destinationFallInitializationPending = false;
@@ -1170,13 +1167,8 @@ public class RoomTransitionController : IDisposable
 					FinishWarp();
 				break;
 			case WarpPhase.RoomLoadColumnReveal:
-				int loadedColumns = Mathf.Clamp(
-					Mathf.FloorToInt(_warpFrame) -
-						RoomLoadRevealInitializationFrames,
-					0,
-					RoomLoadRevealColumnUpdates);
 				SetFade(0.0f);
-				SetRoomLoadColumnReveal(true, loadedColumns);
+				_roomLoadReveal.SetLoadedColumns(Mathf.FloorToInt(_warpFrame) - RoomLoadRevealInitializationFrames);
 				if (_warpFrame >= RoomLoadRevealCompletionFrame)
 				{
 					ClearRoomLoadColumnReveal();
@@ -1261,15 +1253,10 @@ public class RoomTransitionController : IDisposable
 		}
 		OracleRoomData room = LoadDestinationRoom(warp);
 		_roomView.SetRoom(room);
+		// bank1.screenTransitionState1 starts at camera X + $50. Mask the
+		// entire playfield once in screen space, including actors and priority tiles.
 		if (_roomLoadColumnReveal)
-		{
-			_roomView.SetRoomLoadColumnReveal(
-				room.ClearedTilemapTexture,
-				0);
-			_roomLoadReveal.SetReveal(
-				room.ClearedTilemapTexture,
-				0);
-		}
+			_roomLoadReveal.SetReveal(room.ClearedTilemapTexture, 0);
 		// Room-palette darkening belongs to the source room. Time-warp already
 		// clears it above; ordinary/delayed warps must not carry it into the
 		// destination either (notably after an Essence get sequence).
@@ -1556,30 +1543,9 @@ public class RoomTransitionController : IDisposable
 	private void SetFadeColor(Color color, float alpha) =>
 		_warpFade.Color = new Color(color.R, color.G, color.B, Mathf.Clamp(alpha, 0.0f, 1.0f));
 
-	private void SetRoomLoadColumnReveal(bool active, int loadedColumns)
-	{
-		_roomLoadColumnReveal = active;
-		_roomLoadRevealLoadedColumns = Mathf.Clamp(
-			loadedColumns, 0, RoomLoadRevealColumnUpdates);
-		if (active)
-		{
-			_roomView.SetRoomLoadRevealLoadedColumns(
-				_roomLoadRevealLoadedColumns);
-			_roomLoadReveal.SetLoadedColumns(
-				_roomLoadRevealLoadedColumns);
-		}
-		else
-		{
-			_roomView.ClearRoomLoadColumnReveal();
-			_roomLoadReveal.ClearReveal();
-		}
-	}
-
 	private protected void ClearRoomLoadColumnReveal()
 	{
 		_roomLoadColumnReveal = false;
-		_roomLoadRevealLoadedColumns = 0;
-		_roomView.ClearRoomLoadColumnReveal();
 		_roomLoadReveal.ClearReveal();
 	}
 

@@ -446,7 +446,7 @@ public sealed partial class ValidationRoot
         background.Fill(Colors.Blue);
         using ImageTexture tile = ImageTexture.CreateFromImage(pattern);
         using ImageTexture texture = ImageTexture.CreateFromImage(background);
-        var viewport = new SubViewport { Size = new Vector2I(240, 176), Disable3D = true,
+        var viewport = new SubViewport { Size = new Vector2I(160, 128), Disable3D = true,
             RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
             CanvasItemDefaultTextureFilter = Viewport.DefaultCanvasItemTextureFilter.Nearest };
         AddChild(viewport);
@@ -457,24 +457,24 @@ public sealed partial class ValidationRoot
         viewport.AddChild(overlay);
         try
         {
-            foreach (bool screenOverlay in new[] { false, true })
-            foreach (int columns in new[] { 0, 1, 5, 10 })
+            // Small room, Ages 4:04 and Seasons 4:e7. Composite the two layers
+            // so an extra mask in world coordinates can't hide behind the overlay.
+            foreach (Vector2 camera in new[] { Vector2.Zero, new Vector2(40, 48), new Vector2(80, 8) })
+            foreach (int columns in new[] { 0, 1, 2, 10, 20, 32 })
             {
-                view.ClearRoomLoadColumnReveal();
-                overlay.ClearReveal();
-                if (screenOverlay) overlay.SetReveal(tile, columns);
-                else view.SetRoomLoadColumnReveal(tile, columns);
+                view.Position = -camera;
+                overlay.SetReveal(tile, columns);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 using Image actual = viewport.GetTexture().GetImage();
                 (int left, int right) = RoomTransitionController.RoomLoadRevealBounds(columns);
-                for (int y = 0; y < 176; y++)
-                for (int x = 0; x < 240; x++)
+                for (int y = 0; y < viewport.Size.Y; y++)
+                for (int x = 0; x < viewport.Size.X; x++)
                 {
-                    bool cleared = (x < left || x >= right) && (!screenOverlay || x < 160 && y < 128);
+                    bool cleared = x < left || x >= right;
                     Color expected = cleared ? pattern.GetPixel(x % 8, y % 8) : Colors.Blue;
                     FailIf(actual.GetPixel(x, y) != expected,
-                        $"Clear tile repeat/coverage differs at ({x},{y}), columns={columns}, overlay={screenOverlay}.");
+                        $"Clear tile repeat/coverage differs at ({x},{y}), columns={columns}, camera={camera}.");
                 }
             }
         }

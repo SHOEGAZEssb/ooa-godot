@@ -208,8 +208,4 @@ public sealed partial class ValidationRoot
             "$ca:$01 lifetime, first/repeat room-$40 dialogue, all 16 shared-RNG " +
             "animal substitutions, and the exact-position bidirectional waterfall warp.");
     }
-
-    private static Vector2 PackedPosition(int packed) => new(
-        (packed & 0x0f) * OracleRoomData.MetatileSize + 8,
-        (packed >> 4) * OracleRoomData.MetatileSize + 8);
 }

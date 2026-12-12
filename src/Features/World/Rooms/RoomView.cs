@@ -43,9 +43,6 @@ public partial class RoomView : Node2D
     private int _underwaterWavePhase;
     private Texture2D? _underwaterBackground;
     private Color _backgroundFade = new(0, 0, 0, 0);
-    private bool _roomLoadColumnReveal;
-    private int _roomLoadRevealLoadedColumns;
-    private Texture2D? _roomLoadClearedTilemap;
 
     public bool IsTransitioning => _previous is not null;
     internal bool UnderwaterWaveActive => _underwaterWaveActive;
@@ -80,9 +77,6 @@ public partial class RoomView : Node2D
         _underwaterBackground = null;
         _previous = null;
         _transitionFrame = 0.0f;
-        _roomLoadColumnReveal = false;
-        _roomLoadRevealLoadedColumns = 0;
-        _roomLoadClearedTilemap = null;
         RedrawRoom();
     }
     internal void SetNativeTilemap(Texture2D texture)
@@ -169,43 +163,8 @@ public partial class RoomView : Node2D
         RedrawRoom();
     }
 
-    public void SetRoomLoadColumnReveal(
-        Texture2D clearedTilemap,
-        int loadedColumns)
-    {
-        _roomLoadColumnReveal = true;
-        _roomLoadClearedTilemap = clearedTilemap;
-        _roomLoadRevealLoadedColumns = Mathf.Clamp(
-            loadedColumns,
-            0,
-            RoomTransitionController.RoomLoadRevealColumnUpdates);
-        RedrawRoom();
-    }
-
-    public void SetRoomLoadRevealLoadedColumns(int loadedColumns)
-    {
-        if (!_roomLoadColumnReveal)
-            return;
-        _roomLoadRevealLoadedColumns = Mathf.Clamp(
-            loadedColumns,
-            0,
-            RoomTransitionController.RoomLoadRevealColumnUpdates);
-        RedrawRoom();
-    }
-
-    public void ClearRoomLoadColumnReveal()
-    {
-        _roomLoadColumnReveal = false;
-        _roomLoadRevealLoadedColumns = 0;
-        _roomLoadClearedTilemap = null;
-        RedrawRoom();
-    }
-
     internal float BackgroundFadeAlpha => _backgroundFade.A;
     internal Color BackgroundFadeColor => _backgroundFade;
-    internal bool RoomLoadColumnRevealActive => _roomLoadColumnReveal;
-    internal int RoomLoadRevealLoadedColumns => _roomLoadRevealLoadedColumns;
-    internal Texture2D? RoomLoadClearedTilemap => _roomLoadClearedTilemap;
 
     public override void _Draw() => DrawRoom(this, priority: false);
 
@@ -228,9 +187,7 @@ public partial class RoomView : Node2D
 
         if (_previous is null)
         {
-            if (_roomLoadColumnReveal && _roomLoadClearedTilemap is not null)
-                DrawRoomLoadColumnReveal(canvas, current, priority ? null : _roomLoadClearedTilemap);
-            else if (_waveActive)
+            if (_waveActive)
                 DrawWavedTexture(canvas, priority ? _room!.GetPriorityTexture(_waveBackground is not null) : _waveBackground ?? current, _waveAmplitude, _wavePhase, _waveStep, _waveNormalEvenSamples, _waveCameraX, _waveInvertEvenSamples);
             else if (_underwaterWaveActive && _underwaterBackground is not null)
                 DrawWavedTexture(canvas, priority ? _room!.GetPriorityTexture(true) : _underwaterBackground, 0x02, _underwaterWavePhase);
@@ -249,27 +206,6 @@ public partial class RoomView : Node2D
         if (previous is not null) canvas.DrawTexture(previous, -scroll);
         canvas.DrawTexture(current, _transitionTextureOffset + distance - scroll);
         if (!priority) DrawBackgroundFade();
-    }
-
-    private void DrawRoomLoadColumnReveal(
-        Node2D canvas,
-        Texture2D texture,
-        Texture2D? clearedTilemap)
-    {
-        if (clearedTilemap is not null)
-            canvas.DrawTextureRect(clearedTilemap, new Rect2(Vector2.Zero, texture.GetSize()), tile: true);
-        (int left, int right) =
-            RoomTransitionController.RoomLoadRevealBounds(
-                _roomLoadRevealLoadedColumns);
-        if (right <= left)
-            return;
-
-        var revealed = new Rect2(
-            left,
-            0,
-            right - left,
-            texture.GetHeight());
-        canvas.DrawTextureRectRegion(texture, revealed, revealed);
     }
 
     private void DrawBackgroundFade()

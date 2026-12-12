@@ -630,7 +630,6 @@ public sealed partial class ValidationRoot
         FailIf(
             !IsTransitioning ||
             _transitions.RoomLoadColumnRevealActive ||
-            _roomView.RoomLoadColumnRevealActive ||
             _scene.RoomLoadReveal.Active ||
             _scene.RoomLoadReveal.Visible ||
             _warpFade.Color.A != 0.0f,
@@ -644,15 +643,9 @@ public sealed partial class ValidationRoot
             _activeGroup != group ||
             _currentRoom.Id != destinationRoom ||
             !_transitions.RoomLoadColumnRevealActive ||
-            !_roomView.RoomLoadColumnRevealActive ||
             !_scene.RoomLoadReveal.Active ||
             !_scene.RoomLoadReveal.Visible ||
-            _transitions.RoomLoadRevealLoadedColumns != 0 ||
-            _roomView.RoomLoadRevealLoadedColumns != 0 ||
             _scene.RoomLoadReveal.LoadedColumns != 0 ||
-            !ReferenceEquals(
-                _roomView.RoomLoadClearedTilemap,
-                _currentRoom.ClearedTilemapTexture) ||
             !ReferenceEquals(
                 _scene.RoomLoadReveal.ClearedTilemap,
                 _currentRoom.ClearedTilemapTexture) ||
@@ -672,8 +665,6 @@ public sealed partial class ValidationRoot
 
         app.Step(RoomTransitionController.RoomLoadRevealInitializationFrames,Vector2.Zero);
         FailIf(
-            _transitions.RoomLoadRevealLoadedColumns != 0 ||
-            _roomView.RoomLoadRevealLoadedColumns != 0 ||
             _scene.RoomLoadReveal.LoadedColumns != 0 ||
             _warpFade.Color.A != 0.0f ||
             _player.Position != new Vector2(0x50, -0x10),
@@ -681,8 +672,6 @@ public sealed partial class ValidationRoot
 
         app.Step(1,Vector2.Zero);
         FailIf(
-            _transitions.RoomLoadRevealLoadedColumns != 1 ||
-            _roomView.RoomLoadRevealLoadedColumns != 1 ||
             _scene.RoomLoadReveal.LoadedColumns != 1 ||
             !RoomTransitionController.RoomLoadRevealIsClearedAtPixel(71, 1) ||
             RoomTransitionController.RoomLoadRevealIsClearedAtPixel(72, 1) ||
@@ -692,8 +681,6 @@ public sealed partial class ValidationRoot
 
         app.Step(1,Vector2.Zero);
         FailIf(
-            _transitions.RoomLoadRevealLoadedColumns != 2 ||
-            _roomView.RoomLoadRevealLoadedColumns != 2 ||
             _scene.RoomLoadReveal.LoadedColumns != 2 ||
             RoomTransitionController.RoomLoadRevealIsClearedAtPixel(80, 2) ||
             RoomTransitionController.RoomLoadRevealIsClearedAtPixel(87, 2) ||
@@ -702,8 +689,6 @@ public sealed partial class ValidationRoot
 
         app.Step(18,Vector2.Zero);
         FailIf(
-            _transitions.RoomLoadRevealLoadedColumns != 20 ||
-            _roomView.RoomLoadRevealLoadedColumns != 20 ||
             _scene.RoomLoadReveal.LoadedColumns != 20 ||
             RoomTransitionController.RoomLoadRevealIsClearedAtPixel(0, 20) ||
             RoomTransitionController.RoomLoadRevealIsClearedAtPixel(159, 20) ||
@@ -712,8 +697,7 @@ public sealed partial class ValidationRoot
 
         app.Step(12,Vector2.Zero);
         FailIf(
-            _transitions.RoomLoadRevealLoadedColumns !=
-                RoomTransitionController.RoomLoadRevealColumnUpdates ||
+            _scene.RoomLoadReveal.LoadedColumns != RoomTransitionController.RoomLoadRevealColumnUpdates ||
             !IsTransitioning ||
             _player.Position != new Vector2(0x50, -0x10),
             "The room-load transition did not finish all 32 VRAM-map column updates.");
@@ -722,7 +706,6 @@ public sealed partial class ValidationRoot
         FailIf(
             !IsTransitioning ||
             _transitions.RoomLoadColumnRevealActive ||
-            _roomView.RoomLoadColumnRevealActive ||
             _scene.RoomLoadReveal.Active ||
             _scene.RoomLoadReveal.Visible ||
             _warpFade.Color.A != 0.0f ||
