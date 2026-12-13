@@ -542,6 +542,10 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         if (!handler.SupportsOrderedConstruction) return null;
         return handler.Handler switch
         {
+            EnemyHandlerKind.Dragonfly => new SeasonsDragonflyRoomEntity(
+                new DragonflyCharacter(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId),
+                    room, position, owner.Random) { Name = $"Dragonfly_{source.Order}_{instance}" },
+                owner, source.Flags),
             EnemyHandlerKind.Facade => new FacadeRoomEntity(new FacadeCharacter(
                 EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId), position, owner, Facade),
                 handler.CombatSource(source, killableIndex), owner.OnSoundRequested),

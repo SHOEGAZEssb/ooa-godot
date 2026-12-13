@@ -39,7 +39,9 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 164 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 89 ||
+            FailIf(native.Length != 165 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 88 ||
+                native.Where(entry => entry.Id == 0x53).Any(entry => entry.SubId is not (0 or 2) ||
+                    entry.Handler != EnemyHandlerKind.Dragonfly || entry.CollisionMode != 0x02 || entry.SupportsCombatSource) ||
                 native.Single(entry => entry.Id == SeasonsEnemyId.Omuai) is not { Handler: EnemyHandlerKind.Omuai, CollisionMode: 0x42, SupportsStandaloneConstruction: false } ||
                 native.Single(entry => entry.Id == SeasonsEnemyId.Mothula) is not { Handler: EnemyHandlerKind.Mothula, CollisionMode: 0xca, SupportsStandaloneConstruction: false } ||
                 native.Where(entry => entry.Id == 0x45 && entry.SubId != 0).Any(entry =>

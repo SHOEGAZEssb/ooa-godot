@@ -153,7 +153,15 @@ foreach ($pack in @(
         for ($i=0; $i -lt $values.Count; $i++) {
             $rows.Add("pols-voice`t$i`t$($values[$i])`t0`tobject_code/common/enemies/polsVoice.s:state-entry-operands")
         }
-        if ($rows.Count -ne 90) { throw "$($pack.Name): incomplete common enemy profiles." }
+        $angles = Read-MenuRomBytes $pack 'dragonfly_state1@angleVals' 4
+        if (($angles -join ',') -ne '8,2,18,24' -or
+            $pack.Symbols['dragonfly_state2'] -ne $pack.Symbols['dragonfly_state1@angleVals'] + $angles.Length) {
+            throw "$($pack.Name): ENEMY_DRAGONFLY `$53 quadrant angles changed."
+        }
+        for ($i = 0; $i -lt $angles.Length; $i++) {
+            $rows.Add("dragonfly-angles`t$i`t$($angles[$i])`t0`tobject_code/common/enemies/dragonfly.s:dragonfly_state1@angleVals")
+        }
+        if ($rows.Count -ne 94) { throw "$($pack.Name): incomplete common enemy profiles." }
         if ($null -eq $commonEnemyRows) { $commonEnemyRows = $rows.ToArray() }
         elseif (-not [Linq.Enumerable]::SequenceEqual([string[]]$commonEnemyRows,[string[]]$rows.ToArray())) { throw 'Common enemy behavior differs between the supported games.' }
     }

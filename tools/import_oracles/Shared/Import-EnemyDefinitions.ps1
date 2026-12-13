@@ -27,6 +27,7 @@ foreach ($pack in @(
             $specs += ,@(0x3e,@(0))
             $specs += ,@(0x4e,@(0))
             $specs += ,@(0x4f,@(0..3))
+            $specs += ,@(0x53,@(0,2))
             $specs += ,@(0x72,@(0))
             $specs += ,@(0x7a,@(0))
             $specs += ,@(0x47,@(0))
